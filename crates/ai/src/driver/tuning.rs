@@ -238,6 +238,24 @@ pub struct Tuning {
     /// nonzero (`docs/gameplay/ai.md`, "The aim gates are tuning, and a held weapon
     /// may be forced").
     pub awareness_range: f32,
+    /// How long a weapon waiting for a shot ([`crate::Patience::Shot`]) may be held
+    /// unused, in ticks, before [`crate::Driver::absorbs_stale`] trades it for energy at
+    /// the next armed pad: twenty seconds, about half a Pulse lap. Picked by the sweep in
+    /// `docs/gameplay/ai.md`, "Our fire law uses what it holds".
+    pub stale_absorb_ticks: u32,
+    /// The same for a weapon waiting for a straight it can afford
+    /// ([`crate::Patience::Straight`], the Turbo): forty seconds, about a lap, since the
+    /// boost's gate opens about once a lap. Same sweep.
+    pub stale_absorb_straight_ticks: u32,
+    /// How far ahead along the line, in units, an armed weapon pad has to be for
+    /// [`crate::Driver::absorbs_stale`] to absorb: the pad's own pull range
+    /// ([`crate::PAD_LOOKAHEAD`]), about a second at racing speed, so the slot is empty
+    /// before the craft crosses it.
+    pub stale_absorb_reach: f32,
+    /// How near, in units, a threat has to be for [`crate::Driver::raises_shield`] to put a
+    /// held Shield up: a shot closing on the craft, a charge on its line, a Quake wave
+    /// rolling toward it or a beam fastened to it. Picked by the same sweep.
+    pub shield_threat_range: f32,
 }
 
 impl Default for Tuning {
@@ -276,6 +294,10 @@ impl Default for Tuning {
             weapon_cone: 0.94,
             weapon_curvature: 1.0 / 400.0,
             awareness_range: super::AWARENESS_RANGE,
+            stale_absorb_ticks: 1200,
+            stale_absorb_straight_ticks: 2400,
+            stale_absorb_reach: super::PAD_LOOKAHEAD,
+            shield_threat_range: 200.0,
         }
     }
 }

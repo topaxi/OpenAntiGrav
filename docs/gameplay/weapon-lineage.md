@@ -302,7 +302,14 @@ own `WeaponAIstats.xml` odds. HD's loader for that file is read (85,
 [weapon-ai-stats.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-stats.md)) and so is
 HD's decision code (80, [weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md): it **differs**, see the HD cell); Pure's is read too (85, [weapon-ai-fire.md](../ghidra/functions/psp-pure-usa/weapon-ai-fire.md): **same as Pulse**); 2048's is read too (80, [weapon-ai-fire.md](../ghidra/functions/vita-2048-eu-v104/weapon-ai-fire.md): **same as Omega**). HD's terms are wired (`Weapons.opponent_fire`, `oag_ai::weapon_ai::Law`); Omega's is read and wired (a missing Eliminator row leaves scales `1.0`); 2048 takes that, now confirmed by its own code. A race whose title names no table, or
 whose table fails to read, runs `FireLaw::Ours`, which is chosen, not measured
-(`crates/raceplay/src/field/fire_law.rs`).
+(`crates/raceplay/src/field/fire_law.rs`). Under it (C, every title alike) a Missile and a
+LeachBeam are aimed round a bend and a Quake outside the cone (`oag_ai::Flight`), a Shield
+goes up against a threat the craft can see (a shot closing, a charge on its line, a Quake
+wave, a beam fastened to it; `Driver::raises_shield`), and any weapon held past 20 s (a
+Turbo 40 s) is absorbed just before an armed pad so the slot takes the next pickup
+(`Driver::absorbs_stale`): over 80 seeds on four Pulse circuits it fires every kind at
+least as often as `FireLaw::Original` and lands at least as many hits
+([ai.md](ai.md#our-fire-law-uses-what-it-holds)).
 Under `FireLaw::Ours` a caller may also widen the aim gates (`oag_ai::Tuning`'s
 `weapon_range`, `weapon_cone`, `weapon_curvature`, defaults 200, 0.94, 1/400, and `awareness_range`, default 120, which caps the range in a race) and set
 `RaceSim::set_held_weapon_fires_after`, which fires a forward weapon held that many

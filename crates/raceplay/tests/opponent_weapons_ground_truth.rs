@@ -81,7 +81,9 @@ fn single_race() -> Option<race::SimLoad> {
 fn hand_out_once(weapon: Weapon, ticks: usize) -> Option<(usize, usize)> {
     let loaded = single_race()?;
     let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
-    // **This project's fire law, which never absorbs.** Since 2026-10-19 the
+    // **This project's fire law, which absorbs a declined weapon only once it has
+    // gone stale** (`oag_ai::Tuning::stale_absorb_ticks`, far past this test's two
+    // seconds). Since 2026-10-19 the
     // original's law has its absorb half too (`oag_ai::weapon_ai::Decision`),
     // so under it a weapon turning into energy is sometimes the law and not
     // the fall-through this test exists for. The arms it guards are the same

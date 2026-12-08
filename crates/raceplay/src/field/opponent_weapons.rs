@@ -284,7 +284,8 @@ impl Race {
     ///   holds the weapon until the last one is laid. This is the one arm that
     ///   returns rather than falling to the bottom of the function.
     /// - **A declined shot keeps the pickup**, on every armed weapon; only the
-    ///   original's own absorb roll above turns it into energy. Each arm
+    ///   original's own absorb roll above, or under this project's own law the stale
+    ///   absorb below, turns it into energy. Each arm
     ///   was `weapon == X && self.fire_x(..)`, so a helper returning `false` -
     ///   the ordinary "not this tick" answer, nineteen ticks in twenty - made the
     ///   *condition* false and fell into the absorb branch. An opponent cashed
@@ -294,6 +295,12 @@ impl Race {
     ///   a real effect rather than a discard. It is also what a cautious human
     ///   does with a weapon they cannot aim, and the remaining six cannot be
     ///   aimed: they need a lock, a beam or a mechanic nothing has read.
+    ///
+    /// **Then, under this project's own fire law, a weapon the arm declined this tick**
+    /// and held unused too long is traded for energy just before an armed pad, so the
+    /// slot takes the next pickup (`RaceSim::absorbs_stale`). After the arm, not before:
+    /// a Turbo on the straight by the pad boosts rather than going into the pool. A
+    /// mod's own pickup is never absorbed.
     pub(crate) fn spend_opponent_pickup(
         &mut self,
         slot: usize,
@@ -303,6 +310,34 @@ impl Race {
         if !self.core.may_use_pickup(slot) {
             return;
         }
+        let held = self.core.sim.world.ships[slot].pickup.weapon;
+        self.use_opponent_pickup(slot, controls, field);
+        let Some(weapon) = held else {
+            return;
+        };
+        if matches!(weapon, oag_tables::weapons::Weapon::Extension(_))
+            || self.core.sim.world.ships[slot].pickup.weapon != held
+            || !self.core.sim.absorbs_stale(slot, weapon, field)
+        {
+            return;
+        }
+        let absorb = self
+            .core
+            .sim
+            .weapons
+            .as_deref()
+            .and_then(|weapons| weapons.absorb(weapon));
+        self.core.sim.absorb_opponent_pickup(slot, absorb);
+    }
+
+    /// [`Self::spend_opponent_pickup`]'s weapon arms: what `slot` does with the weapon
+    /// it holds this tick.
+    fn use_opponent_pickup(
+        &mut self,
+        slot: usize,
+        controls: &oag_physics::ShipControls,
+        field: &oag_ai::Field,
+    ) {
         // Before anything returns: it advances this craft's weapon-AI clocks.
         let decision = self.core.sim.opponent_decides(slot, field);
         if let Some(pace) = self.core.sim.score_pace
@@ -520,14 +555,21 @@ impl Race {
             if !fires || !self.core.sim.fire_opponent_leach_beam(slot) {
                 return;
             }
-        } else if weapon == oag_tables::weapons::Weapon::Shield
-            && self.core.sim.fire_law() == crate::field::FireLaw::Original
-        {
-            // `WeaponAi_ScoreShield` decides (`oag_ai::weapon_ai::Setup::Shield`):
-            // a hold keeps it, an absorb went above, a fire raises it as the
-            // player's press does, wasted into a running one (`Shield_Fire`,
-            // `0x08861568`). Under this project's own fire law it is absorbed.
-            if !fires {
+        } else if weapon == oag_tables::weapons::Weapon::Shield {
+            // `WeaponAi_ScoreShield` decides under the original's law
+            // (`oag_ai::weapon_ai::Setup::Shield`): a hold keeps it, an absorb went above,
+            // a fire raises it as the player's press does, wasted into a running one
+            // (`Shield_Fire`, `0x08861568`). Under this project's own law it goes up
+            // against a threat the craft can see (`oag_ai::Driver::raises_shield`).
+            let raise = match self.core.sim.fire_law() {
+                crate::field::FireLaw::Original => fires,
+                // Not into a running one: that would waste it.
+                crate::field::FireLaw::Ours => {
+                    self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0
+                        && self.core.sim.raises_shield(slot, field)
+                }
+            };
+            if !raise {
                 return;
             }
             let Some(simple) = simple else {
@@ -692,6 +734,85 @@ impl Race {
 }
 
 impl RaceSim {
+    /// Whether `slot` puts its held Shield up now under [`crate::FireLaw::Ours`].
+    fn raises_shield(&self, slot: usize, field: &oag_ai::Field) -> bool {
+        let context = oag_ai::Context {
+            air_trim: 0.0,
+            line: self.line_of(slot),
+            tuning: &self.ai_tuning,
+            pilot: &self.ai_pilots[slot],
+            field,
+            yaw_ceiling: None,
+            plan: None,
+        };
+        self.world.ships[slot]
+            .driver
+            .raises_shield(&context, self.threat_to(slot, field))
+    }
+
+    /// How far off the nearest threat a raised Shield would stop is, for `slot`, in
+    /// units: a shot in flight closing on it, a charge on its line it would trip
+    /// (`oag_ai::Field::hazard`, [`Self::hazard_for`]), a Quake wave rolling toward it,
+    /// a LeachBeam fastened to it (`0.0`). What a player sees coming, and what the
+    /// incoming-fire warning shows (`docs/gameplay/ai.md`, "Our fire law uses what it
+    /// holds").
+    pub(crate) fn threat_to(&self, slot: usize, field: &oag_ai::Field) -> Option<f32> {
+        use oag_tables::weapons::Weapon;
+        let mine = &self.world.ships[slot];
+        let body = &mine.physics.body;
+        let mut nearest = field.hazard.map(|hazard| hazard.distance);
+        let mut consider = |distance: f32| {
+            if nearest.is_none_or(|best| distance < best) {
+                nearest = Some(distance);
+            }
+        };
+        for shot in &self.world.projectiles.slots {
+            let Some(kind) = shot.kind else { continue };
+            if usize::from(shot.owner) == slot
+                || !matches!(
+                    kind,
+                    Weapon::Rocket
+                        | Weapon::Missile
+                        | Weapon::Plasma
+                        | Weapon::Shuriken
+                        | Weapon::Cannon
+                )
+            {
+                continue;
+            }
+            let to_me = body.position - shot.position;
+            if (shot.velocity - body.linear_velocity).dot(to_me) <= 0.0 {
+                continue;
+            }
+            consider(to_me.length());
+        }
+        if let Some(wave) = &self.world.quake
+            && usize::from(wave.owner) != slot
+            && !wave.hit[slot]
+            && let (Some(course), Some(progress)) = (self.course.as_deref(), mine.standing.progress)
+        {
+            let length = course.length();
+            let mut gap = (progress - wave.progress) * wave.direction;
+            if length > 0.0 {
+                while gap < 0.0 {
+                    gap += length;
+                }
+                while gap >= length {
+                    gap -= length;
+                }
+            }
+            consider(gap);
+        }
+        if self.world.leach_beams.iter().flatten().any(|beam| {
+            usize::from(beam.target) == slot
+                && usize::from(beam.owner) != slot
+                && beam.kind == oag_weapons::projectile::leach_beam::Kind::Locked
+        }) {
+            consider(0.0);
+        }
+        nearest
+    }
+
     /// The nearest laid charge `slot` should steer around, if any.
     ///
     /// **This is the half that knows what a weapon is**, which is why it is here

@@ -16,7 +16,9 @@ use oag_title::weapons::{MissingEliminatorRow, OpponentFire};
 pub enum FireLaw {
     /// `oag_ai::Driver::wants_to_fire`: this project's own gate - a craft
     /// noticed ahead inside 200 units and a cone, straight road between - and
-    /// a per-tick trigger roll. **Chosen, not measured.** What a race runs when
+    /// a per-tick trigger roll. **Chosen, not measured.** A Shield goes up against a
+    /// threat (`oag_ai::Driver::raises_shield`), and a weapon held unused is absorbed
+    /// before the next armed pad (`oag_ai::Driver::absorbs_stale`). What a race runs when
     /// its title names no `WeaponAIstats.xml` or the file did not read.
     Ours,
     /// `oag_ai::weapon_ai`: `WeaponAi_DecideFireOrAbsorb`'s fire half, read
@@ -35,8 +37,8 @@ impl RaceSim {
     /// Makes an opponent that has held a forward weapon for `ticks` fire it on its next
     /// decision whatever its aim gates say, under [`FireLaw::Ours`] only; `None`, the
     /// default, leaves the gates alone. Not the original's: a caller's choice, for a race
-    /// where the field runs too spread out for the gates ever to open, and a declined
-    /// weapon is never absorbed, so the slot never takes another pad. The Cannon holds
+    /// where the field runs too spread out for the gates ever to open. It wins over
+    /// [`Self::absorbs_stale`] for every weapon it fires. The Cannon holds
     /// its trigger once the time is up, so it empties its magazine. The weapon's own
     /// gates stay: a LeachBeam still needs a lock, and a forced Rocket skips the
     /// minimum range that keeps its blast off the firer.
@@ -51,6 +53,56 @@ impl RaceSim {
             && self
                 .held_weapon_fires_after
                 .is_some_and(|ticks| self.world.ships[slot].weapon_ai.held_ticks >= ticks)
+    }
+
+    /// Whether `slot` trades `weapon` for energy now under [`FireLaw::Ours`]: held unused
+    /// past `Tuning::stale_absorb_ticks` with an armed weapon pad ahead in reach, so the
+    /// slot is empty when the craft crosses it (`oag_ai::Driver::absorbs_stale`).
+    ///
+    /// Never a weapon already in use (a Mine or Bomb mid-drop, a Cannon whose magazine
+    /// has started), and never one [`Self::set_held_weapon_fires_after`] would force out
+    /// instead: that opt-in's forced fire wins for the weapons it fires.
+    pub(crate) fn absorbs_stale(&self, slot: usize, weapon: Weapon, field: &oag_ai::Field) -> bool {
+        if self.fire_law() != FireLaw::Ours {
+            return false;
+        }
+        let ship = &self.world.ships[slot];
+        if ship.pickup.dropping > 0 {
+            return false;
+        }
+        let full = self
+            .weapons
+            .as_deref()
+            .and_then(oag_tables::weapons::WeaponStats::cannon)
+            .map_or(0.0, |cannon| cannon.rounds);
+        if weapon == Weapon::Cannon
+            && ship.pickup.cannon_rounds != 0
+            && f32::from(ship.pickup.cannon_rounds) < full
+        {
+            return false;
+        }
+        if self.held_weapon_fires_after.is_some() && forced_by_the_held_timer(weapon) {
+            return false;
+        }
+        let context = oag_ai::Context {
+            air_trim: 0.0,
+            line: self.line_of(slot),
+            tuning: &self.ai_tuning,
+            pilot: &self.ai_pilots[slot],
+            field,
+            yaw_ceiling: None,
+            plan: None,
+        };
+        let pad = self
+            .armed_pad_ahead(slot, self.ai_tuning.stale_absorb_reach)
+            .map(|pad| pad.distance);
+        let patience = if weapon == Weapon::Turbo {
+            oag_ai::Patience::Straight
+        } else {
+            oag_ai::Patience::Shot
+        };
+        ship.driver
+            .absorbs_stale(&context, ship.weapon_ai.held_ticks, patience, pad)
     }
 
     /// Which fire law this race runs.
@@ -97,9 +149,9 @@ impl RaceSim {
             _ => return Decision::Hold,
         };
         if self.fire_law() == FireLaw::Ours {
-            // This project's own rule has no Shield: `spend_opponent_pickup` absorbs it.
+            // This project's own Shield rule is `spend_opponent_pickup`'s Shield arm.
             return if setup == Setup::Forward
-                && (self.held_too_long(slot) || self.wants_to_fire(slot, field))
+                && (self.held_too_long(slot) || self.wants_to_fire(slot, weapon, field))
             {
                 Decision::Fire
             } else {
@@ -114,8 +166,9 @@ impl RaceSim {
         ship.weapon_ai.decide_for(&driver, &situation)
     }
 
-    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire`.
-    fn wants_to_fire(&self, slot: usize, field: &oag_ai::Field) -> bool {
+    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for [`flight_of`] `weapon`.
+    fn wants_to_fire(&self, slot: usize, weapon: Weapon, field: &oag_ai::Field) -> bool {
+        let flight = flight_of(weapon);
         let context = oag_ai::Context {
             air_trim: 0.0,
             line: self.line_of(slot),
@@ -127,7 +180,7 @@ impl RaceSim {
         };
         self.world.ships[slot]
             .driver
-            .wants_to_fire(&context)
+            .wants_to_fire_as(&context, flight)
             .is_some()
     }
 
@@ -217,6 +270,36 @@ impl RaceSim {
             _ => weapons.rocket()?.speed_for_named(class),
         }
     }
+}
+
+/// How `weapon` reaches its target, for [`FireLaw::Ours`]' aim gates. The Missile homes
+/// and the LeachBeam fastens on with a lock, so neither needs a straight road; the Quake
+/// rolls along the road to whoever is on it, so it needs no cone either
+/// (`docs/gameplay/ai.md`, "Our fire law uses what it holds").
+fn flight_of(weapon: Weapon) -> oag_ai::Flight {
+    match weapon {
+        Weapon::Missile | Weapon::LeachBeam => oag_ai::Flight::Guided,
+        Weapon::Quake => oag_ai::Flight::Road,
+        _ => oag_ai::Flight::Straight,
+    }
+}
+
+/// The weapons [`RaceSim::set_held_weapon_fires_after`] fires once their time is up:
+/// [`RaceSim::opponent_decides`]' forward set, the Cannon's held trigger and the
+/// Disruptor.
+fn forced_by_the_held_timer(weapon: Weapon) -> bool {
+    matches!(
+        weapon,
+        Weapon::Rocket
+            | Weapon::Missile
+            | Weapon::Plasma
+            | Weapon::Shuriken
+            | Weapon::LeachBeam
+            | Weapon::Repulser
+            | Weapon::Quake
+            | Weapon::Cannon
+            | Weapon::Disruptor
+    )
 }
 
 /// The decision's terms for a race: the title's [`OpponentFire`] resolved
@@ -324,6 +407,22 @@ mod tests {
                 absorb_scale: 1.0
             }
         );
+    }
+
+    #[test]
+    fn only_a_straight_shot_is_held_to_a_straight_road() {
+        use oag_ai::Flight;
+        assert_eq!(flight_of(Weapon::Missile), Flight::Guided);
+        assert_eq!(flight_of(Weapon::LeachBeam), Flight::Guided);
+        assert_eq!(flight_of(Weapon::Quake), Flight::Road);
+        for straight in [
+            Weapon::Rocket,
+            Weapon::Plasma,
+            Weapon::Shuriken,
+            Weapon::Repulser,
+        ] {
+            assert_eq!(flight_of(straight), Flight::Straight, "{straight:?}");
+        }
     }
 
     #[test]
