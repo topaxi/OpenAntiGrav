@@ -14,7 +14,7 @@ import package::quake::{quake_lifted};
 import package::refraction::{opaque_colour};
 import package::shade::{lit_texel};
 import package::shadow::{shadowed};
-import package::spu_light::{spu_light_sum};
+import package::spu_light::{light_select_mask, spu_light_sum};
 import package::types::{BlendMrtOutput, MrtOutput, VertexInput, VertexOutput};
 import package::velocity::{velocity_of};
 import oag_shaders::target::{target_out};
@@ -39,7 +39,9 @@ fn vertex(in: VertexInput) -> VertexOutput {
     var world = uniforms.model * placed;
     // The Quake wave lifts the surfaces the loader marks (`GpuVertex::quake`);
     // the identity with no wave in flight.
-    if in.quake > 0.5 {
+    // The lane's bit 0 is the lift; the rest names the draw's light bound (`spu_light.wesl`).
+    let quake_word = u32(max(in.quake, 0.0) + 0.5);
+    if (quake_word & 1u) != 0u {
         world = vec4<f32>(quake_lifted(world.xyz), world.w);
     }
     out.clip = biased_clip(uniforms.view_projection * world, in.depth_bias);
@@ -167,7 +169,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     out.specular_exponent = in.specular_exponent;
     out.cur_clip = out.clip;
     out.prev_clip = uniforms.prev_mvp * placed;
-    out.spu_light = spu_light_sum(out.world, out.normal);
+    out.spu_light = spu_light_sum(out.world, out.normal, light_select_mask(quake_word >> 1u));
     return out;
 }
 

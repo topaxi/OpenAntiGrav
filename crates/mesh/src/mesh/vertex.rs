@@ -156,6 +156,11 @@ pub struct GpuVertex {
     /// up", and this marks every vertex of a flagged material, which lifts
     /// everything of those materials inside the 60-unit radius. See
     /// `docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Open".
+    ///
+    /// **A circuit's static road vertex also names its draw's light bound here**: the value is
+    /// `2 * (bound + 1) + lift`, so bit 0 is the lift above and the rest is the index plus one into
+    /// [`crate::mesh::Model::light_bounds`] (`mesh_render::light_select::pack_quake`), `0` for
+    /// none. A vertex input is the sixteenth and last, so the lane is shared rather than widened.
     /// Last, for the reason [`Self::lightmap_texcoord`] gives.
     pub quake: f32,
     /// The authored `tangent` of a hull whose material reads a texture as a

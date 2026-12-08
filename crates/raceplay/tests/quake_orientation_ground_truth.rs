@@ -161,7 +161,7 @@ fn quake_fx_on_and_off(label: &str, image: &str, ripples: bool) {
         .track_model
         .vertices
         .iter()
-        .filter(|v| v.quake > 0.5)
+        .filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0)
         .map(|v| Vec3::from_array(v.position))
         .collect();
     let race = race::Race::start(on.setup, on.view, on.modules);
@@ -265,7 +265,7 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
 
 /// How many of a model's vertices carry `GpuVertex::quake`.
 fn marked_vertices(model: &oag_mesh::mesh::Model) -> usize {
-    model.vertices.iter().filter(|v| v.quake > 0.5).count()
+    model.vertices.iter().filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0).count()
 }
 
 /// `road_draws` brackets the draws the road shapes make up: every circuit material ships the
@@ -305,7 +305,7 @@ fn a_lifted_road_and_a_riding_craft(
         .track_model
         .vertices
         .iter()
-        .filter(|v| v.quake > 0.5)
+        .filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0)
         .map(|v| v.position)
         .collect();
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);

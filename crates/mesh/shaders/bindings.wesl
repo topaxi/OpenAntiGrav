@@ -136,6 +136,11 @@ import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
 // (no row flagged) where there is none.
 @group(2) @binding(18) var<uniform> sh_probe_table: array<vec4<f32>, 80>;
 
+// Which engine lights each static draw of the circuit keeps, four 8-bit masks to a word, one per
+// light bound (`mesh_render::light_select`). Read by the vertex stage; all zero (every light kept)
+// where there is none.
+@group(2) @binding(19) var<uniform> light_select_table: array<vec4<u32>, 1024>;
+
 @group(3) @binding(0) var<uniform> anims: TexAnims;
 
 @group(3) @binding(1) var<uniform> node_anims: NodeAnims;
