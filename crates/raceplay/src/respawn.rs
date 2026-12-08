@@ -108,16 +108,16 @@ impl RaceSim {
     /// dwell it never spent.
     pub(super) fn beneath_too_long(&mut self, slot: usize) -> bool {
         let under = self.beneath_the_line(slot);
-        if !under {
-            let ship = &self.world.ships[slot];
-            let outside = self
-                .line_of(slot)
-                .outside_the_corridor(ship.driver.index as usize, ship.physics.body.position);
-            // On the road a craft is wide or it is not; in the air it stays
-            // wide if it took off wide, wherever the flight carries it.
-            self.beneath_wide[slot] = (outside && ship.physics.time_airborne <= 0.0)
-                || (self.beneath_wide[slot] && ship.physics.time_airborne > 0.0);
-        }
+        let ship = &self.world.ships[slot];
+        let outside = self
+            .line_of(slot)
+            .outside_the_corridor(ship.driver.index as usize, ship.physics.body.position);
+        self.beneath_wide[slot] = oag_ai::plan::latch_wide(
+            self.beneath_wide[slot],
+            outside,
+            under,
+            ship.physics.time_airborne > 0.0,
+        );
         let beneath = under && self.beneath_wide[slot];
         self.beneath_ticks[slot] = if beneath {
             self.beneath_ticks[slot].saturating_add(1)

@@ -753,8 +753,9 @@ fn a_craft_on_a_road_under_its_line_left_the_road_where_it_took_off() {
 }
 
 /// Ticks a craft on the floor 30 units under a straight line with a corridor
-/// 5 units either side, after one tick up at the line's level `offset` units
-/// across it, and returns the first failure in 30 ticks.
+/// 5 units either side, whose latch was raised `offset` units across it (a
+/// grounded tick beside the line: the latch rises on no airborne tick), and
+/// returns the first failure in 30 ticks.
 fn under_the_line_from(offset: f32) -> Option<Failure> {
     let points: Vec<Vec3> = (0..200)
         .map(|i| Vec3::new(0.0, 30.0, -(i as f32) * 2.0))
@@ -798,9 +799,54 @@ fn under_the_line_from(offset: f32) -> Option<Failure> {
     let coast = |_: &Run, _: &ShipControls| (0.0, 0.0);
     let first = course.tick(&mut run, &craft, &tuning(), yaw, coast);
     assert_eq!(first.failure, None, "in the air at the line's level");
+    run.wide = latch_wide(
+        false,
+        line.outside_the_corridor(0, run.state.body.position),
+        false,
+        false,
+    );
     run.state.body.position.y = craft.handling.antigrav.ride_height * 0.5;
     run.state.body.linear_velocity = Vec3::ZERO;
     (0..30).find_map(|_| course.tick(&mut run, &craft, &tuning(), yaw, coast).failure)
+}
+
+#[test]
+fn the_latch_needs_the_margin_and_a_grounded_tick_off_the_line() {
+    let line = {
+        let points: Vec<Vec3> = (0..10).map(|i| Vec3::new(0.0, 30.0, -(i as f32))).collect();
+        let frames = vec![
+            crate::Frame {
+                lateral: Vec3::X,
+                left: -5.0,
+                right: 5.0,
+            };
+            points.len()
+        ];
+        Line::with_corridor(points, frames)
+    };
+    let at = |x: f32| line.outside_the_corridor(0, line.point(0) + Vec3::X * x);
+    assert!(
+        !at(5.0 + crate::line::WIDE_MARGIN - 0.1),
+        "within the margin is inside"
+    );
+    assert!(at(5.0 + crate::line::WIDE_MARGIN + 0.1));
+    assert!(
+        latch_wide(false, true, false, false),
+        "grounded, off the line, outside: rises"
+    );
+    assert!(
+        !latch_wide(false, true, false, true),
+        "never from an airborne tick"
+    );
+    assert!(latch_wide(true, false, false, true), "a flight holds it");
+    assert!(
+        latch_wide(true, false, true, false),
+        "under the line holds it"
+    );
+    assert!(
+        !latch_wide(true, false, false, false),
+        "back inside on the road lowers it"
+    );
 }
 
 #[test]
