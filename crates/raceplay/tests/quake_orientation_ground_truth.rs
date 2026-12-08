@@ -424,7 +424,7 @@ fn quake_draws(model: &oag_mesh::mesh::Model) -> (usize, usize) {
         .flat_map(|list| list.iter())
         .filter(|draw| {
             let first = model.indices[draw.range.start as usize] as usize;
-            model.vertices[first].quake > 0.5
+            oag_mesh::mesh_render::light_select::unpack_quake(model.vertices[first].quake).0
         })
         .count();
     (flagged, all)
