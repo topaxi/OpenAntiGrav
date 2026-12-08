@@ -28,6 +28,12 @@ first two raised on 2026-12-07 (`ec-shadow-depth`, "What the caster pass writes"
 | `0x81425858` (data) | `g_ship_sun_occlusion_viewports` | 85 | eight `(x, y, w, h)` atlas tiles |
 | `0x816a1b90` (data) | `g_ship_sun_occlusion_clear` | 80 | the atlas clear value, 1.0 or 0.0 per circuit |
 | `0x815d169c` (data) | `g_nova_ship_occlusion_technique` | 90 | `~crc32("NovaShipOcclusion")`, the atlas's technique key |
+| `0x8103ff9a` | `ShipSunOcclusion_BuildChunkList` | 85 | at load, the mesh objects flagged `wohdtrack` and no pad, reflect or refract bit, as `u16` indices |
+| `0x8103ff58` | `ShipSunOcclusion_ChunkCount` | 85 | returns `g_ship_sun_occlusion_chunk_count` |
+| `0x8103ff64` | `ShipSunOcclusion_ChunkList` | 85 | returns `g_ship_sun_occlusion_chunks` |
+| `0x8103ff70` | `ShipSunOcclusion_FreeChunkList` | 70 | frees the list and zeroes its count |
+| `0x8151c6dc` (data) | `g_ship_sun_occlusion_chunk_count` | 85 | how many mesh objects the list holds |
+| `0x8151c6e0` (data) | `g_ship_sun_occlusion_chunks` | 85 | the list, `u16` mesh-object indices in table order |
 
 ## The two gates are live, on, and authored by no circuit
 
@@ -729,9 +735,124 @@ edits to the pass reverted):
 With no depth test, **the last draw covering a texel wins**, and ours draws every chunk whose bounding sphere is in the
 `RADIUS` cylinder in model order (36 lightmapped chunks, several with `r` over 300, in the mall's roof and floors), where
 the original draws **7 sub-meshes** into slot 0 (612, 348, 1692, 444, 120, 60 and 60 indices on Moa Therma's grid
-frame). A late chunk whose lightmap patch is shadowed (alpha 0) overwrites the lit road. The original's own selection
-(per sub-mesh, not per bounding sphere?) and order are unread; that, not the decode, is what to read next. Moa Therma was not
-re-run draw by draw (its layer-0 numbers are in the table above and read the same way, centre 0).
+frame). A late chunk whose lightmap patch is shadowed (alpha 0) overwrites the lit road. ~~The original's own selection
+(per sub-mesh, not per bounding sphere?) and order are unread~~ read since: "Which sub-meshes the pass draws" below.
+
+### Which sub-meshes the pass draws: a name-flagged list, an authored sphere, table order (2026-12-08, `2048-occl-draw-set`)
+
+**The law (confidence 85: static read of the build, the walk and every flag store, and three RenderDoc captures matched
+draw for draw).** At load, `ShipSunOcclusion_BuildChunkList` (`0x8103ff9a`, called once from `Environment_Load` at
+`0x810308e2`) walks the circuit model's mesh objects (`+0x28` count, `+0x2c` table, the header `oag_rcs`'s
+`psp2::nodes::Layout::VITA` reads) and keeps, in table order, each whose instance record (`object + 0x0c`, the `0x70`-byte
+record `Environment_Load` allocates) has bit `0x1` of its `+0x60` word and none of `0x36` (`(w & 1) != 0 && (w & 0x36) == 0`).
+It stores the kept indices as `u16`s at `g_ship_sun_occlusion_chunks` (`0x8151c6e0`), their count at
+`g_ship_sun_occlusion_chunk_count` (`0x8151c6dc`); `ShipSunOcclusion_ChunkCount` (`0x8103ff58`) and
+`ShipSunOcclusion_ChunkList` (`0x8103ff64`) return them, `ShipSunOcclusion_FreeChunkList` (`0x8103ff70`, from `FUN_8102e876`)
+frees them. Per craft, `ShipSunOcclusion_RenderForShip` (`0x8102d748`) walks that list in order, reads the object's sphere
+from the model's `+0x30` array (`[x, y, z, r]`, 16 bytes per object), keeps it when `|cross(centre - craft, sun)|^2 <= r^2 +
+100`, and draws each submesh in the object's own list (`object + 0x14` count, `+0x1c` list) whose submesh-object word `+0x14`
+has bit `0x2`.
+
+**The `+0x60` bits are the shape's name** (`Environment_Load`, every store to `+0x60` in its disassembly, strings at
+`0x81422694..0x81422734`, each compared case-folded by `| 0x20`):
+
+| Substring of the shape name | Bit | In the list's test |
+| --- | ---: | --- |
+| `wohdtrack` | `0x1` | required |
+| `weapon_pad` | `0x2` | refused |
+| `speedup_pad` | `0x4` | refused |
+| `billboard` (in the material) | `0x8` | no |
+| `wohdmeshreflect` | `0x10` | refused |
+| `wohdmeshrefract` | `0x20` | refused |
+| `elim_offensive`, `elim_defensive`, `offensive`, `defensive` (after `weapon_pad`) | `0x40`, `0x80`, `0x100`, `0x200` | no |
+| `shellgeometry`, `wohdsecondaryfog` | `0x800`, `0x1000` | no |
+
+So the casters are the shapes the exporter named `wohdtrack`, which is HD's track-surface prefix: the **native circuits use
+it too** (Empire Climb, `tower`: 165 of 2,227 mesh objects kept; Altima 87 of 1,153), so the rule is one rule, not a DLC
+special case. Census (`cargo run -p oag-rcs --example psp2_occlusion_census -- <psarc>`), mesh objects kept against those
+with any lightmapped submesh: Moa Therma 159 kept / 665 lightmapped, Ubermall 66 / 773, Metropia 30 / 1,370, Tech De Ra
+130 / 540, Sol 2 42 / 1,857. **The submesh bit is the lightmap**: the file's own submesh-object word (`record - 4`) has bit
+`0x2` exactly when the material names a `lightmap` sampler, on every submesh of all 30 circuit models in the three packages
+(no exception either way). **Order**: each object's submesh list is in record-address order on all 30 (0 exceptions), so
+"object index, then the order the submeshes were emitted" is the original's order. The sphere array is the file's own:
+its centres sit within a few units of each object's vertex box (Moa Therma's first objects: `-394.1, 5.0, -55.4` against
+`-395.5, 1.8, -55.8`). It is not composed with a node-bound object's node, as the original does not.
+
+**Matched against the captures** (`2048-atlas-renderdoc`'s RenderDoc reads, slot 0's draws in order, index counts), ours'
+selection at ours' player on the same pair's grid frame:
+
+| Circuit | Original slot 0 | Ours, this rule | Mesh objects |
+| --- | --- | --- | --- |
+| Moa Therma (DLC1) | 612, 348, 1692, 444, 120, 60, 60 | the same | `wohdtrack_000Shape1` (5), `000Shape11`, `000Shape21` |
+| Ubermall (DLC1) | 72, 882, 174, 426, 2274, 144 | the same | one object, index 62 (6) |
+| Empire Climb (native) | 240, 312, 120, 84, 18, 144, 108 | the same plus 24 between 18 and 144 | 1173 (2), 1177 (2), 1192, **1234**, 1238 (2) |
+
+Empire Climb's original capture is a later single-craft race frame, not ours' grid frame; object 1234 (`r` 18.5) passes
+ours' grid test by 427 against 442, a margin a fraction of a unit of craft position closes. Under the old rule (each draw's
+own bounds, opaque then cutout then transparent) ours drew 42 draws on Moa Therma and over 50 on Ubermall at the same
+pose.
+
+**What it changes, measured** (`oag-game`, debug, each pair's recorded flags plus `--shadows original`, one binary built
+with the list and one with its one-line fill removed, layer 0 dumped with `OAG_DUMP_SUN_OCCLUSION`; hull window x 300-690,
+y 250-530 of 960 x 544, mean of the luma, original from the pair's `theirs.png`):
+
+| Pair | Layer-0 centre 9 x 9, before / after | Original slot 0 centre | Hull window: original / before / after | Error before / after |
+| --- | --- | ---: | --- | --- |
+| moa-therma | 0.0 / 254.5 | 254.7 | 95.0 / 60.4 / 83.9 | 34.5 / 11.1 |
+| ubermall | 0.0 / 255.0 | 255.0 | 124.8 / 105.4 / 128.1 | 19.4 / 3.3 |
+| metropia | 0.0 / 0.0 | - | 28.9 / 23.0 / 23.0 | 5.9 / 5.9 |
+| tech-de-ra | 0.2 / 0.2 | - | 35.4 / 33.0 / 33.0 | 2.4 / 2.4 |
+| sol-2 | 208.6 / 208.6 | - | 67.2 / 61.6 / 61.6 | 5.6 / 5.6 |
+| empire-climb | 255.0 / 255.0 | 255.0 | 125.3 / 123.3 / 123.3 | 2.0 / 2.0 |
+
+Layer-0 whole-layer statistics after: Moa Therma mean 138.0 (43 % texels 255, 38 % 0; the original's 128 x 64 tile reads
+190.3, 56 % and 16 %), Ubermall 184.5 (60 % and 20 %; original 253.8, 87 % and 0 %). The centre is the claim's number;
+the whole-tile shares differ because ours' layer is a 256-square box and the original's tile is 128 x 64 over a box whose
+fit is not read ("The open values"), so the two cover different ground. The window grey here is luma over the pair's
+frames as committed; the "What `--shadows original` already draws" table above used another grey (92.6 for the same
+Moa Therma original), so compare within one table.
+
+**All 15 non-Zone pairs, the same method** (`|window mean - original's|`, so a bracket and not a per-pixel error; the pairs
+are not pixel-aligned):
+
+| Pair | Original | `off` | `original`, before | `original`, after |
+| --- | ---: | ---: | ---: | ---: |
+| 2048-pickup-missile | 95.6 | 79.7 | 78.9 | 78.9 |
+| amphiseum | 37.0 | 43.2 | 42.6 | 42.6 |
+| anulpha-pass | 38.4 | 45.8 | 41.3 | 41.3 |
+| chenghou-project | 36.1 | 36.9 | 29.4 | 29.4 |
+| dlc-vineta-k | 37.1 | 29.9 | 26.9 | 26.9 |
+| empire-climb | 125.3 | 123.5 | 123.3 | 123.3 |
+| mall | 80.1 | 82.3 | 81.2 | 79.7 |
+| metropia | 28.9 | 47.5 | 23.0 | 23.0 |
+| moa-therma | 95.0 | 92.2 | 60.4 | 83.9 |
+| modesto-heights | 64.4 | 58.8 | 57.8 | 57.8 |
+| sebenco-climb | 60.4 | 65.8 | 63.5 | 63.5 |
+| sol-2 | 67.2 | 72.3 | 61.6 | 61.6 |
+| talons-junction | 46.3 | 63.1 | 61.2 | 61.2 |
+| tech-de-ra | 35.4 | 53.1 | 33.0 | 33.0 |
+| ubermall | 124.8 | 134.0 | 105.4 | 128.1 |
+
+Mean error: `off` 8.2, `original` before 9.2, **`original` after 6.5**. Against `off`, the fixed `original` is closer on
+eight pairs (metropia 18.6 to 5.9, tech-de-ra 17.7 to 2.4, ubermall 9.2 to 3.3, anulpha-pass, sebenco-climb, talons-junction,
+mall, amphiseum), further on four (moa-therma 2.8 to 11.1, chenghou-project 0.8 to 6.7, dlc-vineta-k 7.2 to 10.2,
+modesto-heights 5.6 to 6.6) and within 1 grey on three. Moa Therma's hull still reads 11 grey under the original with the
+layer centre matching (254.5 against 254.7), so its residual is not the mask under the craft: the box and tile fit, the
+road light reading strong, or the camera offset of an unaligned pair are what is left.
+
+**Wired** (`oag_rcs::rcsmodel::psp2::nodes::MeshObject::sphere`, `oag_mesh::mesh::sun_occlusion`,
+`Model::sun_occlusion_chunks`, `oag_render::shadow::occlusion::select`): a 2048 model lists its kept objects with their
+spheres, and the pass walks them in order; a model with no list (HD, Pulse, Omega, whose PS4 sphere offset is not read)
+keeps the per-draw test. Test: `sun_occlusion_draw_set_ground_truth` (both grid lists exact; dropping the list turns both
+red with 42 and 50+ draws).
+
+**HD: checked, differs.** HD's `Shadow_CompileSunOcclusionTrackRedraw` (`0x00401ba8`) walks a runtime `u16` chunk list
+(renderer state `+0xa11c`, count `+0x2110`), skips a chunk whose bit in a bitmask at `+0xc180` is clear, and is PVS-gated
+(`Pvs_IsUsable`); none of `wohdtrack`, `weapon_pad`, `speedup_pad`, `wohdmeshreflect`, `wohdmeshrefract` is a string in
+HD's executable (`EBOOT-ps3-hdfury-eu-0251.elf`, 0 hits; 2048's has all five). So HD does not select by name; who fills
+`+0xa11c` and `+0xc180` is unread (next: the writers of those two offsets). Ours on HD keeps the per-draw test, unchanged.
+**Omega: not applicable** (its hull reads a depth map, `CircuitAndSelf`); its PS4 header's sphere offset is not read, so
+an Omega model carries no list.
 
 ### What `--shadows original` already draws on 2048, against the pairs (2026-12-08, `2048-original-shadow-tier`)
 
@@ -810,7 +931,7 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
-- The hull's sun-occlusion atlas: the DLC lightmaps' alpha decode (0 in ours), the slot sort's point, a craft past the
+- The hull's sun-occlusion atlas: ~~the DLC lightmaps' alpha decode (0 in ours)~~ (the draw set, read: "Which sub-meshes the pass draws"), the slot sort's point, a craft past the
   nearest eight and the box's scale ("Read from a RenderDoc capture", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).
