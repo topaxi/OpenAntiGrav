@@ -96,8 +96,12 @@ Confidence 55: nothing here reads the bake.
   among them) *and* 14 `skyParaboloid.gxt`, so the pair exists there too, but the file is not
   this one: little-endian, a header of `u32` count and a `u32` that reads `2` or `1`, then
   records of 1,112 bytes (Anulpha Pass: 1,146 probes, 1,274,368 bytes = 16 + 1,146 x 1,112) or of
-  88 bytes (its reversed file: 858 probes, 75,520 bytes = 16 + 858 x 88). No `64x32`/`128x64`
-  image set fits that. HD's reader refuses it and a 2048 race load names it as a different layout
+  88 bytes (its reversed file: 858 probes, 75,520 bytes = 16 + 858 x 88). ~~No `64x32`/`128x64`
+  image set fits that.~~ The 1,112 is not a record: the file is planar (positions, then six-face
+  colours, then one `64x32` PVRTC-II image per node, `16 + 72 + 1024` bytes a node), and the
+  version-1 files carry no images (`16 + 72`); the original blends the two nearest node-pair
+  segments, not the nearest probe ([hull-colour.md](../ghidra/functions/vita-2048-eu-v104/hull-colour.md),
+  "The `ibl` writer", read live 2026-12-08). HD's reader refuses it and a 2048 race load names it as a different layout
   (`probes::Error::Stride`); 2048's own reader (`oag_vex::psp2_probes`) binds it to the hulls,
   the nearest probe's six irradiance faces and its reflection map, weighted by the circuit's
   `Lighting.Ship ... brightness` keys (`hd_env_probes_ground_truth`,

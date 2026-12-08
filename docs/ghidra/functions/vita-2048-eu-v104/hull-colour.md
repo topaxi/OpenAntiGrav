@@ -277,4 +277,5 @@ strength or receives a higher neutral ambient (the cube) that hides it. Not sett
   with its own census; its 2048-era craft (`Feisar2048\3`) take the same path. The Vita side now has the same behaviour, keyed
   by family because the GXP operands are read here by hand, not by a decoder.
 - **Omega's ambient cube: checked, differs.** Omega's race hull reads `shCoeffs` (nine-term SH from `track.shprobes`); 2048's
-  reads `ibl` (six colours) and a paraboloid sky. Same role, a different uniform and a different source.
+  reads `ibl` (six colours) and a reflection, both from the circuit's `track.probes` ("The `ibl` writer" above). Same role,
+  a different uniform and a different source.
