@@ -374,3 +374,12 @@
 0x0893b784	function	ParticleManager_AllocParticle	82	../ps3-hdfury-eu/particle-pool.md
 0x0893ad24	function	ParticleManager_Construct	82	../ps3-hdfury-eu/particle-pool.md
 
+
+# 2026-12-08 (pure-unlock-re): the class gate, the reward reveal and MedalCount. See campaign.md.
+0x088057ac	function	Profile_FindRecord	88	campaign.md
+0x0894b0f0	function	ClassSelection_Build	95	campaign.md
+0x089516b8	function	ShowUnlocks_Build	90	campaign.md
+0x08951538	function	ShowUnlocks_Update	80	campaign.md
+0x088b2770	function	Unlocks_SnapshotBeforeRace	85	campaign.md
+0x088b25e0	function	Profile_CountGolds	85	campaign.md
+0x088b4f2c	function	Unlock_MedalCountMet	80	campaign.md

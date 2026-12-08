@@ -126,12 +126,16 @@ parser shares by layout). Seventeen rows, three conditions, all modelled by
 
 ## What is not determined
 
-- **How the profile counts medals for `MedalCount`.** The tail raises the three
+- **Settled 2026-12-08**: `MedalCount` counts stored golds, see
+  [`MedalCount` counts golds](#medalcount-counts-golds-profile_countgolds-0x088b25e0). Earlier reading:
+  **How the profile counts medals for `MedalCount`.** The tail raises the three
   counters on every award, repeat or not; whether `MedalCount` reads their sum, and
   whether a replay raises them again, was not traced (the evaluator of the
   `MedalCount` field was not found). The list counts each event's best medal once
   (**chosen, not measured**), so a replay cannot farm a gate.
-- **Which class opens when.** A fresh profile's `Class Selection` lists only Vector
+- **Settled 2026-12-08**: a Championship medal at the class before, see
+  [The class gate](#the-class-gate-classselection_build-0x0894b0f0). Earlier reading:
+  **Which class opens when.** A fresh profile's `Class Selection` lists only Vector
   and Venom (PPSSPP capture, 2026-09-10); the gate is in code, not in
   `Definition.xml`. Read 2026-10-12 (`pure-campaign-authored`): the strings
   `Unlock Track`, `Unlock Liveries`, `Unlock Flash Class`, `Unlock Rapier Class` and
@@ -151,3 +155,118 @@ parser shares by layout). Seventeen rows, three conditions, all modelled by
 - **The profile counters' own persistence** and the `Medal_%d` and `%s&Medal=%d`
   save strings (`0x08a7c41c`, `0x08a7db78`): the original saves through PSP
   save data; this project does not (modern saves).
+
+## 2026-12-08 (`pure-unlock-re`): the class gate, the reward reveal and `MedalCount`
+
+Read headless (`analyzeHeadless -readOnly -noanalysis` on `/pure/BOOT-psp-pure-usa.BIN`), then confirmed
+on PPSSPP v1.20.4 (USA disc, software renderer, one boot from a Time Trial save state of a fresh profile,
+debugger memory writes with the CPU running). Addresses are loaded ones. **Ghidra's data addends are not
+`0x08804000 +` for this segment**: the class word the decompiler prints as `_DAT_00053530` is
+`*(0x08b173c8 + 0x18)` = `0x08b173e0` in RAM (read off the relocated `lui a1,0x08b1; addiu a1,0x73c8;
+lw a1,0x18(a1)` at `0x088b27ac`), and it read `1` during a Venom race.
+
+### The profile's records (`Profile_FindRecord`, `0x088057ac`)
+
+Confidence **88**. `(profile, name, out, unused)`: hashes `name` (`0x088947f0`) and walks the profile's
+record list at `profile + 0x360` (`0x08805778`: node `+0x00` the hash, `+0x50` next), returning the node
+`+ 0x64`; the fourth argument is never read (`0x0880571c` saves only `a2`). Walked live: each node carries
+its name at `+0x04`, and the list holds the options (`Language`, `Skin`, ...), the 16 circuits, the teams,
+the four tournaments **`Alpha`, `Beta`, `Classic`, `Championship`** and the music tracks. A tournament's
+record is five class slots of `0x21` bytes; byte `+0` of a slot is the best medal at that class
+(`0` gold, `1` silver, `2` bronze, `0xff` none; `Medal_Evaluate`'s tournament handler writes it), so
+`record + class * 0x21`, class `0` Vector to `4` Phantom. On a fresh profile all five read `0xff`
+(Championship record at `0x08fdb4c4` this boot).
+
+### The class gate (`ClassSelection_Build`, `0x0894b0f0`)
+
+Confidence **95**: decompiled, read as disassembly, and confirmed live. It is `Class Selection`'s build
+(it looks up `Class Selection` and its `Single Player Redirect`/`Multiplayer Redirect` by name, then fills
+the `Class` list). For class `i` from `0` to `4` it adds the row when any of these hold:
+
+- the dev-unlock byte `*(*0x08b17794 + 0x381)` (or the devkit GPI bit) is set;
+- `i < 2` (Vector and Venom are always offered);
+- **`Championship`'s record at class `i - 1` holds any medal**: `lbu a0,-0x21(s3); slti a0,a0,3`
+  (`0x0894b240`), with `s3` walking the record from `+0x21` in steps of `0x21`.
+
+So **Flash opens on a Championship (Ascension) medal at Venom, Rapier on one at Flash, Phantom on one at
+Rapier.** Gold, silver and bronze all count. The disc's rows chain the tournaments per class (`Beta` needs
+an `Alpha` medal at the class being played, `Championship` a `Beta` one), so per class the route is Alpha,
+then Beta, then the Championship.
+
+**Confirmed live** (screens rebuilt by going back one screen and forward again; frames at 960x544):
+
+| Written | `Class Selection` listed |
+| --- | --- |
+| nothing (fresh profile) | Vector, Venom |
+| `2` at `Alpha + 0x21` and `Beta + 0x21` (bronze at Venom in both) | Vector, Venom (`Tournament Selection` at Venom now lists Alpha, Beta, Ascension) |
+| `2` at `Championship + 0x21` | Vector, Venom, Flash |
+| `2` at `Championship + 0x42` | Vector, Venom, Flash, Rapier |
+| `0` at `Championship + 0x63` | all five |
+
+The second row is the one that refutes the rule this build chose ("any tournament medal in the class
+before"): two Venom tournament medals do not open Flash.
+
+### The reward reveal (`ShowUnlocks_Build`, `0x089516b8`; `ShowUnlocks_Update`, `0x08951538`)
+
+`ShowUnlocks_Build`, confidence **90** (decompiled; confirmed live). The `Show Unlocks` screen's build
+(vtable `0x08ac3980`, slot `0x08ac3a08`; it finds `Main Menu Redirect` and `Show Unlocks Root->Text`). It
+clears a list of up to 32 `(definition, kind)` pairs at `screen + 0xe8` (count `+0x1e8`, shown index
+`+0x1ec`) and fills it:
+
+1. **Kinds 0 to 6** (`Unlock Billboard`, `League`, `Music`, `Skin`, `Team`, `Tournament`, `Track`, the
+   entries of the name table at `0x08ab4a0c`): seven walkers `0x08a41734`..`0x08a420ac`, one per definition
+   kind, each pushing every definition whose `Definition_IsUnlocked` result now differs from the byte it
+   stored at `definition + 0xa0` before the race, and which carries a `PID` attribute (`0x088e0964`
+   with `"PID"`, `0x08a7c860`).
+2. **Kind 7, `Unlock Liveries`**: `Championship`'s record at Flash (`+0x42`) holds a medal now and did not
+   before the race.
+3. **Kinds 8 to 10, the classes**: with the class word `c` in `1..3`, `Championship`'s record at `c`
+   holds a medal now and did not before: kind `7 + c` (Venom names Flash, Flash names Rapier, Rapier names
+   Phantom). Only the class just raced is checked.
+4. With the dev byte clear only; a devkit branch (`DAT_08aac8b0 == 0` and the GPI bit changed) pushes 7 to
+   10 at once.
+
+The "before" is `Unlocks_SnapshotBeforeRace` (`0x088b2770`, confidence **85**), called from `0x0880c068`
+(the race object's constructor, reached from `0x088baeec`, which also writes the class word): it stores the
+GPI bit at `0x08aafce6`, `Championship + 0x42 < 3` at `0x08aafce4`, `Championship + class * 0x21 < 3` at
+`0x08aafce5`, and the seven `+0xa0` bytes (`0x08a39d54`..`0x08a3a5ac`). Read live at the start of an Alpha
+Venom race with `Championship + 0x42` already written: `0x08aafce4 = 1`, `0x08aafce5 = 0`.
+
+`ShowUnlocks_Update` (confidence **80**) shows entry `+0x1ec`: a class or livery entry (no definition) as
+its table name alone, a definition entry as the table name joined with the definition's `+0x7c` name; the
+button the input map calls `5` advances; past the last entry it sets the screen's redirect flag
+(`+0x2c |= 2`).
+
+**Confirmed live.** In that Venom race (snapshot `0x08aafce5 = 0`), `2` written at `Championship + 0x21`
+mid-race, then pause, Quit: the game showed `CONGRATULATIONS!` / `YOU HAVE UNLOCKED:` / `FLASH CLASS` with
+one `Confirm`, and Confirm went to `Main Menu`. **A quit from the pause menu passes through the reveal
+too**, so it runs on every way out of a race, not only a finish.
+
+### `MedalCount` counts golds (`Profile_CountGolds`, `0x088b25e0`)
+
+Confidence **85** (decompiled and read as disassembly; not run live). `Unlock_MedalCountMet`
+(`0x088b4f2c`, confidence **80**) is the `MedalCount` check of `Definition_IsUnlocked`:
+`MedalCount <= Profile_CountGolds()`. That counter walks every tournament record's five class slots and
+every circuit record, counting **gold only** (`sltiu a3,a3,1`, a byte equal to `0`, at `0x088b2660`,
+`0x088b2700`, `0x088b2708`, `0x088b272c`): per class the time trial (`+0x654`) and the race (`+0x71a`) of a
+race circuit, and the Zone slot (`+0x6f9`) of a Zone circuit (`definition + 0xf8 & 3 == 0`). It never reads
+the `+0x74/+0x78/+0x7c` counters `Medal_Evaluate` raises. So a gate's `MedalCount` is a count of distinct
+`(event, class)` golds, and a replay cannot raise it. **This corrects this build's reading** (any medal
+counted): the Classic league needs 10 golds, not 10 medals.
+
+### Liveries' gate, second reader (`FUN_08952504`)
+
+Confidence **60**, not renamed (only its tail was read). A front-end build (two callers, `0x089520d8`,
+`0x0895227c`) sets a flag at `screen + 0xe1` to `Championship + 0x42 < 3`, ANDs it in multiplayer with a
+per-circuit `definition + 0xf8 & 1` test, ORs the dev byte, and when the flag is clear hides an item
+(`+0x2c &= ~6` on the entry named at `0x08a7cb78`). That agrees with the reveal's kind 7: **liveries open
+with a Championship medal at Flash**. Which item it hides was not read.
+
+### Not read
+
+- The PSP's `sceKernelGetGPI` devkit branches (PPSSPP reads zero).
+- The real path, a Championship medal earned by racing: rests on `Medal_Evaluate`'s tournament handler
+  (88, static) writing the slot this section read. To run it: at Venom, podium the Alpha, Beta and
+  Championship tournaments (12 legs), then read `Championship + 0x21` and `Class Selection`.
+- What the seven walkers push in practice (which circuit or team the `Unlock Track` line names); a live
+  read is a `MedalCount` or `Zone` gate crossed in one race, then the reveal's frames.
