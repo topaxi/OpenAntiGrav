@@ -404,6 +404,43 @@ same as "not culled" within 0.01.
   so this rule is chosen, not measured. Back-face culling reads the same within 0.01, and no measurement here
   separates the two.
 
+### Crossing a shadow edge: the timing is ours to rule out, and it holds (2026-12-08)
+
+Lane `omega-hull-shadow-timing`, after a play report that a craft passing in and out of a track shadow under
+`--shadows original` goes dark and light late or in the wrong place.
+
+**Method.** Ours, debug build, Modesto Heights, `--team FEISAR --hold cross --shadows original --size 960x540`,
+headless, one `--screenshot` per tick from 326 to 362 in steps of 2. Held throttle from the grid takes the craft out
+from under the start gantry and through one of its pillars' shadow between ticks 336 and 352. A temporary shader
+switch (not in the tree) painted every hull pixel by the term its own `sun_occlusion` returned: magenta at 0,
+green at 1. The shaded fraction is the magenta share of the painted pixels. The hull's mean luminance is read off
+the same pixels of the unpainted frame.
+
+| Tick | 326-334 | 336 | 338 | 340-348 | 350 | 352-362 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shaded fraction of the hull | 0.50-0.52 | 0.56 | 0.92 | 1.00 | 0.98 | 0.50-0.52 |
+| Hull luminance, unpainted | 0.24-0.26 | 0.20 | 0.16 | 0.09-0.12 | not read | 0.34-0.37 |
+
+The 0.5 outside the shade is the craft's own faces in the map, on the faces turned from the sun.
+
+- **The map and the hull take one pose (confidence 90).** The map's fit, the craft's caster and the hull's model
+  uniform all read `RaceView::ship_model_matrix_of` in the same frame, and the scene uniform that carries the map's
+  matrix is built after the map's pass. The only switch that skips the pass is `reuse_frame_work`, which a split's
+  later views and the portal view set, never a single view.
+- **The hull's light follows its shade term on the same tick (confidence 85).** The table above.
+- **Between ticks too (confidence 80).** `--draw-alpha 0` and `0.5` at ticks 337 and 338 give 0.56, 0.59, 0.66
+  and 0.80, then 0.92 at the tick itself. At 351 and 352 they give 0.98, 0.94, 0.84 and 0.51.
+- **The cast axis is the original's.** The map's sun reads `(-0.40161, 0.50981, -0.76079)`, the
+  `Lighting.Sun direction` measured above.
+- **Cutouts do not move it.** With the circuit's cutout draws left out of the map, the series is the same to two
+  digits. The pieces over this crossing are opaque.
+
+So nothing in ours delays the shade against the drawn hull. What remains open is where the edge falls against the
+original's: the hull's edge sits 1.7 times the hover height up the sun from the road's edge below it, by geometry, and
+whether the lightmap was baked with the live sun is not measured. Comparing ours' road shade with the baked road
+shadow did not settle it: the road is in the caster set and shades itself, and a sample lifted up the sun passes
+through thin pieces. That needs the original crossing the same edge.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
