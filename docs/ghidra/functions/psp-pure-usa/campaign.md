@@ -208,7 +208,7 @@ before"): two Venom tournament medals do not open Flash.
 
 ### The reward reveal (`ShowUnlocks_Build`, `0x089516b8`; `ShowUnlocks_Update`, `0x08951538`)
 
-`ShowUnlocks_Build`, confidence **90** (decompiled; confirmed live). The `Show Unlocks` screen's build
+`ShowUnlocks_Build`, confidence **92** (decompiled; class, league and track entries confirmed live). The `Show Unlocks` screen's build
 (vtable `0x08ac3980`, slot `0x08ac3a08`; it finds `Main Menu Redirect` and `Show Unlocks Root->Text`). It
 clears a list of up to 32 `(definition, kind)` pairs at `screen + 0xe8` (count `+0x1e8`, shown index
 `+0x1ec`) and fills it:
@@ -244,8 +244,8 @@ too**, so it runs on every way out of a race, not only a finish.
 
 ### `MedalCount` counts golds (`Profile_CountGolds`, `0x088b25e0`)
 
-Confidence **85** (decompiled and read as disassembly; not run live). `Unlock_MedalCountMet`
-(`0x088b4f2c`, confidence **80**) is the `MedalCount` check of `Definition_IsUnlocked`:
+Confidence **92** (decompiled, read as disassembly, confirmed live). `Unlock_MedalCountMet`
+(`0x088b4f2c`, confidence **88**) is the `MedalCount` check of `Definition_IsUnlocked`:
 `MedalCount <= Profile_CountGolds()`. That counter walks every tournament record's five class slots and
 every circuit record, counting **gold only** (`sltiu a3,a3,1`, a byte equal to `0`, at `0x088b2660`,
 `0x088b2700`, `0x088b2708`, `0x088b272c`): per class the time trial (`+0x654`) and the race (`+0x71a`) of a
@@ -253,6 +253,20 @@ race circuit, and the Zone slot (`+0x6f9`) of a Zone circuit (`definition + 0xf8
 the `+0x74/+0x78/+0x7c` counters `Medal_Evaluate` raises. So a gate's `MedalCount` is a count of distinct
 `(event, class)` golds, and a replay cannot raise it. **This corrects this build's reading** (any medal
 counted): the Classic league needs 10 golds, not 10 medals.
+
+**Confirmed live** (same boot, Vector, the Alpha circuits' records at node `+ 0x64`: Vineta K
+`0x08fca0e4`, Modesto Heights `0x08fcac54`, Chenghou Project `0x08fcb7c4`, Blue Ridge `0x08fcc334`;
+slots `+ class * 0x21 + 0x71a` race and `+ 0x654` time trial; every other record holding no gold):
+
+| Written | `League Selection` (Single Race, Vector) |
+| --- | --- |
+| `1` (silver) in 12 slots | Alpha |
+| `0` (gold) in 9 slots, the rest `0xff` | Alpha |
+| a Vector race started with those 9, the 10th gold (`0x08fcb2a8`, Modesto Heights' time trial) written mid-race, pause, Quit | `Show Unlocks`: `CLASSIC LEAGUE`, Confirm, `KARBONIS TRACK`, Confirm, `Main Menu` |
+
+So silvers do not count, the threshold is `>=` (`MedalCount <= golds`), and a reveal entry of a definition
+kind reads `<name> <kind>`: the Classic league (`MedalCount="10"`) and Karbonis, the first Classic circuit
+(`10`), in table order (league before track). The Classic tournament (`60`) did not appear.
 
 ### Liveries' gate, second reader (`FUN_08952504`)
 
@@ -268,5 +282,5 @@ with a Championship medal at Flash**. Which item it hides was not read.
 - The real path, a Championship medal earned by racing: rests on `Medal_Evaluate`'s tournament handler
   (88, static) writing the slot this section read. To run it: at Venom, podium the Alpha, Beta and
   Championship tournaments (12 legs), then read `Championship + 0x21` and `Class Selection`.
-- What the seven walkers push in practice (which circuit or team the `Unlock Track` line names); a live
-  read is a `MedalCount` or `Zone` gate crossed in one race, then the reveal's frames.
+- The EU pressing, statically only: its `Class Selection` build `FUN_0894ac68` carries the same test
+  (`lbu a0,-0x21(s3); slti a0,a0,3` at `0x0894adb8`, 0x488 bytes before USA's). Not run live on EU.
