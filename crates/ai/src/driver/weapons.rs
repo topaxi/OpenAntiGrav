@@ -16,8 +16,9 @@
 //!
 //! **Both functions are ours.** `WeaponAi_Update` (`0x08851550`) decides this
 //! in the original; its forward-weapon fire law is ported as
-//! [`crate::weapon_ai`] and runs wherever `WeaponAIstats.xml` was read, so
-//! [`Driver::wants_to_fire`] is the fallback for a race without it. See
+//! [`crate::weapon_ai`] and fires for the original's driver, so
+//! [`Driver::wants_to_fire`] is this driver's own law, and the fallback for a
+//! race without `WeaponAIstats.xml` (ADR-0110). See
 //! `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`. The two share one noise
 //! stream, trigger rate and personality term, so a pilot that shoots readily
 //! also lays mines readily.
