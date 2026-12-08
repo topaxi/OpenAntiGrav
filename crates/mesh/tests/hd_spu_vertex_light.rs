@@ -245,6 +245,75 @@ fn the_spu_light_sum_is_edgegeoms_formula() {
     );
 }
 
+/// A road draw's lights are the first six of the frame's list whose sphere reaches its bound
+/// (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The per-draw selection measured in
+/// a scratch build"): eight lights all reaching the triangle, the last two strong, draw as the
+/// first six alone, and as all eight where the vertex names no bound.
+#[test]
+fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
+    use oag_mesh::mesh_render::light_select::{
+        LightBound, ORIGINAL_CAP, TABLE_BYTES, pack_quake, table,
+    };
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let mut bounded = model();
+    bounded.light_bounds = vec![LightBound {
+        lo: [-0.9, -0.9, 0.5],
+        hi: [0.9, 0.9, 0.5],
+    }];
+    for v in &mut bounded.vertices {
+        v.quake = pack_quake(false, Some(0));
+    }
+    let unbounded = model();
+    let eight: Vec<SpuLight> = (0..8)
+        .map(|i| {
+            let mut l = light([0.0, 0.0, 1.5], 2.0);
+            let gain = if i < 6 { 0.1 } else { 0.6 };
+            for c in &mut l.colour[..3] {
+                *c *= gain;
+            }
+            l
+        })
+        .collect();
+    let lit = |lights: &[SpuLight]| {
+        let mut scene = black_rig();
+        scene.spu_lights = SpuLights::from_slice(lights);
+        scene
+    };
+    let order: Vec<usize> = (0..8).collect();
+    let words = table(&bounded.light_bounds, &eight, &order, ORIGINAL_CAP);
+    let select = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("light select"),
+        size: TABLE_BYTES,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    queue.write_buffer(&select, 0, bytemuck::cast_slice(&words));
+
+    let all = draw_selected(&device, &queue, &unbounded, lit(&eight), Some(&select));
+    let first_six = draw(&device, &queue, &unbounded, lit(&eight[..6]));
+    let selected = draw_selected(&device, &queue, &bounded, lit(&eight), Some(&select));
+    let no_table = draw(&device, &queue, &bounded, lit(&eight));
+    assert!(
+        all[0] > first_six[0],
+        "the last two lights are strong: {all:?} against {first_six:?}"
+    );
+    assert_eq!(
+        selected, first_six,
+        "a draw whose bound eight lights reach takes the first six"
+    );
+    assert_eq!(
+        no_table, all,
+        "a zeroed table keeps every light, as a title with no cap draws"
+    );
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
@@ -265,6 +334,17 @@ fn uniforms() -> Vec<u8> {
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
 fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+    draw_selected(device, queue, model, scene, None)
+}
+
+/// [`draw`], with `select` bound as the per-draw light mask table.
+fn draw_selected(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    select: Option<&wgpu::Buffer>,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
@@ -272,6 +352,10 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
             receives_shadow: mesh_render::ShadowReceiver::Never,
+            shadow_maps: mesh_render::ShadowMaps {
+                light_select: select,
+                ..mesh_render::ShadowMaps::NONE
+            },
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )
