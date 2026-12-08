@@ -189,6 +189,9 @@ impl HullSh {
     }
 }
 
+/// A 2048 row as written: its reflection probe and the row itself.
+type Psp2Written = (usize, [f32; TEXELS * 4]);
+
 /// The table on the GPU and what each craft's row was last written from.
 #[derive(Debug)]
 pub struct ShAmbient {
@@ -200,7 +203,7 @@ pub struct ShAmbient {
     written: RefCell<[Option<Taps>; CRAFTS]>,
     /// The row and reflection probe each 2048 row holds: its cube moves with the craft between
     /// the probe segments, which the taps do not name.
-    written_psp2: RefCell<[Option<(usize, [f32; TEXELS * 4])>; CRAFTS]>,
+    written_psp2: RefCell<[Option<Psp2Written>; CRAFTS]>,
 }
 
 impl ShAmbient {
