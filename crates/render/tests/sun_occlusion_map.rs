@@ -165,8 +165,13 @@ struct Drawn {
     drawn: usize,
 }
 
-/// The four-road fixture drawn into layer 3 under `law`; `None` with no adapter.
+/// The four-road fixture drawn into layer 3 under `law`, cleared black; `None` with no adapter.
 fn draw_roads(law: MaskLaw) -> Option<Drawn> {
+    draw_roads_cleared(law, 0.0)
+}
+
+/// The four-road fixture drawn into layer 3 under `law`, the map cleared to `clear` first.
+fn draw_roads_cleared(law: MaskLaw, clear: f32) -> Option<Drawn> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -177,6 +182,7 @@ fn draw_roads(law: MaskLaw) -> Option<Drawn> {
             .expect("requesting the device");
 
     let mut maps = Maps::new(&device, &material_bind_group_layout(&device), law);
+    maps.set_clear(clear);
 
     // Four quads in one buffer: the lightmapped road under the craft, a
     // vertex-masked road just beside it at half sun, a lightmapped road
@@ -354,5 +360,49 @@ fn a_linear_map_stores_the_lightmap_alpha_as_is_and_draws_only_lightmapped_roads
     assert!(
         (rows[0] == 0 && near(rows[1], 12)) || (near(rows[0], 12) && rows[1] == 0),
         "alpha 12 reads 12 and the vertex-masked road is absent, got {rows:?}"
+    );
+}
+
+/// A title whose circuit clears white (HD's Talon's Junction, Tech De Ra and Sol 2, and Zone;
+/// 2048's re-shipped three) reads full sun where no chunk covers part of the craft's box, and the
+/// road drawn over the clear still writes its own mask (`docs/ghidra/functions/ps3-hdfury-eu/ship-sun-occlusion.md`,
+/// "The six names are three circuits").
+#[test]
+fn a_white_clear_reads_full_sun_where_no_road_covers_the_box_and_the_road_still_writes() {
+    let Some(Drawn {
+        device,
+        queue,
+        mut maps,
+        drawn,
+    }) = draw_roads_cleared(MaskLaw::SrgbEncoded, 1.0)
+    else {
+        return;
+    };
+    assert_eq!(drawn, 3);
+    let texels = read_back(&device, &queue, &maps, 3);
+    let at = |x: u32, y: u32| texels[(y * SIZE + x) as usize];
+    assert_eq!(at(0, 0), 0xff, "the corner reads the white clear");
+    assert_eq!(at(SIZE - 1, SIZE - 1), 0xff, "the far corner");
+    let middle = SIZE / 2;
+    let halves = [
+        at(middle - SIZE / 16, middle),
+        at(middle + SIZE / 16, middle),
+    ];
+    assert!(
+        halves == [0, 0xff] || halves == [0xff, 0],
+        "the road's own mask is written over the clear, got {halves:?}"
+    );
+    assert!(
+        texels.iter().any(|texel| *texel == 0),
+        "a shadowed road texel stays dark over a white clear"
+    );
+
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    maps.clear(&mut encoder, 3);
+    queue.submit([encoder.finish()]);
+    let cleared = read_back(&device, &queue, &maps, 3);
+    assert!(
+        cleared.iter().all(|texel| *texel == 0xff),
+        "a cleared layer takes the circuit's clear too"
     );
 }

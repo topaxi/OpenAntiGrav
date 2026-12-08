@@ -157,7 +157,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
 
     seams.mark(Seam::Scene, &report);
     oag_assets::load_trace::phase("shadow and weapon models");
-    let shadows = super::shadow::assets(
+    let mut shadows = super::shadow::assets(
         craft_of(&mut craft, &mut archives),
         slot_teams,
         craft_title,
@@ -165,6 +165,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         options.shadow_resolution,
         &mut report,
     );
+    shadows.occlusion_clear =
+        super::shadow::occlusion_clear(&mut archives, title, &track, options.mode, &mut report);
     // Every weapon's own body, per title; a Detonator race's mine and bomb are its own
     // (`oag_title::DetonatorObjects`).
     let detonator_objects = craft_title

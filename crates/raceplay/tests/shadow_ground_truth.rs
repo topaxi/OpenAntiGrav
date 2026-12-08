@@ -565,3 +565,93 @@ fn ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none() {
         assert_eq!(got, None, "Omega's files author no ship shadow direction");
     }
 }
+
+/// What `occlusion_clear` gives every circuit a title's own definitions declare, as
+/// `(PI_Track id, clear)`, plus the clear a Zone race on the first circuit gets.
+fn occlusion_clears(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+) -> (Vec<(String, f32)>, f32) {
+    let names: Vec<&str> = std::iter::once(title.plugin_definition)
+        .chain(title.track_plugin_definition)
+        .collect();
+    let documents = race::catalogue::documents(archives, &names);
+    let tracks = race::catalogue::all_tracks(&documents);
+    assert!(tracks.len() > 8, "{}: the circuits it declares", title.name);
+    let mut report = Vec::new();
+    let mut clear = |archives: &mut oag_assets::Archives, entry: &str, mode| {
+        race::shadow::occlusion_clear(archives, title, entry, mode, &mut report)
+    };
+    let rows = tracks
+        .iter()
+        .map(|track| {
+            let value = clear(archives, &track.entry_name(), oag_race::Mode::SingleRace);
+            (track.id.clone(), value)
+        })
+        .collect();
+    let zone = clear(archives, &tracks[0].entry_name(), oag_race::Mode::Zone);
+    (rows, zone)
+}
+
+/// The hull's sun-occlusion map clears to full sun on Talon's Junction, Tech De Ra and Sol 2 (both
+/// directions) and in Zone, and to no sun on every other circuit, on HD and on 2048
+/// (`docs/ghidra/functions/ps3-hdfury-eu/ship-sun-occlusion.md`, "The six names are three circuits";
+/// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "The clear value"). The circuit comes
+/// from the disc's own plugin definition, so a path that resolves to no entry would clear black.
+///
+/// Fails on a clear that is one fixed value, and when the key lookup stops reaching a definition
+/// (2048's three circuits are in a pack's manifest, and are named by its card alias table).
+#[test]
+#[ignore = "needs HD's disc and the decrypted Vita package"]
+fn the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_2048() {
+    let hd = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso");
+    let vita = oag_testdata::exact("data/extracted/vita/PCSF00007");
+    if hd.is_none() && vita.is_none() {
+        return;
+    }
+    let mut checked = 0;
+    let cases: [(Option<std::path::PathBuf>, &'static oag_title::Title, [&str; 6]); 2] = [
+        (
+            hd,
+            &oag_hd::TITLE,
+            [
+                "17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track",
+            ],
+        ),
+        (
+            vita,
+            &oag_2048::TITLE,
+            [
+                "Talons_Junction",
+                "Talons_Junction_R",
+                "Tech_De_Ra",
+                "Tech_De_Ra_R",
+                "Sol_2",
+                "Sol_2_R",
+            ],
+        ),
+    ];
+    for (source, title, white) in cases {
+        let Some(source) = source else { continue };
+        let mut archives = oag_assets::Archives::open(&source.display().to_string(), title)
+            .unwrap_or_else(|e| panic!("{}: {e}", title.name));
+        let (rows, zone) = occlusion_clears(&mut archives, title);
+        for id in white {
+            let row = rows.iter().find(|(row, _)| row == id);
+            assert_eq!(row.map(|(_, v)| *v), Some(1.0), "{}: {id}", title.name);
+        }
+        let others: Vec<&(String, f32)> = rows
+            .iter()
+            .filter(|(id, _)| !white.contains(&id.as_str()))
+            .collect();
+        assert!(!others.is_empty(), "{}: a circuit that clears black", title.name);
+        assert!(
+            others.iter().all(|(_, value)| *value == 0.0),
+            "{}: every other circuit clears black, got {others:?}",
+            title.name
+        );
+        assert_eq!(zone, 1.0, "{}: Zone clears white", title.name);
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

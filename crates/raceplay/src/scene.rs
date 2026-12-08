@@ -788,14 +788,16 @@ impl Scene {
             ship_axis: ship_shadow_axis,
             resolution,
             hull_shade,
+            occlusion_clear,
         } = shadows;
         let shadow_resolution = oag_render::shadow::map::Resolution::scaled(resolution.scale());
         let shadow_map = oag_render::shadow::map::Map::new(device, shadow_resolution);
-        let sun_occlusion = oag_render::shadow::occlusion::Maps::new(
+        let mut sun_occlusion = oag_render::shadow::occlusion::Maps::new(
             device,
             &mesh_render::material_bind_group_layout(device),
             crate::shadow::mask_law(hull_shade),
         );
+        sun_occlusion.set_clear(occlusion_clear);
         // The circuit's baked environment probes, blended per craft each frame: only a
         // circuit that ships them (Wipeout HD's) has an array to bind.
         let env_probes = probes

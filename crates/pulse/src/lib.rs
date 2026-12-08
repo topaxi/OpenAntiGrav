@@ -143,6 +143,7 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Built,
     // HD's law carried over, chosen, not measured.
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
+    occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     // Read on the PSP (`weather.md`); the PS2 pressing plays the same law.
     weather: oag_title::weather::Weather::Played {
         // Fort Gale authors the rain (`<Weather EnvPsys="WO_RAIN">`, `ScreenPsys` the

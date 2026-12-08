@@ -48,3 +48,37 @@ pub enum HullShade {
     /// and the craft, `reach` units toward the sun (Omega).
     CircuitAndSelf { reach: f32 },
 }
+
+/// What a title clears a craft's sun-occlusion map to before the road is drawn into it, so
+/// what a hull reads where no road chunk covers its box: `1.0` (full sun) on the circuits
+/// [`Self::white_tracks`] names and in Zone when [`Self::white_in_zone`], `0.0` elsewhere
+/// (`docs/ghidra/functions/ps3-hdfury-eu/ship-sun-occlusion.md`, "The six names are three
+/// circuits"; 2048's `Environment_Load`, `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`,
+/// "The clear value").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OcclusionClear {
+    /// The `NN_Track` keys the executable compares the circuit's key with. A circuit is
+    /// resolved to its key through the disc's own plugin definition (and a title's card alias
+    /// table), never by a name written here.
+    pub white_tracks: &'static [&'static str],
+    /// Whether a Zone race clears white whatever its circuit.
+    pub white_in_zone: bool,
+}
+
+impl OcclusionClear {
+    /// Every circuit clears black: a title whose hull does not read this map, or whose clear
+    /// is unread.
+    pub const BLACK: Self = Self {
+        white_tracks: &[],
+        white_in_zone: false,
+    };
+
+    /// The clear value for a race on the circuit keyed `key` (`None` when the disc's
+    /// definition names no such circuit), in Zone or not.
+    #[must_use]
+    pub fn value(&self, key: Option<&str>, zone: bool) -> f32 {
+        let white = (zone && self.white_in_zone)
+            || key.is_some_and(|key| self.white_tracks.contains(&key));
+        if white { 1.0 } else { 0.0 }
+    }
+}
