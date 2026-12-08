@@ -489,6 +489,36 @@ are not bit-identical run to run.
   seconds, so pacing cannot be forced); FSR3 (the maintainer uses fsr1); dynamic resolution (it scales the target,
   `render_scale_for`; no pass is skipped under it that this read could find).
 
+#### Hull shade against the road's shadow, and a first look at the original (2026-12-08)
+
+**Geometry (confidence 70, computed from the sun and the hover, not measured on the original).** The hull is shaded
+by the map at its own position, which hovers about 3 above the road (`height 3.01` at tick 340). The sun
+`(-0.402, 0.510, -0.761)` puts a shadow volume's edge at height h shifted up the sun by `h * 0.861 / 0.510 = 1.69 h`
+horizontally: about 5.1 units at the hover, 4.5 of them along the track. At the 75 units/s of tick 340 that is 3 to 4
+ticks. The craft travels away from the sun's horizontal side, so the hull meets a shadow's near edge about 3 to 4
+ticks before the road under it does, and leaves the shadow about as long before the road does: the hull lights while
+the road beneath is still dark, which is what the frames at tick 339 (hull dark, road around it lit) and 351 (hull
+lit, road band just ahead) show. If the original samples one shadow map at the hull's position, it shows the same
+offset; a player reads it as early. Not measured in ours as a tick (it needs the road's ground point under the hull
+read from the map) and not measured on the original.
+
+**The original, held throttle from GO, Modesto Heights (`wipeout_pc` port, one boot, confidence 40).** Driver: a
+scratch script on `scripts/wipeout-pc-omega-pair.py`'s `Rig` (own headless sway, pad seat, `grim` bursts at half scale,
+about 10 frames a second), walk Track Select step 8 (name checked by eye), Ship Select two Downs, START RACE, then
+`a hold cross` from 5.2 s after the tap, which is at GO (the timer starts near 5.4 s). Held throttle from GO works:
+speed 0, 102 km/h at 0.00.4, 258 at 0.00.9, 370 at 0.01.7 (ours reads 271 km/h at 0.00.3 in its own clock, so the
+two are not at the same pose at the same time; match by track position). What it shows and does not:
+
+- The hull in this boot is the black and yellow livery (livery varies from boot to boot), so its luma barely moves
+  between lit and shaded road, and the frame rate gives 2 to 3 frames across a crossing that lasts about 0.2 s. A
+  hull-luma series like ours is not available from this rig. Frames with the road beneath in shade (blue) and with it
+  lit both show the hull dark; no step is visible by eye.
+- **Engine glow:** the orange exhaust and the two blue streaks look the same in lit and shaded frames (by eye, one
+  boot). Ours' blue ring switches on and off inside full shade, so ours' glow is not the original's steady one
+  (confidence 40).
+- To settle placement: the racer table's position (`RACER_TABLE` in the driver) read from `/proc/<pid>/mem` per
+  frame, and a livery the hull shows light on (the Feisar teal), over several boots; about 3 h.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
