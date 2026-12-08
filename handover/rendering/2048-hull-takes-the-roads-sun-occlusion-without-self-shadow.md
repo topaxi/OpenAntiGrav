@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048 hull road-mask-only and the clear table are wired; default tier measured: settle hull mask on 2 pairs, then flip Built"
+summary: "RenderDoc read the atlas: ours' layer 0 is black where the original is lit on Moa Therma and Ubermall; fix that, then flip Built"
 size: S (60)
 difficulty: medium (55)
 ---
@@ -43,14 +43,18 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   no pass reads it, so an explicit `original` already draws the road craft shadow and the `RoadMask` hull on 2048, and
   `mapped` already keeps `RoadMask` there. Nothing needs building under `original`; the question is the default.
   Build plan, in order:
-  1. **Settle the hull mask on moa-therma and ubermall first** (read, about half a day): there `original` takes the hull
-     to near black (window grey 89.9 to 59.8 and 133.1 to 105.7) while the original's hull stays lit (92.6, 123.9); on
-     talons-junction the original is near black and ours barely moves. The clear is not the cause (all-white clear: frames
-     identical). Dump ours' layer-0 texels under the craft on those pairs and compare with the road's own lightmap alpha
-     at the craft's position; the candidates are the box (HD's, chosen), the slot point (`FUN_8102d6d2`, unread) and the
-     caster filter. Five other pairs get closer by 4 to 13 grey (metropia, tech-de-ra, sol-2, anulpha-pass,
-     sebenco-climb), so the law is right where the mask is right.
-  2. **Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (a one-line title-data change, ADR-0058). What it does:
+  1. **The layer-0 read is done** (2026-12-08, `2048-atlas-renderdoc`, RenderDoc on Vita3K, `ship-shadows.md`, "Read from a
+     RenderDoc capture", confidence 85-90): the original's atlas clears to 0, lays its tiles out as the static table, tests no
+     depth and writes the lightmap alpha. **Under the player's craft the original reads lit (255) on Moa Therma and Ubermall,
+     and ours' layer 0 reads 0** (Ubermall: every texel); on Empire Climb (native) both read 255. So the residual is the mask
+     (D ~ 255), only on the two DLC circuits. **New step 1: find why ours' layer 0 is black there.** Ranked, each a one-hour
+     test: (a) `cull_mode: None` on the occlusion pipeline (a DLC mesh's winding against the light-view handedness), (b) the
+     lightmap alpha ours decodes for `moa_therma` / `ubermall` `nova_mesh_combine_track_*-lmap.gxt` (print the texel under the
+     craft), (c) cast along `Ship shadow direction` instead of `Sun direction`. Gate: ours' layer-0 centre 9 x 9 mean at or above 250 on both
+     pairs (the original reads 254.7 and 255.0) and the hull window within about 10 grey of the original (92.6, 123.9).
+     Talons Junction (original near black, ours barely moves) was not captured: capture it next, it is the opposite sign.
+  2. **Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (**not yet**: with the DLC masks black it makes moa-therma and
+     ubermall hulls worse by 2-9 grey by default; native circuits are fine, Empire Climb's mask agrees texel for texel) (a one-line title-data change, ADR-0058). What it does:
      a new profile and a profile with no `shadows` key start on `original`; a saved `off` survives; the governor's
      authored tier becomes `original`. Update the `Shadows::Original` and `OriginalShadows::Unbuilt` doc comments (2048
      leaves the Unbuilt list) and `docs/rendering/shadows.md`'s built-on list; `settings::tests` already derives the
@@ -75,13 +79,13 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   surface gamma 0, texture gamma 0, confidence 80; `ship-shadows.md`, "Read live on Vita3K"). HD's is sRGB-encoded, so
   `occlusion.wesl`'s encode must be off for 2048 (a 12/255 road texel gates the sun at 0.047, not 0.24). Sample the atlas
   bilinear (min and mag filter linear, read live). The draw-order overlap rule agrees with ours (no depth surface, no depth
-  test). Still unread: a written texel (the target is not written back to guest memory; needs RenderDoc) and the clear on
-  a native circuit.
+  test). The written texel and the clear on a native circuit are read now (RenderDoc, above: clear 0 on Empire Climb, texels the lightmap alpha, depth test always).
 - **Omega is not affected.** Its hull samples `shadowMap`, the depth map `CircuitAndSelf` draws
   (`track-shadow.md`, "Wired").
 
 ## Next Steps
 
+0. Step 1 above (why ours' layer 0 is black on Moa Therma and Ubermall): `cull_mode: None` first. About 1 hour with a warm build.
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
    then add the variant (step 1 above). About 2 hours with a test.
 2. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's
