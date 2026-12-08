@@ -208,12 +208,36 @@ arena_classes! {
     the_omega_arena_field_is_not_rescued_from_its_own_road_at_phantom => omega, "omega", TRACK_OMEGA, "PHANTOM";
 }
 
-/// **Open defect, not fixed here**: a field flown as a game race flies it, by
-/// either driver on its own fire law, is rescued as `Beneath` on the deck span
-/// (ring samples 4617 to 4724 seen) that [`arena_classes`] pins clear for
-/// [`Field::Measured`]. Under the original driver every class on both titles
-/// fails. `#[ignore]`d and a no-op unless `OAG_REVIEW_FINDINGS` is set; the fix
-/// removes both and folds these into [`arena_classes`].
+macro_rules! arena_original_driver {
+    ($($name:ident => $source:ident, $title:literal, $track:ident, $class:literal;)*) => {$(
+        #[test]
+        #[ignore = "needs the extracted game under data/extracted/"]
+        fn $name() {
+            let Some(source) = $source() else {
+                return;
+            };
+            check($title, &source, $track, $class, Field::OriginalDriver);
+        }
+    )*};
+}
+
+arena_original_driver! {
+    the_2048_arena_original_field_is_not_rescued_from_its_own_road_at_venom => vita_2048, "2048", TRACK_2048, "VENOM";
+    the_2048_arena_original_field_is_not_rescued_from_its_own_road_at_flash => vita_2048, "2048", TRACK_2048, "FLASH";
+    the_2048_arena_original_field_is_not_rescued_from_its_own_road_at_rapier => vita_2048, "2048", TRACK_2048, "RAPIER";
+    the_2048_arena_original_field_is_not_rescued_from_its_own_road_at_phantom => vita_2048, "2048", TRACK_2048, "PHANTOM";
+    the_omega_arena_original_field_is_not_rescued_from_its_own_road_at_venom => omega, "omega", TRACK_OMEGA, "VENOM";
+    the_omega_arena_original_field_is_not_rescued_from_its_own_road_at_flash => omega, "omega", TRACK_OMEGA, "FLASH";
+    the_omega_arena_original_field_is_not_rescued_from_its_own_road_at_rapier => omega, "omega", TRACK_OMEGA, "RAPIER";
+    the_omega_arena_original_field_is_not_rescued_from_its_own_road_at_phantom => omega, "omega", TRACK_OMEGA, "PHANTOM";
+}
+
+/// **Open defect**: this project's driver on its own fire law is rescued as
+/// `Beneath` on the deck span (ring samples 4617 to 4646 seen) that
+/// [`arena_classes`] pins clear for [`Field::Measured`]. The original driver
+/// no longer is (`beneath_too_long` is off for it). `#[ignore]`d and a no-op
+/// unless `OAG_REVIEW_FINDINGS` is set; the fix removes both and folds these
+/// into [`arena_original_driver`]'s list.
 macro_rules! arena_findings {
     ($($name:ident => $source:ident, $title:literal, $track:ident, $class:literal, $field:expr;)*) => {$(
         #[test]
@@ -231,9 +255,7 @@ macro_rules! arena_findings {
 }
 
 arena_findings! {
-    the_2048_arena_original_field_is_not_rescued_from_its_own_road => vita_2048, "2048", TRACK_2048, "PHANTOM", Field::OriginalDriver;
     the_2048_arena_field_of_ours_is_not_rescued_from_its_own_road => vita_2048, "2048", TRACK_2048, "PHANTOM", Field::OurDriver;
-    the_omega_arena_original_field_is_not_rescued_from_its_own_road => omega, "omega", TRACK_OMEGA, "VENOM", Field::OriginalDriver;
     the_omega_arena_field_of_ours_is_not_rescued_from_its_own_road => omega, "omega", TRACK_OMEGA, "VENOM", Field::OurDriver;
 }
 
