@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "RenderDoc read the atlas: ours' layer 0 is black where the original is lit on Moa Therma and Ubermall; fix that, then flip Built"
+summary: "RenderDoc read the atlas: ours' lightmap alpha is 0 on Moa Therma and Ubermall (original 255): read that decode, then flip Built"
 size: S (60)
 difficulty: medium (55)
 ---
@@ -47,14 +47,16 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
      RenderDoc capture", confidence 85-90): the original's atlas clears to 0, lays its tiles out as the static table, tests no
      depth and writes the lightmap alpha. **Under the player's craft the original reads lit (255) on Moa Therma and Ubermall,
      and ours' layer 0 reads 0** (Ubermall: every texel); on Empire Climb (native) both read 255. So the residual is the mask
-     (D ~ 255), only on the two DLC circuits. **New step 1: find why ours' layer 0 is black there.** Ranked, each a one-hour
-     test: (a) `cull_mode: None` on the occlusion pipeline (a DLC mesh's winding against the light-view handedness), (b) the
-     lightmap alpha ours decodes for `moa_therma` / `ubermall` `nova_mesh_combine_track_*-lmap.gxt` (print the texel under the
-     craft), (c) cast along `Ship shadow direction` instead of `Sun direction`. Gate: ours' layer-0 centre 9 x 9 mean at or above 250 on both
+     (D ~ 255, each circuit seen on one boot), only on the two DLC circuits. **Isolated in ours** (ship-shadows.md, same section): the
+     geometry, cull, box and caster filter are fine (a forced mask of 1 fills the layer; the vertex carrier alone fills it;
+     `cull_mode: None` changes nothing); **the lightmap's alpha reads 0 across the box on both DLC circuits** while its red
+     channel decodes and the original's host copy has alpha 255. **New step 1: read the GXT format word of
+     `moa_therma` / `ubermall` `nova_mesh_combine_track_*-lmap.gxt` and `oag_texture`'s alpha for it** (about an hour; a
+     decode fix, then the road's own light on those circuits may move too). Gate: ours' layer-0 centre 9 x 9 mean at or above 250 on both
      pairs (the original reads 254.7 and 255.0) and the hull window within about 10 grey of the original (92.6, 123.9).
-     Talons Junction (original near black, ours barely moves) was not captured: capture it next, it is the opposite sign.
+     Talons Junction (original near black, ours barely moves, the opposite sign) was not captured: capture it next.
   2. **Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (**not yet**: with the DLC masks black it makes moa-therma and
-     ubermall hulls worse by 2-9 grey by default; native circuits are fine, Empire Climb's mask agrees texel for texel) (a one-line title-data change, ADR-0058). What it does:
+     ubermall hulls worse by 2-9 grey by default; native circuits read lit in both, Empire Climb is consistent but tests nothing about box or slot) (a one-line title-data change, ADR-0058). What it does:
      a new profile and a profile with no `shadows` key start on `original`; a saved `off` survives; the governor's
      authored tier becomes `original`. Update the `Shadows::Original` and `OriginalShadows::Unbuilt` doc comments (2048
      leaves the Unbuilt list) and `docs/rendering/shadows.md`'s built-on list; `settings::tests` already derives the
@@ -85,7 +87,7 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 
 ## Next Steps
 
-0. Step 1 above (why ours' layer 0 is black on Moa Therma and Ubermall): `cull_mode: None` first. About 1 hour with a warm build.
+0. Step 1 above: the DLC lightmaps' alpha decode. About 1 hour with a warm build.
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
    then add the variant (step 1 above). About 2 hours with a test.
 2. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's

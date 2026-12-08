@@ -622,33 +622,57 @@ craft sits at the box centre, tile `(64, 32)`). The statistics below do not depe
 
 | Pair (circuit) | Original slot 0 | Ours layer 0 | D under the craft |
 | --- | --- | --- | --- |
-| Empire Climb (native, `tower`) | all 255, mean 255.0 | centre 255, 82 % of texels 250 or more | **0** (agree) |
+| Empire Climb (native, `tower`) | all 255, mean 255.0 | centre 255, 82 % of texels 250 or more | **0** (both lit; consistent, does not test box or slot: any box over lit road reads 255) |
 | Moa Therma (DLC1) | grid frame: mean 190.3, centre 9 x 9 mean 254.7, 56 % texels 255, 16 % 0; race frame: mean 250.7 | mean 18.7, **centre 9 x 9 mean 0**, 88 % texels 0, 1 % texels 250 or more | **~255** (original lit, ours black) |
 | Ubermall (DLC1) | mean 253.8, centre 255.0, 87 % texels 255, none 0 | **every texel 0** (one distinct value) | **255** |
 
-So the claim's D is the whole range: **where the original's player tile is lit road, ours' layer 0 is black.** That is
-the hull residual's proximate cause: the mask gates the sun's diffuse and specular lobe (`mask` in `shade.wesl`), so a
-0 mask takes the hull to the ambient alone (window grey 59.8 against 89.9 `off` on Moa Therma, 105.7 against 133.1 on
-Ubermall) while the original's lit road leaves it at 92.6 and 123.9. Empire Climb agrees texel for texel at the centre, so
-the box, the slot placement, the clear and the tile law are right on a native circuit; **the divergence is specific to the
-two DLC circuits.** (Talons Junction was not captured: its original hull is near black, ours barely moves, the other sign.)
+So the claim's D is the whole range: **where the original's player tile is lit road, ours' layer 0 is black.** Each circuit
+was captured on one boot (Moa Therma on one boot, two frames), so each D is **seen once** (80, not the 85-90 of the layout, clear
+and depth-state reads, which three boots agree on); ours' side is deterministic and was rerun several times with identical
+dumps. That D is the hull residual's proximate cause: the mask gates the sun's diffuse and specular lobe (`mask` in
+`shade.wesl`), so a 0 mask takes the hull to the ambient alone (window grey 59.8 against 89.9 `off` on Moa Therma, 105.7
+against 133.1 on Ubermall) while the original's lit road leaves it at 92.6 and 123.9. Empire Climb's agreement (both uniformly
+lit) is consistent with the law and tests nothing about the box or the slot placement. (Talons Junction was not captured: its
+original hull is near black, ours barely moves, the opposite sign.)
 
-**What differs, ranked, none yet tested on ours (a local test needs a build: not run, docs-only lane).**
-1. **The cull of the light-view draw.** The original culls back faces with a y-flipped viewport; ours culls `Back` too
-   (`occlusion.rs`, pipeline), but whether the road's top face is the front face in the light view depends on the matrix's
-   handedness and the mesh's winding. Ours' Moa Therma layer 0 is thin bright slivers (edge-on road, as a culled top face
-   leaves) and Ubermall is all 0 with a dozen lightmapped chunks inside the cylinder. A native circuit is right, so a DLC mesh
-   whose winding differs from 2048's native tracks would show exactly this. Test: `cull_mode: None` on the occlusion
-   pipeline, dump layer 0 on the two pairs (an hour with a warm build).
-2. **The lightmap alpha ours decodes for the DLC circuits** (`nova_mesh_combine_track_*-lmap.gxt` of `moa_therma` and
-   `ubermall`): if it reads 0 there, every draw writes 0. The original's host copy is `BC3_UNORM` with alpha at 255 under the
-   craft. Test: print the alpha texel at the chunk's UV under the craft.
-3. **The sun vector.** Ours casts along `Lighting.Sun direction` (`craft_fit(model, light, None)`; Ubermall's is
-   `(0, 1.0, -0.008)`, Moa Therma's `(0.5, 0.71, 0.5)`); the ship map reads `Ship shadow direction`
-   ("Which light" above) and which of the two `ShipSunOcclusion_DrawAll` normalises is unread. Overhead light makes the
-   box a plan view and cannot explain Ubermall's all-0 alone.
-Not the box size or the slot point: Empire Climb's agreement and the tile layout above leave them as chosen but unfalsified;
-the box scale itself is still unread (its matrix sits behind a physical-storage-buffer pointer, `vita3k-capture.md`).
+**What differs: named, by isolating ours' pass (local uncommitted shader and pipeline edits, `oag-game` debug build, the pairs'
+own flags, layer 0 dumped; each run deterministic).** The pass `occlusion.wesl` writes `mask = lightmap.a * sun_mask`:
+
+| Variant | Moa Therma layer 0 (mean, centre 9 x 9) | Ubermall layer 0 |
+| --- | --- | --- |
+| as shipped | 18.7, centre 0 | every texel 0 |
+| `cull_mode: None` | 11.9, centre 0 | every texel 0 |
+| `mask = 1.0` (geometry only) | all 255 | all 255 |
+| `mask = sun_mask` (vertex carrier only) | all 255 | all 255 |
+| `mask = lightmap.a` | 12.9, centre 0 | every texel 0 |
+| `mask = lightmap.r` | 27.7, centre 18.8 | 83.3, centre 86.9 |
+
+- **Not the cull, the box, the placement or the caster set**: with the mask forced to 1 the geometry covers 100 % of the layer
+  on both circuits, and `cull_mode: None` changes nothing on Ubermall. A census of the casters' own vertex slot bit (the
+  `SECOND_IS_LIGHTMAP` bit the `LinearLightmapOnly` gate keys on) finds Ubermall's 35 lightmapped chunks inside the cylinder
+  carrying it on every vertex, Moa Therma's 29, Empire Climb's 34: the filter keeps the road on all three. (The `slots=0x18` of
+  the dump's lines is the material's, not the vertex's; do not read the bit off it.)
+- **It is the lightmap's alpha channel**: the texture itself decodes (its red channel averages 86.9 over Ubermall's box) but
+  **its alpha is 0 across the box on Ubermall and almost everywhere on Moa Therma**, while the original's host copy of the same
+  lightmap is `BC3_UNORM` and its alpha under the craft is 255 (Ubermall's tile 0 is 87 % texels 255, none 0). Empire Climb's
+  lightmap alpha is 255 under the craft in ours. So the two DLC circuits' `nova_mesh_combine_track_*-lmap.gxt` reach the occlusion
+  pass with alpha 0 in ours: a format whose decode drops or zeroes alpha, or the pass binding a different image. The road's own
+  main-pass lighting multiplies the same carrier (`baked.a * sun_mask`), so the same fault may be what makes the DLC road light
+  read wrong ("the road light reading 15 to 20 percent strong" below). **Next: read the GXT format word of those lightmaps
+  and `oag_texture`'s alpha for it** (a read, about an hour).
+- The sun vector (`Lighting.Sun direction` against `Ship shadow direction`) is not the cause of the black layer here (a forced
+  mask of 1 fills the box along either) but stays unread for the placement of a real mask.
+The box's scale stays unread (its matrix sits behind a physical-storage-buffer pointer, `vita3k-capture.md`).
+
+**Reproducing.** Wrapper (`bin/vita3k`, first in the pair script's launch via a `subprocess.Popen` hook, `vita3k-capture.md`,
+"Under a pair script"): `renderdoccmd capture -w -c <dir>/title -d <cache> /usr/bin/vita3k "$@"`. Pair argv (Moa Therma; Ubermall
+the same with `Ubermall`): `vita-2048-pair.py --walk --autopilot off --game-mode hd --node 510 340 --track
+'Data\art\published\DLC1\environments\Moa_Therma\track.vex' --mode single_race --team Feisar --skip-craft-offset
+--rename-track Vineta_K Moa_Therma --no-patch-hull-shake`; Empire Climb: `--walk --autopilot off --event "2048 - Event 1"
+--node 190 25 --no-patch-hull-shake`. Then F12 held 0.4 s on the game window. Read:
+`OAG_RDC=x.rdc OAG_RDC_OUT=out DISPLAY=:94 env -u WAYLAND_DISPLAY qrenderdoc --ui-python scripts/vita3k-rdc-atlas.py`
+(`atlas_<id>.bin` is 128 x 128 bytes, row 0 first). Ours: `OAG_DUMP_SUN_OCCLUSION=<png> oag-game <PCSF00007> <the pair.json's
+ours flags> --shadows original --screenshot <png>` (layer 0, 256 x 256).
 
 **Overlap.** The state read is depth test *always*, depth write *off*: no draw is rejected, the later draw wins. Ours draws with
 no depth test, as the static read said (settled, confidence 85).
@@ -739,7 +763,7 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   `craft + 0x48` against the craft's position would settle it; the live read above did not find the matrix
   (instance link unproven).
 - ~~The atlas texture's filter~~ settled: linear (live read above).
-- ~~Clear, tile layout, overlap, a written texel~~ read from RenderDoc (above): clear 0, layout as static, depth test always and write off, texels are the lightmap alpha. **Open instead: why ours' layer 0 is black where the original's is lit on Moa Therma and Ubermall** (ranked list above).
+- ~~Clear, tile layout, overlap, a written texel~~ read from RenderDoc (above): clear 0, layout as static, depth test always and write off, texels are the lightmap alpha. **Open instead: ours' lightmap alpha reads 0 on Moa Therma and Ubermall where the original's is 255** (the decode, above).
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
 - ~~The encode.~~ Settled live (above): linear write, linear read, unlike HD. A 12/255 texel gates the sun at 0.047.
 - **Overlap.** Target 2 has no depth surface, so where two chunks overlap in a tile the later draw wins (or the unread
@@ -760,7 +784,7 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
-- The hull's sun-occlusion atlas: why ours' layer 0 reads black on the DLC circuits, the slot sort's point, a craft past the
+- The hull's sun-occlusion atlas: the DLC lightmaps' alpha decode (0 in ours), the slot sort's point, a craft past the
   nearest eight and the box's scale ("Read from a RenderDoc capture", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).
