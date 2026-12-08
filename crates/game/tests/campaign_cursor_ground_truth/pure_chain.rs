@@ -141,7 +141,8 @@ fn leaving_a_finished_tournament_race_lands_on_the_main_menu() {
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
 }
 
-/// A finished single race, left from its results table, lands on `Main Menu`.
+/// A finished single race, left through Pure's own pages (`Results`, `All Player Results`, `Save`
+/// and the `Proceed` menu's first row, `Return to Main Menu`), lands on `Main Menu`.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
 fn leaving_a_finished_single_race_lands_on_the_main_menu() {
@@ -149,7 +150,8 @@ fn leaving_a_finished_single_race_lands_on_the_main_menu() {
     let script = format!(
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press cross; until screen=picker; press cross; \
-         until stage=race within 3000; ticks 9000; press cross; {}",
+         until stage=race within 3000; ticks 9000; press cross; ticks 5; press cross; ticks 5; \
+         press cross; ticks 5; press cross; {}",
         reopens_on_the_first_row(),
     );
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
