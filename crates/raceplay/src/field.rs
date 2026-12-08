@@ -1239,7 +1239,7 @@ impl RaceSim {
                 continue;
             }
             let gap = them.standing.distance(course) - my_distance;
-            if gap.abs() >= oag_ai::AWARENESS_RANGE {
+            if gap.abs() >= self.ai_tuning.awareness_range {
                 continue;
             }
             let to_them = them.physics.body.position - body.position;

@@ -885,6 +885,9 @@ pub struct ShadowMaps<'a> {
     /// a hull whose uniform names a layer and whose row is flagged: Omega's `shCoeffs`. Not a
     /// shadow either.
     pub sh_probes: Option<&'a wgpu::Buffer>,
+    /// Which engine lights each static draw of the circuit keeps (`light_select::TABLE_BYTES`),
+    /// a uniform buffer the vertex stage reads: 2048's per-draw selection.
+    pub light_select: Option<&'a wgpu::Buffer>,
 }
 
 impl ShadowMaps<'_> {
@@ -898,6 +901,7 @@ impl ShadowMaps<'_> {
         env_probes: None,
         sky_probe: None,
         sh_probes: None,
+        light_select: None,
     };
 }
 

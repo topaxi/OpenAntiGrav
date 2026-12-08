@@ -258,6 +258,14 @@ impl Race {
     /// light buffer there (see this module's "The circuit's switch").
     #[must_use]
     pub fn hd_craft_engine_lights(&self) -> Vec<SpuLight> {
+        self.craft_engine_lights_by_slot()
+            .into_iter()
+            .map(|(_, light)| light)
+            .collect()
+    }
+
+    /// [`Self::hd_craft_engine_lights`] with each light's grid slot, in slot order.
+    pub(crate) fn craft_engine_lights_by_slot(&self) -> Vec<(usize, SpuLight)> {
         if !self.view.hd_trail_active {
             return Vec::new();
         }
@@ -270,7 +278,7 @@ impl Race {
                     return None;
                 }
                 let nozzle = self.view.nozzle_local_of(slot)?;
-                record(
+                let record = record(
                     self.view.ship_model_matrix_of(&self.core, slot),
                     nozzle,
                     light,
@@ -280,10 +288,46 @@ impl Race {
                         boost_blend: self.view.hd_flame[slot].boost_blend(),
                         jitter: self.view.engine_light_jitter[slot],
                     },
-                )
+                )?;
+                Some((slot, record))
             })
             .collect()
     }
+
+    /// How a circuit draw selects engine lights (`EngineLightLaw::draw_cap`), or `None` where
+    /// the title's draws take every light in range.
+    #[must_use]
+    pub fn engine_light_draw_cap(&self) -> Option<oag_title::flare::DrawCap> {
+        let light = self.view.engine_lights.iter().flatten().next()?;
+        light.law.draw_cap
+    }
+
+    /// The order the original's candidate list holds this frame's engine lights, as indices into
+    /// [`Self::hd_engine_lights`]: the grid's order, the pole first and the player's craft last
+    /// (read live on 2048's Empire Climb grid, `[1..7, 0]`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The candidate list read live").
+    /// **Chosen, not measured, once the race is under way**: how the list orders after the start is
+    /// unread, so this keeps the grid's.
+    #[must_use]
+    pub fn engine_light_cap_order(&self) -> Vec<usize> {
+        if !self.view.spu_vertex_lights {
+            return Vec::new();
+        }
+        let slots: Vec<usize> = self
+            .craft_engine_lights_by_slot()
+            .into_iter()
+            .map(|(slot, _)| slot)
+            .collect();
+        grid_order(&slots, self.core.player_slot())
+    }
+}
+
+/// Indices into `slots` with the player's craft last and the others in slot order.
+fn grid_order(slots: &[usize], player: usize) -> Vec<usize> {
+    let others = (0..slots.len()).filter(|&i| slots[i] != player);
+    others
+        .chain((0..slots.len()).filter(|&i| slots[i] == player))
+        .collect()
 }
 
 #[cfg(feature = "view")]
@@ -321,6 +365,15 @@ fn parse_forced_range_wander(value: Option<String>) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_grid_order_puts_the_player_last() {
+        assert_eq!(
+            grid_order(&[0, 1, 2, 3, 4, 5, 6, 7], 0),
+            [1, 2, 3, 4, 5, 6, 7, 0]
+        );
+        assert_eq!(grid_order(&[0, 2, 5], 2), [0, 2, 1]);
+    }
     use oag_core::math::Mat4;
     use oag_title::flare::{EngineLightLaw, Flare};
 

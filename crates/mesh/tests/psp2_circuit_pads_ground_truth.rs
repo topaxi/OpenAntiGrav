@@ -18,6 +18,7 @@ use oag_mesh::mesh::rcs::psp2::{
     circuit_pads::{HidePads, PadClass},
 };
 use oag_mesh::mesh::{Model, slots};
+use oag_mesh::mesh_render::light_select::unpack_quake;
 
 const OMEGA: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -78,6 +79,31 @@ fn check_bars(name: &str, model: &Model, weapon: usize, classes: [bool; 3]) {
     );
 }
 
+/// A circuit's static vertices each name the box of their own submesh
+/// (`mesh_render::light_select`, the road's per-draw engine-light selection), and the box holds
+/// every vertex naming it.
+fn check_light_bounds(name: &str, model: &Model) {
+    let mut named = 0usize;
+    for v in &model.vertices {
+        let (_, bound) = unpack_quake(v.quake);
+        let Some(bound) = bound else { continue };
+        let b = model.light_bounds[bound];
+        named += 1;
+        for a in 0..3 {
+            assert!(
+                v.position[a] >= b.lo[a] - 1e-3 && v.position[a] <= b.hi[a] + 1e-3,
+                "{name}: a vertex lies outside the box it names"
+            );
+        }
+    }
+    assert!(
+        named > model.vertices.len() / 2 && model.light_bounds.len() > 100,
+        "{name}: {named} of {} vertices name one of {} boxes",
+        model.vertices.len(),
+        model.light_bounds.len()
+    );
+}
+
 /// Builds `blob` all three ways: each hidden build loses exactly its pads and keeps every other
 /// submesh of the file (the start line, the walls).
 fn check(
@@ -107,6 +133,7 @@ fn check(
         "{name}: exactly the pad triangles go"
     );
     check_bars(name, &whole, weapon, classes);
+    check_light_bounds(name, &whole);
     // A pad's vertices say so, and no other vertex does: a Zone race draws them on their own
     // program instead of the Zone surface (`slots::ZONE_PLAIN`).
     let plain = whole

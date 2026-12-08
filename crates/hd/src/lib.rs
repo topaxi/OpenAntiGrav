@@ -198,6 +198,7 @@ pub const TITLE: &Title = &Title {
                 calmed_by_boost: false,
             },
             player_only: false,
+            draw_cap: None,
         }),
         front_faces_only: true,
     }),
@@ -235,6 +236,12 @@ pub const TITLE: &Title = &Title {
     // Built 2026-09-04: the craft render into a coverage map the track samples.
     original_shadows: oag_title::shadow::OriginalShadows::Built,
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
+    occlusion_clear: oag_title::shadow::OcclusionClear {
+        white_tracks: &[
+            "17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track",
+        ],
+        white_in_zone: true,
+    },
     weather: oag_title::weather::Weather::Unplayed,
     // The sea's taps are drawn under `original` (`docs/rendering/water.md`).
     water: oag_title::water::Water {

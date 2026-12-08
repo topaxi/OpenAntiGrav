@@ -99,7 +99,7 @@ pub const SELF_SHADOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32
 /// (`super::ShadowMaps::behind_glass`), read through the coverage map's
 /// clamped filtering sampler, which is the original's own sampler state for it
 /// (clamp to edge, linear, `0x60030303`/`0x02022000` on Vineta K's capture).
-pub(super) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 10] {
+pub(super) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 11] {
     [
         wgpu::BindGroupLayoutEntry {
             binding: 6,
@@ -193,6 +193,16 @@ pub(super) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 10] {
             },
             count: None,
         },
+        wgpu::BindGroupLayoutEntry {
+            binding: 19,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: std::num::NonZeroU64::new(super::light_select::TABLE_BYTES),
+            },
+            count: None,
+        },
     ]
 }
 
@@ -274,6 +284,9 @@ pub(super) struct Resources {
     pub sky_probe_view: wgpu::TextureView,
     /// The per-craft spherical-harmonic ambient table, or a zeroed placeholder.
     pub sh_probe_buffer: wgpu::Buffer,
+    /// The per-draw light masks (`light_select::TABLE_BYTES`), or a zeroed placeholder that keeps
+    /// every light.
+    pub light_select_buffer: wgpu::Buffer,
 }
 
 /// The view and sampler to bind, given the caller's map or none.
@@ -302,6 +315,7 @@ pub(super) fn resources(
         env_probes,
         sky_probe,
         sh_probes,
+        light_select,
     } = maps;
     let sampler = oag_gpu::texture::clamp_linear_sampler(device, "shadow map");
     let view = match map {
@@ -466,6 +480,15 @@ pub(super) fn resources(
             mapped_at_creation: false,
         }),
     };
+    let light_select_buffer = match light_select {
+        Some(buffer) => buffer.clone(),
+        None => device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("light select placeholder"),
+            size: super::light_select::TABLE_BYTES,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }),
+    };
     Resources {
         view,
         sampler,
@@ -477,5 +500,6 @@ pub(super) fn resources(
         env_probe_view,
         sky_probe_view,
         sh_probe_buffer,
+        light_select_buffer,
     }
 }

@@ -386,6 +386,14 @@ impl Race {
             // always meant: is the speed target letting it accelerate, or is it
             // lifting for a corner.
             let on_a_straight = controls.thrust > 0.0;
+            // Held past `RaceSim::set_held_weapon_fires_after`'s time, a Turbo is absorbed,
+            // not forced past the gates below: a boost into a corner is a craft in the
+            // wall. Absorbing frees the slot for another pad (`docs/gameplay/ai.md`, "The
+            // aim gates are tuning, and a held weapon may be forced").
+            if extension.is_none() && self.core.sim.held_too_long(slot) {
+                self.core.sim.absorb_opponent_pickup(slot, absorb);
+                return;
+            }
             let Some(simple) = simple else {
                 return;
             };

@@ -121,6 +121,7 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Absent,
     // Nothing draws it: `original_shadows` is `Absent`.
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
+    occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     // Sinucit's rain and Sebenco Climb's snow play through `circuit_weather`
     // (`docs/rendering/pure-weather.md`). The WEATHER setting row and a track module's
     // `set-weather` stay off until the enhanced weather has been looked at on Pure.
@@ -515,10 +516,13 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     circuit_models: &[],
     circuit_turntable: None,
     circuit_fly_by: None,
-    // Not checked this pass - a gap, not a measurement that Pure ships no
-    // such screen. See `oag_title::FrontEnd::endrace_entry`.
-    endrace_entry: None,
-    endrace_style: None,
+    // Pure ships no `EndRace_Definition.xml`: its end-of-race screens are the `Race End *`
+    // chain under `EndRace BoxArea` in `InGame_Definition.xml` (`docs/formats/pure-campaign.md`,
+    // "After a race").
+    endrace_entry: Some(r"Data\Plugins\PI001\GUI\InGame_Definition.xml"),
+    endrace_style: Some(oag_title::EndRaceStyle::measured(
+        oag_title::EndRaceDialect::Pure,
+    )),
     borrows_ps2_split_screens: false,
     model_lighting: None,
     hex_selected_fill: None,

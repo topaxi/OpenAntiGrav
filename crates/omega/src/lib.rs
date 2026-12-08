@@ -174,6 +174,12 @@ pub const TITLE: &Title = &Title {
                 calmed_by_boost: true,
             },
             player_only: false,
+            // `FUN_0165b890` keeps the first six records whose axis-aligned box overlaps the draw's
+            // bounding sphere (ps4-omega-eu/engine-light.md, "The pick", 85).
+            draw_cap: Some(oag_title::flare::DrawCap {
+                count: 6,
+                overlap: oag_title::flare::LightOverlap::BoxAgainstSphere,
+            }),
         }),
         front_faces_only: false,
     }),
@@ -226,6 +232,7 @@ pub const TITLE: &Title = &Title {
     // column and by itself (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`, "The
     // circuit's pieces cast onto craft").
     hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 },
+    occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // The reflective seas of its 2048 circuits (`reflectplane_mid` and its siblings) draw
