@@ -227,11 +227,16 @@ pub struct Tuning {
     pub weapon_curvature: f32,
     /// How far along the track, either way, a rival is put in a driver's
     /// [`crate::Field`] at all; [`crate::AWARENESS_RANGE`] by default. It caps
-    /// [`Self::weapon_range`] in a race: a rival past it is never aimed at. Every
-    /// other reader of the field has a nearer cutoff of its own (caution, traffic,
-    /// yielding, mines, the Turbo's clearance), so widening it reaches the aim gates
-    /// alone (`docs/gameplay/ai.md`, "The aim gates are tuning, and a held weapon may
-    /// be forced").
+    /// [`Self::weapon_range`] in a race: a rival past it is never aimed at.
+    ///
+    /// What else a wider one changes: every other reader of the field (caution,
+    /// traffic, yielding and blocking, mines, the Turbo's clearance) has a nearer
+    /// cutoff of its own, so none acts on the far rival. The reflex clock does: it
+    /// notices a rival from the wider range, so by the time that rival comes inside
+    /// those cutoffs it is already noticed and the driver reacts with no reaction
+    /// delay. That matters only below the top difficulty, where the delay is
+    /// nonzero (`docs/gameplay/ai.md`, "The aim gates are tuning, and a held weapon
+    /// may be forced").
     pub awareness_range: f32,
 }
 
