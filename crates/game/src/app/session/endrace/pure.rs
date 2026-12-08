@@ -4,7 +4,7 @@
 
 use log::warn;
 
-use crate::app::race_stage::endrace_pure::PureRuntime;
+use crate::app::race_stage::endrace_pure::{PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::pure::{Facts, load, model};
@@ -62,7 +62,7 @@ impl Session {
             board: board.as_ref(),
             roster: &roster,
             laps: &laps,
-            zone,
+            zone: zone.clone(),
             tournament: stage.run.tournament.as_ref(),
             medal: observation
                 .campaign_medal
@@ -70,6 +70,15 @@ impl Session {
         };
         let strings = shell.strings.clone();
         let words = model(&facts, title, &strings);
+        let rebuild = Rebuild {
+            title,
+            roster: roster.clone(),
+            laps: laps.clone(),
+            zone,
+            tournament: stage.run.tournament.clone(),
+            medal: facts.medal,
+            revision: stage.race.core.results_revision(),
+        };
         let faces = oag_ui_screens::picker::FaceScales {
             default: oag_ui_screens::picker::FaceScales::default_ratio(
                 shell.font.line_height,
@@ -126,6 +135,7 @@ impl Session {
             self.anisotropy,
             screens,
             words,
+            rebuild,
             strings,
             space,
             atlas,

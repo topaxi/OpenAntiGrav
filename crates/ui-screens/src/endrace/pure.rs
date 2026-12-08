@@ -20,6 +20,10 @@ use super::draw::font_line_height;
 /// The screen that frames every page: a tinted panel with a rule above and below.
 pub const BOX_AREA: &str = "EndRace BoxArea";
 
+/// Where the outcome word (`Race Complete`, `Ship Destroyed`) stands on the first page: on
+/// the title's line, clear of the lap table. **Chosen**: the disc authors no widget for it.
+const OUTCOME_AT: [f32; 2] = [150.0, 20.0];
+
 /// The panel's tint ends where its viewport does (`y = 10`, `height = 252`).
 const PANEL_TOP: f32 = 10.0;
 const PANEL_BOTTOM: f32 = 262.0;
@@ -206,6 +210,9 @@ pub struct Model {
     pub tournament_standing: Vec<Row>,
     /// The trophy and the words on `Results` and `End Tournament`.
     pub medal: Option<Medal>,
+    /// `Race Standing`'s `Progress` line, which the disc authors with the page's own title:
+    /// the leg and the legs (**chosen**: `1/4`).
+    pub progress: Option<String>,
 }
 
 /// Where the player is in the chain, and the menu's cursor.
@@ -290,6 +297,9 @@ impl Flow {
 /// nothing to say (the widget stays blank). A page's columns are `Line N Root` (the place or
 /// label), `Line N` (the value), `Line N Time` and then the last of `Ext`, `Right` or `Pos`.
 fn cell(model: &Model, page: Page, name: &str) -> Option<String> {
+    if name == "Progress" {
+        return model.progress.clone();
+    }
     let rows: &[Row] = match page {
         Page::Results => &model.laps,
         Page::ZoneResults => &model.zone,
@@ -406,19 +416,21 @@ pub fn draw_list(
     if page == Page::EndTournament {
         out.extend(end_tournament_words(model, layout, strings));
     }
+    if matches!(page, Page::Results | Page::ZoneResults)
+        && let Some(outcome) = model.outcome
+    {
+        out.push(Draw::Text {
+            x: OUTCOME_AT[0] * scale[0],
+            y: OUTCOME_AT[1] * scale[1],
+            scale: face(layout, "InGame"),
+            color: [1.0; 4],
+            border: None,
+            align: Align::Left,
+            text: strings.get_or_id(outcome).to_string(),
+            wrap_width: None,
+        });
+    }
     if flow.on_menu() {
-        if let Some(outcome) = model.outcome {
-            out.push(Draw::Text {
-                x: 160.0 * scale[0],
-                y: 55.0 * scale[1],
-                scale: face(layout, "InGame"),
-                color: [1.0; 4],
-                border: None,
-                align: Align::Centre,
-                text: strings.get_or_id(outcome).to_string(),
-                wrap_width: None,
-            });
-        }
         out.extend(menu_draw(flow, layout, strings));
     }
     out

@@ -16,8 +16,22 @@ use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Press};
 /// throttle held across the line must not dismiss a page the player has not seen.
 const CONFIRM_AFTER_TICKS: u32 = 60;
 
+/// What [`PureRuntime::refresh`] rebuilds the model from beside a newer board: the finished
+/// race's own facts, which a late finisher does not change.
+pub(crate) struct Rebuild {
+    pub(crate) title: &'static oag_title::Title,
+    pub(crate) roster: Vec<String>,
+    pub(crate) laps: Vec<u32>,
+    pub(crate) zone: Option<oag_ui_screens::endrace::ZoneResults>,
+    pub(crate) tournament: Option<oag_raceplay::tournament::Progress>,
+    pub(crate) medal: Option<oag_tables::race_campaign::Medal>,
+    /// `SimRace::results_revision` of the board the model shows.
+    pub(crate) revision: u32,
+}
+
 /// The screens, drawn over the race.
 pub(crate) struct PureRuntime {
+    rebuild: Rebuild,
     screens: PureScreens,
     model: Model,
     flow: Flow,
@@ -43,6 +57,7 @@ impl PureRuntime {
         anisotropy: oag_mesh::mesh_render::Anisotropy,
         mut screens: PureScreens,
         model: Model,
+        rebuild: Rebuild,
         strings: oag_ui::language::StringTable,
         space: oag_display::space::Space,
         atlas: oag_ui::font::Atlas,
@@ -63,6 +78,7 @@ impl PureRuntime {
             })
             .collect();
         Ok(Self {
+            rebuild,
             flow: Flow::new(&model.plan),
             screens,
             model,
@@ -81,6 +97,26 @@ impl PureRuntime {
     /// The page and the menu row the flow is on, for the drive socket.
     pub(crate) fn flow(&self) -> &Flow {
         &self.flow
+    }
+
+    /// Retakes the tables that list the field when `board` is a newer one than they show: a
+    /// craft that crossed after the person now has its time. The page and the cursor stay.
+    pub(crate) fn refresh(&mut self, board: &oag_raceplay::scoreboard::Board, revision: u32) {
+        if self.rebuild.revision == revision {
+            return;
+        }
+        self.rebuild.revision = revision;
+        let facts = crate::endrace::pure::Facts {
+            board: Some(board),
+            roster: &self.rebuild.roster,
+            laps: &self.rebuild.laps,
+            zone: self.rebuild.zone.clone(),
+            tournament: self.rebuild.tournament.as_ref(),
+            medal: self.rebuild.medal,
+        };
+        let fresh = crate::endrace::pure::model(&facts, self.rebuild.title, &self.strings);
+        self.model.field = fresh.field;
+        self.model.race_standing = fresh.race_standing;
     }
 
     /// One tick: the clock a confirm is held back by.
