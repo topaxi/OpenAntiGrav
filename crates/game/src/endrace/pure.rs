@@ -221,5 +221,8 @@ pub fn model(
         race_standing,
         tournament_standing,
         medal: facts.medal,
+        progress: facts
+            .tournament
+            .map(|progress| format!("{}/{}", progress.leg_number(), progress.leg_count())),
     }
 }

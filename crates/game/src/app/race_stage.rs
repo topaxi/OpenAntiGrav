@@ -431,10 +431,14 @@ impl RaceStage {
     /// [`oag_raceplay::SimRace::refresh_results`]'s craft that crossed after the person, now
     /// with a time. Touches no race state; the screen keeps its page and its cursor.
     pub(crate) fn refresh_endrace_board(&mut self) {
-        if let (Some(endrace_touch::EndRace::Disc(runtime)), Some(board)) =
-            (&mut self.endrace, self.race.core.results())
-        {
-            runtime.refresh_field(board, self.race.core.results_revision());
+        let (Some(endrace), Some(board)) = (&mut self.endrace, self.race.core.results()) else {
+            return;
+        };
+        let revision = self.race.core.results_revision();
+        match endrace {
+            endrace_touch::EndRace::Disc(runtime) => runtime.refresh_field(board, revision),
+            endrace_touch::EndRace::Pure(runtime) => runtime.refresh(board, revision),
+            endrace_touch::EndRace::Touch(_) => {}
         }
     }
 
