@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 /// "not one dial", and worse here: a blob quad, a projected occluder hull and
 /// a shadow map act at different points in the frame and compose differently.
 ///
-/// [`Self::Original`] is built on Pulse and HD/Fury only (see its own doc for
+/// [`Self::Original`] is built on Pulse, HD/Fury and 2048 (see its own doc for
 /// what the other titles get).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -28,8 +28,8 @@ pub enum Shadows {
     /// Nothing casts, and no shadow pass runs at all.
     ///
     /// **The type's default, and the per-title default only where `original`
-    /// is not built** (Pure, 2048, Omega). A title whose `original` draws
-    /// (Pulse, HD/Fury) starts on [`Self::Original`] instead: the game's
+    /// is not built** (Pure, Omega). A title whose `original` draws
+    /// (Pulse, HD/Fury, 2048) starts on [`Self::Original`] instead: the game's
     /// per-title render profile picks it from `Title::original_shadows`, so
     /// this attribute is not the answer a player sees. A generated falloff is
     /// never a default - it would stand an invention in front of data this
@@ -54,7 +54,7 @@ pub enum Shadows {
     Blob,
     /// What the title itself authors.
     ///
-    /// **Built on Pulse and HD/Fury** (`docs/rendering/shadows.md`), and a title with nothing built
+    /// **Built on Pulse, HD/Fury and 2048** (`docs/rendering/shadows.md`), and a title with nothing built
     /// draws no shadow at all rather than falling back to [`Self::Blob`] - the
     /// load report says which happened, because a tier that silently becomes
     /// another tier is how a missing feature stops being noticed. Wipeout

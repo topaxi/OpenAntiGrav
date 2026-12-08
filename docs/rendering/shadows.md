@@ -64,9 +64,9 @@ and in doing so **discards art the disc authored**. See
 **The default is per title (maintainer decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
 and HD/Fury `original`; Pure `off` (it authors no shadow, so `original` would
-draw nothing and `off` says so without a pass); 2048 and Omega `off` (nothing
-built: 2048's mechanism is read but its strength and a still are not, Omega's cast axis is
-unread - see "2048's and Omega's `original`" below). The answer is
+draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
+road's sun-occlusion atlas on the hull, matched against 15 pairs); Omega `off` (its road `S`
+is not built - see "2048's and Omega's `original`" below). The answer is
 `oag_title::Title::original_shadows`, applied by the game's per-title render
 profile (`RenderProfile::for_title`), not by `Shadows`' own `#[default]`, which
 stays `off`. Only a profile with no `shadows` key takes it: a settings file
@@ -751,7 +751,17 @@ Next step, if the maintainer wants it on by default anyway: that is a **chosen**
 default (HD's map along Omega's sun), to be labelled so, not a `Built`. Reading
 what `Debug.Draw Ship Env Shadows` gates in the executable is the measured route.
 
-## 2048's and Omega's `original`: the mechanism read, and why both stay `Unbuilt`
+## 2048's and Omega's `original`: the mechanism read; 2048 `Built` since 2026-12-08, Omega `Unbuilt`
+
+**2048 is `Built` since 2026-12-08** (`2048-occl-box-fit`, maintainer-approved). What `original` draws there: the
+road's sun-occlusion atlas read by the hull alone (`HullShade::RoadMask`, the original's mechanism,
+[ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "Does 2048 shade its hull from a per-craft
+map?"), with the original's draw set and order, plus the per-craft coverage map on the road that every title's
+`original` runs. Over the 15 non-Zone pairs the hull window's mean error is 6.5 grey under `original` against 8.2 under
+`off` (same page, "Which sub-meshes the pass draws"). A fresh profile, or one with no `shadows` key, starts on
+`original`; an existing profile keeps the `shadows` value it saved (the game writes every key on load, so an install
+that ran before keeps `off` until the player picks `original`). Omega stays `Unbuilt` (below). The rest of this
+section is the 2026-10-19 reading, kept as it was.
 
 2026-10-19, `omega-2048-original-shadows`. Evidence:
 [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md).
