@@ -1834,7 +1834,7 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   the original's GE list holds their strips (`particle-bars.md`, "Live"). `WO_PLASMA_HEAD` (c6 1) draws the bar too, wired on the picture (the arc-length metric did not
   separate white from bar). Quake's bar is nearer on count and level on hue, ours'
   missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
-  effects had no trigger until 2026-12-08, when the spawn census read them (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`):
+  effects had no recovered trigger until 2026-12-08, when the spawn census read them (still unwired in ours) (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`):
   `WO_TRACK_ROCK_DEBRIS` is the Rocket's track hit (`Rocket_Update` `0x0885f464`/`0x0885f678`, at the hit point, identity frame,
   no attach; live on PPSSPP, confidence 92; ours' `Trigger::TrackBlast` already fires there, Pure's table says `.without` it);
   `WO_QUAKE_VR` replaces `WO_QUAKE` in `Quake_Update` when the circuit authors `<VrFx Type="1"/>` (byte `0x08a8f604`, live, 92; its
