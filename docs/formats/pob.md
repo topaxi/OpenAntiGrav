@@ -1836,9 +1836,9 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
   effects had no recovered trigger until 2026-12-08, when the spawn census read them (still unwired in ours) (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`):
   `WO_TRACK_ROCK_DEBRIS` is the Rocket's track hit (`Rocket_Update` `0x0885f464`/`0x0885f678`, at the hit point, identity frame,
-  no attach; live on PPSSPP, confidence 92; ours' `Trigger::TrackBlast` already fires there, Pure's table says `.without` it);
+  no attach; live on PPSSPP, confidence 92; **wired 2026-12-08**: Pure's `Trigger::TrackBlast` names it, ours' firing site unchanged);
   `WO_QUAKE_VR` replaces `WO_QUAKE` in `Quake_Update` when the circuit authors `<VrFx Type="1"/>` (byte `0x08a8f604`, live, 92; its
-  root is a class-3 billboard of extent 40, so `extents`/`quake_look` need it, and its `bits` emitter is the white one);
+  root is a class-3 billboard of extent 40; **wired 2026-12-08**: `Effects::quake_vr` swaps it in for `WO_QUAKE` on a circuit whose `<VrFx>` is non-zero (not in a Zone race, where the byte stays 0), it joins `extents`, and its look drops the lift; its `bits` emitter is the white one, undecided);
   `WO_QUAKE_NEW_ROCKS` is preloaded and never spawned, and `WO_VR_ENV_SPARK` is named by nothing (negatives, 80 and 78).
 - **2048** (11 wired rows white): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon,
   Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with
