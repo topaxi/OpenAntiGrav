@@ -69,6 +69,15 @@ impl Frontend {
         self.machine.apply();
     }
 
+    /// Puts a front end that finished by opening one of this build's pages back on the mode
+    /// grid, as `return_to_map` does for the map: the launch request and the back stack
+    /// are dropped.
+    pub fn return_to_mode_grid(&mut self) {
+        self.return_to_map();
+        self.machine.fire(w2048::GAME_MODE_CHOICE);
+        self.machine.apply();
+    }
+
     /// Whether the player backed out of a hosted map.
     #[must_use]
     pub fn left_map(&self) -> bool {

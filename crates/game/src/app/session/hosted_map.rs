@@ -35,6 +35,9 @@ pub(crate) struct ParkedMap {
     frontend: Box<Frontend>,
     /// It stood over the campaign screen (Omega's chooser), which is opened under it again.
     pub(super) over_screen: bool,
+    /// It was left through one of this build's own tiles, so it comes back on the mode grid
+    /// the tile stood on, not on the map.
+    to_grid: bool,
 }
 
 impl Session {
@@ -115,18 +118,27 @@ impl Session {
         let Stage::Frontend(stage) = gone else {
             return;
         };
-        if !stage.frontend.is_finished()
-            || !matches!(
-                stage.frontend.launch(),
-                Some(Launch::Event(_) | Launch::Cell(_))
-            )
-        {
+        if !stage.frontend.is_finished() {
             return;
         }
+        let to_grid = match stage.frontend.launch() {
+            Some(Launch::Event(_) | Launch::Cell(_)) => false,
+            Some(Launch::Page(_)) => true,
+            None => return,
+        };
         self.parked_map = Some(ParkedMap {
             frontend: Box::new(stage.frontend),
             over_screen,
+            to_grid,
         });
+    }
+
+    /// Whether the front end the menus were opened from is kept to come back to the mode
+    /// grid: this build's menu root is a page of it, not the top.
+    pub(crate) fn grid_is_parked(&self) -> bool {
+        self.parked_map
+            .as_ref()
+            .is_some_and(|parked| parked.to_grid)
     }
 
     /// Pushes the parked map over the menus just opened, on the event last raced and with the
@@ -136,6 +148,7 @@ impl Session {
         let Some(ParkedMap {
             mut frontend,
             over_screen,
+            to_grid,
         }) = self.parked_map.take()
         else {
             warn!("no campaign map is kept - staying on the menus");
@@ -151,7 +164,11 @@ impl Session {
         if over_screen {
             self.open_campaign();
         }
-        frontend.return_to_map();
+        if to_grid {
+            frontend.return_to_mode_grid();
+        } else {
+            frontend.return_to_map();
+        }
         self.refresh_map_progress(&mut frontend, title, platform);
         // A front end that is the player's whole one (2048's) takes SCREEN SIZE and the
         // Select Team hull itself, as at boot (`Session::finish_loading`).

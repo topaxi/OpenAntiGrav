@@ -142,9 +142,9 @@ fn a_tile_whose_package_is_not_mounted_is_hidden_and_the_pad_skips_it() {
         ),
         "neither downloadable campaign's tile draws without its package"
     );
-    // The tile after single player is the multiplayer one.
+    // The multiplayer tile is greyed, so the pad steps over it to ADHOC.
     choose(&mut frontend, &mut input, 1);
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
+    assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
     assert_eq!(frontend.campaign_tile(), None);
 }
 
@@ -154,10 +154,10 @@ fn a_package_that_is_mounted_opens_only_its_own_tile() {
     assert!(frontend.has_campaign_tier("FE_RC_HD"));
     assert!(!frontend.has_campaign_tier("FE_RC_FURY"));
     // Fury's package is absent, so its tile is hidden and the third tile is the
-    // multiplayer one.
+    // multiplayer one, greyed and stepped over to ADHOC.
     choose(&mut frontend, &mut input, 2);
     assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
+    assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
     assert_eq!(frontend.campaign_tile(), None);
 }
 
