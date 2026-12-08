@@ -441,6 +441,173 @@ whether the lightmap was baked with the live sun is not measured. Comparing ours
 shadow did not settle it: the road is in the caster set and shades itself, and a sample lifted up the sun passes
 through thin pieces. That needs the original crossing the same edge.
 
+#### With the maintainer's own Omega settings (2026-12-08, lane `omega-shade-replay`)
+
+The play report came from a window with reconstruction `fsr1`, render scale 200, motion blur `high` at full
+resolution, `shadows = original`, `shadow_resolution = original`, vsync `smooth`. The series above was made with
+motion blur and reconstruction off, so this repeats it with those on. **Result: the lag is not there (confidence 80,
+headless capture; the window itself not run).**
+
+**Method.** Debug build of the branch (the main checkout's older binary gives the same frame on the same config). The maintainer's `settings.toml` copied into a scratch config dir; `oag-game data/extracted/ps4 --race
+--track 'Data\environments\modesto_heights\track.vex' --team FEISAR --hold cross --no-audio --screenshot F --ticks N
+--draw-alpha A --size 1920x1080 --presented` with the CLI overrides below as the one-at-a-time toggles. `--presented`
+runs the frame through the render scale, the upscaler and the grade. The previous lane's tint patch (hull pixels
+painted by their own `sun_occlusion`) gives each frame's exact hull mask and shade share (a mask from the earlier
+960x540 frames does not fit: the maintainer's fov and aspect differ). Hull luminance is Rec. 709 luma over that mask
+in the untinted frame of the same tick and alpha.
+
+**Each setting is live in the capture path** (mean absolute grey difference at tick 340 against the maintainer's
+frame): `--motion-blur off` 6.0, `--render-scale 100` 1.6, `--reconstruction off` 0.02 (a 200 % scale resolved to
+1080p is a downsample, so fsr1 has little to do), `--shadow-resolution ultra` changes pixels with the same series.
+Two runs of one configuration differ by 0.03 to 0.04 mean grey (about 500 pixels over 8, exhaust particles), so frames
+are not bit-identical run to run.
+
+| Tick | 334 | 336 | 337 | 338 | 339 | 340 | 350 | 351 | 352 | 354 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hull shaded share | 0.54 | 0.58 | 0.69 | 0.94 | 1.00 | 1.00 | 0.98 | 0.83 | 0.53 | 0.53 |
+| Hull luma, blur `high` | 0.236 | 0.188 | 0.167 | 0.154 | 0.090 | 0.092 | 0.092 | 0.136 | 0.246 | 0.185 |
+| Hull luma, blur `off` | 0.237 | 0.186 | 0.166 | 0.156 | 0.091 | 0.093 | 0.092 | 0.135 | 0.243 | 0.183 |
+
+- **Blur changes the hull's luma by at most 0.004.** It gathers along the velocity buffer, has no history, and its
+  length is a per-tick shutter fraction (`oag_post::motion_blur`), so frame rate does not change it either.
+- **A 100 Hz display** (frame k at tick time 335.4 + 0.6 k, drawn with `--draw-alpha`; the window sets the same
+  alpha through `Race::set_draw_alpha`): shaded share 0.56, 0.58, 0.62, 0.74, 0.90, 1.00 from 335.4 to 338.4 and 1.00,
+  0.99, 0.94, 0.83, 0.52 from 349.2 to 351.6; luma falls 0.196 to 0.090 and rises 0.088 to 0.246 over the same
+  frames. Monotonic, no frame late. The 100 Hz frames that land on a whole tick (336, 339, 342, 348, 351)
+  reproduce the 60 Hz values (0.188, 0.090, 0.091, 0.092, 0.136), a second render of the same ticks.
+- **`shadow_resolution ultra`** gives the same shaded shares and luma at ticks 336 to 338 and 350 to 352 to three
+  digits. The setting scales the scene's shadow map (`Resolution::scaled`, `raceplay/src/scene.rs`) and not the hull's
+  map, which is a fixed 512 texels (`self_shadow::SIZE`), so it cannot be the cause (confidence 80, read of the code
+  plus the series). The earlier lane's profile was `original` too, so its value is the baseline.
+- **One thing is not the shade.** Inside the full shade the hull's luma steps from 0.091 to 0.123 to 0.134 for one or
+  two frames with the shade share at 1.00: at ticks 344 and 349 on the 60 Hz series, and at 343.2 to 343.8, 346.2 to
+  346.8 and 348.6 on the 100 Hz schedule. The frames show the engine's blue glow ring
+  switching on and off; it is the exhaust light and not the receiver term. If the player's "off" was a bright
+  flicker inside the shadow, that is the place to read next (not measured whether the original's glow follows the
+  shade).
+- **Not tested:** a real window at 60 and 100 Hz (Xvfb has no RADV present, and a software Vulkan frame takes
+  seconds, so pacing cannot be forced); FSR3 (the maintainer uses fsr1); dynamic resolution (it scales the target,
+  `render_scale_for`; no pass is skipped under it that this read could find).
+
+#### Hull shade against the road's shadow, and a first look at the original (2026-12-08)
+
+**Geometry (confidence 70, computed from the sun and the hover, not measured on the original).** The hull is shaded
+by the map at its own position, which hovers about 3 above the road (`height 3.01` at tick 340). The sun
+`(-0.402, 0.510, -0.761)` puts a shadow volume's edge at height h shifted up the sun by `h * 0.861 / 0.510 = 1.69 h`
+horizontally: about 5.1 units at the hover, 4.5 of them along the track. At the 75 units/s of tick 340 that is 3 to 4
+ticks. The craft travels away from the sun's horizontal side, so the hull meets a shadow's near edge about 3 to 4
+ticks before the road under it does, and leaves the shadow about as long before the road does: the hull lights while
+the road beneath is still dark, which is what the frames at tick 339 (hull dark, road around it lit) and 351 (hull
+lit, road band just ahead) show. If the original samples one shadow map at the hull's position, it shows the same
+offset; a player reads it as early. Not measured in ours as a tick (it needs the road's ground point under the hull
+read from the map) and not measured on the original.
+
+**The original, held throttle from GO, Modesto Heights (`wipeout_pc` port, one boot, confidence 40).** Driver: a
+scratch script on `scripts/wipeout-pc-omega-pair.py`'s `Rig` (own headless sway, pad seat, `grim` bursts at half scale,
+about 10 frames a second), walk Track Select step 8 (name checked by eye), Ship Select two Downs, START RACE, then
+`a hold cross` from 5.2 s after the tap, which is at GO (the timer starts near 5.4 s). Held throttle from GO works:
+speed 0, 102 km/h at 0.00.4, 258 at 0.00.9, 370 at 0.01.7 (ours reads 271 km/h at 0.00.3 in its own clock, so the
+two are not at the same pose at the same time; match by track position). What it shows and does not:
+
+- The hull in this boot is the black and yellow livery (livery varies from boot to boot), so its luma barely moves
+  between lit and shaded road, and the frame rate gives 2 to 3 frames across a crossing that lasts about 0.2 s. A
+  hull-luma series like ours is not available from this rig. Frames with the road beneath in shade (blue) and with it
+  lit both show the hull dark; no step is visible by eye.
+- **Engine glow:** the orange exhaust and the two blue streaks look the same in lit and shaded frames (by eye, one
+  boot). Ours' blue ring switches on and off inside full shade, so ours' glow is not the original's steady one
+  (confidence 40).
+- To settle placement: the racer table's position (`RACER_TABLE` in the driver) read from `/proc/<pid>/mem` per
+  frame, and a livery the hull shows light on (the Feisar teal), over several boots; about 3 h.
+
+#### A stripe narrower than the craft: ours shades a band, not the whole hull (2026-12-08)
+
+Play report: "we hit a thin stripe of shadow and the whole craft is darkened". Ours, same method as above (tint patch,
+`--motion-blur off`, 1920x1080), Modesto Heights, Feisar, held throttle, every tick 371 to 376 and 400 to 407 (the two
+short pulses after the start gantry; the long one is ticks 338 to 350). Shaded share of the hull's pixels, then the
+share in the hull's front, middle and rear thirds by screen row (the share never falls under about 0.5 outside a
+shadow: the craft's own faces turned from the sun):
+
+| Tick | 371 | 372 | 373 | 374 | 375 | 376 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Whole hull | 0.52 | 0.62 | 0.84 | 0.88 | 0.66 | 0.50 |
+| Front, middle, rear | .21 .73 .45 | .54 .74 .54 | .96 .94 .69 | .57 .98 .91 | .16 .77 .74 | .17 .72 .43 |
+
+Ticks 402 to 406 give 0.79, 0.92, 0.95, 0.87, 0.69, the second pulse, with the nose lit at 406 (.18). So the shade
+of a pulse as short as 3 ticks (about 4 units of travel) is **a band that moves from the nose to the tail**: the share
+peaks at 0.88 and the front third is lit again while the rear is still shaded (tick 374: .57 against .91). The hull
+is never shaded all at once there.
+
+**Why it is per pixel, with no coarseness to blame (confidence 85, code read plus the series).** The hull reads the
+circuit's depth map per fragment (`circuit_shade`, `mesh/shaders/shadow.wesl`): the box is 14 units across the sun
+(`CIRCUIT_SHADE_HALF_EXTENT` 7) over `self_shadow::SIZE` 512 texels, so a texel is 0.027 units; the nine-tap mean spans
+plus or minus one texel (0.08 units) and the push toward the sun is about 0.08 units. A stripe of a few tenths of a unit
+or more is resolved; none of the box, the texel, the kernel or the bias widens a stripe to the hull. It is not one
+sample per craft.
+
+**What can still read as "the whole craft":** the craft's own faces turned from the sun are dark at all times (the 0.5
+floor), so a band across the sun-facing half darkens what is left of the lit part, and the nose, which is lit last and
+first, is the small share a player looks at; a 3-tick pulse is 50 ms at 60 Hz. The original at the same stripe was
+not measured (the black livery of the one boot and 10 frames a second, above), so "ours is whole and the original
+partial" is not shown: ours is partial. No fix is warranted on this evidence. To settle it on the original: its
+racer position per frame and a lighter livery, as listed above.
+
+#### The original's hull across its first shade, by position (2026-12-08, two boots, confidence 50)
+
+The port's racer row (`RACER_TABLE` + 0x10, `/proc/<pid>/mem`) read before and after every `grim` frame gives each
+frame's position; the start reads `(-310.15, 196.02, -430.56)`, ours' `(-310.3, 196.0, -429.8)`, so the coordinates are
+shared. Held cross from GO, Modesto, black and yellow livery, about 110 units/s at the crossing (9 units between
+frames). Mean luma of three fixed patches on the half-scale frame (nose plate, middle, left wing), against the position:
+
+| Boot, z (frame) | nose | middle | left wing |
+| --- | --- | --- | --- |
+| 1, -547 (73) | 0.245 | 0.090 | 0.343 |
+| 1, -556 (74) | 0.119 | 0.046 | 0.149 |
+| 2, -539 (65) | 0.394 | 0.137 | 0.469 |
+| 2, -559 (66) | 0.156 | 0.066 | 0.175 |
+
+- **All three patches fall together, to 0.37 to 0.50 of their value, between two consecutive frames in both boots**
+  (z -547 to -556 and -539 to -559), and stay low for the next 4 to 6 frames. The original's hull flips in one
+  frame step (about 9 units): this rig cannot say whether a band crossed it, because no frame falls inside the
+  edge. Ours takes four ticks (about 5 units) to go from 0.54 to 1.0 shaded share at the first edge, so the two are
+  consistent.
+- **Not the same stripe.** The held-throttle original drifts to x -285 at z -556 where ours stays at x -310.7: the
+  25-unit lateral gap puts them under different parts of the gantry, so ours' stripes at z -516 and -568 (ticks 372
+  to 375 and 402 to 406) were not matched by position. Neither stripe narrower than the craft was caught on the
+  original.
+- **The hull's darkening comes late against the road.** The road patch ahead of the craft goes dark (0.09 to 0.13) at
+  z -519 to -538, 20 to 30 units before the hull's patches fall at z about -550, which fits the offset of "Hull
+  shade against the road's shadow" above (the patch is 15 to 25 units ahead, so most of this is the look-ahead).
+- Open: frames at a speed low enough to land two or three inside an edge (hold cross only from 0.5 s after GO, or a
+  stick input) and a stripe that both sides cross.
+
+#### The original's first shade, partial or whole: one intermediate frame says partial (2026-12-08, confidence 45)
+
+A last attempt to slow the crossing so frames land inside the edge. Throttle cut, airbrake inputs through the port's
+pad file (`GOW3_PAD_FILE`: `l1 r1 l2 r2`) and a throttle duty cycle on the measured speed did **not** slow the craft: it
+coasts at about 100 units/s once launched, so the frame spacing stays 8 to 9 units. Stepping the process with
+`SIGSTOP` and `SIGCONT` between `grim` frames does not help either: the engine's step is the wall time between
+frames, so each resume advances the craft by the stopped time (about 8 units a frame again). What did work is volume:
+six more boots, whose first pass reaches the same place (z -547 at x -290 in every boot), and one of them (boot 8,
+frames 65 to 71) has a frame inside the edge. Luma of patches on the half-scale frame:
+
+| Frame (z) | nose plate | left yellow wing stripe | right yellow wing stripe | rear |
+| --- | --- | --- | --- | --- |
+| 67 (-547) | 0.273 | 0.315 | 0.205 | 0.122 |
+| 68 (-554) | **0.144** | **0.194** | **0.184** | 0.126 |
+| 69 (-562) | 0.098 | 0.061 | 0.123 | 0.111 |
+
+In frame 68 the nose is 53 % of the way down (0.273 to 0.098) and the left wing 48 % (0.315 to 0.061) while the
+right wing is 8 % (0.205 to 0.123: 0.184) and the rear has not moved: the hull is **darkened unevenly, nose and left
+side first, right side still lit** (read by eye on `burst8-edge.png`: the yellow on the left is dimmed, the right
+wing's is not yet). That is a band crossing the hull, so the original darkens partially, the way ours does
+(ours' thirds at tick 373 and 374 sweep the same way). **One frame in one boot: confidence 45.** The other boots'
+frames either side of the edge are fully lit or fully dark, which fits an edge crossed within one frame step.
+
+The question the maintainer asked, "does the hull partially darken", therefore comes out: **partial in both, as far as
+this rig can see**; ours' stripe case and the original's stripe case are not the same stripe (the original drifts 25
+units to the side of ours by z -556). Nothing here supports a fix. Left open: the same stripe on both sides, which
+needs ours flown on the original's path (its recorded positions as a pose per tick) or a lower-speed original.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
