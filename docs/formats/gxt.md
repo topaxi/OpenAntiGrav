@@ -438,6 +438,25 @@ missing data - it is one specific, disclosed reading of data that happens
 to be unable to distinguish itself from five others on the only evidence
 available.
 
+## Lightmaps: 972 `-lmap.gxt`, all `UBC3`, decode with alpha (2026-12-08)
+
+**Confidence 90.** Every `*-lmap.gxt` in the five archives that carry them (base 477, `dlc1` 284, `dlc2` 180, the
+v1.04 patch's `data2` 31; 972 files, one texture each) is `UBC3` with format word `0x87000000` (no swizzle bits), 512,
+1024 or 128/64 square, with a full mip chain. The BC3 alpha ramp (`bcn::alpha_ramp`, both the 8- and the 6-value mode)
+carries the baked sun-occlusion mask: 255 lit, 0 baked dark. **All 972 decode; 957 carry alpha on thousands of texels.**
+The 15 that carry none (at most 5 texels non-zero) are named in
+`every_2048_lightmap_is_bc3_and_carries_alpha_but_the_named_few` (`crates/texture/tests/gxt_ground_truth.rs`): three
+Altima `tracksurface`, one Sol, two Subway, one Tower, six Modesto Heights `section4`, one Vineta K, one Tech De Ra.
+**Moa Therma's and Ubermall's 82 lightmaps (17 in base, 65 in `dlc1`) all carry alpha** (fewest non-zero texels 2,154
+of a 64 x 64 file; the 1024 ones 290,000 to 970,000). The `0x83000000` (`PVRTII4BPP`) files that match `lmap` in a path
+are `*normalmap.gxt`, not lightmaps.
+
+So a black 2048 sun-occlusion atlas under a craft on those two circuits is **not** a GXT decode fault: a CPU read of
+the texels under the craft (Ubermall, craft at `(55.2, 138.5, -211.7)`, the model `psp2::build` makes) finds 67 of 106
+nearby road triangles at alpha 255 and 38 at 0, and a `textureLoad` in ours' occlusion pass shows the bound texture is
+the 1024-wide lightmap. What blacks the layer is the pass's draw set and order
+(`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Why ours' layer 0 reads black").
+
 ## Coverage
 
 `oag_texture::gxt::coverage` claims the header, the descriptor table and
