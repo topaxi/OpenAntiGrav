@@ -551,6 +551,35 @@ not measured (the black livery of the one boot and 10 frames a second, above), s
 partial" is not shown: ours is partial. No fix is warranted on this evidence. To settle it on the original: its
 racer position per frame and a lighter livery, as listed above.
 
+#### The original's hull across its first shade, by position (2026-12-08, two boots, confidence 50)
+
+The port's racer row (`RACER_TABLE` + 0x10, `/proc/<pid>/mem`) read before and after every `grim` frame gives each
+frame's position; the start reads `(-310.15, 196.02, -430.56)`, ours' `(-310.3, 196.0, -429.8)`, so the coordinates are
+shared. Held cross from GO, Modesto, black and yellow livery, about 110 units/s at the crossing (9 units between
+frames). Mean luma of three fixed patches on the half-scale frame (nose plate, middle, left wing), against the position:
+
+| Boot, z (frame) | nose | middle | left wing |
+| --- | --- | --- | --- |
+| 1, -547 (73) | 0.245 | 0.090 | 0.343 |
+| 1, -556 (74) | 0.119 | 0.046 | 0.149 |
+| 2, -539 (65) | 0.394 | 0.137 | 0.469 |
+| 2, -559 (66) | 0.156 | 0.066 | 0.175 |
+
+- **All three patches fall together, to 0.37 to 0.50 of their value, between two consecutive frames in both boots**
+  (z -547 to -556 and -539 to -559), and stay low for the next 4 to 6 frames. The original's hull flips in one
+  frame step (about 9 units): this rig cannot say whether a band crossed it, because no frame falls inside the
+  edge. Ours takes four ticks (about 5 units) to go from 0.54 to 1.0 shaded share at the first edge, so the two are
+  consistent.
+- **Not the same stripe.** The held-throttle original drifts to x -285 at z -556 where ours stays at x -310.7: the
+  25-unit lateral gap puts them under different parts of the gantry, so ours' stripes at z -516 and -568 (ticks 372
+  to 375 and 402 to 406) were not matched by position. Neither stripe narrower than the craft was caught on the
+  original.
+- **The hull's darkening comes late against the road.** The road patch ahead of the craft goes dark (0.09 to 0.13) at
+  z -519 to -538, 20 to 30 units before the hull's patches fall at z about -550, which fits the offset of "Hull
+  shade against the road's shadow" above (the patch is 15 to 25 units ahead, so most of this is the look-ahead).
+- Open: frames at a speed low enough to land two or three inside an edge (hold cross only from 0.5 s after GO, or a
+  stick input) and a stripe that both sides cross.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
