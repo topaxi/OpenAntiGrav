@@ -4,9 +4,10 @@
 > have landed: the census, the setting (`graphics.shadows`), the `blob` tier,
 > the occluder's record arrays and its runtime reader, the 2048 measurement,
 > and - on **Pulse only** - `original`. **`mapped` (step 7) is still design
-> **All four tiers are built.** `original` draws on Pulse and on HD/Fury by
-> each title's own mechanism - authored occluder hulls there, a coverage map
-> here - and on 2048 or Pure it draws nothing and the load report says so.
+> **All four tiers are built.** `original` draws on Pulse, HD/Fury and 2048 by
+> each title's own mechanism - authored occluder hulls, a coverage map, the
+> road's sun-occlusion atlas on the hull - and on Pure it draws nothing and the
+> load report says so.
 > `mapped` is this project's own and works on every title. How many texels the
 > maps get is its own setting, [Shadow resolution](#shadow-resolution).
 > The page was written before any of it, so the setting's shape was agreed
@@ -52,7 +53,7 @@ fraction of one tick.
 | --- | --- | --- | --- |
 | `off` | nothing | - | - |
 | `blob` | each craft | HD: the disc's own `ambient_shadow.gtf`; 2048 and Omega: theirs for the Zone craft. Elsewhere: a generated radial falloff, **as a substitute for a missing asset only** | the track ribbon under the craft |
-| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. Pure: **nothing, and it says so** | per title |
+| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: **nothing, and it says so** | per title |
 | `mapped` | what moves: craft, wrecks, weapon bodies, the circuit's animated parts (since 2026-10-25; every mesh before) | a two-layer depth map rendered from the light | every mesh in the scene |
 
 **`mapped` is a change of *scope*, not a promotion over `original`.** On a title
@@ -1192,8 +1193,8 @@ shape and place unchanged).
   skipped with one subtract and one dot. It holds the slab (52.8 at its corner), so no pixel changes (a still at the
   grid is byte-identical with and without it).
 - **2048 and Omega: checked, differs / not checkable.** 2048's executable has none of HD's shadow-map jobs (the
-  string census above) and Omega's has no readable strings, so there is no per-ship map there to port; both stay
-  `Unbuilt`. Their forced `--shadows original` (a developer flag, not a default) goes through the same coverage
+  string census above) and Omega's has no readable strings, so there is no per-ship map there to port; both stayed
+  `Unbuilt` then (2048 is `Built` since 2026-12-08 on its own hull mechanism, "2048's and Omega's `original`"). Their forced `--shadows original` (a developer flag, not a default) goes through the same coverage
   path and so now draws per-craft maps too - their default stills, Pulse's and Pure's are byte-identical before and
   after (`cmp`), and so are every title's `mapped`, `blob` and `off` tiers.
 - **What did not change**: the hull's self-shadow and sun-occlusion maps read nothing from the coverage atlas, and
