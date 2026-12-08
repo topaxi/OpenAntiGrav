@@ -385,6 +385,7 @@ pub fn assets(
         ship_axis: None,
         resolution,
         hull_shade: title.hull_shade,
+        occlusion_clear: 0.0,
     }
 }
 
@@ -409,6 +410,43 @@ pub struct Assets {
     /// How the hull takes the sun's shade under the `original` tier: the craft's title's
     /// [`oag_title::Title::hull_shade`].
     pub hull_shade: oag_title::shadow::HullShade,
+    /// What the craft's sun-occlusion map clears to on this race's circuit and mode:
+    /// `1.0` (full sun where no road covers the craft's box) or `0.0`
+    /// ([`occlusion_clear`]).
+    pub occlusion_clear: f32,
+}
+
+/// What a race on `track` in `mode` clears its craft's sun-occlusion map to, from the
+/// circuit's title ([`oag_title::shadow::OcclusionClear`]). The circuit's key is the disc's own:
+/// its `PI_Track` entry by environment directory and direction, then the title's card alias
+/// table where it keeps one (2048 names `Talons_Junction` where the executable compares
+/// `17_Track`). A circuit the definition does not name clears black, and says so in `report`.
+pub fn occlusion_clear(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    mode: oag_race::Mode,
+    report: &mut Vec<String>,
+) -> f32 {
+    let rule = title.occlusion_clear;
+    if rule == oag_title::shadow::OcclusionClear::BLACK {
+        return 0.0;
+    }
+    let id = super::load::original_laws::circuit_id(archives, title, track);
+    let aliases = title
+        .front_end
+        .map_or(&[][..], |front_end| front_end.card_track_aliases);
+    let key = id
+        .as_deref()
+        .map(|id| oag_title::track_alias::key_for(aliases, id).unwrap_or(id));
+    let zone = mode == oag_race::Mode::Zone;
+    let value = rule.value(key, zone);
+    if key.is_none() && !zone {
+        report.push(format!(
+            "sun occlusion clear: no PI_Track in the plugin definition matches {track}; black"
+        ));
+    }
+    value
 }
 
 /// How a title's sun-occlusion map is stored and drawn, from how its hull takes the map.
@@ -427,7 +465,30 @@ pub(crate) fn mask_law(
 mod tests {
     use super::*;
     use oag_render::shadow::occlusion::MaskLaw;
-    use oag_title::shadow::HullShade;
+    use oag_title::shadow::{HullShade, OcclusionClear};
+
+    /// Only HD and 2048 clear their sun-occlusion map to anything but black, on the same six
+    /// keys; Pulse, Pure and Omega stay black whatever the circuit or mode.
+    #[test]
+    fn only_hd_and_2048_clear_white_and_on_the_same_six_keys() {
+        for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_omega::TITLE] {
+            assert_eq!(
+                title.occlusion_clear,
+                OcclusionClear::BLACK,
+                "{}",
+                title.name
+            );
+            assert_eq!(title.occlusion_clear.value(Some("17_Track"), true), 0.0);
+        }
+        for title in [oag_hd::TITLE, oag_2048::TITLE] {
+            let rule = title.occlusion_clear;
+            assert_eq!(rule.white_tracks.len(), 6, "{}", title.name);
+            assert_eq!(rule.value(Some("24_Track"), false), 1.0);
+            assert_eq!(rule.value(Some("02_Track"), false), 0.0);
+            assert_eq!(rule.value(None, false), 0.0);
+            assert_eq!(rule.value(None, true), 1.0, "{}: Zone", title.name);
+        }
+    }
 
     /// 2048's hull takes the road's mask alone, stored linear; HD and Omega keep theirs.
     #[test]
