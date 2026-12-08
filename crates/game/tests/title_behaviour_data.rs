@@ -174,7 +174,10 @@ fn only_pure_names_a_single_player_chain_a_class_gate_and_a_campaign_row() {
     }
     assert_eq!(
         oag_pure::TITLE.campaign.classes_at_start,
-        Some(&["Vector", "Venom"][..])
+        Some(oag_title::ClassGate {
+            at_start: &["Vector", "Venom"],
+            opened_by: "Championship",
+        })
     );
 }
 
