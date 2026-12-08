@@ -4746,6 +4746,113 @@ count instead: **159 rockets from six of the seven opponents over two minutes of
 a real race.** The seventh is whoever is leading, which has nobody ahead to shoot
 at.
 
+#### Our fire law uses what it holds (2026-12-08)
+
+The maintainer's bar: under `FireLaw::Ours` an opponent uses every weapon it can hold
+at least as well as under `FireLaw::Original`, and never sits on one it will not use.
+Measured first with `crates/raceplay/tests/opponent_weapon_use_sweep.rs` (a scratch sweep:
+Pulse PSP, VENOM, Single Race, the player parked, `03_Track`, `04_Track`, `07_Track` and
+`16_Track`, both laws per seed), which counts per weapon kind what the field picked up,
+fired, absorbed and still held at the flag, and the hits it landed:
+
+```sh
+OAG_SWEEP=1 OAG_SWEEP_SEEDS=1-80 OAG_SWEEP_OUT=<dir> OAG_REQUIRE_GAME_DATA=1 \
+    cargo nextest run -p oag-raceplay --run-ignored only \
+    -E 'test(/^opponent_weapon_use_sweep::/)'
+```
+
+A hit is the weapon's own craft-hit cue; a Mine, Bomb or Shuriken has none, so one that
+vanishes within 30 units of a craft whose energy fell that tick counts (a raised Shield
+takes no energy, so a hit it stopped is not counted). Cannon hits are rounds.
+
+**Before** (seeds 1 to 40), three defects:
+
+- **The Shield was never raised**: `spend_opponent_pickup`'s Shield arm ran under
+  `Original` only, so under `Ours` every Shield went into the pool (549 of 549, against
+  326 raised of 575).
+- **A declined weapon was carried over every pad**: 116 Rockets, 82 Missiles, 33 Plasmas,
+  34 LeachBeams held to the flag, and the field picked up fewer of every kind than under
+  `Original`, because a full slot takes nothing from a pad.
+- **On a twisty circuit the forward gate rarely opened**: the straight-road gate
+  (`Tuning::weapon_curvature`) applied to a homing Missile and a road-following Quake as
+  to a Rocket.
+
+What changed, under `Ours` only:
+
+1. **A Shield goes up against a threat** (`Driver::raises_shield`): a shot closing on the
+   craft, a charge on its line (`Field::hazard`), a Quake wave rolling toward it or a beam
+   fastened to it, nearer than `Tuning::shield_threat_range` (200), measured in
+   `RaceSim::threat_to`. What a player sees coming, and what the incoming-fire warning shows:
+   no hidden state is read. Never into a running Shield.
+2. **A weapon held too long is absorbed before an armed pad** (`Driver::absorbs_stale`):
+   held past `Tuning::stale_absorb_ticks` (1200, 20 s; a Turbo
+   `stale_absorb_straight_ticks`, 2400, about a lap, since its gate opens about once a lap)
+   with an armed weapon pad inside `Tuning::stale_absorb_reach` (150, the pad pull's
+   `PAD_LOOKAHEAD`) ahead on the line (`RaceSim::armed_pad_ahead`, the search
+   `RaceSim::pad_for` uses). Checked after the weapon's own arm declined that tick, so a
+   Turbo on the pad's straight boosts rather than going into the pool. Never a Mine or Bomb
+   mid-drop, a Cannon whose magazine has started, a mod's own pickup, or a weapon
+   `set_held_weapon_fires_after` would force out instead.
+3. **A forward weapon is aimed by how it flies** (`Driver::wants_to_fire_as`, `Flight`): a
+   Missile and a LeachBeam (homing, a lock) skip the straight-road gate, a Quake (rolls
+   along the road) the cone too. A Rocket, Plasma, Shuriken and Repulser keep every gate:
+   a straight shot round a bend is a shot into a wall.
+
+The stale time came from the sweep: at 4 s the field threw away weapons its gates would
+have fired a little later (Rocket fired 344 to 241); at 20 s every kind but the Turbo met
+the bar; a Turbo never absorbed held the slot and pulled six other kinds under; a Turbo
+absorbed after 40 s met it with the rest. At a threat range of 80 the field raised fewer
+Shields than `Original` (284 against 326).
+
+Seeds 1 to 40, before and after (`Original`'s columns are identical in both runs):
+
+| Kind | Original picked / fired / hits | Ours before: picked / fired / absorbed / held to end / hits | Ours after: picked / fired / absorbed / held to end / hits |
+| --- | --- | --- | --- |
+| Autopilot | 245 / 245 / 0 | 218 / 218 / 0 / 0 / 0 | 435 / 435 / 0 / 0 / 0 |
+| Bomb | 281 / 222 / 202 | 261 / 201 / 5 / 55 / 180 | 501 / 246 / 224 / 31 / 210 |
+| Cannon | 397 / 241 / 6810 | 363 / 245 / 0 / 118 / 6811 | 724 / 251 / 356 / 117 / 7069 |
+| LeachBeam | 160 / 96 / 96 | 144 / 110 / 0 / 34 / 110 | 324 / 141 / 157 / 26 / 141 |
+| Mine | 429 / 356 / 1036 | 402 / 350 / 0 / 52 / 939 | 749 / 396 / 315 / 38 / 1005 |
+| Missile | 373 / 229 / 210 | 359 / 277 / 0 / 82 / 276 | 736 / 337 / 353 / 46 / 336 |
+| Plasma | 109 / 69 / 24 | 97 / 64 / 0 / 33 / 34 | 213 / 75 / 128 / 10 / 32 |
+| Quake | 96 / 56 / 204 | 84 / 65 / 0 / 19 / 221 | 174 / 105 / 56 / 13 / 262 |
+| Rocket | 472 / 300 / 339 | 460 / 344 / 0 / 116 / 566 | 835 / 327 / 452 / 56 / 547 |
+| Shield | 575 / 326 / 0 | 549 / 0 / 549 / 0 / 0 | 1076 / 365 / 631 / 80 / 0 |
+| Turbo | 597 / 215 / 0 | 544 / 205 / 0 / 339 / 0 | 1031 / 233 / 633 / 165 / 0 |
+
+Seeds 1 to 80, after:
+
+| Kind | Original picked / fired / hits | Ours picked / fired / hits |
+| --- | --- | --- |
+| Autopilot | 484 / 484 / 0 | 891 / 891 / 0 |
+| Bomb | 528 / 422 / 386 | 994 / 481 / 413 |
+| Cannon | 760 / 485 / 13459 | 1415 / 526 / 14252 |
+| LeachBeam | 345 / 208 / 208 | 684 / 316 / 316 |
+| Mine | 846 / 684 / 1915 | 1573 / 791 / 2019 |
+| Missile | 788 / 494 / 460 | 1487 / 719 / 718 |
+| Plasma | 262 / 164 / 54 | 495 / 185 / 71 |
+| Quake | 170 / 101 / 363 | 329 / 204 / 529 |
+| Rocket | 882 / 571 / 581 | 1650 / 623 / 988 |
+| Shield | 1156 / 637 / 0 | 2199 / 760 / 0 |
+| Turbo | 1217 / 448 / 0 | 2107 / 487 / 0 |
+
+Over 80 seeds `Ours` fires every kind at least as often as `Original` and lands at least
+as many hits with each. Still short, and why:
+
+- **Mine hits on seeds 1 to 40 alone** (1005 against 1036; 2019 against 1915 over 80).
+  Both laws lay mines by `Driver::wants_to_drop`; the difference is the field shielding
+  against a charge on its line, which this count does not see as a hit.
+- **Per circuit**, the straight shots and the Shield on `07_Track` (Rocket 66 against 87,
+  Plasma 13 against 21, Cannon 53 against 63, Shield 71 against 91; Rocket hits 123
+  against 76) and the Turbo on `03_Track` and `04_Track` (23 against 30, 21 against 26). On
+  a twisty circuit the straight-road gate is what keeps a Rocket out of the wall, and the
+  Turbo's gate is the crash guard behind [The Turbo gate reads the
+  plan](#the-turbo-gate-reads-the-plan); neither is loosened for the count.
+
+Pinned by `weapon_use_tests` in `oag-ai`, `tests::ours_weapon_use` and
+`field::fire_law::tests::only_a_straight_shot_is_held_to_a_straight_road` in
+`oag-raceplay`.
+
 ### Pads, and what an opponent does with a pickup
 
 **Both classes of pad now cross every craft**, not only the player's. Each racer
