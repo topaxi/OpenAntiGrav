@@ -115,8 +115,8 @@ impl RaceSim {
                 .outside_the_corridor(ship.driver.index as usize, ship.physics.body.position);
             // On the road a craft is wide or it is not; in the air it stays
             // wide if it took off wide, wherever the flight carries it.
-            self.beneath_wide[slot] =
-                outside || (self.beneath_wide[slot] && ship.physics.time_airborne > 0.0);
+            self.beneath_wide[slot] = (outside && ship.physics.time_airborne <= 0.0)
+                || (self.beneath_wide[slot] && ship.physics.time_airborne > 0.0);
         }
         let beneath = under && self.beneath_wide[slot];
         self.beneath_ticks[slot] = if beneath {

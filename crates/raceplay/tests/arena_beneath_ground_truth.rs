@@ -232,31 +232,22 @@ arena_original_driver! {
     the_omega_arena_original_field_is_not_rescued_from_its_own_road_at_phantom => omega, "omega", TRACK_OMEGA, "PHANTOM";
 }
 
-/// **Open defect**: this project's driver on its own fire law is rescued as
-/// `Beneath` on the deck span (ring samples 4617 to 4646 seen) that
-/// [`arena_classes`] pins clear for [`Field::Measured`]. The original driver
-/// no longer is (`beneath_too_long` is off for it). `#[ignore]`d and a no-op
-/// unless `OAG_REVIEW_FINDINGS` is set; the fix removes both and folds these
-/// into [`arena_original_driver`]'s list.
-macro_rules! arena_findings {
-    ($($name:ident => $source:ident, $title:literal, $track:ident, $class:literal, $field:expr;)*) => {$(
+macro_rules! arena_our_driver {
+    ($($name:ident => $source:ident, $title:literal, $track:ident, $class:literal;)*) => {$(
         #[test]
-        #[ignore = "an open defect: set OAG_REVIEW_FINDINGS"]
+        #[ignore = "needs the extracted game under data/extracted/"]
         fn $name() {
-            if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
-                return;
-            }
             let Some(source) = $source() else {
                 return;
             };
-            check($title, &source, $track, $class, $field);
+            check($title, &source, $track, $class, Field::OurDriver);
         }
     )*};
 }
 
-arena_findings! {
-    the_2048_arena_field_of_ours_is_not_rescued_from_its_own_road => vita_2048, "2048", TRACK_2048, "PHANTOM", Field::OurDriver;
-    the_omega_arena_field_of_ours_is_not_rescued_from_its_own_road => omega, "omega", TRACK_OMEGA, "VENOM", Field::OurDriver;
+arena_our_driver! {
+    the_2048_arena_field_of_ours_is_not_rescued_from_its_own_road_at_phantom => vita_2048, "2048", TRACK_2048, "PHANTOM";
+    the_omega_arena_field_of_ours_is_not_rescued_from_its_own_road_at_venom => omega, "omega", TRACK_OMEGA, "VENOM";
 }
 
 /// Scratch census: every respawn by cause, line index and tick on every

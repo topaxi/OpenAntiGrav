@@ -636,7 +636,8 @@ impl<R: Raycaster + ?Sized> Course<'_, R> {
             let outside = self
                 .line
                 .outside_the_corridor(index, run.state.body.position);
-            run.wide = outside || (run.wide && run.state.time_airborne > 0.0);
+            run.wide = (outside && run.state.time_airborne <= 0.0)
+                || (run.wide && run.state.time_airborne > 0.0);
         }
         let beneath = under && run.wide;
         run.beneath = if beneath { run.beneath + 1 } else { 0 };
