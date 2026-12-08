@@ -307,8 +307,7 @@ Slots 1 to 5 were not zeroed (they move the pair by under 0.1 in ours). A range-
 
 Reproduce: `python3 scripts/vita-2048-pair.py --out DIR --walk --autopilot off --event "2048 - Event 1" --node 190 25 --dismiss-popup --burst 130 --boot-timeout 400 --load-timeout 700 --ram-hold-zero 816aeb44:12`
 (idx 7: `816aeb68:12`; all: `816aea60:288`), then the regions' mean over the last ten frames before `grid_frame_s`. The script refuses the pair as a reference by design (a memory write is a
-probe); its frames are the evidence. Frames (13 per boot, the last ten are the window), ours' renders, the per-boot `pair.json` and the two reduction scripts are kept in
-`data/reference/ec-light-gain/`.
+probe); its frames are the evidence. The raw captures are not kept in the repository: regenerate them with the commands above and the region means in this section.
 
 **Against Omega: not checkable here.** Omega's engine light is the same law on the page that this one cites, but a live per-light zeroing needs a memory readout of its light list,
 which shadPS4 does not give (no memory readout). Ours' gain on Omega is not measured against the original; the 2048 DLC and HD hulls take the same sum in ours, so whether a fix applies to
@@ -339,3 +338,18 @@ loader's own (the vertex box's circumscribed sphere, as `DrawCall::bounds`), not
 dominated by something else, 20 and more grey against 2048's). Not a fit target, a law read off the executable.
 
 Confidence: the law on 2048 85 (unchanged), on Omega 85; the grid order 70 at the start, unknown in the race.
+
+## The receiver combine read against ours (2026-12-08, lane `ec-light-gain`)
+
+Asked: does the road's receiver explain the uniform 15 to 20 % excess above? **No: the combine and the vertex program's light law agree with ours; the excess is not there (confidence 75).**
+`scripts/vita-usse.py disasm <data.psarc>:fc16_phong_Alpha_normal_SpecPow 21` (the vertex program that feeds fragment `#22`, 58 primary words): words 22-37 are
+`L = light.position - world` (`add`, 22), `d2` (`dot`, 23), `rsq` (24), `L/d` (30), `N.L` (`dot`, 31), `max 0` (32), `* DiffuseVertexLight0diffuse` (`sa38`, 33), `rcp d` (34),
+`1 - d * position.w` (`mad` with `sa46.z`, 35), `max 0` (36), and the product (37) written as the interpolant `o4/o6` (39-40, f16 to f32). Words 25-29 and 38 are the exp2 fog
+(`sa36.w`, squared, `exp2`, `min`), not the light. That is the law of "The shader" above for one light with no further scale, bias or clamp above 1 on the light colour; the fragment's
+word 20-21 (`docs/formats/2048-material-params.md`, "The term: the vertex light of permutation #22") adds it to the sum before `* D^2`, which is `authored = prelit_road + sun_road + spu`
+in `shade.wesl`. Ours' `spu_light_sum` is the same expression per vertex (its only extra is the `256/255` RGBE round trip, 0.4 %, HD's). So no factor is hiding in the receiver's arithmetic.
+What the program cannot show is what the engine uploads into `sa38` (diffuse) and `sa40.w` (read as `1/range`): the uniform's content is written by the upload that follows
+`FUN_810373d4`'s selection. If that scales the colour or the reciprocal range (for instance a `1/range` taken from a different radius than the candidate's `Radius + off.w * calm`),
+it is a uniform weight of this size and is invisible to a program read. **Next (read plus one live read, about 2 hours):** read the upload of `DiffuseVertexLight0diffuse` and
+`DiffuseVertexLight0position` (the writer of the six-light uniform block from the selected candidates) in Ghidra, and read the values it uploads for the Empire Climb grid from
+guest memory (colour and `w` of the first record) against the candidate list's `(3.0, 0.5, 0.1)` and range 29 to 31. No one-line shader change is proven: nothing was edited in ours.
