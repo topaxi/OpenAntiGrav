@@ -1,0 +1,554 @@
+//! Wipeout Pure's end-of-race screens: the `Race End *` chain nested under
+//! `EndRace BoxArea` in `InGame_Definition.xml`, on the PSP's 480x272 grid
+//! (`docs/formats/pure-campaign.md`, "After a race").
+//!
+//! The disc authors each page's frame, headings and the positions of its rows; the engine
+//! fills the rows (`Line 1 Root`, `Line 1`, `Line 1 Ext`, ...) and the `Proceed Menu`, which
+//! authors no entries. Which pages a race passes through, and what each menu offers, is
+//! [`Plan`]: the file's `SkipTarget` order with the per-mode skips, **chosen where the
+//! original's code was not read** (named at each choice below).
+
+use oag_tables::race_campaign::Medal;
+use oag_ui::frontend::{Align, Draw};
+use oag_ui::language::StringTable;
+use oag_ui::pointer::{Pointer, contains};
+use oag_ui::screen::argb_to_rgba;
+
+use super::Layout;
+use super::draw::{face_scale, font_line_height};
+
+/// The screen that frames every page: a tinted panel with a rule above and below.
+pub const BOX_AREA: &str = "EndRace BoxArea";
+
+/// The panel's tint ends where its viewport does (`y = 10`, `height = 252`).
+const PANEL_TOP: f32 = 10.0;
+const PANEL_BOTTOM: f32 = 262.0;
+
+/// One page of the chain, in the file's order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Page {
+    /// `Race End Results`: the lap table and the trophy.
+    Results,
+    /// `Race End Zone Results`: Zone's own table.
+    ZoneResults,
+    /// `Race End All Player Results`: the whole field's total and fastest lap.
+    AllPlayers,
+    /// `Race End Race Standing`: this leg's order and the points it paid.
+    RaceStanding,
+    /// `Race End Tournament Standing`: the running totals.
+    TournamentStanding,
+    /// `Race End End Tournament`: the series' medal.
+    EndTournament,
+    /// `Race End Save`: the autosave notice.
+    Save,
+    /// `Race End Proceed`: where to go next.
+    Proceed,
+}
+
+impl Page {
+    /// Every page, in the file's order.
+    pub const ALL: [Self; 8] = [
+        Self::Results,
+        Self::ZoneResults,
+        Self::AllPlayers,
+        Self::RaceStanding,
+        Self::TournamentStanding,
+        Self::EndTournament,
+        Self::Save,
+        Self::Proceed,
+    ];
+
+    /// The screen's name in `InGame_Definition.xml`.
+    #[must_use]
+    pub const fn screen(self) -> &'static str {
+        match self {
+            Self::Results => "Race End Results",
+            Self::ZoneResults => "Race End Zone Results",
+            Self::AllPlayers => "Race End All Player Results",
+            Self::RaceStanding => "Race End Race Standing",
+            Self::TournamentStanding => "Race End Tournament Standing",
+            Self::EndTournament => "Race End End Tournament",
+            Self::Save => "Race End Save",
+            Self::Proceed => "Race End Proceed",
+        }
+    }
+}
+
+/// A row of the `Proceed Menu`, by the disc's own string id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    ReturnToMainMenu,
+    RaceAgain,
+    NextRace,
+    QuitTournament,
+}
+
+impl Choice {
+    /// The string id the row is worded by.
+    #[must_use]
+    pub const fn idstring(self) -> &'static str {
+        match self {
+            Self::ReturnToMainMenu => "Return to Main Menu",
+            Self::RaceAgain => "Race again",
+            Self::NextRace => "Next Race",
+            Self::QuitTournament => "Quit Tournament",
+        }
+    }
+}
+
+/// Where a Tournament stands when its leg ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leg {
+    /// Another leg follows: the standings offer `Next Race` and `Quit Tournament`.
+    HasNext,
+    /// The series is over: the standings lead to `End Tournament` and the proceed menu.
+    Last,
+}
+
+/// What kind of race ended, which is what picks the pages and the menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plan {
+    /// A Zone run: its own results table stands in for the lap table.
+    pub zone: bool,
+    /// More than one craft raced, so the field's table has something to list.
+    pub field: bool,
+    /// A leg of a Tournament, and whether it is the last.
+    pub tournament: Option<Leg>,
+}
+
+impl Plan {
+    /// The pages the race passes, in order. `Race Standing` and `Tournament Standing` are a
+    /// Tournament's; the field's table follows the results wherever craft raced each other;
+    /// `Save` and `Proceed` close every race (`Race End Save Ghost` is left out: this build
+    /// keeps no ghost to save on Pure). **Chosen, not measured**: the original's per-mode
+    /// `SkipTarget` choice is code that was not read.
+    #[must_use]
+    pub fn pages(&self) -> Vec<Page> {
+        let mut pages = vec![if self.zone {
+            Page::ZoneResults
+        } else {
+            Page::Results
+        }];
+        if self.field {
+            pages.push(Page::AllPlayers);
+        }
+        if let Some(leg) = self.tournament {
+            pages.push(Page::RaceStanding);
+            pages.push(Page::TournamentStanding);
+            if leg == Leg::Last {
+                pages.push(Page::EndTournament);
+                pages.push(Page::Save);
+                pages.push(Page::Proceed);
+            }
+        } else {
+            pages.push(Page::Save);
+            pages.push(Page::Proceed);
+        }
+        pages
+    }
+
+    /// The rows of the menu the last page carries, first selected. A Tournament leg with a
+    /// leg to go offers `Next Race` and `Quit Tournament` on its standings
+    /// (`docs/formats/pure-campaign.md`, "After a race"); a Single Race offers `Return To Main
+    /// Menu`, `Race Again` and `Next Race`; the series' last leg only `Return To Main Menu`
+    /// (**chosen**: a finished series has no race to repeat).
+    #[must_use]
+    pub fn choices(&self) -> Vec<Choice> {
+        match self.tournament {
+            Some(Leg::HasNext) => vec![Choice::NextRace, Choice::QuitTournament],
+            Some(Leg::Last) => vec![Choice::ReturnToMainMenu],
+            None => vec![
+                Choice::ReturnToMainMenu,
+                Choice::RaceAgain,
+                Choice::NextRace,
+            ],
+        }
+    }
+
+    /// The page the menu is on: a Tournament with a leg to go has it on its standings, every
+    /// other race on `Proceed`.
+    #[must_use]
+    pub fn menu_page(&self) -> Page {
+        match self.tournament {
+            Some(Leg::HasNext) => Page::TournamentStanding,
+            _ => Page::Proceed,
+        }
+    }
+}
+
+/// One row of a page's table: the three cells the screen places at `Line N Root`, `Line N`
+/// and `Line N Ext` (or `Line N Time`/`Line N Pos`, `Line N Right`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Row {
+    pub root: String,
+    pub value: String,
+    pub extra: String,
+}
+
+/// Everything a finished race tells the pages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Model {
+    pub plan: Plan,
+    /// The string id of the outcome word (`Race Complete`, `Ship Destroyed`, ...), drawn above
+    /// the proceed menu.
+    pub outcome: Option<&'static str>,
+    /// `Results`' lap rows, at most five, and its `Total` row.
+    pub laps: Vec<Row>,
+    pub total: Option<Row>,
+    /// `Zone Results`' rows.
+    pub zone: Vec<Row>,
+    /// `All Player Results`' rows (name, total time, fastest lap).
+    pub field: Vec<Row>,
+    /// `Race Standing`'s rows (team, time, points paid).
+    pub race_standing: Vec<Row>,
+    /// `Tournament Standing`'s rows (team, running points).
+    pub tournament_standing: Vec<Row>,
+    /// The trophy and the words on `Results` and `End Tournament`.
+    pub medal: Option<Medal>,
+}
+
+/// Where the player is in the chain, and the menu's cursor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Flow {
+    pages: Vec<Page>,
+    at: usize,
+    menu: Vec<Choice>,
+    cursor: usize,
+}
+
+/// A press the flow reads, already separated from the device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Press {
+    Up,
+    Down,
+    Confirm,
+}
+
+impl Flow {
+    #[must_use]
+    pub fn new(plan: &Plan) -> Self {
+        Self {
+            pages: plan.pages(),
+            at: 0,
+            menu: plan.choices(),
+            cursor: 0,
+        }
+    }
+
+    #[must_use]
+    pub fn page(&self) -> Page {
+        self.pages[self.at]
+    }
+
+    /// Whether the page up is the one with the menu.
+    #[must_use]
+    pub fn on_menu(&self) -> bool {
+        self.at + 1 == self.pages.len()
+    }
+
+    #[must_use]
+    pub fn choices(&self) -> &[Choice] {
+        &self.menu
+    }
+
+    #[must_use]
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// Selects row `index` of the menu, when the menu is up.
+    pub fn select(&mut self, index: usize) {
+        if self.on_menu() && index < self.menu.len() {
+            self.cursor = index;
+        }
+    }
+
+    /// One press. A confirm on a page with no menu turns to the next page; on the menu it
+    /// answers the selected row. The cursor wraps.
+    pub fn press(&mut self, press: Press) -> Option<Choice> {
+        match press {
+            Press::Up | Press::Down if self.on_menu() && !self.menu.is_empty() => {
+                let count = self.menu.len();
+                self.cursor = match press {
+                    Press::Up => (self.cursor + count - 1) % count,
+                    _ => (self.cursor + 1) % count,
+                };
+                None
+            }
+            Press::Up | Press::Down => None,
+            Press::Confirm if self.on_menu() => self.menu.get(self.cursor).copied(),
+            Press::Confirm => {
+                self.at += 1;
+                None
+            }
+        }
+    }
+}
+
+/// What the page's rows are called on the disc, per page: the `Line N` widget names.
+fn row_names(page: Page) -> [&'static str; 3] {
+    match page {
+        Page::Results | Page::ZoneResults => ["Root", "", "Ext"],
+        Page::AllPlayers => ["Root", "", "Right"],
+        _ => ["Root", "", "Pos"],
+    }
+}
+
+/// The text a row's widget shows, off `model`, by widget name; `None` where the engine has
+/// nothing to say (the widget stays blank).
+fn cell(model: &Model, page: Page, name: &str) -> Option<String> {
+    let rows: &[Row] = match page {
+        Page::Results => &model.laps,
+        Page::ZoneResults => &model.zone,
+        Page::AllPlayers => &model.field,
+        Page::RaceStanding => &model.race_standing,
+        Page::TournamentStanding => &model.tournament_standing,
+        _ => return None,
+    };
+    let (row, kind) = if let Some(rest) = name.strip_prefix("Total") {
+        let row = model.total.as_ref()?;
+        (row, rest.trim())
+    } else {
+        let rest = name.strip_prefix("Line ")?;
+        let (digits, kind) = rest.split_once(' ').unwrap_or((rest, ""));
+        let index: usize = digits.parse().ok()?;
+        (rows.get(index.checked_sub(1)?)?, kind)
+    };
+    let names = row_names(page);
+    let text = if kind == names[0] {
+        &row.root
+    } else if kind.is_empty() {
+        &row.value
+    } else if kind == names[2] || kind == "Time" {
+        &row.extra
+    } else {
+        return None;
+    };
+    (!text.is_empty()).then(|| text.clone())
+}
+
+/// Widgets the engine never draws: tag entry (Pure keeps no hi-score tag here), the debug
+/// line, the multiplayer sync notice, the ghost screens' leftovers.
+fn skipped(page: Page, name: Option<&str>) -> bool {
+    let Some(name) = name else { return false };
+    matches!(name, "Enter Tag" | "DebugInfo" | "SyncMessage")
+        || (page == Page::Save && name != "Profile" && name != "ProceedMessage")
+}
+
+/// The page's draw list in 480x272 layout space scaled by [`Layout::scale`]: the box, the page's
+/// own rules and headings, the model's rows and, on the menu page, the menu.
+///
+/// `box_area` is the `EndRace BoxArea` layout. The trophy is a 3D pass the caller draws.
+#[must_use]
+pub fn draw_list(
+    model: &Model,
+    flow: &Flow,
+    box_area: &Layout,
+    layout: &Layout,
+    strings: &StringTable,
+) -> Vec<Draw> {
+    let page = flow.page();
+    let mut out = Vec::new();
+    let scale = layout.scale;
+    let fill = |x: f32, y: f32, width: f32, height: f32, color: u32| Draw::Fill {
+        rect: [x * scale[0], y * scale[1], width * scale[0], height * scale[1]],
+        color: argb_to_rgba(color),
+    };
+    for (index, panel) in box_area.screen.fills.iter().enumerate() {
+        let (width, height) = (panel.width.unwrap_or(480.0), panel.height.unwrap_or(272.0));
+        if index == 0 {
+            let top = panel.y.max(PANEL_TOP);
+            let bottom = (panel.y + height).min(PANEL_BOTTOM);
+            out.push(fill(panel.x, top, width, bottom - top, panel.color));
+        } else {
+            out.push(fill(panel.x, panel.y, width, height, panel.color));
+        }
+    }
+    for rule in &layout.screen.fills {
+        out.push(fill(
+            rule.x,
+            rule.y,
+            rule.width.unwrap_or(480.0),
+            rule.height.unwrap_or(272.0),
+            rule.color,
+        ));
+    }
+    for text in &layout.screen.texts {
+        if skipped(page, text.name.as_deref()) {
+            continue;
+        }
+        let words = text
+            .name
+            .as_deref()
+            .and_then(|name| cell(model, page, name))
+            .or_else(|| text.string.clone());
+        if let Some(words) = words {
+            out.push(super::draw::text_draw(text, &words, layout));
+        }
+    }
+    if page == Page::EndTournament {
+        out.extend(end_tournament_words(model, layout, strings));
+    }
+    if flow.on_menu() {
+        if let Some(outcome) = model.outcome {
+            out.push(Draw::Text {
+                x: 160.0 * scale[0],
+                y: 55.0 * scale[1],
+                scale: layout.faces.default,
+                color: [1.0; 4],
+                border: None,
+                align: Align::Centre,
+                text: strings.get_or_id(outcome).to_string(),
+                wrap_width: None,
+            });
+        }
+        out.extend(menu_draw(flow, layout, strings));
+    }
+    out
+}
+
+/// `End Tournament`'s `Congratulations` and `Medal` lines, whose three widgets all carry the same
+/// idstring on the disc and are filled by code (**chosen**: `Congratulations`, then the medal's
+/// own award string, `No Medal Awarded` without one).
+fn end_tournament_words(model: &Model, layout: &Layout, strings: &StringTable) -> Vec<Draw> {
+    let medal = match model.medal {
+        Some(Medal::Gold) => "Gold Medal Awarded",
+        Some(Medal::Silver) => "Silver Medal Awarded",
+        Some(Medal::Bronze) => "Bronze Medal Awarded",
+        Some(_) | None => "No Medal Awarded",
+    };
+    ["Congratulations", "Medal"]
+        .into_iter()
+        .zip(["Congratulations", medal])
+        .filter_map(|(name, id)| {
+            let text = layout
+                .screen
+                .texts
+                .iter()
+                .find(|text| text.name.as_deref() == Some(name))?;
+            Some(super::draw::text_draw(text, strings.get_or_id(id), layout))
+        })
+        .collect()
+}
+
+/// The rows of the menu: the widget's own `x`/`y` and face, a line of the face apart. The
+/// selected row is white, the rest the widget's own colour.
+fn menu_draw(flow: &Flow, layout: &Layout, strings: &StringTable) -> Vec<Draw> {
+    let Some(menu) = layout.screen.menu.as_ref() else {
+        return Vec::new();
+    };
+    flow.choices()
+        .iter()
+        .enumerate()
+        .map(|(index, choice)| {
+            let selected = index == flow.cursor();
+            let mut color = argb_to_rgba(menu.color);
+            if selected {
+                color = [1.0; 4];
+            } else {
+                color[3] *= 0.6;
+            }
+            Draw::Text {
+                x: menu.x * layout.scale[0],
+                y: (menu.y + index as f32 * font_line_height(&menu.font)) * layout.scale[1],
+                scale: menu.scale * face_scale(layout, &menu.font),
+                color,
+                border: None,
+                align: match menu.align.to_ascii_lowercase().as_str() {
+                    "right" => Align::Right,
+                    "left" => Align::Left,
+                    _ => Align::Centre,
+                },
+                text: strings.get_or_id(choice.idstring()).to_string(),
+                wrap_width: None,
+            }
+        })
+        .collect()
+}
+
+/// One menu row's rect.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Target {
+    pub index: usize,
+    pub rect: [f32; 4],
+}
+
+/// The menu rows' pointer targets, a row of the face tall and 220 grid units wide (the width
+/// of the rules above and below the menu on `Race End Proceed`; **chosen** for the standings'
+/// menu, which authors no such rules).
+#[must_use]
+pub fn targets(flow: &Flow, layout: &Layout) -> Vec<Target> {
+    let Some(menu) = layout.screen.menu.as_ref().filter(|_| flow.on_menu()) else {
+        return Vec::new();
+    };
+    let height = font_line_height(&menu.font);
+    let width = 220.0;
+    (0..flow.choices().len())
+        .map(|index| Target {
+            index,
+            rect: [
+                (menu.x - width / 2.0) * layout.scale[0],
+                (menu.y + index as f32 * height) * layout.scale[1],
+                width * layout.scale[0],
+                height * layout.scale[1],
+            ],
+        })
+        .collect()
+}
+
+/// What a tick of pointer input does to the flow: a hover on a row selects it, a click on the
+/// selected row answers it, a click elsewhere turns a page; on a page with no menu any click
+/// turns the page.
+pub fn pointer(flow: &mut Flow, pointer: &Pointer, targets: &[Target]) -> Option<Choice> {
+    if pointer.is_idle() {
+        return None;
+    }
+    let hit = pointer.at.and_then(|at| {
+        targets
+            .iter()
+            .copied()
+            .find(|target| contains(target.rect, at))
+    });
+    let was = flow.cursor();
+    if pointer.moved
+        && let Some(target) = hit
+    {
+        flow.select(target.index);
+    }
+    if pointer.clicked {
+        if flow.on_menu() {
+            if let Some(target) = hit {
+                if target.index == was {
+                    return flow.press(Press::Confirm);
+                }
+                flow.select(target.index);
+            }
+        } else {
+            return flow.press(Press::Confirm);
+        }
+    }
+    None
+}
+
+/// Whether the page carries the trophy the caller draws as a 3D pass.
+#[must_use]
+pub fn shows_trophy(page: Page) -> bool {
+    matches!(
+        page,
+        Page::Results | Page::ZoneResults | Page::EndTournament
+    )
+}
+
+/// The words of a draw list, in order.
+#[must_use]
+pub fn words(list: &[Draw]) -> Vec<&str> {
+    list.iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;
