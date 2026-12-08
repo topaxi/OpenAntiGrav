@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048 hull road-mask-only and the clear table (2048 and HD) are wired; left: default tier, slot sort"
+summary: "2048 hull road-mask-only and the clear table are wired; default tier measured: settle hull mask on 2 pairs, then flip Built"
 size: S (60)
 difficulty: medium (55)
 ---
@@ -37,11 +37,33 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
      in reach (HD's "second divergence" on `ship-sun-occlusion.md`).
   4. Gate: the hull takes this path only when the craft has an IBL probe (`ModelInstance_Setup_q` clears the craft's
      `0x40` otherwise). Check whether ours ever runs a 2048 circuit without one.
-- **A question for the wire lane (not RE).** 2048's `original_shadows` is `Unbuilt`, so the `original` tier draws
-  nothing there, and the `mapped` tier forces `RoadMaskTimesSelf` on every title. Decide whether the new variant runs
-  under `original` (which means building 2048's `original` tier, including the road craft shadow that
-  `ship-shadows.md` "What the caster pass writes" says ours already draws) or under `mapped` for 2048 only. Ask the
-  lead.
+- **The wire lane's question, answered by measurement** (2026-12-08, `2048-original-shadow-tier`; numbers and method in
+  `ship-shadows.md`, "What `--shadows original` already draws on 2048, against the pairs"). The premise was off:
+  `original_shadows` only picks the *default* tier (`render_profile::default_shadows`, `cpu_governor::authored_shadows`);
+  no pass reads it, so an explicit `original` already draws the road craft shadow and the `RoadMask` hull on 2048, and
+  `mapped` already keeps `RoadMask` there. Nothing needs building under `original`; the question is the default.
+  Build plan, in order:
+  1. **Settle the hull mask on moa-therma and ubermall first** (read, about half a day): there `original` takes the hull
+     to near black (window grey 89.9 to 59.8 and 133.1 to 105.7) while the original's hull stays lit (92.6, 123.9); on
+     talons-junction the original is near black and ours barely moves. The clear is not the cause (all-white clear: frames
+     identical). Dump ours' layer-0 texels under the craft on those pairs and compare with the road's own lightmap alpha
+     at the craft's position; the candidates are the box (HD's, chosen), the slot point (`FUN_8102d6d2`, unread) and the
+     caster filter. Five other pairs get closer by 4 to 13 grey (metropia, tech-de-ra, sol-2, anulpha-pass,
+     sebenco-climb), so the law is right where the mask is right.
+  2. **Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (a one-line title-data change, ADR-0058). What it does:
+     a new profile and a profile with no `shadows` key start on `original`; a saved `off` survives; the governor's
+     authored tier becomes `original`. Update the `Shadows::Original` and `OriginalShadows::Unbuilt` doc comments (2048
+     leaves the Unbuilt list) and `docs/rendering/shadows.md`'s built-on list; `settings::tests` already derives the
+     expected default from the title. Passes and their order: unchanged (`render_shadow_map` coverage map, then
+     `render_sun_occlusion`).
+  3. **Keep `mapped` as it is for 2048:** road mask alone on the hull (already the case) plus the project's own depth-map
+     self shadow, which the original lacks. It is the beyond-original tier, offered on every title.
+  4. **Flip even before step 1 only if a maintainer accepts** moa-therma and ubermall hulls reading too dark by default:
+     the window mean error over 15 pairs is 24.4 grey `off` and 23.6 `original`, so the flip is a wash on average and
+     moves per pair.
+  The road light on 2048 reading 15 to 20 percent strong is a separate open item and shows up as a residual in every
+  number above.
+- **Notes on the two open edges (not part of the plan).** Empty layers stay unnamed (below); a craft past the nearest eight reads the road's craft-shadow map (last bullet of this group).
 - **Empty layers stay unnamed.** The clear value only reaches the hull through a partly covered map; a layer no chunk drew
   into is left unnamed (full sun), so a craft over nothing reads lit on a `0.0` circuit where the original reads black.
   Naming it would darken craft off authored geometry on every `0.0` circuit: a decision for the lead, not wired.
