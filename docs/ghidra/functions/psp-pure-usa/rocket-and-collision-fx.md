@@ -429,3 +429,9 @@ below stands for every other trigger on this page.
   readable directly, once the string- and `jal`-relocation traps documented
   on `psp-pure-eu` were worked the same way here; the track-hit effect turned
   out to be a different resource entirely, not a spelling variant.
+
+## Update 2026-12-08: the track-hit spawn read live
+
+`Rocket_Update`'s two `WO_TRACK_ROCK_DEBRIS` calls are `0x0885f464` and `0x0885f678`; the callers are `FUN_08856cfc` and
+`FUN_088564f0`, and a rocket fired in a tunnel stopped at `0x0885f464` on PPSSPP with the name, the `RODB` tag and an
+identity matrix at the hit point (confidence 92): [`particle-spawn-census.md`](particle-spawn-census.md).
