@@ -135,8 +135,13 @@ impl PureCampaign {
             .flat_map(|class| self.events(class))
             .map(|event| event.name)
             .collect();
-        u32::try_from(names.iter().filter(|name| medal_of(name) == Some(Medal::Gold)).count())
-            .unwrap_or(u32::MAX)
+        u32::try_from(
+            names
+                .iter()
+                .filter(|name| medal_of(name) == Some(Medal::Gold))
+                .count(),
+        )
+        .unwrap_or(u32::MAX)
     }
 }
 
