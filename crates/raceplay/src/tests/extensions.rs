@@ -51,8 +51,9 @@ fn fold(hashes: &[u64]) -> u64 {
 
 /// The fixture race's 600 tick hashes, folded. Recorded from the build **without**
 /// the `extensions` feature; the build with it must reproduce it. Moved with Pulse's body
-/// damping (`docs/physics/body-damping.md`).
-const VANILLA_FOLD: u64 = 0x43a3_a21f_8003_8fb0;
+/// damping (`docs/physics/body-damping.md`), and with the corridor latch of the `Beneath` rescue
+/// taking a margin (`docs/gameplay/arena-beneath-census.md`): `beneath_wide` is hashed.
+const VANILLA_FOLD: u64 = 0xe0d3_904c_f0c6_e68c;
 
 #[test]
 fn a_vanilla_race_hashes_the_same_with_the_feature_on_or_off_and_builds_no_engine() {
