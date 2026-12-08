@@ -24,7 +24,7 @@ const FIXTURE_SHIELD_ABSORB: f32 = 7.0;
 /// number invented per ADR-0006, and `absorb` and `time` deliberately unlike
 /// each other and unlike the Turbo table's, so a test that confused any two
 /// of the four fails rather than passes by coincidence.
-fn one_shield_table() -> oag_tables::weapons::WeaponStats {
+pub(super) fn one_shield_table() -> oag_tables::weapons::WeaponStats {
     oag_tables::weapons::parse(
         r#"<WeaponStats>
              <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>

@@ -40,6 +40,20 @@ const WEAPON_MIN_RANGE: f32 = 20.0;
 /// has time to go round it.
 const MINE_RANGE: f32 = 120.0;
 
+/// How a forward weapon reaches its target, which decides which of
+/// [`Driver::wants_to_fire_as`]'s aim gates it needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flight {
+    /// Leaves the nose in a straight line (a Rocket, a Plasma bolt): range, cone and a
+    /// straight road between.
+    Straight,
+    /// Steers itself onto the target (a homing Missile, a LeachBeam's lock): range and
+    /// cone, round a bend too.
+    Guided,
+    /// Rolls along the road to whoever is on it (the Quake): range alone.
+    Road,
+}
+
 /// What a held weapon waits for before it is used, which sets how long
 /// [`Driver::absorbs_stale`] lets it wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,11 +85,18 @@ impl Driver {
     /// craft shoots* would depend on how many pickups had been handed out.
     #[must_use]
     pub fn wants_to_fire(&self, ctx: &Context<'_>) -> Option<u8> {
+        self.wants_to_fire_as(ctx, Flight::Straight)
+    }
+
+    /// [`Self::wants_to_fire`] for a weapon flying as `flight`: a guided shot skips the
+    /// straight-road gate, a road-following one the cone too.
+    #[must_use]
+    pub fn wants_to_fire_as(&self, ctx: &Context<'_>, flight: Flight) -> Option<u8> {
         let personality = self.personality(ctx.pilot);
         if personality.trigger <= 0.0 {
             return None;
         }
-        let target = self.aimable(ctx, WEAPON_MIN_RANGE)?;
+        let target = self.aimable(ctx, WEAPON_MIN_RANGE, flight)?;
         let appetite = personality.trigger * (1.0 + self.provoked());
         if roll(self.seed, self.phase, WEAPON_STREAM) >= appetite * TRIGGER_RATE {
             return None;
@@ -110,21 +131,28 @@ impl Driver {
         if self.personality(ctx.pilot).trigger <= 0.0 {
             return false;
         }
-        self.aimable(ctx, 0.0).is_some()
+        self.aimable(ctx, 0.0, Flight::Straight).is_some()
     }
 
-    /// The rival ahead this driver could aim a forward weapon at: noticed, in
-    /// range, inside the cone, with straight enough road between.
+    /// The rival ahead this driver could aim a forward weapon flying as `flight` at:
+    /// noticed and in range; inside the cone unless it rolls along the road; with
+    /// straight enough road between only if it flies straight.
     ///
     /// **Noticed, not measured**: a driver cannot shoot at a craft it has not
     /// seen yet ([`Reflex`]; the clock advances in [`Self::drive`]).
-    fn aimable(&self, ctx: &Context<'_>, min_range: f32) -> Option<crate::Rival> {
+    fn aimable(&self, ctx: &Context<'_>, min_range: f32, flight: Flight) -> Option<crate::Rival> {
         let target = self.reflex.filter(ctx.field).ahead?;
         if target.range <= min_range || target.range > ctx.tuning.weapon_range {
             return None;
         }
+        if flight == Flight::Road {
+            return Some(target);
+        }
         if target.cos_bearing < ctx.tuning.weapon_cone {
             return None;
+        }
+        if flight == Flight::Guided {
+            return Some(target);
         }
         let look = ctx.tuning.look_min + ctx.tuning.look_speed * target.range;
         let span = super::curvature_span(ctx.tuning, look);

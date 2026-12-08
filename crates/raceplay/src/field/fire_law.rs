@@ -151,7 +151,7 @@ impl RaceSim {
         if self.fire_law() == FireLaw::Ours {
             // This project's own Shield rule is `spend_opponent_pickup`'s Shield arm.
             return if setup == Setup::Forward
-                && (self.held_too_long(slot) || self.wants_to_fire(slot, field))
+                && (self.held_too_long(slot) || self.wants_to_fire(slot, weapon, field))
             {
                 Decision::Fire
             } else {
@@ -166,8 +166,16 @@ impl RaceSim {
         ship.weapon_ai.decide_for(&driver, &situation)
     }
 
-    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire`.
-    fn wants_to_fire(&self, slot: usize, field: &oag_ai::Field) -> bool {
+    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for `weapon`'s flight. The
+    /// Missile homes and the LeachBeam fastens on with a lock, so neither needs a straight
+    /// road; the Quake rolls along the road to whoever is on it, so it needs no cone
+    /// either (`docs/gameplay/ai.md`, "Our fire law uses what it holds").
+    fn wants_to_fire(&self, slot: usize, weapon: Weapon, field: &oag_ai::Field) -> bool {
+        let flight = match weapon {
+            Weapon::Missile | Weapon::LeachBeam => oag_ai::Flight::Guided,
+            Weapon::Quake => oag_ai::Flight::Road,
+            _ => oag_ai::Flight::Straight,
+        };
         let context = oag_ai::Context {
             air_trim: 0.0,
             line: self.line_of(slot),
@@ -179,7 +187,7 @@ impl RaceSim {
         };
         self.world.ships[slot]
             .driver
-            .wants_to_fire(&context)
+            .wants_to_fire_as(&context, flight)
             .is_some()
     }
 
