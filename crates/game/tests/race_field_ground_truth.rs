@@ -443,7 +443,7 @@ fn the_players_place_reaches_the_hud() {
 ///
 /// **The gate this is really about is the curvature one.** `wants_to_fire`
 /// refuses a shot where the road between the firer and its target bends more
-/// than `WEAPON_CURVATURE`, and a threshold set too tight would be invisible in
+/// than `Tuning::weapon_curvature`, and a threshold set too tight would be invisible in
 /// every synthetic test - a straight fixture always passes it - while making
 /// the whole feature dead on real geometry. Only a real track can say whether
 /// the number is a filter or a wall. The synthetic half is `oag-ai`'s

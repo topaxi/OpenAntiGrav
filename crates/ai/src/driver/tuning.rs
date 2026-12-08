@@ -213,6 +213,31 @@ pub struct Tuning {
     ///
     /// [`Difficulty::pace_share`]: crate::Difficulty::pace_share
     pub pace_share: f32,
+    /// How far a forward weapon is worth firing at a rival ahead, in units: the
+    /// range gate of [`crate::Driver::wants_to_fire`] and
+    /// [`crate::Driver::holds_fire`].
+    pub weapon_range: f32,
+    /// How far off the nose a rival may sit and still be shot at, as a cosine
+    /// (`0.94` is about twenty degrees): the cone gate of the same two.
+    /// `Rival::cos_bearing` is a dot product, so no transcendental is needed
+    /// (`docs/architecture/determinism.md`).
+    pub weapon_cone: f32,
+    /// How bent the road between a driver and its target may be before a shot
+    /// is not worth taking: a rocket round a corner is a rocket in a wall.
+    pub weapon_curvature: f32,
+    /// How far along the track, either way, a rival is put in a driver's
+    /// [`crate::Field`] at all; [`crate::AWARENESS_RANGE`] by default. It caps
+    /// [`Self::weapon_range`] in a race: a rival past it is never aimed at.
+    ///
+    /// What else a wider one changes: every other reader of the field (caution,
+    /// traffic, yielding and blocking, mines, the Turbo's clearance) has a nearer
+    /// cutoff of its own, so none acts on the far rival. The reflex clock does: it
+    /// notices a rival from the wider range, so by the time that rival comes inside
+    /// those cutoffs it is already noticed and the driver reacts with no reaction
+    /// delay. That matters only below the top difficulty, where the delay is
+    /// nonzero (`docs/gameplay/ai.md`, "The aim gates are tuning, and a held weapon
+    /// may be forced").
+    pub awareness_range: f32,
 }
 
 impl Default for Tuning {
@@ -247,6 +272,10 @@ impl Default for Tuning {
             // changes every closed-loop assertion. See `super::reflex`.
             reaction_ticks: 0,
             pace_share: 1.0,
+            weapon_range: 200.0,
+            weapon_cone: 0.94,
+            weapon_curvature: 1.0 / 400.0,
+            awareness_range: super::AWARENESS_RANGE,
         }
     }
 }

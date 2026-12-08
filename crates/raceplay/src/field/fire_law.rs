@@ -32,6 +32,27 @@ impl RaceSim {
         self.fire_law = law;
     }
 
+    /// Makes an opponent that has held a forward weapon for `ticks` fire it on its next
+    /// decision whatever its aim gates say, under [`FireLaw::Ours`] only; `None`, the
+    /// default, leaves the gates alone. Not the original's: a caller's choice, for a race
+    /// where the field runs too spread out for the gates ever to open, and a declined
+    /// weapon is never absorbed, so the slot never takes another pad. The Cannon holds
+    /// its trigger once the time is up, so it empties its magazine. The weapon's own
+    /// gates stay: a LeachBeam still needs a lock, and a forced Rocket skips the
+    /// minimum range that keeps its blast off the firer.
+    pub fn set_held_weapon_fires_after(&mut self, ticks: Option<u32>) {
+        self.held_weapon_fires_after = ticks;
+    }
+
+    /// Whether `slot` has held its weapon past [`Self::set_held_weapon_fires_after`]'s
+    /// time, under [`FireLaw::Ours`].
+    pub(crate) fn held_too_long(&self, slot: usize) -> bool {
+        self.fire_law() == FireLaw::Ours
+            && self
+                .held_weapon_fires_after
+                .is_some_and(|ticks| self.world.ships[slot].weapon_ai.held_ticks >= ticks)
+    }
+
     /// Which fire law this race runs.
     #[must_use]
     pub fn fire_law(&self) -> FireLaw {
@@ -77,7 +98,9 @@ impl RaceSim {
         };
         if self.fire_law() == FireLaw::Ours {
             // This project's own rule has no Shield: `spend_opponent_pickup` absorbs it.
-            return if setup == Setup::Forward && self.wants_to_fire(slot, field) {
+            return if setup == Setup::Forward
+                && (self.held_too_long(slot) || self.wants_to_fire(slot, field))
+            {
                 Decision::Fire
             } else {
                 Decision::Hold
