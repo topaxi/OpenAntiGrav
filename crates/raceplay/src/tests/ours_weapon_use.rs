@@ -144,3 +144,23 @@ fn a_shield_is_held_with_nothing_coming_and_raised_against_a_shot_closing() {
         Some(Weapon::Shield)
     );
 }
+
+/// A race whose title read `WeaponAIstats.xml`, flown by this project's driver (no
+/// `RaceSim::use_original_ai`), fires on this project's law: the law follows the
+/// driver, not the table (ADR-0110). The sweep's override still wins.
+#[test]
+fn our_driver_fires_on_our_law_where_the_odds_read() {
+    let mut setup = setup(hulled_handling());
+    setup.mode = Mode::SingleRace;
+    setup.weapon_ai = Some(oag_tables::weapons::ai::WeaponAiStats::default());
+    let mut race = Race::start(
+        setup,
+        fixture_view(),
+        crate::extensions::Prepared::default(),
+    );
+    assert!(race.core.sim.weapon_ai.is_some(), "the fixture read odds");
+    assert!(!race.core.sim.original_ai_active());
+    assert_eq!(race.core.sim.fire_law(), crate::FireLaw::Ours);
+    race.core.sim.set_fire_law(crate::FireLaw::Original);
+    assert_eq!(race.core.sim.fire_law(), crate::FireLaw::Original);
+}

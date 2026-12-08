@@ -994,8 +994,8 @@ impl RaceSim {
     /// # The player and an opponent use the same rule, on purpose
     ///
     /// `RaceSim::opponent_decides` decides whether an *opponent* pulls the trigger -
-    /// the original's law (`oag_ai::weapon_ai`), or `oag_ai::Driver::wants_to_fire`
-    /// without `WeaponAIstats.xml` - and its gates are about that decision: is
+    /// the original's law (`oag_ai::weapon_ai`) under the original's driver, or
+    /// `oag_ai::Driver::wants_to_fire` under ours (`crate::FireLaw`) - and its gates are about that decision: is
     /// there somebody in the shot's path, has the roll come up. They are not
     /// the weapon's rule. `Ship_AcquireLock` is, and the original runs it for the
     /// player's craft; running it here for both means a missile's candidate

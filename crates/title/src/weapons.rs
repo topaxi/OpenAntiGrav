@@ -43,8 +43,8 @@ pub struct Weapons {
     /// title ships the table and rolls [`Self::opponent_fire`]'s law on its own
     /// odds: Pulse's and HD's decision code are read, the others inherit
     /// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "Every title carries
-    /// the table"). A race without the file fires on this
-    /// project's own rule (`oag_raceplay::FireLaw`).
+    /// the table"). A race without the file, or flown by this project's driver,
+    /// fires on this project's own rule (`oag_raceplay::FireLaw`).
     pub ai: Option<&'static str>,
     /// When a locked LeachBeam moves energy: every tick, or once a ball trip.
     pub leach_drain: LeachDrain,

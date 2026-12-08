@@ -118,6 +118,7 @@ out to be wrong.
 | [0107](0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md) | The web decodes disc codecs through a separate libavcodec module | **Proposed** (2026-11-29); `oag_av.wasm` (the same FFmpeg and shim on `wasi-libc`) loads on first use per realm; H.264 stays on WebCodecs; extends [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) and [ADR-0105](0105-movies-decode-in-process-as-they-play.md) to the browser |
 | [0108](0108-a-title-may-add-a-page-row-of-ours-to-its-main-menu.md) | A title may add a page row of ours to its main menu | **Accepted** (2026-11-30); `MainMenu::added_rows`, used by Pure for EXTRAS; amends [ADR-0066](0066-the-menu-is-the-disc-plus-mods.md) decisions 1 to 3 |
 | [0109](0109-a-network-single-race-takes-the-hosts-weapons-pick.md) | A network Single Race takes the host's WEAPONS pick | **Accepted** (2026-12-03); default on, every other mode keeps its own rule; supersedes the first consequence of [ADR-0071](0071-weapons-are-predicted-simulation-with-a-discrete-state-correction-trigger.md) |
+| [0110](0110-the-fire-law-follows-the-driver.md) | The fire law follows the driver | **Accepted** (2026-12-08); the original driver fires on `FireLaw::Original`, ours on `FireLaw::Ours`; the original driver without `WeaponAIstats.xml` falls back to `Ours` |
 
 ## Format
 

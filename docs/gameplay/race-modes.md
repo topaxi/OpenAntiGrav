@@ -1450,7 +1450,10 @@ and the road**: `Driver::wants_to_fire` wanted a noticed craft inside 200 units 
 between, so a held weapon waited 10 to 12 s for that to happen. The AI still obeys the player's
 physics; only when it presses the button changed. The Cannon (its fire byte reaches nothing in
 the original), Mine, Bomb and Turbo keep this project's own rules. A race whose title names no
-`WeaponAIstats.xml` keeps the old rule and says so in the loader report; none does now.
+`WeaponAIstats.xml` keeps the old rule and says so in the loader report; none does now. Since
+2026-12-08 the law follows the driver: only an opponent the original driver flies fires on it,
+and one this project's driver flies fires on this project's
+([ADR-0110](../architecture/adr/0110-the-fire-law-follows-the-driver.md)).
 
 **Which titles ship the table (searched 2026-10-03, census redone below).** All five. Pulse and
 Pure carry `Data\XML\WeaponAIstats.xml`. HD/Fury's `DATA00.PSARC` carries
