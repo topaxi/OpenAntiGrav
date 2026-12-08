@@ -29,6 +29,23 @@ fn track_id(tracks: &[crate::catalogue::Track], track: &str) -> Option<String> {
         .map(|t| t.id.clone())
 }
 
+/// The `PI_Track` id of the circuit the `.vex` entry `track` races on, read from every plugin
+/// definition the title's catalogue reads (its team and circuit definitions, and a mounted
+/// pack's manifest: 2048's re-shipped circuits are declared there). `None` when no entry has
+/// the race's environment directory and direction.
+#[cfg(feature = "view")]
+pub(crate) fn circuit_id(
+    archives: &mut oag_assets::source::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+) -> Option<String> {
+    let names: Vec<&str> = std::iter::once(title.plugin_definition)
+        .chain(title.track_plugin_definition)
+        .collect();
+    let documents = crate::catalogue::documents(archives, &names);
+    track_id(&crate::catalogue::all_tracks(&documents), track)
+}
+
 /// This race's laws, said in `report` when the title has a variant.
 pub(super) fn resolve(
     archives: &mut oag_assets::source::Archives,

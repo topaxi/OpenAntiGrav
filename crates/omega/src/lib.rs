@@ -232,6 +232,7 @@ pub const TITLE: &Title = &Title {
     // column and by itself (`docs/ghidra/functions/ps4-omega-eu/track-shadow.md`, "The
     // circuit's pieces cast onto craft").
     hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 },
+    occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // The reflective seas of its 2048 circuits (`reflectplane_mid` and its siblings) draw

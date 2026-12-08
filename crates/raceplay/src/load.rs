@@ -39,7 +39,7 @@ pub(crate) mod magstrip_wake;
 #[cfg(feature = "view")]
 mod mod_assets;
 mod muzzle;
-mod original_laws;
+pub(crate) mod original_laws;
 #[cfg(feature = "view")]
 mod pads;
 mod pose;

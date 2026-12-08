@@ -604,6 +604,19 @@ modelled: the live read found a probe on every craft of the circuit it read, and
 Lineage: Omega **checked, differs** (its hull samples `shadowMap`, `HullShade::CircuitAndSelf`; Omega and HD frames
 byte-identical before and after).
 
+### The clear table, wired (2026-12-08, `occl-clear-wire`)
+
+2048 and HD share one rule as `Title::occlusion_clear` data: `1.0` on `17_Track`, `18_Track`, `23_Track`, `24_Track`,
+`07_Track`, `15_Track` and in Zone, `0.0` elsewhere. 2048 reaches its key through the disc: the circuit's `PI_Track` entry
+(`Talons_Junction`, from the DLC definition or a pack manifest) by environment directory and direction, then
+`CARD_TRACK_ALIASES` (`Talons_Junction` is `17_Track`); HD's ids are the keys. A ground-truth test walks every circuit each
+declares (`shadow_ground_truth::the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_2048`). The `0.0`
+on 2048's native circuits stays the static read (80): a written texel needs RenderDoc. Frames on 2048's `talons_junction` layer
+0 differ in 12,464 map texels and the frame is identical (the hull's box sits on road).
+**Omega: checked, differs.** Its hull reads a depth map (`CircuitAndSelf`), never a colour clear, and `OcclusionClear::BLACK`
+leaves it untouched; the six `NN_Track` strings are in its `eboot.bin` (a key table), but no environment-load compare was read.
+Pulse and Pure: black, frames pixel-identical (Pulse checked on a headless frame).
+
 ### The open values
 
 - The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
