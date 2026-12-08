@@ -88,7 +88,7 @@ impl Walk {
     }
 
     /// From the boot to `GameModeChoice`.
-    fn to_mode_grid(&mut self) {
+    fn reach_mode_grid(&mut self) {
         let mut tick = 0u32;
         while !self.frontend.machine().is(w2048::GAME_MODE_CHOICE) {
             self.input.begin_frame(if tick.is_multiple_of(2) {
@@ -187,7 +187,7 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
     let report = std::env::var_os("OAG_SWEEP").is_some();
     let fresh = |route: &Route, rights: usize| {
         let mut walk = Walk::new(&source);
-        walk.to_mode_grid();
+        walk.reach_mode_grid();
         walk.route(&route.buttons);
         if let Some(rect) = route.seek {
             for _ in 0..12 {
