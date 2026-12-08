@@ -157,3 +157,55 @@ fn a_widened_awareness_range_puts_a_rival_at_three_hundred_in_the_field() {
     assert_eq!(usize::from(ahead.slot), RIVAL);
     assert!((ahead.gap - 300.0).abs() < 1e-3, "gap {}", ahead.gap);
 }
+
+/// An opponent holding a Turbo its gates refuse (here: lifting, so not on a straight),
+/// asked `calls` times what to do with it.
+fn turbo_held_for(calls: u32, fires_after: Option<u32>) -> Race {
+    let mut race = race_with_a_grid();
+    race.core.sim.weapons = Some(Arc::new(one_turbo_table()));
+    race.core.sim.set_held_weapon_fires_after(fires_after);
+    race.core.sim.world.ships[SLOT].pickup.weapon = Some(Weapon::Turbo);
+    // The fixture hull has no pool to absorb into; give it one.
+    race.core.sim.world.ships[SLOT].handling.dimensions.shield = 100.0;
+    race.core.sim.world.ships[SLOT].physics.shield = 10.0;
+    let lifting = oag_physics::ShipControls {
+        thrust: 0.0,
+        ..oag_physics::ShipControls::default()
+    };
+    for _ in 0..calls {
+        race.spend_opponent_pickup(SLOT, &lifting, &oag_ai::Field::EMPTY);
+    }
+    race
+}
+
+/// A Turbo is not forced past its gates when the timer runs out, since a boost into a
+/// corner is a craft in the wall; it is absorbed, which frees the slot for another pad.
+#[test]
+fn a_turbo_held_past_the_timer_is_absorbed_not_forced() {
+    const AFTER: u32 = 5;
+    let early = turbo_held_for(AFTER - 1, Some(AFTER));
+    assert_eq!(
+        early.core.sim.world.ships[SLOT].pickup.weapon,
+        Some(Weapon::Turbo)
+    );
+    let due = turbo_held_for(AFTER, Some(AFTER));
+    let ship = &due.core.sim.world.ships[SLOT];
+    assert_eq!(
+        ship.pickup.weapon, None,
+        "a Turbo held past the timer was kept"
+    );
+    assert!(
+        ship.physics.shield > 10.0,
+        "the Turbo was spent but not absorbed"
+    );
+    assert!(
+        ship.physics.turbo_timer <= 0.0,
+        "the Turbo was forced past its gates"
+    );
+
+    let off = turbo_held_for(AFTER * 20, None);
+    assert_eq!(
+        off.core.sim.world.ships[SLOT].pickup.weapon,
+        Some(Weapon::Turbo)
+    );
+}
