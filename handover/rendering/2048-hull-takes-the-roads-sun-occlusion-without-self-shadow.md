@@ -21,7 +21,7 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   Ubermall's grid frames draw the original's captured index lists exactly, and layer 0's centre reads 254.5 and 255.0
   (original 254.7 and 255.0). Hull window over the 15 pairs, `off` / `original` before / after: per-pixel mean absolute
   grey 24.8 / 23.9 / 21.9, difference of window means 8.2 / 9.2 / 6.5. **`original_shadows: Built` for 2048 can go ahead
-  on these numbers** (done 2026-12-08, `2048-occl-box-fit`: `Built`, so a fresh profile starts on `original`): both metrics put the fixed `original` closer than `off` on average; on the window means it is
+  on these numbers** (done 2026-12-08, `2048-occl-box-fit`: `Built`, so a fresh profile starts on `original`; an existing install keeps the `shadows` value the game wrote, `off`, with no migration, maintainer's call): both metrics put the fixed `original` closer than `off` on average; on the window means it is
   further on four pairs (moa-therma by 8 grey, chenghou-project 6, dlc-vineta-k 3, modesto-heights 1), on the per-pixel
   metric moa-therma and ubermall are closer than `off`. The lead decides the flip (step 2 below). ~~Open: the whole-tile
   lit share (Moa Therma 43 % against 56 %, Ubermall 60 % against 87 %), which needs the box fit read.~~ **Done
