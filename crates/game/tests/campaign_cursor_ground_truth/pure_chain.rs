@@ -157,6 +157,68 @@ fn leaving_a_finished_single_race_lands_on_the_main_menu() {
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
 }
 
+/// `count` Cross taps a few ticks apart: one page of the end-of-race chain each.
+fn pages(count: usize) -> String {
+    "press cross; ticks 5; ".repeat(count)
+}
+
+/// A finished tournament leg's `Proceed` menu: `Next Race`, the first row, starts leg 2 of 4.
+/// **Dropping the choice's wiring fails this**: the race would stay on its finished screens.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn next_race_after_a_tournament_leg_starts_the_next_leg() {
+    let profile = Profile::fresh("pure-next-leg");
+    let script = format!(
+        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; expect tournament=1/4; \
+         {}press cross; until tournament=2/4 within 3000; until stage=race within 3000; ticks 30",
+        to_tournament_team(),
+        pages(5),
+    );
+    run(&profile, &script, "a.jsonl", &AUTOPILOT);
+}
+
+/// The same menu's second row, `Quit Tournament`, ends the series and lands on `Main Menu`.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn quit_tournament_after_a_leg_lands_on_the_main_menu() {
+    let profile = Profile::fresh("pure-quit-tournament");
+    let script = format!(
+        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; {}press down; \
+         press cross; {}",
+        to_tournament_team(),
+        pages(5),
+        reopens_on_the_first_row(),
+    );
+    run(&profile, &script, "a.jsonl", &AUTOPILOT);
+}
+
+/// A finished single race's second row, `Race again`, runs the race again from the grid.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn race_again_after_a_single_race_runs_it_again() {
+    let profile = Profile::fresh("pure-race-again");
+    let script = format!(
+        "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
+         press cross; until screen.id=track; press cross; until screen=picker; press cross; \
+         until stage=race within 3000; ticks 9000; {}press down; press cross; ticks 120",
+        pages(3),
+    );
+    let states = run(&profile, &script, "a.jsonl", &AUTOPILOT).expect("the image is here");
+    let ticks: Vec<u64> = states
+        .iter()
+        .filter_map(|state| state.get("sim_tick").and_then(Value::as_u64))
+        .collect();
+    let peak = ticks
+        .iter()
+        .position(|tick| *tick >= 8000)
+        .expect("the race ran to its end");
+    assert!(
+        ticks[peak..].iter().any(|tick| *tick < 600),
+        "the race started over after the menu's second row: {:?}",
+        &ticks[ticks.len().saturating_sub(5)..]
+    );
+}
+
 /// A relaunch opens SINGLE PLAYER on its first screen: after an event was started, and over a
 /// profile that still holds a position filed for it.
 #[test]

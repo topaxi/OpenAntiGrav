@@ -44,17 +44,18 @@ fn a_single_race_ends_on_the_proceed_menu_with_three_rows() {
 }
 
 #[test]
-fn a_leg_with_a_leg_to_go_offers_next_race_and_quit_on_its_standings() {
+fn a_leg_with_a_leg_to_go_offers_next_race_and_quit_on_the_proceed_menu() {
     assert_eq!(
         walk(&LEG),
         [
             Page::Results,
             Page::AllPlayers,
             Page::RaceStanding,
-            Page::TournamentStanding
+            Page::TournamentStanding,
+            Page::Save,
+            Page::Proceed
         ]
     );
-    assert_eq!(LEG.menu_page(), Page::TournamentStanding);
     let mut flow = Flow::new(&LEG);
     while !flow.on_menu() {
         flow.press(Press::Confirm);

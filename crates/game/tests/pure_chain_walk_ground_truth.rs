@@ -416,8 +416,9 @@ fn a_tournament_flown_by_the_autopilot_earns_a_rank_and_opens_the_next() {
                 "leg {} has a leg to go",
                 leg + 1
             );
-            assert!(said(Page::TournamentStanding, "Next Race"));
-            assert!(said(Page::TournamentStanding, "Quit Tournament"));
+            assert!(said(Page::Proceed, "Next Race"));
+            assert!(said(Page::Proceed, "Quit Tournament"));
+            assert!(!said(Page::TournamentStanding, "Next Race"));
         }
         println!(
             "leg {}: place {}, {} points so far",

@@ -122,8 +122,8 @@ pub struct Plan {
 
 impl Plan {
     /// The pages the race passes, in order. `Race Standing` and `Tournament Standing` are a
-    /// Tournament's; the field's table follows the results wherever craft raced each other;
-    /// `Save` and `Proceed` close every race (`Race End Save Ghost` is left out: this build
+    /// Tournament's, `End Tournament` the last leg's; the field's table follows the results
+    /// wherever craft raced each other; `Save` and `Proceed` close every race (`Race End Save Ghost` is left out: this build
     /// keeps no ghost to save on Pure). **Chosen, not measured**: the original's per-mode
     /// `SkipTarget` choice is code that was not read.
     #[must_use]
@@ -136,24 +136,21 @@ impl Plan {
         if self.field {
             pages.push(Page::AllPlayers);
         }
-        if let Some(leg) = self.tournament {
+        if self.tournament.is_some() {
             pages.push(Page::RaceStanding);
             pages.push(Page::TournamentStanding);
-            if leg == Leg::Last {
-                pages.push(Page::EndTournament);
-                pages.push(Page::Save);
-                pages.push(Page::Proceed);
-            }
-        } else {
-            pages.push(Page::Save);
-            pages.push(Page::Proceed);
         }
+        if self.tournament == Some(Leg::Last) {
+            pages.push(Page::EndTournament);
+        }
+        pages.push(Page::Save);
+        pages.push(Page::Proceed);
         pages
     }
 
-    /// The rows of the menu the last page carries, first selected. A Tournament leg with a
-    /// leg to go offers `Next Race` and `Quit Tournament` on its standings
-    /// (`docs/formats/pure-campaign.md`, "After a race"); a Single Race offers `Return To Main
+    /// The rows of the `Proceed` menu, first selected, the only page that leads into `Load Next
+    /// Race` (`To Next Race`). A Tournament leg with a leg to go offers `Next Race` and `Quit
+    /// Tournament` (`docs/formats/pure-campaign.md`, "After a race"); a Single Race offers `Return To Main
     /// Menu`, `Race Again` and `Next Race`; the series' last leg only `Return To Main Menu`
     /// (**chosen**: a finished series has no race to repeat).
     #[must_use]
@@ -166,16 +163,6 @@ impl Plan {
                 Choice::RaceAgain,
                 Choice::NextRace,
             ],
-        }
-    }
-
-    /// The page the menu is on: a Tournament with a leg to go has it on its standings, every
-    /// other race on `Proceed`.
-    #[must_use]
-    pub fn menu_page(&self) -> Page {
-        match self.tournament {
-            Some(Leg::HasNext) => Page::TournamentStanding,
-            _ => Page::Proceed,
         }
     }
 }
