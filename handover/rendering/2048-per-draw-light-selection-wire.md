@@ -26,4 +26,7 @@ difficulty: medium (55)
 ## Next Steps
 
 1. `oag-wire` on opus or sonnet: per-draw mask, tests, quote the gate. About half a day.
-2. Then the Empire Climb `road_right` +7.4 residual is not the selection: colour/gain, range or the receiver's combine.
+2. Then the Empire Climb `road_right` +7.4 residual (+10.5/+6.4/+4.3 RGB, ours too bright and red) is not the selection. Candidates, ranked, unmeasured:
+   1. Light range or gain (capture, about 2 hours). With the sun at 0 ours' road is darker than the original (41/39/38 against 96/65/57); with the lights on ours is +10.5 red brighter, a sign flip that points at the light's gain or falloff. Recipe: in Vita3K zero one grid car's light colour (record `+0x0c` in the `0x816aea60` list, via `/proc/<pid>/mem`) and compare the drop in `road_right` with ours' per-slot drop on `engine-light.md`; a ratio other than 1 is the gain error.
+   2. Receiver combine (read, about 1 hour, Ghidra or `vita-usse.py disasm`): the vertex light's weight in fragment `#22` word 20-21, where it joins the sum before `* D^2`; confirm ours multiplies by `D^2` the same way.
+   3. Per-vertex falloff (read plus scratch, about 2 hours): the original evaluates `max(0, 1 - d/range)` per vertex and interpolates; compare per-vertex against per-pixel falloff on `fc16` #996/#997, where large road quads undersample it.
