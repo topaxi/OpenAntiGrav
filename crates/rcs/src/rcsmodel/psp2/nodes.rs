@@ -95,6 +95,9 @@ pub struct Layout {
     pub mesh_count: usize,
     /// File header: the offset of the mesh object offset table.
     pub mesh_table: usize,
+    /// File header: the offset of the mesh objects' bounding spheres, one `[x, y, z, r]` of
+    /// four `f32` per mesh object in table order, or `None` where it is not read.
+    pub mesh_spheres: Option<usize>,
     /// Mesh object: the offset of the shape's name.
     pub mesh_name: usize,
     /// Mesh object: the submesh count (a `u32`).
@@ -116,6 +119,7 @@ impl Layout {
         node_binds: 0x20,
         mesh_count: 0x28,
         mesh_table: 0x2c,
+        mesh_spheres: Some(0x30),
         mesh_name: 0x10,
         mesh_submesh_count: 0x14,
         mesh_submesh_list: 0x1c,
@@ -131,6 +135,7 @@ impl Layout {
         node_binds: 0x28,
         mesh_count: 0x38,
         mesh_table: 0x40,
+        mesh_spheres: None,
         mesh_name: 0x18,
         mesh_submesh_count: 0x20,
         mesh_submesh_list: 0x28,
@@ -184,6 +189,14 @@ pub struct MeshObject {
     /// Offsets, within the CPU section, of each submesh's record - the value
     /// [`super::SubMesh::record`] carries for the same submesh.
     pub submesh_records: Vec<usize>,
+    /// The shape's bounding sphere, `[x, y, z, r]` in the model's space, from the header's
+    /// sphere array ([`Layout::mesh_spheres`]); `None` where the layout has none read (PS4).
+    ///
+    /// 2048's per-craft sun-occlusion pass tests it against the sun's line through the craft
+    /// (`ShipSunOcclusion_RenderForShip`, `0x8102d748`, reads `model + 0x30` per mesh object;
+    /// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Which sub-meshes the pass
+    /// draws"). Not composed with [`Self::node`]: the original does not either.
+    pub sphere: Option<[f32; 4]>,
 }
 
 /// The `+0x0a` flags value of a track's crowd-entity shapes (`trackcrowd:crowdentity<N>_<M>Shape`):
@@ -267,6 +280,10 @@ pub fn read(cpu: &[u8], layout: Layout) -> Option<Scene> {
 
     let mesh_count = usize::from(u16_at(cpu, layout.mesh_count)?);
     let table = pointer_at(cpu, layout.mesh_table, layout)?;
+    // Optional on purpose: a header whose sphere array does not resolve still has its nodes.
+    let spheres_at = layout
+        .mesh_spheres
+        .and_then(|at| pointer_at(cpu, at, layout));
     let mut meshes = Vec::with_capacity(mesh_count);
     for m in 0..mesh_count {
         let at = pointer_at(cpu, table.checked_add(m * layout.pointer)?, layout)?;
@@ -291,6 +308,14 @@ pub fn read(cpu: &[u8], layout: Layout) -> Option<Scene> {
             }
             Some(index)
         };
+        let sphere = spheres_at
+            .and_then(|at| at.checked_add(m * 16))
+            .and_then(|at| cpu.get(at..at.checked_add(16)?))
+            .map(|bytes| {
+                std::array::from_fn(|k| {
+                    f32::from_le_bytes(bytes[k * 4..k * 4 + 4].try_into().expect("four bytes"))
+                })
+            });
         meshes.push(MeshObject {
             name,
             name_hash,
@@ -298,6 +323,7 @@ pub fn read(cpu: &[u8], layout: Layout) -> Option<Scene> {
             node,
             flags,
             submesh_records,
+            sphere,
         });
     }
     Some(Scene { nodes, meshes })

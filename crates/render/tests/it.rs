@@ -45,6 +45,7 @@ mod scenery_animation_ground_truth;
 mod self_shadow_map;
 mod shadow_map_coverage;
 mod shake_ground_truth;
+mod sun_occlusion_draw_set_ground_truth;
 mod sun_occlusion_map;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

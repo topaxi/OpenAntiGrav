@@ -315,6 +315,10 @@ pub struct Model {
     /// per-frame switch - see [`LodGroups`]. Empty after
     /// [`Model::keep_nearest`].
     pub lod_groups: LodGroups,
+    /// The mesh objects a craft's sun-occlusion map may be drawn from, in the original's
+    /// order - see [`sun_occlusion`]. Empty where the file authors no such list (every title
+    /// but 2048), and the pass then picks by each draw's own bounds.
+    pub sun_occlusion_chunks: Vec<sun_occlusion::SunOcclusionChunk>,
 }
 
 impl Model {
@@ -397,6 +401,7 @@ impl Model {
             anim_nodes: Vec::new(),
             emissive: Vec::new(),
             lod_groups: LodGroups::default(),
+            sun_occlusion_chunks: Vec::new(),
         }
     }
 }
@@ -448,6 +453,7 @@ pub mod shine_pass;
 pub mod ship_skin;
 pub mod sky_cube;
 pub mod sky_paraboloid;
+pub mod sun_occlusion;
 pub mod vex_sea;
 pub mod vex_water;
 pub mod water_normal;
@@ -1140,6 +1146,7 @@ fn build_class(
         anim_tracks,
         node_vertex_ranges,
         lod_groups,
+        sun_occlusion_chunks: Vec::new(),
     };
     // The order the original's render queue dispatches these in, and the last
     // thing done to the lists: `pvs::DrawSections` is built from them and is

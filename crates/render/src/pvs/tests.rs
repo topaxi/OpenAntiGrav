@@ -96,6 +96,7 @@ fn model_of(draws: Vec<DrawCall>) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "test".into(),
         vertices: Vec::new(),
         indices: vec![0, 1, 2],

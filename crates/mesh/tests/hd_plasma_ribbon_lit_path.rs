@@ -67,6 +67,7 @@ fn model(mode: f32, tint: [f32; 3], normal: [f32; 3]) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "ribbon quad".into(),
         indices: vec![0, 1, 2],
         draws: Vec::new(),

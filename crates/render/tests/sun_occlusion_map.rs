@@ -241,6 +241,7 @@ fn draw_roads_cleared(law: MaskLaw, clear: f32) -> Option<Drawn> {
         transparent: &[],
         materials: &materials,
         model: Mat4::IDENTITY,
+        chunks: &[],
     };
 
     // The craft: four units over the origin, its box eight units across, so

@@ -54,6 +54,7 @@ use oag_core::math::{Mat4, Vec3};
 use super::layer_uniforms::LayerUniforms;
 use super::map::{CIRCUIT_SHADE_HALF_EXTENT, Caster, Fit};
 use super::self_shadow;
+use oag_mesh::mesh::sun_occlusion::SunOcclusionChunk;
 use oag_mesh::mesh::{DrawCall, GpuVertex};
 use oag_mesh::mesh_render::{OCCLUSION_FORMAT, OCCLUSION_LAYERS};
 use std::f32::consts::SQRT_2;
@@ -152,6 +153,10 @@ pub struct Track<'a> {
     pub materials: &'a [wgpu::BindGroup],
     /// Model to world. The identity for a circuit.
     pub model: Mat4,
+    /// The mesh objects the file authors as this pass's casters, in the original's order
+    /// (`oag_mesh::mesh::Model::sun_occlusion_chunks`). Empty (every title but 2048): each draw
+    /// is tested on its own bounds and drawn in slice order ([`select`]).
+    pub chunks: &'a [SunOcclusionChunk],
 }
 
 /// The maps, their pipeline, and the per-layer uniforms.
@@ -387,13 +392,7 @@ impl Maps {
         // are set on the first draw within reach, as a pass with none sets nothing.
         let mut near = 0;
         let mut cursor = None;
-        for draw in track
-            .draws
-            .iter()
-            .chain(track.cutouts)
-            .chain(track.transparent)
-            .filter(|draw| within(draw, fit.centre, sun))
-        {
+        for draw in select(track, fit.centre, sun) {
             if near == 0 {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.binds[layer], &[]);
@@ -649,6 +648,67 @@ pub fn within(draw: &DrawCall, centre: Vec3, sun: Vec3) -> bool {
     let offset = Vec3::from_array(draw.bounds.centre) - centre;
     let radius = draw.bounds.radius;
     offset.cross(sun).length_squared() <= radius * radius + RADIUS * RADIUS
+}
+
+/// The draw calls of `track` a craft at `centre` takes into its layer under `sun` (a unit
+/// vector), in the order they are drawn: with no depth test the last one over a texel wins.
+///
+/// Where the track authors its casters ([`Track::chunks`], 2048), the original's own walk
+/// (`ShipSunOcclusion_RenderForShip`, `0x8102d748`): each listed mesh object, in table order,
+/// whose authored sphere is within [`RADIUS`] of the sun's line through the craft, then that
+/// object's submeshes in their own order (their index ranges were written in it), whatever their
+/// blend. Moa Therma's grid frame draws 612, 348, 1692, 444, 120, 60 and 60 indices there, as the
+/// original's capture does (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Which
+/// sub-meshes the pass draws"). A draw that is not lightmapped is in the list and draws nothing
+/// (`occlusion.wesl` discards it under [`MaskLaw::LinearLightmapOnly`]).
+///
+/// Otherwise every opaque, cutout and transparent draw that is [`within`] reach, in that order.
+#[must_use]
+pub fn select<'t>(track: &Track<'t>, centre: Vec3, sun: Vec3) -> Vec<&'t DrawCall> {
+    select_draws(
+        [track.draws, track.cutouts, track.transparent],
+        track.chunks,
+        centre,
+        sun,
+    )
+}
+
+/// [`select`] over the track's three draw lists (opaque, cutout, transparent) and its
+/// [`Track::chunks`], with no GPU object, for a test over a built model.
+#[must_use]
+pub fn select_draws<'t>(
+    lists: [&'t [DrawCall]; 3],
+    chunks: &[SunOcclusionChunk],
+    centre: Vec3,
+    sun: Vec3,
+) -> Vec<&'t DrawCall> {
+    let all = || lists.into_iter().flatten();
+    if chunks.is_empty() {
+        return all().filter(|draw| within(draw, centre, sun)).collect();
+    }
+    // `(chunk index, place in the list)` of the objects in reach, sorted by index for the lookup.
+    let mut near: Vec<(u32, usize)> = chunks
+        .iter()
+        .enumerate()
+        .filter(|(_, chunk)| {
+            let offset = Vec3::from_array(chunk.centre) - centre;
+            offset.cross(sun).length_squared() <= chunk.radius * chunk.radius + RADIUS * RADIUS
+        })
+        .map(|(place, chunk)| (chunk.chunk, place))
+        .collect();
+    near.sort_unstable();
+    let mut picked: Vec<(usize, u32, &'t DrawCall)> = all()
+        .filter(|draw| !draw.moving)
+        .filter_map(|draw| {
+            let chunk = draw.chunk?;
+            let at = near
+                .binary_search_by_key(&chunk, |&(index, _)| index)
+                .ok()?;
+            Some((near[at].1, draw.range.start, draw))
+        })
+        .collect();
+    picked.sort_by_key(|&(place, start, _)| (place, start));
+    picked.into_iter().map(|(_, _, draw)| draw).collect()
 }
 
 /// Whether `draw` casts into the circuit-shade map: it is not `moving`, and
