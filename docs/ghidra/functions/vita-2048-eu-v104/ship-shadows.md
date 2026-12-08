@@ -708,6 +708,31 @@ on 2048's native circuits is read live now: 0 on Empire Climb, and on the two DL
 leaves it untouched; the six `NN_Track` strings are in its `eboot.bin` (a key table), but no environment-load compare was read.
 Pulse and Pure: black, frames pixel-identical (Pulse checked on a headless frame).
 
+### Why ours' layer 0 reads black: the pass's draw order, not the lightmap decode (2026-12-08, `2048-lmap-alpha`)
+
+**The claim "the DLC lightmaps decode with alpha 0" is false** (confidence 90; census in
+[gxt.md](../../../formats/gxt.md#lightmaps-972--lmapgxt-all-ubc3-decode-with-alpha-2026-12-08)): all 82 Moa Therma and
+Ubermall lightmaps are `UBC3` `0x87000000` like the native circuits and carry alpha. Ours' pass reads the right
+texture (a `textureLoad` shows 1024 wide on every draw) at texels that are 255 on the CPU.
+
+**What differs, measured on Ubermall** (`oag-game`, debug, the pair's flags, `--shadows original`, layer 0 of 256 x 256, debug
+edits to the pass reverted):
+
+| Draws into layer 0 | Mean | Texels 255 | Texels 0 |
+| --- | ---: | ---: | ---: |
+| all 36 lightmapped chunks in the cylinder, model order (ships) | 0.0 | 0 % | 100 % |
+| the same, reverse order | 184.8 | 59.9 % | 19.7 % |
+| a single chunk (the 4th in order) | 57.4 | 20.8 % | - |
+| any of 5 other single chunks | 0.0 | 0 % | 100 % |
+| the original's slot 0 | 253.8 | 87 % | 0 % |
+
+With no depth test, **the last draw covering a texel wins**, and ours draws every chunk whose bounding sphere is in the
+`RADIUS` cylinder in model order (36 lightmapped chunks, several with `r` over 300, in the mall's roof and floors), where
+the original draws **7 sub-meshes** into slot 0 (612, 348, 1692, 444, 120, 60 and 60 indices on Moa Therma's grid
+frame). A late chunk whose lightmap patch is shadowed (alpha 0) overwrites the lit road. The original's own selection
+(per sub-mesh, not per bounding sphere?) and order are unread; that, not the decode, is what to read next. Moa Therma was not
+re-run draw by draw (its layer-0 numbers are in the table above and read the same way, centre 0).
+
 ### What `--shadows original` already draws on 2048, against the pairs (2026-12-08, `2048-original-shadow-tier`)
 
 **`Title::original_shadows` is only the default.** `OriginalShadows::draws()` is read in two places, the render profile's

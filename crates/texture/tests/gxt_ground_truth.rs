@@ -978,3 +978,90 @@ fn flip_rows(rgba: &[[u8; 4]], width: usize, height: usize) -> Vec<[u8; 4]> {
     }
     out
 }
+
+/// Every `-lmap.gxt` the five archives of 2048 ship (base, both DLC, the v1.04 patch's second
+/// archive) is one `UBC3` (`0x87000000`) texture, decodes, and carries alpha: the sun-occlusion
+/// mask the road's light and a hull's occlusion atlas read (`docs/formats/gxt.md`, "Lightmaps").
+///
+/// The 15 files named below are the only ones whose alpha is zero (or five texels or fewer
+/// from it): a lightmap whose circuit section is baked fully shadowed. Moa Therma's and
+/// Ubermall's lightmaps are not among them, so a black occlusion atlas under a craft on those
+/// two circuits is not a decode fault.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn every_2048_lightmap_is_bc3_and_carries_alpha_but_the_named_few() {
+    const ARCHIVES: [(&str, usize); 4] = [
+        ("base/PSP2/data.psarc", 477),
+        ("dlc1/PSP2/dlc1.psarc", 284),
+        ("dlc2/PSP2/dlc2.psarc", 180),
+        ("patch-v104/PSP2/data2.psarc", 31),
+    ];
+    const SHADED_WHOLE: [&str; 15] = [
+        "environments/altima/lmaps/nova_mesh_combine_tracksurface_1-lmap.gxt",
+        "environments/altima/lmaps/nova_mesh_combine_tracksurface_2-lmap.gxt",
+        "environments/altima/lmaps/nova_mesh_combine_tracksurface_4-lmap.gxt",
+        "environments/sol/lmaps/nova_mesh_combine_trackpart03_8-lmap.gxt",
+        "environments/subway/lmaps/nova_mesh_combine_trackpart09_2-lmap.gxt",
+        "environments/subway/lmaps/nova_mesh_combine_trackpart09_5-lmap.gxt",
+        "environments/tower/lmaps/nova_mesh_combine_trackpart02_5-lmap.gxt",
+        "dlc1/environments/vineta_k/lmaps_reversed/nova_mesh_combine_track_reversed_108-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps/nova_mesh_combine_track_section4_2-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps/nova_mesh_combine_track_section4_7-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps/nova_mesh_combine_track_section4_8-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps_reversed/nova_mesh_combine_track_section4_2-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps_reversed/nova_mesh_combine_track_section4_7-lmap.gxt",
+        "dlc1/environments/modesto_heights/lmaps_reversed/nova_mesh_combine_track_section4_8-lmap.gxt",
+        "dlc1/environments/tech_de_ra/lmaps_reversed/nova_mesh_combine_tracksurface_reversed_8-lmap.gxt",
+    ];
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted/vita/PCSF00007");
+    if !root.join(ARCHIVES[0].0).exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            root.display()
+        );
+        return;
+    }
+    let mut quiet = Vec::new();
+    let mut moa_and_uber = 0;
+    for (file, expected) in ARCHIVES {
+        let mut archive = oag_assets::psarc::Archive::open(&root.join(file).display().to_string())
+            .expect("opens");
+        let mut names: Vec<String> = archive
+            .paths()
+            .iter()
+            .filter(|p| p.to_ascii_lowercase().ends_with("-lmap.gxt"))
+            .cloned()
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), expected, "{file}: lightmaps");
+        for name in names {
+            let blob = archive.read_path(&name).expect("reads");
+            let parsed = Gxt::parse(&blob).expect("parses");
+            let texture = parsed.only().expect("one texture");
+            assert_eq!(
+                texture.format_byte, 0x8700_0000,
+                "{name}: BC3, no swizzle bits"
+            );
+            let alpha = texture
+                .to_rgba(&blob)
+                .expect("decodes")
+                .iter()
+                .filter(|texel| texel[3] != 0)
+                .count();
+            let lower = name.to_ascii_lowercase();
+            let short = lower.trim_start_matches("data/art/published/");
+            if alpha <= 5 {
+                quiet.push(short.to_string());
+            } else if lower.contains("moa_therma") || lower.contains("ubermall") {
+                assert!(alpha > 1000, "{name}: only {alpha} texel(s) with alpha");
+                moa_and_uber += 1;
+            }
+        }
+    }
+    quiet.sort();
+    let mut named: Vec<String> = SHADED_WHOLE.iter().map(|s| (*s).to_string()).collect();
+    named.sort();
+    assert_eq!(quiet, named, "lightmaps with no alpha to speak of");
+    assert_eq!(moa_and_uber, 82, "Moa Therma and Ubermall lightmaps");
+}
