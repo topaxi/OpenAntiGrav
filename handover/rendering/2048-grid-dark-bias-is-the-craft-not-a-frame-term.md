@@ -29,12 +29,15 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   baseline: main's later wires (engine light, occlusion box) had already closed it, so the old stand-in was right by accident
   there. A/B with `+Y = ibl2` alone (cube x2 only): `empire-climb` 22.20 / -7.2,-4.1,-5.1, `mall` 20.39 / -11.9,-7.4,-5.7,
   `moa-therma` 24.78 / +7.4,+7.4,+6.1, so the `ibl3` sum on `+Y` (the weakest part of the law, confidence 75, pairing inferred
-  from the squaring pairs) carries about half of the overshoot. Not resolved: whether the face-to-index pairing, the `VC1 * T`
-  against ours' about `T^2` albedo, or another darkening term the original has (the paint reads pale grey on the upward plates in
-  ours where the original's is saturated yellow) closes it. Next: read which `ibl` index the `n.y > 0` weight multiplies in
-  paint `#13`'s listing, and A/B the `VC1 * T` albedo on the posed pair. HD: unchanged (its `.probes` is a separate reader and
-  path); Omega: checked, differs (SH9). Known gaps left: the probe images are PVRTC-II (ours' `reflection_rgba8_128x64` BC1
-  decode, unused by the race, and the race's own `decode_pvrtii_4bpp` path), and DLC1's `track_reversed.probes` v1 is refused.
+  from the squaring pairs) carries about half of the overshoot. Not resolved. The `VC1 * T` against ours' about `T^2` albedo is **not** the cause (`T^2 <= T`, so correcting it brightens ours
+  further). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
+  or a skipped multiply: whether the race hull's technique (`#17` and later declare `occlusionMap`, plus the `VL` count) applies
+  the occlusion to the cube where `#13` does not, the face-to-index pairing, or a term ours adds that was tuned while the cube
+  was at half strength (the hull's `spu`, the reflection at `Refbrightness`). Next: read which `ibl` index the `n.y > 0` weight
+  multiplies in paint `#13` and what `#17`+ do to the cube (USSE read, no emulator, about 1 h). HD: unchanged (its `.probes` is a separate reader and
+  path); Omega: checked, differs (SH9). Known gaps left: the race decodes the reflection with `decode_pvrtii_4bpp` (the BC1
+  reader in `psp2_probes.rs` was dead and is removed), but it uploads the nearest node's image where the original blends four
+  node images by the `+0x228` weights; and DLC1's `track_reversed.probes` v1 is refused.
 - ~~**2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.**~~ Wired, above. Evidence, law and values:
   [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The `ibl` writer". In short:
   - **Source:** the circuit's `track.probes` (overturns "`.probes` is PVS data"; the file is planar: header, `n` positions,
