@@ -330,9 +330,11 @@ and read back at the pose, `window_drift` 0.057 and 0.020 (limit 2.0) over the t
 the pose's own (the glass ramp, the statue and the red marker, in the chase camera's spring offset; player 7/8 and the clock at 0:04.4 in the original's HUD,
 ours' HUD shows none). The grid hold pulled the body back to the grid slot `(295.9, 8.3, 1223.1)` until 1.38 s and 1.40 s after the hold's start (the 3.8 s
 of Altima is counted from the HUD's first frame; the census had spent about 2 s of it here). **One boot at `--place-settle 15` was refused**
-(419.79 units, pulls at 8.04 s and 16.06 s of the hold, the second inside the grabs): something pulls this pose's body back every 8 s on this circuit; where
-to was not recorded on that boot (`pulled_off_pose_to` is kept from now on), the pose is unchecked against the track's corridor (the Altima "no transform" check is
-Altima only), so the cause is open. A settle that ends before 8 s (4 s here) avoids it. Seen once.
+(419.79 units, pulls at 8.04 s and 16.06 s of the hold, the second inside the grabs): something pulls this pose's body back every 8 s on this circuit; and a
+second boot at settle 15 (same pose) read the same pulls at 8.00 s and 16.02 s of the hold, **both to `(285.9, 14.1, 1222.8)`**: 10 units and 5.8 up from
+the grid slot `(295.9, 8.3, 1223.1)`, not a track respawn at the pose and not the grid hold's exact write; that boot's grabs fell between pulls (window_drift 0.0).
+So the guest rewrites the body to a point beside its grid slot every 8.0 s (the writer is unread; confidence 65: two boots, same period and target, one pose).
+`place_main` now refuses `--place-settle` of 6.5 s or more with that reason (`--allow-long-settle` overrides); the default 3 s and the 4 s used here stay under it.
 A second latent fault surfaced on this route and is fixed: `pick_advancing_clock` indexed an empty node group (`IndexError`, a group whose addresses
 were not kept); an empty group now reports no step.
 
