@@ -803,7 +803,6 @@ fn under_the_line_from(offset: f32) -> Option<Failure> {
         false,
         line.outside_the_corridor(0, run.state.body.position),
         false,
-        false,
     );
     run.state.body.position.y = craft.handling.antigrav.ride_height * 0.5;
     run.state.body.linear_velocity = Vec3::ZERO;
@@ -831,20 +830,17 @@ fn the_latch_needs_the_margin_and_a_grounded_tick_off_the_line() {
     );
     assert!(at(5.0 + crate::line::WIDE_MARGIN + 0.1));
     assert!(
-        latch_wide(false, true, false, false),
+        latch_wide(false, true, false),
         "grounded, off the line, outside: rises"
     );
     assert!(
-        !latch_wide(false, true, false, true),
+        !latch_wide(false, true, true),
         "never from an airborne tick"
     );
-    assert!(latch_wide(true, false, false, true), "a flight holds it");
+    assert!(latch_wide(true, false, true), "a flight holds it");
+    assert!(latch_wide(true, false, true), "under the line holds it");
     assert!(
-        latch_wide(true, false, true, false),
-        "under the line holds it"
-    );
-    assert!(
-        !latch_wide(true, false, false, false),
+        !latch_wide(true, false, false),
         "back inside on the road lowers it"
     );
 }
