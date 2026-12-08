@@ -1,8 +1,8 @@
 ---
-status: partly-wired
+status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048's hull reads HD's road sun-occlusion map only (linear, bilinear), no self-shadow; wire a HullShade variant, clear table, lit-only casters"
+summary: "2048 hull road-mask-only is wired; left: clear table (2048 and HD), default tier, slot sort"
 size: S (60)
 difficulty: medium (55)
 ---
