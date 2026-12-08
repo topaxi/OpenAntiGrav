@@ -241,59 +241,76 @@ Confidence: the selection law 85 (unchanged); that it explains `mall`'s road ove
 
 ## The light's gain against the original, measured (2026-12-08, lane `ec-light-gain`)
 
-Claim tested: "zeroing one grid car's light in the original drops Empire Climb's `road_right` by the same amount as dropping that slot in ours (within 10 %)". **Result: per light, close
-(slot 7 0.90, the player 0.97 / 0.86 / 1.09 over `road_left` / `road_bottom_l` / `road_right`); in sum, ours' eight lights add about 15 % too much** (0.81 to 0.89 in linear luminance, 0.86 to
-0.94 in display grey, over the three regions), **equally in R, G and B (0.87 / 0.84 / 0.83 on `road_right`), and with the lights switched off in both, ours matches the original within 0.9 to 2.6
-grey. So the lights are most of Empire Climb's `road_right` residual (+6.2 grey: 76 % of it in linear light), about half of `road_left`'s and `road_bottom_l`'s, and the error is in the
-light's strength, not its colour or its order.** Confidence 70 (one pair, two boots per cell, a window of ten countdown frames each; see the noise below).
+Claim tested: "zeroing one grid car's light in the original drops Empire Climb's `road_right` by the same amount as dropping that slot in ours (within 10 %)". **Result: false by a
+margin that is small per light and clear in sum. Ours' lights add about 15 to 20 % too much to the road: with every light off ours matches the original to 0.9 to 2.6 grey, with them
+on ours is high, and the all-lights contribution original / ours is 0.76 to 0.93 in linear light (means 0.81 / 0.84 / 0.89 over `road_right` / `road_left` / `road_bottom_l`), the same on R, G
+and B (0.87 / 0.84 / 0.83 on `road_right`). Both single lights are low by about the same: slot 7 (the car 20 ahead) 0.79 to 0.86 on `road_right`, the player's slot 0 0.81 to 1.04. The
+residual of ours over the original (`road_right` +6.2 grey) is 76 % the lights' excess in linear light; `road_left` and `road_bottom_l` about half.** A uniform weight on the light
+term, not a colour, range or order error (positions, colour and range agreed with the live read already). Confidence 65: one pair, two boots per cell, windows of ten countdown frames,
+a hold that races the producers (below) with a leak check that could not be settled by a patch.
 
-**Method.** Vita3K v0.2.1 (4285), the Empire Climb pair's pose (`--event "2048 - Event 1"`, Retry, burst of frames every 0.16 s; the HUD's first frame is the countdown's tick 0, the window is
-the last ten frames before `grid_frame_s`, i.e. 2.4 to 3.0 s into the countdown, where the grid stands still and the hull shake is patched out). The candidate list `0x816aea60` (records
-`0x24` bytes, colour at `+0x0c`) is rebuilt by its producers each frame, so a thread in `scripts/vita-2048-pair.py` (`--ram-hold-zero ADDR:LEN`, new) polls `/proc/<pid>/mem` as fast as Python
-can (about 19 million polls per run) and zeroes the span whenever it finds it non-zero. **It is the producer's output that is zeroed, after the producers submit and before the road
-draws, by racing them every poll, not by patching the producer.** Proof the light is gone in the frame: the thread found the span re-written 721 to 794 times per run (12 bytes; 5,590 to
-5,855 for the whole list) over the 130-frame burst, i.e. the producers wrote it at about the frame rate and each write was undone; and the road moves by the amount below, the right edge's
-frame-to-frame spread collapsing from +-3 to +-0.3 grey (the light's range wander is what flickered it). One record: idx 6 (`0x816aeb44`, the car 20 ahead, ours' slot 7), idx 7
-(`0x816aeb68`, the player, ours' slot 0); the whole list (`0x816aea60`, 288 bytes, colours and positions; the count stays 8). Ours: the pair's own recorded flags at current main
-(`89e582509`), `empire-climb`'s `pair.json` copied and re-rendered, with `hd_craft_engine_lights` filtered to skip slots from an environment list (a scratch edit, not kept: one
-`.filter(|&slot| ...)` line). Regions on the 960x544 frame: `road_left` 0,300,330,440, `road_bottom_l` 60,430,320,500, `road_right` 620,300,960,440; mean grey is BT.601 on the final PNG.
-The linear numbers decode the PNG as sRGB. Frame-to-frame the original's regions move +-0.3 to +-3.7 grey (tripod shake and the light's range wander); boot to boot the all-lights control
-differs by 2.5 on `road_right` (134.2, 131.7), so a drop is good to about +-2.
+**Method.** Vita3K v0.2.1 (4285), the Empire Climb pair's pose (`--event "2048 - Event 1"`, Retry, a burst of frames every 0.16 s; the HUD's first frame is the countdown's tick 0; the
+window is the last ten frames before `grid_frame_s`, about 2.4 to 3.0 s into the countdown, where the grid stands still and the hull shake is patched out). The candidate list
+`0x816aea60` (records `0x24` bytes, colour at `+0x0c`) is rebuilt by its producers every frame, so a thread added to `scripts/vita-2048-pair.py` (`--ram-hold-zero ADDR:LEN`,
+`--dismiss-popup` for a save that shows the "new ship" popup over the map) polls `/proc/<pid>/mem` as fast as Python can (about 19 million polls per run) and zeroes the span whenever
+it reads it non-zero. **This is racing the producers: zeroing their output after they submit and before the road draws, not patching them.** Evidence the light is gone from the frame:
+the thread found the span re-written 721 to 794 times per run for one record (5,590 to 5,855 for the whole list) over the 130-frame burst, so the producers wrote it at about the frame
+rate and each write was undone; the held-record runs move the road by the amount below and (idx 6) hold `road_right` to +-0.3 grey where the control moves +-0.8 to +-3.7. One record:
+idx 6 (`0x816aeb44`, ours' slot 7), idx 7 (`0x816aeb68`, the player, ours' slot 0); the whole list (`0x816aea60`, 288 bytes; count stays 8). Ours: the pair's recorded flags at `89e582509`,
+`empire-climb`'s `pair.json` copied and re-rendered with `hd_craft_engine_lights` skipping slots from an environment list (a scratch edit, not kept: one `.filter(|&slot| ...)` line).
+Regions on the 960x544 frame: `road_left` 0,300,330,440, `road_bottom_l` 60,430,320,500, `road_right` 620,300,960,440; grey is BT.601 on the final PNG, linear decodes it as sRGB.
 
-| Region (mean grey) | original, all lights (2 boots) | original, idx 6 zeroed (2) | original, idx 7 zeroed (2) | original, none (2) | ours, all | ours, slot 7 dropped | ours, slot 0 dropped | ours, none |
+**Leak check (a frame where a producer's write reached the road draw would show the light in a "zeroed" cell).** The per-frame series (`series.py`) of the held runs: `road_right` in
+idx 6 and idx 7 is flat apart from a one-time 5 to 8 grey step in the first frames of z6b (125 falling to 110, the held record not yet the producer's idx 6 while the list settles; the
+window drops it). `road_bottom_l` in idx 7 has short positive excursions of 3 to 8 grey (z7a 89 to 94 in 3 of 13 frames, z7b 89.5 in 2) over an 85 to 86 base, which is the signature of
+a partial leak or of another light's wander; the all-lights `none` cells drift smoothly (zall `road_right` 100.7 to 107.7), with no spike of a light's size (+30). A leak would raise a
+zeroed cell and lower the drops, so the cells are also reduced by the **median** (robust to a few leaked frames): the ratios barely move (all-lights 0.86 / 0.93 / 0.76 linear against 0.84 /
+0.89 / 0.81 by mean), so the verdict does not rest on a leaked frame. **Not settled by a patch:** the clean alternative, overwriting the per-ship `bl EngineFlare_SubmitVertexLight` at
+`0x811c69e8` with nops the way the pair script nops the hull shake, was written and not exercised: in five boots the script's hull-shake probe found its bytes 0 times (the same
+pre-existing intermittent failure that stalled five of the original boots; the guest window is there, the probe is not), so the option was dropped from the commit. Command to try it
+later: add the site to `patch_hull_shake`'s list with `bl_bytes(0x811c69e8, 0x812726d6)` as its probe.
+
+Cells (mean over the window, two boots each; each boot in brackets):
+
+| Region (mean grey) | original, all lights | original, idx 6 zeroed | original, idx 7 zeroed | original, none | ours, all | ours, slot 7 dropped | ours, slot 0 dropped | ours, none |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `road_left` | 60.4 (60.0, 60.8) | 63.3 (65.2, 61.4) | 53.7 (54.0, 53.5) | 52.3 (52.9, 51.7) | 62.43 | 61.45 | 55.54 | 53.20 |
 | `road_bottom_l` | 101.5 (101.0, 102.0) | 105.2 (108.2, 102.1) | 86.7 (87.5, 86.0) | 83.4 (84.9, 81.8) | 105.20 | 103.89 | 87.88 | 85.99 |
 | `road_right` | 133.0 (134.2, 131.7) | 109.7 (109.5, 109.9) | 126.0 (125.7, 126.2) | 103.8 (104.0, 103.5) | 139.16 | 113.39 | 132.71 | 105.05 |
+| whole frame | 84.25 | 81.25 | 79.95 | 74.29 | 82.70 | 78.19 | 77.65 | 70.52 |
 
-Per-light drop of the region (all minus the one zeroed), original / ours, ratio:
+Per-light drop of the region (all minus the one zeroed), original / ours = ratio, by mean; grey, then linear luminance (ratio by median in the last column of each cell where it differs):
 
-| Light | `road_left` | `road_bottom_l` | `road_right` |
-| --- | --- | --- | --- |
-| slot 7 (idx 6) | -2.9 (noise; z6a +4.7, z6b +0.6) / -0.98 | -3.7 / -1.31 | **-23.3 / -25.77 = 0.90** (0.85 to 0.95 over the two controls) |
-| slot 0, the player (idx 7) | -6.7 / -6.89 = 0.97 | -14.8 / -17.32 = 0.86 | -7.0 / -6.45 = 1.09 |
-| all eight (none) | -8.1 / -9.23 = 0.88 | -18.1 / -19.21 = 0.94 | **-29.2 / -34.11 = 0.86** |
+| Light, space | `road_left` | `road_bottom_l` | `road_right` | whole frame |
+| --- | --- | --- | --- | --- |
+| slot 7 (idx 6), grey | -2.9 / +1.0 (noise: z6a +4.7, z6b +0.6) | -3.7 / +1.3 (noise) | 23.3 / 25.8 = **0.90** (median 0.85) | 3.0 / 4.5 = 0.67 |
+| slot 7, linear | noise | noise | 0.0799 / 0.0934 = **0.86** (median 0.79) | 0.69 |
+| slot 0, the player (idx 7), grey | 6.7 / 6.9 = 0.96 (0.98) | 14.8 / 17.3 = 0.85 (0.94) | 7.0 / 6.5 = 1.09 (0.89) | 4.3 / 5.0 = 0.85 |
+| slot 0, linear | 0.0126 / 0.0137 = 0.92 (0.93) | 0.0368 / 0.0453 = 0.81 (0.89) | 0.0261 / 0.0250 = 1.04 (0.83) | 0.85 |
+| all eight, grey | 8.1 / 9.2 = 0.88 | 18.1 / 19.2 = 0.94 | 29.2 / 34.1 = **0.86** (0.82) | 10.0 / 12.2 = 0.82 |
+| all eight, linear | 0.0149 / 0.0177 = **0.84** (0.86) | 0.0442 / 0.0496 = **0.89** (0.93) | 0.0975 / 0.1199 = **0.81** (0.76) | 0.80 |
 
-In linear luminance the lights' contribution (all minus none), original / ours: `road_left` 0.0149 / 0.0177 = 0.84, `road_bottom_l` 0.0442 / 0.0496 = 0.89, `road_right` 0.0975 / 0.1199 = 0.81. In
-red, green and blue on `road_right` (display values): original 48.1 / 22.2 / 15.3, ours 55.3 / 26.4 / 18.5. The residual of ours over the original, linear: with all lights +0.0046 / +0.0114 /
-+0.0296, with none +0.0018 / +0.0060 / +0.0072: the lights carry 61 % / 47 % / 76 % of it. The whole-frame mean is not compared: ours' dropped slot also leaves the hulls' own lights,
-the original's road list does not.
+In red, green and blue on `road_right` (display values) the lights add, original / ours: 48.1 / 55.3, 22.2 / 26.4, 15.3 / 18.5. The residual of ours over the original in linear light, with all
+lights +0.0046 / +0.0114 / +0.0296 (`road_left` / `road_bottom_l` / `road_right`) and with none +0.0018 / +0.0060 / +0.0072: the lights carry 61 % / 47 % / 76 % of it. The whole-frame row is
+not a clean comparison: dropping a slot in ours also drops that ship's light on the hulls (the player's own and the field's), where zeroing the road's list does not touch them; and
+the unlit `none` whole frame differs by 3.8 grey for the same reason, hull and sky terms the road list does not carry.
 
-**What it says.** (1) The light's colour and the candidate list are right (equal channel ratios; the live read already agreed on positions and range); the gain of the road's light sum is
-about 15 % high in ours on all three regions. (2) The two lights do not carry it equally: the player's (near, behind the camera) matches (0.97 / 1.06 in red), the car 20 ahead is 10 %
-high. A flat gain of 0.85 would over-correct the player's light; the far light being stronger in ours than in the original is what a falloff that is too wide, or one the original
-evaluates per vertex and interpolates over large road quads (the thread's candidate 3), would give; a gain error on the whole sum cannot be told from that with these cells (the
-slot-0 ratio's spread, 0.86 to 1.09, is as large as the gap). (3) The residual is not the selection (earlier sections), not the sun, and with the lights off the unlit road agrees to
-within 0.9 to 2.6 grey, so the **receiver combine** (candidate 2) is only needed if the falloff read leaves a gap.
+**What it says.** (1) Colour (equal channel ratios), the candidate list and the lights' positions and ranges are right; the strength of the road's light sum is about 15 to 20 % too high in
+ours on all three regions. (2) Weighted by signal, the two lights agree with each other (slot 7 on `road_right`, the player on `road_bottom_l`, the regions where each shows most:
+0.79 to 0.90 and 0.81 to 0.94), so these cells do not separate a light's gain from its falloff: equal ratios for a near and a far light, for every channel, point at a **uniform weight
+on the light term** (the receiver's combine, `engine-light.md` above and the thread's candidate 2), more than at a range or per-vertex falloff, which would hit the far light more. The
+small regions' scatter (the player 0.83 to 1.09 on `road_right`) is as wide as the gap, so a falloff difference is not excluded. (3) The sun, the selection and the unlit road are not
+the residual; the unlit road agrees to 0.9 to 2.6 grey.
 
-**Not done, and why.** A third boot per cell: the machine's load average was 50 to 75 for half the session and three boots stalled at the title or at 56 % loading (the load, not a
-result), so the two-boot cells above are what was finished; the commands below repeat one in about two minutes on an idle machine. Slots 1 to 5 were not zeroed (they move the pair by
-under 0.1 in ours). A range-only or gain-only change in ours was not tried (a measurement lane does not tune our build).
+**Not done, and why.** A third boot per cell and the nop patch (above): the machine's load average was 50 to 75 for half the session and about half the boots stalled before the guest ran
+(a Vita3K start failure that predates this lane, five of the last seven), so the two-boot cells are what finished; the commands below repeat one in about two minutes on an idle machine.
+Slots 1 to 5 were not zeroed (they move the pair by under 0.1 in ours). A range-only or gain-only change in ours was not tried: a measurement lane does not tune our build.
 
-Reproduce (display `:93` is the lane's; adapt `OAG_VITA3K_*`): `python3 scripts/vita-2048-pair.py --out DIR --walk --autopilot off --event "2048 - Event 1" --node 190 25 --dismiss-popup --burst 130
---boot-timeout 400 --load-timeout 700 --ram-hold-zero 816aeb44:12` (idx 6; `816aeb68:12` idx 7; `816aea60:288` all), then the mean grey of the regions over the last ten frames before `grid_frame_s`.
-The script refuses the pair as a reference on purpose (a memory write is a probe); its frames are the evidence.
+Reproduce: `python3 scripts/vita-2048-pair.py --out DIR --walk --autopilot off --event "2048 - Event 1" --node 190 25 --dismiss-popup --burst 130 --boot-timeout 400 --load-timeout 700 --ram-hold-zero 816aeb44:12`
+(idx 7: `816aeb68:12`; all: `816aea60:288`), then the regions' mean over the last ten frames before `grid_frame_s`. The script refuses the pair as a reference by design (a memory write is a
+probe); its frames are the evidence. Frames (13 per boot, the last ten are the window), ours' renders, the per-boot `pair.json` and the two reduction scripts are kept in
+`data/reference/ec-light-gain/`.
 
-**Against Omega: not checkable here.** Omega's engine light is the same law on the page this one cites, but a live per-light zeroing needs a memory readout of its light list, which shadPS4
-does not give (no memory readout); ours' gain on Omega is not measured against the original. The 2048 DLC and HD hulls take the same sum in ours, so a gain fix applies to all three
-only after Omega's own check.
+**Against Omega: not checkable here.** Omega's engine light is the same law on the page that this one cites, but a live per-light zeroing needs a memory readout of its light list,
+which shadPS4 does not give (no memory readout). Ours' gain on Omega is not measured against the original; the 2048 DLC and HD hulls take the same sum in ours, so whether a fix applies to
+all three waits on Omega's own check.
