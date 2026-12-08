@@ -272,8 +272,8 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
     let kinds: Vec<_> = pages.iter().map(|(page, _)| *page).collect();
     assert_eq!(
         kinds,
-        [Page::Results, Page::Save, Page::Proceed],
-        "a time trial is one table, the save notice and the proceed menu"
+        [Page::Results, Page::Proceed],
+        "a time trial is one table and the proceed menu"
     );
     assert!(
         pages[0]
@@ -297,12 +297,12 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
     );
     for words in ["Return to Main Menu", "Race again", "Next Race"] {
         assert!(
-            pages[2]
+            pages[1]
                 .1
                 .iter()
                 .any(|text| text.eq_ignore_ascii_case(words)),
             "{words}: {:?}",
-            pages[2].1
+            pages[1].1
         );
     }
     let tick = race

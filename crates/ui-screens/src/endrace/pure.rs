@@ -123,7 +123,7 @@ pub struct Plan {
 impl Plan {
     /// The pages the race passes, in order. `Race Standing` and `Tournament Standing` are a
     /// Tournament's, `End Tournament` the last leg's; the field's table follows the results
-    /// wherever craft raced each other; `Save` and `Proceed` close every race (`Race End Save Ghost` is left out: this build
+    /// wherever craft raced each other; `Proceed` closes every race (`Save` is not shown: progress persists on its own) (`Race End Save Ghost` is left out: this build
     /// keeps no ghost to save on Pure). **Chosen, not measured**: the original's per-mode
     /// `SkipTarget` choice is code that was not read.
     #[must_use]
@@ -143,7 +143,6 @@ impl Plan {
         if self.tournament == Some(Leg::Last) {
             pages.push(Page::EndTournament);
         }
-        pages.push(Page::Save);
         pages.push(Page::Proceed);
         pages
     }

@@ -141,7 +141,7 @@ fn leaving_a_finished_tournament_race_lands_on_the_main_menu() {
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
 }
 
-/// A finished single race, left through Pure's own pages (`Results`, `All Player Results`, `Save`
+/// A finished single race, left through Pure's own pages (`Results`, `All Player Results`
 /// and the `Proceed` menu's first row, `Return to Main Menu`), lands on `Main Menu`.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
@@ -151,7 +151,7 @@ fn leaving_a_finished_single_race_lands_on_the_main_menu() {
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press cross; until screen=picker; press cross; \
          until stage=race within 3000; ticks 9000; press cross; ticks 5; press cross; ticks 5; \
-         press cross; ticks 5; press cross; {}",
+         press cross; {}",
         reopens_on_the_first_row(),
     );
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
@@ -172,7 +172,7 @@ fn next_race_after_a_tournament_leg_starts_the_next_leg() {
         "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; expect tournament=1/4; \
          {}press cross; until tournament=2/4 within 3000; until stage=race within 3000; ticks 30",
         to_tournament_team(),
-        pages(5),
+        pages(4),
     );
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
 }
@@ -186,7 +186,7 @@ fn quit_tournament_after_a_leg_lands_on_the_main_menu() {
         "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; {}press down; \
          press cross; {}",
         to_tournament_team(),
-        pages(5),
+        pages(4),
         reopens_on_the_first_row(),
     );
     run(&profile, &script, "a.jsonl", &AUTOPILOT);
@@ -201,7 +201,7 @@ fn race_again_after_a_single_race_runs_it_again() {
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press cross; until screen=picker; press cross; \
          until stage=race within 3000; ticks 9000; {}press down; press cross; ticks 120",
-        pages(3),
+        pages(2),
     );
     let states = run(&profile, &script, "a.jsonl", &AUTOPILOT).expect("the image is here");
     let ticks: Vec<u64> = states
