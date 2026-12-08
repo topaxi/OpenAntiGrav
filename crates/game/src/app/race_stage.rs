@@ -10,6 +10,7 @@ use crate::app::gpu::GpuContext;
 pub(crate) mod auto_replay;
 pub(crate) mod drawn_half;
 pub(crate) mod endrace;
+pub(crate) mod endrace_pure;
 pub(crate) mod endrace_touch;
 pub(crate) mod ghost;
 pub(crate) mod hd_loyalty;
