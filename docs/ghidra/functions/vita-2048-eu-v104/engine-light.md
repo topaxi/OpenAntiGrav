@@ -353,3 +353,53 @@ What the program cannot show is what the engine uploads into `sa38` (diffuse) an
 it is a uniform weight of this size and is invisible to a program read. **Next (read plus one live read, about 2 hours):** read the upload of `DiffuseVertexLight0diffuse` and
 `DiffuseVertexLight0position` (the writer of the six-light uniform block from the selected candidates) in Ghidra, and read the values it uploads for the Empire Climb grid from
 guest memory (colour and `w` of the first record) against the candidate list's `(3.0, 0.5, 0.1)` and range 29 to 31. No one-line shader change is proven: nothing was edited in ours.
+
+## The upload of the light's uniforms read, and read live (2026-12-08, lane `2048-light-upload`)
+
+Asked: does the engine upload `DiffuseVertexLight0diffuse` and `DiffuseVertexLight0position.w` as a function of the authored colour, intensity and range that carries a factor
+(the 15 to 20 % excess in ours' road light above)? **No: the upload is a verbatim copy of the candidate record, and the guest's own uniform memory shows it (confidence 90).**
+
+**The registration binds names to ids** (`Render_RegisterEngineParams`, `0x8101d068`, `0x8101dad8`..`0x8101dbe0`, via `EngineParams_RegisterSlot` `0x812f3f8c`): `DiffuseVertexLight0position`
+is id `0x13` (type `0x1004`, a float4) through `DiffuseVertexLight5position` `0x18`, `DiffuseVertexLight0diffuse` is `0x19` (type `0x2003`, half) through `5diffuse` `0x1e`. So a push of id `0x13` and `0x19`
+is the uniforms the programs read as `sa40` and `sa38`.
+
+**The push is in every draw loop and the same in all seven** (`FUN_813b3fb0` after `0x813b516a`, `FUN_813b53f8`, `FUN_813b6b74`, `FUN_813b7fc4`; the sphere variants `FUN_813be044`, `FUN_813bb284`,
+`FUN_813bc964`; decompiled 2026-12-08 headless, `FUN_812f3712` first opens the draw's uniform list for `9 + 2 * count + (hull flag)` entries). For picked record `k` (the pointers the
+selectors return at `0x816aea48`): `FUN_812f37a2(list, 0x13 + k, record, 0x10, 4)` copies the record's **first 16 bytes unchanged**, position `xyz` and `1 / range`, into the command arena, and
+`FUN_812f37a2(list, 0x19 + k, &half3, 8, 4)` copies a half4 made from the record's colour `+0x10`, `+0x14`, `+0x18` by a plain f32 to f16 conversion (round to nearest, the `+0x2000` branch is the
+rounding) with the fourth half zero. There is no multiply, no intensity term and no second range anywhere between `VertexLight_AddCandidate` (`1.0 / range`, `0x8103731c`) and the arena, in any of
+the seven loops (a search of each decompilation between the select call and the `0x13` push finds only the half conversion and pointer arithmetic). So **F is the identity: `position.w = 1 / range`
+of the record, `diffuse` = the record's colour, to f16 precision** (`0.1` becomes `0.09998`, 0.02 %). The padding record (`0x816aeee4`, a count of 3 or 5 gets one) is all zero: position
+zero, `w` zero, colour zero, a light the program sums to nothing.
+
+**Read live** (Vita3K, `scripts/vita-2048-pair.py` with `OAG_SCAN_LIGHT_UPLOAD=1` and `--ram-read` of `0x816aea60`, `0x816aeee0`, `0x816aea48`, the Empire Climb grid after Retry, frame 19 at 1.76 s, boot 4 of 4; boots 2 and 3 stalled on the
+"Sony Computer Entertainment presents" card for 400 and 600 s with nothing in the log, boot 1 was stopped by hand, so one of four started the way the earlier lanes saw: the intermittent start failure).
+The candidate list at the same grab (`0x816aea60`, count 8): positions `(274.9, 5.87, 1355.6)`, `(294.8, 6.22, 1335.8)`, `(275.7, 6.50, 1316.0)`, `(294.9, 6.78, 1295.9)`, `(275.1, 7.44, 1276.1)`,
+`(295.8, 7.87, 1256.3)`, `(274.9, 8.06, 1235.1)`, `(296.4, 8.59, 1215.2)`; every colour `(3.000, 0.500, 0.100)`, `1 / w` (the range) 30.23, 30.71, 30.13, 30.04, 29.33, 29.35, 29.77, 30.96, owner `-1`
+(so the earlier read stands, and the ranges are inside ours' 29.5 to 30.6 plus the jitter). The picked-pointer array `0x816aea48` held records `[6, 7, 7, zero pad, 4, 5]`' addresses, the last draw's
+pick. A scan of the guest window for the three halves `0x4200 0x3800 0x2e66 0x0000` found 13,886 places, in the command arena from `0x702000e0`: each is `colour half4 (00 42 00 38 66 2e 00 00)`
+next to a 16-byte `(x, y, z, w)`, e.g. `(294.98, 6.15, 1335.8, 0.03257)` beside the record of the second car `(294.8, 6.22, 1335.8, 0.032559)` (one frame apart: the flare's jitter moves a light by a few
+tenths and its range by a few tenths), and a run of three lights followed by 16 zero bytes where the pad goes. The eight f32 colours at `0x816aea70` + 36 k are the records themselves. **The uploaded
+colour is `(3.0, 0.5, 0.0999756, 0)` and the uploaded `w` is `1 / range` of the record: the same numbers ours uses** (`ERA_2048` base `(3.0, 0.5, 0.1)` times `1 + gain * blend`, blend zero at rest).
+
+**What this rules out and what it leaves.** Out: a scale on the colour, a second range, a gain at the upload (candidate 2 of the thread, confidence 90). Not out of the 15 to 20 %: the program's own
+arithmetic in its input, which is not the part both sides share. Two things in vertex program #21 that ours differs on and nobody has measured: **(1) the program never normalises `N`**: words 15 to 17
+(`pa6`) are the attribute's transform by three rows (`sa48`, `sa44`, `sa36`), and word 31 is `dot pa6, L` with `L` normalised by the `rsq` (words 24 and 30), so the term is `|N| * cos` where ours'
+`spu_light_sum` normalises (`normalize(normal)`). A road whose world normal is shorter than 1 (a stored normal of length under 1, or a world matrix with scale) is lit `|N|` times
+as strongly in the original. **(2) the arithmetic is f16** (`add.f16`, `dot.f16`, `rsq`, `mul.f16`): the world position `pa0` is packed to f16 (word 21) and the light position `sa40` is packed to f16
+(secondary word 3) before the subtraction, at a magnitude of 1,300 (spacing 1.0 in `z`) and 290 (0.25 in `x`), so `L = light - world` carries up to half a unit of rounding per axis against a distance of
+10 to 30. That is noise that averages out in the sum over a draw's vertices rather than a bias (not measured: it needs the f16 evaluation of the program over the road's vertices). Ours' light is per vertex too
+(`mesh.wesl` line 172, `out.spu_light = spu_light_sum(...)` in the vertex stage), so the thread's candidate 3 as worded (the original per vertex against ours per pixel) is void: both interpolate.
+
+**Against Omega: checked, applies, not wired as a factor (there is none).** Omega's bind copies the first `0x20` bytes of each picked record into the constant block as `(position, 1 / range)`
+and `(colour, range)` unchanged (`ps4-omega-eu/engine-light.md`, "The bind", 80), which is the same copy; the only difference is the colour's width (Omega keeps f32, 2048 f16) and the range
+travelling a second time in Omega's second vector. A scale there would show on Omega's shader read, and the page records none. Confidence 75 (a read, no live read: shadPS4 gives no memory).
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | --- | --- |
+| `0x810373d4` | `VertexLight_SelectForBox` | 88 | Decompiled in full: walks `0x816aea60` in order, keeps records whose owner is the argument or `-1` and whose sphere overlaps the box (`param_1`: centre `xyz`, half extents `+0x10`), stops at six, pads a count of 3 or 5 with `0x816aeee4`, returns the pointer array `0x816aea48`. Four draw loops call it. |
+| `0x81037524` | `VertexLight_SelectForSphere` | 88 | The same over a sphere (`param_1[3]`); three draw loops call it. |
+| `0x816aea48` | `g_vertex_light_picked` | 85 | The returned array of record pointers, six slots, read live (all six pointers in the candidate list or the zero pad). |
+| `0x816aea60` | `g_vertex_light_candidates` | 88 | `0x24`-byte records, 32 of them; read live on the grid (eight records, layout as `VertexLight_AddCandidate` writes it). |
+| `0x816aeee0` | `g_vertex_light_count` | 88 | The count `VertexLight_AddCandidate` increments (limit 32); 0 outside the frame's submissions, 8 mid-frame on the grid. |
+
