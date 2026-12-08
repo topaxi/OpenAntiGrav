@@ -1,4 +1,5 @@
 use super::*;
+use oag_ui::pointer::Pointer;
 
 const SINGLE: Plan = Plan {
     zone: false,
@@ -102,4 +103,64 @@ fn the_cursor_wraps_and_only_moves_on_the_menu() {
     assert_eq!(flow.cursor(), 2);
     flow.press(Press::Down);
     assert_eq!(flow.cursor(), 0);
+}
+
+fn proceed_layout() -> Layout {
+    Layout {
+        screen: oag_ui::screen::Screen {
+            menu: Some(oag_ui::screen::Menu {
+                name: "Proceed Menu".to_string(),
+                x: 160.0,
+                y: 80.0,
+                scale: 1.0,
+                color: 0xffff_ffff,
+                align: "centre".to_string(),
+                font: "InGame".to_string(),
+                middle: false,
+                entries: Vec::new(),
+                rows_height: None,
+            }),
+            ..oag_ui::screen::Screen::default()
+        },
+        scale: [1.0, 1.0],
+        faces: crate::picker::FaceScales::default(),
+        labels: Vec::new(),
+    }
+}
+
+fn at(x: f32, y: f32, clicked: bool, moved: bool) -> Pointer {
+    Pointer {
+        at: Some((x, y)),
+        clicked,
+        moved,
+        ..Pointer::default()
+    }
+}
+
+#[test]
+fn a_hover_selects_a_row_and_a_second_click_confirms_it() {
+    let mut flow = Flow::new(&SINGLE);
+    while !flow.on_menu() {
+        flow.press(Press::Confirm);
+    }
+    let layout = proceed_layout();
+    let rows = targets(&flow, &layout);
+    assert_eq!(rows.len(), 3);
+    let middle = rows[1].rect;
+    let (x, y) = (middle[0] + 5.0, middle[1] + 5.0);
+    assert_eq!(pointer(&mut flow, &at(x, y, false, true), &rows), None);
+    assert_eq!(flow.cursor(), 1, "the hover selected the row");
+    assert_eq!(
+        pointer(&mut flow, &at(x, y, true, false), &rows),
+        Some(Choice::RaceAgain),
+        "a click on the selected row answers it"
+    );
+}
+
+#[test]
+fn a_click_on_a_page_without_a_menu_turns_it() {
+    let mut flow = Flow::new(&SINGLE);
+    let before = flow.page();
+    assert_eq!(pointer(&mut flow, &at(10.0, 10.0, true, false), &[]), None);
+    assert_ne!(flow.page(), before);
 }

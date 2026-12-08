@@ -16,8 +16,8 @@ layout, draw, pointer), [`oag_game::endrace`](../../crates/game/src/endrace.rs)
 This build's own results table
 ([`oag_game::scoreboard`](../../crates/game/src/scoreboard.rs)) stays as the
 fallback for a title with no `EndRace_Definition.xml`, or whose read fails -
-see that crate's own module doc. Pure was not checked for this file this
-pass; it is not assumed to carry it. **Wipeout 2048's own pages are a third dialect** - [endrace-2048.md](endrace-2048.md); `oag_game::endrace` now dispatches on `oag_title::FrontEnd::endrace_style` rather than on a title's name. **Wipeout HD/Fury's own copy is now
+see that crate's own module doc. Pure authors its own screens in `InGame_Definition.xml` instead
+(`docs/formats/pure-campaign.md`, "After a race"), a dialect of their own. **Wipeout 2048's own pages are a third dialect** - [endrace-2048.md](endrace-2048.md); `oag_game::endrace` now dispatches on `oag_title::FrontEnd::endrace_style` rather than on a title's name. **Wipeout HD/Fury's own copy is now
 read and drawn** - see ["Wipeout HD/Fury: `Results`/`Menu`, off a completely
 different file"](#wipeout-hdfury-results-menu-off-a-completely-different-file)
 below.
@@ -970,7 +970,8 @@ between places as the running order changes. It is a read of the simulation: no 
 | HD/Fury `EndRace Results` | yes | rows rebuilt from the board |
 | Pulse multi-person `Results`, **local** split screen of 3+ (or 2 without `Results Split`) | yes | `PeopleResults` rebuilt from the board |
 | Any title's network race | no | goes through `net.step`, not `tick_finished`; the board is the server's, taken from confirmed state |
-| Built-in scoreboard (Omega and Pure: `endrace_entry` is `None`) | yes | drawn from `race.results()` every frame; a code read, no frame captured on either |
+| Built-in scoreboard (Omega: `endrace_entry` is `None`) | yes | drawn from `race.results()` every frame; a code read, no frame captured |
+| Pure's `All Player Results` and `Race Standing` | yes | rebuilt from the board by `PureRuntime::refresh` (a craft that crossed after the person gets its time in place of `DNF`) |
 | Pulse single-race `Results`, `Rewards` | n/a | the player's lap table only; no other craft is listed |
 | Pulse Tournament table | no, **chosen, not measured** | leg points are banked at the person's finish; a live table would show points the standings never took |
 | 2048 touch pages | n/a (checked, differs) | summarise one racer; no field list |
@@ -999,8 +1000,9 @@ every row `RACING` 5 ticks after the finish, then `QIREX` reads `1.50.88` where 
 three-to-eight rows has changed (`EG-X` ahead of `HARIMAU`) with the loyalty total unchanged
 (180, banked once). In an earlier run all eight rows had a time by 1,565 ticks.
 
-**Omega** and **Pure** (code read, no frame captured): both keep the built-in scoreboard, which
-draws from the board every frame, so they follow the field with this change. **2048**
+**Omega** (code read, no frame captured) keeps the built-in scoreboard, which
+draws from the board every frame, so it follows the field with this change; **Pure** draws its own
+screens (`docs/formats/pure-campaign.md`, "After a race") and rebuilds the two field tables. **2048**
 (`checked, differs`): its touch pages summarise one racer and list no other craft.
 
 ## The table's rows are the file's own, not the PSP's (2026-10-13)

@@ -332,6 +332,7 @@ fn skipped(page: Page, name: Option<&str>) -> bool {
     let Some(name) = name else { return false };
     matches!(name, "Enter Tag" | "DebugInfo" | "SyncMessage")
         || (page == Page::Save && name != "Profile" && name != "ProceedMessage")
+        || (page == Page::EndTournament && matches!(name, "Congratulations" | "Medal"))
 }
 
 /// The face a widget's `font` is drawn at: `InGame` and `Stats` are the `small` face on Pure

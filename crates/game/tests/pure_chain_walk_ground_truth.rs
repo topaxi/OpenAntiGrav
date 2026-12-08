@@ -381,6 +381,18 @@ fn a_tournament_flown_by_the_autopilot_earns_a_rank_and_opens_the_next() {
         );
         if on_last {
             assert!(said(Page::EndTournament, "Congratulations"));
+            let end = &page_of(Page::EndTournament).expect("the last leg ends the series").1;
+            assert_eq!(
+                end.iter()
+                    .filter(|text| text.eq_ignore_ascii_case("End Tournament"))
+                    .count(),
+                1,
+                "the three widgets that share an id draw their own words: {end:?}"
+            );
+            assert!(
+                end.iter().any(|text| text.ends_with("Awarded")),
+                "the medal line: {end:?}"
+            );
             assert!(said(Page::Proceed, "Return to Main Menu"));
             assert_eq!(choices, [Choice::ReturnToMainMenu]);
         } else {
