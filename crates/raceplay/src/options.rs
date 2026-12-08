@@ -798,8 +798,8 @@ pub struct SimSetup {
     /// The odds an opponent fires each weapon at, out of the title's
     /// `WeaponAIstats.xml` - see [`oag_title::weapons::Weapons::ai`].
     ///
-    /// `None` runs the race on [`super::FireLaw::Ours`]: the original's law
-    /// needs these numbers and nothing invents them.
+    /// `None` runs the race on [`super::FireLaw::Ours`] whichever driver flies: the
+    /// original's law needs these numbers and nothing invents them.
     pub weapon_ai: Option<oag_tables::weapons::ai::WeaponAiStats>,
     /// Detonator's layout files, out of the title's `DetonatorLayouts` entries
     /// ([`oag_title::Detonator::layouts`]): the groups of clusters and the stage mine counts.

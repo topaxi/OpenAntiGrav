@@ -243,7 +243,7 @@ has it; only its table moves.
 | Pickup draw | `oag_weapons::pickup` | the table's `<Pickupodds>`; **`Title.pickup_roster`** (HD, and 2048 and Omega by lineage: the mode's enabled weapons, the order a person's disallowed roll passes along, whether the AI's draw refuses a repeat, and the one-live exclusions); `Title.weapon_pad_glow` for the pad's look; a mod's own pickup (`Weapon::Extension`) is walked after the title's weapons only when the race's table carries a `[[pickup.odds]]` row for it (chosen: the mod's weights, outside an event's weapon set), so a vanilla draw is unchanged |
 | Absorb | `oag_physics::damage` absorb branch | the table's `absorb`; `Effects` `ShieldAbsorb` with its burst |
 | Slowdown stacking | `oag_weapons::slowdown`, clamped to the table's `Global slowdown_limit` | the table's `slowdown_time` per weapon |
-| Fire law | `oag_ai::weapon_ai`, `oag_raceplay::field::fire_law` (`FireLaw`) | **`Weapons.ai`** (the odds file); `FireLaw::Ours` when it is missing; a mod's own pickup (`Weapon::Extension`) fires through the Turbo's gate, and a module whose manifest sets `[extension] drives_ai_pickup` is raised nothing and decides itself |
+| Fire law | `oag_ai::weapon_ai`, `oag_raceplay::field::fire_law` (`FireLaw`) | **`Weapons.ai`** (the odds file); `FireLaw::Ours` under this project's driver, or when it is missing; a mod's own pickup (`Weapon::Extension`) fires through the Turbo's gate, and a module whose manifest sets `[extension] drives_ai_pickup` is raised nothing and decides itself |
 | Sound | `oag_sound::sfx::cue`, push sites in `oag_raceplay::weapons` and `field/opponent_weapons.rs` | the title's `weapons.bnk` path (`SOUND_BANKS` in its `race.rs`); Omega's `SOUND_BANKS.wwise` (`WWISE_CUES`), the cue string and bank slot each cue posts as a Wwise event |
 | Pulse cannon (Detonator) | `oag_weapons::detonator::cannon` (`step_cannon`, `Config`, `Cannon`, `Round`); `oag_raceplay::detonator` (`cannon_sweep`, the pad, `detonator_score`, `detonator_percentage`); `oag_raceplay::detonator_fx` (round, flash and effect draws); `Trigger::Detonator*` and `DetonatorObjects.cannon` | the Detonator table (`Cannon` `rounds`/`rate`/`num_rebounds`, `Mine` and `Bomb` `trigger_radius`, `Bomb` `number_of_shots_to_destroy`); `DetonatorLayouts.scoring` (`DetonatorScoring.xml`) and `GamePlayValues` lockouts; no field of its own |
 | EMP (Detonator) | `oag_weapons::detonator::emp` (`step_charge`, `fire`, `step_wave`, `gauge`, `Emp`, `Config`); `oag_raceplay::detonator` (`advance_emp`, `charge_emp`, `detonator_emp`), the pad arms in `oag_raceplay::pads` | the Detonator table's `EMP` block (`speed`, `minNumPadsToCollectEMP`, `maxNumPadsToCollectEMP`, `minDistance`, `maxDistance`); `Effects` `DetonatorEmp`; `DetonatorScoring.xml` `<Emp>`; `oag_title::Detonator::pads` (`DetonatorPads`) and `::voices` (`DetonatorVoices`) |
@@ -295,13 +295,17 @@ are in [weapon-stats.md](../formats/weapon-stats.md#the-race-tables-compared-acr
 
 ### AI use and fire law
 
-Every title's opponents fire the **same code**: `oag_ai::weapon_ai`, which is
+The fire law follows the driver
+([ADR-0110](../architecture/adr/0110-the-fire-law-follows-the-driver.md)): opponents
+the original driver flies fire on `FireLaw::Original`, opponents this project's
+driver flies (`--ai ours`, or a fallback to it) on `FireLaw::Ours`, on every title.
+Under the original driver every title's opponents fire the **same code**: `oag_ai::weapon_ai`, which is
 Pulse's `WeaponAi_DecideFireOrAbsorb`, fire and absorb halves (`0x088518b4`, confidence 85,
 [weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md)), on the title's
 own `WeaponAIstats.xml` odds. HD's loader for that file is read (85,
 [weapon-ai-stats.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-stats.md)) and so is
 HD's decision code (80, [weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md): it **differs**, see the HD cell); Pure's is read too (85, [weapon-ai-fire.md](../ghidra/functions/psp-pure-usa/weapon-ai-fire.md): **same as Pulse**); 2048's is read too (80, [weapon-ai-fire.md](../ghidra/functions/vita-2048-eu-v104/weapon-ai-fire.md): **same as Omega**). HD's terms are wired (`Weapons.opponent_fire`, `oag_ai::weapon_ai::Law`); Omega's is read and wired (a missing Eliminator row leaves scales `1.0`); 2048 takes that, now confirmed by its own code. A race whose title names no table, or
-whose table fails to read, runs `FireLaw::Ours`, which is chosen, not measured
+whose table fails to read, runs `FireLaw::Ours` under either driver, which is chosen, not measured
 (`crates/raceplay/src/field/fire_law.rs`). Under it (C, every title alike) a Missile and a
 LeachBeam are aimed round a bend and a Quake outside the cone (`oag_ai::Flight`), a Shield
 goes up against a threat the craft can see (a shot closing, a charge on its line, a Quake

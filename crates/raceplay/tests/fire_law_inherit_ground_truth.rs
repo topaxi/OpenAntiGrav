@@ -1,5 +1,6 @@
-//! Every title's opponents fire on Pulse's law, on a real disc, and an
-//! opponent the original driver flies spends what it picks up.
+//! Every title's opponents fire on Pulse's law under the original driver, on a
+//! real disc, and on this project's under ours (the law follows the driver,
+//! ADR-0110); an opponent the original driver flies spends what it picks up.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this
 //! project does not ship. See `docs/architecture/adr/0006-no-copyrighted-content.md`.
@@ -72,12 +73,8 @@ struct Flown {
     granted: u32,
 }
 
-/// Flies `race` under the original driver with the player parked.
+/// Flies `race`, already handed to the original driver, with the player parked.
 fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
-    assert!(
-        race.core.sim.use_original_ai(None, 1),
-        "the original driver flies"
-    );
     let count = usize::from(race.core.sim.ship_count());
     let mut held = vec![0usize; count];
     let mut fired = 0;
@@ -131,7 +128,18 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
 /// and Omega, every tick on Pulse.
 fn fires_original(source: String, mode: oag_race::Mode, per_trip: bool, terms: &str) {
     let fly_eliminator = source.contains("ps4");
-    let race = started(source, mode, terms);
+    let mut race = started(source, mode, terms);
+    // The law follows the driver (ADR-0110): this project's until the original's
+    // takes the field, the original's after.
+    assert_eq!(
+        race.core.sim.fire_law(),
+        FireLaw::Ours,
+        "{mode:?}: our driver flies"
+    );
+    assert!(
+        race.core.sim.use_original_ai(None, 1),
+        "the original driver flies"
+    );
     assert_eq!(race.core.sim.fire_law(), FireLaw::Original, "{mode:?}");
     if mode == oag_race::Mode::SingleRace || fly_eliminator {
         let Flown {

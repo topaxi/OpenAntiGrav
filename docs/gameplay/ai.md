@@ -589,6 +589,10 @@ original now owns. Each race start logs one line saying which AI flies and why
 (`AI: the original driver flies the opponents, skill 3.00, level 1`, or
 `AI: this project's driver flies (--ai ours)`).
 
+**Each driver fires on its own law** ("Shooting at somebody" below,
+[ADR-0110](../architecture/adr/0110-the-fire-law-follows-the-driver.md)), so a race
+that falls back to this project's driver falls back to its fire law too.
+
 **The fallback is unchanged.** `RaceSim::use_original_ai` keeps this project's
 driver, with the reason logged, when the title and class have no tables that
 read or the track has no closed lap. The tables are read for every race of the
@@ -4651,12 +4655,30 @@ quietly start depending on `~/.config/oag/pilots/`.
 
 ### Shooting at somebody
 
-**Since 2026-10-03 this is the fallback.** Wherever the title's
-`WeaponAIstats.xml` is read (every title: Pulse, Pure, HD, Omega and 2048), an opponent fires its forward
-weapons on the original's own law, `oag_ai::weapon_ai` - see
-[race-modes.md](race-modes.md#firing-on-the-originals-law-2026-10-03). What
-follows is the rule a race without that file still runs - the sweeps, through
-`set_fire_law` - and its history.
+**The fire law follows the driver** (2026-12-08,
+[ADR-0110](../architecture/adr/0110-the-fire-law-follows-the-driver.md)). An
+opponent the original driver flies fires its forward weapons on the original's own
+law, `oag_ai::weapon_ai`, rolled on the title's `WeaponAIstats.xml` (every title
+ships one: Pulse, Pure, HD, Omega and 2048) - see
+[race-modes.md](race-modes.md#firing-on-the-originals-law-2026-10-03). An opponent
+this project's driver flies (`--ai ours`, or any fallback to it in "Which AI
+flies") fires on this project's law, `FireLaw::Ours`, which is what follows, with
+its history. The original driver on a race whose `WeaponAIstats.xml` did not read
+also fires on `FireLaw::Ours`: `FireLaw::Original` has no odds to roll without the
+file, and the loader report says so. `RaceSim::set_fire_law` overrides either rule
+for a sweep. Pinned by `field::fire_law::tests`,
+`ours_weapon_use::our_driver_fires_on_our_law_where_the_odds_read` and
+`fire_law_inherit_ground_truth` (all five titles: `Ours` before
+`use_original_ai`, `Original` after).
+
+| Driver | `WeaponAIstats.xml` read | Fire law |
+| --- | --- | --- |
+| The original's (`use_original_ai`) | yes | `FireLaw::Original` |
+| The original's | no | `FireLaw::Ours` (no odds to roll) |
+| This project's (`--ai ours`, any fallback) | either | `FireLaw::Ours` |
+
+Before 2026-12-08 the law followed the file alone, so this project's driver fired
+on the original's law on every disc title.
 
 **An opponent fires as of 2026-08-11**, and the delete-this-paragraph moment is
 worth marking: the firing *mechanism* was complete long before - rockets fly and

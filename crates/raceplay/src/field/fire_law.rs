@@ -1,10 +1,10 @@
 //! When an opponent fires the forward weapon it holds: the original's law,
-//! measured and handed to `oag_ai::weapon_ai`.
+//! measured and handed to `oag_ai::weapon_ai`, or this project's own.
 //!
 //! The law is `oag_ai`'s; what lives here is everything it reads off the race -
 //! the gaps, the player, the craft in the shot's path, the authored odds - and
-//! the switch between it and this project's older rule, which a race without
-//! `WeaponAIstats.xml` still runs.
+//! the switch between the two laws, which follows the driver: the original's
+//! driver fires on the original's law, this project's on its own (ADR-0110).
 
 use super::*;
 use oag_ai::weapon_ai::{Decision, Mover, Odds, Setup, Situation, target_in_path};
@@ -12,26 +12,34 @@ use oag_tables::weapons::Weapon;
 use oag_title::weapons::{MissingEliminatorRow, OpponentFire};
 
 /// Which rule decides when an opponent fires a forward weapon.
+///
+/// **The law follows the driver** (ADR-0110): opponents the original's recovered
+/// driver flies ([`RaceSim::use_original_ai`]) fire on [`Self::Original`], and
+/// opponents this project's driver flies (`--ai ours`, or any fallback to it) fire
+/// on [`Self::Ours`], on every title. The original's driver falls back to
+/// [`Self::Ours`] only where the title's `WeaponAIstats.xml` did not read, because
+/// [`Self::Original`] has no odds to roll without it. [`RaceSim::set_fire_law`]
+/// overrides the rule for a sweep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FireLaw {
     /// `oag_ai::Driver::wants_to_fire`: this project's own gate - a craft
     /// noticed ahead inside 200 units and a cone, straight road between - and
     /// a per-tick trigger roll. **Chosen, not measured.** A Shield goes up against a
     /// threat (`oag_ai::Driver::raises_shield`), and a weapon held unused is absorbed
-    /// before the next armed pad (`oag_ai::Driver::absorbs_stale`). What a race runs when
-    /// its title names no `WeaponAIstats.xml` or the file did not read.
+    /// before the next armed pad (`oag_ai::Driver::absorbs_stale`). What this project's
+    /// driver fires on, and the original's driver where `WeaponAIstats.xml` did not read.
     Ours,
     /// `oag_ai::weapon_ai`: `WeaponAi_DecideFireOrAbsorb`'s fire half, read
     /// off `BOOT.BIN` (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`).
-    /// The default wherever the odds it needs were read.
+    /// What the original's driver fires on wherever the odds it needs were read.
     Original,
 }
 
 impl RaceSim {
-    /// Overrides the fire law, for the sweep that measures it. `Original`
-    /// without a weapon-AI table to read falls back to `Ours`.
+    /// Overrides the fire law whichever driver flies, for the sweep that measures
+    /// it. `Original` without a weapon-AI table to read falls back to `Ours`.
     pub fn set_fire_law(&mut self, law: FireLaw) {
-        self.fire_law = law;
+        self.fire_law = Some(law);
     }
 
     /// Makes an opponent that has held a forward weapon for `ticks` fire it on its next
@@ -105,14 +113,15 @@ impl RaceSim {
             .absorbs_stale(&context, ship.weapon_ai.held_ticks, patience, pad)
     }
 
-    /// Which fire law this race runs.
+    /// Which fire law this race runs: [`Self::set_fire_law`]'s if it was set, else the
+    /// driver's ([`FireLaw`]), and [`FireLaw::Ours`] whenever no weapon-AI table read.
     #[must_use]
     pub fn fire_law(&self) -> FireLaw {
-        if self.weapon_ai.is_some() {
-            self.fire_law
-        } else {
-            FireLaw::Ours
-        }
+        law_of(
+            self.fire_law,
+            self.weapon_ai.is_some(),
+            self.original_ai.is_some(),
+        )
     }
 
     /// Advances `slot`'s weapon-AI clocks and answers what it does with its
@@ -272,6 +281,21 @@ impl RaceSim {
     }
 }
 
+/// [`RaceSim::fire_law`]'s rule: `forced` by [`RaceSim::set_fire_law`] if set, else
+/// the law of the driver that flies the opponents, `original_driver` or this
+/// project's; and [`FireLaw::Ours`] without the odds [`FireLaw::Original`] rolls
+/// (`odds_read`), the one case the original's driver fires on ours (ADR-0110).
+fn law_of(forced: Option<FireLaw>, odds_read: bool, original_driver: bool) -> FireLaw {
+    if !odds_read {
+        return FireLaw::Ours;
+    }
+    forced.unwrap_or(if original_driver {
+        FireLaw::Original
+    } else {
+        FireLaw::Ours
+    })
+}
+
 /// How `weapon` reaches its target, for [`FireLaw::Ours`]' aim gates. The Missile homes
 /// and the LeachBeam fastens on with a lock, so neither needs a straight road; the Quake
 /// rolls along the road to whoever is on it, so it needs no cone either
@@ -396,6 +420,30 @@ mod tests {
     fn no_row(terms: OpponentFire) -> oag_ai::weapon_ai::Law {
         let stats = oag_tables::weapons::ai::WeaponAiStats::default();
         fire_terms(terms, Some(&stats), oag_ai::Difficulty::default())
+    }
+
+    #[test]
+    fn the_fire_law_follows_the_driver() {
+        // The original's driver with its odds read fires on the original's law.
+        assert_eq!(law_of(None, true, true), FireLaw::Original);
+        // This project's driver fires on its own, odds read or not.
+        assert_eq!(law_of(None, true, false), FireLaw::Ours);
+        assert_eq!(law_of(None, false, false), FireLaw::Ours);
+    }
+
+    #[test]
+    fn the_original_driver_without_its_odds_fires_on_ours() {
+        assert_eq!(law_of(None, false, true), FireLaw::Ours);
+        assert_eq!(law_of(Some(FireLaw::Original), false, true), FireLaw::Ours);
+    }
+
+    #[test]
+    fn the_sweeps_override_wins_over_either_driver() {
+        for original_driver in [false, true] {
+            for law in [FireLaw::Ours, FireLaw::Original] {
+                assert_eq!(law_of(Some(law), true, original_driver), law);
+            }
+        }
     }
 
     #[test]
