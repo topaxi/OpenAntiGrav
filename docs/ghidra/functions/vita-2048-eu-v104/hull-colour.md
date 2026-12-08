@@ -12,8 +12,8 @@ Read 2026-12-07, lane `ec-craft`, statically: `scripts/vita-gxp.py dump` and `sc
 | Does the Vita hull multiply `VertexColour1` into its light? | **Yes, on the three lit families read:** `2048_ship_paint_shiny_final`, `2048_ship_tech`, `2048_ship_plastic` (the shape read in full on paint `#3`, `#5`, `#13`, tech `#3`, `#13`, plastic `#3`, `#13`; in every other lit fragment program of the three files a `mul` reads `pa0.xyz`, checked by a scan over `vita-usse.py disasm`). The vertex program passes the attribute on as interpolant 0, whose `rgb` the pixel program multiplies into `Diffuse_Texture^2` and into the specular | 80 |
 | What is the stream? | A grey baked-occlusion byte per vertex, alpha 255 on most: `feisar2048\3` submeshes mean 0.43 (tech) to 0.84 (paint, some plastic), 0 to 255 range | 90 (the data, `psp2_hull_vertex_colour_ground_truth`) |
 | Is the texel decoded before the multiply? | Squared: `albedo = VC1.rgb * T.rgb * T.rgb`. Ours takes the sampler's own decode, which is the same law for the diffuse; not changed here | 80 |
-| Is `.probes` the hull's light? | **No.** `track.probes` is read beside `track.pvs` by one loader (`FUN_81030dde`, `0x81030dde`, formats `%s\%strack%s.probes` and the Zone `...trackZonek%s.probes` beside `...track%s.pvs`) and its records are polylines of `vec4` positions (Empire Climb: 2,606 records of 1,112 bytes, floats 0 to 63 of the first record are positions `(x, y, z, 0)`), a visibility sample set. It carries no colour | 75 |
-| What lights the paint past `constantAmbientColour + sun * N.L`? | **An ambient cube and a sky reflection, in the race variants** (below). Their inputs are the engine's `ibl` uniform array (6 `vec3`) and `probeOffsetAndDiffuse`; their producer is **not read** | 80 that the variants carry these terms, 0 for the values |
+| Is `.probes` the hull's light? | **Yes (overturned 2026-12-08).** `track.probes` is three planar arrays, not 1,112-byte records: a 16-byte header, `n` `vec4` positions, `n` six-face RGB colour sets (`0x48` bytes), `n` `64x32` PVRTC-II images (`0x400`), `16 + 2606 * (16 + 72 + 1024) = 2,897,888` bytes on Empire Climb. Its colours are the `ibl` cube, its images the reflection. The loader `FUN_81030dde` puts `.pvs` and `.probes` in two separate objects. Evidence: "The `ibl` writer" below | 85 |
+| What lights the paint past `constantAmbientColour + sun * N.L`? | **The craft's own blend of the circuit's probes**: `ibl` = `2 * lerp` of the six colours of the two nearest probe segments at the hull's bounding-sphere centre, times `Ship diffuse brightness`; plus a reflection from the same probes' images. Writer, law and Empire Climb grid values: "The `ibl` writer" below | 85 the writer and the law, 70 the grid values (static, not read live) |
 
 ## The law, read off the programs
 
@@ -63,7 +63,7 @@ technique names are `DirectionalIBL[Occlusion][VL1|2|4|6]` (`0x81418cd4` and cop
 n     = normalise(Normal_Map-perturbed normal)
 cube  = max(n, 0)^2 . {ibl0, ibl2 + ibl3, ibl4}  +  max(-n, 0)^2 . {ibl1, ibl3, ibl5}   (an axis ambient cube; the secondary
         program pre-adds ibl2 + ibl3 for the +Y face, `add sa4.xyz, sa4.xyz, sa6.xyz`)
-light = cube * probeOffsetAndDiffuse.y  +  liveLighting0diffuse * N.L * probeOffsetAndDiffuse.x      (lines 34-41, ordering read, axis names inferred)
+light = cube * probeOffsetAndDiffuse.y  +  liveLighting0diffuse * max(N.L, 0)      (lines 34-41; corrected 2026-12-08, see below)
 out   = VC1 * T^2 * light  +  VC1 * liveLighting0specular * T.a * pow(R.L, ShipSpecularScale2048)
         +  sky(paraboloidReflectionTex, reflection vector) * Refbrightness * T.a                      (lines 25-31, 46-48)
 ```
@@ -71,11 +71,10 @@ out   = VC1 * T^2 * light  +  VC1 * liveLighting0specular * T.a * pow(R.L, ShipS
 Confidence 70 for the shape (the ambient-cube accumulation, the sun term and the reflection are all on screen in the
 listing; which `ibl` index is which face is inferred from the `n^2` squaring pairs, not proved). The engine registers
 the uniforms in `Render_RegisterEngineParams` (`0x8101d068`, [lighting-schema.md](lighting-schema.md)): `ibl` is slot `0x24`
-(registration at `0x8101dc76`, count 6), `probeOffsetAndDiffuse` slot `0x6b` (`0x8101e342`), `Refbrightness` `0x6d`. **The
-writer of slot `0x24` is not found** (28 `movs r1, #0x24` sites in the image, none read). The envsettings has no key of
-that shape (`Lighting.Constant ambient colour`, `Sky brightness 1.4`, `Ship reflect brightness 1.5`, `Ship diffuse
-brightness 1.2` on Empire Climb); candidates for the cube's source are the sky paraboloid
-(`skyParaboloid.gxt`, 64x32-class) filtered on the CPU, or the constant ambient.
+(registration at `0x8101dc76`, count 6), `probeOffsetAndDiffuse` slot `0x6b` (`0x8101e342`), `Refbrightness` `0x6d`. ~~The
+writer of slot `0x24` is not found; candidates are the sky paraboloid or the constant ambient.~~ Found 2026-12-08: the
+circuit's `track.probes`, blended per craft, bound per draw (not through `EngineParams_SetSlot`); the reflection is the
+same probes' images, not `skyParaboloid.gxt`. See "The `ibl` writer" below.
 
 The effect on the pair, whole frame `overlap.mean_grey` against `theirs.png` and the hull box (300-665 x 255-530 of
 960x544), signed bias theirs minus ours R/G/B:
@@ -113,6 +112,147 @@ Ghidra, `/2048/eboot-vita-2048-eu-v104.elf`, decompiled:
   boots on this machine froze on the title or on the Game Mode grid** (frames identical, taps ignored; load average 5 to 60), the
   documented guest hang (`docs/reverse-engineering/vita3k-capture.md`), at a rate far above that page's one in two. So the six
   colours and `probeOffsetAndDiffuse` are **not read**, and nothing of the cube is wired.
+
+### The `ibl` writer: the circuit's `track.probes`, blended per craft (2026-12-08, `2048-hull-ibl`)
+
+Read statically: Ghidra headless (`analyzeHeadless ... -readOnly -noanalysis` with a decompile/xref/grep script) on
+`/2048/eboot-vita-2048-eu-v104.elf`, `scripts/vita-usse.py disasm` on the three hull families, and the file itself
+(`scripts/psarc.py cat <data.psarc> data/art/published/environments/tower/track.probes`). No emulator was booted, so
+the values below are computed from the file by the recovered law, not read from RAM.
+
+**Why `EngineParams_SetSlot` never sees slot `0x24`.** The `ibl` cube is not a scene parameter. It is a **per-draw
+override**: `DrawParams_OverrideSlot` (`0x812f3766`, confidence 80) appends `{slot, pointer, flag}` to the draw's override
+list (`draw->list[count++]`, 12-byte entries at `+0xc`; `+0xe` is the flag). Of the 28 `movs r1, #0x24` sites, the ones
+that matter are the four draw functions that call it with `0x24`, then `0x25` with `ProbeReflection_AtlasTexture()`:
+`ModelInstance_Draw_q` (`0x813be044`, sites `0x813be516`, `0x813bf6fc`), `Craft_DrawWithTechnique_q` (`0x813bfe54`, `0x813c031a`),
+and the two garage draws `0x813bb284` (`0x813bb75c`, `0x813bc91e`) and `0x813bc964` (`0x813bce3c`, `0x813bdffe`). All four
+build the pointer the same way: when the instance's probe slot (`instance + 0x224`) is not `-1`, copy the six `half4` at
+`LightProbes_SlotCube(g_light_probes, slot)` (`0x81020dbe`: `probes + 0xa8 + slot * 0x30`) into the frame arena and bind it
+as `0x24`. Four independent call sites agree (confidence 90). The other 22 `#0x24` sites pass `0x24` to unrelated callees (allocation sizes, list
+setup); they were listed, not each read.
+
+**The file** (`LightProbes_Parse`, `0x8102040c`, confidence 85, reached from `LightProbes_LoadFile` `0x8102061c`): a
+16-byte header whose first word is the node count `n`, then three planar arrays, each read in one stream call:
+
+| Array | Bytes | Kept at | Use |
+| --- | --- | --- | --- |
+| positions | `n * 16` (`vec4`, `w` 0) | `probes + 0x10` | node `2i` and `2i + 1` are the ends of **segment `i`**; a kd-tree of the `n / 2` midpoints (`(a + b) * 0.5`) is built over them (`FUN_813ba770`, `FUN_813ba120`) |
+| colours | `n * 0x48` (six `f32` RGB) | `probes + 0x14` | the six cube faces at each node |
+| images | `n * 0x400` | `probes + 0x18` (GPU memory) | one `64x32` image per node, `sceGxmTextureInitSwizzled(..., 0x83004000, 64, 32, 0)` (`FUN_81020322`, NID `0xD572D547`): `SCE_GXM_TEXTURE_FORMAT_PVRTII4BPP_1BGR`, **PVRTC-II 4 bpp, not BC1** |
+
+Empire Climb (`tower/track.probes`): `n = 2606`, `16 + 2606 * (16 + 72 + 1024) = 2,897,888` bytes, the file's size exactly;
+the header reads `(2606, 2, ...)`. The earlier "2,606 records of 1,112 bytes, a polyline of positions" was the
+first array read as interleaved records; the bytes it read are the first 16 nodes' positions.
+
+**The loader** `FUN_81030dde` (unchanged reading above) puts `track.pvs` in the `0x34`-byte object at `DAT_8151c57c` and
+`track.probes` in the `0x630`-byte object `g_light_probes` (`0x8151c580`, confidence 90) built by `LightProbes_Construct`
+(`0x81020258`). Two objects, two files: the probes are not PVS data.
+
+**The slot.** `g_light_probes` holds **eight slots** (`+0x20` an in-use byte each, `+0x28 + s*0x10` a position, `+0xa8 +
+s*0x30` six `half4`, `+0x228 + s*0x60` four image weights, `+0x238 + s*0x60` four texture descriptors).
+`LightProbes_AllocSlot` (`0x8102064c`) returns the first free slot or `-1` (no file loaded, or all eight taken);
+`LightProbes_FreeSlot` (`0x81020676`) clears it. `ModelInstance_Setup_q` (`0x8102c4b4`) asks for one when the instance's flag
+word has `0x40` and stores it at `+0x224` (with `-1` it clears `0x40`, which turns the `DirectionalIBL*` technique off:
+[ship-shadows.md](ship-shadows.md), "The hull samples it"). The craft are created with `0x40`; the live read on that page
+found `+0x224` running `0..7` over the eight craft groups, so on a full grid every craft has a slot.
+
+**The per-frame law** (`LightProbes_UpdateSlots`, `0x8102068c`, confidence 80; run by `ModelInstance_UpdateAll`
+`0x8102d6d2` after every instance's `ModelInstance_UpdateBounds` `0x8102d404` has stored its point with
+`LightProbes_SetSlotPosition` `0x81020680`):
+
+```text
+P      = instance matrix * instance+0xc8        (the model's bounding-sphere centre, Model_ComputeBoundingSphere_q 0x8102ed36)
+A, B   = the two segments whose midpoints are nearest P   (kd query 0x813bac40, k = 2 at 0x81020738, max distance FLT_MAX)
+tA     = clamp(dot(P - A0, A1 - A0) / |A1 - A0|^2, 0, 1)    pA = A0 + tA (A1 - A0)      (same for B)
+w      = clamp(dot(P - pA, pB - pA) / |pB - pA|^2, 0, 1)
+face f = 2.0 * ( (1 - w) * lerp(cA0[f], cA1[f], tA)  +  w * lerp(cB0[f], cB1[f], tB) )        f = 0..5
+store  half4(face f, 0) at probes + 0xa8 + slot*0x30 + f*8
+```
+
+`2.0` is `g_light_probe_scale` (`0x8151961c`, `0x40000000`, read off the image, confidence 85 that it is this multiply's
+operand: the decompile's `DAT_8151961c` in the final `* K` of each channel). The four image weights at `+0x228..0x234` are
+products of `w` and the segment parameters; their exact pairing is not read.
+
+**`probeOffsetAndDiffuse` (`0x6b`), bound beside it** (`0x813bb284`'s `local_88`, set in `ModelInstance_Setup_q`): `.x` =
+`slot * 0.125` as a half (`0` with no slot), `.y` = `EnvInfo + 0x45c` as a half. `Environment_RegisterLightingSchema`
+binds `+0x45c` to `Lighting.Ship diffuse brightness`: `0x81017b74 add.w r1, r9, #0x5c`, `0x81017b78 movw r2, #0x88e4` / `0x81017b80 movt r2, #0x8150`
+(the key string at `0x815088e4`), `0x81017b7c adds.w r1, r1, #0x400`, `0x81017b88 bl 0x812f9c74`. Empire Climb: 1.2. Confidence 85.
+
+**The shader, corrected.** Paint `#13` (`vita-usse.py disasm`), registers in 32-bit words (`ibl` resource 0 is `sa0..sa11`,
+two per face; `Refbrightness` `sa12`; `probeOffsetAndDiffuse` `sa14`):
+
+```text
+secondary 0  pck sa12.-y, sa14.-x             probeOffsetAndDiffuse.x beside Refbrightness
+secondary 1  add sa4.xyz, sa4.xyz, sa6.xyz    ibl2 += ibl3 (per draw)
+34-39  cube = max(n,0)^2 . {ibl0, ibl2 + ibl3, ibl4}  +  max(-n,0)^2 . {ibl1, ibl3, ibl5}
+40     cube *= probeOffsetAndDiffuse.y                    (Ship diffuse brightness)
+41     light = cube + max(N.L, 0) * liveLighting0diffuse  (the sun is NOT scaled by .x)
+26-32  uv = paraboloid(R) + (0, probeOffsetAndDiffuse.x); smp2d paraboloidReflectionTex
+```
+
+So `.x` is the craft's **row in the reflection atlas**, not a sun weight. A wirer who multiplied the sun by `.x` would zero
+the sun on slot 0. The secondary `add sa4, sa4, sa6` is in every fragment IBL program of the three families
+(paint `#13`, `#15`, `#17`, `#19`, `#21`; tech and plastic `#13`, `#14`, `#16`, `#17`, `#19`), so the +Y face is `ibl2 + ibl3`
+(confidence 75: one decoder, ours, and 15 programs agree). Line 33 of `#13` multiplies `VC1 * T` once, where `#3`
+squares the texel (lines 18-19 above); not chased here.
+
+**The reflection is on the same path** (confidence 80). `ProbeReflection_CreateAtlas` (`0x8103455c`) makes a `64 x 256`
+colour target (eight `64x32` rows) whose texture `g_probe_reflection_atlas` (`0x816adf6c`) is what
+`ProbeReflection_AtlasTexture` (`0x81034bd6`) returns for slot `0x25`. The same function looks up a `wo_blendprobe` program
+pair (registered in `FUN_81034be0`) with a `blendweights` uniform and four samplers; each frame each slot's four node images
+(segments A and B, both ends, `+0x238..+0x274`, data set by `sceGxmTextureSetData` in `LightProbes_UpdateSlots`) are blended
+by the `+0x228` weights into the slot's row. So `paraboloidReflectionTex * Refbrightness` is the probes' own images, not
+`skyParaboloid.gxt`. The blend pass's draw is not read.
+
+**Empire Climb at the grid** (pose `295.8662, 8.2813, 1223.1191`, the posed pair's player; computed from the file by the
+law above, query point at the pose because the bounding-sphere offset is unread; moving the point 2 m in x or z, or 1 m
+in y, changes no face by more than 0.01):
+
+| Face (shader) | Original: `2 * blend` | Ours today (nearest node `464`, raw) |
+| --- | --- | --- |
+| +X `ibl0` | 0.315, 0.297, 0.277 | 0.153, 0.142, 0.130 |
+| -X `ibl1` | 0.351, 0.373, 0.355 | 0.177, 0.188, 0.181 |
+| +Y `ibl2 + ibl3` | **0.897, 0.945, 0.901** | 0.200, 0.200, 0.188 |
+| -Y `ibl3` | 0.497, 0.544, 0.524 | 0.251, 0.274, 0.263 |
+| +Z `ibl4` | 0.434, 0.435, 0.396 | 0.216, 0.216, 0.196 |
+| -Z `ibl5` | 0.385, 0.402, 0.378 | 0.192, 0.200, 0.188 |
+
+Segments 232 and 822, midpoints 10.4 and 10.9 from the pose, `tA 0.087`, `tB 0.060`, `w 0.413`. Both sides then take
+`* 1.2`. Ours' `sh_hull_ambient` 2048 arm (`shade.wesl`, `weights.z == 2`) evaluates the same six-face cube but from one
+node, without the `2.0` and without `ibl3` on +Y: half the original on five faces and under a quarter on the upward face.
+That is the size and sign of Empire Climb's `+21 / +15 / +11` hull bias. Confidence 70 for the values (law 80, file 90,
+query point inferred).
+
+**The live read that would settle the values** (not run, 0 boots): at the Empire Climb grid, read the word at `0x8151c580`
+(`g_light_probes`), then for the player's instance (`0x815d7d20 + i * 0x250`, field `+0x224` the slot `s`) read 48 bytes at
+`probes + 0xa8 + s * 0x30` (six `half4`) and 16 at `probes + 0x28 + s * 0x10` (the query point). `scripts/vita3k-mem.py`
+maps guest addresses for a `/proc/<pid>/mem` read; no scan is needed, every address is static.
+
+**Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
+`wo_blendprobe` and `probeOffsetAndDiffuse` strings); no archive of the base package or the patch ships a `.probes`
+([hd-probes.md](../../../formats/hd-probes.md), "Cross-title"). Its hull ambient is nine-term SH from `track.shprobes`
+([hull-tone.md](../ps4-omega-eu/hull-tone.md), "The probe file"): same role, a different file and law.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x812f3766` | `DrawParams_OverrideSlot` | 80 |
+| `0x81020258` | `LightProbes_Construct` | 75 |
+| `0x8102061c` | `LightProbes_LoadFile` | 85 |
+| `0x8102040c` | `LightProbes_Parse` | 85 |
+| `0x81020322` | `LightProbes_ResetSlots` | 75 |
+| `0x8102064c` | `LightProbes_AllocSlot` | 85 |
+| `0x81020676` | `LightProbes_FreeSlot` | 85 |
+| `0x81020680` | `LightProbes_SetSlotPosition` | 80 |
+| `0x8102068c` | `LightProbes_UpdateSlots` | 80 |
+| `0x81020dbe` | `LightProbes_SlotCube` | 90 |
+| `0x8102d404` | `ModelInstance_UpdateBounds` | 65 |
+| `0x8102d6d2` | `ModelInstance_UpdateAll` | 70 |
+| `0x8102ed36` | `Model_ComputeBoundingSphere` | 60 |
+| `0x8103455c` | `ProbeReflection_CreateAtlas` | 75 |
+| `0x81034bd6` | `ProbeReflection_AtlasTexture` | 85 |
+| `0x8151c580` | `g_light_probes` (data) | 90 |
+| `0x8151961c` | `g_light_probe_scale` (data) | 85 |
+| `0x816adf6c` | `g_probe_reflection_atlas` (data) | 80 |
 
 ## The engine light on the grid
 
