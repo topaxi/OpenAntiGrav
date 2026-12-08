@@ -488,7 +488,8 @@ table ("How a Vita `.rcsmaterial` names its technique programs" above) gives `Di
 #16 (`0x48c0`) exactly. The fragments land `0x10` short of #17 (`0x4d00`) and #21 (`0x61a0`). The `Directional` record's
 fragment lands `0x10` short of #3 too, while `DirectionalVL*`'s lands on #5 exactly. The mapping is still unambiguous:
 #17 and #21 are the only programs in the file that bind `occlusionMap`, and #16 is the one that binds
-`occlusionMatrix`. `Directional*` (#3, #5) and `DirectionalIBL*` (#15, #19) bind neither.
+`occlusionMatrix`. `Directional*` (#3, #5) and `DirectionalIBL*` (#15, #19) bind neither. [hull-colour.md](hull-colour.md) ("The families read") reached the same split independently: the race hull
+draws `#13` and later, and `occlusionMap` is declared from `#17`.
 
 **The receiver (confidence 80, two programs agree).** `scripts/vita-gxp.py dump` on #17 gives
 `pa10 = texel of sampler 2 (occlusionMap) at interpolant 2`, and `sa20` is `liveLighting0direction` (resource 20).
@@ -513,7 +514,9 @@ diffuse and the sun's lobe. The IBL ambient and the reflection do not take it. O
 **recipe step 4 ("the nine taps and bias") does not apply**.
 
 **No self-shadow (confidence 80, census).** `scripts/vita-gxp.py grep <psarc>:Ships/materials shadowMap` finds no
-program in `data.psarc` (0), `data1.psarc` (0) or `data2.psarc` (0). `occlusionMap` is in 32, 61 and 64 respectively,
+program in `data.psarc` (0), `data1.psarc` (0), `data2.psarc` (0), `dlc1.psarc` (0) or `dlc2.psarc` (0). No archive has a
+GXP program under `hdships` (`vita-gxp.py list <psarc>:hdships` is empty in all five), so the HD-derived craft draw
+through `Ships/materials` too. `occlusionMap` is in 32, 61 and 64 respectively,
 two programs per hull material (`Paint_*`, `Carbon_Fibre_Shiny`, `Plastic`, `TECH`, `glass_DG`, `ZoneFacing`,
 `Shipshield_OLD`, ...). So unlike HD's hull (`ship-sun-occlusion.md`, "`+0`: the ship's own depth map") and Omega's
 (below), **2048's hull is never shadowed by itself or by another craft.**
@@ -549,6 +552,12 @@ last two as unwired divergences for HD.
   `craft + 0x48` against the craft's position would settle it.
 - The atlas texture's filter (`0x8103fe72`, the four `SceGxm` calls above): resolve the NIDs.
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
+- **The encode.** HD's map was measured sRGB-encoded (`ship-sun-occlusion.md`, "Read live on RPCS3"), and
+  `occlusion.wesl` encodes. Whether 2048's target (`0x80800000`, `FUN_812f7016`'s `0x4000000` argument) stores
+  `lightmap.a` linear or encoded is unread. It moves a dark texel from about 0.05 to 0.24, so it is the hull darkness.
+- **Overlap.** Target 2 has no depth surface, so where two chunks overlap in a tile the later draw wins (or the unread
+  blend state decides), not the one nearer the sun. Ours also draws with no depth test (`oag_render::shadow::occlusion`,
+  `depth_stencil: None`).
 - A live check would lift the claim past 84: on Vita3K, read `craft + 0xec`, `+0xf0` and `+0x224` for the player in a
   race (expected `0`, `0x98cb` or `0x9ccb`, and a probe index), and dump the 128 x 128 target.
 
