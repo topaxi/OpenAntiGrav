@@ -414,6 +414,151 @@ fn beneath_census_all_titles() {
     }
 }
 
+/// Scratch table: every `Beneath` rescue of the arena field on the original
+/// driver, one row per rescue with the state the rescue read and the track of
+/// the craft over the 300 ticks before it. Rows `RESCUE\t...` and
+/// `TRACE\t...`; set `OAG_SWEEP`.
+#[test]
+#[ignore = "a scratch probe: set OAG_SWEEP"]
+fn beneath_rescue_table_original_driver() {
+    use oag_core::math::Vec3;
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let field = if std::env::var_os("OAG_FIELD_OURS").is_some() {
+        Field::OurDriver
+    } else {
+        Field::OriginalDriver
+    };
+    let titles: Vec<(&str, Option<std::path::PathBuf>, &str)> = vec![
+        ("2048", vita_2048(), TRACK_2048),
+        ("omega", omega(), TRACK_OMEGA),
+    ];
+    for (title, source, track) in titles {
+        let Some(source) = source else { continue };
+        for class in ["VENOM", "FLASH", "RAPIER", "PHANTOM"] {
+            let loaded = race::load_sim(&race::Options {
+                source: source.display().to_string(),
+                class: class.to_string(),
+                mode: oag_race::Mode::SingleRace,
+                difficulty: oag_ai::Difficulty::Ace,
+                track: Some(track.to_string()),
+                seed: Some(1),
+                ribbon: true,
+                ..race::Options::default()
+            })
+            .unwrap();
+            let mut race = race::Race::start(
+                loaded.setup,
+                oag_raceplay::ViewSetup::headless(),
+                loaded.modules,
+            );
+            if let Field::OriginalDriver = field {
+                assert!(race.core.sim.use_original_ai(None, 1));
+            }
+            let count = race.core.sim.ship_count() as usize;
+            race.core.sim.world.ships[0].active = false;
+            let mut respawns = vec![0u32; count];
+            // per slot: ring of (tick, index, pos, up_height, lateral, left, right, airborne, under, wide, speed)
+            let mut hist: Vec<std::collections::VecDeque<String>> =
+                vec![std::collections::VecDeque::new(); count];
+            let mut wide = vec![false; count];
+            let mut rise = vec![String::new(); count];
+            let mut was_under = vec![false; count];
+            for tick in 0..TICK_CAP {
+                race.tick(&oag_gameplay::PlayerInputs::none());
+                let mut running = 0;
+                for slot in 1..count {
+                    let ship = &race.core.sim.world.ships[slot];
+                    if !ship.active {
+                        continue;
+                    }
+                    if !ship.standing.finished() {
+                        running += 1;
+                    }
+                    let line = race.core.sim.line_of(slot);
+                    let index = ship.driver.index as usize;
+                    let pos = ship.physics.body.position;
+                    let sample = race.core.sim.ai_sample_for(slot, index);
+                    let (height, lateral, left, right) =
+                        match (sample, line.aim(index, 0.0).corridor) {
+                            (Some(sample), frame) => {
+                                let up = -Vec3::from_array(sample.down).normalize_or_zero();
+                                let h = (line.point(index) - pos).dot(up);
+                                let (lat, l, r) = frame
+                                    .map_or((f32::NAN, f32::NAN, f32::NAN), |f| {
+                                        ((pos - line.point(index)).dot(f.lateral), f.left, f.right)
+                                    });
+                                (h, lat, l, r)
+                            }
+                            _ => (f32::NAN, f32::NAN, f32::NAN, f32::NAN),
+                        };
+                    let air = ship.physics.time_airborne;
+                    let outside = lateral < left || lateral > right;
+                    let under = air <= 0.0
+                        && !line.is_unsupported(index)
+                        && height > oag_race::recovery::BENEATH_LINE;
+                    if !under {
+                        let was = wide[slot];
+                        wide[slot] = outside || (wide[slot] && air > 0.0);
+                        if wide[slot] && !was {
+                            rise[slot] = format!(
+                                "tick {tick} ring {index} y {:.1} line_y {:.1} lat {lateral:.1} corridor [{left:.1},{right:.1}] air {air:.1} outside {outside} unsup {}",
+                                pos.y,
+                                line.point(index).y,
+                                line.is_unsupported(index)
+                            );
+                        }
+                    }
+                    if under && !was_under[slot] {
+                        println!(
+                            "ONSET\t{title}\t{class}\tslot {slot}\ttick {tick} ring {index} y {:.1} line_y {:.1} lat {lateral:.1} corridor [{left:.1},{right:.1}] wide {} rise [{}]",
+                            pos.y,
+                            line.point(index).y,
+                            wide[slot],
+                            rise[slot]
+                        );
+                    }
+                    was_under[slot] = under;
+                    let h = &mut hist[slot];
+                    h.push_back(format!(
+                        "{tick}\t{index}\tpos [{:.1},{:.1},{:.1}]\tunder_line {height:.1}\tlat {lateral:.1} corridor [{left:.1},{right:.1}] out {outside}\tair {air:.1}\tunder {under} wide {}\tv {:.0}\tunsup {}",
+                        pos.x, pos.y, pos.z, wide[slot], ship.physics.body.linear_velocity.length(),
+                        line.is_unsupported(index)
+                    ));
+                    if h.len() > 300 {
+                        h.pop_front();
+                    }
+                    if race.core.sim.respawns_of(slot) != respawns[slot] {
+                        respawns[slot] = race.core.sim.respawns_of(slot);
+                        let cause = race.core.sim.last_respawn_cause_of(slot);
+                        if cause == Some(RespawnCause::Beneath) {
+                            println!(
+                                "RESCUE\t{title}\t{class}\ttick {tick}\tslot {slot}\tlap {}\tring {index}\tpos [{:.1},{:.1},{:.1}]\tunder_line {height:.1}\tlat {lateral:.1} corridor [{left:.1},{right:.1}]\tout {outside}\twide {}",
+                                ship.standing.lap, pos.x, pos.y, pos.z, wide[slot]
+                            );
+                            for (i, row) in hist[slot].iter().enumerate() {
+                                if i % 10 == 0 || i + 1 == hist[slot].len() {
+                                    println!("TRACE\t{title}\t{class}\tslot {slot}\t{row}");
+                                }
+                            }
+                        } else {
+                            println!(
+                                "OTHER\t{title}\t{class}\ttick {tick}\tslot {slot}\t{cause:?}@{index}"
+                            );
+                        }
+                        wide[slot] = false;
+                        hist[slot].clear();
+                    }
+                }
+                if running == 0 {
+                    break;
+                }
+            }
+        }
+    }
+}
+
 /// The rescue still fires where a craft really is under the circuit: Pulse
 /// `05_Track` forward, FLASH, where one of the field leaves the corridor and
 /// drops into the pit under the upper road (slot 2 on lap 2, ring sample 350).

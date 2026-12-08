@@ -1,5 +1,5 @@
 ---
-status: measure
+status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-08
 summary: "2048/Omega arena: a default race's field is rescued as Beneath on the deck its own road runs under; the test pins a field no race flies"
@@ -43,21 +43,39 @@ player's Missile rode 2.20 units off its ride height, beside the original driver
 2.69 (tolerance in the test); the field changes which craft the Missile homes on and
 so which floor it crosses. Not investigated.
 
+## Measured (2026-12-08, lane `arena-beneath-census`)
+
+Full table and numbers: `docs/gameplay/arena-beneath-census.md`. Short form: all 24 rescues
+under the original driver are craft on their own road (grounded, y 41.5, line 21.3 above, never
+airborne). **Cause: the corridor test's latch** (`beneath_wide`): a grounded tick 0.0-1.2 units
+outside the corridor while the line climbs onto the deck (ring 4516-4554, the corridor
+narrowing from 15.7 to 12.9, `under` masked off on unsupported samples) raises it, and it is
+never lowered once the craft counts as under. Not the line, the height or the road. The rule is
+ours (`BENEATH_LINE`, chosen); with it off the same fields finish 7 of 7 with no respawn.
+Missile ride (Next Step 3): not measured; a Missile ride is not a rescue, so it does not share
+the mechanism, and it stays unexplained.
+
 ## Open
 
-- Why the rescue fires there: whether the craft are on the deck road (a false
-  positive of `RaceSim::beneath_too_long` against a line 21 units up) or really
-  fell; the census probe `beneath_census_all_titles` prints the corridor state
-  per rescue.
-- Whether the Pulse `05_Track` pit rescue (`Field::Measured`: 1) still fires for
-  a default field: under the original driver nobody runs wide there (0).
+- Pick the fix (see Next Steps). Tried: skipping the latch on unsupported samples fixes 2048
+  PHANTOM on the original driver only; Omega (rise at ring 4516 on a supported sample, margin
+  under 0.05) and the airborne rise of our driver still fire.
+- Whether the Pulse `05_Track` pit rescue still fires for a default field (0 under the original
+  driver, as measured before).
 
 ## Next Steps
 
-1. Run `beneath_census_all_titles` (`OAG_SWEEP=1 OAG_TITLE=2048`) with the field
-   on the original driver and read the corridor flags per rescue.
-2. Fix the rescue or the line, then remove the `OAG_REVIEW_FINDINGS` guard and
-   `#[ignore]` from `arena_findings` and fold them into `arena_classes` under
-   `Field::OriginalDriver`.
-3. Check the Missile ride beside a default field and either pin the cause or
-   widen nothing.
+1. **Fix, option A (policy, small):** do not arm `Beneath` for a field on the original driver
+   (`use_original_ai`), as ADR-0110 does for the fire law: the original's own four triggers only.
+   Leaves `OurDriver` red: that one needs option B.
+2. **Fix, option B (the latch):** a craft is wide only when outside the corridor by more than a
+   margin (the 24 rises are all under 1.2 units; 2.0 clears them) **and** on the ground, never
+   from an airborne tick; mirror it in `oag_ai::plan` (`Failure::Beneath`, `plan.rs:632-641`),
+   whose latch is the same. `beneath_wide` is hashed (`hash.rs:97`): expect golden hashes to
+   move wherever the latch changes, so regenerate in a separate commit. Check with the
+   `05_Track` pit rescue test and `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
+   (all twelve clean, before and after).
+3. **Tests:** remove the guard and `#[ignore]` from the four `arena_findings` tests and fold
+   them into `arena_classes` under `Field::OriginalDriver` (and `OurDriver` once B lands).
+4. Missile ride beside a default field: separate cause (it moves with which craft the Missile
+   homes on); measure the floor the Missile crosses, not the rescue.
