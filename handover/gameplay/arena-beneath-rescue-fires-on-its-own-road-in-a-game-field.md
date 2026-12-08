@@ -65,9 +65,9 @@ the mechanism, and it stays unexplained.
 
 ## Next Steps
 
-1. **Fix, option A (policy, small):** do not arm `Beneath` for a field on the original driver
+1. ~~**Fix, option A (policy, small):** do not arm `Beneath` for a field on the original driver
    (`use_original_ai`), as ADR-0110 does for the fire law: the original's own four triggers only.
-   Leaves `OurDriver` red: that one needs option B.
+   Leaves `OurDriver` red: that one needs option B.~~ Landed (ADR-0111): `beneath_too_long` is off while `original_ai` is set; the eight original-driver rows are in `arena_original_driver`.
 2. **Fix, option B (the latch):** a craft is wide only when outside the corridor by more than a
    margin (the 24 rises are all under 1.2 units; 2.0 clears them) **and** on the ground, never
    from an airborne tick; mirror it in `oag_ai::plan` (`Failure::Beneath`, `plan.rs:632-641`),
@@ -76,6 +76,6 @@ the mechanism, and it stays unexplained.
    `05_Track` pit rescue test and `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
    (all twelve clean, before and after).
 3. **Tests:** remove the guard and `#[ignore]` from the four `arena_findings` tests and fold
-   them into `arena_classes` under `Field::OriginalDriver` (and `OurDriver` once B lands).
+   them into `arena_classes` under `Field::OriginalDriver` (`OriginalDriver` done; `OurDriver` once B lands).
 4. Missile ride beside a default field: separate cause (it moves with which craft the Missile
    homes on); measure the floor the Missile crosses, not the rescue.

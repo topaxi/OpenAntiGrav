@@ -125,8 +125,11 @@ impl RaceSim {
             0
         };
         // The same two guards `reset_zone_touched` applies, applied *after* the
-        // counter so the dwell is still measured while they hold.
+        // counter so the dwell is still measured while they hold. The original's
+        // driver gets the original's four triggers only: `Beneath` is this
+        // project's (ADR-0111).
         !self.racing_line.is_empty()
+            && self.original_ai.is_none()
             && self.armed(slot, self.reset_triggers.beneath)
             && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks
     }
