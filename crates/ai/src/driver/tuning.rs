@@ -225,6 +225,14 @@ pub struct Tuning {
     /// How bent the road between a driver and its target may be before a shot
     /// is not worth taking: a rocket round a corner is a rocket in a wall.
     pub weapon_curvature: f32,
+    /// How far along the track, either way, a rival is put in a driver's
+    /// [`crate::Field`] at all; [`crate::AWARENESS_RANGE`] by default. It caps
+    /// [`Self::weapon_range`] in a race: a rival past it is never aimed at. Every
+    /// other reader of the field has a nearer cutoff of its own (caution, traffic,
+    /// yielding, mines, the Turbo's clearance), so widening it reaches the aim gates
+    /// alone (`docs/gameplay/ai.md`, "The aim gates are tuning, and a held weapon may
+    /// be forced").
+    pub awareness_range: f32,
 }
 
 impl Default for Tuning {
@@ -262,6 +270,7 @@ impl Default for Tuning {
             weapon_range: 200.0,
             weapon_cone: 0.94,
             weapon_curvature: 1.0 / 400.0,
+            awareness_range: super::AWARENESS_RANGE,
         }
     }
 }

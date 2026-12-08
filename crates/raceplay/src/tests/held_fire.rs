@@ -124,3 +124,36 @@ fn a_cannon_held_past_the_timer_empties_its_magazine() {
         "the emptied Cannon stayed in the slot"
     );
 }
+
+/// `Tuning::awareness_range` is what `field_for` admits a rival by: one 300 units round
+/// the track ahead is out of the default field and in a widened one, so a widened
+/// `weapon_range` can reach it in a race.
+#[test]
+fn a_widened_awareness_range_puts_a_rival_at_three_hundred_in_the_field() {
+    const RIVAL: usize = 2;
+    let field_with = |awareness: Option<f32>| {
+        let mut race = race_with_a_grid();
+        let length = race.core.sim.course.as_deref().expect("a ring").length();
+        for slot in 0..oag_gameplay::MAX_SHIPS {
+            race.core.sim.world.ships[slot].active = slot == SLOT || slot == RIVAL;
+        }
+        let mine = &mut race.core.sim.world.ships[SLOT].standing;
+        mine.lap = 2;
+        mine.progress = Some(0.0);
+        let theirs = &mut race.core.sim.world.ships[RIVAL].standing;
+        theirs.lap = 2 + (300.0 / length) as u32;
+        theirs.progress = Some(300.0 % length);
+        if let Some(range) = awareness {
+            let mut tuning = race.core.sim.ai_tuning();
+            tuning.awareness_range = range;
+            race.core.sim.set_ai_tuning(tuning);
+        }
+        race.core.sim.field_for(SLOT, &race.core.places())
+    };
+    assert_eq!(field_with(None).ahead, None, "seen past the default 120");
+    let ahead = field_with(Some(400.0))
+        .ahead
+        .expect("a rival 300 ahead is outside a widened awareness range");
+    assert_eq!(usize::from(ahead.slot), RIVAL);
+    assert!((ahead.gap - 300.0).abs() < 1e-3, "gap {}", ahead.gap);
+}
