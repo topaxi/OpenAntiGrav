@@ -1834,7 +1834,12 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   the original's GE list holds their strips (`particle-bars.md`, "Live"). `WO_PLASMA_HEAD` (c6 1) draws the bar too, wired on the picture (the arc-length metric did not
   separate white from bar). Quake's bar is nearer on count and level on hue, ours'
   missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
-  effects have no trigger.
+  effects had no recovered trigger until 2026-12-08, when the spawn census read them (still unwired in ours) (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`):
+  `WO_TRACK_ROCK_DEBRIS` is the Rocket's track hit (`Rocket_Update` `0x0885f464`/`0x0885f678`, at the hit point, identity frame,
+  no attach; live on PPSSPP, confidence 92; ours' `Trigger::TrackBlast` already fires there, Pure's table says `.without` it);
+  `WO_QUAKE_VR` replaces `WO_QUAKE` in `Quake_Update` when the circuit authors `<VrFx Type="1"/>` (byte `0x08a8f604`, live, 92; its
+  root is a class-3 billboard of extent 40, so `extents`/`quake_look` need it, and its `bits` emitter is the white one);
+  `WO_QUAKE_NEW_ROCKS` is preloaded and never spawned, and `WO_VR_ENV_SPARK` is named by nothing (negatives, 80 and 78).
 - **2048** (11 wired rows white): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon,
   Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with
   no trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`. The collision spark pair, the
