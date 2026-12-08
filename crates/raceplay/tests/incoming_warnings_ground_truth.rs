@@ -76,6 +76,12 @@ fn watch(weapon: Weapon) -> (usize, usize) {
     race.watch_laps(&loaded.hud, None);
     race.core.sim.set_autopilot(true);
     race.core.sim.set_fire_law(oag_raceplay::FireLaw::Ours);
+    // A weapon leaving the slot is read as a use below, so none may leave it as energy:
+    // `FireLaw::Ours` absorbs one held too long before a pad (`oag_ai::Driver::absorbs_stale`).
+    let mut tuning = race.core.sim.ai_tuning();
+    tuning.stale_absorb_ticks = u32::MAX;
+    tuning.stale_absorb_straight_ticks = u32::MAX;
+    race.core.sim.set_ai_tuning(tuning);
     let (icon, low, high) = oag_hud::incoming::window(weapon).expect("a weapon with a window");
 
     let opponents = 1..usize::from(race.core.sim.ship_count());
