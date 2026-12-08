@@ -4667,13 +4667,13 @@ a target. So this stage is a policy, not a system.
 in front of it:
 
 1. There is a craft ahead at all.
-2. It is inside `WEAPON_RANGE` **and outside `WEAPON_MIN_RANGE`**. The near
+2. It is inside `Tuning::weapon_range` **and outside `WEAPON_MIN_RANGE`**. The near
    bound is the one that is easy to miss: `projectile::blast` damages every
    craft in radius *including the firer*, so point-blank is a rocket fired at
    yourself.
-3. It is inside a cone, as a **cosine and never an angle** - the transcendental
+3. It is inside a cone (`Tuning::weapon_cone`), as a **cosine and never an angle** - the transcendental
    is forbidden, and the caller measured the dot product already.
-4. **The road between here and there is straight enough**, by the same
+4. **The road between here and there is straight enough** (`Tuning::weapon_curvature`), by the same
    `max_curvature` the Turbo gate uses. A rocket round a corner is a rocket in a
    wall, and reusing that notion of "is this a straight" keeps the two decisions
    consistent instead of inventing a second one.
@@ -4688,6 +4688,31 @@ as a delay it is a driver taking a moment to line up.
 
 The target slot comes back even though a Rocket is unguided and never uses it,
 because the decision is the part worth testing and a guided weapon will want it.
+
+#### The aim gates are tuning, and a held weapon may be forced
+
+The range, cone and curvature gates are `oag_ai::Tuning` fields (`weapon_range`
+200, `weapon_cone` 0.94, `weapon_curvature` 1/400), so a caller can widen them;
+`Difficulty::tune` carries them through untouched. Start from the race's own
+`RaceSim::ai_tuning()` and change only these three, or the difficulty ladder is
+lost. The minimum range stays a constant: it keeps a Rocket's blast off the firer.
+
+`RaceSim::set_held_weapon_fires_after(Some(ticks))` fires a forward weapon held for
+`ticks` (`WeaponAi::held_ticks`, already in the state hash) on the opponent's next
+decision, whatever the gates say, under `FireLaw::Ours` only: the Rocket, Missile,
+Plasma, Shuriken, Repulser, LeachBeam and Quake on `opponent_decides`' `Ours` arm,
+the Disruptor, and the Cannon, whose trigger is then held until the magazine is
+empty. The weapon's own gates stay: a LeachBeam still needs a lock, a Quake waits
+for the wave in flight, and a forced Rocket skips the minimum range. Off by default
+and unhashed, a constant of the load like `set_respawn_destroyed`.
+
+Why: an attract race of three craft on a disc-less figure-eight (about 5478 units a
+lap, its own weapons table, no `WeaponAIstats.xml`) spaced its craft about 1800
+apart, so a rival in 20..200 and inside the cone came up on 5 to 16 % of ticks.
+After one shot in the first minute each craft held a Rocket or Cannon for 445 to
+575 s: a declined forward weapon is kept rather than absorbed, so the slot never
+took another pad. Pinned by `tests::held_fire` in `oag-raceplay` and
+`a_widened_weapon_range_lets_a_driver_shoot_a_rival_at_three_hundred` in `oag-ai`.
 
 **Two things that would have been silent bugs.** The player's firing path passes
 owner `0` because the player *is* slot 0; an opponent doing the same would put
