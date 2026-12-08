@@ -617,6 +617,56 @@ on 2048's native circuits stays the static read (80): a written texel needs Rend
 leaves it untouched; the six `NN_Track` strings are in its `eboot.bin` (a key table), but no environment-load compare was read.
 Pulse and Pure: black, frames pixel-identical (Pulse checked on a headless frame).
 
+### What `--shadows original` already draws on 2048, against the pairs (2026-12-08, `2048-original-shadow-tier`)
+
+**`Title::original_shadows` is only the default.** `OriginalShadows::draws()` is read in two places, the render profile's
+starting tier (`default_shadows`) and the CPU governor's authored tier; no pass keys on it. So an explicit `shadows =
+"original"` (the compare pairs write it) already runs the craft shadow map and the road-mask hull occlusion on 2048: only a
+player who never touched the setting gets `off`. `mapped` does not force `RoadMaskTimesSelf` on 2048 either:
+`render_sun_occlusion` keeps `RoadMask` when the title says so (`mapped && hull_shade != RoadMask`); what `mapped` adds on
+2048 is the craft's own depth-map self shadow on the hull, which the original does not have.
+
+Method: the 15 non-Zone 2048 pairs (`data/reference/compare-page/2048-vita`, original frames as captured), ours re-rendered
+fresh from each pair's recorded flags with `--shadows off|original|mapped`, one binary, two renders of three pairs
+byte-identical (deterministic). The two Zone pairs are left out: the original's Zone frame is a palette shift, not a lit
+hull, so a grey comparison means nothing there. **Camera and craft are not pixel-aligned in these pairs** (the pair notes
+record hull centroids up to 30 px apart), so every number is a mean over a fixed hull window (x 300-690, y 250-530 of
+960 x 544), a bracket and not a per-pixel error. Mean grey of the window:
+
+| pair | original | ours `off` | ours `original` | pair | original | ours `off` | ours `original` |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| 2048-pickup-missile | 92.4 | 76.5 | 75.7 | sebenco-climb | 59.8 | 64.4 | 62.2 |
+| amphiseum | 37.3 | 43.6 | 43.0 | sol-2 | 67.8 | 72.0 | 61.5 |
+| anulpha-pass | 38.7 | 46.0 | 41.6 | talons-junction | 47.6 | 63.2 | 61.3 |
+| chenghou-project | 36.3 | 37.1 | 29.9 | tech-de-ra | 36.7 | 52.7 | 34.1 |
+| dlc-vineta-k | 37.3 | 29.9 | 27.1 | ubermall | 123.9 | 133.1 | 105.7 |
+| empire-climb | 120.2 | 118.8 | 118.6 | metropia | 28.0 | 45.8 | 22.8 |
+| mall | 76.9 | 78.8 | 77.8 | moa-therma | 92.6 | 89.9 | 59.8 |
+| modesto-heights | 65.0 | 59.5 | 58.5 | | | | |
+
+- **Window mean absolute error against the original:** `off` 24.4, `original` 23.6 grey (signed: `off` +3.4, `original`
+  -5.4). The whole-window mean moves under 1 grey, which is noise; the movement is per pair. **Closer by 4 to 13 grey:**
+  metropia 28.4 to 15.2, tech-de-ra 22.3 to 15.4, sol-2 30.0 to 23.0, anulpha-pass 23.2 to 19.4, sebenco-climb 24.6 to 22.8.
+  **Further by 2 to 9 grey:** moa-therma 30.6 to 40.0, ubermall 27.0 to 35.9, talons-junction 23.5 to 25.3. Within 1 grey:
+  the other seven (empire-climb, mall, pickup-missile, chenghou-project, dlc-vineta-k, amphiseum, modesto-heights).
+- **Where the shade lands.** Under `original` the hull darkens where the road under the craft is baked dark, and on
+  metropia, tech-de-ra, sol-2 and anulpha-pass the original's hull is dark too (the pixels `original` darkens average
+  0.30 to 0.38 of `off` in ours and 0.39 to 0.55 in the original). On ubermall and moa-therma ours goes near black while the
+  original's hull stays lit (read on the frames); on talons-junction the original's hull is nearly black and ours barely
+  moves. **The residual is the mask under the craft, not the clear:** a local hack that clears every layer white
+  (`OcclusionClear::value` returning `1.0`) renders all 15 frames with window means identical to the default clear. What
+  is left to separate: the box and tile placement (chosen, HD's), the slot point, and which chunks count as casters
+  (the sub-mesh `0x2` filter).
+- **The road craft shadow** (the map's other half) is drawn already, from the same flag: outside the hull window
+  `original` darkens the pixels it moves to 0.1 to 0.9 of `off` (30 to 25,000 px per pair: other craft and the player's
+  rim). No per-pair ratio against the original is given: the footprint is chosen where ours darkens, so a ratio is biased
+  low, and the pairs are not aligned. The 0.58 / 0.43 against 1.03 / 1.13 bracket above stands (ours stronger).
+- **`mapped`** (the hull's own depth-map shadow on top of the road mask): over the pixels each tier moves, error against
+  the original is 35.6 grey for `mapped` and 28.7 for `original` (15 pairs, footprints differ), so it is further from
+  the original, as expected for a tier that adds what the original lacks.
+- **Lineage:** Omega **checked, differs** (its `original_shadows` stays `Unbuilt`, its hull reads a depth map). HD is not
+  touched: these are 2048 hulls on 2048 circuits.
+
 ### The open values
 
 - The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
