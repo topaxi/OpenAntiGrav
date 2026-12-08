@@ -498,8 +498,9 @@ impl super::super::Scene {
         let active = (shadows == oag_display::display::Shadows::Original || mapped)
             && !hulls
             && self.light.enabled > 0.5;
-        // `mapped` keeps the road mask and the craft on every title.
-        let shade = if mapped {
+        // `mapped` keeps the road mask and the craft on every title but one whose hull
+        // takes the road's mask alone ([`HullShade::RoadMask`]).
+        let shade = if mapped && self.hull_shade != HullShade::RoadMask {
             HullShade::RoadMaskTimesSelf
         } else {
             self.hull_shade
@@ -548,7 +549,8 @@ impl super::super::Scene {
                 // Under `mapped` the depth map already shadows the hull with
                 // itself; an empty caster clears this layer to far, which reads lit,
                 // so the hull is not self-shadowed twice.
-                let caster = if mapped {
+                // A hull that takes the road's mask alone has no self term at all.
+                let caster = if mapped || shade == HullShade::RoadMask {
                     ship.caster_of(&[], model)
                 } else {
                     ship.caster(model)
@@ -1010,7 +1012,8 @@ fn far_depth_bias() -> f32 {
 }
 
 /// The model uniform's `sun_occlusion_layer` for a hull that samples `layer`:
-/// `layer + 1` where the hull reads the road mask times its own depth map,
+/// `layer + 1` where the hull reads the road mask times its layer's depth map (cleared to
+/// far for [`HullShade::RoadMask`], so the road mask alone),
 /// `-(layer + 1)` where it reads the layer's depth map alone
 /// ([`HullShade::CircuitAndSelf`], `circuit_shade` in `oag-mesh`'s
 /// `shadow.wesl`), and `0.0` for no layer.
@@ -1018,7 +1021,7 @@ fn sun_occlusion_word(layer: Option<usize>, shade: HullShade) -> f32 {
     layer.map_or(0.0, |layer| {
         let word = layer as f32 + 1.0;
         match shade {
-            HullShade::RoadMaskTimesSelf => word,
+            HullShade::RoadMaskTimesSelf | HullShade::RoadMask => word,
             HullShade::CircuitAndSelf { .. } => -word,
         }
     })
@@ -1284,6 +1287,7 @@ mod tests {
         use oag_title::shadow::HullShade;
         let circuit = HullShade::CircuitAndSelf { reach: 377.0 };
         let road = HullShade::RoadMaskTimesSelf;
+        assert_eq!(sun_occlusion_word(Some(2), HullShade::RoadMask), 3.0);
         assert_eq!(sun_occlusion_word(Some(0), circuit), -1.0);
         assert_eq!(sun_occlusion_word(Some(3), circuit), -4.0);
         assert_eq!(sun_occlusion_word(Some(0), road), 1.0);

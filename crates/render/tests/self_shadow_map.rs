@@ -106,7 +106,11 @@ fn a_wing_shadows_the_fuselage_under_it_and_the_rest_of_the_hull_is_lit() {
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("requesting the device");
 
-    let mut maps = Maps::new(&device, &material_bind_group_layout(&device));
+    let mut maps = Maps::new(
+        &device,
+        &material_bind_group_layout(&device),
+        oag_render::shadow::occlusion::MaskLaw::SrgbEncoded,
+    );
 
     // The craft: a wide lower slab (top at y = 0, underside at y = -1) and a
     // narrower one over its middle (top at y = 3, underside at y = 2).
@@ -312,7 +316,11 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("requesting the device");
 
-    let mut maps = Maps::new(&device, &material_bind_group_layout(&device));
+    let mut maps = Maps::new(
+        &device,
+        &material_bind_group_layout(&device),
+        oag_render::shadow::occlusion::MaskLaw::SrgbEncoded,
+    );
 
     // The craft: one slab three units thick, its top at local y = 0, placed
     // two units up by its model, so its top is at world y = 2 and its
