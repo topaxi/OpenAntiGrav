@@ -22,7 +22,7 @@
 //! weapon's own craft-hit cue; a Mine, Bomb or Shuriken has none, so one of those
 //! that vanishes within [`CHARGE_REACH`] of a craft whose energy fell that tick counts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
@@ -103,48 +103,50 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
     let count = race.core.sim.world.ship_count as usize;
     let mut out: BTreeMap<String, Count> = BTreeMap::new();
     let mut held: Vec<Option<Weapon>> = vec![None; count];
+    let mut last: Vec<Option<Weapon>> = vec![None; count];
     let mut used = vec![false; count];
     let mut shields: Vec<f32> = (0..count)
         .map(|s| race.core.sim.world.ships[s].physics.shield)
         .collect();
     let mut timers: Vec<[f32; 3]> = vec![[0.0; 3]; count];
-    let mut charges: BTreeMap<usize, (u8, Weapon, oag_core::math::Vec3)> = BTreeMap::new();
+    let mut shots: BTreeMap<usize, (u8, Weapon, oag_core::math::Vec3)> = BTreeMap::new();
+    let mut beams = [None::<u8>; 64];
+    let mut repulsers = [None::<u8>; 64];
+    let mut quake = None::<u8>;
     let parked = PlayerInputs::none();
     let mut tick = 0;
     while tick < CAP {
         race.tick(&parked);
         tick += 1;
         let sim = &mut race.core.sim;
+        // What each slot put out this tick, by kind.
+        let mut sig: BTreeSet<(usize, Weapon)> = BTreeSet::new();
         for event in sim.drain_cues() {
             let slot = usize::from(event.slot);
-            if let Some(w) = launch_of(event.cue)
-                && slot > 0
-                && slot < count
-                && held[slot] == Some(w)
-            {
-                used[slot] = true;
+            if let Some(w) = launch_of(event.cue) {
+                sig.insert((slot, w));
             }
             if let Some(w) = hit_of(event.cue) {
                 out.entry(kind(w)).or_default().hits += 1;
             }
         }
         let world = &sim.world;
-        let mut now_charges = BTreeMap::new();
+        let mut now_shots = BTreeMap::new();
         for (index, p) in world.projectiles.slots.iter().enumerate() {
             let Some(w) = p.kind else { continue };
-            let owner = usize::from(p.owner);
-            if owner > 0 && owner < count && held[owner] == Some(w) {
-                used[owner] = true;
+            if shots.get(&index).is_none_or(|s| s.0 != p.owner || s.1 != w) {
+                sig.insert((usize::from(p.owner), w));
             }
-            if matches!(w, Weapon::Mine | Weapon::Bomb | Weapon::Shuriken) && owner > 0 {
-                now_charges.insert(index, (p.owner, w, p.position));
-            }
+            now_shots.insert(index, (p.owner, w, p.position));
         }
         let fell: Vec<usize> = (0..count)
             .filter(|&s| world.ships[s].physics.shield < shields[s] - 1e-3)
             .collect();
-        for (index, (owner, w, at)) in &charges {
-            if now_charges.get(index).is_some_and(|c| c.0 == *owner) {
+        for (index, (owner, w, at)) in &shots {
+            if !matches!(w, Weapon::Mine | Weapon::Bomb | Weapon::Shuriken) || *owner == 0 {
+                continue;
+            }
+            if now_shots.get(index).is_some_and(|c| c.0 == *owner && c.1 == *w) {
                 continue;
             }
             if fell.iter().any(|&s| {
@@ -154,7 +156,35 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
                 out.entry(kind(*w)).or_default().hits += 1;
             }
         }
-        charges = now_charges;
+        shots = now_shots;
+        let wave = world.quake.as_ref().map(|q| q.owner);
+        if let Some(owner) = wave
+            && quake != Some(owner)
+        {
+            sig.insert((usize::from(owner), Weapon::Quake));
+        }
+        quake = wave;
+        for (i, beam) in world.leach_beams.iter().enumerate() {
+            let owner = beam.as_ref().map(|b| b.owner);
+            if let Some(b) = beam
+                && beams[i] != owner
+            {
+                sig.insert((usize::from(b.owner), Weapon::LeachBeam));
+                if b.kind == oag_weapons::projectile::leach_beam::Kind::Locked {
+                    out.entry(kind(Weapon::LeachBeam)).or_default().hits += 1;
+                }
+            }
+            beams[i] = owner;
+        }
+        for (i, r) in world.repulsers.iter().enumerate() {
+            let owner = r.as_ref().map(|r| r.owner);
+            if let Some(owner) = owner
+                && repulsers[i] != Some(owner)
+            {
+                sig.insert((usize::from(owner), Weapon::Repulser));
+            }
+            repulsers[i] = owner;
+        }
         for s in 0..count {
             let ship = &world.ships[s];
             shields[s] = ship.physics.shield;
@@ -163,34 +193,57 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
                 ship.physics.shield_pickup_timer,
                 ship.autopilot_timer,
             ];
-            if s > 0 {
-                let rose = |i: usize| t[i] > timers[s][i] + 1e-4;
-                match held[s] {
-                    Some(Weapon::Turbo) if rose(0) => used[s] = true,
-                    Some(Weapon::Shield) if rose(1) => used[s] = true,
-                    Some(Weapon::Autopilot) if rose(2) => used[s] = true,
-                    _ => {}
-                }
-                let now = ship.pickup.weapon;
-                if now != held[s] {
-                    if let Some(was) = held[s] {
-                        let c = out.entry(kind(was)).or_default();
-                        if used[s] {
-                            c.fired += 1;
-                        } else if !ship.in_world() || !ship.active {
-                            c.lost += 1;
-                        } else {
-                            c.absorbed += 1;
-                        }
-                    }
-                    if let Some(new) = now {
-                        out.entry(kind(new)).or_default().picked += 1;
-                    }
-                    held[s] = now;
-                    used[s] = false;
+            for (i, w) in [Weapon::Turbo, Weapon::Shield, Weapon::Autopilot]
+                .into_iter()
+                .enumerate()
+            {
+                if t[i] > timers[s][i] + 1e-4 {
+                    sig.insert((s, w));
                 }
             }
             timers[s] = t;
+            if s == 0 {
+                continue;
+            }
+            let now = ship.pickup.weapon;
+            let granted = ship.pickup.last != last[s] || (held[s].is_none() && now.is_some());
+            last[s] = ship.pickup.last;
+            let gone = !ship.in_world() || !ship.active;
+            let settle = |was: Weapon, fired: bool, out: &mut BTreeMap<String, Count>| {
+                let c = out.entry(kind(was)).or_default();
+                if fired {
+                    c.fired += 1;
+                } else if gone {
+                    c.lost += 1;
+                } else {
+                    c.absorbed += 1;
+                }
+            };
+            if let Some(was) = held[s]
+                && sig.contains(&(s, was))
+            {
+                used[s] = true;
+            }
+            if granted {
+                if let Some(was) = held[s].take() {
+                    settle(was, used[s], &mut out);
+                }
+                let new = ship.pickup.last.or(now).expect("a grant names its weapon");
+                out.entry(kind(new)).or_default().picked += 1;
+                if now == Some(new) {
+                    held[s] = now;
+                    used[s] = false;
+                } else {
+                    // Granted and spent within the tick.
+                    settle(new, sig.contains(&(s, new)), &mut out);
+                }
+            } else if now != held[s] {
+                if let Some(was) = held[s] {
+                    settle(was, used[s], &mut out);
+                }
+                held[s] = now;
+                used[s] = false;
+            }
         }
         if (1..count).all(|s| world.ships[s].standing.finished()) {
             break;
