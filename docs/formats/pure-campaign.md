@@ -184,7 +184,7 @@ opens after Alpha, Beta and the Championship at the class before it.
 This build still offers Vector and Venom from `oag_title::Campaign::classes_at_start` and opens a later
 class on any tournament medal in the class before (`Chain::classes_offered`, **chosen, not measured**),
 which the live check above refutes; the wire replaces it with the Championship rule. `--unlock-all`
-offers all five.
+offers all five. The EU pressing's `Class Selection` build carries the same test (static).
 
 ### What the original reveals after a race
 
@@ -198,8 +198,9 @@ left by Confirm, then `Main Menu`. A pause-menu Quit passes through it too. The 
 | `Unlock Liveries` | `Championship` now holds a medal at Flash, and did not before |
 | `Unlock Flash Class`, `Rapier`, `Phantom` | `Championship` now holds a medal at the class just raced (Venom, Flash, Rapier), and did not before |
 
-Confidence 90 for the class and livery entries (decompiled; the Flash page seen live), 80 for the seven
-definition kinds (decompiled, not run live). A second reader agrees on liveries: a front-end build
+Confidence 92: decompiled, and seen live for a class (`FLASH CLASS`), a league (`CLASSIC LEAGUE`) and a
+track (`KARBONIS TRACK`, on the same quit as the league, league first); a definition page reads its
+name and its kind. The livery entry is decompiled only. A second reader agrees on liveries: a front-end build
 (`0x08952504`) hides an entry unless `Championship` holds a medal at Flash (confidence 60, which entry was
 not read).
 
@@ -207,8 +208,9 @@ not read).
 
 The `MedalCount` rows (the Classic circuits, league and tournament, the `Medievil` team) compare against
 the number of **golds** the profile holds over every tournament and circuit record, one per `(event,
-class)` (`Profile_CountGolds`, `0x088b25e0`, confidence 85, static). Silver and bronze do not count, and
-a replay cannot raise it. This build counts every event's best medal of any colour (`Unlock::met`), which
+class)` (`Profile_CountGolds`, `0x088b25e0`, confidence 92). Silver and bronze do not count, and
+a replay cannot raise it. Confirmed live 2026-12-08: twelve silvers and then nine golds left Classic
+hidden; the tenth gold, written mid-race, revealed the Classic league and Karbonis. This build counts every event's best medal of any colour (`Unlock::met`), which
 opens those gates early.
 
 ## The cursor
