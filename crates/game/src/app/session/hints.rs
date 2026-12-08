@@ -86,7 +86,7 @@ impl super::Session {
             }
             Stage::Race(stage) => match stage.endrace.as_ref()? {
                 EndRace::Disc(runtime) => (Cow::Borrowed(runtime.hints()), runtime.space(), 1.0),
-                EndRace::Touch(_) => return None,
+                EndRace::Touch(_) | EndRace::Pure(_) => return None,
             },
             Stage::Launcher(stage) => (
                 // Where the footer's draws went (`launcher_stage::reach`).

@@ -175,6 +175,7 @@ fn model(albedo: Arc<ModelTexture>, depth: f32, texcoords: Texcoords) -> Model {
         material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
+        light_bounds: Vec::new(),
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),

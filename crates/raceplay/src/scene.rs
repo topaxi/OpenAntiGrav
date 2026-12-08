@@ -104,6 +104,9 @@ pub struct Scene {
     /// The circuit's spherical-harmonic ambient table, `None` where it ships no probes - see
     /// [`crate::sh_probes`].
     sh_ambient: Option<crate::sh_probes::ShAmbient>,
+    /// Which engine lights each static draw of the circuit keeps, `None` for a model with no
+    /// boxes - see [`crate::light_select`].
+    light_select: Option<crate::light_select::LightSelect>,
     /// The track's authored fog volumes, sampled at the camera each frame.
     ///
     /// Empty for a track that authors no `fogCube` - four of the forty - and the
@@ -785,14 +788,16 @@ impl Scene {
             ship_axis: ship_shadow_axis,
             resolution,
             hull_shade,
+            occlusion_clear,
         } = shadows;
         let shadow_resolution = oag_render::shadow::map::Resolution::scaled(resolution.scale());
         let shadow_map = oag_render::shadow::map::Map::new(device, shadow_resolution);
-        let sun_occlusion = oag_render::shadow::occlusion::Maps::new(
+        let mut sun_occlusion = oag_render::shadow::occlusion::Maps::new(
             device,
             &mesh_render::material_bind_group_layout(device),
             crate::shadow::mask_law(hull_shade),
         );
+        sun_occlusion.set_clear(occlusion_clear);
         // The circuit's baked environment probes, blended per craft each frame: only a
         // circuit that ships them (Wipeout HD's) has an array to bind.
         let env_probes = probes
@@ -801,6 +806,7 @@ impl Scene {
         let sh_ambient = probes
             .sh
             .map(|hull| crate::sh_probes::ShAmbient::new(device, hull));
+        let light_select = crate::light_select::LightSelect::new(device, &track_model.light_bounds);
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
@@ -829,6 +835,9 @@ impl Scene {
                         .and_then(crate::sh_probes::ShAmbient::env_view)
                 }),
             sh_probes: sh_ambient.as_ref().map(crate::sh_probes::ShAmbient::buffer),
+            light_select: light_select
+                .as_ref()
+                .map(crate::light_select::LightSelect::buffer),
             sky_probe: sky_probe.as_ref(),
         };
         crate::stages::checkpoint()?;
@@ -1418,6 +1427,7 @@ impl Scene {
             light,
             env_probes,
             sh_ambient,
+            light_select,
             authored_fog,
             underwater_fog,
             zone_grade,

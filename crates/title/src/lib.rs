@@ -336,6 +336,8 @@ pub struct Title {
     /// How this title's hull takes the shade of what is between it and the sun.
     /// See [`shadow::HullShade`].
     pub hull_shade: shadow::HullShade,
+    /// What a craft's sun-occlusion map clears to, per circuit. See [`shadow::OcclusionClear`].
+    pub occlusion_clear: shadow::OcclusionClear,
     /// Whether a circuit's rain and snow are played, and so whether the weather
     /// setting is offered. See [`weather::Weather`].
     pub weather: weather::Weather,
@@ -760,11 +762,12 @@ pub struct FrontEnd {
     /// this states *where the file is*, not that the titles share a reader; see
     /// `docs/formats/hd-endrace-screens.md` and `oag_game::endrace`.
     ///
-    /// `None` for Pure and Omega is a gap, not a measurement that none is shipped,
-    /// as for [`Self::race_box`]. 2048 ships one (`NEWGUI/EndRace_Definition.xml`).
+    /// `None` for Omega is a gap, not a measurement that none is shipped,
+    /// as for [`Self::race_box`]. 2048 ships one (`NEWGUI/EndRace_Definition.xml`); Pure's
+    /// screens sit in its `InGame_Definition.xml`.
     pub endrace_entry: Option<&'static str>,
     /// The dialect [`Self::endrace_entry`]'s file is written in, which picks the
-    /// reader, see [`endrace`]. `None` where the file is unread (Pure) or read and
+    /// reader, see [`endrace`]. `None` where the file is unread or read and
     /// not wired (Omega), neither a measurement that no such screen ships.
     pub endrace_style: Option<EndRaceStyle>,
     /// Whether this title, on a pressing that authors no two-person screens of its

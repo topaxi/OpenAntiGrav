@@ -178,7 +178,10 @@ impl Session {
         };
         let shell = self.shell.as_ref()?;
         let race_options = self.race_options.as_ref()?;
-        if crate::endrace::dialect(shell.title) == Some(oag_title::EndRaceDialect::Touch) {
+        if matches!(
+            crate::endrace::dialect(shell.title),
+            Some(oag_title::EndRaceDialect::Touch | oag_title::EndRaceDialect::Pure)
+        ) {
             return None;
         }
         Some(EndRacePrepArgs {

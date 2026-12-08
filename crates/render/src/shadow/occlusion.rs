@@ -29,11 +29,12 @@
 //! rest smaller, by a slot assignment not read - every layer here is
 //! [`SIZE`]), the fit (the original's box is fitted to the ship's bbox
 //! from 70 units up the sun; this one is [`super::map::Fit`], centred on the
-//! craft), and that the clear stays black on the six track names and in Zone,
-//! where the original clears white. The six names are three circuits both
-//! ways - `17_Track`/`18_Track` Talon's Junction, `23_Track`/`24_Track` Tech De
-//! Ra, `07_Track`/`15_Track` Sol 2 (`DATA00`'s `definition.xml`) - and the white
-//! clear is read, not wired: it only shows where no chunk covers a craft's box.
+//! craft), and that the clear value is data per circuit
+//! ([`Maps::set_clear`]): white on the six track names and in Zone, black elsewhere. The six
+//! names are three circuits both ways - `17_Track`/`18_Track` Talon's Junction,
+//! `23_Track`/`24_Track` Tech De Ra, `07_Track`/`15_Track` Sol 2 (`DATA00`'s
+//! `definition.xml`) - and the clear only shows where a chunk covers part of a craft's box and
+//! not the rest: a layer nothing drew into is left unnamed, so the hull reads full sun there.
 //! It also draws every chunk in reach, where the original draws only the two
 //! carrier families and skips the flat-ambient one.
 //!
@@ -79,6 +80,17 @@ impl MaskLaw {
             Self::SrgbEncoded => 0.0,
             Self::LinearLightmapOnly => 1.0,
         }
+    }
+}
+
+/// The colour a pass clears a layer to: `value` in every channel.
+fn clear_colour(value: f32) -> wgpu::Color {
+    let value = f64::from(value);
+    wgpu::Color {
+        r: value,
+        g: value,
+        b: value,
+        a: value,
     }
 }
 
@@ -158,6 +170,9 @@ pub struct Maps {
     /// How many draw calls each layer's last pass drew - a cleared layer and
     /// a never-rendered one look identical otherwise.
     drawn: [usize; OCCLUSION_LAYERS as usize],
+    /// What a pass clears its layer to before the road is drawn: `0.0` (no sun) or `1.0`
+    /// (full sun), by circuit ([`Self::set_clear`]).
+    clear: f32,
     /// The craft's own depth map per layer, rendered through the same
     /// matrix as its occlusion layer - see [`Self::render_self_shadow`].
     self_shadow: self_shadow::Maps,
@@ -317,6 +332,7 @@ impl Maps {
             staged: LayerUniforms::new(UNIFORM_STRIDE, OCCLUSION_LAYERS),
             matrices: [Mat4::IDENTITY; OCCLUSION_LAYERS as usize],
             drawn: [0; OCCLUSION_LAYERS as usize],
+            clear: 0.0,
             self_shadow: self_shadow::Maps::new(device),
         }
     }
@@ -357,7 +373,7 @@ impl Maps {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: wgpu::LoadOp::Clear(clear_colour(self.clear)),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -500,7 +516,7 @@ impl Maps {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: wgpu::LoadOp::Clear(clear_colour(self.clear)),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -511,6 +527,19 @@ impl Maps {
         });
         oag_gpu::perfprobe::marks::mark(&mut pass, "sun occlusion clear");
         oag_gpu::perfprobe::marks::close(&mut pass);
+    }
+
+    /// Sets what every later pass clears a layer to: `1.0` where no road under the craft means
+    /// full sun (the circuits and mode the title's `OcclusionClear` names),
+    /// `0.0` otherwise. A layer already cleared keeps its old value until it is next drawn.
+    pub fn set_clear(&mut self, value: f32) {
+        self.clear = value.clamp(0.0, 1.0);
+    }
+
+    /// What a pass clears a layer to ([`Self::set_clear`]).
+    #[must_use]
+    pub fn clear_value(&self) -> f32 {
+        self.clear
     }
 
     /// The array view the hull pipelines sample, through the scene group.

@@ -233,9 +233,8 @@ matter for the countdown frames the pairs hold (`2048.toml` titles both "grid be
 **What remains on Empire Climb's `road_right`** (+7.40 grey, +10.5/+6.4/+4.3 RGB): not the selection, not the sun, `scale * lm`, the bias, the specular or the `s.w` lobe (earlier sections). The light's
 colour or gain, its range, or a term of the receiver's combine are the next candidates; the selection cannot be one.
 
-**Against Omega: checked, not read.** Omega inlines the candidate append into each producer; whether it carries the same first-six selector (and Omega's `.rcsmodel` bounds table, the `0x20`-byte records) is
-one static pass on `eboot.bin` and was not made here (this lane's set was the 2048 selector). Omega's circuits re-ship 2048's, so the same mall/tower census would apply by running `psp2_material_dump`
-on Omega's `track.rcsmodel` with Omega's own lights: open, named in the thread `2048-per-draw-light-selection-wire`.
+**Against Omega: checked, not read here.** Omega's selector is already read (`ps4-omega-eu/engine-light.md`, "The pick", 85): the same first-six, with the light's box against the draw's bounding sphere.
+Wired under "The per-draw selection, wired" below.
 
 Confidence: the selection law 85 (unchanged); that it explains `mall`'s road overshoot 75 (one frame, one pair, a scratch encoding; the order is inherited); that it is not the cause on Empire Climb 85 (the census and the identical render agree).
 
@@ -314,3 +313,29 @@ probe); its frames are the evidence. Frames (13 per boot, the last ten are the w
 **Against Omega: not checkable here.** Omega's engine light is the same law on the page that this one cites, but a live per-light zeroing needs a memory readout of its light list,
 which shadPS4 does not give (no memory readout). Ours' gain on Omega is not measured against the original; the 2048 DLC and HD hulls take the same sum in ours, so whether a fix applies to
 all three waits on Omega's own check.
+||||||| 89e582509
+
+## The per-draw selection, wired (2026-12-08, lane `light-select-wire`)
+
+**Wired for 2048 and Omega.** A circuit's static submeshes each carry the box of their vertices (`Model::light_bounds`, `mesh_render::light_select::LightBound`); a vertex names its box in
+`GpuVertex::quake` (bit 0 the Quake lift, the rest the box index plus one: all sixteen vertex inputs were taken, so the lane is shared). Each frame `oag_raceplay::light_select` builds, from the
+frame's light list, a table of 8-bit masks, one per box: the first `draw_cap.count` (6) engine lights, in the order below, whose sphere reaches the box. The vertex stage reads the mask
+(`spu_light.wesl`, `light_select_mask`) and `spu_light_sum` skips an unselected light among the list's first eight. The count and the overlap test are `Title` data
+(`EngineLightLaw::draw_cap`, `oag_title::flare::DrawCap`). A count of 3 or 5 padded with a zero light is not modelled: a zero light adds nothing to the sum.
+
+**Order: the grid's, `[1..7, 0]`** (the live read on Empire Climb above), generalised as the other craft in slot order and the player's last (`Race::engine_light_cap_order`).
+After the start the original's list order is unread; ours keeps the grid's, **chosen, not measured**. A weapon or detonator light (appended after the engines) is not in the candidate
+set we read and always passes, also chosen.
+
+**Bound: the loader's vertex box of a static submesh** (equal to the authored `0x20`-byte bound where checked, `fc16` #996/#997); a node-bound (moving) submesh has no box and keeps every light.
+
+**Result** (copies of the `2048-vita` pairs, 960x544, the pair's recorded flags, debug build; pair mean grey, ours against the original): `mall` 21.10 to **19.65** (whole-frame bias +2.92 to
++0.24, `road_left` +9.47 to +4.77, `road_bottom_l` +19.11 to +10.44, `road_right` +5.54 to +0.60); `empire-climb` 14.00 unchanged (`road_right` +7.40), the scratch build's numbers to the digit.
+
+**Against Omega: ported.** Omega's `FUN_0165b890` is the same selector (`ps4-omega-eu/engine-light.md`, "The pick", 85) with the other overlap test (the light's box `position +- range` against the draw's
+bounding sphere, `LightOverlap::BoxAgainstSphere`), so Omega's `draw_cap` is `6` with that test; its circuits are 2048's re-shipped and go through the same loader. The bounding sphere is the
+loader's own (the vertex box's circumscribed sphere, as `DrawCall::bounds`), not an authored one: **chosen**. Omega pairs (wipeout_pc native port, 1920x1080, `--ticks 100`), pair mean grey:
+`empire-climb-2048` 35.99 to 35.96, `queens-mall-2048` 42.22 to **42.60** (0.38 worse: those frames are 100 ticks into the race, where the order is the unread one, and the pair's error is
+dominated by something else, 20 and more grey against 2048's). Not a fit target, a law read off the executable.
+
+Confidence: the law on 2048 85 (unchanged), on Omega 85; the grid order 70 at the start, unknown in the race.

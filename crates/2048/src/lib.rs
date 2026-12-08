@@ -184,6 +184,12 @@ pub const TITLE: &Title = &Title {
             // all eight ships' lights (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`,
             // "The candidate list read live"); `0x81174cb0` only picks which state is compared.
             player_only: false,
+            // `FUN_810373d4` keeps the first six candidates whose sphere overlaps a draw's bound
+            // (engine-light.md, "The per-draw selection measured in a scratch build", 85).
+            draw_cap: Some(oag_title::flare::DrawCap {
+                count: 6,
+                overlap: oag_title::flare::LightOverlap::SphereAgainstBox,
+            }),
         }),
         // **Off, unmeasured**: HD's single-sided flare shapes (`Authored::front_faces_only`)
         // are checked against this title's file, not assumed - no Vita capture reads it.
@@ -230,6 +236,12 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
     // The hull takes the road's sun-occlusion map alone, no self shadow (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
     hull_shade: oag_title::shadow::HullShade::RoadMask,
+    occlusion_clear: oag_title::shadow::OcclusionClear {
+        white_tracks: &[
+            "17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track",
+        ],
+        white_in_zone: true,
+    },
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under

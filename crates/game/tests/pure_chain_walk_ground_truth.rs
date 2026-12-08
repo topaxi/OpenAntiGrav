@@ -19,6 +19,7 @@ use oag_game::records::{Medal, Store};
 use oag_raceplay as race;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, EventKind};
+use oag_ui_screens::endrace::pure::{Choice, Page};
 use oag_ui_screens::pure_chain::Status;
 
 const TITLE: &str = "Wipeout Pure";
@@ -131,6 +132,117 @@ fn fly_to_the_line(race: &mut race::Race, ticks: u32) -> bool {
     false
 }
 
+/// Pure's own end-of-race screens, read off the disc and filled from `race`: the pages the flow
+/// walks and the rows its last page offers, in the disc's own words. **Dropping the wiring fails
+/// this**: with no `endrace_style` on Pure there is no loader, and with no `model` the pages
+/// say nothing of the race.
+mod endrace {
+    use oag_game::boot;
+    use oag_game::endrace::pure::{Facts, PureScreens, load, model};
+    use oag_ui::frontend::Draw;
+    use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Page};
+    use oag_ui_screens::picker::FaceScales;
+
+    pub struct Screens {
+        pub screens: PureScreens,
+        pub strings: oag_ui::language::StringTable,
+    }
+
+    pub fn open(source: &str) -> Screens {
+        assert_eq!(
+            oag_game::endrace::dialect(oag_pure::TITLE),
+            Some(oag_title::EndRaceDialect::Pure),
+            "Pure names its end-of-race dialect"
+        );
+        let (shell, mut archives, title) = boot::load_shell(&boot::Options {
+            language: Some("English".to_string()),
+            source: source.to_string(),
+            dlc: Vec::new(),
+            leg: oag_ui::frontend::Leg::LogoFmv,
+            movie: None,
+            audio_cache: oag_source::cache::default_audio_cache_dir(),
+            extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
+            no_video: true,
+            find_texture_packs: None,
+        })
+        .expect("the shell");
+        let entry = title
+            .front_end
+            .and_then(|front_end| front_end.endrace_entry)
+            .expect("Pure names its end-of-race file");
+        let globals: Vec<(&str, &str)> = shell
+            .screens
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let screens = load(
+            &mut archives,
+            entry,
+            &shell.strings,
+            FaceScales::default(),
+            [shell.space.size.0, shell.space.size.1],
+            &globals,
+        )
+        .expect("Pure's end-of-race screens read");
+        Screens {
+            screens,
+            strings: shell.strings.clone(),
+        }
+    }
+
+    /// The words of every page of the flow, in order, and the menu's rows.
+    pub fn walk(screens: &Screens, words: &Model) -> (Vec<(Page, Vec<String>)>, Vec<Choice>) {
+        let mut flow = Flow::new(&words.plan);
+        let mut seen = Vec::new();
+        loop {
+            let page = flow.page();
+            let list = pure::draw_list(
+                words,
+                &flow,
+                &screens.screens.box_area,
+                screens.screens.layout(page),
+                &screens.strings,
+            );
+            let texts = list
+                .iter()
+                .filter_map(|draw| match draw {
+                    Draw::Text { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+                .collect();
+            seen.push((page, texts));
+            if flow.on_menu() {
+                return (seen, flow.choices().to_vec());
+            }
+            flow.press(pure::Press::Confirm);
+        }
+    }
+
+    pub fn words(
+        race: &oag_raceplay::Race,
+        title: &oag_title::Title,
+        screens: &Screens,
+        tournament: Option<&oag_raceplay::tournament::Progress>,
+    ) -> Model {
+        let standing = race.core.player_standing();
+        let laps: Vec<u32> = standing.lap_splits.iter().flatten().copied().collect();
+        let roster = race.core.slot_teams().to_vec();
+        model(
+            &Facts {
+                board: race.core.results(),
+                roster: &roster,
+                laps: &laps,
+                zone: None,
+                tournament,
+                medal: None,
+            },
+            title,
+            &screens.strings,
+        )
+    }
+}
+
 fn names(campaign: &PureCampaign) -> impl Fn(&str) -> Option<String> + '_ {
     move |id| campaign.track_entry(id)
 }
@@ -154,6 +266,45 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         fly_to_the_line(&mut race, 60 * 60 * 6),
         "the autopilot gets round a time trial"
     );
+    let screens = endrace::open(&source);
+    let words = endrace::words(&race, oag_pure::TITLE, &screens, None);
+    let (pages, choices) = endrace::walk(&screens, &words);
+    let kinds: Vec<_> = pages.iter().map(|(page, _)| *page).collect();
+    assert_eq!(
+        kinds,
+        [Page::Results, Page::Proceed],
+        "a time trial is one table and the proceed menu"
+    );
+    assert!(
+        pages[0]
+            .1
+            .iter()
+            .any(|text| text == "LAP 1" || text == "Lap 1")
+    );
+    assert!(
+        pages[0]
+            .1
+            .iter()
+            .any(|text| text.eq_ignore_ascii_case("Total Time"))
+    );
+    assert_eq!(
+        choices,
+        [
+            Choice::ReturnToMainMenu,
+            Choice::RaceAgain,
+            Choice::NextRace
+        ]
+    );
+    for words in ["Return to Main Menu", "Race again", "Next Race"] {
+        assert!(
+            pages[1]
+                .1
+                .iter()
+                .any(|text| text.eq_ignore_ascii_case(words)),
+            "{words}: {:?}",
+            pages[1].1
+        );
+    }
     let tick = race
         .core
         .player_standing()
@@ -214,6 +365,7 @@ fn a_tournament_flown_by_the_autopilot_earns_a_rank_and_opens_the_next() {
     let entry = names(&campaign);
     let plan = plan_cell_for(&event.cell, "Venom", LADDER, |_, id| entry(id)).expect("it plans");
     let mut progress = race::tournament::Progress::new(plan.leg_entries.clone());
+    let screens = endrace::open(&source);
     for leg in 0..plan.leg_entries.len() {
         let mut race = load_leg(&source, &campaign, &event, leg, &entry);
         assert!(
@@ -221,6 +373,53 @@ fn a_tournament_flown_by_the_autopilot_earns_a_rank_and_opens_the_next() {
             "leg {leg} finishes under the autopilot"
         );
         progress.record_leg(race.core.results().expect("a finished race has results"));
+        let words = endrace::words(&race, oag_pure::TITLE, &screens, Some(&progress));
+        let (pages, choices) = endrace::walk(&screens, &words);
+        let on_last = leg + 1 == plan.leg_entries.len();
+        let page_of = |page: Page| pages.iter().find(|(held, _)| *held == page);
+        let said = |page: Page, wanted: &str| {
+            page_of(page).is_some_and(|(_, texts)| {
+                texts.iter().any(|text| text.eq_ignore_ascii_case(wanted))
+            })
+        };
+        assert!(said(Page::TournamentStanding, "Tournament Standing"));
+        let standing = &page_of(Page::RaceStanding)
+            .expect("a leg lists its order")
+            .1;
+        assert!(
+            standing.iter().filter(|text| text.len() <= 2).count() >= 16,
+            "eight places and eight point counts: {standing:?}"
+        );
+        if on_last {
+            assert!(said(Page::EndTournament, "Congratulations"));
+            let end = &page_of(Page::EndTournament)
+                .expect("the last leg ends the series")
+                .1;
+            assert_eq!(
+                end.iter()
+                    .filter(|text| text.eq_ignore_ascii_case("End Tournament"))
+                    .count(),
+                1,
+                "the three widgets that share an id draw their own words: {end:?}"
+            );
+            assert!(
+                end.iter().any(|text| text.ends_with("Awarded")),
+                "the medal line: {end:?}"
+            );
+            assert!(said(Page::Proceed, "Return to Main Menu"));
+            assert_eq!(choices, [Choice::ReturnToMainMenu]);
+        } else {
+            assert!(page_of(Page::EndTournament).is_none());
+            assert_eq!(
+                choices,
+                [Choice::NextRace, Choice::QuitTournament],
+                "leg {} has a leg to go",
+                leg + 1
+            );
+            assert!(said(Page::Proceed, "Next Race"));
+            assert!(said(Page::Proceed, "Quit Tournament"));
+            assert!(!said(Page::TournamentStanding, "Next Race"));
+        }
         println!(
             "leg {}: place {}, {} points so far",
             leg + 1,
