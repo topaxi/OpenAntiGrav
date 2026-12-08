@@ -718,14 +718,14 @@ fn a_network_mode_stays_on_the_grid_with_a_note() {
         frontend.update(1.0 / 60.0, input, None);
     };
     // The v1.04 grid reads SP, HD, FURY across the top, and ONLINE CAMPAIGN is
-    // the first tile of the second row. The HD and FURY tiles open a map of
+    // the first tile of the second row, greyed: the pad steps over it to ADHOC. The HD and FURY tiles open a map of
     // their own when their packages are mounted, which this source has:
     // `vita_2048_dlc_menus_ground_truth` holds those.
     for _ in 0..3 {
         step(&mut frontend, &mut input, Button::Right);
     }
     step(&mut frontend, &mut input, Button::Cross);
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
+    assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
     assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
     let notes = frontend.take_notes();
     assert!(
@@ -847,9 +847,10 @@ fn the_race_box_tile_follows_the_authored_grid() {
         ),
         "RACEBOX is on the grid"
     );
-    // Six tiles (the tick is hidden), then this build's: six rights land on RACEBOX.
+    // Six tiles (the tick is hidden) of which two are greyed and stepped over, then this
+    // build's: four rights land on RACEBOX.
     let mut input = Input::new();
-    for _ in 0..6 {
+    for _ in 0..4 {
         input.begin_frame(Button::Right.bit());
         frontend.update(1.0 / 60.0, &mut input, None);
         input.begin_frame(0);
