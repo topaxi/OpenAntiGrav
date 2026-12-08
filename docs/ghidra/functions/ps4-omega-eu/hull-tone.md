@@ -597,8 +597,9 @@ plan is an advert billboard (`Data/billboards/HD_Adverts/Feisar/feisaratg_landsc
   `track.shprobes`.) The Vita 1.04 executable registers `Lighting.Ship diffuse brightness`
   (`0x815088e4`, in `Environment_RegisterLightingSchema`, `0x81017b80`) and names `probeOffsetAndDiffuse` (`0x815094e0`), so
   the weight exists there. It has no `shCoeffs` name and no `(shadow)` key, and its probe file is `track.probes` (`0x81422ba8`,
-  1,112-byte records), not `.shprobes`: what `K` scales on the Vita is unread. Next address: the references to `0x815094e0`
-  and the GXP hull program's use of the constant.
+  1,112-byte records), not `.shprobes`. ~~What `K` scales on the Vita is unread.~~ Answered 2026-12-08: on the Vita `K` is
+  `probeOffsetAndDiffuse.y` and scales the `ibl` cube blended from `track.probes` (line 40 of the paint program), not the sun
+  ([hull-colour.md](../vita-2048-eu-v104/hull-colour.md), "The `ibl` writer").
 - **2048, the vertex colour: ported (2026-12-07, `ec-craft`).** The Vita's `2048_ship_paint_shiny_final`, `2048_ship_tech` and
   `2048_ship_plastic` pixel programs multiply `VertexColour1.rgb` (interpolant 0) into the texel pair and the specular; wired for
   those three families (`psp2::hull_colour::VITA_FAMILIES`), own test `psp2_hull_vertex_colour_ground_truth`. Evidence and the

@@ -1,8 +1,8 @@
 ---
-status: re-first
+status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-07
-summary: "2048 grid pairs: no frame term (fog, bloom, exposure, light) owns the dark bias; the bottom third is the craft box (pose, light; ring is the radar)"
+updated: 2026-12-08
+summary: "2048 hull ibl cube: wire track.probes two-segment blend x2 and +Y = ibl2+ibl3 into ours' cube (half to a quarter today)"
 difficulty: medium (50)
 ---
 
@@ -15,15 +15,51 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
+- **2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.** Evidence, law and values:
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The `ibl` writer". In short:
+  - **Source:** the circuit's `track.probes` (overturns "`.probes` is PVS data"; the file is planar: header, `n` positions,
+    `n` six-face `f32` RGB sets, `n` `64x32` PVRTC-II images; node pairs are segments). Ours already reads it
+    (`oag_vex::psp2_probes`) and binds a six-face cube (`oag_raceplay::sh_probes`, `shade.wesl` `sh_hull_ambient`, the
+    `weights.z == 2` arm).
+  - **Law to wire** (confidence 85; 16 live slot cubes on Empire Climb match it within 0.013): per craft, at the hull's bounding-sphere centre (the craft's position is within 0.01 per
+    face at the grid), take the **two** segments with the nearest midpoints, project onto each (`tA`, `tB`, clamped), lerp
+    each segment's two end colours, blend the two results by the projection `w` between the projected points, multiply by
+    **2.0**. In the shader: `+Y` face is **`ibl2 + ibl3`**, `-Y` is `ibl3`; the cube is then multiplied by
+    `Ship diffuse brightness` (already in ours as `diffuse_k`); the sun is **not** multiplied by `probeOffsetAndDiffuse.x`
+    (that is the reflection atlas row, `slot / 8`).
+  - **Values at the Empire Climb grid** (read live, 90; the static evaluation agrees within 0.008): original `+X 0.315,0.297,0.277`, `-X 0.351,0.373,0.355`,
+    `+Y 0.897,0.945,0.901`, `-Y 0.497,0.544,0.524`, `+Z 0.434,0.435,0.396`, `-Z 0.385,0.402,0.378`, against ours'
+    nearest-node raw faces at about half (and `+Y 0.200`): the size and sign of the `+21 / +15 / +11` hull bias.
+  - **What to change in ours:** `Psp2Probes` gains a segment query (`nearest` over node pairs' midpoints, k = 2) and the
+    blend; `ShAmbient::row_of`'s `Psp2` arm writes `2 * blend`; `sh_hull_ambient`'s `weights.z > 1.5` arm adds
+    `sh_probe_table[at + 3u]` into the `+Y` term. Test that fails if the 2.0, the second segment or the `ibl3` on `+Y` is
+    dropped: the grid values above off the disc file. Then re-measure `2048-vita/empire-climb` and `mall` (posed).
+  - **Ours reaches that arm today** (read 2026-12-08): on a 2048 race `scene/frame/shadow.rs` sets the hull's `env_layer`
+    from `sh_ambient` (the `Psp2` source) when no HD probes load, so `sh_hull_ambient` runs; the "constant ambient"
+    wording of the 2026-12-07 bullet below is stale. Wiring traps: the `2.0` already in the row's `z`
+    (`row[(TEXELS - 1) * 4 + 2]`) is the arm selector (`weights.z > 1.5`), not the probe scale; the x2 goes on the six
+    faces. The `#13`+ albedo is `VC1 * T` (one multiply) where ours' sampler decode gives about `T^2`: same sign as the
+    cube gap, so A/B the cube change alone before reading the posed pair. DLC1's `track_reversed.probes` are version 1,
+    `16 + 72` bytes a node (no images; Anulpha Pass reversed: 858 nodes, 75,520 bytes) and `Psp2Probes::parse` refuses
+    them; how the original reads a version-1 file is not read.
+  - **Reflection (same path, not wired here):** `paraboloidReflectionTex` is a `64x256` atlas, one `64x32` row per craft
+    slot, blended each frame from the two segments' four node images by four weights (`wo_blendprobe`, `blendweights`);
+    not `skyParaboloid.gxt`. The images are `SCE_GXM_TEXTURE_FORMAT_PVRTII4BPP_1BGR` (`sceGxmTextureInitSwizzled` at
+    `FUN_81020322`), while `psp2_probes.rs` decodes them as BC1: **checked, differs**; check a decoded image before wiring
+    the reflection. The four weights' exact pairing is not read.
+  - **Still open:** the law reads about 0.7 % above the live cube (unexplained, below any visible level). The `#13` albedo is
+    `VC1 * T` (one multiply) where `#3` squares the texel; not chased.
+  - **Omega: checked, differs** (`track.shprobes` SH9, no `.probes` on disc, eboot names only the `.shprobes` path).
+
 - **2026-12-07 (`ec-craft`): the craft's occlusion colour is wired; the paint's race-variant light is not.** The Vita hull programs
   multiply `VertexColour1.rgb` (a grey baked occlusion) into albedo and specular, and ours drew white
   ([hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), wired for the three read families). Posed pair
   numbers, whole frame / hull box error / box bias: `empire-climb` 19.20 / 27.08 / +8.7,+4.6,+2.3 to 19.18 / 26.89 /
   +21.3,+15.4,+10.8; `mall` 22.11 / 27.45 / -19.6,-11.2,-6.1 to 21.17 / 22.50 / -6.8,+0.9,+3.3. The structure error went (plate 48.5 to 35.3
   on Empire Climb), the level did not on Empire Climb: the race hull draws `#13+` (`ibl` six-colour ambient cube,
-  `probeOffsetAndDiffuse`, `paraboloidReflectionTex * Refbrightness`), not the constant-ambient `#3`/`#5` ours imitates. Open: the
+  `probeOffsetAndDiffuse`, `paraboloidReflectionTex * Refbrightness`), not the constant-ambient `#3`/`#5` ours imitates. ~~Open: the
   writer of engine-param slot `0x24` (`ibl`, registered `0x8101dc76`; `.probes` is PVS data, not it) and the reflection's
-  wiring from `skyParaboloid.gxt`. Tool: `scripts/vita-2048-param-probe.py` (the walk ran; the scan stage is unrun, the guest hung on every boot of the lane, hull-colour.md "The engine-parameter slots"). Method: live read of the six `vec3` at the Empire Climb grid, or find the slot-`0x24` writer
+  wiring from `skyParaboloid.gxt`.~~ Found 2026-12-08 (above): `.probes` is the source of both. Tool: `scripts/vita-2048-param-probe.py` (the walk ran; the scan stage is unrun, the guest hung on every boot of the lane, hull-colour.md "The engine-parameter slots"). Method: live read of the six `vec3` at the Empire Climb grid, or find the slot-`0x24` writer
   (28 `movs r1, #0x24` sites, none read). The camera shift is not a term: the original's hull centroid wanders 5.6 px in x
   over its own 10 settled frames (`pair.json`), and a 4 px shift buys 0.44 of the frame's 19.18.
 - **Region worth on the posed pair (ec-scout, 2026-12-07).** Mean grey 19.20 on `2048-vita/empire-climb`, reproduced by
