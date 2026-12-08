@@ -219,7 +219,7 @@ autosaves, and offers `Next Race` (selected) and `Quit Tournament`. This build d
 
 **The disc ships no `EndRace_Definition.xml` for Pure.** The screens are the `Race End *` chain
 nested under `EndRace BoxArea` in `Data\Plugins\PI001\GUI\InGame_Definition.xml` (read on the EU pressing; the USA
-pressing's copy was not compared), on the PSP's 480x272 grid: `Race End Results` (a lap table, `Line N Root`/
+pressing's copy was not compared: this checkout holds no USA `Data.wad`, only `SYSDIR`), on the PSP's 480x272 grid: `Race End Results` (a lap table, `Line N Root`/
 `Line N`/`Line N Ext` for five laps and a `Total` row, a trophy panel with its corner brackets, an
 `Enter Tag` entry), `Race End Zone Results`, `Race End All Player Results` (the field's `Total Time`
 and `Fastest Lap`), `Race End Race Standing`, `Race End Tournament Standing`, `Race End End
@@ -235,7 +235,7 @@ again`, `Next Race`, `Quit Tournament`, `Race Complete`, `Ship Destroyed`, `DNF`
 | Draws the box (tinted panel `y` 10 to 262, rules at 10 and 240), each page's rules, headings, rows and the trophy (`gold.vex`/`silver.vex`/`bronze.vex` through the 3D pass the Pulse trophy uses) off the disc's file | read |
 | Lap rows `Lap N` / lap time, `Total Time` / race time; the field's team, time (`DNF` while racing, replaced as craft finish) and fastest lap; the leg's order with the points it paid; the running totals | chosen: which value fills which cell was not read from the code |
 | A Single Race: `Results`, `All Player Results`, `Save`, `Proceed` (`Return to Main Menu` selected, `Race again`, `Next Race`); a Zone run opens on `Zone Results` and lists no field | order read, per-mode skips **chosen** |
-| A Tournament leg with a leg to go: `Results`, `All Player Results`, `Race Standing`, then `Tournament Standing` carrying the menu `Next Race` (selected) and `Quit Tournament`; the last leg goes on to `End Tournament`, `Save` and `Proceed` with `Return to Main Menu` | chosen (the menu's page is not stated by the redirects) |
+| A Tournament leg with a leg to go: `Results`, `All Player Results`, `Race Standing`, `Tournament Standing`, `Save`, then `Proceed` with `Next Race` (selected) and `Quit Tournament`; the last leg adds `End Tournament` before `Save` and offers `Return to Main Menu` | measured: the leg's tables, the standings, the autosave, then `Next Race`/`Quit Tournament` (the sentence above); `Race End Proceed` is the only screen whose redirects reach `Load Next Race`, so the menu is on `Proceed`; `Tournament Standing`'s own `Proceed Menu` (redirects to `End Tournament` and `Kill Game`) is left undriven; **chosen**: the last leg's single row |
 | `Race Again` relaunches the race (`Session::race_again`); `Next Race` in a Tournament is the existing leg advance, in a Single Race the next circuit of the CIRCUIT list without the event's cell (nothing is judged or recorded); `Return to Main Menu` and `Quit Tournament` leave the finished race for `Main Menu` | chosen for the single race's `Next Race`; the rest is the redirect table |
 | The outcome word (`Race Complete`, or `Ship Destroyed` when the craft has no finish) draws beside `Results`' title | chosen: no widget is authored for it |
 
