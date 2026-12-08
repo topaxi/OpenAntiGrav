@@ -1,6 +1,6 @@
 ---
 status: ready-to-wire
-titles: [2048]
+titles: [2048, hd]
 updated: 2026-12-08
 summary: "2048's hull reads HD's road sun-occlusion map only, no self-shadow; wire a HullShade variant, the clear table and lightmapped-only casters"
 size: S (60)
@@ -43,6 +43,9 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   what `oag_render::shadow::occlusion` already uses. **Chosen until read** (the page's "The open values"): the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
   slot sort uses (`FUN_8102d6d2`). A craft past the nearest eight samples the road's craft-shadow map instead (open
   edge; ours can draw full sun there).
+- **Two HD choices ours carries are unread on 2048**: the sRGB encode of the mask (measured on HD, `occlusion.wesl`),
+  which decides how dark a covered hull goes, and the draw-order overlap rule (2048's target has no depth surface; ours
+  has no depth test either, so that one agrees). Read the encode before tuning a hull pair.
 - **Omega is not affected.** Its hull samples `shadowMap`, the depth map `CircuitAndSelf` draws
   (`track-shadow.md`, "Wired").
 
