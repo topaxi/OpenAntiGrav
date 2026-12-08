@@ -153,6 +153,63 @@ fn the_no_disc_ship_is_boosted_by_a_rolls_payout() {
     );
 }
 
+/// A grid that stands a craft aimed at the wall teaches the speed plan nothing there: the
+/// launch is the grid's geometry, which a player meets too, not a corner taken too fast
+/// (`docs/gameplay/ai.md`, "The climb from the grid"). Slot 1 stands on the oval's line at
+/// sample 40, turned 75 degrees towards the outer wall, and meets it a sample on at about 43
+/// u/s. Every ceiling stays unlimited, the plan verifies, the race follows it, and its flying
+/// lap is the lap of the craft gridded straight; the learner used to put the floor ceiling
+/// (16 u/s) on samples 40 and 41, and the flying lap braked to it, 2,178 ticks against 1,804.
+#[test]
+fn a_craft_gridded_into_the_wall_learns_no_ceiling_from_its_launch() {
+    let plan_from = |yaw_degrees: f32| {
+        let setup = track_race::setup(oag_trackfile::fixture::oval(), track_race::ship(), 7);
+        let mut race = track_race::start(setup, ViewSetup::headless(), 3);
+        let sim = &mut race.core.sim;
+        let at = 40;
+        let sample = sim
+            .spline
+            .sample(sim.ai_order[at] as usize)
+            .expect("the oval's line sample");
+        let ship = &mut sim.world.ships[1];
+        let height =
+            oag_gameplay::spawn::rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
+        let mut pose = oag_gameplay::spawn::Pose::on_racing_line(sample, height);
+        pose.orientation =
+            oag_core::math::Quat::from_rotation_y(yaw_degrees.to_radians()) * pose.orientation;
+        ship.place_at(pose);
+        ship.driver.index = at as u32;
+        let (_, report) = sim.build_speed_plan(1);
+        let followed = race.core.speed_plan().cloned();
+        (report, followed)
+    };
+    let (straight, _) = plan_from(0.0);
+    let (aimed, followed) = plan_from(75.0);
+    assert_eq!(aimed.lowerings, 0, "{aimed:?}");
+    assert!(
+        aimed.verify_contacts > 0,
+        "the launch meets the wall: {aimed:?}"
+    );
+    assert_eq!(
+        (aimed.verify_failures, aimed.verify_respawns),
+        (0, 0),
+        "{aimed:?}"
+    );
+    let plan = followed.expect("the race follows the plan");
+    assert!(
+        (0..plan.len()).all(|i| plan.ceiling(i).is_infinite()),
+        "a ceiling was learned"
+    );
+    let (Some(aimed_lap), Some(straight_lap)) = (aimed.verify_lap_ticks, straight.verify_lap_ticks)
+    else {
+        panic!("both laps complete: {aimed:?} {straight:?}");
+    };
+    assert!(
+        aimed_lap.abs_diff(straight_lap) <= 5,
+        "flying lap {aimed_lap} ticks aimed at the wall, {straight_lap} gridded straight"
+    );
+}
+
 /// Destroys slot 1 on the oval a few seconds in, then runs on: whether it came back, its
 /// deaths, and how many times it then crossed the line.
 fn destroyed_mid_race(respawn: bool) -> (oag_physics::CraftState, u32, u32) {
