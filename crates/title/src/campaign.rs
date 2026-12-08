@@ -28,6 +28,17 @@
 
 use crate::effects::Origin;
 
+/// How a title's `Class Selection` opens its classes (Pure: `ClassSelection_Build`,
+/// `docs/formats/pure-campaign.md`, "The class gate"; measured).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassGate {
+    /// The classes a fresh profile offers, by the name the class menu authors.
+    pub at_start: &'static [&'static str],
+    /// The tournament, by its `PI_Tournament` name, whose medal at the class
+    /// before opens each later class: any tier counts.
+    pub opened_by: &'static str,
+}
+
 /// Which reader and draw list a title's campaign screens use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CampaignDialect {
@@ -123,11 +134,9 @@ pub struct Campaign {
     /// `Single Player` -> `Class Selection` -> ... walk. `None` on a title whose
     /// campaign is a grid.
     pub flow: Option<FlowFiles>,
-    /// The speed classes a fresh profile offers, by the name the class menu
-    /// authors; `None` offers every class from the start. Pure's
-    /// `Class Selection` lists Vector and Venom on a fresh profile (PPSSPP
-    /// capture). Which later class opens when is not read.
-    pub classes_at_start: Option<&'static [&'static str]>,
+    /// The speed classes the class menu hides until earned; `None` offers every
+    /// class from the start.
+    pub classes_at_start: Option<ClassGate>,
     /// The main menu's campaign row where the title's original names it
     /// differently (`SINGLE PLAYER` on Pure); `None` keeps `RACE CAMPAIGN`.
     pub main_row: Option<MainRow>,

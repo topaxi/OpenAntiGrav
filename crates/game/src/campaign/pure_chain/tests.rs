@@ -50,7 +50,10 @@ const SELECTION: &str = r#"
 <Screen name="Zone Track Selection"><Redirect><Default goto="Launch Game"/></Redirect></Screen>
 <Screen name="Team Selection"><Redirect><Default goto="Launch Game"/></Redirect></Screen>"#;
 
-const START: &[&str] = &["Vector", "Venom"];
+const START: oag_title::ClassGate = oag_title::ClassGate {
+    at_start: &["Vector", "Venom"],
+    opened_by: "Championship",
+};
 
 fn chain() -> Chain {
     let figures = pure_campaign::parse_stats(STATS).unwrap();
@@ -173,21 +176,100 @@ fn a_fresh_profile_offers_vector_and_venom_only() {
     );
 }
 
+const CHAIN_OF_CLASSES: [(&str, &str, &str); 3] = [
+    ("Venom", "FLASH", "Flash"),
+    ("Flash", "RAPIER", "Rapier"),
+    ("Rapier", "PHANTOM", "Phantom"),
+];
+
 #[test]
-fn a_tournament_medal_opens_the_next_class_and_only_that_one() {
+fn a_medal_in_alpha_or_beta_opens_no_class() {
     let mut chain = chain();
     pick(&mut chain, 0, &[]);
-    let held = [("tournament/Alpha/Venom", Medal::Bronze)];
+    for (before, _, _) in CHAIN_OF_CLASSES {
+        for tournament in ["Alpha", "Beta"] {
+            let name = format!("tournament/{tournament}/{before}");
+            let held = [(name.as_str(), Medal::Bronze)];
+            let offered = labels(&view(&chain, &held, false)).len();
+            assert_eq!(offered, 2, "{name} opens nothing");
+        }
+    }
+}
+
+#[test]
+fn any_championship_medal_opens_the_next_class_and_only_that_one() {
+    let mut chain = chain();
+    pick(&mut chain, 0, &[]);
+    for (index, (before, opens, _)) in CHAIN_OF_CLASSES.iter().enumerate() {
+        for medal in [Medal::Bronze, Medal::Silver, Medal::Gold] {
+            let name = format!("tournament/Championship/{before}");
+            let held = [(name.as_str(), medal)];
+            let shown = view(&chain, &held, false);
+            let got = labels(&shown);
+            if index == 0 {
+                assert_eq!(got, ["VECTOR", "VENOM", *opens], "{name} {medal:?}");
+            } else {
+                assert!(
+                    !got.contains(opens),
+                    "{name} alone does not skip the class before it"
+                );
+            }
+        }
+    }
+    let all = [
+        ("tournament/Championship/Venom", Medal::Bronze),
+        ("tournament/Championship/Flash", Medal::Silver),
+        ("tournament/Championship/Rapier", Medal::Gold),
+    ];
     assert_eq!(
-        labels(&view(&chain, &held, false)),
-        ["VECTOR", "VENOM", "FLASH"]
+        labels(&view(&chain, &all, false)),
+        ["VECTOR", "VENOM", "FLASH", "RAPIER", "PHANTOM"]
     );
-    let vector = [("tournament/Alpha/Vector", Medal::Gold)];
+    let vector = [("tournament/Championship/Vector", Medal::Gold)];
     assert_eq!(
         labels(&view(&chain, &vector, false)),
         ["VECTOR", "VENOM"],
         "Vector's medal opens Venom, which is open already"
     );
+}
+
+fn classic_league_listed(held: &[(String, Medal)]) -> bool {
+    let chain = chain();
+    let medal_of = |name: &str| held.iter().find(|(n, _)| n == name).map(|(_, m)| *m);
+    let (words, say) = names();
+    let mut chain = chain;
+    pick(&mut chain, 0, &[]);
+    pick(&mut chain, 1, &[]);
+    let shown = chain.view(
+        &Profile {
+            medal_of: &medal_of,
+            unlock_all: false,
+            classes_at_start: Some(START),
+        },
+        &Names {
+            name_of: &say,
+            words: &words,
+            describe: &|_, _, _| String::new(),
+        },
+    );
+    let _ = &words;
+    labels(&shown).contains(&"CLASSIC")
+}
+
+#[test]
+fn only_golds_count_toward_a_medal_count_gate() {
+    let held = |medal| {
+        vec![
+            ("zone/Zone 1".to_string(), medal),
+            ("race/Vineta K/Venom".to_string(), medal),
+        ]
+    };
+    assert!(!classic_league_listed(&held(Medal::Bronze)));
+    assert!(!classic_league_listed(&held(Medal::Silver)));
+    assert!(classic_league_listed(&[(
+        "race/Vineta K/Venom".to_string(),
+        Medal::Gold
+    )]));
 }
 
 #[test]
@@ -218,11 +300,16 @@ fn arcade_walks_class_league_circuit_and_starts_the_single_race_event() {
 }
 
 #[test]
-fn a_medal_opens_the_league_and_the_circuit_it_gates() {
+fn a_gold_opens_the_league_and_the_circuit_it_gates() {
     let mut chain = chain();
     pick(&mut chain, 0, &[]);
     pick(&mut chain, 1, &[]);
-    let one = [("zone/Zone 1", Medal::Bronze)];
+    let bronzes = [
+        ("zone/Zone 1", Medal::Bronze),
+        ("tournament/Alpha/Venom", Medal::Silver),
+    ];
+    assert_eq!(labels(&view(&chain, &bronzes, false)), ["ALPHA"]);
+    let one = [("zone/Zone 1", Medal::Gold)];
     assert_eq!(labels(&view(&chain, &one, false)), ["ALPHA", "CLASSIC"]);
     assert_eq!(pick(&mut chain, 1, &one), Chosen::Advanced);
     assert_eq!(
@@ -231,8 +318,8 @@ fn a_medal_opens_the_league_and_the_circuit_it_gates() {
         "Karbonis wants two medals and one is held"
     );
     let two = [
-        ("zone/Zone 1", Medal::Bronze),
-        ("tournament/Alpha/Venom", Medal::Bronze),
+        ("zone/Zone 1", Medal::Gold),
+        ("tournament/Alpha/Venom", Medal::Gold),
     ];
     assert_eq!(labels(&view(&chain, &two, false)), ["KARBONIS"]);
 }

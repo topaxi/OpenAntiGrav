@@ -10,11 +10,13 @@
 /// `PI_Team`. The same entry `oag_pure::hashes` resolves the circuit list from.
 pub const DEFINITION_ENTRY: &str = r"Data\Plugins\PI001\Definition.xml";
 
-/// The speed classes a fresh profile's `Class Selection` offers: Vector and
-/// Venom (a PPSSPP capture on a fresh profile, 2026-09-10). The screen's menu
-/// authors all five and the code hides the rest; which later class opens when
-/// is the unread part (`docs/ghidra/functions/psp-pure-usa/campaign.md`).
-pub const CLASSES_AT_START: &[&str] = &["Vector", "Venom"];
+/// The class gate: a fresh profile's `Class Selection` offers Vector and Venom, and each later
+/// class opens on any medal in the `Championship` tournament (the language table's Ascension) at
+/// the class before (`docs/formats/pure-campaign.md`, "The class gate"; confidence 95).
+pub const CLASS_GATE: oag_title::ClassGate = oag_title::ClassGate {
+    at_start: &["Vector", "Venom"],
+    opened_by: "Championship",
+};
 
 /// What the main menu's campaign row says on Pure: the original's top row is
 /// `Single Player` (`Skin.xml`'s `Main Menu`), the chain this project's
