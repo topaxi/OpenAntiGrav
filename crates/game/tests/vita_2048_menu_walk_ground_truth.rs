@@ -224,14 +224,20 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
             let notes = std::mem::take(&mut walk.notes);
             let landed = after == "Launch 2048" || walk.home_again();
             if report {
-                println!("{} #{index} {at:?}: Cross -> {after} {notes:?} back: {landed}", route.screen);
+                println!(
+                    "{} #{index} {at:?}: Cross -> {after} {notes:?} back: {landed}",
+                    route.screen
+                );
             }
             let dead = notes
                 .iter()
                 .any(|note| DEAD.iter().any(|dead| note.contains(dead)))
                 && !notes.iter().any(|note| note.contains("FE_ADHOC"));
             if dead || !landed {
-                problems.push(format!("{} #{index}: {after} {notes:?} back {landed}", route.screen));
+                problems.push(format!(
+                    "{} #{index}: {after} {notes:?} back {landed}",
+                    route.screen
+                ));
             }
         }
         let mut walk = fresh(&route, 0);
@@ -240,7 +246,8 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
         if report {
             println!("{} Circle -> {} {notes:?}", route.screen, walk.state());
         }
-        if route.screen != w2048::GAME_MODE_CHOICE && walk.state() == route.screen
+        if route.screen != w2048::GAME_MODE_CHOICE
+            && walk.state() == route.screen
             && route.screen != w2048::OPTIONS_CAMERA
         {
             problems.push(format!("{}: Circle stays", route.screen));
