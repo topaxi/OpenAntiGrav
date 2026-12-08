@@ -20,6 +20,10 @@ pub struct EffectHandles {
     /// Triggers whose effect was lent: see [`Self::lending`].
     lent: [bool; Trigger::COUNT],
     quake_look: oag_title::QuakeLook,
+    /// The Quake a circuit with `<VrFx>` plays, loaded: see [`Self::with_vr_fx`].
+    quake_vr: Option<(Arc<Effect>, oag_title::QuakeLook)>,
+    /// [`Self::with_vr_fx`] swapped the Quake.
+    vr_quake: bool,
     own: crate::extension_effects::ModEffects,
     shaders: crate::extension_shaders::ModShaders,
 }
@@ -30,6 +34,8 @@ impl Default for EffectHandles {
             slots: std::array::from_fn(|_| None),
             lent: [false; Trigger::COUNT],
             quake_look: oag_title::QuakeLook::track(oag_title::Origin::Measured),
+            quake_vr: None,
+            vr_quake: false,
             own: crate::extension_effects::ModEffects::default(),
             shaders: crate::extension_shaders::ModShaders::default(),
         }
@@ -46,6 +52,10 @@ impl EffectHandles {
             quake_look: title.effects.quake_look,
             ..Self::default()
         };
+        handles.quake_vr = title.effects.quake_vr.and_then(|vr| {
+            let effect = library.get(vr.effect.effect)?;
+            Some((effect.clone(), vr.look))
+        });
         for trigger in Trigger::ALL {
             handles.slots[trigger.index()] = title
                 .effect_on(trigger)
@@ -53,6 +63,24 @@ impl EffectHandles {
                 .cloned();
         }
         handles
+    }
+
+    /// A race on a circuit whose `<VrFx>` is on plays the title's VR Quake and its look in place
+    /// of the ordinary ones. Nothing changes where the title names none or it did not load.
+    #[must_use]
+    pub fn with_vr_fx(mut self, vr_fx: bool) -> Self {
+        if let (true, Some((effect, look))) = (vr_fx, self.quake_vr.take()) {
+            self.slots[Trigger::Quake.index()] = Some(effect);
+            self.quake_look = look;
+            self.vr_quake = true;
+        }
+        self
+    }
+
+    /// Whether the Quake is the title's VR one.
+    #[must_use]
+    pub fn vr_quake(&self) -> bool {
+        self.vr_quake
     }
 
     /// Adds the effects the race's mods ship (`fire-effect`'s own half).
@@ -129,6 +157,45 @@ impl EffectHandles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A library holding the title's Quake and its VR one, told apart by their names.
+    fn quake_pair() -> Library {
+        let mut library = Library::new();
+        for name in ["WO_QUAKE", "WO_QUAKE_VR"] {
+            let blob = crate::tests::respawn::one_emitter_pob(name, 0);
+            let effect = Effect::parse(&blob, oag_fx::psys::ColourScale::Full).expect("parses");
+            library.insert(name, effect);
+        }
+        library
+    }
+
+    #[test]
+    fn a_vr_circuit_swaps_pures_quake_and_drops_its_lift() {
+        let library = quake_pair();
+        let plain = EffectHandles::resolve(oag_pure::TITLE, &library).with_vr_fx(false);
+        let vr = EffectHandles::resolve(oag_pure::TITLE, &library).with_vr_fx(true);
+        let quake = |h: &EffectHandles| h.get(Trigger::Quake).cloned().expect("a quake");
+        assert!(Arc::ptr_eq(
+            &quake(&plain),
+            library.get("WO_QUAKE").unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            &quake(&vr),
+            library.get("WO_QUAKE_VR").unwrap()
+        ));
+        assert_eq!(plain.quake_look().lift, 10.0);
+        assert_eq!(vr.quake_look().lift, 0.0);
+    }
+
+    #[test]
+    fn a_title_with_no_vr_quake_keeps_its_own() {
+        let library = quake_pair();
+        let handles = EffectHandles::resolve(oag_pulse::TITLE, &library).with_vr_fx(true);
+        assert!(Arc::ptr_eq(
+            handles.get(Trigger::Quake).unwrap(),
+            library.get("WO_QUAKE").unwrap()
+        ));
+    }
 
     #[test]
     fn a_trigger_is_empty_until_its_effect_loaded() {
