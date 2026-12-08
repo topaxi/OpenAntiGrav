@@ -34,6 +34,14 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
     blend; `ShAmbient::row_of`'s `Psp2` arm writes `2 * blend`; `sh_hull_ambient`'s `weights.z > 1.5` arm adds
     `sh_probe_table[at + 3u]` into the `+Y` term. Test that fails if the 2.0, the second segment or the `ibl3` on `+Y` is
     dropped: the grid values above off the disc file. Then re-measure `2048-vita/empire-climb` and `mall` (posed).
+  - **Ours reaches that arm today** (read 2026-12-08): on a 2048 race `scene/frame/shadow.rs` sets the hull's `env_layer`
+    from `sh_ambient` (the `Psp2` source) when no HD probes load, so `sh_hull_ambient` runs; the "constant ambient"
+    wording of the 2026-12-07 bullet below is stale. Wiring traps: the `2.0` already in the row's `z`
+    (`row[(TEXELS - 1) * 4 + 2]`) is the arm selector (`weights.z > 1.5`), not the probe scale; the x2 goes on the six
+    faces. The `#13`+ albedo is `VC1 * T` (one multiply) where ours' sampler decode gives about `T^2`: same sign as the
+    cube gap, so A/B the cube change alone before reading the posed pair. DLC1's `track_reversed.probes` are version 1,
+    `16 + 72` bytes a node (no images; Anulpha Pass reversed: 858 nodes, 75,520 bytes) and `Psp2Probes::parse` refuses
+    them; how the original reads a version-1 file is not read.
   - **Reflection (same path, not wired here):** `paraboloidReflectionTex` is a `64x256` atlas, one `64x32` row per craft
     slot, blended each frame from the two segments' four node images by four weights (`wo_blendprobe`, `blendweights`);
     not `skyParaboloid.gxt`. The images are `SCE_GXM_TEXTURE_FORMAT_PVRTII4BPP_1BGR` (`sceGxmTextureInitSwizzled` at
