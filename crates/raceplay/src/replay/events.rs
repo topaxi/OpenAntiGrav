@@ -91,7 +91,9 @@ impl Race {
         let value = match controller {
             oag_gameplay::Controller::Ai => 0,
             oag_gameplay::Controller::Local => 1,
-            oag_gameplay::Controller::Remote | oag_gameplay::Controller::Away => return false,
+            oag_gameplay::Controller::Remote
+            | oag_gameplay::Controller::Away
+            | oag_gameplay::Controller::Watched => return false,
         };
         let Some(have) = self.core.sim.world.controllers.get_mut(slot) else {
             return false;

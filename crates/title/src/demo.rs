@@ -70,6 +70,18 @@ pub struct Rules {
     /// HUD's, which a demo hides whole; a record is the player's own profile row and a demo
     /// compares against it for nobody.
     pub lap_voices: Sourced<bool>,
+    /// What flies the craft the camera follows.
+    pub camera_craft: Sourced<CameraCraft>,
+}
+
+/// What flies the craft a demo's camera follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraCraft {
+    /// The player's Autopilot: it fires nothing and takes no pad's pickup
+    /// (`docs/ghidra/functions/psp-pulse-usa/attract-demo.md`, "player driven by the Autopilot").
+    Autopilot,
+    /// A plain opponent: the AI driver, pads, and the race's fire law.
+    Opponent,
 }
 
 impl Rules {
@@ -85,6 +97,7 @@ impl Rules {
         camera_shake: Sourced::measured(false),
         records_profile: Sourced::measured(false),
         lap_voices: Sourced::chosen(false),
+        camera_craft: Sourced::measured(CameraCraft::Autopilot),
     };
 
     /// `from`'s rules, not re-measured on this title.
@@ -101,6 +114,7 @@ impl Rules {
             camera_shake: Sourced::inherited(false, from),
             records_profile: Sourced::inherited(false, from),
             lap_voices: Sourced::chosen(false),
+            camera_craft: Sourced::inherited(CameraCraft::Autopilot, from),
         }
     }
 }
