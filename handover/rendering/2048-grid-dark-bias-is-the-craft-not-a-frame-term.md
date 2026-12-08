@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048, omega]
 updated: 2026-12-08
-summary: "2048 hull ibl cube: wire track.probes two-segment blend x2 and +Y = ibl2+ibl3 into ours' cube (half to a quarter today)"
+summary: "2048 hull ibl cube wired and matches live; Empire Climb and Mall now overshoot by 15, so the +Y ibl2+ibl3 sum or another term is open"
 difficulty: medium (50)
 ---
 
@@ -15,7 +15,27 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
-- **2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.** Evidence, law and values:
+- **2026-12-08 (`2048-hull-ibl-wire`): the cube is wired and matches the original; Empire Climb and Mall now overshoot.**
+  `Psp2Probes::hull_cube` (`oag_vex::psp2_probes`) is the law (two nearest segments, clamped projections, lerp, blend by `w`,
+  x2); `sh_probes.rs` writes `+Y = ibl2 + ibl3` into the row (the shader arm is unchanged). Tests: the fixture lerp and x2
+  (`psp2_probes::tests`), the `+Y` sum (`sh_probes::tests`), and `hd_env_probes_ground_truth::
+  empire_climb_grid_hull_cube_matches_the_original_live` (ours' cube at the original's grid pose against the live slot, 0.02
+  per channel). Reverting the x2 turns all three red, the `ibl3` on `+Y` turns the last two red, a single segment turns only the
+  fixture red (the grid's two segments are within 0.02 of each other). **Posed on the 15 pairs' recorded flags** (shadows
+  original, hull box 300-665 x 255-530, signed bias theirs minus ours R/G/B): `moa-therma` 25.91 / +9.9,+10.8,+9.5 to 23.73 /
+  +4.4,+3.1,+1.8; `dlc-vineta-k` 13.23 to 10.68; `sol-2` 23.79 to 18.43; `chenghou-project` 15.64 to 13.37; but `empire-climb`
+  21.77 / -0.4,+4.4,+3.0 to **26.69 / -15.1,-15.5,-17.1** and `mall` 20.42 / -4.2,+2.7,+4.2 to **25.15 / -19.4,-17.3,-15.1**
+  (ours now too bright), `talons-junction` 26.43 to 29.56. Mean hull box error 22.40 to 21.96. The `+21/+15/+11` is gone from the
+  baseline: main's later wires (engine light, occlusion box) had already closed it, so the old stand-in was right by accident
+  there. A/B with `+Y = ibl2` alone (cube x2 only): `empire-climb` 22.20 / -7.2,-4.1,-5.1, `mall` 20.39 / -11.9,-7.4,-5.7,
+  `moa-therma` 24.78 / +7.4,+7.4,+6.1, so the `ibl3` sum on `+Y` (the weakest part of the law, confidence 75, pairing inferred
+  from the squaring pairs) carries about half of the overshoot. Not resolved: whether the face-to-index pairing, the `VC1 * T`
+  against ours' about `T^2` albedo, or another darkening term the original has (the paint reads pale grey on the upward plates in
+  ours where the original's is saturated yellow) closes it. Next: read which `ibl` index the `n.y > 0` weight multiplies in
+  paint `#13`'s listing, and A/B the `VC1 * T` albedo on the posed pair. HD: unchanged (its `.probes` is a separate reader and
+  path); Omega: checked, differs (SH9). Known gaps left: the probe images are PVRTC-II (ours' `reflection_rgba8_128x64` BC1
+  decode, unused by the race, and the race's own `decode_pvrtii_4bpp` path), and DLC1's `track_reversed.probes` v1 is refused.
+- ~~**2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.**~~ Wired, above. Evidence, law and values:
   [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The `ibl` writer". In short:
   - **Source:** the circuit's `track.probes` (overturns "`.probes` is PVS data"; the file is planar: header, `n` positions,
     `n` six-face `f32` RGB sets, `n` `64x32` PVRTC-II images; node pairs are segments). Ours already reads it

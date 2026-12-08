@@ -237,6 +237,8 @@ Recipe, for another circuit: read the word at `0x8151c580`, then `probes + 0x20 
 (point), `probes + 0xa8 + s * 0x30` (six `half4`), `probes + 0x228 + s * 0x60` (four weights); `scripts/vita3k-mem.py`
 documents the guest-to-host mapping (`host = guest + 0x400000000`).
 
+**Wired (2026-12-08, `2048-hull-ibl-wire`).** `Psp2Probes::hull_cube` and `sh_probes::hull_faces`; ours' cube at the grid pose matches the live slot within 0.02 per channel (`hd_env_probes_ground_truth`). The posed pairs' hull box moves with it (Moa Therma bias +9.9,+10.8,+9.5 to +4.4,+3.1,+1.8) but Empire Climb and Mall overshoot by about 15; numbers and the `+Y` A/B in the thread `2048-grid-dark-bias-is-the-craft-not-a-frame-term`.
+
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
 `wo_blendprobe` and `probeOffsetAndDiffuse` strings); no archive of the base package or the patch ships a `.probes`
 ([hd-probes.md](../../../formats/hd-probes.md), "Cross-title"). Its hull ambient is nine-term SH from `track.shprobes`
