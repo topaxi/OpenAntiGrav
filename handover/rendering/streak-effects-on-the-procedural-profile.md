@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, 2048, omega, pure]
-updated: 2026-12-04
+updated: 2026-12-08
 summary: "41 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size read."
 categories: [rendering]
 size: L (60)
@@ -35,7 +35,7 @@ is in `pob.md`, "Ranked by exposure"):
 | 6 | HD | the wreck: `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME`, `WO_DEBRIS_FIRE` **wired** 2026-12-03 against two RPCS3 wreck films (`pob.md`, "The wreck against the original"); the blast carries twice the wreck's velocity since 2026-12-04, on HD, Omega and 2048 | closed except the plume `sparks` length | Next Step 1 |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
 | 8 | 2048, Omega | **Done 2026-12-03** (`streak-lineage`): HD's streak effects that either title ships with a trigger draw bars: 2048 the collision spark pair, the Plasma collapse and the Rocket flare; Omega those plus the absorb, Plasma head and expand and the Rocket track blast (`pob.md`, "The 2048 and Omega check"). Open: `WO_BOMB_RAYS` and the damage states have no trigger on either; 2048's draw is HD's law by lineage (its executable unread) and only the contact spark was framed; the Quake and Mine blast on Omega are listed too (2026-12-03, `omega-effects-sync`, unpaired); ours shows two or three streaks where the original's contact shows about a dozen (cause unread); `--pose-spark` panics on 2048 (the hull has no hit-spark anchors) | measure | the contact spark's count: matched poses and a count of ours' live particles, or the spawn read in 2048's executable |
-| 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
+| 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66; **Pure 4 read 2026-12-08**: `WO_TRACK_ROCK_DEBRIS` (Rocket track hit) and `WO_QUAKE_VR` (Quake on a `<VrFx>` circuit) have triggers, live on PPSSPP, `psp-pure-usa/particle-spawn-census.md`; `WO_QUAKE_NEW_ROCKS` and `WO_VR_ENV_SPARK` are never spawned) | measure | none until a trigger is recovered: they draw nothing today |
 
 ## Next Steps
 
@@ -88,8 +88,11 @@ is in `pob.md`, "Ranked by exposure"):
    `Psys` instance state read, then compare. Kind: capture, then wire. Half a day with item 11.
 11. `--pose-spark` panics on 2048: the hit-spark anchor table is empty there, so posing a spark indexes nothing. Make
    the flag skip or refuse a title with no anchors, then fill 2048's anchors from its ship files. Kind: wire. 1 hour.
-12. The triggers (row 9): HD 29 (opus, half day+), 2048 32 and Omega 66 read together (opus, a day), Pure 4 (sonnet,
-   2 to 3 hours), then one wire lane per title. Omega's 28 and 2048's 11 triggered but white effects are rows 8's
+12. The triggers (row 9): HD 29 (opus, half day+), 2048 32 and Omega 66 read together (opus, a day), Pure 4 **read**
+   (2026-12-08): wire `TrackBlast` = `WO_TRACK_ROCK_DEBRIS` on Pure (one table line, then the bar decided on a tunnel-state rocket pair:
+   `psp-pure-weapon-fire.py 1 ... --skip 150` on `time-trial-vineta-vector-feisar-tunnel.ppst`) and `WO_QUAKE_VR` on `<VrFx>` circuits
+   (substitute for `WO_QUAKE`, add it to `extents` and `quake_look`; pair a Quake on a Classic circuit with `psp-pure-weapon-fire.py 3`).
+   Kind: wire, then capture. 2 hours. The other two stay unwired (nothing spawns them). Then one wire lane per title. Omega's 28 and 2048's 11 triggered but white effects are rows 8's
    continuation: a file comparison plus each executable, half a day each.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread

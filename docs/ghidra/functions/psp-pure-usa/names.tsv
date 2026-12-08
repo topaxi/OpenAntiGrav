@@ -383,3 +383,7 @@
 0x088b2770	function	Unlocks_SnapshotBeforeRace	85	campaign.md
 0x088b25e0	function	Profile_CountGolds	92	campaign.md
 0x088b4f2c	function	Unlock_MedalCountMet	88	campaign.md
+# 2026-12-08 pure-fx-triggers: the particle spawn function and the VrFx byte
+0x08871e1c	function	Psys_Spawn	78	particle-spawn-census.md
+0x0893b6f8	function	ParticleManager_FindResource	72	particle-spawn-census.md
+0x08a8f604	data	Track_VrFxFlag	85	particle-spawn-census.md
