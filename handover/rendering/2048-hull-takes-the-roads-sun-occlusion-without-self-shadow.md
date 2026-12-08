@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "Draw set and order wired, 2048 defaults to original (Built); open: the per-craft box fit (Moa Therma lit share 43 % against 56 %)"
+summary: "Draw set, order, box fit wired; 2048 defaults to original. Open: Moa Therma hull 11 grey dark, not in the occlusion map"
 size: M (55)
 difficulty: medium (55)
 ---
@@ -23,8 +23,12 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   grey 24.8 / 23.9 / 21.9, difference of window means 8.2 / 9.2 / 6.5. **`original_shadows: Built` for 2048 can go ahead
   on these numbers** (done 2026-12-08, `2048-occl-box-fit`: `Built`, so a fresh profile starts on `original`): both metrics put the fixed `original` closer than `off` on average; on the window means it is
   further on four pairs (moa-therma by 8 grey, chenghou-project 6, dlc-vineta-k 3, modesto-heights 1), on the per-pixel
-  metric moa-therma and ubermall are closer than `off`. The lead decides the flip (step 2 below). Open: the whole-tile
-  lit share (Moa Therma 43 % against 56 %, Ubermall 60 % against 87 %), which needs the box fit read.
+  metric moa-therma and ubermall are closer than `off`. The lead decides the flip (step 2 below). ~~Open: the whole-tile
+  lit share (Moa Therma 43 % against 56 %, Ubermall 60 % against 87 %), which needs the box fit read.~~ **Done
+  (2026-12-08, `2048-occl-box-fit`; `ship-shadows.md`, "The box the atlas is fitted to", 85):** the box is a cube of
+  half-side 6 in the craft's frame through the drawn (0.75-scaled) matrix, turning with the craft; layer 0 now reads
+  57.1 % / 87.9 % lit against the original's 56.1 % / 87.4 %. **The hull window does not move** (MAE 21.86 before and after,
+  Moa Therma 83.9 against 95.0): the 11 grey is not in the occlusion map.
 - **HD keeps the old selection** (every chunk in reach, model order): its walk is a runtime list, not 2048's name list,
   and which chunks it holds is unread (`ship-shadows.md`, same section; next: the writers of renderer state `+0xa11c`
   and `+0xc180` in HD's `EBOOT`).
@@ -86,8 +90,8 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 - **Empty layers stay unnamed.** The clear value only reaches the hull through a partly covered map; a layer no chunk drew
   into is left unnamed (full sun), so a craft over nothing reads lit on a `0.0` circuit where the original reads black.
   Naming it would darken craft off authored geometry on every `0.0` circuit: a decision for the lead, not wired.
-- **The box is HD's** (confidence 60): a 12-unit cube around the craft, 70 deep either side along the sun, which is
-  what `oag_render::shadow::occlusion` already uses. **Chosen until read** (the page's "The open values"): the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
+- ~~**The box is HD's** (confidence 60)~~: read and wired, 2048's own cube (`OcclusionBox::CraftCube`, 85). HD keeps the
+  12-unit square, which is not HD's own fit either (HD fits the ship's bbox when it has one; values unread). **Chosen until read** (the page's "The open values"): the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
   slot sort uses (`FUN_8102d6d2`). A craft past the nearest eight samples the road's craft-shadow map instead (open
   edge; ours can draw full sun there).
 - **The encode is read: 2048 stores and reads the mask linear** (2026-12-08, `hull-occl-encode`, live on Vita3K: colour
@@ -101,9 +105,11 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 ## Next Steps
 
 0. ~~Step 1 above: the original's draw selection and order into slot 0~~ done (`2048-occl-draw-set`). ~~Next: the lead's call on
-   the `Built` flip~~ done (`2048-occl-box-fit`). Next: Moa Therma's residual
-   (hull 11 grey dark with the mask matching): the box fit (`ShipSunOcclusion_BuildMatrices_q`, `craft + 0x48` live) is the
-   next read, about 2 hours with a Vita3K boot.
+   the `Built` flip~~ done (`2048-occl-box-fit`). ~~Next: the box fit~~ done (`2048-occl-box-fit`), and Moa
+   Therma's residual is not there. Next for its hull (11 grey dark, with mask, clear, draw set and box all matching): the
+   hull's IBL probe and ambient on that circuit (`hull-colour.md`), then the DLC road light reading 15 to 20 percent strong.
+   A read plus pair renders, about 2 hours. Optional: a PostVS solve on one Vita3K capture to read `craft + 0x48` directly
+   (raises the box from 85; one boot, about an hour with stalls).
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
    then add the variant (step 1 above). About 2 hours with a test.
 2. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's
