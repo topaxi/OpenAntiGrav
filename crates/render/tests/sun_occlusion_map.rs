@@ -15,7 +15,7 @@ use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, slots};
 use oag_mesh::mesh_render::OCCLUSION_LAYERS;
 use oag_mesh::mesh_render::material_bind_group_layout;
 use oag_render::shadow::map::Fit;
-use oag_render::shadow::occlusion::{Maps, RADIUS, SIZE, Track};
+use oag_render::shadow::occlusion::{Maps, MaskLaw, RADIUS, SIZE, Track};
 
 fn vertex(position: [f32; 3], lightmap_texcoord: [f32; 2], sun_mask: f32, slots: u32) -> GpuVertex {
     GpuVertex {
@@ -158,18 +158,25 @@ fn material(device: &wgpu::Device, queue: &wgpu::Queue, left: u8) -> wgpu::BindG
     })
 }
 
-#[test]
-fn the_road_under_the_craft_writes_its_own_mask_and_the_far_road_is_culled() {
+struct Drawn {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    maps: Maps,
+    drawn: usize,
+}
+
+/// The four-road fixture drawn into layer 3 under `law`; `None` with no adapter.
+fn draw_roads(law: MaskLaw) -> Option<Drawn> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
-        return;
+        return None;
     };
     let (device, queue) =
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("requesting the device");
 
-    let mut maps = Maps::new(&device, &material_bind_group_layout(&device));
+    let mut maps = Maps::new(&device, &material_bind_group_layout(&device), law);
 
     // Four quads in one buffer: the lightmapped road under the craft, a
     // vertex-masked road just beside it at half sun, a lightmapped road
@@ -242,6 +249,25 @@ fn the_road_under_the_craft_writes_its_own_mask_and_the_far_road_is_culled() {
     let drawn = maps.render(&mut encoder, 3, &fit, &track);
     maps.write_uniforms(&queue);
     queue.submit([encoder.finish()]);
+    Some(Drawn {
+        device,
+        queue,
+        maps,
+        drawn,
+    })
+}
+
+#[test]
+fn the_road_under_the_craft_writes_its_own_mask_and_the_far_road_is_culled() {
+    let Some(Drawn {
+        device,
+        queue,
+        mut maps,
+        drawn,
+    }) = draw_roads(MaskLaw::SrgbEncoded)
+    else {
+        return;
+    };
     assert_eq!(drawn, 3, "the three roads in reach, not the far one");
     assert_eq!(maps.drawn(3), 3);
     const {
@@ -250,7 +276,6 @@ fn the_road_under_the_craft_writes_its_own_mask_and_the_far_road_is_culled() {
             "the fixture's far road is beyond the cull"
         )
     };
-
     let texels = read_back(&device, &queue, &maps, 3);
     let at = |x: u32, y: u32| texels[(y * SIZE + x) as usize];
     let middle = SIZE / 2;
@@ -304,4 +329,30 @@ fn the_road_under_the_craft_writes_its_own_mask_and_the_far_road_is_culled() {
         "layer 0 untouched"
     );
     const { assert!(OCCLUSION_LAYERS > 3) };
+}
+
+/// 2048's law: the mask is stored as is (a lightmap alpha of 12 reads back 12, where HD's encode
+/// reads 61) and the vertex-masked road beside the craft draws nothing, because only
+/// lightmapped surfaces cast into 2048's map (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
+#[test]
+fn a_linear_map_stores_the_lightmap_alpha_as_is_and_draws_only_lightmapped_roads() {
+    let Some(Drawn {
+        device,
+        queue,
+        maps,
+        drawn,
+    }) = draw_roads(MaskLaw::LinearLightmapOnly)
+    else {
+        return;
+    };
+    assert_eq!(drawn, 3, "the cull is the same; the discard is per texel");
+    let texels = read_back(&device, &queue, &maps, 3);
+    let at = |x: u32, y: u32| texels[(y * SIZE + x) as usize];
+    let middle = SIZE / 2;
+    let rows = [at(middle, SIZE * 7 / 8), at(middle, SIZE / 8)];
+    let near = |value: u8, want: u8| value.abs_diff(want) <= 1;
+    assert!(
+        (rows[0] == 0 && near(rows[1], 12)) || (near(rows[0], 12) && rows[1] == 0),
+        "alpha 12 reads 12 and the vertex-masked road is absent, got {rows:?}"
+    );
 }

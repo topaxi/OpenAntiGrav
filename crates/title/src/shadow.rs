@@ -39,6 +39,11 @@ pub enum HullShade {
     /// The craft's own depth map times the road's baked mask under it (Wipeout HD).
     #[default]
     RoadMaskTimesSelf,
+    /// The road's baked sun-occlusion map alone, stored and read linear, with no self-shadow
+    /// term, multiplied into the sun's diffuse and specular only (2048,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Does 2048 shade its hull from a
+    /// per-craft map?").
+    RoadMask,
     /// One depth map per craft that holds the circuit draws in the craft's light column
     /// and the craft, `reach` units toward the sun (Omega).
     CircuitAndSelf { reach: f32 },
