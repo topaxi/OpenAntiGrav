@@ -116,6 +116,7 @@ fn model(mode: f32, depth_field: f32, amount: f32, depth: f32, gloss: u8) -> Mod
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "omega panel-map road".into(),
         indices: vec![0, 1, 2],
         draws: Vec::new(),

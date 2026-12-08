@@ -68,6 +68,7 @@ fn model() -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "hd quake lift pair".into(),
         indices: vec![0, 1, 2, 3, 4, 5],
         draws: vec![DrawCall {

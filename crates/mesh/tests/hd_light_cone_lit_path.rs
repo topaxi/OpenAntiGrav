@@ -58,6 +58,7 @@ fn model(noise: u8, ramp: u8, entry: Emissive) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "hd light cone quad".into(),
         indices: vec![0, 1, 2],
         draws: Vec::new(),

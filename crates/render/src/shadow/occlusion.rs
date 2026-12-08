@@ -35,8 +35,9 @@
 //! `23_Track`/`24_Track` Tech De Ra, `07_Track`/`15_Track` Sol 2 (`DATA00`'s
 //! `definition.xml`) - and the clear only shows where a chunk covers part of a craft's box and
 //! not the rest: a layer nothing drew into is left unnamed, so the hull reads full sun there.
-//! It also draws every chunk in reach, where the original draws only the two
-//! carrier families and skips the flat-ambient one.
+//! On HD it also draws every chunk in reach, where the original draws only the two
+//! carrier families and skips the flat-ambient one. On 2048 it draws the original's own
+//! set in its order ([`select`]).
 //!
 //! The other factor of the original's gate - the craft's own depth map, its
 //! self-shadow - is [`super::self_shadow`], owned by [`Maps`] so the two are
@@ -54,6 +55,7 @@ use oag_core::math::{Mat4, Vec3};
 use super::layer_uniforms::LayerUniforms;
 use super::map::{CIRCUIT_SHADE_HALF_EXTENT, Caster, Fit};
 use super::self_shadow;
+use oag_mesh::mesh::sun_occlusion::SunOcclusionChunk;
 use oag_mesh::mesh::{DrawCall, GpuVertex};
 use oag_mesh::mesh_render::{OCCLUSION_FORMAT, OCCLUSION_LAYERS};
 use std::f32::consts::SQRT_2;
@@ -115,8 +117,8 @@ pub const SIZE: u32 = 256;
 /// ([`super::map::CRAFT_REACH`], 70 units either side) is the only bound that
 /// way. Deep enough that an overhead deck is in the box - and, with no depth
 /// test, whichever of the deck and the road under it draws later is what the
-/// hull reads. The original's chunk order there is unread; this pass draws in
-/// the model's own draw order.
+/// hull reads. 2048's order is read ([`select`]); HD's is not, and there this pass
+/// draws in the model's own draw order.
 pub const RADIUS: f32 = 10.0;
 
 /// Bytes per layer uniform: one `mat4x4`, padded to the dynamic-offset
@@ -152,6 +154,10 @@ pub struct Track<'a> {
     pub materials: &'a [wgpu::BindGroup],
     /// Model to world. The identity for a circuit.
     pub model: Mat4,
+    /// The mesh objects the file authors as this pass's casters, in the original's order
+    /// (`oag_mesh::mesh::Model::sun_occlusion_chunks`). Empty (every title but 2048): each draw
+    /// is tested on its own bounds and drawn in slice order ([`select`]).
+    pub chunks: &'a [SunOcclusionChunk],
 }
 
 /// The maps, their pipeline, and the per-layer uniforms.
@@ -387,13 +393,7 @@ impl Maps {
         // are set on the first draw within reach, as a pass with none sets nothing.
         let mut near = 0;
         let mut cursor = None;
-        for draw in track
-            .draws
-            .iter()
-            .chain(track.cutouts)
-            .chain(track.transparent)
-            .filter(|draw| within(draw, fit.centre, sun))
-        {
+        for draw in select(track, fit.centre, sun) {
             if near == 0 {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.binds[layer], &[]);
@@ -651,6 +651,67 @@ pub fn within(draw: &DrawCall, centre: Vec3, sun: Vec3) -> bool {
     offset.cross(sun).length_squared() <= radius * radius + RADIUS * RADIUS
 }
 
+/// The draw calls of `track` a craft at `centre` takes into its layer under `sun` (a unit
+/// vector), in the order they are drawn: with no depth test the last one over a texel wins.
+///
+/// Where the track authors its casters ([`Track::chunks`], 2048), the original's own walk
+/// (`ShipSunOcclusion_RenderForShip`, `0x8102d748`): each listed mesh object, in table order,
+/// whose authored sphere is within [`RADIUS`] of the sun's line through the craft, then that
+/// object's submeshes in their own order (their index ranges were written in it), whatever their
+/// blend. Moa Therma's grid frame draws 612, 348, 1692, 444, 120, 60 and 60 indices there, as the
+/// original's capture does (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Which
+/// sub-meshes the pass draws"). A draw that is not lightmapped is in the list and draws nothing
+/// (`occlusion.wesl` discards it under [`MaskLaw::LinearLightmapOnly`]).
+///
+/// Otherwise every opaque, cutout and transparent draw that is [`within`] reach, in that order.
+#[must_use]
+pub fn select<'t>(track: &Track<'t>, centre: Vec3, sun: Vec3) -> Vec<&'t DrawCall> {
+    select_draws(
+        [track.draws, track.cutouts, track.transparent],
+        track.chunks,
+        centre,
+        sun,
+    )
+}
+
+/// [`select`] over the track's three draw lists (opaque, cutout, transparent) and its
+/// [`Track::chunks`], with no GPU object, for a test over a built model.
+#[must_use]
+pub fn select_draws<'t>(
+    lists: [&'t [DrawCall]; 3],
+    chunks: &[SunOcclusionChunk],
+    centre: Vec3,
+    sun: Vec3,
+) -> Vec<&'t DrawCall> {
+    let all = || lists.into_iter().flatten();
+    if chunks.is_empty() {
+        return all().filter(|draw| within(draw, centre, sun)).collect();
+    }
+    // `(chunk index, place in the list)` of the objects in reach, sorted by index for the lookup.
+    let mut near: Vec<(u32, usize)> = chunks
+        .iter()
+        .enumerate()
+        .filter(|(_, chunk)| {
+            let offset = Vec3::from_array(chunk.centre) - centre;
+            offset.cross(sun).length_squared() <= chunk.radius * chunk.radius + RADIUS * RADIUS
+        })
+        .map(|(place, chunk)| (chunk.chunk, place))
+        .collect();
+    near.sort_unstable();
+    let mut picked: Vec<(usize, u32, &'t DrawCall)> = all()
+        .filter(|draw| !draw.moving)
+        .filter_map(|draw| {
+            let chunk = draw.chunk?;
+            let at = near
+                .binary_search_by_key(&chunk, |&(index, _)| index)
+                .ok()?;
+            Some((near[at].1, draw.range.start, draw))
+        })
+        .collect();
+    picked.sort_by_key(|&(place, start, _)| (place, start));
+    picked.into_iter().map(|(_, _, draw)| draw).collect()
+}
+
 /// Whether `draw` casts into the circuit-shade map: it is not `moving`, and
 /// its bounding sphere comes within the box's half-diagonal across the sun
 /// (`CIRCUIT_SHADE_HALF_EXTENT * sqrt(2)`) of the line through `centre` along
@@ -734,5 +795,36 @@ mod tests {
     fn a_moving_chunk_is_never_drawn() {
         let craft = Vec3::ZERO;
         assert!(!within(&draw([0.0, 0.0, 0.0], 5.0, true), craft, Vec3::Y));
+    }
+
+    /// A submesh of mesh object `chunk` whose indices start at `start`, with bounds that
+    /// would fail the per-draw test: only the object's own sphere may decide.
+    fn piece(chunk: u32, start: u32) -> DrawCall {
+        DrawCall {
+            range: start..start + 3,
+            chunk: Some(chunk),
+            ..draw([500.0, 0.0, 0.0], 1.0, false)
+        }
+    }
+
+    #[test]
+    fn listed_objects_draw_in_list_order_then_index_order_whatever_their_blend() {
+        let object = |chunk, x| SunOcclusionChunk {
+            chunk,
+            centre: [x, 0.0, 0.0],
+            radius: 5.0,
+        };
+        // Objects 2 and 5 are in reach of a craft at the origin under an overhead sun; 7 is not.
+        let chunks = [object(2, 0.0), object(5, 3.0), object(7, 100.0)];
+        let opaque = [piece(5, 10), piece(2, 20), piece(7, 30), piece(9, 40)];
+        let transparent = [piece(2, 0)];
+        let order: Vec<(Option<u32>, u32)> =
+            select_draws([&opaque, &[], &transparent], &chunks, Vec3::ZERO, Vec3::Y)
+                .into_iter()
+                .map(|d| (d.chunk, d.range.start))
+                .collect();
+        // Object 2's transparent submesh comes before its opaque one (index order), and both
+        // before object 5; object 7 is out of reach and object 9 is not listed.
+        assert_eq!(order, [(Some(2), 0), (Some(2), 20), (Some(5), 10)]);
     }
 }

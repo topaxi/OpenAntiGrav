@@ -339,6 +339,7 @@ fn build_scanned(
         ..Report::default()
     };
     model.anim_nodes = plan.anim_nodes;
+    model.sun_occlusion_chunks = crate::mesh::sun_occlusion::chunks(&decoded.scene);
     // Omega's crowd-entity shapes are replaced by rig instances (`psp2::crowd_rigs`).
     let rig_chunks = crowd_rigs::instance(&mut decoded, ps4, &mut *textures, &mut report);
     let decoded = decoded;

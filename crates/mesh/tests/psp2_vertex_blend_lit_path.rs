@@ -74,6 +74,7 @@ fn model(mode: f32, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "2048 vertex blend".into(),
         indices: vec![0, 1, 2],
         draws: Vec::new(),
