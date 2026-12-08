@@ -42,27 +42,39 @@ pub(crate) struct PureRuntime {
     since_finish: u32,
 }
 
+/// What [`PureRuntime::new`] builds from.
+pub(crate) struct Build<'a> {
+    pub(crate) device: &'a wgpu::Device,
+    pub(crate) queue: &'a wgpu::Queue,
+    pub(crate) format: wgpu::TextureFormat,
+    pub(crate) anisotropy: oag_mesh::mesh_render::Anisotropy,
+    pub(crate) screens: PureScreens,
+    pub(crate) model: Model,
+    pub(crate) rebuild: Rebuild,
+    pub(crate) strings: oag_ui::language::StringTable,
+    pub(crate) space: oag_display::space::Space,
+    pub(crate) atlas: oag_ui::font::Atlas,
+    pub(crate) sprites: &'a oag_hud::sprite::Sheet,
+}
+
 impl PureRuntime {
     /// # Errors
     ///
     /// Propagates the renderer's own pipeline-build errors.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one build site, each a separate fact"
-    )]
-    pub(crate) fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
-        anisotropy: oag_mesh::mesh_render::Anisotropy,
-        mut screens: PureScreens,
-        model: Model,
-        rebuild: Rebuild,
-        strings: oag_ui::language::StringTable,
-        space: oag_display::space::Space,
-        atlas: oag_ui::font::Atlas,
-        sprites: &oag_hud::sprite::Sheet,
-    ) -> Result<Self> {
+    pub(crate) fn new(build: Build<'_>) -> Result<Self> {
+        let Build {
+            device,
+            queue,
+            format,
+            anisotropy,
+            mut screens,
+            model,
+            rebuild,
+            strings,
+            space,
+            atlas,
+            sprites,
+        } = build;
         let mut renderer = Renderer::new(device, queue, format, None, atlas, sprites)?;
         renderer.set_space(space);
         let trophies = std::mem::take(&mut screens.trophies)
