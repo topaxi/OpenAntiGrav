@@ -572,12 +572,8 @@ a 2048 circuit.
 NIDs need no resolving: the descriptor holds their result. So a tile's edges are bilinear-blurred by up to one atlas texel
 (1/128 of the atlas), and a 32 x 32 tile samples at that blur too. Ours should sample the atlas bilinear.
 
-**Clear and tile layout: not read (blocked).** The surface's data (`0x61534aa0`) sits at the end of a `0x21000` byte
-mapping whose first `0x560` bytes of the atlas read as zero in all three dumps, in a boot where the craft moved at 80 to
-100 units a second. Zero on a native circuit (clear 0.0) cannot be told from "Vita3K never writes the render target back to
-guest memory": Vita3K samples its own host image, so the guest bytes are stale. The bounded fallback is a RenderDoc capture
-(`vita3k-capture.md`, "RenderDoc"); `renderdoccmd` and `qrenderdoc` are not installed on this machine, so it was not
-tried. The clear value, the tile sizes and the overlap rule stay the static read (80 and 85).
+**Clear and tile layout: read from a RenderDoc capture, see "Read from a RenderDoc capture" below.** The whole-guest dumps
+could not see them (Vita3K never writes the render target back to guest memory, so the guest bytes stay zero).
 
 **The instances (read, the player link unproven).** Forty `ModelInstance`-shaped records of stride `0x250` sit in the
 executable's data, `0x815dc030` to `0x81601280`, in eight groups of five (`0x815dc030`, `0x815e15c0`, `0x815e6900`,
@@ -591,6 +587,100 @@ group addresses), and a world position or the `+0x48` matrix could not be matche
 not read as a world-to-tile matrix). Slot values repeat across groups (`1, 0, 2, 3, 3, 2, 1, 0` on the first record of
 each, `1, 1, 2, 1, 2, 1, 1, 4` on the fifth), so the records are not one sorted list of eight. **The slot-sort point and the
 box (`craft + 0x48`) stay open**; what the read adds is that the flags and the probe are as predicted on every record.
+
+### Read from a RenderDoc capture: the atlas texels (2026-12-08, `2048-atlas-renderdoc`)
+
+**What was done.** `renderdoccmd capture -w` around Vita3K v0.2.1 4285-885f9168 (Vulkan, own `HOME` and config, the
+weston + Xwayland `:94` pair of `vita3k-drive.py display`; **Xvfb was not tried for the game** (it has no DRI3, `vita3k-capture.md`),
+and `qrenderdoc` itself segfaults on Xvfb), walked with `vita-2048-pair.py --walk` to the grid, one F12 (held key) on
+the race. `scripts/vita3k-rdc-atlas.py` inside `qrenderdoc` lists every draw into the 128 x 128 target and saves its
+texels. Captures: Moa Therma twice on one boot (grid, then ~3 minutes into the race), Ubermall once, Empire Climb once. The
+two DLC circuits are the substituted HD Campaign node (`--rename-track`), as the pairs are.
+**Boots: 9 Vita3K starts.** One ran with RenderDoc not applied (a `PATH` wrapper the harness's `PATH` reorder skipped), two
+failed in the pair harness's `/proc/<pid>/mem` write (a `renderdoccmd capture` without `-w` forks and exits, so the game is
+no longer a descendant and `ptrace_scope` refuses the write: **use `-w`**, and point the harness at the game's own pid),
+three of the six boots that got that far stalled (the "Sony presents" card; the campaign map at ~1 fps under capture with the
+node tap lost; Empire Climb's load stuck at 75 %), three produced a capture. The `REFUSED: the scenery clock` line of the pair
+harness is harmless here (no clock needed; the race was up). The hull shake was not patched out (`--no-patch-hull-shake`).
+
+**The target (read, confidence 90, four captures, three boots).** `R8_UNORM`, 128 x 128, one mip, colour attachment plus
+sampled. One clear quad first (3-index draw, full 128 x 128 viewport and scissor, blend off, write mask RGBA, no
+texture bound), then one draw per track sub-mesh with the 1024 x 1024 `BC3_UNORM` lightmap bound (no other texture), blend off
+(one tile had one blended draw), **depth test always, depth write off, back faces culled** on every draw but the clear.
+Viewports are y-flipped (Vita3K's own), so `vp.y` runs to the tile's bottom edge.
+
+| (a) | Result |
+| --- | --- |
+| **Clear value (b)** | **0** in all four captures (Moa Therma twice, Ubermall, Empire Climb): the target is all `0x00` after the clear quad. Empire Climb is a native circuit; `Title::occlusion_clear` agrees (0.0 on all three circuits; none is among the 1.0 list). A 1.0 circuit (`17_Track` and others) was not captured. |
+| **Tile layout (c)** | exactly the static table: slot 0 `(0, 0) 128 x 64`, slot 1 `(0, 64) 64 x 32`, then `32 x 32` at `(64, 64)`, `(96, 64)`, `(0, 96)`, `(32, 96)`, `(64, 96)`, `(96, 96)` (scissors equal viewports). **Draw order is not slot order**: on the Moa Therma grid frame slot 1 draws first, then the 32 x 32 tiles at `(64,64)`, `(96,96)`, `(96,64)`, `(32,96)`, `(64,96)`, `(0,96)`, and slot 0 last (the instance order). Confidence 90. |
+| **Written texels (a)** | the lightmap alpha, one byte, as drawn: a tile reads 255 where the road is lit, 0 where baked dark or not drawn, ramps at the baked penumbra (Moa Therma grid, slot 0: 56 % of texels are 255, 16 % are 0, a diagonal soft edge cuts the corner). 7, 3, 6 and 7 draws feed slot 0 in the four captures (the Moa Therma grid frame: 612, 348, 1692, 444, 120, 60, 60 indices). |
+| **Tiles drawn** | the eight on a full grid (Moa Therma, Ubermall); **only slot 0** in the two later or single-craft frames (Moa Therma race frame, Empire Climb). So slot 0 is the craft the chase camera follows at least in those two: the player link (**80**, the draw order of the grid frames cannot name it). |
+
+**The layer-0 mask under the player's craft: original against ours' (the claim's D).** Ours: `OAG_DUMP_SUN_OCCLUSION`
+(layer 0, 256 x 256 = the whole box) from the pair's own flags with `--shadows original`; the original: slot 0's tile (the
+craft sits at the box centre, tile `(64, 32)`). The statistics below do not depend on any texel mapping.
+
+| Pair (circuit) | Original slot 0 | Ours layer 0 | D under the craft |
+| --- | --- | --- | --- |
+| Empire Climb (native, `tower`) | all 255, mean 255.0 | centre 255, 82 % of texels 250 or more | **0** (both lit; consistent, does not test box or slot: any box over lit road reads 255) |
+| Moa Therma (DLC1) | grid frame: mean 190.3, centre 9 x 9 mean 254.7, 56 % texels 255, 16 % 0; race frame: mean 250.7 | mean 18.7, **centre 9 x 9 mean 0**, 88 % texels 0, 1 % texels 250 or more | **~255** (original lit, ours black) |
+| Ubermall (DLC1) | mean 253.8, centre 255.0, 87 % texels 255, none 0 | **every texel 0** (one distinct value) | **255** |
+
+So the claim's D is the whole range: **where the original's player tile is lit road, ours' layer 0 is black.** Each circuit
+was captured on one boot (Moa Therma on one boot, two frames), so each D is **seen once** (80, not the 85-90 of the layout, clear
+and depth-state reads, which three boots agree on); ours' side is deterministic and was rerun several times with identical
+dumps. That D is the hull residual's proximate cause: the mask gates the sun's diffuse and specular lobe (`mask` in
+`shade.wesl`), so a 0 mask takes the hull to the ambient alone (window grey 59.8 against 89.9 `off` on Moa Therma, 105.7
+against 133.1 on Ubermall) while the original's lit road leaves it at 92.6 and 123.9. Empire Climb's agreement (both uniformly
+lit) is consistent with the law and tests nothing about the box or the slot placement. (Talons Junction was not captured: its
+original hull is near black, ours barely moves, the opposite sign.)
+
+**What differs: named, by isolating ours' pass (local uncommitted shader and pipeline edits, `oag-game` debug build, the pairs'
+own flags, layer 0 dumped; each run deterministic).** The pass `occlusion.wesl` writes `mask = lightmap.a * sun_mask`:
+
+| Variant | Moa Therma layer 0 (mean, centre 9 x 9) | Ubermall layer 0 |
+| --- | --- | --- |
+| as shipped | 18.7, centre 0 | every texel 0 |
+| `cull_mode: None` | 11.9, centre 0 | every texel 0 |
+| `mask = 1.0` (geometry only) | all 255 | all 255 |
+| `mask = sun_mask` (vertex carrier only) | all 255 | all 255 |
+| `mask = lightmap.a` | 12.9, centre 0 | every texel 0 |
+| `mask = lightmap.r` | 27.7, centre 18.8 | 83.3, centre 86.9 |
+
+- **Not the cull, the box, the placement or the caster set**: with the mask forced to 1 the geometry covers 100 % of the layer
+  on both circuits, and `cull_mode: None` changes nothing on Ubermall. A census of the casters' own vertex slot bit (the
+  `SECOND_IS_LIGHTMAP` bit the `LinearLightmapOnly` gate keys on) finds Ubermall's 35 lightmapped chunks inside the cylinder
+  carrying it on every vertex, Moa Therma's 29, Empire Climb's 34: the filter keeps the road on all three. (The `slots=0x18` of
+  the dump's lines is the material's, not the vertex's; do not read the bit off it.)
+- **It is the lightmap's alpha channel**: the texture itself decodes (its red channel averages 86.9 over Ubermall's box) but
+  **its alpha is 0 across the box on Ubermall and almost everywhere on Moa Therma**, while the original's host copy of the same
+  lightmap is `BC3_UNORM` and its alpha under the craft is 255 (Ubermall's tile 0 is 87 % texels 255, none 0). Empire Climb's
+  lightmap alpha is 255 under the craft in ours. So the two DLC circuits' `nova_mesh_combine_track_*-lmap.gxt` reach the occlusion
+  pass with alpha 0 in ours: a format whose decode drops or zeroes alpha, or the pass binding a different image. The road's own
+  main-pass lighting multiplies the same carrier (`baked.a * sun_mask`), so the same fault may be what makes the DLC road light
+  read wrong ("the road light reading 15 to 20 percent strong" below). **Next: read the GXT format word of those lightmaps
+  and `oag_texture`'s alpha for it** (a read, about an hour).
+- The sun vector (`Lighting.Sun direction` against `Ship shadow direction`) is not the cause of the black layer here (a forced
+  mask of 1 fills the box along either) but stays unread for the placement of a real mask.
+The box's scale stays unread (its matrix sits behind a physical-storage-buffer pointer, `vita3k-capture.md`).
+
+**Reproducing.** Wrapper (`bin/vita3k`, first in the pair script's launch via a `subprocess.Popen` hook, `vita3k-capture.md`,
+"Under a pair script"): `renderdoccmd capture -w -c <dir>/title -d <cache> /usr/bin/vita3k "$@"`. Pair argv (Moa Therma; Ubermall
+the same with `Ubermall`): `vita-2048-pair.py --walk --autopilot off --game-mode hd --node 510 340 --track
+'Data\art\published\DLC1\environments\Moa_Therma\track.vex' --mode single_race --team Feisar --skip-craft-offset
+--rename-track Vineta_K Moa_Therma --no-patch-hull-shake`; Empire Climb: `--walk --autopilot off --event "2048 - Event 1"
+--node 190 25 --no-patch-hull-shake`. Then F12 held 0.4 s on the game window. Read:
+`OAG_RDC=x.rdc OAG_RDC_OUT=out DISPLAY=:94 env -u WAYLAND_DISPLAY qrenderdoc --ui-python scripts/vita3k-rdc-atlas.py`
+(`atlas_<id>.bin` is 128 x 128 bytes, row 0 first). Ours: `OAG_DUMP_SUN_OCCLUSION=<png> oag-game <PCSF00007> <the pair.json's
+ours flags> --shadows original --screenshot <png>` (layer 0, 256 x 256).
+
+**Overlap.** The state read is depth test *always*, depth write *off*: no draw is rejected, the later draw wins. Ours draws with
+no depth test, as the static read said (settled, confidence 85).
+
+**Omega: not checkable for this readout.** Its hull samples the depth map `CircuitAndSelf` draws, not a colour atlas
+(`track-shadow.md`), so there is no atlas to read; RenderDoc on shadPS4 was not tried (it would show the depth map's pass,
+not this mask, and a shadPS4 race frame is untrusted: the maintainer's ruling on Omega race shots). The Omega **checked,
+differs** above stands.
 
 ### Wired (2026-12-08, `hull-occl-wire`)
 
@@ -611,7 +701,7 @@ byte-identical before and after).
 (`Talons_Junction`, from the DLC definition or a pack manifest) by environment directory and direction, then
 `CARD_TRACK_ALIASES` (`Talons_Junction` is `17_Track`); HD's ids are the keys. A ground-truth test walks every circuit each
 declares (`shadow_ground_truth::the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_2048`). The `0.0`
-on 2048's native circuits stays the static read (80): a written texel needs RenderDoc. Frames on 2048's `talons_junction` layer
+on 2048's native circuits is read live now: 0 on Empire Climb, and on the two DLC circuits captured ("Read from a RenderDoc capture"; confidence 90, a 1.0 circuit not captured). Frames on 2048's `talons_junction` layer
 0 differ in 12,464 map texels and the frame is identical (the hull's box sits on road).
 **Omega: checked, differs.** Its hull reads a depth map (`CircuitAndSelf`), never a colour clear, and `OcclusionClear::BLACK`
 leaves it untouched; the six `NN_Track` strings are in its `eboot.bin` (a key table), but no environment-load compare was read.
@@ -673,14 +763,15 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   `craft + 0x48` against the craft's position would settle it; the live read above did not find the matrix
   (instance link unproven).
 - ~~The atlas texture's filter~~ settled: linear (live read above).
+- ~~Clear, tile layout, overlap, a written texel~~ read from RenderDoc (above): clear 0, layout as static, depth test always and write off, texels are the lightmap alpha. **Open instead: ours' lightmap alpha reads 0 on Moa Therma and Ubermall where the original's is 255** (the decode, above).
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
 - ~~The encode.~~ Settled live (above): linear write, linear read, unlike HD. A 12/255 texel gates the sun at 0.047.
 - **Overlap.** Target 2 has no depth surface, so where two chunks overlap in a tile the later draw wins (or the unread
   blend state decides), not the one nearer the sun. Ours also draws with no depth test (`oag_render::shadow::occlusion`,
   `depth_stencil: None`).
-- The live check (2026-12-08, above) read the flags (`0x98cb`, as expected) and the probe index and settled the encode
-  and the filter. Still open: a written texel of the 128 x 128 target (needs a RenderDoc capture; Vita3K does not
-  write the target back to guest memory), and which instance record is the player's.
+- The live check read the flags (`0x98cb`, as expected) and the probe index and settled the encode and the filter; the RenderDoc
+  capture read the clear, the layout, the depth state and the texels. Still open: which instance record is the player's (slot 0
+  is the lone tile of the single-craft frames, 80) and the box's scale.
 
 ## Open
 
@@ -693,7 +784,7 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
-- The hull's sun-occlusion atlas: the slot sort's point, a craft past the nearest eight, a written texel and the box
-  ("Does 2048 shade its hull from a per-craft map?", "The open values").
+- The hull's sun-occlusion atlas: the DLC lightmaps' alpha decode (0 in ours), the slot sort's point, a craft past the
+  nearest eight and the box's scale ("Read from a RenderDoc capture", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).

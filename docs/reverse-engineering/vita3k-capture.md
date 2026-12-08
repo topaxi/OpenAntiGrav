@@ -421,6 +421,24 @@ texture. It answered "what makes the 2048 lattice about half ink" in one capture
 7. `Vita3K` ignores `SIGTERM` when wedged: `kill -9` by pid. A second launch while one is still
    starting opens a second emulator on the same profile; check `pgrep -a vita3k` before relaunching.
 
+### Under a pair script, and reading one target (2026-12-08, `2048-atlas-renderdoc`)
+
+A pair script (`vita-2048-pair.py --walk`) launches `vita3k` itself and writes the guest's memory through
+`/proc/<pid>/mem`, so the capture has to wrap that launch and keep the game a descendant of the script's pid:
+
+- Put a wrapper first in the launch: `renderdoccmd capture -w -c <dir>/title -d <cache dir> /usr/bin/vita3k "$@"`. **`-w` is
+  required**: without it `renderdoccmd` forks the game and exits, the game is re-parented, and the harness's `/proc/<pid>/mem`
+  write fails (`FileNotFoundError` on the wrapper's pid, then `PermissionError` on the game's under `ptrace_scope`). The
+  harness's `PATH` is reordered (`/usr/bin` first), so a `PATH` wrapper is skipped silently: hook `subprocess.Popen` instead
+  (a `sitecustomize.py` on `PYTHONPATH` that swaps `args[0] == "vita3k"` for the wrapper and then points `Popen.pid` at the
+  game's own pid, found by its `-c <config>` command line).
+- Walk to the race, `xdotool keydown F12; sleep 0.4; xdotool keyup F12` on the game window, read `<dir>/title_frame<N>.rdc`
+  (about 400 MB). Under capture a boot stalls about half the time (the "Sony presents" card, a campaign map at 1 fps with the
+  node tap lost, a load stuck at 75 %): kill that boot by pid and start again; three of six hooked boots stalled.
+- `scripts/vita3k-rdc-atlas.py` (inside `qrenderdoc`, the same `--ui-python` route as `vita3k-rdc-passes.py`) finds the 128 x 128
+  target's draws and saves its texels: `ship-shadows.md`, "Read from a RenderDoc capture". `qrenderdoc` needs a GL display:
+  it segfaults on Xvfb, runs on the weston + Xwayland pair.
+
 ## A fresh profile on a new machine (2026-11-11, `gallery-2048`)
 
 Set up and driven as far as the front end; **taps do not register until the firmware's `vs0/` is in place** (below; resolved 2026-11-12, "Firmware that works").
