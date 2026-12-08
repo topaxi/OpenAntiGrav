@@ -4844,7 +4844,8 @@ as many hits with each. Still short, and why:
 
 - **Mine hits on seeds 1 to 40 alone** (1005 against 1036; 2019 against 1915 over 80).
   Both laws lay mines by `Driver::wants_to_drop`; the difference is the field shielding
-  against a charge on its line, which this count does not see as a hit.
+  against a charge on its line, which this count does not see as a hit: with
+  `OAG_SWEEP_SHIELD_RANGE=0` (no Shield ever raised) the same seeds land 1063.
 - **Per circuit**, the straight shots and the Shield on `07_Track` (Rocket 66 against 87,
   Plasma 13 against 21, Cannon 53 against 63, Shield 71 against 91; Rocket hits 123
   against 76) and the Turbo on `03_Track` and `04_Track` (23 against 30, 21 against 26). On
