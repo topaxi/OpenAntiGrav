@@ -242,6 +242,7 @@ pub const TITLE: &Title = &Title {
         ],
         white_in_zone: true,
     },
+    occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
     // The sea's taps are drawn under `original` (`docs/rendering/water.md`).
     water: oag_title::water::Water {

@@ -12,15 +12,15 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OriginalShadows {
     /// Built, and it draws in a race: Pulse's authored occluder hulls, HD's
-    /// coverage map. The shadow setting defaults to `original`.
+    /// coverage map, 2048's road sun-occlusion atlas on the hull. The shadow
+    /// setting defaults to `original`.
     Built,
     /// The title authors no shadow of any kind, so `original` would draw
     /// nothing (Wipeout Pure). The setting defaults to `off`, which says the
     /// same thing without running a pass.
     Absent,
-    /// The title has a mechanism this project has not built (2048's
-    /// proximity and environment shadows, Omega's untried carry-over from
-    /// HD). `original` draws nothing there yet, so the default is `off`.
+    /// The title has a mechanism this project has not built (Omega's road
+    /// `S`). `original` does not draw it yet, so the default is `off`.
     Unbuilt,
 }
 
@@ -47,6 +47,20 @@ pub enum HullShade {
     /// One depth map per craft that holds the circuit draws in the craft's light column
     /// and the craft, `reach` units toward the sun (Omega).
     CircuitAndSelf { reach: f32 },
+}
+
+/// How a craft's sun-occlusion box is fitted around it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OcclusionBox {
+    /// A square fixed to the sun's line, half-extent 12 across it, 70 units either side
+    /// along it: the cube of HD's fallback with a margin of this project's.
+    #[default]
+    Square,
+    /// The light-space extent of a cube of half-side 6 in the craft's own frame, the box's
+    /// axes turning with the craft about the sun's line, 1 to 140 units from an eye 70 up
+    /// the sun (2048's `ShipSunOcclusion_BuildMatrices`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "The box the atlas is fitted to").
+    CraftCube,
 }
 
 /// What a title clears a craft's sun-occlusion map to before the road is drawn into it, so

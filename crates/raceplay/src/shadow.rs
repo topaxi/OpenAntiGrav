@@ -386,6 +386,7 @@ pub fn assets(
         resolution,
         hull_shade: title.hull_shade,
         occlusion_clear: 0.0,
+        occlusion_box: title.occlusion_box,
     }
 }
 
@@ -414,6 +415,22 @@ pub struct Assets {
     /// `1.0` (full sun where no road covers the craft's box) or `0.0`
     /// ([`occlusion_clear`]).
     pub occlusion_clear: f32,
+    /// How the craft's sun-occlusion box is fitted: the craft's title's
+    /// [`oag_title::Title::occlusion_box`].
+    pub occlusion_box: oag_title::shadow::OcclusionBox,
+}
+
+/// The render-side fit for a title's [`oag_title::shadow::OcclusionBox`].
+#[must_use]
+pub fn box_fit(
+    occlusion_box: oag_title::shadow::OcclusionBox,
+) -> oag_render::shadow::occlusion::BoxFit {
+    match occlusion_box {
+        oag_title::shadow::OcclusionBox::Square => oag_render::shadow::occlusion::BoxFit::Square,
+        oag_title::shadow::OcclusionBox::CraftCube => {
+            oag_render::shadow::occlusion::BoxFit::CraftCube
+        }
+    }
 }
 
 /// What a race on `track` in `mode` clears its craft's sun-occlusion map to, from the
@@ -487,6 +504,26 @@ mod tests {
             assert_eq!(rule.value(Some("02_Track"), false), 0.0);
             assert_eq!(rule.value(None, false), 0.0);
             assert_eq!(rule.value(None, true), 1.0, "{}: Zone", title.name);
+        }
+    }
+
+    /// 2048 fits its occlusion box to the craft's own cube; every other title keeps the square.
+    #[test]
+    fn only_2048_fits_the_occlusion_box_to_the_craft_cube() {
+        use oag_render::shadow::occlusion::BoxFit;
+        assert_eq!(box_fit(oag_2048::TITLE.occlusion_box), BoxFit::CraftCube);
+        for title in [
+            oag_pulse::TITLE,
+            oag_pure::TITLE,
+            oag_hd::TITLE,
+            oag_omega::TITLE,
+        ] {
+            assert_eq!(
+                box_fit(title.occlusion_box),
+                BoxFit::Square,
+                "{}",
+                title.name
+            );
         }
     }
 

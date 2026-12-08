@@ -338,6 +338,8 @@ pub struct Title {
     pub hull_shade: shadow::HullShade,
     /// What a craft's sun-occlusion map clears to, per circuit. See [`shadow::OcclusionClear`].
     pub occlusion_clear: shadow::OcclusionClear,
+    /// How a craft's sun-occlusion box is fitted. See [`shadow::OcclusionBox`].
+    pub occlusion_box: shadow::OcclusionBox,
     /// Whether a circuit's rain and snow are played, and so whether the weather
     /// setting is offered. See [`weather::Weather`].
     pub weather: weather::Weather,

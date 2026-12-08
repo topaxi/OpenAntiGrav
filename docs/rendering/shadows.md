@@ -4,9 +4,10 @@
 > have landed: the census, the setting (`graphics.shadows`), the `blob` tier,
 > the occluder's record arrays and its runtime reader, the 2048 measurement,
 > and - on **Pulse only** - `original`. **`mapped` (step 7) is still design
-> **All four tiers are built.** `original` draws on Pulse and on HD/Fury by
-> each title's own mechanism - authored occluder hulls there, a coverage map
-> here - and on 2048 or Pure it draws nothing and the load report says so.
+> **All four tiers are built.** `original` draws on Pulse, HD/Fury and 2048 by
+> each title's own mechanism - authored occluder hulls, a coverage map, the
+> road's sun-occlusion atlas on the hull - and on Pure it draws nothing and the
+> load report says so.
 > `mapped` is this project's own and works on every title. How many texels the
 > maps get is its own setting, [Shadow resolution](#shadow-resolution).
 > The page was written before any of it, so the setting's shape was agreed
@@ -52,7 +53,7 @@ fraction of one tick.
 | --- | --- | --- | --- |
 | `off` | nothing | - | - |
 | `blob` | each craft | HD: the disc's own `ambient_shadow.gtf`; 2048 and Omega: theirs for the Zone craft. Elsewhere: a generated radial falloff, **as a substitute for a missing asset only** | the track ribbon under the craft |
-| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. Pure: **nothing, and it says so** | per title |
+| `original` | what the title itself authors | Pulse: `Dynamic Shadow Occluder` `0x3c3` hulls. HD: the disc's four shadow jobs and its `ShadowToAlpha`/`ShadowMap` material flags. 2048: the road's lightmap alpha in a per-craft sun-occlusion atlas, read by the hull (plus the coverage map on the road every title's `original` runs). Pure: **nothing, and it says so** | per title |
 | `mapped` | what moves: craft, wrecks, weapon bodies, the circuit's animated parts (since 2026-10-25; every mesh before) | a two-layer depth map rendered from the light | every mesh in the scene |
 
 **`mapped` is a change of *scope*, not a promotion over `original`.** On a title
@@ -64,9 +65,9 @@ and in doing so **discards art the disc authored**. See
 **The default is per title (maintainer decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
 and HD/Fury `original`; Pure `off` (it authors no shadow, so `original` would
-draw nothing and `off` says so without a pass); 2048 and Omega `off` (nothing
-built: 2048's mechanism is read but its strength and a still are not, Omega's cast axis is
-unread - see "2048's and Omega's `original`" below). The answer is
+draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
+road's sun-occlusion atlas on the hull, matched against 15 pairs); Omega `off` (its road `S`
+is not built - see "2048's and Omega's `original`" below). The answer is
 `oag_title::Title::original_shadows`, applied by the game's per-title render
 profile (`RenderProfile::for_title`), not by `Shadows`' own `#[default]`, which
 stays `off`. Only a profile with no `shadows` key takes it: a settings file
@@ -751,7 +752,19 @@ Next step, if the maintainer wants it on by default anyway: that is a **chosen**
 default (HD's map along Omega's sun), to be labelled so, not a `Built`. Reading
 what `Debug.Draw Ship Env Shadows` gates in the executable is the measured route.
 
-## 2048's and Omega's `original`: the mechanism read, and why both stay `Unbuilt`
+## 2048's and Omega's `original`: the mechanism read; 2048 `Built` since 2026-12-08, Omega `Unbuilt`
+
+**2048 is `Built` since 2026-12-08** (`2048-occl-box-fit`, maintainer-approved). What `original` draws there: the
+road's sun-occlusion atlas read by the hull alone (`HullShade::RoadMask`, the original's mechanism,
+[ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "Does 2048 shade its hull from a per-craft
+map?"), with the original's draw set and order, plus the per-craft coverage map on the road that every title's
+`original` runs. **That road map is HD's mechanism, not 2048's own** (chosen, not measured: 2048's own craft map is cast
+along `Ship shadow direction` and not built, below; ours reads stronger than the original on the road, `ship-shadows.md`,
+"What `--shadows original` already draws on 2048"), so the default carries it too. Over the 15 non-Zone pairs the hull window's mean error is 6.5 grey under `original` against 8.2 under
+`off` (same page, "Which sub-meshes the pass draws"). A fresh profile, or one with no `shadows` key, starts on
+`original`; an existing profile keeps the `shadows` value it saved (the game writes every key on load, so an install
+that ran before keeps `off` until the player picks `original`). Omega stays `Unbuilt` (below). The rest of this
+section is the 2026-10-19 reading, kept as it was.
 
 2026-10-19, `omega-2048-original-shadows`. Evidence:
 [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md).
@@ -1182,8 +1195,8 @@ shape and place unchanged).
   skipped with one subtract and one dot. It holds the slab (52.8 at its corner), so no pixel changes (a still at the
   grid is byte-identical with and without it).
 - **2048 and Omega: checked, differs / not checkable.** 2048's executable has none of HD's shadow-map jobs (the
-  string census above) and Omega's has no readable strings, so there is no per-ship map there to port; both stay
-  `Unbuilt`. Their forced `--shadows original` (a developer flag, not a default) goes through the same coverage
+  string census above) and Omega's has no readable strings, so there is no per-ship map there to port; both stayed
+  `Unbuilt` then (2048 is `Built` since 2026-12-08 on its own hull mechanism, "2048's and Omega's `original`"). Their forced `--shadows original` (a developer flag, not a default) goes through the same coverage
   path and so now draws per-craft maps too - their default stills, Pulse's and Pure's are byte-identical before and
   after (`cmp`), and so are every title's `mapped`, `blob` and `off` tiers.
 - **What did not change**: the hull's self-shadow and sun-occlusion maps read nothing from the coverage atlas, and

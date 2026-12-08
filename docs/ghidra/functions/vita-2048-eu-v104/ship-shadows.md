@@ -19,7 +19,9 @@ first two raised on 2026-12-07 (`ec-shadow-depth`, "What the caster pass writes"
 | `0x8102d92a` | `ShipSunOcclusion_DrawAll` | 75 | per craft, the sun-occlusion pass (renamed from `ShipEnvShadow_DrawAll_q` on 2026-12-08) |
 | `0x8102d748` | `ShipSunOcclusion_RenderForShip` | 75 | one craft's tile of the sun-occlusion atlas (renamed from `ShipEnvShadow_RenderForShip_q`) |
 | `0x8102d5b6` | `ShipSunOcclusion_AssignSlots` | 75 | gives the eight instances nearest a point an atlas slot at `+0xec` |
-| `0x81040136` | `ShipSunOcclusion_BuildMatrices_q` | 60 | one craft's light `viewProj` (`+0x88`) and its `occlusionMatrix` (`+0x48`) |
+| `0x81040136` | `ShipSunOcclusion_BuildMatrices` | 85 | one craft's light `viewProj` (`+0x88`) and its `occlusionMatrix` (`+0x48`), fitted to a cube of half-side 6 in the craft's frame ("The box the atlas is fitted to") |
+| `0x816c4214` (data) | `g_ship_sun_occlusion_cube_min` | 85 | the cube's low corner, `(-6, -6, -6)`, a guarded function-local static |
+| `0x816c4220` (data) | `g_ship_sun_occlusion_cube_max` | 85 | the cube's high corner, `(6, 6, 6)` |
 | `0x8103fe72` | `ShipSunOcclusion_CreateTarget` | 80 | the 128 x 128 one-channel target and its texture |
 | `0x81040050` | `ShipSunOcclusion_BeginTarget` | 75 | pass target 2: begins the scene and clears it to `g_ship_sun_occlusion_clear` |
 | `0x81040046` | `ShipSunOcclusion_Texture` | 85 | returns the atlas texture (`0x816c40c8`) |
@@ -419,10 +421,10 @@ w at `+0x40`, h at `+0x60`), indexed by the craft's slot at `+0xec`:
 `ShipSunOcclusion_AssignSlots` (`0x8102d5b6`) takes every instance whose flag word (`+0xf0`) has bit `0x1` or `0x2`,
 measures its squared distance to the point it is given, and sorts ascending with the comparator at `0x813c06e0`. It
 writes slot `0..7` to the nearest eight and `-1` to the rest. The point is presumably the camera; its caller
-`FUN_8102d6d2` is unread. `ShipSunOcclusion_BuildMatrices_q` (`0x81040136`) also reads the table (`0x81040744`). It
+`FUN_8102d6d2` is unread. `ShipSunOcclusion_BuildMatrices` (formerly `_q`) (`0x81040136`) also reads the table (`0x81040744`). It
 writes two matrices from the sun vector `ShipSunOcclusion_DrawAll` normalises: the light `viewProj` at `craft + 0x88`
 (uploaded to scene slot 4, `viewProj`, by `FUN_812ee0c0(ctx, 4, ship + 0x88)`) and the `occlusionMatrix` at
-`craft + 0x48`. **The box is HD's (confidence 60, decompile only).** Two guarded statics hold a cube of half-extent 6
+`craft + 0x48`. **The box is HD's (confidence 60, decompile only; superseded 2026-12-08: the box is the craft's own cube, not HD's square, "The box the atlas is fitted to").** Two guarded statics hold a cube of half-extent 6
 around the craft: `0x816c4214..0x816c421c` = `-6.0` (`0xc0c00000`) behind guard `0x816c420c`, and
 `0x816c4220..0x816c4228` = `6.0` (`0x40c00000`) behind guard `0x816c4210`. Its eight corners are projected (a loop of 8)
 to fit the light-space x and y. The eye is built with `70.0` (`0x428c0000`) times the sun vector added to the craft's
@@ -914,11 +916,92 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
 - **Lineage:** Omega **checked, differs** (its `original_shadows` stays `Unbuilt`, its hull reads a depth map). HD is not
   touched: these are 2048 hulls on 2048 circuits.
 
+### The box the atlas is fitted to: a cube of half-side 6 in the craft's frame (2026-12-08, `2048-occl-box-fit`)
+
+**Claim (confidence 85).** `ShipSunOcclusion_BuildMatrices` (`0x81040136`, renamed from `_q`) fits each craft's tile to the
+light-space x and y extent of the eight corners of a cube `(-6, -6, -6)..(6, 6, 6)` in the craft's own model frame, put
+through the craft's drawn world matrix (which carries the hull's 0.75 scale), so about 9 world units across. The light view
+turns with the craft about the sun's line; the depth is 1 to 140 from an eye 70 up the sun. This replaces the 12-unit square
+ours took from HD.
+
+**Read (headless decompile and disassembly of the v1.04 EU program).** The prototype is `(slot, sun, world, out_view_proj,
+out_occlusion)`. Its one caller is `ShipSunOcclusion_RenderForShip` at `0x8102d778`:
+`FUN_81040136(*(ship+0xec), sun, ship + 8, ship + 0x88, ship + 0x48)`. `ShipSunOcclusion_DrawAll` passes `ship + 8`, the
+instance's world matrix (records `0x250` apart from `0x815d7d20`; rows at `+8`, `+0x18`, `+0x28`, translation at `+0x38`).
+
+- **View** (`0x8104013e`..`0x810402b6`). `q0` is the sun (`r1`), `q1` the matrix's row 2 (`r2 + 0x20`), `q4` the translation
+  (`r2 + 0x30`). The eye is `vmla q8 = translation + sun * 70` (`movt r1, #0x428c`, 70.0). The forward axis is `eye -
+  translation`, normalised. The side axis is the cross product of row 2 and the sun, normalised (`vmul`/`vmls` and two
+  `vrsqrte`/`vrsqrts` steps), and up is forward cross side. So the box's in-plane axes follow the craft's Z axis, not
+  world up. That is HD's look-at too (`ps3-hdfury-eu/shadow-model-maps.md`).
+- **Cube.** Two guarded statics: `0x816c4214..0x816c421c` hold `-6.0` (`0xc0c00000`, guard `0x816c420c`) and
+  `0x816c4220..0x816c4228` hold `6.0` (`0x40c00000`, guard `0x816c4210`). An xref sweep finds them written and read only
+  inside this function (`0x810403c6`..`0x81040514`), so the cube is a constant. **There is no bbox argument**, unlike HD's
+  `Shadow_BuildShipShadowMatrices`, which takes the ship's bbox when it has one.
+- **Extent.** The corners go through `view * world` (multiply-accumulates against `param_3`'s rows). A loop of 8 keeps min
+  and max of x and y (the `fVar37 < ...` compares in the decompile). The orthographic takes `(min x, max x, min y, max y,
+  1.0, 140.0)` (`0x3f800000` and `0x430c0000` inserted beside the extents).
+- **Tile.** The second output scales and biases by the slot's viewport (`0x81425858 + 4 * slot` and the next three columns),
+  times `1/128` (`0.0078125`), with the `-0.5` (`0xbf000000`) half-texel. That is the per-slot tile on the static table.
+
+**Confirmed against the original's live atlas** (the RenderDoc texels of "Read from a RenderDoc capture": Moa Therma grid
+frame, Ubermall grid frame, slot 0, Vita3K). Ours renders each pair's own flags with `--shadows original`, layer 0 dumped
+(`OAG_DUMP_SUN_OCCLUSION`). Three boxes: HD's square ("before"), the cube put through the drawn matrix ("fix"), and the
+cube with the matrix's scale divided out ("unscaled", a control):
+
+| Circuit | Measure | Original tile 0 | before | fix | unscaled |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Moa Therma | texels 255 / texels 0 | 56.1 % / 16.2 % | 43.4 % / 37.6 % | **57.1 % / 14.6 %** | 48.8 % / 27.2 % |
+| Moa Therma | mean | 190.3 | 138.0 | **192.0** | 161.7 |
+| Moa Therma | per-texel MAE to the tile, best of 8 flips | - | 54.3 | **18.6** | 35.3 |
+| Ubermall | texels 255 / texels 0 | 87.4 % / 0.0 % | 59.9 % / 19.7 % | **87.9 % / 0.0 %** | 75.9 % / 0.8 % |
+| Ubermall | mean | 253.8 | 184.5 | **254.2** | 238.4 |
+| Ubermall | per-texel MAE to the tile, best of 8 flips | - | 69.5 | **0.8** | 16.1 |
+
+The MAE resamples ours' 256 x 256 layer to the 128 x 64 tile and takes the best of the eight flips and transposes. The fix
+wins on both circuits with the same transform, and the three boxes are told apart. Our craft model matrix has axes 0.750
+long (logged), the `g_craft_scale` 0.75 the hull is drawn at, and only the scaled cube matches. So **the instance matrix at
+`+8` carries the hull's scale** (confidence 80: inferred from the texels on two circuits, Ubermall's tile nearly uniform).
+Our frames are each pair's tick (177, 180); the original's are the captured grid frames.
+
+**Why 85 and not higher.** The 2048 decompile, HD's independently read function of the same shape (a second binary) and the
+live atlas agree. **`craft + 0x48` itself was not read live**: the matrix sits behind a physical-storage-buffer pointer in
+the capture (`vita3k-capture.md`) and the instance link is unproven. A PostVS solve on a fresh capture (clip position
+against vertex input over the slot-0 draws) would give the matrix directly. That needs one Vita3K boot, and was not run.
+
+**What it does not change: the hull.** The hull projects its own vertices through the same matrix it wrote with, so the
+road texel a hull point reads is the same world point whichever box is used. Only the filtering, the resolution and hull
+points outside the box differ. Hull window (x 300-690, y 250-530 of 960 x 544) over the 15 non-Zone pairs, `off` /
+before / after: per-pixel MAE **24.82 / 21.86 / 21.86**, mean absolute window-mean difference **8.18 / 6.50 / 6.49**. Moa
+Therma stays **83.9 against the original's 95.0** (MAE 24.9 both). Ubermall stays 128.1 against 124.8. Changed pixels are
+848 on Moa Therma and 996 on Ubermall (at most 4 and 6 grey), 0 on Metropia and 4 on Empire Climb. Sol 2 has 4,326, all
+on a background craft's hull. **So Moa Therma's 11 grey is not in the box.** Where it is not: the clear, the draw set
+(matched draw for draw), the mask under the craft (centre 254.6 against 254.7) and now the box. Next to try: the hull's
+other terms on that circuit, its IBL probe and ambient (`hull-colour.md`), and the DLC road light that reads 15 to 20
+percent strong, the residual that shows in every number above.
+
+**Wired.** `oag_title::Title::occlusion_box` (`OcclusionBox::CraftCube` on 2048, `Square` elsewhere), mapped to
+`oag_render::shadow::occlusion::BoxFit`. `craft_cube_matrix` is the law. Tests:
+`the_2048_box_is_the_craft_cube_and_not_the_square`, `the_2048_box_turns_with_the_craft_about_the_sun`,
+`only_2048_fits_the_occlusion_box_to_the_craft_cube`, and the disc-backed
+`vita_2048_sun_occlusion_box_ground_truth` (layer-0 lit share on both circuits). Each goes red with the fit reverted to
+`Square` or the half-side set to 12. The layer stays 256 x 256 for every slot (the original's slot 0 is 128 x 64, the
+rest smaller).
+
+**HD: checked, differs.** HD's `Shadow_BuildShipShadowMatrices` (`0x003ec3e8`, `ps3-hdfury-eu/shadow-model-maps.md`) has
+the same look-at, the same 8-corner extent and the same near 1 / far 140. It fits the ship's bbox (`*(ship+0x128) + 0x20`)
+when present and this cube only when that is null. Ours on HD keeps the 12-unit square, which is neither. Moving HD needs
+HD's bbox values (unread), so it is not wired.
+
+**Omega: checked, differs.** Its craft map is the circuit-shade depth map (`CircuitAndSelf`), fitted to its own box, read
+live at about 5.3 by 4.7 half-extents (`ps4-omega-eu/track-shadow.md`). That is smaller than any projected cube of
+half-side 6 can be, and it does not go through this function's shape. `occlusion_box` is `Square` there and unused on its
+path.
+
 ### The open values
 
-- The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
-  `craft + 0x48` against the craft's position would settle it; the live read above did not find the matrix
-  (instance link unproven).
+- ~~The box `ShipSunOcclusion_BuildMatrices_q` fits~~ read ("The box the atlas is fitted to", 85): the craft's own cube
+  of half-side 6, scaled with the hull. Still unread live: `craft + 0x48` itself (a PostVS solve would give it).
 - ~~The atlas texture's filter~~ settled: linear (live read above).
 - ~~Clear, tile layout, overlap, a written texel~~ read from RenderDoc (above): clear 0, layout as static, depth test always and write off, texels are the lightmap alpha. **Open instead: ours' lightmap alpha reads 0 on Moa Therma and Ubermall where the original's is 255** (the decode, above).
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
@@ -928,7 +1011,7 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
   `depth_stencil: None`).
 - The live check read the flags (`0x98cb`, as expected) and the probe index and settled the encode and the filter; the RenderDoc
   capture read the clear, the layout, the depth state and the texels. Still open: which instance record is the player's (slot 0
-  is the lone tile of the single-craft frames, 80) and the box's scale.
+  is the lone tile of the single-craft frames, 80). ~~The box's scale~~: the cube through the drawn matrix, 0.75 (above).
 
 ## Open
 
@@ -942,6 +1025,6 @@ record hull centroids up to 30 px apart), so every number is a mean over a fixed
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
 - The hull's sun-occlusion atlas: ~~the DLC lightmaps' alpha decode (0 in ours)~~ (the draw set, read: "Which sub-meshes the pass draws"), the slot sort's point, a craft past the
-  nearest eight and the box's scale ("Read from a RenderDoc capture", "The open values").
+  nearest eight ("Read from a RenderDoc capture", "The open values"); ~~the box's scale~~ read ("The box the atlas is fitted to").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).
