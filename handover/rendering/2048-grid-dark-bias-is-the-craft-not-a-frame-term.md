@@ -23,6 +23,16 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   before / after: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
   pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
   [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is decoded by the texture unit".
+  **2026-12-09 live attempt, second round: no read.** Recipe that keeps Vita3K uncapped and only the scan capped under
+  Yama `ptrace_scope` 1: launch Vita3K through a two-line wrapper that calls `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`
+  (`0x59616d61`, `-1`) and then `execvp`s it (the exception survives `exec`: a sibling process under
+  `systemd-run --user --scope -p MemoryMax=8G` read the wrapped process's memory). Then stop the guest at the grid and run the
+  scan as that separate capped process. The scan fingerprints the Feisar 2048 and `environments/tower` (Empire Climb)
+  `.gxt`s by high-entropy 32-byte windows on 16-byte strides, keeps descriptors with LOD bias raw 19, and prints word 0 bits
+  27-28 per texture kind. It ran dry in 84 MB. All three boots hung on "Sony Computer Entertainment presents", the last at
+  load 10. Every boot of that profile has hung since the one that reached the race was killed while stopped (six in a row,
+  capped or not), so suspect the profile or its cache (the autosave `ux0/user/00/savedata/PCSF00007/-AUTO-` was rewritten),
+  not the cap: next time start from a fresh copy of the profile.
   **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
   skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
   boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
