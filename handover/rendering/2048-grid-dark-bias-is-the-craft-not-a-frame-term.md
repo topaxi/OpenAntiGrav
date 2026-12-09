@@ -22,7 +22,7 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   `texel.rgb`; it now lights `srgb_decode(texel.rgb)` (`shade.wesl`, test `vita_hull_albedo_lit_path`). Hull box main /
   before / after: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
   pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
-  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is decoded by the texture unit".
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel: raw in the original, decoded in ours".
   **2026-12-09 live attempt, second round: no read.** Recipe that keeps Vita3K uncapped and only the scan capped under
   Yama `ptrace_scope` 1: launch Vita3K through a two-line wrapper that calls `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`
   (`0x59616d61`, `-1`) and then `execvp`s it (the exception survives `exec`: a sibling process under
@@ -33,6 +33,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   load 10. Every boot of that profile has hung since the one that reached the race was killed while stopped (six in a row,
   capped or not), so suspect the profile or its cache (the autosave `ux0/user/00/savedata/PCSF00007/-AUTO-` was rewritten),
   not the cap: next time start from a fresh copy of the profile.
+  **2026-12-09 live read, third round: done.** Fresh profile copy; boot 1 hung on the Sony card (load 60), boot 2 (load 19)
+  reached the grid and the capped scan read every Feisar 2048 and Empire Climb descriptor: gamma mode 0 on all (hull diffuse
+  159, track 5,189). The texture unit does not decode the hull. So the profile was not the cause of the hangs; load is the
+  suspect. Items (1) and (4) below are settled; new open: why the original's hull reads decoded (scene colour surface gamma at
+  `0x81015a5c`, or a too-bright term of ours).
   **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
   skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
   boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);

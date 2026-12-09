@@ -239,11 +239,21 @@ documents the guest-to-host mapping (`host = guest + 0x400000000`).
 
 **Wired (2026-12-08, `2048-hull-ibl-wire`).** `Psp2Probes::hull_cube` and `sh_probes::hull_faces`; ours' cube at the grid pose matches the live slot within 0.02 per channel (`hd_env_probes_ground_truth`). The posed pairs' hull box moves with it (Moa Therma bias +9.9,+10.8,+9.5 to +4.4,+3.1,+1.8) but Empire Climb and Mall overshoot by about 15; numbers and the `+Y` A/B in the thread `2048-grid-dark-bias-is-the-craft-not-a-frame-term`.
 
-### The hull texel is decoded by the texture unit (2026-12-09, `2048-hull-ibl-wire`)
+### The hull texel: raw in the original, decoded in ours (2026-12-09, `2048-hull-ibl-wire`)
 
-The `+Y = ibl2 + ibl3` term is right (above, confidence 85). The overshoot it seemed to cause on Empire Climb and Mall
-was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAINT`, mode 41, which had
-`albedo = texel.rgb`), where the original's texture unit decodes it first.
+The `+Y = ibl2 + ibl3` term is right (above, confidence 85). Decoding the hull texel on the hull families
+(`PROGRAM_VITA_SHIP_PAINT`, mode 41, which had `albedo = texel.rgb`) closes most of the overshoot on Empire Climb and Mall.
+**The mechanism first proposed for it, the texture unit's gamma decode, is refuted by a live read** (below): the original
+binds the hull texture with gamma mode 0, so its `#13` lights the raw texel, and why its hull reads as if decoded is open.
+
+**Read live (2026-12-09, Vita3K, one boot, Empire Climb grid).** The guest was stopped at the grid and its memory scanned:
+404 Feisar 2048 and `environments/tower` textures found by their level-0 texels, then every 16-byte descriptor whose texel
+address points at one, with the loader's LOD bias (raw 19). Word 0 bits 27-28 (`gamma_mode`): **0 on all of them**. Hull
+diffuse 159 descriptors (98 of them queued `SetState`/`Texture` binds, the Feisar Speed livery `feisar2048/3`, which is ours'
+default craft too, and the Combat livery `feisar2048/1`), hull normal maps 71, track lightmaps 2,298, other track textures
+2,891. Four unqueued track-texture words read 1: stray words, no bind. So no 2048 race texture read is gamma-decoded by the
+texture unit, the hull's included, and the loader's `+4` flag is clear for them. Recipe: the thread
+`2048-grid-dark-bias-is-the-craft-not-a-frame-term`, "live attempt". Confidence 85 (one boot, every descriptor agrees).
 
 - **The race draws `#13`, not `#17`.** Vita3K names each translated program by the SHA-256 of its GXP blob. Paint `#13`
   (`5430a87a382f...`), tech `#13` (`93e3f93ce873...`) and plastic `#13` (`8cd9e0f9f478...`) are in the maintainer's Vita3K
@@ -253,7 +263,7 @@ was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAI
 - **`#13` multiplies the texel once** (line 33, `mul pa4.xyz, pa0.xyz, pa6.xyz` = `VC1 * T`; Vita3K's `.dsm` reads the same
   `VF16MUL pa4.xyz pa0.xyz pa6.xyz`). Tech `#13` line 25 is the same instruction. `#17` squares it (lines 15-16, `VC1 * T`
   then `* T`), and its `occlusionMap` scales only `N.L` and the specular (line 32), not the cube. `#3` squares it too.
-- **The GXT loader can switch on the texture unit's gamma decode.** `GxtLoader_LoadTexture` (`0x812f0ec4`,
+- **The GXT loader can switch on the texture unit's gamma decode (it does not for any race texture read live, below).** `GxtLoader_LoadTexture` (`0x812f0ec4`,
   [gxt-loader.md](gxt-loader.md)) calls `sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`, import `SceGxm_A6D9F4DA` at
   `0x813f25b0`) at `0x812f1172`, before the six filter calls that page lists. The mode is `0x08000000` (word 0 bit 27,
   Vita3K's `gamma_mode`, colour only and alpha raw) when the load parameter's `+4` word is non-zero (`0x812f0ece ldr r3,[r3,#0x4]`,
@@ -272,7 +282,7 @@ was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAI
   then every 16-byte descriptor whose word 2 points there and the queued `SetState`/`Texture` binds,
   [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md), "Which textures a frame binds") reached the grid once.
   Its uncapped scan was stopped for memory (the windows matched flat regions everywhere), and three capped boots hung on the
-  intro movie.
+  intro movie. (Superseded by the live read above.)
 - **Against: the authored flag does not separate the hull from the track.** Each `.rcsmodel` sampler record (`0x18` bytes,
   kind `0x12`, `crates/rcs/src/rcsmodel/psp2/material.rs`) carries a word at `+0x14` whose bit `0x2000` is set on every
   colour map and clear on every normal map, over the base `data.psarc`: `lightmap` 22,994, `DiffuseMap` 11,949,
@@ -280,8 +290,10 @@ was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAI
   clear. The hull's `Diffuse_Texture` is `0x122000`, its `Normal_Map` `0x120000`. If that bit fed the loader's gamma mode, the
   lightmapped track's `DiffuseMap` would be decoded twice (its program squares the texel, [exposure.md](exposure.md)), and
   ours' track, squared once, matches its pairs. So either the bit is not the loader's flag, or the track's square is on a
-  texel the unit already decoded; neither is read. **Mechanism confidence 50**; the decode on mode 41 is what the frame shows
-  (two pairs), not a proven per-texture law.
+  texel the unit already decoded; the live read settles it: the bit is not the loader's flag (every texture reads gamma 0). The decode on
+  mode 41 is what the frame shows (two pairs) with **no known mechanism**; candidates not read: the scene colour surface's
+  gamma mode (`sceGxmColorSurfaceSetGammaMode`, NID `0xF5C89643`, one call at `0x81015a5c` in `FUN_810159aa`, frame-wide), or a term of
+  ours on the hull that is too bright.
 - **Left on Empire Climb** (24.46 against main's 21.77; ours is now 5 to 9 dark). Upper bounds by pasting the original's
   pixels into ours' frame and re-scoring the box: the centre spine behind the cockpit (`443-492 x 330-455`; the original
   bright yellow, ours dark olive, bias +59,+53,+27) drops it 3.49 to 20.97; the two red-lit intake panels (`400-442` and

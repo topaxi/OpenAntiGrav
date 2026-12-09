@@ -1,6 +1,6 @@
 //! Draws one triangle on `PROGRAM_VITA_SHIP_PAINT` (2048's hull families) with a mid-grey texel and
 //! asserts `shade.wesl` lights the texel's decoded value, as the original's frame shows (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
-//! "The hull texel is decoded by the texture unit"). On this gamma target a raw texel reads 0.73 of white (`0.5^(1 / 2.2)`), a decoded one about 0.5.
+//! "The hull texel: raw in the original, decoded in ours"). On this gamma target a raw texel reads 0.73 of white (`0.5^(1 / 2.2)`), a decoded one about 0.5.
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
