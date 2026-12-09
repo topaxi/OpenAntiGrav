@@ -499,3 +499,16 @@ Reproduce (about 1 minute, under a memory cap):
 cargo run -p oag-rcs --example psp2_road_dump -- <PCSF00007 base PSP2/data.psarc> data/art/published/environments/tower/track.rcsmodel fc16_phong_alpha road.bin
 systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 python3 -I scripts/vita-road-f16-eval.py road.bin --jitter 32 [--seed 7]
 ```
+
+### Ours' light colour at the pair's tick read: candidate ruled out (2026-12-09, lane `2048-road-f16`)
+
+Asked: is ours' per-light colour `base * (1 + gain * boost_blend)` above the original's `(3.0, 0.5, 0.1)` at the pair's frame (a factor 1.15 to 1.2 would be the whole excess)? **No: the factor is 1.0 (confidence 85, a code read, no run).**
+`engine_light::record` (`crates/raceplay/src/engine_light.rs`) takes `boost_blend` from `Flame::boost_blend` (`crates/fx/src/exhaust/hd.rs`), which `Flame::advance` sets to 1.0 only when `boosting` is true and otherwise decays by
+`(1 - THRUST_CHASE_RATE)^2` per tick from its initial 0.0. The pair's recorded flags (`--race --event "2048 - Event 1" --ticks 183`, no scripted input, no boost pickup on the grid) never boost, so `b` stays 0.0 and the colour is
+the era base `(3.0, 0.5, 0.1)`, the wander is not calmed (`1 - blend = 1`), and the colour matches the original's live read to the digit. Not run: a print of the uploaded colour at tick 183 (it would show 3.0 / 0.5 / 0.1 by this read;
+add a `tracing::debug!` in `record` to confirm).
+
+Next candidates, still unmeasured, ranked against the signature (light only, equal in R, G, B, equal for near and far lights, unlit road agrees):
+(1) the stage after the lit sum: `shade.wesl` near line 1790 ("the result is saturated, the stand-in for HD's exposure stage") and the pair's `--hold-exposure 1.15`: check whether exposure or the saturation sits on the sum with the light
+in it for ours and where the original's tonemap acts on a vertex-lit road, read, about 1 hour; (2) a capture of the original's candidate list at the pair window (2.4 to 3.0 s, `0x816aea60`), whose colour and ranges were read only at 1.76 s, about 1 hour.
+A first look at grey against grey (original vs ours on the pair's `road_*` regions, binned by the original's grey) is inconclusive: binning by one image's value regresses to the mean in both directions.

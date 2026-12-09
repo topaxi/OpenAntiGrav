@@ -34,8 +34,6 @@ difficulty: medium (55)
 The excess is light-only, equal in R, G and B, equal for a near and a far light, and the unlit road agrees to 0.9 to 2.6 grey. So **not** a texture gamma decode (it would scale prelit and sun too, and the
 unlit road would disagree; the road path of `shade.wesl` was not read for a light term outside the `D^2` multiply, which is the one way it could differ), and not a clamp.
 
-1. **Ours' light colour at the pair's tick** (read, about 30 minutes, ours only, no emulator): print each light's colour from `engine_light::record` at the pair's frame (the pair's recorded flags,
-   `empire-climb`, the 2.4 to 3.0 s window). The original's `(3.0, 0.5, 0.1)` was read at 1.76 s; ours is `base * (1 + gain * boost_blend)`. If `boost_blend` is not zero in the countdown (throttle held in the pair's
-   script, or the flame's blend ramping) a factor of 1.15 to 1.2 on every light is the whole excess and fits the signature exactly. Settles it either way; **ready to wire if it shows a factor**, the law being
-   the original's colour at rest.
-2. If (1) is flat: the original's per-frame light **range** or colour under its own `calm`/jitter at that tick (live read of `0x816aea60` at the 2.4 to 3.0 s window, capture, about 1 hour).
+1. ~~Ours' light colour at the pair's tick~~ read 2026-12-09 (`engine-light.md`, "Ours' light colour at the pair's tick read", 85): the factor is 1.0 (no boost in the pair, `boost_blend` 0), so nothing to wire. Struck.
+2. **The stage after the lit sum** (read, about 1 hour, ours only): `shade.wesl` near line 1790 (the saturating stand-in for HD's exposure stage) and `--hold-exposure 1.15` against where the original's tonemap acts on a vertex-lit road. Not ready to wire.
+3. A capture of the original's candidate list at the pair window 2.4 to 3.0 s (`0x816aea60`), colour and ranges read only at 1.76 s (about 1 hour, Vita3K).
