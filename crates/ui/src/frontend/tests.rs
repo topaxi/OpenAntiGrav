@@ -22,6 +22,7 @@ mod focus;
 mod hosted_map;
 mod intro;
 mod map_focus;
+mod map_mode_icons;
 mod navs;
 mod pointer;
 mod screens;

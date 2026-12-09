@@ -701,6 +701,8 @@ pub fn load_shell(
         block_textures.extend([
             oag_ui::frontend::HEX_SELECT,
             oag_ui::frontend::HOME_ICON,
+            oag_ui::frontend::MODE_ICONS[0].glyph,
+            oag_ui::frontend::MODE_ICONS[1].glyph,
             oag_ui::frontend::EventIcon::Race.texture_name(),
             oag_ui::frontend::EventIcon::SpeedLap.texture_name(),
             oag_ui::frontend::EventIcon::Zone.texture_name(),
