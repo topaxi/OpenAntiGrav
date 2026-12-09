@@ -370,7 +370,7 @@ hull comparison). Mean of the 15 race pairs: main 22.40, before 21.96, with the 
 | Cube weight | `Ship diffuse brightness` | measured: `probeOffsetAndDiffuse.y`, live 1.2 (above, 85) |
 | Sun | `sun * N.L * mask` | the colour is `liveLighting0diffuse`; the `occlusionMap` factor is wired (corrected 2026-12-09): the road mask atlas, [ship-shadows.md](ship-shadows.md) "Wired" and "Read from a RenderDoc capture" |
 | Vertex light | `spu` (engine lights, uncapped) | the term is measured (line 50); ours sums every light, the original the first six ([engine-light.md](engine-light.md)) |
-| Specular | `sun_specular * T.a * VC1 * mask * R.L^p` | measured: `#20` lines 20, 35 and 52-53; `p` is `ShipSpecularScale2048` = `Lighting.Ship specular power` (200 on every 2048 circuit read), from the probe row, no longer the chosen 60 ("The occlusion map and the exponent" below). `Ship specular brightness` (3.0) feeds no uniform of `#20` and is not applied |
+| Specular | `sun_specular * T.a * VC1 * mask * R.L^p` | measured: `#20` lines 20, 35 and 52-53; `p` is `ShipSpecularScale2048` = `Lighting.Ship specular power` (200 on every 2048 circuit read), from the probe row, no longer the chosen 60 ("The occlusion map and the exponent" below). `liveLighting0specular` is the sun colour times `Ship specular brightness` (3.0), read off the uniform of every hull program: applied ("The intake draw") |
 | Specular, tech and plastic | same lobe, `p` the material's own `SpecScale` (5.0 and 10.0 on `feisar2048/3`) | measured: tech `#21` lines 25-27 and 41-43, plastic `#20` ("Tech and plastic take their own exponent"); no reflection term |
 | Reflection | probe `* T.a * reflect_k` | measured shape (lines 55, `Refbrightness`); ours reads the probe array, the original the blended slot atlas (above, 80) |
 
@@ -404,8 +404,8 @@ already carried it (`specular_power`, written to the row's texel 6 `.y`) and the
 exponent + `VC1`: `empire-climb` 23.58 / 23.55 / 23.54, `mall` 17.15 / 17.15 / 17.15, `moa-therma` 23.73 / 23.73 / 23.73: a lobe
 at `0.98^200` is a thirtieth of the one at `0.98^60`, and switching the specular off moves the box 0.2, so the change is
 sub-visible; the pair images (original, main, branch) read the same on all three, the spine, the red intakes and the white
-panels being the differences that remain. `Ship specular brightness` (3.0 on Empire Climb and Mall) feeds no uniform of `#20`
-and is left unapplied; the engine's upload table has no slot for it ("Tech and plastic take their own exponent", below).
+panels being the differences that remain. `Ship specular brightness` (3.0 on Empire Climb and Mall) was left unapplied here and is
+applied since the capture of "The intake draw" (the uniform of every hull program carries it).
 
 **Omega: checked, differs.** The occlusion side is `CircuitAndSelf` (a depth map, [ship-shadows.md](ship-shadows.md), "Omega").
 The exponent: Omega's hull environment record carries `+28 specular power` ([hull-tone.md](../ps4-omega-eu/hull-tone.md)) and
@@ -461,7 +461,7 @@ side panels are still brighter than ours.
   `OAG_ONLY_MATERIAL` shows nothing of it on the hull). Open: which strip column is red at the pair's tick, and why ours draws
   nothing. Read recipe: `psp2_material_dump data/art/published/Ships/feisar2048/3/ship.rcsmodel` for sub 6's uv range
   (`0.60-0.76 x 0.78-0.92`), `vita-gxp.py dump ...2048_Ship_Lights.rcsmaterial 19` for the vertex program's `time` use.
-- **`Ship specular brightness` (3.0)**: the engine-parameter upload writes `liveLighting0specular` straight from
+- **`Ship specular brightness` (3.0), superseded by "The intake draw" below**: the engine-parameter upload was read as writing `liveLighting0specular` straight from
   `Lighting.Sun specular colour` (`DAT_815d1390`, [lighting-schema.md](lighting-schema.md), "Environment_UploadLightingParams"); its
   slot table (`0xf`, `0x6c`..`0x6e`) has no brightness key. As a diagnostic only, three times the lobe turned Empire Climb's
   plate `212,207,164` (original `229,222,165`) and left the box at 21.88: it is **not applied** (a fit, and no uniform carries it).
@@ -527,6 +527,65 @@ and read the frame's draw list (`vita3k-capture.md`, "Which textures a frame bin
 intake panels (screen box `400-442 x 435-468`) and their programs' hashes against `seen_materials.py`'s method (the
 `shaderlog` hashes matched against `.rcsmaterial` programs). One boot, about 1.5 h, needs a model no weaker than the one that
 read the programs; the answer is a material name, then a program read.
+
+### The intake draw: one capture at the Empire Climb grid (2026-12-09, `2048-hull-intake-capture`)
+
+One RenderDoc capture of Vita3K at the Empire Climb grid (a 451 MB `.rdc`, frame 3902, the burst frame 19, boot 1 of 2, load 3.2;
+recipe: [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md), "The intake draw under RenderDoc"). Pixel history on the
+960 x 544 `R16G16B16A16_FLOAT` scene target at (420, 450) and six pixels around it, the scene, bloom and composite targets dumped.
+
+**Falsifier written first:** the orange is a hull draw only if the scene target already holds it at the pixel and a passing draw
+outside the known hull programs lifts it. **Result: the intake pixel is lit by an ordinary hull draw, not an extra one.** Event 2207
+(762 indices, scene target) writes `(1.052, 0.705, 0.266)` over the road; the only later passing draw is a 32 x 32 additive glow
+(`blend src-alpha, one`, `+0.09` red). The program is the hull's normal-mapped one: SPIR-V `391fcea82ed6...` (sha256 of the bytes
+RenderDoc extracts), samplers `Diffuse_Texture` (512 x 512, the grey tech-panel sheet), `Normal_Map` (1024 x 1024), `occlusionMap`
+(the 128 x 128 sun-occlusion atlas), and `SpecScale` 5.0 in its uniforms: **`2048_Ship_TECH`'s lit program**. Its guest GXP hash is
+not recovered (the shader cache holds 869 programs; this SPIR-V variant, with the `f_mask` discard image, is in none of them, 284 of
+961 draws of the frame are unmapped the same way). Mapped programs (`78e90e98f21f` is cache hash `27b499d3...`) draw the neighbouring
+paint pixels, brown and dull. Neighbouring intake pixels are the normal-mapped relief: scene values from `0.08, 0.06, 0.02`
+to `1.9, 1.27, 0.66` pixel to pixel, so the panel's mean is made of bright orange specular peaks. Confidence 85 (pixel history, the
+program's samplers, the uniform).
+
+**What the uniform says.** The hull programs keep their constants behind `renderFragInfo.buffer_addresses[0]`; RenderDoc's
+buffer `gpuAddress` resolves the pointer into the 116 MB host buffer, and the 96 bytes are halves (the program unpacks `pa`/`sa` as
+f16 pairs). Every hull draw read (tech 2207, 2134, plastic 2198 and 2253, paint 2224 `SpecScale` 10, 2129 and 2229 `SpecScale` 200):
+
+| Uniform (halves) | Value | Is |
+| --- | --- | --- |
+| `liveLighting0direction` | `(0, 0.574, 0.819)` | the sun direction, equal to the file's |
+| `liveLighting0diffuse` | `(3.0, 1.729, 0.977)` | the sun diffuse colour, equal to the file's, unscaled |
+| `liveLighting0specular` | **`(6.0, 3.812, 0.965)`** | **3.0 x the file's `(2.0, 1.271, 0.322)`** on every hull program |
+| `SpecScale` | 5.0 tech, 10.0 plastic, 200 paint | as read statically above |
+
+`Lighting.Ship specular brightness` is 3.0 on Empire Climb and Mall, so the lobe's colour is the sun specular colour times the
+brightness; the earlier reading that the upload copies `DAT_815d1390` raw and carries no brightness was the road's (the road's
+programs were measured, the hull's were not). The upload for a ship draw therefore multiplies (a ship-draw override of the slot,
+`DrawParams_OverrideSlot` is the candidate; not read here). Confidence 90 (seven draws, three programs, three components agree to
+a half's resolution).
+
+**Wired:** the mode-41 lobe (`shade.wesl`) takes `spec_params.x`, the circuit's brightness the probe row already carried; a file
+with no key takes 1.0, so nothing outside 2048's hull moves. Hull box error (`compare-rerender-ours`, the 17 posed 2048 pairs, main
+binary of 16:09 against this branch): Empire Climb 21.89 to 21.88, Mall 17.03 to 17.02, every other pair identical to two digits
+(pickup-missile 47.49 both). Means (R,G,B):
+
+| Box | Original | main | branch |
+| --- | --- | --- | --- |
+| EC intakes `400-442 x 435-468` | 136,94,72 | 78,69,58 | 101,89,70 |
+| EC rear plate `445-490 x 442-456` | 229,222,165 | 186,163,121 | 212,207,164 |
+| Mall intakes | 105,70,58 | 56,50,45 | 59,53,47 |
+| Mall rear plate | 95,83,71 | 83,74,63 | 85,76,65 |
+
+Quad (original | main | branch | 3 x diff): the rear plate whitens to the original's, the intakes redden partway; the original's
+panels stay a saturated red and ours' a muted brown. The box error does not move because the sun lobe lights the relief's
+peaks and the original's peaks are wider than ours'. **Not closed:** the intakes still miss `35, 5, 2` (orange, `1 : 0.14 : 0.06`), an
+orange the sun lobe at brightness 3 cannot add without green. **Next read:** the same uniform record carries the engine lights
+(the `VL` variants) only through other buffers; read the first six engine light records of event 2207 from the same capture
+(`buffer_addresses` of the vertex stage, or the `lights` block of the program's reflection) and compare their sum on the panel with the
+scene value `(1.052, 0.705, 0.266)`. The capture stays under the lane's scratch until the lead merges.
+
+**Omega: checked, differs.** Omega's hull lobe colour is `Sun specular colour x Sun specular intensity` (`light.rs`) with its own
+exponent per material; it has no `Ship specular brightness` key in the files read, and mode 41 is never assigned on a PS4 model.
+Not measured on a PS4 draw (no memory readout of a live Omega uniform).
 
 ### The probes on Omega, and the names
 
