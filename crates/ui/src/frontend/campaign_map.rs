@@ -734,6 +734,7 @@ impl Frontend {
             return true;
         }
         if pointer.clicked
+            && self.map_host.is_none()
             && let Some(at) = pointer.at
             && contains(
                 MODE_RECT,
