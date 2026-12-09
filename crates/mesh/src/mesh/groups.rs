@@ -123,6 +123,48 @@ pub fn split_psp2(
         .collect())
 }
 
+/// Where each of `groups` sits in the hull's model space, for a 2048 `.rcsmodel`: the translation of the
+/// bind matrix of the node its first shape hangs under, `None` for a group with no shape.
+///
+/// The Vita build bakes a static shape's node bind into its vertices, so a flare part is already
+/// at this point; the point is what the group's length and cross-section scale about
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The engine additive draws").
+///
+/// # Errors
+///
+/// As [`split_psp2`].
+pub fn psp2_origins(
+    model_blob: &[u8],
+    vex_blob: &[u8],
+    groups: &[&str],
+) -> anyhow::Result<Vec<Option<oag_core::math::Vec3>>> {
+    let nodes = vex::nodes(vex_blob).context("walking the node tree")?;
+    let owner = owners(&nodes, groups);
+    let decoded = oag_rcs::rcsmodel::psp2::parse(model_blob)
+        .map_err(|e| anyhow::anyhow!("the .rcsmodel: {e}"))?;
+    let mut out = vec![None; groups.len()];
+    for mesh in &decoded.scene.meshes {
+        let group = nodes
+            .iter()
+            .position(|n| {
+                n.name
+                    .as_deref()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(&mesh.name))
+            })
+            .and_then(|i| owner[i]);
+        let bind = mesh
+            .node
+            .and_then(|n| decoded.scene.nodes.get(n))
+            .and_then(|n| n.bind);
+        if let (Some(group), Some(bind)) = (group, bind)
+            && out[group].is_none()
+        {
+            out[group] = Some(oag_core::math::Vec3::new(bind[12], bind[13], bind[14]));
+        }
+    }
+    Ok(out)
+}
+
 /// For each node, which of `groups` it descends from - itself included, so a
 /// group node that carried geometry directly would count as its own.
 fn owners(nodes: &[vex::Node], groups: &[&str]) -> Vec<Option<usize>> {

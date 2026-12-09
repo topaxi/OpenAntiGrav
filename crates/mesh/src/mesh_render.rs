@@ -371,6 +371,7 @@ pub fn build(
             ("flame_alpha_scale", f64::from(flame.alpha_scale)),
             ("flame_colour_scale", f64::from(flame.colour_scale)),
             ("flame_speed", f64::from(flame.scroll_speed)),
+            ("flame_facing", f64::from(u8::from(flame.facing_gradient))),
         ]);
     }
     constants.extend(shells::constants(model));
