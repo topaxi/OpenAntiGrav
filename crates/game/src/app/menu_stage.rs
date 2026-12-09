@@ -17,9 +17,12 @@ use crate::app::gpu::Gpu;
 
 /// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
 mod footer;
+mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
 mod screens;
+
+use scene_blur::scene_blur_tick;
 pub(crate) use screens::PAUSE_OVERLAY;
 
 /// The pause screen drawn from the disc's own widgets: the screen read for this race's mode and
@@ -99,6 +102,9 @@ pub(crate) struct MenuStage {
     /// The pause screen as the disc lays it out, when the title has it and the tree opened on
     /// the pause page: drawn in place of the front end's list on that page.
     pub(crate) pause_view: Option<PauseView>,
+    /// How far the blur over the parked race has come in (`a`, 0 to 1), while the pause screen
+    /// blurs it ([`oag_ui_screens::pause::PauseScreen::blurs_scene`]); stepped by [`Self::tick`].
+    pub(crate) scene_blur: f32,
     /// Whether the pad, not a pointer, spoke last: a pause screen of tiles shows its cursor then.
     pub(crate) pad_cursor: bool,
     /// The value marquee's clock: which row it is timing, and for how long.
@@ -343,6 +349,11 @@ impl MenuStage {
         if let Some(backdrop) = self.backdrop.as_mut().filter(|_| backdrop_runs) {
             backdrop.player.update(dt);
         }
+        let blurs = self
+            .pause_view
+            .as_ref()
+            .is_some_and(|view| view.screen.blurs_scene());
+        self.scene_blur = scene_blur_tick(self.scene_blur, blurs);
         // One clip frame per tick: the original counts its clip up once per
         // rendered frame at sixty, and the stage's step is the same sixty.
         if let Some(styled) = self.styled.as_mut().filter(|_| backdrop_runs) {

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, hd, omega, 2048, pure]
-updated: 2026-11-30
+updated: 2026-12-09
 summary: "Pulse, HD, Fury, Omega, Pure and 2048 pause into the disc's own screen per mode"
 ---
 
@@ -38,8 +38,11 @@ pause screen where one applies). Online pause stays the maintainer's decision
 - **2048: wired** (`oag_2048::pause_menu`, 2026-11-25). Its screens are `<TouchButton>` icon pages
   (`PauseMenuRace`, `PauseMenuTournament`, `PauseMenuSpeed`), **not** HD's and Omega's widgets (checked, differs;
   Omega's copy of the file is a stub), drawn by `oag_ui_screens::pause::PauseScreen::read_touch`; QUIT and RESTART
-  ask on the disc's confirm screens; pad and tap drive it. Open: the `SceneBlur` and the event card (`Callout
-  CurGameMode`, native layout) the original draws are not drawn; the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
+  ask on the disc's confirm screens; pad and tap drive it. The `SceneBlur` is drawn (2026-12-09, `PostFx_SceneBlur`, on the Vita's
+  240x136 grid relative to the frame at any resolution). Open: whether 2048's race glow should
+  take the same normalisation (it runs on our own quarter grid, so it is half as wide relative to
+  the frame at 1080p and a quarter at 4K; the pause blur's `scene_blur_grid` is the model), and the event card (`Callout
+  CurGameMode`, native layout) the original draws is not drawn; the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
   (NONE and MY BEST are `display.ghost_ship_visible`, the two online entries drawn grey and unselectable; layout
   chosen, not pictured); OPTIONS opens this build's page, the disc's is the touch `pause_options`
   tree; the Speed Lap and Tournament pages are tested by their tiles but were not walked live (the first campaign

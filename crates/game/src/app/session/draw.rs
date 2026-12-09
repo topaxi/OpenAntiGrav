@@ -451,6 +451,7 @@ impl Session {
             // the same call `Stage::Race` makes below, so the picture behind
             // the menus is the real thing rather than a stand-in for it.
             Stage::Menu(_) | Stage::Screen(_) => {
+                let scene_blur = self.stack.menus().map_or(0.0, |menus| menus.scene_blur);
                 let stats = self.stack.paused_race_mut().map(|parked| {
                     let spectrum = self.audio.output().spectrum().levels();
                     let zone_spectrum = self.zone_hold.advance(&spectrum).to_vec();
@@ -472,6 +473,7 @@ impl Session {
                         scene.set_reflection_resolution(reflection_step);
                         scene.set_blur_resolution(blur_resolution);
                         scene.set_bloom(&self.gpu.device, bloom);
+                        scene.set_scene_blur(scene_blur);
                         scene.set_squeeze(squeeze);
                         scene.set_band_levels(spectrum);
                         scene.set_music_level(self.audio.output().spectrum().total());
@@ -574,6 +576,8 @@ impl Session {
                     scene.set_reflection_resolution(reflection_step);
                     scene.set_blur_resolution(blur_resolution);
                     scene.set_bloom(&self.gpu.device, bloom);
+                    // The pause screen's blur stops the frame the race runs again.
+                    scene.set_scene_blur(0.0);
                     scene.set_squeeze(squeeze);
                     scene.set_band_levels(spectrum);
                     scene.set_music_level(self.audio.output().spectrum().total());

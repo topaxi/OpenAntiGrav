@@ -152,6 +152,18 @@ impl PauseScreen {
         })
     }
 
+    /// Whether the race under the page is blurred: the screen or a screen it is nested in holds
+    /// a `<SceneBlur>` that is on while it is open (2048's `PauseMenuTop`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`).
+    #[must_use]
+    pub fn blurs_scene(&self) -> bool {
+        self.chrome
+            .iter()
+            .chain(std::iter::once(&self.screen))
+            .filter_map(|layout| layout.screen.scene_blur)
+            .any(oag_ui::screen::SceneBlur::blurs_while_open)
+    }
+
     /// Whether the screen is a page of `<TouchButton>` tiles.
     #[must_use]
     pub fn is_tiles(&self) -> bool {

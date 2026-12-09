@@ -250,12 +250,16 @@ impl Scene {
                 if race.picture_is_still() {
                     wo.settle_again();
                 }
-                wo.run(
+                wo.run_blurred(
+                    device,
                     queue,
                     encoder,
                     view,
-                    (viewport.0, viewport.1),
-                    (viewport.2 as u32, viewport.3 as u32),
+                    (
+                        (viewport.0, viewport.1),
+                        (viewport.2 as u32, viewport.3 as u32),
+                    ),
+                    self.scene_blur.get(),
                 );
             }
         } else if (self.bloom.is_some() || self.ps2_bloom.is_some())

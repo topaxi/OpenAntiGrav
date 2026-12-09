@@ -30,7 +30,8 @@ struct Params {
     exposure_scale: f32,
     exposure_max: f32,
     exposure_speed: f32,
-    _pad: f32,
+    // The scene blur's amount `a` (0x8151c6a0): 0 on a race frame.
+    scene_blur: f32,
     _pad2: vec2<f32>,
 }
 
@@ -182,6 +183,35 @@ fn fs_composite(in: VignetteOutput) -> @location(0) vec4<f32> {
     let t = VIGNETTE_TINT * in.w;
     let v = vec3<f32>(1.0) - t * t;
     return vec4<f32>(sqrt(e * l / (1.0 + l) + params.bloom_factor * bloom) * v, 1.0);
+}
+
+// The scene blur (`PostFx_SceneBlur`, 0x8103b632, what a 2048 pause screen's `<SceneBlur>`
+// switches on; docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md) reads the finished
+// picture back, held in a target laid out as the scene target is. wo_blur_ds_fp over the four
+// taps wo_bloom_gate_vp places one texel out on each diagonal, with the gate's offsets:
+// their mean (the program's literal 0x3400), squared back to linear.
+@fragment
+fn fs_downsample(in: VertexOutput) -> @location(0) vec4<f32> {
+    let uv = scene_uv(in.uv);
+    let d = params.scene_texel;
+    let s = textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, -d.y)), 0.0).rgb
+        + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(d.x, -d.y)), 0.0).rgb
+        + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, d.y)), 0.0).rgb
+        + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + d), 0.0).rgb;
+    let mean = s * 0.25;
+    return vec4<f32>(mean * mean, 1.0);
+}
+
+// wo_composite_notonemap_fp as the scene blur binds it, over a full-screen quad whose `pos.w`
+// is 0 (no vignette of its own: the held picture already carries the race's):
+// `bloomFactor = (a, 1 - a, 0, 0)`, `accumFactor` 0, the screen tint at 0 (unread, as in
+// fs_composite), so `out = sqrt((1 - a) * main^2 + a * blur)`.
+@fragment
+fn fs_scene_blur(in: VertexOutput) -> @location(0) vec4<f32> {
+    let main = textureSampleLevel(source_tex, source_sampler, scene_uv(in.uv), 0.0).rgb;
+    let blurred = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(in.uv), 0.0).rgb;
+    let a = params.scene_blur;
+    return vec4<f32>(sqrt(max((1.0 - a) * main * main + a * blurred, vec3<f32>(0.0))), 1.0);
 }
 
 @group(1) @binding(0) var<storage, read_write> state: State;
