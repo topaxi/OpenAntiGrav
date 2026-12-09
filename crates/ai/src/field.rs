@@ -38,6 +38,10 @@ pub struct Rival {
     /// corner, and the true derivative would need a tick of gap history in the
     /// snapshot.
     pub closing: f32,
+    /// How fast the rival moves across **this craft's** nose, relative to it, in units
+    /// a second, positive to the right: the axis of [`Rival::offset`]. What a straight
+    /// shot has to lead.
+    pub drift: f32,
     /// Straight-line distance, nose to nose.
     pub range: f32,
     /// Cosine of the bearing off this craft's nose. One is dead ahead.
@@ -87,6 +91,18 @@ pub struct Pad {
     pub offset: f32,
 }
 
+/// An unguided straight shot as the driver leads it ([`Field::armed`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shot {
+    /// How much faster than the craft it leaves, along the nose, in units a second.
+    pub gain: f32,
+    /// Seconds from now until it leaves the craft: a Plasma bolt's charge, zero for
+    /// the rest.
+    pub delay: f32,
+    /// Seconds the craft has held the pickup.
+    pub held: f32,
+}
+
 /// The rivals a driver may react to, and its own place.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Field {
@@ -103,12 +119,12 @@ pub struct Field {
     /// `None` in every race but an Eliminator, which keeps every other mode's
     /// line byte-identical. See [`Pad`].
     pub pad: Option<Pad>,
-    /// Whether this craft holds an unguided forward weapon (a Rocket, a Plasma bolt,
-    /// a Cannon) and wants to line it up: the caller decides, as for [`Self::pad`],
-    /// because this crate does not know what a weapon is. `false` in every race
-    /// where nobody holds one, which keeps the line byte-identical. See
-    /// [`crate::Driver`]'s `toward_target`.
-    pub armed: bool,
+    /// The unguided forward shot this craft holds (a Rocket, a Plasma bolt, a Cannon
+    /// round) and wants to line up; `None` with no such shot. The caller decides and
+    /// measures, as for [`Self::pad`], because this crate does not know what a weapon
+    /// is. `None` in every race where nobody holds one, which keeps the line
+    /// byte-identical. See [`crate::Driver`]'s `toward_target`.
+    pub armed: Option<Shot>,
     /// This craft's own race position, `1`-based.
     ///
     /// Zero when nothing places it (no closed ring, or the tick before the first
@@ -127,7 +143,7 @@ impl Field {
         alongside: None,
         hazard: None,
         pad: None,
-        armed: false,
+        armed: None,
         place: 0,
     };
 }

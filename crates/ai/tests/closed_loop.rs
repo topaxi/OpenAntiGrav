@@ -903,6 +903,7 @@ fn drive_two_round_the_oval(ticks: usize, pilots: [&Pilot; 2]) -> Pair {
                     gap,
                     offset: to_them.dot(mine.body.right()),
                     closing: if gap >= 0.0 { -approach } else { approach },
+                    drift: 0.0,
                     range,
                     cos_bearing: if range > f32::EPSILON {
                         to_them.dot(forward) / range

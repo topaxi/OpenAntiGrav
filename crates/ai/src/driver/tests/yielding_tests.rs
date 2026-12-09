@@ -155,6 +155,7 @@ fn a_driver_lifts_for_a_craft_it_is_closing_on() {
             gap: 10.0,
             offset: 0.0,
             closing: 20.0,
+            drift: 0.0,
             range: 10.0,
             cos_bearing: 1.0,
         }),

@@ -5059,7 +5059,7 @@ shot, and the lean is off:
 `RaceSim::set_aim_steering(false)` turns it off. A person's craft (its autopilot
 included) never leans.
 
-**What it bought: Cannon volume on Pulse, nothing else measurable.** The sweep,
+**The lean alone bought Cannon volume on Pulse, nothing else measurable.** The sweep,
 `crates/raceplay/tests/aim_steer_sweep.rs`: every craft on our driver (slot 0 flown as
 an opponent), VENOM, Single Race, the same seed with the lean off and on, plus a third
 arm with the lean off and the race nudged, which is what two runs of one law differ by:
@@ -5114,6 +5114,83 @@ it to 25 units and a 0.85 cone moved neither number (2 %; 102 of 257 lined up).
 
 Tried and dropped: holding a Rocket or Plasma's trigger until the rival is within 2 units
 of the nose while leaning: Pulse Rocket hits per shot 0.53 with it and without.
+
+##### Leading the target
+
+Measured 2026-12-09, same provenance (ours, chosen, not measured, maintainer decision).
+
+**Where the shot goes at release.** Following every Rocket and Plasma bolt from its
+release (`OAG_SWEEP_DIAG`, Rocket and Plasma handed out, 6 seeds a Pulse circuit) against
+the nearest craft ahead in the cone: a straight shot gains only 40 to 55 units a second
+on that craft (it leaves at about the firer's own speed and a little more), so it is about
+a second in flight, and the rival drifts across the nose at a median 7 to 8 units a
+second, its offset at release a median 3. Scoring a shot that ended within 11 units of its
+target as close (a proxy; the cue carries no victim), a Rocket released with the rival
+within 1.5 units of the nose came close 56 % of the time and one 6 to 12 off 34 %; by the
+**predicted** miss, offset plus drift times the flight, under 3 units 73 %, over 12
+units 21 %. The drift, not the offset, decides.
+
+**What is built.** `oag_ai::Rival::drift` (the rival's velocity across the nose, relative
+to the firer) and `oag_ai::Field::armed` as an `oag_ai::Shot`: the shot's gain on its craft
+along the nose, from each launcher's own law and the disc's weapon table (Rocket class
+speed and release scale, Plasma launch speed on the craft's, Cannon `500` km/h on the
+craft's), and its delay, a Plasma bolt's charge left (`CHARGE_SECONDS` at the press: the
+original hard-codes the second and never reads the table's `charge_time`). Then:
+
+- the lean aims at where the rival will be when the shot arrives (`led_miss`: offset plus
+  drift times delay and flight, no lead past 2 s of flight);
+- a Rocket's trigger and a Cannon's held trigger wait until that predicted miss is inside
+  4 units (`Driver::leads`, the sixth gate of `wants_to_fire_as`, and `holds_fire`), for at
+  most 3 s of holding the pickup (`LEAD_PATIENCE`), then go back to the plain gates;
+- a Plasma press is not held: drift does not hold over a charge and a flight, and gating
+  the press on it left most bolts unused (Pulse Plasma hits 32 to 9, unused 29 to 81);
+  the lean lines the release up through the charge instead;
+- none of it while the original's driver flies the opponents: its craft firing on our
+  law (no odds table) keep that trigger without the lead (`RaceSim::armed_for`).
+
+| Pulse, 6 circuits x 24 seeds | off | on (lean, lead) | off, nudged |
+| --- | --- | --- | --- |
+| Rocket hits / shots | 499 / 948 (0.53) | 538 / 912 (0.59) | 534 / 1005 (0.53) |
+| Plasma hits / shots | 32 / 79 (0.41) | 34 / 83 (0.41) | 36 / 75 (0.48) |
+| Cannon hits / rounds | 8691 / 10926 (0.80) | 8784 / 10401 (0.84) | 8765 / 10915 (0.80) |
+| Rocket, Plasma, Cannon unused at the end | 167, 29, 109 | 171, 27, 116 | 163, 31, 111 |
+| Mean lap | 40.903 s | 40.873 s | 40.939 s |
+| Walls, rescues | 26333, 96 | 25720, 150 | 27848, 187 |
+| Armed walls, rescues | 1796, 23 | 2622, 38 | 2546, 43 |
+| End-of-run shield | 60.5 | 60.2 | 59.3 |
+
+| HD, Talon's Junction and Ubermall x 24 seeds | off | on (lean, lead) | off, nudged |
+| --- | --- | --- | --- |
+| Rocket hits / shots | 213 / 321 (0.66) | 215 / 324 (0.66) | 246 / 378 (0.65) |
+| Plasma hits / shots | 16 / 33 (0.48) | 20 / 37 (0.54) | 15 / 36 (0.42) |
+| Cannon hits / rounds | 2632 / 3092 (0.85) | 2743 / 3066 (0.89) | 2669 / 3089 (0.86) |
+| Mean lap | 42.395 s | 42.416 s | 42.395 s |
+| Walls, rescues | 5430, 0 | 5241, 0 | 5434, 1 |
+| Armed walls | 543 | 615 | 513 |
+| End-of-run shield | 61.8 | 60.5 | 58.8 |
+
+**Read.** Accuracy rises past the nudge for the Pulse Rocket (0.53 to 0.59) and the
+Cannon on both titles (0.80 to 0.84, 0.85 to 0.89); the HD Rocket does not move. Hit
+totals, lap, walls, rescues and shield all move less than the nudge does or than about
+two of their own per-seed standard deviations (on minus off, seed by seed, summed:
+Pulse rescues `+54`, sd 32, nudge `+91`; HD armed walls `+72`, sd 92).
+
+**Patience is the trade.** Without `LEAD_PATIENCE` the trigger waited for a lead
+indefinitely: Rocket hits per shot 0.75 on Pulse and 0.79 on HD, Cannon 0.93 and 0.98,
+but a Rocket held for a lead that never came was carried to the end (Pulse unused 167 to
+236), total Rocket hits did not rise, and the held pickup blocked the next one (a mod's
+slipstream was never picked up and used in
+`slipstream_energy_turbo_ground_truth`). Three seconds gives most of the pickups back and
+keeps part of the gain; it is one of the per-weapon values the lean's tuning will carry.
+
+**The Plasma does not gain.** With one handed to every empty slot every two seconds
+(`OAG_SWEEP_HAND=plasma`, 8 seeds a circuit, before the patience) hits per bolt are 0.42
+off, 0.42 on and 0.44 nudged on Pulse (1,541, 1,567 and 1,472 bolts) and 0.56, 0.55 and
+0.54 on HD: leaning through the charge does not line the release up, so the Plasma's
+lever is still open.
+
+Reproduce with the command above; `OAG_SWEEP_DIAG=1` prints one `SHOT` line per Rocket or
+Plasma release.
 
 ### Pads, and what an opponent does with a pickup
 
