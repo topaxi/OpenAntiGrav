@@ -289,7 +289,7 @@ enum Action {
 /// the tap fire on another.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Tile {
-    rect: [f32; 4],
+    pub(super) rect: [f32; 4],
     /// The icon's texture name, as the widget spells it.
     pub(super) src: Option<String>,
     /// The label, already resolved to text.
@@ -303,7 +303,7 @@ pub(super) struct Tile {
     color: [f32; 4],
     action: Action,
     /// What to say in a note about this tile.
-    name: String,
+    pub(super) name: String,
     /// Its confirm leads nowhere this build has (a network session, a screen it does not load):
     /// drawn `Grey2048`, skipped by the pad, answering no tap.
     disabled: bool,

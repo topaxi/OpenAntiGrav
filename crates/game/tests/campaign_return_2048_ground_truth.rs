@@ -179,6 +179,27 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
     );
 }
 
+/// Select Team, reached from the event card's ship button, is left by a click on its confirm
+/// tick as by Cross (`docs/formats/2048-frontend.md`, the `team` row). The window is the
+/// profile's default 1440 by 816, so a point of the 960 by 544 grid is 1.5 times its pixel.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_select_team_confirm_tick_leaves_for_a_click_and_for_cross() {
+    let Some(source) = vita() else { return };
+    Profile::new("select-team-confirm").drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             press cross; ticks 60
+             mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
+             mouse 1323 720; ticks 10; click; until frontend=newFEshell within 300; ticks 30
+             mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
+             press cross; until frontend=newFEshell within 300"
+        ),
+    );
+}
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn escape_on_a_finished_event_returns_to_the_map() {
