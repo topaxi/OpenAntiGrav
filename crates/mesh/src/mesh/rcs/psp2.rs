@@ -139,6 +139,15 @@ fn decode_material_texture(path: &str, blob: &[u8], report: &mut Report) -> Opti
     Some(crate::mesh_render::offer_to_texture_sink(texture))
 }
 
+/// A `.gxt` or `.gnf` decoded and offered to the texture sink, shared; `None` when it will not decode.
+#[must_use]
+pub fn decode_shared(path: &str, blob: &[u8]) -> Option<std::sync::Arc<ModelTexture>> {
+    let (texture, _) = decode_texture_form(path, blob)?;
+    Some(std::sync::Arc::new(
+        crate::mesh_render::offer_to_texture_sink(texture),
+    ))
+}
+
 /// [`decode_material_texture`]'s decode alone: the texture, and the form a
 /// `.gnf` took for the report's counts.
 fn decode_texture_form(path: &str, blob: &[u8]) -> Option<(ModelTexture, Option<GnfForm>)> {
@@ -713,6 +722,11 @@ fn build_scanned(
         } else {
             &submesh.vita_vertex_colour1
         };
+        let submesh_vertex_colour1 = vertex_colour1;
+        let engine_additive = submesh
+            .material
+            .and_then(|m| decoded.materials.get(m))
+            .is_some_and(|m| m.name.to_ascii_lowercase().contains("engine_additive"));
         let hull_factor = hull_colour.of(submesh.material)
             && lit > 0.5
             && twin_here.is_none()
@@ -881,6 +895,11 @@ fn build_scanned(
                 Some(&[r, ..]) if glass.is_ice(submesh.material) => {
                     [1.0, 1.0, 1.0, f32::from(r) / 255.0]
                 }
+                _ => colour,
+            };
+            // `2048_engine_additive`'s program reads `VertexColour1`'s alpha as the flame's ramp.
+            let colour = match submesh_vertex_colour1.get(i) {
+                Some(&[_, _, _, a]) if engine_additive => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
                 _ => colour,
             };
             model.vertices.push(GpuVertex {

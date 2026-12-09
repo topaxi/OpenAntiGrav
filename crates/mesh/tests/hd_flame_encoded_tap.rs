@@ -24,6 +24,7 @@ const FLAME: Flame = Flame {
     alpha_scale: 2.0,
     colour_scale: 1.0,
     scroll_speed: 2.0,
+    facing_gradient: false,
 };
 
 fn vertex(position: [f32; 3]) -> GpuVertex {

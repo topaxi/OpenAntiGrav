@@ -28,3 +28,7 @@ override flame_colour_scale: f32 = 0.0;
 // `Speed`, the sixth number the material authors: what multiplies `scene.time`
 // into the noise tap's `v`. 2.0 on all fourteen craft.
 override flame_speed: f32 = 0.0;
+
+// 2048's program: 1.0 reads the alpha off the facing-gradient texture (bound as the
+// material's second picture) at the view-facing term, in place of the rim law above.
+override flame_facing: f32 = 0.0;
