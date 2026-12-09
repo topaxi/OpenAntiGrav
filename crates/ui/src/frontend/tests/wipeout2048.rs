@@ -272,7 +272,7 @@ fn the_team_grid_is_five_columns_by_four_rows_with_the_cursor_on_feisar_speed() 
 
 /// The Select Team screen, entered the way the grid tests do, with `ratings`
 /// injected.
-fn team_screen(ratings: Vec<TeamRating>) -> (Frontend, Input) {
+pub(super) fn team_screen(ratings: Vec<TeamRating>) -> (Frontend, Input) {
     let mut frontend = boot(0);
     frontend.set_team_ratings(ratings);
     let mut input = Input::new();

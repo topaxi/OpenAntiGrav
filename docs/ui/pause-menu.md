@@ -586,6 +586,15 @@ One Vita3K frame, a race event on Vineta K in the default screen
   `TARGET (NOVICE)`, three medals and the page dots): the screen's `<Callout CurGameMode="true">` at `(198, -5)`,
   the same card the campaign map opens, whose layout is native code (`docs/formats/2048-frontend.md`, the event card).
 - No cursor: the original's touch tiles answer touch only.
+- **The panel does not reach the frame's top and bottom, in the original either** (checked 2026-12-09 against the same
+  frame, 960 by 544): rows 0 to 14 and 525 to 543 carry no panel; the value there is the blurred scene
+  (row 524, under the panel, reads 87 and row 525, outside it, 11 at the same x: the panel adds 80, so the scene
+  under it is 10 on both sides of the edge), bright where the scene is bright (148 at row 0, `x` 400). Ours draws the
+  same `(0, 15, 960, 510)` panel, so the bands match in extent; what differs is that the original's scene is
+  blurred (`SceneBlur`, no recovered law) and ours is sharp, which makes the bands read as an uncovered strip. At
+  1920 by 1080 the 7 pixel columns at each side are black on both the veil and the race (the race is boxed to the
+  display shape there), so the veil spans the picture's width; 1280 by 1024 shows the veil over the boxed picture
+  only. Checked against Omega: its pause is not these screens (above), a full-viewport `0x80000000` tint.
 
 ### What ours does
 
