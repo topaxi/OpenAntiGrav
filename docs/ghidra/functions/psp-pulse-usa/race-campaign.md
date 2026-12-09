@@ -395,6 +395,36 @@ concrete starting point for it.
 medal above actually compares for a Tournament cell (the final standings
 rank by total points, not the last leg's own position).
 
+### The record gate: a destroyed player records nothing
+
+Read 2026-12-09. `Race_BuildEndRaceResult` (`0x0882a498`, `(mgr, force)`) sets a byte at
+`mgr+0x193d` before anything is recorded:
+
+```
+mgr[0x193d] = force != 0 || player_craft[0x912] != 0 || g_game_mode == 6 || g_game_mode == 10
+if mgr[0x193d]:  Race_RecordResult, Race_ComputeLoyaltyAward, FUN_088288ac (the records table)
+```
+
+`craft+0x912` is the finished byte: set by `Craft_UpdateLapProgress` (`0x08842a18`), by
+`Race_FinishAllCrafts` through `FUN_0883d83c`, and by `Eliminator_UpdateKillTarget`
+(`0x0882ce18`) on every craft; `Craft_Construct_q` clears it. No destroyed-path write was
+found. The builder's wrapper `FUN_08827b4c` has six callers:
+
+| Caller | Mode | Ends on | `force` |
+| --- | --- | --- | ---: |
+| `ArcadeRace_UpdateRacing` `0x0882c5c4` | Arcade, Head2Head | destroyed bit or state 2 | 0 |
+| `TimeTrial_UpdateRacing` `0x0882ddd8` | Time Trial, Speed Lap | destroyed bit or state 2 | 0 |
+| `FUN_0882ea28` (under `FUN_0882ed24`) | Tournament | destroyed bit or state 2 | 1 |
+| `Eliminator_UpdateKillTarget` `0x0882ce18` | Elimination | kill target or state 2 | 1 |
+| `Zone_UpdateRacing` `0x0882f37c` | Zone | destroyed bit | 0 (mode 6 passes) |
+| `Race_ResetCraftBoosts_q` `0x088271b4` | the finish path | | 1 |
+
+The results screen reads the same byte: `EndRaceResults_OnEnter` tests `result+0x1165`, which
+is `mgr+0x193d` (`result` is `mgr+0x7d8`), and writes `ER_SHIP_DES` when it is clear
+([endrace-screens.md](endrace-screens.md)). So a destroyed player in a Race cell has no
+`Race_RecordResult` call: no cell record, no medal, no loyalty, no records-table row, and
+"Ship destroyed" for a headline. Confidence **92**. PS2 Pulse: inherited from PSP.
+
 ### The `record+8`/`record+9` write, decompiled in full, 2026-09-28
 
 `Race_RecordResult`'s own tail, common to every mode, once `uVar8` (the

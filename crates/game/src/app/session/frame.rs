@@ -1227,6 +1227,8 @@ impl Session {
                 // for why this is a plain function taking `stage` rather
                 // than a `Session` method.
                 super::tournament::record_finished_leg(stage);
+                // Destroyed out of the race: no campaign row and no loyalty.
+                let forfeited = stage.race.core.result_forfeited();
                 let observation = stage.observation();
                 // Read before `self.records.record` below folds `observation`
                 // into the row: `PersonalBest::compare` wants the row as it
@@ -1249,7 +1251,7 @@ impl Session {
                     .campaign_cell
                     .as_ref()
                     .filter(|cell| !oag_tables::pure_campaign::is_free_play(&cell.name))
-                    .filter(|_| !unofficial)
+                    .filter(|_| !unofficial && !forfeited)
                 {
                     log::debug!(
                         "campaign: {} raced, tier {:?}",
@@ -1309,6 +1311,7 @@ impl Session {
                 let options = stage.run.options.as_ref().or(self.race_options.as_ref());
                 if let (Some(shell), Some(options)) = (self.shell.as_ref(), options)
                     && !unofficial
+                    && !forfeited
                     && let Some(earning) = shell.title.loyalty.filter(|e| !e.banked_by_endrace)
                     && let Some(team) = options.team.as_deref()
                 {

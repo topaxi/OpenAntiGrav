@@ -94,6 +94,24 @@ target it writes `craft+0x7002 = 1` on every craft in `RM+0xe8` (`stb r0,0x7002(
 reached Eliminator records and a quit one does not. NitroBattle (13) passes the gate
 unconditionally.
 
+#### A destroyed player's single race passes `force = 0`
+
+Read 2026-12-09. The builder is reached through `0x0005c630`. `0x00060908` ends the race on
+the player's state 2 or destroyed bit (`craft+0x6a64 & 0x1000`) and passes `0`, the same
+shape as Pulse's `ArcadeRace_UpdateRacing`; `craft+0x7002` is clear for a craft destroyed
+before the line, so nothing is recorded (**85**; `0x00060908` is taken for the arcade
+manager's update by that shape and its place beside `SPArcadeRaceManager_Construct`
+`0x00061770`). `0x00072418` (the Tournament shape) passes `1`.
+
+Omega (`eboot-ps4-omega-eu.bin`): the builder `0x01290c90` tests the same three terms
+(`craft+0x77e2`, the force argument, mode mask `0x2440` = 6, 10, 13), and the updates that end
+on state 2 or the destroyed bit (`0x012ae690`, `0x0129f6e0`) pass `0` (**75**, which of them
+is the single-player arcade one not settled). 2048: not read.
+
+Loyalty sits inside the gate on both: HD's clear-byte branch (`0x0005b220` to `0x0005b408`)
+skips `Race_ComputeLoyaltyAward` (`0x00023f98`, called at `0x0005c1f8`) and the records write,
+and Omega's `goto 0x0129417a` skips its call at `0x0129410e`.
+
 Then, at `0x0005b3b0`:
 
 ```text

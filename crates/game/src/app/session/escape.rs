@@ -472,8 +472,9 @@ impl Session {
         {
             stage.result_saved = true;
             let key = stage.result_key.clone();
+            let forfeited = stage.race.core.result_forfeited();
             let observation = stage.observation();
-            if let Some(cell) = stage.run.campaign_cell.as_ref() {
+            if let Some(cell) = stage.run.campaign_cell.as_ref().filter(|_| !forfeited) {
                 match stage.run.campaign_custom.as_ref() {
                     Some(launch) => launch.record_result(
                         &mut self.records,

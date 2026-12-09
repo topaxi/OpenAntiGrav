@@ -396,3 +396,28 @@ fn photo_mode_over_the_directors_camera_is_not_masked_by_the_directors_station()
         "the photo's own camera"
     );
 }
+
+/// Which wrecks leave nothing behind: a Single Race, Head2Head or Time Trial ended by the
+/// player's destruction before the line. A Zone, Tournament or Eliminator ending records, and
+/// so does a craft wrecked after it crossed the line.
+#[test]
+fn a_wreck_forfeits_the_result_only_where_the_original_withholds_the_record() {
+    for mode in [Mode::SingleRace, Mode::Head2Head, Mode::TimeTrial] {
+        let mut race = a_race_the_wreck_ended_in(mode);
+        assert!(race.core.result_forfeited(), "{mode:?}");
+        race.core.sim.world.ships[0].standing.finish_tick = Some(100);
+        assert!(!race.core.result_forfeited(), "{mode:?} after the line");
+    }
+    for mode in [Mode::Zone, Mode::Tournament] {
+        let race = a_race_the_wreck_ended_in(mode);
+        assert!(!race.core.result_forfeited(), "{mode:?}");
+    }
+    let mut eliminator = zone_grid(Mode::Eliminator);
+    eliminator.core.sim.force_destroy(0);
+    eliminator.tick(&oag_gameplay::PlayerInputs::none());
+    assert!(
+        !eliminator.core.result_forfeited(),
+        "an Eliminator keeps its count"
+    );
+    assert!(!race_with_a_grid().core.result_forfeited(), "a live craft");
+}
