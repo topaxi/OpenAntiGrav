@@ -5140,44 +5140,54 @@ original hard-codes the second and never reads the table's `charge_time`). Then:
 - the lean aims at where the rival will be when the shot arrives (`led_miss`: offset plus
   drift times delay and flight, no lead past 2 s of flight);
 - a Rocket's trigger and a Cannon's held trigger wait until that predicted miss is inside
-  4 units (`Driver::leads`, the sixth gate of `wants_to_fire_as`, and `holds_fire`);
+  4 units (`Driver::leads`, the sixth gate of `wants_to_fire_as`, and `holds_fire`), for at
+  most 3 s of holding the pickup (`LEAD_PATIENCE`), then go back to the plain gates;
 - a Plasma press is not held: drift does not hold over a charge and a flight, and gating
   the press on it left most bolts unused (Pulse Plasma hits 32 to 9, unused 29 to 81);
-  the lean lines the release up through the charge instead.
+  the lean lines the release up through the charge instead;
+- none of it while the original's driver flies the opponents: its craft firing on our
+  law (no odds table) keep that trigger without the lead (`RaceSim::armed_for`).
 
 | Pulse, 6 circuits x 24 seeds | off | on (lean, lead) | off, nudged |
 | --- | --- | --- | --- |
-| Rocket hits / shots | 499 / 948 (0.53) | 490 / 657 (0.75) | 534 / 1005 (0.53) |
-| Plasma hits / shots | 32 / 79 (0.41) | 29 / 67 (0.43) | 36 / 75 (0.48) |
-| Cannon hits / rounds | 8691 / 10926 (0.80) | 8847 / 9470 (0.93) | 8765 / 10915 (0.80) |
-| Rocket, Plasma, Cannon unused at the end | 167, 29, 109 | 236, 31, 107 | 163, 31, 111 |
-| Mean lap | 40.903 s | 40.887 s | 40.939 s |
-| Walls, rescues | 26333, 96 | 24584, 122 | 27848, 187 |
-| Armed walls, rescues | 1796, 23 | 2597, 35 | 2546, 43 |
-| End-of-run shield | 60.5 | 62.2 | 59.3 |
+| Rocket hits / shots | 499 / 948 (0.53) | 538 / 912 (0.59) | 534 / 1005 (0.53) |
+| Plasma hits / shots | 32 / 79 (0.41) | 34 / 83 (0.41) | 36 / 75 (0.48) |
+| Cannon hits / rounds | 8691 / 10926 (0.80) | 8784 / 10401 (0.84) | 8765 / 10915 (0.80) |
+| Rocket, Plasma, Cannon unused at the end | 167, 29, 109 | 171, 27, 116 | 163, 31, 111 |
+| Mean lap | 40.903 s | 40.873 s | 40.939 s |
+| Walls, rescues | 26333, 96 | 25720, 150 | 27848, 187 |
+| Armed walls, rescues | 1796, 23 | 2622, 38 | 2546, 43 |
+| End-of-run shield | 60.5 | 60.2 | 59.3 |
 
 | HD, Talon's Junction and Ubermall x 24 seeds | off | on (lean, lead) | off, nudged |
 | --- | --- | --- | --- |
-| Rocket hits / shots | 213 / 321 (0.66) | 189 / 240 (0.79) | 246 / 378 (0.65) |
-| Plasma hits / shots | 16 / 33 (0.48) | 18 / 33 (0.55) | 15 / 36 (0.42) |
-| Cannon hits / rounds | 2632 / 3092 (0.85) | 2695 / 2737 (0.98) | 2669 / 3089 (0.86) |
-| Mean lap | 42.395 s | 42.417 s | 42.395 s |
-| Walls, rescues | 5430, 0 | 5843, 0 | 5434, 1 |
-| Armed walls | 543 | 727 | 513 |
-| End-of-run shield | 61.8 | 62.6 | 58.8 |
+| Rocket hits / shots | 213 / 321 (0.66) | 215 / 324 (0.66) | 246 / 378 (0.65) |
+| Plasma hits / shots | 16 / 33 (0.48) | 20 / 37 (0.54) | 15 / 36 (0.42) |
+| Cannon hits / rounds | 2632 / 3092 (0.85) | 2743 / 3066 (0.89) | 2669 / 3089 (0.86) |
+| Mean lap | 42.395 s | 42.416 s | 42.395 s |
+| Walls, rescues | 5430, 0 | 5241, 0 | 5434, 1 |
+| Armed walls | 543 | 615 | 513 |
+| End-of-run shield | 61.8 | 60.5 | 58.8 |
 
-**Read.** Rocket and Cannon accuracy rise far past the nudge (Rocket 0.53 to 0.75 on
-Pulse, 0.66 to 0.79 on HD; Cannon 0.80 to 0.93 and 0.85 to 0.98). It is fewer, better
-shots, not more hits: the Cannon spends a fifth fewer rounds for the same hits, and a
-Rocket is held for a lead that may not come, so more are carried unused to the end
-(Pulse 167 to 236) and total Rocket hits stay where they were. Summed over seeds, every
-hit total, lap, wall and rescue count moves less than about two of its own per-seed
-standard deviations (on minus off, seed by seed, summed: HD walls `+413`, sd 389; Pulse
-`-1749`, sd 965; HD armed walls `+184`, sd 105, the largest). The Plasma moves inside
-the nudge. With one handed to every empty slot every two seconds (`OAG_SWEEP_HAND=plasma`,
-8 seeds a circuit) hits per bolt are 0.42 off, 0.42 on and 0.44 nudged on Pulse (1,541,
-1,567 and 1,472 bolts) and 0.56, 0.55 and 0.54 on HD: leaning through the charge does
-not line the release up, so the Plasma's lever is still open.
+**Read.** Accuracy rises past the nudge for the Pulse Rocket (0.53 to 0.59) and the
+Cannon on both titles (0.80 to 0.84, 0.85 to 0.89); the HD Rocket does not move. Hit
+totals, lap, walls, rescues and shield all move less than the nudge does or than about
+two of their own per-seed standard deviations (on minus off, seed by seed, summed:
+Pulse rescues `+54`, sd 32, nudge `+91`; HD armed walls `+72`, sd 92).
+
+**Patience is the trade.** Without `LEAD_PATIENCE` the trigger waited for a lead
+indefinitely: Rocket hits per shot 0.75 on Pulse and 0.79 on HD, Cannon 0.93 and 0.98,
+but a Rocket held for a lead that never came was carried to the end (Pulse unused 167 to
+236), total Rocket hits did not rise, and the held pickup blocked the next one (a mod's
+slipstream was never picked up and used in
+`slipstream_energy_turbo_ground_truth`). Three seconds gives most of the pickups back and
+keeps part of the gain; it is one of the per-weapon values the lean's tuning will carry.
+
+**The Plasma does not gain.** With one handed to every empty slot every two seconds
+(`OAG_SWEEP_HAND=plasma`, 8 seeds a circuit, before the patience) hits per bolt are 0.42
+off, 0.42 on and 0.44 nudged on Pulse (1,541, 1,567 and 1,472 bolts) and 0.56, 0.55 and
+0.54 on HD: leaning through the charge does not line the release up, so the Plasma's
+lever is still open.
 
 Reproduce with the command above; `OAG_SWEEP_DIAG=1` prints one `SHOT` line per Rocket or
 Plasma release.

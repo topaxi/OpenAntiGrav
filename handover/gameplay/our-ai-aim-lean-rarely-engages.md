@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-09
-summary: "Our driver now leads Rocket and Cannon shots (accuracy up well past noise, hit totals flat); the Plasma lever is still open"
+summary: "Our driver leads Rocket and Cannon shots: accuracy up past noise (modest, capped by a 3 s patience), hit totals flat; Plasma lever still open"
 size: M (40)
 difficulty: medium (45)
 ---
@@ -16,27 +16,25 @@ straight with 250 units of straight road past it. Measured in `docs/gameplay/ai.
 of the three, lap and rescues sit inside the noise band.
 
 Lane `ai-aim-steer`'s follow-up added the lead (`oag_ai::Rival::drift`, `oag_ai::Shot`,
-`led_miss`, `Driver::leads`): the lean aims where the rival will be and a Rocket's and a
-Cannon's trigger wait for a predicted miss under 4 units. Measured in the same section,
-"Leading the target": Rocket hits per shot 0.53 to 0.75 (Pulse), 0.66 to 0.79 (HD);
-Cannon hits per round 0.80 to 0.93 and 0.85 to 0.98; lap, walls, rescues, shield inside
-the noise band.
+`led_miss`, `Driver::leads`, `LEAD_PATIENCE`): the lean aims where the rival will be, and
+a Rocket's and a Cannon's trigger wait up to 3 s for a predicted miss under 4 units.
+Measured in the same section, "Leading the target": hits per shot Pulse Rocket 0.53 to
+0.59, Cannon 0.80 to 0.84 (Pulse) and 0.85 to 0.89 (HD); HD Rocket unchanged; lap, walls,
+rescues, shield inside the noise band.
 
 ## Open
 
-- **Fewer, better shots, not more hits.** Total Rocket hits do not rise: a Rocket held
-  for a lead that never comes is carried unused to the end (Pulse 167 to 236).
+- **Patience against accuracy.** Waiting for a lead without limit gave Rocket 0.75 and
+  Cannon 0.93 on Pulse, but held Rockets to the end of the race and blocked later
+  pickups; 3 s keeps the pickups and part of the gain. Total hits do not rise either way.
 - **The Plasma does not gain.** Its press is not gated (gating it left most bolts unused);
   leaning through the 1 s charge does not line the release up: 0.42 hits per bolt off and
   on with Plasmas handed out.
-- HD armed walls rose 543 to 727 (about 1.8 of the per-seed standard deviation); total
-  walls and rescues did not.
 
 ## Next Steps
 
-1. Rocket: let a held Rocket fire on the plain gates once it has waited for a lead past a
-   chosen time, so accuracy holds without carrying the pickup to the end; measure unused
-   and total hits against the nudged arm.
+1. Patience per weapon: sweep `LEAD_PATIENCE` (1, 3, 6 s) and `LEAD_MISS` per weapon
+   against the nudged arm, watching unused and total hits as well as hits per shot.
 2. Plasma: read the rival's drift over the charge (`OAG_SWEEP_DIAG=1`, `SHOT` lines) to
    see whether any prediction over ~2 s beats none; if not, leave the Plasma's lean at
    zero once step 3 makes it per weapon.
