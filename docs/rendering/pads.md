@@ -130,9 +130,11 @@ Both executables overwrite the bar colour per frame, as HD does, and add two col
 **Which colour a pad takes** is its node name, tested in this order: holds `offensive` (so
 `elim_offensive` too) takes yellow, else `defensive` takes green, else red. 2048's circuits name
 their pads `wohdtrack_weapon_pad_{offensive,defensive,elim_offensive,elim_defensive}_N`; the
-HD-lineage circuits' `weapon_pad_*` take neither word and stay red. No test on the race's mode:
-the pads light the same in every mode. Classifier: 2048 `0x8129e91c`, Omega `0x0177c3b0`.
-Confidence 90.
+HD-lineage circuits' `weapon_pad_*` take neither word and stay red. The colour has no test on
+the race's mode, but which pads are there does: the event's `m_activeWeaponPads` hides and disarms
+whole sets, so a race shows the yellow and green race pads and an elimination event the `elim_`
+ones ([`pickups.md`](../gameplay/pickups.md#2048s-pad-sets)). Classifier: 2048 `0x8129e91c`, Omega
+`0x0177c3b0` in the 1.07 patch (`0x0172ded0` in the base `eboot.bin`). Confidence 90.
 
 **The tables**, six RGB keys each, the same values on both:
 

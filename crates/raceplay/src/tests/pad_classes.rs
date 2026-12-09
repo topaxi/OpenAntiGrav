@@ -1,0 +1,75 @@
+//! A 2048-lineage weapon pad hands out its own class's weapons alone: a yellow pad offensive
+//! ones, a green pad defensive ones, a pad of neither class both
+//! (`docs/gameplay/pickups.md`, "2048's pad sets").
+
+use super::*;
+use oag_gameplay::PlayerInputs;
+use oag_tables::weapons::Weapon;
+use oag_title::weapon_pad::WeaponPadSets;
+use oag_vex::pads::{PadClass, PadSet};
+use std::collections::BTreeSet;
+
+/// One offensive and one defensive weapon at equal odds, so either class can be drawn.
+fn turbo_and_rocket() -> oag_tables::weapons::WeaponStats {
+    oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Turbo"><Stats absorb="23" time="0.75"/></Weapon>
+             <Pickupodds class="Venom">
+               <Weapon type="Turbo"><Stats ai="1" back="1" front="1" human="1"/></Weapon>
+               <Weapon type="Rocket"><Stats ai="1" back="1" front="1" human="1"/></Weapon>
+             </Pickupodds>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture table must parse")
+}
+
+/// What forty crossings of one pad of `class` hand the player.
+fn grants(class: PadClass, sets: Option<WeaponPadSets>) -> BTreeSet<Weapon> {
+    let mut pad = enveloping_pad();
+    pad[0].set = PadSet {
+        class,
+        elimination: false,
+    };
+    let mut race = race_with_weapon_table(Mode::SingleRace, pad.clone(), 0.0, turbo_and_rocket());
+    race.core.sim.weapon_pad_sets = sets;
+    let far_away = pad_at(Vec3::splat(1.0e6), 1.0);
+    let place = |race: &mut Race, pad: oag_vex::pads::PadVolume| {
+        Arc::make_mut(&mut race.core.sim.weapon_pads)[0] = pad;
+        race.core.sim.weapon_pad_distance[0][0] = 0.0;
+    };
+    let mut out = BTreeSet::new();
+    for _ in 0..40 {
+        race.tick(&PlayerInputs::none());
+        out.extend(race.core.ship_pickup());
+        race.core.sim.world.ships[0].pickup.weapon = None;
+        race.core.sim.world.ships[0].pickup.last = None;
+        place(&mut race, far_away);
+        race.tick(&PlayerInputs::none());
+        place(&mut race, pad[0]);
+    }
+    out
+}
+
+#[test]
+fn a_yellow_pad_hands_out_offensive_weapons_alone() {
+    assert_eq!(
+        grants(PadClass::Offensive, Some(WeaponPadSets::LINEAGE)),
+        BTreeSet::from([Weapon::Rocket])
+    );
+}
+
+#[test]
+fn a_green_pad_hands_out_defensive_weapons_alone() {
+    assert_eq!(
+        grants(PadClass::Defensive, Some(WeaponPadSets::LINEAGE)),
+        BTreeSet::from([Weapon::Turbo])
+    );
+}
+
+#[test]
+fn a_pad_of_neither_class_and_a_title_without_sets_hand_out_both() {
+    let both = BTreeSet::from([Weapon::Turbo, Weapon::Rocket]);
+    assert_eq!(grants(PadClass::Other, Some(WeaponPadSets::LINEAGE)), both);
+    assert_eq!(grants(PadClass::Offensive, None), both);
+}

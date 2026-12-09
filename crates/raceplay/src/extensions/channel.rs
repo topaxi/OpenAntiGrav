@@ -33,6 +33,7 @@ pub(super) fn box_of(trigger: &Trigger) -> PadVolume {
         min: trigger.min,
         max: trigger.max,
         disabled: 0.0,
+        set: oag_vex::pads::PadSet::default(),
     }
 }
 

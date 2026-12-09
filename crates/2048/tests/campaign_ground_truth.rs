@@ -439,3 +439,34 @@ fn exactly_the_thirteen_time_trial_events_map_to_time_trial() {
         );
     }
 }
+
+/// `m_activeWeaponPads` per event kind: an Elimination event arms the elimination pad sets
+/// (`12`) on 24 of 26, a race the race sets (`3`) or the offensive ones alone (`1`)
+/// (`docs/gameplay/pickups.md`, "2048's pad sets"). `MPElimination`, the multiplayer template,
+/// keeps the constructor's `3`; `2050 - Event 3-2` authors `4`.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn the_weapon_pad_masks_per_event_kind_are_pinned() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let doc = sp_xml_document(&mut archives);
+    let mut seen = std::collections::BTreeMap::<(String, u8), usize>::new();
+    for event in oag_tables::mjolnir::campaign::events(&doc) {
+        let pads = oag_2048::campaign::callout::active_pads(&doc, &event);
+        *seen.entry((format!("{:?}", event.kind), pads)).or_default() += 1;
+    }
+    let expected: Vec<((String, u8), usize)> = [
+        ("Elimination", 3, 1),
+        ("Elimination", 4, 1),
+        ("Elimination", 12, 24),
+        ("Race", 0, 55),
+        ("Race", 1, 8),
+        ("Race", 3, 42),
+        ("Zone", 0, 10),
+    ]
+    .into_iter()
+    .map(|(kind, pads, n)| ((kind.to_string(), pads), n))
+    .collect();
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
+}

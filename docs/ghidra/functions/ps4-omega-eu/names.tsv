@@ -293,3 +293,6 @@
 0x02033a40	data	g_SunOcclusion	80	lens-flare.md
 0x016345d0	function	SunOcclusion_BeginPass	80	lens-flare.md
 0x01634710	function	SunOcclusion_Reduce	80	lens-flare.md
+# 2026-12-09 2048-pad-classes: the twins of 2048's pad-set law (../vita-2048-eu-v104/weapon-pad-sets.md)
+0x0172ded0	function	WeaponPad_ClassifyByName	84	../vita-2048-eu-v104/weapon-pad-sets.md
+0x01397bf0	function	WeaponPads_ArmSets	84	../vita-2048-eu-v104/weapon-pad-sets.md

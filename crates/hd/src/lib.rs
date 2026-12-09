@@ -147,6 +147,7 @@ pub const TITLE: &Title = &Title {
         "/data/tex/smoke_trails_frame1_alpha.gtf",
         oag_title::Origin::Measured,
     )),
+    weapon_pad_sets: None,
     pickup_roster: Some(oag_title::pre_race::Sourced::measured(pickups::ROSTER)),
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Cycle(oag_title::weapon_pad::Cycle {
         // The 6 keyframes at `0x008c26a0`, 12 bytes each.

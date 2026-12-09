@@ -602,6 +602,8 @@ pub struct RaceSim {
     pub(super) allowed_weapons: Arc<[oag_tables::weapons::Weapon]>,
     /// The title's pickup roster - see [`SimSetup::pickup_roster`].
     pub(super) pickup_roster: Option<oag_title::pickup_roster::PickupRoster>,
+    /// See [`SimSetup::weapon_pad_sets`].
+    pub(super) weapon_pad_sets: Option<oag_title::weapon_pad::WeaponPadSets>,
     /// The speed class, which indexes the pickup odds - see [`SimSetup::class`].
     ///
     /// The disc's own spelling, so a title whose ladder is not Pulse's - Pure,

@@ -126,6 +126,10 @@ pub const TITLE: &Title = &Title {
     )),
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
+    // Read in this title's own executable (`docs/gameplay/pickups.md`, "2048's pad sets").
+    weapon_pad_sets: Some(oag_title::pre_race::Sourced::measured(
+        oag_title::weapon_pad::WeaponPadSets::LINEAGE,
+    )),
     pickup_roster: Some(oag_title::pre_race::Sourced::inherited(
         oag_hd::pickups::ROSTER,
         "Wipeout HD",

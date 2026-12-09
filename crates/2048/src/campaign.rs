@@ -698,6 +698,9 @@ pub struct RaceTerms {
     pub score_target: Option<u32>,
     /// The pass bar below [`Self::score_target`]: the target the original's HUD shows first.
     pub score_pass: Option<u32>,
+    /// The event's `m_activeWeaponPads`, [`callout::active_pads`]: which of the four weapon pad
+    /// sets its race arms (`docs/gameplay/pickups.md`, "2048's pad sets").
+    pub active_weapon_pads: u8,
 }
 
 /// `event`'s [`RaceTerms`], `None` for an event this engine has no mode for.
@@ -716,6 +719,7 @@ pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
     let score_target = bars.and_then(|objectives| bar(objectives.elite)).or(pass);
     Some(RaceTerms {
         mode,
+        active_weapon_pads: callout::active_pads(document, event),
         score_target,
         score_pass: pass.filter(|&pass| Some(pass) < score_target),
     })

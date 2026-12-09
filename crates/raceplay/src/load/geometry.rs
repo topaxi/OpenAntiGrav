@@ -70,14 +70,17 @@ pub(super) fn with_batch_cull(
 
 /// Which of the circuit's own pads a race leaves out: both where it draws its own pad model in
 /// their place, the weapon pads where weapons are off for the mode or the event
-/// (`oag_race::Mode::weapons_enabled`), else none.
-pub(super) fn hidden_pads(replaced: bool, weapons_on: bool) -> HidePads {
+/// (`oag_race::Mode::weapons_enabled`), the sets the race's weapon pad mask leaves off
+/// (`oag_raceplay::Options::weapon_pad_mask`), else none.
+pub(super) fn hidden_pads(replaced: bool, weapons_on: bool, pad_mask: Option<u8>) -> HidePads {
     if replaced {
         HidePads::All
-    } else if weapons_on {
-        HidePads::None
-    } else {
+    } else if !weapons_on {
         HidePads::Weapon
+    } else if let Some(mask) = pad_mask {
+        HidePads::Unarmed(mask)
+    } else {
+        HidePads::None
     }
 }
 

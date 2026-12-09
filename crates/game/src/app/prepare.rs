@@ -236,6 +236,7 @@ impl Pending {
             // The saved WEAPONS row, for a single race only. See
             // `race::Options::weapons_override`.
             weapons_override: self.settings.race.weapons_override(self.mode),
+            active_weapon_pads: None,
             zone_stage: self.cli.race_debug.zone_stage,
             exposure_hold: self.cli.race_debug.hold_exposure,
             opponent_teams,

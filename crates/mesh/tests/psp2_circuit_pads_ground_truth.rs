@@ -1,6 +1,7 @@
 //! `psp2::build_circuit`'s `HidePads` leaves a circuit's own pad submeshes out, and only those:
 //! `All` drops exactly the triangles on a pad material or a `speedup_pad`/`weapon_pad` shape,
-//! `Weapon` exactly the weapon pads' share, and `None` draws the whole file. The pads, and only
+//! `Weapon` exactly the weapon pads' share, `Unarmed` the weapon pad sets a mask leaves off, and
+//! `None` draws the whole file. The pads, and only
 //! they, are marked to keep their own program in a Zone race
 //! (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`, "2048 and Omega").
 //!
@@ -155,6 +156,30 @@ fn check(
         weapon,
         "{name}: weapons off drops exactly the weapon pads"
     );
+    // A race's weapon pad mask hides the sets it leaves off: the race sets (`0b0011`) and the
+    // elimination sets (`0b1100`) split a 2048 circuit's weapon pads between them, and a pad of
+    // neither class is never hidden (`docs/gameplay/pickups.md`, "2048's pad sets").
+    let (_, race_sets) = build(HidePads::Unarmed(0b0011), read);
+    let (_, elim_sets) = build(HidePads::Unarmed(0b1100), read);
+    let race_gone = kept.triangles - race_sets.triangles;
+    let elim_gone = kept.triangles - elim_sets.triangles;
+    if classes[2] {
+        assert_eq!(
+            (race_gone, elim_gone),
+            (0, 0),
+            "{name}: no mask hides a pad of neither class"
+        );
+    } else {
+        assert_eq!(
+            race_gone + elim_gone,
+            weapon,
+            "{name}: the two masks hide complementary halves of the weapon pads"
+        );
+        assert!(
+            weapon == 0 || (race_gone > 0 && elim_gone > 0),
+            "{name}: both halves hold pads ({race_gone} elimination, {elim_gone} race)"
+        );
+    }
     // The builder also draws what the file does not hold (Omega's crowd rigs), so a plain build
     // has at least the file's triangles and the hidden one at least the file's non-pad ones.
     if all > 0 {
