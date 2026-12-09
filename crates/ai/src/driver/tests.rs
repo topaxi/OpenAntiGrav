@@ -20,6 +20,7 @@ use crate::line::Frame;
 use oag_core::math::{Quat, Vec3};
 use oag_physics::{Body, Sideshift};
 
+mod aim_tests;
 mod avoidance_tests;
 mod boost_tests;
 mod line_following_tests;
@@ -128,6 +129,7 @@ fn across(personality: &Personality, line: &Line, field: &Field) -> f32 {
                 plan: None,
             },
             personality,
+            None,
         )
         .dot(lateral)
 }

@@ -110,6 +110,7 @@ fn a_provoked_driver_covers_harder_than_a_calm_one() {
                     plan: None,
                 },
                 &mean,
+                None,
             )
             .dot(lateral)
     };

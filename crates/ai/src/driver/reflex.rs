@@ -91,6 +91,8 @@ impl Reflex {
             hazard: field.hazard,
             // A pad has no identity to notice: no latency, like a hazard.
             pad: field.pad,
+            // What the craft holds is its own, not something to notice.
+            armed: field.armed,
             place: field.place,
         }
     }
