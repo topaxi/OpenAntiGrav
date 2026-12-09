@@ -107,6 +107,10 @@ pub struct Flame {
     /// [`SPEED`]: 2.0 on the disc. Multiplies `time` - engine parameter slot
     /// 0, a global seconds clock - into the noise tap's `v`.
     pub scroll_speed: f32,
+    /// 2048's program: the alpha is the `facing_gradient` texture read at the
+    /// view-facing term instead of HD's rim law, the colour is the colour tap
+    /// squared, and the rim fields and [`Self::alpha_scale`] are unused.
+    pub facing_gradient: bool,
 }
 
 impl Flame {
@@ -134,12 +138,39 @@ impl Flame {
             alpha_scale: value(ALPHA_SCALE)?,
             colour_scale: value(COLOUR_SCALE)?,
             scroll_speed: value(SPEED)?,
+            facing_gradient: false,
+        })
+    }
+
+    /// 2048's `2048_engine_additive`: `Speed` and `rgb_Scale` off the material's own
+    /// parameters, or `None` when either is missing.
+    #[must_use]
+    pub fn from_psp2_material(
+        material: &oag_rcs::rcsmodel::psp2::material::Material,
+    ) -> Option<Self> {
+        let value = |hash| material.param(hash).and_then(|v| v.first().copied());
+        Some(Self {
+            rim_power: 0.0,
+            rim_scale: 0.0,
+            rim_min: 0.0,
+            alpha_scale: 0.0,
+            colour_scale: value(COLOUR_SCALE)?,
+            scroll_speed: value(SPEED)?,
+            facing_gradient: true,
         })
     }
 
     /// One line for a load report, naming every number and where it came from.
     #[must_use]
     pub fn describe(&self) -> String {
+        if self.facing_gradient {
+            return format!(
+                "2048 flame program off the material's own parameters: alpha = the facing \
+                 gradient at the view-facing term, colour = tap^2 x {:.2} x the vertex ramp \
+                 x alpha, noise tap scrolling at {:.2} x the engine clock",
+                self.colour_scale, self.scroll_speed
+            );
+        }
         format!(
             "flame shading off the material's own parameters: alpha = {:.2} * (1 - \
              (rim^{:.0} * {:.2} + {:.2})) * the vertex ramp, colour = texture x {:.2}, \

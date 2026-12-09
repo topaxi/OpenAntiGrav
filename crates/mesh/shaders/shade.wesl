@@ -4,7 +4,7 @@ import package::absorb::{absorb_shading, shield_lit, shield_shading};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
-import package::flame::{flame_alpha_scale, flame_colour_scale, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
+import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
 import package::glow::{glow_first, glow_pad, glow_second};
 import package::holo::{holo_billboard};
 import package::hull_normal::{hull_frame, hull_normal};
@@ -2026,8 +2026,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // alone, and it rides that switch so Omega's and 2048's flames (their units
         // unread) draw as they did.
         let flame_tap = mix(flame_texel.rgb, decode(flame_texel.rgb), encoded_out * linear_out);
-        let flame_rgb = flame_tap * flame_colour_scale * scene.light.output_scale;
+        var flame_rgb = flame_tap * flame_colour_scale * scene.light.output_scale;
         flame = vec4<f32>(flame_rgb, flame_alpha * in.colour.a);
+        if flame_facing != 0.0 {
+            // 2048's `2048_engine_additive`: alpha is the facing gradient's own alpha at
+            // (n.v, n.v); colour is the colour tap squared, times `rgb_Scale`, the vertex
+            // ramp and that alpha (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
+            // "The engine additive draws").
+            let facing = dot(to_eye, n);
+            let facing_alpha = detail_sample(MATERIAL_PAD_MASK, vec2<f32>(facing, facing)).a;
+            flame_rgb = flame_texel.rgb * flame_texel.rgb * flame_colour_scale
+                * scene.light.output_scale * in.colour.a * facing_alpha;
+            flame = vec4<f32>(flame_rgb, facing_alpha);
+        }
     }
 
     // Omega's edge (kind 10; `reflectplane_edge` vertex `@0x194`, pixel `@0x46c`) is

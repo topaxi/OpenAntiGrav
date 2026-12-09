@@ -765,9 +765,28 @@ Read off the two RenderDoc captures (original `title_frame3902.rdc` events 4600-
   on all six measured draws. (Patch kept in scratch, not committed: with the placement alone the
   Empire Climb intake box goes 101,89,70 -> 94.7,81.8,64.0 against the original 135.9,94.5,72.5,
   so it is no better until the program is wired.)
-- **Not wired.** The flame program's law (scrolled `Speed*time` taps on `flame_01`, facing
-  gradient alpha, `rgb_Scale`, fog) is only partly decoded; `mesh::Flame` is HD's rim program and
-  does not fit. Next read: finish the DebugPixel chain at event 4643 into a law, then apply both.
+- **The program, closed (confidence 80; one capture, one pixel chain plus the USSE listing of
+  `2048_engine_additive` #3).** `scroll = Speed * time`; `noise = flame_01(u, v + scroll).a`;
+  `tap = flame_01(2u, 2v + noise).rgb` (HD's two taps exactly); `facing = normalize(n) . normalize(v)`;
+  `alpha = facing_gradient(facing, facing).a`; `colour = tap^2 * rgb_Scale * vertexAlpha * alpha`, blended
+  toward `fogColour` by a factor that is 0.9995 here. At event 4643, pixel (439,450): tap
+  (0.3741, 0.1212, 0), alpha 0.7339, vertex alpha 0.7333 (`VertexColour1`'s `0xbb`), `rgb_Scale` 10,
+  so red = 0.3741^2 * 10 * 0.7333 * 0.7339 = 0.753 against the captured 0.7529.
+- **Wired.** `mesh::Flame::from_psp2_material` reads `Speed` and `rgb_Scale` off the material and
+  `flare.rs` binds `facing_gradient` as the second picture; the vertex alpha rides the colour's
+  alpha for the material; the draws cull back faces (capture: cull Back on event 4647, ours drew
+  both sides, six pixel hits against the original's three); the shapes sit at their node binds.
+  The fog blend is unwired (factor 0.9995 at this range).
+- **Numbers** (intake box 400-442 x 435-468, mean RGB, original | before | after): Empire Climb
+  135.9,94.5,72.5 | 101.0,89.0,69.6 | 113.1,88.9,68.3; Mall 104.7,70.1,58.4 | 58.6,52.5,47.2 |
+  85.3,61.6,51.2. Hull-box error improves on all 17 posed pairs (mean 26.91 to 26.69; Empire
+  Climb 21.88 to 21.21, Mall 17.02 to 16.46); the whole-frame grey error rises on Empire Climb
+  (13.99 to 14.50) and falls on 16 others.
+- **Still short.** Ours' spike shapes cover less of the intake than the original's (event 4635:
+  ours' box y 434-463 against 438-473); the flicker scale on the spikes is the suspect, unread.
+- **Omega:** checked, applies, not verified: Omega's flare goes through the same reader and
+  `flare.rs` branch, so the program is wired for it when its material declares `Speed`,
+  `rgb_Scale` and the gradient; no Omega draw was read.
 
 ### The probes on Omega, and the names
 
