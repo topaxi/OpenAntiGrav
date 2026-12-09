@@ -1228,6 +1228,7 @@ impl RaceSim {
             place: places[slot],
             hazard: self.hazard_for(slot, forward, right),
             pad: self.pad_for(slot),
+            armed: self.armed_for(slot),
             ..oag_ai::Field::EMPTY
         };
         let (mut best_ahead, mut best_behind, mut best_alongside) =

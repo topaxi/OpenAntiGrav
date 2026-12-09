@@ -760,6 +760,7 @@ impl Race {
                         .unwrap_or(Mode::ELIMINATOR_KILL_TARGET_DEFAULT),
                     respawn_destroyed: false,
                     held_weapon_fires_after: None,
+                    aim_steering: true,
                     last_damager: [None; oag_gameplay::MAX_SHIPS],
                     locks: [sight.lock_sight(); oag_gameplay::MAX_SHIPS],
                     lock_rig: chase,

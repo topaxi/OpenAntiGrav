@@ -567,7 +567,7 @@ impl Driver {
         let aim = line.aim(self.index as usize, look);
         // The drift moves the aim point, not the command: noise on a rate loop
         // with gain five is unfiltered, noise on the aim is a different line.
-        let aim = aim.point + self.drift(&aim, look, ctx, personality);
+        let aim = aim.point + self.drift(&aim, look, ctx, personality, Some(body));
         let to_aim = aim - body.position;
         let distance = to_aim.length();
         if distance <= f32::EPSILON {
@@ -773,7 +773,17 @@ impl Driver {
     /// Zero when the line has no corridor (a synthetic line, driven exactly):
     /// guessing a lateral axis from world up is wrong once the track rolls
     /// (`docs/formats/track.md`).
-    fn drift(&self, aim: &Aim, look: f32, ctx: &Context<'_>, personality: &Personality) -> Vec3 {
+    ///
+    /// `body` is this craft's own, which lining up a shot needs to place the rival
+    /// (`aim.rs`); `None` leaves that term out.
+    fn drift(
+        &self,
+        aim: &Aim,
+        look: f32,
+        ctx: &Context<'_>,
+        personality: &Personality,
+        body: Option<&oag_physics::Body>,
+    ) -> Vec3 {
         let Some(frame) = aim.corridor else {
             return Vec3::ZERO;
         };
@@ -808,6 +818,9 @@ impl Driver {
             offset += lane;
         }
         let offset = Self::toward_pad(offset, ctx.field.pad, avoidance != 0.0);
+        let offset = body.map_or(offset, |body| {
+            self.toward_target(offset, ctx, aim, &frame, body, avoidance != 0.0)
+        });
         frame.lateral * frame.clamp(offset)
     }
 
@@ -912,6 +925,7 @@ impl Steer {
     };
 }
 
+mod aim;
 mod avoidance;
 mod lanes;
 mod pace;

@@ -26,7 +26,13 @@ fn an_inside_line_leans_into_the_corner_and_not_on_a_straight() {
     let lateral = aim.corridor.expect("the fixture has a corridor").lateral;
     let across = |personality: &Personality| {
         driver
-            .drift(&aim, 40.0, &Context::new(&corner, &tuning), personality)
+            .drift(
+                &aim,
+                40.0,
+                &Context::new(&corner, &tuning),
+                personality,
+                None,
+            )
             .dot(lateral)
     };
     assert!(
@@ -42,7 +48,13 @@ fn an_inside_line_leans_into_the_corner_and_not_on_a_straight() {
     let flat_lateral = flat.corridor.expect("the fixture has a corridor").lateral;
     let on_a_straight = |personality: &Personality| {
         driver
-            .drift(&flat, 40.0, &Context::new(&straight, &tuning), personality)
+            .drift(
+                &flat,
+                40.0,
+                &Context::new(&straight, &tuning),
+                personality,
+                None,
+            )
             .dot(flat_lateral)
     };
     assert!(
@@ -119,6 +131,7 @@ fn two_drivers_aim_at_different_parts_of_the_corridor() {
                 40.0,
                 &Context::new(&line, &tuning),
                 &driver.personality(&Pilot::BALANCED),
+                None,
             )
             .dot(Vec3::NEG_X)
     };
@@ -150,7 +163,13 @@ fn the_drift_stays_inside_the_corridor() {
         for tick in 0..3_600 {
             driver.phase = tick;
             let across = driver
-                .drift(&aim, 40.0, &Context::new(&line, &tuning), &personality)
+                .drift(
+                    &aim,
+                    40.0,
+                    &Context::new(&line, &tuning),
+                    &personality,
+                    None,
+                )
                 .dot(Vec3::X);
             assert!(
                 across.abs() <= room + 1e-3,
@@ -193,7 +212,13 @@ fn a_driver_drifts_over_time() {
     for tick in 0..3_600 {
         driver.phase = tick;
         let across = driver
-            .drift(&aim, 40.0, &Context::new(&line, &tuning), &personality)
+            .drift(
+                &aim,
+                40.0,
+                &Context::new(&line, &tuning),
+                &personality,
+                None,
+            )
             .dot(Vec3::X);
         low = low.min(across);
         high = high.max(across);
