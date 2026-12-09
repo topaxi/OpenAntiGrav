@@ -4,6 +4,12 @@
 //! patch's programs"), which is 2048's decode. On this gamma target a raw texel reads 0.73 of white
 //! (`0.5^(1 / 2.2)`), a decoded one about 0.5.
 //!
+//! The same triangle with the hull's probe row bound (`env_layer` 1, 2048's `(K, reflect, 2, 0)` texel)
+//! asserts the specular lobe of the race's `#20` program: its exponent is the circuit's
+//! `Ship specular power` read from the row (`ShipSpecularScale2048`), not a literal; it is scaled by
+//! the baked `VertexColour1` and by the `occlusionMap` texel (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`,
+//! "Wired"). Dropping the row read, the colour factor or the map turns a case red.
+//!
 //! Skips when there is no adapter. Runs in `just test`.
 
 use std::sync::Arc;
@@ -12,24 +18,26 @@ use oag_mesh::mesh::{
     Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_VITA_SHIP_PAINT, Texels,
     slots,
 };
-use oag_mesh::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
+use oag_mesh::mesh_render::{
+    self, Anisotropy, SH_PROBE_BYTES, SH_PROBE_ROW, Scene, ShadowMaps, ShadowReceiver, UNIFORMS_SIZE,
+};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
 
-fn vertex(position: [f32; 3]) -> GpuVertex {
+fn vertex(position: [f32; 3], colour: f32, sun_mask: f32) -> GpuVertex {
     GpuVertex {
         quake: 0.0,
         position,
         normal: [0.0, 0.0, 1.0],
-        colour: [1.0, 1.0, 1.0, 1.0],
+        colour: [colour, colour, colour, 1.0],
         texcoord: [0.5, 0.5],
         lightmap_texcoord: [0.5, 0.5],
         lit: 1.0,
         anim: 0,
         xform: 0,
-        sun_mask: 1.0,
+        sun_mask,
         slots: slots::DEFAULT | ENTRY | slots::NO_AMBIENT,
         specular_exponent: oag_mesh::mesh::DEFAULT_SPECULAR_EXPONENT,
         glow: 0.0,
@@ -40,10 +48,16 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 }
 
 fn model(grey: u8) -> Model {
+    hull(grey, 1.0, 1.0)
+}
+
+/// The hull triangle with `VertexColour1` at `colour` (carried as the factor marker when `sun_mask`
+/// is `factor_sun_mask`'s).
+fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
     let vertices = vec![
-        vertex([-0.9, -0.9, 0.5]),
-        vertex([0.9, -0.9, 0.5]),
-        vertex([0.0, 0.9, 0.5]),
+        vertex([-0.9, -0.9, 0.5], colour, sun_mask),
+        vertex([0.9, -0.9, 0.5], colour, sun_mask),
+        vertex([0.0, 0.9, 0.5], colour, sun_mask),
     ];
     Model {
         airbrakes: [None, None],
@@ -117,7 +131,7 @@ fn model(grey: u8) -> Model {
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
         emissive: vec![Emissive {
-            tint: [0.0; 3],
+            tint: [1.0, 0.0, 0.0],
             offset: 0.0,
             scale: 0.0,
             rate: 0.0,
@@ -144,7 +158,7 @@ fn the_hull_texel_is_decoded_before_the_light() {
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.8, 0.8, 0.8];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, &model(grey), scene)
+        draw(&device, &queue, &model(grey), scene, &Setup::BARE)
     };
     let full = at(255);
     let half = at(128);
@@ -156,8 +170,171 @@ fn the_hull_texel_is_decoded_before_the_light() {
     );
 }
 
+/// 2048's probe row 0: no cube light, no reflection, `power` as `Ship specular power`, and the
+/// `(diffuse, reflect, 2, 0)` texel that marks the row as 2048's (`oag_raceplay::sh_probes`).
+fn probe_row(device: &wgpu::Device, queue: &wgpu::Queue, power: f32) -> wgpu::Buffer {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("2048 probe row"),
+        size: SH_PROBE_BYTES,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let mut row = [0.0f32; SH_PROBE_ROW * 4];
+    row[6 * 4..6 * 4 + 4].copy_from_slice(&[3.0, power, 0.0, 0.0]);
+    row[(SH_PROBE_ROW - 1) * 4..].copy_from_slice(&[1.0, 0.0, 2.0, 0.0]);
+    queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&row));
+    buffer
+}
+
+/// A one-layer sun-occlusion array holding `value`, and a self-shadow array cleared to the far plane
+/// (2048's hull reads the road mask alone).
+fn occlusion_maps(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    value: u8,
+) -> (wgpu::TextureView, wgpu::TextureView) {
+    let array = wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    };
+    let occlusion = oag_gpu::texture::upload_2d(
+        device,
+        queue,
+        "occlusion",
+        mesh_render::OCCLUSION_FORMAT,
+        (1, 1),
+        &[value],
+    )
+    .create_view(&array);
+    let depth = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("self shadow far"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: mesh_render::SELF_SHADOW_FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("clear far"),
+        color_attachments: &[],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &depth.create_view(&Default::default()),
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    }));
+    queue.submit(Some(encoder.finish()));
+    (occlusion, depth.create_view(&array))
+}
+
+/// The red a hull draws from the sun's specular lobe alone: no sun diffuse, no cube, no reflection.
+/// The sun sits 11.5 degrees off the mirror direction (`cos = 0.98`), where `0.98^200` and
+/// `0.98^60` are 0.018 and 0.30.
+fn lobe(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    power: f32,
+    occlusion: u8,
+) -> u8 {
+    let table = probe_row(device, queue, power);
+    let (occlusion_view, self_shadow) = occlusion_maps(device, queue, occlusion);
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.light.direction = [(1.0f32 - 0.98 * 0.98).sqrt(), 0.0, 0.98];
+    scene.light.sun = [0.0; 3];
+    scene.light.sun_specular = [1.0, 1.0, 1.0, 0.0];
+    scene.light.specular_scale = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let setup = Setup {
+        maps: ShadowMaps {
+            sh_probes: Some(&table),
+            occlusion: Some(&occlusion_view),
+            self_shadow: Some(&self_shadow),
+            ..ShadowMaps::NONE
+        },
+        receiver: ShadowReceiver::Mapped,
+        sun_occlusion_layer: 1.0,
+        env_layer: 1.0,
+    };
+    draw(device, queue, model, scene, &setup)[0]
+}
+
+#[test]
+fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusion_map() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
+    )
+    .expect("requesting the device");
+    let factor = oag_mesh::mesh::factor_sun_mask(1.0);
+    let bright = hull(255, 1.0, factor);
+    let at = |model: &Model, power: f32, occlusion: u8| lobe(&device, &queue, model, power, occlusion);
+
+    let (broad, chosen, narrow) = (at(&bright, 8.0, 255), at(&bright, 60.0, 255), at(&bright, 200.0, 255));
+    assert!(
+        broad > chosen && chosen > narrow,
+        "the lobe narrows with the row's `Ship specular power`: {broad} at 8, {chosen} at 60, {narrow} at 200"
+    );
+    assert!(
+        i32::from(chosen) - i32::from(narrow) >= 8,
+        "a power of 200 and the old literal 60 draw differently: {chosen} against {narrow}"
+    );
+
+    let dim = at(&hull(255, 0.5, factor), 60.0, 255);
+    assert!(
+        dim < chosen && f32::from(dim) < 0.8 * f32::from(chosen),
+        "the lobe is scaled by the baked VertexColour1: {dim} at 0.5 against {chosen} at 1"
+    );
+
+    let occluded = at(&bright, 8.0, 0);
+    assert_eq!(occluded, 0, "an occlusion texel of 0 takes the whole lobe: {occluded}");
+    let half = at(&bright, 8.0, 128);
+    assert!(
+        half > 0 && half < broad,
+        "the lobe is scaled by the occlusion texel: {half} at 128 against {broad} at 255"
+    );
+}
+
+/// What a draw binds beyond the pipeline's own defaults.
+struct Setup<'a> {
+    maps: ShadowMaps<'a>,
+    receiver: ShadowReceiver,
+    /// The uniform's sun-occlusion layer plus one, `0.0` for none.
+    sun_occlusion_layer: f32,
+    /// The uniform's probe row plus one, `0.0` for none.
+    env_layer: f32,
+}
+
+impl Setup<'_> {
+    const BARE: Self = Self {
+        maps: ShadowMaps::NONE,
+        receiver: ShadowReceiver::Never,
+        sun_occlusion_layer: 0.0,
+        env_layer: 0.0,
+    };
+}
+
 /// Identity camera and model, so clip space is model space.
-fn uniforms() -> Vec<u8> {
+fn uniforms(setup: &Setup<'_>) -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
@@ -167,7 +344,17 @@ fn uniforms() -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // view_projection
     bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // model
-    bytes.extend_from_slice(&[0u8; 32]); // the four pad floats, then the environment-probe layer and its padding
+    // The sun-occlusion layer, the clock, the colour and the hull scale, then the environment-probe layer and its padding.
+    bytes.extend_from_slice(bytemuck::cast_slice(&[
+        setup.sun_occlusion_layer,
+        0.0,
+        0.0,
+        0.0,
+        setup.env_layer,
+        0.0,
+        0.0,
+        0.0,
+    ]));
     bytes.extend_from_slice(&[0u8; 32]); // hull point lights
     bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // prev_mvp
     assert_eq!(bytes.len() as u64, UNIFORMS_SIZE);
@@ -175,14 +362,21 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    setup: &Setup<'_>,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
         model,
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
+            shadow_maps: setup.maps,
+            receives_shadow: setup.receiver,
             prepass: true,
             ..mesh_render::BuildOptions::new(FORMAT)
         },
@@ -196,7 +390,7 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    queue.write_buffer(&uniform_buffer, 0, &uniforms());
+    queue.write_buffer(&uniform_buffer, 0, &uniforms(setup));
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("glow uniforms"),
         layout: &built.pipeline.get_bind_group_layout(0),
