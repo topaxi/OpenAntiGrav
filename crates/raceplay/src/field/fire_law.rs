@@ -62,8 +62,8 @@ impl RaceSim {
 
     /// Whether `slot` holds a forward weapon that leaves the nose unguided (a Rocket, a
     /// Plasma bolt, a Cannon), so this project's driver leans toward the craft it would
-    /// shoot: `oag_ai::Field::armed`. **Ours, chosen, not measured (maintainer
-    /// decision)**: the original's opponents never steer to aim
+    /// shoot: `oag_ai::Field::armed`. **Ours, chosen, not measured**: the original's
+    /// opponents never steer to aim
     /// (`docs/gameplay/ai.md`, "Lining up a shot").
     ///
     /// Opponents only, as [`Self::pad_for`]: a person's craft under its autopilot is

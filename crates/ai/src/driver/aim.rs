@@ -1,7 +1,7 @@
 //! Lining up an unguided shot: a driver holding a Rocket, a Plasma bolt or a Cannon
 //! steers briefly across the road toward the craft it would shoot.
 //!
-//! # Ours, chosen, not measured (maintainer decision)
+//! # Ours, chosen, not measured
 //!
 //! The original's opponents never steer to aim: `WeaponAi_FindTargetInPath`
 //! (`0x08850edc`) predicts whether a craft will cross the shot's path and only
