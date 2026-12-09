@@ -33,3 +33,7 @@ of the three, lap and rescues sit inside the noise band.
 2. Whatever is tried: the lean-off nudged arm (`OAG_SWEEP_NOISE`) is the bar, and
    `05_Track`'s dive (line index ~1100-1225) is where a careless lean shows up first
    (armed rescues).
+3. Once the lever lands: make the lean tunable per unguided weapon (Rocket, Plasma,
+   Cannon each with its own strength in `oag_ai::Tuning`, on by default, no global off
+   switch; maintainer 2026-12-09), so a weapon whose sweep shows no gain can be set
+   to zero without touching the others.
