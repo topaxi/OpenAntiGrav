@@ -1,0 +1,129 @@
+# The four weapon pad sets: which a race arms, and what each class hands out
+
+2026-12-09 (`2048-pad-classes`). WipEout 2048 EU v1.04 `eboot.elf` (image base `0x81000000`),
+static, headless Ghidra; Omega base `eboot.bin` (image base `0x01000000`) for the twin. Every
+name here is in [names.tsv](names.tsv) (Omega's in
+[`../ps4-omega-eu/names.tsv`](../ps4-omega-eu/names.tsv)). Implemented by
+`oag_vex::pads::PadSet`, `oag_title::weapon_pad::WeaponPadSets` and
+`oag_raceplay::Options::weapon_pad_mask`; the behaviour is told in
+[`docs/gameplay/pickups.md`](../../../gameplay/pickups.md#2048s-pad-sets).
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x8129e91c` | `WeaponPad_ClassifyByName` | 84 |
+| `0x8121e676` | `WeaponPads_ArmSets` | 84 |
+| `0x8120d03e` | `WeaponPickup_DrawAi` | 65 |
+| `0x8120d732` | `WeaponPickup_DrawPerson` | 65 |
+| `0x811c826c` | `Craft_HasOffensiveWeapon` | 80 |
+| `0x811c82a4` | `Craft_HasDefensiveWeapon` | 80 |
+| `0x811abb4e` | `Handling_ReadWeaponSet` | 80 |
+| `0x81001b6e` | `GameMode_WeaponAllowed` | 70 |
+| Omega `0x0172ded0` | `WeaponPad_ClassifyByName` | 84 |
+| Omega `0x01397bf0` | `WeaponPads_ArmSets` | 84 |
+
+The confidences are decompilation only (rubric ceiling 84). What makes the two 84s: Omega's
+functions are the same law line for line, and the bit meanings agree with two independent
+readers of the same field, `CampaignEventCard_DrawWeaponCallout` (`pads & 5`, `pads & 10`,
+[weapon-callout.md](weapon-callout.md)) and `GameTip_Pick` (bit 0 or 2 offensive rows, bit 1 or 3
+defensive rows, [race-load.md](race-load.md)). No frame of the original has been compared.
+
+## The class, off the node's name: `WeaponPad_ClassifyByName`
+
+A `WeaponPad_Importer` object's setup (`0x8129e91c`) reads its node's name (`*(this+0xc8) + 0x10`)
+with `strstr` (case-sensitive):
+
+```c
+this+0x1c8 = strstr(name, "offensive") ? 0 : strstr(name, "defensive") ? 1 : 2;
+this+0x1cc = strstr(name, "elim_") != 0;
+```
+
+The same function picks the light-bar colour table ([`pads.md`](../../../rendering/pads.md),
+"2048 and Omega"). Omega's `0x0172ded0` writes the same two fields at `+0x1a8`/`+0x1ac`.
+
+## Which pads a race arms: `WeaponPads_ArmSets`
+
+Called from the track load (`0x8121bce2`) and the Detonator setup (`0x8121e862`). It builds the
+three pad lists, then the weapon pads (`world+0x1dc`, count `world+0x36c`):
+
+```c
+if (!g_weapons_enabled) {                       // DAT_8153fc58
+    for each pad: pad+0x30 &= ~6;               // hidden and inert
+    world+0x36c = 0;
+} else if (mode = GameMode_Current()) {
+    for each pad p:
+        m = mode+0x1f0;                           // m_activeWeaponPads
+        if (p+0x1cc == 0) off = !(m & 1) && p+0x1c8 == 0 || !(m & 2) && p+0x1c8 == 1;
+        if (p+0x1cc == 1) off = !(m & 4) && p+0x1c8 == 0 || !(m & 8) && p+0x1c8 == 1;
+        if (off) p+0x30 &= ~6;
+}
+```
+
+So bit 0 arms the offensive pads, bit 1 the defensive, bits 2 and 3 their `elim_` twins; a pad of
+class 2 (neither word in its name) is never switched off. A disabled pad stays in the list with
+bits `0x2` and `0x4` clear: `WeaponPads_TestCraft` skips a pad without `0x2`
+([weapon-pads.md](weapon-pads.md)), and `0x4` is the bit the weapons-off branch above clears too,
+Pulse's visibility bit ([`psp-pulse-usa/pads.md`](../psp-pulse-usa/pads.md), "A weapons-off race
+neither draws `Weapon Pad`s nor can trigger them"). That the pad objects are what draws on this
+lineage is the Detonator measurement: deleting them leaves no circuit pad on screen
+([`ps3-hdfury-eu/detonator-emp.md`](../ps3-hdfury-eu/detonator-emp.md)). Hidden is therefore
+confidence 70, inert 84.
+
+Omega `0x01397bf0`: the same loop over `world+0x3b0` (count `+0x6d0`), the mask at
+`mode+0x2a8`, classes at `+0x1a8`/`+0x1ac`, flags `+0x60 &= ~6`.
+
+**The mask's value.** `GameModeBase_Construct` (`0x812afd9e`) writes `0`;
+`GameMode_ArcadeRace` (`0x812bb914`) and `GameMode_EliminatorRace` (`0x812be628`) write `3`
+([weapon-callout.md](weapon-callout.md)); `SP.xml` authors `ActiveWeaponPads` per event. Omega:
+`0x0159c890` writes `0`, four constructors (`0x015ad8b0`, `0x015aeaf0`, `0x015b3060`,
+`0x015b3340`) write `3`; which two are the race and the eliminator was not read (confidence 70
+that Omega's free modes take `3`).
+
+Over `SP.xml`'s events (`the_weapon_pad_masks_per_event_kind_are_pinned`):
+
+| Kind | Mask | Events |
+| --- | --- | --- |
+| Elimination | `12` | 24 (the campaign's and the `MP_*_Eliminator_flash` templates) |
+| Elimination | `3` | 1 (`MPElimination`) |
+| Elimination | `4` | 1 (`2050 - Event 3-2`) |
+| Race | `3` | 42 |
+| Race | `1` | 8 |
+| Race | `0` | 55 (Speed Lap, Time Trial, the two with `m_bDisableWeapons`) |
+| Zone | `0` | 10 |
+
+The seeded event builder `0x812ba404` (called twice from `0x812ba9b6`) picks a weapon set kind
+and writes the mask with it: an elimination gets `0xc` (everything) or `8` (defensive), a race
+`3`, `2` or `1`. So the designers' Eliminator arms the elimination sets; only a mode object that
+nothing authored keeps the constructor's `3`.
+
+## What a pad hands out: the two draws
+
+On a grant `WeaponPads_TestCraft` stores the pad in the slot (`slot+0x214`) and raises
+`slot+0x200`; the slot update (`0x8120e608`) then calls `0x8120d03e` when `slot+0x208` is clear,
+else `0x8120d732`. Both start the same way:
+
+```c
+class = slot+0x214 ? *(slot+0x214)+0x1c8 : 2;
+off_ok = class == 0 || class == 2;
+def_ok = class == 1 || class == 2;
+```
+
+and then, per weapon `k`, keep its weight only when `GameMode_WeaponAllowed(k)`, the craft's
+handling set has bit `k` (`+0x4a8`), and its class flag holds: `off_ok` for Rocket, Missile,
+Quake, Cannon, Plasma (bits `0 1 2 5 7`) and bits `11`, `12`; `def_ok` for Turbo, Shield,
+Autopilot, Bomb, Mine, Leach Beam (bits `3 4 6 8 9 10`). A weapon that fails is subtracted from
+the total before the roll, so its weight leaves the draw rather than passing on. Confidence 75
+for the class gate (both functions, read), 65 for which draw is whose: `0x8120d732` reads three
+weights per weapon and `0x8120d03e` one, which fits a person's place-blended columns against an
+AI's single one, unconfirmed.
+
+**The craft gate before the grant.** `WeaponPads_TestCraft` grants a class-0 pad only when
+`Craft_HasOffensiveWeapon` (handling bits `0 1 2 5 7`) and a class-1 pad only when
+`Craft_HasDefensiveWeapon` (bits `3 4 6 8 9`, Leach Beam left out); otherwise the hit is
+dropped and the pad is not stamped. `+0x4a8` is the craft handling file's `<WeaponSet>`
+(`Handling_ReadWeaponSet`: `rocket`, `missile`, ..., `leechbeam` attributes set or clear bits
+`0..10`). Ours does not read `<WeaponSet>`, so this gate is open (every craft holds everything).
+
+**`GameMode_WeaponAllowed`** (`0x81001b6e`): for a racebox mode id below `0x17` the bit of
+`DAT_8153fc40+0xea` (Quake refused in mode 2), else the bit of `+0xec` with Quake refused when
+the current mode's vtable slot `+0x60` says so. The event's own `m_weaponSet` reaches it; ours
+carries that as `SimSetup::allowed_weapons`.
