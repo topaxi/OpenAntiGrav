@@ -51,7 +51,7 @@ pub(super) fn vita_phong_spec_pow_slots(
 
 /// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's ship materials:
 /// `2048_Ship_Paint_Shiny_FINAL` (`tint.x = 1.0`, with reflection + specular) and
-/// `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + unsquared diffuse).
+/// `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + texture-decoded diffuse).
 pub(super) fn vita_ship_paint_slots(
     decoded: &psp2::Model,
     ps4: bool,

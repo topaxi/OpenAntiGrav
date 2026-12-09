@@ -13,6 +13,7 @@ import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
 import package::own_shield::{own_shield, own_shield_shading};
 import package::panel::{panel_march};
 import package::pad::{pad_normal};
+import oag_shaders::colour::srgb_decode;
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
@@ -1493,8 +1494,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // raw alpha. `docs/rendering/hd-track-tone.md`, "The blue cast".
         let lit_alpha = (in.slots & 2147483648u) != 0u;
         var albedo_linear = decode(texel.rgb);
+        // 2048's hull programs multiply the texel once: the texture unit decodes it, the GXT loader
+        // having set the texture's gamma mode (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
+        // "The hull texel is decoded by the texture unit"). The alpha stays raw.
         if program_in(row_scale.z, 41u, 41u) {
-            albedo_linear = texel.rgb;
+            albedo_linear = srgb_decode(texel.rgb);
         }
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
