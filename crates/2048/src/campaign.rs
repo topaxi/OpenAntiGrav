@@ -462,9 +462,8 @@ pub fn track_vex_entry(dir: &str, track: &Track) -> String {
 /// - A [`typedef::RACE_A`] (`GameMode_SpeedLapRace`) event with
 ///   [`Event::laps`] above `0` -> `"time_trial"`: the 13 events the card
 ///   kinds `TIME TRIAL`, each a solo run against a `BEAT M:SS` total time
-///   with no authored grid (`docs/formats/2048-campaign.md`;
-///   `docs/gameplay/2048-grid-field.md`). The maintainer
-///   confirmed the original fields no opponents there.
+///   with no authored grid (`docs/formats/2048-campaign.md`,
+///   `docs/gameplay/2048-grid-field.md`); the original fields no opponents there.
 /// - [`EventKind::Race`] otherwise -> `"single_race"`.
 /// - [`EventKind::Elimination`] -> `"eliminator"`. **Checked directly, not
 ///   assumed**: `oag_race::Mode::Eliminator` is a real, simulated mode
