@@ -16,8 +16,10 @@
 //! noticed, in range, in the cone, with straight road between, so the lean
 //! happens on a straight and never through a corner. On top of that it stays off
 //! while a laid charge is being dodged or a pad pulled for, near a wall the speed
-//! plan passed closely or a gap the road dives into, and for a craft close
-//! enough that leaning at it is a ram. The rival's offset is held a margin
+//! plan passed closely, within `RUN_UP_REACH` of a jump's run-up or in the air,
+//! and for a craft close enough that leaning at it is a ram; and the road must
+//! stay straight a [`RECOVERY`] past the rival, so the craft is back on its line
+//! before the next bend or crest. The rival's offset is held a margin
 //! inside the corridor so the lean never takes the craft to a wall.
 //!
 //! # A pull on the final offset, like the pad's
@@ -38,6 +40,14 @@ use crate::line::{Aim, Frame};
 /// (`WEAPON_MIN_RANGE`, 20) and applied to the Cannon too, which has none: a lean
 /// at a craft two lengths ahead is a ram, not an aim.
 const MIN_RANGE: f32 = 40.0;
+
+/// How much straight road past the rival a lean needs, in units. **Chosen.**
+/// About two seconds at VENOM racing speed to drift back onto the line before
+/// the next bend or crest: without it, a lean on the straight before
+/// `05_Track`'s dive (line index ~1100-1225) still had the craft off its line at
+/// the lip, and craft holding one of the three took three times the rescues
+/// (`docs/gameplay/ai.md`, "Lining up a shot").
+const RECOVERY: f32 = 250.0;
 
 /// How much of the way from the driver's own offset to the rival's the lean goes.
 /// **Chosen.** Short of all of it: the shot needs the nose near the rival's lane,
@@ -72,12 +82,24 @@ impl Driver {
             .plan
             .filter(|plan| plan.len() == ctx.line.len())
             .is_some_and(|plan| plan.tight_within(index, planned::TIGHT_REACH));
-        if tight || ctx.line.is_diving_approach(index) {
+        if tight
+            || ctx.line.takeoff_within(index, planned::RUN_UP_REACH)
+            || ctx.line.is_unsupported(index)
+        {
             return offset;
         }
         let Some(rival) = self.aimable(ctx, MIN_RANGE, Flight::Straight) else {
             return offset;
         };
+        // The fire gate wants straight road to the rival; the lean wants it on
+        // past, so the craft is back on its line before the next bend or crest.
+        let tuning = ctx.tuning;
+        let span = super::curvature_span(tuning, tuning.look_min + tuning.look_speed * rival.range);
+        let chord = super::pace::curvature_chord(tuning, span);
+        let reach = rival.range + RECOVERY;
+        if ctx.line.max_curvature_stepped(index, reach, chord, span) > tuning.weapon_curvature {
+            return offset;
+        }
         let ahead = rival.range * rival.cos_bearing;
         let at: Vec3 = body.position + body.forward() * ahead + body.right() * rival.offset;
         let across = (at - aim.point).dot(frame.lateral);
