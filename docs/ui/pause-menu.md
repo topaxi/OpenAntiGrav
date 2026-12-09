@@ -633,7 +633,7 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
   (`oag_post::wo_composite::Chain::run_blurred`; law, addresses and differences in
   [scene-blur.md](../ghidra/functions/vita-2048-eu-v104/scene-blur.md), 80). It holds on every page of the
   paused menus (the pause options' shell authors its own). Test:
-  `pause_menu_ground_truth::y2048_screens::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`.
+  `pause_scene_blur_ground_truth::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`.
 - **The event card (`Callout CurGameMode`) is not drawn**: native code whose layout is unlocated (open).
 - **Pad and keyboard** (**chosen**: the original's tiles answer touch only, `docs/ghidra/functions/vita-2048-eu-v104/pad-focus.md`:
   no `TouchButton` reads a pad; the pause screens author `forward="start"` and `backward="none"`, so START resumes

@@ -128,7 +128,7 @@ Tests: `oag_post::wo_composite::tests::the_scene_blur_spreads_an_edge_and_blends
 the full one), `the_scene_blur_ramps_by_its_step_and_stops_at_once`;
 `main_menu_ground_truth::y2048s_pause_screens_are_touch_pages_tile_for_tile_in_the_served_copy`
 (`check_scene_blur`: the disc's items through our reader);
-`pause_menu_ground_truth::y2048_screens::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`
+`pause_scene_blur_ground_truth::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`
 (the game: edge energy over the track 1.5 s into the pause under 0.35 of the race's, and back
 above 0.6 of it one tick after the resume). Before and after at 960x544 on the first campaign
 event: edge energy over the same patch 7.39 (main) and 1.27 (blurred), at 1920x1080 4.88 and
