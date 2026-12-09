@@ -239,12 +239,14 @@ documents the guest-to-host mapping (`host = guest + 0x400000000`).
 
 **Wired (2026-12-08, `2048-hull-ibl-wire`).** `Psp2Probes::hull_cube` and `sh_probes::hull_faces`; ours' cube at the grid pose matches the live slot within 0.02 per channel (`hd_env_probes_ground_truth`). The posed pairs' hull box moves with it (Moa Therma bias +9.9,+10.8,+9.5 to +4.4,+3.1,+1.8) but Empire Climb and Mall overshoot by about 15; numbers and the `+Y` A/B in the thread `2048-grid-dark-bias-is-the-craft-not-a-frame-term`.
 
-### The hull texel: raw in the original, decoded in ours (2026-12-09, `2048-hull-ibl-wire`)
+### The hull texel is lit raw in the original (2026-12-09, `2048-hull-ibl-wire`)
 
 The `+Y = ibl2 + ibl3` term is right (above, confidence 85). Decoding the hull texel on the hull families
-(`PROGRAM_VITA_SHIP_PAINT`, mode 41, which had `albedo = texel.rgb`) closes most of the overshoot on Empire Climb and Mall.
-**The mechanism first proposed for it, the texture unit's gamma decode, is refuted by a live read** (below): the original
-binds the hull texture with gamma mode 0, so its `#13` lights the raw texel, and why its hull reads as if decoded is open.
+(`PROGRAM_VITA_SHIP_PAINT`, mode 41, `albedo = texel.rgb`) closes most of the overshoot on Empire Climb and Mall, but it is a
+fit, not the original's law, and ours does not carry it: the original binds the hull texture with gamma mode 0 (live read,
+below), its `#13` multiplies the raw texel once, and its scene colour surface is not gamma-encoded (below). Ours' mode 41
+lights the raw texel as the original does; the overshoot is open, and its likeliest cause is a term of ours on the hull
+that is too bright (below, "Next").
 
 **Read live (2026-12-09, Vita3K, one boot, Empire Climb grid).** The guest was stopped at the grid and its memory scanned:
 404 Feisar 2048 and `environments/tower` textures found by their level-0 texels, then every 16-byte descriptor whose texel
@@ -271,7 +273,7 @@ texture unit, the hull's included, and the loader's `+4` flag is clear for them.
   off Vita3K's own NID-to-name switch in `/usr/bin/vita3k` (`cmp edi, nid; jne; lea rax, name`). The same read gives
   `0xFA695FD7` = `sceGxmTextureSetMagFilter`, matching gxt-loader.md. Who sets the `+4` word was not traced: the loader is
   reached through the resource vtable at `0x81517618` (slot `+0xc` = `0x812f0ec5`). Confidence 70 for the call and its argument.
-- **The frame agrees.** Decoding the hull texel (ours' `srgb_decode`; that Vita3K honours a gamma-mode texture with the sRGB
+- **The frame agrees with a decode (a fit, reverted).** Decoding the hull texel (ours' `srgb_decode`; that Vita3K honours a gamma-mode texture with the sRGB
   curve is inferred from its error string `Trying to use gamma correction with non-compatible format`, its source not read) turns ours' pale-grey upper plates and grilles into the original's saturated yellow and near-black.
   Hull box (`300-665 x 255-530`, mean grey error, signed bias theirs minus ours R/G/B), main / branch before / fix:
   `empire-climb` 21.77 / 26.69 / **24.46** (+8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / **18.54** (+7.2,+7.8,+8.1). A/B: the square
@@ -290,18 +292,29 @@ texture unit, the hull's included, and the loader's `+4` flag is clear for them.
   clear. The hull's `Diffuse_Texture` is `0x122000`, its `Normal_Map` `0x120000`. If that bit fed the loader's gamma mode, the
   lightmapped track's `DiffuseMap` would be decoded twice (its program squares the texel, [exposure.md](exposure.md)), and
   ours' track, squared once, matches its pairs. So either the bit is not the loader's flag, or the track's square is on a
-  texel the unit already decoded; the live read settles it: the bit is not the loader's flag (every texture reads gamma 0). The decode on
-  mode 41 is what the frame shows (two pairs) with **no known mechanism**; candidates not read: the scene colour surface's
-  gamma mode (`sceGxmColorSurfaceSetGammaMode`, NID `0xF5C89643`, one call at `0x81015a5c` in `FUN_810159aa`, frame-wide), or a term of
-  ours on the hull that is too bright.
-- **Left on Empire Climb** (24.46 against main's 21.77; ours is now 5 to 9 dark). Upper bounds by pasting the original's
+  texel the unit already decoded; the live read settles it: the bit is not the loader's flag (every texture reads gamma 0).
+- **The scene colour surface is not gamma-encoded.** The binary has one call to `sceGxmColorSurfaceSetGammaMode` (NID
+  `0xF5C89643`, import `0x813f2880`): `0x81015a5c` in `FUN_810159aa` (`0x81015a58 movs.w r1,#0x1000`, the BGR encode), on the
+  global surface `0x815c3c3c`, initialised just before by the surface-init wrapper `0x812f7016` (`0x81015a52`) at `0x100`
+  wide and `0x600` high (`0x81015a3e`, `0x81015a1a`; six 256-pixel faces stacked). Its texture view `0x815c3c5c` gets the
+  matching texture decode (`0x81015a68`, `sceGxmTextureSetGammaMode` `0x08000000`). So that offscreen target is encoded on
+  write and decoded on read, a round trip with no net change; it is drawn by `FUN_810152ce` (`0x81015352`) for each of 12
+  slots of `0x970` bytes at `0x815c3d88`. The 16 other calls to `0x812f7016` (`Environment_LoadHDFuryContent`,
+  `FUN_81043b1c` and others) set no gamma mode. Confidence 80 (static census of the one import, not live-read).
+- **Next: a term of ours on the hull that is too bright.** With the raw texel, Empire Climb and Mall overshoot ours'
+  main by about 5 (26.69 and 25.15 against 21.77 and 20.42) while Moa Therma improves, so the extra light is circuit
+  dependent: the `+Y` cube term from `ibl2 + ibl3` scales with each circuit's probe. Recipe: on the branch, dump ours' hull
+  terms (`albedo * ambient`, the cube reflection, the specular, the engine light) at the box centre on the three circuits,
+  and compare with the same terms computed from the live probe slot at the grid (`hd_env_probes_ground_truth`'s read) and
+  `#13`'s register file; the term whose Empire Climb and Mall share exceeds the original's is the cause. About 1 h.
+- **Left on Empire Climb with the decode** (24.46 against main's 21.77; ours 5 to 9 dark). Upper bounds by pasting the original's
   pixels into ours' frame and re-scoring the box: the centre spine behind the cockpit (`443-492 x 330-455`; the original
   bright yellow, ours dark olive, bias +59,+53,+27) drops it 3.49 to 20.97; the two red-lit intake panels (`400-442` and
   `508-540 x 435-468`, bias +76,+41,+24) drop it 1.25 to 23.22. Neither is explained; the original's own 4 to 6 px hull
   wander (`pair.json`'s `hull_centroid_range_px`) is in both. Reflection off moves the box 1.3 to 1.0,
   the specular 0.2, the engine light 2.2 to 2.4 (A/Bs on the branch).
 
-Every other 2048 race pair keeps its numbers, and the front end's Select Team pair renders byte-identical: the change reaches only mode-41 race draws (2048's own hull families; the HD-derived
+With the decode, every other 2048 race pair kept its numbers and the front end's Select Team pair rendered byte-identical: it reached only mode-41 race draws (2048's own hull families; the HD-derived
 craft and the Zone frames draw other programs). Moa Therma's 25.91 to 23.73 is the cube alone and stays. `2048-pickup-missile`
 moves 45.95 to 48.17, but its original is on lap 2 at another point of the circuit from ours' lap 1, so its hull box compares
 different scenes.

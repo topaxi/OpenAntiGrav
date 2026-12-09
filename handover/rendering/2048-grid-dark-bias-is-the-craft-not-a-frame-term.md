@@ -19,10 +19,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   holds (Vita3K's own `.dsm` of paint `#13` agrees with ours, confidence 85). The race draws `#13` (in Vita3K's cache, `#17`
   never), which multiplies the texel once, and the GXT loader sets the texture's gamma mode per load
   (`sceGxmTextureSetGammaMode` at `0x812f1172`, `0x08000000` when the load parameter's `+4` is set). Ours' mode 41 lit
-  `texel.rgb`; it now lights `srgb_decode(texel.rgb)` (`shade.wesl`, test `vita_hull_albedo_lit_path`). Hull box main /
-  before / after: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
+  `texel.rgb`; lighting `srgb_decode(texel.rgb)` instead was tried and then reverted (a fit: the live read shows gamma mode
+  0 on every race texture and the scene surface is not encoded, so the original lights the raw texel). Hull box main /
+  before / with the decode: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
   pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
-  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel: raw in the original, decoded in ours".
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is lit raw in the original".
   **2026-12-09 live attempt, second round: no read.** Recipe that keeps Vita3K uncapped and only the scan capped under
   Yama `ptrace_scope` 1: launch Vita3K through a two-line wrapper that calls `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`
   (`0x59616d61`, `-1`) and then `execvp`s it (the exception survives `exec`: a sibling process under
@@ -36,8 +37,8 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   **2026-12-09 live read, third round: done.** Fresh profile copy; boot 1 hung on the Sony card (load 60), boot 2 (load 19)
   reached the grid and the capped scan read every Feisar 2048 and Empire Climb descriptor: gamma mode 0 on all (hull diffuse
   159, track 5,189). The texture unit does not decode the hull. So the profile was not the cause of the hangs; load is the
-  suspect. Items (1) and (4) below are settled; new open: why the original's hull reads decoded (scene colour surface gamma at
-  `0x81015a5c`, or a too-bright term of ours).
+  suspect. Items (1) and (4) below are settled; the scene colour surface is not encoded either (static, `0x81015a5c` is a round-trip offscreen target), so the decode
+  was reverted. Open: the too-bright hull term of ours, recipe in hull-colour.md ("Next").
   **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
   skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
   boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
