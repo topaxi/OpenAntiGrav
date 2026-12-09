@@ -97,6 +97,35 @@ pub enum Standing {
     Score(u32),
 }
 
+/// What a 2048 race did, as the event's objectives are graded by: the one reading of it, for
+/// the stored medal and for the end-race pages.
+#[must_use]
+pub fn event_outcome(race: &oag_raceplay::Race) -> oag_2048::campaign::EventOutcome {
+    let standing = race.core.player_standing();
+    let wrecked = race.core.result_forfeited();
+    let finished = race.core.sim.finished() && !wrecked;
+    oag_2048::campaign::EventOutcome {
+        finished,
+        wrecked,
+        place: if wrecked {
+            race.core.wrecked_place()
+        } else {
+            race.core.player_place()
+        },
+        finish_centiseconds: finished.then(|| total_centiseconds(race)),
+        zone: race.core.sim.world.primary_race().zone,
+        kills: standing.kills,
+        score: standing.score as u32,
+    }
+}
+
+fn total_centiseconds(race: &oag_raceplay::Race) -> i64 {
+    let standing = race.core.player_standing();
+    oag_game_ticks(oag_race::race_clock_ticks(
+        standing.finish_tick.unwrap_or(race.core.sim.world.tick),
+    ))
+}
+
 /// A finished race's facts, as [`summary`] takes them.
 #[derive(Debug, Clone, Copy)]
 pub struct Facts {
@@ -112,9 +141,8 @@ pub struct Facts {
 
 impl Facts {
     /// A race's own facts: what it came to in its own mode, graded against the
-    /// event's `objectives` by `oag_2048::campaign::evaluate_tier` - the same
-    /// law `RaceStage::campaign_2048_medal` grades the stored medal by, fed
-    /// the same outcome.
+    /// event's `objectives` by `oag_2048::campaign::evaluate_tier` over
+    /// [`event_outcome`], as the stored medal is.
     ///
     /// **What a mode "comes to" is chosen, not measured**: a place for a race,
     /// the total time for a time trial, the best lap for a speed lap, the zone
@@ -126,30 +154,18 @@ impl Facts {
         // page held.
         let mode = race.core.sim.world.mode();
         let standing = race.core.player_standing();
-        let finished = race.core.sim.finished();
-        let total = oag_game_ticks(oag_race::race_clock_ticks(
-            standing.finish_tick.unwrap_or(race.core.sim.world.tick),
-        ));
-        let zone = race.core.sim.world.primary_race().zone;
-        let place = race.core.player_place();
+        let outcome = event_outcome(race);
+        let place = outcome.place;
         let shown = match mode {
-            oag_race::Mode::TimeTrial => Standing::Time(total),
+            oag_race::Mode::TimeTrial => Standing::Time(total_centiseconds(race)),
             oag_race::Mode::SpeedLap => standing
                 .best_lap_ticks
                 .map_or(Standing::Place(place), |ticks| {
                     Standing::Time(oag_game_ticks(u64::from(ticks)))
                 }),
-            oag_race::Mode::Zone => Standing::Zone(zone),
-            oag_race::Mode::Eliminator => Standing::Score(standing.score as u32),
+            oag_race::Mode::Zone => Standing::Zone(outcome.zone),
+            oag_race::Mode::Eliminator => Standing::Score(outcome.score),
             _ => Standing::Place(place),
-        };
-        let outcome = oag_2048::campaign::EventOutcome {
-            finished,
-            place,
-            finish_centiseconds: finished.then_some(total),
-            zone,
-            kills: standing.kills,
-            score: standing.score as u32,
         };
         Self {
             mode,
@@ -213,7 +229,7 @@ pub fn finished_event(
     };
     let mut profile = crate::records::Store::default();
     profile.bank_xp(prior_xp);
-    let place = Some(race.core.player_place());
+    let place = Some(event_outcome(&race).place);
     let banked = race.core.sim.xp_tally_mut().map(|tally| {
         let earned = profile.bank_event_xp(tally, prior_medal, medal, place);
         XpBanked {

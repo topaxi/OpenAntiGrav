@@ -1,7 +1,7 @@
 //! A craft destroyed out of a campaign Race cell takes no medal and records nothing
 //! (`docs/gameplay/race-modes.md`, "A destroyed craft records nothing").
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{drive_args, pulse};
 
@@ -13,7 +13,8 @@ const TO_THE_GRID: &str = "boot; select campaign; press cross; until screen=camp
 
 /// Well into the third lap with the autopilot in the lead, so the place at the wreck would be gold.
 const WRECK_IN_THE_LEAD: &str = "ticks 5400; wreck; ticks 300; \
-     until endrace=photo within 3000; ticks 10";
+     until endrace=photo within 3000; ticks 10; \
+     expect endrace_headline=noposition";
 
 const FINISH: &str = "ticks 7600; until endrace=photo within 6000; ticks 10";
 
@@ -84,4 +85,61 @@ fn the_same_race_flown_to_the_line_takes_gold() {
     assert!(records.contains("[[campaign]]"), "{records}");
     assert!(records.contains("best_medal = \"gold\""), "{records}");
     assert!(records.contains("best_total_ticks"), "{records}");
+}
+
+/// From the launch of 2048 to the grid of `2048 - Event 1` off the campaign map: pass "finish",
+/// elite "win".
+const TO_EVENT_1: &str = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+     until frontend=TitleScreen within 600; press cross; \
+     until frontend=GameModeChoice within 600; press cross; \
+     until frontend=newFEshell within 600; expect map_event=\"2048 - Event 1\"; \
+     press cross; ticks 30; press cross; until stage=race within 6000; press cross";
+
+fn vita() -> Option<PathBuf> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted/vita/PCSF00007");
+    if path.join("base/PSP2/data.psarc").exists() {
+        return Some(path);
+    }
+    assert!(
+        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+        "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+        path.display()
+    );
+    None
+}
+
+/// A 2048 leader destroyed mid-event is placed behind the seven survivors: no tier, and the
+/// XP earned in the race plus the eighth-place award
+/// (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-event.md`).
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn a_destroyed_2048_leader_fails_the_event_and_is_paid_for_last_place() {
+    let Some(image) = vita() else { return };
+    let tag = "destroyed-race-2048";
+    let profile = oag_testdata::scratch::dir(tag);
+    let no_mods = profile.join("no-mods");
+    let run = drive_args(
+        &image,
+        tag,
+        &format!(
+            "{TO_EVENT_1}; ticks 4000; wreck; ticks 400; \
+             until endrace=other within 3000; ticks 30"
+        ),
+        None,
+        &[
+            ("XDG_CONFIG_HOME", profile.to_str().expect("a UTF-8 path")),
+            ("OAG_MODS", no_mods.to_str().expect("a UTF-8 path")),
+        ],
+        &["--autopilot"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let records = std::fs::read_to_string(profile.join("oag/records.toml"))
+        .expect("the game wrote records.toml");
+    assert!(records.contains("last_place = 8\n"), "{records}");
+    assert!(
+        !records.contains("medal"),
+        "the event was passed: {records}"
+    );
+    // 225 earned before the wreck, 5 for eighth place; first place would pay 50.
+    assert!(records.contains("xp = 230\n"), "{records}");
 }

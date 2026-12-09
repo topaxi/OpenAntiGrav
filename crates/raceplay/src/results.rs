@@ -423,6 +423,26 @@ impl SimRace {
 }
 
 impl crate::SimRace {
+    /// Where a destroyed player stands on a title that places the wreck (2048): behind every
+    /// craft still flying, and behind a wreck that got further
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-event.md`).
+    #[must_use]
+    pub fn wrecked_place(&self) -> u8 {
+        use oag_physics::CraftState;
+        let places = self.places();
+        let mine = self.player_slot();
+        let ahead = (0..self.sim.world.ship_count as usize)
+            .filter(|&slot| slot != mine)
+            .filter(|&slot| {
+                !matches!(
+                    self.sim.world.ships[slot].physics.craft_state,
+                    CraftState::Destroyed | CraftState::Eliminated
+                ) || places[slot] < places[mine]
+            })
+            .count();
+        u8::try_from(ahead + 1).unwrap_or(u8::MAX)
+    }
+
     /// Whether the player's craft was destroyed out of a race that then records nothing
     /// (see [`Self::result_forfeited_by`]).
     #[must_use]

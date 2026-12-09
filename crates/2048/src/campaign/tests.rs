@@ -647,3 +647,29 @@ fn an_elite_without_the_pass_earns_nothing() {
         (None, Some(Tier::Pass), Some(Tier::Elite))
     );
 }
+
+/// A destroyed craft is placed but has not finished: a finish bar fails, a position bar grades
+/// the place.
+#[test]
+fn a_wreck_meets_a_position_bar_only() {
+    let rule = |objective_type, target| ObjectiveRule {
+        objective_type: Some(objective_type),
+        target,
+    };
+    let wreck = EventOutcome {
+        wrecked: true,
+        place: 3,
+        ..EventOutcome::default()
+    };
+    let with_pass = |pass| EventObjectives {
+        kind: EventKind::Race,
+        pass,
+        elite: rule(objective_type::POSITION, Some(1)),
+    };
+    let top3 = with_pass(rule(objective_type::POSITION, Some(3)));
+    assert_eq!(evaluate_tier(&top3, &wreck), Some(Tier::Pass));
+    let top2 = with_pass(rule(objective_type::POSITION, Some(2)));
+    assert_eq!(evaluate_tier(&top2, &wreck), None);
+    let finish = with_pass(rule(objective_type::FINISH, None));
+    assert_eq!(evaluate_tier(&finish, &wreck), None);
+}
