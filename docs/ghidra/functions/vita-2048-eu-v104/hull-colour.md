@@ -261,8 +261,8 @@ was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAI
   off Vita3K's own NID-to-name switch in `/usr/bin/vita3k` (`cmp edi, nid; jne; lea rax, name`). The same read gives
   `0xFA695FD7` = `sceGxmTextureSetMagFilter`, matching gxt-loader.md. Who sets the `+4` word was not traced: the loader is
   reached through the resource vtable at `0x81517618` (slot `+0xc` = `0x812f0ec5`). Confidence 70 for the call and its argument.
-- **The frame agrees.** Decoding the hull texel (ours' `srgb_decode`, the curve Vita3K applies to a gamma-mode texture by
-  binding an sRGB view) turns ours' pale-grey upper plates and grilles into the original's saturated yellow and near-black.
+- **The frame agrees.** Decoding the hull texel (ours' `srgb_decode`; that Vita3K honours a gamma-mode texture with the sRGB
+  curve is inferred from its error string `Trying to use gamma correction with non-compatible format`, its source not read) turns ours' pale-grey upper plates and grilles into the original's saturated yellow and near-black.
   Hull box (`300-665 x 255-530`, mean grey error, signed bias theirs minus ours R/G/B), main / branch before / fix:
   `empire-climb` 21.77 / 26.69 / **24.46** (+8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / **18.54** (+7.2,+7.8,+8.1). A/B: the square
   instead of the sRGB curve gives 23.58 and 17.15. It is not taken: the residual is ours-dark from other terms (below), so
@@ -272,13 +272,24 @@ was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAI
   then every 16-byte descriptor whose word 2 points there and the queued `SetState`/`Texture` binds,
   [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md), "Which textures a frame binds") reached the grid once.
   Its uncapped scan was stopped for memory (the windows matched flat regions everywhere), and three capped boots hung on the
-  intro movie. Overall confidence that the hull texel is decoded: 70.
-- **Left on Empire Climb** (24.46 against main's 21.77; ours is now 5 to 9 dark): the red-lit intake panels beside the
-  cockpit, the bloom halo round the upper body, both present in the original and absent in ours, and the original's own
-  4 to 6 px hull wander (`pair.json`'s `hull_centroid_range_px`). Not separated. Reflection off moves the box 1.3 to 1.0,
+  intro movie.
+- **Against: the authored flag does not separate the hull from the track.** Each `.rcsmodel` sampler record (`0x18` bytes,
+  kind `0x12`, `crates/rcs/src/rcsmodel/psp2/material.rs`) carries a word at `+0x14` whose bit `0x2000` is set on every
+  colour map and clear on every normal map, over the base `data.psarc`: `lightmap` 22,994, `DiffuseMap` 11,949,
+  `Diffuse_Texture` 521 and every other colour sampler set; `NormalMap` 566, `Normal_Map` 331, `Normal_Texture` 105, `norm` 96
+  clear. The hull's `Diffuse_Texture` is `0x122000`, its `Normal_Map` `0x120000`. If that bit fed the loader's gamma mode, the
+  lightmapped track's `DiffuseMap` would be decoded twice (its program squares the texel, [exposure.md](exposure.md)), and
+  ours' track, squared once, matches its pairs. So either the bit is not the loader's flag, or the track's square is on a
+  texel the unit already decoded; neither is read. **Mechanism confidence 50**; the decode on mode 41 is what the frame shows
+  (two pairs), not a proven per-texture law.
+- **Left on Empire Climb** (24.46 against main's 21.77; ours is now 5 to 9 dark). Upper bounds by pasting the original's
+  pixels into ours' frame and re-scoring the box: the centre spine behind the cockpit (`443-492 x 330-455`; the original
+  bright yellow, ours dark olive, bias +59,+53,+27) drops it 3.49 to 20.97; the two red-lit intake panels (`400-442` and
+  `508-540 x 435-468`, bias +76,+41,+24) drop it 1.25 to 23.22. Neither is explained; the original's own 4 to 6 px hull
+  wander (`pair.json`'s `hull_centroid_range_px`) is in both. Reflection off moves the box 1.3 to 1.0,
   the specular 0.2, the engine light 2.2 to 2.4 (A/Bs on the branch).
 
-Every other 2048 race pair keeps its numbers: the change reaches only mode-41 draws (2048's own hull families; the HD-derived
+Every other 2048 race pair keeps its numbers, and the front end's Select Team pair renders byte-identical: the change reaches only mode-41 race draws (2048's own hull families; the HD-derived
 craft and the Zone frames draw other programs). Moa Therma's 25.91 to 23.73 is the cube alone and stays. `2048-pickup-missile`
 moves 45.95 to 48.17, but its original is on lap 2 at another point of the circuit from ours' lap 1, so its hull box compares
 different scenes.
