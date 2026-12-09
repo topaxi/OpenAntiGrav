@@ -21,6 +21,7 @@ fn affords_weighed(
     Driver::default().affords_boost(
         &Context {
             air_trim: 0.0,
+            pack_lead: None,
             line,
             tuning: &tuning,
             pilot: &Pilot::BALANCED,

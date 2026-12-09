@@ -662,6 +662,7 @@ impl RaceSim {
                 field: &field,
                 yaw_ceiling: Some(yaw_ceiling),
                 air_trim: oag_ai::air_trim(&ship.handling, ship.physics.air_pitch_bias),
+                pack_lead: None,
                 plan: super::routes::plan_for(
                     &self.routes,
                     self.speed_plan.as_deref(),
@@ -760,6 +761,7 @@ impl Race {
         // The campaign's original field, when on: its round robin advances
         // once a tick before any driver, as `AiManager_Update` does.
         let lane_slot = self.core.sim.original_ai_begin_tick();
+        let pack_leads = self.core.sim.banded_pack_leads();
         #[cfg(feature = "view")]
         self.view.clear_field_walls();
         for slot in 0..self.core.sim.world.ship_count as usize {
@@ -811,19 +813,16 @@ impl Race {
             let mut controls = if let Some((controls, flown_rail)) = flown {
                 // Kept warm for the handover and for the weapon rolls, as
                 // under the original field below.
-                ship.driver.attend(&oag_ai::Context {
-                    line: super::routes::line_for(
+                ship.driver.attend(&oag_ai::Context::with_field(
+                    super::routes::line_for(
                         &self.core.sim.routes,
                         &self.core.sim.racing_line,
                         route,
                     ),
-                    tuning: &self.core.sim.ai_tuning,
-                    pilot: &pilot,
-                    field: &field,
-                    yaw_ceiling: None,
-                    air_trim: 0.0,
-                    plan: None,
-                });
+                    &self.core.sim.ai_tuning,
+                    &pilot,
+                    &field,
+                ));
                 rail = flown_rail;
                 controls
             } else if was_racing && let Some(lane_slot) = lane_slot {
@@ -845,6 +844,7 @@ impl Race {
                     field: &field,
                     yaw_ceiling: None,
                     air_trim: 0.0,
+                    pack_lead: None,
                     plan: None,
                 });
                 let output = self.core.sim.drive_original(slot, lane_slot, &places);
@@ -855,6 +855,7 @@ impl Race {
                     &ship.physics,
                     &oag_ai::Context {
                         air_trim: oag_ai::air_trim(&handling, ship.physics.air_pitch_bias),
+                        pack_lead: pack_leads[slot],
                         line: super::routes::line_for(
                             &self.core.sim.routes,
                             &self.core.sim.racing_line,

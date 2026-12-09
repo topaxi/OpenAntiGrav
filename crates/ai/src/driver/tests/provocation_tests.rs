@@ -102,6 +102,7 @@ fn a_provoked_driver_covers_harder_than_a_calm_one() {
                 40.0,
                 &Context {
                     air_trim: 0.0,
+                    pack_lead: None,
                     line: &line,
                     tuning: &tuning,
                     pilot: &Pilot::BALANCED,

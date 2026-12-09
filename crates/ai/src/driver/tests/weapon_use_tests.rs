@@ -10,6 +10,7 @@ fn decide<R>(tuning: &Tuning, decision: impl FnOnce(&Driver, &Context<'_>) -> R)
     let field = Field::EMPTY;
     let context = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning,
         pilot: &pilot,
@@ -98,6 +99,7 @@ fn fires_round_a_bend(flight: Flight) -> bool {
     };
     let context = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &pilot,
