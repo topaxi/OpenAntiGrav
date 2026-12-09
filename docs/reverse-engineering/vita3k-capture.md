@@ -543,3 +543,19 @@ grabbing a frame four times a second; `samples.json` holds both. What it settled
 A screenshot of the running game is game content, so no frame is committed.
 They stay under `~/.cache/oag/2048-hud/frames/` and the docs cite them by
 name and describe what each shows - see [legal.md](../overview/legal.md).
+
+### Capturing the Empire Climb grid under RenderDoc through `vita-2048-pair.py` (2026-12-09, `2048-hull-panels`, negative)
+
+Attempted three launches to list the draws that land on the intake panels; none produced a `.rdc`. What the attempt settled:
+
+- The `Popen` hook of the atlas recipe works unchanged (`sitecustomize.py` swapping `args[0] == "vita3k"` for
+  `renderdoccmd capture -w -c <dir>/title -d <dir> /usr/bin/vita3k ...`); pass `--no-patch-hull-shake` (the script's `/proc/<pid>/mem`
+  patch cannot reach a game under the wrapper). The script needs `numpy` and `pillow`: `uv run --with numpy --with pillow python3 ...`.
+- **A pair script that dies after the walk leaves the game in a race; a second run then waits on a title that never comes** and
+  starts another Vita3K beside it. Stop the first by pid before relaunching.
+- `emu-run.py`'s default silence limit (150 s) kills the pair script, which prints one line per walk step: use `--silence 900`.
+- Under the wrapper the third boot stuck on "Sony Computer Entertainment presents" with the log silent for five minutes, the stall
+  the atlas recipe records (three of six boots).
+- The drawing half does not need a boot first: the hull's lit programs and which materials draw are already known (`seen_materials`
+  against `shaderlog`), so the next attempt should capture once at a quiet machine (load under 10) and run
+  `scripts/vita3k-rdc-atlas.py`'s skeleton with `GetPixelHistory` on pixel (420, 450) of the scene target.
