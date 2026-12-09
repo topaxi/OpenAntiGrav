@@ -61,6 +61,16 @@ impl RaceSim {
         leads
     }
 
+    /// [`Self::pack_leads`] when the embedder's pack band (`oag_ai::PackBand`) is on, else
+    /// none: measured once a tick before anyone moves. Never on in a race this game starts.
+    pub(super) fn banded_pack_leads(&self) -> [Option<f32>; MAX_SHIPS] {
+        if self.ai_tuning.pack_band.is_some() {
+            self.pack_leads()
+        } else {
+            [None; MAX_SHIPS]
+        }
+    }
+
     /// The racing craft nearest the pack's middle, the lowest slot on a tie; `None` when
     /// nobody is racing or the track has no closed lap.
     pub(super) fn pack_middle_slot(&self) -> Option<usize> {
