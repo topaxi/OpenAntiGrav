@@ -36,4 +36,13 @@ of the three, lap and rescues sit inside the noise band.
 3. Once the lever lands: make the lean tunable per unguided weapon (Rocket, Plasma,
    Cannon each with its own strength in `oag_ai::Tuning`, on by default, no global off
    switch; maintainer 2026-12-09), so a weapon whose sweep shows no gain can be set
-   to zero without touching the others.
+   to zero without touching the others. Per weapon: `PULL` (strength, 0 is off),
+   `MIN_RANGE`, a range ceiling (today the shared `weapon_range`, 200), a lead time
+   (if the lever is a lead: where the rival will be at impact), and the timing: when
+   to start leaning before release and how long to hold it. The timing matters most
+   for the Plasma, whose bolt charges before it leaves: the lean has to start early
+   enough and hold through the charge, and a lead has to cover charge time plus
+   flight time. The charge time and projectile speed come from the disc's weapon
+   tables, never retyped as tuning; only the lean's own start/hold is a tuning value.
+   Stay shared: `RECOVERY`, `MARGIN` (track safety) and `awareness_range` (what the
+   pilot sees, the main limiter today).
