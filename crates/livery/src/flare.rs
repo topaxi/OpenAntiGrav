@@ -161,7 +161,7 @@ pub(super) fn per_team(
         return Flare::default();
     };
     if vita {
-        psp2_flare(&mut model, &geometry, &name, report);
+        psp2_flare(&mut model, &geometry, &name, archives, report);
     } else {
         alpha_ramp(&mut model);
         shading(&mut model, &geometry, report);
@@ -235,7 +235,11 @@ pub(super) fn per_team(
     // no frame read separately. A node the file does not carry and 2048's
     // container keep the locator.
     let origins: Vec<Vec3> = if vita {
-        vec![nozzle; groups.len()]
+        mesh::groups::psp2_origins(&geometry, &blob, &groups)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|origin| origin.unwrap_or(nozzle))
+            .collect()
     } else {
         let nodes = &tree;
         let world = vex::world_transforms(&blob, nodes);
@@ -260,7 +264,9 @@ pub(super) fn per_team(
     };
     let mut out = Flare::default();
     for (index, mut part) in parts.into_iter().enumerate() {
-        translate(&mut part.model, origins[index]);
+        if !vita {
+            translate(&mut part.model, origins[index]);
+        }
         let triangles = part.triangles();
         if index >= 2 {
             let spike = index as u32 - 2;
@@ -360,12 +366,36 @@ pub(super) fn per_team(
 /// 2048's equivalent is a Vita `.gxp` this build does not translate, so the
 /// flare is the authored geometry textured with the material's first texture,
 /// and says so in the report.
-fn psp2_flare(model: &mut Model, geometry: &[u8], name: &str, report: &mut Vec<String>) {
+fn psp2_flare(
+    model: &mut Model,
+    geometry: &[u8],
+    name: &str,
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) {
     use oag_rcs::rcsmodel::{Factor, psp2};
-    let material = psp2::parse(geometry)
-        .ok()
+    let parsed = psp2::parse(geometry).ok();
+    let material = parsed
+        .as_ref()
         .and_then(|m| m.materials.first().map(|m| m.name.clone()))
         .unwrap_or_default();
+    let mut facing = false;
+    if let Some(first) = parsed.as_ref().and_then(|m| m.materials.first())
+        && let Some(gradient) = first
+            .textures
+            .iter()
+            .find(|path| path.to_ascii_lowercase().contains("facing_gradient"))
+        && let Some(flame) = mesh::Flame::from_psp2_material(first)
+        && let Some(picture) = archives
+            .read_name(gradient)
+            .ok()
+            .and_then(|blob| mesh::rcs::psp2::decode_shared(gradient, &blob))
+    {
+        model.pad_masks = vec![Some(picture); model.textures.len()];
+        report.push(format!("{material}: {}", flame.describe()));
+        model.flame = Some(flame);
+        facing = true;
+    }
     let (src, dst, source) = match psp2::lineage_blend::inherited(&material) {
         Some((src, dst)) => (src, dst, "inherited from HD's material of the same name"),
         None => (
@@ -381,6 +411,9 @@ fn psp2_flare(model: &mut Model, geometry: &[u8], name: &str, report: &mut Vec<S
         .chain(std::mem::take(&mut model.transparent_draws));
     for mut draw in draws {
         draw.blend_state = Some(blend);
+        // The capture's draws of this material cull back faces (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
+        // "The engine additive draws").
+        draw.culled |= facing;
         model.transparent_draws.push(draw);
     }
     report.push(format!(
