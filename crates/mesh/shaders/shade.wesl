@@ -1626,8 +1626,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
                 let exponent = select(row_tint.y, spec_params.y, shiny);
                 let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
                 if exponent > 0.0 {
+                    // `liveLighting0specular` on a hull draw is the sun's specular colour times
+                    // `Lighting.Ship specular brightness` (`spec_params.x`), read off the uniform
+                    // of every hull program at the Empire Climb grid (`hull-colour.md`, "The intake draw").
                     specular = scene.light.sun_specular.rgb
-                        * (texel.a * mask * pow(rdl, exponent) * rig_on)
+                        * (spec_params.x * texel.a * mask * pow(rdl, exponent) * rig_on)
                         * select(vec3<f32>(1.0), in.colour.rgb, colour_factor);
                 }
             }
