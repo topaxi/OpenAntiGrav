@@ -751,6 +751,12 @@ const HD_INGAME: &str = r"Data\Plugins\Frontend\Gui\ingame_definition.xml";
 /// Every pause screen `pause` names, row for row, and the screen its pause redirect opens by
 /// default, in `root`.
 fn check_widget_pause_screens(pause: &oag_title::PauseMenu, root: &Node, what: &str) {
+    // HD's and Omega's pause files hold no `<SceneBlur>`, 2048's item: their race stays sharp
+    // under the tint (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`, checked, differs).
+    assert!(
+        !has_element(root, "SceneBlur"),
+        "{what}: a widget pause file with a SceneBlur"
+    );
     for screen in pause.screens {
         let rows: Vec<&str> = screen.rows.iter().map(|row| row.disc_id).collect();
         assert_eq!(
@@ -1086,9 +1092,58 @@ fn y2048s_pause_screens_are_touch_pages_tile_for_tile_in_the_served_copy() {
             );
         }
         check_touch_pause(pause, base, &format!("{package}: the base copy"), false);
+        check_scene_blur(&mut archives, pause, &format!("{package}: the served copy"));
         packages += 1;
     }
     assert!(packages > 0, "no 2048 package was read");
+}
+
+/// Whether `root` or an element under it is named `tag`.
+fn has_element(root: &Node, tag: &str) -> bool {
+    root.name.eq_ignore_ascii_case(tag) || root.children.iter().any(|c| has_element(c, tag))
+}
+
+/// 2048's pause blurs the race: `PauseMenuTop`, which every pause screen is nested in, holds a
+/// `<SceneBlur>` with no `task` (on while it is open), as does the pause options' shell;
+/// `Restart 2048`'s is `onenable`. Read through ours (`oag_ui::screen::Screens`,
+/// `PauseScreen::blurs_scene`'s walk): `docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`.
+fn check_scene_blur(archives: &mut oag_assets::Archives, pause: &oag_title::PauseMenu, what: &str) {
+    use oag_ui::screen::{SceneBlur, Screens};
+    let parse = |archives: &mut oag_assets::Archives, name: &str| {
+        Screens::from_xml(&fexml::text(&archives.read_name(name).expect("the file")).expect("text"))
+    };
+    let ingame = parse(
+        archives,
+        r"Data\Plugins\Frontend\NEWGUI\InGame_Definition.xml",
+    );
+    let blur = |screens: &Screens, name: &str| screens.by_name(name).and_then(|s| s.scene_blur);
+    assert_eq!(
+        blur(&ingame, "PauseMenuTop"),
+        Some(SceneBlur::Screen),
+        "{what}"
+    );
+    assert_eq!(
+        blur(&ingame, "Restart 2048"),
+        Some(SceneBlur::OnEnable),
+        "{what}"
+    );
+    for screen in pause.screens {
+        let path = &ingame.by_name(screen.name).expect("the screen").path;
+        let blurred = path
+            .split("->")
+            .filter_map(|name| blur(&ingame, name))
+            .any(SceneBlur::blurs_while_open);
+        assert!(blurred, "{what}: {} is not under a SceneBlur", screen.name);
+    }
+    let options = parse(
+        archives,
+        r"Data\Plugins\Frontend\NEWGUI\InGame_PauseOptions.xml",
+    );
+    assert_eq!(
+        blur(&options, "pause_optionsshell"),
+        Some(SceneBlur::Screen),
+        "{what}"
+    );
 }
 
 /// Every screen of `pause` that `root` has reads tile for tile as the table; with `all`, every

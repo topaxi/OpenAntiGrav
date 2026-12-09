@@ -183,3 +183,47 @@ pub fn composite(main: [f32; 3], bloom: [f32; 3], exposure: f32, bloom_factor: f
     let l = dot(e, LUMINANCE);
     std::array::from_fn(|i| (e[i] * l / (1.0 + l) + bloom_factor * bloom[i]).sqrt())
 }
+
+/// What `SceneBlur_Item` adds to the scene blur's amount `a` (`0x8151c6a0`) each frame the
+/// blur draws (`PostFx_SceneBlur`, `0x8103b632`): `a += 0.03`, held at 1. A stop sets `a` to 0
+/// the next frame. `docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`.
+pub const SCENE_BLUR_STEP: f32 = 0.03;
+
+/// The scene blur's downsample (`wo_blur_ds_fp`) scales the sum of its four taps by this, the
+/// program's half literal `0x3400`.
+pub const DOWNSAMPLE_SCALE: f32 = 0.25;
+
+/// The amount after one more frame of the scene blur: [`SCENE_BLUR_STEP`] up to 1 while it
+/// runs, 0 once it is stopped.
+#[must_use]
+pub fn scene_blur_step(amount: f32, running: bool) -> f32 {
+    if running {
+        (amount + SCENE_BLUR_STEP).min(1.0)
+    } else {
+        0.0
+    }
+}
+
+/// `wo_blur_ds_fp` over its four taps of the finished picture, which is encoded (the
+/// composite's square root): their mean, squared back to the gamma-2 linear space the blurs
+/// and the scene blur's composite work in.
+#[must_use]
+pub fn downsample(taps: [[f32; 3]; 4]) -> [f32; 3] {
+    std::array::from_fn(|i| {
+        let mean = (taps[0][i] + taps[1][i] + taps[2][i] + taps[3][i]) * DOWNSAMPLE_SCALE;
+        mean * mean
+    })
+}
+
+/// `wo_composite_notonemap_fp` as the scene blur binds it (`bloomFactor = (a, 1 - a, 0, 0)`,
+/// `accumFactor` 0, the screen tint at 0 as in [`composite`]): the finished picture `main`
+/// squared and blended with the blurred copy by `a`, then encoded,
+/// `sqrt((1 - a) main^2 + a blur)`.
+#[must_use]
+pub fn scene_blur(main: [f32; 3], blurred: [f32; 3], amount: f32) -> [f32; 3] {
+    std::array::from_fn(|i| {
+        ((1.0 - amount) * main[i] * main[i] + amount * blurred[i])
+            .max(0.0)
+            .sqrt()
+    })
+}

@@ -120,6 +120,13 @@ impl Scene {
         self.bloom_off.set(level == BloomLevel::Off);
     }
 
+    /// How far 2048's scene blur has come in, `a` from 0 (none) to 1, for the frames drawn
+    /// after: what a pause screen's `<SceneBlur>` draws over the parked race
+    /// (`oag_post::wo_composite::Chain::run_blurred`). Only the 2048 chain draws it.
+    pub fn set_scene_blur(&self, amount: f32) {
+        self.scene_blur.set(amount.clamp(0.0, 1.0));
+    }
+
     /// Adds the glow [`Scene::render`] prepared onto `target`, over the rectangle
     /// `rect` (`x, y, width, height`) the frame was drawn into - or, for a split screen,
     /// each view's glow over its own share of `rect` (the area the views were cut from
