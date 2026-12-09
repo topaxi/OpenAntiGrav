@@ -220,6 +220,15 @@ fn the_trigger_waits_for_the_lead() {
         holds(&drifting(60.0, 5.0, -3.75)),
         "a rival 5 right drifting onto the nose"
     );
+    let mut charging = drifting(60.0, 0.0, 6.0);
+    charging.armed = Some(Shot {
+        gain: 45.0,
+        delay: 1.0,
+    });
+    assert!(
+        holds(&charging),
+        "a shot with a charge to come is lined up by the lean, not the trigger"
+    );
     let mut unarmed = drifting(60.0, 0.0, 6.0);
     unarmed.armed = None;
     assert!(
