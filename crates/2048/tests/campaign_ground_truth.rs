@@ -115,7 +115,7 @@ fn event_3_is_park_flash_two_laps() {
         oag_2048::campaign::event_class(&event),
         Some(oag_2048::campaign::EClass::Flash)
     );
-    assert_eq!(oag_2048::campaign::engine_mode(&event), Some("single_race"));
+    assert_eq!(oag_2048::campaign::engine_mode(&event), Some("time_trial"));
     assert_eq!(
         oag_2048::campaign::track_vex_entry(
             oag_2048::TITLE.campaign.event_track_dir.expect("events"),
@@ -413,4 +413,29 @@ fn xp_tables_parse_off_the_disc() {
     assert_eq!(ranks.threshold_xp(50, 0), 3_580_000);
     assert_eq!(ranks.rank(419_999), 9);
     assert_eq!(ranks.rank(420_000), 10);
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn exactly_the_thirteen_time_trial_events_map_to_time_trial() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let doc = sp_xml_document(&mut archives);
+    let events = oag_tables::mjolnir::campaign::events(&doc);
+    let trials: Vec<_> = events
+        .iter()
+        .filter(|e| oag_2048::campaign::engine_mode(e) == Some("time_trial"))
+        .collect();
+    assert_eq!(trials.len(), 13, "the card's TIME TRIAL class");
+    for event in &trials {
+        let objectives = oag_2048::campaign::event_objectives(&doc, event)
+            .unwrap_or_else(|| panic!("{} authors no objectives", event.name));
+        assert_eq!(
+            objectives.pass.objective_type,
+            Some(oag_2048::campaign::objective_type::BEAT_VALUE),
+            "{} is a BEAT M:SS event",
+            event.name
+        );
+    }
 }
