@@ -459,10 +459,13 @@ pub fn track_vex_entry(dir: &str, track: &Track) -> String {
 ///   the sentinel [`oag_tables::mjolnir::campaign::typedef::RACE_A`]'s own doc
 ///   comment measures: every one of `SP.xml`'s 40 `"<Track> Speed Lap -
 ///   <Class>"` events carries it and no other lap-race event does.
-/// - [`EventKind::Race`] otherwise -> `"single_race"`. **No `SP.xml` event
-///   maps to `"time_trial"`** - no campaign event is named or shaped like a
-///   Time Trial; that mode exists only for a caller choosing it directly,
-///   never resolved from this campaign.
+/// - A [`typedef::RACE_A`] (`GameMode_SpeedLapRace`) event with
+///   [`Event::laps`] above `0` -> `"time_trial"`: the 13 events the card
+///   kinds `TIME TRIAL`, each a solo run against a `BEAT M:SS` total time
+///   with no authored grid (`docs/formats/2048-campaign.md`;
+///   `docs/gameplay/2048-grid-field.md`). The maintainer
+///   confirmed the original fields no opponents there.
+/// - [`EventKind::Race`] otherwise -> `"single_race"`.
 /// - [`EventKind::Elimination`] -> `"eliminator"`. **Checked directly, not
 ///   assumed**: `oag_race::Mode::Eliminator` is a real, simulated mode
 ///   (`crates/raceplay/src/eliminator.rs`, `tick.rs`'s own kill-count
@@ -480,6 +483,7 @@ pub fn engine_mode(event: &Event) -> Option<&'static str> {
     match event.kind {
         EventKind::Zone => Some("zone"),
         EventKind::Race if event.laps == Some(0) => Some("speed_lap"),
+        EventKind::Race if event.typedef_id == typedef::RACE_A => Some("time_trial"),
         EventKind::Race => Some("single_race"),
         EventKind::Elimination => Some("eliminator"),
     }
