@@ -38,6 +38,18 @@ pub(crate) fn parse_pose(text: &str) -> Result<(oag_core::math::Vec3, f32)> {
 /// than be restated here. The camera goes through
 /// [`oag_trace::replay::camera_orientation_of`], which has its own, weaker
 /// contract; see its docs.
+/// The camera of a `--pose-from` run: `--camera-pose`, when given, replaces the one the trace row
+/// gives, so a craft's exact matrix and a captured camera can be drawn together.
+pub(crate) fn camera_over_trace(
+    from_trace: Option<race::CameraOverride>,
+    camera_pose: Option<&str>,
+) -> Result<Option<race::CameraOverride>> {
+    match camera_pose {
+        Some(text) => Ok(Some(parse_camera_pose(text)?)),
+        None => Ok(from_trace),
+    }
+}
+
 pub(crate) fn pose_from_trace(
     path: &std::path::Path,
     tick: u64,
@@ -534,4 +546,42 @@ fn camera_looking(
         fov_deg: None,
         shape: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::cli::Cli;
+    use clap::Parser;
+
+    #[test]
+    fn a_camera_pose_replaces_the_trace_camera_of_a_pose_from_run() {
+        let cli = Cli::try_parse_from([
+            "oag-game",
+            "--pose-from",
+            "row.csv",
+            "--camera-pose",
+            "296.2,11.2,1214.9,-0.04,-0.23,0.97,0,1,0",
+        ])
+        .expect("--pose-from and --camera-pose compose");
+        let from_trace = race::CameraOverride {
+            eye: oag_core::math::Vec3::new(1.0, 2.0, 3.0),
+            orientation: oag_core::math::Quat::IDENTITY,
+            fov_deg: None,
+            shape: None,
+        };
+        let camera = camera_over_trace(Some(from_trace), cli.capture_view.camera_pose.as_deref())
+            .unwrap()
+            .expect("a camera");
+        assert!(
+            (camera.eye.x - 296.2).abs() < 1e-3,
+            "the flag's eye wins: {:?}",
+            camera.eye
+        );
+        let kept = camera_over_trace(Some(from_trace), None).unwrap().unwrap();
+        assert_eq!(
+            kept.eye, from_trace.eye,
+            "without the flag the trace's camera stays"
+        );
+    }
 }

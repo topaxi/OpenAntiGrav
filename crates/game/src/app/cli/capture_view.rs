@@ -74,7 +74,8 @@ pub(crate) struct CaptureViewArgs {
     /// `--camera-fov` is what carries the tenth number, and a matched-pose
     /// comparison wants both. Unlike the other pose flags this one needs no
     /// `--pose-from`: a captured camera is a complete statement on its own.
-    #[arg(long, value_name = "EYE,FWD,UP", conflicts_with = "pose_from")]
+    /// With `--pose-from` it replaces the camera the trace row would give.
+    #[arg(long, value_name = "EYE,FWD,UP")]
     pub(crate) camera_pose: Option<String>,
 
     /// With `--camera-pose`: a linear map of camera space applied after that view, as nine
