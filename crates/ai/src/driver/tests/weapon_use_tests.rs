@@ -92,6 +92,7 @@ fn fires_round_a_bend(flight: Flight) -> bool {
             gap: 60.0,
             offset: 0.0,
             closing: 0.0,
+            drift: 0.0,
             range: 60.0,
             cos_bearing: 0.98,
         }),

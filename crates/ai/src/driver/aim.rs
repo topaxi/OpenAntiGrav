@@ -22,6 +22,18 @@
 //! before the next bend or crest. The rival's offset is held a margin
 //! inside the corridor so the lean never takes the craft to a wall.
 //!
+//! # Led, and the trigger waits for it
+//!
+//! A straight shot gains only 40 to 55 units a second on a craft ahead on Pulse
+//! (it leaves at about the firer's own speed and a little more), so it is about a
+//! second in flight, and a rival drifting across the road at a typical 7 units a
+//! second has moved a lane by then. So the lean aims where the rival will be
+//! ([`led_miss`]), and the trigger, a Cannon's held one too, waits until that
+//! predicted miss is inside [`LEAD_MISS`] ([`Driver::leads`]). On a seed sweep
+//! (`docs/gameplay/ai.md`, "Lining up a shot") a Rocket released with a predicted
+//! miss under 3 units came within a hit's distance of its target about three times
+//! as often as one over 12; the offset at the release alone separated far less.
+//!
 //! # A pull on the final offset, like the pad's
 //!
 //! [`Driver::drift`] settles on a lateral offset in units; this blends it toward
@@ -33,8 +45,8 @@ use oag_core::math::Vec3;
 use oag_physics::Body;
 
 use super::{Context, Driver, Flight, planned};
-use crate::Rival;
 use crate::line::{Aim, Frame};
+use crate::{Rival, Shot};
 
 /// How close a craft ahead may be before this driver stops leaning toward it, in
 /// units of straight-line range. **Chosen.** Past the Rocket's own minimum range
@@ -60,11 +72,52 @@ const PULL: f32 = 0.8;
 /// the wall itself.
 const MARGIN: f32 = 0.6;
 
+/// How far the led shot may pass from the rival's centre for the trigger to be
+/// pulled, in units across. **Chosen**, from the bins in this module's header.
+const LEAD_MISS: f32 = 4.0;
+
+/// A shot gaining less than this on the rival, in units a second, never catches it
+/// in time to be worth predicting. **Chosen.**
+const MIN_GAIN: f32 = 5.0;
+
+/// The longest flight a lead is trusted over, in seconds: past it the rival will
+/// have turned, braked or been hit. **Chosen.**
+const MAX_FLIGHT: f32 = 2.0;
+
+/// Where across this craft's nose `shot` passes `rival`, with the rival holding its
+/// drift ([`Rival::drift`]) through the shot's delay and its flight; `None` where the
+/// shot would not reach it inside [`MAX_FLIGHT`] of flight. The shot flies straight
+/// along the nose, so the miss is the rival's offset once it gets there. The gap
+/// does not change during a Plasma bolt's charge: a rival ahead with
+/// [`Rival::closing`] near zero (the median on Pulse) holds it.
+#[must_use]
+pub(super) fn led_miss(rival: &Rival, shot: Shot) -> Option<f32> {
+    let ahead = rival.range * rival.cos_bearing;
+    let catching = shot.gain + rival.closing;
+    if ahead <= 0.0 || catching < MIN_GAIN {
+        return None;
+    }
+    let flight = ahead / catching;
+    (flight <= MAX_FLIGHT).then_some(rival.offset + rival.drift * (shot.delay + flight))
+}
+
 impl Driver {
+    /// Whether a straight shot at `rival` is worth taking now: its led miss
+    /// ([`led_miss`]) is inside [`LEAD_MISS`]. `true` for a craft the caller hands no
+    /// shot ([`crate::Field::armed`] `None`), which keeps the trigger as it was.
+    pub(super) fn leads(ctx: &Context<'_>, rival: &Rival) -> bool {
+        ctx.field
+            .armed
+            .is_none_or(|gain| led_miss(rival, gain).is_some_and(|miss| miss.abs() <= LEAD_MISS))
+    }
+
     /// The rival this driver leans toward, or `None` where it does not: every gate in
     /// this module's header.
     pub(super) fn lean_target(&self, ctx: &Context<'_>) -> Option<Rival> {
-        if !ctx.field.armed || ctx.field.pad.is_some() || self.avoidance(ctx.field.hazard) != 0.0 {
+        if ctx.field.armed.is_none()
+            || ctx.field.pad.is_some()
+            || self.avoidance(ctx.field.hazard) != 0.0
+        {
             return None;
         }
         let index = self.index as usize;
@@ -108,7 +161,13 @@ impl Driver {
             return offset;
         };
         let ahead = rival.range * rival.cos_bearing;
-        let at: Vec3 = body.position + body.forward() * ahead + body.right() * rival.offset;
+        // Where the rival will be when the shot gets there, if it can.
+        let across = ctx
+            .field
+            .armed
+            .and_then(|shot| led_miss(&rival, shot))
+            .unwrap_or(rival.offset);
+        let at: Vec3 = body.position + body.forward() * ahead + body.right() * across;
         let across = (at - aim.point).dot(frame.lateral);
         let target = across.clamp(frame.left.min(0.0) * MARGIN, frame.right.max(0.0) * MARGIN);
         offset + (target - offset) * PULL

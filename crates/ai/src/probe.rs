@@ -340,6 +340,8 @@ fn field_for(slot: usize, drivers: &[Driver], states: &[ShipState], line: &Line)
             gap: separation,
             offset,
             closing,
+            drift: (states[other].body.linear_velocity - my_state.body.linear_velocity)
+                .dot(lateral(line, mine)),
             range: separation,
             cos_bearing: toward.normalize_or_zero().dot(my_state.body.forward()),
         };

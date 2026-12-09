@@ -75,20 +75,50 @@ impl RaceSim {
     /// press, and the bolt leaves along the craft's heading a
     /// `oag_weapons::projectile::plasma::CHARGE_SECONDS` later, so the release is what
     /// has to be lined up.
-    pub(crate) fn armed_for(&self, slot: usize) -> bool {
+    ///
+    /// The shot's gain on the craft along its nose comes from each launcher's own
+    /// law; a Plasma bolt's delay is its charge left, the whole charge at the press.
+    pub(crate) fn armed_for(&self, slot: usize) -> Option<oag_ai::Shot> {
         if !self.aim_steering || self.world.person_flown(slot) {
-            return false;
+            return None;
         }
-        let holds = matches!(
-            self.world.ships[slot].pickup.weapon,
-            Some(Weapon::Rocket | Weapon::Plasma | Weapon::Cannon)
-        );
-        holds
-            || self.world.projectiles.slots.iter().any(|bolt| {
-                bolt.kind == Some(Weapon::Plasma)
-                    && usize::from(bolt.owner) == slot
-                    && bolt.charge > 0.0
-            })
+        let charging = self.world.projectiles.slots.iter().find_map(|bolt| {
+            (bolt.kind == Some(Weapon::Plasma)
+                && usize::from(bolt.owner) == slot
+                && bolt.charge > 0.0)
+                .then_some(bolt.charge)
+        });
+        let (weapon, delay) = match (charging, self.world.ships[slot].pickup.weapon) {
+            (Some(charge), _) => (Weapon::Plasma, charge),
+            (None, Some(Weapon::Plasma)) => (
+                Weapon::Plasma,
+                oag_weapons::projectile::plasma::CHARGE_SECONDS,
+            ),
+            (None, Some(weapon @ (Weapon::Rocket | Weapon::Cannon))) => (weapon, 0.0),
+            _ => return None,
+        };
+        let body = &self.world.ships[slot].physics.body;
+        let speed = body.linear_velocity.length();
+        let along = body.linear_velocity.dot(body.forward());
+        let kmh = oag_weapons::projectile::KMH_PER_UNIT_PER_SECOND;
+        let shot = match weapon {
+            Weapon::Rocket => {
+                let stats = self.weapons.as_deref()?.rocket()?;
+                stats.speed_for_named(&self.class)? / kmh * self.rocket_release().scale()
+            }
+            Weapon::Plasma => {
+                let stats = self.weapons.as_deref()?.plasma()?;
+                (speed * kmh + stats.launch_speed) / kmh * self.plasma_release().scale()
+            }
+            _ => {
+                (speed * kmh + oag_weapons::projectile::cannon::BASE_SPEED_KMH)
+                    * oag_physics::hover::TARGET_GLOBAL_SCALE
+            }
+        };
+        Some(oag_ai::Shot {
+            gain: shot - along,
+            delay,
+        })
     }
 
     /// Whether `slot` has held its weapon past [`Self::set_held_weapon_fires_after`]'s

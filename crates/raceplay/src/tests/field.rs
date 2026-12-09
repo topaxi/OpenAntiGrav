@@ -484,9 +484,17 @@ fn the_fire_law_reads_the_heap_words_from_slot_three_on() {
 #[test]
 fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
     use oag_tables::weapons::Weapon;
-    let armed =
-        |race: &crate::Race, slot: usize| race.core.sim.field_for(slot, &race.core.places()).armed;
+    let armed = |race: &crate::Race, slot: usize| {
+        race.core
+            .sim
+            .field_for(slot, &race.core.places())
+            .armed
+            .is_some()
+    };
+    let gain = |race: &crate::Race| race.core.sim.armed_for(3);
     let mut race = race_with_a_grid();
+    // Each shot's speed comes from the table, as in a race.
+    race.core.sim.weapons = Some(std::sync::Arc::new(super::wall_fixture_weapons_table()));
     assert!(
         race.core.sim.world.person_flown(0),
         "the fixture's slot 0 is a person's"
@@ -495,6 +503,12 @@ fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
         race.core.sim.world.ships[3].pickup.weapon = Some(weapon);
         race.core.sim.world.ships[0].pickup.weapon = Some(weapon);
         assert!(armed(&race, 3), "an opponent holding a {weapon:?}");
+        // From a parked craft every one of the three leaves ahead of it.
+        assert!(
+            gain(&race).is_some_and(|shot| shot.gain > 0.0 && shot.gain.is_finite()),
+            "a {weapon:?} gains {:?} units a second on its craft",
+            gain(&race)
+        );
         assert!(!armed(&race, 0), "a person's craft holding a {weapon:?}");
     }
     for weapon in [
