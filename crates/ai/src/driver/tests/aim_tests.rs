@@ -38,6 +38,7 @@ fn pulled(offset: f32, field: &Field) -> f32 {
         field,
         yaw_ceiling: None,
         plan: None,
+        pack_lead: None,
     };
     let mut driver = Driver::seeded(11);
     driver.reflex.advance(field, 0);
@@ -126,6 +127,7 @@ fn an_armed_driver_steers_toward_the_rival_it_would_shoot() {
                     field,
                     yaw_ceiling: None,
                     plan: None,
+                    pack_lead: None,
                 },
             )
             .steer_x
