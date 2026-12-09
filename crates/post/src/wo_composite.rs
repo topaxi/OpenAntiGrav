@@ -94,12 +94,18 @@ struct Uniform {
     exposure_scale: f32,
     exposure_max: f32,
     exposure_speed: f32,
-    _pad: f32,
+    scene_blur: f32,
     _pad2: [f32; 2],
 }
 
 impl Uniform {
-    fn new(p: Params, scene: (u32, u32), quarter: (u32, u32), placement: Placement) -> Self {
+    fn new(
+        p: Params,
+        scene: (u32, u32),
+        quarter: (u32, u32),
+        placement: Placement,
+        scene_blur: f32,
+    ) -> Self {
         let (scene_offset, scene_scale, scene_max) =
             super::sub_rectangle_at(placement.source, placement.viewport, scene);
         let drawn = quarter_of(placement.viewport);
@@ -118,10 +124,45 @@ impl Uniform {
             exposure_scale: p.exposure_scale,
             exposure_max: p.exposure_max,
             exposure_speed: p.exposure_speed,
-            _pad: 0.0,
+            scene_blur,
             _pad2: [0.0; 2],
         }
     }
+}
+
+impl Uniform {
+    /// The scene blur's constants for `viewport`: the downsample's taps one Vita texel out
+    /// and the quarter rectangle the Vita's, see [`scene_blur_grid`].
+    fn for_scene_blur(
+        mut self,
+        scene: (u32, u32),
+        quarter: (u32, u32),
+        viewport: (u32, u32),
+    ) -> Self {
+        let grid = scene_blur_grid(viewport);
+        let texels = viewport.1 as f32 / law::VITA_FRAME_ROWS as f32;
+        let texels = texels.max(1.0);
+        let (quarter_scale, quarter_max) = super::sub_rectangle(grid, quarter);
+        self.scene_texel = [texels / scene.0 as f32, texels / scene.1 as f32];
+        self.quarter_scale = quarter_scale;
+        self.quarter_max = quarter_max;
+        self.quarter_pixels = [grid.0, grid.1];
+        self
+    }
+}
+
+/// The grid the scene blur's downsample and blurs run on for a `viewport`: the Vita's quarter
+/// target relative to the frame (`240 x 136` of `960 x 544`), so the blur is as soft at 1080p
+/// and 4K as on the Vita; at or below 544 rows, the quarter the original's own targets are.
+/// A resolution normalisation of the read law
+/// (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`, "Ours").
+fn scene_blur_grid(viewport: (u32, u32)) -> (u32, u32) {
+    if viewport.1 <= law::VITA_FRAME_ROWS {
+        return quarter_of(viewport);
+    }
+    let rows = law::VITA_FRAME_ROWS / 4;
+    let columns = (u64::from(viewport.0) * u64::from(rows) / u64::from(viewport.1)) as u32;
+    (columns.max(1), rows)
 }
 
 /// The quarter-resolution size of `size`: `PostFx_CreateTargets` shifts both
@@ -219,6 +260,22 @@ struct Sized {
     bloom_group: wgpu::BindGroup,
 }
 
+/// The finished picture the scene blur reads back, laid out as the scene target is, and the
+/// group that reads it. Built the first time a blurred frame is drawn.
+#[derive(Debug)]
+struct Held {
+    target: Target,
+    /// The scene blur's own constants ([`Uniform::for_scene_blur`]), apart from the race's
+    /// so both are right in one submission.
+    uniform: wgpu::Buffer,
+    written: std::cell::Cell<Option<(Placement, f32)>>,
+    /// Reads the held picture: the downsample and the blend.
+    group: wgpu::BindGroup,
+    /// Read the first and second quarter targets with the scene blur's constants.
+    gated_group: wgpu::BindGroup,
+    blurred_group: wgpu::BindGroup,
+}
+
 /// The chain. Built once per race for a circuit of a title that runs it.
 #[derive(Debug)]
 pub struct Chain {
@@ -227,6 +284,12 @@ pub struct Chain {
     blur_first: wgpu::RenderPipeline,
     blur_second: wgpu::RenderPipeline,
     composite: wgpu::RenderPipeline,
+    /// The scene blur's downsample (`wo_blur_ds_fp`) and composite (`wo_composite_notonemap_fp`).
+    downsample: wgpu::RenderPipeline,
+    scene_blur: wgpu::RenderPipeline,
+    /// The format the composite writes, which the held picture is kept in.
+    composite_format: wgpu::TextureFormat,
+    held: std::cell::RefCell<Option<Held>>,
     adapt: wgpu::ComputePipeline,
     prime: wgpu::ComputePipeline,
     layout: wgpu::BindGroupLayout,
@@ -242,7 +305,8 @@ pub struct Chain {
     /// Whether the two blurs run ([`Chain::set_glow`]).
     glow: Glow,
     sized: Sized,
-    written: std::cell::Cell<Option<Placement>>,
+    /// What the uniform holds: the placement and the scene blur's amount.
+    written: std::cell::Cell<Option<(Placement, f32)>>,
 }
 
 impl Chain {
@@ -375,6 +439,7 @@ impl Chain {
         // The composite's square root is the encode, written as numbers, so it
         // targets the caller's format without the sRGB suffix - the same as
         // `hd_bloom`'s encode and `omega_tonemap`'s apply.
+        let composite_format = surface_format.remove_srgb_suffix();
         let composite = pass::mesh_pipeline(
             device,
             &shader,
@@ -382,7 +447,19 @@ impl Chain {
             "wo composite",
             "vs_vignette",
             "fs_composite",
-            pass::replacing(surface_format.remove_srgb_suffix()),
+            pass::replacing(composite_format),
+        );
+        let downsample = render(
+            "wo scene blur downsample",
+            "fs_downsample",
+            &plain,
+            QUARTER_FORMAT,
+        );
+        let scene_blur = render(
+            "wo scene blur",
+            "fs_scene_blur",
+            &composed,
+            composite_format,
         );
         let adapt = compute("wo composite adapt", "cs_adapt");
         let prime = compute("wo composite prime", "cs_prime");
@@ -400,6 +477,10 @@ impl Chain {
             blur_first,
             blur_second,
             composite,
+            downsample,
+            scene_blur,
+            composite_format,
+            held: std::cell::RefCell::new(None),
             adapt,
             prime,
             layout,
@@ -504,6 +585,7 @@ impl Chain {
             &self.uniform,
             size,
         );
+        self.held.replace(None);
         self.written.set(None);
     }
 
@@ -538,28 +620,159 @@ impl Chain {
             encoder,
             view,
             &self.window,
-            ((0, 0), origin),
-            viewport,
+            ((0, 0), origin, viewport),
+            0.0,
+        );
+    }
+
+    /// [`Chain::run`], then the scene blur over the finished picture at `amount` (`a`, from 0
+    /// to 1; at 0 this is [`Chain::run`]): what 2048 draws while a pause screen's
+    /// `<SceneBlur>` is on (`PostFx_RunFrame`, `0x81036800`, with `PostFx_SceneBlur`,
+    /// `0x8103b632`). The race's composite goes into a held picture instead of `view`; that is
+    /// downsampled into the first quarter target (`wo_blur_ds_fp`), blurred twice as the glow
+    /// is, and blended back over it into `view` (`wo_composite_notonemap_fp`), see
+    /// [`law::scene_blur`] (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`).
+    pub fn run_blurred(
+        &self,
+        device: &wgpu::Device,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        (origin, viewport): ((f32, f32), (u32, u32)),
+        amount: f32,
+    ) {
+        if amount <= 0.0 {
+            self.run(queue, encoder, view, origin, viewport);
+            return;
+        }
+        let mut held = self.held.borrow_mut();
+        let held = held.get_or_insert_with(|| {
+            let target = Target::new(
+                device,
+                "wo scene blur held",
+                self.composite_format,
+                self.sized.size,
+            );
+            let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wo scene blur uniform"),
+                size: std::mem::size_of::<Uniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let group = |label: &str, source: &wgpu::TextureView| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some(label),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(source),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&self.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: uniform.as_entire_binding(),
+                        },
+                    ],
+                })
+            };
+            Held {
+                group: group("wo scene blur held", &target.view),
+                gated_group: group("wo scene blur gated", &self.sized.quarter[0].view),
+                blurred_group: group("wo scene blur blurred", &self.sized.quarter[1].view),
+                target,
+                uniform,
+                written: std::cell::Cell::new(None),
+            }
+        });
+        // The held picture is laid out as the scene target is, from its corner.
+        let placement = self.run_placed(
+            queue,
+            encoder,
+            &held.target.view,
+            &self.window,
+            ((0, 0), (0.0, 0.0), viewport),
+            amount,
+        );
+        if held.written.get() != Some((placement, amount)) {
+            let scene = self.sized.size;
+            let quarter = self.sized.quarter_size;
+            let constants = Uniform::new(self.params, scene, quarter, placement, amount)
+                .for_scene_blur(scene, quarter, placement.viewport);
+            queue.write_buffer(&held.uniform, 0, bytemuck::bytes_of(&constants));
+            held.written.set(Some((placement, amount)));
+        }
+        let grid = scene_blur_grid(placement.viewport);
+        draw(
+            encoder,
+            "wo scene blur downsample",
+            &self.downsample,
+            &[&held.group],
+            &self.sized.quarter[0].view,
+            (0.0, 0.0),
+            grid,
+        );
+        self.blurs(encoder, grid, [&held.gated_group, &held.blurred_group]);
+        draw(
+            encoder,
+            "wo scene blur",
+            &self.scene_blur,
+            &[&held.group, &self.window.read, &self.sized.bloom_group],
+            view,
+            origin,
+            placement.viewport,
+        );
+    }
+
+    /// The two diagonal blurs over `quarter`, the first quarter target into the third through the
+    /// second, reading them through `gated` and `blurred`.
+    fn blurs(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        quarter: (u32, u32),
+        [gated, blurred]: [&wgpu::BindGroup; 2],
+    ) {
+        draw(
+            encoder,
+            "wo composite blur",
+            &self.blur_first,
+            &[gated],
+            &self.sized.quarter[1].view,
+            (0.0, 0.0),
+            quarter,
+        );
+        draw(
+            encoder,
+            "wo composite blur",
+            &self.blur_second,
+            &[blurred],
+            &self.sized.quarter[2].view,
+            (0.0, 0.0),
+            quarter,
         );
     }
 
     /// [`Chain::run`] for a rectangle that starts at `placement.0` of the scene target and
-    /// lands at `placement.1` of `view`, exposed by `seat`.
+    /// lands at `placement.1` of `view` over `placement.2`, exposed by `seat`, with the uniform carrying the scene
+    /// blur's `amount`. Returns the placement it drew.
     fn run_placed(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
-        (source, origin): ((u32, u32), (f32, f32)),
-        viewport: (u32, u32),
-    ) {
+        (source, origin, viewport): ((u32, u32), (f32, f32), (u32, u32)),
+        scene_blur: f32,
+    ) -> Placement {
         let scene = self.sized.size;
         let placement = Placement {
             source,
             viewport: (viewport.0.clamp(1, scene.0), viewport.1.clamp(1, scene.1)),
         };
-        if self.written.get() != Some(placement) {
+        if self.written.get() != Some((placement, scene_blur)) {
             queue.write_buffer(
                 &self.uniform,
                 0,
@@ -568,9 +781,10 @@ impl Chain {
                     scene,
                     self.sized.quarter_size,
                     placement,
+                    scene_blur,
                 )),
             );
-            self.written.set(Some(placement));
+            self.written.set(Some((placement, scene_blur)));
         }
         let quarter = quarter_of(placement.viewport);
         let adapting = self.params.exposure == Exposure::Adapting;
@@ -594,23 +808,10 @@ impl Chain {
         }
         gate(encoder);
         if self.glow == Glow::Drawn {
-            draw(
+            self.blurs(
                 encoder,
-                "wo composite blur",
-                &self.blur_first,
-                &[&self.sized.gated_group],
-                &self.sized.quarter[1].view,
-                (0.0, 0.0),
                 quarter,
-            );
-            draw(
-                encoder,
-                "wo composite blur",
-                &self.blur_second,
-                &[&self.sized.blurred_group],
-                &self.sized.quarter[2].view,
-                (0.0, 0.0),
-                quarter,
+                [&self.sized.gated_group, &self.sized.blurred_group],
             );
         }
         draw_mesh(
@@ -626,6 +827,7 @@ impl Chain {
         if adapting {
             self.step(encoder, &self.adapt, seat);
         }
+        placement
     }
 
     /// One dispatch of the readback and a step over the gate target.
@@ -675,8 +877,8 @@ impl Chain {
             encoder,
             view,
             &lane,
-            ((x, y), (x as f32, y as f32)),
-            (w, h),
+            ((x, y), (x as f32, y as f32), (w, h)),
+            0.0,
         );
     }
 

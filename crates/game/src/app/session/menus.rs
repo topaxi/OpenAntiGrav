@@ -367,6 +367,7 @@ impl Session {
             step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
             pause_view,
+            scene_blur: 0.0,
             pad_cursor: true,
             marquee: marquee::Timer::default(),
             // Opening the menus is not a page change: the front end's own
