@@ -1619,7 +1619,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
                 probe_reflection = probe * (texel.a * weights.y);
                 let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
                 specular = scene.light.sun_specular.rgb
-                    * (texel.a * mask * pow(rdl, 60.0) * rig_on);
+                    * (texel.a * mask * pow(rdl, spec_params.y) * rig_on)
+                    * select(vec3<f32>(1.0), in.colour.rgb, colour_factor);
             }
         }
 
