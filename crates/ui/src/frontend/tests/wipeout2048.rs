@@ -395,6 +395,34 @@ fn a_tap_on_a_team_cell_selects_its_team_and_craft() {
     assert_eq!(frontend.team_choice(), Some(("AG_Systems2048", "3")));
 }
 
+/// The confirm tick on the team screen answers a click as Cross does: it leaves the screen
+/// keeping the chosen team, and a click beside it does not.
+#[test]
+fn a_tap_on_the_team_screens_confirm_tick_leaves_it_with_the_choice_kept() {
+    let (mut frontend, mut input) = team_screen(Vec::new());
+    let click = |at| Pointer {
+        at: Some(at),
+        moved: true,
+        clicked: true,
+        ..Pointer::default()
+    };
+    assert!(frontend.pointer(&click((190.0, 370.0))));
+    assert!(frontend.pointer(&click((700.0, 480.0))));
+    tick(&mut frontend, &mut input, 0);
+    assert!(
+        frontend.machine().is(w2048::TEAM),
+        "a click beside the tick stays"
+    );
+    // The tick's rect is 822,432 122x96.
+    assert!(frontend.pointer(&click((880.0, 480.0))));
+    tick(&mut frontend, &mut input, 0);
+    assert!(
+        !frontend.machine().is(w2048::TEAM),
+        "the tick leaves the team screen"
+    );
+    assert_eq!(frontend.team_choice(), Some(("Qirex2048", "4")));
+}
+
 #[test]
 fn the_shell_reaches_home_and_home_leads_to_team_and_back() {
     let mut frontend = boot(0);

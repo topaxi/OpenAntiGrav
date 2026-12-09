@@ -59,7 +59,8 @@
 //!
 //! Left/Right moves the cursor along the columns; Up/Down along the rows;
 //! Circle leaves the way `select_button`'s own tick does
-//! (`redirect="PreviousScreen"`). Pointer: a click on a cell selects it outright; a click outside is a no-op the same way the
+//! (`redirect="PreviousScreen"`). Pointer: a click on a cell selects it outright, a click on
+//! the confirm tick leaves the way Cross does; a click elsewhere is a no-op the same way the
 //! touch grids elsewhere in this crate treat one.
 //!
 //! # What feeds the campaign launch
@@ -149,6 +150,9 @@ pub fn team_grid_textures() -> Vec<&'static str> {
         .chain([LOCK_ICON])
         .collect()
 }
+
+/// The authored confirm tick's name in `Team_Definition.xml`.
+const CONFIRM_TILE: &str = "select_button";
 
 /// The icon in `row` of `column`: the prototype row's depends on the team.
 fn craft_icon(column: usize, row: usize) -> &'static str {
@@ -274,7 +278,7 @@ impl Frontend {
                 input.consume_press(self.touch.roles.back);
                 input.consume_press(Button::Cross);
                 input.consume_press(Button::Start);
-                self.redirect_touch(w2048::TEAM, "select_button", "PreviousScreen");
+                self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
                 break;
             }
         }
@@ -307,6 +311,12 @@ impl Frontend {
                 self.notes
                     .push(format!("team: {} tapped", SHIP_TYPES[craft]));
             }
+        } else if self
+            .tiles(w2048::TEAM)
+            .iter()
+            .any(|tile| tile.name == CONFIRM_TILE && contains(tile.rect, at))
+        {
+            self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
         }
         true
     }
