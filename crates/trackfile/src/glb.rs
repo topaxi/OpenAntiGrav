@@ -17,7 +17,7 @@ use gltf::accessor::{Item, Iter};
 use oag_vex::collision::{
     CollisionGeometry, CollisionMesh, CollisionNode, HEADER_WORD, SurfaceKind,
 };
-use oag_vex::pads::PadVolume;
+use oag_vex::pads::{PadClass, PadSet, PadVolume};
 use oag_vex::track::{AiTrack, Path, SplinePoint, StartPosition};
 use serde_json::{Value, json};
 
@@ -291,13 +291,17 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
             .iter()
             .map(|p| [p.to_world[12], p.to_world[13], p.to_world[14]])
             .collect();
-        let attrs = json!({
+        let mut attrs = json!({
             "POSITION": bin.positions(&centre),
             "_OAG_TO_WORLD": bin.floats(&pads.iter().map(|p| p.to_world.map(|v| v)).collect::<Vec<_>>(), "MAT4"),
             "_OAG_MIN": bin.floats(&pads.iter().map(|p| p.min).collect::<Vec<_>>(), "VEC3"),
             "_OAG_MAX": bin.floats(&pads.iter().map(|p| p.max).collect::<Vec<_>>(), "VEC3"),
             "_OAG_DISABLED": bin.scalars(&pads.iter().map(|p| p.disabled).collect::<Vec<_>>()),
         });
+        if pads.iter().any(|p| p.set != PadSet::default()) {
+            attrs["_OAG_PAD_SET"] =
+                json!(bin.scalars(&pads.iter().map(|p| pad_set_code(p.set)).collect::<Vec<_>>()));
+        }
         let extras = (!props.is_empty()).then(
             || json!({ "oag_props": props.iter().map(crate::props::to_json).collect::<Vec<_>>() }),
         );
@@ -853,6 +857,30 @@ fn read_spline(name: &str, node: &gltf::Node<'_>, blob: &[u8]) -> Result<Vec<Spl
     Ok(out)
 }
 
+/// A pad's set as `_OAG_PAD_SET` stores it: `0` no class, `1` offensive, `2` defensive, plus `4`
+/// for an elimination pad (`docs/formats/track-file.md`).
+fn pad_set_code(set: PadSet) -> f32 {
+    let class = match set.class {
+        PadClass::Other => 0u8,
+        PadClass::Offensive => 1,
+        PadClass::Defensive => 2,
+    };
+    f32::from(class + if set.elimination { 4u8 } else { 0 })
+}
+
+fn pad_set_of_code(code: f32) -> Option<PadSet> {
+    let class = match code {
+        0.0 | 4.0 => PadClass::Other,
+        1.0 | 5.0 => PadClass::Offensive,
+        2.0 | 6.0 => PadClass::Defensive,
+        _ => return None,
+    };
+    Some(PadSet {
+        class,
+        elimination: code >= 4.0,
+    })
+}
+
 fn read_pads(name: &str, node: &gltf::Node<'_>, blob: &[u8]) -> Result<Vec<PadVolume>, Error> {
     let prim = single_prim(name, node)?;
     let n = positions(name, &prim, blob)?.len();
@@ -864,6 +892,24 @@ fn read_pads(name: &str, node: &gltf::Node<'_>, blob: &[u8]) -> Result<Vec<PadVo
     same_len(name, "_OAG_MIN", min.len(), n)?;
     same_len(name, "_OAG_MAX", max.len(), n)?;
     same_len(name, "_OAG_DISABLED", disabled.len(), n)?;
+    // Optional: a file with no classed pad leaves it out.
+    let sets = if prim
+        .get(&Semantic::Extras("OAG_PAD_SET".to_string()))
+        .is_some()
+    {
+        let codes = items::<f32>(name, "_OAG_PAD_SET", &prim, blob, "float SCALAR")?;
+        same_len(name, "_OAG_PAD_SET", codes.len(), n)?;
+        codes
+            .into_iter()
+            .map(|code| {
+                pad_set_of_code(code).ok_or_else(|| {
+                    Error::accessor(name, "_OAG_PAD_SET", format!("{code} is no pad set"))
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        vec![PadSet::default(); n]
+    };
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let mut to_world = [0.0f32; 16];
@@ -875,7 +921,7 @@ fn read_pads(name: &str, node: &gltf::Node<'_>, blob: &[u8]) -> Result<Vec<PadVo
             min: min[i],
             max: max[i],
             disabled: disabled[i],
-            set: oag_vex::pads::PadSet::default(),
+            set: sets[i],
         };
         finite(
             name,
