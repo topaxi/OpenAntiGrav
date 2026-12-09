@@ -255,3 +255,27 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+/// A pointer-only player reaches the mode grid from the map: a tap in the bottom-right region
+/// the shell's `<TouchHomeButton>` reads for `moderedirect="GameModeChoice"`
+/// (`docs/formats/2048-frontend.md`, "The map's mode tap"). The home square's tap leads to
+/// `Home` instead.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_tap_on_the_maps_mode_region_reaches_the_mode_grid() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    walk.idle(120);
+    let tap = |at| oag_ui::pointer::Pointer {
+        at: Some(at),
+        moved: true,
+        clicked: true,
+        ..Default::default()
+    };
+    assert!(walk.frontend.pointer(&tap((900.0, 505.0))));
+    walk.idle(40);
+    assert_eq!(walk.state(), w2048::GAME_MODE_CHOICE, "the tap");
+}

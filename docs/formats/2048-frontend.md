@@ -1095,10 +1095,29 @@ Circle on each screen is read. Three dead ends were found and closed:
   `controls.menu_back=triangle`), the pause menu (resume by Start, Circle and Escape; restart's
   dialog cancels; options and photo mode return).
 
-**Open:** a pointer-only player has no on-screen route from the map to the mode grid (the home
-square leads to `Home`, whose tick leads back to the map; Escape and the system Back reach the
-grid). The shell's `moderedirect="GameModeChoice"` is unread. A screen entered by Back starts
-on its first tile, not the one left from (unmeasured; the original answers touch only).
+**Open:** a screen entered by Back starts on its first tile, not the one left from. Not
+measurable on the original: `TouchButton`'s update is touch only (`pad-focus.md`), so no pad
+focus exists to rest on a tile; ours is a choice, left as is.
+
+### The map's mode tap (2026-12-09)
+
+**Confidence 80.** `TouchHomeButton`'s XML reader (`0x810fa1b8`; `Values` children) stores
+`Redirect`, `ProfileRedirect`, `ModeRedirect` and `MPQuitRedirect` into item fields `0x2a` to
+`0x2d`. Its update (`0x810fb68c`) hit-tests three regions against the finger and follows the
+redirect with the `newGUI_select` sound: the home square (`Redirect`, here `Home`), the badge
+strip at `x+750` (`ProfileRedirect`) and a **fixed rectangle at `(836, 472)`, 134 by 66**
+(`0x44510000`, `0x43ec0000`, `0x43060000`, `0x42840000`), which follows `ModeRedirect` (here
+`GameModeChoice`), or `MPQuitRedirect` in a multiplayer session (`*(FUN_81246cf2()+0x95)`). It
+is live once the widget's fade-in field (`item+0x170`) has reached 3.0. The original's frame
+(`12-campaign-map-season-2048-start`) draws two square icons exactly there, so that is the
+"back to the mode grid" control. Wired: `CampaignMap`'s `MODE_RECT`, tap fires
+`GameModeChoice` (a hosted map ignores it: `hosted_map::a_hosted_map_ignores_the_mode_region_tap`); test
+`vita_2048_menu_walk_ground_truth::a_tap_on_the_maps_mode_region_reaches_the_mode_grid`. **Not
+done:** the two icons are not drawn (art unmeasured), so the region is invisible; the
+fade-in gate, the multiplayer redirect and the badge strip's `ProfileRedirect` are not wired.
+**Omega: checked, differs** (no `TouchHomeButton`; its front end is HD's, and a hosted map's tap
+leaves to the chooser by Back and its home square).
+
 **Omega: checked, differs** (its front end is HD's `<HorizMenu>`; the hosted 2048 map's Back
 already returns to the chooser).
 
