@@ -1280,14 +1280,12 @@ impl Session {
                         .records
                         .campaign_medal(title, &progress.name)
                         .and_then(|row| row.best_medal);
-                    if !forfeited {
-                        self.records.record_campaign(
-                            title,
-                            &progress.name,
-                            observation.campaign_medal,
-                            None,
-                        );
-                    }
+                    self.records.record_campaign(
+                        title,
+                        &progress.name,
+                        observation.campaign_medal,
+                        None,
+                    );
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {
                         let earned = self.records.bank_event_xp(
                             tally,

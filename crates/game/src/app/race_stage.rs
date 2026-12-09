@@ -482,7 +482,7 @@ impl RaceStage {
             best_lap_ticks: standing.best_lap_ticks.filter(|_| !forfeited),
             campaign_medal: self
                 .campaign_medal(finished, standing.best_lap_ticks)
-                .or_else(|| self.campaign_2048_medal(finished).filter(|_| !forfeited)),
+                .or_else(|| self.campaign_2048_medal(self.race.core.sim.finished())),
             campaign_difficulty: self
                 .run
                 .campaign_difficulty

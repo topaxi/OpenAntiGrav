@@ -490,7 +490,7 @@ impl Session {
                     ),
                 }
             }
-            if let Some(progress) = stage.campaign_2048_event.as_ref().filter(|_| !forfeited) {
+            if let Some(progress) = stage.campaign_2048_event.as_ref() {
                 self.records.record_campaign(
                     campaign_title.as_deref().unwrap_or(&key.title),
                     &progress.name,
