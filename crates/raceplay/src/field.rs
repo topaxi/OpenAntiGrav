@@ -761,13 +761,7 @@ impl Race {
         // The campaign's original field, when on: its round robin advances
         // once a tick before any driver, as `AiManager_Update` does.
         let lane_slot = self.core.sim.original_ai_begin_tick();
-        // The embedder's pack band (`oag_ai::PackBand`), measured once before anyone moves;
-        // never on in a race this game starts.
-        let pack_leads = if self.core.sim.ai_tuning.pack_band.is_some() {
-            self.core.sim.pack_leads()
-        } else {
-            [None; MAX_SHIPS]
-        };
+        let pack_leads = self.core.sim.banded_pack_leads();
         #[cfg(feature = "view")]
         self.view.clear_field_walls();
         for slot in 0..self.core.sim.world.ship_count as usize {
@@ -819,20 +813,16 @@ impl Race {
             let mut controls = if let Some((controls, flown_rail)) = flown {
                 // Kept warm for the handover and for the weapon rolls, as
                 // under the original field below.
-                ship.driver.attend(&oag_ai::Context {
-                    line: super::routes::line_for(
+                ship.driver.attend(&oag_ai::Context::with_field(
+                    super::routes::line_for(
                         &self.core.sim.routes,
                         &self.core.sim.racing_line,
                         route,
                     ),
-                    tuning: &self.core.sim.ai_tuning,
-                    pilot: &pilot,
-                    field: &field,
-                    yaw_ceiling: None,
-                    air_trim: 0.0,
-                    pack_lead: None,
-                    plan: None,
-                });
+                    &self.core.sim.ai_tuning,
+                    &pilot,
+                    &field,
+                ));
                 rail = flown_rail;
                 controls
             } else if was_racing && let Some(lane_slot) = lane_slot {

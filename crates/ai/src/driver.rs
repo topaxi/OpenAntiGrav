@@ -77,6 +77,22 @@ impl<'a> Context<'a> {
             pack_lead: None,
         }
     }
+
+    /// [`Self::new`] with this craft's pilot and view of the field: what
+    /// [`Driver::attend`] reads.
+    #[must_use]
+    pub fn with_field(
+        line: &'a Line,
+        tuning: &'a Tuning,
+        pilot: &'a Pilot,
+        field: &'a Field,
+    ) -> Self {
+        Self {
+            pilot,
+            field,
+            ..Self::new(line, tuning)
+        }
+    }
 }
 
 /// The pitch command that holds a hull's in-air `weight_distribution` torque off.
