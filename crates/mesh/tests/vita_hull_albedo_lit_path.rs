@@ -19,7 +19,8 @@ use oag_mesh::mesh::{
     slots,
 };
 use oag_mesh::mesh_render::{
-    self, Anisotropy, SH_PROBE_BYTES, SH_PROBE_ROW, Scene, ShadowMaps, ShadowReceiver, UNIFORMS_SIZE,
+    self, Anisotropy, SH_PROBE_BYTES, SH_PROBE_ROW, Scene, ShadowMaps, ShadowReceiver,
+    UNIFORMS_SIZE,
 };
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -287,9 +288,14 @@ fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusio
     .expect("requesting the device");
     let factor = oag_mesh::mesh::factor_sun_mask(1.0);
     let bright = hull(255, 1.0, factor);
-    let at = |model: &Model, power: f32, occlusion: u8| lobe(&device, &queue, model, power, occlusion);
+    let at =
+        |model: &Model, power: f32, occlusion: u8| lobe(&device, &queue, model, power, occlusion);
 
-    let (broad, chosen, narrow) = (at(&bright, 8.0, 255), at(&bright, 60.0, 255), at(&bright, 200.0, 255));
+    let (broad, chosen, narrow) = (
+        at(&bright, 8.0, 255),
+        at(&bright, 60.0, 255),
+        at(&bright, 200.0, 255),
+    );
     assert!(
         broad > chosen && chosen > narrow,
         "the lobe narrows with the row's `Ship specular power`: {broad} at 8, {chosen} at 60, {narrow} at 200"
@@ -306,7 +312,10 @@ fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusio
     );
 
     let occluded = at(&bright, 8.0, 0);
-    assert_eq!(occluded, 0, "an occlusion texel of 0 takes the whole lobe: {occluded}");
+    assert_eq!(
+        occluded, 0,
+        "an occlusion texel of 0 takes the whole lobe: {occluded}"
+    );
     let half = at(&bright, 8.0, 128);
     assert!(
         half > 0 && half < broad,
