@@ -116,14 +116,20 @@ fn the_ten_circuits_author_four_pad_sets_and_omega_reships_them() {
     assert_eq!(authored(&mut vita, ALTIMA_2048), ALTIMA_SETS);
 }
 
-/// A race and a free Eliminator take the constructors' mask `3`: the race sets, 23 of 61.
+/// With no event authoring a mask, a race arms the race sets (23 of Altima's 61) and an
+/// Eliminator the elimination sets (38), as the lobby's generated event writes them.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
-fn a_2048_race_and_eliminator_arm_the_race_sets() {
+fn a_free_2048_race_and_eliminator_arm_their_own_sets() {
     let Some(source) = vita() else { return };
-    let race_sets = [15, 8, 0, 0, 0];
-    assert_eq!(armed_in(&source, ALTIMA_2048, Mode::SingleRace), race_sets);
-    assert_eq!(armed_in(&source, ALTIMA_2048, Mode::Eliminator), race_sets);
+    assert_eq!(
+        armed_in(&source, ALTIMA_2048, Mode::SingleRace),
+        [15, 8, 0, 0, 0]
+    );
+    assert_eq!(
+        armed_in(&source, ALTIMA_2048, Mode::Eliminator),
+        [0, 0, 27, 11, 0]
+    );
     assert_eq!(armed_in(&source, ALTIMA_2048, Mode::TimeTrial), [0; 5]);
 }
 
