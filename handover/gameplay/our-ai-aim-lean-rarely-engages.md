@@ -46,3 +46,10 @@ of the three, lap and rescues sit inside the noise band.
    tables, never retyped as tuning; only the lean's own start/hold is a tuning value.
    Stay shared: `RECOVERY`, `MARGIN` (track safety) and `awareness_range` (what the
    pilot sees, the main limiter today).
+4. Expose the per-weapon lean values to mods (maintainer 2026-12-09, "might also be
+   interesting for the modding api"). Nearest existing surface: `oag-mod.toml`'s
+   `[weapon-stats.<mode>.<weapon>]` tables (`crates/mod/src`); a sibling table for our
+   driver's lean per weapon fits it. They change the simulation, so they belong in
+   what a race hashes and what a joiner mounts (ADR-0103), and the change updates
+   `assets/mods/examples/.claude/skills/oag-mod-author/SKILL.md` in the same commit
+   (CLAUDE.md, "A mod API change updates the mod author skill").
