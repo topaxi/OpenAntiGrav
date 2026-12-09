@@ -27,8 +27,7 @@ impl RaceSim {
         let mut index = [0usize; MAX_SHIPS];
         let mut slots = [0usize; MAX_SHIPS];
         let mut n = 0;
-        for slot in 0..count {
-            let ship = &self.world.ships[slot];
+        for (slot, ship) in self.world.ships.iter().enumerate().take(count) {
             if ship.active
                 && ship.in_world()
                 && ship.physics.craft_state == oag_physics::CraftState::Racing
