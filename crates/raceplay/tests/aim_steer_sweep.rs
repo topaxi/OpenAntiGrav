@@ -133,6 +133,8 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
     let hand = handout();
     let mut was_charging = vec![false; race.core.sim.world.projectiles.slots.len()];
     let mut walls = [0u32; 8];
+    let diag = std::env::var_os("OAG_SWEEP_DIAG").is_some();
+    let mut shots: Vec<Shot> = Vec::new();
     let mut struck_at = [None::<u64>; 8];
     let mut last_index = [0u32; 8];
     let mut rescues = [0u32; 8];
@@ -165,6 +167,9 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
                     }
                 }
             }
+        }
+        if diag {
+            follow_shots(&race, count, tick, &was_charging, &left, &mut shots, aim);
         }
         // A Plasma bolt whose charge ran out this tick: where its target sat.
         for (slot, bolt) in race.core.sim.world.projectiles.slots.iter().enumerate() {
@@ -304,6 +309,120 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
         out.shield_end += ship.physics.shield / count as f32;
     }
     out
+}
+
+/// `OAG_SWEEP_DIAG`: one Rocket or Plasma shot followed from its release (a Rocket's
+/// launch, a Plasma bolt's charge running out) to its end, against the craft that sat
+/// nearest ahead of the firer in a 0.94 cone inside 250 units at release.
+struct Shot {
+    pool: usize,
+    kind: Weapon,
+    owner: usize,
+    target: Option<usize>,
+    /// At release, in the firer's frame: range, offset across (right +), the target's
+    /// velocity across relative to the firer's (right +), closing speed along the nose.
+    range: f32,
+    across: f32,
+    drift: f32,
+    closing: f32,
+    /// The shot's speed on its first tick of flight, and the nearest it came to the target.
+    speed: f32,
+    nearest: f32,
+    /// The distance to the target on the shot's last tick, and the firer's speed.
+    last: f32,
+    mine: f32,
+    ticks: u32,
+}
+
+fn follow_shots(
+    race: &oag_raceplay::Race,
+    count: usize,
+    tick: u64,
+    was_charging: &[bool],
+    left: &[f32],
+    shots: &mut Vec<Shot>,
+    aim: bool,
+) {
+    let ships = &race.core.sim.world.ships[..count];
+    let pool = &race.core.sim.world.projectiles.slots;
+    shots.retain_mut(|shot| {
+        let bolt = &pool[shot.pool];
+        let alive = bolt.kind == Some(shot.kind) && usize::from(bolt.owner) == shot.owner;
+        if alive {
+            if shot.ticks == 0 {
+                shot.speed = bolt.velocity.length();
+            }
+            shot.ticks += 1;
+            if let Some(target) = shot.target {
+                let d = (ships[target].physics.body.position - bolt.position).length();
+                shot.nearest = shot.nearest.min(d);
+                shot.last = d;
+            }
+            return true;
+        }
+        println!(
+            "SHOT aim {aim} t {tick} {:?} target {} range {:.1} across {:.2} drift {:.2} closing {:.1} speed {:.1} nearest {:.2} last {:.2} mine {:.1} ticks {}",
+            shot.kind,
+            shot.target.is_some(),
+            shot.range,
+            shot.across,
+            shot.drift,
+            shot.closing,
+            shot.speed,
+            shot.nearest,
+            shot.last,
+            shot.mine,
+            shot.ticks
+        );
+        false
+    });
+    for (slot, bolt) in pool.iter().enumerate() {
+        let released = match bolt.kind {
+            Some(Weapon::Plasma) => was_charging[slot] && bolt.charge <= 0.0,
+            Some(Weapon::Rocket) => bolt.lifetime > left[slot],
+            _ => false,
+        };
+        if !released {
+            continue;
+        }
+        let owner = usize::from(bolt.owner);
+        let me = &ships[owner].physics.body;
+        let target = (0..count)
+            .filter(|&other| other != owner)
+            .filter_map(|other| {
+                let to = ships[other].physics.body.position - me.position;
+                let range = to.length();
+                (range > 1.0 && range < 250.0 && to.dot(me.forward()) / range >= 0.94)
+                    .then_some((other, range))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let mut shot = Shot {
+            pool: slot,
+            kind: bolt.kind.unwrap_or(Weapon::Rocket),
+            owner,
+            target: target.map(|t| t.0),
+            range: 0.0,
+            across: 0.0,
+            drift: 0.0,
+            closing: 0.0,
+            speed: 0.0,
+            nearest: f32::INFINITY,
+            last: f32::INFINITY,
+            mine: ships[owner].physics.body.linear_velocity.length(),
+            ticks: 0,
+        };
+        if let Some((other, range)) = target {
+            let them = &ships[other].physics.body;
+            let to = them.position - me.position;
+            let relative = them.linear_velocity - me.linear_velocity;
+            shot.range = range;
+            shot.across = to.dot(me.right());
+            shot.drift = relative.dot(me.right());
+            shot.closing = -relative.dot(me.forward());
+            shot.nearest = (them.position - bolt.position).length();
+        }
+        shots.push(shot);
+    }
 }
 
 fn line(label: &str, t: &Tally, races: u32) -> String {

@@ -6,6 +6,7 @@
 //! [`Driver::drive`], so the term cannot be correct and unwired.
 
 use super::*;
+use crate::Shot;
 
 /// A craft `range` units ahead on the straight, `offset` to the right.
 fn ahead(range: f32, offset: f32, armed: bool) -> Field {
@@ -16,10 +17,15 @@ fn ahead(range: f32, offset: f32, armed: bool) -> Field {
             gap: forward,
             offset,
             closing: 0.0,
+            drift: 0.0,
             range,
             cos_bearing: forward / range,
         }),
-        armed,
+        // A Rocket on Pulse gains about 45 units a second on its own craft.
+        armed: armed.then_some(Shot {
+            gain: 45.0,
+            delay: 0.0,
+        }),
         ..Field::EMPTY
     }
 }
@@ -137,5 +143,87 @@ fn an_armed_driver_steers_toward_the_rival_it_would_shoot() {
     assert!(
         armed > unarmed + 1e-3,
         "a rival 5 to the right: steering {armed} armed against {unarmed} unarmed"
+    );
+}
+
+/// [`ahead`]'s armed rival, drifting `drift` units a second to the right.
+fn drifting(range: f32, offset: f32, drift: f32) -> Field {
+    let mut field = ahead(range, offset, true);
+    if let Some(rival) = field.ahead.as_mut() {
+        rival.drift = drift;
+    }
+    field
+}
+
+/// Whether the Cannon's trigger is held at `field`'s rival, for a driver that has
+/// already noticed it.
+fn holds(field: &Field) -> bool {
+    let line = straight_with_corridor();
+    let tuning = Tuning::default();
+    let pilot = Pilot::BALANCED;
+    let ctx = Context {
+        air_trim: 0.0,
+        line: &line,
+        tuning: &tuning,
+        pilot: &pilot,
+        field,
+        yaw_ceiling: None,
+        plan: None,
+        pack_lead: None,
+    };
+    let mut driver = Driver::seeded(11);
+    driver.reflex.advance(field, 0);
+    driver.holds_fire(&ctx)
+}
+
+/// A rival dead ahead drifting right is where the shot must go a flight later:
+/// the lean goes right of it, though its offset now is zero.
+#[test]
+fn the_lean_aims_where_the_rival_will_be() {
+    assert_eq!(pulled(0.0, &drifting(60.0, 0.0, 0.0)), 0.0);
+    let to = pulled(0.0, &drifting(60.0, 0.0, 3.0));
+    assert!(to > 2.0, "a rival drifting right pulled the line to {to}");
+    let to = pulled(0.0, &drifting(60.0, 0.0, -3.0));
+    assert!(to < -2.0, "a rival drifting left pulled the line to {to}");
+}
+
+/// A Plasma bolt's charge is part of the lead: the rival drifts through it.
+#[test]
+fn a_plasma_charge_counts_toward_the_lead() {
+    let field = drifting(60.0, 1.0, 3.0);
+    let rival = field.ahead.expect("a rival");
+    let lead =
+        |delay| super::super::aim::led_miss(&rival, Shot { gain: 45.0, delay }).expect("in reach");
+    let now = lead(0.0);
+    assert!(
+        (now - (1.0 + 3.0 * 60.0 / 45.0)).abs() < 0.01,
+        "led to {now}"
+    );
+    assert!(
+        (lead(1.0) - now - 3.0).abs() < 1e-4,
+        "a second of charge moved the lead {} from {now}",
+        lead(1.0)
+    );
+}
+
+/// **The trigger waits for the lead.** A Cannon is held at a rival that will be
+/// on the nose when the rounds arrive, whatever its offset now, and not at one
+/// lined up now that will have drifted a lane by then.
+#[test]
+fn the_trigger_waits_for_the_lead() {
+    assert!(holds(&drifting(60.0, 0.0, 0.0)), "a still rival dead ahead");
+    assert!(
+        !holds(&drifting(60.0, 0.0, 6.0)),
+        "a rival dead ahead that will have drifted 8 right"
+    );
+    assert!(
+        holds(&drifting(60.0, 5.0, -3.75)),
+        "a rival 5 right drifting onto the nose"
+    );
+    let mut unarmed = drifting(60.0, 0.0, 6.0);
+    unarmed.armed = None;
+    assert!(
+        holds(&unarmed),
+        "with no shot measured the gate is as it was"
     );
 }

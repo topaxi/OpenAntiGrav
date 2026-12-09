@@ -1246,8 +1246,7 @@ impl RaceSim {
             }
             let to_them = them.physics.body.position - body.position;
             let range = to_them.length();
-            // **The rate `|gap|` shrinks**, so it means the same thing for a
-            // craft ahead and one behind - see `oag_ai::Rival::closing`.
+            // The rate `|gap|` shrinks, alike ahead and behind (`oag_ai::Rival::closing`).
             let their_speed = them.physics.body.linear_velocity.dot(forward);
             let approach = their_speed - my_speed;
             let closing = if gap >= 0.0 { -approach } else { approach };
@@ -1256,6 +1255,7 @@ impl RaceSim {
                 gap,
                 offset: to_them.dot(right),
                 closing,
+                drift: (them.physics.body.linear_velocity - body.linear_velocity).dot(right),
                 range,
                 cos_bearing: if range > f32::EPSILON {
                     to_them.dot(forward) / range

@@ -70,7 +70,7 @@ impl Driver {
     /// at whom. The target slot comes back although a Rocket is unguided,
     /// because the *decision* is worth testing and a guided weapon will want it.
     ///
-    /// Five gates:
+    /// Six gates:
     ///
     /// 1. There is a craft ahead.
     /// 2. It is inside [`Tuning::weapon_range`] and outside [`WEAPON_MIN_RANGE`].
@@ -78,7 +78,10 @@ impl Driver {
     /// 4. **The road between is straight enough**: under
     ///    [`Tuning::weapon_curvature`], by the `max_curvature` the Turbo gate
     ///    uses.
-    /// 5. The trigger roll ([`TRIGGER_RATE`], a rate not a probability).
+    /// 5. **Led**, for a straight shot the caller measured
+    ///    ([`crate::Field::armed`]): the rival will be within a few units of the nose
+    ///    when the shot gets there (`aim.rs`, `Driver::leads`).
+    /// 6. The trigger roll ([`TRIGGER_RATE`], a rate not a probability).
     ///
     /// **The roll does not touch the world's generator**: it is
     /// `noise::roll(seed, phase, WEAPON_STREAM)`, a pure function of this
@@ -98,6 +101,9 @@ impl Driver {
             return None;
         }
         let target = self.aimable(ctx, WEAPON_MIN_RANGE, flight)?;
+        if flight == Flight::Straight && !Self::leads(ctx, &target) {
+            return None;
+        }
         let appetite = personality.trigger * (1.0 + self.provoked());
         if roll(self.seed, self.phase, WEAPON_STREAM) >= appetite * TRIGGER_RATE {
             return None;
@@ -132,7 +138,8 @@ impl Driver {
         if self.personality(ctx.pilot).trigger <= 0.0 {
             return false;
         }
-        self.aimable(ctx, 0.0, Flight::Straight).is_some()
+        self.aimable(ctx, 0.0, Flight::Straight)
+            .is_some_and(|target| Self::leads(ctx, &target))
     }
 
     /// The rival ahead this driver could aim a forward weapon flying as `flight` at:
