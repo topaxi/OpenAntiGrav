@@ -577,8 +577,7 @@ impl Chain {
             encoder,
             view,
             &self.window,
-            ((0, 0), origin),
-            viewport,
+            ((0, 0), origin, viewport),
             0.0,
         );
     }
@@ -590,15 +589,13 @@ impl Chain {
     /// downsampled into the first quarter target (`wo_blur_ds_fp`), blurred twice as the glow
     /// is, and blended back over it into `view` (`wo_composite_notonemap_fp`), see
     /// [`law::scene_blur`] (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`).
-    #[allow(clippy::too_many_arguments)]
     pub fn run_blurred(
         &self,
         device: &wgpu::Device,
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        origin: (f32, f32),
-        viewport: (u32, u32),
+        (origin, viewport): ((f32, f32), (u32, u32)),
         amount: f32,
     ) {
         if amount <= 0.0 {
@@ -639,8 +636,7 @@ impl Chain {
             encoder,
             &held.target.view,
             &self.window,
-            ((0, 0), (0.0, 0.0)),
-            viewport,
+            ((0, 0), (0.0, 0.0), viewport),
             amount,
         );
         let quarter = quarter_of(placement.viewport);
@@ -688,17 +684,15 @@ impl Chain {
     }
 
     /// [`Chain::run`] for a rectangle that starts at `placement.0` of the scene target and
-    /// lands at `placement.1` of `view`, exposed by `seat`, with the uniform carrying the scene
+    /// lands at `placement.1` of `view` over `placement.2`, exposed by `seat`, with the uniform carrying the scene
     /// blur's `amount`. Returns the placement it drew.
-    #[allow(clippy::too_many_arguments)]
     fn run_placed(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
-        (source, origin): ((u32, u32), (f32, f32)),
-        viewport: (u32, u32),
+        (source, origin, viewport): ((u32, u32), (f32, f32), (u32, u32)),
         scene_blur: f32,
     ) -> Placement {
         let scene = self.sized.size;
@@ -807,8 +801,7 @@ impl Chain {
             encoder,
             view,
             &lane,
-            ((x, y), (x as f32, y as f32)),
-            (w, h),
+            ((x, y), (x as f32, y as f32), (w, h)),
             0.0,
         );
     }

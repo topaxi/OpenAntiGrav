@@ -678,8 +678,7 @@ fn blurred_edge(gpu: &Gpu, chain: &Chain, amount: f32) -> Vec<u8> {
         &gpu.queue,
         &mut encoder,
         &out_view,
-        (0.0, 0.0),
-        size,
+        ((0.0, 0.0), size),
         amount,
     );
     let pixels = gpu.device.create_buffer(&wgpu::BufferDescriptor {
