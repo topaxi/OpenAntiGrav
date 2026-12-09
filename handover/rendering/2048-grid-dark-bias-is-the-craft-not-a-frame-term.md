@@ -26,7 +26,7 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
   skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
   boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
-  (3) Empire Climb's remaining 24.46: the red-lit intake panels and the bloom halo round the upper body absent in ours.
+  (3) Empire Climb's remaining 24.46: the centre spine (paste bound 3.49) and the red intake panels (1.25) are dark in ours; (4) the sampler records' `+0x14` bit `0x2000` marks every colour map, the track's too, so the per-texture gamma story is unproven (mechanism 50).
 - **2026-12-08 (`2048-hull-ibl-wire`): the cube is wired and matches the original; Empire Climb and Mall now overshoot.**
   `Psp2Probes::hull_cube` (`oag_vex::psp2_probes`) is the law (two nearest segments, clamped projections, lerp, blend by `w`,
   x2); `sh_probes.rs` writes `+Y = ibl2 + ibl3` into the row (the shader arm is unchanged). Tests: the fixture lerp and x2
@@ -41,11 +41,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   baseline: main's later wires (engine light, occlusion box) had already closed it, so the old stand-in was right by accident
   there. A/B with `+Y = ibl2` alone (cube x2 only): `empire-climb` 22.20 / -7.2,-4.1,-5.1, `mall` 20.39 / -11.9,-7.4,-5.7,
   `moa-therma` 24.78 / +7.4,+7.4,+6.1, so the `ibl3` sum on `+Y` (the weakest part of the law, confidence 75, pairing inferred
-  from the squaring pairs) carries about half of the overshoot. Not resolved. ~~The `VC1 * T` against ours' about `T^2` albedo is **not** the cause~~ (wrong: ours' mode 41 lit the raw texel; it was the cause, 2026-12-09 above). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
+  from the squaring pairs) carries about half of the overshoot. ~~Not resolved.~~ Resolved 2026-12-09 (bullet above). ~~The `VC1 * T` against ours' about `T^2` albedo is **not** the cause~~ (wrong: ours' mode 41 lit the raw texel; it was the cause, 2026-12-09 above). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
   or a skipped multiply: whether the race hull's technique (`#17` and later declare `occlusionMap`, plus the `VL` count) applies
   the occlusion to the cube where `#13` does not, the face-to-index pairing, or a term ours adds that was tuned while the cube
-  was at half strength (the hull's `spu`, the reflection at `Refbrightness`). Next: read which `ibl` index the `n.y > 0` weight
-  multiplies in paint `#13` and what `#17`+ do to the cube (USSE read, no emulator, about 1 h). HD: unchanged (its `.probes` is a separate reader and
+  was at half strength (the hull's `spu`, the reflection at `Refbrightness`). ~~Next: read which `ibl` index the `n.y > 0` weight
+  multiplies in paint `#13` and what `#17`+ do to the cube (USSE read, no emulator, about 1 h).~~ Done 2026-12-09. HD: unchanged (its `.probes` is a separate reader and
   path); Omega: checked, differs (SH9). Known gaps left: the race decodes the reflection with `decode_pvrtii_4bpp` (the BC1
   reader in `psp2_probes.rs` was dead and is removed), but it uploads the nearest node's image where the original blends four
   node images by the `+0x228` weights; and DLC1's `track_reversed.probes` v1 is refused.
