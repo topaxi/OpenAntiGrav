@@ -142,3 +142,28 @@ fn the_raced_2048_craft_gives_tech_and_plastic_their_own_specular_exponent() {
     assert!(rows.contains(&[0.0, 10.0, 0.0]), "plastic row: {rows:?}");
     assert_eq!(rows.len(), 3, "{rows:?}");
 }
+
+/// `2048_ship_lights` is an unlit emissive whose vertex program adds `time * Speed_multiplier` to
+/// the picture's `v`: the raced craft's lights vertices ride a scroll track and take neither
+/// ambient nor sun (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The ship lights
+/// scroll").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_raced_2048_craft_scrolls_its_unlit_ship_lights() {
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let blob = archive
+        .read_path("data/art/published/ships/feisar2048/3/ship.rcsmodel")
+        .expect("the raced craft");
+    let (model, _) = psp2::build("feisar2048", &blob, None, &mut |_| None).expect("builds");
+    let unlit = oag_mesh::mesh::slots::NO_SUN | oag_mesh::mesh::slots::NO_AMBIENT;
+    let lights = model
+        .vertices
+        .iter()
+        .filter(|v| v.anim != 0 && v.slots & unlit == unlit)
+        .count();
+    assert!(lights > 100, "{lights} scrolling unlit vertices");
+}

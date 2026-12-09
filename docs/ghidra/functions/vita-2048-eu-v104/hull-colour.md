@@ -474,6 +474,31 @@ record (`+28 specular power`, [hull-tone.md](../ps4-omega-eu/hull-tone.md)), not
 a PS4 model, so this change does not reach it. Whether Omega ships the `2048_ship_lights` material: its 2048-era craft
 (`Feisar2048\3`) re-ship the 2048 material names; the draw was not checked there.
 
+### The ship lights scroll (2026-12-09, `2048-hull-panels`)
+
+**`2048_ship_lights` is not the intakes' red.** Its programs (data2.psarc `2048_Ship_Lights`, vertex `#19`, fragment `#20`):
+the fragment program outputs `Emissive_Texture^2` under fog (`mad pa2 = T * T - fog`, then a fog mix, `Bloom` unused in the
+instructions), with no light term, so the draw is unlit. The vertex program adds `time * Speed_multiplier` to the coordinate's
+`v` (`mul sa2.y = sa54.y * sa54.x`, `add pa8.y += sa2.y`, then `or o12, pa8`); the material authors `Speed_multiplier` 1.0
+(hash `0x68292521`, the same hash HD's `emissive_bloom` and `emissive_lights` shapes scroll `v` by) and `time` 1.0. The sign is
+the add's (confidence 70: the instruction is read, the unit of `time` is the engine clock as on HD). The picture
+`colours_flashing_glow.gxt` is 16 x 16, opaque in alpha, with cyan, white, pink and dark-red columns.
+
+Ours drew these submeshes lit by the sun and the engine light with no scroll, which is near black. They now take the existing
+mechanisms: `vita_slots::is_vita_unlit_emissive` (no ambient, no sun) and a `vertex_scroll::SHAPES` row (`v` by
+`Speed_multiplier`, family `2048_ship_lights`; `2048_Ship_Lights_Non_Flashy` is not read and not admitted). Test
+`the_raced_2048_craft_scrolls_its_unlit_ship_lights` (ground truth; reverting either half gives 0 vertices). **The pixels barely
+move**: with every other ship material skipped the lights draw changes about 140 pixels of the whole frame, none on the intake
+panels, and the pair boxes stay 21.89 and 17.03. The three lights submeshes are small flashers (96, 140 and 106 triangles), not
+the panels, so the intakes' red glow is **still unexplained**: not the sun lobe, not the vertex colour, not a weak engine light
+(above) and not this draw. Candidates left: the plastic and tech lit light sum itself (the original sums the first six engine
+lights per draw, [engine-light.md](engine-light.md)), or a draw not in the model (`2048_engine_additive`, the flare sprite).
+Read recipe for the next step: render the pair with the original's six-light cap on the hull draws and compare the intake
+excess R:G:B (58:25:14); or capture the original's draw list (`vita3k-capture.md`, "Which textures a frame binds") at the grid.
+
+**Omega: checked, differs.** Omega ships `2048_Ship_Lights_2` and `2048_Ship_Lights_Non_Flashy_2` (data00, data05, data08), not the
+unsuffixed names, and its programs are GCN; the family stem `2048_ship_lights` does not match them and nothing is wired there.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the

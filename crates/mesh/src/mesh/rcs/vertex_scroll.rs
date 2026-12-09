@@ -123,13 +123,15 @@ const SHAPES: &[(&str, Shape)] = &[
             stems: &["hologram"],
         },
     ),
-    // `emissive_bloom` and `emissive_lights`: one unnamed float, on `v`.
+    // `emissive_bloom`, `emissive_lights` and 2048's `2048_ship_lights`: one float, `Speed_multiplier`, on `v`
+    // (the ship lights' vertex program adds `time * Speed_multiplier` to the coordinate's `v`:
+    // `docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The ship lights scroll").
     (
         "emissive_bloom",
         Shape {
             u: None,
             v: Some(0x6829_2521),
-            stems: &["emissive_bloom", "emissive_lights"],
+            stems: &["emissive_bloom", "emissive_lights", "2048_ship_lights"],
         },
     ),
     // `uv_anim_diffuse_alpha`: one unnamed float, on `u`.
