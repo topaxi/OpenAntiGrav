@@ -23,6 +23,13 @@ const TO_MAP: &str = r#"
     until frontend=newFEshell within 600
 "#;
 
+/// From launch to the mode grid.
+const TO_GRID: &str = r#"
+    until frontend="Boot Intro Movie" within 600; press start
+    until frontend=TitleScreen within 600; press cross
+    until frontend=GameModeChoice within 600
+"#;
+
 /// From the map on `Event 1` into `Event 2`'s race.
 const RACE_EVENT_2: &str = r#"
     press right; ticks 30
@@ -260,6 +267,39 @@ fn a_refused_tier_cell_returns_to_its_own_map() {
              press cross; ticks 30; press cross; ticks 60
              expect stage=frontend frontend=newFEshell map_event=grid0_4_2
              ticks 30; press circle; until frontend=GameModeChoice within 300"
+        ),
+    );
+}
+
+/// This build's own tiles on the mode grid open pages of its menus; Back from the page and then
+/// from the menus' root, by the pad or by Escape, returns to the grid the tile stood on (the
+/// root is a page of the front end, not the top: Back there used to quit the game or do nothing).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn back_from_a_page_tile_returns_to_the_mode_grid() {
+    let Some(source) = vita() else { return };
+    let tile = r#"
+        until stage=menu within 600; ticks 30
+        press circle; ticks 60
+        expect stage=menu page=main
+    "#;
+    Profile::new("campaign-return-page-tile").drive(
+        &source,
+        false,
+        &format!(
+            r#"{TO_GRID}
+             ticks 20; press right right right right; ticks 10; press cross
+             {tile}
+             press circle; ticks 60
+             expect stage=frontend frontend=GameModeChoice
+             ticks 40; press cross
+             {tile}
+             escape; ticks 60
+             expect stage=frontend frontend=GameModeChoice
+             press right; ticks 10; press cross
+             {tile}
+             press circle; ticks 60
+             expect stage=frontend frontend=GameModeChoice"#
         ),
     );
 }

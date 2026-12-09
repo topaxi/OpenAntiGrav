@@ -301,6 +301,9 @@ pub(super) struct Tile {
     action: Action,
     /// What to say in a note about this tile.
     name: String,
+    /// Its confirm leads nowhere this build has (a network session, a screen it does not load):
+    /// drawn `Grey2048`, skipped by the pad, answering no tap.
+    disabled: bool,
 }
 
 impl Frontend {
@@ -359,6 +362,7 @@ impl Frontend {
                     color: [1.0; 4],
                     action: Action::Launch(extra.launch.clone()),
                     name: extra.label.clone(),
+                    disabled: false,
                 });
             }
         }
@@ -387,6 +391,7 @@ impl Frontend {
             (_, Some(target)) => Action::Redirect(target.clone()),
             _ => Action::Toggle(name.clone()),
         };
+        let disabled = self.leads_nowhere(screen, &action);
         Some(Tile {
             rect,
             src: button.src.clone(),
@@ -396,7 +401,28 @@ impl Frontend {
             color: argb_to_rgba(button.color),
             action,
             name,
+            disabled,
         })
+    }
+
+    /// Whether a tap on a tile with `action` on `screen` could go anywhere: a mode this build
+    /// has no map or session for, or a redirect to a screen it does not load. **Chosen, not
+    /// measured**: the original greys only the multiplayer and cross-play modes
+    /// ([`super::mode_grid`], where `adhoc` stays the enabled blue, so it is not listed here);
+    /// the other tiles listed are screens it has and this build does not, and a tile that
+    /// does nothing is drawn as one that cannot be pressed.
+    fn leads_nowhere(&self, screen: &str, action: &Action) -> bool {
+        match action {
+            Action::Toggle(id) => {
+                screen == w2048::GAME_MODE_CHOICE
+                    && !matches!(id.as_str(), "FE_SP_CAMPAIGN" | "FE_ADHOC")
+                    && !self.has_campaign_tier(id)
+            }
+            Action::Redirect(target) => {
+                target != "PreviousScreen" && !self.machine.contains(target)
+            }
+            Action::Launch(_) => false,
+        }
     }
 
     /// The pad on a touch grid.
@@ -440,19 +466,44 @@ impl Frontend {
             return;
         }
         self.touch.selected = self.touch.selected.min(count - 1);
+        if tiles[self.touch.selected].disabled
+            && let Some(live) = (0..count).find(|&at| !tiles[at].disabled)
+        {
+            self.touch.selected = live;
+        }
+        let step = |from: usize, forward: bool| {
+            (1..count)
+                .map(|by| {
+                    if forward {
+                        (from + by) % count
+                    } else {
+                        (from + count - by) % count
+                    }
+                })
+                .find(|&at| !tiles[at].disabled)
+        };
         if input.is_pressed(Button::Right) {
             input.consume_press(Button::Right);
             self.touch.pad_cursor = true;
-            self.touch.selected = (self.touch.selected + 1) % count;
+            self.touch.selected = step(self.touch.selected, true).unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Left) {
             input.consume_press(Button::Left);
             self.touch.pad_cursor = true;
-            self.touch.selected = (self.touch.selected + count - 1) % count;
+            self.touch.selected = step(self.touch.selected, false).unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Down) || input.is_pressed(Button::Up) {
             let down = input.is_pressed(Button::Down);
             input.consume_press(if down { Button::Down } else { Button::Up });
             self.touch.pad_cursor = true;
-            let rects: Vec<[f32; 4]> = tiles.iter().map(|tile| tile.rect).collect();
+            let rects: Vec<[f32; 4]> = tiles
+                .iter()
+                .map(|tile| {
+                    if tile.disabled {
+                        [f32::NAN; 4]
+                    } else {
+                        tile.rect
+                    }
+                })
+                .collect();
             if let Some(next) = vertical_neighbour(&rects, self.touch.selected, down) {
                 self.touch.selected = next;
             }
@@ -674,7 +725,7 @@ impl Frontend {
         let hit = self
             .tiles(&current)
             .iter()
-            .position(|tile| contains(tile.rect, at));
+            .position(|tile| !tile.disabled && contains(tile.rect, at));
         if pointer.moved
             && let Some(hit) = hit
         {
@@ -717,16 +768,8 @@ impl Frontend {
         for (at, drawn) in self.tiles(name).iter().enumerate() {
             // The three network modes are `Grey2048` on the capture, taken
             // with no PSN session - the state this build is always in.
-            let colour = match &drawn.action {
-                Action::Toggle(id)
-                    if name == w2048::GAME_MODE_CHOICE
-                        && matches!(id.as_str(), "FE_MP_CAMPAIGN" | "FE_CROSSPLAY") =>
-                {
-                    gated
-                }
-                _ => tile,
-            };
-            let focused = marked == Some(at);
+            let colour = if drawn.disabled { gated } else { tile };
+            let focused = marked == Some(at) && !drawn.disabled;
             self.draw_tile(drawn, colour, focused, cursor, out);
         }
     }
