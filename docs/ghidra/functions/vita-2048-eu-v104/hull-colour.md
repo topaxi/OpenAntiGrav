@@ -499,6 +499,35 @@ excess R:G:B (58:25:14); or capture the original's draw list (`vita3k-capture.md
 **Omega: checked, differs.** Omega ships `2048_Ship_Lights_2` and `2048_Ship_Lights_Non_Flashy_2` (data00, data05, data08), not the
 unsuffixed names, and its programs are GCN; the family stem `2048_ship_lights` does not match them and nothing is wired there.
 
+### The six-light cap does not make the intakes red (2026-12-09, `2048-hull-panels`)
+
+Experiment (a scratch filter on the hull's light list, not kept): drop engine lights from the hull draws and re-score the posed
+pairs. The original's per-draw rule keeps the first six candidates ([engine-light.md](engine-light.md), "The per-draw
+selection"), so on a draw whose bound overlaps all eight grid lights it drops ours' slots 7 and 0 (the player's own, last in
+the grid order). Hull box and intake means (R,G,B), original `empire-climb` intakes `136,94,72` / `142,92,68`, `mall` `105,70,58` /
+`124,78,64`:
+
+| Hull lights | `empire-climb` box | intakes | `mall` box | intakes |
+| --- | --- | --- | --- | --- |
+| all eight (today) | 21.89 | 78,69,58 / 72,66,56 | 17.03 | 56,50,45 / 55,47,42 |
+| first six (drop 7 and 0) | 22.39 | 74,67,57 / 66,63,54 | 17.99 | 51,48,44 / 50,45,41 |
+| the player's own only | 21.88 | 78,69,58 / 71,65,55 | 17.18 | 56,50,45 / 55,47,42 |
+| none | 22.39 | 74,67,57 / 66,63,54 | 17.99 | 51,48,44 / 50,45,41 |
+
+**The whole engine light moves the intakes by 4 to 6 levels, against the 55 to 70 the original shows**, and the cap can only
+remove light, so it moves the boxes away from the original (+0.5 and +0.96). The cap is not wired on the hull (it is measured on
+the road, where it matters, and wired there). The excess R:G:B (58:25:14, `1 : 0.43 : 0.24`) is also not the engine light's
+`(3.0, 0.5, 0.1)` (`1 : 0.17 : 0.03`): it is orange, the sun-specular hue `(2.0, 1.27, 0.32)` or a red emissive. Confidence 85 (two
+pairs, every variant read).
+
+**What is left, and the capture that settles it.** A draw the model does not carry (the engine flare's sprite or
+`2048_engine_additive`, both drawn by the engine from `EngineFlare.vex`, ours' flare is HD's inherited law), or a hull term the
+programs read here do not show. Recipe: boot Vita3K on a private profile (load average under 20), stop at the Empire Climb grid,
+and read the frame's draw list (`vita3k-capture.md`, "Which textures a frame binds"): the draws whose vertex range falls on the
+intake panels (screen box `400-442 x 435-468`) and their programs' hashes against `seen_materials.py`'s method (the
+`shaderlog` hashes matched against `.rcsmaterial` programs). One boot, about 1.5 h, needs a model no weaker than the one that
+read the programs; the answer is a material name, then a program read.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
