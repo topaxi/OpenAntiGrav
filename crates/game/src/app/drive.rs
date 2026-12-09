@@ -220,6 +220,18 @@ impl Driver {
             .ok_or_else(|| anyhow!("no screen takes input on stage {:?}", self.last.stage))
     }
 
+    /// The `wreck` step.
+    fn wreck(&mut self, slot: usize) -> Result<()> {
+        let Stage::Race(stage) = self.session.stack.top_mut() else {
+            return Err(anyhow!("wreck needs a race on screen"));
+        };
+        if slot >= stage.race.core.sim.world.ships.len() {
+            return Err(anyhow!("wreck {slot}: no such grid slot"));
+        }
+        stage.race.core.sim.force_destroy(slot);
+        Ok(())
+    }
+
     /// Waits out a transition, then taps `button`: held through one frame, let go on the next.
     fn tap(&mut self, button: Button, within: u32) -> Result<()> {
         self.wait_out_transition(within)?;
@@ -349,6 +361,10 @@ impl Driver {
             }
             Step::Key => {
                 self.session.demo.key = true;
+                self.frame(None)?;
+            }
+            Step::Wreck(slot) => {
+                self.wreck(*slot)?;
                 self.frame(None)?;
             }
             Step::Mouse { x, y } => {

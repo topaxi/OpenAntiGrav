@@ -20,6 +20,7 @@ use std::process::Output;
 use serde_json::Value;
 
 mod between_steps;
+mod destroyed_race;
 mod hd_campaign_return;
 mod licences;
 mod load_trace;

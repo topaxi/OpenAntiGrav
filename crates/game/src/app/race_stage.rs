@@ -452,7 +452,9 @@ impl RaceStage {
     /// doc for why it takes primitives rather than a `&Race`.
     pub(crate) fn observation(&self) -> crate::records::Observation {
         let standing = self.race.core.player_standing();
-        let finished = self.race.core.sim.finished();
+        // A destroyed craft's race is over but has no finish, no time and no lap to keep.
+        let forfeited = self.race.core.result_forfeited();
+        let finished = self.race.core.sim.finished() && !forfeited;
         // A scored race (an HD Eliminator) is placed on its points, the board's own order, which
         // the results table, the headline, the voice and the record all read.
         let place = self
@@ -477,10 +479,10 @@ impl RaceStage {
                     .finish_tick
                     .unwrap_or(self.race.core.sim.world.tick),
             ),
-            best_lap_ticks: standing.best_lap_ticks,
+            best_lap_ticks: standing.best_lap_ticks.filter(|_| !forfeited),
             campaign_medal: self
                 .campaign_medal(finished, standing.best_lap_ticks)
-                .or_else(|| self.campaign_2048_medal(finished)),
+                .or_else(|| self.campaign_2048_medal(finished).filter(|_| !forfeited)),
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
@@ -614,6 +616,9 @@ impl RaceStage {
     ) -> Option<oag_tables::race_campaign::Medal> {
         use oag_tables::race_campaign::Mode as CampaignMode;
         let cell = self.run.campaign_cell.as_ref()?;
+        if self.race.core.result_forfeited() {
+            return None;
+        }
         let value = match cell.mode {
             CampaignMode::Race | CampaignMode::Head2Head if finished => {
                 Some(i64::from(self.race.core.player_place()))

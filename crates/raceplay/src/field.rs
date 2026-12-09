@@ -1293,6 +1293,31 @@ impl RaceSim {
 }
 
 impl SimRace {
+    /// Whether the player's craft was destroyed out of a race that then records nothing
+    /// (see [`Self::result_forfeited_by`]).
+    #[must_use]
+    pub fn result_forfeited(&self) -> bool {
+        self.result_forfeited_by(self.player_slot())
+    }
+
+    /// Whether slot `slot`'s craft was destroyed before crossing the line in a Single Race,
+    /// Head2Head or Time Trial: no result, medal, best time or loyalty comes of it, and the
+    /// results say "Ship destroyed" instead of a place. A Tournament, an Eliminator, a Zone
+    /// run, a Speed Lap and a Detonator record theirs all the same
+    /// (`docs/gameplay/race-modes.md`, "A destroyed craft records nothing").
+    #[must_use]
+    pub fn result_forfeited_by(&self, slot: usize) -> bool {
+        use oag_physics::CraftState;
+        let ship = &self.sim.world.ships[slot];
+        matches!(
+            self.sim.world.mode(),
+            oag_race::Mode::SingleRace | oag_race::Mode::Head2Head | oag_race::Mode::TimeTrial
+        ) && matches!(
+            ship.physics.craft_state,
+            CraftState::Destroyed | CraftState::Eliminated
+        ) && ship.standing.finish_tick.is_none()
+    }
+
     /// The player's own race position, `1`-based.
     #[must_use]
     pub fn player_place(&self) -> u8 {
