@@ -687,6 +687,26 @@ announcer line is not wired. This page, and the port, used to return the
 opponent to the track with a full pool after those two dwells
 (2026-09-16 to 2026-10-02).
 
+### A destroyed craft records nothing
+
+**A player destroyed before the line in a Single Race, Head2Head or Time Trial gets no
+medal, no campaign record, no best time and no loyalty, and the results headline reads
+"Ship destroyed".** Confidence **92** on Pulse (static, with the results screen reading the
+same byte), **85** on HD, **75** on Omega; the evidence and addresses are in
+[race-campaign.md](../ghidra/functions/psp-pulse-usa/race-campaign.md#the-record-gate-a-destroyed-player-records-nothing),
+[cell-medal-award.md](../ghidra/functions/ps3-hdfury-eu/cell-medal-award.md#a-destroyed-players-single-race-passes-force--0).
+Per mode: Tournament, Eliminator and Detonator force the record through, and Zone and Speed
+Lap are exempt from the gate, so all five record a destroyed run (a Time Trial and a Speed
+Lap cannot be destroyed in this build, damage being off).
+
+Implemented as `SimRace::result_forfeited`, read where a result is recorded and where the
+results are drawn. Pure takes Pulse PSP's rule by lineage (not read). 2048's records, loyalty
+and headline take HD's by lineage; **its campaign event grade, event row and XP are unchanged**,
+so a destroyed 2048 event can still be graded on the place held at the wreck (not read in the
+2048 executable). The `EndRace Rewards` panel is still shown,
+with no medal and `0` loyalty (**chosen**: what the original shows after the headline there
+was not read). Held by `drive_ground_truth::destroyed_race`.
+
 ## Eliminator
 
 Race for kills, not position: a full grid, weapons on and scaled up, no lap
