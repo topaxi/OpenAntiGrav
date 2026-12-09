@@ -60,14 +60,14 @@ fn race_event(kind: EventKind, typedef_id: i64, laps: Option<u32>) -> Event {
 }
 
 #[test]
-fn engine_mode_maps_zero_laps_to_speed_lap_and_elimination_to_eliminator() {
+fn engine_mode_maps_lap_counts_and_kinds_to_modes() {
     assert_eq!(
         engine_mode(&race_event(EventKind::Race, typedef::RACE_A, Some(0))),
         Some("speed_lap")
     );
     assert_eq!(
         engine_mode(&race_event(EventKind::Race, typedef::RACE_A, Some(3))),
-        Some("single_race")
+        Some("time_trial")
     );
     assert_eq!(
         engine_mode(&race_event(EventKind::Race, typedef::RACE_B, Some(5))),

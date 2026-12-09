@@ -236,7 +236,7 @@ the start line and runs the simulation. What it does **not** do, and why:
   including `SUPERPHANTOM`, the `laps == 0` Speed Lap sentinel, the mode each
   event kind maps onto), and `race::load_event` resolves an event onto
   `race::Options` before the existing loader runs. `--event "2048 - Event 3"`
-  loads Park/Flash/2 laps/`single_race` with a full AI grid; an
+  loads Park/Flash/2 laps/`time_trial` with no opponents; an
   `Elimination`-kind event loads too, since `oag_race::Mode::Eliminator` turns
   out to be a real, implemented mode with this title's own
   `weaponstats_Elimination_2048.xml` already wired - not the unsupported mode
