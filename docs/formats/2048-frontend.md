@@ -1112,9 +1112,21 @@ is live once the widget's fade-in field (`item+0x170`) has reached 3.0. The orig
 (`12-campaign-map-season-2048-start`) draws two square icons exactly there, so that is the
 "back to the mode grid" control. Wired: `CampaignMap`'s `MODE_RECT`, tap fires
 `GameModeChoice` (a hosted map ignores it: `hosted_map::a_hosted_map_ignores_the_mode_region_tap`); test
-`vita_2048_menu_walk_ground_truth::a_tap_on_the_maps_mode_region_reaches_the_mode_grid`. **Not
-done:** the two icons are not drawn (art unmeasured), so the region is invisible; the
-fade-in gate, the multiplayer redirect and the badge strip's `ProfileRedirect` are not wired.
+`vita_2048_menu_walk_ground_truth::a_tap_on_the_maps_mode_region_reaches_the_mode_grid`. **The two icons
+are drawn (2026-12-09, `MODE_ICONS`):** square 46 by 46 at `(846, 482)`, `Orange2048` (`0xffdd580b`),
+and at `(898, 482)`, `Blue2048`, each with a 32 by 32 glyph centred, from the base `data.psarc`'s
+`data/FE/NewImages/gamemodechoice/mini_spcampaign.gxt` (the ship over two hexagons) and
+`mini_mpcampaign.gxt` (two ships over two hexagons); the `mini_adhoc` sibling (two ships and a
+radio wave) is the ad-hoc mode's and is not on the map. Evidence: the original's frame
+`12-campaign-map-season-2048-start` read pixel by pixel (square edges, colours) and the three
+`mini_*` textures decoded and compared by eye against its glyphs; ours and the frame agree on every
+sampled square corner and colour, and the glyphs match shape and place. Confidence 85 for art,
+colour and place; **which executable draw issues them was not read** (the draw of
+`TouchHomeButton`'s composite is still unlocated, see `campaign-screens.md`, "Left open"). A hosted
+map draws none. Test: `frontend::tests::map_mode_icons` (squares, hosted none) and
+`vita_2048_menu_walk_ground_truth::the_map_draws_its_two_mode_icons_from_the_discs_art` (glyph
+sprites decoded and placed). **Not done:** the fade-in gate, the multiplayer redirect and the badge
+strip's `ProfileRedirect` are not wired.
 **Omega: checked, differs** (no `TouchHomeButton`; its front end is HD's, and a hosted map's tap
 leaves to the chooser by Back and its home square).
 
