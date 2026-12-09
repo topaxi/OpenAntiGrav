@@ -608,6 +608,36 @@ original's at the same pixel. **Next read (a capture-free one):** decode tech `#
 pose (`--place`) and read the same pixel's lobe weight; the capture frame is not the pair's frame (no shake patch), so pair pixels
 cannot stand in for it.
 
+### Tech `#21`'s lobe decoded line by line, and the pixel's terms (2026-12-09, `2048-hull-intake-capture`, no boot)
+
+`vita-usse.py disasm` of `2048_Ship_TECH` `#21` (data2 patch), set against the `DebugPixel` trace of event 2207 (same capture):
+
+| Lines | Instruction | Meaning |
+| --- | --- | --- |
+| 1-9 | `mad` of the interpolants with the Normal_Map texel, `rsq` | the perturbed normal `n`, normalised (tangent frame from the interpolants) |
+| 15-18 | `pa12 * sa26.z`, `rsq`, `mul` | the view vector, renormalised (the scale cancels) |
+| 19-21 | `dot(n, V)`, `sa26.x * that`, `mad` with `n`, minus `V` | the reflection vector `R = k * (n.V) n - V` |
+| 22-24 | `dot(n, sa18)`, `dot(sa18, R)`, `max 0` | `N.L` and `R.L`, `sa18` the sun direction |
+| 25-27 | `log2`, `* sa20.x`, `exp2` | `(R.L)^SpecScale`, `sa20.x` = `SpecScale` (5.0) |
+| 28 | `mul` by `pa10.x` | **both** `N.L` and the lobe times the occlusion texel |
+| 29-37 | six `mad` with `ibl`, `* sa12.y`, `+ sa16 * N.L * occ` | cube ambient times `probeOffsetAndDiffuse.y`, plus sun diffuse times `N.L * occ` |
+| 38-40 | `VC1 * pa6.xyz * pa6.xyz * light` | albedo `VC1 * T^2`, times the light |
+| 41-43 | `VC1 * pa6.w`, `* sa14.xyz`, `mad` with the lobe | **`VC1 * T.a * liveLighting0specular * lobe`**, added; `pa6.w` is the diffuse texel's alpha |
+
+So the lobe has no half vector, no Fresnel and no mask other than `T.a` and the occlusion, and ours' law (`VC1 * T.a * sun_specular
+* R.L^p * occ`, `shade.wesl`) is the same expression. The trace's texels at (420, 450): diffuse `(0.422, 0.419, 0.363, a 0.319)`,
+Normal_Map `(0.497, 0.493, 1.0, 1.0)` (a flat normal here), `VC1` 0.804. With the fit's lobe weight 0.153, `occ * (R.L)^5 =
+0.60`. Not decided: `k` of the reflection vector (`sa26.x`; the draws read carry 0, 0.125, 0.875 and 1.5 in the lane that could be it,
+so it may not be that lane), and whether ours' `R` matches; the unperturbed `n` and `V` of the trace give `R.L` 0.85 (`k` = 2) or
+0.79 (`k` = 0.875), `occ` then above 1, so the interpolant reading is not settled either. **Nothing is wired from this read**: the
+law is already ours'. Confidence 85 for the line table (the listing), 40 for the `R` construction.
+
+**Not done, with reasons:** no render of ours at the capture's hull pose (the pose of the capture is not read: the pair script's pose
+read needs the guest's memory, which a wrapped game does not give, and the capture has no matrix of its own in a form our `--place`
+takes without a transcription I could not check); that read is the next step: read event 2207's vertex-stage matrix block with
+`rdc_ubo2.py`'s method (`GetConstantBlock(Vertex, ...)`) and feed it to ours' `--pose-from`, then compare ours' lobe weight at the same
+pixel (about 1.5 h, sonnet is enough).
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
