@@ -819,7 +819,7 @@ impl Driver {
         }
         let offset = Self::toward_pad(offset, ctx.field.pad, avoidance != 0.0);
         let offset = body.map_or(offset, |body| {
-            self.toward_target(offset, ctx, aim, &frame, body, avoidance != 0.0)
+            self.toward_target(offset, ctx, aim, &frame, body)
         });
         frame.lateral * frame.clamp(offset)
     }
