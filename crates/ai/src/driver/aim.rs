@@ -104,11 +104,14 @@ pub(super) fn led_miss(rival: &Rival, shot: Shot) -> Option<f32> {
 impl Driver {
     /// Whether a straight shot at `rival` is worth taking now: its led miss
     /// ([`led_miss`]) is inside [`LEAD_MISS`]. `true` for a craft the caller hands no
-    /// shot ([`crate::Field::armed`] `None`), which keeps the trigger as it was.
+    /// shot ([`crate::Field::armed`] `None`), which keeps the trigger as it was, and for
+    /// a shot that waits before it leaves ([`Shot::delay`], a Plasma bolt's charge): a
+    /// rival's drift does not hold over the charge and the flight, so gating the press
+    /// on it held most bolts unused; the lean lines the release up instead.
     pub(super) fn leads(ctx: &Context<'_>, rival: &Rival) -> bool {
-        ctx.field
-            .armed
-            .is_none_or(|gain| led_miss(rival, gain).is_some_and(|miss| miss.abs() <= LEAD_MISS))
+        ctx.field.armed.is_none_or(|shot| {
+            shot.delay > 0.0 || led_miss(rival, shot).is_some_and(|miss| miss.abs() <= LEAD_MISS)
+        })
     }
 
     /// The rival this driver leans toward, or `None` where it does not: every gate in
