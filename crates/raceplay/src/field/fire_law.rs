@@ -54,6 +54,43 @@ impl RaceSim {
         self.held_weapon_fires_after = ticks;
     }
 
+    /// Turns this project's driver lining up a held unguided weapon on or off
+    /// ([`Self::armed_for`]), for the sweep that measures it. On by default.
+    pub fn set_aim_steering(&mut self, on: bool) {
+        self.aim_steering = on;
+    }
+
+    /// Whether `slot` holds a forward weapon that leaves the nose unguided (a Rocket, a
+    /// Plasma bolt, a Cannon), so this project's driver leans toward the craft it would
+    /// shoot: `oag_ai::Field::armed`. **Ours, chosen, not measured**: the original's
+    /// opponents never steer to aim
+    /// (`docs/gameplay/ai.md`, "Lining up a shot").
+    ///
+    /// Opponents only, as [`Self::pad_for`]: a person's craft under its autopilot is
+    /// driven through the same field, and a player fires for themselves. Listed by
+    /// name, not by `flight_of`, which calls every other weapon straight too. The
+    /// original's driver never reads it: it does not steer through `oag_ai::Driver`.
+    ///
+    /// **A Plasma bolt still charging on the nose counts**: the pickup is spent at the
+    /// press, and the bolt leaves along the craft's heading a
+    /// `oag_weapons::projectile::plasma::CHARGE_SECONDS` later, so the release is what
+    /// has to be lined up.
+    pub(crate) fn armed_for(&self, slot: usize) -> bool {
+        if !self.aim_steering || self.world.person_flown(slot) {
+            return false;
+        }
+        let holds = matches!(
+            self.world.ships[slot].pickup.weapon,
+            Some(Weapon::Rocket | Weapon::Plasma | Weapon::Cannon)
+        );
+        holds
+            || self.world.projectiles.slots.iter().any(|bolt| {
+                bolt.kind == Some(Weapon::Plasma)
+                    && usize::from(bolt.owner) == slot
+                    && bolt.charge > 0.0
+            })
+    }
+
     /// Whether `slot` has held its weapon past [`Self::set_held_weapon_fires_after`]'s
     /// time, under [`FireLaw::Ours`].
     pub(crate) fn held_too_long(&self, slot: usize) -> bool {

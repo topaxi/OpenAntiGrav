@@ -476,3 +476,48 @@ fn the_fire_law_reads_the_heap_words_from_slot_three_on() {
         assert_eq!(situation.heap_words, slot >= 3, "slot {slot}");
     }
 }
+
+/// `Field::armed` is what makes our driver lean toward the craft it would shoot
+/// (`oag_ai`'s `driver/aim.rs`): an opponent holding a Rocket, Plasma or Cannon, or with
+/// a Plasma bolt still charging on its nose; never a person's craft, another weapon, or
+/// with the lean switched off.
+#[test]
+fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
+    use oag_tables::weapons::Weapon;
+    let armed =
+        |race: &crate::Race, slot: usize| race.core.sim.field_for(slot, &race.core.places()).armed;
+    let mut race = race_with_a_grid();
+    assert!(
+        race.core.sim.world.person_flown(0),
+        "the fixture's slot 0 is a person's"
+    );
+    for weapon in [Weapon::Rocket, Weapon::Plasma, Weapon::Cannon] {
+        race.core.sim.world.ships[3].pickup.weapon = Some(weapon);
+        race.core.sim.world.ships[0].pickup.weapon = Some(weapon);
+        assert!(armed(&race, 3), "an opponent holding a {weapon:?}");
+        assert!(!armed(&race, 0), "a person's craft holding a {weapon:?}");
+    }
+    for weapon in [
+        Weapon::Missile,
+        Weapon::Shuriken,
+        Weapon::Mine,
+        Weapon::Turbo,
+    ] {
+        race.core.sim.world.ships[3].pickup.weapon = Some(weapon);
+        assert!(!armed(&race, 3), "an opponent holding a {weapon:?}");
+    }
+    race.core.sim.world.ships[3].pickup.weapon = None;
+    assert!(!armed(&race, 3), "an empty slot");
+    let nose = race.core.sim.world.ships[3].physics.body.position;
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .charge_up(nose, Vec3::ZERO, 3, 1.0)
+    );
+    assert!(armed(&race, 3), "a Plasma bolt charging on the nose");
+    race.core.sim.set_aim_steering(false);
+    race.core.sim.world.ships[3].pickup.weapon = Some(Weapon::Rocket);
+    assert!(!armed(&race, 3), "the lean switched off");
+}

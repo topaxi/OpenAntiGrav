@@ -103,6 +103,12 @@ pub struct Field {
     /// `None` in every race but an Eliminator, which keeps every other mode's
     /// line byte-identical. See [`Pad`].
     pub pad: Option<Pad>,
+    /// Whether this craft holds an unguided forward weapon (a Rocket, a Plasma bolt,
+    /// a Cannon) and wants to line it up: the caller decides, as for [`Self::pad`],
+    /// because this crate does not know what a weapon is. `false` in every race
+    /// where nobody holds one, which keeps the line byte-identical. See
+    /// [`crate::Driver`]'s `toward_target`.
+    pub armed: bool,
     /// This craft's own race position, `1`-based.
     ///
     /// Zero when nothing places it (no closed ring, or the tick before the first
@@ -121,6 +127,7 @@ impl Field {
         alongside: None,
         hazard: None,
         pad: None,
+        armed: false,
         place: 0,
     };
 }

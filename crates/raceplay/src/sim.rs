@@ -255,6 +255,9 @@ pub struct RaceSim {
     /// A constant of the load, not hashed: the clock it reads is the hashed
     /// `WeaponAi::held_ticks`.
     pub(super) held_weapon_fires_after: Option<u32>,
+    /// Whether this project's driver lines up a held Rocket, Plasma bolt or Cannon:
+    /// [`Self::set_aim_steering`]. On by default; a constant of the load, not hashed.
+    pub(super) aim_steering: bool,
     /// The slot whose weapon last got through to each craft, `None` while
     /// nobody's has. Eliminator-only bookkeeping - see `crate::eliminator`.
     pub(super) last_damager: [Option<u8>; oag_gameplay::MAX_SHIPS],

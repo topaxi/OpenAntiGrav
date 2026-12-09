@@ -141,7 +141,12 @@ impl Driver {
     ///
     /// **Noticed, not measured**: a driver cannot shoot at a craft it has not
     /// seen yet ([`Reflex`]; the clock advances in [`Self::drive`]).
-    fn aimable(&self, ctx: &Context<'_>, min_range: f32, flight: Flight) -> Option<crate::Rival> {
+    pub(super) fn aimable(
+        &self,
+        ctx: &Context<'_>,
+        min_range: f32,
+        flight: Flight,
+    ) -> Option<crate::Rival> {
         let target = self.reflex.filter(ctx.field).ahead?;
         if target.range <= min_range || target.range > ctx.tuning.weapon_range {
             return None;
