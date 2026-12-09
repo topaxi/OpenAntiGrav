@@ -385,8 +385,8 @@ circuit!(the_field_finishes_square, "2048 - Event 4", 0);
 // `-1e-5`, on at `0`, the patched `+0.0`); the field's totals over the 49 `*_original_ai_ground_truth` tests are
 // off `0 0 1 1 0 0 0 2 0`, on `1 2 0 1 4 2 0 0 0` (-1e-2 .. 1e-5), inside the noise bar.
 circuit!(the_field_finishes_park, "2048 - Event 4-1", 1);
-// Arena puts most of the field back on the track one to three times a craft.
-circuit!(the_field_finishes_arena, "2049 - Event 6", 3);
+// Arena's other race events ("2049 - Event 6", "2050 - Event 3-1") are Time Trials with no field.
+circuit!(the_field_finishes_arena, "2049 - Event 1", 0);
 circuit!(the_field_finishes_cathedral, "2049 - Event 2", 0);
 circuit!(the_field_finishes_subway, "2049 - Event 4", 0);
 circuit!(the_field_finishes_altima, "2050 - Event 1", 0);

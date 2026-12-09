@@ -165,8 +165,8 @@ two different C++ classes, and the shape each carries in `SP.xml`
 1-plus-lap events) is exactly what a dedicated Speed Lap class versus a
 generic Arcade Race class would author. `EventKind::from_typedef` still
 merges both into `EventKind::Race` deliberately - `engine_mode` already
-derives `"speed_lap"` vs `"single_race"` independently off the `laps ==
-Some(0)` sentinel, so the concrete class name adds understanding, not new
+derives `"speed_lap"` (`laps == Some(0)`), `"time_trial"` (a `RACE_A` event with laps) and
+`"single_race"` off the sentinel and the typedef, so the concrete class name adds understanding, not new
 gating logic this project needs to add.
 
 **The technique is reusable**: any mjolnir typedef id can be checked against
@@ -685,9 +685,14 @@ Verified against the real EU v1.04 package:
 
 - `--event "2048 - Event 3" --ticks 300 --screenshot` resolves to **Park**
   (`M_TRACKDEF` `-1892961298`, `METRO PARK`), **Flash** (`eClass` `1`), **2
-  laps**, mode **`single_race`**, a full AI grid (`Arcade_HUD.xml` loads,
-  matching the mode) - the screenshot shows the player's yellow Feisar craft
-  on Park's own start grid, opponents visible ahead.
+  laps**, mode **`time_trial`** (one of the 13 `TIME TRIAL` events: a solo run against the
+  clock, no opponents; the maintainer confirmed the original fields none, 2026-12-09). Its pass
+  is a `BEAT M:SS` **total race time** (`finish_centiseconds` is the finish tick on the race
+  clock, not a best lap), which is what `evaluate_tier` already compares, so the medal law needed no
+  change. Launch paths: `--event` and the front end both go through `race::load_event`
+  (`worker.rs`), so both get the mapping. **2048 and Omega:** ported - Omega's `SP.xml`
+  carries the same events and loads them as `time_trial` with no opponents
+  (`a_time_trial_event_launches_with_no_opponents`). Elimination and Zone kinds are untouched.
 - `--event "2048 - Event 4-2"` (an `Elimination` event) loads
   `Elimination_HUD.xml` and a real course end to end.
   **`oag_race::Mode::Eliminator` is a real, implemented mode** -
