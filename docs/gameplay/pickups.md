@@ -211,13 +211,15 @@ disabled pad is neither drawn nor triggered (`WeaponPads_ArmSets`, 2048 `0x8121e
 | Race | Mask | Altima armed (off, def, elim off, elim def) |
 | --- | --- | --- |
 | Before this change, every mode | none | 15, 8, 27, 11 |
-| Single race, free Eliminator (constructor default) | `3` | 15, 8, 0, 0 |
+| Free race (the lobby's generated event, kind 0) | `3` | 15, 8, 0, 0 |
+| Free Eliminator (the lobby's generated event, always) | `12` | 0, 0, 27, 11 |
 | A race event authoring `1` (8 events) | `1` | offensive alone |
 | An Elimination event authoring `12` (24 of 26) | `12` | elimination sets alone |
 
-A free Eliminator takes `3` because that is what `GameMode_EliminatorRace` constructs with and
-what `MPElimination`, the multiplayer template, authors; the campaign's eliminations and the
-seeded event builder use the elimination sets instead (the table on the evidence page).
+2048 has no single-player quick race. A race no event authors comes from the ad hoc and online
+lobby's generated event (`0x812ba404`). That event writes `12` for every elimination and `3` for
+a plain race, also drawing one-class and one-weapon race variants by its seed, which ours does
+not (confidence 80, the evidence page). The constructors' own `3` never survives to a race.
 
 **What a pad hands out** is its class: a yellow pad's draw keeps the offensive weapons (Rocket,
 Missile, Quake, Cannon, Plasma) and a green pad's the defensive ones (Turbo, Shield, Autopilot,

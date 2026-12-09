@@ -84,8 +84,9 @@ Omega `0x01397bf0`: the same loop over `world+0x3b0` (count `+0x6d0`), the mask 
 `GameMode_ArcadeRace` (`0x812bb914`) and `GameMode_EliminatorRace` (`0x812be628`) write `3`
 ([weapon-callout.md](weapon-callout.md)); `SP.xml` authors `ActiveWeaponPads` per event. Omega:
 `0x0159c890` writes `0`, four constructors (`0x015ad8b0`, `0x015aeaf0`, `0x015b3060`,
-`0x015b3340`) write `3`; which two are the race and the eliminator was not read (confidence 70
-that Omega's free modes take `3`).
+`0x015b3340`) write `3`. Omega's free play goes through HD's front end, and which path writes its
+free Eliminator's mask was not read. Ours gives Omega 2048's free-play values (`3` and `12`) by
+lineage, unmeasured (**checked, applies** for the law; the free Eliminator's value is open).
 
 Over `SP.xml`'s events (`the_weapon_pad_masks_per_event_kind_are_pinned`):
 
@@ -99,10 +100,35 @@ Over `SP.xml`'s events (`the_weapon_pad_masks_per_event_kind_are_pinned`):
 | Race | `0` | 55 (Speed Lap, Time Trial, the two with `m_bDisableWeapons`) |
 | Zone | `0` | 10 |
 
-The seeded event builder `0x812ba404` (called twice from `0x812ba9b6`) picks a weapon set kind
-and writes the mask with it: an elimination gets `0xc` (everything) or `8` (defensive), a race
-`3`, `2` or `1`. So the designers' Eliminator arms the elimination sets; only a mode object that
-nothing authored keeps the constructor's `3`.
+**Free play: the lobby's generated event.** 2048's front end has no single-player quick race.
+Outside an authored event, a mode object comes from the lobby's generated event `0x812ba9b6`,
+called from the ad hoc and online lobby (`0x81246d3e`, `0x81246dc0`, `0x812477da`,
+`0x8124783a`, `0x81247cfa`, the last reading `ONL_CRJ_PLAYER`; `0x810ecb94` reading `LOB_VOTE`).
+It does three things, twice (once for this event, once for the next):
+
+- `0x812ba7f8` draws the kind by a seeded weight and constructs `GameMode_EliminatorRace` or
+  `GameMode_ArcadeRace`.
+- `0x812ba404` writes `mode+0x1f0`.
+- Every other mode constructor is reached only through the typed factories that `SP.xml`'s
+  instances build (`0x812be122`, `0x812c377a`).
+
+`0x812ba404`'s rule:
+
+```c
+elim = FUN_812b0880(mode, 1);                // the mode is an elimination
+kind = seeded pick over weights mode+0x14, +0x1c, +0x18, +0x20;   // 0..3
+if (elim) kind = 0;
+if (kind == 0) pads = elim ? 0xc : 3;
+else if (kind == 1) pads = elim ? 8 : 2;     // unreachable for an elimination
+else if (kind == 2) pads = 3;
+else if (kind == 3) pads = 1 or 3, with a one-weapon set at +0x198;  // a second seeded pick
+```
+
+So a free Eliminator always arms `12`, both elimination sets. That is also the value 24 of the 26
+authored Elimination events carry. A free race arms `3` unless the seed picks a one-class or
+one-weapon variant; ours takes kind 0's `3`. Confidence 80 (decompilation, every caller of the
+builder read; no frame). The constructors' `3` is never what a played Eliminator sees: the
+builder overwrites it, and an `SP.xml` instance authors its own.
 
 ## What a pad hands out: the two draws
 

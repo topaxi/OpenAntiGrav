@@ -40,6 +40,11 @@ impl Options {
     #[must_use]
     pub fn weapon_pad_mask(&self, title: &oag_title::Title) -> Option<u8> {
         let sets = title.weapon_pad_sets?;
-        Some(self.active_weapon_pads.unwrap_or(sets.value.default_mask))
+        let free = if self.mode == oag_race::Mode::Eliminator {
+            sets.value.eliminator_mask
+        } else {
+            sets.value.race_mask
+        };
+        Some(self.active_weapon_pads.unwrap_or(free))
     }
 }

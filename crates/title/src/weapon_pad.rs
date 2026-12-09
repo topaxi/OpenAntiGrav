@@ -202,9 +202,14 @@ mod tests {
 /// (`docs/gameplay/pickups.md`, "2048's pad sets").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WeaponPadSets {
-    /// The mask a race takes when no event authors one: what `GameMode_ArcadeRace` and
-    /// `GameMode_EliminatorRace` construct with.
-    pub default_mask: u8,
+    /// The mask a race takes when no event authors one: the lobby's generated event writes `3`
+    /// (both race sets) for a plain race of its first kind, as `GameMode_ArcadeRace` constructs
+    /// (`docs/gameplay/pickups.md`, "2048's pad sets").
+    pub race_mask: u8,
+    /// The mask an Eliminator takes when no event authors one: the lobby's generated event writes
+    /// `12` (both elimination sets) for every elimination, the value 24 of `SP.xml`'s 26
+    /// Elimination events author.
+    pub eliminator_mask: u8,
     /// What an offensive pad's draw may hand out; every other weapon's weight leaves the roll.
     pub offensive: &'static [oag_tables::weapons::Weapon],
     /// What a defensive pad's draw may hand out.
@@ -217,7 +222,8 @@ impl WeaponPadSets {
     pub const LINEAGE: Self = {
         use oag_tables::weapons::Weapon;
         Self {
-            default_mask: 3,
+            race_mask: 3,
+            eliminator_mask: 12,
             offensive: &[
                 Weapon::Rocket,
                 Weapon::Missile,
