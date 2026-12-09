@@ -312,7 +312,6 @@ probe); its frames are the evidence. The raw captures are not kept in the reposi
 **Against Omega: not checkable here.** Omega's engine light is the same law on the page that this one cites, but a live per-light zeroing needs a memory readout of its light list,
 which shadPS4 does not give (no memory readout). Ours' gain on Omega is not measured against the original; the 2048 DLC and HD hulls take the same sum in ours, so whether a fix applies to
 all three waits on Omega's own check.
-||||||| 89e582509
 
 ## The per-draw selection, wired (2026-12-08, lane `light-select-wire`)
 
@@ -439,8 +438,9 @@ Chenghou Project, Moa Therma, Vineta K) all mean 0.994 to 0.996, min 0.987. The 
 ## The road program's f16 arithmetic evaluated over the road: candidate (2) ruled out (2026-12-09, lane `2048-road-f16`)
 
 Claim tested: "the 2048 road program's f16 arithmetic (world and light positions packed to f16 at about 1,300 in `z`) accounts for N points of the 15 to 20 % road light excess on Empire Climb
-`road_right`". **Result: N is about 0 (0.0 +- 0.2 points over all eight lights, 2.5 points at most for the one light that dominates `road_right`), and in the direction of the original being
-dimmer, so it is not the cause (confidence 85).** Falsifier written before the run: R = sum(f16 law) / sum(f32 law) outside 0.80 to 0.90 (the excess's size) and inside 0.98 to 1.02 means
+`road_right`". **Result: on `road_right` N is about 2 to 3 points (R 0.982 share-weighted over its two lights, 0.974 with the un-normalised `N`) out of roughly 19 (all-eight linear 0.81), in the right direction (the
+original dimmer than ours) but small; over the whole road's eight lights N is 0.0 +- 0.2. f16 is a minor contributor, not the cause: "not the main cause" confidence 85, "2 to 3 points on `road_right`" about 70
+(share-weighted from the measured per-light drops, not projected through the camera).** Falsifier written before the run: R = sum(f16 law) / sum(f32 law) outside 0.80 to 0.90 (the excess's size) and inside 0.98 to 1.02 means
 "not the cause"; R came out 0.9987 to 1.0003 combined.
 
 **The program is the six-light variant, and the f16 block is the same as #21's.** The road's materials (`fc16_phong_Alpha_normal_SpecPow`, 86 programs) carry the light count in the program: #21 is the
@@ -476,19 +476,22 @@ is a fixed shift per light, not per-vertex noise). Per light, R at rest / mean o
 | 7 (the player) | 1.006 | 1.010 (0.006) | 1.011 | 1.004 |
 | **all eight** | **0.9987** | **1.000 (0.002)** | **1.000** | **0.992** |
 
-Two seeds of the jitter agree to 0.002 on every row. **Reading.** (1) The f16 packing and arithmetic move the road's light sum by 0.0 +- 0.2 points in total: rounding errors of the
+Two seeds of the jitter agree to 0.004 on every row (light 0 is the widest, 1.0009 against 1.0047). **Reading.** (1) The f16 packing and arithmetic move the road's light sum by 0.0 +- 0.2 points in total: rounding errors of the
 quantised positions (1.0 in `z`, 0.25 in `x`) have both signs and cancel across the road's vertices. Whole-program rounding (B) adds nothing to A, so the f16 ALU is not a source however Vita3K
-rounds. (2) Light 6 alone is 2.2 to 2.5 points low in the original: a deterministic shift of that light's quantised `z` against the road's grid, in the direction of the original being dimmer,
-so it explains 2 to 3 of the 24 grey-linear points on `road_right` at most (0.86 original / ours needs 14). (3) The un-normalised `N` costs a further 0.7 to 0.9 points, the earlier section's
-0.5 %, and also dimmer. Together f16 and `N` give 1.000 x 0.992 = 0.992 on all eight lights: **at most 1 point of the 15 to 20**, 3 for `road_right` alone. Not modelled: the sum's
+rounds. (2) Light 6 alone is 2.2 to 2.5 points low in the original: a deterministic shift of that light's quantised `z` against the road's grid. It is the same direction as the excess (ours too bright), and
+it is the light that carries 23 to 26 of `road_right`'s 29 to 34 grey (the player's slot carries most of the rest): weighted 0.8 x 0.975 + 0.2 x 1.010 = 0.982, **about 2 points of `road_right`'s roughly 19
+(all-eight linear original / ours 0.81)**. For that light the measured original / ours is 0.86 (median 0.79), so f16 is about 2.5 of its 14 to 21 points. (3) The un-normalised `N` costs a further 0.7 to 0.9 points, the earlier section's
+0.5 %, and also dimmer. Together f16 and `N` give 1.000 x 0.992 = 0.992 on all eight lights (about 1 point of the 15 to 20 over the whole road) and 0.982 x 0.992 = 0.974 on `road_right` (about 3 points). The rest, 15 to 17 points, is unexplained. Not modelled: the sum's
 `mad.f16` accumulation of six lights (rounding of a sum of up to three values near 3.0 at spacing 0.002, 0.1 %); which lights the draw picks per box (the evaluation takes each light on every vertex in its range).
 
 **A clamp on the light sum is not it either.** Asked on the way, because the red colour `3.0` can push a vertex's sum above 1: summing the eight lights' f32 terms at each road corner, 12.1 % of the red
 energy sits above 1.0 (12.4 % of the lit area), none above 2.0, and none of green or blue. A saturation at 1.0 would take 12 % off red only; the measured excess is equal in R, G and B (0.87 / 0.84
 / 0.83 original / ours), so a clamp does not fit that signature (and neither program writes one: `pck.f32.f16` of an unclamped f16 sum). Not read in fragment #22's words beyond the earlier section's.
 
-**Against Omega: checked, applies in principle, not measured.** Omega's road programs are recompiled GCN, not USSE (`ps4-omega-eu/engine-light.md`); whether they carry a half-precision position pack is not
-read here, and f32 GCN arithmetic would have none. The Omega road's f16 term could only be smaller (it is already 0 here). Confidence 60, a reading.
+**Against Omega: checked, differs (f32).** `gcn_dump data05.psarc data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial --at 0x4484` (the one-light vertex program,
+114 instructions, `DiffuseVertexLight0diffuse`/`position` in its constant buffers): `L = light - world` is `v_sub_f32` (`0xa8`, `0xb4`, `0xbc`), the sum of squares `v_mac_f32`, `v_rsq_f32` at `0x100`, 87
+`_f32` instructions and no f16 operation or pack in the listing (`data00.psarc` carries the same layout). So Omega's road light has no half-precision position or arithmetic: the 2 to 3 points above are a
+2048-only term, and Omega's own road light is f32 as ours is (confidence 80, one program read).
 
 Reproduce (about 1 minute, under a memory cap):
 
