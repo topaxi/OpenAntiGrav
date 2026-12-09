@@ -240,14 +240,11 @@ pub mod craft {
     /// own suffix order `1`..`4`.
     #[must_use]
     pub fn variant_index(livery: &str) -> Option<usize> {
-        match livery {
-            "combat" => Some(0),
-            "agility" => Some(1),
-            "speed" => Some(2),
-            "prototype" => Some(3),
-            _ => None,
-        }
+        LIVERIES.iter().position(|name| *name == livery)
     }
+
+    /// `M_LIVERY`'s four spellings, in [`variant_index`] order.
+    pub const LIVERIES: [&str; 4] = ["combat", "agility", "speed", "prototype"];
 
     /// A [`super::ShipModel`] resolved onto a `race::Options::team` id -
     /// `crate::race::TEAM_VARIANTS`' own join, e.g. `("Feisar2048",
@@ -489,7 +486,6 @@ pub fn engine_mode(event: &Event) -> Option<&'static str> {
 }
 
 pub mod callout;
-pub mod ships;
 pub mod tier;
 
 /// The art and words of the event card's trophy page (page kind `2`,
@@ -840,32 +836,6 @@ pub fn unlock_gates(document: &Document) -> Vec<(String, Option<String>)> {
             (event.name.clone(), gate)
         })
         .collect()
-}
-
-/// The instance ids of every chain member: an event with an `M_PNEXTEVENT` or
-/// `M_PBRANCHEVENT`, and every event reachable along those edges.
-///
-/// `GameModeBase_MarkChain` (`0x812b40ba`) sets the flag recursively from every event with a next
-/// or branch, and `Campaign_UnlockEvents` (`0x812b5b6c`) promotes only events without it, so the
-/// rank test (`M_RankRequired`) never decides a chain member: a pass opens one through
-/// `GameModeBase_SetProgress`, whatever the rank
-/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "The rank gate").
-#[must_use]
-pub fn chain_members(document: &Document) -> Vec<i64> {
-    let all = events(document);
-    let mut members: Vec<i64> = Vec::new();
-    for event in &all {
-        let edges = [event.next_event, event.branch_event];
-        if edges.iter().any(Option::is_some) && !members.contains(&event.instance_id) {
-            members.push(event.instance_id);
-        }
-        for target in edges.into_iter().flatten() {
-            if !members.contains(&target.instance_id) {
-                members.push(target.instance_id);
-            }
-        }
-    }
-    members
 }
 
 /// The event the original's chain walk starts from

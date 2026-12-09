@@ -86,7 +86,9 @@ pub mod zone_handling;
 pub mod zoom;
 
 pub use boot::{BootProfile, BootStep, Provenance};
-pub use campaign::{Campaign, CampaignDialect, CardPose, ClassGate, FlowFiles, MainRow, Wording};
+pub use campaign::{
+    Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, FlowFiles, MainRow, Wording,
+};
 pub use effects::{
     Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth, NearLaw,
     Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule, ShieldPalette,
