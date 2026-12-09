@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-09
-summary: "Our driver's aim lean (Rocket, Plasma, Cannon) is built but on for ~2% of armed ticks: hits per shot do not rise"
+summary: "Our driver now leads Rocket and Cannon shots (accuracy up well past noise, hit totals flat); the Plasma lever is still open"
 size: M (40)
 difficulty: medium (45)
 ---
@@ -15,24 +15,31 @@ straight with 250 units of straight road past it. Measured in `docs/gameplay/ai.
 "Lining up a shot": Pulse Cannon rounds and hits rise, hits per shot do not move for any
 of the three, lap and rescues sit inside the noise band.
 
+Lane `ai-aim-steer`'s follow-up added the lead (`oag_ai::Rival::drift`, `oag_ai::Shot`,
+`led_miss`, `Driver::leads`): the lean aims where the rival will be and a Rocket's and a
+Cannon's trigger wait for a predicted miss under 4 units. Measured in the same section,
+"Leading the target": Rocket hits per shot 0.53 to 0.75 (Pulse), 0.66 to 0.79 (HD);
+Cannon hits per round 0.80 to 0.93 and 0.85 to 0.98; lap, walls, rescues, shield inside
+the noise band.
+
 ## Open
 
-- The lean is on for about 1.5-2 % of armed ticks: an armed craft mostly has nobody
-  noticed ahead (`Reflex`, awareness 120), or a rival inside 40 units, or no straight
-  road to it. Widening the range floor to 25 and the cone to 0.85 did not change that.
-- At a Plasma release the nearest craft ahead is within 2 units of the nose 38 % of the
-  time, lean or not. A lean that does not reach that number cannot raise hits.
+- **Fewer, better shots, not more hits.** Total Rocket hits do not rise: a Rocket held
+  for a lead that never comes is carried unused to the end (Pulse 167 to 236).
+- **The Plasma does not gain.** Its press is not gated (gating it left most bolts unused);
+  leaning through the 1 s charge does not line the release up: 0.42 hits per bolt off and
+  on with Plasmas handed out.
+- HD armed walls rose 543 to 727 (about 1.8 of the per-seed standard deviation); total
+  walls and rescues did not.
 
 ## Next Steps
 
-1. Read where an armed craft's target actually is when it fires (range, bearing, lateral
-   speed) with `OAG_SWEEP_HAND=plasma` on `aim_steer_sweep`; decide whether the lever is
-   a lead (aim where the rival will be at release plus flight time, which `Rival` cannot
-   carry today: it has no lateral velocity) or a longer-lived aim (lean while closing
-   from beyond `weapon_range`).
-2. Whatever is tried: the lean-off nudged arm (`OAG_SWEEP_NOISE`) is the bar, and
-   `05_Track`'s dive (line index ~1100-1225) is where a careless lean shows up first
-   (armed rescues).
+1. Rocket: let a held Rocket fire on the plain gates once it has waited for a lead past a
+   chosen time, so accuracy holds without carrying the pickup to the end; measure unused
+   and total hits against the nudged arm.
+2. Plasma: read the rival's drift over the charge (`OAG_SWEEP_DIAG=1`, `SHOT` lines) to
+   see whether any prediction over ~2 s beats none; if not, leave the Plasma's lean at
+   zero once step 3 makes it per weapon.
 3. Once the lever lands: make the lean tunable per unguided weapon (Rocket, Plasma,
    Cannon each with its own strength in `oag_ai::Tuning`, on by default, no global off
    switch; maintainer 2026-12-09), so a weapon whose sweep shows no gain can be set
