@@ -1494,9 +1494,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // raw alpha. `docs/rendering/hd-track-tone.md`, "The blue cast".
         let lit_alpha = (in.slots & 2147483648u) != 0u;
         var albedo_linear = decode(texel.rgb);
-        // 2048's hull programs multiply the texel once, yet the original's frame shows it decoded; the
-        // texture unit's gamma mode is the candidate, unproven (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
-        // "The hull texel is decoded by the texture unit"). The alpha stays raw.
+        // The original binds the hull texture with gamma mode 0 and its programs multiply the texel once,
+        // yet its frame reads as if the texel were decoded; the cause is not found (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`,
+        // "The hull texel: raw in the original, decoded in ours"). The alpha stays raw.
         if program_in(row_scale.z, 41u, 41u) {
             albedo_linear = srgb_decode(texel.rgb);
         }
