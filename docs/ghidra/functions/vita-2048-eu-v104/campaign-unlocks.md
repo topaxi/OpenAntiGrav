@@ -88,7 +88,7 @@ Census of `SP.xml` v1.04, `M_RankRequired` authored and non-zero: the 15 hidden 
 rank never decides it). So a Super Phantom speed lap opens when `2050 - Event 9` is passed **and**
 the profile reaches rank 15.
 
-**Ours (wired).** `oag_2048::campaign::chain_members` folds the two edges; the map's
+**Ours (wired).** `oag_tables::mjolnir::campaign::unlocks::chain_members` folds the two edges; the map's
 `MapEvent::rank_required` is `None` on a chain member. `Frontend::refresh_campaign_ranks` locks a
 non-hidden event whose rank the profile has not reached, and `boot::reveals2048::refresh` feeds it
 the profile's XP against the title's own `XPRanks.xml` at every map build (with the hidden events'
@@ -145,7 +145,7 @@ and kinds 5 or 6 show `Post_Race_Speed_Laps_Unlocked`, 4 `Post_Race_Prototype_Ch
 8 `Post_Race_A_Plus_Challenge_Unlocked`. A pass or elite on `2050 - Event 9` from progress 2 shows
 `Unlock_Chrome_Skins`.
 
-**Ours (wired).** `oag_2048::campaign::ships::ship_unlocks` reads the rows; `ShipUnlock::is_open`
+**Ours (wired).** `oag_tables::mjolnir::campaign::unlocks::ship_unlocks` reads the rows; `ShipUnlock::is_open`
 is the law (a stored medal is a pass; the rank is `oag_tables::xp::Ranks::rank`, which counts the
 thresholds reached as `Profile_GetXPRank` does). `boot::reveals2048::refresh` sets
 `Frontend::set_team_locks` at every map build; the grid's padlock and tap refusal were already
@@ -155,7 +155,7 @@ original does when the saved `Team2048`/`PlayerLivery2048` globals name a locked
 the saved craft. Test: `the_select_team_grid_locks_what_the_profile_has_not_opened` (a fresh
 profile opens Feisar Speed alone; a pass on `2048 - Event 4-2` opens Qirex Fighter; rank 24 opens
 Qirex Speed). Replacing the locks with an empty list turns it red. Unit tests in
-`oag_2048::campaign::ships`.
+`oag_tables::mjolnir::campaign::unlocks`; the title names its file, teams and liveries in `oag_title::Campaign::craft_unlocks`.
 
 **Not wired:** the unlock cards and the "seen" flag (`NEW` badge), the locked craft's info text
 (`FUN_812d1a0a`: `Ship_Select_Unlock_Rank`, `Ship_Select_Proto_Unlock_Rank`,

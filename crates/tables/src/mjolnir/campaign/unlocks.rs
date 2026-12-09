@@ -1,4 +1,4 @@
-//! Which of 2048's twenty craft a profile may fly: `SP.xml`'s `WOShipModelData` rows.
+//! Which craft a profile may fly, and which events the rank never decides: 2048's `SP.xml`.
 //!
 //! Each row names its team and livery and, at most once each, the event whose pass opens it
 //! (`m_pCampaignUnlock`) and the player rank that opens it (`m_rankUnlock`). A row with
@@ -6,17 +6,15 @@
 //! `ShipModelData_IsUnlocked` (`0x812d16f6`) and `ShipModelData_PostLoad` (`0x812d1808`):
 //! `docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "Which craft are open".
 
-use oag_tables::mjolnir::campaign::{ShipModel, typedef};
-
-use super::Document;
+use super::{Document, ShipModel, events, typedef};
 
 /// One craft's unlock terms.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShipUnlock {
-    /// `M_TEAM`, as `crate::race::NATIVE_TEAMS` spells it.
+    /// `M_TEAM`, e.g. `"Qirex2048"`.
     pub team: String,
-    /// `M_LIVERY`'s [`super::craft::variant_index`].
-    pub variant: usize,
+    /// `M_LIVERY`, e.g. `"combat"`.
+    pub livery: String,
     /// `m_pCampaignUnlock`'s event name: passing it opens the craft.
     pub campaign_event: Option<String>,
     /// `m_rankUnlock`: reaching this player rank opens the craft; `0` is no rank term.
@@ -35,7 +33,7 @@ impl ShipUnlock {
     }
 }
 
-/// Every craft row of `document` with a team and a known livery, in document order.
+/// Every craft row of `document` with a team, in document order.
 #[must_use]
 pub fn ship_unlocks(document: &Document) -> Vec<ShipUnlock> {
     document
@@ -45,25 +43,50 @@ pub fn ship_unlocks(document: &Document) -> Vec<ShipUnlock> {
             if model.team.is_empty() {
                 return None;
             }
-            let variant = super::craft::variant_index(&model.livery)?;
             let campaign_event = instance
                 .field("M_PCAMPAIGNUNLOCK")
-                .and_then(oag_tables::mjolnir::Field::reference)
+                .and_then(crate::mjolnir::Field::reference)
                 .and_then(|reference| document.instance(reference.instance_id))
                 .map(|event| event.name.clone());
             let rank = instance
                 .field("M_RANKUNLOCK")
-                .and_then(oag_tables::mjolnir::Field::int)
+                .and_then(crate::mjolnir::Field::int)
                 .and_then(|rank| u32::try_from(rank).ok())
                 .unwrap_or(0);
             Some(ShipUnlock {
                 team: model.team,
-                variant,
+                livery: model.livery,
                 campaign_event,
                 rank,
             })
         })
         .collect()
+}
+
+/// The instance ids of every chain member: an event with an `M_PNEXTEVENT` or
+/// `M_PBRANCHEVENT`, and every event reachable along those edges.
+///
+/// `GameModeBase_MarkChain` (`0x812b40ba`) sets the flag recursively from every event with a next
+/// or branch, and `Campaign_UnlockEvents` (`0x812b5b6c`) promotes only events without it, so the
+/// rank test (`M_RankRequired`) never decides a chain member: a pass opens one through
+/// `GameModeBase_SetProgress`, whatever the rank
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "The rank gate").
+#[must_use]
+pub fn chain_members(document: &Document) -> Vec<i64> {
+    let all = events(document);
+    let mut members: Vec<i64> = Vec::new();
+    for event in &all {
+        let edges = [event.next_event, event.branch_event];
+        if edges.iter().any(Option::is_some) && !members.contains(&event.instance_id) {
+            members.push(event.instance_id);
+        }
+        for target in edges.into_iter().flatten() {
+            if !members.contains(&target.instance_id) {
+                members.push(target.instance_id);
+            }
+        }
+    }
+    members
 }
 
 #[cfg(test)]
@@ -73,7 +96,7 @@ mod tests {
     fn unlock(event: Option<&str>, rank: u32) -> ShipUnlock {
         ShipUnlock {
             team: "Qirex2048".to_string(),
-            variant: 0,
+            livery: "combat".to_string(),
             campaign_event: event.map(str::to_string),
             rank,
         }
@@ -100,8 +123,8 @@ mod tests {
     }
 
     #[test]
-    fn the_rows_read_team_variant_event_and_rank() {
-        let doc = super::super::parse(
+    fn the_rows_read_team_livery_event_and_rank() {
+        let doc = crate::mjolnir::parse(
             r#"<mjolnir>
 <instance instanceid="1" typedefid="-1915183557" name="2048 - Event 4-2"><DATA></DATA></instance>
 <instance instanceid="10" typedefid="520725191" name="Qirex_Combat"><DATA>
@@ -122,13 +145,13 @@ mod tests {
             vec![
                 ShipUnlock {
                     team: "Qirex2048".to_string(),
-                    variant: 0,
+                    livery: "combat".to_string(),
                     campaign_event: Some("2048 - Event 4-2".to_string()),
                     rank: 0,
                 },
                 ShipUnlock {
                     team: "Qirex2048".to_string(),
-                    variant: 2,
+                    livery: "speed".to_string(),
                     campaign_event: None,
                     rank: 24,
                 },

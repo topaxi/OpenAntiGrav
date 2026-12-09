@@ -1,6 +1,6 @@
 //! What 2048's profile has opened: the campaign map's rank-bound events (hidden ones to find
 //! and the rest to race, `oag_ui::frontend::campaign_reveal`) and the Select Team grid's craft
-//! (`oag_2048::campaign::ships`).
+//! (`oag_tables::mjolnir::campaign::unlocks`, `oag_title::Campaign::craft_unlocks`).
 //!
 //! The rank gate is `Store::rank_reveals`: the profile's one XP total against
 //! this title's own `XPRanks.xml` (each title ranks the shared total by its
@@ -29,6 +29,7 @@ pub fn refresh(
     refresh_ship_locks(
         frontend,
         &mut archives,
+        opened.title,
         ranks.as_ref(),
         records,
         campaign_title,
@@ -61,46 +62,48 @@ pub fn refresh(
     });
 }
 
-/// Locks the Select Team cells whose craft the profile has not opened: `SP.xml`'s craft rows
-/// against the events passed (any stored medal is a pass) and the player rank. Nothing is locked
-/// without a campaign file, or under `--unlock-all`.
+/// Locks the Select Team cells whose craft the profile has not opened: the title's craft rows
+/// ([`oag_title::CraftUnlocks`]) against the events passed (any stored medal is a pass) and the
+/// player rank. Nothing is locked on a title without rows, without the file, or under
+/// `--unlock-all`.
 ///
 /// A saved `settings.race.team` naming a locked craft still races it: what the original does
 /// with a `Team2048`/`PlayerLivery2048` global naming a locked craft is unread.
 fn refresh_ship_locks(
     frontend: &mut Frontend,
     archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
     ranks: Option<&oag_tables::xp::Ranks>,
     records: &crate::records::Store,
     campaign_title: &str,
 ) {
-    let Some(document) = archives
-        .read_name(oag_2048::campaign::SP_XML)
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .map(|text| oag_2048::campaign::parse(&text))
-    else {
+    let document = title.campaign.craft_unlocks.and_then(|unlocks| {
+        archives
+            .read_name(unlocks.entry)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .map(|text| (unlocks, oag_tables::mjolnir::parse(&text)))
+    });
+    let Some((unlocks, document)) = document.filter(|_| !crate::unlock::unlock_all()) else {
         frontend.set_team_locks(Vec::new());
         return;
     };
-    if crate::unlock::unlock_all() {
-        frontend.set_team_locks(Vec::new());
-        return;
-    }
     let rank = ranks.map_or(0, |ranks| ranks.rank(records.xp()));
     let passed = |event: &str| {
         records
             .campaign_medal(campaign_title, event)
             .is_some_and(|row| row.best_medal.is_some())
     };
-    let locked = oag_2048::campaign::ships::ship_unlocks(&document)
+    let locked = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document)
         .into_iter()
         .filter(|craft| !craft.is_open(passed, rank))
         .filter_map(|craft| {
-            let team = oag_2048::race::NATIVE_TEAMS
+            let team = unlocks.teams.iter().position(|name| *name == craft.team)?;
+            let livery = unlocks
+                .liveries
                 .iter()
-                .position(|name| *name == craft.team)?;
-            Some((team, craft.variant))
+                .position(|name| *name == craft.livery)?;
+            Some((team, livery))
         })
         .collect();
     frontend.set_team_locks(locked);

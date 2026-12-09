@@ -32,7 +32,7 @@
 //!   (the constructor), unless the `Team2048`/`PlayerLivery2048` globals
 //!   name another.
 //! - **Padlocks** are drawn for the cells the game names
-//!   ([`Frontend::set_team_locks`]; the law is `oag_2048::campaign::ships`, read from
+//!   ([`Frontend::set_team_locks`]; the law is `oag_tables::mjolnir::campaign::unlocks`, read from
 //!   `ShipModelData_IsUnlocked` `0x812d16f6`).
 //!
 //! **Not drawn, and why.**
@@ -231,7 +231,7 @@ impl Frontend {
     }
 
     /// The craft the profile has not opened, `(team, craft)` as [`NATIVE_TEAMS`] and
-    /// `SHIP_TYPES` index them. The game reads the law (`oag_2048::campaign::ships`); this
+    /// `SHIP_TYPES` index them. The game reads the law (`oag_tables::mjolnir::campaign::unlocks`); this
     /// crate keeps no save.
     pub fn set_team_locks(&mut self, locked: Vec<(usize, usize)>) {
         self.touch.team_locks = locked;

@@ -66,8 +66,8 @@ pub(super) fn map_events(
     // a save is in hand. See `oag_2048::campaign::unlock_gates`'s own doc.
     let gates = oag_2048::campaign::unlock_gates(&doc);
     let roles = oag_2048::campaign::map_roles(&doc);
-    // The rank test never decides a chain member (`oag_2048::campaign::chain_members`).
-    let chain = oag_2048::campaign::chain_members(&doc);
+    // The rank test never decides a chain member.
+    let chain = oag_tables::mjolnir::campaign::unlocks::chain_members(&doc);
     let mut out = Vec::new();
     let mut without_cell = 0usize;
     let mut demo = 0usize;
