@@ -16,6 +16,9 @@ fn track_triangles(source: &str, track: &str, mode: Mode, weapons: Option<bool>)
         track: Some(track.to_string()),
         mode,
         weapons_override: weapons,
+        // Every pad set armed, so the weapons-on build draws all of a 2048 circuit's weapon pads
+        // (`docs/gameplay/pickups.md`, "2048's pad sets").
+        active_weapon_pads: Some(0b1111),
         no_effects: true,
         ..race::Options::default()
     })
