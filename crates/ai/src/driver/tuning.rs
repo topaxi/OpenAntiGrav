@@ -257,7 +257,7 @@ pub struct Tuning {
     /// rolling toward it or a beam fastened to it. Picked by the same sweep.
     pub shield_threat_range: f32,
     /// A pack-relative rubber band ([`super::pack`]): a craft ahead of the field's middle
-    /// eases its throttle. `None`, the default, in every race this game starts; an
+    /// eases its throttle, and one behind may open it past full. `None`, the default, in every race this game starts; an
     /// embedder's no-human race may set it through `RaceSim::set_ai_tuning`.
     pub pack_band: Option<super::pack::PackBand>,
 }

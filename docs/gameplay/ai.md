@@ -2372,63 +2372,81 @@ driving better, never by being handed thrust. That single rule is what makes
 
 ### A pack band for an embedder (2026-12-09)
 
-**No race this game starts has a rubber band on this project's driver, and none
-ever will** (maintainer, 2026-12-09). An embedder may opt in: the project
-website runs a background race of six AI craft that nobody flies, the field
-spreads round the lap, and the weapons have nothing to hit. For that race only:
+**No race this game starts has a rubber band on this project's driver**
+(maintainer, 2026-12-09). An embedder may opt in: the project website runs a
+background race of six AI craft that nobody flies, the field spreads round the
+lap, and the weapons have nothing to hit. For that race only:
 
 ```rust
 let mut tuning = race.core.sim.ai_tuning();
-tuning.pack_band = Some(oag_ai::PackBand::SITE); // or PackBand { range, ease }
+tuning.pack_band = Some(oag_ai::PackBand::SITE); // or PackBand { range, ease, catch_up }
 race.core.sim.set_ai_tuning(tuning);
 ```
 
 `oag_ai::Tuning::pack_band` is `None` by default, so every existing race,
 campaign, Racebox, online race and replay drives exactly as before. The law is
-**chosen, not measured (maintainer decision)**:
+**chosen, not measured (maintainer decision)**. The maintainer allowed the
+behind side (catch-up) for this opt-in on 2026-12-09, so the site can delete its
+own velocity-scaling stopgap.
 
 - **The reference is the field's middle, never a player.** Each tick, before
-  any craft moves, `RaceSim::pack_leads` measures every racing craft on the ring
-  by arc length along the racing line at its own driver index (the lap standing
-  is not used: it stops at a craft's finish, and a background race runs past
-  its laps). `oag_ai::pack_middle` cuts the ring at its widest empty arc and
-  takes the mean from there, which matches the circular mean for a bunched
-  field and needs no trigonometry (`docs/architecture/determinism.md`). A wreck,
-  a craft waiting to respawn and a craft on a fork's other route are left out.
-- **Only the front slows.** A craft `lead` units ahead of the middle multiplies
-  its own throttle command by `1 - ease * min(lead / range, 1)`. A craft behind
-  is driven bit for bit as with the band off: nobody is handed speed, and
-  velocity is never scaled. It acts on the throttle, not the speed target,
-  because on a straight the target is unbounded and a share of it eases nothing.
-  Not on a jump's run-up or into a dive (clearing speed cannot be bought back
-  in the air), and not while airborne. A person-flown slot is never driven by
-  it. The band keeps no state, so a respawned craft carries nothing over.
-- On the website's race the leads stay inside `range`, so only `ease / range`
-  matters there: `600/0.2` and `1200/0.4` came out bit-identical.
+  any craft moves, `RaceSim::pack_leads` (public, for an embedder that measures
+  its own pack) measures every racing craft on the ring by arc length along the
+  racing line at its own driver index. The lap standing is not used: it stops at
+  a craft's finish, and a background race runs past its laps.
+  `oag_ai::pack_middle` cuts the ring at its widest empty arc and takes the mean
+  from there. That matches the circular mean for a bunched field and needs no
+  trigonometry (`docs/architecture/determinism.md`). A wreck, a craft waiting to
+  respawn and a craft on a fork's other route are left out.
+- **Both sides act on the driver's own throttle command.** A craft `d` units
+  from the middle multiplies its throttle by `1 - ease * min(d / range, 1)`
+  ahead or `1 + catch_up * min(d / range, 1)` behind. Velocity is never scaled.
+  - It acts on the throttle rather than the speed target, because on a straight
+    the target is unbounded: a share of it eases nothing, and the speed a
+    catch-up needs is past what full throttle reaches.
+  - **The catch-up is a throttle above full**, up to `1 + catch_up`, which
+    `oag_physics::controls::update` takes unclamped. This is the same way the
+    original driver's own band gets its speed: its thrust law hands the craft
+    more than `100` (HD measured `104.58`, `docs/ghidra/functions/ps3-hdfury-eu/ai-controls.md`).
+    The site's tuning goes much further: up to twice full throttle.
+  - A throttle the driver has closed (braking for a corner) stays closed.
+  - Neither side acts on a jump's run-up, into a dive, or while airborne: the
+    speed a gap needs is the plan's. A person-flown slot is never driven by it.
+  - With `catch_up` at zero a craft behind drives bit for bit as with the band
+    off. The band keeps no state, so a respawned craft carries nothing over.
 
-**Measured on the website's own race** (its `game` crate, at site commit
-`3461aab`, built against this branch through its `cargo-config.example.toml`
-patch; its `tests/gather.rs` gap metric: mean distance from the pack's circular
-middle, sampled once a second over minutes 1 to 3; hits are its
-`tests/loop_hold.rs` cues `CannonHitShip`, `RocketHitShip`, `MissileHitShip`,
-`PlasmaHitShip`, `MineExplosion` over all three minutes):
+**Measured on the website's own race.** The setup:
+
+- the site's `game` crate at site commit `3461aab`, built against this branch
+  through its `cargo-config.example.toml` patch;
+- gap: its `tests/gather.rs` metric, the mean distance from the pack's circular
+  middle, sampled once a second over minutes 1 to 3;
+- hits: its `tests/loop_hold.rs` cues `CannonHitShip`, `RocketHitShip`,
+  `MissileHitShip`, `PlasmaHitShip` and `MineExplosion`, over all three minutes.
 
 | Field | Gap, seeds 1-6 | Hits/seed, 1-6 | Gap, seeds 1-24 | Hits/seed, 1-24 |
 | --- | --- | --- | --- | --- |
 | off | 152.2 | 74.5 | 155.6 | 78.8 |
-| site stopgap, velocity x `1 - 0.002 * lean`, both ways | 66.2 | 106.5 | 78.5 | 97.7 |
+| site stopgap, velocity x `1 - 0.002 * lean`, both ways, range 600 | 66.2 | 106.5 | 78.5 | 97.7 |
 | site stopgap clamped to slow the front only, 0.002 | | | 112.8 | 85.4 |
-| site stopgap clamped to slow the front only, 0.004 | | | 82.2 | 80.3 |
-| `PackBand::SITE` (300, 0.2) | 65.6 | 84.3 | 64.9 | 78.6 |
-| `PackBand` (300, 0.15) | | | 77.3 | 84.6 |
-| `PackBand` (150, 0.3) | | | 46.0 | 76.1 |
+| `PackBand` front only (300, 0.2, 0) | 65.6 | 84.3 | 64.9 | 78.6 |
+| `PackBand` (300, 0.2, 0.2) | 53.7 | 88.7 | 55.5 | 83.9 |
+| `PackBand` (300, 0.2, 0.6) | 41.2 | 94.5 | 44.6 | 80.6 |
+| **`PackBand::SITE` (600, 0.1, 1.0)** | **53.3** | **94.0** | **63.8** | **94.9** |
+| `PackBand` (600, 0.1, 1.5) | | | 54.4 | 74.2 |
+| `PackBand` (600, 0.05, 1.0) | | | 69.3 | 80.0 |
 
-Hits per seed range from 9 to 144, so a six-seed sum is mostly noise. **The
-band packs the field as tight as the stopgap or tighter, but it does not raise
-hits.** The front-only control shows why: the stopgap's extra hits come from
-speeding up the craft behind, which this engine's AI may not do. Cannon rounds
-dominate (about 85 % of hits). With the band, fewer rounds are fired (2,341
-cannon cues over 12 seeds against 3,128 off), but a larger share of them hit.
+Reading the table:
+
+- Hits per seed range from 9 to 144, so a six-seed sum is mostly noise. Over 24
+  seeds `SITE` holds a tighter pack than the stopgap (63.8 against 78.5) with
+  hits inside the noise of it (94.9 against 97.7). The six-seed hit total stays
+  under the stopgap's (94.0 against 106.5).
+- **Front only does not raise hits.** The control shows why: the stopgap's extra
+  hits come from the craft behind catching up.
+- Past a point a stronger catch-up packs tighter and loses hits again
+  (600/0.1/1.5).
+- Cannon rounds are about 85 % of hits.
 
 `PackBand` is not `eliminator_pack_scale` (`crates/raceplay/src/eliminator.rs`):
 that one is an in-game Eliminator rule, where a leader with nobody ahead waits
@@ -2447,11 +2465,15 @@ switch, since no player exists to read. The original's tables come off the
 disc, so an embedder with no disc (the website) cannot fly the original driver;
 `use_original_ai` returns `false` there.
 
-Tests: `oag_ai`'s `pack_band_tests` (behind: bit-identical; ahead: throttle
-only), `oag_raceplay`'s `tests::pack_band` (six AI on the oval fixture, mean gap
-157.6 off against 25.9 on, seed 3), and
-`pack_reference_ground_truth::the_original_rubber_band_reads_the_pack_only_when_nobody_flies`
-(Pulse: slot 0 with a person, slots 4 and 5 with nobody).
+Tests:
+
+- `oag_ai`'s `pack_band_tests`: ahead eases the throttle only; behind with no
+  catch-up is bit-identical to band off; behind with catch-up opens the throttle
+  past full.
+- `oag_raceplay`'s `tests::pack_band`: six AI on the oval fixture, mean gap
+  157.6 off against 26.6 with `SITE`, seed 3.
+- `pack_reference_ground_truth::the_original_rubber_band_reads_the_pack_only_when_nobody_flies`:
+  Pulse, slot 0 with a person, slots 4 and 5 with nobody.
 
 ### Rubberbanding, and the config
 

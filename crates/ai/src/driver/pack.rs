@@ -7,47 +7,67 @@
 //! nothing to hit (`docs/gameplay/ai.md`, "A pack band for an embedder").
 //!
 //! **Chosen, not measured (maintainer decision).** It acts only through the driver's own
-//! throttle command, and only downward: a craft behind the middle is driven exactly as with the band
-//! off, so nobody is handed speed the player's physics would not give them. The reference is
-//! the field's middle, never a player, so it works with nobody flying.
+//! throttle command. A craft ahead eases it ([`PackBand::ease`]); a craft behind may push it
+//! past full ([`PackBand::catch_up`]), as the original driver's own rubber band does when its
+//! thrust law asks for more than `100` (`docs/gameplay/ai.md`, "A pack band for an
+//! embedder"). With `catch_up` at zero a craft behind is driven exactly as with the band off.
+//! Velocity is never scaled. The reference is the field's middle, never a player, so it works
+//! with nobody flying.
 
-/// How strongly a craft ahead of the pack's middle eases off: [`Tuning::pack_band`](super::Tuning::pack_band).
+/// How strongly the craft round the pack's middle are pulled toward it:
+/// [`Tuning::pack_band`](super::Tuning::pack_band).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PackBand {
-    /// The lead over the pack's middle, along the lap in units, at which the band is at full
-    /// strength. A craft further ahead is eased no more.
+    /// The distance from the pack's middle, along the lap in units, at which either side of
+    /// the band is at full strength. A craft further away is pulled no harder.
     pub range: f32,
     /// The share of its throttle a craft at [`Self::range`] or more ahead gives up, in
     /// `0..1`. Scaled linearly by the lead below the range.
     pub ease: f32,
+    /// The share of throttle a craft at [`Self::range`] or more behind adds on top of what
+    /// its driver asks for, so full throttle becomes `1 + catch_up`. Scaled linearly by the
+    /// gap below the range; zero for a band that only slows the front.
+    pub catch_up: f32,
 }
 
 impl PackBand {
-    /// The tuning the website's six-craft background race was swept with
-    /// (`docs/gameplay/ai.md`, "A pack band for an embedder").
+    /// The tuning the website's six-craft background race was swept to, both sides on: a
+    /// craft 600 units ahead gives up a tenth of its throttle, one 600 behind runs up to
+    /// twice full throttle (`docs/gameplay/ai.md`, "A pack band for an embedder").
     pub const SITE: Self = Self {
-        range: 300.0,
-        ease: 0.2,
+        range: 600.0,
+        ease: 0.1,
+        catch_up: 1.0,
     };
 
-    /// The factor on a craft's throttle `lead` units ahead of the pack's middle
-    /// (negative behind): one at or behind the middle, down to `1 - ease` at the range.
+    /// The factor on a craft's throttle `lead` units ahead of the pack's middle (negative
+    /// behind): `1 - ease` at the range ahead, one at the middle, `1 + catch_up` at the range
+    /// behind.
     #[must_use]
     pub fn share(&self, lead: f32) -> f32 {
-        if lead <= 0.0 || self.range <= 0.0 {
+        if self.range <= 0.0 {
             return 1.0;
         }
-        1.0 - self.ease.clamp(0.0, 1.0) * (lead / self.range).min(1.0)
+        let reach = (lead.abs() / self.range).min(1.0);
+        if lead > 0.0 {
+            1.0 - self.ease.clamp(0.0, 1.0) * reach
+        } else if lead < 0.0 {
+            1.0 + self.catch_up.max(0.0) * reach
+        } else {
+            1.0
+        }
     }
 }
 
-/// `thrust` eased by `band` for a craft `lead` ahead of the pack's middle at `index` on
-/// `line`. Untouched (not multiplied by one) without a band or a lead, behind the middle, and
-/// on a run-up to a gap or into a dive: clearing speed cannot be bought back in the air
-/// (`super::planned::RUN_UP_SHARE`'s note). The caller leaves an airborne craft alone too.
+/// `thrust` scaled by `band` for a craft `lead` from the pack's middle at `index` on `line`.
+/// Untouched (not multiplied by one) without a band or a lead, at the middle, behind it with
+/// no `catch_up`, and on a run-up to a gap or into a dive: the speed a gap needs is the
+/// plan's, neither less nor more (`super::planned::RUN_UP_SHARE`'s note). The caller leaves
+/// an airborne craft alone too. A throttle the driver has closed stays closed.
 ///
 /// The throttle, not the speed target: on a straight the target is unbounded, so a share of
-/// it would ease nothing where a lead is made.
+/// it would ease nothing where a lead is made, and the speed a catch-up needs is past what
+/// full throttle reaches.
 pub(super) fn eased_thrust(
     thrust: f32,
     line: &crate::Line,
@@ -58,7 +78,8 @@ pub(super) fn eased_thrust(
     let (Some(band), Some(lead)) = (band, lead) else {
         return thrust;
     };
-    if lead <= 0.0
+    if lead == 0.0
+        || (lead < 0.0 && band.catch_up <= 0.0)
         || line.takeoff_within(index, super::planned::RUN_UP_REACH)
         || line.is_diving_approach(index)
     {
@@ -123,14 +144,22 @@ mod tests {
     }
 
     #[test]
-    fn only_a_craft_ahead_is_eased_and_never_past_the_range() {
+    fn each_side_is_scaled_by_the_gap_and_never_past_the_range() {
         let band = PackBand {
             range: 600.0,
             ease: 0.1,
+            catch_up: 0.0,
         };
         assert_eq!(band.share(-500.0), 1.0);
         assert_eq!(band.share(0.0), 1.0);
         assert!((band.share(300.0) - 0.95).abs() < 1e-6);
         assert!((band.share(6000.0) - 0.9).abs() < 1e-6);
+        let both = PackBand {
+            catch_up: 0.2,
+            ..band
+        };
+        assert!((both.share(-300.0) - 1.1).abs() < 1e-6);
+        assert!((both.share(-6000.0) - 1.2).abs() < 1e-6);
+        assert!((both.share(300.0) - 0.95).abs() < 1e-6);
     }
 }
