@@ -255,8 +255,10 @@ impl Scene {
                     queue,
                     encoder,
                     view,
-                    (viewport.0, viewport.1),
-                    (viewport.2 as u32, viewport.3 as u32),
+                    (
+                        (viewport.0, viewport.1),
+                        (viewport.2 as u32, viewport.3 as u32),
+                    ),
                     self.scene_blur.get(),
                 );
             }
