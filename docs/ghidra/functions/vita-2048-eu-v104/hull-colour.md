@@ -371,13 +371,14 @@ hull comparison). Mean of the 15 race pairs: main 22.40, before 21.96, with the 
 | Sun | `sun * N.L * mask` | the colour is `liveLighting0diffuse`; the `occlusionMap` factor is wired (corrected 2026-12-09): the road mask atlas, [ship-shadows.md](ship-shadows.md) "Wired" and "Read from a RenderDoc capture" |
 | Vertex light | `spu` (engine lights, uncapped) | the term is measured (line 50); ours sums every light, the original the first six ([engine-light.md](engine-light.md)) |
 | Specular | `sun_specular * T.a * VC1 * mask * R.L^p` | measured: `#20` lines 20, 35 and 52-53; `p` is `ShipSpecularScale2048` = `Lighting.Ship specular power` (200 on every 2048 circuit read), from the probe row, no longer the chosen 60 ("The occlusion map and the exponent" below). `Ship specular brightness` (3.0) feeds no uniform of `#20` and is not applied |
+| Specular, tech and plastic | same lobe, `p` the material's own `SpecScale` (5.0 and 10.0 on `feisar2048/3`) | measured: tech `#21` lines 25-27 and 41-43, plastic `#20` ("Tech and plastic take their own exponent"); no reflection term |
 | Reflection | probe `* T.a * reflect_k` | measured shape (lines 55, `Refbrightness`); ours reads the probe array, the original the blended slot atlas (above, 80) |
 
 No term was found fitted against the old half-strength cube. The raw albedo was a misread of the wrong program, not a fit;
 the exponent 60 was the one chosen value and is replaced below, and it was not where the error is. The remaining differences are local: the spine
 and the intakes (paste bounds 3.49 and 1.25 on Empire Climb, above) and the white panels. Next: ~~the `occlusionMap` (which
 texture binds it at interpolant 3, and whether ours' hull has it)~~ (answered below: it is the road mask atlas and ours has it); the red intakes (an emissive or a `2048_Ship_Lights`
-draw, not mode 41); the white panels (whether they are the `2048_Ship_glass_DG` material, which also drew at the grid).
+draw, not mode 41); the white panels (not `2048_Ship_glass_DG`: the canopy; see "Tech and plastic take their own exponent").
 
 ### The occlusion map and the exponent (2026-12-09, `2048-hull-occlusion`)
 
@@ -404,12 +405,74 @@ exponent + `VC1`: `empire-climb` 23.58 / 23.55 / 23.54, `mall` 17.15 / 17.15 / 1
 at `0.98^200` is a thirtieth of the one at `0.98^60`, and switching the specular off moves the box 0.2, so the change is
 sub-visible; the pair images (original, main, branch) read the same on all three, the spine, the red intakes and the white
 panels being the differences that remain. `Ship specular brightness` (3.0 on Empire Climb and Mall) feeds no uniform of `#20`
-and is left unapplied; whether it scales `liveLighting0specular` in the engine is unread.
+and is left unapplied; the engine's upload table has no slot for it ("Tech and plastic take their own exponent", below).
 
 **Omega: checked, differs.** The occlusion side is `CircuitAndSelf` (a depth map, [ship-shadows.md](ship-shadows.md), "Omega").
 The exponent: Omega's hull environment record carries `+28 specular power` ([hull-tone.md](../ps4-omega-eu/hull-tone.md)) and
 its `diffuse_with_specular_from_alpha_n_vcol` takes `sat(r.dir)^p` with a blur-narrowed `p`; a power of 60 against 1 moves its
 box by less than the frame noise there, so no value is wired from this finding. The change is in mode 41 only.
+
+### Tech and plastic take their own exponent (2026-12-09, `2048-hull-panels`)
+
+**Which draw covers which region of the Feisar 2048 hull** (`ships/feisar2048/3/ship.rcsmodel`, six materials; knockout
+with `OAG_SKIP_MATERIAL=<stem>` on `empire-climb`, mean grey change over the crop `380-560 x 300-500`, main as the base):
+`2048_ship_paint_shiny_final` 53.4 (the cowl, pods' yellow and the whole upper spine: every yellow plate), `2048_ship_tech` 12.0
+(the vents, the pod housings and the rear plate under the ring), `2048_ship_plastic` 7.3 (the dark side slopes and the intake
+panels), `2048_ship_glass_dg` 0.8, `2048_ship_lights` 0.004. So **`2048_ship_glass_dg` is not the side panels**: sub 20 is 82
+triangles in a box `x -1..1, y 1, z -4..0`, the canopy. The panels the brief called near-white are tech and paint. The lights draw
+changes no pixel in ours (confidence 90, knockout).
+
+**The tech and plastic fragment programs name `SpecScale`, not `ShipSpecularScale2048`** (`vita-gxp.py dump` of data2.psarc
+`2048_Ship_TECH` `#21` and `2048_Ship_Plastic` `#20`: uniforms `ibl`, `probeOffsetAndDiffuse`, `liveLighting0specular`,
+`liveLighting0diffuse`, `liveLighting0direction`, `SpecScale` at resource 20, `fogColour`; only the paint `#20` declares
+`ShipSpecularScale2048`, resource 22, and `Refbrightness`). The exponent is `exp2(SpecScale * log2(R.L))` (tech `#21` lines
+25-27, plastic `#20` lines 18-20). `SpecScale` is the material's own parameter `0x4232e459` ([rcsmaterial.md](../../../formats/rcsmaterial.md),
+`SPEC_EXPONENT`), which `feisar2048/3` authors as **5.0 on tech and 10.0 on plastic** (`psp2_material_dump`), against the
+circuit's 200. The lobe is `VC1 * T.a * liveLighting0specular * R.L^SpecScale * occlusion` (tech `#21` lines 41-43), added to
+`albedo * light`; neither has a reflection term. Confidence 85 (two programs read in full, the uniform names and the authored
+values agree).
+
+Ours drew no lobe at all on tech and plastic: the specular arm was gated on the paint's row (`tint.x`). It now draws it with the
+material's exponent (`vita_slots::vita_ship_paint_slots`, `tint.y`; no authored exponent, no lobe; `shade.wesl`, mode 41).
+
+| Region (px box) | Original | main | branch | What the pair shows |
+| --- | --- | --- | --- | --- |
+| `empire-climb` rear plate `445-490 x 442-456` | 229,222,165 | 104,91,74 | 186,163,121 | the cream plate under the ring brightens to most of the way; the original is whiter |
+| `empire-climb` spine `443-492 x 330-455` | 184,168,106 | 129,119,79 | 157,142,94 | brighter, still darker than the original |
+| `empire-climb` pods `445-490 x 400-425` | 148,131,95 | 95,83,63 | 131,112,80 | closer |
+| `empire-climb` intakes `400-442` / `508-540 x 435-468` | 136,94,72 / 142,92,68 | 66,59,53 / 59,55,49 | 78,69,58 / 72,66,56 | the specular adds grey, not the original's red |
+| `mall` plate `445-490 x 442-456` | 95,83,71 | 83,74,63 | 83,74,63 | unchanged: the sun is off the mirror direction there, as in the original |
+
+Hull box (`300-665 x 255-530`, mean grey error), main / branch: `empire-climb` 23.54 / **21.89** (bias +6.0,+5.3,+3.4 to
++1.9,+1.7,+1.2), `mall` 17.15 / **17.03**, `moa-therma` 23.73 / 23.73 (no mode 41). Every other of the 17 pairs is within 0.2 of
+main (`2048-pickup-missile` 47.66 / 47.49, a different lap) or identical. The pair images: Empire Climb's plate, spine and pods
+visibly brighten toward the original's cream-yellow; **the red intake glow is still missing on both circuits**, and the original's
+side panels are still brighter than ours.
+
+**What this does not explain, with the evidence read so far.**
+
+- **The red intakes** (original `136,94,72` against ours `78,69,58`, excess R:G:B about 58:25:14 on Empire Climb and Mall alike).
+  Not the sun lobe (it is neutral on these panels), not `Ship specular brightness`, not the vertex colour (a grey bake). The
+  excess ratio is the engine light's `(3.0, 0.5, 0.1)`, but the same page's gain measurement says ours' lights already add 15 to
+  20 percent too much on the road, so a weak light is not the cause either. The other candidate is the `2048_ship_lights` draw
+  (sub 6, 140 triangles, box `x -2..2, y 0..1, z -4..2`, state 121, texture `colours_flashing_glow`): its fragment program `#20`
+  outputs `Emissive_Texture` as the colour (unlit, `Bloom` and `fogColour` uniforms) and its vertex program takes `time` and
+  `Speed_multiplier`, so it scrolls through the strip's columns; **ours draws it invisible** (knockout 0.004, and
+  `OAG_ONLY_MATERIAL` shows nothing of it on the hull). Open: which strip column is red at the pair's tick, and why ours draws
+  nothing. Read recipe: `psp2_material_dump data/art/published/Ships/feisar2048/3/ship.rcsmodel` for sub 6's uv range
+  (`0.60-0.76 x 0.78-0.92`), `vita-gxp.py dump ...2048_Ship_Lights.rcsmaterial 19` for the vertex program's `time` use.
+- **`Ship specular brightness` (3.0)**: the engine-parameter upload writes `liveLighting0specular` straight from
+  `Lighting.Sun specular colour` (`DAT_815d1390`, [lighting-schema.md](lighting-schema.md), "Environment_UploadLightingParams"); its
+  slot table (`0xf`, `0x6c`..`0x6e`) has no brightness key. As a diagnostic only, three times the lobe turned Empire Climb's
+  plate `212,207,164` (original `229,222,165`) and left the box at 21.88: it is **not applied** (a fit, and no uniform carries it).
+  The whiter plate is the lobe's residual. Confidence 75 (one table).
+- **Moa Therma's chrome-bright engine bay** (ours `125,133,146` on the pods, original `69,86,101`): this craft draws no mode 41,
+  so none of this reaches it; it is on another family and stays open.
+
+**Omega: checked, differs.** Omega's `diffuse_with_specular_from_alpha_n_vcol` hull takes its exponent from its own material
+record (`+28 specular power`, [hull-tone.md](../ps4-omega-eu/hull-tone.md)), not an engine global, and mode 41 is never assigned on
+a PS4 model, so this change does not reach it. Whether Omega ships the `2048_ship_lights` material: its 2048-era craft
+(`Feisar2048\3`) re-ship the 2048 material names; the draw was not checked there.
 
 ### The probes on Omega, and the names
 
