@@ -824,13 +824,9 @@ impl Frontend {
         self.machine.fire(w2048::HOME);
     }
 
-    /// A tap on the bottom-right region: the `GameModeChoice` grid on the 2048 front end, out of
-    /// the map on a hosted one.
+    /// A tap on the bottom-right region: the `GameModeChoice` grid. A hosted map never reads it
+    /// (Omega has no `TouchHomeButton`).
     fn press_mode_button(&mut self) {
-        if let Some(host) = self.map_host.as_mut() {
-            host.left = true;
-            return;
-        }
         self.notes.push(format!(
             "{}: mode region tapped, firing {}",
             w2048::NEW_FE_SHELL,

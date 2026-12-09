@@ -40,6 +40,22 @@ fn back_leaves_a_hosted_map_instead_of_firing_home_or_the_mode_grid() {
 }
 
 #[test]
+fn a_hosted_map_ignores_the_mode_region_tap() {
+    let (mut frontend, mut input) = hosted();
+    tick(&mut frontend, &mut input, 0);
+    let tap = crate::pointer::Pointer {
+        at: Some((900.0, 505.0)),
+        moved: true,
+        clicked: true,
+        ..Default::default()
+    };
+    frontend.pointer(&tap);
+    tick(&mut frontend, &mut input, 0);
+    assert!(!frontend.left_map());
+    assert!(frontend.machine().is(w2048::NEW_FE_SHELL));
+}
+
+#[test]
 fn an_event_launched_from_a_hosted_map_finishes_with_its_launch() {
     let (mut frontend, mut input) = hosted();
     tick(&mut frontend, &mut input, 0);
