@@ -27,8 +27,8 @@
 //! better. Neither the gap to the player nor the player's position is an
 //! input to anything [`Driver`] does. It has no rubber band; an embedder's
 //! no-human race may opt into a pack-relative one, [`Tuning::pack_band`]
-//! ([`PackBand`]), which only eases the throttle of a craft ahead of the
-//! field's middle. Reasoning, schema and design:
+//! ([`PackBand`]), which eases the throttle of a craft ahead of the field's
+//! middle and may open it past full for a craft behind. Reasoning, schema and design:
 //! `docs/gameplay/ai.md`.
 //!
 //! # Eight drivers, not one driver eight times
