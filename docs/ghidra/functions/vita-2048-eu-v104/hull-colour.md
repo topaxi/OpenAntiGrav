@@ -647,7 +647,7 @@ scale a vertical fov of **60.001 degrees**, the eye `(296.21, 11.185, 1214.92)`:
 rig of `vita-2048-pair.py`). Confidence 90 (the fov lands on 60 and the eye on the rig).
 
 **The reflection is the standard one.** The trace's chain `log2 -> * 5 -> exp2` at (420, 450) gives `R.L = 0.8516`, `pow = 0.4483`;
-rebuilding `R = 2 (n.V) n - V` from the trace's `n = (0.078, 0.976, 0.268)` and `V = (-0.082, 0.554, -0.829)` gives 0.849. So
+and `(0.078, 0.976)` of the earlier read was the occlusion uv, not a normal. The trace's unit vectors are `V = (-0.082, 0.554, -0.829)` (to the eye), `R = (0.448, 0.266, 0.854)` and `n = normalise(R + V) = (0.408, 0.913, 0.027)`, which is what `R = 2 (n.V) n - V` needs, so
 `k` is 2 and ours' `reflect(-to_eye, n_hull)` is the same construction (confidence 85). Lobe terms at (420, 450): `VC1` 0.804,
 `T.a` 0.319, `pow` 0.448, occlusion 0.854, the colour before the fog blend is the lobe (0.588, 0.374, 0.095) plus the lit albedo; the
 final adds `fogColour (0.165, 0.149, 0.137)` (uniform row 5) through `fog + w (c - fog)` (lines 44-45).
@@ -657,21 +657,20 @@ final adds `fogColour (0.165, 0.149, 0.137)` (uniform row 5) through `fog + w (c
 normal), `T.a` 0.005 to 0.33 (the texture). The original's lobe factor `VC1 * pow * occ` is therefore nearly constant, about 0.27,
 across the intake region, and the red comes from `T.a` times 3 times the sun colour.
 
-**Ours over the same box** (the shipped `empire-climb` pair, a scratch build that writes the factors out as colour; exposure
-1.15 and the encode are inside the numbers, so read them to about 20 percent): `R.L` median 0.54 (10 to 90 percent: 0.22 to
-0.99), so `R.L^5` about 0.05 against the original's 0.45; mask times rig about 0.77 (original 0.85, close). **Ours' reflection
-direction is the difference**: its `R.L` is far lower and spread wide where the original's is high and flat, which
-is what a per-pixel normal that is too tilted, or a `V`/`L` in a different frame, would do. Not decided which: the box mean
-normal of ours' is not readable through the encode (a first attempt read `(0.12, 0.28, -0.30)` where the original's is
-`(0.08, 0.98, 0.27)`, but it has the exposure and the tonemap in it).
+**Ours over the same box, corrected** (a scratch build that writes a factor out as grey; the output of this target is `lit_linear` itself, with a soft
+shoulder above about 0.8, so the values are raw, not `^2.2`: a first pass decoded them with the gamma and its numbers, `R.L` 0.54 and `R.L^5`
+0.05, were wrong). Raw: `R.L` median 0.757 (10 to 90 percent: 0.51 to 1.0), `R.L^5` median 0.20 against the original's 0.45 (at 18 pixels, `R.L`
+0.74 to 0.91); mask times rig 0.86 against the occlusion's 0.85 (equal). The original's normals over the box are `(0.42, 0.91, 0.03)` on the
+top panel and `(0.8, 0.6, 0.01)` at its outer edge; ours' normal at the same screen pixels reads `x` 0 to 0.4, `y` 0.3 to 0.9 and **`z` -0.5 to 0**
+(the original's `z` is 0.03), through an apparatus good to about 0.15 (its own `V` reads `(0.00, 0.67, -0.73)` against `(-0.08, 0.55, -0.83)`).
+So ours' normal leans toward `-z` by up to 30 degrees where the original's is flat in `z`, which would take `R.L` from 0.85 to 0.75. **Not
+attributable yet**: the same screen pixel is not the same surface point (ours' pose is 1.5 units and 2 degrees off, its camera is the spline's
+chase), and ours' `n_hull` equals its geometric `n` there (no bump moved it), so the tangent frame is not what tilts it.
 
 **Not wired, with the reason:** the law is the same expression; the factor that differs is an input (the mapped normal or
 `to_eye`), and no decoded law says what it should be. A render of ours at the capture's pose cannot be pinned: `--pose-from`
 refuses `--camera-pose`, and `--pose` plus `--camera-pose` carries only the spline attitude (the hull comes out pitched against
-the original's level one). **Next read (about 1 h, no boot, sonnet is enough):** print `n_hull`, `to_eye` and `scene.light.direction`
-at the intake pixels from a scratch build with the exposure and encode bypassed (`linear_out`), against the trace's `n`
-`(0.078, 0.976, 0.268)`, `V` `(-0.082, 0.554, -0.829)`, `L` `(0, 0.574, 0.819)`; the hull's tangent frame (`hull_normal(bump, n,
-tangent)`) is the first suspect, since the Normal_Map texel under the box is flat and ours' normals are not.
+the original's level one). **Next (about 1 h, a code change, sonnet is enough):** let `--pose-from` take `--camera-pose` (today they conflict), so ours renders at the capture's exact hull matrix and camera; then print ours' `n`, `V`, `L` at the grid pixels (V and L already agree with the trace to 0.1) and compare per pixel with the grid in the capture (`n` from `normalise(R + V)`). If ours' `n` still leans to `-z`, the cause is the model's vertex normals or the world matrix's use, not a shading rule.
 
 ### The probes on Omega, and the names
 
