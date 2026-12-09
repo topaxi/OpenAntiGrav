@@ -53,3 +53,8 @@ of the three, lap and rescues sit inside the noise band.
    what a race hashes and what a joiner mounts (ADR-0103), and the change updates
    `assets/mods/examples/.claude/skills/oag-mod-author/SKILL.md` in the same commit
    (CLAUDE.md, "A mod API change updates the mod author skill").
+5. Scale the lean and the lead by `oag_ai::Difficulty` (maintainer 2026-12-09), the way
+   `difficulty.rs` degrades a competent driver: Ace keeps today's law unchanged; lower
+   levels take a share of the rival's drift for the lead ("lead skill", little or none at
+   Novice) and a weaker `PULL`, optionally a small aim error. With step 3 the values
+   become per weapon x per level.
