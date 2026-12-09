@@ -256,6 +256,10 @@ pub struct Tuning {
     /// held Shield up: a shot closing on the craft, a charge on its line, a Quake wave
     /// rolling toward it or a beam fastened to it. Picked by the same sweep.
     pub shield_threat_range: f32,
+    /// A pack-relative rubber band ([`super::pack`]): a craft ahead of the field's middle
+    /// eases its throttle. `None`, the default, in every race this game starts; an
+    /// embedder's no-human race may set it through `RaceSim::set_ai_tuning`.
+    pub pack_band: Option<super::pack::PackBand>,
 }
 
 impl Default for Tuning {
@@ -298,6 +302,7 @@ impl Default for Tuning {
             stale_absorb_straight_ticks: 2400,
             stale_absorb_reach: super::PAD_LOOKAHEAD,
             shield_threat_range: 200.0,
+            pack_band: None,
         }
     }
 }

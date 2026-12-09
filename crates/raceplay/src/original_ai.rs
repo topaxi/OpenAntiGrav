@@ -29,6 +29,11 @@ pub(super) struct OriginalAi {
     /// on the craft's left), and whether the body touched anything, a wall
     /// included.
     contacts: [(i32, bool); MAX_SHIPS],
+    /// In a race nobody flies, the craft the rubber band reads as the player this tick:
+    /// the one nearest the field's middle, taken once at the head of the tick as
+    /// `AiManager_SnapshotRacers` refreshes its player record once a tick. See
+    /// [`RaceSim::rubber_band_reference`].
+    pack_reference: Option<usize>,
 }
 
 /// The wall half of the contact summary `Ai_PlanLane` and `Ai_SnapToLane`
@@ -80,6 +85,7 @@ impl RaceSim {
         self.original_ai = Some(Box::new(OriginalAi {
             field: tables.field(skill, level.min(2), grid, self.race_seed),
             contacts: [(0, false); MAX_SHIPS],
+            pack_reference: None,
         }));
         log::info!("AI: the original driver flies the opponents, skill {skill:.2}, level {level}");
         true
@@ -110,8 +116,16 @@ impl RaceSim {
     /// `AiManager_Update`'s head, once a tick before the opponents: which
     /// slot runs its thrust law and lane choice this tick.
     pub(super) fn original_ai_begin_tick(&mut self) -> Option<usize> {
+        self.original_ai.as_ref()?;
         let (list, n) = self.ai_flown_slots();
+        let nobody_flies = !(0..self.world.ship_count as usize).any(|s| self.world.person_flown(s));
+        let reference = if nobody_flies {
+            self.pack_middle_slot()
+        } else {
+            None
+        };
         let ai = self.original_ai.as_mut()?;
+        ai.pack_reference = reference;
         Some(ai.field.begin_tick(&list[..n]))
     }
 
@@ -142,14 +156,28 @@ impl RaceSim {
     /// waits for the one in front, so the human who is leading is never
     /// handed a field that has eased off because a trailing human is far
     /// behind. One person flown - every race but a split-screen one - is that
-    /// person, and a race with nobody flown (the attract demo) is
-    /// [`oag_gameplay::World::primary_slot`], as before.
+    /// person.
+    ///
+    /// **A race nobody flies** (the attract demo, an embedder's background race)
+    /// has no player to read, so the reference is the racing craft nearest the
+    /// field's middle along the lap (`crate::pack`), taken once at the head of the
+    /// tick, and only when nobody is racing [`oag_gameplay::World::primary_slot`]. Chosen, not measured
+    /// (maintainer decision): the band then holds the field round its middle
+    /// rather than round whichever AI craft sits in slot 0.
     pub(super) fn rubber_band_reference(&self, places: &[u8; MAX_SHIPS]) -> usize {
         let world = &self.world;
         (0..world.ship_count as usize)
             .filter(|&slot| world.person_flown(slot))
             .min_by_key(|&slot| (places[slot], slot))
+            .or_else(|| self.original_ai.as_ref().and_then(|ai| ai.pack_reference))
             .unwrap_or_else(|| world.primary_slot())
+    }
+
+    /// The slot the original driver's rubber band reads as the player this tick
+    /// ([`Self::rubber_band_reference`]), for a measurement.
+    #[must_use]
+    pub fn rubber_band_slot(&self) -> usize {
+        self.rubber_band_reference(&self.places())
     }
 
     /// The track sample `index` steps along slot `slot`'s line, as the

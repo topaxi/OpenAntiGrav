@@ -56,6 +56,10 @@ pub struct Context<'a> {
     /// The pitch command ([`ShipControls::steer_y`]) this driver holds while its
     /// hull is airborne: [`air_trim`], or `0.0` for a caller with no craft to hand.
     pub air_trim: f32,
+    /// How far this craft is ahead of the field's middle along the lap, in units (negative
+    /// behind), when [`Tuning::pack_band`] is on and the caller measured it; `None` otherwise.
+    /// See [`pack`].
+    pub pack_lead: Option<f32>,
 }
 
 impl<'a> Context<'a> {
@@ -70,6 +74,7 @@ impl<'a> Context<'a> {
             yaw_ceiling: None,
             plan: None,
             air_trim: 0.0,
+            pack_lead: None,
         }
     }
 }
@@ -413,6 +418,11 @@ impl Driver {
             thrust
         } else {
             thrust * self.caution(ctx, &personality)
+        };
+        let thrust = if state.time_airborne > 0.0 {
+            thrust
+        } else {
+            pack::eased_thrust(thrust, line, index, tuning.pack_band, ctx.pack_lead)
         };
         // Both timers are seconds still running, so "recovering" lasts while
         // either does: the window the differential buys nothing in (see `trail`).
@@ -914,6 +924,8 @@ impl Steer {
 
 mod avoidance;
 mod lanes;
+mod pack;
+pub use pack::{PackBand, lead_over, pack_middle};
 mod pace;
 pub use lanes::Lanes;
 mod pads;

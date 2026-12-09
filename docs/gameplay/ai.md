@@ -2370,6 +2370,89 @@ driving better, never by being handed thrust. That single rule is what makes
    Every one of these is something a human does badly and then does better,
    which is what makes the ceiling legible to a player.
 
+### A pack band for an embedder (2026-12-09)
+
+**No race this game starts has a rubber band on this project's driver, and none
+ever will** (maintainer, 2026-12-09). An embedder may opt in: the project
+website runs a background race of six AI craft that nobody flies, the field
+spreads round the lap, and the weapons have nothing to hit. For that race only:
+
+```rust
+let mut tuning = race.core.sim.ai_tuning();
+tuning.pack_band = Some(oag_ai::PackBand::SITE); // or PackBand { range, ease }
+race.core.sim.set_ai_tuning(tuning);
+```
+
+`oag_ai::Tuning::pack_band` is `None` by default, so every existing race,
+campaign, Racebox, online race and replay drives exactly as before. The law is
+**chosen, not measured (maintainer decision)**:
+
+- **The reference is the field's middle, never a player.** Each tick, before
+  any craft moves, `RaceSim::pack_leads` measures every racing craft on the ring
+  by arc length along the racing line at its own driver index (the lap standing
+  is not used: it stops at a craft's finish, and a background race runs past
+  its laps). `oag_ai::pack_middle` cuts the ring at its widest empty arc and
+  takes the mean from there, which matches the circular mean for a bunched
+  field and needs no trigonometry (`docs/architecture/determinism.md`). A wreck,
+  a craft waiting to respawn and a craft on a fork's other route are left out.
+- **Only the front slows.** A craft `lead` units ahead of the middle multiplies
+  its own throttle command by `1 - ease * min(lead / range, 1)`. A craft behind
+  is driven bit for bit as with the band off: nobody is handed speed, and
+  velocity is never scaled. It acts on the throttle, not the speed target,
+  because on a straight the target is unbounded and a share of it eases nothing.
+  Not on a jump's run-up or into a dive (clearing speed cannot be bought back
+  in the air), and not while airborne. A person-flown slot is never driven by
+  it. The band keeps no state, so a respawned craft carries nothing over.
+- On the website's race the leads stay inside `range`, so only `ease / range`
+  matters there: `600/0.2` and `1200/0.4` came out bit-identical.
+
+**Measured on the website's own race** (its `game` crate, at site commit
+`3461aab`, built against this branch through its `cargo-config.example.toml`
+patch; its `tests/gather.rs` gap metric: mean distance from the pack's circular
+middle, sampled once a second over minutes 1 to 3; hits are its
+`tests/loop_hold.rs` cues `CannonHitShip`, `RocketHitShip`, `MissileHitShip`,
+`PlasmaHitShip`, `MineExplosion` over all three minutes):
+
+| Field | Gap, seeds 1-6 | Hits/seed, 1-6 | Gap, seeds 1-24 | Hits/seed, 1-24 |
+| --- | --- | --- | --- | --- |
+| off | 152.2 | 74.5 | 155.6 | 78.8 |
+| site stopgap, velocity x `1 - 0.002 * lean`, both ways | 66.2 | 106.5 | 78.5 | 97.7 |
+| site stopgap clamped to slow the front only, 0.002 | | | 112.8 | 85.4 |
+| site stopgap clamped to slow the front only, 0.004 | | | 82.2 | 80.3 |
+| `PackBand::SITE` (300, 0.2) | 65.6 | 84.3 | 64.9 | 78.6 |
+| `PackBand` (300, 0.15) | | | 77.3 | 84.6 |
+| `PackBand` (150, 0.3) | | | 46.0 | 76.1 |
+
+Hits per seed range from 9 to 144, so a six-seed sum is mostly noise. **The
+band packs the field as tight as the stopgap or tighter, but it does not raise
+hits.** The front-only control shows why: the stopgap's extra hits come from
+speeding up the craft behind, which this engine's AI may not do. Cannon rounds
+dominate (about 85 % of hits). With the band, fewer rounds are fired (2,341
+cannon cues over 12 seeds against 3,128 off), but a larger share of them hit.
+
+`PackBand` is not `eliminator_pack_scale` (`crates/raceplay/src/eliminator.rs`):
+that one is an in-game Eliminator rule, where a leader with nobody ahead waits
+for its nearest follower. It is left as it is.
+
+**The original driver's band in a race nobody flies.** Wherever the original
+driver flies (the campaign, and every race with opponents unless `--ai ours`;
+see "Which AI flies"), `PosBalancing` and `RubberBanding` already apply, read
+against the player. That is unchanged. With nobody flying (the attract demo, an
+embedder's background race), `RaceSim::rubber_band_reference` used to read
+`World::primary_slot`, an AI craft in slot 0. It now reads the racing craft
+nearest the field's middle, taken once at the head of the tick, as
+`AiManager_SnapshotRacers` refreshes its single player record once a tick.
+This is **chosen, not measured (maintainer decision)**, with no `Tuning`
+switch, since no player exists to read. The original's tables come off the
+disc, so an embedder with no disc (the website) cannot fly the original driver;
+`use_original_ai` returns `false` there.
+
+Tests: `oag_ai`'s `pack_band_tests` (behind: bit-identical; ahead: throttle
+only), `oag_raceplay`'s `tests::pack_band` (six AI on the oval fixture, mean gap
+157.6 off against 25.9 on, seed 3), and
+`pack_reference_ground_truth::the_original_rubber_band_reads_the_pack_only_when_nobody_flies`
+(Pulse: slot 0 with a person, slots 4 and 5 with nobody).
+
 ### Rubberbanding, and the config
 
 Default **off**, and the switch gates **both** player-coupled blocks - the gap

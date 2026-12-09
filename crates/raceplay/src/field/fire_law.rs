@@ -94,6 +94,7 @@ impl RaceSim {
         }
         let context = oag_ai::Context {
             air_trim: 0.0,
+            pack_lead: None,
             line: self.line_of(slot),
             tuning: &self.ai_tuning,
             pilot: &self.ai_pilots[slot],
@@ -180,6 +181,7 @@ impl RaceSim {
         let flight = flight_of(weapon);
         let context = oag_ai::Context {
             air_trim: 0.0,
+            pack_lead: None,
             line: self.line_of(slot),
             tuning: &self.ai_tuning,
             pilot: &self.ai_pilots[slot],

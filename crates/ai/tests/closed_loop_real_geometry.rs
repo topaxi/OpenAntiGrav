@@ -257,6 +257,7 @@ fn drive_the_oval_as(
             &state,
             &Context {
                 air_trim: 0.0,
+                pack_lead: None,
                 line,
                 tuning: &tuning,
                 pilot,

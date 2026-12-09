@@ -588,6 +588,7 @@ fn pitch_at(line: &Line, index: usize, grounded: bool) -> f32 {
             &state,
             &Context {
                 air_trim: 0.25,
+                pack_lead: None,
                 ..Context::new(line, &tuning)
             },
         )
