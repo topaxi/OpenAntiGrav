@@ -50,9 +50,12 @@ pub(super) fn vita_phong_spec_pow_slots(
 }
 
 /// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's ship materials:
-/// `2048_Ship_Paint_Shiny_FINAL` (`tint.x = 1.0`, with reflection + specular) and
-/// `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + squared diffuse:
-/// `docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the patch's programs").
+/// `2048_Ship_Paint_Shiny_FINAL` (`tint.x = 1.0`, with reflection + specular, the exponent the
+/// circuit's) and `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + squared diffuse +
+/// specular; `tint.y` is the material's own exponent, parameter `0x4232e459`, which the programs
+/// take as `SpecScale`): `docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws
+/// the patch's programs" and "Tech and plastic take their own exponent". A matte material that
+/// authors no exponent gets `tint.y = 0` and no specular.
 pub(super) fn vita_ship_paint_slots(
     decoded: &psp2::Model,
     ps4: bool,
@@ -61,8 +64,7 @@ pub(super) fn vita_ship_paint_slots(
     if ps4 {
         return Vec::new();
     }
-    let mut shiny_slot: Option<u32> = None;
-    let mut matte_slot: Option<u32> = None;
+    let mut slots: Vec<((bool, u32), u32)> = Vec::new();
     decoded
         .materials
         .iter()
@@ -79,19 +81,24 @@ pub(super) fn vita_ship_paint_slots(
             } else {
                 return 0;
             };
-            let cache = if shiny {
-                &mut shiny_slot
+            let exponent = if shiny {
+                0.0
             } else {
-                &mut matte_slot
+                material
+                    .param(oag_rcs::rcsmaterial::SPEC_EXPONENT)
+                    .and_then(|v| v.first().copied())
+                    .filter(|e| e.is_finite() && *e > 0.0)
+                    .unwrap_or(0.0)
             };
-            if let Some(slot) = *cache {
-                return slot;
+            let key = (shiny, exponent.to_bits());
+            if let Some((_, slot)) = slots.iter().find(|(k, _)| *k == key) {
+                return *slot;
             }
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 return 0;
             }
             emissive.push(crate::mesh::Emissive {
-                tint: [if shiny { 1.0 } else { 0.0 }, 0.0, 0.0],
+                tint: [if shiny { 1.0 } else { 0.0 }, exponent, 0.0],
                 offset: 0.0,
                 scale: 0.0,
                 rate: 0.0,
@@ -99,7 +106,7 @@ pub(super) fn vita_ship_paint_slots(
             });
             let packed =
                 u32::try_from(emissive.len()).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT;
-            *cache = Some(packed);
+            slots.push((key, packed));
             packed
         })
         .collect()
