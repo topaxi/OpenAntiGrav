@@ -279,3 +279,34 @@ fn a_tap_on_the_maps_mode_region_reaches_the_mode_grid() {
     walk.idle(40);
     assert_eq!(walk.state(), w2048::GAME_MODE_CHOICE, "the tap");
 }
+
+/// The map draws the original's two squares over the mode tap region, each with its disc glyph
+/// (`gamemodechoice/mini_spcampaign`, `mini_mpcampaign`) centred: the squares at the frame's
+/// measured rectangles in the skin's colours, the glyphs as 32-unit sprites inside them.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_map_draws_its_two_mode_icons_from_the_discs_art() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    walk.idle(120);
+    let list = walk.frontend.draw_list();
+    for icon in &frontend::MODE_ICONS {
+        let [x, y, w, h] = icon.rect;
+        assert!(
+            list.iter().any(|draw| matches!(draw,
+                Draw::Fill { rect, color } if *rect == icon.rect && color[3] == 1.0)),
+            "the square at {:?}",
+            icon.rect
+        );
+        let glyph = [x + (w - 32.0) / 2.0, y + (h - 32.0) / 2.0, 32.0, 32.0];
+        assert!(
+            list.iter()
+                .any(|draw| matches!(draw, Draw::Sprite { rect, .. } if *rect == glyph)),
+            "the glyph {} inside it: the art decoded and placed",
+            icon.glyph
+        );
+    }
+}

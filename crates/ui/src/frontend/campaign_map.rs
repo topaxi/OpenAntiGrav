@@ -101,6 +101,35 @@ const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
 /// two square icons (`docs/formats/2048-frontend.md`, "The map's mode tap").
 const MODE_RECT: [f32; 4] = [836.0, 472.0, 134.0, 66.0];
 
+/// The two squares the original draws over [`MODE_RECT`]: the single-player campaign's
+/// (`Orange2048`) and the multiplayer campaign's (`Blue2048`), in viewport units as its frame
+/// measures them (46 by 46 at `(846, 482)` and `(898, 482)`), each with the disc's 32 by 32
+/// `gamemodechoice/mini_*` glyph centred. Which art and colour is the frame's; no executable
+/// draw was read (`docs/formats/2048-frontend.md`, "The map's mode tap").
+pub const MODE_ICONS: [ModeIcon; 2] = [
+    ModeIcon {
+        rect: [846.0, 482.0, 46.0, 46.0],
+        glyph: r"Data\FE\NewImages\gamemodechoice\mini_spcampaign.gtf",
+        colour: "Orange2048",
+    },
+    ModeIcon {
+        rect: [898.0, 482.0, 46.0, 46.0],
+        glyph: r"Data\FE\NewImages\gamemodechoice\mini_mpcampaign.gtf",
+        colour: "Blue2048",
+    },
+];
+
+/// One of [`MODE_ICONS`].
+#[derive(Debug)]
+pub struct ModeIcon {
+    pub rect: [f32; 4],
+    pub glyph: &'static str,
+    pub colour: &'static str,
+}
+
+/// The glyph's side in viewport units: its texels, drawn one to one.
+const MODE_GLYPH: f32 = 32.0;
+
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
 /// radar glyph and a crosshair. This crate's copy of
@@ -808,6 +837,36 @@ impl Frontend {
         }
     }
 
+    /// The two squares over the mode tap region ([`MODE_ICONS`]); a hosted map never reads the
+    /// region, so it draws none.
+    fn draw_mode_icons(&self, out: &mut Vec<Draw>) {
+        if self.map_host.is_some() {
+            return;
+        }
+        let (width, height) = self.space.size;
+        let scale = (
+            width / canvas_camera::VIEWPORT.0,
+            height / canvas_camera::VIEWPORT.1,
+        );
+        for icon in &MODE_ICONS {
+            let [x, y, w, h] = icon.rect;
+            out.push(Draw::Fill {
+                rect: [x * scale.0, y * scale.1, w * scale.0, h * scale.1],
+                color: self.global_colour(icon.colour),
+            });
+            if let Some(glyph) = self.placed(icon.glyph) {
+                let inset = ((w - MODE_GLYPH) * 0.5, (h - MODE_GLYPH) * 0.5);
+                let rect = [
+                    (x + inset.0) * scale.0,
+                    (y + inset.1) * scale.1,
+                    MODE_GLYPH * scale.0,
+                    MODE_GLYPH * scale.1,
+                ];
+                out.push(Self::sprite_at(rect, glyph, [1.0, 1.0, 1.0, 1.0]));
+            }
+        }
+    }
+
     /// A tap on the home square: `Home` on the 2048 front end, out of the map on a hosted one -
     /// what the pad's help and back buttons do there.
     fn press_home_button(&mut self) {
@@ -1197,6 +1256,7 @@ impl Frontend {
             }
         }
         self.draw_home_button(out);
+        self.draw_mode_icons(out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {
                 x: width * 0.5,
