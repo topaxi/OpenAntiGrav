@@ -224,6 +224,37 @@ fn the_field_a_driver_sees_orders_rivals_by_how_far_round_they_are() {
     }
 }
 
+/// A rival's drift is its velocity across the seeing craft's nose, relative to that
+/// craft's: what `oag_ai::Driver` leads a straight shot by.
+#[test]
+fn a_rival_ahead_carries_its_drift_across_the_nose() {
+    let mut race = race_with_a_grid();
+    let (slot, rival) = (0..8)
+        .find_map(|slot| {
+            let ahead = race.core.sim.field_for(slot, &race.core.places()).ahead?;
+            Some((slot, usize::from(ahead.slot)))
+        })
+        .expect("somebody on the grid sees a craft ahead");
+    let right = race.core.sim.world.ships[slot].physics.body.right();
+    race.core.sim.world.ships[slot].physics.body.linear_velocity = right * -2.0;
+    race.core.sim.world.ships[rival]
+        .physics
+        .body
+        .linear_velocity = right * 5.0;
+    let ahead = race
+        .core
+        .sim
+        .field_for(slot, &race.core.places())
+        .ahead
+        .expect("still ahead");
+    assert_eq!(usize::from(ahead.slot), rival);
+    assert!(
+        (ahead.drift - 7.0).abs() < 1e-4,
+        "drifting 5 right of a craft drifting 2 left reads {}",
+        ahead.drift
+    );
+}
+
 /// On a grid the whole field is stacked within a couple of hull lengths, so
 /// every craft has somebody to see - which is what makes the assertions
 /// above worth making.
