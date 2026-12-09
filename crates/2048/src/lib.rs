@@ -444,7 +444,12 @@ pub const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
-        // Not wired, not measured absent: 2048's unlock rows are unread here.
+        craft_unlocks: Some(oag_title::CraftUnlocks {
+            entry: campaign::SP_XML,
+            teams: &race::NATIVE_TEAMS,
+            liveries: &campaign::craft::LIVERIES,
+        }),
+        // Circuits and loyalty: not wired, not measured absent.
         unlocks_origin: oag_title::Origin::Chosen,
         selection_strings: false,
         screen_archive: None,

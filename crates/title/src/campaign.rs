@@ -115,6 +115,20 @@ pub struct CardPose {
     pub offset: [f32; 3],
 }
 
+/// Where a title's craft unlock rows are and how a row lands on a Select Team cell: 2048's
+/// `SP.xml` `WOShipModelData` rows (`m_pCampaignUnlock`, `m_rankUnlock`), law
+/// `ShipModelData_IsUnlocked` (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`,
+/// "Which craft are open").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CraftUnlocks {
+    /// The campaign file the rows are read from, by entry name.
+    pub entry: &'static str,
+    /// The grid's columns: `M_TEAM` spellings, in the grid's team index order.
+    pub teams: &'static [&'static str],
+    /// The grid's rows: `M_LIVERY` spellings, in the grid's craft index order.
+    pub liveries: &'static [&'static str],
+}
+
 /// What a title's campaign is, with where each answer came from.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Campaign {
@@ -150,6 +164,9 @@ pub struct Campaign {
     /// `MedalCountFURY`, `grid`): Ship Select offers a model only once its row holds. `None` gates
     /// no model. See `docs/formats/race-setup.md`, "HD-era model unlocks".
     pub model_unlocks: Option<&'static str>,
+    /// Where a title's craft carry `WOShipModelData` unlock terms this build reads, and how
+    /// they land on the Select Team grid. `None` locks no craft this way.
+    pub craft_unlocks: Option<CraftUnlocks>,
     /// Where [`Self::circuit_unlocks`] and [`Self::loyalty_unlocks`] came from,
     /// apart from [`Self::origin`]: a `false` there is "measured absent" on one
     /// title (Pure authors none) and merely "not wired" on the others, which is

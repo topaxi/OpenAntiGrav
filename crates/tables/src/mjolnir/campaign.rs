@@ -548,5 +548,7 @@ pub fn ship_model_for(document: &Document, reference: Reference) -> Option<ShipM
     ShipModel::from_instance(document.instance(reference.instance_id)?)
 }
 
+pub mod unlocks;
+
 #[cfg(test)]
 mod tests;

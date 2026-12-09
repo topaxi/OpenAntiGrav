@@ -244,6 +244,9 @@ pub struct TouchState {
     /// player moves off the screen's own starting point - see
     /// [`Frontend::team_choice`]'s own doc for why that is the contract.
     pub team_choice: Option<(usize, usize)>,
+    /// The cells of that grid the profile has not opened, as `team_choice` indexes them - see
+    /// [`Frontend::set_team_locks`]. Empty locks nothing.
+    pub team_locks: Vec<(usize, usize)>,
     /// Every craft's `<FE>` ratings for the Select Team panel - see
     /// [`Frontend::set_team_ratings`]. Empty draws no rows.
     pub team_ratings: Vec<super::team_info::TeamRating>,
