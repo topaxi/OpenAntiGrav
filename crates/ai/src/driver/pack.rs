@@ -6,7 +6,7 @@
 //! background race), where nobody watches a lap time and a spread field leaves the weapons
 //! nothing to hit (`docs/gameplay/ai.md`, "A pack band for an embedder").
 //!
-//! **Chosen, not measured (maintainer decision).** It acts only through the driver's own
+//! **Chosen, not measured.** It acts only through the driver's own
 //! throttle command. A craft ahead eases it ([`PackBand::ease`]); a craft behind may push it
 //! past full ([`PackBand::catch_up`]), as the original driver's own rubber band does when its
 //! thrust law asks for more than `100` (`docs/gameplay/ai.md`, "A pack band for an
