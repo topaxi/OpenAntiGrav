@@ -745,6 +745,30 @@ the scene, so it may be sampled with the screen coordinate), then ours' engine-a
 path: the lane that wired the flare (`flare-wire`); the engine additive lines are in `hull-colour.md`, "What is left, and the capture that
 settles it".
 
+### The engine additive draws: placement and what is still unread
+
+Read off the two RenderDoc captures (original `title_frame3902.rdc` events 4600-4647, ours
+`ours_frame10321.rdc`), 2026-12-09, one boot each (confidence 70).
+
+- **Geometry.** The twelve draws are hull submesh 19 (event 4605, variant `4f9a898d7de8`) plus the
+  eight `EngineFlare` shapes of `feisar2048/3` (one material, `2048_engine_additive`; 80, 288, 80,
+  60, 60, 60, 128 and 256 triangles). Texture units: `flame_01` (32x32, a real texel) and
+  `facing_gradient` (64x64, a real gradient). Blend `SrcAlpha, One`, depth write off.
+- **Uniforms** (from the capture's fragment block): `Speed` 3.0 (`0x31182e0d`), `rgb_Scale` 10.0
+  (`0x17d9b3d3`), `time` (`0x906b67ba`). At pixel (439,450) event 4643 outputs
+  (0.753, 0.079, 0.000) with alpha 0.734, adding about +0.55 red where ours adds under 0.13.
+- **Ours places the eight flare shapes wrongly.** `crates/livery/src/flare.rs` hangs every 2048
+  shape at the `Engine Flare` locator, but the Vita build bakes each static shape at its node's
+  bind matrix (`+0.52,-0.03,-5.34`, `0,-0.03,-5.29`, `0,0.59,-6.0` ...). Rendered with the
+  capture's pose, ours' draws land at y 750-1218 px against the original's 429-517; moving each
+  shape's origin to its bind translation puts ours' bounding boxes within 2 px of the original's
+  on all six measured draws. (Patch kept in scratch, not committed: with the placement alone the
+  Empire Climb intake box goes 101,89,70 -> 94.7,81.8,64.0 against the original 135.9,94.5,72.5,
+  so it is no better until the program is wired.)
+- **Not wired.** The flame program's law (scrolled `Speed*time` taps on `flame_01`, facing
+  gradient alpha, `rgb_Scale`, fog) is only partly decoded; `mesh::Flame` is HD's rim program and
+  does not fit. Next read: finish the DebugPixel chain at event 4643 into a law, then apply both.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
