@@ -2,9 +2,8 @@
 //! middle along the lap eases its throttle, so the field bunches up.
 //!
 //! **No race of this game turns it on.** It is [`Tuning::pack_band`](super::Tuning::pack_band),
-//! `None` by default, and exists for an embedder's no-human race (the project website's
-//! background race), where nobody watches a lap time and a spread field leaves the weapons
-//! nothing to hit (`docs/gameplay/ai.md`, "A pack band for an embedder").
+//! `None` by default, and exists for an embedder's no-human race, where nobody watches a
+//! lap time and a spread field leaves the weapons nothing to hit (`docs/gameplay/ai.md`, "A pack band for an embedder").
 //!
 //! **Chosen, not measured.** It acts only through the driver's own
 //! throttle command. A craft ahead eases it ([`PackBand::ease`]); a craft behind may push it
@@ -31,15 +30,6 @@ pub struct PackBand {
 }
 
 impl PackBand {
-    /// The tuning the website's six-craft background race was swept to, both sides on: a
-    /// craft 600 units ahead gives up a tenth of its throttle, one 600 behind runs up to
-    /// twice full throttle (`docs/gameplay/ai.md`, "A pack band for an embedder").
-    pub const SITE: Self = Self {
-        range: 600.0,
-        ease: 0.1,
-        catch_up: 1.0,
-    };
-
     /// The factor on a craft's throttle `lead` units ahead of the pack's middle (negative
     /// behind): `1 - ease` at the range ahead, one at the middle, `1 + catch_up` at the range
     /// behind.

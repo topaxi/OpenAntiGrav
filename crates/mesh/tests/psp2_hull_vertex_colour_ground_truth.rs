@@ -114,3 +114,31 @@ fn every_2048_craft_with_the_colour_on_a_read_family_draws_it() {
     assert!(seen > 0);
     println!("carry the colour and are not admitted: {unread:?}");
 }
+
+/// Tech and plastic take their lobe's exponent from the material's own `SpecScale` (parameter
+/// `0x4232e459`), the paint takes the circuit's: the raced craft's matte rows carry 5 and 10, the
+/// paint row none (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "Tech and plastic take
+/// their own exponent").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_raced_2048_craft_gives_tech_and_plastic_their_own_specular_exponent() {
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let blob = archive
+        .read_path("data/art/published/ships/feisar2048/3/ship.rcsmodel")
+        .expect("the raced craft");
+    let (model, _) = psp2::build("feisar2048", &blob, None, &mut |_| None).expect("builds");
+    let rows: Vec<[f32; 3]> = model
+        .emissive
+        .iter()
+        .filter(|e| (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1)
+        .map(|e| e.tint)
+        .collect();
+    assert!(rows.contains(&[1.0, 0.0, 0.0]), "paint row: {rows:?}");
+    assert!(rows.contains(&[0.0, 5.0, 0.0]), "tech row: {rows:?}");
+    assert!(rows.contains(&[0.0, 10.0, 0.0]), "plastic row: {rows:?}");
+    assert_eq!(rows.len(), 3, "{rows:?}");
+}

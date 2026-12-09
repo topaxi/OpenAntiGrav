@@ -1606,21 +1606,30 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             probe_reflection = probe_tint(probe)
                 * (texel.a * row_tint.x);
         }
-        if uniforms.env_layer > 0.5 && program_in(row_scale.z, 41u, 41u) && row_tint.x > 0.5 && !emissive {
+        // 2048's hull families (mode 41). The paint (`tint.x` 1) adds the reflection and takes the
+        // circuit's exponent; tech and plastic (`tint.x` 0) add the lobe alone, with the exponent
+        // their own material authors (`tint.y`, `SpecScale`; none authored, no lobe).
+        if uniforms.env_layer > 0.5 && program_in(row_scale.z, 41u, 41u) && !emissive {
             let row = u32(i32(uniforms.env_layer + 0.5) - 1);
             let at = row * 10u;
             let weights = sh_probe_table[at + 9u];
             if weights.z > 1.5 {
+                let shiny = row_tint.x > 0.5;
                 let spec_params = sh_probe_table[at + 6u];
                 let r = reflect(-to_eye, n_hull);
-                let probe = textureSampleLevel(
-                    env_probe_tex, shadow_sampler, env_probe_uv(r), env_probe_layer(1), 0.0,
-                ).rgb;
-                probe_reflection = probe * (texel.a * weights.y);
+                if shiny {
+                    let probe = textureSampleLevel(
+                        env_probe_tex, shadow_sampler, env_probe_uv(r), env_probe_layer(1), 0.0,
+                    ).rgb;
+                    probe_reflection = probe * (texel.a * weights.y);
+                }
+                let exponent = select(row_tint.y, spec_params.y, shiny);
                 let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
-                specular = scene.light.sun_specular.rgb
-                    * (texel.a * mask * pow(rdl, spec_params.y) * rig_on)
-                    * select(vec3<f32>(1.0), in.colour.rgb, colour_factor);
+                if exponent > 0.0 {
+                    specular = scene.light.sun_specular.rgb
+                        * (texel.a * mask * pow(rdl, exponent) * rig_on)
+                        * select(vec3<f32>(1.0), in.colour.rgb, colour_factor);
+                }
             }
         }
 

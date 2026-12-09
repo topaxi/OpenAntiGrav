@@ -323,6 +323,49 @@ fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusio
     );
 }
 
+/// `bright` as a tech or plastic hull: no reflection, `exponent` as the material's own `SpecScale`.
+fn matte(exponent: f32) -> Model {
+    let mut model = hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0));
+    model.emissive[0].tint = [0.0, exponent, 0.0];
+    model
+}
+
+#[test]
+fn a_matte_hull_takes_the_lobe_with_its_own_exponent_not_the_circuits() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
+    )
+    .expect("requesting the device");
+    let at = |model: &Model, power: f32| lobe(&device, &queue, model, power, 255);
+
+    let own = at(&matte(8.0), 200.0);
+    assert!(
+        own > 20,
+        "tech and plastic draw the sun's lobe at the exponent they author, though the circuit's is 200: {own}"
+    );
+    let shiny_at_eight = at(&hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0)), 8.0);
+    assert_eq!(
+        own, shiny_at_eight,
+        "a matte exponent of 8 draws the lobe the paint draws at a circuit power of 8"
+    );
+    let broad = at(&matte(5.0), 200.0);
+    let narrow = at(&matte(40.0), 200.0);
+    assert!(
+        broad > narrow,
+        "the lobe narrows with the material's exponent, not the row's: {broad} at 5, {narrow} at 40"
+    );
+    assert_eq!(
+        at(&matte(0.0), 8.0),
+        0,
+        "a matte material that authors no exponent draws no lobe"
+    );
+}
+
 /// What a draw binds beyond the pipeline's own defaults.
 struct Setup<'a> {
     maps: ShadowMaps<'a>,
