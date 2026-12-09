@@ -96,6 +96,11 @@ pub const HOME_ICON: &str = r"Data\FE\NewImages\Icon_Home_Header.gtf";
 /// as the original's frame measures.
 const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
 
+/// The tap region the shell's `<TouchHomeButton>` reads for its `moderedirect="GameModeChoice"`:
+/// a fixed `(836, 472)` rectangle, 134 by 66, at the bottom right where the original draws its
+/// two square icons (`docs/formats/2048-frontend.md`, "The map's mode tap").
+const MODE_RECT: [f32; 4] = [836.0, 472.0, 134.0, 66.0];
+
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
 /// radar glyph and a crosshair. This crate's copy of
@@ -728,6 +733,20 @@ impl Frontend {
             self.press_home_button();
             return true;
         }
+        if pointer.clicked
+            && self.map_host.is_none()
+            && let Some(at) = pointer.at
+            && contains(
+                MODE_RECT,
+                (
+                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
+                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
+                ),
+            )
+        {
+            self.press_mode_button();
+            return true;
+        }
         let pointer = &self.campaign.pan(pointer, self.space.size);
         let Some(at) = pointer.at else {
             return true;
@@ -804,6 +823,19 @@ impl Frontend {
         self.reset_touch_cursor();
         self.on_screen_for = 0.0;
         self.machine.fire(w2048::HOME);
+    }
+
+    /// A tap on the bottom-right region: the `GameModeChoice` grid. A hosted map never reads it
+    /// (Omega has no `TouchHomeButton`).
+    fn press_mode_button(&mut self) {
+        self.notes.push(format!(
+            "{}: mode region tapped, firing {}",
+            w2048::NEW_FE_SHELL,
+            w2048::GAME_MODE_CHOICE
+        ));
+        self.reset_touch_cursor();
+        self.on_screen_for = 0.0;
+        self.machine.fire(w2048::GAME_MODE_CHOICE);
     }
 
     /// Where `src` sits in the sheet, or `None` when it never decoded (or
