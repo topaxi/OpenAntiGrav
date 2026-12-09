@@ -150,12 +150,17 @@ fn a_zone_event_races_venom_whatever_class_the_caller_holds() {
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_time_trial_event_launches_with_no_opponents() {
-    let Some(source) = source() else { return };
-    let options = oag_raceplay::Options {
-        source: source.display().to_string(),
-        ..oag_raceplay::Options::default()
-    };
-    for name in ["2048 - Event 3", "2048 - Event 3-1"] {
+    let Some(vita) = source() else { return };
+    let omega = oag_testdata::exact("data/extracted/ps4");
+    for (source, name) in [Some(vita), omega]
+        .into_iter()
+        .flatten()
+        .flat_map(|s| [(s.clone(), "2048 - Event 3"), (s, "2048 - Event 3-1")])
+    {
+        let options = oag_raceplay::Options {
+            source: source.display().to_string(),
+            ..oag_raceplay::Options::default()
+        };
         let (loaded, _) = oag_raceplay::load_event_sim(&options, name).expect("the event loads");
         let setup = &loaded.setup;
         assert_eq!(setup.mode, oag_race::Mode::TimeTrial, "{name}");
