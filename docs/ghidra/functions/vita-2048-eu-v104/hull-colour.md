@@ -368,16 +368,48 @@ hull comparison). Mean of the 15 race pairs: main 22.40, before 21.96, with the 
 | Albedo | `VC1 * decode(T)` | measured: `#20` lines 18-19 (this section) |
 | Ambient cube | six faces, `+Y = ibl2 + ibl3`, `* 2` | measured: `g_light_probe_scale`, live slot read (above, 85 / 90) |
 | Cube weight | `Ship diffuse brightness` | measured: `probeOffsetAndDiffuse.y`, live 1.2 (above, 85) |
-| Sun | `sun * N.L * shadow` | the colour is `liveLighting0diffuse`; **the original's `* occlusionMap` is missing in ours** (line 35, 49) |
+| Sun | `sun * N.L * mask` | the colour is `liveLighting0diffuse`; the `occlusionMap` factor is wired (corrected 2026-12-09): the road mask atlas, [ship-shadows.md](ship-shadows.md) "Wired" and "Read from a RenderDoc capture" |
 | Vertex light | `spu` (engine lights, uncapped) | the term is measured (line 50); ours sums every light, the original the first six ([engine-light.md](engine-light.md)) |
-| Specular | `sun_specular * T.a * R.L^60 * shadow` | **chosen**: the exponent 60 has no evidence line; the loaded `specular_k` and `specular_power` are written to the row and not read; the original's power is `ShipSpecularScale2048` (`sa22`), its colour `liveLighting0specular * VC1`, also times occlusion. Switching the specular off moves Empire Climb's box 0.2 |
+| Specular | `sun_specular * T.a * VC1 * mask * R.L^p` | measured: `#20` lines 20, 35 and 52-53; `p` is `ShipSpecularScale2048` = `Lighting.Ship specular power` (200 on every 2048 circuit read), from the probe row, no longer the chosen 60 ("The occlusion map and the exponent" below). `Ship specular brightness` (3.0) feeds no uniform of `#20` and is not applied |
 | Reflection | probe `* T.a * reflect_k` | measured shape (lines 55, `Refbrightness`); ours reads the probe array, the original the blended slot atlas (above, 80) |
 
 No term was found fitted against the old half-strength cube. The raw albedo was a misread of the wrong program, not a fit;
-the exponent 60 is the one chosen value, and it is not where the error is. The remaining differences are local: the spine
-and the intakes (paste bounds 3.49 and 1.25 on Empire Climb, above) and the white panels. Next: the `occlusionMap` (which
-texture binds it at interpolant 3, and whether ours' hull has it); the red intakes (an emissive or a `2048_Ship_Lights`
+the exponent 60 was the one chosen value and is replaced below, and it was not where the error is. The remaining differences are local: the spine
+and the intakes (paste bounds 3.49 and 1.25 on Empire Climb, above) and the white panels. Next: ~~the `occlusionMap` (which
+texture binds it at interpolant 3, and whether ours' hull has it)~~ (answered below: it is the road mask atlas and ours has it); the red intakes (an emissive or a `2048_Ship_Lights`
 draw, not mode 41); the white panels (whether they are the `2048_Ship_glass_DG` material, which also drew at the grid).
+
+### The occlusion map and the exponent (2026-12-09, `2048-hull-occlusion`)
+
+**`occlusionMap` is not a disc texture, and ours already draws it.** Paint `#20`'s sampler 2 is read in the iterator phase
+(`pa10`, "texel of sampler 2 (occlusionMap) at interpolant 3"); no `.rcsmodel` of the ship binds one (`strings` over
+`Ships/feisar2048/1/ship.rcsmodel`: only the livery, `tech_template`, `glass_spec`, `flame_01`, `colours_flashing_glow` and
+`facing_gradient` textures). The engine overrides the global slot `0x69` per draw with the one-channel 128 x 128 road-mask
+atlas `ShipSunOcclusion_Texture()` ([ship-shadows.md](ship-shadows.md), "The hull samples it"), which ours wired as
+`HullShade::RoadMask` (`hull-occl-wire`): `mask = baked.a * hull_shadow` multiplies the sun's `N.L` and, in mode 41, the
+specular. This page's earlier "missing in ours" row was stale. Knockout on the posed pairs (hull box, mean grey error), main /
+`mask = 1` / `mask = 0`: `empire-climb` 23.58 / 23.58 / 31.18, `mall` 17.15 / 17.71 / 28.04, `moa-therma` 23.73 / 23.73 /
+34.77. Empire Climb's atlas reads 255 under the craft, so the term is 1 there (see ship-shadows.md, "layer-0 mask"); Queens
+Mall's atlas darkens the hull a little and the term moves it 0.56 toward the original (17.71 without it). Confidence 85.
+
+**The spine cannot come from this term**: an occlusion factor only darkens, and the spine is already darker in ours than in
+the original (bias +59 on Empire Climb). It is not explained here.
+
+**The exponent** is `ShipSpecularScale2048` (`sa22`, `pow` as `exp2(sa22 * log2(R.L))`, `#20` lines 32-34), registered at
+slot `0x6e` from `EnvInfo +0x450` = `Lighting.Ship specular power` ([lighting-schema.md](lighting-schema.md)). Every 2048
+circuit read authors 200 (Empire Climb, Queens Mall, Moa Therma; Chrome ship specular power is another key). Ours' row
+already carried it (`specular_power`, written to the row's texel 6 `.y`) and the shader now reads it instead of the literal
+60; `VC1` (lines 20, 52) scales the lobe as it scales the paint's, which the override had dropped. Hull box, main / exponent /
+exponent + `VC1`: `empire-climb` 23.58 / 23.55 / 23.54, `mall` 17.15 / 17.15 / 17.15, `moa-therma` 23.73 / 23.73 / 23.73: a lobe
+at `0.98^200` is a thirtieth of the one at `0.98^60`, and switching the specular off moves the box 0.2, so the change is
+sub-visible; the pair images (original, main, branch) read the same on all three, the spine, the red intakes and the white
+panels being the differences that remain. `Ship specular brightness` (3.0 on Empire Climb and Mall) feeds no uniform of `#20`
+and is left unapplied; whether it scales `liveLighting0specular` in the engine is unread.
+
+**Omega: checked, differs.** The occlusion side is `CircuitAndSelf` (a depth map, [ship-shadows.md](ship-shadows.md), "Omega").
+The exponent: Omega's hull environment record carries `+28 specular power` ([hull-tone.md](../ps4-omega-eu/hull-tone.md)) and
+its `diffuse_with_specular_from_alpha_n_vcol` takes `sat(r.dir)^p` with a blur-narrowed `p`; a power of 60 against 1 moves its
+box by less than the frame noise there, so no value is wired from this finding. The change is in mode 41 only.
 
 ### The probes on Omega, and the names
 
