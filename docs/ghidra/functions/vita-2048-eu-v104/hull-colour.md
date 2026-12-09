@@ -587,6 +587,27 @@ scene value `(1.052, 0.705, 0.266)`. The capture stays under the lane's scratch 
 exponent per material; it has no `Ship specular brightness` key in the files read, and mode 41 is never assigned on a PS4 model.
 Not measured on a PS4 draw (no memory readout of a live Omega uniform).
 
+### The intake pixel decomposed, from the same capture (2026-12-09, `2048-hull-intake-capture`, no boot)
+
+`DebugPixel` in `qrenderdoc` on event 2207 at (420, 450) replays the program and reproduces the scene value (`1.0605, 0.7114,
+0.2681`; the trace is SSA temporaries, unnamed). Interpolants at the pixel: `VertexColour1` grey `0.804` (the baked occlusion at
+this vertex, not the 0.43 tech mean), diffuse/normal uv `(0.2676, 0.223)`. The uniforms are the six `sa` vec4s of "The intake
+draw": `ibl` (about `0.3` grey), sun diffuse `(3.0, 1.729, 0.977)`, sun specular times brightness `(6.0, 3.812, 0.965)`.
+Solving the pixel as `a * diffuse + b * specular + c * ibl` (three channels, three unknowns, `ibl` taken grey `0.3`) gives
+`a = 0.012`, **`b = 0.153`**, `c = 0.35`: the lobe weight (`VC1 * T.a * R.L^5 * occlusion`) is 0.15 and carries `0.92 of
+1.06` red, `0.58 of 0.71` green, `0.15 of 0.27` blue; the sun diffuse carries `0.04` red; `c` matches the cube (0.3 to 0.37),
+which leaves **no room for an engine-light term above about 0.03 of the red** (an engine light adds `(3.0, 0.5, 0.1)` per unit
+weight). Confidence 70 (a three-unknown fit, no decoded instruction).
+
+So the original's orange on the intake panels is the sun lobe at brightness 3 on the normal-mapped relief, not the engine
+lights, an emissive or a second draw. On the pair frames the original's panel pixels are saturated (`172,87,54`, `149,68,40`),
+ours' after the wiring are `72,66,51`, `68,55,38`: ours' lobe is weaker or sparser per pixel than 0.15. Not decided from one
+pixel: ours' `R.L` from the mapped normal, `T.a` (the normal map's alpha as the gloss), and the occlusion texel against the
+original's at the same pixel. **Next read (a capture-free one):** decode tech `#21`'s lobe instructions
+(`vita-usse.py disasm`) at lines 25-27 and 41-43 against the trace's `(R.L)`, or render ours with the capture's exact hull
+pose (`--place`) and read the same pixel's lobe weight; the capture frame is not the pair's frame (no shake patch), so pair pixels
+cannot stand in for it.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
