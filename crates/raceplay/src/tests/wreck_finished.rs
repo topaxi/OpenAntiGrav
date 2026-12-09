@@ -434,7 +434,7 @@ fn a_wrecked_leader_is_placed_behind_the_survivors() {
     for slot in 1..usize::from(ships) {
         race.core.sim.world.ships[slot].physics.craft_state = CraftState::Racing;
     }
-    assert_eq!(race.core.wrecked_place(), u8::try_from(ships).unwrap());
+    assert_eq!(race.core.wrecked_place(), ships);
     for slot in 1..usize::from(ships) {
         race.core.sim.world.ships[slot].physics.craft_state = CraftState::Eliminated;
     }
