@@ -559,3 +559,22 @@ Attempted three launches to list the draws that land on the intake panels; none 
 - The drawing half does not need a boot first: the hull's lit programs and which materials draw are already known (`seen_materials`
   against `shaderlog`), so the next attempt should capture once at a quiet machine (load under 10) and run
   `scripts/vita3k-rdc-atlas.py`'s skeleton with `GetPixelHistory` on pixel (420, 450) of the scene target.
+
+### The intake draw under RenderDoc (2026-12-09, `2048-hull-intake-capture`, worked on boot 1 of 2)
+
+The recipe of the section above, with these changes, produced `title_frame3902.rdc` (451 MB) at load 3.2:
+
+- `vita-2048-pair.py --walk ... --no-patch-hull-shake --burst 130 --boot-timeout 400 --load-timeout 700` under
+  `emu-run.py --bg --silence 900`, `systemd-run --scope -p MemoryMax=8G`, and the atlas recipe's `sitecustomize.py` `Popen` hook.
+  `v-sync: false` in the private config. The walk took 92 s on a warm shader cache (a private `HOME` with the maintainer's
+  `~/.cache/Vita3K/shaders` copied in) and the pair script ended with "REFUSED: scenery clock" (it reads guest memory a wrapped game
+  does not give); that does not matter to the capture.
+- A watcher sends F12 (held 0.4 s) once the burst directory holds 18 frames after the HUD (`f12.sh`): the capture is the settled
+  grid, frame 3902. Stop the game by pid (`kill -9` on the `vita3k` child; the `renderdoccmd -w` parent exits with it).
+- Replay in `qrenderdoc --ui-python` on the weston + Xwayland display of `vita3k-drive.py display` (Xvfb segfaults it): `PixelHistory`
+  on the scene target gives every draw that touched a pixel with its shader output; `GetShaderReflection(...).rawBytes` is the SPIR-V
+  Vita3K compiled, and its sha256 equals the cache file name `shaders/PCSF00007/eboot.bin/vk15-<sha256>.spv` (which is the guest
+  program's own sha256) for the programs the cache holds; the sampler names (`fragTex_Diffuse_Texture`, ...) name the material.
+- **Uniform values are readable**: the constant block `renderFragInfo` holds `buffer_addresses[0]`; `BufferDescription.gpuAddress`
+  maps it into a host buffer, `GetBufferData(buffer, address - gpuAddress, 192)` returns the program's `sa` registers as f16
+  pairs (`hull-colour.md`, "The intake draw"). No guest-memory read needed.
