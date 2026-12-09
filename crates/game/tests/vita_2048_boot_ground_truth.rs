@@ -972,6 +972,43 @@ fn the_team_screen_cycles_team_and_craft_and_leaves_the_way_it_came() {
     );
 }
 
+/// The Select Team confirm tick (`select_button`, authored at `(822, 432)`, 122 by 96) leaves
+/// the screen for a click and for Cross alike, keeping the cell chosen; a click beside it stays.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn the_team_screens_confirm_tick_leaves_for_a_click_and_for_cross() {
+    let Some(source) = source() else { return };
+    let loaded = boot::load(&options(&source)).expect("the whole boot");
+    let mut frontend = loaded.frontend;
+    drive_to_home(&mut frontend);
+    let mut input = Input::new();
+    let mut click = |frontend: &mut frontend::Frontend, at| {
+        let handled = frontend.pointer(&oag_ui::pointer::Pointer {
+            at: Some(at),
+            moved: true,
+            clicked: true,
+            ..oag_ui::pointer::Pointer::default()
+        });
+        assert!(handled);
+        input.begin_frame(0);
+        frontend.update(1.0 / 60.0, &mut input, None);
+    };
+    press_release(&mut frontend, &mut Input::new(), Button::Cross);
+    assert!(frontend.machine().is(w2048::TEAM));
+    press_release(&mut frontend, &mut Input::new(), Button::Right);
+    let chosen = frontend.team_choice();
+    assert!(chosen.is_some(), "Right chose a cell");
+    click(&mut frontend, (700.0, 480.0));
+    assert!(frontend.machine().is(w2048::TEAM), "beside the tick stays");
+    click(&mut frontend, (882.0, 480.0));
+    assert!(frontend.machine().is(w2048::HOME), "the tick leaves");
+    assert_eq!(frontend.team_choice(), chosen, "and keeps the cell");
+    press_release(&mut frontend, &mut Input::new(), Button::Cross);
+    assert!(frontend.machine().is(w2048::TEAM));
+    press_release(&mut frontend, &mut Input::new(), Button::Cross);
+    assert!(frontend.machine().is(w2048::HOME), "Cross leaves too");
+}
+
 /// The team screen draws the grid's own art: five team badges and twenty
 /// craft icons (`teamgrid/*.gtf`, named by no widget), not labelled tiles.
 #[test]
