@@ -632,3 +632,172 @@ fn suppressing_the_glow_keeps_the_exposure_and_drops_the_bloom() {
         "{exposure} against {without}"
     );
 }
+
+/// A 64 by 64 scene, black on its left half and a 0.5 grey on its right, through
+/// [`Chain::run_blurred`] at `amount` into a fresh target; the readback, `ROW` bytes a row.
+fn blurred_edge(gpu: &Gpu, chain: &Chain, amount: f32) -> Vec<u8> {
+    let size = EDGE_SIZE;
+    // Rgba16Float halves: 0.0 and 0.5 (0x3800), alpha 1.0 (0x3c00).
+    let texels: Vec<u8> = (0..size.1)
+        .flat_map(|_| {
+            (0..size.0).flat_map(|x| {
+                let c: u16 = if x < size.0 / 2 { 0 } else { 0x3800 };
+                [c, c, c, 0x3c00].into_iter().flat_map(u16::to_le_bytes)
+            })
+        })
+        .collect();
+    gpu.queue.write_texture(
+        chain.sized.scene.texture.as_image_copy(),
+        &texels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(size.0 * 8),
+            rows_per_image: None,
+        },
+        chain.sized.scene.texture.size(),
+    );
+    let out = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("out"),
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let out_view = out.create_view(&Default::default());
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    chain.run_blurred(
+        &gpu.device,
+        &gpu.queue,
+        &mut encoder,
+        &out_view,
+        (0.0, 0.0),
+        size,
+        amount,
+    );
+    let pixels = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("pixels"),
+        size: u64::from(ROW * size.1),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        out.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &pixels,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(ROW),
+                rows_per_image: None,
+            },
+        },
+        out.size(),
+    );
+    gpu.queue.submit([encoder.finish()]);
+    pixels.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    gpu.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the readback completes");
+    pixels
+        .slice(..)
+        .get_mapped_range()
+        .expect("pixels")
+        .to_vec()
+}
+
+const EDGE_SIZE: (u32, u32) = (64, 64);
+
+/// The scene blur on a real device, over a hard edge: at `a` 0 it draws the race's picture
+/// byte for byte; at `a` 1 the edge is spread over the pixels either side of it (the dark side
+/// lifted, the bright side lowered) while the far ends keep their level; at `a` 0.5 each pixel
+/// is `sqrt(0.5 sharp^2 + 0.5 blurred^2)` of the two, `wo_composite_notonemap_fp`'s blend
+/// ([`law::scene_blur`]). **Skips when there is no adapter.**
+#[test]
+fn the_scene_blur_spreads_an_edge_and_blends_by_its_amount() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    // A gate no pixel passes: the race's own glow adds nothing, so its edge is hard.
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        bloom_gate: 2.0,
+        ..mall()
+    };
+    let chain = Chain::new(&gpu.device, FORMAT, EDGE_SIZE, p).expect("the chain builds");
+    let sharp = blurred_edge(&gpu, &chain, 0.0);
+    let blurred = blurred_edge(&gpu, &chain, 1.0);
+    let half = blurred_edge(&gpu, &chain, 0.5);
+    // Below the vignette mesh's inner circle, and so is all the blur reaches from it.
+    let y = 40;
+    let at = |pixels: &[u8], x: u32| i32::from(pixel_at(pixels, x, y)[0]);
+    let edge = EDGE_SIZE.0 / 2;
+    assert!(
+        at(&sharp, edge - 3) < 3 && at(&sharp, edge + 2) > 100,
+        "the race's picture has its hard edge: {} | {}",
+        at(&sharp, edge - 3),
+        at(&sharp, edge + 2)
+    );
+    assert!(
+        at(&blurred, edge - 3) > at(&sharp, edge - 3) + 20,
+        "the blur lifts the dark side of the edge: {} against {}",
+        at(&blurred, edge - 3),
+        at(&sharp, edge - 3)
+    );
+    assert!(
+        at(&blurred, edge + 2) + 20 < at(&sharp, edge + 2),
+        "the blur lowers the bright side: {} against {}",
+        at(&blurred, edge + 2),
+        at(&sharp, edge + 2)
+    );
+    for x in [1, EDGE_SIZE.0 - 2] {
+        assert!(
+            (at(&blurred, x) - at(&sharp, x)).abs() <= 4,
+            "far from the edge the level holds at x {x}: {} against {}",
+            at(&blurred, x),
+            at(&sharp, x)
+        );
+    }
+    for x in edge - 8..edge + 8 {
+        let s = at(&sharp, x) as f32 / 255.0;
+        let b = at(&blurred, x) as f32 / 255.0;
+        let want = law::scene_blur([s; 3], [b * b; 3], 0.5)[0];
+        assert!(
+            (at(&half, x) - byte(want)).abs() <= 2,
+            "x {x}: a half blur drew {}, the blend of {} and {} is {}",
+            at(&half, x),
+            at(&sharp, x),
+            at(&blurred, x),
+            byte(want)
+        );
+    }
+}
+
+#[test]
+fn the_scene_blur_ramps_by_its_step_and_stops_at_once() {
+    let mut a = 0.0;
+    for _ in 0..33 {
+        a = law::scene_blur_step(a, true);
+    }
+    assert!((a - 0.99).abs() < 1e-4, "33 frames: {a}");
+    assert_eq!(law::scene_blur_step(a, true), 1.0, "held at 1");
+    assert_eq!(law::scene_blur_step(1.0, false), 0.0, "a stop is immediate");
+    assert_eq!(
+        law::downsample([[0.5; 3], [0.5; 3], [0.0; 3], [0.0; 3]]),
+        [0.0625; 3],
+        "the mean of the taps, squared"
+    );
+    assert_eq!(law::scene_blur([0.6; 3], [0.0; 3], 0.0), [0.6; 3]);
+    let full = law::scene_blur([0.6; 3], [0.09; 3], 1.0)[0];
+    assert!(
+        (full - 0.3).abs() < 1e-6,
+        "at 1 it is the blur alone: {full}"
+    );
+}

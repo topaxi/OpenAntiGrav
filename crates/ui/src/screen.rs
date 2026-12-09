@@ -482,6 +482,49 @@ pub struct Screen {
     /// The `<Screen>`'s own `NavigationButtons` mask: which of the footer's prompts it shows
     /// (`docs/architecture/menus.md`, the `NavigationButtons` census). `None` where unauthored.
     pub navigation_buttons: Option<u8>,
+    /// The screen's `<SceneBlur>` item, Wipeout 2048's switch for the blur over the race under
+    /// a pause screen. `None` on a screen without one.
+    pub scene_blur: Option<SceneBlur>,
+}
+
+/// What a `<SceneBlur>` item does to the scene blur, by its `<Values task>`
+/// (`SceneBlur_Item::ReadValues`, `0x810d5fc4`, in 2048's `eboot.elf`; the blur's start is
+/// `0x8103d100`, its stop `0x8103d12e`): `docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SceneBlur {
+    /// No `task` (the pause screens'): start the blur when the screen opens, unless it is on;
+    /// stop it when the screen closes.
+    Screen,
+    /// `onenable`: start it when the screen opens, unless it is on.
+    OnEnable,
+    /// `ondisable`: start it when the screen closes, unless it is on.
+    OnDisable,
+    /// `offenable`: stop it when the screen opens.
+    OffEnable,
+    /// `offdisable`: stop it when the screen closes.
+    OffDisable,
+}
+
+impl SceneBlur {
+    /// The item's mode for a `task` value; an unknown or absent one is [`SceneBlur::Screen`],
+    /// as the item reads it (mode 0 unless one of the four names matches).
+    #[must_use]
+    pub fn from_task(task: Option<&str>) -> Self {
+        match task {
+            Some("onenable") => Self::OnEnable,
+            Some("ondisable") => Self::OnDisable,
+            Some("offenable") => Self::OffEnable,
+            Some("offdisable") => Self::OffDisable,
+            _ => Self::Screen,
+        }
+    }
+
+    /// Whether the blur is on while the screen is open: it starts it on opening and does not
+    /// stop it until it closes.
+    #[must_use]
+    pub fn blurs_while_open(self) -> bool {
+        matches!(self, Self::Screen | Self::OnEnable)
+    }
 }
 
 impl Screen {
@@ -869,6 +912,9 @@ impl Screens {
                 if let Some(bracket) = self.bracket_from_node(child, inner) {
                     screen.brackets.push(bracket);
                 }
+            }
+            "sceneblur" => {
+                screen.scene_blur = Some(SceneBlur::from_task(child.value("task")));
             }
             "screenclear" => {
                 // `Colour`, the British spelling, which is what every

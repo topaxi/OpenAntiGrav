@@ -435,6 +435,8 @@ pub struct Scene {
     /// `graphics.bloom` is `off`: the PSP's and PS2's glow is not prepared or stamped. The
     /// other chains carry it themselves ([`Scene::set_bloom`]).
     bloom_off: std::cell::Cell<bool>,
+    /// 2048's scene blur over the finished picture, `a` from 0 to 1 ([`Scene::set_scene_blur`]).
+    scene_blur: std::cell::Cell<f32>,
     /// Whether the composite lands before the HUD ([`Scene::composite_bloom_under_hud`]) rather
     /// than over it ([`Scene::composite_bloom`]): Pure's order, set by
     /// [`Scene::attach_bloom_order`].
@@ -1365,6 +1367,7 @@ impl Scene {
             ps2_bloom,
             bloom_pending: std::cell::Cell::new(false),
             bloom_off: std::cell::Cell::new(false),
+            scene_blur: std::cell::Cell::new(0.0),
             bloom_under_hud: std::cell::Cell::new(false),
             bloom_views: std::cell::RefCell::new(Vec::new()),
             layer: std::cell::Cell::new(viewports::Layer::Whole),
