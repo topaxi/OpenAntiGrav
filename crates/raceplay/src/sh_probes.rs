@@ -112,6 +112,16 @@ pub(crate) fn hull_spu_lights(
     }
 }
 
+/// The six faces the 2048 hull program reads from the blended cube: the `+Y` face is
+/// `ibl2 + ibl3` (the secondary program's `add sa4, sa4, sa6`), `-Y` stays `ibl3`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The shader, corrected").
+fn hull_faces(mut cube: [[f32; 3]; 6]) -> [[f32; 3]; 6] {
+    for ch in 0..3 {
+        cube[2][ch] += cube[3][ch];
+    }
+    cube
+}
+
 /// A circuit's probes and the weights its `.envsettings` authors.
 #[derive(Debug, Clone)]
 pub struct HullSh {
@@ -139,10 +149,10 @@ impl HullSh {
 
     /// Evaluates the probe row for a craft at `position`.
     pub fn row(&self, position: [f32; 3]) -> [f32; TEXELS * 4] {
-        self.row_of(self.taps(position))
+        self.row_of(self.taps(position), position)
     }
 
-    fn row_of(&self, taps: Taps) -> [f32; TEXELS * 4] {
+    fn row_of(&self, taps: Taps, position: [f32; 3]) -> [f32; TEXELS * 4] {
         match &self.source {
             ProbeSource::Omega { probes, k, ks } => {
                 let coefficients = probes.blend(taps);
@@ -166,7 +176,7 @@ impl HullSh {
                 specular_k,
                 specular_power,
             } => {
-                let ibl = probes.ibl(taps.from);
+                let ibl = hull_faces(probes.hull_cube(position));
                 let mut row = [0.0; TEXELS * 4];
                 for (i, face) in ibl.iter().enumerate() {
                     row[i * 4..i * 4 + 3].copy_from_slice(face);
@@ -179,6 +189,9 @@ impl HullSh {
     }
 }
 
+/// A 2048 row as written: its reflection probe and the row itself.
+type Psp2Written = (usize, [f32; TEXELS * 4]);
+
 /// The table on the GPU and what each craft's row was last written from.
 #[derive(Debug)]
 pub struct ShAmbient {
@@ -188,6 +201,9 @@ pub struct ShAmbient {
     env_view: Option<wgpu::TextureView>,
     /// The taps each row holds, so a craft that has not moved between probes writes nothing.
     written: RefCell<[Option<Taps>; CRAFTS]>,
+    /// The row and reflection probe each 2048 row holds: its cube moves with the craft between
+    /// the probe segments, which the taps do not name.
+    written_psp2: RefCell<[Option<Psp2Written>; CRAFTS]>,
 }
 
 impl ShAmbient {
@@ -231,6 +247,7 @@ impl ShAmbient {
             env_texture,
             env_view,
             written: RefCell::new(Default::default()),
+            written_psp2: RefCell::new([None; CRAFTS]),
         }
     }
 
@@ -259,10 +276,14 @@ impl ShAmbient {
             return;
         }
         let taps = self.hull.taps(position);
-        if self.written.borrow()[craft] == Some(taps) {
+        let row = self.hull.row_of(taps, position);
+        if self.hull.is_psp2() {
+            if self.written_psp2.borrow()[craft] == Some((taps.from, row)) {
+                return;
+            }
+        } else if self.written.borrow()[craft] == Some(taps) {
             return;
         }
-        let row = self.hull.row_of(taps);
         queue.write_buffer(
             &self.buffer,
             (craft * TEXELS * 16) as u64,
@@ -303,6 +324,7 @@ impl ShAmbient {
             );
         }
         self.written.borrow_mut()[craft] = Some(taps);
+        self.written_psp2.borrow_mut()[craft] = Some((taps.from, row));
     }
 }
 
@@ -338,6 +360,19 @@ fn upscale_2x_rgba(src: &[[u8; 4]], w: usize, h: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_up_face_is_ibl2_plus_ibl3() {
+        let mut cube = [[0.0; 3]; 6];
+        for (i, face) in cube.iter_mut().enumerate() {
+            *face = [0.1 * (i + 1) as f32; 3];
+        }
+        let faces = hull_faces(cube);
+        assert!((faces[2][0] - 0.7).abs() < 1e-6, "{faces:?}");
+        assert_eq!(faces[3], cube[3], "-Y is ibl3 alone");
+        assert_eq!(faces[0], cube[0]);
+        assert_eq!(faces[5], cube[5]);
+    }
 
     #[test]
     fn hull_shade_state_parses_a_and_b_only() {

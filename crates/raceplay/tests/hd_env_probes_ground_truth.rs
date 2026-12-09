@@ -191,3 +191,63 @@ fn a_2048_circuit_binds_its_probes_through_its_own_reader() {
         "{lines:?}"
     );
 }
+
+/// Empire Climb's grid: the player's blended hull cube is the one the original's live slot
+/// showed (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The `ibl` writer", "Read
+/// live"), within 0.02 per channel, with the `+Y` face the program's `ibl2 + ibl3`.
+///
+/// The point is the original's grid pose, not ours' player's, so the claim is the reader's.
+///
+/// Reverting the x2, the second segment or the `ibl3` on `+Y` moves a face by 0.1 or more.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn empire_climb_grid_hull_cube_matches_the_original_live() {
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !package.exists() {
+        eprintln!("skipping: {} not present", package.display());
+        return;
+    }
+    let loaded = race::load(&race::Options {
+        source: package.display().to_string(),
+        class: "VENOM".to_string(),
+        track: Some("Data\\art\\published\\environments\\tower\\track.vex".to_string()),
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let sh = loaded.probes.sh.clone().expect("Empire Climb ships probes");
+    // The original's player at the grid, from the posed pair (`ai-locate.md`): the probe file is
+    // static, so the cube depends on the point alone.
+    let at = [295.8662, 8.2813, 1223.1191];
+    let row = sh.row(at);
+    let face = |i: usize| [row[i * 4], row[i * 4 + 1], row[i * 4 + 2]];
+    let (diffuse_k, ..) = match &sh.source {
+        race::sh_probes::ProbeSource::Psp2 { diffuse_k, .. } => (*diffuse_k, ()),
+        race::sh_probes::ProbeSource::Omega { .. } => panic!("2048 binds its own probes"),
+    };
+    assert!(
+        (diffuse_k - 1.2).abs() < 1e-3,
+        "Ship diffuse brightness {diffuse_k}"
+    );
+    let live: [(&str, usize, [f32; 3]); 6] = [
+        ("+X", 0, [0.308, 0.294, 0.271]),
+        ("-X", 1, [0.347, 0.369, 0.348]),
+        (
+            "+Y (ibl2 + ibl3)",
+            2,
+            [0.400 + 0.497, 0.396 + 0.544, 0.377 + 0.523],
+        ),
+        ("-Y (ibl3)", 3, [0.497, 0.544, 0.523]),
+        ("+Z", 4, [0.427, 0.427, 0.389]),
+        ("-Z", 5, [0.385, 0.398, 0.375]),
+    ];
+    for (name, i, want) in live {
+        let got = face(i);
+        for c in 0..3 {
+            assert!(
+                (got[c] - want[c]).abs() < 0.02,
+                "{name} channel {c}: ours {got:?}, original {want:?} at {at:?}"
+            );
+        }
+    }
+}

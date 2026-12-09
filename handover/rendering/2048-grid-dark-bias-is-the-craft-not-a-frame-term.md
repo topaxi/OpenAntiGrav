@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048, omega]
-updated: 2026-12-08
-summary: "2048 hull ibl cube: wire track.probes two-segment blend x2 and +Y = ibl2+ibl3 into ours' cube (half to a quarter today)"
+updated: 2026-12-09
+summary: "2048 hull cube and texel decode wired; Mall beats main, Empire Climb 24.5 vs 21.8 (ours dark: intake glow, halo); live gamma-bit read open"
 difficulty: medium (50)
 ---
 
@@ -15,7 +15,63 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
-- **2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.** Evidence, law and values:
+- **2026-12-09 (`2048-hull-ibl-wire`, second member): the overshoot was the raw hull texel; decoded.** `+Y = ibl2 + ibl3`
+  holds (Vita3K's own `.dsm` of paint `#13` agrees with ours, confidence 85). The race draws `#13` (in Vita3K's cache, `#17`
+  never), which multiplies the texel once, and the GXT loader sets the texture's gamma mode per load
+  (`sceGxmTextureSetGammaMode` at `0x812f1172`, `0x08000000` when the load parameter's `+4` is set). Ours' mode 41 lit
+  `texel.rgb`; lighting `srgb_decode(texel.rgb)` instead was tried and then reverted (a fit: the live read shows gamma mode
+  0 on every race texture and the scene surface is not encoded, so the original lights the raw texel). Hull box main /
+  before / with the decode: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
+  pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is not decoded by the texture unit".
+  **2026-12-09 live attempt, second round: no read.** Recipe that keeps Vita3K uncapped and only the scan capped under
+  Yama `ptrace_scope` 1: launch Vita3K through a two-line wrapper that calls `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`
+  (`0x59616d61`, `-1`) and then `execvp`s it (the exception survives `exec`: a sibling process under
+  `systemd-run --user --scope -p MemoryMax=8G` read the wrapped process's memory). Then stop the guest at the grid and run the
+  scan as that separate capped process. The scan fingerprints the Feisar 2048 and `environments/tower` (Empire Climb)
+  `.gxt`s by high-entropy 32-byte windows on 16-byte strides, keeps descriptors with LOD bias raw 19, and prints word 0 bits
+  27-28 per texture kind. It ran dry in 84 MB. All three boots hung on "Sony Computer Entertainment presents", the last at
+  load 10. Every boot of that profile has hung since the one that reached the race was killed while stopped (six in a row,
+  capped or not), so suspect the profile or its cache (the autosave `ux0/user/00/savedata/PCSF00007/-AUTO-` was rewritten),
+  not the cap: next time start from a fresh copy of the profile.
+  **2026-12-09 live read, third round: done.** Fresh profile copy; boot 1 hung on the Sony card (load 60), boot 2 (load 19)
+  reached the grid and the capped scan read every Feisar 2048 and Empire Climb descriptor: gamma mode 0 on all (hull diffuse
+  159, track 5,189). The texture unit does not decode the hull. So the profile was not the cause of the hangs; load is the
+  suspect. Items (1) and (4) below are settled; the scene colour surface is not encoded either (static, `0x81015a5c` is a round-trip offscreen target), so the decode
+  was reverted.
+  **2026-12-09, fourth round: the race draws the patch's programs, which square the texel.** The `#13` census read the base
+  file; the grid run's shader log names `data2.psarc` paint `#20`/`#25` and tech `#21`/`#24`/`#27`, all `VC1 * T^2`, plus an
+  `occlusionMap` on `N.L` and the specular and an added vertex light. Mode 41 now takes 2048's decode (the square): race
+  mean 22.40 (main) to 21.33; `empire-climb` 23.58, `mall` 17.15, `moa-therma` 23.73 (not mode 41). Open: the hull
+  `occlusionMap` (not in ours), the dark centre spine and missing red intakes on the Feisar, its white side panels reading
+  grey, and the specular's chosen exponent 60 (hull-colour.md, "The race draws the patch's programs").
+  **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
+  skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
+  boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
+  (3) Empire Climb's remaining 24.46: the centre spine (paste bound 3.49) and the red intake panels (1.25) are dark in ours; (4) the sampler records' `+0x14` bit `0x2000` marks every colour map, the track's too, so the per-texture gamma story is unproven (mechanism 50).
+- **2026-12-08 (`2048-hull-ibl-wire`): the cube is wired and matches the original; Empire Climb and Mall now overshoot.**
+  `Psp2Probes::hull_cube` (`oag_vex::psp2_probes`) is the law (two nearest segments, clamped projections, lerp, blend by `w`,
+  x2); `sh_probes.rs` writes `+Y = ibl2 + ibl3` into the row (the shader arm is unchanged). Tests: the fixture lerp and x2
+  (`psp2_probes::tests`), the `+Y` sum (`sh_probes::tests`), and `hd_env_probes_ground_truth::
+  empire_climb_grid_hull_cube_matches_the_original_live` (ours' cube at the original's grid pose against the live slot, 0.02
+  per channel). Reverting the x2 turns all three red, the `ibl3` on `+Y` turns the last two red, a single segment turns only the
+  fixture red (the grid's two segments are within 0.02 of each other). **Posed on the 15 pairs' recorded flags** (shadows
+  original, hull box 300-665 x 255-530, signed bias theirs minus ours R/G/B): `moa-therma` 25.91 / +9.9,+10.8,+9.5 to 23.73 /
+  +4.4,+3.1,+1.8; `dlc-vineta-k` 13.23 to 10.68; `sol-2` 23.79 to 18.43; `chenghou-project` 15.64 to 13.37; but `empire-climb`
+  21.77 / -0.4,+4.4,+3.0 to **26.69 / -15.1,-15.5,-17.1** and `mall` 20.42 / -4.2,+2.7,+4.2 to **25.15 / -19.4,-17.3,-15.1**
+  (ours now too bright), `talons-junction` 26.43 to 29.56. Mean hull box error 22.40 to 21.96. The `+21/+15/+11` is gone from the
+  baseline: main's later wires (engine light, occlusion box) had already closed it, so the old stand-in was right by accident
+  there. A/B with `+Y = ibl2` alone (cube x2 only): `empire-climb` 22.20 / -7.2,-4.1,-5.1, `mall` 20.39 / -11.9,-7.4,-5.7,
+  `moa-therma` 24.78 / +7.4,+7.4,+6.1, so the `ibl3` sum on `+Y` (the weakest part of the law, confidence 75, pairing inferred
+  from the squaring pairs) carries about half of the overshoot. ~~Not resolved.~~ Resolved 2026-12-09 (bullet above). ~~The `VC1 * T` against ours' about `T^2` albedo is **not** the cause~~ (wrong: ours' mode 41 lit the raw texel; it was the cause, 2026-12-09 above). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
+  or a skipped multiply: whether the race hull's technique (`#17` and later declare `occlusionMap`, plus the `VL` count) applies
+  the occlusion to the cube where `#13` does not, the face-to-index pairing, or a term ours adds that was tuned while the cube
+  was at half strength (the hull's `spu`, the reflection at `Refbrightness`). ~~Next: read which `ibl` index the `n.y > 0` weight
+  multiplies in paint `#13` and what `#17`+ do to the cube (USSE read, no emulator, about 1 h).~~ Done 2026-12-09. HD: unchanged (its `.probes` is a separate reader and
+  path); Omega: checked, differs (SH9). Known gaps left: the race decodes the reflection with `decode_pvrtii_4bpp` (the BC1
+  reader in `psp2_probes.rs` was dead and is removed), but it uploads the nearest node's image where the original blends four
+  node images by the `+0x228` weights; and DLC1's `track_reversed.probes` v1 is refused.
+- ~~**2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.**~~ Wired, above. Evidence, law and values:
   [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The `ibl` writer". In short:
   - **Source:** the circuit's `track.probes` (overturns "`.probes` is PVS data"; the file is planar: header, `n` positions,
     `n` six-face `f32` RGB sets, `n` `64x32` PVRTC-II images; node pairs are segments). Ours already reads it
