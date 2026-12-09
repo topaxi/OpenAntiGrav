@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-08
-summary: "2048 hull ibl cube wired and matches live; Empire Climb and Mall now overshoot by 15, so the +Y ibl2+ibl3 sum or another term is open"
+updated: 2026-12-09
+summary: "2048 hull cube and texel decode wired; Mall beats main, Empire Climb 24.5 vs 21.8 (ours dark: intake glow, halo); live gamma-bit read open"
 difficulty: medium (50)
 ---
 
@@ -15,6 +15,18 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
+- **2026-12-09 (`2048-hull-ibl-wire`, second member): the overshoot was the raw hull texel; decoded.** `+Y = ibl2 + ibl3`
+  holds (Vita3K's own `.dsm` of paint `#13` agrees with ours, confidence 85). The race draws `#13` (in Vita3K's cache, `#17`
+  never), which multiplies the texel once, and the GXT loader sets the texture's gamma mode per load
+  (`sceGxmTextureSetGammaMode` at `0x812f1172`, `0x08000000` when the load parameter's `+4` is set). Ours' mode 41 lit
+  `texel.rgb`; it now lights `srgb_decode(texel.rgb)` (`shade.wesl`, test `vita_hull_albedo_lit_path`). Hull box main /
+  before / after: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
+  pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is decoded by the texture unit".
+  **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
+  skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
+  boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
+  (3) Empire Climb's remaining 24.46: the red-lit intake panels and the bloom halo round the upper body absent in ours.
 - **2026-12-08 (`2048-hull-ibl-wire`): the cube is wired and matches the original; Empire Climb and Mall now overshoot.**
   `Psp2Probes::hull_cube` (`oag_vex::psp2_probes`) is the law (two nearest segments, clamped projections, lerp, blend by `w`,
   x2); `sh_probes.rs` writes `+Y = ibl2 + ibl3` into the row (the shader arm is unchanged). Tests: the fixture lerp and x2
@@ -29,8 +41,7 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   baseline: main's later wires (engine light, occlusion box) had already closed it, so the old stand-in was right by accident
   there. A/B with `+Y = ibl2` alone (cube x2 only): `empire-climb` 22.20 / -7.2,-4.1,-5.1, `mall` 20.39 / -11.9,-7.4,-5.7,
   `moa-therma` 24.78 / +7.4,+7.4,+6.1, so the `ibl3` sum on `+Y` (the weakest part of the law, confidence 75, pairing inferred
-  from the squaring pairs) carries about half of the overshoot. Not resolved. The `VC1 * T` against ours' about `T^2` albedo is **not** the cause (`T^2 <= T`, so correcting it brightens ours
-  further). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
+  from the squaring pairs) carries about half of the overshoot. Not resolved. ~~The `VC1 * T` against ours' about `T^2` albedo is **not** the cause~~ (wrong: ours' mode 41 lit the raw texel; it was the cause, 2026-12-09 above). The upward plates read pale grey in ours against the original's saturated yellow, which points at an additive term
   or a skipped multiply: whether the race hull's technique (`#17` and later declare `occlusionMap`, plus the `VL` count) applies
   the occlusion to the cube where `#13` does not, the face-to-index pairing, or a term ours adds that was tuned while the cube
   was at half strength (the hull's `spu`, the reflection at `Refbrightness`). Next: read which `ibl` index the `n.y > 0` weight
