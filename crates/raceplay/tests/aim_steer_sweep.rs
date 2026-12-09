@@ -15,7 +15,7 @@
 //! ```
 //!
 //! `OAG_SWEEP_SEEDS` (default 8) and `OAG_SWEEP_TRACK` (a substring) narrow it;
-//! `OAG_SWEEP_NOISE` adds the noise arm.
+//! `OAG_SWEEP_NOISE` adds the noise arm, `OAG_SWEEP_HAND` hands weapons out.
 
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
@@ -23,6 +23,21 @@ use oag_tables::weapons::Weapon;
 
 /// How long after a hit a respawn counts as the hit's: three seconds.
 const STRUCK_TICKS: u64 = 180;
+
+/// How often `OAG_SWEEP_HAND` refills an empty slot, in ticks: two seconds.
+const HAND_EVERY: u64 = 120;
+
+/// `OAG_SWEEP_HAND=rocket|plasma|cannon`: every craft with an empty slot is handed
+/// that weapon every [`HAND_EVERY`] ticks, for samples a natural race is too sparse
+/// to give (a Plasma comes up about once in two Pulse races).
+fn handout() -> Option<Weapon> {
+    match std::env::var("OAG_SWEEP_HAND").ok()?.as_str() {
+        "rocket" => Some(Weapon::Rocket),
+        "plasma" => Some(Weapon::Plasma),
+        "cannon" => Some(Weapon::Cannon),
+        other => panic!("OAG_SWEEP_HAND={other}: rocket, plasma or cannon"),
+    }
+}
 
 /// The nudge of the noise arm: `perturb::SCALES`' middle magnitude.
 const NOISE_EPS: f32 = 1e-5;
@@ -33,6 +48,8 @@ const WEAPONS: [Weapon; 3] = [Weapon::Rocket, Weapon::Plasma, Weapon::Cannon];
 #[derive(Debug, Clone, Copy, Default)]
 struct Tally {
     shots: [u32; 3],
+    /// Held ones that left the slot without a shot: absorbed (or lost to a wreck).
+    unused: [u32; 3],
     hits: [u32; 3],
     /// Completed laps and their summed ticks.
     laps: u32,
@@ -45,6 +62,10 @@ struct Tally {
     /// Respawns, of any craft, within [`STRUCK_TICKS`] of being hit by one of the
     /// three: what landing more shots costs the victims.
     struck_respawns: u32,
+    /// At each Plasma release with a craft ahead in a 0.94 cone inside 200 units:
+    /// how many, and how many had that craft within 2 units of the nose.
+    releases: u32,
+    releases_lined: u32,
     respawns: u32,
     wrecked: u32,
     /// Mean shield over the field when the race ended.
@@ -56,6 +77,7 @@ impl Tally {
         for k in 0..3 {
             self.shots[k] += other.shots[k];
             self.hits[k] += other.hits[k];
+            self.unused[k] += other.unused[k];
         }
         self.laps += other.laps;
         self.lap_ticks += other.lap_ticks;
@@ -63,6 +85,8 @@ impl Tally {
         self.armed_wall += other.armed_wall;
         self.armed_respawns += other.armed_respawns;
         self.struck_respawns += other.struck_respawns;
+        self.releases += other.releases;
+        self.releases_lined += other.releases_lined;
         self.respawns += other.respawns;
         self.wrecked += other.wrecked;
         self.shield_end += other.shield_end;
@@ -105,6 +129,9 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
     // clock went up (or that was empty).
     let mut left = vec![f32::NEG_INFINITY; race.core.sim.world.projectiles.slots.len()];
     let mut rounds = [0u16; 8];
+    let mut held = [None::<Weapon>; 8];
+    let hand = handout();
+    let mut was_charging = vec![false; race.core.sim.world.projectiles.slots.len()];
     let mut walls = [0u32; 8];
     let mut struck_at = [None::<u64>; 8];
     let mut last_index = [0u32; 8];
@@ -112,6 +139,15 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
     let mut lap = [0u32; 8];
     let mut lap_started = [0u64; 8];
     for tick in 1..=20_000u64 {
+        if let Some(weapon) = hand
+            && tick % HAND_EVERY == 0
+        {
+            for ship in &mut race.core.sim.world.ships[..count] {
+                if ship.pickup.is_empty() {
+                    ship.pickup.grant(weapon);
+                }
+            }
+        }
         // Not `tick_sim_only`, which drops the tick's cues.
         race.tick(&PlayerInputs::none());
         for event in race.core.sim.drain_cues() {
@@ -130,6 +166,31 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
                 }
             }
         }
+        // A Plasma bolt whose charge ran out this tick: where its target sat.
+        for (slot, bolt) in race.core.sim.world.projectiles.slots.iter().enumerate() {
+            let charging = bolt.kind == Some(Weapon::Plasma) && bolt.charge > 0.0;
+            if was_charging[slot] && !charging && bolt.kind == Some(Weapon::Plasma) {
+                let ships = &race.core.sim.world.ships[..count];
+                let me = &ships[usize::from(bolt.owner)].physics.body;
+                let nearest = ships
+                    .iter()
+                    .enumerate()
+                    .filter(|&(other, _)| other != usize::from(bolt.owner))
+                    .filter_map(|(_, them)| {
+                        let to = them.physics.body.position - me.position;
+                        let range = to.length();
+                        (range > 1.0 && range < 200.0 && to.dot(me.forward()) / range >= 0.94)
+                            .then(|| (range, to.dot(me.right()).abs()))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, across)) = nearest {
+                    out.releases += 1;
+                    out.releases_lined += u32::from(across <= 2.0);
+                }
+            }
+            was_charging[slot] = charging;
+        }
+        let mut launched = [false; 8];
         for (slot, projectile) in race.core.sim.world.projectiles.slots.iter().enumerate() {
             let Some(kind) = projectile.kind else {
                 left[slot] = f32::NEG_INFINITY;
@@ -142,6 +203,9 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
                 && let Some(k) = WEAPONS.iter().position(|&w| w == kind)
             {
                 out.shots[k] += 1;
+                if let Some(flag) = launched.get_mut(usize::from(projectile.owner)) {
+                    *flag = true;
+                }
                 if std::env::var_os("OAG_SWEEP_SHOTS").is_some() {
                     println!(
                         "      shot t {tick} pool {slot} owner {} {kind:?} left {:.3} prev {:.3}",
@@ -197,6 +261,21 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
                 (before, now) if now < before => u32::from(before - now),
                 _ => 0,
             };
+            // A Rocket or Plasma gone with nothing of the owner's launched, or a
+            // Cannon gone with its magazine never started.
+            let now = ship.pickup.weapon;
+            if let Some(before) = held[slot]
+                && now != Some(before)
+            {
+                let unused = match before {
+                    Weapon::Cannon => rounds[slot] == 0,
+                    _ => !launched[slot],
+                };
+                if unused && let Some(k) = WEAPONS.iter().position(|&w| w == before) {
+                    out.unused[k] += 1;
+                }
+            }
+            held[slot] = now.filter(|w| WEAPONS.contains(w));
             rounds[slot] = magazine;
             let now = ship.standing.lap;
             if now != lap[slot] {
@@ -230,15 +309,16 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, aim: bool, eps:
 fn line(label: &str, t: &Tally, races: u32) -> String {
     let per = |k: usize| {
         format!(
-            "{} {}/{} ({:.2})",
+            "{} {}/{} ({:.2}) unused {}",
             ["rocket", "plasma", "cannon"][k],
             t.hits[k],
             t.shots[k],
-            t.hits[k] as f32 / t.shots[k].max(1) as f32
+            t.hits[k] as f32 / t.shots[k].max(1) as f32,
+            t.unused[k]
         )
     };
     format!(
-        "{label}: {} | {} | {} | lap {:.3}s over {} laps | wall {} respawns {} wrecked {} | armed wall {} respawns {} | struck respawns {} | end-of-run shield {:.1}",
+        "{label}: {} | {} | {} | lap {:.3}s over {} laps | wall {} respawns {} wrecked {} | armed wall {} respawns {} | struck respawns {} | plasma releases lined up {}/{} | end-of-run shield {:.1}",
         per(0),
         per(1),
         per(2),
@@ -250,6 +330,8 @@ fn line(label: &str, t: &Tally, races: u32) -> String {
         t.armed_wall,
         t.armed_respawns,
         t.struck_respawns,
+        t.releases_lined,
+        t.releases,
         t.shield_end / races.max(1) as f32
     )
 }

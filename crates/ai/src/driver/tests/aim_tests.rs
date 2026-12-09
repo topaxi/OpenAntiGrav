@@ -44,19 +44,19 @@ fn pulled(offset: f32, field: &Field) -> f32 {
     let aim = line.aim(0, 40.0);
     let frame = aim.corridor.expect("the fixture has a corridor");
     let body = craft(Vec3::ZERO, 100.0).body;
-    driver.toward_target(offset, &ctx, &aim, &frame, &body, false)
+    driver.toward_target(offset, &ctx, &aim, &frame, &body)
 }
 
 #[test]
 fn an_armed_driver_leans_toward_a_lined_up_rival() {
     let to = pulled(0.0, &ahead(120.0, 4.0, true));
     assert!(
-        to > 2.0 && to <= 4.0,
+        (2.0..=4.0).contains(&to) && to > 2.0,
         "a rival 4 right pulled the line to {to}"
     );
     let to = pulled(0.0, &ahead(120.0, -4.0, true));
     assert!(
-        to < -2.0 && to >= -4.0,
+        (-4.0..-2.0).contains(&to),
         "a rival 4 left pulled the line to {to}"
     );
 }

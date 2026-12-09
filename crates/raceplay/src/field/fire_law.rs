@@ -70,13 +70,25 @@ impl RaceSim {
     /// driven through the same field, and a player fires for themselves. Listed by
     /// name, not by `flight_of`, which calls every other weapon straight too. The
     /// original's driver never reads it: it does not steer through `oag_ai::Driver`.
+    ///
+    /// **A Plasma bolt still charging on the nose counts**: the pickup is spent at the
+    /// press, and the bolt leaves along the craft's heading a
+    /// `oag_weapons::projectile::plasma::CHARGE_SECONDS` later, so the release is what
+    /// has to be lined up.
     pub(crate) fn armed_for(&self, slot: usize) -> bool {
-        self.aim_steering
-            && !self.world.person_flown(slot)
-            && matches!(
-                self.world.ships[slot].pickup.weapon,
-                Some(Weapon::Rocket | Weapon::Plasma | Weapon::Cannon)
-            )
+        if !self.aim_steering || self.world.person_flown(slot) {
+            return false;
+        }
+        let holds = matches!(
+            self.world.ships[slot].pickup.weapon,
+            Some(Weapon::Rocket | Weapon::Plasma | Weapon::Cannon)
+        );
+        holds
+            || self.world.projectiles.slots.iter().any(|bolt| {
+                bolt.kind == Some(Weapon::Plasma)
+                    && usize::from(bolt.owner) == slot
+                    && bolt.charge > 0.0
+            })
     }
 
     /// Whether `slot` has held its weapon past [`Self::set_held_weapon_fires_after`]'s

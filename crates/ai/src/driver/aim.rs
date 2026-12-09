@@ -33,6 +33,7 @@ use oag_core::math::Vec3;
 use oag_physics::Body;
 
 use super::{Context, Driver, Flight, planned};
+use crate::Rival;
 use crate::line::{Aim, Frame};
 
 /// How close a craft ahead may be before this driver stops leaning toward it, in
@@ -60,22 +61,11 @@ const PULL: f32 = 0.8;
 const MARGIN: f32 = 0.6;
 
 impl Driver {
-    /// `offset` (the lateral offset [`Driver::drift`] settled on, in units, across
-    /// `frame` at `aim`) pulled toward the rival this driver would shoot, or
-    /// `offset` itself with nothing to aim. `body` is this craft's own, which locates
-    /// the rival: [`crate::Rival`] carries its range, bearing and offset off this
-    /// craft's nose.
-    pub(super) fn toward_target(
-        &self,
-        offset: f32,
-        ctx: &Context<'_>,
-        aim: &Aim,
-        frame: &Frame,
-        body: &Body,
-        dodging: bool,
-    ) -> f32 {
-        if !ctx.field.armed || dodging || ctx.field.pad.is_some() {
-            return offset;
+    /// The rival this driver leans toward, or `None` where it does not: every gate in
+    /// this module's header.
+    pub(super) fn lean_target(&self, ctx: &Context<'_>) -> Option<Rival> {
+        if !ctx.field.armed || ctx.field.pad.is_some() || self.avoidance(ctx.field.hazard) != 0.0 {
+            return None;
         }
         let index = self.index as usize;
         let tight = ctx
@@ -86,11 +76,9 @@ impl Driver {
             || ctx.line.takeoff_within(index, planned::RUN_UP_REACH)
             || ctx.line.is_unsupported(index)
         {
-            return offset;
+            return None;
         }
-        let Some(rival) = self.aimable(ctx, MIN_RANGE, Flight::Straight) else {
-            return offset;
-        };
+        let rival = self.aimable(ctx, MIN_RANGE, Flight::Straight)?;
         // The fire gate wants straight road to the rival; the lean wants it on
         // past, so the craft is back on its line before the next bend or crest.
         let tuning = ctx.tuning;
@@ -98,8 +86,27 @@ impl Driver {
         let chord = super::pace::curvature_chord(tuning, span);
         let reach = rival.range + RECOVERY;
         if ctx.line.max_curvature_stepped(index, reach, chord, span) > tuning.weapon_curvature {
-            return offset;
+            return None;
         }
+        Some(rival)
+    }
+
+    /// `offset` (the lateral offset [`Driver::drift`] settled on, in units, across
+    /// `frame` at `aim`) pulled toward the rival this driver would shoot, or
+    /// `offset` itself with nothing to aim. `body` is this craft's own, which locates
+    /// the rival: [`Rival`] carries its range, bearing and offset off this craft's
+    /// nose.
+    pub(super) fn toward_target(
+        &self,
+        offset: f32,
+        ctx: &Context<'_>,
+        aim: &Aim,
+        frame: &Frame,
+        body: &Body,
+    ) -> f32 {
+        let Some(rival) = self.lean_target(ctx) else {
+            return offset;
+        };
         let ahead = rival.range * rival.cos_bearing;
         let at: Vec3 = body.position + body.forward() * ahead + body.right() * rival.offset;
         let across = (at - aim.point).dot(frame.lateral);
