@@ -68,8 +68,10 @@ impl RaceSim {
     ///
     /// Opponents only, as [`Self::pad_for`]: a person's craft under its autopilot is
     /// driven through the same field, and a player fires for themselves. Listed by
-    /// name, not by `flight_of`, which calls every other weapon straight too. The
-    /// original's driver never reads it: it does not steer through `oag_ai::Driver`.
+    /// name, not by `flight_of`, which calls every other weapon straight too. `None`
+    /// while the original's driver flies the opponents: it does not steer through
+    /// `oag_ai::Driver`, and its craft firing on [`FireLaw::Ours`] (no odds table)
+    /// keep that law's trigger without our lead.
     ///
     /// **A Plasma bolt still charging on the nose counts**: the pickup is spent at the
     /// press, and the bolt leaves along the craft's heading a
@@ -79,7 +81,7 @@ impl RaceSim {
     /// The shot's gain on the craft along its nose comes from each launcher's own
     /// law; a Plasma bolt's delay is its charge left, the whole charge at the press.
     pub(crate) fn armed_for(&self, slot: usize) -> Option<oag_ai::Shot> {
-        if !self.aim_steering || self.world.person_flown(slot) {
+        if !self.aim_steering || self.original_ai.is_some() || self.world.person_flown(slot) {
             return None;
         }
         let charging = self.world.projectiles.slots.iter().find_map(|bolt| {
@@ -118,6 +120,7 @@ impl RaceSim {
         Some(oag_ai::Shot {
             gain: shot - along,
             delay,
+            held: self.world.ships[slot].weapon_ai.held_ticks as f32 * self.dt(),
         })
     }
 

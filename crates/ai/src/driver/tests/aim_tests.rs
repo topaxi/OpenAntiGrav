@@ -25,6 +25,7 @@ fn ahead(range: f32, offset: f32, armed: bool) -> Field {
         armed: armed.then_some(Shot {
             gain: 45.0,
             delay: 0.0,
+            held: 0.0,
         }),
         ..Field::EMPTY
     }
@@ -192,8 +193,17 @@ fn the_lean_aims_where_the_rival_will_be() {
 fn a_plasma_charge_counts_toward_the_lead() {
     let field = drifting(60.0, 1.0, 3.0);
     let rival = field.ahead.expect("a rival");
-    let lead =
-        |delay| super::super::aim::led_miss(&rival, Shot { gain: 45.0, delay }).expect("in reach");
+    let lead = |delay| {
+        super::super::aim::led_miss(
+            &rival,
+            Shot {
+                gain: 45.0,
+                delay,
+                held: 0.0,
+            },
+        )
+        .expect("in reach")
+    };
     let now = lead(0.0);
     assert!(
         (now - (1.0 + 3.0 * 60.0 / 45.0)).abs() < 0.01,
@@ -224,10 +234,21 @@ fn the_trigger_waits_for_the_lead() {
     charging.armed = Some(Shot {
         gain: 45.0,
         delay: 1.0,
+        held: 0.0,
     });
     assert!(
         holds(&charging),
         "a shot with a charge to come is lined up by the lean, not the trigger"
+    );
+    let mut patient = drifting(60.0, 0.0, 6.0);
+    patient.armed = Some(Shot {
+        gain: 45.0,
+        delay: 0.0,
+        held: 3.0,
+    });
+    assert!(
+        holds(&patient),
+        "held three seconds, the trigger stops waiting for a lead"
     );
     let mut unarmed = drifting(60.0, 0.0, 6.0);
     unarmed.armed = None;
