@@ -1712,7 +1712,7 @@ with a gap.** `vita-2048-pair.py --zone-capture SECONDS` (with `--walk`) flies a
   in this lane (`zone-pair-omega` makes that one).
 - **Traps found.** A `vita3k-drive.py`/`vita3k-mem.py` display left over from an earlier run presents black frames (the guest runs, every shot is 0 grey): `vita3k-drive.py
   stop` and boot again. A Vita3K left running by an earlier run makes the next `--walk` attach to it ("already running", hull shake not patched): stop it first.
-  `oag-game` takes a negative `--camera-pose` or `--pose` only as `--flag=VALUE`; `--camera-pose` refuses `--pose-from`.
+  `oag-game` takes a negative `--camera-pose` or `--pose` only as `--flag=VALUE`; `--camera-pose` composes with `--pose-from` (its camera replaces the trace row's).
 
 ## Zone pairs: Wipeout Pure (PSP, 2026-11-17, `zone-pair-pure`)
 
