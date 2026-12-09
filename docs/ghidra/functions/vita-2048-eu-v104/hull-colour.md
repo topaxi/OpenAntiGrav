@@ -672,6 +672,29 @@ chase), and ours' `n_hull` equals its geometric `n` there (no bump moved it), so
 refuses `--camera-pose`, and `--pose` plus `--camera-pose` carries only the spline attitude (the hull comes out pitched against
 the original's level one). **Next (about 1 h, a code change, sonnet is enough):** let `--pose-from` take `--camera-pose` (today they conflict), so ours renders at the capture's exact hull matrix and camera; then print ours' `n`, `V`, `L` at the grid pixels (V and L already agree with the trace to 0.1) and compare per pixel with the grid in the capture (`n` from `normalise(R + V)`). If ours' `n` still leans to `-z`, the cause is the model's vertex normals or the world matrix's use, not a shading rule.
 
+### Ours at the capture's pose and camera, normal by normal (2026-12-09, `2048-hull-intake-capture`, no boot)
+
+`--pose-from` now takes `--camera-pose` (the camera replaces the trace row's), so ours is drawn at the capture's hull matrix and camera
+(the matrix and the eye read from event 2207's vertex block; fov 60). The silhouettes agree to one pixel.
+
+- **The original's normal is the vertex normal, turned and renormalised.** Event 2207's vertex buffer (stride 28: position `f32x3`, normal
+  `snorm8x3` at 12, tangent `snorm8x4`, `VertexColour1` `unorm8x4`, `Uv1` `f16x2`; 422 vertices, 254 triangles) with the world matrix
+  gives, at the pixel's front triangle, a normal that matches the trace's `normalise(R + V)` to cos 1.000 at 7 of 7 pixels. No normal-map
+  perturbation (the texel is flat) and no extra transform.
+- **Ours' vertex data is the same**: `feisar2048/3/ship.rcsmodel` submesh 17 (`2048_ship_tech`, 254 triangles, 422 vertices) has positions
+  within `2e-7` and normals identical, vertex for vertex (max difference 0).
+- **Ours' normal at those pixels is not**: across the intake box the median `z` of ours' interpolated normal is -0.2 where the model gives
+  0.0 to 0.02 (cos median 0.92, 25th percentile 0.74), and `n_hull` equals the geometric `n` (no bump moves it). The vertex stage
+  normalises (`mesh.wesl`: cofactor times the node matrix, then the model matrix, uniform scale 0.75) and the fragment stage normalises again.
+- **Ruled out:** back-face culling (forcing `Face::Back` on every hull draw changes no pixel), the tangent frame, the vertex data, the
+  normal transform.
+- **Left:** which surface is front. At (422, 450) the model has three shells within 0.4 percent of the same depth: tech submesh 17's top face
+  (depth 4.117), its underside (4.133, normal `-0.51, -0.86, -0.01`) and the plastic rear wall (4.140, normal `0.05, 0.02, -1.0`); the
+  original's depth test is LessEqual on a `D32S8` target with no depth bias and culls back faces. Ours picks a different front surface at some
+  pixels (the lean toward `-z` is the rear wall's normal mixed into a per-pixel pattern). **Next (about 1 h):** per-submesh knockout in ours at
+  those pixels (which submesh is front), then ours' depth format, `biased_clip(..., in.depth_bias)` and draw order against the original's
+  (`depth_bias` of the hull's draws, the order 2017 ... 2273 of the capture). Confidence 60 that this is the cause.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the

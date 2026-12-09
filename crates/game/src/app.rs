@@ -59,7 +59,8 @@ use crate::app::cli::Cli;
 use crate::app::handler::App;
 use crate::app::headless::{race_launch, run_windowless};
 use crate::app::pose::{
-    capture_hud, field_from_csv, parse_camera_pose, parse_camera_shape, parse_pose, pose_from_trace,
+    camera_over_trace, capture_hud, field_from_csv, parse_camera_pose, parse_camera_shape,
+    parse_pose, pose_from_trace,
 };
 
 /// Installs the sink every `log` call in this workspace ends up in.
@@ -463,6 +464,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 cli.capture_view.no_camera,
                 cli.capture_view.camera_fov,
             )?;
+            let camera = camera_over_trace(camera, cli.capture_view.camera_pose.as_deref())?;
             (Some(pose), camera)
         }
         // `--camera-pose` is a camera and nothing else, so it composes with
