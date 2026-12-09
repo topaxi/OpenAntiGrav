@@ -99,6 +99,8 @@ pub struct Shot {
     /// Seconds from now until it leaves the craft: a Plasma bolt's charge, zero for
     /// the rest.
     pub delay: f32,
+    /// Seconds the craft has held the pickup.
+    pub held: f32,
 }
 
 /// The rivals a driver may react to, and its own place.

@@ -76,6 +76,11 @@ const MARGIN: f32 = 0.6;
 /// pulled, in units across. **Chosen**, from the bins in this module's header.
 const LEAD_MISS: f32 = 4.0;
 
+/// How long a craft waits for a lead before its trigger goes back to the plain
+/// gates, in seconds held. **Chosen.** Without it a Rocket held for a lead that never
+/// came was carried to the end of the race and blocked every pickup after it.
+const LEAD_PATIENCE: f32 = 3.0;
+
 /// A shot gaining less than this on the rival, in units a second, never catches it
 /// in time to be worth predicting. **Chosen.**
 const MIN_GAIN: f32 = 5.0;
@@ -107,10 +112,13 @@ impl Driver {
     /// shot ([`crate::Field::armed`] `None`), which keeps the trigger as it was, and for
     /// a shot that waits before it leaves ([`Shot::delay`], a Plasma bolt's charge): a
     /// rival's drift does not hold over the charge and the flight, so gating the press
-    /// on it held most bolts unused; the lean lines the release up instead.
+    /// on it held most bolts unused; the lean lines the release up instead. `true` too
+    /// once the pickup has been held [`LEAD_PATIENCE`].
     pub(super) fn leads(ctx: &Context<'_>, rival: &Rival) -> bool {
         ctx.field.armed.is_none_or(|shot| {
-            shot.delay > 0.0 || led_miss(rival, shot).is_some_and(|miss| miss.abs() <= LEAD_MISS)
+            shot.delay > 0.0
+                || shot.held >= LEAD_PATIENCE
+                || led_miss(rival, shot).is_some_and(|miss| miss.abs() <= LEAD_MISS)
         })
     }
 
