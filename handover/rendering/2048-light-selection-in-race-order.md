@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048]
-updated: 2026-12-08
+updated: 2026-12-09
 summary: "Per-draw light selection is wired (2048 mall 21.10 to 19.65); open: the in-race list order, authored bounds, Empire Climb road_right +7.4"
 size: M (60)
 difficulty: medium (55)
@@ -27,4 +27,15 @@ difficulty: medium (55)
    1. ~~Light range or gain~~ measured 2026-12-08 (`engine-light.md`, "The light's gain against the original, measured"): ours' eight lights add about 15 to 20 % too much to the road (all-lights contribution original / ours 0.76 to 0.93 linear, equal in R, G, B; unlit road agrees to 0.9 to 2.6 grey), the lights are 76 % of `road_right`'s residual and about half of `road_left`'s and `road_bottom_l`'s. Each single light is low by about the same (slot 7 0.79 to 0.90, the player 0.81 to 1.04), so gain and falloff are not separated. Confidence 65.
    2. ~~Receiver combine~~ read 2026-12-08 (`engine-light.md`, "The receiver combine read against ours"): vertex program #21 and fragment #22 agree with ours; no factor there.
    3. ~~The upload of `DiffuseVertexLight0diffuse` / `position.w`~~ read and read live 2026-12-08 (`engine-light.md`, "The upload of the light's uniforms read, and read live", 90): a verbatim copy of the candidate record (colour to f16, `1/range` as is) in all seven draw loops; the live arena holds `(3.0, 0.5, 0.0999756)` and the record's `1/range`. No factor at the upload.
-   4. Next, ranked, unmeasured: (a) ~~**`N` is never normalised in program #21**~~ measured 2026-12-08 (`engine-light.md`, "The road's normal length measured", 90): road |N| is 0.9945 (min 0.987), 0.5 % short, not 0.8 to 0.9; nothing to drop. Struck; was: **`N` is never normalised in program #21** (`pa6` is the attribute times three rows and word 31 dots it with a normalised `L`), ours normalises: census the road's vertex normal lengths and the draw's matrix scale in `tower/track.rcsmodel` (`fc16` #996/#997), no emulator, about 1 hour; if the world `|N|` is about 0.8 to 0.9 on the road, drop `normalize(normal)` for 2048's road programs and prove it on `road_right` with a red-first test on the pair cells. (b) **next:** the program's f16 arithmetic (world and light positions packed to f16 at about 1,300 in `z`): a scratch evaluation over the road's vertices, about 2 hours. (c) ~~per vertex against per pixel~~ void: ours is per vertex too (`mesh.wesl`, `out.spu_light`).
+   4. Next, ranked, unmeasured: (a) ~~**`N` is never normalised in program #21**~~ measured 2026-12-08 (`engine-light.md`, "The road's normal length measured", 90): road |N| is 0.9945 (min 0.987), 0.5 % short, not 0.8 to 0.9; nothing to drop. Struck; was: **`N` is never normalised in program #21** (`pa6` is the attribute times three rows and word 31 dots it with a normalised `L`), ours normalises: census the road's vertex normal lengths and the draw's matrix scale in `tower/track.rcsmodel` (`fc16` #996/#997), no emulator, about 1 hour; if the world `|N|` is about 0.8 to 0.9 on the road, drop `normalize(normal)` for 2048's road programs and prove it on `road_right` with a red-first test on the pair cells. (b) ~~the program's f16 arithmetic~~ evaluated 2026-12-09 (`engine-light.md`, "The road program's f16 arithmetic evaluated over the road", 85): R = 1.000 +- 0.002 over all eight lights (0.975 for the dominant light, 0.992 with the un-normalised `N`), so at most 1 point of the 15 to 20 (3 on `road_right`), and dimmer, not brighter; the f16 ALU is not the cause and a clamp at 1.0 (red only, 12 % of red) does not fit the equal-RGB signature. Struck. (c) ~~per vertex against per pixel~~ void: ours is per vertex too (`mesh.wesl`, `out.spu_light`).
+
+## Next candidates after f16 (2026-12-09), ranked against the measured signature
+
+The excess is light-only, equal in R, G and B, equal for a near and a far light, and the unlit road agrees to 0.9 to 2.6 grey. So **not** a texture gamma decode (it would scale prelit and sun too, and the
+unlit road would disagree; the road path of `shade.wesl` was not read for a light term outside the `D^2` multiply, which is the one way it could differ), and not a clamp.
+
+1. **Ours' light colour at the pair's tick** (read, about 30 minutes, ours only, no emulator): print each light's colour from `engine_light::record` at the pair's frame (the pair's recorded flags,
+   `empire-climb`, the 2.4 to 3.0 s window). The original's `(3.0, 0.5, 0.1)` was read at 1.76 s; ours is `base * (1 + gain * boost_blend)`. If `boost_blend` is not zero in the countdown (throttle held in the pair's
+   script, or the flame's blend ramping) a factor of 1.15 to 1.2 on every light is the whole excess and fits the signature exactly. Settles it either way; **ready to wire if it shows a factor**, the law being
+   the original's colour at rest.
+2. If (1) is flat: the original's per-frame light **range** or colour under its own `calm`/jitter at that tick (live read of `0x816aea60` at the 2.4 to 3.0 s window, capture, about 1 hour).
