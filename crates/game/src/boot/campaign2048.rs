@@ -66,6 +66,8 @@ pub(super) fn map_events(
     // a save is in hand. See `oag_2048::campaign::unlock_gates`'s own doc.
     let gates = oag_2048::campaign::unlock_gates(&doc);
     let roles = oag_2048::campaign::map_roles(&doc);
+    // The rank test never decides a chain member (`oag_2048::campaign::chain_members`).
+    let chain = oag_2048::campaign::chain_members(&doc);
     let mut out = Vec::new();
     let mut without_cell = 0usize;
     let mut demo = 0usize;
@@ -168,7 +170,9 @@ pub(super) fn map_events(
             refused_craft,
             card: event_card(&doc, event, kind, strings),
             rank_gated: oag_2048::campaign::is_rank_gated(&doc, event),
-            rank_required: event.rank_required,
+            rank_required: event
+                .rank_required
+                .filter(|_| !chain.contains(&event.instance_id)),
             role: roles
                 .iter()
                 .find(|(name, _)| *name == event.name)

@@ -489,6 +489,7 @@ pub fn engine_mode(event: &Event) -> Option<&'static str> {
 }
 
 pub mod callout;
+pub mod ships;
 pub mod tier;
 
 /// The art and words of the event card's trophy page (page kind `2`,
@@ -736,7 +737,12 @@ pub enum Tier {
 }
 
 /// The best [`Tier`] `outcome` earns against `objectives`'s own pass/elite
-/// rules, or `None` when neither is met.
+/// rules, or `None` when the pass is not met.
+///
+/// Elite needs the pass too: the race-end grader writes progress 4 only when both objectives
+/// are met, progress 3 for the pass alone, and nothing for the elite alone
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "Which result opens the next
+/// event"). Only the two Win-then-Kill1Opponent events can tell the difference.
 ///
 /// An [`EventKind::Elimination`] event's [`objective_type::BEAT_VALUE`] is the player's score
 /// at or above the target, whether or not the player finished: the executable's evaluator
@@ -744,12 +750,13 @@ pub enum Tier {
 /// "The objective law").
 #[must_use]
 pub fn evaluate_tier(objectives: &EventObjectives, outcome: &EventOutcome) -> Option<Tier> {
+    if objective_met(objectives.kind, objectives.pass, outcome) != Some(true) {
+        return None;
+    }
     if objective_met(objectives.kind, objectives.elite, outcome) == Some(true) {
         Some(Tier::Elite)
-    } else if objective_met(objectives.kind, objectives.pass, outcome) == Some(true) {
-        Some(Tier::Pass)
     } else {
-        None
+        Some(Tier::Pass)
     }
 }
 
@@ -833,6 +840,32 @@ pub fn unlock_gates(document: &Document) -> Vec<(String, Option<String>)> {
             (event.name.clone(), gate)
         })
         .collect()
+}
+
+/// The instance ids of every chain member: an event with an `M_PNEXTEVENT` or
+/// `M_PBRANCHEVENT`, and every event reachable along those edges.
+///
+/// `GameModeBase_MarkChain` (`0x812b40ba`) sets the flag recursively from every event with a next
+/// or branch, and `Campaign_UnlockEvents` (`0x812b5b6c`) promotes only events without it, so the
+/// rank test (`M_RankRequired`) never decides a chain member: a pass opens one through
+/// `GameModeBase_SetProgress`, whatever the rank
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "The rank gate").
+#[must_use]
+pub fn chain_members(document: &Document) -> Vec<i64> {
+    let all = events(document);
+    let mut members: Vec<i64> = Vec::new();
+    for event in &all {
+        let edges = [event.next_event, event.branch_event];
+        if edges.iter().any(Option::is_some) && !members.contains(&event.instance_id) {
+            members.push(event.instance_id);
+        }
+        for target in edges.into_iter().flatten() {
+            if !members.contains(&target.instance_id) {
+                members.push(target.instance_id);
+            }
+        }
+    }
+    members
 }
 
 /// The event the original's chain walk starts from

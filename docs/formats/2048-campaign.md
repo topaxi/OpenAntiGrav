@@ -286,16 +286,13 @@ the pad to `newFEshell`, folds an in-memory `records::Store` in through
 recording a bronze on `"2048 - Event 1"` is what turns `"2048 - Event 2"`
 from `Locked` to `Open` - `"2048 - Event 1"`'s own `M_PNEXTEVENT` names it.
 
-**What is still chosen, not measured: which tier unlocks the next event.**
-Nothing in `SP.xml` says whether *any* result (even one with no medal) or
-only a Pass-or-better result opens whatever names this event as a
-prerequisite. `oag_ui::frontend::Frontend::refresh_campaign_progress`'s own
-caller decides this by what it feeds the closure - today, `Session::
-finish_loading` feeds exactly `Store::campaign_medal`'s own `best_medal`,
-so a result with no medal at all (the event was left unfinished, or its own
-objective law could not grade - see "The objective law" below) does not open
-anything. No confidence score: this is a design choice on top of a measured
-graph, not a reading of the graph itself.
+**Read 2026-12-09: a pass opens the next event** (84,
+[campaign-unlocks.md](../ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md), "Which result
+opens the next event"). `GameModeBase_GradeRaceResult` (`0x812b0ad2`) writes progress 3 for the
+pass objective met and 4 for the pass and the elite both met; a finish without the pass, or an
+elite without the pass, writes nothing. Progress 3 opens `M_PNEXTEVENT`/`M_PBRANCHEVENT` and meets
+an `M_PEVENTREQUIRED`. Ours stores a medal only for a pass or an elite and opens a gate on any
+stored medal, which is the same test; the Pass-to-Bronze, Elite-to-Gold storage is chosen.
 
 ## The objective law
 
@@ -309,8 +306,9 @@ EventObjectives, EventOutcome, Tier, evaluate_tier}` give them a meaning.
 neither - never one alone.** Measured across all 141 event instances: 80
 with both, 61 with neither (every Speed Lap, every `MP_*` template, and a
 handful of generic unlinked nodes). An event with neither authors no medal
-at all, though it can still be finished and still opens whatever names it
-as a prerequisite.
+at all and never reaches progress 3 through the race-end grader, so it opens nothing; no event's
+`M_PNEXTEVENT`, `M_PBRANCHEVENT` or `M_PEVENTREQUIRED` names one (census 2026-12-09,
+[campaign-unlocks.md](../ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md)).
 
 `M_OBJECTIVETYPE`'s own `ObjectiveValue` ordinal, by the `(pass, elite)`
 pair it appears in and the [`EventKind`](#the-strongest-evidence-typetypedefid-is-an-in-file-name-table)

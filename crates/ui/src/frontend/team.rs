@@ -31,21 +31,15 @@
 //! - **Start.** The cursor starts on column 0, row 0: Feisar Speed
 //!   (the constructor), unless the `Team2048`/`PlayerLivery2048` globals
 //!   name another.
+//! - **Padlocks** are drawn for the cells the game names
+//!   ([`Frontend::set_team_locks`]; the law is `oag_2048::campaign::ships`, read from
+//!   `ShipModelData_IsUnlocked` `0x812d16f6`).
 //!
 //! **Not drawn, and why.**
 //!
-//! - **Padlocks.** A cell's lock flag is `FUN_812d16f6` over the ship list
-//!   `DAT_81967280`: unlocked when the ship record's `+0x3c` object's
-//!   `+0x2d8` exceeds 2, or its `+0x40` rank minus one is below the save's
-//!   unlock count (`FUN_810133da`, `DAT_81545468 + 0x3257c`). This build
-//!   has no save and no ship-record source for that rank (the
-//!   `<FE>` and `<Unlock>` data live in the handling files and SP.xml, not
-//!   in a table this crate reads), so every cell is drawn unlocked and
-//!   [`Frontend::team_cell_locked`] is the one place the answer will come
-//!   from. The padlock draw path is written from the original's draw
-//!   and not yet reachable.
 //! - **The `NEW` badge** (`new_circle.gtf` plus `ONL_CON_NEW`, shown while
-//!   a cell is unlocked and unseen): needs the same save.
+//!   a cell is unlocked and unseen): needs the original's "seen" flag
+//!   (`ShipModelData +0x45`), which this build does not keep.
 //! - **The skin list.** `teamskin_touch` authors `Colour="0x00000000"` and
 //!   `ArrowTouchOnly`; the original frame shows no list at all, so none is
 //!   drawn (the labelled `FE_SKIN_*` stand-in is gone). Its three values
@@ -230,11 +224,17 @@ impl Frontend {
         Some((NATIVE_TEAMS[team], TEAM_VARIANTS.variants[craft].suffix))
     }
 
-    /// Whether the cell is locked. Always `false` for now: the original
-    /// reads a save this build has none of - see the module docs.
+    /// Whether the cell is locked: the game said so through [`Self::set_team_locks`].
     #[must_use]
-    pub fn team_cell_locked(&self, _team: usize, _craft: usize) -> bool {
-        false
+    pub fn team_cell_locked(&self, team: usize, craft: usize) -> bool {
+        self.touch.team_locks.contains(&(team, craft))
+    }
+
+    /// The craft the profile has not opened, `(team, craft)` as [`NATIVE_TEAMS`] and
+    /// `SHIP_TYPES` index them. The game reads the law (`oag_2048::campaign::ships`); this
+    /// crate keeps no save.
+    pub fn set_team_locks(&mut self, locked: Vec<(usize, usize)>) {
+        self.touch.team_locks = locked;
     }
 
     pub(super) fn update_team(&mut self, input: &mut Input) {
