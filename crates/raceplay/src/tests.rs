@@ -118,6 +118,7 @@ mod models;
 mod multiplayer_time_trial;
 mod near_law;
 mod ours_weapon_use;
+mod pack_band;
 mod pads;
 mod particle_pool;
 mod people_grid;

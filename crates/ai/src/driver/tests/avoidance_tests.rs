@@ -103,6 +103,7 @@ fn the_lean_reaches_the_steering_command() {
 
     let clear = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &pilot,

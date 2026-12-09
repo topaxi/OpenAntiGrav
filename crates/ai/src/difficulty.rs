@@ -15,7 +15,9 @@
 //! recovered) and this project [refuses to port
 //! that](../../docs/gameplay/ai.md#what-we-build-instead). A difficulty is how
 //! good the opponents are *before* the lights; an easy field that waits for you
-//! is rigged, and the player can feel it.
+//! is rigged, and the player can feel it. Our driver has no rubber band; an
+//! embedder's no-human race may opt into a pack-relative one through
+//! [`Tuning::pack_band`] (`docs/gameplay/ai.md`, "A pack band for an embedder").
 
 use oag_core::math::FloatExt;
 

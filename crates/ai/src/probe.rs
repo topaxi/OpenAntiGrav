@@ -448,6 +448,7 @@ fn run_tuned(scenario: Scenario, ticks: u32, tuning: Tuning) -> RunResult {
                 &states[slot],
                 &Context {
                     air_trim: 0.0,
+                    pack_lead: None,
                     line: &line,
                     tuning: &tuning,
                     pilot,

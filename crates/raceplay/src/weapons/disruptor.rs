@@ -101,6 +101,7 @@ impl Race {
             field,
             yaw_ceiling: None,
             air_trim: 0.0,
+            pack_lead: None,
             plan: None,
         };
         if !self.core.sim.held_too_long(slot)

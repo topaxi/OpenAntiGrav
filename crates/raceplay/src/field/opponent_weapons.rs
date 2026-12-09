@@ -469,6 +469,7 @@ impl Race {
             let route = ship.driver.branching.route;
             let context = oag_ai::Context {
                 air_trim: 0.0,
+                pack_lead: None,
                 line: self.core.sim.line_of(slot),
                 tuning: &self.core.sim.ai_tuning,
                 pilot: &self.core.sim.ai_pilots[slot],
@@ -702,6 +703,7 @@ impl Race {
         let ship = &self.core.sim.world.ships[slot];
         let context = oag_ai::Context {
             air_trim: 0.0,
+            pack_lead: None,
             line: self.core.sim.line_of(slot),
             tuning: &self.core.sim.ai_tuning,
             pilot: &self.core.sim.ai_pilots[slot],
@@ -738,6 +740,7 @@ impl RaceSim {
     fn raises_shield(&self, slot: usize, field: &oag_ai::Field) -> bool {
         let context = oag_ai::Context {
             air_trim: 0.0,
+            pack_lead: None,
             line: self.line_of(slot),
             tuning: &self.ai_tuning,
             pilot: &self.ai_pilots[slot],

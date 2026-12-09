@@ -23,6 +23,7 @@ use oag_physics::{Body, Sideshift};
 mod avoidance_tests;
 mod boost_tests;
 mod line_following_tests;
+mod pack_band_tests;
 mod personality_tests;
 mod provocation_tests;
 mod ramming_tests;
@@ -42,6 +43,7 @@ fn stewing(driver: &mut Driver, line: &Line, field: &Field, personality: &Person
     driver.stew(
         &Context {
             air_trim: 0.0,
+            pack_lead: None,
             line,
             tuning: &tuning,
             pilot: &Pilot::BALANCED,
@@ -82,6 +84,7 @@ fn shove(driver: &Driver, state: &ShipState, line: &Line, field: &Field, ram: f3
         state,
         &Context {
             air_trim: 0.0,
+            pack_lead: None,
             line,
             tuning: &tuning,
             pilot: &Pilot::BALANCED,
@@ -120,6 +123,7 @@ fn across(personality: &Personality, line: &Line, field: &Field) -> f32 {
             40.0,
             &Context {
                 air_trim: 0.0,
+                pack_lead: None,
                 line,
                 tuning: &tuning,
                 pilot: &Pilot::BALANCED,

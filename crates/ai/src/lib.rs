@@ -17,14 +17,18 @@
 //! **Their speed comes from a schedule that reads the player**: a throttle
 //! indexed by the player's place, a formation held around the player, and a
 //! field-wide rubber band on the player's lead. That driver is built, in
-//! [`original`], and flies the campaign's opponents only (the maintainer's AI
-//! mode 3, chosen by the game mode, never a setting).
+//! [`original`], and flies the opponents of every race that has them unless
+//! the developer flag `--ai ours` says otherwise (`oag_game::ai_choice`, never
+//! a setting).
 //!
 //! [`Driver`] is this project's own and flies everything else. It derives a
 //! speed target from the corner ahead and the craft's own physics: an
 //! opponent's ceiling is the player's physics and it gets quicker by driving
 //! better. Neither the gap to the player nor the player's position is an
-//! input to anything [`Driver`] does. Reasoning, schema and design:
+//! input to anything [`Driver`] does. It has no rubber band; an embedder's
+//! no-human race may opt into a pack-relative one, [`Tuning::pack_band`]
+//! ([`PackBand`]), which only eases the throttle of a craft ahead of the
+//! field's middle. Reasoning, schema and design:
 //! `docs/gameplay/ai.md`.
 //!
 //! # Eight drivers, not one driver eight times
@@ -79,8 +83,8 @@ pub mod weapon_ai;
 
 pub use difficulty::Difficulty;
 pub use driver::{
-    AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, Context, Driver, Flight, Lanes, PAD_LOOKAHEAD, Patience,
-    Personality, Reflex, Tuning, air_trim, hull_yaw_ceiling,
+    AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, Context, Driver, Flight, Lanes, PAD_LOOKAHEAD, PackBand,
+    Patience, Personality, Reflex, Tuning, air_trim, hull_yaw_ceiling, lead_over, pack_middle,
 };
 pub use field::{Field, Hazard, Pad, Rival};
 pub use line::{Aim, Frame, Gravity, Line, shift as line_shift};

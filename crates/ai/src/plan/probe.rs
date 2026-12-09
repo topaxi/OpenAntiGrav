@@ -256,6 +256,7 @@ pub fn stages<R: Raycaster + ?Sized>(
     let ctx = crate::Context {
         yaw_ceiling: Some(yaw),
         air_trim: crate::air_trim(&craft.handling, run.state.air_pitch_bias),
+        pack_lead: None,
         ..crate::Context::new(course.line, tuning)
     };
     let mut controls = run.driver.drive(&run.state, &ctx);
