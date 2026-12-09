@@ -22,6 +22,9 @@ pub enum HidePads {
     Weapon,
     /// Speed and weapon pads, for a race that draws its own pad model in their place.
     All,
+    /// The weapon pads of a set the race's `m_activeWeaponPads` leaves off, read off the shape
+    /// name as the trigger side reads the node's ([`oag_vex::pads::PadSet::armed`]).
+    Unarmed(u8),
 }
 
 impl HidePads {
@@ -30,6 +33,10 @@ impl HidePads {
             Self::None => false,
             Self::Weapon => is_weapon_pad(decoded, submesh),
             Self::All => is_circuit_pad(decoded, submesh),
+            Self::Unarmed(mask) => {
+                is_weapon_pad(decoded, submesh)
+                    && !oag_vex::pads::PadSet::of_name(&shape_of(decoded, submesh)).armed(mask)
+            }
         }
     }
 }

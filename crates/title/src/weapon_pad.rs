@@ -195,3 +195,44 @@ mod tests {
         assert_eq!(CYCLE.colour(3.0), CYCLE.colour(0.0));
     }
 }
+
+/// Which of a circuit's weapon pads a race arms, and what each class hands out: 2048 and Omega,
+/// whose circuits author four pad sets (offensive, defensive and an elimination twin of each,
+/// `oag_vex::pads::PadSet`) and whose events pick among them with `m_activeWeaponPads`
+/// (`docs/gameplay/pickups.md`, "2048's pad sets").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeaponPadSets {
+    /// The mask a race takes when no event authors one: what `GameMode_ArcadeRace` and
+    /// `GameMode_EliminatorRace` construct with.
+    pub default_mask: u8,
+    /// What an offensive pad's draw may hand out; every other weapon's weight leaves the roll.
+    pub offensive: &'static [oag_tables::weapons::Weapon],
+    /// What a defensive pad's draw may hand out.
+    pub defensive: &'static [oag_tables::weapons::Weapon],
+}
+
+impl WeaponPadSets {
+    /// The 2048 lineage's law, read in 2048's executable (pad mask `0x8121e676`, draws
+    /// `0x8120d03e` and `0x8120d732`) and Omega's (`0x01397bf0`).
+    pub const LINEAGE: Self = {
+        use oag_tables::weapons::Weapon;
+        Self {
+            default_mask: 3,
+            offensive: &[
+                Weapon::Rocket,
+                Weapon::Missile,
+                Weapon::Quake,
+                Weapon::Cannon,
+                Weapon::Plasma,
+            ],
+            defensive: &[
+                Weapon::Turbo,
+                Weapon::Shield,
+                Weapon::Autopilot,
+                Weapon::Bomb,
+                Weapon::Mine,
+                Weapon::LeachBeam,
+            ],
+        }
+    };
+}

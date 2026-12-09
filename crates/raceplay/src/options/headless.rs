@@ -123,6 +123,7 @@ impl SimSetup {
             detonator_pads: None,
             allowed_weapons: Vec::new(),
             pickup_roster: None,
+            weapon_pad_sets: None,
             weapon_pad_refresh: 0.0,
             pose_override: None,
             field_poses: Vec::new(),

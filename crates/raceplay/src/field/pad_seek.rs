@@ -211,6 +211,7 @@ mod tests {
             min: [-0.5; 3],
             max: [0.5; 3],
             disabled: 0.0,
+            set: oag_vex::pads::PadSet::default(),
         }
     }
 

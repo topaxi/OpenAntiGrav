@@ -291,7 +291,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             options.mode == Mode::Zone,
             store,
             options.water,
-            geometry::hidden_pads(hides_circuit_pads, options.weapons_on()),
+            geometry::hidden_pads(
+                hides_circuit_pads,
+                options.weapons_on(),
+                options.weapon_pad_mask(title),
+            ),
             &mut report,
         )
     });

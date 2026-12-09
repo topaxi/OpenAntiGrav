@@ -76,6 +76,7 @@ pub const TITLE: &Title = &Title {
     // The same sprite Pulse names, and found under the same name on Pure's
     // disc - see `oag_pulse`'s note for the literal it was read from.
     wingtip: None,
+    weapon_pad_sets: None,
     pickup_roster: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
     // Pure's flare is the older law, `effects::LOOKS.lens_flare`.

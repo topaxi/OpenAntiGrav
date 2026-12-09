@@ -50,6 +50,7 @@ const TITLE: &Title = &Title {
     // archives and never draws an exhaust.
     wingtip: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
+    weapon_pad_sets: None,
     pickup_roster: None,
     sun_flare: None,
     flare: &oag_title::flare::Flare::Unread,

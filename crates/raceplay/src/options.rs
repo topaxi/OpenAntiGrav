@@ -358,6 +358,10 @@ pub struct Options {
     /// original leaves editable - `Settings::race::weapons_override`. In every
     /// other mode the mode decides, so nothing else sets it.
     pub weapons_override: Option<bool>,
+    /// The event's `m_activeWeaponPads`, which of the circuit's weapon pad sets the race arms
+    /// and draws, on a title with [`oag_title::Title::weapon_pad_sets`]; `None` takes the
+    /// title's mode default. See [`oag_vex::pads::PadSet::armed`].
+    pub active_weapon_pads: Option<u8>,
     /// Force the Zone colour grade to a stage, instead of resting where the
     /// title's own ladder leaves it.
     ///
@@ -828,6 +832,9 @@ pub struct SimSetup {
     /// along, whether the AI's draw refuses a repeat, and the one-live exclusions. `None` where
     /// the title has none: every draw refuses a repeat and nothing is left out.
     pub pickup_roster: Option<oag_title::pickup_roster::PickupRoster>,
+    /// What each class of weapon pad hands out ([`oag_title::Title::weapon_pad_sets`]); `None`
+    /// where every pad draws from the whole roster.
+    pub weapon_pad_sets: Option<oag_title::weapon_pad::WeaponPadSets>,
     /// Seconds a weapon pad is inert for after it is crossed, for this race's
     /// speed class.
     ///

@@ -98,6 +98,7 @@ pub const TITLE: &Title = &Title {
     // `Texture_LoadEngineFlare` at `0x08a84c80`. Note the directory case
     // differs from the noise map's; the WAD hash is case-insensitive.
     wingtip: None,
+    weapon_pad_sets: None,
     pickup_roster: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
     // Pulse authors no sun flare (`docs/rendering/lens-flare.md`, "Cross-title").

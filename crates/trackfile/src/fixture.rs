@@ -194,6 +194,7 @@ pub fn oval() -> Track {
             min: [-HALF_WIDTH * 0.5, -2.0, -10.0],
             max: [HALF_WIDTH * 0.5, 8.0, 10.0],
             disabled: 0.0,
+            set: oag_vex::pads::PadSet::default(),
         }
     };
 

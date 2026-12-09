@@ -194,6 +194,7 @@ fn with_one_pad(sources: &[Source]) -> Prepared {
         min: [0.0; 3],
         max: [1.0; 3],
         disabled: 0.0,
+        set: oag_vex::pads::PadSet::default(),
     };
     let props = TrackProps::default();
     let track = Track {
