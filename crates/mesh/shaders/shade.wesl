@@ -1492,10 +1492,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // not its alpha, so the tint is the decoded colour and the grey albedo the
         // raw alpha. `docs/rendering/hd-track-tone.md`, "The blue cast".
         let lit_alpha = (in.slots & 2147483648u) != 0u;
+        // 2048's hull families (mode 41) take the same decode: the race's programs square the texel
+        // (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the patch's programs").
         var albedo_linear = decode(texel.rgb);
-        if program_in(row_scale.z, 41u, 41u) {
-            albedo_linear = texel.rgb;
-        }
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
         // **Sebenco's snow-capped rock**: the snow shaded toward `pale` by `N.V` (the bumped

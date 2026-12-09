@@ -23,7 +23,7 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   0 on every race texture and the scene surface is not encoded, so the original lights the raw texel). Hull box main /
   before / with the decode: `empire-climb` 21.77 / 26.69 / 24.46 (bias +8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / 18.54, every other
   pair unchanged; mean of the 15 race pairs 22.40 / 21.96 / 21.52. Evidence and the table:
-  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is lit raw in the original".
+  [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The hull texel is not decoded by the texture unit".
   **2026-12-09 live attempt, second round: no read.** Recipe that keeps Vita3K uncapped and only the scan capped under
   Yama `ptrace_scope` 1: launch Vita3K through a two-line wrapper that calls `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)`
   (`0x59616d61`, `-1`) and then `execvp`s it (the exception survives `exec`: a sibling process under
@@ -38,7 +38,13 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   reached the grid and the capped scan read every Feisar 2048 and Empire Climb descriptor: gamma mode 0 on all (hull diffuse
   159, track 5,189). The texture unit does not decode the hull. So the profile was not the cause of the hangs; load is the
   suspect. Items (1) and (4) below are settled; the scene colour surface is not encoded either (static, `0x81015a5c` is a round-trip offscreen target), so the decode
-  was reverted. Open: the too-bright hull term of ours, recipe in hull-colour.md ("Next").
+  was reverted.
+  **2026-12-09, fourth round: the race draws the patch's programs, which square the texel.** The `#13` census read the base
+  file; the grid run's shader log names `data2.psarc` paint `#20`/`#25` and tech `#21`/`#24`/`#27`, all `VC1 * T^2`, plus an
+  `occlusionMap` on `N.L` and the specular and an added vertex light. Mode 41 now takes 2048's decode (the square): race
+  mean 22.40 (main) to 21.33; `empire-climb` 23.58, `mall` 17.15, `moa-therma` 23.73 (not mode 41). Open: the hull
+  `occlusionMap` (not in ours), the dark centre spine and missing red intakes on the Feisar, its white side panels reading
+  grey, and the specular's chosen exponent 60 (hull-colour.md, "The race draws the patch's programs").
   **Open:** (1) the live read of the bound hull `Diffuse_Texture`'s word 0 bits 27-28 (recipe on that page; the scan must
   skip low-entropy windows, run under `systemd-run ... MemoryMax=8G`; capped boots hung on the intro movie three times, uncapped
   boots reached the grid; about 1 h); (2) who sets the loader parameter's `+4` (resource vtable `0x81517618`, slot `+0xc`);
