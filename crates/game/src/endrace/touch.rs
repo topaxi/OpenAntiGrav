@@ -4,7 +4,7 @@
 //! this reads the disc and words the result.
 
 use anyhow::{Context, Result};
-use oag_2048::campaign::{EventObjectives, Tier};
+use oag_2048::campaign::{EventObjectives, EventOutcome, Tier};
 use oag_hud::sprite::Sheet;
 use oag_tables::xp::Ranks;
 use oag_ui::language::StringTable;
@@ -100,11 +100,11 @@ pub enum Standing {
 /// What a 2048 race did, as the event's objectives are graded by: the one reading of it, for
 /// the stored medal and for the end-race pages.
 #[must_use]
-pub fn event_outcome(race: &oag_raceplay::Race) -> oag_2048::campaign::EventOutcome {
+pub fn event_outcome(race: &oag_raceplay::Race) -> EventOutcome {
     let standing = race.core.player_standing();
     let wrecked = race.core.result_forfeited();
     let finished = race.core.sim.finished() && !wrecked;
-    oag_2048::campaign::EventOutcome {
+    EventOutcome {
         finished,
         wrecked,
         place: if wrecked {
