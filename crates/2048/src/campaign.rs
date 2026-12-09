@@ -659,11 +659,15 @@ pub fn event_objectives(document: &Document, event: &Event) -> Option<EventObjec
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct EventOutcome {
     /// Whether the attempt reached its own finish condition - gates
-    /// [`objective_type::FINISH`] and [`objective_type::POSITION`], and
-    /// [`objective_type::BEAT_VALUE`] on a [`EventKind::Race`].
+    /// [`objective_type::FINISH`], [`objective_type::POSITION`] (but see [`Self::wrecked`]),
+    /// and [`objective_type::BEAT_VALUE`] on a [`EventKind::Race`].
     pub finished: bool,
-    /// The player's own finishing place, `1`-based - meaningless unless
-    /// `finished` is `true`, and [`evaluate_tier`] never reads it otherwise.
+    /// The player's craft was destroyed before the line. The race is still placed, behind every
+    /// surviving craft, so [`objective_type::POSITION`] grades [`Self::place`]; a finish and a
+    /// time are not had (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-event.md`).
+    pub wrecked: bool,
+    /// The player's own place, `1`-based - meaningless unless `finished` or `wrecked`, and
+    /// [`evaluate_tier`] never reads it otherwise.
     pub place: u8,
     /// The total race time, in centiseconds - the unit `SP.xml`'s own
     /// `BEAT_VALUE` targets for a `Race`-kind event are authored in. `None`
@@ -763,7 +767,7 @@ fn objective_met(kind: EventKind, rule: ObjectiveRule, outcome: &EventOutcome) -
     match rule.objective_type {
         Some(objective_type::FINISH) => Some(outcome.finished),
         Some(objective_type::POSITION) => {
-            if !outcome.finished {
+            if !(outcome.finished || outcome.wrecked) {
                 return None;
             }
             Some(i64::from(outcome.place) <= rule.target?)

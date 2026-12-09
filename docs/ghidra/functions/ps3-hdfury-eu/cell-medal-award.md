@@ -106,7 +106,8 @@ manager's update by that shape and its place beside `SPArcadeRaceManager_Constru
 Omega (`eboot-ps4-omega-eu.bin`): the builder `0x01290c90` tests the same three terms
 (`craft+0x77e2`, the force argument, mode mask `0x2440` = 6, 10, 13), and the updates that end
 on state 2 or the destroyed bit (`0x012ae690`, `0x0129f6e0`) pass `0` (**75**, which of them
-is the single-player arcade one not settled). 2048: not read.
+is the single-player arcade one not settled). 2048 has no such gate:
+[destroyed-event.md](../vita-2048-eu-v104/destroyed-event.md).
 
 Loyalty sits inside the gate on both: HD's clear-byte branch (`0x0005b220` to `0x0005b408`)
 skips `Race_ComputeLoyaltyAward` (`0x00023f98`, called at `0x0005c1f8`) and the records write,

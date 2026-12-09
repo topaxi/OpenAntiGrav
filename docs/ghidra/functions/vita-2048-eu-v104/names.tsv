@@ -566,3 +566,5 @@
 0x812d244e	function	ShipModelData_AnnounceUnlocks	72	campaign-unlocks.md
 0x810017cc	function	Team_IsFirstFive	70	campaign-unlocks.md
 0x81108b76	function	TrackSelectHD_ApplyDlcLocks	75	campaign-unlocks.md
+0x812b3538	function	GameModeBase_EvaluateObjective	80	destroyed-event.md
+0x812bbac6	function	GameModeRace_UpdateRacing	72	destroyed-event.md
