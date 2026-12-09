@@ -27,6 +27,7 @@ mod navs;
 mod pointer;
 mod screens;
 mod selection;
+mod team_confirm;
 mod wipeout2048;
 
 use super::*;
