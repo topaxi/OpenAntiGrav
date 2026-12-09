@@ -200,6 +200,10 @@ pub struct Title {
     /// table's alone. See
     /// [`pickup_roster::PickupRoster`].
     pub pickup_roster: Option<pre_race::Sourced<pickup_roster::PickupRoster>>,
+    /// Which of a circuit's weapon pad sets a race arms and what each class hands out, or
+    /// `None` where every pad is armed and draws from the whole roster. See
+    /// [`weapon_pad::WeaponPadSets`].
+    pub weapon_pad_sets: Option<pre_race::Sourced<weapon_pad::WeaponPadSets>>,
     /// Which of the ways a craft is put back this title has. See [`recovery::ResetEnables`].
     pub reset_enables: recovery::ResetEnables,
     /// How a destroyed craft's sequence runs. See [`destroyed::DestroyedCraft`].

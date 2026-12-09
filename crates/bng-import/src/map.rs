@@ -446,6 +446,7 @@ fn pads(track: &Track, placement: &Placement, frames: &[Frame], kind: TileKind) 
                 min: lo,
                 max: hi,
                 disabled: 0.0,
+                set: oag_vex::pads::PadSet::default(),
             }
         })
         .collect()

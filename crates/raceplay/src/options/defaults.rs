@@ -68,6 +68,7 @@ impl Default for Options {
             eliminator_rules: oag_title::eliminator::RuleSet::Native,
             laps_override: None,
             weapons_override: None,
+            active_weapon_pads: None,
             no_driver_for_class: false,
             server_source: false,
             zone_stage: None,

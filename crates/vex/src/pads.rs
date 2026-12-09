@@ -73,6 +73,61 @@ pub struct PadVolume {
     /// but there is no pickup system to drive it. Carried inert: a term provably
     /// in the condition should be visible in its reimplementation, even at zero.
     pub disabled: f32,
+    /// Which of a circuit's pad sets this pad belongs to, off its node's name.
+    pub set: PadSet,
+}
+
+/// Which pickups a weapon pad hands out, read off its node's name with the original's
+/// case-sensitive substring test: `offensive` first (so `elim_offensive` too), then
+/// `defensive`, else neither (2048's `0x8129e91c`, Omega's `0x0172ded0`;
+/// `docs/gameplay/pickups.md`, "2048's pad sets").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PadClass {
+    /// A yellow pad: offensive weapons only.
+    Offensive,
+    /// A green pad: defensive weapons only.
+    Defensive,
+    /// Every other name, which is every pad Pulse, Pure and HD author.
+    #[default]
+    Other,
+}
+
+/// A weapon pad's class and whether it is one of the elimination twins (`elim_` in its name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PadSet {
+    pub class: PadClass,
+    pub elimination: bool,
+}
+
+impl PadSet {
+    /// The set a pad node named `name` belongs to.
+    #[must_use]
+    pub fn of_name(name: &str) -> Self {
+        let class = if name.contains("offensive") {
+            PadClass::Offensive
+        } else if name.contains("defensive") {
+            PadClass::Defensive
+        } else {
+            PadClass::Other
+        };
+        Self {
+            class,
+            elimination: name.contains("elim_"),
+        }
+    }
+
+    /// Whether an event's `m_activeWeaponPads` keeps this pad: bit `0` the offensive pads, bit
+    /// `1` the defensive ones, bits `2` and `3` their elimination twins. A pad of neither class
+    /// is never switched off (2048's `0x8121e676`, Omega's `0x01397bf0`).
+    #[must_use]
+    pub fn armed(self, active_pads: u8) -> bool {
+        let shift = if self.elimination { 2 } else { 0 };
+        match self.class {
+            PadClass::Offensive => active_pads >> shift & 1 != 0,
+            PadClass::Defensive => active_pads >> shift & 2 != 0,
+            PadClass::Other => true,
+        }
+    }
 }
 
 impl PadVolume {
@@ -112,6 +167,7 @@ impl PadVolume {
             min,
             max,
             disabled: 0.0,
+            set: PadSet::default(),
         })
     }
 
@@ -218,7 +274,9 @@ pub fn volumes(data: &[u8], nodes: &[Node], class_id: u32) -> Vec<PadVolume> {
         .filter(|(_, node)| node.class_id == class_id)
         .filter_map(|(index, node)| {
             let to_world = chain.get(index).copied()?;
-            PadVolume::parse(data.get(node.payload())?, to_world, order)
+            let mut pad = PadVolume::parse(data.get(node.payload())?, to_world, order)?;
+            pad.set = PadSet::of_name(node.name.as_deref().unwrap_or_default());
+            Some(pad)
         })
         .collect()
 }
@@ -376,5 +434,38 @@ mod tests {
     fn a_degenerate_direction_row_is_reported_rather_than_returned_as_nan() {
         let pad = PadVolume::parse(&payload(), [0.0; 16], ByteOrder::Little).expect("parse");
         assert!(pad.direction().is_none());
+    }
+
+    /// The four names 2048's circuits author and an HD-lineage one, against every mask: bit `0`
+    /// arms the offensive pads, `1` the defensive, `2` and `3` their elimination twins, and a
+    /// pad of neither class is never switched off.
+    #[test]
+    fn each_mask_bit_arms_one_named_pad_set() {
+        let names = [
+            "wohdtrack_weapon_pad_offensive_3Shape",
+            "wohdtrack_weapon_pad_defensive_3Shape",
+            "wohdtrack_weapon_pad_elim_offensive_3Shape",
+            "wohdtrack_weapon_pad_elim_defensive_3Shape",
+            "weapon_pad_wohdtrack_09Shape",
+        ];
+        for mask in 0..16u8 {
+            let armed: Vec<bool> = names
+                .iter()
+                .map(|name| PadSet::of_name(name).armed(mask))
+                .collect();
+            let bit = |b: u8| mask & (1 << b) != 0;
+            assert_eq!(
+                armed,
+                [bit(0), bit(1), bit(2), bit(3), true],
+                "mask {mask:#06b}"
+            );
+        }
+        assert_eq!(
+            PadSet::of_name("wohdtrack_weapon_pad_elim_defensive_3Shape"),
+            PadSet {
+                class: PadClass::Defensive,
+                elimination: true
+            }
+        );
     }
 }

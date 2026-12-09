@@ -875,6 +875,7 @@ fn read_pads(name: &str, node: &gltf::Node<'_>, blob: &[u8]) -> Result<Vec<PadVo
             min: min[i],
             max: max[i],
             disabled: disabled[i],
+            set: oag_vex::pads::PadSet::default(),
         };
         finite(
             name,

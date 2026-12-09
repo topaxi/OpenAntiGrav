@@ -119,6 +119,7 @@ mod multiplayer_time_trial;
 mod near_law;
 mod ours_weapon_use;
 mod pack_band;
+mod pad_classes;
 mod pads;
 mod particle_pool;
 mod people_grid;
@@ -429,6 +430,7 @@ fn setup(handling: Handling) -> SimSetup {
         detonator_pads: None,
         allowed_weapons: Vec::new(),
         pickup_roster: None,
+        weapon_pad_sets: None,
         weapon_pad_refresh: 0.0,
         // These tests run on a synthetic straight and want the ordinary
         // spawn and the ordinary chase camera; `--pose` and its camera are
@@ -610,6 +612,7 @@ fn pad_at(at: Vec3, half: f32) -> oag_vex::pads::PadVolume {
         min: [-half; 3],
         max: [half; 3],
         disabled: 0.0,
+        set: oag_vex::pads::PadSet::default(),
     }
 }
 

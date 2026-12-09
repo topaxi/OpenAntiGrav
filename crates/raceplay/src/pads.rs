@@ -417,6 +417,29 @@ impl SimRace {
         if !allowed_list.is_empty() && allowed_list.iter().all(|w| excluded.contains(w)) {
             excluded.clear();
         }
+        // A yellow pad hands out offensive weapons alone and a green pad defensive ones: the
+        // other class's weights leave the roll, as both of 2048's draws leave them out of the
+        // total (`docs/gameplay/pickups.md`, "2048's pad sets"). After the fallback above, so
+        // it can never reopen the other class. A mod's own pickup is in no class.
+        if let Some(sets) = self.sim.weapon_pad_sets {
+            let class = match self.sim.weapon_pads[index].set.class {
+                oag_vex::pads::PadClass::Offensive => Some(sets.offensive),
+                oag_vex::pads::PadClass::Defensive => Some(sets.defensive),
+                oag_vex::pads::PadClass::Other => None,
+            };
+            if let Some(class) = class {
+                excluded.extend(
+                    table
+                        .odds
+                        .iter()
+                        .map(|&(weapon, _)| weapon)
+                        .filter(|weapon| {
+                            !class.contains(weapon)
+                                && !matches!(weapon, oag_tables::weapons::Weapon::Extension(_))
+                        }),
+                );
+            }
+        }
         // The title's pickup roster for this mode, or a 2048 event's weapon set; `None`
         // with neither - the same "empty is no restriction" reading
         // `SimSetup::allowed_weapons`'s own doc comment gives. AI slots are gated
