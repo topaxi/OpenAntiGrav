@@ -512,3 +512,18 @@ Next candidates, still unmeasured, ranked against the signature (light only, equ
 (1) the stage after the lit sum: `shade.wesl` near line 1790 ("the result is saturated, the stand-in for HD's exposure stage") and the pair's `--hold-exposure 1.15`: check whether exposure or the saturation sits on the sum with the light
 in it for ours and where the original's tonemap acts on a vertex-lit road, read, about 1 hour; (2) a capture of the original's candidate list at the pair window (2.4 to 3.0 s, `0x816aea60`), whose colour and ranges were read only at 1.76 s, about 1 hour.
 A first look at grey against grey (original vs ours on the pair's `road_*` regions, binned by the original's grey) is inconclusive: binning by one image's value regresses to the mean in both directions.
+
+### The stage after the lit sum read: not the cause, but the earlier gain ratios used the wrong inverse (2026-12-09, lane `2048-road-f16`)
+
+Asked: does the exposure or tone stage after the lit sum (`--hold-exposure 1.15`, `wo_composite`) make ours' light too strong? **No for the stage; yes for the earlier measurement's decode: the 0.76 to 0.93 ratios in "The light's gain against the original, measured" were taken through an sRGB decode, while the frame's
+real encode is the composite's `out = sqrt(e * L / (1 + L) + ...)`, `e = E * main`. Inverted through it (confidence 55: region means of grey standing in for pixels, no per-pixel frames kept), the all-lights contribution original / ours is 0.845 on `road_right`
+(0.823 by the sRGB decode), 0.873 on `road_left` (0.853), 0.932 on `road_bottom_l` (0.905): the excess is 2 to 3 points smaller than recorded, 15.5 / 12.7 / 6.8 % in `main` space.** Slot 7 on `road_right` 0.889 (0.860).
+
+**The stage is the same on both sides.** `shade.wesl` near line 1790 only comments the gamma-target saturate on the HD path; 2048's race draws into `SceneStore::Squared` and the composite (`crates/post/shaders/wo_composite.wesl`, `fs_composite`) is the law of `exposure.md`
+("The law") applied to the whole `main`, light included, so there is no per-term exposure to misplace. The original's frames are Vita3K's, where the hardware's adaptation does not run (`exposure.md`: "hardware adapts where Vita3K does not", 75), so `E` is the
+same constant in the all-lights and zeroed cells, and the pair holds ours at 1.15: the unlit road confirms it (ours / original `main` luminance 1.014 to 1.036 over the three regions, 0.9 to 2.6 grey). A wrong `E` would show in the unlit road first.
+Method: invert `out` per region mean grey `g`: `Lo = (g/255)^2`, `L = (Lo + sqrt(Lo^2 + 4 Lo)) / 2` (the grey case of `Lo = L^2 / (1 + L)`), contribution = `L(all) - L(none)`, on the table's cells (original 60.4 / 52.3, 101.5 / 83.4, 133.0 / 103.8; ours
+62.43 / 53.20, 105.20 / 85.99, 139.16 / 105.05). Not modelled: the bloom term, the vignette (the road regions sit low in the frame where `w` is small), the mean of a nonlinear function over a region (a per-pixel inversion of regenerated frames would replace this).
+
+What is left: 12.7 to 15.5 % excess in `main` on the two bright regions, light only, equal across channels, f16 and `N` taking 1 to 3 points of it. Next, ranked: (1) the original's candidate list in the pair window (colour and ranges at 2.4 to 3.0 s; capture, Vita3K, about 1 hour);
+(2) per-pixel frames regenerated with the pair script's `--ram-hold-zero` cells, inverted through the composite, to replace the region-mean estimate (capture, about 2 hours).
