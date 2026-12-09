@@ -638,6 +638,41 @@ takes without a transcription I could not check); that read is the next step: re
 `rdc_ubo2.py`'s method (`GetConstantBlock(Vertex, ...)`) and feed it to ours' `--pose-from`, then compare ours' lobe weight at the same
 pixel (about 1.5 h, sonnet is enough).
 
+### The lobe's factors over the intake box, original against ours (2026-12-09, `2048-hull-intake-capture`, no boot)
+
+**The capture's camera and hull are read from the vertex stage.** Event 2207's `renderVertInfo` pointer resolves (RenderDoc
+`gpuAddress`) to 32-bit floats: rows 0-3 are the drawn hull's world matrix (scale 0.75, translation `(295.812, 8.226, 1223.098)`,
+the pair's pose to within 0.1), rows 4-7 the view-projection (the `w` column gives the forward `(-0.0427, -0.2271, 0.9729)`, the `y`
+scale a vertical fov of **60.001 degrees**, the eye `(296.21, 11.185, 1214.92)`: 2.96 up and 8.18 behind the hull, the close chase
+rig of `vita-2048-pair.py`). Confidence 90 (the fov lands on 60 and the eye on the rig).
+
+**The reflection is the standard one.** The trace's chain `log2 -> * 5 -> exp2` at (420, 450) gives `R.L = 0.8516`, `pow = 0.4483`;
+rebuilding `R = 2 (n.V) n - V` from the trace's `n = (0.078, 0.976, 0.268)` and `V = (-0.082, 0.554, -0.829)` gives 0.849. So
+`k` is 2 and ours' `reflect(-to_eye, n_hull)` is the same construction (confidence 85). Lobe terms at (420, 450): `VC1` 0.804,
+`T.a` 0.319, `pow` 0.448, occlusion 0.854, the colour before the fog blend is the lobe (0.588, 0.374, 0.095) plus the lit albedo; the
+final adds `fogColour (0.165, 0.149, 0.137)` (uniform row 5) through `fog + w (c - fog)` (lines 44-45).
+
+**Over 21 covered pixels of the box** (`DebugPixel` grid, x 404-436 step 8, y 438-462 step 6): `VC1` 0.57 to 0.80 (mean 0.72), occlusion
+**0.81 to 0.88**, `R.L^5` **0.41 to 0.54** at all but three pixels (`R.L` 0.85 to 0.90: the panels' normals are close to the flat
+normal), `T.a` 0.005 to 0.33 (the texture). The original's lobe factor `VC1 * pow * occ` is therefore nearly constant, about 0.27,
+across the intake region, and the red comes from `T.a` times 3 times the sun colour.
+
+**Ours over the same box** (the shipped `empire-climb` pair, a scratch build that writes the factors out as colour; exposure
+1.15 and the encode are inside the numbers, so read them to about 20 percent): `R.L` median 0.54 (10 to 90 percent: 0.22 to
+0.99), so `R.L^5` about 0.05 against the original's 0.45; mask times rig about 0.77 (original 0.85, close). **Ours' reflection
+direction is the difference**: its `R.L` is far lower and spread wide where the original's is high and flat, which
+is what a per-pixel normal that is too tilted, or a `V`/`L` in a different frame, would do. Not decided which: the box mean
+normal of ours' is not readable through the encode (a first attempt read `(0.12, 0.28, -0.30)` where the original's is
+`(0.08, 0.98, 0.27)`, but it has the exposure and the tonemap in it).
+
+**Not wired, with the reason:** the law is the same expression; the factor that differs is an input (the mapped normal or
+`to_eye`), and no decoded law says what it should be. A render of ours at the capture's pose cannot be pinned: `--pose-from`
+refuses `--camera-pose`, and `--pose` plus `--camera-pose` carries only the spline attitude (the hull comes out pitched against
+the original's level one). **Next read (about 1 h, no boot, sonnet is enough):** print `n_hull`, `to_eye` and `scene.light.direction`
+at the intake pixels from a scratch build with the exposure and encode bypassed (`linear_out`), against the trace's `n`
+`(0.078, 0.976, 0.268)`, `V` `(-0.082, 0.554, -0.829)`, `L` `(0, 0.574, 0.819)`; the hull's tangent frame (`hull_normal(bump, n,
+tangent)`) is the first suspect, since the Normal_Map texel under the box is flat and ours' normals are not.
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
