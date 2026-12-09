@@ -86,7 +86,7 @@ pub use driver::{
     AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, Context, Driver, Flight, Lanes, PAD_LOOKAHEAD, PackBand,
     Patience, Personality, Reflex, Tuning, air_trim, hull_yaw_ceiling, lead_over, pack_middle,
 };
-pub use field::{Field, Hazard, Pad, Rival};
+pub use field::{Field, Hazard, Pad, Rival, Shot};
 pub use line::{Aim, Frame, Gravity, Line, shift as line_shift};
 pub use pilot::{Lean, Pilot, Span, pilot_for_slot};
 pub use plan::SpeedPlan;
