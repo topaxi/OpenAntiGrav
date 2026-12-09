@@ -193,7 +193,7 @@ secondary 1  add sa4.xyz, sa4.xyz, sa6.xyz    ibl2 += ibl3 (per draw)
 So `.x` is the craft's **row in the reflection atlas**, not a sun weight. A wirer who multiplied the sun by `.x` would zero
 the sun on slot 0. The secondary `add sa4, sa4, sa6` is in every fragment IBL program of the three families
 (paint `#13`, `#15`, `#17`, `#19`, `#21`; tech and plastic `#13`, `#14`, `#16`, `#17`, `#19`), so the +Y face is `ibl2 + ibl3`
-(confidence 75: one decoder, ours, and 15 programs agree). Line 33 of `#13` multiplies `VC1 * T` once, where `#3`
+(confidence 85 since 2026-12-09: two decoders, ours and Vita3K's own `.dsm` of paint `#13`, which reads `VF16ADD sa4.xyz sa4.xyz sa6.xyz` for the secondary and `VF16MAD2 pa2.xyzw r0.yyyy sa4.xyzw` / `pa12.yyyy sa6.xyzw` for the two `y` terms, and 15 programs agree). Line 33 of `#13` multiplies `VC1 * T` once, where `#3`
 squares the texel (lines 18-19 above); not chased here.
 
 **The reflection is on the same path** (confidence 80). `ProbeReflection_CreateAtlas` (`0x8103455c`) makes a `64 x 256`
@@ -239,6 +239,50 @@ documents the guest-to-host mapping (`host = guest + 0x400000000`).
 
 **Wired (2026-12-08, `2048-hull-ibl-wire`).** `Psp2Probes::hull_cube` and `sh_probes::hull_faces`; ours' cube at the grid pose matches the live slot within 0.02 per channel (`hd_env_probes_ground_truth`). The posed pairs' hull box moves with it (Moa Therma bias +9.9,+10.8,+9.5 to +4.4,+3.1,+1.8) but Empire Climb and Mall overshoot by about 15; numbers and the `+Y` A/B in the thread `2048-grid-dark-bias-is-the-craft-not-a-frame-term`.
 
+### The hull texel is decoded by the texture unit (2026-12-09, `2048-hull-ibl-wire`)
+
+The `+Y = ibl2 + ibl3` term is right (above, confidence 85). The overshoot it seemed to cause on Empire Climb and Mall
+was ours lighting the **raw** texel on the hull families (`PROGRAM_VITA_SHIP_PAINT`, mode 41, which had
+`albedo = texel.rgb`), where the original's texture unit decodes it first.
+
+- **The race draws `#13`, not `#17`.** Vita3K names each translated program by the SHA-256 of its GXP blob. Paint `#13`
+  (`5430a87a382f...`), tech `#13` (`93e3f93ce873...`) and plastic `#13` (`8cd9e0f9f478...`) are in the maintainer's Vita3K
+  shader log and SPIR-V cache for `PCSF00007`. No `#15`, `#17`, `#19`, `#21` (the `VL` and `Occlusion` variants) and no
+  `#3`/`#5` appears in any Vita3K log or cache on the machine (`~/.cache/Vita3K` and every profile under `data/`). Confidence 80: the cache only holds what was
+  translated in logged sessions. It still holds paint `#13` and no other lit paint program.
+- **`#13` multiplies the texel once** (line 33, `mul pa4.xyz, pa0.xyz, pa6.xyz` = `VC1 * T`; Vita3K's `.dsm` reads the same
+  `VF16MUL pa4.xyz pa0.xyz pa6.xyz`). Tech `#13` line 25 is the same instruction. `#17` squares it (lines 15-16, `VC1 * T`
+  then `* T`), and its `occlusionMap` scales only `N.L` and the specular (line 32), not the cube. `#3` squares it too.
+- **The GXT loader can switch on the texture unit's gamma decode.** `GxtLoader_LoadTexture` (`0x812f0ec4`,
+  [gxt-loader.md](gxt-loader.md)) calls `sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`, import `SceGxm_A6D9F4DA` at
+  `0x813f25b0`) at `0x812f1172`, before the six filter calls that page lists. The mode is `0x08000000` (word 0 bit 27,
+  Vita3K's `gamma_mode`, colour only and alpha raw) when the load parameter's `+4` word is non-zero (`0x812f0ece ldr r3,[r3,#0x4]`,
+  `0x812f0eea cbz r3`, `0x812f0ef0 str lr,[sp,#0x74]`, `0x812f1166 cbz r3`, `0x812f1168 movs r0,#0x8000000`), else 0. The NID was read
+  off Vita3K's own NID-to-name switch in `/usr/bin/vita3k` (`cmp edi, nid; jne; lea rax, name`). The same read gives
+  `0xFA695FD7` = `sceGxmTextureSetMagFilter`, matching gxt-loader.md. Who sets the `+4` word was not traced: the loader is
+  reached through the resource vtable at `0x81517618` (slot `+0xc` = `0x812f0ec5`). Confidence 70 for the call and its argument.
+- **The frame agrees.** Decoding the hull texel (ours' `srgb_decode`, the curve Vita3K applies to a gamma-mode texture by
+  binding an sRGB view) turns ours' pale-grey upper plates and grilles into the original's saturated yellow and near-black.
+  Hull box (`300-665 x 255-530`, mean grey error, signed bias theirs minus ours R/G/B), main / branch before / fix:
+  `empire-climb` 21.77 / 26.69 / **24.46** (+8.7,+8.0,+5.2), `mall` 20.42 / 25.15 / **18.54** (+7.2,+7.8,+8.1). A/B: the square
+  instead of the sRGB curve gives 23.58 and 17.15. It is not taken: the residual is ours-dark from other terms (below), so
+  the brighter curve would be a tune.
+- **Not live-confirmed.** The decisive read is bits 27-28 of word 0 of the bound hull `Diffuse_Texture` in a race. A probe
+  (walk to the Empire Climb grid, `SIGSTOP`, find the Feisar 2048 texels in guest memory by three 32-byte windows of level 0,
+  then every 16-byte descriptor whose word 2 points there and the queued `SetState`/`Texture` binds,
+  [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md), "Which textures a frame binds") reached the grid once.
+  Its uncapped scan was stopped for memory (the windows matched flat regions everywhere), and three capped boots hung on the
+  intro movie. Overall confidence that the hull texel is decoded: 70.
+- **Left on Empire Climb** (24.46 against main's 21.77; ours is now 5 to 9 dark): the red-lit intake panels beside the
+  cockpit, the bloom halo round the upper body, both present in the original and absent in ours, and the original's own
+  4 to 6 px hull wander (`pair.json`'s `hull_centroid_range_px`). Not separated. Reflection off moves the box 1.3 to 1.0,
+  the specular 0.2, the engine light 2.2 to 2.4 (A/Bs on the branch).
+
+Every other 2048 race pair keeps its numbers: the change reaches only mode-41 draws (2048's own hull families; the HD-derived
+craft and the Zone frames draw other programs). Moa Therma's 25.91 to 23.73 is the cube alone and stays. `2048-pickup-missile`
+moves 45.95 to 48.17, but its original is on lap 2 at another point of the circuit from ours' lap 1, so its hull box compares
+different scenes.
+
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
 `wo_blendprobe` and `probeOffsetAndDiffuse` strings); no archive of the base package or the patch ships a `.probes`
 ([hd-probes.md](../../../formats/hd-probes.md), "Cross-title"). Its hull ambient is nine-term SH from `track.shprobes`
@@ -278,6 +322,10 @@ strength or receives a higher neutral ambient (the cube) that hides it. Not sett
 - **Omega: ported.** Omega's PS4 hull path already multiplies `VertexColour1` (`psp2::hull_colour`, `input_is_factor`, `hull-tone.md`),
   with its own census; its 2048-era craft (`Feisar2048\3`) take the same path. The Vita side now has the same behaviour, keyed
   by family because the GXP operands are read here by hand, not by a decoder.
+- **The decoded hull texel (2026-12-09): checked, differs in mechanism, same result.** Omega's texels are sRGB-typed and its
+  scene decodes every texel with the sRGB curve (`srgb_texels`, [hd-track-tone.md](../../../rendering/hd-track-tone.md),
+  "Omega's texels decode with the sRGB curve"), its hull included; mode 41 is never assigned on a PS4 model
+  (`vita_ship_paint_slots` returns nothing there). So Omega's hull already lights a decoded texel and needs no change.
 - **Omega's ambient cube: checked, differs.** Omega's race hull reads `shCoeffs` (nine-term SH from `track.shprobes`); 2048's
   reads `ibl` (six colours) and a reflection, both from the circuit's `track.probes` ("The `ibl` writer" above). Same role,
   a different uniform and a different source.

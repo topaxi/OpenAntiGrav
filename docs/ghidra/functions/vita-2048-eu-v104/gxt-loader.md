@@ -36,6 +36,11 @@ Then, for **every** texture it loads, unconditionally (`0x812f1172..0x812f11a8`)
 | `0x1CA9FE0B` | `sceGxmTextureSetMipFilter` | `0x200` | mipmaps enabled (linear between levels) |
 | `0xB65EE6F7` | `sceGxmTextureSetLodBias` | `0x13` | raw 19 |
 
+**Missed in this table, read 2026-12-09 (`2048-hull-ibl-wire`):** the first call of the block, at `0x812f1172`, is
+`sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`). Its mode is `0x08000000` (texture-unit gamma decode on the colour channels)
+when the load parameter's `+4` word is non-zero, else 0, so the decode is per load, not per loader. Evidence and the hull
+case: [hull-colour.md](hull-colour.md), "The hull texel is decoded by the texture unit".
+
 `sceGxmTextureSetLodBias` has **one call site in the binary**: this one. Raw 19 reads as
 `(19 - 31) / 8` = **-1.5 levels**, the decode Vita3K applies (read for behaviour). No call sets an
 anisotropic filter.
