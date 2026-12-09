@@ -590,8 +590,10 @@ One Vita3K frame, a race event on Vineta K in the default screen
   frame, 960 by 544): rows 0 to 14 and 525 to 543 carry no panel; the value there is the blurred scene
   (row 524, under the panel, reads 87 and row 525, outside it, 11 at the same x: the panel adds 80, so the scene
   under it is 10 on both sides of the edge), bright where the scene is bright (148 at row 0, `x` 400). Ours draws the
-  same `(0, 15, 960, 510)` panel, so the bands match in extent; what differs is that the original's scene is
-  blurred (`SceneBlur`, no recovered law) and ours is sharp, which makes the bands read as an uncovered strip. At
+  same `(0, 15, 960, 510)` panel, so the bands match in extent. **Since 2026-12-09 the bands are read**: the
+  blurred race and nothing else, continuous across the panel's edge, the dark corners being the race's own
+  vignette blurred; no darkening quad ([scene-blur.md](../ghidra/functions/vita-2048-eu-v104/scene-blur.md),
+  "What the bands outside the panel show", 85). At
   1920 by 1080 the 7 pixel columns at each side are black on both the veil and the race (the race is boxed to the
   display shape there), so the veil spans the picture's width; 1280 by 1024 shows the veil over the boxed picture
   only. Checked against Omega: its pause is not these screens (above), a full-viewport `0x80000000` tint.
@@ -625,8 +627,14 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
   pictured: no headless route reaches a Speed Lap pause on 2048 and the Vita has no frame of it here.
 - **OPTIONS** opens this build's OPTIONS page, as on HD; the disc's is the touch `pause_options` tree
   (`InGame_PauseOptions.xml`: camera, audio, controls, pilot assist as touch lists and sliders). **Chosen.**
-- **The scene blur and the event card (`Callout CurGameMode`) are not drawn**: the blur is not in this build's
-  front end, and the card is native code whose layout is unlocated (open). The scene under the panel is sharp.
+- **The scene blur is drawn** (2026-12-09): `PauseMenuTop`'s `<SceneBlur>` switches on the executable's
+  `PostFx_SceneBlur` (`0x8103b632`): the race's finished picture downsampled (`wo_blur_ds_fp`), blurred twice
+  (`wo_blur_fp`) and blended back by `a`, which comes in over 1.1 s and drops the frame the race runs
+  (`oag_post::wo_composite::Chain::run_blurred`; law, addresses and differences in
+  [scene-blur.md](../ghidra/functions/vita-2048-eu-v104/scene-blur.md), 80). It holds on every page of the
+  paused menus (the pause options' shell authors its own). Test:
+  `pause_menu_ground_truth::y2048_screens::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`.
+- **The event card (`Callout CurGameMode`) is not drawn**: native code whose layout is unlocated (open).
 - **Pad and keyboard** (**chosen**: the original's tiles answer touch only, `docs/ghidra/functions/vita-2048-eu-v104/pad-focus.md`:
   no `TouchButton` reads a pad; the pause screens author `forward="start"` and `backward="none"`, so START resumes
   and CIRCLE does nothing on the root, both as here, 85). UP and DOWN walk every tile in the file's order (so every

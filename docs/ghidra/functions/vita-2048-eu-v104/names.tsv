@@ -566,3 +566,15 @@
 0x812d244e	function	ShipModelData_AnnounceUnlocks	72	campaign-unlocks.md
 0x810017cc	function	Team_IsFirstFive	70	campaign-unlocks.md
 0x81108b76	function	TrackSelectHD_ApplyDlcLocks	75	campaign-unlocks.md
+# 2026-12-09 2048-pause-sceneblur: the scene blur a pause screen switches on.
+0x8103b632	function	PostFx_SceneBlur	80	scene-blur.md
+0x8103d100	function	SceneBlur_Start	85	scene-blur.md
+0x8103d12e	function	SceneBlur_Stop	85	scene-blur.md
+0x8103d13c	function	SceneBlur_IsActive	85	scene-blur.md
+0x810d60aa	function	SceneBlurItem_OnEnable	75	scene-blur.md
+0x810d60dc	function	SceneBlurItem_OnDisable	75	scene-blur.md
+0x810363d8	function	PostFx_SwapSceneBuffer	60	scene-blur.md
+0x8151c6a0	data	g_SceneBlurAmount	85	scene-blur.md
+0x8151c6a4	data	g_SceneBlurStopping	80	scene-blur.md
+0x8151c6a8	data	g_SceneBlurActive	85	scene-blur.md
+0x8151c6ac	data	g_SceneBlurStartArg	55	scene-blur.md
