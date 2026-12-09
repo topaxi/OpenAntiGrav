@@ -14,6 +14,7 @@ mod blender;
 mod format;
 mod loading;
 mod motion;
+mod pad_sets;
 mod props;
 mod schema;
 

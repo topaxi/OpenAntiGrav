@@ -32,3 +32,19 @@ impl SimSetup {
             .unwrap_or_else(|| self.mode.weapons_enabled())
     }
 }
+
+impl Options {
+    /// The weapon pad mask this race arms on `title`: the event's own when it authored one, else
+    /// the title's mode default; `None` on a title whose pads are all armed
+    /// ([`oag_title::Title::weapon_pad_sets`]).
+    #[must_use]
+    pub fn weapon_pad_mask(&self, title: &oag_title::Title) -> Option<u8> {
+        let sets = title.weapon_pad_sets?;
+        let free = if self.mode == oag_race::Mode::Eliminator {
+            sets.value.eliminator_mask
+        } else {
+            sets.value.race_mask
+        };
+        Some(self.active_weapon_pads.unwrap_or(free))
+    }
+}

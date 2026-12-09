@@ -106,6 +106,7 @@ pub(super) fn encode(track: Track<'_>) -> Result<Region, oag_ext_abi::track::Too
             min: t.min,
             max: t.max,
             disabled: 0.0,
+            set: oag_vex::pads::PadSet::default(),
         })
         .collect();
     let path_props: Vec<Vec<(u32, f32)>> = (0..track.paths.len())

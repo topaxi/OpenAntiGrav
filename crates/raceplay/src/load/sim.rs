@@ -220,6 +220,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         props: track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
+    // Detonator charges from the pads it keeps, which this mask does not decide.
+    let pad_mask = options
+        .weapon_pad_mask(title)
+        .filter(|_| options.mode != oag_race::Mode::Detonator);
+    let weapon_pads = arm_pad_sets(weapon_pads, pad_mask, &mut report);
     seams.mark(Seam::TrackArt, &report);
     oag_assets::load_trace::phase("craft handling");
     let read = |archives: &mut oag_assets::Archives, name: &str| -> Result<Vec<u8>> {
@@ -671,6 +676,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
                 .to_vec()
         }),
         pickup_roster: title.pickup_roster.map(|roster| roster.value),
+        weapon_pad_sets: title.weapon_pad_sets.map(|sets| sets.value),
         weapon_pad_refresh,
         class_gravity_scale,
         start_boost,
@@ -747,4 +753,24 @@ fn refuse_a_mode_without_its_data(
         anyhow::bail!("{why}");
     }
     Ok(())
+}
+
+/// The weapon pads the race's mask arms, in authored order: a disabled pad is left out of the
+/// trigger list and of everything indexed by it, as the original clears its visible and active
+/// bits (`docs/gameplay/pickups.md`, "2048's pad sets").
+fn arm_pad_sets(
+    pads: Vec<oag_vex::pads::PadVolume>,
+    mask: Option<u8>,
+    report: &mut Vec<String>,
+) -> Vec<oag_vex::pads::PadVolume> {
+    let Some(mask) = mask else {
+        return pads;
+    };
+    let authored = pads.len();
+    let armed: Vec<_> = pads.into_iter().filter(|pad| pad.set.armed(mask)).collect();
+    report.push(format!(
+        "weapon pad sets: mask {mask:#06b} arms {} of {authored} weapon pad(s)",
+        armed.len()
+    ));
+    armed
 }

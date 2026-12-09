@@ -546,3 +546,12 @@
 0x8103ff70	function	ShipSunOcclusion_FreeChunkList	70	ship-shadows.md
 0x8151c6dc	data	g_ship_sun_occlusion_chunk_count	85	ship-shadows.md
 0x8151c6e0	data	g_ship_sun_occlusion_chunks	85	ship-shadows.md
+# 2026-12-09 2048-pad-classes: the four weapon pad sets and the class-gated draws (weapon-pad-sets.md)
+0x8129e91c	function	WeaponPad_ClassifyByName	84	weapon-pad-sets.md
+0x8121e676	function	WeaponPads_ArmSets	84	weapon-pad-sets.md
+0x8120d03e	function	WeaponPickup_DrawAi	65	weapon-pad-sets.md
+0x8120d732	function	WeaponPickup_DrawPerson	65	weapon-pad-sets.md
+0x811c826c	function	Craft_HasOffensiveWeapon	80	weapon-pad-sets.md
+0x811c82a4	function	Craft_HasDefensiveWeapon	80	weapon-pad-sets.md
+0x811abb4e	function	Handling_ReadWeaponSet	80	weapon-pad-sets.md
+0x81001b6e	function	GameMode_WeaponAllowed	70	weapon-pad-sets.md
