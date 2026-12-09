@@ -695,6 +695,28 @@ the original's level one). **Next (about 1 h, a code change, sonnet is enough):*
   those pixels (which submesh is front), then ours' depth format, `biased_clip(..., in.depth_bias)` and draw order against the original's
   (`depth_bias` of the hull's draws, the order 2017 ... 2273 of the capture). Confidence 60 that this is the cause.
 
+### Depth state and the reflection, ours against the capture (2026-12-09, `2048-hull-intake-capture`, no boot)
+
+The original's hull draw (event 2207): back-face culled, depth test and write on, **LessEqual**, `D32S8`, no depth bias, viewport depth 0 to 1,
+projection near 1.083 and far 20026 (read off the view-projection). Ours' hull: culled by the material's state bit, `Depth32Float`,
+compare **Less** (`mesh_render.rs`, `Depth::Scene`), `depth_bias` 0 on the rcs path, near 1.0. Each readable difference was tried with
+ours at the capture's pose and camera, the intake box's normal and reflection read out as above:
+
+| Change in ours | Effect on the box |
+| --- | --- |
+| compare `Less` to `LessEqual` | none (every number identical to the digit) |
+| `Face::Back` forced on every hull draw | none |
+| plastic skipped (`OAG_SKIP_MATERIAL`) | none on the tech pixels |
+
+So the front surface and the depth state are not the cause. **What is left, read with an apparatus good to about 0.1** (grey output of one
+shader variable, calibrated with constants 0.25, 0.5, 0.75): over the box ours' `R.L` is **0.64** where the model's own `n`, the capture's
+eye and the sun give **0.85** (tech submesh 17; paint 0.57 against 0.77, plastic 0.34 against 0.52), a factor of about 0.75 on every
+submesh, and ours' own measured `n`, `V` and `L` at one pixel give `R.L` 0.83 against the 0.70 its shader reports. Those two do not
+agree, which is the apparatus' limit, not a finding: the 8-bit grey output is too coarse for a vector quantity.
+**Next (about 1.5 h, no boot):** capture ours with RenderDoc (`oag-game` is Vulkan; `renderdoccmd capture` on the weston display, the
+same pose and camera flags) and run `DebugPixel` on its hull fragment at the same pixels: exact `n`, `to_eye`, `L`, `r`, `rdl` and the
+lobe, against the original's trace values (`n` `0.416, 0.909, 0.017`, `V` `-0.082, 0.554, -0.829`, `R` `0.448, 0.266, 0.854`).
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
