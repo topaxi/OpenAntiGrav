@@ -429,6 +429,8 @@ fn a_wrecked_leader_is_placed_behind_the_survivors() {
     let mut race = a_race_the_wreck_ended();
     let ships = race.core.sim.world.ship_count;
     assert!(ships > 1, "the fixture needs a field");
+    race.core.sim.world.ships[0].standing.lap = 9;
+    assert_eq!(race.core.player_place(), 1, "the wreck was leading");
     for slot in 1..usize::from(ships) {
         race.core.sim.world.ships[slot].physics.craft_state = CraftState::Racing;
     }
