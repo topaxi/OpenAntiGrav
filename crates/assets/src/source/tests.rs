@@ -215,6 +215,7 @@ const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
+        craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Chosen,
         selection_strings: false,
         screen_archive: None,

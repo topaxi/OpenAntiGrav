@@ -208,9 +208,10 @@ pub struct MapEvent {
     /// rank (`m_RankRequired`); until the game says it was found
     /// ([`super::campaign_reveal`]) it stays hidden.
     pub rank_gated: bool,
-    /// `M_RankRequired`, the player rank the hidden event waits for. The game
-    /// decides whether the profile's rank meets it and tells the map through
-    /// [`Frontend::refresh_campaign_reveals`]; this crate keeps no XP.
+    /// `M_RankRequired`, the player rank the event waits for; `None` on a chain member, which
+    /// the rank never decides. The game decides whether the profile's rank meets it and tells
+    /// the map through [`Frontend::refresh_campaign_reveals`] (a hidden event) and
+    /// [`Frontend::refresh_campaign_ranks`] (any other); this crate keeps no XP.
     pub rank_required: Option<i32>,
 }
 
@@ -319,6 +320,9 @@ pub struct CampaignMap {
     /// Names of the events found since the game last asked
     /// ([`Frontend::take_found_events`]).
     pub(super) found: Vec<String>,
+    /// Events whose [`MapEvent::rank_required`] the profile has not reached, indexed like
+    /// `events`. Empty closes nothing. See [`Frontend::refresh_campaign_ranks`].
+    pub(super) rank_short: Vec<bool>,
 }
 
 impl CampaignMap {
@@ -526,7 +530,7 @@ impl CampaignMap {
                 .flatten()
                 .is_some()
         });
-        if !open {
+        if !open || self.rank_short.get(index).copied().unwrap_or(false) {
             return ProgressState::Locked;
         }
         match self.earned.get(index).copied().flatten() {
@@ -590,6 +594,7 @@ impl Frontend {
         self.campaign.earned = vec![None; events.len()];
         self.campaign.reveal = vec![Default::default(); events.len()];
         self.campaign.closed = Vec::new();
+        self.campaign.rank_short = Vec::new();
         self.campaign.events = events;
         self.campaign.open();
     }

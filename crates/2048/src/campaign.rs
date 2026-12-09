@@ -240,14 +240,11 @@ pub mod craft {
     /// own suffix order `1`..`4`.
     #[must_use]
     pub fn variant_index(livery: &str) -> Option<usize> {
-        match livery {
-            "combat" => Some(0),
-            "agility" => Some(1),
-            "speed" => Some(2),
-            "prototype" => Some(3),
-            _ => None,
-        }
+        LIVERIES.iter().position(|name| *name == livery)
     }
+
+    /// `M_LIVERY`'s four spellings, in [`variant_index`] order.
+    pub const LIVERIES: [&str; 4] = ["combat", "agility", "speed", "prototype"];
 
     /// A [`super::ShipModel`] resolved onto a `race::Options::team` id -
     /// `crate::race::TEAM_VARIANTS`' own join, e.g. `("Feisar2048",
@@ -736,7 +733,12 @@ pub enum Tier {
 }
 
 /// The best [`Tier`] `outcome` earns against `objectives`'s own pass/elite
-/// rules, or `None` when neither is met.
+/// rules, or `None` when the pass is not met.
+///
+/// Elite needs the pass too: the race-end grader writes progress 4 only when both objectives
+/// are met, progress 3 for the pass alone, and nothing for the elite alone
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "Which result opens the next
+/// event"). Only the two Win-then-Kill1Opponent events can tell the difference.
 ///
 /// An [`EventKind::Elimination`] event's [`objective_type::BEAT_VALUE`] is the player's score
 /// at or above the target, whether or not the player finished: the executable's evaluator
@@ -744,12 +746,13 @@ pub enum Tier {
 /// "The objective law").
 #[must_use]
 pub fn evaluate_tier(objectives: &EventObjectives, outcome: &EventOutcome) -> Option<Tier> {
+    if objective_met(objectives.kind, objectives.pass, outcome) != Some(true) {
+        return None;
+    }
     if objective_met(objectives.kind, objectives.elite, outcome) == Some(true) {
         Some(Tier::Elite)
-    } else if objective_met(objectives.kind, objectives.pass, outcome) == Some(true) {
-        Some(Tier::Pass)
     } else {
-        None
+        Some(Tier::Pass)
     }
 }
 
