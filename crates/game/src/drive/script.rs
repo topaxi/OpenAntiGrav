@@ -217,6 +217,9 @@ pub enum Step {
     Away,
     /// A key no button is bound to went down: somebody is at the machine.
     Key,
+    /// The craft in this grid slot is destroyed, as `--force-wreck` does to a capture
+    /// (`RaceSim::force_destroy`). On `stage=race` only.
+    Wreck(usize),
     /// The mouse moved to this window pixel.
     Mouse { x: f32, y: f32 },
     /// The mouse moved this far from where it last was, in window pixels.
@@ -283,6 +286,7 @@ impl std::fmt::Display for Step {
             Self::Back => f.write_str("back"),
             Self::Away => f.write_str("away"),
             Self::Key => f.write_str("key"),
+            Self::Wreck(slot) => write!(f, "wreck {slot}"),
             Self::Mouse { x, y } => write!(f, "mouse {x} {y}"),
             Self::MouseRel { dx, dy } => write!(f, "mouse-rel {dx} {dy}"),
             Self::Click { button } => {
@@ -646,6 +650,14 @@ impl Script {
             "back" if words.is_empty() => Step::Back,
             "away" if words.is_empty() => Step::Away,
             "key" if words.is_empty() => Step::Key,
+            "wreck" => match words.as_slice() {
+                [] => Step::Wreck(0),
+                [slot] => Step::Wreck(
+                    slot.parse()
+                        .map_err(|_| format!("{slot:?} is not a grid slot"))?,
+                ),
+                _ => return Err("wreck takes one grid slot at most".into()),
+            },
             "draw" if words.is_empty() => Step::Draw,
             "click" => match words.as_slice() {
                 [] => Step::Click {

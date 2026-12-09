@@ -247,6 +247,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `back` | The Android system Back (`Session::back`): escape that never quits, except that it abandons an in-game benchmark, which ends a run started on the command line. |
 | `away` | The window lost focus (alt-tab): pauses a running race where `pause_on_focus_loss` says to, and never an in-game benchmark. |
 | `key` | A key no button is bound to went down (what the attract demo counts as somebody being there). |
+| `wreck [slot]` | Destroys the craft in a grid slot (the player's `0` by default) the way `--force-wreck` does to a capture: the destroyed sequence and everything keyed on it then run as in a race. Fails off `stage=race`. |
 | `mouse <x> <y>`, `mouse-rel <dx> <dy>` | The mouse moved to a window pixel, or by a distance from where it last was (a drag in progress is observed mid-way). |
 | `click [left\|right\|middle]` | A mouse button went down and up; the left unless named. In photo mode and the replay viewer's free lens the click lands on release, so a drag never clicks. |
 | `mbutton <left\|right\|middle> <down\|up>` | A mouse button went down, or up, on its own. |

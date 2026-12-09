@@ -135,6 +135,10 @@ impl Session {
         // knows its seed (`race::load::roster`).
         let roster = stage.race.core.slot_teams().to_vec();
         let observation = stage.observation();
+        // Destroyed out of the race: "Ship destroyed" for a headline, no place spoken and
+        // nothing banked.
+        let forfeited = stage.race.core.result_forfeited();
+        let place = observation.place.filter(|_| !forfeited);
         // A scored race (an HD Eliminator) is placed on its points, which `observation.place`
         // already is; its headline is that place, where a race position has no Eliminator headline.
         let scored_place = board
@@ -178,16 +182,20 @@ impl Session {
             laps_flown,
             stage.race.core.run_stats().perfect_zones,
         );
-        let award = loyalty_award(LoyaltyInputs {
-            mode,
-            laps: loyalty_laps,
-            perfect_laps,
-            kills: standing.kills,
-            zones: u32::from(zone_race.zone),
-            perfect_zones,
-            difficulty: None,
-            suggested_ship: false,
-        });
+        let award = if forfeited {
+            0
+        } else {
+            loyalty_award(LoyaltyInputs {
+                mode,
+                laps: loyalty_laps,
+                perfect_laps,
+                kills: standing.kills,
+                zones: u32::from(zone_race.zone),
+                perfect_zones,
+                difficulty: None,
+                suggested_ship: false,
+            })
+        };
 
         let mut strings = shell.strings.clone();
         if let Some(launch) = stage.run.campaign_custom.as_ref() {
@@ -209,13 +217,17 @@ impl Session {
         // team, which draws the block absent rather than inventing one.
         let hd_loyalty = if is_hd && !split {
             team.clone().map(|team| {
-                let award = hd_award(HdRace {
-                    mode,
-                    laps: laps_flown,
-                    kills: standing.kills,
-                    zones: u32::from(stage.race.core.sim.world.primary_race().zone),
-                    difficulty: stage.run.campaign_difficulty,
-                });
+                let award = if forfeited {
+                    0
+                } else {
+                    hd_award(HdRace {
+                        mode,
+                        laps: laps_flown,
+                        kills: standing.kills,
+                        zones: u32::from(stage.race.core.sim.world.primary_race().zone),
+                        difficulty: stage.run.campaign_difficulty,
+                    })
+                };
                 let total = self.records.record_loyalty(title_ref, &team, award);
                 crate::records::save_in_background(&self.records);
                 oag_ui_screens::endrace::HdLoyalty { award, total }
@@ -319,6 +331,7 @@ impl Session {
                                 person.laps_completed,
                                 0,
                             );
+                            let destroyed = stage.race.core.result_forfeited_by(person.slot);
                             let award = loyalty_award(LoyaltyInputs {
                                 mode,
                                 laps,
@@ -329,6 +342,7 @@ impl Session {
                                 difficulty: None,
                                 suggested_ship: false,
                             });
+                            let award = if destroyed { 0 } else { award };
                             let total = self.records.record_loyalty(title_ref, team, award);
                             oag_ui_screens::endrace::Loyalty {
                                 team_name: strings.get_or_id(team).to_string(),
@@ -405,14 +419,14 @@ impl Session {
                 } else if let Some(place) = scored_place {
                     oag_ui_screens::endrace::Headline::Position(place)
                 } else {
-                    headline(mode, observation.place)
+                    headline(mode, place)
                 },
                 rows,
                 loyalty: hd_loyalty,
             })
         } else {
             ResultsModel::Pulse(oag_ui_screens::endrace::Results {
-                headline: headline(mode, observation.place),
+                headline: headline(mode, place),
                 laps,
                 total_ticks: observation.tick,
             })
@@ -439,7 +453,7 @@ impl Session {
                 .map(|results| results.law),
             mode,
             &results,
-            observation.place,
+            place,
             campaign,
             observation.campaign_medal.map(to_campaign_medal),
         )
