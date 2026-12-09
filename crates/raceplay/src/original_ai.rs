@@ -161,9 +161,10 @@ impl RaceSim {
     /// **A race nobody flies** (the attract demo, an embedder's background race)
     /// has no player to read, so the reference is the racing craft nearest the
     /// field's middle along the lap (`crate::pack`), taken once at the head of the
-    /// tick, and only when nobody is racing [`oag_gameplay::World::primary_slot`]. Chosen, not measured
-    /// (maintainer decision): the band then holds the field round its middle
-    /// rather than round whichever AI craft sits in slot 0.
+    /// tick, and only when nobody is racing [`oag_gameplay::World::primary_slot`].
+    /// Chosen, not measured (`docs/gameplay/ai.md`, "A pack band for an
+    /// embedder"): the band then holds the field round its middle rather than
+    /// round whichever AI craft sits in slot 0.
     pub(super) fn rubber_band_reference(&self, places: &[u8; MAX_SHIPS]) -> usize {
         let world = &self.world;
         (0..world.ship_count as usize)
