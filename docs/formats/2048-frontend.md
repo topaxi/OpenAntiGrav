@@ -1111,12 +1111,12 @@ strip at `x+750` (`ProfileRedirect`) and a **fixed rectangle at `(836, 472)`, 13
 is live once the widget's fade-in field (`item+0x170`) has reached 3.0. The original's frame
 (`12-campaign-map-season-2048-start`) draws two square icons exactly there, so that is the
 "back to the mode grid" control. Wired: `CampaignMap`'s `MODE_RECT`, tap fires
-`GameModeChoice` (a hosted map is left instead); test
+`GameModeChoice` (a hosted map ignores it: `hosted_map::a_hosted_map_ignores_the_mode_region_tap`); test
 `vita_2048_menu_walk_ground_truth::a_tap_on_the_maps_mode_region_reaches_the_mode_grid`. **Not
 done:** the two icons are not drawn (art unmeasured), so the region is invisible; the
 fade-in gate, the multiplayer redirect and the badge strip's `ProfileRedirect` are not wired.
 **Omega: checked, differs** (no `TouchHomeButton`; its front end is HD's, and a hosted map's tap
-already leaves to the chooser).
+leaves to the chooser by Back and its home square).
 
 **Omega: checked, differs** (its front end is HD's `<HorizMenu>`; the hosted 2048 map's Back
 already returns to the chooser).
