@@ -4924,6 +4924,94 @@ Pinned by `weapon_use_tests` in `oag-ai`, `tests::ours_weapon_use` and
 `field::fire_law::tests::only_a_straight_shot_is_held_to_a_straight_road` in
 `oag-raceplay`.
 
+#### Lining up a shot
+
+Measured 2026-12-09. **Ours, chosen, not measured (maintainer decision)**, no confidence
+score: the original's opponents never steer to aim (`WeaponAi_FindTargetInPath`,
+`0x08850edc`, only predicts whether a craft crosses the shot's path;
+[weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md)).
+
+**What is built.** Our driver holding a Rocket, a Plasma bolt or a Cannon, or with a
+Plasma bolt still charging on its nose (the pickup is spent at the press and the bolt
+leaves along the craft's heading a `CHARGE_SECONDS` later), pulls its finished lateral
+offset 0.8 of the way toward the rival it would shoot (`oag_ai`'s `driver/aim.rs`,
+`Driver::toward_target`; the caller sets `oag_ai::Field::armed` in
+`RaceSim::armed_for`). A steering input like a player's: no thrust, no motion the
+physics does not make. The rival is the one `Driver::aimable` accepts for a straight
+shot, and the lean is off:
+
+- inside 40 units (a ram, not an aim) and for a rival held more than 0.6 of the room
+  toward a wall (it is aimed at from inside that margin);
+- while a laid charge is being dodged or a pad pulled for;
+- near a wall the speed plan passed closely, within `RUN_UP_REACH` of a jump's run-up
+  or over unsupported road;
+- **unless the road stays straight 250 units past the rival** (`RECOVERY`), by the
+  same `max_curvature_stepped` reading the fire gate uses, so the craft is back on its
+  line before the next bend or crest. Without it a lean on the straight before
+  `05_Track`'s dive (line index ~1100-1225) left craft off their line at the lip:
+  over 48 seeds, craft holding one of the three took 91 rescues against 29 with the
+  lean off; with it, 44, against 47 for the lean-off race re-run with a `1e-5`
+  gravity nudge (`perturb::apply`).
+
+`RaceSim::set_aim_steering(false)` turns it off. A person's craft (its autopilot
+included) never leans.
+
+**What it bought: Cannon volume on Pulse, nothing else measurable.** The sweep,
+`crates/raceplay/tests/aim_steer_sweep.rs`: every craft on our driver (slot 0 flown as
+an opponent), VENOM, Single Race, the same seed with the lean off and on, plus a third
+arm with the lean off and the race nudged, which is what two runs of one law differ by:
+
+```sh
+OAG_SWEEP=1 OAG_SWEEP_NOISE=1 OAG_SWEEP_SEEDS=24 OAG_REQUIRE_GAME_DATA=1 \
+    cargo nextest run -p oag-raceplay --run-ignored only --no-capture -j 1 aim_steer_sweep
+```
+
+The tables were measured before a charging Plasma bolt counted as armed; the handout
+run below measures that. Hits are
+craft hits (`*HitShip` cues), shots leave the nose (a Rocket volley is three); lap is the
+field's mean; "armed" walls and rescues are the shooter's own, ticks it held one of the
+three and had not just been hit. Shield is the end-of-run field mean; per-lap shield was
+not measured.
+
+| Pulse, 6 circuits x 24 seeds | off | on | off, nudged |
+| --- | --- | --- | --- |
+| Rocket hits / shots | 499 / 948 (0.53) | 494 / 948 (0.52) | 534 / 1005 (0.53) |
+| Plasma hits / shots | 32 / 79 | 30 / 81 | 36 / 75 |
+| Cannon hits / rounds | 8691 / 10926 (0.80) | 9210 / 11402 (0.81) | 8765 / 10915 (0.80) |
+| Mean lap | 40.903 s | 40.957 s | 40.939 s |
+| Walls, rescues | 26333, 96 | 27242, 113 | 27848, 187 |
+| Armed walls, rescues | 1796, 23 | 2133, 39 | 2546, 43 |
+| End-of-run shield | 60.5 | 59.6 | 59.3 |
+
+| HD, Talon's Junction and Ubermall x 24 seeds | off | on | off, nudged |
+| --- | --- | --- | --- |
+| Rocket hits / shots | 213 / 321 (0.66) | 242 / 345 (0.70) | 246 / 378 (0.65) |
+| Plasma hits / shots | 16 / 33 | 21 / 34 | 15 / 36 |
+| Cannon hits / rounds | 2632 / 3092 (0.85) | 2553 / 2992 (0.85) | 2669 / 3089 (0.86) |
+| Mean lap | 42.395 s | 42.424 s | 42.395 s |
+| Walls, rescues | 5430, 0 | 5843, 0 | 5434, 1 |
+
+Pulse circuits `01`, `02`, `03`, `05`, `10`, `16`. The Cannon's extra hits on Pulse are
+extra rounds (`Driver::holds_fire` keeps the trigger down while the target stays in the
+gates, and the lean keeps it there), not better aim: hits per round are unchanged. Seed
+by seed the totals are weak: on Pulse the lean lands more Cannon hits than off in 53
+seeds and fewer in 45 (the nudged arm, 70 and 69), and the field's lap is slower in 68
+and faster in 51 (nudged, 73 and 71). Everything else sits inside what the nudge alone
+moves.
+
+**Why: the lean is almost never on.** With a Plasma handed to every empty slot every two
+seconds (`OAG_SWEEP_HAND=plasma`, about 1,500 bolts a Pulse arm), hits per bolt are 0.42
+off and 0.43 on (nudged 0.44), and at release the nearest craft ahead in the cone sits
+within 2 units of the nose in 38 % of releases either way (`16_Track`, 8 seeds: 101 of
+266 off, 92 of 245 on). Counting the gates over two such races, the lean ran on 1.5 % of
+armed ticks (1,130 of about 76,000), and on 682 of those the rival was already within
+2 units. What keeps it off: nobody noticed ahead (24,541), a rival inside 40 units
+(9,192), no straight road to the rival (about 3,000), outside the cone (1,430). Widening
+it to 25 units and a 0.85 cone moved neither number (2 %; 102 of 257 lined up).
+
+Tried and dropped: holding a Rocket or Plasma's trigger until the rival is within 2 units
+of the nose while leaning: Pulse Rocket hits per shot 0.53 with it and without.
+
 ### Pads, and what an opponent does with a pickup
 
 **Both classes of pad now cross every craft**, not only the player's. Each racer
