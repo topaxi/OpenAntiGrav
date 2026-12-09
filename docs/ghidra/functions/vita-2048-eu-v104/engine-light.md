@@ -312,7 +312,6 @@ probe); its frames are the evidence. The raw captures are not kept in the reposi
 **Against Omega: not checkable here.** Omega's engine light is the same law on the page that this one cites, but a live per-light zeroing needs a memory readout of its light list,
 which shadPS4 does not give (no memory readout). Ours' gain on Omega is not measured against the original; the 2048 DLC and HD hulls take the same sum in ours, so whether a fix applies to
 all three waits on Omega's own check.
-||||||| 89e582509
 
 ## The per-draw selection, wired (2026-12-08, lane `light-select-wire`)
 
@@ -435,3 +434,96 @@ Chenghou Project, Moa Therma, Vineta K) all mean 0.994 to 0.996, min 0.987. The 
 **Against Omega: checked, applies (same reader), nothing to change.** Omega's re-cooked `data00.psarc` `Data/environments2048/{tower,mall}/track.final.rcsmodel` decode through the same `psp2` reader to the same 0.994 mean and 0.987 minimum on `fc12`, `fc16`, `fc18` and `crowd_diffuse_normal`. The Omega road program's own normalisation was not read here (not checked; it would move the term by 0.6 % at most).
 
 **What is left of the 15 to 20 %**: candidate (2), the program's f16 arithmetic (world position and light position packed to f16 at |z| about 1,300 before the subtraction), is the next unmeasured term.
+
+## The road program's f16 arithmetic evaluated over the road: candidate (2) ruled out (2026-12-09, lane `2048-road-f16`)
+
+Claim tested: "the 2048 road program's f16 arithmetic (world and light positions packed to f16 at about 1,300 in `z`) accounts for N points of the 15 to 20 % road light excess on Empire Climb
+`road_right`". **Result: on `road_right` N is about 2 to 3 points (R 0.982 share-weighted over its two lights, 0.974 with the un-normalised `N`) out of roughly 19 (all-eight linear 0.81), in the right direction (the
+original dimmer than ours) but small; over the whole road's eight lights N is 0.0 +- 0.2. f16 is a minor contributor, not the cause: "not the main cause" confidence 85, "2 to 3 points on `road_right`" about 70
+(share-weighted from the measured per-light drops, not projected through the camera).** Falsifier written before the run: R = sum(f16 law) / sum(f32 law) outside 0.80 to 0.90 (the excess's size) and inside 0.98 to 1.02 means
+"not the cause"; R came out 0.9987 to 1.0003 combined.
+
+**The program is the six-light variant, and the f16 block is the same as #21's.** The road's materials (`fc16_phong_Alpha_normal_SpecPow`, 86 programs) carry the light count in the program: #21 is the
+one-light variant (secondary 4 packs), the six-light ones are #29 to #31. `vita-usse.py disasm ... 31` (101 primary words, 16 secondary): the world position `i1` (f32, matrix rows `sa0` to `sa12`, words 6-9)
+is packed to f16 **once** (word 10, `pck.f16.f32 o6.xyz, i1.xyz`); each light's position is packed to f16 in the secondary (words 1, 3, 5, 7, `pck.f16.f32 ... sa40.xyzw, sa42.xyzw` and kin);
+per light `L = light - world` is `add.f16` (words 22, 25, 31, 34, 40, 55), `d2` is `dot.f16`, then `rsq` and `rcp` (f16), `L / d` is `mul.f16`, `N . L` is `dot.f16` of `o16` (the f16
+`N` through three f16 matrix rows, words 11-13, never normalised), `max.f16 0`, the falloff is `mad.f16 d * -w + c15.y` with `max 0` (word 44, 59), and the six products are summed by
+`mad.f16` chains against the six f16 diffuse colours (words 75-80), then written as `pck.f32.f16`. That is the per-light law of "The shader" and "The receiver combine read against ours",
+every operation rounded to f16 after a world position quantised to the f16 grid. `patch-v104`'s `data1.psarc` and `data2.psarc` ship their own copy of the material; program #31 disassembles
+identically (md5 of the listing equal in base, `data1`, `data2`).
+
+**Evaluation.** The road's triangles (`tower/track.rcsmodel` of the PCSF00007 base package, the `fc16_phong_alpha*` submeshes, 16,753 triangles, all static so already world space; `crates/rcs/examples/psp2_road_dump.rs`)
+against the eight lights of the grid's live read (the positions and ranges of "The upload of the light's uniforms read, and read live"), each light evaluated alone, weight = triangle area / 3 per corner
+(the interpolated vertex term integrates to that). Sanity: 142 to 196 road corners lie within each light's range, so the lights stand over this road in the model's own space. Three evaluations
+(`scripts/vita-road-f16-eval.py`), each as R = sum(variant) / sum(ours' law: `normalize(N)`, f32):
+
+- **A**: only the world and light positions (and `1 / range`) packed to f16, everything else f32 (the claim as worded).
+- **B**: every operation above rounded to f16 (`numpy.float16`, round to nearest even; `dot` as three rounded products and two rounded adds): an upper bound on the f16 ALU, whatever Vita3K does with `.f16` results.
+- **N**: B with the normal left un-normalised and stored as `byte / 127` (the program's actual `N`).
+
+Each with the light at its read position (R at rest) and with 32 random offsets of +-0.5 on each axis (the flare jitters a light by tenths per frame and the pair averages ten frames; the position pack
+is a fixed shift per light, not per-vertex noise). Per light, R at rest / mean over the jitter (sd), A and B differ in the fourth decimal:
+
+| Light (grid idx) | A at rest | A, jittered | B, jittered | N, jittered |
+| --- | --- | --- | --- | --- |
+| 0 | 0.995 | 1.001 (0.008) | 1.001 | 0.993 |
+| 1 | 1.000 | 1.001 (0.003) | 1.001 | 0.993 |
+| 2 | 1.000 | 0.999 (0.002) | 0.999 | 0.991 |
+| 3 | 1.000 | 1.000 (0.004) | 1.000 | 0.993 |
+| 4 | 1.001 | 1.001 (0.001) | 1.001 | 0.994 |
+| 5 | 1.005 | 1.004 (0.001) | 1.004 | 0.996 |
+| **6 (ours' slot 7, the light that carries 23 to 26 of `road_right`'s 29 to 34 grey)** | **0.978** | **0.975 (0.003)** | **0.975** | **0.968** |
+| 7 (the player) | 1.006 | 1.010 (0.006) | 1.011 | 1.004 |
+| **all eight** | **0.9987** | **1.000 (0.002)** | **1.000** | **0.992** |
+
+Two seeds of the jitter agree to 0.004 on every row (light 0 is the widest, 1.0009 against 1.0047). **Reading.** (1) The f16 packing and arithmetic move the road's light sum by 0.0 +- 0.2 points in total: rounding errors of the
+quantised positions (1.0 in `z`, 0.25 in `x`) have both signs and cancel across the road's vertices. Whole-program rounding (B) adds nothing to A, so the f16 ALU is not a source however Vita3K
+rounds. (2) Light 6 alone is 2.2 to 2.5 points low in the original: a deterministic shift of that light's quantised `z` against the road's grid. It is the same direction as the excess (ours too bright), and
+it is the light that carries 23 to 26 of `road_right`'s 29 to 34 grey (the player's slot carries most of the rest): weighted 0.8 x 0.975 + 0.2 x 1.010 = 0.982, **about 2 points of `road_right`'s roughly 19
+(all-eight linear original / ours 0.81)**. For that light the measured original / ours is 0.86 (median 0.79), so f16 is about 2.5 of its 14 to 21 points. (3) The un-normalised `N` costs a further 0.7 to 0.9 points, the earlier section's
+0.5 %, and also dimmer. Together f16 and `N` give 1.000 x 0.992 = 0.992 on all eight lights (about 1 point of the 15 to 20 over the whole road) and 0.982 x 0.992 = 0.974 on `road_right` (about 3 points). The rest, 15 to 17 points, is unexplained. Not modelled: the sum's
+`mad.f16` accumulation of six lights (rounding of a sum of up to three values near 3.0 at spacing 0.002, 0.1 %); which lights the draw picks per box (the evaluation takes each light on every vertex in its range).
+
+**A clamp on the light sum is not it either.** Asked on the way, because the red colour `3.0` can push a vertex's sum above 1: summing the eight lights' f32 terms at each road corner, 12.1 % of the red
+energy sits above 1.0 (12.4 % of the lit area), none above 2.0, and none of green or blue. A saturation at 1.0 would take 12 % off red only; the measured excess is equal in R, G and B (0.87 / 0.84
+/ 0.83 original / ours), so a clamp does not fit that signature (and neither program writes one: `pck.f32.f16` of an unclamped f16 sum). Not read in fragment #22's words beyond the earlier section's.
+
+**Against Omega: checked, differs (f32).** `gcn_dump data05.psarc data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial --at 0x4484` (the one-light vertex program,
+114 instructions, `DiffuseVertexLight0diffuse`/`position` in its constant buffers): `L = light - world` is `v_sub_f32` (`0xa8`, `0xb4`, `0xbc`), the sum of squares `v_mac_f32`, `v_rsq_f32` at `0x100`, 87
+`_f32` instructions and no f16 operation or pack in the listing (`data00.psarc` carries the same layout). So Omega's road light has no half-precision position or arithmetic: the 2 to 3 points above are a
+2048-only term, and Omega's own road light is f32 as ours is (confidence 80, one program read).
+
+Reproduce (about 1 minute, under a memory cap):
+
+```sh
+cargo run -p oag-rcs --example psp2_road_dump -- <PCSF00007 base PSP2/data.psarc> data/art/published/environments/tower/track.rcsmodel fc16_phong_alpha road.bin
+systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 python3 -I scripts/vita-road-f16-eval.py road.bin --jitter 32 [--seed 7]
+```
+
+### Ours' light colour at the pair's tick read: candidate ruled out (2026-12-09, lane `2048-road-f16`)
+
+Asked: is ours' per-light colour `base * (1 + gain * boost_blend)` above the original's `(3.0, 0.5, 0.1)` at the pair's frame (a factor 1.15 to 1.2 would be the whole excess)? **No: the factor is 1.0 (confidence 85, a code read, no run).**
+`engine_light::record` (`crates/raceplay/src/engine_light.rs`) takes `boost_blend` from `Flame::boost_blend` (`crates/fx/src/exhaust/hd.rs`), which `Flame::advance` sets to 1.0 only when `boosting` is true and otherwise decays by
+`(1 - THRUST_CHASE_RATE)^2` per tick from its initial 0.0. The pair's recorded flags (`--race --event "2048 - Event 1" --ticks 183`, no scripted input, no boost pickup on the grid) never boost, so `b` stays 0.0 and the colour is
+the era base `(3.0, 0.5, 0.1)`, the wander is not calmed (`1 - blend = 1`), and the colour matches the original's live read to the digit. Not run: a print of the uploaded colour at tick 183 (it would show 3.0 / 0.5 / 0.1 by this read;
+add a `tracing::debug!` in `record` to confirm).
+
+Next candidates, still unmeasured, ranked against the signature (light only, equal in R, G, B, equal for near and far lights, unlit road agrees):
+(1) the stage after the lit sum: `shade.wesl` near line 1790 ("the result is saturated, the stand-in for HD's exposure stage") and the pair's `--hold-exposure 1.15`: check whether exposure or the saturation sits on the sum with the light
+in it for ours and where the original's tonemap acts on a vertex-lit road, read, about 1 hour; (2) a capture of the original's candidate list at the pair window (2.4 to 3.0 s, `0x816aea60`), whose colour and ranges were read only at 1.76 s, about 1 hour.
+A first look at grey against grey (original vs ours on the pair's `road_*` regions, binned by the original's grey) is inconclusive: binning by one image's value regresses to the mean in both directions.
+
+### The stage after the lit sum read: not the cause, but the earlier gain ratios used the wrong inverse (2026-12-09, lane `2048-road-f16`)
+
+Asked: does the exposure or tone stage after the lit sum (`--hold-exposure 1.15`, `wo_composite`) make ours' light too strong? **No for the stage; yes for the earlier measurement's decode: the 0.76 to 0.93 ratios in "The light's gain against the original, measured" were taken through an sRGB decode, while the frame's
+real encode is the composite's `out = sqrt(e * L / (1 + L) + ...)`, `e = E * main`. Inverted through it (confidence 55: region means of grey standing in for pixels, no per-pixel frames kept), the all-lights contribution original / ours is 0.845 on `road_right`
+(0.823 by the sRGB decode), 0.873 on `road_left` (0.853), 0.932 on `road_bottom_l` (0.905): the excess is 2 to 3 points smaller than recorded, 15.5 / 12.7 / 6.8 % in `main` space.** Slot 7 on `road_right` 0.889 (0.860).
+
+**The stage is the same on both sides.** `shade.wesl` near line 1790 only comments the gamma-target saturate on the HD path; 2048's race draws into `SceneStore::Squared` and the composite (`crates/post/shaders/wo_composite.wesl`, `fs_composite`) is the law of `exposure.md`
+("The law") applied to the whole `main`, light included, so there is no per-term exposure to misplace. The original's frames are Vita3K's, where the hardware's adaptation does not run (`exposure.md`: "hardware adapts where Vita3K does not", 75), so `E` is the
+same constant in the all-lights and zeroed cells, and the pair holds ours at 1.15: the unlit road confirms it (ours / original `main` luminance 1.014 to 1.036 over the three regions, 0.9 to 2.6 grey). A wrong `E` would show in the unlit road first.
+Method: invert `out` per region mean grey `g`: `Lo = (g/255)^2`, `L = (Lo + sqrt(Lo^2 + 4 Lo)) / 2` (the grey case of `Lo = L^2 / (1 + L)`), contribution = `L(all) - L(none)`, on the table's cells (original 60.4 / 52.3, 101.5 / 83.4, 133.0 / 103.8; ours
+62.43 / 53.20, 105.20 / 85.99, 139.16 / 105.05). Not modelled: the bloom term, the vignette (the road regions sit low in the frame where `w` is small), the mean of a nonlinear function over a region (a per-pixel inversion of regenerated frames would replace this).
+
+What is left: 12.7 to 15.5 % excess in `main` on the two bright regions, light only, equal across channels, f16 and `N` taking 1 to 3 points of it. Next, ranked: (1) the original's candidate list in the pair window (colour and ranges at 2.4 to 3.0 s; capture, Vita3K, about 1 hour);
+(2) per-pixel frames regenerated with the pair script's `--ram-hold-zero` cells, inverted through the composite, to replace the region-mean estimate (capture, about 2 hours).
