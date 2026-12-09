@@ -227,3 +227,7 @@ pub fn scene_blur(main: [f32; 3], blurred: [f32; 3], amount: f32) -> [f32; 3] {
             .sqrt()
     })
 }
+
+/// The Vita's frame height in rows: its quarter targets are 136 rows of it, the grid the
+/// scene blur is normalised to above it (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`).
+pub const VITA_FRAME_ROWS: u32 = 544;

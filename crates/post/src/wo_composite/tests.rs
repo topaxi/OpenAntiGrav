@@ -636,7 +636,16 @@ fn suppressing_the_glow_keeps_the_exposure_and_drops_the_bloom() {
 /// A 64 by 64 scene, black on its left half and a 0.5 grey on its right, through
 /// [`Chain::run_blurred`] at `amount` into a fresh target; the readback, `ROW` bytes a row.
 fn blurred_edge(gpu: &Gpu, chain: &Chain, amount: f32) -> Vec<u8> {
-    let size = EDGE_SIZE;
+    blurred_edge_at(gpu, chain, amount, EDGE_SIZE)
+}
+
+/// The readback's bytes a row for a frame `width` pixels wide.
+fn row_bytes(width: u32) -> u32 {
+    (width * 4).next_multiple_of(256)
+}
+
+/// [`blurred_edge`] over a frame of `size`, [`row_bytes`] a row.
+fn blurred_edge_at(gpu: &Gpu, chain: &Chain, amount: f32, size: (u32, u32)) -> Vec<u8> {
     // Rgba16Float halves: 0.0 and 0.5 (0x3800), alpha 1.0 (0x3c00).
     let texels: Vec<u8> = (0..size.1)
         .flat_map(|_| {
@@ -683,7 +692,7 @@ fn blurred_edge(gpu: &Gpu, chain: &Chain, amount: f32) -> Vec<u8> {
     );
     let pixels = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("pixels"),
-        size: u64::from(ROW * size.1),
+        size: u64::from(row_bytes(size.0) * size.1),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -693,7 +702,7 @@ fn blurred_edge(gpu: &Gpu, chain: &Chain, amount: f32) -> Vec<u8> {
             buffer: &pixels,
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(ROW),
+                bytes_per_row: Some(row_bytes(size.0)),
                 rows_per_image: None,
             },
         },
@@ -798,5 +807,58 @@ fn the_scene_blur_ramps_by_its_step_and_stops_at_once() {
     assert!(
         (full - 0.3).abs() < 1e-6,
         "at 1 it is the blur alone: {full}"
+    );
+}
+
+/// The scene blur runs on the Vita's quarter grid relative to the frame: 136 rows above the
+/// Vita's 544 (the width by the frame's shape), the plain quarter at or below it.
+#[test]
+fn the_scene_blur_grid_is_the_vitas_quarter_of_the_frame() {
+    assert_eq!(scene_blur_grid((960, 544)), (240, 136));
+    assert_eq!(scene_blur_grid((480, 272)), (120, 68));
+    assert_eq!(scene_blur_grid((1920, 1080)), (241, 136));
+    assert_eq!(scene_blur_grid((3840, 2160)), (241, 136));
+    assert_eq!(scene_blur_grid((2560, 1080)), (322, 136));
+}
+
+/// Above the Vita's 544 rows the scene blur keeps the Vita's softness relative to the frame:
+/// on a frame twice as tall the spread of an edge is twice as many pixels wide
+/// ([`scene_blur_grid`]), where a blur on our own quarter grid would keep it as many pixels.
+/// **Skips when there is no adapter.**
+#[test]
+fn the_scene_blur_is_as_soft_relative_to_the_frame_above_the_vitas_rows() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        bloom_gate: 2.0,
+        ..mall()
+    };
+    // The pixels of the middle row between 10 % and 90 % of the way from the dark side's level
+    // to the bright side's.
+    let spread = |size: (u32, u32)| {
+        let chain = Chain::new(&gpu.device, FORMAT, size, p).expect("the chain builds");
+        let pixels = blurred_edge_at(&gpu, &chain, 1.0, size);
+        let row = row_bytes(size.0) as usize;
+        let at = |x: u32| f32::from(pixels[size.1 as usize / 2 * row + x as usize * 4]);
+        let (low, high) = (at(size.0 / 8), at(size.0 * 7 / 8));
+        (0..size.0)
+            .filter(|&x| {
+                let t = (at(x) - low) / (high - low);
+                t > 0.1 && t < 0.9
+            })
+            .count() as f32
+    };
+    let vita = spread((544, 544));
+    let tall = spread((1088, 1088));
+    assert!(
+        vita >= 2.0,
+        "the blur spreads the edge at 544 rows: {vita} pixels"
+    );
+    assert!(
+        tall > 1.6 * vita,
+        "twice the rows, about twice the spread: {tall} pixels against {vita}"
     );
 }

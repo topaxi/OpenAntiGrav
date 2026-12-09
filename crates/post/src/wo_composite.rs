@@ -130,6 +130,41 @@ impl Uniform {
     }
 }
 
+impl Uniform {
+    /// The scene blur's constants for `viewport`: the downsample's taps one Vita texel out
+    /// and the quarter rectangle the Vita's, see [`scene_blur_grid`].
+    fn for_scene_blur(
+        mut self,
+        scene: (u32, u32),
+        quarter: (u32, u32),
+        viewport: (u32, u32),
+    ) -> Self {
+        let grid = scene_blur_grid(viewport);
+        let texels = viewport.1 as f32 / law::VITA_FRAME_ROWS as f32;
+        let texels = texels.max(1.0);
+        let (quarter_scale, quarter_max) = super::sub_rectangle(grid, quarter);
+        self.scene_texel = [texels / scene.0 as f32, texels / scene.1 as f32];
+        self.quarter_scale = quarter_scale;
+        self.quarter_max = quarter_max;
+        self.quarter_pixels = [grid.0, grid.1];
+        self
+    }
+}
+
+/// The grid the scene blur's downsample and blurs run on for a `viewport`: the Vita's quarter
+/// target relative to the frame (`240 x 136` of `960 x 544`), so the blur is as soft at 1080p
+/// and 4K as on the Vita; at or below 544 rows, the quarter the original's own targets are.
+/// A resolution normalisation of the read law
+/// (`docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`, "Ours").
+fn scene_blur_grid(viewport: (u32, u32)) -> (u32, u32) {
+    if viewport.1 <= law::VITA_FRAME_ROWS {
+        return quarter_of(viewport);
+    }
+    let rows = law::VITA_FRAME_ROWS / 4;
+    let columns = (u64::from(viewport.0) * u64::from(rows) / u64::from(viewport.1)) as u32;
+    (columns.max(1), rows)
+}
+
 /// The quarter-resolution size of `size`: `PostFx_CreateTargets` shifts both
 /// sides right by two.
 fn quarter_of(size: (u32, u32)) -> (u32, u32) {
@@ -230,7 +265,15 @@ struct Sized {
 #[derive(Debug)]
 struct Held {
     target: Target,
+    /// The scene blur's own constants ([`Uniform::for_scene_blur`]), apart from the race's
+    /// so both are right in one submission.
+    uniform: wgpu::Buffer,
+    written: std::cell::Cell<Option<(Placement, f32)>>,
+    /// Reads the held picture: the downsample and the blend.
     group: wgpu::BindGroup,
+    /// Read the first and second quarter targets with the scene blur's constants.
+    gated_group: wgpu::BindGroup,
+    blurred_group: wgpu::BindGroup,
 }
 
 /// The chain. Built once per race for a circuit of a title that runs it.
@@ -610,25 +653,40 @@ impl Chain {
                 self.composite_format,
                 self.sized.size,
             );
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("wo scene blur held"),
-                layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&target.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: self.uniform.as_entire_binding(),
-                    },
-                ],
+            let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wo scene blur uniform"),
+                size: std::mem::size_of::<Uniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
             });
-            Held { target, group }
+            let group = |label: &str, source: &wgpu::TextureView| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some(label),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(source),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&self.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: uniform.as_entire_binding(),
+                        },
+                    ],
+                })
+            };
+            Held {
+                group: group("wo scene blur held", &target.view),
+                gated_group: group("wo scene blur gated", &self.sized.quarter[0].view),
+                blurred_group: group("wo scene blur blurred", &self.sized.quarter[1].view),
+                target,
+                uniform,
+                written: std::cell::Cell::new(None),
+            }
         });
         // The held picture is laid out as the scene target is, from its corner.
         let placement = self.run_placed(
@@ -639,7 +697,15 @@ impl Chain {
             ((0, 0), (0.0, 0.0), viewport),
             amount,
         );
-        let quarter = quarter_of(placement.viewport);
+        if held.written.get() != Some((placement, amount)) {
+            let scene = self.sized.size;
+            let quarter = self.sized.quarter_size;
+            let constants = Uniform::new(self.params, scene, quarter, placement, amount)
+                .for_scene_blur(scene, quarter, placement.viewport);
+            queue.write_buffer(&held.uniform, 0, bytemuck::bytes_of(&constants));
+            held.written.set(Some((placement, amount)));
+        }
+        let grid = scene_blur_grid(placement.viewport);
         draw(
             encoder,
             "wo scene blur downsample",
@@ -647,9 +713,9 @@ impl Chain {
             &[&held.group],
             &self.sized.quarter[0].view,
             (0.0, 0.0),
-            quarter,
+            grid,
         );
-        self.blurs(encoder, quarter);
+        self.blurs(encoder, grid, [&held.gated_group, &held.blurred_group]);
         draw(
             encoder,
             "wo scene blur",
@@ -661,13 +727,19 @@ impl Chain {
         );
     }
 
-    /// The two diagonal blurs, the first quarter target into the third through the second.
-    fn blurs(&self, encoder: &mut wgpu::CommandEncoder, quarter: (u32, u32)) {
+    /// The two diagonal blurs over `quarter`, the first quarter target into the third through the
+    /// second, reading them through `gated` and `blurred`.
+    fn blurs(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        quarter: (u32, u32),
+        [gated, blurred]: [&wgpu::BindGroup; 2],
+    ) {
         draw(
             encoder,
             "wo composite blur",
             &self.blur_first,
-            &[&self.sized.gated_group],
+            &[gated],
             &self.sized.quarter[1].view,
             (0.0, 0.0),
             quarter,
@@ -676,7 +748,7 @@ impl Chain {
             encoder,
             "wo composite blur",
             &self.blur_second,
-            &[&self.sized.blurred_group],
+            &[blurred],
             &self.sized.quarter[2].view,
             (0.0, 0.0),
             quarter,
@@ -736,7 +808,11 @@ impl Chain {
         }
         gate(encoder);
         if self.glow == Glow::Drawn {
-            self.blurs(encoder, quarter);
+            self.blurs(
+                encoder,
+                quarter,
+                [&self.sized.gated_group, &self.sized.blurred_group],
+            );
         }
         draw_mesh(
             encoder,

@@ -114,9 +114,16 @@ every page of the paused menus: the pause options' shell (`pause_optionsshell` i
 
 Differences, stated:
 
-- **Resolution.** The blur works in quarter-resolution texels of the frame, as ours's race glow
-  does. At 960x544 ours matches the Vita's softness; at 1920x1080 the blur is half as wide
-  relative to the frame.
+- **Resolution: a normalisation of the read law** (the lead's choice, 2026-12-10). The Vita
+  runs the downsample and the blurs on its quarter targets, 240x136 of a 960x544 frame. Ours
+  keeps that grid relative to the frame: above 544 rows the downsample's taps sit one Vita
+  texel out (`rows / 544` of ours) and the downsample and both blurs run on 136 rows (the
+  width by the frame's shape: 241x136 at 1920x1080 and at 3840x2160); at or below 544 rows it is
+  the plain quarter, the original's own (`scene_blur_grid`, `Uniform::for_scene_blur`). So the
+  pause is as soft at 1080p and 4K as on the Vita, where a blur on our own quarter would be half
+  as wide at 1080p and near sharp at 4K. The four taps then sample fewer of the frame's
+  pixels than the Vita's do (one in sixteen at 4K, one in four at 1080p); on a parked picture
+  that is a still pattern, not a shimmer. The race glow keeps our own quarter grid.
 - **The exposure while paused** is ours's still-picture rule (`settle_again` re-primes it on the
   parked picture each frame), where the original skips the step: both hold one value.
 - **The screen tint** is 0, as in ours's race composite (its source is unread).
@@ -130,9 +137,12 @@ the full one), `the_scene_blur_ramps_by_its_step_and_stops_at_once`;
 (`check_scene_blur`: the disc's items through our reader);
 `pause_scene_blur_ground_truth::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`
 (the game: edge energy over the track 1.5 s into the pause under 0.35 of the race's, and back
-above 0.6 of it one tick after the resume). Before and after at 960x544 on the first campaign
-event: edge energy over the same patch 7.39 (main) and 1.27 (blurred), at 1920x1080 4.88 and
-0.90.
+above 0.6 of it one tick after the resume); `the_scene_blur_grid_is_the_vitas_quarter_of_the_frame`
+and `the_scene_blur_is_as_soft_relative_to_the_frame_above_the_vitas_rows` (a real device: the
+spread of an edge on a 1088-row frame is more than 1.6 times its spread on a 544-row one; 30
+against 28 pixels without the normalisation). Before and after at 960x544 on the first campaign
+event: edge energy over the same patch 7.39 (main) and 1.27 (blurred); at 1920x1080 4.88 (main),
+0.90 on our own quarter grid, 0.68 on the Vita's.
 
 ## Omega and HD
 
