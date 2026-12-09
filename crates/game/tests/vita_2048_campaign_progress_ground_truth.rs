@@ -500,6 +500,98 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
     assert!(store.record_found("wipeout 2048", feisar));
     boot::reveals2048::refresh(&mut loaded.frontend, &text, &store, "wipeout 2048");
     assert_eq!(loaded.frontend.campaign_reveal(feisar), Some(Reveal::Found));
+
+    the_super_phantom_speed_laps_wait_for_rank_15(&mut loaded.frontend, &text, &ranks);
+    the_select_team_grid_locks_what_the_profile_has_not_opened(&mut loaded.frontend, &text, &ranks);
+}
+
+/// The craft law on the package's own rows (`ShipModelData_IsUnlocked` `0x812d16f6`): a fresh
+/// profile flies Feisar Speed alone, a pass on `2048 - Event 4-2` opens Qirex Fighter, rank 24
+/// opens Qirex Speed. Fails if the locks stop reaching the grid or the law changes.
+fn the_select_team_grid_locks_what_the_profile_has_not_opened(
+    frontend: &mut frontend::Frontend,
+    text: &str,
+    ranks: &oag_tables::xp::Ranks,
+) {
+    let team = |name: &str| {
+        oag_2048::race::NATIVE_TEAMS
+            .iter()
+            .position(|team| *team == name)
+            .expect("a native team")
+    };
+    let (feisar, qirex) = (team("Feisar2048"), team("Qirex2048"));
+    let (fighter, speed) = (0, 2);
+    let (mut store, _) = records::parse("").expect("an empty file parses");
+    let open_cells = |frontend: &frontend::Frontend| {
+        (0..5)
+            .flat_map(|team| (0..4).map(move |craft| (team, craft)))
+            .filter(|&(team, craft)| !frontend.team_cell_locked(team, craft))
+            .collect::<Vec<_>>()
+    };
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert_eq!(open_cells(frontend), vec![(feisar, speed)]);
+
+    store.record_campaign(
+        "wipeout 2048",
+        "2048 - Event 4-2",
+        Some(records::Medal::Bronze),
+        None,
+    );
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert!(!frontend.team_cell_locked(qirex, fighter));
+    assert!(frontend.team_cell_locked(qirex, speed));
+
+    store.bank_xp(ranks.threshold_xp(24, 0));
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert!(!frontend.team_cell_locked(qirex, speed));
+}
+
+/// The rank gate on events that are not hidden: the ten Super Phantom speed laps author rank 15
+/// and `2050 - Event 9` as their required event, and stay locked after that pass until the XP
+/// reaches rank 15 (`Campaign_UnlockEvents` `0x812b5b6c`). `2050 - Event 3-1`'s rank -5 is on a
+/// chain member, which the rank never decides. Fails if `refresh_campaign_ranks` is dropped or
+/// chain members keep their rank.
+fn the_super_phantom_speed_laps_wait_for_rank_15(
+    frontend: &mut frontend::Frontend,
+    text: &str,
+    ranks: &oag_tables::xp::Ranks,
+) {
+    let bound: Vec<_> = frontend
+        .campaign_events()
+        .iter()
+        .filter(|event| !event.rank_gated && event.rank_required.is_some())
+        .map(|event| (event.name.clone(), event.rank_required))
+        .collect();
+    assert_eq!(bound.len(), 10, "{bound:?}");
+    assert!(
+        bound
+            .iter()
+            .all(|(name, rank)| name.ends_with("Speed Lap - Super P") && *rank == Some(15))
+    );
+    let chain_member = frontend
+        .campaign_events()
+        .iter()
+        .find(|event| event.name == "2050 - Event 3-1")
+        .expect("on the map");
+    assert_eq!(chain_member.rank_required, None);
+
+    let lap = bound[0].0.clone();
+    frontend
+        .refresh_campaign_progress(|name| (name == "2050 - Event 9").then_some(EarnedTier::Pass));
+    let (mut store, _) = records::parse("").expect("an empty file parses");
+    store.bank_xp(ranks.threshold_xp(15, 0) - 1);
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert_eq!(
+        frontend.campaign_event_state(&lap),
+        Some(ProgressState::Locked),
+        "passed its required event, one XP short of rank 15"
+    );
+    store.bank_xp(1);
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert_eq!(
+        frontend.campaign_event_state(&lap),
+        Some(ProgressState::Open)
+    );
 }
 
 /// The race-end sequence on a map that is already built: the finish banks the event's XP through

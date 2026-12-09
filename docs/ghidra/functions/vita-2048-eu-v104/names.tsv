@@ -555,3 +555,14 @@
 0x811c82a4	function	Craft_HasDefensiveWeapon	80	weapon-pad-sets.md
 0x811abb4e	function	Handling_ReadWeaponSet	80	weapon-pad-sets.md
 0x81001b6e	function	GameMode_WeaponAllowed	70	weapon-pad-sets.md
+0x812b0ad2	function	GameModeBase_GradeRaceResult	84	campaign-unlocks.md
+0x812b66c0	function	GameModeObjective_IsMet	80	campaign-unlocks.md
+0x812b5c98	function	Campaign_AnyKindUnlockable	72	campaign-unlocks.md
+0x812d12a2	function	ShipModelData_RegisterFields	84	campaign-unlocks.md
+0x812d1808	function	ShipModelData_PostLoad	80	campaign-unlocks.md
+0x812d16f6	function	ShipModelData_IsUnlocked	84	campaign-unlocks.md
+0x812d1802	function	ShipModelData_IsSeen	70	campaign-unlocks.md
+0x812d17fa	function	ShipModelData_MarkSeen	70	campaign-unlocks.md
+0x812d244e	function	ShipModelData_AnnounceUnlocks	72	campaign-unlocks.md
+0x810017cc	function	Team_IsFirstFive	70	campaign-unlocks.md
+0x81108b76	function	TrackSelectHD_ApplyDlcLocks	75	campaign-unlocks.md

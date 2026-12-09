@@ -161,7 +161,7 @@ order for a single-player event (`event+0x1a0 & 4 == 0`, `m_options`):
 | `0` objective | `event+0x1b0 != 0` | `m_PassObjective` (`SP.xml` `M_PASSOBJECTIVE`) |
 | `1` leaderboard | always | - |
 | `2` trophy or cup | `event+0x19c` is `1`, `2`, `9`, `10` or `11` | `m_buttonShape` (`M_BUTTONSHAPE`, `CanvasButtonShape`) - **not** a mode ordinal; the earlier "mode ordinal" reading was wrong |
-| `3` pass-to-unlock | `event+0x7c != 0` | not a registered field: a runtime `WOShipModelData*` (`FE_PASS_TO_UNLOCK` names its team and livery), so probably the resolved unlock reward. `M_PUNLOCKDATA` (`+0x310`) is authored on none of `SP.xml`'s 141 events, so **kind 3 is probably unreachable** - confidence under 50 |
+| `3` pass-to-unlock | `event+0x7c != 0` | not a registered field: a runtime `WOShipModelData*` (`FE_PASS_TO_UNLOCK` names its team and livery), so probably the resolved unlock reward. `M_PUNLOCKDATA` (`+0x310`) is authored on none of `SP.xml`'s 141 events, so **kind 3 is probably unreachable** - confidence under 50. **Correction 2026-12-09**: `ShipModelData_PostLoad` (`0x812d1808`) writes `+0x7c` with the craft whose `m_pCampaignUnlock` names the event, so kind 3 is reachable on the eight events that open a craft ([campaign-unlocks.md](campaign-unlocks.md), "Which craft are open") |
 | `4` rules | the count of rule icons is non-zero | `+0x190 != 0` (class), `+0x18c` (`m_numOfLaps`), the weapon callout (`FUN_810626ce`), `+0x3c` (forced craft), and the class glyphs `GameModeBase_IsShipTypeAllowed` still allows when any of `+0x80..+0x83` is set |
 
 Frame 14 shows three dots on a card with an objective, a race class and three

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-11-13
+updated: 2026-12-09
 summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, 45 other canvas labels, ground relief open"
 difficulty: hard (30)
 ---
@@ -176,8 +176,10 @@ shape, not by screen, and would have mis-fired on `Team`'s own
      **Resolved 2026-11-12: the 15 are hidden prototype races the player FINDS by tapping
      their spot; once found they draw a tile.** A click or Confirm on a hidden event's cells
      finds it (saved, drawn as the grey prism); the reveal rule is `canvas-music-wave.md`,
-     section 5. Still open there: the found tile's shape for the other fourteen and what
-     the original counts as unlocked against `m_RankRequired`.
+     section 5. Still open there: the found tile's shape for the other fourteen. **Resolved
+     2026-12-09 (`2048-unlocks-re`): the rank counts against the XP total for every
+     non-chain event**, the ten Super Phantom speed laps (rank 15) included, and is wired
+     (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "The rank gate").
      The original's own rule for which events the pad or a tap may select is
      unread (`+0x50` is the paint's alpha snap, not a selection flag: `campaign-map-projection.md`,
      "The ring"); ours keeps every drawn event, flat or raised, a cursor target.
@@ -201,9 +203,10 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   **Resolved 2026-10-27 (`2048-team-grid`): `TouchTeamGrid`'s `teamgrid/` art
   draws** (badges, craft icons, cell colours, Feisar Speed ringed; layout
   and order read from `TouchTeamGrid_Item.cpp` in Ghidra, see
-  `frontend::team`'s module doc). Evidence: `docs/ghidra/functions/vita-2048-eu-v104/team-grid.md`. Open on `team`: the padlock rule
-  (`FUN_812d16f6` over `DAT_81967280`, hypothesis only, the record's source and the save's unlock
-  count untraced), the HD/Fury campaign mode's 4x3 grid (`FUN_81106a46`; ours draws the 2048 grid
+  `frontend::team`'s module doc). Evidence: `docs/ghidra/functions/vita-2048-eu-v104/team-grid.md`. Open on `team`: ~~the padlock rule~~ (**resolved 2026-12-09**: `SP.xml`'s `WOShipModelData`
+  rows, `ShipModelData_IsUnlocked` `0x812d16f6`, wired through `Frontend::set_team_locks`;
+  `campaign-unlocks.md`, "Which craft are open"; open from it: the post-race unlock cards, the
+  locked craft's info text `FUN_812d1a0a`, the `NEW` badge's seen flag), the HD/Fury campaign mode's 4x3 grid (`FUN_81106a46`; ours draws the 2048 grid
   there), Omega's use of the item (same class and art ship, no `Team_Definition.xml`), the `NEW` badge
   and the `FE_SHIP_STATS_TUT` bubble.
   **Resolved 2026-10-27 (`2048-team-table`): the statistics panel and the hull draw**
@@ -226,7 +229,10 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   (threading the live `Settings` into `Frontend::booting` touches every
   title's boot path for a value only 2048 reads); Extras' ship-unlock and
   season-recap movies are not named by any widget reachable here, so
-  nothing plays rather than a guess.
+  nothing plays rather than a guess. **Read 2026-12-09**: the ship-unlock movies are
+  `data/Videos/shipunlocks/<team>_<livery>.mp4`, played by Select Team's `replay_unlock` tiles on an
+  unlocked craft and by the post-race `Unlocks2048` screen (`campaign-unlocks.md`, "The ship-unlock
+  movies"); not wired.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
 - **`TouchNews` is not drawn** (no authored size). `TouchHomeButton` is drawn

@@ -615,3 +615,35 @@ fn an_elimination_score_bar_is_the_players_score() {
         (None, Some(Tier::Pass), Some(Tier::Elite))
     );
 }
+
+/// `2050 - Event 3-4`'s shape: pass Win, elite Kill1Opponent. A kill in fifth earns nothing (the
+/// grader at `0x812b0ad2` writes progress 4 only with the pass met), a win with a kill is Elite.
+#[test]
+fn an_elite_without_the_pass_earns_nothing() {
+    let objectives = EventObjectives {
+        kind: EventKind::Race,
+        pass: ObjectiveRule {
+            objective_type: Some(objective_type::POSITION),
+            target: Some(1),
+        },
+        elite: ObjectiveRule {
+            objective_type: Some(objective_type::KILLS),
+            target: Some(1),
+        },
+    };
+    let tier = |place, kills| {
+        evaluate_tier(
+            &objectives,
+            &EventOutcome {
+                finished: true,
+                place,
+                kills,
+                ..EventOutcome::default()
+            },
+        )
+    };
+    assert_eq!(
+        (tier(5, 1), tier(1, 0), tier(1, 1)),
+        (None, Some(Tier::Pass), Some(Tier::Elite))
+    );
+}

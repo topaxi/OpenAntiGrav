@@ -112,6 +112,22 @@ impl Frontend {
             .collect();
     }
 
+    /// Folds the profile's rank into the map's other rank-bound events: `met(event)` is asked
+    /// once per event that is not hidden and has a [`MapEvent::rank_required`], and one it
+    /// answers `false` for reads [`ProgressState::Locked`] whatever its prerequisite. The
+    /// original promotes such an event (the ten Super Phantom speed laps, rank 15) only when
+    /// both its required event is passed and the profile's XP reaches the rank
+    /// (`Campaign_UnlockEvents` `0x812b5b6c`;
+    /// `docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "The rank gate").
+    pub fn refresh_campaign_ranks(&mut self, met: impl Fn(&MapEvent) -> bool) {
+        self.campaign.rank_short = self
+            .campaign
+            .events
+            .iter()
+            .map(|event| !event.rank_gated && event.rank_required.is_some() && !met(event))
+            .collect();
+    }
+
     /// How far the event called `name` has come; `None` when it is not on the
     /// map.
     #[must_use]
