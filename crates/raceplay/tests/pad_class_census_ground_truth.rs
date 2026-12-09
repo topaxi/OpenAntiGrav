@@ -149,10 +149,14 @@ fn a_2048_race_event_authoring_one_arms_the_offensive_pads_alone() {
 
 #[test]
 #[ignore = "needs the extracted package under data/extracted/ps4/"]
-fn an_omega_race_arms_the_race_sets_on_a_2048_circuit() {
+fn omega_arms_the_race_sets_and_an_events_authored_sets() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
     let track = r"Data\environments2048\altima\track.vex";
     assert_eq!(armed_in(&source, track, Mode::SingleRace), [15, 8, 0, 0, 0]);
+    // Omega launches `SP.xml`'s events through the same load, so the authored mask holds there.
+    let armed = armed_for_event(&source, "2048 - Event 4-2");
+    assert_eq!(armed[..2], [0, 0], "{armed:?}");
+    assert!(armed[2] > 0 && armed[3] > 0, "{armed:?}");
 }

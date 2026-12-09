@@ -194,6 +194,51 @@ Neither 2048's nor Omega's executable was read for this: the rule is
 titles here is the maintainer's report from play; no frame of the original was
 matched at a pad. 2048 and Omega share the container, so both are **ported**.
 
+### 2048's pad sets
+
+2048's ten circuits author four sets of weapon pads, by node name:
+`wohdtrack_weapon_pad_offensive_N` (yellow), `_defensive_N` (green) and an `elim_` twin of each.
+Altima has 15, 8, 27 and 11 of them, 61 in all; Omega re-ships the same counts on all ten
+(`pad_class_census_ground_truth.rs`). HD's circuits and 2048's DLC1 circuits name neither word:
+red pads of no class.
+
+**Which sets a race arms** is the event's `m_activeWeaponPads`: bit 0 the offensive pads, bit 1
+the defensive, bits 2 and 3 their elimination twins; a pad of no class is always armed. A
+disabled pad is neither drawn nor triggered (`WeaponPads_ArmSets`, 2048 `0x8121e676`, Omega
+`0x01397bf0`, confidence 84 for inert, 70 for hidden:
+[weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md)).
+
+| Race | Mask | Altima armed (off, def, elim off, elim def) |
+| --- | --- | --- |
+| Before this change, every mode | none | 15, 8, 27, 11 |
+| Single race, free Eliminator (constructor default) | `3` | 15, 8, 0, 0 |
+| A race event authoring `1` (8 events) | `1` | offensive alone |
+| An Elimination event authoring `12` (24 of 26) | `12` | elimination sets alone |
+
+A free Eliminator takes `3` because that is what `GameMode_EliminatorRace` constructs with and
+what `MPElimination`, the multiplayer template, authors; the campaign's eliminations and the
+seeded event builder use the elimination sets instead (the table on the evidence page).
+
+**What a pad hands out** is its class: a yellow pad's draw keeps the offensive weapons (Rocket,
+Missile, Quake, Cannon, Plasma) and a green pad's the defensive ones (Turbo, Shield, Autopilot,
+Bomb, Mine, Leach Beam); the other class's weights leave the roll, as they leave the total in
+both of the original's draws (confidence 75). It combines with the event's weapon set by
+intersection: a yellow pad on an event whose set holds no offensive weapon hands out nothing.
+The AI picks up from the same pads under the same rule.
+
+**Ours.** `oag_vex::pads::PadSet` classifies each trigger volume off its node name;
+`Title::weapon_pad_sets` (2048, Omega) carries the default mask and the two class lists;
+`Options::active_weapon_pads` is the event's mask, set by `load_event`; the load leaves a
+disabled pad out of the trigger list and `HidePads::Unarmed` out of the drawn circuit;
+`SimRace::test_weapon_pads` excludes the other class's weights. Detonator keeps every pad (its
+pads charge the EMP and the original replaces them). Tests: `tests::pad_classes` (the draw per
+class), `pad_class_census_ground_truth.rs` (armed sets per mode and event, 2048 and Omega),
+`psp2_circuit_pads_ground_truth.rs` (the drawn half), `the_weapon_pad_masks_per_event_kind_are_pinned`.
+
+**Open.** The original also gates a grant on the craft handling file's `<WeaponSet>`
+(`Craft_HasOffensiveWeapon`/`Craft_HasDefensiveWeapon` before the stamp, the same bits in the
+draw); ours reads no `<WeaponSet>`, so every craft holds every weapon there.
+
 ### The free Turbo, and how the second record was found
 
 `MSC_EVENT_TT` and `MSC_EVENT_SL` both read *"You will be given a free turbo
