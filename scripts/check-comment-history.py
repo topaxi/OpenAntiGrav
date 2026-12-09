@@ -62,7 +62,7 @@ LISTING_CAP = 40
 # `--table`). Each row may shrink, never grow; a row is deleted at zero.
 BASELINE: dict[str, int] = {
     "2048": 27,
-    "ai": 18,
+    "ai": 17,
     "assets": 4,
     "audio": 11,
     "core": 1,

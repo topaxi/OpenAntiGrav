@@ -68,6 +68,7 @@ fn thrust_over(reaction_ticks: u16, ticks: usize) -> Vec<f32> {
                     &state,
                     &Context {
                         air_trim: 0.0,
+                        pack_lead: None,
                         line: &line,
                         tuning: &tuning,
                         pilot: &pilot,
@@ -133,6 +134,7 @@ fn a_driver_does_not_fire_at_a_rival_it_has_not_noticed() {
     let state = craft(Vec3::ZERO, 100.0);
     let context = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &pilot,
@@ -172,6 +174,7 @@ fn a_driver_does_not_lay_mines_at_a_craft_ahead() {
     let state = craft(Vec3::ZERO, 100.0);
     let context = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &pilot,
@@ -227,6 +230,7 @@ fn a_driver_does_not_fire_forward_at_a_craft_behind() {
     let state = craft(Vec3::ZERO, 100.0);
     let context = Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &pilot,
@@ -268,6 +272,7 @@ fn a_widened_weapon_range_lets_a_driver_shoot_a_rival_at_three_hundred() {
     let fires = |tuning: &Tuning| {
         let context = Context {
             air_trim: 0.0,
+            pack_lead: None,
             line: &line,
             tuning,
             pilot: &pilot,

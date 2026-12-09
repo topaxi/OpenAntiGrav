@@ -162,6 +162,7 @@ fn a_driver_lifts_for_a_craft_it_is_closing_on() {
     };
     let context = |field| Context {
         air_trim: 0.0,
+        pack_lead: None,
         line: &line,
         tuning: &tuning,
         pilot: &Pilot::BALANCED,
@@ -194,6 +195,7 @@ fn a_driver_that_sees_nobody_drives_exactly_the_line_it_did_before() {
             &state,
             &Context {
                 air_trim: 0.0,
+                pack_lead: None,
                 line: &line,
                 tuning: &tuning,
                 pilot: &pilot,
@@ -206,6 +208,7 @@ fn a_driver_that_sees_nobody_drives_exactly_the_line_it_did_before() {
             &state,
             &Context {
                 air_trim: 0.0,
+                pack_lead: None,
                 line: &line,
                 tuning: &tuning,
                 pilot: &pilot,
