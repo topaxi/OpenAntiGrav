@@ -717,6 +717,34 @@ agree, which is the apparatus' limit, not a finding: the 8-bit grey output is to
 same pose and camera flags) and run `DebugPixel` on its hull fragment at the same pixels: exact `n`, `to_eye`, `L`, `r`, `rdl` and the
 lobe, against the original's trace values (`n` `0.416, 0.909, 0.017`, `V` `-0.082, 0.554, -0.829`, `R` `0.448, 0.266, 0.854`).
 
+### The red is the engine flame draws, not the hull (2026-12-09, `2048-hull-intake-capture`, ours captured under RenderDoc)
+
+**Ours under RenderDoc** (`renderdoccmd capture` of a windowed `oag-game` on the weston display, `--pose-from` plus `--camera-pose`
+at the capture's matrix and camera, 1440 x 816 so pixels scale by 1.5): `PixelHistory` of ours' scene target at the grid pixels.
+**Where the original's tech draw (event 2207) writes, ours' own scene value agrees**: 39 grid pixels, e.g. `(416, 454)` 1.13 against
+1.16, `(422, 446)` 0.83 against 0.87, `(422, 450)` 1.14 against 1.30 (mean 0.35 against 0.43). So **the hull lobe, the brightness 3, the
+normals and the depth state are right**; the earlier ratio of 0.75 came from the 8-bit grey readout.
+
+**What differs is drawn after the hull.** At the original's red pixel (439, 450) the scene goes `0.195, 0.128, 0.043` (hull, event 2207) to
+`1.574, 0.258, 0.043`: **eight additive draws add 1.38 red and 0.13 green** (events 4605, 4635, 4643, 4647 x3, blend `SrcAlpha, One`, the
+shader outputs `0.17..0.75` red, `0.01..0.08` green, 0 blue: a ratio of the engine light colour, `(3.0, 0.5, 0.1)`). The program of
+events 4600 to 4647 (12 draws, 180 to 864 indices each, textures 47199 (32 x 32) and 47201 (64 x 64)) is `0113e573ba50...`, whose SPIR-V
+hash is the cache's `688cc8c7e9f9...`, whose guest program hash is **`2048_Engine_Additive.rcsmaterial` `#3` fragment** (found in the base
+and both patches). Event 4605 (228 indices = the hull's own submesh 19, 76 triangles, `2048_engine_additive`) is a program variant of the
+same material (`4f9a898d7de8`, not in the cache). Ours at the same pixel: the hull's bright value is overwritten by later hull
+submeshes (final `0.23, 0.15, 0.05`) and the only blended draw after them (event 1574) outputs `0.049, 0.003, 0.0` at alpha 0.13, about a
+fifteenth of the original's.
+
+The intake panels' red (`192,92,60` on the plastic submesh 18's pixels, `237,116,66` at (439, 450); ours `73,68,53`) is therefore the
+**engine additive draws of the eight craft over the hull**, in the original, with an intensity ours does not reach. Confidence 85
+(pixel history on both sides, the program identified by hash).
+**Next (about 1.5 h, no boot):** read `2048_Engine_Additive` `#3` and its vertex program (`vita-gxp.py dump`, `vita-usse.py disasm`) for what
+the colour and the alpha are (a texel times a uniform, the 32 x 32 texture is not the picture: `SaveTexture` returned a blurred copy of
+the scene, so it may be sampled with the screen coordinate), then ours' engine-additive path (`mesh::emissive`, `flame.wesl`,
+`oag_fx` exhaust) at event 1574: what geometry the original draws (180 to 864 indices, 12 draws) that ours draws smaller. Owner of that
+path: the lane that wired the flare (`flare-wire`); the engine additive lines are in `hull-colour.md`, "What is left, and the capture that
+settles it".
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
