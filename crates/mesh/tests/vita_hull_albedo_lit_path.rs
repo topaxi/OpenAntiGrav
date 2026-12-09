@@ -171,9 +171,15 @@ fn the_hull_texel_is_decoded_before_the_light() {
     );
 }
 
-/// 2048's probe row 0: no cube light, no reflection, `power` as `Ship specular power`, and the
-/// `(diffuse, reflect, 2, 0)` texel that marks the row as 2048's (`oag_raceplay::sh_probes`).
-fn probe_row(device: &wgpu::Device, queue: &wgpu::Queue, power: f32) -> wgpu::Buffer {
+/// 2048's probe row 0: no cube light, no reflection, `power` as `Ship specular power`,
+/// `brightness` as `Ship specular brightness`, and the `(diffuse, reflect, 2, 0)` texel that
+/// marks the row as 2048's (`oag_raceplay::sh_probes`).
+fn probe_row(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    power: f32,
+    brightness: f32,
+) -> wgpu::Buffer {
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("2048 probe row"),
         size: SH_PROBE_BYTES,
@@ -181,7 +187,7 @@ fn probe_row(device: &wgpu::Device, queue: &wgpu::Queue, power: f32) -> wgpu::Bu
         mapped_at_creation: false,
     });
     let mut row = [0.0f32; SH_PROBE_ROW * 4];
-    row[6 * 4..6 * 4 + 4].copy_from_slice(&[3.0, power, 0.0, 0.0]);
+    row[6 * 4..6 * 4 + 4].copy_from_slice(&[brightness, power, 0.0, 0.0]);
     row[(SH_PROBE_ROW - 1) * 4..].copy_from_slice(&[1.0, 0.0, 2.0, 0.0]);
     queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&row));
     buffer
@@ -252,7 +258,18 @@ fn lobe(
     power: f32,
     occlusion: u8,
 ) -> u8 {
-    let table = probe_row(device, queue, power);
+    lobe_at_brightness(device, queue, model, power, 1.0, occlusion)
+}
+
+fn lobe_at_brightness(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    power: f32,
+    brightness: f32,
+    occlusion: u8,
+) -> u8 {
+    let table = probe_row(device, queue, power, brightness);
     let (occlusion_view, self_shadow) = occlusion_maps(device, queue, occlusion);
     let mut scene = Scene::off();
     scene.light.enabled = 1.0;
@@ -546,4 +563,32 @@ fn draw(
     // Dead centre of the triangle.
     let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
     [mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]
+}
+
+#[test]
+fn the_hull_lobe_is_scaled_by_the_circuits_ship_specular_brightness() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
+    )
+    .expect("requesting the device");
+    for (label, model) in [
+        (
+            "paint",
+            hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0)),
+        ),
+        ("matte", matte(60.0)),
+    ] {
+        let at =
+            |brightness: f32| lobe_at_brightness(&device, &queue, &model, 60.0, brightness, 255);
+        let (one, three) = (at(1.0), at(3.0));
+        assert!(
+            one > 20 && three >= one + 40,
+            "{label}: the sun lobe takes `Ship specular brightness`: {one} at 1, {three} at 3"
+        );
+    }
 }
