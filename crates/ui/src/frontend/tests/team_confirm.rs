@@ -1,7 +1,6 @@
 //! The Select Team screen's confirm tick, on the fixture of `wipeout2048`.
 
 use super::wipeout2048::{team_screen, tick};
-use super::*;
 
 use crate::pointer::Pointer;
 use oag_2048::frontend::states as w2048;
