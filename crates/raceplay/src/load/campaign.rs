@@ -213,7 +213,7 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
 
     // `m_activeWeaponPads`: which of the circuit's four pad sets the event arms
     // (`docs/gameplay/pickups.md`, "2048's pad sets").
-    resolved.active_weapon_pads = Some(oag_2048::campaign::callout::active_pads(&doc, &event));
+    resolved.active_weapon_pads = Some(terms.active_weapon_pads);
 
     // Overrides the caller's own team pick, unlike every other field this
     // function leaves alone - see `oag_2048::campaign::craft`'s own doc

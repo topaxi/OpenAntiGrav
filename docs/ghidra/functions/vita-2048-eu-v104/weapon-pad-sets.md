@@ -42,7 +42,7 @@ The same function picks the light-bar colour table ([`pads.md`](../../../renderi
 
 ## Which pads a race arms: `WeaponPads_ArmSets`
 
-Called from the track load (`0x8121bce2`) and the Detonator setup (`0x8121e862`). It builds the
+Called from the track load (`0x8121bce2`) and the world build (`0x8121e862`, every mode). It builds the
 three pad lists, then the weapon pads (`world+0x1dc`, count `world+0x36c`):
 
 ```c
@@ -67,6 +67,15 @@ neither draws `Weapon Pad`s nor can trigger them"). That the pad objects are wha
 lineage is the Detonator measurement: deleting them leaves no circuit pad on screen
 ([`ps3-hdfury-eu/detonator-emp.md`](../ps3-hdfury-eu/detonator-emp.md)). Hidden is therefore
 confidence 70, inert 84.
+
+**Detonator keeps every pad.** In the world build the call comes right after
+`padReplacement.vex` is loaded; then, when the mode is `0xe` (the branch that loads
+`Data\New_Mode_Pads\Detonator_Pad\Detonator_Pad.vex`), a `Detonator_Pad` is built and placed at
+every entry of the speed pad list (`world+0x48`, count `world+0x1d8`) and the weapon pad list
+(`world+0x1dc`, count `world+0x36c`), without
+reading the mask or the pads' `0x6` bits; before it, modes `0xd`, `0xe` and `0x15` call every pad's
+vtable `+0x28`. The arming leaves a disabled pad in its list, so a Detonator pad stands at all of
+them. Ours keeps every pad in Detonator (confidence 75).
 
 Omega `0x01397bf0`: the same loop over `world+0x3b0` (count `+0x6d0`), the mask at
 `mode+0x2a8`, classes at `+0x1a8`/`+0x1ac`, flags `+0x60 &= ~6`.
@@ -115,6 +124,15 @@ the total before the roll, so its weight leaves the draw rather than passing on.
 for the class gate (both functions, read), 65 for which draw is whose: `0x8120d732` reads three
 weights per weapon and `0x8120d03e` one, which fits a person's place-blended columns against an
 AI's single one, unconfirmed.
+
+**Omega**: `0x01372ee0` (named `WeaponManager_DispatchFire` on
+[`../ps4-omega-eu/weapon-instance-limits.md`](../ps4-omega-eu/weapon-instance-limits.md); the
+name is that page's, the pickup draws are inlined in the same function) holds both draws inline (the one-weight and the three-weight loop,
+the pad from `slot+0x348`, class `+0x1a8`, 2 when there is no pad). The offensive weapons need
+`(class | 2) == 2`, the defensive ones `class - 1 < 2`, and an excluded weight is summed and taken
+off the total before the roll (`total - excluded`), the same law as 2048's. Confidence 75; ported.
+Omega's `WeaponPads_TestCraft` (`0x01304c50`) has the same craft gate, with the offensive bits
+`0x27` (Plasma's bit 7 tested apart through the sign of the low byte) and the defensive `0x358`.
 
 **The craft gate before the grant.** `WeaponPads_TestCraft` grants a class-0 pad only when
 `Craft_HasOffensiveWeapon` (handling bits `0 1 2 5 7`) and a class-1 pad only when
