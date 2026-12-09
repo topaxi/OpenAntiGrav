@@ -33,3 +33,23 @@ of the three, lap and rescues sit inside the noise band.
 2. Whatever is tried: the lean-off nudged arm (`OAG_SWEEP_NOISE`) is the bar, and
    `05_Track`'s dive (line index ~1100-1225) is where a careless lean shows up first
    (armed rescues).
+3. Once the lever lands: make the lean tunable per unguided weapon (Rocket, Plasma,
+   Cannon each with its own strength in `oag_ai::Tuning`, on by default, no global off
+   switch; maintainer 2026-12-09), so a weapon whose sweep shows no gain can be set
+   to zero without touching the others. Per weapon: `PULL` (strength, 0 is off),
+   `MIN_RANGE`, a range ceiling (today the shared `weapon_range`, 200), a lead time
+   (if the lever is a lead: where the rival will be at impact), and the timing: when
+   to start leaning before release and how long to hold it. The timing matters most
+   for the Plasma, whose bolt charges before it leaves: the lean has to start early
+   enough and hold through the charge, and a lead has to cover charge time plus
+   flight time. The charge time and projectile speed come from the disc's weapon
+   tables, never retyped as tuning; only the lean's own start/hold is a tuning value.
+   Stay shared: `RECOVERY`, `MARGIN` (track safety) and `awareness_range` (what the
+   pilot sees, the main limiter today).
+4. Expose the per-weapon lean values to mods (maintainer 2026-12-09, "might also be
+   interesting for the modding api"). Nearest existing surface: `oag-mod.toml`'s
+   `[weapon-stats.<mode>.<weapon>]` tables (`crates/mod/src`); a sibling table for our
+   driver's lean per weapon fits it. They change the simulation, so they belong in
+   what a race hashes and what a joiner mounts (ADR-0103), and the change updates
+   `assets/mods/examples/.claude/skills/oag-mod-author/SKILL.md` in the same commit
+   (CLAUDE.md, "A mod API change updates the mod author skill").

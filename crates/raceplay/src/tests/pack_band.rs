@@ -7,6 +7,13 @@ use oag_gameplay::PlayerInputs;
 
 use crate::{ViewSetup, track_race};
 
+/// A band with both sides on.
+const BOTH_SIDES: oag_ai::PackBand = oag_ai::PackBand {
+    range: 600.0,
+    ease: 0.1,
+    catch_up: 1.0,
+};
+
 /// The mean distance of the craft from the pack's middle along the lap, sampled once a
 /// second over the second and third minutes, with the band `band`.
 fn mean_gap(band: Option<oag_ai::PackBand>, seed: u64) -> f32 {
@@ -45,7 +52,7 @@ fn mean_gap(band: Option<oag_ai::PackBand>, seed: u64) -> f32 {
 fn the_pack_band_holds_a_field_nobody_flies_round_its_middle() {
     let seed = 3;
     let free = mean_gap(None, seed);
-    let banded = mean_gap(Some(oag_ai::PackBand::SITE), seed);
+    let banded = mean_gap(Some(BOTH_SIDES), seed);
     eprintln!("mean gap from the pack's middle: {free:.1} off, {banded:.1} on");
     assert!(banded < free * 0.7, "{banded:.1} on against {free:.1} off");
 }
