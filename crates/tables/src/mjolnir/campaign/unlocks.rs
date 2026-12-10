@@ -6,7 +6,11 @@
 //! `ShipModelData_IsUnlocked` (`0x812d16f6`) and `ShipModelData_PostLoad` (`0x812d1808`):
 //! `docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "Which craft are open".
 
-use super::{Document, ShipModel, events, typedef};
+use super::{Document, Event, ShipModel, events, typedef};
+
+mod announce;
+
+pub use announce::{Announcement, CardRules, Standing, announcements};
 
 /// One craft's unlock terms.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +24,20 @@ pub struct ShipUnlock {
     /// `m_rankUnlock`: reaching this player rank opens the craft; `0` is no rank term.
     /// `m_rankARUnlock` carries the same number on every row and has no reader in this law.
     pub rank: u32,
+    /// The campaign event's `M_RankRequired`, which the locked prototype's text names.
+    pub event_rank: Option<u32>,
+}
+
+/// Why a locked craft is locked, as `ShipModelData`'s info text (`0x812d1a0a`) chooses it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`, "The locked craft").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockedBy {
+    /// Reach this player rank.
+    Rank(u32),
+    /// The prototype's challenge opens at this player rank.
+    PrototypeRank(u32),
+    /// Pass the ship-unlock event of this campaign season (a year).
+    Season(u32),
 }
 
 impl ShipUnlock {
@@ -30,6 +48,22 @@ impl ShipUnlock {
         let by_event = self.campaign_event.as_deref().is_some_and(&passed);
         let by_rank = self.rank != 0 && rank >= self.rank;
         (self.campaign_event.is_none() && self.rank == 0) || by_event || by_rank
+    }
+
+    /// What the locked craft's info panel says, or `None` where the original writes nothing.
+    ///
+    /// The original keys the season on the team (Qirex `2048`, AG Systems `2049`, Piranha
+    /// `2050`); this reads the year off the event's own name, which gives the same three.
+    #[must_use]
+    pub fn locked_by(&self, prototype_livery: &str) -> Option<LockedBy> {
+        if self.livery == prototype_livery {
+            return self.event_rank.map(LockedBy::PrototypeRank);
+        }
+        if self.rank != 0 {
+            return Some(LockedBy::Rank(self.rank));
+        }
+        let year = self.campaign_event.as_deref()?.split_whitespace().next()?;
+        year.parse().ok().map(LockedBy::Season)
     }
 }
 
@@ -43,11 +77,16 @@ pub fn ship_unlocks(document: &Document) -> Vec<ShipUnlock> {
             if model.team.is_empty() {
                 return None;
             }
-            let campaign_event = instance
+            let event = instance
                 .field("M_PCAMPAIGNUNLOCK")
                 .and_then(crate::mjolnir::Field::reference)
-                .and_then(|reference| document.instance(reference.instance_id))
-                .map(|event| event.name.clone());
+                .and_then(|reference| document.instance(reference.instance_id));
+            let campaign_event = event.map(|event| event.name.clone());
+            let event_rank = event
+                .and_then(|event| event.field("M_RankRequired"))
+                .and_then(crate::mjolnir::Field::int)
+                .and_then(|rank| u32::try_from(rank).ok())
+                .filter(|rank| *rank != 0);
             let rank = instance
                 .field("M_RANKUNLOCK")
                 .and_then(crate::mjolnir::Field::int)
@@ -58,6 +97,7 @@ pub fn ship_unlocks(document: &Document) -> Vec<ShipUnlock> {
                 livery: model.livery,
                 campaign_event,
                 rank,
+                event_rank,
             })
         })
         .collect()
@@ -99,6 +139,7 @@ mod tests {
             livery: "combat".to_string(),
             campaign_event: event.map(str::to_string),
             rank,
+            event_rank: None,
         }
     }
 
@@ -148,12 +189,14 @@ mod tests {
                     livery: "combat".to_string(),
                     campaign_event: Some("2048 - Event 4-2".to_string()),
                     rank: 0,
+                    event_rank: None,
                 },
                 ShipUnlock {
                     team: "Qirex2048".to_string(),
                     livery: "speed".to_string(),
                     campaign_event: None,
                     rank: 24,
+                    event_rank: None,
                 },
             ]
         );

@@ -87,7 +87,7 @@ pub mod zoom;
 
 pub use boot::{BootProfile, BootStep, Provenance};
 pub use campaign::{
-    Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, FlowFiles, MainRow, Wording,
+    Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, KindCard, UnlockCard, UnlockPresentation, FlowFiles, MainRow, Wording,
 };
 pub use effects::{
     Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth, NearLaw,
