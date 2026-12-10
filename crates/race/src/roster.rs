@@ -1,4 +1,5 @@
-//! Which team flies each grid slot: Pulse's own AI roster draw.
+//! Which team flies each grid slot: Pulse's own AI roster draw, and the draw
+//! for a roster of several craft a team ([`craft_for_slots`]).
 //!
 //! **Recovered off Pulse PSP, `RaceSession_DrawAiRoster` (`0x08821bd4`)**, which
 //! the race-session constructor `RaceSession_Construct` calls on every launch, and
@@ -39,9 +40,11 @@
 //!   shorter than the grid, and a repeated livery beats a hang. Chosen, not
 //!   measured, and the load report names the repeat.
 //!
-//! **Every title draws this way.** Pulse is the only one measured; Pure, HD and
-//! the rest have no rule of their own on record, so they inherit Pulse's law
-//! rather than an invented ordering.
+//! **Every title with one id per team draws this way.** Pulse is the only one
+//! measured; Pure, HD and the rest have no rule of their own on record, so they
+//! inherit Pulse's law rather than an invented ordering. A 2048-era pick on
+//! 2048 or Omega takes [`craft_for_slots`] instead
+//! (`docs/gameplay/2048-grid-field.md`).
 
 /// Mixed into the race seed so the roster draw has a stream of its own and
 /// moving it never shifts a value the world's generator hands out.
@@ -71,6 +74,95 @@ pub fn teams_for_slots(player: &str, available: &[String], slots: usize, seed: u
     for slot in 1..slots {
         out.push(eligible[(slot - 1) % eligible.len()].clone());
     }
+    out
+}
+
+/// The draw for a roster whose teams each fly several craft: every other team
+/// once before any team repeats, and a team that repeats takes a craft it has
+/// not flown yet.
+///
+/// `teams` holds each team's craft ids, `own` the index of the player's team
+/// among them and `player` the player's full id, which no other slot takes in
+/// any case. `authored[i]`, where set, is slot `i + 1`'s: it keeps that slot,
+/// no drawn slot takes its craft, and its team counts as flying already. Each
+/// round is the teams flying the fewest craft; once every craft is flying the
+/// craft start over. Chosen, not measured (`docs/gameplay/2048-grid-field.md`).
+#[must_use]
+pub fn craft_for_slots(
+    player: &str,
+    own: Option<usize>,
+    teams: &[Vec<String>],
+    authored: &[Option<String>],
+    slots: usize,
+    seed: u64,
+) -> Vec<String> {
+    let mut rng = oag_core::rng::Rng::new(seed ^ ROSTER_SALT);
+    let authored = &authored[..authored.len().min(slots.saturating_sub(1))];
+    let mut flying = vec![0; teams.len()];
+    if let Some(count) = own.and_then(|own| flying.get_mut(own)) {
+        *count += 1;
+    }
+    for id in authored.iter().flatten() {
+        let team = teams
+            .iter()
+            .position(|craft| craft.iter().any(|c| c.eq_ignore_ascii_case(id)));
+        if let Some(team) = team {
+            flying[team] += 1;
+        }
+    }
+    let taken = |id: &str| {
+        id.eq_ignore_ascii_case(player)
+            || authored
+                .iter()
+                .flatten()
+                .any(|a| a.eq_ignore_ascii_case(id))
+    };
+    let mut craft: Vec<Vec<&String>> = teams
+        .iter()
+        .map(|team| {
+            team.iter()
+                .filter(|id| !taken(id) && !id.contains("Zone"))
+                .collect()
+        })
+        .collect();
+    for team in &mut craft {
+        swap_each(team, || rng.next_u32());
+    }
+    let wanted = (1..slots)
+        .filter(|slot| authored.get(slot - 1).is_none_or(Option::is_none))
+        .count();
+    let mut drawn = Vec::with_capacity(wanted);
+    let mut used = vec![0; craft.len()];
+    while drawn.len() < wanted {
+        let open = |team: &usize| used[*team] < craft[*team].len();
+        let Some(fewest) = (0..craft.len()).filter(open).map(|t| flying[t]).min() else {
+            if craft.iter().all(Vec::is_empty) {
+                drawn.resize(wanted, player.to_string());
+            } else {
+                used.fill(0);
+            }
+            continue;
+        };
+        let mut round: Vec<usize> = (0..craft.len())
+            .filter(open)
+            .filter(|&team| flying[team] == fewest)
+            .collect();
+        swap_each(&mut round, || rng.next_u32());
+        for team in round.into_iter().take(wanted - drawn.len()) {
+            drawn.push(craft[team][used[team]].clone());
+            used[team] += 1;
+            flying[team] += 1;
+        }
+    }
+    let mut drawn = drawn.into_iter();
+    let mut out = vec![player.to_string()];
+    out.extend((1..slots).filter_map(|slot| {
+        authored
+            .get(slot - 1)
+            .cloned()
+            .flatten()
+            .or_else(|| drawn.next())
+    }));
     out
 }
 
@@ -227,6 +319,45 @@ mod tests {
         assert_eq!(
             teams_for_slots("a", &ids(&["a"]), 4, 1),
             ids(&["a", "a", "a", "a"])
+        );
+    }
+
+    fn squads(teams: &[&str]) -> Vec<Vec<String>> {
+        teams
+            .iter()
+            .map(|team| (1..=3).map(|craft| format!("{team}{craft}")).collect())
+            .collect()
+    }
+
+    #[test]
+    fn craft_rounds_fly_every_other_team_before_any_repeats() {
+        let teams = squads(&["a", "b", "c", "d", "e"]);
+        for seed in 0..64 {
+            let slots = craft_for_slots("A2", Some(0), &teams, &[], 8, seed);
+            let mut first: Vec<&str> = slots[1..5].iter().map(|id| &id[..1]).collect();
+            first.sort_unstable();
+            assert_eq!(first, ["b", "c", "d", "e"], "seed {seed}: {slots:?}");
+            let mut unique: Vec<&String> = slots[1..].iter().collect();
+            unique.sort();
+            unique.dedup();
+            assert_eq!(unique.len(), 7, "seed {seed}: {slots:?}");
+            assert!(!slots[1..].iter().any(|id| id == "a2"), "{slots:?}");
+        }
+    }
+
+    /// More slots than craft: the rounds start over instead of hanging.
+    #[test]
+    fn craft_rounds_start_over_once_every_craft_is_flying() {
+        let teams = vec![ids(&["a1"]), ids(&["b1", "b2"])];
+        let slots = craft_for_slots("a1", Some(0), &teams, &[], 6, 3);
+        assert_eq!(slots.len(), 6);
+        assert!(
+            slots[1..].iter().all(|id| id == "b1" || id == "b2"),
+            "{slots:?}"
+        );
+        assert_eq!(
+            craft_for_slots("a1", Some(0), &[ids(&["a1"])], &[], 3, 3),
+            ids(&["a1", "a1", "a1"])
         );
     }
 

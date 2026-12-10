@@ -56,6 +56,38 @@ fn split(
     }
 }
 
+/// What the roster draw picks opponents from.
+pub(super) enum Pool {
+    /// One id per team: Pulse's draw.
+    Teams(Vec<String>),
+    /// Each team's craft ids, with the player's team among them: every other
+    /// team once before any team repeats.
+    Craft {
+        teams: Vec<Vec<String>>,
+        own: Option<usize>,
+    },
+}
+
+impl Pool {
+    /// The id each grid slot flies, the player first. `authored` is the
+    /// event's own grid ([`crate::Options::grid_teams`]), which a draw of craft
+    /// works round.
+    pub(super) fn draw(
+        &self,
+        player: &str,
+        authored: &[Option<String>],
+        slots: usize,
+        seed: u64,
+    ) -> Vec<String> {
+        match self {
+            Self::Teams(ids) => oag_race::roster::teams_for_slots(player, ids, slots, seed),
+            Self::Craft { teams, own } => {
+                oag_race::roster::craft_for_slots(player, *own, teams, authored, slots, seed)
+            }
+        }
+    }
+}
+
 /// The ids the roster draw picks opponents from.
 ///
 /// A title whose grid splits narrows `available` to the player's side of it.
@@ -68,34 +100,36 @@ pub(super) fn pool(
     player: &str,
     available: &[String],
     report: &mut Vec<String>,
-) -> Vec<String> {
+) -> Pool {
     if let Some(guest) = race.guest_roster
         && let Some(grid) = guest.grid_split
     {
         return split_pool(race, guest, grid, player, available, report);
     }
     let Some(variants) = table(race, player) else {
-        return available.to_vec();
+        return Pool::Teams(available.to_vec());
     };
     let Some((base, _)) = variants.split(player) else {
-        return available.to_vec();
+        return Pool::Teams(available.to_vec());
     };
-    available
-        .iter()
-        .filter(|team| variants.split(team).is_none_or(|(b, _)| b != base))
-        .cloned()
-        .collect()
+    Pool::Teams(
+        available
+            .iter()
+            .filter(|team| variants.split(team).is_none_or(|(b, _)| b != base))
+            .cloned()
+            .collect(),
+    )
 }
 
 /// [`pool`] on a title whose grid splits.
 ///
 /// A numbered roster (every variant suffixed) is drawn from its table, not
 /// from `available`: a bare id names no craft, and the front end leaves those
-/// out of the list it passes. Each drawn id is a team and one of
-/// [`oag_title::GridSplit::numbered_craft`], **the player's team included**:
-/// the original's 2048-era grids field it. A team `available` names that
-/// belongs to neither roster (a mod's) stays in the draw. A suffixed roster
-/// is drawn without the player's team in any variant.
+/// out of the list it passes. Each of its teams flies
+/// [`oag_title::GridSplit::numbered_craft`], **the player's team included**
+/// (the original's 2048-era grids field it), and a team `available` names that
+/// belongs to neither roster (a mod's) joins as a team of one craft. A
+/// suffixed roster is drawn without the player's team in any variant.
 fn split_pool(
     race: &oag_title::RaceDefaults,
     guest: &oag_title::GuestRoster,
@@ -103,7 +137,7 @@ fn split_pool(
     player: &str,
     available: &[String],
     report: &mut Vec<String>,
-) -> Vec<String> {
+) -> Pool {
     let guest_side = on_guest_side(guest, player);
     let own = own_table(race, player);
     let player_base = own
@@ -121,32 +155,46 @@ fn split_pool(
             .iter()
             .all(|variant| !variant.suffix.is_empty())
     });
-    let mut out: Vec<String> = Vec::new();
-    if let Some(variants) = numbered {
-        for team in variants.teams {
-            for suffix in grid.numbered_craft {
-                out.push(variants.join.combine(team, suffix));
-            }
-        }
-    }
-    out.extend(
-        available
-            .iter()
-            .filter(|team| on_guest_side(guest, team) == guest_side && !is_players(team))
-            .filter(|team| {
-                numbered.is_none_or(|variants| {
-                    !variants.teams.iter().any(|t| t.eq_ignore_ascii_case(team))
-                        && variants.split_ignore_case(team).is_none()
-                })
+    let others = available
+        .iter()
+        .filter(|team| on_guest_side(guest, team) == guest_side && !is_players(team))
+        .filter(|team| {
+            numbered.is_none_or(|variants| {
+                !variants.teams.iter().any(|t| t.eq_ignore_ascii_case(team))
+                    && variants.split_ignore_case(team).is_none()
             })
-            .cloned(),
-    );
+        })
+        .cloned();
+    let pool = match numbered {
+        Some(variants) => {
+            let mut teams: Vec<Vec<String>> = variants
+                .teams
+                .iter()
+                .map(|team| {
+                    grid.numbered_craft
+                        .iter()
+                        .map(|suffix| variants.join.combine(team, suffix))
+                        .collect()
+                })
+                .collect();
+            let own = variants
+                .teams
+                .iter()
+                .position(|team| team.eq_ignore_ascii_case(player_base));
+            teams.extend(others.map(|team| vec![team]));
+            Pool::Craft { teams, own }
+        }
+        None => Pool::Teams(others.collect()),
+    };
+    let ids = match &pool {
+        Pool::Teams(ids) => ids.len(),
+        Pool::Craft { teams, .. } => teams.iter().map(Vec::len).sum(),
+    };
     report.push(format!(
-        "grid pool: {} id(s) from the roster {player} is picked from; the other roster's \
-         hulls never join it (docs/gameplay/2048-grid-field.md)",
-        out.len()
+        "grid pool: {ids} id(s) from the roster {player} is picked from; the other roster's \
+         hulls never join it (docs/gameplay/2048-grid-field.md)"
     ));
-    out
+    pool
 }
 
 /// Moves every AI slot onto the player's exact variant: its base team kept, the

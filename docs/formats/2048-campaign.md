@@ -500,10 +500,11 @@ names but no prior pass had read at runtime:
   drops an unauthored slot's own position along with its empty value) onto
   `race::Options::grid_teams`, a **per-slot** override
   `crates/raceplay/src/load/roster.rs::apply_grid_teams` overlays onto
-  `oag_race::roster::teams_for_slots`' own "chosen, not measured" placement -
+  the "chosen, not measured" roster draw
+  ([2048-grid-field.md](../gameplay/2048-grid-field.md)) -
   slot by slot, not all-or-nothing: a slot this does not resolve (unauthored,
   or a dangling `WOShipModelData` reference - neither observed on the real
-  file) keeps whatever `teams_for_slots` already gave it, and the loader's own
+  file) keeps whatever the draw already gave it, and the loader's own
   report (`"grid: N of 7 AI slot(s) authored by the event's own
   M_PGRIDSHIPMODELDATA; ... left on the chosen, not measured, fallback"`)
   says which. Measured directly against the real EU v1.04 file: 55 of
