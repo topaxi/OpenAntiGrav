@@ -490,7 +490,7 @@ impl Session {
             |mode, id| match (track_file, other_disc) {
                 (Some(file), _) => Some(file.path.display().to_string()),
                 (None, Some(catalogue)) => catalogue
-                    .track(id)
+                    .campaign_track(id)
                     .map(oag_raceplay::catalogue::Track::entry_name),
                 (None, None) => shell
                     .track(mode, id)

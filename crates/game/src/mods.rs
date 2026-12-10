@@ -961,19 +961,21 @@ impl Mods {
             .collect()
     }
 
-    /// The campaigns and tracks the mods that are on carry for `title`
-    /// ([`crate::campaign::custom::Installed::for_title`]), a campaign racing a mod
-    /// that is off refused with that reason.
+    /// The campaigns and tracks the mods that are on carry for `title` on a `platform`
+    /// source ([`crate::campaign::custom::Installed::for_source`]), a campaign racing a
+    /// mod that is off refused with that reason.
     #[must_use]
     pub fn installed_for(
         &self,
         title: &'static oag_title::Title,
+        platform: oag_assets::Platform,
         has_disc: &dyn Fn(&str) -> bool,
     ) -> crate::campaign::custom::Installed {
-        crate::campaign::custom::Installed::for_title(
+        crate::campaign::custom::Installed::for_source(
             self.player(),
             &self.disabled(),
             title,
+            Some(platform),
             has_disc,
         )
     }

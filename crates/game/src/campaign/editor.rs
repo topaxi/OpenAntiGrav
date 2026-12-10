@@ -809,6 +809,7 @@ impl Editor {
             id: self.id(),
             name: self.name.trim().to_string(),
             description: String::new(),
+            platforms: Vec::new(),
             titles: vec![self.choices.title.clone()],
             reveal: Reveal::Locked,
             difficulty: Some(DIFFICULTIES[self.difficulty].0.to_string()),
@@ -925,6 +926,7 @@ impl Editor {
             unlock: Some(UnlockDef {
                 open: true,
                 requires: Vec::new(),
+                earned: None,
             }),
         }
     }

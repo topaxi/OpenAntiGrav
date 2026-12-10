@@ -41,6 +41,12 @@ type = "array"
 itemtype = "string"
 optional = true
 
+# The consoles whose source offers it: psp, ps2, ps3, vita, ps4; absent, every one.
+[types.campaign.platforms]
+type = "array"
+itemtype = "string"
+optional = true
+
 [types.campaign.reveal]
 type = "string"
 allowedvalues = ["locked", "hidden"]
@@ -365,6 +371,22 @@ optional = true
 type = "array"
 itemtype = "types.requirement"
 optional = true
+
+[types.unlock.earned]
+type = "types.earned"
+optional = true
+
+# This many events of the campaign must hold at least `medal` (`gold` when absent).
+[types.earned]
+type = "table"
+
+[types.earned.medal]
+type = "string"
+optional = true
+
+[types.earned.count]
+type = "integer"
+min = 1
 
 [elements]
 

@@ -148,6 +148,7 @@ pub(super) fn endrace_kind(page: &str) -> Option<EndRaceKind> {
 /// carries for `title`.
 fn own_tier(
     title: &'static oag_title::Title,
+    platform: oag_assets::Platform,
     key: &str,
     name: &str,
 ) -> Result<(
@@ -156,7 +157,7 @@ fn own_tier(
     crate::campaign::custom::Words,
 )> {
     let mods = crate::mods::Mods::load_for_profile()?;
-    let installed = mods.installed_for(title, &|_| true);
+    let installed = mods.installed_for(title, platform, &|_| true);
     let custom = installed
         .get(key)
         .with_context(|| format!("no mod campaign {key} for {}", title.name))?;
@@ -379,7 +380,7 @@ fn endrace_page(
         }
         EndRaceKind::Rewards { medal, tier } => {
             let (medal, tier, words) = match tier {
-                Some((key, name)) => own_tier(title, &key, &name)?,
+                Some((key, name)) => own_tier(title, archives.layout.platform, &key, &name)?,
                 None => (medal, None, Default::default()),
             };
             let mut with_words = strings.clone();

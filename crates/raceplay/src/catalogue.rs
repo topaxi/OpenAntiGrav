@@ -1198,6 +1198,24 @@ pub fn all_tracks_of_kind(documents: &[String], kind: &str) -> Vec<Track> {
     out
 }
 
+/// Every circuit of every `type` across `documents`, the first spelling of an id winning:
+/// what a mod campaign naming another disc's circuit by id may mean (Pure keeps its
+/// `Classic` and `Zone` circuits apart from its `Race` ones).
+#[must_use]
+pub fn every_track(documents: &[String]) -> Vec<Track> {
+    let mut out: Vec<Track> = Vec::new();
+    for document in documents {
+        let mut found = Vec::new();
+        collect(&parse(document), None, &mut found);
+        for track in found {
+            if !out.iter().any(|seen| seen.id == track.id) {
+                out.push(track);
+            }
+        }
+    }
+    out
+}
+
 /// The circuit entry a race opens when the caller names none: `default` (the
 /// title's own, `oag_title::race::RaceDefaults::track`) when `shipped` has it,
 /// else the first of `tracks` that `shipped` has, in the order the title's

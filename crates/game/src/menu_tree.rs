@@ -40,7 +40,7 @@ pub fn mods_menu(
     }
     let mut definition = built.definition;
     let mut listing = built.listing;
-    let installed = mods.installed_for(title, &disc_probe());
+    let installed = mods.installed_for(title, platform, &disc_probe());
     crate::campaign::custom::add_picker(
         &mut definition,
         &mut listing,

@@ -240,7 +240,7 @@ pub(super) fn menu_page(
     );
     // A mod campaign's picker, as `crate::prepare` adds it; a cross-disc one
     // is kept here, since a still never races it.
-    let installed = loaded.installed_for(title, &|_| true);
+    let installed = loaded.installed_for(title, platform, &|_| true);
     crate::campaign::custom::add_picker(&mut definition, &mut mods, &installed, title, strings);
     let disc_screen = super::disc_screen_page::spec(title, page);
     if let Some(spec) = disc_screen {
