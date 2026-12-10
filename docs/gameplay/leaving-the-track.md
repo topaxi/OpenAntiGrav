@@ -365,6 +365,63 @@ per-tick log into `psp-drive.py place` is the obvious follow-up. Even so, the
 sunk `03_Track` trial showed one unexplained frame of upward velocity (+1.9) on
 the first free tick; compare from the first frame whose velocity points down.
 
+## `05_Track`'s climbing jump: the original falls short onto the lower road (2026-12-10)
+
+Question: does the original's put-back craft (about 77 u/s) clear the gap at line samples
+164-211, where does a short one rest, and where does a second reset put it? PPSSPP 1.20.4,
+Pulse PSP USA, VENOM, De Konstruct Black (`05_Track` forward), Assegai, `cross` held and no
+stick. Placement runs use [the clean method](#placing-a-craft-in-the-original-the-clean-method)
+(`psp-trace.py --place --place-repeat 4 --ring`), from one grid save state, each repeated on a
+second emulator boot (outcomes equal to 0.1 u/s). A line sample is a row of `oag-trace track`.
+
+The track has two routes here. **Path 0 is the jump** (far deck at y about 68). **Path 1 is a
+wide lower road** (half width about 25) that runs under the far deck at y 26-30.
+
+| run | start | speed at sample 160 | outcome |
+| --- | --- | --- | --- |
+| put-back as the game wrote it (sample 65, nose and heading from a real reset) | 77.7 u/s | 105.7 | passes under the far deck, lands on path 1 (`+0x2b0` 0.5 then 1.0, y 31), drives on |
+| the same crumb, the game's own reset (latch 79.5) | 69.9 | 105.3 | lands on path 1 (y 29), drives on |
+| our driver's looping put-back pose (sample 44) | 80.4 | 108.4 | lands on path 1 (y 31), drives on |
+| long run-up from sample 8, left of the line (z -527) | 10 | 109.6 (122 at the lip) | touches the far deck edge, bounces off the side, reset to sample 65 |
+
+So **the original's put-back craft does not clear the gap, and it does not need to**: it lands
+on road (confidence **90**). The lateral lane changes the lip speed and the outcome: between
+x -526 and -550 the long run-up on z -527 gains 8.5 u/s, the z -520 runs 4.3 (`oag-trace pads`
+lists no pad there; the cause is not identified, and our physics reproduces it). A craft that strikes the far deck's face
+instead (z -523.6 from sample 55) was reset about 1.3 s after liftoff, not by the 4 s airborne
+clock; which trigger fired was not read.
+
+**The ring.** After the game's own reset to sample 65, the next lift-off reads head 3, oldest 5,
+which is the same crumb, so a second reset would return to it (confidence **80**: read from the
+ring, no second reset happened).
+
+**The original's own opponents.** A Single Race, level 2, player parked, eight craft, three laps
+plus 110 s, logged by `psp-ai-track-log.py` (one run): 29 jump passes by the seven opponents,
+crossing sample 160 at z -497 to -525 and 92 to 167 u/s. 20 pass under the far deck onto path 1,
+8 land on it, and the log ends during one. Two craft were reset after the jump, each once, and **no craft loops**.
+One of them (race t 89-94.6 s) is the whole mechanism: it strikes the far face at x -651, y 68
+(87 to 13 u/s), falls, slides to rest on path 1 at y 25.7 and is put back 4 s later at sample 58
+at 81 u/s. Its thrust output is 81, so it reaches only 98.7 u/s at the next pass and lands on
+path 1. So a hit on the face with an upside-down rest and a 4 s rescue is original behaviour.
+
+**Ours.** `oag-trace run` seeded from these captures with `cross` held matches the original to
+0.0 u/s at sample 160 (105.7 and 105.7) and lands on path 1, and from the long run-up it matches
+until the touch on the deck edge. So neither the jump speed nor the contact under the gap is at
+fault. What loops is **this project's driver** (`oag_ai::Driver`, flown by `--ai ours`, split
+screen and any race without the original's tables). On Pulse `05_Track` VENOM, 10,800 ticks, four
+of seeds 1-12 have a craft rescued 12 to 20 times. It holds full throttle, leaves the ramp at
+115-125 u/s, strikes the face at y 67 and lies upside down on path 1. On the ramp, three of the
+four loop craft run at z -529 to -534; the fourth (seed 7) varies from -522 to -529. From one loop
+craft's put-back pose, our physics with its team (Qirex) and `cross` held and no stick stays near
+z -520 and passes x -562 at 114.1 u/s, where the driver does at 120.8. The same twelve seeds with
+the original driver (`use_original_ai`) give 28 respawns, at most 3 per craft. Confidence **75**
+that the driver's line is what carries it into the face: no changed driver was run to prove it.
+
+**A finished opponent keeps racing** (same run, seven craft). Mean speed in the 40 s before its
+flag was 96-104 u/s at thrust output 57-81; 5 to 45 s after it, 110-128 u/s at 78-101. It does
+not slow or stop (confidence **70**: one race, and the player was parked, which holds the field
+back before the flag).
+
 ## Ruled out
 
 - **Flying too high**: (a), (b).
