@@ -5349,7 +5349,7 @@ Ace's included.
 
 | Level | lead share | pull share | patience share | `lead_miss` factor |
 | --- | --- | --- | --- | --- |
-| Novice | 0 | 0 | 0 (never waits) | 1 (never read) |
+| Novice | 0 | 0 | 0 (never waits) | 1 (not read at Novice itself) |
 | Skilled | 0.35 | 0.4 | 0.5 (1.5 s) | 2 (8 units) |
 | Elite | 1 | 1 | 1 (3 s) | 1 (4 units) |
 | Ace | 1 | 1 | 1 | 1 |
@@ -5383,8 +5383,7 @@ OAG_SWEEP_ARMS='novice:aim=novice;skilled:aim=skilled;skilledb:aim=skilled,rocke
     --no-capture -j 1 aim_steer_sweep_pulse
 ```
 
-(`OAG_SWEEP_FIRST_SEED=48` for the second set. Nextest runs past a 10 minute shell; the test
-binary can be run on its own.)
+(`OAG_SWEEP_FIRST_SEED=48` for the second set.)
 
 | Rocket | Hits / shots (rate) | d hits (sd) | d rate (sd) |
 | --- | --- | --- | --- |
@@ -5419,12 +5418,12 @@ Lap (40.44 to 40.52 s) and end-of-run shield (57.8 to 59.6, per lap not measured
 what the nudge moves them. Respawns of the field, seeds 0-47 and 48-95: Ace 346 and 239, Ace nudged 328 and 219, Skilled
 349 and 294, Novice 299 and 257.
 
-**Read.** Per shot, Skilled now sits below Ace past two sds and the nudge on both weapons
-(pooled). It does not sit between Novice and Ace on the Rocket: it is on Novice (0.493 against
-0.488), and the second share set lands in the same place. In **hits** no level separates from
-Ace: a driver that waits less shoots more often, so it lands about as many, less accurately
-(Novice 4068 Rocket shots against Ace's 3822). Before `patience` and `lead_miss` scaled, on
-seeds 0-47 and the same Ace rows, Skilled's Rocket was 1149 / 2154 (0.533) and Novice's on
+**Read.** In **hits** the ladder does not separate: Skilled's Rocket lands 1971 against Novice's
+1986 and Ace's 2035 (Skilled minus Ace -64, sd 56). A driver that waits less shoots more often
+and less accurately, and lands about as many. **Per shot**, Skilled sits below Ace past two sds
+and the nudge on both weapons, on each seed set for the Rocket, but on Novice (0.493 against
+0.488); the second share set lands in the same place. Before `patience` and `lead_miss` scaled,
+on seeds 0-47 and the same Ace rows, Skilled's Rocket was 1149 / 2154 (0.533), and Novice's on
 seeds 48-95 was 87 hits (sd 38) short of Ace: both moved as the trigger stopped waiting. The
 Cannon alone orders the three per shot (0.821, 0.836, 0.861), Skilled's step over Novice about
 2.5 sds pooled but +0.024 (0.009) on seeds 0-47 against +0.007 (0.008) on 48-95.
