@@ -45,7 +45,9 @@ pause screen where one applies). Online pause stays the maintainer's decision
   (2026-12-10), with these left: a difficulty rung for the HD and Fury cells (the original's profile `SkillLevel`,
   which the card's box cycles; ours is fixed at Medium), the cell card's own leaderboard (`0x8104de88`) and rules
   (`0x8104f4a2`) pages (ours draws 2048's), the faint square behind the HD circuit emblem, the Tournament leg lines
-  unpictured; the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
+  unpictured; `oag_hud::sprite::Sheet` has a gutter between stacked images but none between columns (`build`'s
+  `column_x`, `extended`'s `at_x = self.width`), so a texture at a column start bleeds a line when upscaled (seen on
+  this card at 1080p; fix: add `GUTTER` to both, then re-shoot the multi-column sheets); the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
   (NONE and MY BEST are `display.ghost_ship_visible`, the two online entries drawn grey and unselectable; layout
   chosen, not pictured); OPTIONS opens this build's page, the disc's is the touch `pause_options`
   tree; the Speed Lap and Tournament pages are tested by their tiles but were not walked live (the first campaign
