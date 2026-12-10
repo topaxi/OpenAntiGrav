@@ -94,6 +94,8 @@ impl Session {
             }
         };
         oag_raceplay::loader_log::lines(&boot_shell.report);
+        // A selection screen's read ahead holds textures decoded under the pack as it was.
+        self.opening_reads = Default::default();
         // The tree is built again for the new language, as a boot builds it, so every
         // mod's rows and the MODS page read it; a `--menu` file has no mods to rebuild
         // and keeps its tree.

@@ -33,6 +33,7 @@ mod race_box_rules;
 mod read_ahead;
 mod screens;
 mod split_ship;
+mod texture_pack_preview;
 mod tournament;
 
 struct Run {
