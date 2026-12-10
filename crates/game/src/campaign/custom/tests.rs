@@ -1242,3 +1242,113 @@ fn rules_refuse_a_mode_that_is_not_an_eliminator_and_a_word_that_is_not_a_rule_s
     let refused = with_rules("elimination", r#"rules = "pulse""#).unwrap_err();
     assert!(refused.contains("native"), "{refused}");
 }
+
+/// A Pulse mod holding `campaigns`, as `(file, text)`.
+fn gate_mod(campaigns: &[(&'static str, String)]) -> oag_mod::Mod {
+    let manifest = r#"
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+
+[mod]
+id = "test.gates"
+name = "Gates"
+version = "1.0.0"
+authors = ["A"]
+description = "x"
+titles = ["wipeout-pulse"]
+"#;
+    let mut files: Vec<(&'static str, &'static [u8])> = vec![("oag-mod.toml", manifest.as_bytes())];
+    for (file, text) in campaigns {
+        files.push((file, Box::leak(text.clone().into_boxed_str()).as_bytes()));
+    }
+    oag_mod::Mod::from_container(oag_mod::Container::memory("test", files.leak())).unwrap()
+}
+
+fn gate_campaign(id: &str, head: &str, events: &str) -> String {
+    format!(
+        r#"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
+
+[campaign]
+id = "{id}"
+name = "{id}"
+{head}
+
+[[grid]]
+id = "g"
+{events}
+"#
+    )
+}
+
+fn gate_event(x: u32, id: &str, unlock: &str) -> String {
+    format!(
+        "\n[[grid.event]]\nslot = [{x}, 0]\nid = \"{id}\"\nmode = \"race\"\n\
+         track = \"01_Track\"\nclass = \"venom\"\nunlock = {unlock}\n"
+    )
+}
+
+#[test]
+fn an_earned_unlock_counts_the_campaigns_events_holding_the_medal() {
+    let events = [
+        gate_event(0, "a", "{ open = true }"),
+        gate_event(1, "b", "{ open = true }"),
+        gate_event(2, "two-golds", "{ earned = { count = 2 } }"),
+        gate_event(
+            3,
+            "one-of-any-and-a",
+            r#"{ requires = [{ event = "a" }], earned = { medal = "any", count = 2 } }"#,
+        ),
+    ]
+    .concat();
+    let module = gate_mod(&[("campaigns/e.toml", gate_campaign("e", "", &events))]);
+    let installed = Installed::for_title([&module], &[], oag_pulse::TITLE, &|_| true);
+    let custom = installed.get("test.gates/e").expect("compiles");
+    let gold = custom.tiers.find("gold").unwrap();
+    let silver = custom.tiers.find("silver").unwrap();
+    let lock = |cell: &str, held: &[(&str, Medal)]| {
+        custom.fixed_lock(cell, &|name| {
+            held.iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, medal)| *medal)
+        })
+    };
+    let (a, b) = ("grid0_0_0", "grid0_1_0");
+    assert_eq!(lock("grid0_2_0", &[]), Some(true));
+    assert_eq!(lock("grid0_2_0", &[(a, gold)]), Some(true));
+    assert_eq!(lock("grid0_2_0", &[(a, gold), (b, silver)]), Some(true));
+    assert_eq!(lock("grid0_2_0", &[(a, gold), (b, gold)]), Some(false));
+    assert_eq!(lock("grid0_3_0", &[(a, silver)]), Some(true));
+    assert_eq!(lock("grid0_3_0", &[(a, silver), (b, silver)]), Some(false));
+    // Enough medals, but not the one `requires` names.
+    assert_eq!(
+        lock("grid0_3_0", &[(b, gold), ("grid0_2_0", gold)]),
+        Some(true)
+    );
+}
+
+#[test]
+fn a_campaigns_platforms_leave_the_other_consoles_out() {
+    let event = gate_event(0, "a", "{ open = true }");
+    let module = gate_mod(&[
+        (
+            "campaigns/psp.toml",
+            gate_campaign("psp-only", "platforms = [\"psp\"]", &event),
+        ),
+        ("campaigns/all.toml", gate_campaign("all", "", &event)),
+    ]);
+    let offered = |platform| {
+        let installed =
+            Installed::for_source([&module], &[], oag_pulse::TITLE, platform, &|_| true);
+        assert!(installed.failed.is_empty(), "{:?}", installed.failed);
+        installed
+            .campaigns
+            .iter()
+            .map(|c| c.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        offered(Some(oag_assets::Platform::Psp)),
+        ["all", "psp-only"]
+    );
+    assert_eq!(offered(Some(oag_assets::Platform::Ps2)), ["all"]);
+    assert_eq!(offered(None), ["all", "psp-only"]);
+}
