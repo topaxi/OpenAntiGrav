@@ -79,9 +79,9 @@ pub struct GuestRoster {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GridSplit {
     /// The craft suffixes a drawn opponent takes where its roster is numbered
-    /// (every variant has a suffix, so a bare team names no craft). Which team
-    /// and craft each opponent takes is the roster draw's over their product:
-    /// chosen, not measured.
+    /// (every variant has a suffix, so a bare team names no craft). The draw
+    /// flies every other team once before any team repeats, and a repeating
+    /// team takes a craft it has not flown: chosen, not measured.
     pub numbered_craft: &'static [&'static str],
     /// Where the claim that the grid splits came from.
     pub origin: crate::effects::Origin,

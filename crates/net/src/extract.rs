@@ -163,7 +163,8 @@ fn base_class(offer: &Offer) -> String {
 }
 
 /// Seeds (ascending) whose grids, against a player on `player`, put every other team of `pool`
-/// in a slot at least once: the grid is `oag_race::roster::teams_for_slots`, the loader's own.
+/// in a slot at least once: the grid is `oag_race::roster::teams_for_slots`, the loader's own
+/// draw wherever a team is one id (not a 2048-era pick, `docs/gameplay/2048-grid-field.md`).
 fn covering_seeds(pool: &[String], player: &str) -> Vec<u64> {
     let mut uncovered: Vec<&String> = pool.iter().filter(|team| *team != player).collect();
     let mut seeds = Vec::new();

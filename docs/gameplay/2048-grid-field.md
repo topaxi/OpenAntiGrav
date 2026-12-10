@@ -70,7 +70,14 @@ seated player's pick still override the draw.
 | --- | --- | --- |
 | HD-derived pick | HD-derived teams, the player's excluded, Pulse's roster draw | measured (the three boots above) |
 | ...its variant | the player's (`GUEST_TEAM_VARIANTS.opponents_match_player_variant`) | measured for `_c1` and `normal`; `_n1` not watched |
-| 2048-era pick with no authored grid (Race Box, `--race`) | the five teams, the player's included, times craft `1`-`3`, one roster draw over the fifteen | **chosen, not measured**: the original has no such race on 2048 |
+| 2048-era pick with no authored grid (Race Box, `--race`) | craft `1`-`3` of the five teams: slots 1-4 are the four other teams, one each; slots 5-7 come from a second round over all five (the player's included), each on a craft its team is not yet flying, never the player's own | **chosen, not measured**: the original has no such race on 2048. Distinct teams first is the maintainer's ruling |
+
+The draw is `oag_race::roster::craft_for_slots`, off the same seeded stream as
+Pulse's; a mod's team that belongs to neither roster joins it as a team of one
+craft. The two events that author only their first slot
+([2048-campaign.md](../formats/2048-campaign.md)) fill the other six from this
+draw: none takes the authored craft, and its team counts as flying already
+(chosen, not measured).
 
 Before this, the front end passed only the twelve HD teams (a bare 2048-era
 id names no craft), and `--race` drew bare ids such as `Piranha2048` that load
@@ -79,7 +86,10 @@ no hull, so those slots wore the player's.
 ## Omega: ported
 
 Omega's 2048-era craft are its guest roster and its HD-era twelve its own, so
-the same field splits it the other way round. **Read off the picture only**
+the same field splits it the other way round, and a 2048-era pick takes the
+same distinct-teams-first draw
+(`load::family::tests::a_2048_era_pick_meets_only_2048_era_craft` runs it on
+both titles). The split itself is **read off the picture only**
 (shadPS4, Race Box, the compare page's pairs; no memory read), confidence 70:
 
 - ten 2048-circuit originals with a `Feisar2048` pick show 2048-era hulls only,

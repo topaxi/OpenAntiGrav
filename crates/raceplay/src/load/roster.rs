@@ -151,13 +151,13 @@ pub(super) fn hd_trail_red(slot_teams: &[String]) -> [f32; oag_gameplay::MAX_SHI
 }
 
 /// Overlays [`crate::Options::grid_teams`] onto `slot_teams` - the
-/// disc's own authored AI grid, where an event carries one, in place of
-/// [`oag_race::roster::teams_for_slots`]'s draw.
+/// disc's own authored AI grid, where an event carries one, in place of the
+/// roster draw.
 ///
 /// **Per-slot, not all-or-nothing.** `grid_teams[i]` is grid slot `i + 1`
 /// (slot `0` stays the player's, always); a `None` entry, or an index past
-/// what `grid_teams` carries, leaves that one slot exactly what
-/// `teams_for_slots` already gave it - so an event that authors only some
+/// what `grid_teams` carries, leaves that one slot exactly what the draw
+/// already gave it - so an event that authors only some
 /// of its seven slots (measured: two of `SP.xml`'s own events author only
 /// their first) overrides only those, and the fallback still answers for
 /// the rest, labelled here rather than left to look like measured data.
@@ -191,10 +191,9 @@ fn apply_grid_teams(
 /// the grid once.
 ///
 /// `picks[i]` is slot `i + 1`'s; slot `0` is the player's and untouched. The
-/// grid was drawn for one person ([`oag_race::roster::teams_for_slots`] keeps the
-/// player's team out of the opponents' and flies every other team once), so a
-/// seated person who took a team the draw gave an opponent would meet
-/// themselves: the opponent that held it takes a team a person's pick
+/// grid was drawn for one person (the draw flies every other team before any
+/// repeats), so a seated person who took an id the draw gave an opponent would
+/// meet themselves: the opponent that held it takes a team a person's pick
 /// displaced instead. **A person may take the player's own team, or another
 /// person's**, and then two craft wear it - the draw never offered it to an
 /// opponent, so there is nobody to move (**chosen, not measured**). No picks is
@@ -350,7 +349,7 @@ pub(super) fn shield_target(
     })
 }
 
-/// The team each grid slot flies, slot 0 the player's: Pulse's roster draw
+/// The team each grid slot flies, slot 0 the player's: the title's roster draw
 /// off the race seed, then the event's authored grid, the seat picks and the
 /// title's variant family, in that order. What the simulation reads of the
 /// grid (each slot's handling follows its team); [`grid`] paints it.
@@ -363,8 +362,7 @@ pub(super) fn teams(
 ) -> Vec<String> {
     let seed = options.roster_seed();
     let pool = super::family::pool(craft_title.race, team, available, report);
-    let mut slot_teams =
-        oag_race::roster::teams_for_slots(team, &pool, oag_gameplay::MAX_SHIPS, seed);
+    let mut slot_teams = pool.draw(team, &options.grid_teams, oag_gameplay::MAX_SHIPS, seed);
     apply_grid_teams(&mut slot_teams, &options.grid_teams, report);
     apply_seat_picks(&mut slot_teams, &options.seat_picks, report);
     super::family::follow_player(
@@ -585,8 +583,8 @@ pub(super) fn grid(
         ));
     }
     report.push(format!(
-        "grid liveries: {} - Pulse's roster draw (RaceSession_DrawAiRoster, grid.md) off the roster \
-         seed {seed:#x}; the original seeds it from the wall clock",
+        "grid liveries: {} - drawn off the roster seed {seed:#x}; the original seeds its draw from \
+         the wall clock",
         slot_teams.join(", ")
     ));
     Ok(Grid {

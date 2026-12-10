@@ -195,15 +195,15 @@ pub struct Options {
     /// what this engine did before liveries and what a source with no readable
     /// definition still gets.
     ///
-    /// Which of them ends up in which slot is [`oag_race::roster::teams_for_slots`],
-    /// Pulse's own roster draw off the race seed.
+    /// Which of them ends up in which slot is the roster draw off the race seed
+    /// (`oag_race::roster`).
     pub opponent_teams: Vec<String>,
     /// A per-AI-slot team override, index `0` being grid slot `1` (slot `0`
-    /// is always the player) - **what authored data replaces
-    /// [`oag_race::roster::teams_for_slots`]'s own draw with**, where a caller has one to offer.
+    /// is always the player) - **what authored data replaces the roster draw
+    /// with**, where a caller has one to offer.
     ///
-    /// `None` at an index leaves that slot exactly what
-    /// [`oag_race::roster::teams_for_slots`] would already give it; an index
+    /// `None` at an index leaves that slot exactly what the draw would already
+    /// give it; an index
     /// past the end of this list is the same as `None` there. Empty
     /// (`Vec::new()`, [`Default`]'s own value) changes nothing anywhere -
     /// every caller outside the one below.
