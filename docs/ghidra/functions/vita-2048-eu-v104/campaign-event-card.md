@@ -371,7 +371,7 @@ emblem, arrows and dots as `DrawPanel`, with three differences: **no line under 
 
 | Address | Name | Conf. | What it does |
 | --- | --- | ---: | --- |
-| `0x8104dc48` | `CampaignEventCard_BuildCellPageList` | 80 | Pages `5` (target), `1` (leaderboard), and `4` (rules) unless the cell's mode is `6`, `0xd` or `0xe` (Zone, Zone Battle, Detonator); callers are the two cell screens (`0x810f3fa4`, `0x810f7060`) |
+| `0x8104dc48` | `CampaignEventCard_BuildCellPageList` | 80 | Pages `5` (target), `1` (leaderboard), and `4` (rules) unless the cell's mode is `6`, `0xd` or `0xe` (Zone, Zone Battle, Detonator); callers are the cell tap paths: `0x810f3fa4` (called by `TouchCampaignFury_Item_OnTap`; it reads the profile's `SkillLevel` first) and `0x810f7060` (HD's twin by position, not read) |
 | `0x8104eb54` | `CampaignEventCard_DrawCellTargetPage` | 85 | Page `5`, below |
 | `0x81060f24` | `CampaignEventCard_DrawCellModeIcon` | 85 | 64 square at `(902, 134)`: `callout/<Mode>_HDMode`, by the mode word: `3`, `9`, `0x10` `Race`; `4`, `0x11` `Tourn`; `5` `TTrial`; `6` `Zone`; `8`, `0x14` `Elim`; `10` `SpeedLap`; `0xd`, `0x15` `Nitro`; `0xe` `Deton` |
 

@@ -642,7 +642,9 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
   screen" and "The grid cell's card". Against the Vita frame at 960 by 544 the card's boxes, texts, medals, dots,
   arrows and mode glyph stand where the original's do; what differs is the difficulty (`SKILLED` and the medium art,
   because ours judges a cell on `Medium`; with the rung forced to `Easy` the target page reads as the frame) and a
-  faint square behind the circuit emblem that the map card has too. Tests: `pause_card_ground_truth`,
+  faint square behind the circuit emblem that the map card has too. At 1920 by 1080 a one-pixel line also stands left
+  of the mode glyph (and the badge): the textures sit at a sprite-sheet column start (`x = 1536`), and
+  `oag_hud::sprite::Sheet` leaves no gutter between columns. Tests: `pause_card_ground_truth`,
   `vita_2048_dlc_menus_ground_truth::an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction`. A Tournament
   leg's title lines are drawn and not pictured.
 - **Pad and keyboard** (**chosen**: the original's tiles answer touch only, `docs/ghidra/functions/vita-2048-eu-v104/pad-focus.md`:
