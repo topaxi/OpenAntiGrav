@@ -146,7 +146,7 @@ pub(super) enum Approach {
     /// the gap, slowed from 118-120 to 106 units/s before the pad and left
     /// the lip at 153-157 against the 167 that lands. Chosen, not measured.
     Diving,
-    /// On a gap of any length or the `TAKEOFF_RUNUP` of road before it
+    /// On the `TAKEOFF_RUNUP` of road before a gap of any length
     /// (`Line::is_gap_approach`): **the plan whole**, as on [`Self::Diving`]. The
     /// plan's own lap is the speed known to land; a level's margin taken into the
     /// lip is speed that cannot be bought back in the air. On Wipeout Pure's
@@ -337,7 +337,11 @@ mod tests {
         let line = crate::Line::new(points).with_unsupported(unsupported);
         assert!(!line.is_takeoff(590), "a 22-sample gap is no takeoff");
         assert_eq!(Approach::at(&line, 590, false), Approach::Gap);
-        assert_eq!(Approach::at(&line, 610, false), Approach::Gap);
+        assert_eq!(
+            Approach::at(&line, 610, false),
+            Approach::Open,
+            "the gap itself"
+        );
         assert_eq!(Approach::at(&line, 500, false), Approach::Open);
         assert_eq!(Approach::at(&line, 640, false), Approach::Open);
         let tuning = Difficulty::Elite.tune(&Tuning::default());

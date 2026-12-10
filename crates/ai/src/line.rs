@@ -120,8 +120,8 @@ pub struct Line {
     /// and the [`RUN_UP_REACH`] of line before them. See
     /// [`Self::is_diving_approach`].
     diving_approach: Vec<bool>,
-    /// Parallel to [`Self::points`], or empty: every unsupported sample and the
-    /// [`TAKEOFF_RUNUP`] of road before each run of them, whatever its length.
+    /// Parallel to [`Self::points`], or empty: the [`TAKEOFF_RUNUP`] of road
+    /// before each run of unsupported samples, whatever its length.
     /// See [`Self::is_gap_approach`].
     gap_approach: Vec<bool>,
     /// Parallel to [`Self::points`], or empty: `true` where the caller moved the
@@ -277,15 +277,15 @@ impl Line {
         self
     }
 
-    /// [`Self::gap_approach`]: every unsupported sample, and walked back from the
-    /// first of each run the [`TAKEOFF_RUNUP`] of road before it, summing segment
+    /// [`Self::gap_approach`]: walked back from the first sample of each run of
+    /// unsupported samples, the [`TAKEOFF_RUNUP`] of road before it, summing segment
     /// lengths as [`Self::takeoff_runups`] does. Wraps.
     fn gap_approaches(&self) -> Vec<bool> {
         let n = self.points.len();
         if self.unsupported.is_empty() {
             return Vec::new();
         }
-        let mut marked = self.unsupported.clone();
+        let mut marked = vec![false; n];
         for start in 0..n {
             let previous = (start + n - 1) % n;
             if !self.unsupported[start] || self.unsupported[previous] {
@@ -379,9 +379,9 @@ impl Line {
         !self.diving_approach.is_empty() && self.diving_approach[index % self.diving_approach.len()]
     }
 
-    /// Whether `index` lies on a gap or on the [`TAKEOFF_RUNUP`] of road before
-    /// one, of any length: where a craft leaves the ground and what it carries off
-    /// the lip is all it has to reach the far side with. Unlike [`Self::is_takeoff`],
+    /// Whether `index` lies on the [`TAKEOFF_RUNUP`] of road before a gap of any
+    /// length: what a craft carries off the lip is all it has to reach the far
+    /// side with. Unlike [`Self::is_takeoff`],
     /// no [`TAKEOFF_MIN_RUN`]: Manor Top's 22-sample gap (Wipeout Pure, samples
     /// 376-397) is one a craft below the plan's pace falls into
     /// (`docs/gameplay/ai.md`, "A gap is approached at the plan's pace").
