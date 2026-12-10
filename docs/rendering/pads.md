@@ -19,7 +19,7 @@ gets into a model at all is `oag_mesh::mesh::build_pads` on PSP/PS2 and
 | 2048, Omega | `Speedup Pad` | the texture, plus the material's authored colour times the second picture's alpha (teal on 2048's own circuits, cyan on the HD-lineage ones), never rewritten | 92 |
 | HD / Fury | `Weapon Pad` | the texture, plus an additive glow on the light bars whose colour **the engine writes every frame from the pad's own cycle**: a 1 s loop through red `2.0, 0.06, 0` / `1.0, 0, 0` / `0.25, 0, 0` while the pad is ready, `0.025, 0, 0.01` while it cools down - on every circuit measured, whatever the material authors (see "The red is a cycle", 2026-10-08) | 88 |
 
-Three of the four rows agree on the finding worth carrying: **a pad's colour is
+All but the two `Weapon Pad` rows agree on the finding worth carrying: **a pad's colour is
 authored by the artists and the engine leaves it alone** - Pulse's `Weapon Pad`
 is the exception that writes (`pad+0x6c`, from a fixed keyframe table), and
 **HD's `Weapon Pad` is the second one**: its plate and outline are the texture's
