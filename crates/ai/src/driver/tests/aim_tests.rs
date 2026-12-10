@@ -464,3 +464,42 @@ fn a_lower_level_leans_less_toward_the_rival() {
     );
     assert_eq!(lean(crate::Difficulty::Novice), 0.0);
 }
+
+/// **A mod's `[ai-aim]` reaches the aim**: each value lands on its own weapon's field, the
+/// first of two patches setting one value wins, and an empty list changes nothing.
+#[test]
+fn a_mods_aim_values_land_on_their_own_weapon() {
+    use oag_tables::weapons::Weapon;
+    use oag_tables::weapons::aim::{AimField, AimPatch};
+    let base = crate::AimTuning::default();
+    assert_eq!(base.patched(&[]), base);
+    let patches = [
+        AimPatch::new(Weapon::Rocket, AimField::Pull, 0.25).unwrap(),
+        AimPatch::new(Weapon::Rocket, AimField::Pull, 0.9).unwrap(),
+        AimPatch::new(Weapon::Cannon, AimField::MaxRange, 300.0).unwrap(),
+        AimPatch::new(Weapon::Plasma, AimField::Lead, 0.5).unwrap(),
+        AimPatch::new(Weapon::Plasma, AimField::LetGo, 0.2).unwrap(),
+    ];
+    let aim = base.patched(&patches);
+    assert_eq!(aim.rocket.pull, 0.25, "the first of two wins");
+    assert_eq!(aim.cannon.max_range, Some(300.0));
+    assert_eq!(aim.plasma.lead, 0.5);
+    assert_eq!(aim.plasma.let_go, 0.2);
+    assert_eq!(
+        crate::WeaponAim {
+            pull: base.rocket.pull,
+            ..aim.rocket
+        },
+        base.rocket,
+        "a Rocket value it did not set moved"
+    );
+    for field in AimField::ALL {
+        let one = base.patched(&[AimPatch::new(Weapon::Cannon, field, 0.5).unwrap()]);
+        assert_ne!(one.cannon, base.cannon, "{field:?} reached nothing");
+        assert_eq!(
+            (one.rocket, one.plasma),
+            (base.rocket, base.plasma),
+            "{field:?}"
+        );
+    }
+}

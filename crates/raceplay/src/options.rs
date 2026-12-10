@@ -564,6 +564,9 @@ pub struct SimSetup {
     pub weapons_override: Option<bool>,
     /// How good the opponents are. See [`Options::difficulty`].
     pub difficulty: oag_ai::Difficulty,
+    /// The tuning every level degrades from: [`oag_ai::Tuning::default`] with the enabled
+    /// mods' `[ai-aim]` set on its aim (`docs/tools/mods.md`, "AI aim").
+    pub ai_measured: oag_ai::Tuning,
     /// The finished player's thrust law, off the disc. See `race::finished_thrust`.
     pub finished_thrust: Option<super::finished_thrust::FinishedThrust>,
     /// What the campaign's original opponent reads, for a title that flies

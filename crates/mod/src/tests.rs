@@ -956,3 +956,39 @@ fn a_tournament_grid_names_a_setting_of_the_mods_own() {
         assert!(error.contains("tournament.grid"), "{error}");
     }
 }
+
+#[test]
+fn an_ai_aim_table_reads_its_values_and_refuses_what_it_does_not_know_by_name() {
+    let with = |table: &str| Manifest::parse(&format!("{MANIFEST_TEXT}\n{table}\n"), &|_| true);
+    let good =
+        with("[ai-aim.rocket]\npull = 0.5\nmin-range = 60\n\n[ai-aim.cannon]\nlead = 0\n").unwrap();
+    let read: Vec<(String, f32)> = good
+        .ai_aim
+        .iter()
+        .map(|patch| (patch.path(), patch.value()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("cannon.lead".to_string(), 0.0),
+            ("rocket.min-range".to_string(), 60.0),
+            ("rocket.pull".to_string(), 0.5),
+        ]
+    );
+    assert!(with("").unwrap().ai_aim.is_empty());
+    for (table, word) in [
+        ("[ai-aim.lazer]\npull = 0.5", "\"lazer\""),
+        ("[ai-aim.missile]\npull = 0.5", "\"missile\""),
+        ("[ai-aim.rocket]\npul = 0.5", "\"pul\""),
+        ("[ai-aim.rocket]\npull = 1.5", "pull"),
+        ("[ai-aim.rocket]\npatience = -1", "patience"),
+        ("[ai-aim.rocket]\nlead-miss = nan", "lead-miss"),
+    ] {
+        let error = with(table).unwrap_err().to_string();
+        assert!(
+            error.contains("ai-aim") && error.contains(word),
+            "{table}: {error}"
+        );
+    }
+    assert!(with("[ai-aim.rocket]\npull = \"0.5\"").is_err());
+}

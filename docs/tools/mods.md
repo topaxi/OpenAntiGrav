@@ -50,7 +50,7 @@ repository = "https://example.org/example"   # optional
 ```
 
 The tables beside `[mod]` are the sections below (`[weapon-stats]`, "Weapon tuning";
-`[tournament]`, "Tournament grid").
+`[ai-aim]`, "AI aim"; `[tournament]`, "Tournament grid").
 
 A mod **with no licence loads**, and the mods list and the load report print `no license
 stated`. `oag` is a semver requirement against this build; a mod asking for another
@@ -362,6 +362,45 @@ time = 2.5
   rebuild computes, their content hash, which the rebuild mounts ([the replay file](../formats/replay-file.md),
   "Race mods"). Not their values.
 
+## AI aim: `[ai-aim]`
+
+A mod may set how this engine's own driver lines up an unguided weapon: the lean across the
+road toward the rival it would shoot and the lead its trigger waits for
+([`docs/gameplay/ai.md`](../gameplay/ai.md), "Per weapon" and "Aim by difficulty"):
+
+```toml
+[ai-aim.rocket]
+pull = 0.5        # lean half as hard as the default 0.8
+patience = 1.5    # wait 1.5 s for a led shot, not 3
+
+[ai-aim.cannon]
+lead = 0          # aim where the rival is, not where it will be
+```
+
+- **Which weapon.** `rocket`, `plasma` or `cannon`, the straight shots the driver aims by
+  steering. A guided or dropped weapon is refused by name.
+- **Which value.** One of `oag_ai::WeaponAim`'s, kebab-case: `pull` (0 to 1, the share of the
+  way the lean goes toward the rival; 0 turns it off), `min-range` and `max-range` (units; the
+  nearest and farthest rival the lean aims at; `max-range` unset leans as far as the driver
+  shoots, and a mod can set it but not unset it), `lead` (0 to 1, the share of the rival's
+  drift predicted), `max-flight` (seconds of flight a lead is trusted over), `lead-miss` (units
+  a led shot may pass the rival by for the trigger), `patience` (seconds held the trigger waits
+  for a lead), `lean-after` (seconds held before the lean starts) and `let-go` (seconds of a
+  pressed shot's delay left when the lean lets go). Every value is finite and not negative;
+  an unknown weapon or key, or a value out of range, refuses the mod at load, by name. A whole
+  number is a value (`min-range = 60`).
+- **What happens.** The values replace the defaults to make the base every difficulty
+  degrades from: Ace flies them as set, a lower level its share of `pull` and `lead`
+  (`oag_ai::Difficulty::aim_skill`), and a campaign cell's skill scale and an autopilot's
+  level start from them too. Of two mods setting one value, the first in search order wins.
+  The load report (`debug`) names each value with its mod (`ai aim: <id> sets rocket.pull =
+  0.5`).
+- **Where.** In every race of the titles the mod's `titles` admit (empty: every title) that our
+  driver flies. The original's driver (`Racebox` with the original AI, the original
+  campaign's) never aims by steering and reads none of it. Like `[weapon-stats]`, the values
+  change a race: they make the mod a race mod, they are part of its content hash, and a LAN or
+  online race applies them unless `[mod] network-races = false` ("Network races" below).
+
 ## Tournament grid: `[tournament]`
 
 A mod may let the player pick how a Tournament's second and later legs grid, with no module:
@@ -568,13 +607,13 @@ under the three rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing:
 **Network races** ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
 A mod changes a race (a **race mod**) when it has `network-races` (absent: `true`) and one of: a
 simulation module (`[extension] simulation = true`), a `tracks/*.track.toml`, a
-`campaigns/*.toml`, `fallback/` entries or `[weapon-stats]` patches. A mod of only pages, rows,
+`campaigns/*.toml`, `fallback/` entries, `[weapon-stats]` patches or `[ai-aim]` values. A mod of only pages, rows,
 strings or pilots is not one.
 
 - **The room lists them.** A LAN host and a player-hosted room list every race mod the host has
   on for the title: its **content hash**, sim option picks, `id`, `name`, `version`, `authors` and
   `repository`. The content hash is SHA-256 over the simulation modules, the files under
-  `fallback/`, `tracks/` and `campaigns/`, and the `[weapon-stats]` patches
+  `fallback/`, `tracks/` and `campaigns/`, the `[weapon-stats]` patches and the `[ai-aim]` values
   (`oag_game::mods::race_mods::content_hash`). It is the identity: the id and version are only
   shown, so rebuild a track or change a fallback file and it is another mod.
 - **A joiner needs each listed mod installed, on or off.** The join check compares an overall

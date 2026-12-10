@@ -663,10 +663,10 @@ fn changes_a_sim(m: &oag_mod::Mod) -> bool {
     changes_a_load(m) || has_own_race_content(m)
 }
 
-/// Whether `m` changes what a load reads with no module running: its fallback entries or its
-/// `[weapon-stats]`, which reach every race of their title.
+/// Whether `m` changes what a load reads with no module running: its fallback entries, its
+/// `[weapon-stats]` or its `[ai-aim]`, which reach every race of their title.
 fn changes_a_load(m: &oag_mod::Mod) -> bool {
-    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty()
+    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty() || !m.manifest.ai_aim.is_empty()
 }
 
 /// A simulation module, a custom track or a campaign: what every race with the mod on runs,
@@ -771,6 +771,7 @@ fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
             .map(|pack| pack_platform(pack.format)),
         network: m.manifest.network_races,
         weapon_stats: m.manifest.weapon_stats.clone(),
+        ai_aim: m.manifest.ai_aim.clone(),
         effects: crate::mod_extensions::taken_effects(m),
     }
 }

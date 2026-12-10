@@ -37,6 +37,7 @@ impl SimSetup {
             laps_override: None,
             weapons_override: None,
             difficulty: oag_ai::Difficulty::default(),
+            ai_measured: oag_ai::Tuning::default(),
             class: "VENOM".to_string(),
             // The whole grid, so a tick has eight craft to step rather than
             // one - which is what makes this a check of the per-slot work

@@ -267,6 +267,7 @@ fn rockets_on(root: &std::path::Path) -> oag_source::layers::Layering {
             only_platform: None,
             network: m.network_races,
             weapon_stats: m.weapon_stats,
+            ai_aim: m.ai_aim,
             effects: m
                 .effects
                 .into_iter()

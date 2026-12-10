@@ -498,6 +498,13 @@ impl RaceSim {
         self.wall_contact_ticks.get(slot).copied().unwrap_or(0)
     }
 
+    /// The tuning every level of our driver degrades from in this race: the default with
+    /// the enabled mods' `[ai-aim]` on it (`docs/tools/mods.md`, "AI aim").
+    #[must_use]
+    pub fn ai_measured(&self) -> oag_ai::Tuning {
+        self.ai_measured
+    }
+
     /// The tuning the field's AI drives with; [`Self::set_ai_tuning`] replaces it.
     #[must_use]
     pub fn ai_tuning(&self) -> oag_ai::Tuning {
