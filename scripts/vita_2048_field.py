@@ -136,3 +136,77 @@ def frame_pose(row):
         return list(best["pos"]), [list(r) for r in best["rows"]], "drawn copy %.3f s back" % best["back_s"]
     pos = [p - v * PICTURE_LAG_S for p, v in zip(row["pos"], row["vel"])]
     return pos, [list(r) for r in row["rows"]], "body moved back %.3f s along its velocity" % PICTURE_LAG_S
+
+
+class FakeMem(Mem):
+    """A sparse guest image for `selftest`: `poke` writes little-endian words, every other byte reads zero."""
+
+    def __init__(self):
+        super().__init__(None)
+        self.bytes = {}
+
+    def poke(self, addr, fmt, *values):
+        for k, b in enumerate(struct.pack("<" + fmt, *values)):
+            self.bytes[addr + k] = b
+
+    def rd(self, addr, n):
+        return bytes(self.bytes.get(addr + k, 0) for k in range(n))
+
+
+def selftest():
+    assert team_id("Data\\art\\published\\Ships\\Feisar2048\\3\\Ship_LOD.vex") == "Feisar2048\\3"
+    assert team_id("Data\\art\\published\\Ships\\AG_Systems2048\\1") == "AG_Systems2048\\1"
+    assert team_id("Data\\art\\published\\hdships\\Piranha") == "Piranha"
+    assert team_id("Data\\art\\published\\Ships\\Feisar2048") is None
+    assert team_id("") is None
+
+    m = FakeMem()
+    m.poke(PLAYER_RACER, "I", RACERS + RACER_STRIDE)
+    m.poke(RACE_MANAGER_PP, "I", 0x90000000)
+    m.poke(0x90000000 + RACE_TIME, "f", 4.5)
+    for slot, craft, location, place in ((0, 0x91000000, "Data\\art\\published\\Ships\\AG_Systems2048\\2", 1),
+                                         (1, 0x92000000, "Data\\art\\published\\Ships\\Feisar2048\\3", 2)):
+        racer = RACERS + slot * RACER_STRIDE
+        body, record, text = craft + 0x10000, craft + 0x20000, craft + 0x30000
+        m.poke(racer, "I", craft)
+        m.poke(racer + RACER_PLACE, "I", place)
+        m.poke(craft + CRAFT_BODY, "I", body)
+        m.poke(body + BODY_ROWS, "16f", 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 10 + slot, 20, 30, 1)
+        m.poke(body + BODY_VEL, "3f", 0, 0, -30 * (1 - slot))
+        m.poke(craft + CRAFT_MODEL_RECORD, "I", record)
+        m.poke(record + MODEL_LOCATION, "I", text)
+        for k, ch in enumerate(location.encode()):
+            m.bytes[text + k] = ch
+        m.poke(craft + CRAFT_AI_FLAG, "I", 1 - slot)
+        m.poke(craft + CRAFT_CROSSINGS, "I", 2)
+        m.poke(craft + CRAFT_CLOCK, "f", 4.5)
+        m.poke(craft + CRAFT_CLOCK_AT_LINE, "f", 3.0)
+    rows = field_rows(m)
+    assert [r["slot"] for r in rows] == [0, 1], rows
+    assert [r["player"] for r in rows] == [False, True]
+    assert [r["team"] for r in rows] == ["AG_Systems2048\\2", "Feisar2048\\3"]
+    # the body's row 0 is ours' left as it stands, rows 1 and 2 up and forward
+    assert rows[1]["rows"] == [[0, 0, -1], [0, 1, 0], [1, 0, 0]], rows[1]["rows"]
+    assert rows[1]["pos"] == [11, 20, 30] and rows[0]["vel"] == [0, 0, -30]
+    assert race_time(m) == 4.5
+    assert hud_numbers(rows[1]) == {"place": 2, "lap": 2, "lap_s": 1.5, "race_s": 4.5}
+
+    held = frame_pose(rows[1])
+    assert held[0] == [11, 20, 30] and held[2].startswith("body (at rest)")
+    moving = dict(rows[0], copies=[
+        {"pos": [10, 20, 28], "rows": [[1, 0, 0]] * 3, "count": 9, "back_s": 0.033},
+        {"pos": [10, 21, 28], "rows": [[0, 1, 0]] * 3, "count": 1, "back_s": 0.066},
+        {"pos": [10, 22, 28], "rows": [[0, 0, 1]] * 3, "count": 3, "back_s": 0.068}])
+    pos, basis, how = frame_pose(moving)
+    assert pos == [10, 21, 28] and basis[0] == [0, 1, 0], (pos, how)
+    pos, _, how = frame_pose(dict(rows[0], copies=[]))
+    assert abs(pos[2] - (30 + 30 * PICTURE_LAG_S)) < 1e-9 and "moved back" in how, (pos, how)
+    print("ok")
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["selftest"]:
+        selftest()
+    else:
+        sys.exit("usage: vita_2048_field.py selftest")
