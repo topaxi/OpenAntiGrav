@@ -135,6 +135,8 @@ pub struct Event {
     /// Each event that must have a medal first, by cell name, with the least
     /// medal it needs (`None`: any), a position in the campaign's [`Custom::tiers`].
     pub requires: Vec<(String, Option<Medal>)>,
+    /// This many events of the campaign must also hold at least this medal (`None`: any).
+    pub earned: Option<(Option<Medal>, u32)>,
     /// One target per tier of the campaign, best tier first, for every rung.
     pub tier_targets: TierTargets,
 }
@@ -373,10 +375,22 @@ impl Custom {
     /// none holds trivially.
     #[must_use]
     pub fn requirements_met(&self, cell: &str, medal_of: &dyn Fn(&str) -> Option<Medal>) -> bool {
+        let at_least = |name: &str, least: &Option<Medal>| {
+            medal_of(name).is_some_and(|medal| least.is_none_or(|least| medal <= least))
+        };
         self.event(cell).is_none_or(|event| {
-            event.requires.iter().all(|(name, least)| {
-                medal_of(name).is_some_and(|medal| least.is_none_or(|least| medal <= least))
-            })
+            event
+                .requires
+                .iter()
+                .all(|(name, least)| at_least(name, least))
+                && event.earned.is_none_or(|(least, count)| {
+                    let held = self
+                        .events
+                        .keys()
+                        .filter(|name| at_least(name, &least))
+                        .count();
+                    held >= count as usize
+                })
         })
     }
 
@@ -388,7 +402,7 @@ impl Custom {
         let event = self.event(cell)?;
         if event.open {
             Some(false)
-        } else if event.requires.is_empty() {
+        } else if event.requires.is_empty() && event.earned.is_none() {
             None
         } else {
             Some(!self.requirements_met(cell, medal_of))
@@ -711,7 +725,7 @@ pub fn compile(
         if let Some(cell) = grid.cells.iter_mut().find(|cell| {
             events
                 .get(&cell.name)
-                .is_some_and(|e: &Event| e.requires.is_empty())
+                .is_some_and(|e: &Event| e.requires.is_empty() && e.earned.is_none())
         }) && let Some(event) = events.get_mut(&cell.name)
         {
             event.open = true;
@@ -956,7 +970,7 @@ fn compile_event(
 
     if let Some(unlock) = &def.unlock {
         event.open = unlock.open;
-        if unlock.open && !unlock.requires.is_empty() {
+        if unlock.open && (!unlock.requires.is_empty() || unlock.earned.is_some()) {
             return Err("unlock is `open` or `requires`, not both".to_string());
         }
         for requirement in &unlock.requires {
@@ -971,10 +985,19 @@ fn compile_event(
             };
             event.requires.push((name.clone(), least));
         }
+        if let Some(earned) = &unlock.earned {
+            let least = match earned.medal.as_str() {
+                "any" => None,
+                word => Some(tiers.find(word).ok_or_else(|| {
+                    format!("earned medal {word:?}: no such tier in this campaign")
+                })?),
+            };
+            event.earned = Some((least, earned.count));
+        }
     }
     cell.locked = if event.open {
         Some(false)
-    } else if event.requires.is_empty() {
+    } else if event.requires.is_empty() && event.earned.is_none() {
         None
     } else {
         Some(true)
@@ -1161,6 +1184,19 @@ impl Installed {
         title: &'static oag_title::Title,
         has_disc: &dyn Fn(&str) -> bool,
     ) -> Self {
+        Self::for_source(mods, off, title, None, has_disc)
+    }
+
+    /// [`Self::for_title`] for a source of `platform`: a campaign whose `platforms` leave
+    /// that console out is skipped quietly. `None` skips none.
+    #[must_use]
+    pub fn for_source<'a>(
+        mods: impl IntoIterator<Item = &'a oag_mod::Mod>,
+        off: &[&str],
+        title: &'static oag_title::Title,
+        platform: Option<oag_assets::Platform>,
+        has_disc: &dyn Fn(&str) -> bool,
+    ) -> Self {
         let mut installed = Self::default();
         let slug = title.slug();
         let mods: Vec<&oag_mod::Mod> = mods.into_iter().collect();
@@ -1232,6 +1268,15 @@ impl Installed {
                 let compiled = found.def.and_then(|def| {
                     let titles = &def.campaign.titles;
                     if !titles.is_empty() && !titles.iter().any(|t| t.eq_ignore_ascii_case(&slug)) {
+                        return Ok(None);
+                    }
+                    let platforms = &def.campaign.platforms;
+                    if let Some(booted) = platform
+                        && !platforms.is_empty()
+                        && !platforms
+                            .iter()
+                            .any(|p| p.eq_ignore_ascii_case(&booted.to_string()))
+                    {
                         return Ok(None);
                     }
                     let custom = compile(&def, &found.mod_id, title, &pilots, &|name| {

@@ -17,6 +17,8 @@ pub const DIRECTORY: &str = "campaigns";
 pub const SCHEMA_KIND: &str = "campaign";
 /// The one schema major this build reads.
 pub const SCHEMA_MAJOR: u32 = 1;
+/// The console names `[campaign] platforms` takes.
+pub const PLATFORMS: [&str; 5] = ["psp", "ps2", "ps3", "vita", "ps4"];
 /// The most grid tiers a campaign may have: each one is a page of the title's
 /// own screen, and its cell names carry the tier as `gridN`.
 pub const MAX_GRIDS: usize = 16;
@@ -119,6 +121,10 @@ pub struct Info {
     /// The titles it is for; narrows the mod's own list. Empty means the mod's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<String>,
+    /// The consoles whose source offers it ([`PLATFORMS`]); empty means every one the
+    /// title ships on. A title can ship on more than one (Pulse: `psp` and `ps2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
     /// How an unopened cell shows.
     #[serde(default)]
     pub reveal: Reveal,
@@ -418,6 +424,20 @@ pub struct UnlockDef {
     /// Every one of these must hold.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<Requirement>,
+    /// And this many events of the campaign must hold at least a medal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earned: Option<Earned>,
+}
+
+/// A count of events of the campaign holding at least a medal.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Earned {
+    /// `any`, `bronze`, `silver` or `gold` (or a tier of the campaign); `gold` by default.
+    #[serde(default = "gold")]
+    pub medal: String,
+    /// How many events, each counted once.
+    pub count: u32,
 }
 
 /// One event finished with at least a medal.
@@ -441,6 +461,10 @@ fn pair<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 2], D::Error> {
 
 fn is_zero(n: &u32) -> bool {
     *n == 0
+}
+
+fn gold() -> String {
+    "gold".to_string()
 }
 
 fn any() -> String {
@@ -509,6 +533,16 @@ impl CampaignDef {
         }
         if info.name.trim().is_empty() {
             return Err(bad("[campaign] name", "empty"));
+        }
+        if let Some(unknown) = info
+            .platforms
+            .iter()
+            .find(|p| !PLATFORMS.contains(&p.as_str()))
+        {
+            return Err(bad(
+                "[campaign] platforms",
+                format!("{unknown:?} is not one of {}", PLATFORMS.join(", ")),
+            ));
         }
         if self.grids.is_empty() {
             return Err(bad("[campaign]", "no [[grid]]"));
@@ -584,6 +618,19 @@ impl CampaignDef {
                             ),
                         ));
                     }
+                }
+                if let Some(earned) = event.unlock.iter().find_map(|u| u.earned.as_ref())
+                    && earned.medal != "any"
+                    && !tiers.contains(&earned.medal.as_str())
+                {
+                    return Err(bad(
+                        &at,
+                        format!(
+                            "earned medal {:?}: one of any, {}",
+                            earned.medal,
+                            tiers.join(", ")
+                        ),
+                    ));
                 }
                 if let Some(medals) = &event.medals {
                     for name in medals.named_tiers() {

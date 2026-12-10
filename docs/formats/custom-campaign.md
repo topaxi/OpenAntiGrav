@@ -31,6 +31,7 @@ id = "night-run"          # unique in the mod: lowercase letters, digits, '.', '
 name = "NIGHT RUN"        # the picker row
 description = "..."       # optional: the row's second line
 titles = ["wipeout-hd"]   # optional: narrows the mod's own `titles`
+platforms = ["psp"]       # optional: only these consoles' sources offer it (psp, ps2, ps3, vita, ps4)
 reveal = "hidden"         # "locked" (default: drawn with a lock) or "hidden" (absent until open);
                           # a [[grid]] may override it
 difficulty = "medium"     # optional: the opponents' base difficulty for every cell that names none
@@ -60,6 +61,7 @@ rules = "fury"            # optional, elimination only: "native" (the title's ow
                           # (HD/Fury's score Eliminator with its L1 half turn, where the title plays it: Pulse)
 craft = { team = "Feisar" }           # optional: preset craft, Team Selection is skipped
 unlock = { requires = [{ event = "first", medal = "silver" }] }  # or { open = true }
+# unlock = { earned = { medal = "gold", count = 10 } }          # ten events of the campaign at gold
 
 [grid.event.field]        # optional
 ai = "original"           # "original" (default) or "ours"
@@ -87,6 +89,8 @@ extra = [{ tier = "platinum", target = 1 }]   # a tier of your own: one row per 
 | Absent tier | Never awarded: stored as `0` on a lower-is-better mode and `i64::MAX` on a counting one, values the evaluator can never meet. No `[medals]` awards nothing. |
 | Rungs | Any of `easy`/`medium`/`hard` fills the cell's per-rung targets (HD's shape); an absent rung takes the flat triple. On Pulse the screen judges at medium. |
 | Opening | `open = true`: open from the start. `requires`: every named event has at least `medal` (`any`, the default, or a tier of the campaign: `bronze`, `silver`, `gold` unless it declares its own). Neither: the title's neighbour rule (a medal on this cell or a hex neighbour). A tier with no open event opens its first event without requirements. |
+| Medal count | `earned = { medal = "gold", count = N }`: at least `N` events of this campaign hold that medal or better, each counted once (`medal` defaults to `gold`; `any`, or a tier of the campaign). The count is over this campaign's records alone. With `requires` both must hold; with `open` it is an error. A tier whose events all carry `requires` or `earned` opens none of them by itself. |
+| Platforms | `platforms` leaves the campaign out, quietly, on a source of any other console: what `titles` cannot say for a title that ships on two (Pulse: `psp` and `ps2`). Absent or empty: every console. An unknown name is refused when the mod is read. |
 | Hidden | `reveal = "hidden"` leaves every unopened cell out of the screen: it cannot be drawn, selected, pointed at or confirmed. Per tier: a `[[grid]]`'s `reveal` overrides the campaign's. |
 | Laps | Absent: what Pulse's own 236 cells author for the mode and class (3 Venom, 4 Flash or Rapier, 5 Phantom on a lap race, 7 on a speed lap; none on Zone or elimination). **Chosen** for a mod cell, so the screen never shows a lap mode as endless. |
 | Class | Matched case-insensitively and stored as a disc cell writes it (`Venom`), so the screens show the title's own word. |
@@ -97,7 +101,7 @@ extra = [{ tier = "platinum", target = 1 }]   # a tier of your own: one row per 
 | Progression | `flat`: every cell at the base. `ramp`: the first cell at the base, the last at the top of its driver's ladder (`hard`, `ace`), the cells between stepping up evenly and never down. **Cell order** is the tier's position in the file, then the event's position within the tier; every event counts, whatever its mode. A ramp with no `difficulty` starts at the bottom of the ladder. Per-tier and per-cell steps are not in v1.0: a cell that must differ names its own `difficulty`. |
 | Pilot | A name looks in the mod's `pilots/<name>.toml` first, then the player's roster. A table written inline uses the pilot file's keys ([`pilot.tosd`](../../schemas/v1/pilot.tosd)). A pilot needs `ai = "ours"`. |
 | Head to head | `head2head` fields one opponent: name its team in `teams` and its pilot in `pilot`. |
-| Cross disc | `track = "wipeout-hd:03_Track"` races another title's circuit with this title's craft, the way RACE REMIX does. A campaign naming a disc this machine cannot open is **not offered**, and the log names it. |
+| Cross disc | `track = "wipeout-hd:03_Track"` races another title's circuit with this title's craft, the way RACE REMIX does. The id is any circuit that disc declares, whatever its kind (Wipeout Pure's `Classic` and `Zone` circuits: `wipeout-pure:Karbonis`, `wipeout-pure:Zone 1`). A tournament's legs are all on one disc. Ship Select and the end-of-race screens stay the booted disc's. A campaign naming a disc this machine cannot open is **not offered**, and the log names it. The race's lap and ghost records are filed under the circuit's title, as RACE REMIX's are, and the original driver takes no per-circuit skill curve there. |
 | Progress | `[[campaign]]` rows under the title `<title slug>/mod:<mod id>/<campaign id>`. The disc campaign's rows are never touched. The per-track `[[record]]` keeps the time, not the medal. |
 
 ## Errors
@@ -192,6 +196,9 @@ disc-compiled `grid0_x_y` cells that plan) and
 
 ## Cross-check: 2048 and Omega
 
+`earned` and `platforms` resolve in the title-independent reader and compiler: **checked, applies**
+on HD (`ps3`) and Omega (`ps4`) with no disc-backed test of their own; 2048 takes no mod campaign.
+
 **Checked, differs.** The difficulty setting resolves in the title-independent compiler
 (`oag_game::campaign::custom`), so an HD or Omega campaign takes it with the same rung mapping: **checked, applies,
 not wired** for the editor (Pulse only) and without an HD or Omega disc-backed test (the unit tests compile on Pulse). Omega draws HD's grid screens and takes mod campaigns.
@@ -210,6 +217,11 @@ must keep its three legs. HD's and Omega's path (flyer cards, their slot field) 
 disc-backed example since the example became Pulse-only; the compiler's unit tests cover
 it. These tests, and the unit tests that read the example, return early and say so when
 the `mod-examples` submodule is not checked out; CI checks it out with its LFS files.
+
+`crates/game/tests/drive_ground_truth/cross_disc_campaign.rs` boots Pulse's PSP disc and launches a
+mod campaign's events on Pure's `Classic` and `Zone` circuits, checks that Ship Select and the
+end-of-race screens were read off the booted disc, and that a `platforms = ["psp"]` campaign is
+not listed on the PS2 disc.
 
 ## The worked example
 

@@ -548,7 +548,17 @@ impl Session {
         // The second seat of a page both people share is drawn beside the first.
         let partner = seat.is_some_and(|(index, _)| index == 1) && self.pair_layouts().is_some();
         let layout = self.seat_layout(layout, seat);
-        let archives = match self.menu_source() {
+        // The ships on offer are the booted disc's. A campaign event on another disc's circuit
+        // swapped `source` to it, so Ship Select reads the home source and not the menus'.
+        let craft_source = (model.kind() == Kind::Ship)
+            .then(|| {
+                let home = self.run.as_ref()?.campaign_home.as_ref()?;
+                let swapped = self.race_options.as_ref()?.source != home.source;
+                swapped.then(|| home.source.clone())
+            })
+            .flatten();
+        let menu = craft_source.is_none().then(|| self.menu_source()).flatten();
+        let archives = match menu {
             Some((archives, _)) => archives,
             None => {
                 let Some(options) = self.race_options.as_ref() else {
@@ -561,12 +571,12 @@ impl Session {
                 for problem in problems {
                     warn!("{problem}");
                 }
-                match oag_source::title::open_source(&options.source, packs, pure_packs) {
+                let source = craft_source.as_ref().unwrap_or(&options.source);
+                match oag_source::title::open_source(source, packs, pure_packs) {
                     Ok(opened) => Arc::new(Mutex::new(opened.archives)),
                     Err(error) => {
                         warn!(
-                            "cannot open {} for the selection screen's previews: {error:#}",
-                            options.source
+                            "cannot open {source} for the selection screen's previews: {error:#}"
                         );
                         return false;
                     }
