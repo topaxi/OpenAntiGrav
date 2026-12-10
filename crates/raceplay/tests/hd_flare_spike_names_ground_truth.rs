@@ -275,6 +275,19 @@ fn a_2048_craft_draws_unbound_spikes_at_the_hull_scale_and_node_bind() {
             spike.index,
             spike.origin
         );
+        // The Vita container bakes each shape's bind into its vertices, so the geometry
+        // itself must sit there: `origin` is only what a scale is about.
+        let calls = &spike.model.transparent_draws;
+        assert!(!calls.is_empty(), "spike {} draws nothing", spike.index);
+        for call in calls {
+            let [_, y, z] = call.bounds.centre;
+            assert!(
+                (y - bind.y).abs() < 0.05 && (z - bind.z).abs() < 0.25,
+                "spike {} geometry at {:?}",
+                spike.index,
+                call.bounds.centre
+            );
+        }
     }
     let always = native.flare_origins.always.expect("EF_Main is placed");
     assert!((always - bind).length() < 0.01, "EF_Main at {always:?}");
