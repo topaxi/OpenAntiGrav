@@ -714,12 +714,12 @@ sender may simply be turned off. Turned-off mods show neither line.
 
 ## Simulation modules: `[extension]`
 
-A mod may carry one WebAssembly rules module that runs in every race it is on for
-(its `titles`), except the original campaigns:
-
 The API reference of the guest SDK (`oag-ext`) and its ABI (`oag-ext-abi`) is
 <https://openantigrav.pages.dev/mods/sdk/>, generated from the crates' rustdoc by
-`just sdk-json` and `just check-sdk-docs` keeps their doc links whole.
+`just sdk-json`; `just check-sdk-docs` keeps their doc links whole.
+
+A mod may carry one WebAssembly rules module that runs in every race it is on for
+(its `titles`), except the original campaigns:
 
 ```toml
 [extension]
