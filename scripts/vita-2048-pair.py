@@ -1308,9 +1308,10 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     finally:
         hold.stop()
     near = [h for h in hulls if math.dist(h[1], pos) < 1.0]
-    # With --field every stop checks its own hold (`pick_field_stop`); this read comes after the stops, past the guest's periodic pull.
-    pair.check("the player's body was written and read back at the pose", args.field or math.dist(held[0], pos) < 0.05,
-               "read back %s against %s" % (["%.2f" % v for v in held[0]], ["%.2f" % v for v in pos]))
+    # With --field the read is the last stop's own, inside its SIGSTOP: the read after the stops can land past the guest's periodic pull.
+    read_back = next(r["pos"] for r in stops[-1]["rows"] if r["player"]) if args.field else held[0]
+    pair.check("the player's body was written and read back at the pose", math.dist(read_back, pos) < 0.05,
+               "read back %s against %s" % (["%.2f" % v for v in read_back], ["%.2f" % v for v in pos]))
     pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 2.0,
                "%.3f units over the grabs; %.3f over all %d writes; %d reads pulled off the pose, the last at %s s of %.1f s" % (
                    hold.window_drift, hold.max_drift, hold.writes, len(hold.pulled), hold.pulled[-1] if hold.pulled else "-", time.monotonic() - hold.t0))
