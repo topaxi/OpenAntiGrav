@@ -51,8 +51,16 @@ pub(crate) struct MemInfo {
 }
 
 /// The system's memory, where this build can read it: `/proc/meminfo` on Linux, SteamOS and
-/// Android. `None` elsewhere, which keeps no archive entries.
+/// Android. `None` elsewhere, which keeps no archive entries. `OAG_TEST_MEMINFO_MIB` gives a test
+/// the reading instead, as `total,available` in MiB, so what it asserts of the store does not
+/// depend on what else the machine is running.
 pub(crate) fn meminfo() -> Option<MemInfo> {
+    if let Some(given) = std::env::var("OAG_TEST_MEMINFO_MIB")
+        .ok()
+        .and_then(|text| parse_given(&text))
+    {
+        return Some(given);
+    }
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         parse_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
@@ -61,6 +69,15 @@ pub(crate) fn meminfo() -> Option<MemInfo> {
     {
         None
     }
+}
+
+/// `total,available` in MiB.
+fn parse_given(text: &str) -> Option<MemInfo> {
+    let (total, available) = text.split_once(',')?;
+    Some(MemInfo {
+        total: total.trim().parse::<u64>().ok()?.checked_mul(MIB)?,
+        available: available.trim().parse::<u64>().ok()?.checked_mul(MIB)?,
+    })
 }
 
 /// `MemTotal` and `MemAvailable` out of `/proc/meminfo`'s text (kB values).
@@ -189,29 +206,37 @@ static LOADS: AtomicUsize = AtomicUsize::new(0);
 /// starts while it runs stops it, and what it had not read is named again for the next.
 /// Never on the web, whose budget is 0.
 pub(crate) fn between_races() {
+    #[cfg(not(target_arch = "wasm32"))]
+    fill_on(|job| {
+        std::thread::Builder::new()
+            .name("race-cache fill".into())
+            .spawn(job)
+            .map(drop)
+    });
+}
+
+/// [`between_races`] with the thread start given. The load count is read here, before the
+/// worker exists: a worker that first runs after the next load began must still stop for it.
+#[cfg(not(target_arch = "wasm32"))]
+fn fill_on(spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>) {
     if FILLING.load(Ordering::Relaxed) || oag_assets::kept_reads::wanted() == 0 {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        FILLING.store(true, Ordering::Relaxed);
-        let spawned = std::thread::Builder::new()
-            .name("race-cache fill".into())
-            .spawn(|| {
-                let started = std::time::Instant::now();
-                let load = LOADS.load(Ordering::Relaxed);
-                let kept = oag_assets::kept_reads::fill(|| LOADS.load(Ordering::Relaxed) != load);
-                debug!(
-                    "race cache: {kept} entries read into the store in {} ms, {} KiB held",
-                    started.elapsed().as_millis(),
-                    oag_assets::kept_reads::stats().held_bytes / 1024
-                );
-                FILLING.store(false, Ordering::Relaxed);
-            });
-        if let Err(error) = spawned {
-            FILLING.store(false, Ordering::Relaxed);
-            debug!("race cache: no fill worker ({error}); the entries are read again next race");
-        }
+    FILLING.store(true, Ordering::Relaxed);
+    let load = LOADS.load(Ordering::Relaxed);
+    let spawned = spawn(Box::new(move || {
+        let started = std::time::Instant::now();
+        let kept = oag_assets::kept_reads::fill(|| LOADS.load(Ordering::Relaxed) != load);
+        debug!(
+            "race cache: {kept} entries read into the store in {} ms, {} KiB held",
+            started.elapsed().as_millis(),
+            oag_assets::kept_reads::stats().held_bytes / 1024
+        );
+        FILLING.store(false, Ordering::Relaxed);
+    }));
+    if let Err(error) = spawned {
+        FILLING.store(false, Ordering::Relaxed);
+        debug!("race cache: no fill worker ({error}); the entries are read again next race");
     }
 }
 
@@ -315,6 +340,31 @@ mod tests {
         memory_warning(None);
         let stats = oag_assets::kept_reads::stats();
         assert_eq!((stats.held_bytes, stats.budget), (0, 0));
+    }
+
+    /// The next race's load starts before the fill's worker first runs.
+    #[test]
+    fn a_fill_stops_for_a_load_that_started_before_its_worker_ran() {
+        oag_assets::kept_reads::set_budget(1 << 20);
+        oag_assets::kept_reads::want("missing.wad", "x", 4);
+        let mut job = None;
+        fill_on(|given| {
+            job = Some(given);
+            Ok(())
+        });
+        LOADS.fetch_add(1, Ordering::Relaxed);
+        job.expect("a worker for what was named")();
+        assert_eq!(
+            oag_assets::kept_reads::wanted(),
+            1,
+            "the fill stopped and named the entry again"
+        );
+    }
+
+    #[test]
+    fn a_given_reading_is_in_mebibytes() {
+        assert_eq!(parse_given("63488,20000"), info(62.0, 20000.0 / 1024.0));
+        assert_eq!(parse_given("63488"), None);
     }
 
     #[test]
