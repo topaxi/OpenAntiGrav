@@ -266,10 +266,11 @@ def captured_build(args, pair, plat, out, image):
     theirs = {"pos": list(pos), "fwd": list(fwd), "vel": [0, 0, 0]}
     pair.rec["original"]["craft"] = hex(craft)
     cp.build(pair, args, "scenery" if race else "zone", "savestate_restore", str(args.state),
-             {"value": 1, "unit": "frames", "basis": "assumed",
-              "what": "state saved with the VM paused on the screenshot's own frame (F8 held, one F7); the picture can still trail the RAM by one frame"})
+             {"value": 3, "unit": "frames", "basis": "assumed",
+              "what": "state saved with the VM paused on the screenshot's frame number (F8 held, one F7); the picture trails the RAM, 3 to 4 frames "
+                      "measured on one speed-pad grab (docs/rendering/ps2-bloom.md, \"A speed pad, matched\")"})
     pair.caveat("the original's frame is PCSX2's GS screenshot of one paused, frame-advanced frame and its pose and camera come from a state "
-                "saved on that same frame; whether the presented picture trails the RAM by one frame is unmeasured. The craft is at speed, so "
+                "saved with that frame number; the presented picture trails the RAM by a few frames. The craft is at speed, so "
                 "ours (a posed capture runs no tick) has no velocity: its exhaust and trail are not the original's")
     scratch = Path(os.environ["XDG_CONFIG_HOME"]).parent
     ce.write_ours_settings(plat, scratch)
