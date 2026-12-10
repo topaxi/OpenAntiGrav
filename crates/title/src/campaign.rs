@@ -127,6 +127,74 @@ pub struct CraftUnlocks {
     pub teams: &'static [&'static str],
     /// The grid's rows: `M_LIVERY` spellings, in the grid's craft index order.
     pub liveries: &'static [&'static str],
+    /// What the title shows when a craft or an event opens.
+    pub presentation: &'static UnlockPresentation,
+}
+
+/// What a title shows around its craft and event unlocks: the post-race cards, the locked
+/// craft's panel and the ship-unlock movie
+/// (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`).
+#[derive(Debug, PartialEq, Eq)]
+pub struct UnlockPresentation {
+    /// The event whose first pass unlocks the chrome skins.
+    pub chrome_event: &'static str,
+    /// The card for that.
+    pub chrome: UnlockCard,
+    /// One card per kind of rank-bound event, in queue order.
+    pub kinds: &'static [KindCard],
+    /// The picture behind a text card, which the executable loads over the authored widget
+    /// (the patched `Unlocks_Definition.xml` gives it no `src`).
+    pub card_background: &'static str,
+    /// The ship-unlock movie's entry name, with `{team}` and `{livery}`.
+    pub movie: &'static str,
+    /// The locked craft's picture, with `{team}` and `{livery}`.
+    pub locked_image: &'static str,
+    /// The prototype row's `M_LIVERY` spelling.
+    pub prototype_livery: &'static str,
+    /// The string id of the "reach rank %d" text.
+    pub rank_text: &'static str,
+    /// The same for a prototype's challenge rank.
+    pub prototype_rank_text: &'static str,
+    /// The "complete the unlock event of season %d" text.
+    pub season_text: &'static str,
+}
+
+impl UnlockPresentation {
+    /// [`Self::movie`] for one craft.
+    #[must_use]
+    pub fn movie_for(&self, team: &str, livery: &str) -> String {
+        fill(self.movie, team, livery)
+    }
+
+    /// [`Self::locked_image`] for one craft.
+    #[must_use]
+    pub fn locked_image_for(&self, team: &str, livery: &str) -> String {
+        fill(self.locked_image, team, livery)
+    }
+}
+
+fn fill(template: &str, team: &str, livery: &str) -> String {
+    template.replace("{team}", team).replace("{livery}", livery)
+}
+
+/// One text card: its string ids and picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnlockCard {
+    /// The heading's string id.
+    pub title: &'static str,
+    /// The line under the picture, where the original writes one.
+    pub details: Option<&'static str>,
+    /// The picture's entry name.
+    pub image: &'static str,
+}
+
+/// The card for a kind of rank-bound event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KindCard {
+    /// The `M_BUTTONSHAPE` values of the events it stands for.
+    pub shapes: &'static [i64],
+    /// What it shows.
+    pub card: UnlockCard,
 }
 
 /// What a title's campaign is, with where each answer came from.

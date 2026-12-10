@@ -18,7 +18,12 @@
 
 use super::*;
 use crate::screen::Redirect;
+
+mod unlock_cards;
+
 pub(super) use oag_2048::frontend::states as w2048;
+pub(super) use unlock_cards::CardQueue;
+pub use unlock_cards::UnlockCardView;
 
 /// Every 2048 screen this build can enter and leave - the list `can_drive`
 /// and `Frontend::booting` both read. See `can_drive`'s own doc for what
@@ -38,6 +43,8 @@ pub(super) const STATES: &[&str] = &[
     // own doc for why a bare name rather than the nested path each include's
     // own standalone parse computes.
     w2048::TEAM,
+    w2048::UNLOCKS,
+    w2048::TEAM_UNLOCK_VIDEO,
     w2048::PROFILE,
     w2048::PROFILE_STATS,
     w2048::OPTIONS,
@@ -128,6 +135,8 @@ impl Frontend {
             // boot chain's own screens above.
             w2048::SAVE_2048_OPTIONS => self.follow_authored_redirect(&current, input),
             w2048::TEAM => self.update_team(input),
+            w2048::UNLOCKS => self.update_unlock_cards(input),
+            w2048::TEAM_UNLOCK_VIDEO => self.update_unlock_video(input),
             w2048::OPTIONS_CAMERA
             | w2048::OPTIONS_AUDIO
             | w2048::OPTIONS_CONTROLS
@@ -287,6 +296,8 @@ impl Frontend {
                 self.draw_touch(current, &mut out);
                 out
             }
+            w2048::UNLOCKS => self.draw_unlock_cards(),
+            w2048::TEAM_UNLOCK_VIDEO => self.draw_unlock_video(),
             w2048::TEAM => {
                 let mut out = self.draw_screen_at(current, self.on_screen_for);
                 out.insert(1, white);

@@ -106,9 +106,13 @@ impl Session {
         } else {
             ModeFlow::Local(people)
         };
-        let modes = mode_choices(&shell.modes, flow, &two, |most| {
-            reason.replace("%d", &most.to_string())
-        });
+        let modes = mode_choices(
+            &shell.modes,
+            flow,
+            &shell.network_modes_withheld,
+            &two,
+            |most| reason.replace("%d", &most.to_string()),
+        );
         if let Some(stage) = self.stack.menus_mut() {
             stage
                 .menu
@@ -169,11 +173,13 @@ enum ModeFlow {
 }
 
 /// The MODE row's options. A LAN host and an online room offer the same ones: a mode a network
-/// race cannot run (`oag_net::race::network_mode`) stays and says why. `two` is Head to Head's
-/// reason there, `capped` any other mode's, given the most people it takes.
+/// race cannot run (`oag_net::race::network_mode`) stays and says why, and one of `withheld`
+/// (its package not mounted) is left out, as the original's online setup leaves it. `two` is
+/// Head to Head's reason there, `capped` any other mode's, given the most people it takes.
 fn mode_choices(
     modes: &[oag_ui::menu::Choice],
     flow: ModeFlow,
+    withheld: &[oag_race::Mode],
     two: &str,
     capped: impl Fn(usize) -> String,
 ) -> Vec<oag_ui::menu::Choice> {
@@ -182,6 +188,10 @@ fn mode_choices(
         ModeFlow::LanHost | ModeFlow::OnlineRoom => {
             modes
                 .iter()
+                .filter(|choice| {
+                    oag_race::Mode::from_name(&choice.value)
+                        .is_none_or(|mode| !withheld.contains(&mode))
+                })
                 .map(|choice| match oag_race::Mode::from_name(&choice.value) {
                     Some(mode) if oag_net::race::network_mode(mode) != mode => choice
                         .clone()
@@ -236,6 +246,25 @@ mod tests {
     use super::{ModeFlow, has_left_the_flow, mode_choices, reenter};
     use oag_input::lobby::Device;
     use oag_ui::menu::{Definition, Menu};
+
+    /// A mode whose package is not mounted is left out of a network race's row and kept in a
+    /// local one (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`).
+    #[test]
+    fn a_withheld_mode_is_left_out_of_network_rows_only() {
+        let all: Vec<oag_ui::menu::Choice> = oag_race::Mode::ALL
+            .into_iter()
+            .map(|mode| oag_ui::menu::Choice::plain(mode.name()))
+            .collect();
+        let withheld = [oag_race::Mode::Eliminator];
+        let offers = |flow| {
+            mode_choices(&all, flow, &withheld, "two", |_| String::new())
+                .iter()
+                .any(|choice| choice.value == oag_race::Mode::Eliminator.name())
+        };
+        assert!(!offers(ModeFlow::LanHost));
+        assert!(!offers(ModeFlow::OnlineRoom));
+        assert!(offers(ModeFlow::Local(1)));
+    }
 
     #[test]
     fn the_flow_ends_off_the_race_page_and_not_under_its_own_screens() {
@@ -303,7 +332,7 @@ mod tests {
             .iter()
             .map(|mode| oag_ui::menu::Choice::plain(mode.name()))
             .collect();
-        let list = |flow| mode_choices(&all, flow, "two", |most| format!("most {most}"));
+        let list = |flow| mode_choices(&all, flow, &[], "two", |most| format!("most {most}"));
         let lan = list(ModeFlow::LanHost);
         assert_eq!(lan, list(ModeFlow::OnlineRoom));
         let why: Vec<_> = lan

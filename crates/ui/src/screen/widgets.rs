@@ -322,6 +322,7 @@ impl Screens {
                 .then_some(viewport_width)
                 .flatten(),
             push_height: node.flag("PushHeight").unwrap_or(false),
+            width_limit: self.number(node.value("WidthLimit")),
             transition: 0.0,
         }
     }

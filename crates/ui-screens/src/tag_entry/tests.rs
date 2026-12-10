@@ -56,6 +56,7 @@ fn geometry(length: u32) -> Geometry {
             delay: 0.0,
             wrap_width: None,
             push_height: false,
+            width_limit: None,
             transition: 0.0,
         }),
         bars: Vec::new(),

@@ -119,6 +119,9 @@ use serde::{Deserialize, Serialize};
 mod cursor;
 mod difficulty;
 mod found;
+mod seen;
+
+pub use seen::SeenCraftRecord;
 mod lifetime;
 mod loyalty;
 mod score;
@@ -622,6 +625,9 @@ pub struct Store {
     /// One row per hidden campaign event found. Absent in every file written
     /// before it existed.
     campaign_found: Vec<CampaignFoundRecord>,
+    /// One row per craft looked at since it opened. Absent in every file written before it
+    /// existed.
+    craft_seen: Vec<SeenCraftRecord>,
     /// One row per title with counted lifetime statistics, the footer ticker's source. Absent in
     /// every file written before it existed.
     lifetime: Vec<LifetimeRecord>,
@@ -1011,6 +1017,21 @@ pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
     }
     campaign_found.sort_by(|a, b| (&a.title, &a.event).cmp(&(&b.title, &b.event)));
 
+    let mut craft_seen = Vec::new();
+    match table.get("craft_seen") {
+        Some(toml::Value::Array(rows)) => {
+            for (index, row) in rows.iter().enumerate() {
+                match row.clone().try_into::<SeenCraftRecord>() {
+                    Ok(record) => craft_seen.push(record),
+                    Err(e) => notes.push(format!("craft_seen[{index}] dropped: {e}")),
+                }
+            }
+        }
+        Some(_) => notes.push("`craft_seen` is not an array of tables; ignoring it".to_string()),
+        None => {}
+    }
+    craft_seen.sort_by(|a, b| (&a.title, &a.team, &a.livery).cmp(&(&b.title, &b.team, &b.livery)));
+
     let mut lifetime = Vec::new();
     match table.get("lifetime") {
         Some(toml::Value::Array(rows)) => {
@@ -1040,6 +1061,7 @@ pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
             campaign_difficulty,
             campaign_cursor,
             campaign_found,
+            craft_seen,
             lifetime,
             lifetime_unsaved: false,
         },

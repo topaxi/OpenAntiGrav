@@ -87,7 +87,8 @@ pub mod zoom;
 
 pub use boot::{BootProfile, BootStep, Provenance};
 pub use campaign::{
-    Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, FlowFiles, MainRow, Wording,
+    Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, FlowFiles, KindCard, MainRow,
+    UnlockCard, UnlockPresentation, Wording,
 };
 pub use effects::{
     Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth, NearLaw,
@@ -1148,6 +1149,10 @@ pub struct ArchiveCandidates {
 /// full) and the base wins a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AddOn {
+    /// The race modes, by `oag_race::Mode` name, that a network race offers only with this
+    /// package mounted (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`,
+    /// "DLC-mounted content").
+    pub network_modes: &'static [&'static str],
     /// The archive's file name, matched case-insensitively against the end of a
     /// mounted extra archive's specifier.
     pub archive: &'static str,

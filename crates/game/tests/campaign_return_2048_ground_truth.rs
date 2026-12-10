@@ -111,6 +111,13 @@ impl Profile {
         Self(dir)
     }
 
+    /// Starts the profile at `xp`. The records file keeps its scalar before its tables.
+    fn seed_xp(&self, xp: u32) {
+        let path = self.0.join("config/oag/records.toml");
+        let rows = std::fs::read_to_string(&path).expect("the seeded profile");
+        std::fs::write(&path, format!("xp = {xp}\n\n{rows}")).expect("the seeded XP");
+    }
+
     /// Runs `script` against `source`; the drive's own `expect`s are the assertions.
     fn drive(&self, source: &Path, autopilot: bool, script: &str) {
         self.drive_overridden(source, None, autopilot, script);
@@ -187,6 +194,28 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
     );
 }
 
+/// An event that carries the profile over rank 1 (30,000 XP) opens a craft, so the exit lands
+/// on its unlock card, and the card's tick on the map. Fails if the profile is not kept from
+/// before the race or the cards are not shown.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn an_event_that_opens_a_craft_shows_its_card_before_the_map() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("campaign-return-unlock");
+    profile.seed_xp(20_000);
+    profile.drive(
+        &source,
+        true,
+        &format!(
+            "{TO_MAP}{RACE_EVENT_2}
+             {TO_END_PAGES}; ticks 90; press cross
+             until frontend=Unlocks2048 within 600; ticks 30
+             press cross; until frontend=newFEshell within 300
+             expect map_event=\"2048 - Event 2\""
+        ),
+    );
+}
+
 /// Select Team, reached from the event card's ship button, is left by a click on its confirm
 /// tick as by Cross (`docs/formats/2048-frontend.md`, the `team` row). The window is the
 /// profile's default 1440 by 816, so a point of the 960 by 544 grid is 1.5 times its pixel.
@@ -205,6 +234,33 @@ fn the_select_team_confirm_tick_leaves_for_a_click_and_for_cross() {
              mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
              press cross; until frontend=newFEshell within 300"
         ),
+    );
+}
+
+/// A craft the profile's XP opened and Select Team showed is kept as seen, so its `NEW` badge
+/// does not come back. Fails if what the screen showed is not saved.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_new_craft_looked_at_in_select_team_is_saved_as_seen() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("select-team-seen");
+    profile.seed_xp(30_000);
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             press cross; ticks 60
+             mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
+             press down; ticks 30
+             mouse 1323 720; ticks 10; click; until frontend=newFEshell within 300; ticks 30"
+        ),
+    );
+    let records = std::fs::read_to_string(profile.0.join("config/oag/records.toml"))
+        .expect("the profile's records");
+    assert!(
+        records.contains("[[craft_seen]]") && records.contains("Feisar2048"),
+        "{records}"
     );
 }
 

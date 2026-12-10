@@ -105,6 +105,10 @@ seen (**chosen**).
 
 ## Back to the campaign map
 
+An event that opened something puts the `Unlocks2048` cards over the map first
+([unlock-presentation.md](../ghidra/functions/vita-2048-eu-v104/unlock-presentation.md), "The
+cards").
+
 The original returns from a finished campaign event to the map, with that event
 under the cursor (the maintainer, from play, 2026-11-30; no Vita capture of it is
 held). Before this was wired, every exit landed on this build's own menu.
