@@ -148,7 +148,7 @@ and kinds 5 or 6 show `Post_Race_Speed_Laps_Unlocked`, 4 `Post_Race_Prototype_Ch
 **Ours (wired).** `oag_tables::mjolnir::campaign::unlocks::ship_unlocks` reads the rows; `ShipUnlock::is_open`
 is the law (a stored medal is a pass; the rank is `oag_tables::xp::Ranks::rank`, which counts the
 thresholds reached as `Profile_GetXPRank` does). `boot::reveals2048::refresh` sets
-`Frontend::set_team_locks` at every map build; the grid's padlock and tap refusal were already
+`Frontend::set_team_unlocks` at every map build; the grid's padlock and tap refusal were already
 written from the original and now receive the answer. `--unlock-all` opens every craft. A forced
 craft (`M_PPLAYERSHIPMODELDATA`, the prototype challenges) still races. A saved
 locked craft stays selected in the original and ours races it
