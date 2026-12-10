@@ -360,6 +360,10 @@ circuit!(
 // `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "On Moa Therma's bank") the unperturbed run is
 // one of the misses: slot 5 respawns at tick 7592 with no weapon hit in its window. Over the nine
 // `OAG_PERTURB` scales it misses only that one.
+//
+// **Up to two opponents may be destroyed**: Omega holds the original driver's craft to the AI
+// kill floor (`docs/ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md`), and at Phantom speed one
+// or two of the field take a hit under it on every `GATE` scale.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
 fn the_field_finishes_ubermall_as_phantoms() {
@@ -371,7 +375,7 @@ fn the_field_finishes_ubermall_as_phantoms() {
                     r"Data\Environments\05_Ubermall\track.vex",
                     "Phantom",
                     0,
-                    0,
+                    2,
                     HIT_WINDOW,
                     **eps,
                 );
