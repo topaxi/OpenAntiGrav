@@ -6,7 +6,7 @@
 //! [`Driver::drive`], so the term cannot be correct and unwired.
 
 use super::*;
-use crate::Shot;
+use crate::{Shot, Unguided};
 
 /// A craft `range` units ahead on the straight, `offset` to the right.
 fn ahead(range: f32, offset: f32, armed: bool) -> Field {
@@ -23,6 +23,8 @@ fn ahead(range: f32, offset: f32, armed: bool) -> Field {
         }),
         // A Rocket on Pulse gains about 45 units a second on its own craft.
         armed: armed.then_some(Shot {
+            weapon: Unguided::Rocket,
+            pressed: false,
             gain: 45.0,
             delay: 0.0,
             held: 0.0,
@@ -197,10 +199,13 @@ fn a_plasma_charge_counts_toward_the_lead() {
         super::super::aim::led_miss(
             &rival,
             Shot {
+                weapon: Unguided::Plasma,
+                pressed: true,
                 gain: 45.0,
                 delay,
                 held: 0.0,
             },
+            &Tuning::default().aim.plasma,
         )
         .expect("in reach")
     };
@@ -232,6 +237,8 @@ fn the_trigger_waits_for_the_lead() {
     );
     let mut charging = drifting(60.0, 0.0, 6.0);
     charging.armed = Some(Shot {
+        weapon: Unguided::Plasma,
+        pressed: true,
         gain: 45.0,
         delay: 1.0,
         held: 0.0,
@@ -242,6 +249,8 @@ fn the_trigger_waits_for_the_lead() {
     );
     let mut patient = drifting(60.0, 0.0, 6.0);
     patient.armed = Some(Shot {
+        weapon: Unguided::Cannon,
+        pressed: false,
         gain: 45.0,
         delay: 0.0,
         held: 3.0,
