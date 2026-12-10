@@ -124,13 +124,16 @@ fn a_skins_pixels_run_in_the_order_that_makes_neighbours_agree() {
     for (index, block) in parsed.blocks.iter().enumerate() {
         let steps = |rgba: &[u8]| -> u64 {
             rgba.chunks_exact(block.width * 4)
-                .flat_map(|row| row.chunks_exact(4).zip(row.chunks_exact(4).skip(1)))
+                .flat_map(|row| {
+                    let pixels = row.as_chunks::<4>().0;
+                    pixels.iter().zip(&pixels[1..])
+                })
                 .map(|(a, b)| (0..3).map(|c| u64::from(a[c].abs_diff(b[c]))).sum::<u64>())
                 .sum()
         };
         let rgba = block.to_rgba();
         let mut swapped = rgba.clone();
-        for pair in swapped.chunks_exact_mut(8) {
+        for pair in swapped.as_chunks_mut::<8>().0 {
             let (a, b) = pair.split_at_mut(4);
             a.swap_with_slice(b);
         }
