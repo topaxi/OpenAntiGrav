@@ -36,9 +36,25 @@ const fn mix(mut x: u64) -> u64 {
 }
 
 /// The seed a front-end race launches with: the one already named (`--seed`), else a fresh draw.
+///
+/// In a debug build `OAG_TEST_RACE_SEED` stands in for the draw, so a test drives the same race
+/// every run. Unlike `--seed` it leaves the race official (`crate::official`), so what a test
+/// asserts of the records still holds; a release build has no such way to pick an official race.
 #[must_use]
 pub fn for_launch(named: Option<u64>) -> u64 {
-    named.unwrap_or_else(fresh)
+    named.or_else(given).unwrap_or_else(fresh)
+}
+
+fn given() -> Option<u64> {
+    #[cfg(debug_assertions)]
+    if let Some(seed) = std::env::var("OAG_TEST_RACE_SEED")
+        .ok()
+        .and_then(|seed| seed.parse().ok())
+    {
+        log::debug!("race seed: {seed} given for a test");
+        return Some(seed);
+    }
+    None
 }
 
 #[cfg(test)]

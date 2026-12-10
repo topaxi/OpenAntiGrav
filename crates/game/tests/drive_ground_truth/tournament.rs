@@ -150,6 +150,10 @@ unlock = { open = true }
 medals = { gold = 1, silver = 2, bronze = 3 }
 "#;
 
+/// The front end seeds each race from the clock (`oag_game::race_seed`), so without this each run
+/// is another race, and one in which the autopilot is destroyed opens on the results, never on
+/// `Race End Photo`: `until endrace=photo` then waits out the drive's whole wall clock.
+const ONE_RACE: (&str, &str) = ("OAG_TEST_RACE_SEED", "1");
 /// Through a finished leg's end screens to `EndRace Menu`.
 const TO_THE_END_MENU: &str = "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
      press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
@@ -252,7 +256,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
              until stage=menu within 600; ticks 10"
         ),
         None,
-        &[("OAG_MODS", mods.to_str().expect("a path"))],
+        &[("OAG_MODS", mods.to_str().expect("a path")), ONE_RACE],
         &["--autopilot"],
         &["--no-audio", "--no-effects", "--no-intro"],
         false,
@@ -446,8 +450,13 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 ///   The two legs race different circuits, so a read for the finished leg's own would not count.
 ///   Fails on a build that starts no read-ahead there.
 ///
-/// The end menu is held 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced,
-/// and a load that starts first stops both (the fill is named again for the next).
+/// The drive leaves the end menu only once both workers are done (`background_reads=idle`), as a
+/// player reading it does: a load that starts first stops both, and how long they take is the
+/// machine's.
+///
+/// The memory the cache's budget follows is given (62 GiB installed, 51 free): a budget of 0 names
+/// nothing and starts no fill, as designed, so on a machine short of memory there is no fill to
+/// check.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
@@ -473,17 +482,19 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
              select campaign-custom:test.twice/twice; press cross; until screen=campaign; \
              ticks 60; press cross; until screen.id=ship-select; press cross; \
              until stage=race within 4000; {TO_THE_END_MENU}; \
-             until endrace_options=ER_NEXT_RACE within 600; wait 1500; \
+             until endrace_options=ER_NEXT_RACE within 600; until background_reads=idle within 1000000; \
              expect endrace_option=ER_NEXT_RACE; press cross; \
              until stage=loading within 600; until stage=race within 4000; ticks 5"
         ),
         None,
         &[
             ("OAG_MODS", mods.to_str().expect("a path")),
+            ("OAG_TEST_MEMINFO_MIB", "63488,52224"),
+            ONE_RACE,
             (
                 "RUST_LOG",
                 "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace,\
-                 oag_raceplay::load::prefetch=debug",
+                 oag_raceplay::load::prefetch=debug,oag_game::race_seed=debug",
             ),
         ],
         &["--autopilot"],
@@ -497,10 +508,25 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
         .filter(|&at| lines[at].contains("race cache:") && lines[at].contains("MiB budget"))
         .collect();
     assert_eq!(budgets.len(), 2, "two legs loaded:\n{stderr}");
+    let seeded = lines
+        .iter()
+        .filter(|line| line.contains("race seed: 1 given for a test"))
+        .count();
+    assert_eq!(seeded, 2, "both legs raced the given seed:\n{stderr}");
     let fill = lines
         .iter()
         .position(|line| line.contains("entries read into the store"))
-        .expect("the finished leg's entries were read into the store");
+        .unwrap_or_else(|| {
+            panic!(
+                "the finished leg's entries were read into the store:\n{}",
+                lines
+                    .iter()
+                    .filter(|line| line.contains("race cache:"))
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )
+        });
     assert!(
         budgets[0] < fill && fill < budgets[1],
         "the fill runs between the legs, before the next leg's load: fill at {fill}, loads at \
