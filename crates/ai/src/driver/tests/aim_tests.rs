@@ -441,3 +441,26 @@ fn the_lean_starts_and_lets_go_on_the_weapons_own_timing() {
         "a Plasma not yet pressed"
     );
 }
+
+/// **A level's aim reaches the driver**: a Skilled tuning leans a Rocket's line toward the
+/// rival by its share of Ace's lean, and a Novice one does not lean at all.
+#[test]
+fn a_lower_level_leans_less_toward_the_rival() {
+    let rival = ahead(120.0, 4.0, true);
+    let field = holding(rival, Unguided::Rocket, false, 0.0, 0.0);
+    let measured = Tuning::default();
+    let lean = |level: crate::Difficulty| {
+        let mut tuning = measured;
+        tuning.aim = level.tune(&measured).aim;
+        pulled_with(0.0, &field, &tuning)
+    };
+    let ace = lean(crate::Difficulty::Ace);
+    let skilled = lean(crate::Difficulty::Skilled);
+    assert!(ace > 2.0, "an Ace pulled the line only to {ace}");
+    let share = crate::Difficulty::Skilled.aim_skill(Unguided::Rocket).pull;
+    assert!(
+        (skilled - ace * share).abs() < 1e-4,
+        "a Skilled lean went {skilled}, against {ace} at Ace and a {share} share"
+    );
+    assert_eq!(lean(crate::Difficulty::Novice), 0.0);
+}

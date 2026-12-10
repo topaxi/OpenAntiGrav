@@ -22,7 +22,7 @@
 use oag_core::math::FloatExt;
 
 use crate::pilot::Pilot;
-use crate::{Span, Tuning};
+use crate::{AimTuning, Span, Tuning, Unguided, WeaponAim};
 
 /// How often a driver at the *easiest* level misses a braking point, per tick
 /// of braking: about once a second spent slowing.
@@ -228,6 +228,62 @@ impl Difficulty {
         }
     }
 
+    /// How much of `weapon`'s measured aim ([`WeaponAim`]) a driver at this level keeps:
+    /// the share of a rival's drift it leads by (its "lead skill") and the share of the
+    /// lean's pull. **Chosen, not measured**, like the aim values themselves
+    /// (`docs/gameplay/ai.md`, "Aim by difficulty"): the original's opponents never aim.
+    ///
+    /// One row per level today for every weapon; a weapon that wanted its own ladder
+    /// would get its own arm here. A Plasma bolt neither leans nor leads at any level,
+    /// since its measured `pull` and `lead` are zero and a share of zero stays zero.
+    /// `Ace` keeps everything, and [`Self::tune`] does not even multiply its values.
+    #[must_use]
+    pub fn aim_skill(self, weapon: Unguided) -> AimSkill {
+        match (self, weapon) {
+            // A novice never fires (`aggression` is zero), so this only states what
+            // the lean would be: none.
+            (Self::Novice, _) => AimSkill {
+                lead: 0.0,
+                pull: 0.0,
+            },
+            (Self::Skilled, _) => AimSkill {
+                lead: 0.35,
+                pull: 0.4,
+            },
+            (Self::Elite, _) => AimSkill {
+                lead: 0.7,
+                pull: 0.7,
+            },
+            (Self::Ace, _) => AimSkill {
+                lead: 1.0,
+                pull: 1.0,
+            },
+        }
+    }
+
+    /// `measured` as this level aims: each weapon's `lead` and `pull` scaled by
+    /// [`Self::aim_skill`]. `Ace` returns it untouched (bit for bit, no multiply).
+    #[must_use]
+    pub fn aim(self, measured: &AimTuning) -> AimTuning {
+        if self == Self::Ace {
+            return *measured;
+        }
+        let scaled = |weapon: Unguided| {
+            let skill = self.aim_skill(weapon);
+            let aim = measured.of(weapon);
+            WeaponAim {
+                lead: aim.lead * skill.lead,
+                pull: aim.pull * skill.pull,
+                ..*aim
+            }
+        };
+        AimTuning {
+            rocket: scaled(Unguided::Rocket),
+            plasma: scaled(Unguided::Plasma),
+            cannon: scaled(Unguided::Cannon),
+        }
+    }
+
     /// This level's tuning, from the measured one.
     #[must_use]
     pub fn tune(self, measured: &Tuning) -> Tuning {
@@ -237,6 +293,7 @@ impl Difficulty {
             mistake_rate: MISTAKE_BASE * self.mistakes(),
             reaction_ticks: self.reaction_ticks(),
             pace_share: self.pace_share(),
+            aim: self.aim(&measured.aim),
             ..*measured
         }
     }
@@ -269,6 +326,7 @@ impl Difficulty {
                 .lerp_monotonic(f32::from(hi.reaction_ticks), t)
                 .round() as u16,
             pace_share: lo.pace_share.lerp_monotonic(hi.pace_share, t),
+            aim: blend_aim(&lo.aim, &hi.aim, t),
             ..*measured
         }
     }
@@ -313,6 +371,31 @@ impl Difficulty {
             roll_airtime: delayed(pilot.roll_airtime),
             ..*pilot
         }
+    }
+}
+
+/// How much of a weapon's measured aim a level keeps ([`Difficulty::aim_skill`]), each a
+/// share in `0.0..=1.0`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AimSkill {
+    /// The share of [`WeaponAim::lead`]: how much of a rival's drift the led shot predicts.
+    pub lead: f32,
+    /// The share of [`WeaponAim::pull`]: how hard the lean goes toward the rival.
+    pub pull: f32,
+}
+
+/// `lo`'s aim blended `t` of the way to `hi`'s, `lead` and `pull` only: every other
+/// value is the measured one in both.
+fn blend_aim(lo: &AimTuning, hi: &AimTuning, t: f32) -> AimTuning {
+    let blend = |lo: &WeaponAim, hi: &WeaponAim| WeaponAim {
+        lead: lo.lead.lerp_monotonic(hi.lead, t),
+        pull: lo.pull.lerp_monotonic(hi.pull, t),
+        ..*lo
+    };
+    AimTuning {
+        rocket: blend(&lo.rocket, &hi.rocket),
+        plasma: blend(&lo.plasma, &hi.plasma),
+        cannon: blend(&lo.cannon, &hi.cannon),
     }
 }
 
