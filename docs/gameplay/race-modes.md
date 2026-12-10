@@ -694,7 +694,8 @@ outright, and each such kill lowers the floor.** The floor starts each race at t
 `<AIShipKillBalancing AIShipKillEnergy>` (40 % of the pool on every rung of all three discs) and
 falls by `AIShipKillEnergyStep` (10) per kill; any damage counts (a wall contact as much as a
 weapon), the player is never held to it, and multiplayer modes skip it. So on a 140 pool the
-first opponent dies under 56 and the next under 42. Pulse and Pure have no floor: their craft die at zero. Confidence 85 to 88 per claim,
+first opponent dies under 56 and the next under 42, so no such opponent shows the CRITICAL damage
+effect (40 or less) until two have gone; one this project's driver flies can, as the player's can. Pulse and Pure have no floor: their craft die at zero. Confidence 85 to 88 per claim,
 HD read to the instruction with a live threshold, 2048 and Omega read
 ([ai-kill-floor.md](../ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md)).
 

@@ -457,8 +457,9 @@ a contact at 56.5 and 57 and died at 55.2, 55 and 54 (the contact itself costs 0
 of 140 being 56. A Missile takes 15 off the pool. With the float written to 0 the same hit leaves the
 rival at 34.2: `WO_DAMAGE_CRITICAL` and `_MODERATE` play on it.
 
-Consequence for the effect table: on a 140 pool the AI **never shows CRITICAL** (the hit that would
-take it under 40 takes it under 56 first and destroys it); CRITICAL is the player's own craft or
+Consequence for the effect table: on a 140 pool the AI **never shows CRITICAL** while the floor is at
+40 or 30 percent (the hit that would take it under 40 takes it under the floor first and destroys it;
+after two kills the floor is 28 units and it can, [ai-kill-floor.md](ai-kill-floor.md)); CRITICAL is the player's own craft or
 a title's other roles. Read in full and wired 2026-12-10 for the original driver's craft: the floor
 is the disc's `<AIShipKillBalancing>` and steps down per kill ([ai-kill-floor.md](ai-kill-floor.md)). The rule also explains
 the 2026-11-25 film, which destroyed the rival at shield 30, 50 and 54 and left it MODERATE at 75.
