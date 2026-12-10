@@ -247,6 +247,20 @@ pub(super) fn hd_target_title(
     strings: &StringTable,
     difficulty: Difficulty,
 ) -> String {
+    let mut title = hd_target_label(cell, strings, difficulty);
+    if cell.difficulty_targets.is_some() || cell.nitro_elimination_targets.is_some() {
+        title.push_str(" (");
+        title.push_str(strings.get_or_id(hd_difficulty_id(difficulty)));
+        title.push(')');
+    }
+    title
+}
+
+/// [`hd_target_title`] without its difficulty suffix: the mode's label and, in the
+/// elimination family, the score. 2048's card of the same cells suffixes every cell
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`, "The grid cell's card").
+#[must_use]
+pub fn hd_target_label(cell: &Cell, strings: &StringTable, difficulty: Difficulty) -> String {
     let base = match cell.mode {
         Mode::TimeTrial => strings.get_or_id("FE_TARGTIME"),
         Mode::SpeedLap => strings.get_or_id("FE_TLTIME"),
@@ -260,11 +274,6 @@ pub(super) fn hd_target_title(
     {
         title.push(' ');
         title.push_str(&target.to_string());
-    }
-    if cell.difficulty_targets.is_some() || cell.nitro_elimination_targets.is_some() {
-        title.push_str(" (");
-        title.push_str(strings.get_or_id(hd_difficulty_id(difficulty)));
-        title.push(')');
     }
     title
 }
@@ -281,7 +290,7 @@ pub(super) fn hd_target_title(
 /// read; matching it to [`Difficulty`]'s own rung order reuses the same one
 /// `Cell::targets_for_difficulty` already assumes, not independently
 /// re-verified here.
-pub(super) fn hd_difficulty_id(difficulty: Difficulty) -> &'static str {
+pub fn hd_difficulty_id(difficulty: Difficulty) -> &'static str {
     match difficulty {
         Difficulty::Easy => "Easy",
         Difficulty::Medium => "Medium",

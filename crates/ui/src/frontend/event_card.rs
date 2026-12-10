@@ -53,9 +53,13 @@
 mod callout;
 mod load;
 mod objective;
+mod pause;
+mod target;
 mod trophy;
 
 pub use callout::CardWeapons;
+pub use pause::PauseCard;
+pub use target::CardTarget;
 pub use trophy::CardTrophy;
 
 use crate::pointer::{Pointer, contains};
@@ -131,6 +135,10 @@ pub struct EventCard {
     pub elite_label: Option<String>,
     /// The elite objective's worded line (`M_ELITEOBJECTIVE`).
     pub elite_objective: Option<String>,
+    /// The HD and Fury cells' target page (kind `5`). `Some` marks the card as a grid cell's,
+    /// which lists its own pages and no line under its title
+    /// (`campaign-event-card.md`, "The grid cell's card").
+    pub target: Option<CardTarget>,
 }
 
 /// A forced craft on the rules page.
@@ -173,6 +181,8 @@ pub struct CardState {
 /// One page of the card, by the original's own kind number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
+    /// Kind `5`: a grid cell's target and medals (`FUN_8104eb54`).
+    Target,
     /// Kind `0`: the pass objective (`FUN_81055150`).
     Objective,
     /// Kind `1`: the leaderboard tabs (`FUN_810540c4`).
@@ -240,6 +250,9 @@ pub struct LaunchedCard {
     globals: std::collections::HashMap<String, String>,
     placements: Vec<(String, Placed)>,
     bold: f32,
+    /// The `NEOSANS_BOLD` role of the front end, for a renderer that holds the face
+    /// ([`PauseCard`]).
+    face: Option<&'static str>,
 }
 
 impl LaunchedCard {
@@ -254,6 +267,7 @@ impl LaunchedCard {
             globals: std::collections::HashMap::new(),
             placements: Vec::new(),
             bold: 1.0,
+            face: None,
         }
     }
 
@@ -448,6 +462,7 @@ impl Frontend {
             globals: self.screens.globals.clone(),
             placements: self.placements.clone(),
             bold: self.face_scale("NEOSANS_BOLD"),
+            face: self.label_face,
         })
     }
 
@@ -690,6 +705,15 @@ impl CardPaint<'_> {
     /// (`CampaignEventCard_BuildPageList`).
     fn card_pages(event: &MapEvent) -> Vec<Page> {
         let mut pages = Vec::new();
+        if event.card.target.is_some() {
+            // `FUN_8104dc48`: target, leaderboard, then rules except on a Zone or Zone
+            // Battle cell.
+            pages.extend([Page::Target, Page::Leaderboard]);
+            if event.kind != EventIcon::Zone && Self::rules_items(&event.card) > 0 {
+                pages.push(Page::Rules);
+            }
+            return pages;
+        }
         if event.card.has_objective {
             pages.push(Page::Objective);
         }
@@ -782,6 +806,7 @@ impl CardPaint<'_> {
         );
 
         match pages.get(self.page) {
+            Some(Page::Target) => self.draw_target_page(event, out),
             Some(Page::Objective) => self.draw_objective_page(event, out),
             Some(Page::Leaderboard) => self.draw_leaderboard_page(event, out),
             Some(Page::Trophy) => self.draw_trophy_page(event, out),

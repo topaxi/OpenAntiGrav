@@ -263,6 +263,17 @@ impl Session {
             shell.title_font.clone(),
             shell.buttons_font.clone(),
         );
+        // The pause screen's card draws its bold texts in the front end's tile label face.
+        if pause_view.as_ref().is_some_and(|view| view.card.is_some()) {
+            boot::fonts::install_boot_face(
+                &mut renderer,
+                &self.gpu.device,
+                &self.gpu.queue,
+                shell.menu_skin,
+                shell.menu_font.as_ref(),
+                shell.label_face.as_ref(),
+            );
+        }
         // The style's backdrop, uploaded once per menu stage the same way the
         // sprite sheet is; the model that moves is built from the same assets.
         if let Some(assets) = &shell.fury_backdrop {

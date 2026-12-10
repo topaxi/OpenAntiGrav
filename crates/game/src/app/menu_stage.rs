@@ -17,6 +17,7 @@ use crate::app::gpu::Gpu;
 
 /// The footer's `Confirm`/`Back` legend and tip ticker - split out under the 1,000-line rule.
 mod footer;
+mod pause_card;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
@@ -35,6 +36,9 @@ pub(crate) struct PauseView {
     pub(crate) table: &'static oag_title::PauseMenu,
     /// Where the screen's textures sit on the menus' sprite sheet.
     pub(crate) sprites: Vec<(String, oag_ui::frontend::Placed)>,
+    /// The card of the event the race was launched from, drawn on a screen that authors a
+    /// `<Callout CurGameMode>`. `None` for a race launched from no card.
+    pub(crate) card: Option<oag_ui::frontend::PauseCard>,
 }
 
 /// The front end, and everything only it needs.
@@ -277,6 +281,7 @@ impl MenuStage {
     /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
     pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
         let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
+        let card = view.card_draws(screen, Some(&self.text_atlas));
         Some(oag_ui_screens::pause::draw_list_for(
             screen,
             view.table,
@@ -289,7 +294,10 @@ impl MenuStage {
                     .find(|(path, _)| path == src)
                     .map(|(_, placed)| *placed)
             },
-            self.pad_cursor,
+            oag_ui_screens::pause::TileView {
+                pad_cursor: self.pad_cursor,
+                card: &card,
+            },
         ))
     }
 
