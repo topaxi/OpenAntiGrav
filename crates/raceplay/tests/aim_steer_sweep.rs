@@ -15,6 +15,8 @@
 //! ```
 //!
 //! `OAG_SWEEP_SEEDS` (default 8) and `OAG_SWEEP_TRACK` (a substring) narrow it;
+//! `OAG_SWEEP_FIRST_SEED` (default 0) moves the seeds, for a confirmation on races a
+//! grid never saw;
 //! `OAG_SWEEP_NOISE` adds the noise arm, `OAG_SWEEP_HAND` hands weapons out.
 //! `OAG_SWEEP_ARMS` replaces the arms: `;`-separated `label:spec`, the spec `off`,
 //! `on` or comma-separated per-weapon values (`rocket.patience=1,cannon.pull=0`) the
@@ -641,6 +643,10 @@ fn sweep(image: &str, tracks: &[Option<&str>]) {
         .and_then(|s| s.parse().ok())
         .unwrap_or(8);
     let only = std::env::var("OAG_SWEEP_TRACK").ok();
+    let first: u64 = std::env::var("OAG_SWEEP_FIRST_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     // `OAG_SWEEP_NOISE`: a third arm, the lean off with the race nudged by
     // `perturb::apply`, so a difference between off and on can be read against the
     // spread two runs of the same law show.
@@ -655,7 +661,7 @@ fn sweep(image: &str, tracks: &[Option<&str>]) {
             continue;
         }
         let mut sums = vec![Tally::default(); arms.len()];
-        for seed in 0..seeds {
+        for seed in first..first + seeds {
             println!("  {track:?} seed {seed}");
             for (arm, sum) in arms.iter().zip(&mut sums) {
                 let tally = race(&path, track, seed, arm);
