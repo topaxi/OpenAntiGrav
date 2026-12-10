@@ -77,7 +77,9 @@ carries `teamgrid/lock.gtf`, 32 square, at full `White2048` (`0x8110700e`).
 **Seen on the original (Vita3K, a rank 1 save, 2026-12-10)**: the `Home` callout, Select Team's NEW
 cell and panel circle, the held locked cell (AG Systems Speed: the silhouette, `LOCKED`, "This ship
 will become available at Rank 5") and Feisar Fighter's replay. Ours in the same states matches the
-text, pictures and placement.
+text, pictures and placement, except the padlock's disc (below), the hull's livery (open before
+this, [team-grid.md](team-grid.md)) and the blurred map behind the original's screens. No original
+frame of a post-race card or of a lobby without DLC 2 was taken.
 
 **Open: the lock's orange disc.** `lock.gtf`'s disc texels are stored `00 68 E0 FF`; the original
 draws it opaque orange. `oag_texture::gxt`'s `U8U8U8U8` reading (`A, R, G, B` in file order,

@@ -231,8 +231,12 @@ shape, not by screen, and would have mis-fired on `Team`'s own
 - **Unlock presentation, what is left** (`unlock-presentation.md`). (1) The padlock's orange disc:
   `oag_texture::gxt` reads `U8U8U8U8` as `A,R,G,B` and `teamgrid/lock.gtf` is `B,G,R,A` on the
   original's screen; re-check the format's 99 textures against the original and fix the decoder.
+  To verify, not concluded: a GXM swizzle name reads a packed word most significant byte first, so
+  on a little-endian Vita `SWIZZLE4_ARGB` would sit in memory as `B,G,R,A`. The Zone track art
+  cannot separate the two readings (it becomes a grey mask with an alpha gradient); `lock.gtf` can.
   (2) The campaign map's ship button, its count and the "unlocked a new ship" / "new rank" callouts.
-  (3) No original frame of a post-race card was taken (needs a race that crosses a rank). (4) Unread:
+  (3) No original frame of a post-race card: set the XP word (profile `+0x3257c`) just under an
+  `XPRanks` threshold with `scripts/vita3k-mem.py`, then finish `2048 - Event 2`. (4) Unread:
   whether the race launch refuses a saved locked craft, and what gates `TextBox_JAPAN`.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
