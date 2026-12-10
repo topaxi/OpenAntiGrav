@@ -76,7 +76,8 @@ The draw is `oag_race::roster::craft_for_slots`, off the same seeded stream as
 Pulse's; a mod's team that belongs to neither roster joins it as a team of one
 craft. The two events that author only their first slot
 ([2048-campaign.md](../formats/2048-campaign.md)) fill the other six from this
-draw.
+draw: none takes the authored craft, and its team counts as flying already
+(chosen, not measured).
 
 Before this, the front end passed only the twelve HD teams (a bare 2048-era
 id names no craft), and `--race` drew bare ids such as `Piranha2048` that load

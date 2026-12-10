@@ -362,7 +362,7 @@ pub(super) fn teams(
 ) -> Vec<String> {
     let seed = options.roster_seed();
     let pool = super::family::pool(craft_title.race, team, available, report);
-    let mut slot_teams = pool.draw(team, oag_gameplay::MAX_SHIPS, seed);
+    let mut slot_teams = pool.draw(team, &options.grid_teams, oag_gameplay::MAX_SHIPS, seed);
     apply_grid_teams(&mut slot_teams, &options.grid_teams, report);
     apply_seat_picks(&mut slot_teams, &options.seat_picks, report);
     super::family::follow_player(
