@@ -63,6 +63,7 @@ mod circuit_length_ground_truth;
 mod cockpit_hit_noise_ground_truth;
 mod countdown_voice_hd_ground_truth;
 mod craft_sticking_ground_truth;
+mod cross_disc_weapons_ground_truth;
 mod damage_fx_ground_truth;
 mod destroy_camera_ground_truth;
 mod detonator_ground_truth;

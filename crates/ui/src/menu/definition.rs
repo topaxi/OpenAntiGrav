@@ -201,6 +201,7 @@ mod raw {
         pub craft_title: Option<String>,
         pub class: Option<String>,
         pub team: Option<String>,
+        pub track_title: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -766,6 +767,7 @@ fn resolve(
                         ("craft_title", &spec.craft_title),
                         ("class", &spec.class),
                         ("team", &spec.team),
+                        ("track_title", &spec.track_title),
                     ] {
                         let Some(key) = key else { continue };
                         if query.companion() != Some(name) {

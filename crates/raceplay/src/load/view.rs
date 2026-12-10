@@ -59,10 +59,16 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     );
 
     // Read beside everything below and collected where the serial load read them.
+    // The cue banks are the craft's title's; the circuit's `<VrFx>` is read off its own disc.
+    let split_vr_fx = craft
+        .is_some()
+        .then(|| audio::circuit_vr_fx(&mut archives, &track, options.mode));
     let banks = audio::BanksJob::start(
         options,
         audio::BanksInputs {
-            title,
+            title: craft_title,
+            craft_source: craft.is_some(),
+            vr_fx: split_vr_fx,
             mode: options.mode,
             track: track.clone(),
             slot_teams: slot_teams.clone(),
@@ -195,10 +201,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         plasma_blast_models,
         mut bomb_blast_models,
         leach_ball_model,
-    ) = weapon_models::load_bodies(&mut archives, wm, store, &mut report);
-    if let Some(entry) = title.destroyed.value.gaseous_flash {
+    ) = weapon_models::load_bodies(craft_of(&mut craft, &mut archives), wm, store, &mut report);
+    if let Some(entry) = craft_title.destroyed.value.gaseous_flash {
         bomb_blast_models.gaseous = weapon_models::load_optional(
-            &mut archives,
+            craft_of(&mut craft, &mut archives),
             Some(entry),
             "the destroyed craft's gaseous flash (nothing else is drawn in its place)",
             false,
@@ -213,8 +219,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .chain(&setup.weapon_pads)
             .map(|pad| Mat4::from_cols_array(&pad.to_world))
             .collect();
-        bomb_blast_models.detonator =
-            weapon_models::load_detonator_objects(&mut archives, objects, pads, store, &mut report);
+        bomb_blast_models.detonator = weapon_models::load_detonator_objects(
+            craft_of(&mut craft, &mut archives),
+            objects,
+            pads,
+            store,
+            &mut report,
+        );
     }
     let hides_circuit_pads = replaces_circuit_pads && bomb_blast_models.detonator.pad.is_some();
     // The cockpit half of the shield, on the same terms and for the same
@@ -694,11 +705,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     if title.looks.every_texture_lod_levels() != 0.0 {
         effects.chain_every_sprite();
     }
-    let particle_laws = title.looks.particle_laws.applies(archives.layout.platform);
-    let psp_clip = title
-        .looks
-        .psp_particle_clip
-        .applies(archives.layout.platform);
     let circuit_weather = vex_geometry
         && title
             .looks
@@ -706,44 +712,21 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .applies(archives.layout.platform);
 
     seams.mark(Seam::Effects, &report);
-    assets::sprite_memo::scoped(|| {
-        for name in craft_title.effects.names_on(archives.layout.platform) {
-            let dir = title.race.effect_dir_for(&track);
-            let walk = title.effects.colour_walk_for(dir);
-            // The law of the title whose archive the file is in, like the walk: its cap word is
-            // only that title's record's, and so are the flipbook's frame bytes and size bounds.
-            let near = title.effects.near_law;
-            match listed_particle_effect(
-                &mut archives,
-                dir,
-                craft_title.effects,
-                name,
-                particle_laws
-                    || (circuit_weather
-                        && oag_title::engine_effects::WEATHER_EFFECTS.contains(&name)),
-                walk,
-                title.effects,
-            ) {
-                Ok((mut effect, note)) => {
-                    if let Some(law) = near {
-                        effect.with_near_law(psys::NearLaw {
-                            cull_depth: law.cull_depth,
-                            fade_depth: law.fade_depth,
-                            template_cap: law.template_cap.map(|(cap, _)| cap),
-                        });
-                    }
-                    if psp_clip {
-                        effect.with_psp_clip();
-                    }
-                    report.push(note);
-                    effects.insert(name, effect);
-                }
-                Err(why) => report.push(format!("{why} - {name} will not be drawn")),
-            }
-        }
-    });
+    effect_library::load(
+        effect_library::Sources {
+            archives: &mut archives,
+            craft: &mut craft,
+            title,
+            craft_title,
+            track: &track,
+            vex_geometry,
+        },
+        &mut effects,
+        &mut report,
+    );
     effects.repack_if_unplaced();
-    for name in craft_title.effects.names_on(archives.layout.platform) {
+    let craft_platform = craft_of(&mut craft, &mut archives).layout.platform;
+    for name in craft_title.effects.names_on(craft_platform) {
         report.extend(super::assets::sheet_note(name, &effects));
     }
     // The ribbon's texture is a title axis, not a constant: Pulse and Pure name
@@ -791,7 +774,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
 
     stages::checkpoint()?;
     oag_assets::load_trace::phase("sound banks: wait");
-    let (mut sounds, announcer, class_announcer) = banks.finish(&mut archives, &mut report);
+    let (mut sounds, announcer, class_announcer) =
+        banks.finish(craft_of(&mut craft, &mut archives), &mut report);
     mods.sounds(&mut sounds, &mut report);
     stages::checkpoint()?;
     oag_assets::load_trace::phase("rumble and track emitters");
@@ -924,7 +908,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     );
 
     seams.mark(Seam::Flyby, &report);
-    let cockpit_hit_noise = weapon_models::load_cockpit_hit(&mut archives, wm, &mut report);
+    let cockpit_hit_noise =
+        weapon_models::load_cockpit_hit(craft_of(&mut craft, &mut archives), wm, &mut report);
     let destroy_stations = super::destroy_camera::stations(
         circuit_fx,
         &title.destroyed.value.camera,
@@ -963,8 +948,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut report,
     );
     let clouds = cloud_layer(&mut archives, &track_blob, vex_geometry, &mut report);
-    let cannon_quad_textures = weapon_models::cannon_quads(&mut archives, wm, &mut report);
-    let ghost_static = weapon_models::load_ghost_static(&mut archives, wm, &mut report);
+    let cannon_quad_textures =
+        weapon_models::cannon_quads(craft_of(&mut craft, &mut archives), wm, &mut report);
+    let ghost_static =
+        weapon_models::load_ghost_static(craft_of(&mut craft, &mut archives), wm, &mut report);
     let view = ViewSetup {
         trail_sparks: options.trail_sparks,
         request: Some(options.replay_setup_on(&track)),
@@ -1097,7 +1084,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         rumble,
         zoom_ring: title.race.zoom_ring.or(borrowed_zoom),
         zoom_borrowed: borrowed_zoom.is_some(),
-        mine_blast_colours: title
+        mine_blast_colours: craft_title
             .effects
             .mine_blast_recolour
             .and(zone_grade.as_ref())

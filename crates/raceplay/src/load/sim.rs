@@ -202,7 +202,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         }
     }
     oag_assets::load_trace::phase("layers and packs");
-    refuse_a_mode_without_its_data(options.mode, title, &archives)?;
+    refuse_a_mode_without_its_data(
+        options.mode,
+        craft_title,
+        craft_of(&mut craft, &mut archives),
+    )?;
     let finder = options.find_texture_packs.as_ref();
     let texture_pack = crate::texture_pack::engage(finder, title, &archives, &mut report);
     for pack in &archives.packs {
@@ -355,21 +359,31 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     //
     // Two failures, two lines, for the reason `<Global>` above gives at length.
     oag_assets::load_trace::phase("weapon tables");
+    // The weapons are the craft's title's on a cross-disc race (ADR-0112).
     let weapons = assets::load_weapons(
-        &mut archives,
-        title,
+        craft_of(&mut craft, &mut archives),
+        craft_title,
         options.mode,
         &options.layering(),
         &mut report,
     );
     let ai_measured = ai_measured(
         &options.layering(),
-        title,
-        archives.layout.platform,
+        craft_title,
+        craft_of(&mut craft, &mut archives).layout.platform,
         &mut report,
     );
-    let weapon_ai = assets::load_weapon_ai(&mut archives, title, &mut report);
-    let detonator = assets::load_detonator_layout(&mut archives, title, options.mode, &mut report);
+    let weapon_ai = assets::load_weapon_ai(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &mut report,
+    );
+    let detonator = assets::load_detonator_layout(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        options.mode,
+        &mut report,
+    );
     let rule = crate::score_law::of(options, title, &weapon_ai, &mut archives, &mut report);
     if options.weapons_on() && weapons.is_none() {
         // Only worth saying on a mode that would otherwise hand something out.
@@ -630,8 +644,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         // (`RaceView::spark_anchor_of`), which has no live hull orientation to aim along today
         // - see `collision_fx` below for the field that does.
         zone_stages: title.race.zone_stages,
-        countdown_voice: title.race.countdown_voice.is_some(),
-        countdown_beat: title
+        countdown_voice: craft_title.race.countdown_voice.is_some(),
+        countdown_beat: craft_title
             .race
             .countdown_voice
             .is_some_and(|voice| voice.beat.is_some()),
@@ -651,26 +665,30 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .race
             .opponent_autopilot
             .flies(&options.class, options.difficulty.name()),
-        destroyed: title.destroyed.value,
+        // The wreck is the craft's; the camera that watches it stands on the circuit.
+        destroyed: oag_title::destroyed::DestroyedCraft {
+            camera: title.destroyed.value.camera,
+            ..craft_title.destroyed.value
+        },
         weapon_pad_glow: title.weapon_pad_glow,
-        leach_drain: title.weapons.leach_drain,
-        blast_push: title.weapons.blast_push.value,
-        leach_beams: title.weapons.leach_beams.value,
-        quake_hit: title.weapons.quake_hit,
-        autopilot_absorb_cancels: title.weapons.autopilot_absorb_cancels.value,
-        autopilot_pad_grants: title.weapons.autopilot_pad_grants.value,
-        launch_normal_is_track_up: title.weapons.launch_normal_is_track_up.value,
-        floor_arms_steer_to_ride_point: title.weapons.floor_arms_steer_to_ride_point.value,
-        floor_arms_ride_launch_normal: title.weapons.floor_arms_ride_launch_normal.value,
-        plasma_release_at_display_scale: title.weapons.plasma_release_at_display_scale.value,
-        rocket_launch_at_display_scale: title.weapons.rocket_launch_at_display_scale.value,
-        own_craft_box_hides_track: title.weapons.own_craft_box_hides_track.value,
-        surface_probe_lengths: title.weapons.surface_probe_lengths.value,
-        rocket_open_air: title.weapons.rocket_open_air.value,
-        plasma_fall: title.weapons.plasma_fall.value,
+        leach_drain: craft_title.weapons.leach_drain,
+        blast_push: craft_title.weapons.blast_push.value,
+        leach_beams: craft_title.weapons.leach_beams.value,
+        quake_hit: craft_title.weapons.quake_hit,
+        autopilot_absorb_cancels: craft_title.weapons.autopilot_absorb_cancels.value,
+        autopilot_pad_grants: craft_title.weapons.autopilot_pad_grants.value,
+        launch_normal_is_track_up: craft_title.weapons.launch_normal_is_track_up.value,
+        floor_arms_steer_to_ride_point: craft_title.weapons.floor_arms_steer_to_ride_point.value,
+        floor_arms_ride_launch_normal: craft_title.weapons.floor_arms_ride_launch_normal.value,
+        plasma_release_at_display_scale: craft_title.weapons.plasma_release_at_display_scale.value,
+        rocket_launch_at_display_scale: craft_title.weapons.rocket_launch_at_display_scale.value,
+        own_craft_box_hides_track: craft_title.weapons.own_craft_box_hides_track.value,
+        surface_probe_lengths: craft_title.weapons.surface_probe_lengths.value,
+        rocket_open_air: craft_title.weapons.rocket_open_air.value,
+        plasma_fall: craft_title.weapons.plasma_fall.value,
         reset_triggers: crate::respawn::reset_triggers_for(&title.reset_enables),
-        contact_cues: title.contact_cues,
-        opponent_fire: title.weapons.opponent_fire.value,
+        contact_cues: craft_title.contact_cues,
+        opponent_fire: craft_title.weapons.opponent_fire.value,
         score_law: rule.law,
         score_pace_terms: rule.pace,
         wrong_way_kill_off: !rule.wrong_way_kill,
@@ -680,16 +698,16 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapons,
         weapon_ai,
         detonator,
-        detonator_pads: title.race.detonator.map(|d| d.pads),
+        detonator_pads: craft_title.race.detonator.map(|d| d.pads),
         // A 2048 campaign event replaces this on the `Loaded` this returns. See
         // `SimSetup::allowed_weapons`'s own doc comment.
-        allowed_weapons: title.pickup_roster.map_or_else(Vec::new, |roster| {
+        allowed_weapons: craft_title.pickup_roster.map_or_else(Vec::new, |roster| {
             roster
                 .value
                 .enabled(options.mode == oag_race::Mode::Eliminator)
                 .to_vec()
         }),
-        pickup_roster: title.pickup_roster.map(|roster| roster.value),
+        pickup_roster: craft_title.pickup_roster.map(|roster| roster.value),
         weapon_pad_sets: title.weapon_pad_sets.map(|sets| sets.value),
         weapon_pad_refresh,
         class_gravity_scale,
