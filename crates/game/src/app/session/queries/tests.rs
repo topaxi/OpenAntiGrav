@@ -559,10 +559,11 @@ fn a_track_file_loads_its_track_side_from_its_hosts_own_disc() {
     assert!(why.contains("Wipeout Pure"), "{why}");
 }
 
-/// Every mode RACE REMIX's MODE row offers for `craft`'s craft, on a circuit of Pulse's and of
-/// HD's, launches: the row's own list, the launch's own options, the load that refuses. The
+/// Every mode RACE REMIX's MODE row offers for `craft`'s craft, on a circuit of Pulse's, Pure's
+/// and HD's, launches: the row's own list, the launch's own options, the load that refuses. The
 /// booted list is every mode there is, so the row's filter alone stands between a pick and a
-/// refusal. `detonator` says whether the row offers it (the craft's disc holds its data).
+/// refusal. `detonator` says whether the row offers it where the circuit's title races it (Pure's
+/// does not) and the craft's disc holds its data.
 fn every_offered_mode_launches(craft: &str, detonator: bool) {
     let sources = [
         oag_testdata::image("data/images/pulse-psp-eu.chd"),
@@ -578,7 +579,9 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
     let strings = strings::project_table(None);
     let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
     let custom = crate::custom_tracks::Scan::default();
-    for track in [oag_pulse::TITLE.name, oag_hd::TITLE.name] {
+    let tracks = [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE];
+    for circuit in tracks {
+        let track = circuit.name;
         let track_source = titles
             .iter()
             .find(|candidate| candidate.title() == track)
@@ -598,7 +601,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
         .expect("the craft title opens");
         assert_eq!(
             offered.iter().any(|choice| choice.value == "detonator"),
-            detonator,
+            detonator && circuit.race.detonator.is_some(),
             "{craft} on {track}"
         );
         for choice in offered {
@@ -626,7 +629,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
                 "{craft} on {track}, {}",
                 choice.value
             );
-            if let Err(why) = oag_raceplay::load_sim(&options) {
+            if let Err(why) = oag_raceplay::load(&options) {
                 panic!("{craft} on {track}, {}: {why:#}", choice.value);
             }
         }
