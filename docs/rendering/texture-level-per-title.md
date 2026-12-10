@@ -240,7 +240,7 @@ chosen rather than measured. A model takes it on one of two paths:
 
 | Path | Which models | Where the shift goes |
 | --- | --- | --- |
-| Slope | a model with `Texels::Chain` (Pulse PSP, Pure) | added to the level of the GE's law (`shade.wesl`, the `texlod_slope` branch) |
+| Slope | a model with `Texels::Chain` (Pulse PSP, Pure) | added to the level of the GE's law (`shade.wesl`, the `texlod_slope` branch), beside our screen-rows term ([frame-audit](frame-audit.md), "Our rule") |
 | Hardware | every other: Pulse PS2, HD/Fury, 2048, Omega, and a PSP model without a chain | added to the sampler's own level (`texture_lod.wesl`, `detail_shift`) |
 
 On the hardware path it reaches:

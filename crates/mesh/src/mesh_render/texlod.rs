@@ -107,7 +107,8 @@ pub fn assign_lod_codes<'a>(
 /// the next level, so the recovered rule stays the only rule.
 /// `[render_profiles.<title> (<platform>)] texture_detail`.
 ///
-/// [`Self::Original`] is the recovered slope law; [`Self::High`] and
+/// [`Self::Original`] is the recovered slope law (on a screen taller than the PSP's, with the
+/// finer levels it resolves: `texture_lod.wesl`, `screen_levels`); [`Self::High`] and
 /// [`Self::Maximum`] are this project's own, for a machine that would rather
 /// see the crisp level further out - **chosen, not measured**.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
