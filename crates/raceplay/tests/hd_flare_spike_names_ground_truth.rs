@@ -212,9 +212,10 @@ fn the_2048_flares_spell_their_spikes_as_hd_does() {
     println!("2048_SPELLINGS {names:?}");
 }
 
-/// A 2048 race's flare parts for one craft directory, with the load report.
-fn flare_of_2048(
+/// One craft's flare parts as a race on `title` loads them, with the load report.
+fn flare_of(
     archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
     team: &str,
 ) -> (oag_livery::Livery, Vec<String>) {
     let mut report = Vec::new();
@@ -223,9 +224,9 @@ fn flare_of_2048(
         &[team.to_string()],
         &oag_livery::LoadContext {
             store: Default::default(),
-            race: oag_2048::TITLE.race,
+            race: title.race,
             mode: oag_race::Mode::SingleRace,
-            flare: oag_2048::TITLE.flare,
+            flare: title.flare,
             hull_overlay: false,
             leach_overlay: false,
             hull_shine: false,
@@ -257,7 +258,7 @@ fn a_2048_craft_draws_unbound_spikes_at_the_hull_scale_and_node_bind() {
         return;
     };
     let mut archives = oag_2048::open(&source.display().to_string()).expect("mounting 2048");
-    let (native, report) = flare_of_2048(&mut archives, r"feisar2048\3");
+    let (native, report) = flare_of(&mut archives, oag_2048::TITLE, r"feisar2048\3");
     let main: Vec<_> = native.flare_spikes.iter().filter(|s| !s.boost).collect();
     assert_eq!(main.len(), 3, "three main spikes\n{}", report.join("\n"));
     let bind = oag_core::math::Vec3::new(0.0, 0.592, -5.999);
@@ -278,10 +279,36 @@ fn a_2048_craft_draws_unbound_spikes_at_the_hull_scale_and_node_bind() {
     let always = native.flare_origins.always.expect("EF_Main is placed");
     assert!((always - bind).length() < 0.01, "EF_Main at {always:?}");
 
-    let (hd_roster, report) = flare_of_2048(&mut archives, "Qirex");
+    let (hd_roster, report) = flare_of(&mut archives, oag_2048::TITLE, "Qirex");
     let main: Vec<_> = hd_roster.flare_spikes.iter().filter(|s| !s.boost).collect();
     assert!(!main.is_empty(), "no spikes\n{}", report.join("\n"));
     for spike in main {
         assert_eq!(spike.scale, oag_livery::Scale::Flicker);
+    }
+}
+
+/// Omega reads its flares through the same container and branch, and its executable binds the
+/// same names: the same two outcomes, on Omega's own files.
+#[test]
+#[ignore = "needs the Omega PS4 packages extracted under data/extracted/ps4"]
+fn an_omega_craft_takes_the_same_two_spike_laws() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let mut archives = oag_omega::open(&source.display().to_string()).expect("open omega");
+    for (team, want) in [
+        ("feisar_c1", oag_livery::Scale::Hull),
+        ("Qirex", oag_livery::Scale::Flicker),
+    ] {
+        let (livery, report) = flare_of(&mut archives, oag_omega::TITLE, team);
+        let main: Vec<_> = livery
+            .flare_spikes
+            .iter()
+            .filter(|s| !s.boost && s.index < 3)
+            .collect();
+        assert!(!main.is_empty(), "{team}: no spikes\n{}", report.join("\n"));
+        for spike in main {
+            assert_eq!(spike.scale, want, "{team} spike {}", spike.index);
+        }
     }
 }
