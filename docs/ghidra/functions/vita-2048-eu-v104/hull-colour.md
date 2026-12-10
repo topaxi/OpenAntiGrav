@@ -831,6 +831,15 @@ name strings together; nothing at thrust or boost was captured.
 - **Omega: ported.** Its `eboot.bin` holds the same bound names, its files spell the same two ways and read through the
   same loader branch, so it had the same two faults; `an_omega_craft_takes_the_same_two_spike_laws`
   (`hd_flare_spike_names_ground_truth.rs`) covers both laws. No Omega draw was read.
+- **Which files fall where** (census of every `EngineFlare.vex`, by directory under `art/published`):
+
+  | Group | 2048 | Omega |
+  | --- | --- | --- |
+  | Unbound `ef_SpikesShape<N>`, static at hull scale | `Ships/{ag_systems,auricom,feisar,piranha,qirex}2048/1-4`, `hdships/Feisar_c1`, `Feisar_n1` (22) | the same 22 and `Ships/vr_2048/1-4` (26) |
+  | Bound `ef_Spikes<N>Shape`, HD's law, inherited | every other `hdships/` directory, Zone and Detonator included (36) | the same 36 and `hdships/{Detonator_VR,Tigron,Tigron_X,VR_Fury,VR_Fury_n1,VR_HD,Zone_VR}` (43) |
+
+  Omega, unbound spelling: ported (`feisar_c1` in the test). Omega, bound spelling: ported (`Qirex` in the test),
+  inherited from HD.
 
 ### The probes on Omega, and the names
 
