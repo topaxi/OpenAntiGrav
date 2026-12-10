@@ -26,15 +26,19 @@ title and its disc:
   and `[ai-aim]` patches that match it;
 - the opponents' weapon odds (`WeaponAIstats.xml`) and fire terms, and the title's weapon code
   laws (`oag_title::weapons::Weapons`, except the pad stamp, below);
-- weapon models, blasts, cockpit hit noise, cannon quads and the Detonator's objects;
+- weapon models, blasts, cockpit hit noise, cannon quads, and the Detonator's objects, layouts
+  and pad rules;
 - the particle effects a trigger throws, under that title's own particle laws;
 - the race cue banks (weapons, ship, HUD and speech: one loader, one set), the countdown voice
   and contact cues, and the destroyed craft's sequence and its cues;
 - HUD weapon icons (already the craft's).
 
-The **track's** title keeps geometry, collision, pads (including their refresh, stamp and 2048
-pad sets), the scenery and weather effects the circuit names, the circuit's sound emitters and
-`<VrFx>` flag, the destroy camera and the mode's circuit rules.
+The **track's** title keeps geometry, collision, pads (where they stand, their refresh, stamp
+and 2048 pad sets), the scenery and weather effects the circuit names, the circuit's sound
+emitters and `<VrFx>` flag, the destroy camera and the mode's circuit rules. Two reads stay
+beside the craft's on purpose: the Eliminator's score rule and target are the track title's,
+resolved against the craft's `WeaponAIstats.xml`, and the AI kill floor is read with the
+circuit disc's `<Global>` tunables on the track title's own flag.
 
 A single-disc race is one title and one archive set on both sides, so nothing about it changes.
 Network races are single-disc (`craft_source: None`), so [ADR-0109](0109-a-network-single-race-takes-the-hosts-weapons-pick.md)
@@ -54,7 +58,8 @@ does not belong to. The whole set follows the craft, as the HUD does.
 - A craft's weapons fly over another title's road with their own laws (probe lengths, plasma
   fall), which were measured on that title's circuits only.
 - A mode the craft's title does not have the data for is refused (Detonator needs the craft's
-  layouts), where it was checked against the circuit's.
+  layouts), where it was checked against the circuit's. RACE REMIX's MODE row lists the booted
+  title's modes, so it can still offer a Detonator that the pick of craft then refuses.
 - A replay of a cross-disc race recorded before this change does not rebuild the same race.
 - A mod's simulation module, its effects and its sounds are still matched against the circuit's
   title.
