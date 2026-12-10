@@ -340,6 +340,8 @@ pub struct CaptureOptions {
     pub motion_blur_resolution: oag_display::display::BlurResolution,
     /// The glow to draw (`graphics.bloom`). See `Scene::set_bloom`.
     pub bloom: oag_display::display::BloomLevel,
+    /// Where Pulse PS2's glow is added back (`graphics.glow_offset`).
+    pub glow_offset: oag_display::display::GlowOffset,
     /// `--touch-overlay`: the on-screen racing controls, drawn in this pose.
     pub touch_demo: Option<crate::touch_controls::Demo>,
     /// `[graphics] hud_scale`, which only a raster HUD obeys.
@@ -773,6 +775,7 @@ pub fn capture(
     )?;
     scene.set_blur_resolution(options.motion_blur_resolution);
     scene.set_bloom(&device, options.bloom);
+    scene.set_glow_offset(options.glow_offset);
     scene.attach_ripples(ripples);
     let fx = race.scenery_fx();
     scene.attach_mist(&device, &queue, format, fx.weather().mist_texture());

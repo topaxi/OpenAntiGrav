@@ -200,6 +200,7 @@ pub(super) fn menu_page(
     definition.drop_unavailable_circuit_lighting(title);
     definition.drop_unavailable_reflection_resolution(title);
     definition.drop_unavailable_reduced_bloom(title);
+    definition.drop_unavailable_glow_offset(title, platform);
     crate::texture_cache::trim_row(&mut definition, crate::texture_cache::offered());
     definition.drop_unavailable_scenery_sort(title);
     definition.drop_unavailable_trail_length(title);

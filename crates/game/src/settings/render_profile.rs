@@ -364,6 +364,10 @@ pub struct RenderProfile {
     /// [`oag_display::display::BloomLevel`] and `docs/rendering/bloom-setting.md`.
     #[serde(default)]
     pub bloom: oag_display::display::BloomLevel,
+    /// Where Pulse PS2's glow is added back: `original` (up and left, the default) or
+    /// `centred`. Offered on Pulse PS2 alone. See [`oag_display::display::GlowOffset`].
+    #[serde(default)]
+    pub glow_offset: oag_display::display::GlowOffset,
 }
 
 impl RenderProfile {
@@ -564,6 +568,7 @@ impl Default for RenderProfile {
             circuit_lighting: oag_display::display::CircuitLighting::default(),
             reflection_resolution: oag_display::display::ReflectionResolution::default(),
             bloom: oag_display::display::BloomLevel::default(),
+            glow_offset: oag_display::display::GlowOffset::default(),
         }
     }
 }
@@ -596,7 +601,7 @@ pub(super) fn ensure_known_titles(settings: &mut Settings) {
 /// hold", because the struct answers that. What needs it is the sweep that
 /// checks every menu seed lands in a table the settings file actually writes.
 #[cfg(test)]
-pub(super) const PROFILE_KEYS: [&str; 24] = [
+pub(super) const PROFILE_KEYS: [&str; 25] = [
     "render_scale",
     "render_scale_chosen",
     "target_fps",
@@ -621,6 +626,7 @@ pub(super) const PROFILE_KEYS: [&str; 24] = [
     "circuit_lighting",
     "reflection_resolution",
     "bloom",
+    "glow_offset",
 ];
 
 /// The keys that used to live flat in `[graphics]` and now live in one

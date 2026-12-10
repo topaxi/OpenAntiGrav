@@ -192,27 +192,35 @@ def zone_capture(args, pair, out):
     print("capture checks: %s" % ("ok" if not pair.failed() else "MISMATCH " + "; ".join(c["name"] for c in pair.failed())))
 
 
-def zone_build(args, pair, plat, out, image, ini_unused=None):
-    """A Zone frame, phase 2: ours at tick 0 on the grabbed frame's pose and camera, with the HUD's zone, score, speed and shield
-    written into the race (`--hud-state`'s last fields) so the readout and the colour grade read the zone the original was on."""
+def captured_build(args, pair, plat, out, image):
+    """A moving frame, phase 2 (`--zone` or `--race-hud`): ours at tick 0 on the grabbed frame's pose and camera, with the HUD's
+    readouts written into the race (`--hud-state`) as read off the original's frame."""
+    race = args.race_hud is not None
     src = (args.zone_from or out).resolve()
     state = src / "state-grab.p2s"
     raw = src / "theirs-gs.png"
     if not state.exists() or not raw.exists():
-        sys.exit("--zone needs the --zone-capture output (state-grab.p2s, theirs-gs.png) in %s" % src)
+        sys.exit("--zone and --race-hud need the --zone-capture output (state-grab.p2s, theirs-gs.png) in %s" % src)
     if src != out:
         for name in ("state-grab.p2s", "theirs-gs.png", "zone-capture.json"):
             shutil.copy(src / name, out / name)
-    shown = [float(x) for x in args.zone.split(",")]
-    zone, score = int(shown[0]), int(shown[1])
-    kmh = shown[2] if len(shown) > 2 else 0.0
-    shield = shown[3] if len(shown) > 3 else 100.0
+    shown = [float(x) for x in (args.race_hud or args.zone).split(",")]
+    if race:
+        place, lap, lap_s, kmh, shield = int(shown[0]), int(shown[1]), shown[2], shown[3], shown[4]
+        mode, slot = "single_race", "read off the HUD"
+        hud_rec = {"place": place, "lap": lap, "lap_s": lap_s, "kmh": kmh, "shield_percent": shield}
+    else:
+        zone, score = int(shown[0]), int(shown[1])
+        kmh = shown[2] if len(shown) > 2 else 0.0
+        shield = shown[3] if len(shown) > 3 else 100.0
+        mode, slot = "zone", "1 of 1 (Zone has no opponents)"
+        hud_rec = {"zone": zone, "score": score, "kmh": kmh, "shield_percent": shield}
     capture = json.loads((src / "zone-capture.json").read_text())
-    pair.rec["original"]["state"] = {"file": str(args.state), "mode": "zone", "player_slot": "1 of 1 (Zone has no opponents)",
-                                     "class": "read off the HUD", "grab_state": "state-grab.p2s (saved with the VM paused on the screenshot's frame)"}
+    pair.rec["original"]["state"] = {"file": str(args.state), "mode": mode, "player_slot": slot,
+                                     "class": "venom (assumed)" if race else "read off the HUD",
+                                     "grab_state": "state-grab.p2s (saved with the VM paused on the screenshot's frame)"}
     pair.rec["original"]["capture"] = capture
-    pair.rec["original"]["hud"] = {"zone": zone, "score": score, "kmh": kmh, "shield_percent": shield,
-                                   "source": "read off the original's frame by eye (Pulse PS2's Zone counters are not located in RAM)"}
+    pair.rec["original"]["hud"] = dict(hud_rec, source="read off the original's frame by eye")
     found = pcsx2_state.player_craft(state, cache_tolerance=ZONE_CACHE_TOLERANCE)
     if found is None:
         pair.check("player craft", False, "no craft with a camera rig in %s" % state)
@@ -257,7 +265,7 @@ def zone_build(args, pair, plat, out, image, ini_unused=None):
     ce.write_trace_row(csv, row)
     theirs = {"pos": list(pos), "fwd": list(fwd), "vel": [0, 0, 0]}
     pair.rec["original"]["craft"] = hex(craft)
-    cp.build(pair, args, "zone", "savestate_restore", str(args.state),
+    cp.build(pair, args, "scenery" if race else "zone", "savestate_restore", str(args.state),
              {"value": 1, "unit": "frames", "basis": "assumed",
               "what": "state saved with the VM paused on the screenshot's own frame (F8 held, one F7); the picture can still trail the RAM by one frame"})
     pair.caveat("the original's frame is PCSX2's GS screenshot of one paused, frame-advanced frame and its pose and camera come from a state "
@@ -265,7 +273,7 @@ def zone_build(args, pair, plat, out, image, ini_unused=None):
                 "ours (a posed capture runs no tick) has no velocity: its exhaust and trail are not the original's")
     scratch = Path(os.environ["XDG_CONFIG_HOME"]).parent
     ce.write_ours_settings(plat, scratch)
-    flags = ce.ours_flags(plat) + ["--mode", "zone", "--class", args.zone_class]
+    flags = ce.ours_flags(plat) + ["--mode", mode, "--class", "venom" if race else args.zone_class]
     world = pcsx2_state.world_clock(state)
     pair.check("the world meshes' animation clock (g_ingame + 0x40) was read", world is not None, "%s" % (world,))
     if world is not None:
@@ -275,12 +283,17 @@ def zone_build(args, pair, plat, out, image, ini_unused=None):
     team = args.team or "Assegai"
     flags += ["--team", team]
     entry = "Data\\Environments\\%s\\track%s.vex" % (args.track, "_reversed" if args.reversed else "")
-    hud = "1,1,0,0,%.1f,%.2f,0,%d,%d,%.2f" % (kmh, shield, zone, score, args.zone_seconds)
+    if race:
+        hud = "%d,%d,%.2f,%.2f,%.1f,%.2f" % (place, lap, lap_s, lap_s, kmh, shield)
+        flags += ["--pose-boost", "10", "--pose-intensity", "1.0", "--pose-speed", "%.2f" % (kmh / 3.6)]
+        pair.caveat("the opponents are not placed (none is in view on the original's frame), and the music marquee is not matched")
+    else:
+        hud = "1,1,0,0,%.1f,%.2f,0,%d,%d,%.2f" % (kmh, shield, zone, score, args.zone_seconds)
     base = [args.oag_game, image, "--race", "--track", entry, "--pose-from", csv, "--pose-tick", 0, "--camera-fov", "%.4f" % cam["fov_deg"],
             "--hud-state", hud] + flags
-    if args.zone_stage is not None:
+    if args.zone_stage is not None and not race:
         base += ["--zone-stage", args.zone_stage]
-    pair.rec["ours"].update({"mode": "zone", "class": args.zone_class, "team": team, "layout": "reversed" if args.reversed else "forward",
+    pair.rec["ours"].update({"mode": mode, "class": "venom" if race else args.zone_class, "team": team, "layout": "reversed" if args.reversed else "forward",
                              "ticks": 0, "flags": [str(c) for c in base[2:]] + ["--ticks", 0],
                              "camera": "the original's own eye, orientation and field (grab state RAM)"})
     run(base + ["--ticks", 0, "--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
@@ -323,7 +336,9 @@ def main():
                     help="a Zone frame, phase 2: ours at tick 0 on the grabbed frame's pose and camera with the HUD's zone, score, speed "
                          "and shield as read off the original's frame by eye (Pulse PS2's Zone counters are not located in RAM). "
                          "Needs --zone-from DIR, the --zone-capture output directory (default: --out)")
-    ap.add_argument("--zone-from", type=Path, help="with --zone: the directory --zone-capture wrote (default --out)")
+    ap.add_argument("--race-hud", metavar="PLACE,LAP,LAP_S,KMH,SHIELD_PCT",
+                    help="a moving race frame, phase 2: --zone-capture grabbed it (any mode), ours is posed on it with these HUD readouts")
+    ap.add_argument("--zone-from", type=Path, help="with --zone or --race-hud: the directory --zone-capture wrote (default --out)")
     ap.add_argument("--zone-class", default="venom", help="with --zone: the `--class` ours is run with (the Zone HUD's class name is the zone's)")
     ap.add_argument("--zone-seconds", type=float, default=0.0, help="with --zone: seconds into the zone for ours' Zone clock (not readable off the frame)")
     ap.add_argument("--zone-stage", type=int, help="with --zone: pin ours' Zone colour grade to this stage (default: the engine's own for the zone)")
@@ -358,8 +373,8 @@ def main():
     if args.zone_capture:
         zone_capture(args, pair, out)
         return
-    if args.zone:
-        zone_build(args, pair, plat, out, image)
+    if args.zone or args.race_hud:
+        captured_build(args, pair, plat, out, image)
         return
     found = pcsx2_state.player_craft(args.state)
     if found is None:

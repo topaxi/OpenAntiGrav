@@ -95,3 +95,60 @@ fn moa_therma_s_grid_mask_is_graded_and_zero_where_nothing_glows() {
         "{levels} distinct mask levels: a batch stamped one constant, not its own alpha"
     );
 }
+
+/// The grid frame of Moa Therma with `args` added.
+fn grid_frame(image: &Path, scratch: &Path, name: &str, args: &[&str]) -> Vec<u8> {
+    let out = scratch.join(format!("{name}.png"));
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(image)
+        .args(["--race", "--no-audio", "--no-soundtrack", "--no-effects"])
+        .args([
+            "--size",
+            "480x272",
+            "--render-scale",
+            "100",
+            "--msaa",
+            "off",
+        ])
+        .args(["--screen-filter", "off", "--anisotropy", "off"])
+        .args(["--motion-blur", "off", "--ticks", "1"])
+        .args(["--track", r"Data\Environments\03_Track\track.vex"])
+        .args(args)
+        .arg("--screenshot")
+        .arg(&out)
+        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_DATA_HOME", scratch.join("data"))
+        .env("XDG_STATE_HOME", scratch.join("state"))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success(), "oag-game {args:?}");
+    grey_of(&std::fs::read(&out).expect("the frame"), 480, 272)
+}
+
+/// `--glow-offset` (the GLOW OFFSET row) reaches the race's own bloom: the default is the
+/// original's offset and `centred` draws another frame.
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd and a GPU adapter"]
+fn the_glow_offset_reaches_the_race_frame_and_defaults_to_the_original() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("ps2-glow-offset");
+    let default = grid_frame(&image, &scratch, "default", &[]);
+    let original = grid_frame(&image, &scratch, "original", &["--glow-offset", "original"]);
+    let centred = grid_frame(&image, &scratch, "centred", &["--glow-offset", "centred"]);
+    assert_eq!(
+        default, original,
+        "the default is not the original's offset"
+    );
+    let moved = original
+        .iter()
+        .zip(&centred)
+        .filter(|(a, b)| a.abs_diff(**b) > 8)
+        .count();
+    println!("{moved} pixels differ between the two offsets");
+    assert!(
+        moved > 400,
+        "only {moved} pixels differ: the centred offset did not reach the bloom"
+    );
+}

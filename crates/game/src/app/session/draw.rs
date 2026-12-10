@@ -310,6 +310,7 @@ impl Session {
             self.drs.blur_resolution(drs_limits)
         };
         let bloom = self.render_profile().bloom;
+        let glow_offset = self.render_profile().glow_offset;
 
         // **Two targets, and which one a stage draws into is whether it has a
         // scene**, per [ADR-0038](../../../../../docs/architecture/adr/0038-a-stage-with-no-scene-draws-at-presentation-resolution.md).
@@ -473,6 +474,7 @@ impl Session {
                         scene.set_reflection_resolution(reflection_step);
                         scene.set_blur_resolution(blur_resolution);
                         scene.set_bloom(&self.gpu.device, bloom);
+                        scene.set_glow_offset(glow_offset);
                         scene.set_scene_blur(scene_blur);
                         scene.set_squeeze(squeeze);
                         scene.set_band_levels(spectrum);
@@ -576,6 +578,7 @@ impl Session {
                     scene.set_reflection_resolution(reflection_step);
                     scene.set_blur_resolution(blur_resolution);
                     scene.set_bloom(&self.gpu.device, bloom);
+                    scene.set_glow_offset(glow_offset);
                     // The pause screen's blur stops the frame the race runs again.
                     scene.set_scene_blur(0.0);
                     scene.set_squeeze(squeeze);
@@ -988,6 +991,7 @@ impl Session {
         });
         let paused = self.stack.paused_race().is_some();
         if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
+            stage.renderer.set_glow_offset(glow_offset);
             // What the `AXIS` row currently means, read live off the page's
             // own rows - `None` off any page but AI PILOTS. Computed here
             // rather than inside `MenuStage::render`, which holds no

@@ -686,6 +686,19 @@ impl Session {
                 }
             }
             // Applied by the next frame of the race on screen
+            // (`oag_raceplay::Scene::set_glow_offset`) and of the menus.
+            "graphics.glow_offset" => match text.parse::<display::GlowOffset>() {
+                Ok(offset) => {
+                    if let Some(profile) = self.render_profile_mut() {
+                        profile.glow_offset = offset;
+                    }
+                }
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
+            // Applied by the next frame of the race on screen
             // (`oag_raceplay::Scene::set_bloom`).
             "graphics.bloom" => match text.parse::<display::BloomLevel>() {
                 Ok(bloom) => {
