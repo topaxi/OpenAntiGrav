@@ -1,0 +1,110 @@
+# 2048's unlock presentation: the cards, the movie, the locked craft, the NEW badge
+
+2026-12-10. Ghidra `/2048/eboot-vita-2048-eu-v104.elf` (headless decompile and disassembly),
+`SP.xml`, `Unlocks_Definition.xml` and `Team_Definition.xml` off the v1.04 package. **Static
+reading only**: no original run reached these screens, so nothing here scores above the rubric's 84.
+The unlock *laws* are [campaign-unlocks.md](campaign-unlocks.md); this page is what a player sees
+of them. Addresses not in [names.tsv](names.tsv) are left as `FUN_`.
+
+## The cards
+
+**The queue (78).** `GameModeBase_OnRaceEnd` (`0x812b4872`) banks the race's XP first
+(`FUN_8101340a`, into profile `+0x3257c`), then pushes cards (`FUN_812d8ab4`, list `DAT_81965ba4`)
+in this order:
+
+| Order | Card (title id) | Details | Picture (`data/fe/newimages/unlocks/`) | When |
+| --- | --- | --- | --- | --- |
+| 1 | the event's `m_pUnlockData` (`+0x310`) | its own | its own | pass or elite, `+0x2dc == 2` |
+| 2 | `Unlock_Chrome_Skins` | none | `chrome_livery.gtf` | `2050 - Event 9`, progress 3 or 4, `+0x2dc == 2` |
+| 3 | `Post_Race_Speed_Laps_Unlocked` | none | `Speed_Lap_Unlocks.gtf` | `Campaign_AnyKindUnlockable(5)` or `(6)` |
+| 4 | `Post_Race_Prototype_Challenge_Unlocked` | `Post_Race_Hidden_Event_Message` | `Prototype_Challenge_Unlock.gtf` | kind 4 |
+| 5 | `Post_Race_A_Plus_Challenge_Unlocked` | `Post_Race_Hidden_Event_Message` | `A_Challenge_Unlock.gtf` | kind 8 |
+| 6 | one per newly unlocked, unseen craft | the craft's description | its movie | `ShipModelData_AnnounceUnlocks` (`0x812d244e`), after `Campaign_UnlockEvents` |
+
+`Campaign_AnyKindUnlockable` (`0x812b5c98`) tests the event field `+0x19c` (`m_buttonShape`) with
+progress 0 and `IsUnlockable`.
+
+**Card 1 never fires on EU v1.04 (84, census)**: all 141 events of `SP.xml` author an empty
+`m_pUnlockData`. It is not wired.
+
+**The two card classes (72).** Text card: constructor `0x812d7b3a`, vtable `0x81516b60`, apply
+`0x812d7cd6`: picture widget `theImg` at 892 by 334, `unlock_title` and `unlock_details` as raw text
+or by string id. Ship card: constructor `0x812d8010`, vtable `0x81516b7c`.
+
+**The screen (72).** `Unlocks2048` (`Unlock_Item.cpp`, vtable `0x8150f3a8`); `FUN_8111001c` shows
+the card at the current index, previous, next and continue page the list, and continue redirects to
+`UnloadGameVita`. The v1.04 `Unlocks_Definition.xml` drops `theImgBG`'s `src`
+(`UnlocksBackground.gtf`, present in the base package's copy), which the executable supplies.
+
+**Ours.** The records are kept from before the race, the queue is the law's difference between
+them and the records after (`oag_tables::mjolnir::campaign::announcements`), and `Unlocks2048`
+opens over the campaign map the player returns to. **Chosen**: the original shows the cards on
+leaving the end pages too, but builds the list at the race's end; ours builds it on return, which a
+player cannot tell apart. Left and right page, Cross and Start advance or leave, Circle leaves.
+Tests: `a_race_queues_the_cards_for_what_it_opened` and
+`an_event_that_opens_a_craft_shows_its_card_before_the_map`.
+
+## The movie
+
+**(72)** A ship card and Select Team's replay play `data/Videos/shipunlocks/<team>_<livery>.mp4`
+(H.264, 960 by 544; 20 files, one per craft) and set `ShipDetails` to the craft's `<FE
+description>` (`PI_TeamModel` `+0x1b8`). On Select Team the `replay_unlock` and `replay_unlock_2`
+tiles redirect to `team_unlock_video`, and only an unlocked cell shows them (`0x8113a3b0`).
+
+**Ours**: the tiles by pointer, **chosen** Square on a pad (the original's are touch only). The
+same file also holds the three season-end movies (`EndRace2048`/`2049`/`2050`, chained to
+`Unlocks2048`), which are **not wired**.
+
+## The locked craft
+
+**Info text (72)**, `FUN_812d1a0a`: a prototype livery reads the required event's rank (`+0x2e0`)
+into `Ship_Select_Proto_Unlock_Rank`; a craft with `m_rankUnlock == 0` names its season
+(`Ship_Select_Season_Event_Unlock_Rank`: Qirex 2048, AG Systems 2049, Piranha 2050); every other
+reads `Ship_Select_Unlock_Rank`.
+
+**Panel (72)**, set `0x810e1eea`, draw `0x810e0bf6`: the picture off the table at `0x8151e8e0`
+(`Data\FE\NewImages\lockedships\locked_<team>_<livery>.gtf`, 19 rows, none for Feisar Speed) at x
+435..947, y 20..276; the `RB_LOCKED` plate in `Orange2048` centred on (688, 107), 44 high, text at
+scale 1.4; a `Transparent2048` panel; the info text at (433, 321), wrapped at 477, in `Blue2048`.
+Hull, skins, ratings and the replay tiles are hidden.
+
+**Preview without choosing (72)**, `0x8110772e`: a locked cell becomes the pressed cell only after
+a 0.2 s hold and is never committed; the panel follows the pressed cell, else the selection
+(`0x81107be4`, `0x81107c4e`). **Ours** previews on a pad's cursor or a click, with no hold: a
+**chosen** stand-in for the hold on a device without one.
+
+**A saved craft that is locked (72).** The grid's init (`0x811067be`) sets the cursor from the
+globals `Team2048` and `PlayerLivery2048` with **no lock check** (`FUN_81106580` writes them back),
+so the original keeps a saved locked craft selected. Ours races the saved craft too. Whether the
+original's race launch checks the lock again is **unread**.
+
+## The NEW badge
+
+**Seen (70).** `ShipModelData_IsSeen` / `ShipModelData_MarkSeen`: Select Team notes each cell it
+shows (`0x8113a3b0`) and marks them all seen on leaving (`0x8113a31c`).
+
+**Drawn (72).** The grid (`0x8110700e`): on an unseen, unlocked cell `new_circle.gtf` with
+`ONL_CON_NEW` at the cell's (40, 23), scale 0.7; its alpha falls 0.04 a frame while that cell is the
+selection, and choosing another cell removes a badge already fading. The panel (`0x810e0bf6`):
+`big_circle.gtf` 128 by 128 centred on (510, 97) with `ONL_CON_NEW` at (510, 85). `Home`
+(`0x811271b8`, count `0x812d24de`): the team tile carries the number of unlocked, unseen craft as an
+orange callout (`0x8105d52a`, shape 4) near its top right.
+
+**Ours** keeps what was seen in `records.toml` (`[[craft_seen]]`). A craft is unseen when the law
+alone opens it and it has an unlock term, so `--unlock-all` badges nothing the player did not earn.
+
+## Omega
+
+Census of `omega-eu-merged/data00..09.psarc` listings and a string search of `eboot.bin` (base and
+patch). Both executables hold `Post_Race_Speed_Laps_Unlocked`, `Post_Race_Prototype...`,
+`Unlock_Chrome_Skins`, `Ship_Select_Unlock_Rank`, `Ship_Select_Season...`, `shipunlocks`,
+`lockedships`, `new_circle` and `replay_unlock`; neither holds `Unlocks2048`. **No Omega function
+using these strings was read.**
+
+| Item | Omega |
+| --- | --- |
+| Cards | checked, differs: no `Unlocks_Definition.xml` and none of the four card pictures ship |
+| Ship movie | checked, differs: no `shipunlocks` video in any package listing |
+| Locked craft pictures and badge art | checked, applies, not wired: 20 `lockedships/*.gnf`, `teamgrid/new_circle.gnf` and `big_circle.gnf` ship |
+| Where they draw | not checkable from the files: Omega ships no 2048 `Team_Definition.xml` (its `Team_Selection_Definition.xml` is HD's, with loyalty and medal unlocks), and this build's Omega draws no craft grid |
+| Lobby modes | checked, differs: Omega's content is on the disc, with no Fury package to mount |
