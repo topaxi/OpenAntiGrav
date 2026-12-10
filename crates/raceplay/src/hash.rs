@@ -131,6 +131,12 @@ impl RaceSim {
         // The respawn countdown and the kill credit: a craft one tick out on
         // its return is one tick out on every position after it, and a kill
         // credited to a different slot is a different Eliminator.
+        // The AI kill floor: a kill one tick out lowers it a tick out, and the next opponent
+        // under it lives or dies on that. Present only on a race with the rule, so a race
+        // without one hashes as it did.
+        if let Some(floor) = self.ai_kill_floor {
+            hasher.write_f32(floor.floor);
+        }
         for delay in self.respawn_delay {
             hasher.write_f32(delay);
         }

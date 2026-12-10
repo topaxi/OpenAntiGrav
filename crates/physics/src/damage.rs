@@ -434,8 +434,7 @@ fn subtract(state: &mut ShipState, dimensions: &Dimensions, lost: f32) -> Shield
     let depleted = state.shield <= 0.0 && before > 0.0;
     if depleted {
         // `Ship_Damage`'s `if (new <= 0.0) Ship_SetState(entity, 4)`.
-        state.craft_state = CraftState::Destroyed;
-        state.state_timer = DESTROYED_DURATION;
+        destroy(state);
     }
     let crossed_critical =
         percent(before, max) > CRITICAL_PERCENT && percent(state.shield, max) <= CRITICAL_PERCENT;
@@ -447,6 +446,16 @@ fn subtract(state: &mut ShipState, dimensions: &Dimensions, lost: f32) -> Shield
         absorbed: false,
         asked: lost,
     }
+}
+
+/// Empties the pool and starts the destroyed sequence, `Ship_SetState(entity, 4)`: what a hit
+/// that takes the pool to zero does, and what a title's AI kill floor does to an opponent left
+/// under it (HD's `Ship_ApplyDamage` writes `-1`, which the pool's floor of zero here holds as
+/// `0`).
+pub fn destroy(state: &mut ShipState) {
+    state.shield = 0.0;
+    state.craft_state = CraftState::Destroyed;
+    state.state_timer = DESTROYED_DURATION;
 }
 
 /// The damage-off regeneration, `shield += dt * 4` floored at `20`.

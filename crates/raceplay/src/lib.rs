@@ -166,6 +166,7 @@ mod absorb;
 mod access;
 #[cfg(feature = "view")]
 pub mod adverts;
+mod ai_kill_floor;
 mod assets;
 #[cfg(feature = "view")]
 pub mod between_ticks;
