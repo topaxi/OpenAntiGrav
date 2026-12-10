@@ -13,6 +13,7 @@ use oag_ui::menu::{BUILT_IN, For};
 const DETONATOR: &str = "oag.detonator-pulse";
 const HD_MEDALS: &str = "oag.hd-medals";
 const OWN_ROCKETS: &str = "oag.rocket-fx";
+const PURE_CAMPAIGN: &str = "oag.pure-campaign";
 const REBALANCE: &str = "oag.rebalance";
 const REMIX: &str = "oag.remix";
 const SLIPSTREAM: &str = "oag.slipstream";
@@ -41,7 +42,7 @@ fn hand_over_packed_mods() -> bool {
         .split('"')
         .filter(|part| part.ends_with(".zip"))
         .collect();
-    assert_eq!(names.len(), 7, "{index}");
+    assert_eq!(names.len(), 8, "{index}");
     for name in names {
         oag_mod::register_packaged(name, std::fs::read(dir.path().join(name)).unwrap());
     }
@@ -113,6 +114,10 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     assert!(
         entry(&pulse, HD_MEDALS).is_none(),
         "no HD disc can ever be picked"
+    );
+    assert!(
+        entry(&pulse, PURE_CAMPAIGN).is_none(),
+        "a Pure disc is never picked beside Pulse's"
     );
     let rebalance = entry(&pulse, REBALANCE).expect("Rebalance is data only, so offered");
     assert_eq!((rebalance.enabled, &rebalance.error), (Some(true), &None));

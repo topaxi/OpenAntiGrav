@@ -523,6 +523,12 @@ the engine names none of them.
   `--mode detonator` refuses. Detonator is single player, so it sets
   `network-races = false`: no LAN or online race mounts its entries, and it leaves the
   fingerprint alone (a player with it on races one without it).
+- **`pure-campaign/` (`oag.pure-campaign`): Pure Campaign.** Off until turned on. Wipeout
+  Pure's campaign on Wipeout Pulse PSP as a custom campaign
+  ([custom-campaign.md](../formats/custom-campaign.md)): RACE CAMPAIGN lists it as PURE, with
+  Pulse craft on Pure's circuits, Vector left out, medal targets 3 % tighter than Pure's
+  ([pure-campaign.md](../formats/pure-campaign.md)). Needs a Wipeout Pure disc image
+  (`needs-titles`); without one it is not offered. Data only: `campaigns/pure.toml`.
 - **Delivery** (ADR-0083 decision 5): a checkout finds the submodule; the AppImage, tarball,
   Windows, macOS, iOS and Android builds ship the mods
   ([packaging.md](packaging.md#official-mods)). The AUR packages and the web build have none.
