@@ -119,6 +119,16 @@ struct Kind {
     ps4: bool,
 }
 
+/// The uniform a speed pad material tints its glow by: 2048's own circuits' `speed_pads` and the
+/// HD-lineage circuits' `speedup_material`.
+fn speed_pad_tint(material: &str) -> Option<&'static str> {
+    match super::circuit_pads::material_stem(material).as_str() {
+        "speed_pads" => Some("W_Cycle"),
+        "speedup_material" => Some("Colour"),
+        _ => None,
+    }
+}
+
 fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     let stem = material
         .name
@@ -177,6 +187,17 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             program: PROGRAM_EMISSIVE_ALPHA_MASK,
             colour: None,
             tint: Some("W_Cycle"),
+            ps4: true,
+        })
+    } else if let Some(tint) = speed_pad_tint(&material.name) {
+        // The speed pads' glow: the same `Texture2.a * colour + light` end, the material's own
+        // authored colour, never rewritten at run time (`docs/rendering/pads.md`, "2048 and
+        // Omega speed pads").
+        Some(Kind {
+            mask: Some("Texture2"),
+            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            colour: None,
+            tint: Some(tint),
             ps4: true,
         })
     } else if stem.eq_ignore_ascii_case("fc16_phong_alphaspec_normal_emissive") {
