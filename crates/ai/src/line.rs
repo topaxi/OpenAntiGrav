@@ -120,6 +120,10 @@ pub struct Line {
     /// and the [`RUN_UP_REACH`] of line before them. See
     /// [`Self::is_diving_approach`].
     diving_approach: Vec<bool>,
+    /// Parallel to [`Self::points`], or empty: the [`TAKEOFF_RUNUP`] of road
+    /// before each run of unsupported samples, whatever its length.
+    /// See [`Self::is_gap_approach`].
+    gap_approach: Vec<bool>,
     /// Parallel to [`Self::points`], or empty: `true` where the caller moved the
     /// line off a magstrip. See [`Self::with_off_strip`].
     off_strip: Vec<bool>,
@@ -157,6 +161,7 @@ impl Line {
             takeoff: Vec::new(),
             diving: Vec::new(),
             diving_approach: Vec::new(),
+            gap_approach: Vec::new(),
             off_strip: Vec::new(),
             strides: Strides::default(),
         }
@@ -179,6 +184,7 @@ impl Line {
             takeoff: Vec::new(),
             diving: Vec::new(),
             diving_approach: Vec::new(),
+            gap_approach: Vec::new(),
             off_strip: Vec::new(),
             strides: Strides::default(),
         }
@@ -205,6 +211,7 @@ impl Line {
             Vec::new()
         };
         (self.takeoff, self.diving, self.diving_approach) = self.takeoff_runups();
+        self.gap_approach = self.gap_approaches();
         self.strides = Strides::default();
         self
     }
@@ -268,6 +275,35 @@ impl Line {
         };
         self.strides = Strides { span, at, run_up };
         self
+    }
+
+    /// [`Self::gap_approach`]: walked back from the first sample of each run of
+    /// unsupported samples, the [`TAKEOFF_RUNUP`] of road before it, summing segment
+    /// lengths as [`Self::takeoff_runups`] does. Wraps.
+    fn gap_approaches(&self) -> Vec<bool> {
+        let n = self.points.len();
+        if self.unsupported.is_empty() {
+            return Vec::new();
+        }
+        let mut marked = vec![false; n];
+        for start in 0..n {
+            let previous = (start + n - 1) % n;
+            if !self.unsupported[start] || self.unsupported[previous] {
+                continue;
+            }
+            let mut at = start;
+            let mut walked = 0.0;
+            while walked < TAKEOFF_RUNUP {
+                let back = (at + n - 1) % n;
+                if back == start || self.unsupported[back] {
+                    break;
+                }
+                walked += (self.points[at] - self.points[back]).length();
+                marked[back] = true;
+                at = back;
+            }
+        }
+        marked
     }
 
     /// The [`TAKEOFF_RUNUP`] of road before each run of unsupported samples.
@@ -341,6 +377,17 @@ impl Line {
     #[must_use]
     pub fn is_diving_approach(&self, index: usize) -> bool {
         !self.diving_approach.is_empty() && self.diving_approach[index % self.diving_approach.len()]
+    }
+
+    /// Whether `index` lies on the [`TAKEOFF_RUNUP`] of road before a gap of any
+    /// length: what a craft carries off the lip is all it has to reach the far
+    /// side with. Unlike [`Self::is_takeoff`],
+    /// no [`TAKEOFF_MIN_RUN`]: Manor Top's 22-sample gap (Wipeout Pure, samples
+    /// 376-397) is one a craft below the plan's pace falls into
+    /// (`docs/gameplay/ai.md`, "A gap is approached at the plan's pace").
+    #[must_use]
+    pub fn is_gap_approach(&self, index: usize) -> bool {
+        !self.gap_approach.is_empty() && self.gap_approach[index % self.gap_approach.len()]
     }
 
     /// Whether `index` lies on the run-up to a gap the road dives into: a
