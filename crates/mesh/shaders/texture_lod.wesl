@@ -35,10 +35,10 @@ fn ge_level(w: f32, code: f32, frame_shift: f32) -> f32 {
 // so a larger screen reads the finer level it can resolve; 0 at 272 rows and below
 // (`docs/rendering/frame-audit.md`, "Our rule: the level follows the screen's rows").
 // `cur_clip.y / cur_clip.w` is linear on screen and spans 2 over the pass, whatever the
-// surface, the split pane or the render scale.
+// surface, the split pane or the render scale; rounded to whole rows, so 272 gives exactly 0.
 @diagnostic(off, derivative_uniformity)
 fn screen_levels(cur_clip: vec4<f32>) -> f32 {
-    let rows = 2.0 / max(abs(dpdy(cur_clip.y / cur_clip.w)), 1.0e-9);
+    let rows = round(2.0 / max(abs(dpdy(cur_clip.y / cur_clip.w)), 1.0e-9));
     return max(log2(rows / 272.0), 0.0);
 }
 

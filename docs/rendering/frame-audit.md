@@ -146,12 +146,45 @@ are ours, and their size:
   (17 of 102 flyby-built textures ended at the race value in a full flyby), and
   a run that skips the flyby (`--race`, a capture, a headless run) holds the race
   camera's `K` everywhere, which is what ours draws today.
-- **`K` is referred to a 480x272 framebuffer at every output resolution**, so a
-  larger output draws the original's levels, softer than the old flat law at
-  mid distance. TEXTURE DETAIL sharpens.
+- **`K` is referred to a 480x272 framebuffer**, so the law alone gives a larger
+  output the original's levels, softer than it can resolve. Ours subtracts the
+  screen's rows from it ("Our rule" below).
 - Ours takes `w` per pixel and an exact `log2`; the emulator takes one affine
   `w` per 2x2 quad and a piecewise-linear `log2` (under 0.1 level).
-- A texture pack's larger picture shifts `b` by `log2` of the width ratio.
+- A texture pack's larger picture shifts `b` by `log2` of the width ratio, which
+  keeps the disc's texels per PSP pixel.
+
+### Our rule: the level follows the screen's rows
+
+**This project's own, not the original's.** Every fetch on the slope law (Pulse
+PSP and Pure, both laws above, disc and pack textures alike) subtracts
+`max(log2(rows / 272), 0)` levels, then clamps at level 0
+(`texture_lod.wesl`, `screen_levels`). `rows` is the height of the pass drawn
+into, read in the shader off the screen derivative of `cur_clip.y / cur_clip.w`
+and rounded to whole rows, so it follows the render scale, a split pane and a
+menu preview with no value passed in. At 272 rows and below the term is 0: the
+recovered law, which is what the 480x272 comparisons draw. At 1080 it is 1.99
+levels, at 2160 2.99, so a 4x pack picture, which `b` holds at the disc's
+density, is read at its own density from 1080 up.
+
+Under an upscaler `rows` is the internal render height, so textures do not
+outrun what was rendered. `crates/mesh/tests/psp_slope_lod.rs`
+(`a_taller_target_than_the_psps_screen_reads_a_finer_level`) pins it at 136, 272,
+544 and 1088 rows.
+
+Measured on Pulse PSP (Talon's Junction, `--race --team Assegai --seed 1
+--autopilot`, tick 600, before against after the rule):
+
+| Frame | Changed |
+| --- | --- |
+| 480x272, pack on / off | 7 / 3 pixels of 130,560, each by 1/255 |
+| 1920x1080 against its own 3840x2160 box-filtered down (RMSE, pack on) | 0.0221 before, 0.0135 after |
+| the same, pack off | 0.0167 before, 0.0100 after |
+| 1920x1080 tick 600 against tick 601 (RMSE, pack on) | 0.0960 before, 0.1004 after |
+
+The frame-to-frame figure rises 2 to 6 % with the extra detail. No crawl was seen
+in stills of consecutive ticks; a still cannot rule out shimmer in motion, and
+the pack's fine mesh on the trackside advert boards is where it would show.
 
 **Still on the flat law** `log2(w / 256) + 1`: every version 4 `.vex` texture and
 any draw without a header float. It is the formula above with `b = 0`, so it picks
