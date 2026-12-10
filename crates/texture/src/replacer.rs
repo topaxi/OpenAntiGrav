@@ -283,20 +283,26 @@ impl Replacements {
             .read(path)
             .and_then(|bytes| decode_picture(&bytes))
             .map(Arc::new);
-        if let Some(image) = &image {
-            // A picture past the whole cap is not held, so the cap holds with a pack on for
-            // the whole session.
-            if image.rgba.len() > CACHE_CAP {
-                return Some(Arc::clone(image));
-            }
-            if cache.bytes + image.rgba.len() > CACHE_CAP {
-                cache.images.clear();
-                cache.bytes = 0;
-            }
-            cache.bytes += image.rgba.len();
-        }
-        cache.images.insert(path.to_string(), image.clone());
+        cache.hold(path, image.clone());
         image
+    }
+}
+
+impl Cache {
+    /// Keeps `image` (or that `path` has none) under [`CACHE_CAP`]: a picture past the
+    /// whole cap is not kept, so the cap holds with a pack on for the whole session.
+    fn hold(&mut self, path: &str, image: Option<Arc<Image>>) {
+        if let Some(image) = &image {
+            if image.rgba.len() > CACHE_CAP {
+                return;
+            }
+            if self.bytes + image.rgba.len() > CACHE_CAP {
+                self.images.clear();
+                self.bytes = 0;
+            }
+            self.bytes += image.rgba.len();
+        }
+        self.images.insert(path.to_string(), image);
     }
 }
 
