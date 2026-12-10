@@ -136,6 +136,7 @@ fn query_lists(
             let catalogue = match args.companion {
                 Some(_) => title_lists::Catalogue {
                     tracks: Vec::new(),
+                    every_track: Vec::new(),
                     teams: Vec::new(),
                     multiplayer_teams: Vec::new(),
                 },
