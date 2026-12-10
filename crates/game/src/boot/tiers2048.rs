@@ -333,6 +333,10 @@ fn target(cell: &Cell, strings: &StringTable) -> CardTarget {
         )
     };
     CardTarget {
+        mode_icon: format!(
+            r"Data\FE\NewImages\callout\{}_HDMode.gtf",
+            mode_glyph(&cell.mode)
+        ),
         title: format!("{label} ({rung})"),
         badge: format!(r"Data\FE\NewImages\callout\HD_target_{badge}.gtf"),
         medals: [
@@ -340,6 +344,20 @@ fn target(cell: &Cell, strings: &StringTable) -> CardTarget {
             medal("silver", targets.silver),
             medal("bronze", targets.bronze),
         ],
+    }
+}
+
+/// The cell panel's glyph for a mode (`FUN_81060f24`'s switch on the cell's mode word).
+fn mode_glyph(mode: &Mode) -> &'static str {
+    match mode {
+        Mode::Race | Mode::Head2Head | Mode::CustomGrid | Mode::AiRace => "Race",
+        Mode::Tournament => "Tourn",
+        Mode::TimeTrial => "TTrial",
+        Mode::SpeedLap => "SpeedLap",
+        Mode::Zone => "Zone",
+        Mode::Elimination => "Elim",
+        Mode::Other(name) if name.eq_ignore_ascii_case("NitroBattle") => "Nitro",
+        Mode::Other(_) => "Deton",
     }
 }
 

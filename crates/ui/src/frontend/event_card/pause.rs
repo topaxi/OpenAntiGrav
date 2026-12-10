@@ -94,3 +94,6 @@ impl PauseCard {
         self.page = (self.page + if on { 1 } else { pages - 1 }) % pages;
     }
 }
+
+#[cfg(test)]
+mod tests;

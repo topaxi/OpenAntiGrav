@@ -50,12 +50,4 @@ impl MenuStage {
             }
         }
     }
-
-    /// The pause card's page and page count, for the drive state.
-    pub(crate) fn pause_card_pages(&self) -> Option<(usize, usize)> {
-        let view = self.pause_view.as_ref()?;
-        view.screen.mode_callout()?;
-        let card = view.card.as_ref()?;
-        Some((card.page(), card.pages()))
-    }
 }

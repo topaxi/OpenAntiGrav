@@ -8,6 +8,9 @@ use crate::frontend::Align;
 /// What the target page says, resolved to text by the caller.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CardTarget {
+    /// The cell's mode glyph in the header's right corner (`callout/<Mode>_HDMode`): HD's own
+    /// set, not 2048's.
+    pub mode_icon: String,
     /// `TARGET (SKILLED)`, `TARGET LAP TIME (NOVICE)`, `TARGET 200 (ELITE)`.
     pub title: String,
     /// The difficulty's badge in the box (`callout/HD_target_*`).
@@ -20,7 +23,9 @@ pub struct CardTarget {
 impl CardTarget {
     /// The textures the page draws, for the caller to place on its sheet.
     pub fn textures(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.badge.as_str()).chain(self.medals.iter().map(|(art, _)| art.as_str()))
+        [self.mode_icon.as_str(), self.badge.as_str()]
+            .into_iter()
+            .chain(self.medals.iter().map(|(art, _)| art.as_str()))
     }
 }
 
