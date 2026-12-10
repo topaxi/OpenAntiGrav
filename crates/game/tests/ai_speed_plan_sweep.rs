@@ -94,6 +94,33 @@ fn image() -> Option<PathBuf> {
     }
 }
 
+/// `OAG_SWEEP_CRAFT`: another title's source to fly the craft (handling, hull) from,
+/// the two-title race's `craft_source` (`pulse` names Pulse PSP's image).
+fn craft_source() -> Option<String> {
+    let name = std::env::var("OAG_SWEEP_CRAFT").ok()?;
+    let path = match name.as_str() {
+        "pulse" => oag_testdata::image("data/images/pulse-psp-usa.chd")?,
+        "pure" => oag_testdata::image("data/images/pure-psp-usa.chd")?,
+        other => PathBuf::from(other),
+    };
+    Some(path.display().to_string())
+}
+
+/// `OAG_SWEEP_TRACE=<from>,<to>`: a line on stderr per flying-lap tick a measured craft
+/// spends between those line indices.
+fn trace_window() -> Option<(usize, usize)> {
+    let v = std::env::var("OAG_SWEEP_TRACE").ok()?;
+    let (a, b) = v.split_once(',')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+/// `OAG_SWEEP_SEED`: the race's world seed, or `None` for the fixed one.
+fn seed() -> Option<u64> {
+    std::env::var("OAG_SWEEP_SEED")
+        .ok()
+        .and_then(|v| v.parse().ok())
+}
+
 /// `(id, entry name)` for every layout in one direction, off the title's own
 /// plugin definition (the two-title race page's reader, which knows each title's
 /// file), narrowed by `OAG_SWEEP_ONLY`.
@@ -104,11 +131,21 @@ fn layouts(reversed: bool) -> Vec<(String, String)> {
     let only: Option<Vec<String>> = std::env::var("OAG_SWEEP_ONLY")
         .ok()
         .map(|v| v.split(',').map(str::to_string).collect());
-    oag_game::title_lists::catalogue(&image.display().to_string())
-        .expect("cataloguing the source")
-        .tracks
+    let catalogue = oag_game::title_lists::catalogue(&image.display().to_string())
+        .expect("cataloguing the source");
+    // `OAG_SWEEP_EVERY`: every circuit the definitions declare (Pure's Classic and Zone
+    // circuits too), not only the race list.
+    let tracks: Vec<_> = if std::env::var_os("OAG_SWEEP_EVERY").is_some() {
+        catalogue.every_track
+    } else {
+        catalogue
+            .tracks
+            .into_iter()
+            .map(|(track, _)| track)
+            .collect()
+    };
+    tracks
         .into_iter()
-        .map(|(track, _)| track)
         .filter(|track| track.reversed == reversed)
         .filter(|track| only.as_ref().is_none_or(|only| only.contains(&track.id)))
         .map(|track| (track.id.clone(), track.entry_name()))
@@ -152,6 +189,8 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
         mode: oag_race::Mode::SingleRace,
         difficulty: level(),
         track: Some(entry.to_string()),
+        craft_source: craft_source(),
+        seed: seed(),
         ..race::Options::default()
     }) else {
         eprintln!("skipping {entry} at {class}: it does not load");
@@ -197,6 +236,26 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
     } else {
         "corner"
     };
+    let traced_plan = race.core.plan_of(measured[0]).cloned();
+    let reference_plan = race.core.speed_plan().cloned();
+    if let (Some((from, to)), Some(own), Some(reference)) = (
+        trace_window(),
+        traced_plan.as_ref(),
+        reference_plan.as_ref(),
+    ) {
+        for i in from..=to {
+            eprintln!(
+                "PLAN {id} {class} idx {i} own tgt {:.1} ceil {:.1} pace {:.1} hold {} | ref tgt {:.1} ceil {:.1} pace {:.1}",
+                own.target(i),
+                own.ceiling(i),
+                own.pace(i),
+                own.holds(i),
+                reference.target(i),
+                reference.ceiling(i),
+                reference.pace(i)
+            );
+        }
+    }
     for tick in 0..ticks() {
         for (craft, &slot) in crafts.iter_mut().zip(&measured) {
             craft.respawns_before = race.core.sim.respawns_of(slot);
@@ -232,6 +291,37 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
                 entry.1 += speed;
                 entry.2 = entry.2.min(speed);
                 entry.3 += contacts - craft.contacts_before;
+            }
+            if let Some((from, to)) = trace_window()
+                && craft.lap > 1
+                && (from..=to).contains(&(ship.driver.index as usize))
+            {
+                let body = &ship.physics.body;
+                let speed = body.linear_velocity.dot(body.forward());
+                let p = &ship.physics;
+                let i = ship.driver.index as usize;
+                let (tgt, ceil, pace) = traced_plan
+                    .as_ref()
+                    .map_or((f32::NAN, f32::NAN, f32::NAN), |plan| {
+                        (plan.target(i), plan.ceiling(i), plan.pace(i))
+                    });
+                eprintln!(
+                    "TRACE {id} {class} slot {slot} tick {tick} lap {} idx {} v {speed:.1} tgt {tgt:.1} ceil {ceil:.1} pace {pace:.1} thr {:.2} brk {:.2} ab {:.2}/{:.2} steer {:.2} gnd {:.2} fy {:.3} y {:.1} vy {:.1} slow {:.2} stun {:.2} wall {}",
+                    craft.lap,
+                    ship.driver.index,
+                    p.thrust,
+                    p.brake,
+                    p.airbrake_left,
+                    p.airbrake_right,
+                    p.steer,
+                    p.grounded,
+                    body.forward().y,
+                    body.position.y,
+                    body.linear_velocity.y,
+                    p.slowdown_timer,
+                    p.stun_timer,
+                    contacts - craft.contacts_before,
+                );
             }
             craft.contacts_before = contacts;
             if ship.standing.lap != craft.lap {
