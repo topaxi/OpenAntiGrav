@@ -42,12 +42,11 @@ pause screen where one applies). Online pause stays the maintainer's decision
   240x136 grid relative to the frame at any resolution). Open: whether 2048's race glow should
   take the same normalisation (it runs on our own quarter grid, so it is half as wide relative to
   the frame at 1080p and a quarter at 4K; the pause blur's `scene_blur_grid` is the model); the event card is drawn
-  (2026-12-10), with these left: a difficulty rung for the HD and Fury cells (the original's profile `SkillLevel`,
-  which the card's box cycles; ours is fixed at Medium), the cell card's own leaderboard (`0x8104de88`) and rules
-  (`0x8104f4a2`) pages (ours draws 2048's), the faint square behind the HD circuit emblem, the Tournament leg lines
-  unpictured; `oag_hud::sprite::Sheet` has a gutter between stacked images but none between columns (`build`'s
-  `column_x`, `extended`'s `at_x = self.width`), so a texture at a column start bleeds a line when upscaled (seen on
-  this card at 1080p; fix: add `GUTTER` to both, then re-shoot the multi-column sheets); the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
+  (2026-12-10), with these left: the pause screen's difficulty box is inert (the original's changes the running race: opponent
+  skill and medal targets, read each tick; ours would need a mid-race skill change in the original driver and a
+  replay `EVNT` kind), the cell card's own leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages (ours draws
+  2048's), the Tournament leg lines unpictured, and a reversed circuit's card draws the forward emblem where the
+  executable's table has no `_R` row (read, not seen); the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
   (NONE and MY BEST are `display.ghost_ship_visible`, the two online entries drawn grey and unselectable; layout
   chosen, not pictured); OPTIONS opens this build's page, the disc's is the touch `pause_options`
   tree; the Speed Lap and Tournament pages are tested by their tiles but were not walked live (the first campaign

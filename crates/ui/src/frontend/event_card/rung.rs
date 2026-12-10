@@ -13,7 +13,12 @@ impl Frontend {
             .campaign
             .events
             .iter_mut()
-            .chain(self.campaign.parked.iter_mut().flat_map(|map| &mut map.events))
+            .chain(
+                self.campaign
+                    .parked
+                    .iter_mut()
+                    .flat_map(|map| &mut map.events),
+            )
             .filter_map(|event| event.card.target.as_mut())
         {
             targets.rung = rung.min(2);
