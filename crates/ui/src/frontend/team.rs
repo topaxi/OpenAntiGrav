@@ -22,7 +22,7 @@
 //!   `Blue2048`, `Orange2048` where the cursor is, the same Blue at
 //!   alpha `0x80` when locked; the craft icon (`teamgrid/*.gtf`) is
 //!   centred in it tinted `White2048` (alpha `0x80` when locked); a locked
-//!   cell also draws `lock.gtf` 32x32 at `(+74, +38)` from the cell's
+//!   cell also draws `lock.gtf` 32x32, untinted, at `(+74, +38)` from the cell's
 //!   top-left, centred on the icon's own size. The badge is the team
 //!   texture centred in its column.
 //! - **Prototype row.** The fourth row's icon depends on the column:
@@ -32,14 +32,12 @@
 //!   (the constructor), unless the `Team2048`/`PlayerLivery2048` globals
 //!   name another.
 //! - **Padlocks** are drawn for the cells the game names
-//!   ([`Frontend::set_team_locks`]; the law is `oag_tables::mjolnir::campaign::unlocks`, read from
-//!   `ShipModelData_IsUnlocked` `0x812d16f6`).
+//!   ([`Frontend::set_team_unlocks`]; the law is `oag_tables::mjolnir::campaign::unlocks`, read
+//!   from `ShipModelData_IsUnlocked` `0x812d16f6`). What the panel shows for a locked craft and
+//!   the `NEW` badge are [`super::team_unlocks`].
 //!
 //! **Not drawn, and why.**
 //!
-//! - **The `NEW` badge** (`new_circle.gtf` plus `ONL_CON_NEW`, shown while
-//!   a cell is unlocked and unseen): needs the original's "seen" flag
-//!   (`ShipModelData +0x45`), which this build does not keep.
 //! - **The skin list.** `teamskin_touch` authors `Colour="0x00000000"` and
 //!   `ArrowTouchOnly`; the original frame shows no list at all, so none is
 //!   drawn (the labelled `FE_SKIN_*` stand-in is gone). Its three values
@@ -55,7 +53,9 @@
 //! Circle leaves the way `select_button`'s own tick does
 //! (`redirect="PreviousScreen"`). Pointer: a click on a cell selects it outright, a click on
 //! the confirm tick leaves the way Cross does; a click elsewhere is a no-op the same way the
-//! touch grids elsewhere in this crate treat one.
+//! touch grids elsewhere in this crate treat one. A pad's cursor or a click on a locked cell
+//! shows its panel without choosing it; Square or the `replay_unlock` tiles play an open craft's
+//! unlock movie.
 //!
 //! # What feeds the campaign launch
 //!
@@ -145,6 +145,10 @@ pub fn team_grid_textures() -> Vec<&'static str> {
         .collect()
 }
 
+/// The two authored hotspots that replay the craft's unlock movie: `replay_unlock` and
+/// `replay_unlock_2`.
+const REPLAY_TILE: &str = "replay_unlock";
+
 /// The authored confirm tick's name in `Team_Definition.xml`.
 const CONFIRM_TILE: &str = "select_button";
 
@@ -224,25 +228,45 @@ impl Frontend {
         if !self.machine.is(w2048::TEAM) {
             return None;
         }
-        let (team, craft) = self.touch.team_choice.unwrap_or_else(start);
+        let (team, craft) = self.team_shown();
+        // A locked craft shows its locked picture and no hull.
+        if self.team_cell_locked(team, craft) {
+            return None;
+        }
         Some((NATIVE_TEAMS[team], TEAM_VARIANTS.variants[craft].suffix))
     }
 
-    /// Whether the cell is locked: the game said so through [`Self::set_team_locks`].
-    #[must_use]
-    pub fn team_cell_locked(&self, team: usize, craft: usize) -> bool {
-        self.touch.team_locks.contains(&(team, craft))
+    /// The choice: the cell the player moved to, else the screen's starting point.
+    fn team_chosen(&self) -> (usize, usize) {
+        self.touch.team_choice.unwrap_or_else(start)
     }
 
-    /// The craft the profile has not opened, `(team, craft)` as [`NATIVE_TEAMS`] and
-    /// `SHIP_TYPES` index them. The game reads the law (`oag_tables::mjolnir::campaign::unlocks`); this
-    /// crate keeps no save.
-    pub fn set_team_locks(&mut self, locked: Vec<(usize, usize)>) {
-        self.touch.team_locks = locked;
+    /// The cell the hull, panel and header describe: a previewed locked one, else the choice.
+    fn team_shown(&self) -> (usize, usize) {
+        self.touch
+            .team_unlocks
+            .preview
+            .unwrap_or_else(|| self.team_chosen())
+    }
+
+    /// The cursor lands on `cell`: an open craft is chosen, a locked one only previewed.
+    fn team_land(&mut self, cell: (usize, usize)) {
+        if self.team_cell_locked(cell.0, cell.1) {
+            self.touch.team_unlocks.preview = Some(cell);
+            return;
+        }
+        self.touch.team_unlocks.preview = None;
+        let left = self.team_chosen();
+        if left != cell {
+            self.team_snap(left);
+        }
+        self.touch.team_choice = Some(cell);
     }
 
     pub(super) fn update_team(&mut self, input: &mut Input) {
-        let (team, craft) = self.touch.team_choice.unwrap_or_else(start);
+        let (team, craft) = self.team_shown();
+        self.team_look((team, craft));
+        self.team_fade(self.team_chosen());
         let (mut column, mut row) = (column_of(team), row_of(craft));
         let mut moved = false;
         if input.is_pressed(Button::Right) {
@@ -263,13 +287,20 @@ impl Frontend {
             row = (row + ROWS - 1) % ROWS;
             moved = true;
         }
-        if moved && !self.team_cell_locked(team_of(column), ROW_CRAFT[row]) {
+        if moved {
             let (team, craft) = (team_of(column), ROW_CRAFT[row]);
-            self.touch.team_choice = Some((team, craft));
+            self.team_land((team, craft));
+            self.team_look((team, craft));
             self.notes.push(format!(
                 "team: {} / {}",
                 NATIVE_TEAMS[team], SHIP_TYPES[craft]
             ));
+        }
+        // The `replay_unlock` tiles' pad key; chosen, the original's are touch only.
+        if input.is_pressed(Button::Square) {
+            input.consume_press(Button::Square);
+            self.replay_unlock();
+            return;
         }
         // Cross and Start press the confirm tick, which the file authors as
         // `PreviousScreen` like Circle; chosen, the original's tick is touch only.
@@ -278,9 +309,23 @@ impl Frontend {
                 input.consume_press(self.touch.roles.back);
                 input.consume_press(Button::Cross);
                 input.consume_press(Button::Start);
+                self.team_leave();
                 self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
                 break;
             }
+        }
+    }
+
+    /// Replays the shown craft's unlock movie, `team_unlock_video`: only an open craft has
+    /// the `replay_unlock` tiles.
+    fn replay_unlock(&mut self) {
+        let (team, craft) = self.team_shown();
+        if self.team_cell_locked(team, craft) {
+            return;
+        }
+        if let Some(movie) = self.team_movie(team, craft) {
+            self.team_leave();
+            self.show_unlock_video(movie);
         }
     }
 
@@ -303,19 +348,24 @@ impl Frontend {
             .rfind(|&(column, row)| contains(hit_rect(column, row), at));
         if let Some((column, row)) = cell {
             let (team, craft) = (team_of(column), ROW_CRAFT[row]);
-            // The original ignores a tap on a locked cell.
-            if !self.team_cell_locked(team, craft) {
-                self.touch.team_choice = Some((team, craft));
-                self.notes
-                    .push(format!("team: {} tapped", NATIVE_TEAMS[team]));
-                self.notes
-                    .push(format!("team: {} tapped", SHIP_TYPES[craft]));
-            }
+            self.team_land((team, craft));
+            self.team_look((team, craft));
+            self.notes
+                .push(format!("team: {} tapped", NATIVE_TEAMS[team]));
+            self.notes
+                .push(format!("team: {} tapped", SHIP_TYPES[craft]));
+        } else if self
+            .tiles(w2048::TEAM)
+            .iter()
+            .any(|tile| tile.name.starts_with(REPLAY_TILE) && contains(tile.rect, at))
+        {
+            self.replay_unlock();
         } else if self
             .tiles(w2048::TEAM)
             .iter()
             .any(|tile| tile.name == CONFIRM_TILE && contains(tile.rect, at))
         {
+            self.team_leave();
             self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
         }
         true
@@ -324,8 +374,10 @@ impl Frontend {
     /// The badge strip and the grid, over `team`'s own header and the
     /// authored tiles `draw_screen_at` already drew.
     pub(super) fn draw_team(&self, out: &mut Vec<Draw>) {
-        let (team, craft) = self.touch.team_choice.unwrap_or_else(start);
+        let (team, craft) = self.team_shown();
+        let chosen = self.team_chosen();
         let (cursor_column, cursor_row) = (column_of(team), row_of(craft));
+        let (chosen_column, chosen_row) = (column_of(chosen.0), row_of(chosen.1));
         let blue = self.global_colour("Blue2048");
         if let Some(screen) = self.screens.by_name(w2048::TEAM) {
             self.underlay_header_blocks(screen, blue, out);
@@ -346,7 +398,10 @@ impl Frontend {
             for (row, &row_craft) in ROW_CRAFT.iter().enumerate() {
                 let rect = cell_rect(column, row);
                 let locked = self.team_cell_locked(team_of(column), row_craft);
-                let fill = if (column, row) == (cursor_column, cursor_row) {
+                // The original paints the chosen and the pressed cell orange.
+                let fill = if (column, row) == (cursor_column, cursor_row)
+                    || (column, row) == (chosen_column, chosen_row)
+                {
                     orange
                 } else if locked {
                     half(blue)
@@ -363,7 +418,8 @@ impl Frontend {
                     && let Some(icon) = self.placed(craft_icon(column, row))
                 {
                     // The original centres the lock on the craft icon's own
-                    // size and draws it 32x32 (`FUN_8110700e`).
+                    // size and draws it 32x32, in `White2048` at full alpha
+                    // (`FUN_8110700e`).
                     out.push(Self::sprite_at(
                         [
                             rect[0] + 74.0 - icon.width as f32 * 0.5,
@@ -372,12 +428,20 @@ impl Frontend {
                             32.0,
                         ],
                         placed,
-                        tint,
+                        white,
                     ));
+                }
+                if !locked {
+                    self.draw_team_new_cell((team_of(column), row_craft), rect, out);
                 }
             }
         }
         self.draw_team_info(team, craft, out);
+        if let Some(lock) = self.team_lock(team, craft) {
+            self.draw_team_locked(lock, out);
+        } else {
+            self.draw_team_new_panel(team, craft, out);
+        }
         // The confirm tick is the one authored button with an icon; `ar_view`
         // and the two `replay_unlock` hotspots are not drawn in the original
         // frame (the latter author `Colour="0x00000000"`).

@@ -603,6 +603,27 @@ impl Renderer {
         self.video.as_ref().map(|v| v.format)
     }
 
+    /// Builds the front end's video planes for movies of `format`, unless they already are
+    /// of it: for a movie chosen after the renderer was built.
+    ///
+    /// # Errors
+    ///
+    /// The pipeline could not be built.
+    pub fn set_video(&mut self, device: &wgpu::Device, format: VideoFormat) -> Result<()> {
+        let same = self.video.as_ref().is_some_and(|video| {
+            (video.format.width, video.format.height) == (format.width, format.height)
+        });
+        if !same {
+            self.video = Some(Video::new(
+                device,
+                &self.uniform_buffer,
+                self.target_format,
+                format,
+            )?);
+        }
+        Ok(())
+    }
+
     /// Builds the fly-by's planes for clips of `format`, unless they already
     /// are: a [`Draw::Video`] of [`oag_ui::frontend::Video::FlyBy`] draws from
     /// them once [`Self::upload_fly_by_frame`] has filled them.

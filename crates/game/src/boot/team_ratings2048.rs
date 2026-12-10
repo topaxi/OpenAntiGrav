@@ -34,7 +34,12 @@ pub fn load(
     for team in roster.teams.iter().copied() {
         for (craft, model) in MODELS.iter().enumerate() {
             match read(&roots, team, model) {
-                Some(rows) => ratings.push(TeamRating { team, craft, rows }),
+                Some((rows, description)) => ratings.push(TeamRating {
+                    team,
+                    craft,
+                    rows,
+                    description,
+                }),
                 None => report.push(format!(
                     "team panel: {team} {} has no <FE>",
                     roster.variants[craft].label
@@ -50,8 +55,9 @@ pub fn load(
     ratings
 }
 
-/// `speed`, `handling`, `shield`, `firepower` of one `PI_TeamModel`'s `<FE>`.
-fn read(roots: &[Node], team: &str, model: &str) -> Option<[f32; 4]> {
+/// `speed`, `handling`, `shield`, `firepower` of one `PI_TeamModel`'s `<FE>`, and its
+/// `description` string id.
+fn read(roots: &[Node], team: &str, model: &str) -> Option<([f32; 4], Option<String>)> {
     let team = roots.iter().find_map(|root| named(root, "PI_Team", team))?;
     let model = team.children.iter().find(|child| {
         child.name == "PI_TeamModel"
@@ -61,12 +67,17 @@ fn read(roots: &[Node], team: &str, model: &str) -> Option<[f32; 4]> {
     })?;
     let fe = model.children.iter().find(|child| child.name == "FE")?;
     let number = |attribute: &str| fe.attr(attribute)?.trim().parse::<f32>().ok();
-    Some([
+    let rows = [
         number("speed")?,
         number("handling")?,
         number("shield")?,
         number("firepower")?,
-    ])
+    ];
+    let description = fe
+        .attr("description")
+        .filter(|id| !id.is_empty())
+        .map(str::to_string);
+    Some((rows, description))
 }
 
 /// The first descendant of `node` (or `node`) called `element` whose `name`

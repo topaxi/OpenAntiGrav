@@ -420,6 +420,7 @@ impl Stage {
         let mut stage = FrontendStage {
             renderer,
             frontend: loaded.frontend,
+            unlock_movie: None,
             feed: None,
             pending,
             shown: false,

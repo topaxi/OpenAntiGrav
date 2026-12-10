@@ -84,6 +84,7 @@ use crate::pointer::{Pointer, contains};
 use crate::screen::{Screen, TouchButton, argb_to_rgba, parse_argb};
 
 use super::*;
+
 use oag_2048::frontend::states as w2048;
 
 /// A slider's focus ring, in grid units. Chosen - see the module docs.
@@ -244,9 +245,10 @@ pub struct TouchState {
     /// player moves off the screen's own starting point - see
     /// [`Frontend::team_choice`]'s own doc for why that is the contract.
     pub team_choice: Option<(usize, usize)>,
-    /// The cells of that grid the profile has not opened, as `team_choice` indexes them - see
-    /// [`Frontend::set_team_locks`]. Empty locks nothing.
-    pub team_locks: Vec<(usize, usize)>,
+    /// The unlock cards and the movie replay, see `wipeout2048::unlock_cards`.
+    pub(super) cards: super::wipeout2048::CardQueue,
+    /// What the profile has not opened and not looked at, see [`super::team_unlocks`].
+    pub(super) team_unlocks: super::team_unlocks::TeamUnlocks,
     /// Every craft's `<FE>` ratings for the Select Team panel - see
     /// [`Frontend::set_team_ratings`]. Empty draws no rows.
     pub team_ratings: Vec<super::team_info::TeamRating>,
@@ -701,6 +703,7 @@ impl Frontend {
         match current.as_str() {
             w2048::NEW_FE_SHELL => return self.campaign_map_pointer(pointer),
             w2048::TEAM => return self.team_pointer(pointer),
+            w2048::UNLOCKS | w2048::TEAM_UNLOCK_VIDEO => return self.unlock_pointer(pointer),
             w2048::OPTIONS_CAMERA
             | w2048::OPTIONS_AUDIO
             | w2048::OPTIONS_CONTROLS
@@ -774,6 +777,12 @@ impl Frontend {
             let colour = if drawn.disabled { gated } else { tile };
             let focused = marked == Some(at) && !drawn.disabled;
             self.draw_tile(drawn, colour, focused, cursor, out);
+            // `Home`'s Team tile carries the count of craft not yet looked at.
+            if name == w2048::HOME
+                && matches!(&drawn.action, Action::Redirect(to) if to == w2048::TEAM)
+            {
+                self.draw_home_team_count(drawn.rect, out);
+            }
         }
     }
 

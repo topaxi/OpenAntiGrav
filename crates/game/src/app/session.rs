@@ -709,6 +709,9 @@ pub(crate) struct Session {
     pub(crate) held_menu_backdrop: Option<crate::app::frontend_stage::HeldFrame>,
     /// The 2048 map the running event was launched from (`session::hosted_map`).
     pub(crate) parked_map: Option<hosted_map::ParkedMap>,
+    /// The profile as it stood before the first campaign event finished since the map was
+    /// last shown: what the unlock cards are the difference from.
+    pub(crate) unlock_before: Option<Box<crate::records::Store>>,
     /// The `--prefetch` worker, when this run started one.
     ///
     /// **On the session and not on the loading stage.** The stage is replaced
@@ -981,6 +984,9 @@ pub(crate) struct Shell {
     /// ([`crate::boot::RaceSetup::mode_data_held`]): with the mods on now, what [`Self::modes`]
     /// is recomputed from when a mod is switched ([`Self::adopt_rebuilt`]).
     pub(crate) mode_data_held: Vec<String>,
+    /// The modes this source's network races leave out
+    /// ([`crate::boot::RaceSetup::network_modes_withheld`]).
+    pub(crate) network_modes_withheld: Vec<oag_race::Mode>,
     /// The `KILLS` row's values, off the disc's own `Eliminations` list.
     pub(crate) kill_targets: Vec<menu::Choice>,
     /// The `TARGET` row's values, off the disc's own `Eliminations` slider.
@@ -1133,6 +1139,7 @@ impl Shell {
             entries: boot_shell.entries.clone(),
             modes: menu::mode_choices(&boot_shell.strings, &boot_shell.race_setup.modes(title)),
             mode_data_held: boot_shell.race_setup.mode_data_held.clone(),
+            network_modes_withheld: boot_shell.race_setup.network_modes_withheld.clone(),
             kill_targets: (boot_shell.race_setup.kill_targets.iter())
                 .map(menu::Choice::plain)
                 .collect(),

@@ -503,6 +503,106 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
 
     the_super_phantom_speed_laps_wait_for_rank_15(&mut loaded.frontend, &text, &ranks);
     the_select_team_grid_locks_what_the_profile_has_not_opened(&mut loaded.frontend, &text, &ranks);
+    a_race_queues_the_cards_for_what_it_opened(&mut loaded.frontend, &text, &ranks);
+    every_unlock_movie_and_picture_is_on_the_disc(&text);
+    eliminator_is_withheld_from_network_races_without_the_fury_package(&text);
+}
+
+/// With `dlc2.psarc` mounted nothing is withheld; without it Eliminator is (`FUN_810a529e`).
+fn eliminator_is_withheld_from_network_races_without_the_fury_package(text: &str) {
+    let mut archives = oag_2048::open(text).expect("this is 2048");
+    archives.add_ons = oag_2048::TITLE.archives.add_ons.iter().collect();
+    assert_eq!(boot::network_modes_withheld(&archives, oag_2048::TITLE), []);
+    archives
+        .add_ons
+        .retain(|add_on| add_on.archive != "dlc2.psarc");
+    assert_eq!(
+        boot::network_modes_withheld(&archives, oag_2048::TITLE),
+        [oag_race::Mode::Eliminator]
+    );
+}
+
+/// The queue of a race that passes `2050 - Event 9` and reaches rank 15 from nothing:
+/// chrome, then the speed laps, then the prototype challenge, then each craft the rank
+/// opens, in `GameModeBase_OnRaceEnd`'s order. Fails if the cards stop reaching the front
+/// end or the law changes.
+fn a_race_queues_the_cards_for_what_it_opened(
+    frontend: &mut frontend::Frontend,
+    text: &str,
+    ranks: &oag_tables::xp::Ranks,
+) {
+    let (before, _) = records::parse("").expect("an empty file parses");
+    let (mut now, _) = records::parse("").expect("an empty file parses");
+    now.record_campaign(
+        "wipeout 2048",
+        "2050 - Event 9",
+        Some(records::Medal::Bronze),
+        None,
+    );
+    now.bank_xp(ranks.threshold_xp(15, 0));
+    boot::reveals2048::show_cards(
+        frontend,
+        text,
+        oag_2048::TITLE,
+        &before,
+        &now,
+        "wipeout 2048",
+    );
+    let queue = frontend.unlock_queue().to_vec();
+    let titles: Vec<&str> = queue
+        .iter()
+        .filter_map(|card| match card {
+            frontend::UnlockCardView::Notice { title, .. } => Some(*title),
+            frontend::UnlockCardView::Craft { .. } => None,
+        })
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Unlock_Chrome_Skins",
+            "Post_Race_Speed_Laps_Unlocked",
+            "Post_Race_Prototype_Challenge_Unlocked",
+        ],
+        "{queue:?}"
+    );
+    // The rank terms at or under 15: ranks 1, 3, 5, 7, 9 and 13.
+    let movies: Vec<&str> = queue
+        .iter()
+        .filter_map(|card| match card {
+            frontend::UnlockCardView::Craft { movie, .. } => Some(movie.as_str()),
+            frontend::UnlockCardView::Notice { .. } => None,
+        })
+        .collect();
+    assert_eq!(movies.len(), 6, "{movies:?}");
+    assert!(
+        movies[0].ends_with("Feisar2048_combat.mp4"),
+        "the file's own order: {movies:?}"
+    );
+    assert!(frontend.unlock_card().is_some(), "the screen is up");
+}
+
+/// Every craft's unlock movie and locked picture, and every card's picture, is in the source.
+fn every_unlock_movie_and_picture_is_on_the_disc(text: &str) {
+    let unlocks = oag_2048::TITLE
+        .campaign
+        .craft_unlocks
+        .expect("2048 has unlocks");
+    let mut archives = oag_2048::open(text).expect("this is 2048");
+    for team in unlocks.teams {
+        for livery in unlocks.liveries {
+            let movie = unlocks.presentation.movie_for(team, livery);
+            let blob = archives.read_name(&movie).expect(&movie);
+            assert!(oag_video::mp4::is_mp4(&blob), "{movie}");
+        }
+    }
+    let pictures = boot::reveals2048::textures(&mut archives, oag_2048::TITLE);
+    // Four cards, their background, and the locked pictures of the nineteen locked craft.
+    assert_eq!(pictures.len(), 24, "{pictures:?}");
+    let missing: Vec<&String> = pictures
+        .iter()
+        .filter(|name| archives.read_name(&name.replace(".gtf", ".gxt")).is_err())
+        .collect();
+    assert!(missing.is_empty(), "{missing:?}");
 }
 
 /// The craft law on the package's own rows (`ShipModelData_IsUnlocked` `0x812d16f6`): a fresh
@@ -540,6 +640,12 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
     assert!(!frontend.team_cell_locked(qirex, fighter));
     assert!(frontend.team_cell_locked(qirex, speed));
+    assert!(frontend.team_cell_new(qirex, fighter), "opened and unseen");
+    assert!(!frontend.team_cell_new(feisar, speed), "never locked");
+    let mut looked = store.clone();
+    looked.record_seen("wipeout 2048", "Qirex2048", "combat");
+    boot::reveals2048::refresh(frontend, text, &looked, "wipeout 2048");
+    assert!(!frontend.team_cell_new(qirex, fighter), "seen");
 
     store.bank_xp(ranks.threshold_xp(24, 0));
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");

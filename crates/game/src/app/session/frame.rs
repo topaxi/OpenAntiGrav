@@ -766,6 +766,17 @@ impl Session {
                         }
                         records::save_in_background(&self.records);
                     }
+                    if let Some(shell) = self.shell.as_ref() {
+                        let title = records::campaign_title(shell.title, shell.platform);
+                        if crate::boot::reveals2048::keep_seen(
+                            &mut stage.frontend,
+                            shell.title,
+                            &mut self.records,
+                            &title,
+                        ) {
+                            records::save_in_background(&self.records);
+                        }
+                    }
                     // A difficulty turned on a cell's card is the profile's, kept at once
                     // so a launch on the same tick reads it.
                     if let (Some(rung), Some(shell)) =
@@ -1289,6 +1300,11 @@ impl Session {
                 }
                 if let Some(progress) = stage.campaign_2048_event.as_ref().filter(|_| !unofficial) {
                     let title = campaign_title.as_deref().unwrap_or(&key.title);
+                    // The profile the unlock cards are the difference from; a restarted
+                    // event keeps the first one.
+                    if self.unlock_before.is_none() {
+                        self.unlock_before = Some(Box::new(self.records.clone()));
+                    }
                     // The best before this race, which `record_campaign` below overwrites.
                     let prior = self
                         .records

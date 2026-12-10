@@ -28,6 +28,7 @@ mod pointer;
 mod screens;
 mod selection;
 mod team_confirm;
+mod team_unlocks;
 mod wipeout2048;
 
 use super::*;

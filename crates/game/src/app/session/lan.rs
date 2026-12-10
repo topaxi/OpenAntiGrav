@@ -188,7 +188,7 @@ impl Session {
     /// The host's launch: `self.race_options` is the race the pages describe. Starts the host
     /// and opens the lobby.
     pub(crate) fn open_lan_lobby(&mut self) {
-        let Some(options) = self.race_options.clone() else {
+        let Some(mut options) = self.race_options.clone() else {
             return;
         };
         let Some(shell) = self.shell.as_ref() else {
@@ -206,6 +206,10 @@ impl Session {
                     .map(|(_, name)| name.clone())
             })
             .unwrap_or_default();
+        // A stored mode the MODE row no longer offers is a Single Race.
+        if shell.network_modes_withheld.contains(&options.mode) {
+            options.mode = oag_race::Mode::SingleRace;
+        }
         if oag_net::race::network_mode(options.mode) != options.mode {
             warn!(
                 "lan: a hosted race cannot be a {}; it is a Single Race",

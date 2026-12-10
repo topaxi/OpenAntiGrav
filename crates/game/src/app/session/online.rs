@@ -485,8 +485,15 @@ impl Session {
             title: shell.title.name.to_string(),
             track: options.track.clone().unwrap_or_default(),
             class: options.class.clone(),
-            // A stored Head to Head or Detonator is a Single Race here.
-            mode: oag_net::race::network_mode(options.mode).name().to_string(),
+            // A stored Head to Head or Detonator, or a mode whose package is not mounted,
+            // is a Single Race here.
+            mode: if shell.network_modes_withheld.contains(&options.mode) {
+                oag_race::Mode::SingleRace
+            } else {
+                oag_net::race::network_mode(options.mode)
+            }
+            .name()
+            .to_string(),
             max_players,
             opponents: options.opponents,
             laps: options

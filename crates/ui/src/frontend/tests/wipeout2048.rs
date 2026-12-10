@@ -309,6 +309,7 @@ fn the_team_panel_fills_one_orange_cell_per_rating_point_and_prints_the_number()
         team: "Feisar2048",
         craft,
         rows,
+        description: None,
     };
     let (mut frontend, mut input) = team_screen(vec![
         rating(2, [8.0, 7.0, 4.0, 6.0]),
@@ -334,6 +335,7 @@ fn a_craft_with_no_rating_or_a_prototype_draws_no_rows() {
         team: "Feisar2048",
         craft,
         rows: [5.0; 4],
+        description: None,
     };
     frontend.set_team_ratings((0..4).map(rating).collect());
     assert_eq!(
