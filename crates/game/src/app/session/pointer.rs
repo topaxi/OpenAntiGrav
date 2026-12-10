@@ -113,9 +113,7 @@ pub(super) fn menu_pointer(
     if pointer.is_idle() {
         return Vec::new();
     }
-    if pointer.clicked
-        && pointer.at.is_some_and(|at| stage.tap_pause_card(at))
-    {
+    if pointer.clicked && pointer.at.is_some_and(|at| stage.tap_pause_card(at)) {
         return Vec::new();
     }
     let regions = match (stage.pause_view.as_ref(), stage.pause_screen_on_page()) {

@@ -20,7 +20,7 @@ use oag_2048::frontend::states as w2048;
 use oag_game::boot;
 use oag_game::campaign::launch::{self, CellPlan, Refusal};
 use oag_gameplay::input::{Button, Input};
-use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal};
+use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
 use oag_ui::frontend::{self, Launch};
 use oag_ui::pointer::Pointer;
 
@@ -735,6 +735,7 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         boot::tiers2048::card_title(&turned, "ignored", aliases, &campaigns.shell.strings),
         "VINETA K"
     );
+    every_cell_card_carries_its_target_page(&campaigns, &events);
     // The game list asks the same table by circuit id, and leaves 2048's own ten
     // to their picker names rather than answering for them.
     let strings = &campaigns.shell.strings;
@@ -767,4 +768,52 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         }
     }
     assert!(keyed > 100, "{keyed} cells race an HD-lineage circuit");
+}
+
+/// Every cell's card is a grid cell's: a target page and no line under the title
+/// (`campaign-event-card.md`, "The grid cell's card"), worded as the race is judged, on the
+/// Medium rung.
+fn every_cell_card_carries_its_target_page(campaigns: &Campaigns, events: &[&frontend::MapEvent]) {
+    for event in events {
+        assert!(event.card.target.is_some(), "{}", event.name);
+        assert_eq!(event.card.kind_label, None, "{}", event.name);
+    }
+    let target = |mode: &Mode| {
+        let (_, _, cell) = campaigns
+            .cells()
+            .into_iter()
+            .find(|(_, _, cell)| cell.mode == *mode)
+            .unwrap_or_else(|| panic!("no {mode} cell"));
+        let event = events
+            .iter()
+            .find(|event| event.name == cell.name)
+            .expect("an event per cell");
+        event.card.target.clone().expect("a target page")
+    };
+    let race = events
+        .iter()
+        .find(|event| event.name == "grid0_3_1")
+        .and_then(|event| event.card.target.as_ref())
+        .expect("Vineta K's race");
+    assert_eq!(race.title, "TARGET (SKILLED)");
+    assert_eq!(race.mode_icon, r"Data\FE\NewImages\callout\Race_HDMode.gtf");
+    assert_eq!(
+        race.badge,
+        r"Data\FE\NewImages\callout\HD_target_skilled.gtf"
+    );
+    let values: Vec<&str> = race
+        .medals
+        .iter()
+        .map(|(_, value)| value.as_str())
+        .collect();
+    assert_eq!(values, ["1ST", "2ND", "3RD"]);
+    assert_eq!(
+        race.medals[0].0,
+        r"Data\FE\NewImages\callout\HD_gold_medium.gtf"
+    );
+    let lap = target(&Mode::SpeedLap);
+    assert!(lap.title.starts_with("TARGET LAP TIME"), "{}", lap.title);
+    assert_eq!(lap.medals[0].1.matches('.').count(), 2, "{:?}", lap.medals);
+    let zone = target(&Mode::Zone);
+    assert!(zone.medals[0].1.ends_with("ZONES"), "{:?}", zone.medals);
 }

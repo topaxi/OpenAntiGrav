@@ -799,7 +799,9 @@ impl CardPaint<'_> {
         }
         self.draw_subtitle(card, blue, out);
         self.card_sprite(
-            event.kind.texture_name(),
+            card.target
+                .as_ref()
+                .map_or(event.kind.texture_name(), |target| &target.mode_icon),
             [870.0, 102.0, 64.0, 64.0],
             blue,
             out,
