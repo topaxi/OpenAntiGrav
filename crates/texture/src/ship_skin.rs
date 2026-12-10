@@ -57,6 +57,8 @@
 //! immediates in `Skin_ApplyToModel` / `Skin_ComposeQuarterAtlas`, and the
 //! arithmetic closes with nothing left over against all sixteen real files.
 
+use crate::replacement::Stored;
+
 /// Bytes of the NUL-terminated team-name header before the first palette.
 pub const HEADER_LEN: usize = 0x20;
 
@@ -145,9 +147,9 @@ impl Block {
 
     /// The palette and the unswizzled level 0 as the GE reads them after the upload: the
     /// file's own bytes with each byte's nibbles swapped. What a texture pack hashes
-    /// ([`crate::replacer::skin`]).
+    /// ([`Self::with_stored`]).
     #[must_use]
-    pub fn guest_bytes(&self) -> (Vec<u8>, Vec<u8>) {
+    fn guest_bytes(&self) -> (Vec<u8>, Vec<u8>) {
         let texels = self
             .indices
             .as_chunks::<2>()
@@ -156,6 +158,18 @@ impl Block {
             .map(|[left, right]| left | (right << 4))
             .collect();
         (self.palette.concat(), texels)
+    }
+
+    /// Calls `f` with the block as a texture pack keys it: the game copies it into the hull's
+    /// own texture and swizzles it there, so it is a swizzled-at-load 4-bit texture with the
+    /// block's own palette. `None` for a block too large for a texture.
+    pub fn with_stored<R>(&self, f: impl FnOnce(&Stored<'_>) -> R) -> Option<R> {
+        let (palette, texels) = self.guest_bytes();
+        let size = (
+            u16::try_from(self.width).ok()?,
+            u16::try_from(self.height).ok()?,
+        );
+        Some(f(&Stored::from_vex(size, 4, 1, 0, &palette, &texels)))
     }
 
     /// Expands to RGBA8888, row-major from the top left.
