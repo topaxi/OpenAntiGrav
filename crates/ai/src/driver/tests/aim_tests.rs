@@ -6,9 +6,10 @@
 //! [`Driver::drive`], so the term cannot be correct and unwired.
 
 use super::*;
-use crate::Shot;
+use crate::{Shot, Unguided};
 
-/// A craft `range` units ahead on the straight, `offset` to the right.
+/// A craft `range` units ahead on the straight, `offset` to the right, with a Cannon
+/// held (the weapon whose lean is on by default) if `armed`.
 fn ahead(range: f32, offset: f32, armed: bool) -> Field {
     let forward = (range * range - offset * offset).max(0.0).sqrt();
     Field {
@@ -21,8 +22,10 @@ fn ahead(range: f32, offset: f32, armed: bool) -> Field {
             range,
             cos_bearing: forward / range,
         }),
-        // A Rocket on Pulse gains about 45 units a second on its own craft.
+        // A shot on Pulse gains about 45 units a second on its own craft.
         armed: armed.then_some(Shot {
+            weapon: Unguided::Cannon,
+            pressed: false,
             gain: 45.0,
             delay: 0.0,
             held: 0.0,
@@ -34,13 +37,17 @@ fn ahead(range: f32, offset: f32, armed: bool) -> Field {
 /// `offset` after the aim pull, for a driver at the line's start that has already
 /// noticed everything in `field`.
 fn pulled(offset: f32, field: &Field) -> f32 {
+    pulled_with(offset, field, &Tuning::default())
+}
+
+/// [`pulled`] under `tuning`.
+fn pulled_with(offset: f32, field: &Field, tuning: &Tuning) -> f32 {
     let line = straight_with_corridor();
-    let tuning = Tuning::default();
     let pilot = Pilot::BALANCED;
     let ctx = Context {
         air_trim: 0.0,
         line: &line,
-        tuning: &tuning,
+        tuning,
         pilot: &pilot,
         field,
         yaw_ceiling: None,
@@ -159,13 +166,17 @@ fn drifting(range: f32, offset: f32, drift: f32) -> Field {
 /// Whether the Cannon's trigger is held at `field`'s rival, for a driver that has
 /// already noticed it.
 fn holds(field: &Field) -> bool {
+    holds_with(field, &Tuning::default())
+}
+
+/// [`holds`] under `tuning`.
+fn holds_with(field: &Field, tuning: &Tuning) -> bool {
     let line = straight_with_corridor();
-    let tuning = Tuning::default();
     let pilot = Pilot::BALANCED;
     let ctx = Context {
         air_trim: 0.0,
         line: &line,
-        tuning: &tuning,
+        tuning,
         pilot: &pilot,
         field,
         yaw_ceiling: None,
@@ -188,19 +199,23 @@ fn the_lean_aims_where_the_rival_will_be() {
     assert!(to < -2.0, "a rival drifting left pulled the line to {to}");
 }
 
-/// A Plasma bolt's charge is part of the lead: the rival drifts through it.
+/// A shot's delay (a Plasma bolt's charge) is part of a full lead: the rival drifts
+/// through it.
 #[test]
-fn a_plasma_charge_counts_toward_the_lead() {
+fn a_charge_counts_toward_a_full_lead() {
     let field = drifting(60.0, 1.0, 3.0);
     let rival = field.ahead.expect("a rival");
     let lead = |delay| {
         super::super::aim::led_miss(
             &rival,
             Shot {
+                weapon: Unguided::Plasma,
+                pressed: true,
                 gain: 45.0,
                 delay,
                 held: 0.0,
             },
+            &Tuning::default().aim.cannon,
         )
         .expect("in reach")
     };
@@ -232,6 +247,8 @@ fn the_trigger_waits_for_the_lead() {
     );
     let mut charging = drifting(60.0, 0.0, 6.0);
     charging.armed = Some(Shot {
+        weapon: Unguided::Plasma,
+        pressed: true,
         gain: 45.0,
         delay: 1.0,
         held: 0.0,
@@ -242,6 +259,8 @@ fn the_trigger_waits_for_the_lead() {
     );
     let mut patient = drifting(60.0, 0.0, 6.0);
     patient.armed = Some(Shot {
+        weapon: Unguided::Cannon,
+        pressed: false,
         gain: 45.0,
         delay: 0.0,
         held: 3.0,
@@ -255,5 +274,170 @@ fn the_trigger_waits_for_the_lead() {
     assert!(
         holds(&unarmed),
         "with no shot measured the gate is as it was"
+    );
+}
+
+/// `field` with its shot named `weapon` (pressed for a Plasma bolt charging), held
+/// `held` seconds with `delay` to go.
+fn holding(mut field: Field, weapon: Unguided, pressed: bool, delay: f32, held: f32) -> Field {
+    field.armed = Some(Shot {
+        weapon,
+        pressed,
+        gain: 45.0,
+        delay,
+        held,
+    });
+    field
+}
+
+/// **The defaults the sweep chose** (`docs/gameplay/ai.md`, "Per weapon"): the Cannon
+/// and the Rocket lean; the Plasma keeps its offset bit for bit.
+#[test]
+fn by_default_the_plasma_does_not_lean() {
+    let rival = ahead(120.0, 4.0, true);
+    for (weapon, pressed) in [(Unguided::Plasma, false), (Unguided::Plasma, true)] {
+        let field = holding(rival, weapon, pressed, 0.5, 0.0);
+        assert_eq!(
+            pulled(0.5, &field).to_bits(),
+            0.5f32.to_bits(),
+            "a {weapon:?} (pressed {pressed}) leaned"
+        );
+    }
+    for weapon in [Unguided::Cannon, Unguided::Rocket] {
+        let to = pulled(0.0, &holding(rival, weapon, false, 0.0, 0.0));
+        assert!(to > 2.0, "a {weapon:?} pulled the line only to {to}");
+    }
+}
+
+/// **Each weapon leans on its own pull**: the Rocket's pull moves a Rocket's line and
+/// nothing else, the Cannon's turned off stops a Cannon's lean alone.
+#[test]
+fn each_weapon_leans_on_its_own_pull() {
+    let mut tuning = Tuning::default();
+    tuning.aim.rocket.pull = 0.8;
+    tuning.aim.cannon.pull = 0.0;
+    let rival = ahead(120.0, 4.0, true);
+    let rocket = pulled_with(
+        0.0,
+        &holding(rival, Unguided::Rocket, false, 0.0, 0.0),
+        &tuning,
+    );
+    assert!(
+        rocket > 2.0,
+        "a Rocket with a pull pulled the line only to {rocket}"
+    );
+    let cannon = pulled_with(
+        0.0,
+        &holding(rival, Unguided::Cannon, false, 0.0, 0.0),
+        &tuning,
+    );
+    assert_eq!(cannon, 0.0, "a Cannon with no pull leaned to {cannon}");
+    tuning.aim.rocket.pull = 0.4;
+    let half = pulled_with(
+        0.0,
+        &holding(rival, Unguided::Rocket, false, 0.0, 0.0),
+        &tuning,
+    );
+    assert!(
+        (half - rocket / 2.0).abs() < 1e-4,
+        "half the pull went {half}, against {rocket} for the whole"
+    );
+}
+
+/// **Each weapon's trigger waits on its own lead**: a rival that will have drifted 8
+/// units by the time the rounds arrive is shot at by a weapon whose miss limit is 10,
+/// and not by one whose limit is 4; a weapon whose patience is 1 s stops waiting at
+/// 1.5 s held, one whose patience is 3 s does not.
+#[test]
+fn each_weapon_waits_on_its_own_lead() {
+    let mut tuning = Tuning::default();
+    tuning.aim.cannon.lead_miss = 10.0;
+    let drifting = drifting(60.0, 0.0, 6.0);
+    assert!(holds_with(
+        &holding(drifting, Unguided::Cannon, false, 0.0, 0.0),
+        &tuning
+    ));
+    assert!(!holds_with(
+        &holding(drifting, Unguided::Rocket, false, 0.0, 0.0),
+        &tuning
+    ));
+    let mut tuning = Tuning::default();
+    tuning.aim.rocket.patience = 1.0;
+    assert!(holds_with(
+        &holding(drifting, Unguided::Rocket, false, 0.0, 1.5),
+        &tuning
+    ));
+    assert!(!holds_with(
+        &holding(drifting, Unguided::Cannon, false, 0.0, 1.5),
+        &tuning
+    ));
+}
+
+/// The lead share: a weapon that predicts none of the drift aims where the rival is.
+#[test]
+fn a_weapon_with_no_lead_aims_at_the_rival_now() {
+    let mut tuning = Tuning::default();
+    let drifting = drifting(60.0, 0.0, 3.0);
+    let led = pulled_with(0.0, &drifting, &tuning);
+    assert!(led > 2.0, "a full lead pulled the line to {led}");
+    tuning.aim.cannon.lead = 0.0;
+    let now = pulled_with(0.0, &drifting, &tuning);
+    assert_eq!(
+        now, 0.0,
+        "a rival dead ahead with no lead pulled the line to {now}"
+    );
+}
+
+/// Each weapon's range floor and ceiling bound its own lean.
+#[test]
+fn each_weapon_leans_inside_its_own_range() {
+    let rival = ahead(120.0, 4.0, true);
+    let mut tuning = Tuning::default();
+    assert!(pulled_with(0.0, &rival, &tuning) > 2.0);
+    tuning.aim.cannon.min_range = 130.0;
+    assert_eq!(pulled_with(0.0, &rival, &tuning), 0.0, "inside the floor");
+    tuning.aim.cannon.min_range = 40.0;
+    tuning.aim.cannon.max_range = Some(100.0);
+    assert_eq!(pulled_with(0.0, &rival, &tuning), 0.0, "past the ceiling");
+    tuning.aim.rocket.max_range = Some(100.0);
+    tuning.aim.cannon.max_range = None;
+    assert!(
+        pulled_with(0.0, &rival, &tuning) > 2.0,
+        "the Rocket's ceiling bounded the Cannon"
+    );
+}
+
+/// The lean's timing: it starts once the pickup has been held `lean_after`, and lets go
+/// of a pressed shot `let_go` before it leaves; an unpressed pickup ignores `let_go`.
+#[test]
+fn the_lean_starts_and_lets_go_on_the_weapons_own_timing() {
+    let rival = ahead(120.0, 4.0, true);
+    let mut tuning = Tuning::default();
+    tuning.aim.cannon.lean_after = 2.0;
+    let cannon = |held| holding(rival, Unguided::Cannon, false, 0.0, held);
+    assert_eq!(
+        pulled_with(0.0, &cannon(1.0), &tuning),
+        0.0,
+        "held 1 s of 2"
+    );
+    assert!(
+        pulled_with(0.0, &cannon(2.5), &tuning) > 2.0,
+        "held 2.5 s of 2"
+    );
+    tuning.aim.plasma.pull = 0.8;
+    tuning.aim.plasma.let_go = 0.5;
+    let plasma = |pressed, delay| holding(rival, Unguided::Plasma, pressed, delay, 0.0);
+    assert_eq!(
+        pulled_with(0.0, &plasma(true, 0.3), &tuning),
+        0.0,
+        "0.3 s of charge left, inside the let-go"
+    );
+    assert!(
+        pulled_with(0.0, &plasma(true, 0.8), &tuning) > 2.0,
+        "0.8 s left"
+    );
+    assert!(
+        pulled_with(0.0, &plasma(false, 0.3), &tuning) > 2.0,
+        "a Plasma not yet pressed"
     );
 }

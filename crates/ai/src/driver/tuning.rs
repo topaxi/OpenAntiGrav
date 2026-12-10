@@ -260,6 +260,101 @@ pub struct Tuning {
     /// eases its throttle, and one behind may open it past full. `None`, the default, in every race this game starts; an
     /// embedder's no-human race may set it through `RaceSim::set_ai_tuning`.
     pub pack_band: Option<super::pack::PackBand>,
+    /// How this driver lines up each unguided weapon it holds: the lean across the
+    /// road and the lead its trigger waits for (`docs/gameplay/ai.md`, "Lining up a
+    /// shot").
+    pub aim: AimTuning,
+}
+
+/// How a driver lines up one unguided weapon ([`crate::Unguided`]): how hard it leans
+/// toward the rival it would shoot, over what range, and how its trigger waits for a
+/// led shot. Every value is chosen, not measured: the original's opponents never steer
+/// to aim (`docs/gameplay/ai.md`, "Lining up a shot", which has the sweeps). What the
+/// weapon itself does (a Plasma bolt's charge, each shot's speed) comes from the disc
+/// through [`crate::Shot`], never from here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WeaponAim {
+    /// How much of the way from the driver's own offset to the rival's (led) offset
+    /// the lean goes; zero turns the lean off for this weapon.
+    pub pull: f32,
+    /// How close a craft ahead may be before the lean stops, in units of range: a lean
+    /// at a craft two lengths ahead is a ram, not an aim.
+    pub min_range: f32,
+    /// How far a rival may be for the lean, in units of range; `None` leans as far as
+    /// [`Tuning::weapon_range`] lets the driver shoot.
+    pub max_range: Option<f32>,
+    /// How much of the rival's drift the lead predicts: one aims where it will be,
+    /// zero where it is now.
+    pub lead: f32,
+    /// The longest flight a lead is trusted over, in seconds: past it the rival will
+    /// have turned, braked or been hit.
+    pub max_flight: f32,
+    /// How far the led shot may pass from the rival's centre for the trigger to be
+    /// pulled, in units across.
+    pub lead_miss: f32,
+    /// How long the trigger waits for a lead, in seconds the pickup has been held,
+    /// before it goes back to the plain gates; zero never waits.
+    pub patience: f32,
+    /// How long a pickup is held before the lean starts, in seconds.
+    pub lean_after: f32,
+    /// How long before a pressed shot leaves the lean lets go, in seconds of its
+    /// delay left (a Plasma bolt's charge); zero holds it to the release.
+    pub let_go: f32,
+}
+
+/// [`WeaponAim`] for each unguided weapon. [`Tuning::aim`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AimTuning {
+    pub rocket: WeaponAim,
+    pub plasma: WeaponAim,
+    pub cannon: WeaponAim,
+}
+
+impl AimTuning {
+    /// The values `weapon` is lined up with.
+    #[must_use]
+    pub fn of(&self, weapon: crate::Unguided) -> &WeaponAim {
+        match weapon {
+            crate::Unguided::Rocket => &self.rocket,
+            crate::Unguided::Plasma => &self.plasma,
+            crate::Unguided::Cannon => &self.cannon,
+        }
+    }
+}
+
+/// The Cannon's and the Rocket's lean and lead, which the Plasma starts from: a 0.8 pull past 40 units,
+/// a full lead trusted over 2 s of flight, and a trigger that waits up to 3 s for a led
+/// miss under 4 units (`docs/gameplay/ai.md`, "Per weapon").
+const CANNON_AIM: WeaponAim = WeaponAim {
+    pull: 0.8,
+    min_range: 40.0,
+    max_range: None,
+    lead: 1.0,
+    max_flight: 2.0,
+    lead_miss: 4.0,
+    patience: 3.0,
+    lean_after: 0.0,
+    let_go: 0.0,
+};
+
+impl Default for AimTuning {
+    /// Each weapon's values as the per-weapon sweep chose them (`docs/gameplay/ai.md`,
+    /// "Per weapon"): the Cannon and the Rocket lean and wait for their lead (the
+    /// Rocket's lean tied with none on hits, and none moved two Omega races, so it
+    /// stays); the Plasma neither leans nor leads, since a rival's drift at the press
+    /// predicts where it will be when the bolt arrives worse than its offset does.
+    fn default() -> Self {
+        Self {
+            rocket: CANNON_AIM,
+            plasma: WeaponAim {
+                pull: 0.0,
+                lead: 0.0,
+                patience: 0.0,
+                ..CANNON_AIM
+            },
+            cannon: CANNON_AIM,
+        }
+    }
 }
 
 impl Default for Tuning {
@@ -303,6 +398,7 @@ impl Default for Tuning {
             stale_absorb_reach: super::PAD_LOOKAHEAD,
             shield_threat_range: 200.0,
             pack_band: None,
+            aim: AimTuning::default(),
         }
     }
 }

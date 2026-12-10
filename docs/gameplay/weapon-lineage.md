@@ -313,11 +313,14 @@ wave, a beam fastened to it; `Driver::raises_shield`), and any weapon held past 
 Turbo 40 s) is absorbed just before an armed pad so the slot takes the next pickup
 (`Driver::absorbs_stale`): over 80 seeds on four Pulse circuits it fires every kind at
 least as often as `FireLaw::Original` and lands at least as many hits
-([ai.md](ai.md#our-fire-law-uses-what-it-holds)). Our driver holding a Rocket, Plasma or
-Cannon (or charging a Plasma bolt) also leans across the road toward the craft it would
-shoot, on a straight with room to get back on its line (C, every title alike,
-`RaceSim::armed_for`); measured on Pulse and HD, it adds Cannon rounds on Pulse and
-nothing else measurable ([ai.md](ai.md#lining-up-a-shot)).
+([ai.md](ai.md#our-fire-law-uses-what-it-holds)). Our driver lines up each unguided weapon on
+its own values (`oag_ai::Tuning::aim`, a `WeaponAim` per weapon; C, every title alike,
+`RaceSim::armed_for`), chosen by a per-weapon sweep on Pulse and HD
+([ai.md](ai.md#per-weapon)): holding a Cannon or a Rocket it leans across the road
+toward the craft it would shoot, on a straight with room to get back on its line, and
+holds the trigger until a led shot would pass within 4 units (at most 3 s); a Plasma neither
+leans nor leads (a rival's drift at the press predicts its offset at the bolt's arrival
+worse than no lead).
 Under `FireLaw::Ours` a caller may also widen the aim gates (`oag_ai::Tuning`'s
 `weapon_range`, `weapon_cone`, `weapon_curvature`, defaults 200, 0.94, 1/400, and `awareness_range`, default 120, which caps the range in a race) and set
 `RaceSim::set_held_weapon_fires_after`, which fires a forward weapon held that many
