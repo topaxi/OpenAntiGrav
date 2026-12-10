@@ -243,7 +243,15 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
         traced_plan.as_ref(),
         reference_plan.as_ref(),
     ) {
+        let line = race.core.sim.racing_line();
         for i in from..=to {
+            eprintln!(
+                "LINE {id} idx {i} y {:.1} unsupported {} takeoff {} run_up {}",
+                line.point(i).y,
+                line.is_unsupported(i),
+                line.is_takeoff(i),
+                line.takeoff_within(i, 450.0)
+            );
             eprintln!(
                 "PLAN {id} {class} idx {i} own tgt {:.1} ceil {:.1} pace {:.1} hold {} | ref tgt {:.1} ceil {:.1} pace {:.1}",
                 own.target(i),
@@ -293,7 +301,7 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
                 entry.3 += contacts - craft.contacts_before;
             }
             if let Some((from, to)) = trace_window()
-                && craft.lap > 1
+                && (craft.lap > 1 || std::env::var_os("OAG_SWEEP_TRACE_LAP1").is_some())
                 && (from..=to).contains(&(ship.driver.index as usize))
             {
                 let body = &ship.physics.body;
@@ -305,6 +313,17 @@ fn run(scenario: &str, id: &str, entry: &str, reversed: bool, class: &str) -> (S
                     .map_or((f32::NAN, f32::NAN, f32::NAN), |plan| {
                         (plan.target(i), plan.ceiling(i), plan.pace(i))
                     });
+                let line = race.core.sim.line_of(slot);
+                let rel = body.position - line.point(i);
+                let (lat, left, right) = line
+                    .corridor_at(i)
+                    .map_or((f32::NAN, f32::NAN, f32::NAN), |f| {
+                        (rel.dot(f.lateral), f.left, f.right)
+                    });
+                eprintln!(
+                    "LAT {id} tick {tick} idx {i} lat {lat:.1} corridor {left:.1}..{right:.1} dy {:.1}",
+                    rel.y
+                );
                 eprintln!(
                     "TRACE {id} {class} slot {slot} tick {tick} lap {} idx {} v {speed:.1} tgt {tgt:.1} ceil {ceil:.1} pace {pace:.1} thr {:.2} brk {:.2} ab {:.2}/{:.2} steer {:.2} gnd {:.2} fy {:.3} y {:.1} vy {:.1} slow {:.2} stun {:.2} wall {}",
                     craft.lap,
