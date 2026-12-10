@@ -465,6 +465,46 @@ fn a_lower_level_leans_less_toward_the_rival() {
     assert_eq!(lean(crate::Difficulty::Novice), 0.0);
 }
 
+/// A Skilled, Novice or Ace driver's tuning, the aim alone taken from the level.
+fn aiming_as(level: crate::Difficulty) -> Tuning {
+    let measured = Tuning::default();
+    Tuning {
+        aim: level.tune(&measured).aim,
+        ..measured
+    }
+}
+
+/// **A lower level's patience reaches the trigger**: a Rocket held 2 s at a rival no
+/// level's miss limit accepts is let go by Skilled, whose wait has run out, and not by
+/// Ace; held 1 s both still wait, and a Novice never does.
+#[test]
+fn a_lower_level_waits_less_for_a_lead() {
+    use crate::Difficulty::{Ace, Novice, Skilled};
+    let rocket = |held| {
+        holding(
+            drifting(60.0, 10.0, 0.0),
+            Unguided::Rocket,
+            false,
+            0.0,
+            held,
+        )
+    };
+    assert!(holds_with(&rocket(2.0), &aiming_as(Skilled)));
+    assert!(!holds_with(&rocket(2.0), &aiming_as(Ace)));
+    assert!(!holds_with(&rocket(1.0), &aiming_as(Skilled)));
+    assert!(holds_with(&rocket(0.0), &aiming_as(Novice)));
+}
+
+/// **A lower level's wider miss reaches the trigger**: a Rocket just picked up, at a rival
+/// 6 units across with no drift to lead, is fired by Skilled and held by Ace.
+#[test]
+fn a_lower_level_accepts_a_wider_miss() {
+    use crate::Difficulty::{Ace, Skilled};
+    let field = holding(drifting(60.0, 6.0, 0.0), Unguided::Rocket, false, 0.0, 0.0);
+    assert!(holds_with(&field, &aiming_as(Skilled)));
+    assert!(!holds_with(&field, &aiming_as(Ace)));
+}
+
 /// **A mod's `[ai-aim]` reaches the aim**: each value lands on its own weapon's field, the
 /// first of two patches setting one value wins, and an empty list changes nothing.
 #[test]
