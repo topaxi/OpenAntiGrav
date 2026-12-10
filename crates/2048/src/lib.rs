@@ -158,7 +158,10 @@ pub const TITLE: &Title = &Title {
         always: "EF_Main",
         boost: "EF_Boost",
         main_spikes: &["ef_Spikes1Shape", "ef_Spikes2Shape", "ef_Spikes3Shape"],
-        main_spikes_alt: &[],
+        // The executable binds `main_spikes` only; a file spelling these draws at the hull's
+        // scale. The bound shapes' scale and flicker are inherited from HD, not read on Vita
+        // (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The spike shapes").
+        main_spikes_alt: &["ef_SpikesShape1", "ef_SpikesShape2", "ef_SpikesShape3"],
         boost_spikes: &["ef_SpikesLeftShape", "ef_SpikesRightShape"],
         boost_shapes: &[],
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",

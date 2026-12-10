@@ -211,3 +211,77 @@ fn the_2048_flares_spell_their_spikes_as_hd_does() {
     println!("2048: {files} files, spellings {names:?}");
     println!("2048_SPELLINGS {names:?}");
 }
+
+/// A 2048 race's flare parts for one craft directory, with the load report.
+fn flare_of_2048(
+    archives: &mut oag_assets::Archives,
+    team: &str,
+) -> (oag_livery::Livery, Vec<String>) {
+    let mut report = Vec::new();
+    let mut liveries = oag_livery::load(
+        archives,
+        &[team.to_string()],
+        &oag_livery::LoadContext {
+            store: Default::default(),
+            race: oag_2048::TITLE.race,
+            mode: oag_race::Mode::SingleRace,
+            flare: oag_2048::TITLE.flare,
+            hull_overlay: false,
+            leach_overlay: false,
+            hull_shine: false,
+            hull_wreck: false,
+            absorb_shell: false,
+            own_shield: false,
+            zone_liveries: &[],
+            forced_skins: &[],
+            circuit_hull: None,
+            player_livery: None,
+        },
+        None,
+        None,
+        &[],
+        &mut report,
+    )
+    .expect("the livery loads");
+    (liveries.remove(0), report)
+}
+
+/// The 2048 craft the original's captured grid flies names its spikes `ef_SpikesShape<N>`, which
+/// the executable does not bind: the three draws sit at the hull's scale with no flicker, at their
+/// node bind, and the HD roster's `ef_Spikes<N>Shape` still takes the spike law
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The spike shapes").
+#[test]
+#[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
+fn a_2048_craft_draws_unbound_spikes_at_the_hull_scale_and_node_bind() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("mounting 2048");
+    let (native, report) = flare_of_2048(&mut archives, r"feisar2048\3");
+    let main: Vec<_> = native.flare_spikes.iter().filter(|s| !s.boost).collect();
+    assert_eq!(main.len(), 3, "three main spikes\n{}", report.join("\n"));
+    let bind = oag_core::math::Vec3::new(0.0, 0.592, -5.999);
+    for spike in main {
+        assert_eq!(
+            spike.scale,
+            oag_livery::Scale::Hull,
+            "spike {}",
+            spike.index
+        );
+        assert!(
+            (spike.origin - bind).length() < 0.01,
+            "spike {} at {:?}",
+            spike.index,
+            spike.origin
+        );
+    }
+    let always = native.flare_origins.always.expect("EF_Main is placed");
+    assert!((always - bind).length() < 0.01, "EF_Main at {always:?}");
+
+    let (hd_roster, report) = flare_of_2048(&mut archives, "Qirex");
+    let main: Vec<_> = hd_roster.flare_spikes.iter().filter(|s| !s.boost).collect();
+    assert!(!main.is_empty(), "no spikes\n{}", report.join("\n"));
+    for spike in main {
+        assert_eq!(spike.scale, oag_livery::Scale::Flicker);
+    }
+}

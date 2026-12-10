@@ -170,11 +170,7 @@ pub(super) fn per_team(
         }
     }
     // A main-spike slot takes the first spelling this file's node tree carries.
-    let tree = if vita {
-        Vec::new()
-    } else {
-        vex::nodes(&blob).unwrap_or_default()
-    };
+    let tree = vex::nodes(&blob).unwrap_or_default();
     let has_node = |wanted: &str| {
         tree.iter().any(|n| {
             n.name
