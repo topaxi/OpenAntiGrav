@@ -54,6 +54,7 @@ mod track_ship_handling_ground_truth;
 mod trackfile_ground_truth;
 mod trail_hits_mod_ground_truth;
 mod transit_ground_truth;
+mod two_title_field_ground_truth;
 mod view_independence_ground_truth;
 mod vita_2048_campaign_grid_ground_truth;
 mod vita_2048_countdown_ground_truth;

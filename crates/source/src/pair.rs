@@ -40,9 +40,8 @@ pub enum SourcePair {
 impl SourcePair {
     /// Opens `source` for the track, and `craft_source` for the craft when it
     /// names something other than `source`. `packs`/`pure_packs` mount
-    /// behind `source` only - a pair does not widen what a DLC pack may be
-    /// mounted behind, on the same terms [`crate::title::open_source`]
-    /// already applies to an ordinary race.
+    /// behind `source`; no packs mount behind `craft_source`, see
+    /// [`Self::open_in`].
     pub fn open(
         source: &str,
         craft_source: Option<&str>,
@@ -52,26 +51,32 @@ impl SourcePair {
         Self::open_in(
             source,
             craft_source,
-            packs,
-            pure_packs,
+            (packs, pure_packs),
+            || (Vec::new(), Vec::new()),
             &crate::layers::Layering::player(),
         )
     }
 
     /// [`Self::open`] with the player's layers of both sources `layering` names
     /// ([`crate::title::open_source_in`]).
+    ///
+    /// `(packs, pure_packs)` mount behind `source`, and `craft_packs` (asked
+    /// only for a two-title race, a [`Pack`] holds open archives and cannot be
+    /// shared) behind `craft_source`: each source gets the packs its own title
+    /// takes in an ordinary race, so a pack's team the grid draws has a hull.
     pub fn open_in(
         source: &str,
         craft_source: Option<&str>,
-        packs: Vec<Pack>,
-        pure_packs: Vec<Pack>,
+        (packs, pure_packs): (Vec<Pack>, Vec<Pack>),
+        craft_packs: impl FnOnce() -> (Vec<Pack>, Vec<Pack>),
         layering: &crate::layers::Layering,
     ) -> Result<Self> {
         let track = crate::title::open_source_in(source, packs, pure_packs, layering)?;
         match craft_source {
             Some(craft_source) if craft_source != source => {
+                let (packs, pure_packs) = craft_packs();
                 let craft =
-                    crate::title::open_source_in(craft_source, Vec::new(), Vec::new(), layering)?;
+                    crate::title::open_source_in(craft_source, packs, pure_packs, layering)?;
                 Ok(Self::Split { track, craft })
             }
             _ => Ok(Self::Single(track)),

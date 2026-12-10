@@ -162,8 +162,14 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         oag_source::pair::SourcePair::open_in(
             &options.source,
             options.craft_source.as_deref(),
-            packs,
-            pure_packs,
+            (packs, pure_packs),
+            || {
+                let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+                    &options.dlc,
+                    &oag_source::cache::default_dlc_cache_dir(),
+                );
+                (packs, pure_packs)
+            },
             &layering,
         )?
     };
