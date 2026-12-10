@@ -44,7 +44,7 @@ out to be wrong.
 | [0031](0031-wait-briefly-for-the-mixer-lock.md) | The audio callback waits out a held mixer lock, and ramps the buffer it still loses | Superseded by [ADR-0032](0032-render-ahead-into-a-ring.md); its ramps stand |
 | [0032](0032-render-ahead-into-a-ring.md) | A thread renders ahead into a lock-free ring and the callback only copies out | Accepted; supersedes [ADR-0031](0031-wait-briefly-for-the-mixer-lock.md) and [ADR-0018](0018-audio-mixer-architecture.md)'s `Output` shape |
 | [0033](0033-external-key-material-for-decryption.md) | External key material lives under `data/keys/`, gitignored, and its absence is never an error | Accepted |
-| [0034](0034-a-race-may-open-two-titles-at-once.md) | A race may open two titles at once; nothing dispatches through either | Accepted; clarifies [ADR-0022](0022-title-packages.md) |
+| [0034](0034-a-race-may-open-two-titles-at-once.md) | A race may open two titles at once; nothing dispatches through either | Accepted; clarifies [ADR-0022](0022-title-packages.md); weapon tuning superseded by [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) |
 | [0035](0035-a-craft-pick-may-fall-back-to-a-title-that-reships-the-same-roster.md) | A Race Remix craft pick may fall back to a title that reships the same roster | Accepted |
 | [0036](0036-ui-composites-at-presentation-resolution.md) | The UI composites at presentation resolution | Accepted; its seam item superseded by [ADR-0038](0038-a-stage-with-no-scene-draws-at-presentation-resolution.md) |
 | [0037](0037-dynamic-resolution-varies-a-viewport-not-an-allocation.md) | Dynamic resolution varies a viewport, not an allocation | Accepted |
@@ -120,6 +120,7 @@ out to be wrong.
 | [0109](0109-a-network-single-race-takes-the-hosts-weapons-pick.md) | A network Single Race takes the host's WEAPONS pick | **Accepted** (2026-12-03); default on, every other mode keeps its own rule; supersedes the first consequence of [ADR-0071](0071-weapons-are-predicted-simulation-with-a-discrete-state-correction-trigger.md) |
 | [0110](0110-the-fire-law-follows-the-driver.md) | The fire law follows the driver | **Accepted** (2026-12-08); the original driver fires on `FireLaw::Original`, ours on `FireLaw::Ours`; the original driver without `WeaponAIstats.xml` falls back to `Ours` |
 | [0111](0111-the-original-driver-gets-the-originals-rescues.md) | The original driver gets the original's rescues | **Accepted** (2026-12-08); no `Beneath` rescue for a field the original driver flies |
+| [0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) | A cross-disc race takes its weapons from the craft's title | **Accepted** (2026-12-10); table, odds, code laws, models, effects and cue banks follow the craft; supersedes the weapon-tuning clause of [ADR-0034](0034-a-race-may-open-two-titles-at-once.md) |
 
 ## Format
 

@@ -31,6 +31,7 @@ mod device_lost;
 pub(crate) mod devrun;
 mod draw;
 pub(crate) mod endrace;
+pub(crate) mod mode_data;
 // `Session::escape` and `Session::resume_race` - split out of `menus.rs`
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
@@ -658,6 +659,8 @@ pub(crate) struct Session {
     pub(crate) titles: Vec<crate::launcher::Candidate>,
     /// A two-title race page's CUSTOM tracks. See [`crate::custom_tracks`].
     pub(crate) custom_tracks: crate::custom_tracks::Scan,
+    /// What each craft disc holds of a mode's data, for a two-title race page's MODE row.
+    pub(crate) mode_data: mode_data::ModeData,
     /// Workers compiling the foliage pipelines of a race the player switched to
     /// `ScenerySort::Depth` - see `foliage.rs`.
     pub(crate) foliage_builds: Vec<oag_thread::Task<()>>,

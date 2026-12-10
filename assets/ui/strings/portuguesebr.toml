@@ -165,6 +165,7 @@ OAG_RACE_START = { text = "INICIAR", human = false }
 OAG_RACE_NO_DRIVER = { text = "SEM OPONENTES: NENHUM PILOTO PARA ESTA CLASSE", human = false }
 OAG_CUSTOM_TRACKS = { text = "PERSONALIZADO", human = false }
 OAG_CUSTOM_TRACKS_CHECKING = { text = "ainda verificando este arquivo", human = false }
+OAG_REMIX_CHECKING_DISC = { text = "ainda verificando o disco", human = false }
 OAG_RECORDS_PAGE_TITLE = { text = "RECORDES DE CORRIDA", human = false }
 OAG_OPTIONS_PAGE_TITLE = { text = "OPÇÕES", human = false }
 OAG_OPTIONS_DISPLAY = { text = "TELA", human = false }

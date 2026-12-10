@@ -18,6 +18,7 @@ pub(super) fn supply(
     teams: &[oag_raceplay::catalogue::Team],
     settings: &crate::settings::Settings,
     strings: &oag_ui::language::StringTable,
+    modes: &[Choice],
 ) {
     let mut scan = Scan::discover();
     let mut titles = vec![Choice::plain(title.name)];
@@ -44,6 +45,8 @@ pub(super) fn supply(
         .map(|team| Choice::labelled(&team.id, strings.get_or_id(&team.id)))
         .collect();
     crate::title_lists::resolve_queries(model, None, |query, args| match query {
+        // One title is open, so craft and track are it and the booted list stands.
+        Query::ModesOf => Some(modes.to_vec()),
         Query::TracksOf if args.title == CUSTOM => {
             scan.wait();
             Some(scan.choices(strings))

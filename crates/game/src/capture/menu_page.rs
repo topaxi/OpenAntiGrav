@@ -283,7 +283,8 @@ pub(super) fn menu_page(
         strings,
         &settings.race,
     );
-    query_sources::supply(&mut model, title, tracks, teams, settings, strings);
+    let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
+    query_sources::supply(&mut model, title, tracks, teams, settings, strings, &modes);
     model.supply(
         oag_ui::menu::ValueSource::Mods,
         &crate::mods::choices(&mods, strings),
