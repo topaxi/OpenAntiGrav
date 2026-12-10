@@ -798,6 +798,9 @@ name strings together; nothing at thrust or boost was captured.
   indices each) carry the hull's own 0.7500 (0.7493 to 0.7504). A per-frame random factor on any of them would not give
   24 equal values. The `EF_Main` body draws (4643/4647) carry the body law instead: x, y at 0.75 and z at 0.1875, that is
   `lerp(0.25, 1.5, 0)` on z, the same rest scale HD has.
+- **No per-draw alpha term either.** The same 24 draws' fragment constants (read through `renderFragInfo`'s
+  `buffer_addresses`) are equal: `time` 56.9327, `Speed` 3.0, `rgb_Scale` 10.0 and the fog colour. The one word that
+  differs is the alignment gap before the fog colour. What moves on these shapes is the noise tap scrolling with `time`.
 - **Why: the names.** The eboot (`patch-v104/eboot.elf`) holds `ef_Spikes1Shape` to `ef_Spikes3Shape`,
   `ef_SpikesLeftShape`, `ef_SpikesRightShape` and no `ef_SpikesShape<N>`. Every native craft (`Ships\<team>2048\<n>`)
   names its three spikes `ef_SpikesShape1..3` (census of every `EngineFlare.vex` in the base and patch archives; the
@@ -820,7 +823,9 @@ name strings together; nothing at thrust or boost was captured.
 - **Bound shapes are inherited from HD.** `ef_Spikes<N>Shape` take `lerp(1, 1.5, s) + lerp(1, 2.0, b)` times a draw in
   0.65-0.85. 2048's executable registers the same tuning keys at the same block offsets (`+0x42c` to `+0x438`, at
   `0x81299f92` on) and its `Ships\ShipEffectsTweaks.txt` holds the same values, but the Vita code that applies them was
-  not read, and no 2048 frame of a bound craft was captured.
+  not read, and no 2048 frame of a bound craft was captured. Before this change ours drew the HD roster's main spikes on
+  2048 and Omega static at the hull's scale (the empty tree read every slot as unbound); they now grow 1.3 to 1.7 times
+  at rest and flicker.
 - **Unread, seen in passing:** the original also draws the three `EF_Boost` shapes at rest with z scaled to 0
   (events 4619-4627, flat sheets); ours does not draw them until the boost blend rises.
 - **Omega: ported.** Its `eboot.bin` holds the same bound names, its files spell the same two ways and read through the
