@@ -291,15 +291,11 @@ fn holding(mut field: Field, weapon: Unguided, pressed: bool, delay: f32, held: 
 }
 
 /// **The defaults the sweep chose** (`docs/gameplay/ai.md`, "Per weapon"): the Cannon
-/// leans; the Rocket and the Plasma keep their offset bit for bit.
+/// and the Rocket lean; the Plasma keeps its offset bit for bit.
 #[test]
-fn by_default_only_the_cannon_leans() {
+fn by_default_the_plasma_does_not_lean() {
     let rival = ahead(120.0, 4.0, true);
-    for (weapon, pressed) in [
-        (Unguided::Rocket, false),
-        (Unguided::Plasma, false),
-        (Unguided::Plasma, true),
-    ] {
+    for (weapon, pressed) in [(Unguided::Plasma, false), (Unguided::Plasma, true)] {
         let field = holding(rival, weapon, pressed, 0.5, 0.0);
         assert_eq!(
             pulled(0.5, &field).to_bits(),
@@ -307,8 +303,10 @@ fn by_default_only_the_cannon_leans() {
             "a {weapon:?} (pressed {pressed}) leaned"
         );
     }
-    let to = pulled(0.0, &holding(rival, Unguided::Cannon, false, 0.0, 0.0));
-    assert!(to > 2.0, "a Cannon pulled the line only to {to}");
+    for weapon in [Unguided::Cannon, Unguided::Rocket] {
+        let to = pulled(0.0, &holding(rival, weapon, false, 0.0, 0.0));
+        assert!(to > 2.0, "a {weapon:?} pulled the line only to {to}");
+    }
 }
 
 /// **Each weapon leans on its own pull**: the Rocket's pull moves a Rocket's line and

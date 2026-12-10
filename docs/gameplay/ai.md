@@ -5037,7 +5037,7 @@ score: the original's opponents never steer to aim (`WeaponAi_FindTargetInPath`,
 **What is built.** Our driver holding a Rocket, a Plasma bolt or a Cannon, or with a
 Plasma bolt still charging on its nose (the pickup is spent at the press and the bolt
 leaves along the craft's heading a `CHARGE_SECONDS` later), pulls its finished lateral
-offset 0.8 of the way toward the rival it would shoot (since 2026-12-10 the Cannon alone:
+offset 0.8 of the way toward the rival it would shoot (since 2026-12-10 the Cannon and Rocket only:
 each weapon has its own values, "Per weapon" below) (`oag_ai`'s `driver/aim.rs`,
 `Driver::toward_target`; the caller sets `oag_ai::Field::armed` in
 `RaceSim::armed_for`). A steering input like a player's: no thrust, no motion the
@@ -5214,7 +5214,7 @@ printed byte-identical results before and after the split.
 
 | Weapon | pull | lead | lead_miss | patience | other values |
 | --- | --- | --- | --- | --- | --- |
-| Rocket | **0** | 1 | 4 | 3 s | 40, `None`, 2 s, 0, 0 |
+| Rocket | 0.8 | 1 | 4 | 3 s | 40, `None`, 2 s, 0, 0 |
 | Plasma | **0** | **0** | 4 | 0 | the same |
 | Cannon | 0.8 | 1 | 4 | 3 s | the same |
 
@@ -5296,7 +5296,11 @@ nor leads.
 - **Rocket: the lead is the gain, the lean is not.** No lead (patience 0) costs 52 hits
   on Pulse, about two sds, and off costs 90; pull 0 with the lead kept ties (-16, sd 27;
   HD +8, sd 18). A patience of 1 s gives back up to 80 hits on Pulse; 6 s and a 2 or 8
-  unit miss land inside the nudge on both titles. So pull 0, patience 3 s, miss 4.
+  unit miss land inside the nudge on both titles. So patience 3 s, miss 4, and the pull
+  stays 0.8: 0 and 0.8 tie on hits, and pull 0 moved two Omega ground-truth races (a
+  false `Beneath` rescue on Arena Phantom's deck road at line index ~4713, which the
+  craft drives through with the rescue off, and Sol Elite's survivors from 6 to 5 with
+  the Plasma's change), so the value with the smaller change to every race wins.
 - **Cannon: the lean is the gain.** Pull 0 costs 678 rounds hit on Pulse (2.6 sds) and 331
   on HD (1.8). 6 s with a miss of 4 led the Pulse grid (+442, 0.87 a round) and lost on HD
   (-36), the twelve arms against one base being where a winner by chance shows; the 3 s
@@ -5305,6 +5309,9 @@ nor leads.
 
 **Confirmation on fresh seeds** (48-95, `OAG_SWEEP_FIRST_SEED=48`; `cand` is the chosen
 defaults, `rpull0` the Rocket's pull 0 alone):
+
+`cand` here is the Rocket's pull 0 with the Plasma's pull 0; the shipped defaults are
+`on` with the Plasma's pull and lead 0 (Rocket and Cannon as `on`).
 
 | Seeds 48-95 | Pulse Rocket | d (sd) | Pulse Cannon | d (sd) | HD Rocket | d (sd) | HD Cannon | d (sd) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -5315,15 +5322,15 @@ defaults, `rpull0` the Rocket's pull 0 alone):
 | cand, nudged | 860 / 1701 (0.51) | -103 (46) | 15476 / 18096 (0.86) | +366 (480) | 382 / 573 (0.67) | -60 (25) | 4976 / 5635 (0.88) | +13 (244) |
 | rpull0 | 939 / 1791 (0.52) | -24 (27) | 15212 / 17902 (0.85) | +102 (232) | 424 / 627 (0.68) | -18 (15) | 4874 / 5537 (0.88) | -89 (120) |
 
-The chosen defaults tie the shared ones on every weapon and title (Plasma, natural races:
+Both candidates tie the shared values on every weapon and title (Plasma, natural races:
 105 / 245 against 111 / 248 on Pulse, 27 / 45 against 29 / 44 on HD). Total hits do not
 rise against the shared values; what rose, against no lean and no lead at all, is the
 Rocket's lead on Pulse (+90 on seeds 0-47, +89 on 48-95, each above two sds and the nudge)
 and HD's Rocket on the fresh seeds only (+90, sd 24, against +3 on 0-47). The Cannon's
 total against off flips sign between the seed sets (-800, +428): its per-round rate (0.80
 to 0.84, 0.81 to 0.85; HD 0.86 to 0.89, 0.87 to 0.89) is what replicates. Rocket and
-Plasma unused and held at the end are inside the nudge in every arm. Running the new
-default as an arm reproduced `cand`'s 288 Pulse races exactly.
+Plasma unused and held at the end are inside the nudge in every arm. Running the
+Rocket-pull-0 default as an arm reproduced `cand`'s 288 Pulse races exactly.
 
 ### Pads, and what an opponent does with a pickup
 

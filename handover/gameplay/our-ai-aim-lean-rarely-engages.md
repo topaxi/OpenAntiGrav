@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-10
-summary: "Our driver's aim is per weapon (Tuning::aim, swept: Cannon leans and leads, Rocket leads, Plasma neither); open: mod exposure and difficulty scaling"
+summary: "Our driver's aim is per weapon (Tuning::aim, swept: Cannon and Rocket lean and lead, Plasma neither); open: mod exposure and difficulty scaling"
 size: M (35)
 difficulty: medium (40)
 ---
@@ -14,8 +14,8 @@ would shoot) and its follow-up the lead (`Rival::drift`, `Shot`, `led_miss`,
 `Driver::leads`). Lane `ai-aim-tuning` made every value per weapon
 (`oag_ai::Tuning::aim`, `WeaponAim` for the Rocket, Plasma and Cannon; `Shot` names its
 weapon) and set them from a per-weapon sweep on Pulse and HD, confirmed on fresh seeds:
-the Cannon leans (pull 0.8) and leads (3 s, 4 units), the Rocket leads but does not lean,
-the Plasma does neither. Measured in `docs/gameplay/ai.md`, "Per weapon". Total hits
+the Cannon and the Rocket lean (pull 0.8) and lead (3 s, 4 units), the Plasma does
+neither (the Rocket's pull 0 tied on hits but moved two Omega ground-truth races). Measured in `docs/gameplay/ai.md`, "Per weapon". Total hits
 against the earlier shared values are a tie on every weapon; the Rocket's lead against no
 lead at all is the one gain in totals (+90 on Pulse, two seed sets).
 

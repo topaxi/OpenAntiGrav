@@ -316,10 +316,9 @@ least as often as `FireLaw::Original` and lands at least as many hits
 ([ai.md](ai.md#our-fire-law-uses-what-it-holds)). Our driver lines up each unguided weapon on
 its own values (`oag_ai::Tuning::aim`, a `WeaponAim` per weapon; C, every title alike,
 `RaceSim::armed_for`), chosen by a per-weapon sweep on Pulse and HD
-([ai.md](ai.md#per-weapon)): holding a Cannon it leans across the road toward the craft
-it would shoot, on a straight with room to get back on its line, and holds the trigger
-until a led shot would pass within 4 units (at most 3 s); a Rocket's trigger waits for
-the same lead but the craft does not lean (its lean tied with none); a Plasma neither
+([ai.md](ai.md#per-weapon)): holding a Cannon or a Rocket it leans across the road
+toward the craft it would shoot, on a straight with room to get back on its line, and
+holds the trigger until a led shot would pass within 4 units (at most 3 s); a Plasma neither
 leans nor leads (a rival's drift at the press predicts its offset at the bolt's arrival
 worse than no lead).
 Under `FireLaw::Ours` a caller may also widen the aim gates (`oag_ai::Tuning`'s

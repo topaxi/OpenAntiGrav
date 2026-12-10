@@ -322,7 +322,7 @@ impl AimTuning {
     }
 }
 
-/// The Cannon's lean and lead, which the others start from: a 0.8 pull past 40 units,
+/// The Cannon's and the Rocket's lean and lead, which the Plasma starts from: a 0.8 pull past 40 units,
 /// a full lead trusted over 2 s of flight, and a trigger that waits up to 3 s for a led
 /// miss under 4 units (`docs/gameplay/ai.md`, "Per weapon").
 const CANNON_AIM: WeaponAim = WeaponAim {
@@ -339,16 +339,13 @@ const CANNON_AIM: WeaponAim = WeaponAim {
 
 impl Default for AimTuning {
     /// Each weapon's values as the per-weapon sweep chose them (`docs/gameplay/ai.md`,
-    /// "Per weapon"): the Cannon leans and waits for its lead; the Rocket waits for its
-    /// lead but does not lean, its lean having tied with none on Pulse and HD; the
-    /// Plasma neither leans nor leads, since a rival's drift at the press predicts
-    /// where it will be when the bolt arrives worse than its offset does.
+    /// "Per weapon"): the Cannon and the Rocket lean and wait for their lead (the
+    /// Rocket's lean tied with none on hits, and none moved two Omega races, so it
+    /// stays); the Plasma neither leans nor leads, since a rival's drift at the press
+    /// predicts where it will be when the bolt arrives worse than its offset does.
     fn default() -> Self {
         Self {
-            rocket: WeaponAim {
-                pull: 0.0,
-                ..CANNON_AIM
-            },
+            rocket: CANNON_AIM,
             plasma: WeaponAim {
                 pull: 0.0,
                 lead: 0.0,
