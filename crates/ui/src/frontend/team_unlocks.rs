@@ -213,7 +213,10 @@ impl Frontend {
                 color: blue,
                 border: None,
                 align: Align::Left,
-                text: self.strings.get_or_id(id).replace("%d", &number.to_string()),
+                text: self
+                    .strings
+                    .get_or_id(id)
+                    .replace("%d", &number.to_string()),
                 wrap_width: Some(TEXT_WRAP),
             });
         }

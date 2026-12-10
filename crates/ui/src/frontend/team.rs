@@ -352,9 +352,11 @@ impl Frontend {
                 .push(format!("team: {} tapped", NATIVE_TEAMS[team]));
             self.notes
                 .push(format!("team: {} tapped", SHIP_TYPES[craft]));
-        } else if self.tiles(w2048::TEAM).iter().any(|tile| {
-            tile.name.starts_with(REPLAY_TILE) && contains(tile.rect, at)
-        }) {
+        } else if self
+            .tiles(w2048::TEAM)
+            .iter()
+            .any(|tile| tile.name.starts_with(REPLAY_TILE) && contains(tile.rect, at))
+        {
             self.replay_unlock();
         } else if self
             .tiles(w2048::TEAM)

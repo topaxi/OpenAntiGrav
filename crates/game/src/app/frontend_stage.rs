@@ -132,10 +132,9 @@ impl FrontendStage {
         backdrop: Option<&mut movie::Feed>,
     ) -> Result<()> {
         let mut list = self.frontend.draw_list();
-        let unlock_ready = self
-            .unlock_movie
-            .as_mut()
-            .is_some_and(|movie| movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend));
+        let unlock_ready = self.unlock_movie.as_mut().is_some_and(|movie| {
+            movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend)
+        });
         self.sync_video(&gpu.queue, &mut list, backdrop, unlock_ready)?;
         // The disc's own screens, not our menus: nothing here ever marquees.
         self.renderer.render(

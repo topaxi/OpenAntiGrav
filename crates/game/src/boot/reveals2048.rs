@@ -112,11 +112,13 @@ fn refresh_ship_locks(
                 team,
                 craft: livery,
                 image: presentation.locked_image_for(&craft.team, &craft.livery),
-                text: craft.locked_by(presentation.prototype_livery).map(|by| match by {
-                    LockedBy::Rank(rank) => (presentation.rank_text, rank),
-                    LockedBy::PrototypeRank(rank) => (presentation.prototype_rank_text, rank),
-                    LockedBy::Season(year) => (presentation.season_text, year),
-                }),
+                text: craft
+                    .locked_by(presentation.prototype_livery)
+                    .map(|by| match by {
+                        LockedBy::Rank(rank) => (presentation.rank_text, rank),
+                        LockedBy::PrototypeRank(rank) => (presentation.prototype_rank_text, rank),
+                        LockedBy::Season(year) => (presentation.season_text, year),
+                    }),
             });
         }
         // A craft with no term was never locked, so it is never new.

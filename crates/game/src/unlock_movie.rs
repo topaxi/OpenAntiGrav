@@ -63,8 +63,7 @@ impl UnlockMovie {
             clippy::cast_sign_loss,
             reason = "a frame count from seconds on screen at a movie's rate"
         )]
-        let position =
-            (frontend.unlock_movie_seconds() * rate as f64 / per.max(1) as f64) as u64;
+        let position = (frontend.unlock_movie_seconds() * rate as f64 / per.max(1) as f64) as u64;
         player.pump(position, |frame| renderer.upload_frame(queue, frame))
     }
 }

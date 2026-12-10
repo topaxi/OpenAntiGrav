@@ -41,9 +41,8 @@ impl Store {
             team: team.to_string(),
             livery: livery.to_string(),
         });
-        self.craft_seen.sort_by(|a, b| {
-            (&a.title, &a.team, &a.livery).cmp(&(&b.title, &b.team, &b.livery))
-        });
+        self.craft_seen
+            .sort_by(|a, b| (&a.title, &a.team, &a.livery).cmp(&(&b.title, &b.team, &b.livery)));
         true
     }
 }
