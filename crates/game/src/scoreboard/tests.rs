@@ -502,6 +502,47 @@ mod records_table_tests {
         );
     }
 
+    /// A Zone page is the circuit's bests, not a class table of lap times, and the
+    /// track panel's rows are the same bests.
+    #[test]
+    fn a_zone_mode_shows_zones_and_score_and_no_time() {
+        let mut model = fixture_menu("records");
+        model.supply(
+            menu::ValueSource::RaceModes,
+            &[menu::Choice::labelled("zone", "ZONE")],
+        );
+        let (store, _) = records::parse(
+            "[[records]]\ntitle = \"wipeout pulse\"\ntrack = 'data\\environments\\16_track\\track.vex'\n\
+             mode = \"zone\"\nclass = \"venom\"\nbest_lap_ticks = 1500\nbest_zone = 26\n\
+             best_score = 24014\n",
+        )
+        .expect("parses");
+        let table = records_table(
+            &model,
+            oag_pulse::TITLE,
+            &store,
+            &Default::default(),
+            |_, _| Some(TRACK.to_string()),
+        )
+        .expect("a Zone table");
+        assert_eq!(
+            table,
+            [
+                ("ZONES".to_string(), "26".to_string()),
+                ("PERFECT ZONES".to_string(), "-".to_string()),
+                ("SCORE".to_string(), "24014".to_string()),
+            ]
+        );
+        assert_eq!(
+            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &store),
+            ["26", "24014"]
+        );
+        assert_eq!(
+            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &records::Store::default()),
+            ["--", "--"]
+        );
+    }
+
     /// Mirrors what a capture whose track lookup has no Zone list sees when
     /// `race.mode` is seeded to `zone`: no table, not one built from the
     /// wrong list - see [`records_table`]'s own doc.

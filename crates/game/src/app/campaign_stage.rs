@@ -1443,6 +1443,31 @@ mod tests {
         );
     }
 
+    /// A Zone cell's record line is the circuit's best zone, whatever class the cell names.
+    #[test]
+    fn a_zone_cells_record_is_the_best_zone_of_its_circuit() {
+        let (records, _) = crate::records::parse(
+            "[[records]]\ntitle = \"wipeout pulse\"\ntrack = \"a\"\nmode = \"zone\"\n\
+             class = \"venom\"\nbest_zone = 26\n",
+        )
+        .expect("parses");
+        let cell = Cell {
+            mode: Mode::Zone,
+            track: Some("a".into()),
+            class: "Zone".into(),
+            ..cell("z")
+        };
+        assert_eq!(
+            super::CampaignStage::saved_record_centiseconds(
+                &[cell],
+                &records,
+                "Wipeout Pulse",
+                "z"
+            ),
+            Some(26)
+        );
+    }
+
     /// One grid with nothing ahead of it skips `Grid Selection`, on any title; several grids,
     /// HD/Omega's `Campaign Selection`, an empty campaign and the editor keep it.
     #[test]
