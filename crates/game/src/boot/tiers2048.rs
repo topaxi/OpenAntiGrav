@@ -19,9 +19,9 @@
 //! another HD one.
 
 use oag_raceplay::catalogue::Track;
-use oag_tables::race_campaign::{Cell, Grid, Medal, Mode};
+use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
 use oag_title::TrackAlias;
-use oag_ui::frontend::{EventCard, EventIcon, MapEvent, Tier};
+use oag_ui::frontend::{CardTarget, EventCard, EventIcon, MapEvent, Tier};
 use oag_ui::language::{CircuitNames, StringTable};
 
 use super::campaign2048::{card_tabs, class_icon, class_label, class_ordinal, weapons_off};
@@ -274,9 +274,16 @@ fn card(
     });
     let emblem = track.map(|track| format!(r"{}\fe\TrackSelectEmblem.gtf", track.location));
     EventCard {
-        title: circuit.to_string(),
-        kind_label: strings.get(kind_id).map(str::to_string),
+        // A Tournament cell has no circuit of its own: the original titles it with the word.
+        title: match cell.mode {
+            Mode::Tournament => strings.get_or_id("Tournament").to_string(),
+            _ => circuit.to_string(),
+        },
+        // The cell's card words nothing under its title (`campaign-event-card.md`, "The
+        // grid cell's card").
+        kind_label: None,
         description: None,
+        target: Some(target(cell, strings)),
         mode_body: super::campaign2048::mode_body(strings, kind_id),
         has_objective: false,
         laps,
@@ -300,6 +307,60 @@ fn card(
     }
 }
 
+/// The rung a downloadable campaign's cell is judged on: a launch off this map carries none,
+/// so it is the one [`Cell::evaluate_medal`] falls back to (`docs/formats/2048-dlc.md`).
+const DIFFICULTY: Difficulty = Difficulty::Medium;
+
+/// The cell card's target page, as the race will be judged (`FUN_8104eb54`).
+fn target(cell: &Cell, strings: &StringTable) -> CardTarget {
+    use oag_ui_screens::campaign::hd;
+    let rung = strings.get_or_id(hd::medal::hd_difficulty_id(DIFFICULTY));
+    let label = hd::medal::hd_target_label(cell, strings, DIFFICULTY);
+    let targets = cell.targets_for_difficulty(DIFFICULTY);
+    let (art, badge) = match DIFFICULTY {
+        Difficulty::Easy => ("easy", "novice"),
+        Difficulty::Medium => ("medium", "skilled"),
+        Difficulty::Hard => ("hard", "elite"),
+    };
+    let medal = |name: &str, value: i64| {
+        let value = match cell.mode {
+            Mode::Zone => format!("{value} {}", strings.get_or_id("IG_HUD_ZONES")),
+            _ => hd::hd_target_value(value, cell, strings),
+        };
+        (
+            format!(r"Data\FE\NewImages\callout\HD_{name}_{art}.gtf"),
+            value,
+        )
+    };
+    CardTarget {
+        mode_icon: format!(
+            r"Data\FE\NewImages\callout\{}_HDMode.gtf",
+            mode_glyph(&cell.mode)
+        ),
+        title: format!("{label} ({rung})"),
+        badge: format!(r"Data\FE\NewImages\callout\HD_target_{badge}.gtf"),
+        medals: [
+            medal("gold", targets.gold),
+            medal("silver", targets.silver),
+            medal("bronze", targets.bronze),
+        ],
+    }
+}
+
+/// The cell panel's glyph for a mode (`FUN_81060f24`'s switch on the cell's mode word).
+fn mode_glyph(mode: &Mode) -> &'static str {
+    match mode {
+        Mode::Race | Mode::Head2Head | Mode::CustomGrid | Mode::AiRace => "Race",
+        Mode::Tournament => "Tourn",
+        Mode::TimeTrial => "TTrial",
+        Mode::SpeedLap => "SpeedLap",
+        Mode::Zone => "Zone",
+        Mode::Elimination => "Elim",
+        Mode::Other(name) if name.eq_ignore_ascii_case("NitroBattle") => "Nitro",
+        Mode::Other(_) => "Deton",
+    }
+}
+
 /// The textures the cards of `tiers` ask for beyond the fixed set.
 pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
     let mut names = Vec::new();
@@ -309,11 +370,14 @@ pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
         .map(|event| &event.card)
     {
         let weapon_icons = card.weapons.iter().flat_map(|weapons| weapons.icons.iter());
+        let target = card.target.iter().flat_map(CardTarget::textures);
         for name in weapon_icons
             .chain(card.photo.iter())
             .chain(card.emblem.iter())
+            .map(String::as_str)
+            .chain(target)
         {
-            if !names.contains(&name.as_str()) {
+            if !names.contains(&name) {
                 names.push(name);
             }
         }

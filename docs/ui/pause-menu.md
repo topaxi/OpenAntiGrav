@@ -584,7 +584,8 @@ One Vita3K frame, a race event on Vineta K in the default screen
   18 (`oag_ui::frontend::label_under_tile`, `SMALL_LABEL_RATIO`; confidence 80, one frame, two labels).
 - **The scene is blurred** (`SceneBlur`), and **an event card** stands at `(416, 87)` to `(940, 420)` (`VINETA K`,
   `TARGET (NOVICE)`, three medals and the page dots): the screen's `<Callout CurGameMode="true">` at `(198, -5)`,
-  the same card the campaign map opens, whose layout is native code (`docs/formats/2048-frontend.md`, the event card).
+  the card of the Vineta K HD cell ([campaign-event-card.md](../ghidra/functions/vita-2048-eu-v104/campaign-event-card.md),
+  "The card on the pause screen").
 - No cursor: the original's touch tiles answer touch only.
 - **The panel does not reach the frame's top and bottom, in the original either** (checked 2026-12-09 against the same
   frame, 960 by 544): rows 0 to 14 and 525 to 543 carry no panel; the value there is the blurred scene
@@ -634,7 +635,18 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
   [scene-blur.md](../ghidra/functions/vita-2048-eu-v104/scene-blur.md), 80). It holds on every page of the
   paused menus (the pause options' shell authors its own). Test:
   `pause_scene_blur_ground_truth::the_pause_screen_blurs_the_race_and_the_resume_drops_it_at_once`.
-- **The event card (`Callout CurGameMode`) is not drawn**: native code whose layout is unlocated (open).
+- **The event card (`Callout CurGameMode`) is drawn** (2026-12-10) for a race launched from a card, on every page of
+  the pause that authors the callout: a 2048 event's card (objective first, the mode page kept as a fourth) or an HD
+  or Fury cell's (target, leaderboard, rules). Law and what differs:
+  [campaign-event-card.md](../ghidra/functions/vita-2048-eu-v104/campaign-event-card.md), "The card on the pause
+  screen" and "The grid cell's card". Against the Vita frame at 960 by 544 the card's boxes, texts, medals, dots,
+  arrows and mode glyph stand where the original's do; what differs is the difficulty (`SKILLED` and the medium art,
+  because ours judges a cell on `Medium`; with the rung forced to `Easy` the target page reads as the frame) and a
+  faint square behind the circuit emblem that the map card has too. At 1920 by 1080 a one-pixel line also stands left
+  of the mode glyph (and the badge): the textures sit at a sprite-sheet column start (`x = 1536`), and
+  `oag_hud::sprite::Sheet` leaves no gutter between columns. Tests: `pause_card_ground_truth`,
+  `vita_2048_dlc_menus_ground_truth::an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction`. A Tournament
+  leg's title lines are drawn and not pictured.
 - **Pad and keyboard** (**chosen**: the original's tiles answer touch only, `docs/ghidra/functions/vita-2048-eu-v104/pad-focus.md`:
   no `TouchButton` reads a pad; the pause screens author `forward="start"` and `backward="none"`, so START resumes
   and CIRCLE does nothing on the root, both as here, 85). UP and DOWN walk every tile in the file's order (so every
@@ -652,7 +664,7 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
 
 Measured against the Vita frame (`GAME PAUSED` caps `105` to `346` by `40` to `67` against ours `105.7` to `347.7`
 by `40.7` to `66.7`; the OPTIONS label `109.3` to `168` by `253.7` to `263.7` against `110` to `168` by `253` to `264`;
-ours is the first event of the campaign, not Vineta K, so the card and the scene differ).
+ours is the first event of the campaign, not Vineta K, so the scene differed in that measurement).
 
 Tests: the rows against the file in every copy and the Omega stub
 (`main_menu_ground_truth::y2048s_pause_screens_are_touch_pages_tile_for_tile_in_the_served_copy`,

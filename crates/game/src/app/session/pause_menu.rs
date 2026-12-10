@@ -93,10 +93,33 @@ impl Session {
             .filter_map(|src| Some((src.to_string(), shell.sprites.get(src)?)))
             .collect();
         Some(crate::app::menu_stage::PauseView {
+            card: Self::pause_card(stage, shell),
             screen,
             opened,
             table,
             sprites,
+        })
+    }
+
+    /// The card of the event `stage` was launched from. A Tournament cell words its current
+    /// leg under the title (`"%s (%d/%d)"`).
+    fn pause_card(stage: &RaceStage, shell: &super::Shell) -> Option<oag_ui::frontend::PauseCard> {
+        let card = oag_ui::frontend::PauseCard::new(stage.run.event_card.clone()?);
+        let leg = stage.run.tournament.as_ref().and_then(|progress| {
+            let tracks = &stage.run.campaign_cell.as_ref()?.tournament_tracks;
+            let id = tracks.get(progress.leg_number() as usize - 1)?;
+            let aliases = shell.title.front_end?.card_track_aliases;
+            let name = crate::boot::tiers2048::alias_title(aliases, id, &shell.strings)
+                .unwrap_or_else(|| id.clone());
+            Some(format!(
+                "{name} ({}/{})",
+                progress.leg_number(),
+                progress.leg_count()
+            ))
+        });
+        Some(match leg {
+            Some(leg) => card.with_subtitle(leg),
+            None => card,
         })
     }
 

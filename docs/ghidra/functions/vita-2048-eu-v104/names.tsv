@@ -581,3 +581,10 @@
 
 0x812b3538	function	GameModeBase_EvaluateObjective	80	destroyed-event.md
 0x812bbac6	function	GameModeRace_UpdateRacing	72	destroyed-event.md
+0x810829e0	function	CalloutItem_ReadValues	85	campaign-event-card.md
+0x81082ad0	function	CalloutItem_Update	80	campaign-event-card.md
+0x81082af4	function	CalloutItem_Draw	85	campaign-event-card.md
+0x810518c2	function	CampaignEventCard_RewindForRace	75	campaign-event-card.md
+0x8104dc48	function	CampaignEventCard_BuildCellPageList	80	campaign-event-card.md
+0x8104eb54	function	CampaignEventCard_DrawCellTargetPage	85	campaign-event-card.md
+0x81060f24	function	CampaignEventCard_DrawCellModeIcon	85	campaign-event-card.md

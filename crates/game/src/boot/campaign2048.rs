@@ -578,6 +578,7 @@ fn event_card(
         class_icon,
         photo,
         emblem,
+        target: None,
     }
 }
 

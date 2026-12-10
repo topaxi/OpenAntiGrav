@@ -753,7 +753,7 @@ pub fn hd_cell_draw_list(
 ///   separator a period, no colon - see [`hd_format_centiseconds`]'s own
 ///   doc. [`super::draw::target_value`] is left untouched for Pulse, which this pass has
 ///   no capture to re-verify either way.
-fn hd_target_value(value: i64, cell: &Cell, strings: &StringTable) -> String {
+pub fn hd_target_value(value: i64, cell: &Cell, strings: &StringTable) -> String {
     match cell.mode {
         Mode::TimeTrial | Mode::SpeedLap => hd_format_centiseconds(value),
         Mode::Zone => value.to_string(),

@@ -485,6 +485,10 @@ pub struct Screen {
     /// The screen's `<SceneBlur>` item, Wipeout 2048's switch for the blur over the race under
     /// a pause screen. `None` on a screen without one.
     pub scene_blur: Option<SceneBlur>,
+    /// Where the screen's `<Callout CurGameMode="true">` stands: the held event's card,
+    /// Wipeout 2048's pause screen (`campaign-event-card.md`, "The card on the pause screen").
+    /// `None` on a screen without one.
+    pub mode_callout: Option<[f32; 2]>,
 }
 
 /// What a `<SceneBlur>` item does to the scene blur, by its `<Values task>`
@@ -911,6 +915,17 @@ impl Screens {
             "bracket" => {
                 if let Some(bracket) = self.bracket_from_node(child, inner) {
                     screen.brackets.push(bracket);
+                }
+            }
+            "callout" => {
+                if child
+                    .value("CurGameMode")
+                    .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+                {
+                    screen.mode_callout = Some([
+                        inner.0 + self.number(child.value("x")).unwrap_or(0.0),
+                        inner.1 + self.number(child.value("y")).unwrap_or(0.0),
+                    ]);
                 }
             }
             "sceneblur" => {

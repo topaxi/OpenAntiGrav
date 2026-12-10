@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, hd, omega, 2048, pure]
-updated: 2026-12-09
+updated: 2026-12-10
 summary: "Pulse, HD, Fury, Omega, Pure and 2048 pause into the disc's own screen per mode"
 ---
 
@@ -41,8 +41,13 @@ pause screen where one applies). Online pause stays the maintainer's decision
   ask on the disc's confirm screens; pad and tap drive it. The `SceneBlur` is drawn (2026-12-09, `PostFx_SceneBlur`, on the Vita's
   240x136 grid relative to the frame at any resolution). Open: whether 2048's race glow should
   take the same normalisation (it runs on our own quarter grid, so it is half as wide relative to
-  the frame at 1080p and a quarter at 4K; the pause blur's `scene_blur_grid` is the model), and the event card (`Callout
-  CurGameMode`, native layout) the original draws is not drawn; the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
+  the frame at 1080p and a quarter at 4K; the pause blur's `scene_blur_grid` is the model); the event card is drawn
+  (2026-12-10), with these left: a difficulty rung for the HD and Fury cells (the original's profile `SkillLevel`,
+  which the card's box cycles; ours is fixed at Medium), the cell card's own leaderboard (`0x8104de88`) and rules
+  (`0x8104f4a2`) pages (ours draws 2048's), the faint square behind the HD circuit emblem, the Tournament leg lines
+  unpictured; `oag_hud::sprite::Sheet` has a gutter between stacked images but none between columns (`build`'s
+  `column_x`, `extended`'s `at_x = self.width`), so a texture at a column start bleeds a line when upscaled (seen on
+  this card at 1080p; fix: add `GUTTER` to both, then re-shoot the multi-column sheets); the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
   (NONE and MY BEST are `display.ghost_ship_visible`, the two online entries drawn grey and unselectable; layout
   chosen, not pictured); OPTIONS opens this build's page, the disc's is the touch `pause_options`
   tree; the Speed Lap and Tournament pages are tested by their tiles but were not walked live (the first campaign
@@ -71,7 +76,6 @@ pause screen where one applies). Online pause stays the maintainer's decision
 
 ## Next Steps
 
-1. 2048: a Vita3K frame of the Speed Lap and Tournament pages (and the confirm screen), and the event card the
-   pause draws (`CampaignEventCard_Draw`, `docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`).
+1. 2048: a Vita3K frame of the Speed Lap and Tournament pages (and the confirm screen).
 2. The front end's FE Style (HD palette: `DATA06`'s `HD_*` globals, opaque blocks, white page) so the HD-style
    pause frames can be matched too.
