@@ -121,6 +121,9 @@ impl Engaged {
 
 impl Drop for Engaged {
     fn drop(&mut self) {
+        if !self.restore {
+            return;
+        }
         if let Some(pack) = replacer::active() {
             log::debug!(
                 "texture pack {}: {} texture(s) replaced",
@@ -128,9 +131,7 @@ impl Drop for Engaged {
                 pack.replaced() - self.replaced
             );
         }
-        if self.restore {
-            replacer::install(self.previous.take());
-        }
+        replacer::install(self.previous.take());
     }
 }
 

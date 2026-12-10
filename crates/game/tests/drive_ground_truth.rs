@@ -26,6 +26,7 @@ mod licences;
 mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;
+mod texture_pack_preview;
 mod music;
 mod photo_row;
 mod pure_lists;
