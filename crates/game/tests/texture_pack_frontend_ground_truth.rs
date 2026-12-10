@@ -125,8 +125,8 @@ fn a_pack_that_is_on_draws_the_front_ends_default_face_and_off_changes_nothing()
     // A face keeps its size on screen and its line: only its texels grow.
     assert!((on.font.line_height - off.font.line_height).abs() < f32::EPSILON);
     assert!(
-        oag_texture::replacer::active().is_none(),
-        "the pack is switched off when the faces are built, not held into the session"
+        oag_texture::replacer::active().is_some(),
+        "the pack stays on for the session, so a menu's models draw it"
     );
 }
 
@@ -279,6 +279,11 @@ fn pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves() {
         (off.sprites.width, off.sprites.height),
         "nor is its sprite sheet"
     );
+    // The faces and sheet are built first; the pack is on for what the menus read after.
+    assert!(
+        oag_texture::replacer::active().is_some(),
+        "a Pure boot with a pack on leaves it on"
+    );
 }
 
 /// The checked-out packs are known by the title their `[games]` serials name, and the Pure
@@ -369,4 +374,54 @@ fn a_ppsspp_pack_is_chosen_on_a_psp_disc_and_skipped_without_a_warning_on_pulse_
         !ps2.iter().any(|line| line.contains("texture pack")),
         "the PS2 disc says nothing of a pack, least of all an absence: {ps2:#?}"
     );
+}
+
+/// The widest side of each texture slot of the menu's Assegai hull, read as the Ship Select
+/// preview reads it, after a boot with `finder`.
+fn menu_hull(image: &Path, finder: Option<Finder>) -> Vec<Option<(u32, u32)>> {
+    let options = boot::Options {
+        source: image.display().to_string(),
+        dlc: Vec::new(),
+        leg: oag_ui::frontend::Leg::default(),
+        language: None,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(1),
+        no_video: true,
+        find_texture_packs: finder,
+    };
+    let (_, mut archives, title) = boot::load_shell(&options).expect("the shell");
+    let entry =
+        oag_game::preview::ship_entry(title, r"Data\Ships\Assegai", oag_race::Mode::default());
+    let model = oag_game::preview::model(&mut archives, &entry).expect("the hull");
+    model
+        .textures
+        .iter()
+        .map(|slot| slot.as_ref().map(|t| (t.width, t.height)))
+        .collect()
+}
+
+#[test]
+#[ignore = "needs pulse-psp-eu.chd and the Pulse pack"]
+fn the_menus_hull_draws_the_pack_while_it_is_on_and_the_discs_once_switched_off() {
+    let Some(dir) = pack_dir("WipEout-Pulse-Upscale-Version") else {
+        return;
+    };
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    // The order a player makes: on, off on the MODS page (the finder finds no pack), on again.
+    let off: Option<Finder> = Some(Finder(Arc::new(|_, _| Vec::new())));
+    let disc = menu_hull(&image, None);
+    let on = menu_hull(&image, Some(finder(&dir)));
+    let switched_off = menu_hull(&image, off);
+    let again = menu_hull(&image, Some(finder(&dir)));
+    let grown = disc
+        .iter()
+        .zip(&on)
+        .filter(|(d, p)| matches!((d, p), (Some(d), Some(p)) if p.0 > d.0))
+        .count();
+    assert!(grown > 0, "no hull texture grew: {disc:?} against {on:?}");
+    assert_eq!(switched_off, disc, "off draws the disc's own");
+    assert_eq!(again, on, "on again draws the pack's");
 }

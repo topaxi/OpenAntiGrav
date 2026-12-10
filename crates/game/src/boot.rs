@@ -498,9 +498,9 @@ pub fn load_shell(
     // Omega's faces are HD's at twice the pixel size; see
     // `oag_display::space::Space::font_texel_scale`. `1.0` for every other source.
     let texel_scale = oag_display::space::Space::font_texel_scale(archives.layout.platform);
-    // The pack that is on and names this disc is active for the faces and the sprite sheet
-    // below and nothing after them: it is switched off once they are built.
-    let pack = fonts::engage_pack(front_end, title, options, &archives, &mut report);
+    // The pack that is on and names this disc stays active from here on: the faces and the
+    // sheet below, and every model the menus read after the boot.
+    fonts::engage_pack(front_end, title, options, &archives, &mut report);
     let font = load_font(
         &mut archives,
         &languages,
@@ -732,7 +732,7 @@ pub fn load_shell(
         front_end,
         &mut report,
     );
-    drop(pack);
+    fonts::engage_pack_after_art(front_end, title, options, &archives, &mut report);
     steps.lap("sprites");
     report.extend(archives.take_layer_report());
     // Which step the boot opens on, from this title's own chain. `--reel`

@@ -47,7 +47,7 @@ pub struct SimLoad {
     pub archives: oag_assets::Archives,
     /// The craft's source, where it is another title's.
     pub craft: Option<oag_assets::Archives>,
-    /// The player's texture packs, engaged until the load ends.
+    /// The player's texture pack, engaged for this load.
     pub texture_pack: crate::texture_pack::Engaged,
     /// The track's `.vex`, as read. Empty for a foreign track.
     pub track_blob: Vec<u8>,
