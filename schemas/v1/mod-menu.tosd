@@ -135,7 +135,7 @@ type = "string"
 optional = true
 
 # The second setting a query reads: `craft_title` on `tracks_of`, `class` on `teams_of`,
-# `team` on `variants_of` (the loader refuses one on another query).
+# `team` on `variants_of`, `track_title` on `modes_of` (the loader refuses one on another query).
 [types.values-from-query.craft_title]
 type = "string"
 optional = true
@@ -145,6 +145,10 @@ type = "string"
 optional = true
 
 [types.values-from-query.team]
+type = "string"
+optional = true
+
+[types.values-from-query.track_title]
 type = "string"
 optional = true
 

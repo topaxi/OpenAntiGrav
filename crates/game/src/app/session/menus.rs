@@ -1394,7 +1394,7 @@ impl Session {
         model.supply(menu::ValueSource::Replays, &replays);
         self.seed_menu(&mut model, shell.title, shell.platform);
         self.label_rate_rows(&mut model);
-        self.resolve_menu_queries(&mut model);
+        self.resolve_menu_queries(&mut model, &shell.modes);
         settings::supply_reset(&mut model, shell.title, shell.platform, &shell.strings);
         // After the seed: it reads which filter the row holds, and a parked row
         // is not seeded.
