@@ -71,6 +71,8 @@ pub(super) struct TeamUnlocks {
     looked: Vec<(usize, usize)>,
     /// Cells to be kept as seen: what [`Frontend::take_team_seen`] hands out.
     seen: Vec<(usize, usize)>,
+    /// Each craft's unlock movie, by archive entry name.
+    movies: Vec<((usize, usize), String)>,
 }
 
 /// The textures Select Team draws for unlocks that no widget names.
@@ -85,6 +87,20 @@ impl Frontend {
     pub fn set_team_unlocks(&mut self, locks: Vec<TeamLock>, unseen: Vec<(usize, usize)>) {
         self.touch.team_unlocks.locks = locks;
         self.touch.team_unlocks.unseen = unseen.into_iter().map(|cell| (cell, 1.0)).collect();
+    }
+
+    /// Gives Select Team the unlock movie of every craft that has one.
+    pub fn set_team_movies(&mut self, movies: Vec<((usize, usize), String)>) {
+        self.touch.team_unlocks.movies = movies;
+    }
+
+    pub(super) fn team_movie(&self, team: usize, craft: usize) -> Option<String> {
+        self.touch
+            .team_unlocks
+            .movies
+            .iter()
+            .find(|(cell, _)| *cell == (team, craft))
+            .map(|(_, movie)| movie.clone())
     }
 
     /// Whether the cell is locked: the game said so through [`Self::set_team_unlocks`].

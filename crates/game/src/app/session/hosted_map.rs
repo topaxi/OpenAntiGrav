@@ -170,6 +170,16 @@ impl Session {
             frontend.return_to_map();
         }
         self.refresh_map_progress(&mut frontend, title, platform);
+        if let (Some(before), Some(options)) = (self.unlock_before.take(), &self.race_options) {
+            boot::reveals2048::show_cards(
+                &mut frontend,
+                &options.source,
+                title,
+                &before,
+                &self.records,
+                &records::campaign_title(title, platform),
+            );
+        }
         // A front end that is the player's whole one (2048's) takes SCREEN SIZE and the
         // Select Team hull itself, as at boot (`Session::finish_loading`).
         let touch = title
@@ -196,6 +206,13 @@ impl Session {
             return;
         };
         stage.team_hull = hull;
+        stage.unlock_movie = self
+            .race_options
+            .as_ref()
+            .filter(|_| title.campaign.craft_unlocks.is_some())
+            .map(|options| {
+                crate::unlock_movie::UnlockMovie::new(options.source.clone(), options.dlc.clone())
+            });
         debug!("{}: back on the campaign map", title.name);
         self.stack.push(Stage::Frontend(stage), None);
     }

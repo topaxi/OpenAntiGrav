@@ -283,6 +283,7 @@ pub mod craft {
                 },
             },
         ],
+        card_background: r"Data\FE\NewImages\unlocks\UnlocksBackground.gtf",
         movie: r"data\Videos\shipunlocks\{team}_{livery}.mp4",
         locked_image: r"Data\FE\NewImages\lockedships\locked_{team}_{livery}.gtf",
         prototype_livery: "prototype",

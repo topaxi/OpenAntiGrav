@@ -143,6 +143,9 @@ pub struct Text {
     /// `PushHeight="true"`: the widget's `y` is an offset below the bottom of the text before it
     /// in the same `Viewport`, not a position of its own. `Cell Help`'s three paragraphs author it.
     pub push_height: bool,
+    /// `WidthLimit`: a wrap width the widget authors on itself, as 2048's unlock screens do.
+    /// Read apart from [`Self::wrap_width`]: only a screen that wraps by it asks.
+    pub width_limit: Option<f32>,
 }
 
 impl Text {

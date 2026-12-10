@@ -70,6 +70,12 @@ pub mod states {
     /// leaving the front end for a race, the way Pulse's `Launch Game` is.
     pub const LAUNCH_2048: &str = "Launch 2048";
 
+    /// `Unlocks_Definition.xml`'s post-race cards.
+    pub const UNLOCKS: &str = "Unlocks2048";
+    /// `Unlocks_Definition.xml`'s replay of a craft's unlock movie, which Select Team's
+    /// `replay_unlock` tiles redirect to.
+    pub const TEAM_UNLOCK_VIDEO: &str = "team_unlock_video";
+
     /// `Team_Definition.xml`'s `teamshell->team`, the screen
     /// [`HOME`]'s `ER_TEAM` tile redirects to (`redirect="team"`). Fired and
     /// looked up by this bare name, not the nested path its own standalone
@@ -132,16 +138,13 @@ pub mod includes {
     /// The includes the boot follows, spelled as their `SrcRel` attributes
     /// are before any region suffix, in the order the files list them.
     ///
-    /// **Nine files: the boot chain, its footer, the two grids and `Home`'s
-    /// five destinations.** `Skin.xml`'s five remaining includes are the
-    /// in-race, end-race and demo overlays, and `Definition.xml`'s own
-    /// `Unlocks_Definition.xml` is a sub-screen this build still does not
-    /// draw - no save to read an unlock graph from. Following every include
-    /// was measured once: 46 textures into a 1024x6766 sprite sheet, for
-    /// screens nothing samples; five more (`Team_`, `Community_`, `Profile_`,
-    /// `Options_`, `Extras_`) is the deliberate cost of drawing `Home`'s own
-    /// tiles rather than leaving every one of them a "screen not loaded"
-    /// note. A list, the same way [`oag_title::FrontEnd::race_box`] names
+    /// **Ten files: the boot chain, its footer, the two grids, `Home`'s five
+    /// destinations and the unlock screens.** `Skin.xml`'s five remaining
+    /// includes are the in-race, end-race and demo overlays. Following every
+    /// include was measured once: 46 textures into a 1024x6766 sprite sheet,
+    /// for screens nothing samples; the others are the deliberate cost of
+    /// drawing the screens a player reaches rather than leaving them a "screen
+    /// not loaded" note. A list, the same way [`oag_title::FrontEnd::race_box`] names
     /// Pulse's one selection include by file rather than following its
     /// root's whole `LoadXML` list.
     pub const FOLLOWED: &[&str] = &[
@@ -153,6 +156,7 @@ pub mod includes {
         // into the screen that names it.
         "Legal_Line_Definition.xml",
         "Team_Definition.xml",
+        "Unlocks_Definition.xml",
         "Community_Definition.xml",
         "Profile_Definition.xml",
         "Options_Definition.xml",

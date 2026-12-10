@@ -1300,6 +1300,11 @@ impl Session {
                 }
                 if let Some(progress) = stage.campaign_2048_event.as_ref().filter(|_| !unofficial) {
                     let title = campaign_title.as_deref().unwrap_or(&key.title);
+                    // The profile the unlock cards are the difference from; a restarted
+                    // event keeps the first one.
+                    if self.unlock_before.is_none() {
+                        self.unlock_before = Some(Box::new(self.records.clone()));
+                    }
                     // The best before this race, which `record_campaign` below overwrites.
                     let prior = self
                         .records

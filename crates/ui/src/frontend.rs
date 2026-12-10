@@ -114,6 +114,7 @@ mod options2048;
 mod team;
 mod team_info;
 mod team_unlocks;
+mod unlock_cards;
 mod touch;
 mod wipeout2048;
 pub use campaign_map::{
@@ -139,6 +140,7 @@ use oag_pure::frontend::states as pure_states;
 pub use options2048::{OptionDefaults, ScreenSize};
 pub use team::team_grid_textures;
 pub use team_unlocks::{TeamLock, team_unlock_textures};
+pub use unlock_cards::UnlockCardView;
 pub use team_info::{TeamRating, team_info_textures};
 pub use touch::{EXTRA_TILES, ExtraTile, Launch, TouchState, label_under_tile};
 
@@ -341,6 +343,9 @@ pub enum Video {
     /// `Data\Movies\Backdrop.PMF`, looped by `FE Screen` under
     /// [`states::SHOW_LOGO`].
     Backdrop,
+    /// A craft's ship-unlock movie, full screen and looping (`2048`'s `shipunlocks`),
+    /// fed by `oag_game::unlock_movie`.
+    Unlock,
     /// The Bink clip in the race loading screen's mode icon panel. Not the
     /// front end's: `oag_game::loading` draws it and its stage feeds it.
     ModeIcon,
