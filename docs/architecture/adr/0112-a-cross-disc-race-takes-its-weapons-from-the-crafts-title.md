@@ -58,8 +58,9 @@ does not belong to. The whole set follows the craft, as the HUD does.
 - A craft's weapons fly over another title's road with their own laws (probe lengths, plasma
   fall), which were measured on that title's circuits only.
 - A mode the craft's title does not have the data for is refused (Detonator needs the craft's
-  layouts), where it was checked against the circuit's. RACE REMIX's MODE row lists the booted
-  title's modes, so it can still offer a Detonator that the pick of craft then refuses.
+  layouts), where it was checked against the circuit's. RACE REMIX's MODE row therefore lists
+  the booted title's modes less those the picked craft and circuit cannot launch (the `modes_of`
+  query), so Detonator is offered only with a craft title that holds its data.
 - A replay of a cross-disc race recorded before this change does not rebuild the same race.
 - A mod's simulation module, its effects and its sounds are still matched against the circuit's
   title.
