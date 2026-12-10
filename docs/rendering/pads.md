@@ -197,8 +197,8 @@ the Vita packages and Omega's). Pads are baked world-space submeshes of each cir
 | `speedup_material` | the HD-lineage circuits (2048's DLC1, Omega's) | `Colour` | `(0, 0.769, 0.992)`; one instance on Omega `(0, 1, 1)` |
 
 Both bind the plate (`speedpad_diff` or `*_speedup_cs`) as `Texture1` and the normal map as
-`Texture2`, whose alpha is the glow shape. A few reversed layouts draw their speed pads on
-`diffuse_normal_specular_emmissive` or, Omega's and 2048's `zone_1` to `zone_4`, `weapon_pads`;
+`Texture2`, whose alpha is the glow shape. Talons Junction and a few reversed layouts draw their
+speed pads on `diffuse_normal_specular_emmissive`, and `zone_1` to `zone_4` on `weapon_pads`;
 those already took their material's own add.
 
 **The law, from the Vita programs.** Every fragment program of the two materials that declares the
