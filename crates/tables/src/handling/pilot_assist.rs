@@ -236,4 +236,18 @@ mod tests {
         let body = r#"<PilotAssist laDistConst="1"/>"#;
         assert!(parse_global(&document(body)).is_err());
     }
+
+    /// `<AIShipKillBalancing>` sits beside the assist elements in the same rung; read whole,
+    /// absent as `None`, half-authored as an error (`crate::handling::AiShipKill`).
+    #[test]
+    fn the_ai_kill_floor_reads_beside_the_assist() {
+        let body = r#"<AIShipKillBalancing AIShipKillEnergy="40.0" AIShipKillEnergyStep="10.0"/>"#;
+        let global = parse_global(&document(body)).unwrap().unwrap();
+        let rule = global.ai_ship_kill_named("rapier").unwrap();
+        assert_eq!((rule.energy, rule.energy_step), (40.0, 10.0));
+        let global = parse_global(&document("")).unwrap().unwrap();
+        assert_eq!(global.ai_ship_kill_named("PHANTOM"), None);
+        let half = r#"<AIShipKillBalancing AIShipKillEnergy="40.0"/>"#;
+        assert!(parse_global(&document(half)).is_err());
+    }
 }
