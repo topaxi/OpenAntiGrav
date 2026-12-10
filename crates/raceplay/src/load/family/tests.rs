@@ -37,7 +37,8 @@ fn two_rosters() -> Vec<&'static str> {
     all
 }
 
-/// The draw of the titles without a second roster is pinned slot for slot.
+/// The draw of one id per team is pinned slot for slot: the titles with one
+/// roster, and a split grid's HD-derived side.
 #[test]
 fn a_title_with_one_roster_draws_the_grid_it_always_drew() {
     let hd = oag_2048::race::GUEST_TEAMS;
@@ -77,6 +78,27 @@ fn a_title_with_one_roster_draws_the_grid_it_always_drew() {
             9,
             "Feisar_c1 Harimau_c1 Assegai_c1 Goteki_c1 EGX_c1 Qirex_c1 Mirage_c1 Icaras_c1",
         ),
+        (
+            oag_2048::TITLE,
+            "Feisar",
+            &hd[..],
+            1,
+            "Feisar Harimau Triakis Piranha EGX Icaras Mirage Auricom",
+        ),
+        (
+            oag_2048::TITLE,
+            "Feisar_c1",
+            &hd[..],
+            9,
+            "Feisar_c1 Harimau_c1 Assegai_c1 Goteki_c1 EGX_c1 Qirex_c1 Mirage_c1 Icaras_c1",
+        ),
+        (
+            oag_omega::TITLE,
+            "FEISAR_C1",
+            &hd[..],
+            1,
+            "FEISAR_C1 Harimau_c1 Triakis_c1 Piranha_c1 EGX_c1 Icaras_c1 Mirage_c1 Auricom_c1",
+        ),
     ] {
         assert_eq!(
             grid(title, player, list, seed).join(" "),
@@ -88,6 +110,25 @@ fn a_title_with_one_roster_draws_the_grid_it_always_drew() {
 }
 
 fn assert_numbered_field(slots: &[String], what: &str) {
+    let base_of = |id: &str| id.split('\\').next().unwrap_or(id).to_ascii_lowercase();
+    let mut first: Vec<String> = slots[1..5].iter().map(|id| base_of(id)).collect();
+    first.sort();
+    first.dedup();
+    assert_eq!(
+        first.len(),
+        4,
+        "{what}: four distinct teams lead: {slots:?}"
+    );
+    assert!(
+        !first.contains(&base_of(&slots[0])),
+        "{what}: the player's team repeats only after the other four: {slots:?}"
+    );
+    assert!(
+        !slots[1..]
+            .iter()
+            .any(|id| id.eq_ignore_ascii_case(&slots[0])),
+        "{what}: the player's own craft is flown twice: {slots:?}"
+    );
     for team in &slots[1..] {
         let (base, craft) = team
             .split_once('\\')
@@ -134,6 +175,35 @@ fn a_2048_era_pick_meets_only_2048_era_craft() {
         team_mates > 0,
         "the player's own team races a 2048-era grid"
     );
+}
+
+/// An authored campaign grid is flown as authored, repeats and all.
+#[test]
+fn an_authored_2048_grid_is_flown_as_authored() {
+    let authored = [
+        r"Feisar2048\1",
+        r"Feisar2048\2",
+        r"Feisar2048\2",
+        r"Feisar2048\3",
+        r"Feisar2048\3",
+        r"Feisar2048\1",
+        r"Feisar2048\3",
+    ];
+    for seed in 0..32 {
+        let options = Options {
+            seed: Some(seed),
+            grid_teams: authored.iter().map(|id| Some((*id).to_string())).collect(),
+            ..Options::default()
+        };
+        let slots = teams(
+            oag_2048::TITLE,
+            &options,
+            r"Feisar2048\3",
+            &ids(&two_rosters()),
+            &mut Vec::new(),
+        );
+        assert_eq!(slots[1..], authored, "seed {seed}");
+    }
 }
 
 /// 2048's HD and Fury Campaigns: HD-derived rivals only, on the player's

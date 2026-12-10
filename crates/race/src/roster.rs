@@ -74,6 +74,63 @@ pub fn teams_for_slots(player: &str, available: &[String], slots: usize, seed: u
     out
 }
 
+/// The draw for a roster whose teams each fly several craft: every other team
+/// once before any team repeats, and a team that repeats takes a craft it has
+/// not flown yet.
+///
+/// `teams` holds each team's craft ids, `own` the index of the player's team
+/// among them and `player` the player's full id, which no other slot takes in
+/// any case. The first round is every team but the player's; each later round
+/// is every team with a craft left, the player's included. Once every craft is
+/// flying the rounds start over. Chosen, not measured
+/// (`docs/gameplay/2048-grid-field.md`).
+#[must_use]
+pub fn craft_for_slots(
+    player: &str,
+    own: Option<usize>,
+    teams: &[Vec<String>],
+    slots: usize,
+    seed: u64,
+) -> Vec<String> {
+    let mut rng = oag_core::rng::Rng::new(seed ^ ROSTER_SALT);
+    let mut craft: Vec<Vec<&String>> = teams
+        .iter()
+        .map(|team| {
+            team.iter()
+                .filter(|id| !id.eq_ignore_ascii_case(player) && !id.contains("Zone"))
+                .collect()
+        })
+        .collect();
+    for team in &mut craft {
+        swap_each(team, || rng.next_u32());
+    }
+    let mut out = Vec::with_capacity(slots);
+    out.push(player.to_string());
+    let mut flown = vec![0; craft.len()];
+    let mut first = true;
+    while out.len() < slots {
+        let mut round: Vec<usize> = (0..craft.len())
+            .filter(|&team| flown[team] < craft[team].len() && !(first && own == Some(team)))
+            .collect();
+        if round.is_empty() {
+            if craft.iter().all(Vec::is_empty) {
+                out.resize(slots, player.to_string());
+            } else if !first {
+                flown.fill(0);
+            }
+            first = false;
+            continue;
+        }
+        first = false;
+        swap_each(&mut round, || rng.next_u32());
+        for team in round.into_iter().take(slots - out.len()) {
+            out.push(craft[team][flown[team]].clone());
+            flown[team] += 1;
+        }
+    }
+    out
+}
+
 /// The original's shuffle off the roster's own generator.
 fn shuffle<T>(items: &mut [T], seed: u64) {
     let mut rng = oag_core::rng::Rng::new(seed ^ ROSTER_SALT);
@@ -227,6 +284,45 @@ mod tests {
         assert_eq!(
             teams_for_slots("a", &ids(&["a"]), 4, 1),
             ids(&["a", "a", "a", "a"])
+        );
+    }
+
+    fn squads(teams: &[&str]) -> Vec<Vec<String>> {
+        teams
+            .iter()
+            .map(|team| (1..=3).map(|craft| format!("{team}{craft}")).collect())
+            .collect()
+    }
+
+    #[test]
+    fn craft_rounds_fly_every_other_team_before_any_repeats() {
+        let teams = squads(&["a", "b", "c", "d", "e"]);
+        for seed in 0..64 {
+            let slots = craft_for_slots("A2", Some(0), &teams, 8, seed);
+            let mut first: Vec<&str> = slots[1..5].iter().map(|id| &id[..1]).collect();
+            first.sort_unstable();
+            assert_eq!(first, ["b", "c", "d", "e"], "seed {seed}: {slots:?}");
+            let mut unique: Vec<&String> = slots[1..].iter().collect();
+            unique.sort();
+            unique.dedup();
+            assert_eq!(unique.len(), 7, "seed {seed}: {slots:?}");
+            assert!(!slots[1..].iter().any(|id| id == "a2"), "{slots:?}");
+        }
+    }
+
+    /// More slots than craft: the rounds start over instead of hanging.
+    #[test]
+    fn craft_rounds_start_over_once_every_craft_is_flying() {
+        let teams = vec![ids(&["a1"]), ids(&["b1", "b2"])];
+        let slots = craft_for_slots("a1", Some(0), &teams, 6, 3);
+        assert_eq!(slots.len(), 6);
+        assert!(
+            slots[1..].iter().all(|id| id == "b1" || id == "b2"),
+            "{slots:?}"
+        );
+        assert_eq!(
+            craft_for_slots("a1", Some(0), &[ids(&["a1"])], 3, 3),
+            ids(&["a1", "a1", "a1"])
         );
     }
 

@@ -350,7 +350,7 @@ pub(super) fn shield_target(
     })
 }
 
-/// The team each grid slot flies, slot 0 the player's: Pulse's roster draw
+/// The team each grid slot flies, slot 0 the player's: the title's roster draw
 /// off the race seed, then the event's authored grid, the seat picks and the
 /// title's variant family, in that order. What the simulation reads of the
 /// grid (each slot's handling follows its team); [`grid`] paints it.
@@ -363,8 +363,7 @@ pub(super) fn teams(
 ) -> Vec<String> {
     let seed = options.roster_seed();
     let pool = super::family::pool(craft_title.race, team, available, report);
-    let mut slot_teams =
-        oag_race::roster::teams_for_slots(team, &pool, oag_gameplay::MAX_SHIPS, seed);
+    let mut slot_teams = pool.draw(team, oag_gameplay::MAX_SHIPS, seed);
     apply_grid_teams(&mut slot_teams, &options.grid_teams, report);
     apply_seat_picks(&mut slot_teams, &options.seat_picks, report);
     super::family::follow_player(
@@ -585,8 +584,8 @@ pub(super) fn grid(
         ));
     }
     report.push(format!(
-        "grid liveries: {} - Pulse's roster draw (RaceSession_DrawAiRoster, grid.md) off the roster \
-         seed {seed:#x}; the original seeds it from the wall clock",
+        "grid liveries: {} - drawn off the roster seed {seed:#x}; the original seeds its draw from \
+         the wall clock",
         slot_teams.join(", ")
     ));
     Ok(Grid {
