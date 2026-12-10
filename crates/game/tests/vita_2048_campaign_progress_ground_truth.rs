@@ -505,6 +505,21 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
     the_select_team_grid_locks_what_the_profile_has_not_opened(&mut loaded.frontend, &text, &ranks);
     a_race_queues_the_cards_for_what_it_opened(&mut loaded.frontend, &text, &ranks);
     every_unlock_movie_and_picture_is_on_the_disc(&text);
+    eliminator_is_withheld_from_network_races_without_the_fury_package(&text);
+}
+
+/// With `dlc2.psarc` mounted nothing is withheld; without it Eliminator is (`FUN_810a529e`).
+fn eliminator_is_withheld_from_network_races_without_the_fury_package(text: &str) {
+    let mut archives = oag_2048::open(text).expect("this is 2048");
+    archives.add_ons = oag_2048::TITLE.archives.add_ons.iter().collect();
+    assert_eq!(boot::network_modes_withheld(&archives, oag_2048::TITLE), []);
+    archives
+        .add_ons
+        .retain(|add_on| add_on.archive != "dlc2.psarc");
+    assert_eq!(
+        boot::network_modes_withheld(&archives, oag_2048::TITLE),
+        [oag_race::Mode::Eliminator]
+    );
 }
 
 /// The queue of a race that passes `2050 - Event 9` and reaches rank 15 from nothing:
@@ -625,6 +640,12 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
     assert!(!frontend.team_cell_locked(qirex, fighter));
     assert!(frontend.team_cell_locked(qirex, speed));
+    assert!(frontend.team_cell_new(qirex, fighter), "opened and unseen");
+    assert!(!frontend.team_cell_new(feisar, speed), "never locked");
+    let mut looked = store.clone();
+    looked.record_seen("wipeout 2048", "Qirex2048", "combat");
+    boot::reveals2048::refresh(frontend, text, &looked, "wipeout 2048");
+    assert!(!frontend.team_cell_new(qirex, fighter), "seen");
 
     store.bank_xp(ranks.threshold_xp(24, 0));
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");

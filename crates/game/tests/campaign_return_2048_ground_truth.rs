@@ -237,6 +237,33 @@ fn the_select_team_confirm_tick_leaves_for_a_click_and_for_cross() {
     );
 }
 
+/// A craft the profile's XP opened and Select Team showed is kept as seen, so its `NEW` badge
+/// does not come back. Fails if what the screen showed is not saved.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_new_craft_looked_at_in_select_team_is_saved_as_seen() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("select-team-seen");
+    profile.seed_xp(30_000);
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             press cross; ticks 60
+             mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
+             press down; ticks 30
+             mouse 1323 720; ticks 10; click; until frontend=newFEshell within 300; ticks 30"
+        ),
+    );
+    let records = std::fs::read_to_string(profile.0.join("config/oag/records.toml"))
+        .expect("the profile's records");
+    assert!(
+        records.contains("[[craft_seen]]") && records.contains("Feisar2048"),
+        "{records}"
+    );
+}
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn escape_on_a_finished_event_returns_to_the_map() {

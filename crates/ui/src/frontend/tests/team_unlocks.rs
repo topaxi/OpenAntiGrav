@@ -90,12 +90,19 @@ fn the_new_badge_counts_on_home_fades_and_is_seen_on_leaving() {
             .filter(|text| *text == "ONL_CON_NEW")
             .count()
     };
-    assert_eq!(labels(&frontend), 2, "the cell's badge and the panel's circle");
+    assert_eq!(
+        labels(&frontend),
+        2,
+        "the cell's badge and the panel's circle"
+    );
     for _ in 0..30 {
         tick(&mut frontend, &mut input, 0);
     }
     assert_eq!(labels(&frontend), 1, "the cell's badge has faded off");
-    assert!(frontend.take_team_seen().is_empty(), "not until the screen is left");
+    assert!(
+        frontend.take_team_seen().is_empty(),
+        "not until the screen is left"
+    );
     press(&mut frontend, &mut input, Button::Circle);
     assert_eq!(frontend.take_team_seen(), vec![("Feisar2048", SPEED)]);
     assert_eq!(frontend.team_new_count(), 0);
@@ -107,7 +114,10 @@ fn the_replay_tile_plays_an_open_crafts_movie_and_not_a_locked_ones() {
     enter(&mut frontend, &mut input);
     press(&mut frontend, &mut input, Button::Down);
     press(&mut frontend, &mut input, Button::Square);
-    assert!(frontend.machine().is(w2048::TEAM), "a locked craft has none");
+    assert!(
+        frontend.machine().is(w2048::TEAM),
+        "a locked craft has none"
+    );
     press(&mut frontend, &mut input, Button::Up);
     assert!(frontend.pointer(&Pointer {
         at: Some((600.0, 100.0)),

@@ -366,16 +366,16 @@ impl Session {
         self.stack.replace(frontend, None);
         if let Stage::Frontend(stage) = self.stack.top_mut() {
             stage.team_hull = hull;
-            stage.unlock_movie = self
-                .race_options
-                .as_ref()
-                .filter(|_| unlock_movies)
-                .map(|options| {
-                    crate::unlock_movie::UnlockMovie::new(
-                        options.source.clone(),
-                        options.dlc.clone(),
-                    )
-                });
+            stage.unlock_movie =
+                self.race_options
+                    .as_ref()
+                    .filter(|_| unlock_movies)
+                    .map(|options| {
+                        crate::unlock_movie::UnlockMovie::new(
+                            options.source.clone(),
+                            options.dlc.clone(),
+                        )
+                    });
             // A touch front end (2048's) is the player's whole front end, so it takes the
             // SCREEN SIZE control and the inset itself; every other title's boot screens are
             // unmeasured at a safe area and its menus are `MenuStage`'s.

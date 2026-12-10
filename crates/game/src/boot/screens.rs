@@ -683,7 +683,8 @@ pub fn offered_modes(title: &oag_title::Title, held: &[String]) -> Vec<oag_race:
 }
 
 /// The network modes of every package of `title` that `archives` does not hold.
-fn network_modes_withheld(
+#[must_use]
+pub fn network_modes_withheld(
     archives: &oag_assets::Archives,
     title: &oag_title::Title,
 ) -> Vec<oag_race::Mode> {

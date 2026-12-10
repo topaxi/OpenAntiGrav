@@ -125,7 +125,12 @@ impl Frontend {
     #[must_use]
     pub fn unlock_movie(&self) -> Option<&str> {
         if self.machine.is(w2048::TEAM_UNLOCK_VIDEO) {
-            return self.touch.cards.replay.as_ref().map(|(.., movie)| movie.as_str());
+            return self
+                .touch
+                .cards
+                .replay
+                .as_ref()
+                .map(|(.., movie)| movie.as_str());
         }
         match self.unlock_card()? {
             UnlockCardView::Craft { movie, .. } => Some(movie),
@@ -219,13 +224,7 @@ impl Frontend {
         true
     }
 
-    fn authored_text(
-        &self,
-        screen: &str,
-        name: &str,
-        text: String,
-        out: &mut Vec<Draw>,
-    ) {
+    fn authored_text(&self, screen: &str, name: &str, text: String, out: &mut Vec<Draw>) {
         let Some(widget) = self.screens.by_name(screen).and_then(|screen| {
             screen
                 .texts
@@ -328,9 +327,7 @@ impl Frontend {
         self.touch
             .team_ratings
             .iter()
-            .find(|rating| {
-                rating.team == super::team::NATIVE_TEAMS[team] && rating.craft == craft
-            })
+            .find(|rating| rating.team == super::team::NATIVE_TEAMS[team] && rating.craft == craft)
             .and_then(|rating| rating.description.as_deref())
             .map(|id| self.strings.get_or_id(id).to_string())
             .unwrap_or_default()
@@ -351,7 +348,12 @@ impl Frontend {
             (TEXT_BOX, "")
         };
         self.authored_fill(screen, box_name, out);
-        self.authored_text(screen, SHIP_DETAILS, self.craft_description(team, craft), out);
+        self.authored_text(
+            screen,
+            SHIP_DETAILS,
+            self.craft_description(team, craft),
+            out,
+        );
         if !button.is_empty() {
             let skip = self.strings.get_or_id("FE_TOUCH_TO_SKIP").to_string();
             self.authored_text(screen, SKIP_TEXT, skip, out);
