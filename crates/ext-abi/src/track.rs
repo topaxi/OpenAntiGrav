@@ -132,7 +132,7 @@ impl Kind {
     }
 }
 
-/// A box with properties, as the host hands it to [`write`].
+/// A box with properties, as the host hands it to [`write()`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Entity<'a> {
     /// Local to world, row-major, translation in row 3.
