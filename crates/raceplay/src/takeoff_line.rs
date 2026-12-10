@@ -55,7 +55,7 @@ fn plain(surface: Option<Surface>) -> bool {
 }
 
 /// Moves `points` off magstrips on every takeoff run-up, rebasing `corridor`.
-/// Returns how many samples asked for a move.
+/// Returns which samples moved, easing included (`oag_ai::Line::with_off_strip`).
 pub(super) fn off_magstrips(
     points: &mut [Vec3],
     corridor: &mut [oag_ai::Frame],
@@ -63,10 +63,11 @@ pub(super) fn off_magstrips(
     takeoff: &[bool],
     collision: &CollisionWorld,
     reach: f32,
-) -> usize {
+) -> Vec<bool> {
     let n = points.len();
+    let mut moved_at = vec![false; n];
     if corridor.len() != n || ups.len() != n || takeoff.len() != n {
-        return 0;
+        return moved_at;
     }
     let mut targets = Vec::new();
     for i in (0..n).filter(|&i| takeoff[i]) {
@@ -115,6 +116,7 @@ pub(super) fn off_magstrips(
         if moved == 0.0 {
             continue;
         }
+        moved_at[i] = true;
         let frame = corridor[i];
         let probe =
             |offset: f32| surface_at(collision, points[i], ups[i], frame.lateral, offset, reach);
@@ -140,5 +142,5 @@ pub(super) fn off_magstrips(
             corridor[i].right = corridor[i].right.min(edge);
         }
     }
-    targets.len()
+    moved_at
 }

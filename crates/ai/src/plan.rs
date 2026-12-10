@@ -35,12 +35,14 @@ use crate::{Context, Driver, Line, Tuning};
 mod adapt;
 mod brake;
 mod clearance;
+mod clearing;
 mod driven;
 mod harden;
 mod landing;
 mod launch;
 mod lower;
 
+use clearing::Cleared;
 use driven::{Driven, Reader};
 use lower::Lowering;
 
@@ -170,6 +172,9 @@ pub struct SpeedPlan {
     /// ratio: one, except on a copy a race made for a hull the plan was only
     /// verified on at less ([`Self::at_share`]).
     share: f32,
+    /// Per sample, the forward speed below which a craft cannot land beyond the gap
+    /// ahead, or empty: see [`Self::clearing`].
+    clearing: Vec<f32>,
 }
 
 /// What a build did, for a loader report and for the tests.
@@ -280,6 +285,7 @@ impl SpeedPlan {
             decel: Decel::FALLBACK,
             yaw: None,
             share: 1.0,
+            clearing: Vec::new(),
         }
     }
 
@@ -729,7 +735,7 @@ impl SpeedPlan {
         craft: &Craft,
         tuning: &Tuning,
     ) -> (Self, Report) {
-        Self::choose(course, craft, tuning, STEP_BUDGET, true)
+        Self::choose(course, craft, tuning, STEP_BUDGET, true).cleared(course, craft, tuning)
     }
 
     /// [`Self::build`] with its own step budget, for a caller that would
@@ -750,7 +756,7 @@ impl SpeedPlan {
         tuning: &Tuning,
         budget: u64,
     ) -> (Self, Report) {
-        Self::choose(course, craft, tuning, budget, false)
+        Self::choose(course, craft, tuning, budget, false).cleared(course, craft, tuning)
     }
 
     /// One search with one way of lowering: calibration, learning passes and

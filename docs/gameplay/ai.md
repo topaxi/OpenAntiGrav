@@ -8144,6 +8144,64 @@ its boost is spent 260 samples before the ramp.
    +64 ticks), `25_Track` PHANTOM and RAPIER (one destroyed each) and
    `26_Track` PHANTOM (one rescue).
 
+5. **A put-back craft lifts on the ramp** when it is too slow to clear the gap
+   ([below](#a-put-back-craft-lifts-on-blacks-ramp)).
+
+### A put-back craft lifts on Black's ramp
+
+Added 2026-12-10 (lane `ai-05-ramp-fix`). Ours, measured on our own physics.
+
+**The loop.** On Pulse `05_Track` forward, VENOM, a field of seven at the default
+level, 10,800 ticks, four of seeds 1-12 had one craft rescued 12 to 20 times
+(seed 12: 20). The loop craft drove their own line (-4 to +2 units across the whole
+ramp), so neither the lane, the avoidance pass point nor the charge pass carried them
+there. They were put back at line samples 44-51 at about 80 u/s, came into the run-up
+(samples 110-160) at 106-108 u/s, left the lip at 115-117 u/s with a 36 degree climb,
+peaked at y 67 and struck the far deck's face (x -651; the deck is at y 68), lay upside
+down on the lower road (path 1, y 28-34), and the four-second airborne clock put them
+back at the same crumb, an identical cycle about every 440 ticks. Over 189 VENOM run-up
+entries, a lip speed of 113-119 struck the face, 118.6 and over cleared, and 112 and
+under passed under the deck and drove on, as the original's put-back craft does
+([leaving-the-track.md](leaving-the-track.md#05_tracks-climbing-jump-the-original-falls-short-onto-the-lower-road-2026-12-10)).
+The climb that strikes the face is change 1's: on the strip the same craft leaves
+along the road and falls short; with the line not moved off it, the field fell into the
+pit again (Beneath rescues on every seed).
+
+**The rule.** The line carries which samples change 1 moved (`Line::with_off_strip`,
+`Line::is_off_strip_run_up`). After a plan is settled, `SpeedPlan::build` puts a craft
+down at rest at every other line sample from 10 to 100 before such a run-up, as the
+race's own rescue closure places one, and flies it at full throttle; each run-up sample
+keeps the slowest forward speed of a flight that landed beyond the gap
+(`SpeedPlan::clearing`, `plan/clearing.rs`). A grounded craft below that speed on
+such a sample lifts (`planned::short_of_gap`); once below, lifting keeps it below to
+the lip, so it holds without state. No other layout has such a run-up, so no other plan
+or drive changes.
+
+The speed is flown per hull, not read off the line: the line leaves the lip at 21
+degrees and the craft at 36, so a ballistic clearing speed off the line's own geometry
+came out at 545-600 u/s against the measured 120. Placing the craft at the run-up at a
+set speed measured the placement, not the gap: across 20-100 samples of lead-in the
+threshold at sample 115 moved 75-171 u/s at PHANTOM. Two rules were tried first and
+dropped: a share of the plan's pace (0.90 of it) took VENOM's field 74 -> 11 respawns
+but lifted a lone PHANTOM put-back at 129 u/s, 0.59 of PHANTOM's pace, which clears at
+full throttle (`ai_clean_lap_gate` 05 PHANTOM median contact 4 -> 48), and turned
+`flash_seed_3` red.
+
+Measured: the flown threshold is 107 at sample 110 and 122 at 140 at VENOM; 92 and 121
+at FLASH; 82 at 115 and 120 at 140 at RAPIER; 74 and 114 at PHANTOM.
+
+| `05_Track` forward, seeds 1-12, field of 7 | before: respawns (most for one craft) | after |
+| --- | --- | --- |
+| VENOM | 74 (20) | 16 (2) |
+| FLASH | 24 (4) | 20 (3) |
+| RAPIER | 33 (4) | 28 (4) |
+| PHANTOM | 50 (3) | 48 (3) |
+
+RAPIER's and PHANTOM's respawns are mostly `ResetZone` rescues after full-speed jumps,
+before and after. `04_Track`, `13_Track`, `02_Track` and `05_Track` reversed are
+identical. The test is `ai_dekonstruct_ramp_ground_truth.rs` (VENOM seeds 6, 7, 11, 12,
+at most 3 rescues for one craft; `OAG_SWEEP=1` sweeps a class and seeds).
+
 ### What it bought
 
 | | before | after |
