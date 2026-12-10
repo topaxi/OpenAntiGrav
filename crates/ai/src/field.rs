@@ -91,9 +91,24 @@ pub struct Pad {
     pub offset: f32,
 }
 
+/// Which unguided weapon a [`Shot`] is, so the driver lines it up on that weapon's own
+/// values ([`crate::AimTuning`]). This crate does not know what a weapon is; the caller
+/// names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unguided {
+    Rocket,
+    Plasma,
+    Cannon,
+}
+
 /// An unguided straight shot as the driver leads it ([`Field::armed`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shot {
+    /// Which weapon it is.
+    pub weapon: Unguided,
+    /// Whether the trigger is already pulled and the shot is waiting to leave (a
+    /// Plasma bolt charging on the nose), rather than a pickup still held.
+    pub pressed: bool,
     /// How much faster than the craft it leaves, along the nose, in units a second.
     pub gain: f32,
     /// Seconds from now until it leaves the craft: a Plasma bolt's charge, zero for

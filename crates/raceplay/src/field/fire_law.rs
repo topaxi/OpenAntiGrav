@@ -99,6 +99,11 @@ impl RaceSim {
             (None, Some(weapon @ (Weapon::Rocket | Weapon::Cannon))) => (weapon, 0.0),
             _ => return None,
         };
+        let unguided = match weapon {
+            Weapon::Rocket => oag_ai::Unguided::Rocket,
+            Weapon::Plasma => oag_ai::Unguided::Plasma,
+            _ => oag_ai::Unguided::Cannon,
+        };
         let body = &self.world.ships[slot].physics.body;
         let speed = body.linear_velocity.length();
         let along = body.linear_velocity.dot(body.forward());
@@ -118,6 +123,8 @@ impl RaceSim {
             }
         };
         Some(oag_ai::Shot {
+            weapon: unguided,
+            pressed: charging.is_some(),
             gain: shot - along,
             delay,
             held: self.world.ships[slot].weapon_ai.held_ticks as f32 * self.dt(),
