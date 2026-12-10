@@ -10,6 +10,7 @@
 //!     -E 'test(/^campaign_cursor_ground_truth::/)'
 //! ```
 
+use crate::front_end_seed::{PIN, assert_pinned};
 use std::path::Path;
 
 use serde_json::Value;
@@ -86,6 +87,7 @@ impl Profile {
             // is checked out; a mod campaign puts a picker behind RACE CAMPAIGN, and this test is
             // about the disc's own campaign.
             .env("OAG_MODS", mods)
+            .env(PIN.0, PIN.1)
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")
@@ -97,7 +99,7 @@ impl Profile {
             output.status,
             String::from_utf8_lossy(&output.stderr)
         );
-        std::fs::read_to_string(&log)
+        let states: Vec<Value> = std::fs::read_to_string(&log)
             .unwrap_or_default()
             .lines()
             .enumerate()
@@ -110,7 +112,9 @@ impl Profile {
                     )
                 })
             })
-            .collect()
+            .collect();
+        assert_pinned(&states);
+        states
     }
 }
 

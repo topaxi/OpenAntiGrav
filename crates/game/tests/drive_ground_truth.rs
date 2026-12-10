@@ -14,8 +14,8 @@
 //! are on the race the game says the loader was handed once `stage=race`, so a launch that dropped
 //! the picked track, the picked craft or the track file reports something else and fails.
 
+use crate::front_end_seed::{PIN, assert_pinned};
 use std::path::{Path, PathBuf};
-use std::process::Output;
 
 use serde_json::Value;
 
@@ -32,31 +32,13 @@ mod photo_row;
 mod pure_lists;
 mod race_box_rules;
 mod read_ahead;
+mod run;
 mod screens;
 mod split_ship;
 mod texture_pack_preview;
 mod tournament;
 
-struct Run {
-    output: Output,
-    states: Vec<Value>,
-    profile: oag_testdata::scratch::TempDir,
-}
-
-impl Run {
-    fn last(&self) -> &Value {
-        self.states.last().expect("the game reported no state")
-    }
-
-    /// Why the run did not succeed: its exit status and the lines that are not driver log noise.
-    fn why_not_success(&self) -> String {
-        format!("{:?}\n{}", self.output.status, self.stderr())
-    }
-
-    fn stderr(&self) -> String {
-        String::from_utf8_lossy(&self.output.stderr).into_owned()
-    }
-}
+use run::Run;
 
 /// Runs the game on `image` with `script` and no window, in a profile of its own.
 fn drive(image: &Path, tag: &str, script: &str, tracks: Option<&Path>) -> Run {
@@ -181,7 +163,9 @@ fn drive_in(
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         // No display: the run must not need one.
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DISPLAY");
+        .env_remove("DISPLAY")
+        // Before the caller's `env`, which may name another.
+        .env(PIN.0, PIN.1);
     if !soundtrack {
         command.arg("--no-soundtrack");
     }
@@ -201,7 +185,10 @@ fn drive_in(
         .unwrap_or_default()
         .lines()
         .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
-        .collect();
+        .collect::<Vec<Value>>();
+    if !args.contains(&"--seed") {
+        assert_pinned(&states);
+    }
     Run {
         output,
         states,

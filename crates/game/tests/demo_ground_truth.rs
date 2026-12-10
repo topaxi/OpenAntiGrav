@@ -156,6 +156,9 @@ fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
             "--no-soundtrack",
             "--no-effects",
             "--demo",
+            // One chain of circuits every run; `OAG_TEST_RACE_SEED` does not reach this path.
+            "--seed",
+            "1",
             "--dry-run",
             "--ticks",
             "700",
@@ -209,6 +212,9 @@ fn a_wallpaper_on_three_outputs_shows_three_cameras() {
             "--no-soundtrack",
             "--no-effects",
             "--wallpaper",
+            // One race every run; `OAG_TEST_RACE_SEED` does not reach this path.
+            "--seed",
+            "1",
             "--windows",
             "3",
             "--ticks",
