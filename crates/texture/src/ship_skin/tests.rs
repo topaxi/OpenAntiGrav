@@ -84,13 +84,13 @@ fn a_ten_byte_name_fills_the_header_with_no_room_for_residue() {
     assert_eq!(skin.team_name, "AG Systems");
 }
 
-/// Low nibble first: pixel 0 is the low half of byte 0, as in `texture::Texture`.
+/// High nibble first: pixel 0 is the high half of byte 0 (the module docs).
 #[test]
-fn nibbles_unpack_low_half_first() {
+fn nibbles_unpack_high_half_first() {
     let blob = build("Test");
     let skin = parse(&blob).expect("parses");
     // Block 0's packed byte is `0 | (1 << 4)`: index 0 low, index 1 high.
-    assert_eq!(&skin.blocks[0].indices[..2], &[0, 1]);
+    assert_eq!(&skin.blocks[0].indices[..2], &[1, 0]);
 }
 
 #[test]
@@ -100,9 +100,9 @@ fn to_rgba_reads_the_palette_through_the_indices() {
     let rgba = skin.blocks[0].to_rgba();
     assert_eq!(rgba.len(), skin.blocks[0].indices.len() * 4);
     // Palette entry 0 is [block=0, entry=0, entry=0, 255]; entry 1 is
-    // [0, 1, 1, 255] - and pixel 0 is index 0, pixel 1 is index 1.
-    assert_eq!(&rgba[..4], &[0, 0, 0, 255]);
-    assert_eq!(&rgba[4..8], &[0, 1, 1, 255]);
+    // [0, 1, 1, 255] - and pixel 0 is index 1, pixel 1 is index 0.
+    assert_eq!(&rgba[..4], &[0, 1, 1, 255]);
+    assert_eq!(&rgba[4..8], &[0, 0, 0, 255]);
 }
 
 /// The layout fixes the size: a truncated or padded blob is refused, since
