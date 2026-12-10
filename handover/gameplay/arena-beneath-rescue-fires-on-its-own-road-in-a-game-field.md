@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-10
-summary: "2048/Omega arena: Beneath still fires on the deck road after WIDE_MARGIN (Omega PHANTOM @4713 with our Rocket lean 0); the test pins a field no race flies"
+summary: "2048/Omega arena: Beneath still fires on the deck road after WIDE_MARGIN (Omega PHANTOM @4713 with our Rocket lean 0)"
 size: M (40)
 difficulty: medium (45)
 ---
