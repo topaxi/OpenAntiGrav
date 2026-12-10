@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-08
-summary: "2048/Omega arena: a default race's field is rescued as Beneath on the deck its own road runs under; the test pins a field no race flies"
+updated: 2026-12-10
+summary: "2048/Omega arena: Beneath still fires on the deck road after WIDE_MARGIN (Omega PHANTOM @4713 with our Rocket lean 0); the test pins a field no race flies"
 size: M (40)
 difficulty: medium (45)
 ---
@@ -54,6 +54,27 @@ never lowered once the craft counts as under. Not the line, the height or the ro
 ours (`BENEATH_LINE`, chosen); with it off the same fields finish 7 of 7 with no respawn.
 Missile ride (Next Step 3): not measured; a Missile ride is not a rescue, so it does not share
 the mechanism, and it stays unexplained.
+
+## Still fires after `WIDE_MARGIN` (2026-12-10, lane `ai-aim-tuning`)
+
+With our driver's Rocket lean off (`oag_ai::Tuning::aim.rocket.pull = 0`, an otherwise
+neutral change on hits), the pinned field `Field::Measured` on Omega `arena` PHANTOM is
+rescued once as `Beneath`: slot 2, lap 2, line index 4713, inside the deck region. With
+`OAG_BENEATH_OFF=1` the same race runs with no respawn of slot 2 and it finishes (6 of 7,
+the seventh eliminated as before), so the rescue is the rule's false positive, not a craft
+under the circuit. The pull ships at 0.8, so `main` is green; the rule stays fragile to any
+change in where the field drives. Reproduce on a branch:
+
+```sh
+# crates/ai/src/driver/tuning.rs, AimTuning::default: rocket: WeaponAim { pull: 0.0, ..CANNON_AIM }
+OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all --no-capture \
+  -E 'test(/the_omega_arena_field_is_not_rescued_from_its_own_road_at_phantom/)'
+# red: "slot 2 lap 2 Some(Beneath)@4713"; add OAG_BENEATH_OFF=1: slot 2 finishes
+```
+
+Same change, `sol_ground_truth::a_field_of_seven_laps_omega_sol_at_elite` (survivors bound
+6, chosen) went to 5 together with the Plasma's lean off, as it did on lane
+`pulse-mine-lay`: that bound is fragile to any race change, a separate matter from this rule.
 
 ## Open
 
