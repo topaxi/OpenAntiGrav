@@ -118,7 +118,7 @@ pub enum Malformed {
         word: u32,
     },
     /// A `fov-offset` out of its range or a `fire-mod-effect-ahead` with a bad distance
-    /// ([`crate::scene`]).
+    /// ([`crate::MAX_FOV_OFFSET_DEG`]).
     Scene {
         /// The command kind code.
         kind: u8,
