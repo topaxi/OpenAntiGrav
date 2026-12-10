@@ -246,6 +246,51 @@ pub mod craft {
     /// `M_LIVERY`'s four spellings, in [`variant_index`] order.
     pub const LIVERIES: [&str; 4] = ["combat", "agility", "speed", "prototype"];
 
+    /// What `eboot.elf` shows around an unlock: the strings and pictures of
+    /// `GameModeBase_OnRaceEnd` (`0x812b4872`), the ship-unlock movie's path (`0x8113a3b0`),
+    /// the locked pictures (`0x8151e8e0`) and the three locked texts (`0x812d1a0a`)
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`).
+    pub const PRESENTATION: oag_title::UnlockPresentation = oag_title::UnlockPresentation {
+        chrome_event: "2050 - Event 9",
+        chrome: oag_title::UnlockCard {
+            title: "Unlock_Chrome_Skins",
+            details: None,
+            image: r"Data\FE\NewImages\unlocks\chrome_livery.gtf",
+        },
+        kinds: &[
+            oag_title::KindCard {
+                shapes: &[5, 6],
+                card: oag_title::UnlockCard {
+                    title: "Post_Race_Speed_Laps_Unlocked",
+                    details: None,
+                    image: r"Data\FE\NewImages\unlocks\Speed_Lap_Unlocks.gtf",
+                },
+            },
+            oag_title::KindCard {
+                shapes: &[4],
+                card: oag_title::UnlockCard {
+                    title: "Post_Race_Prototype_Challenge_Unlocked",
+                    details: Some("Post_Race_Hidden_Event_Message"),
+                    image: r"Data\FE\NewImages\unlocks\Prototype_Challenge_Unlock.gtf",
+                },
+            },
+            oag_title::KindCard {
+                shapes: &[8],
+                card: oag_title::UnlockCard {
+                    title: "Post_Race_A_Plus_Challenge_Unlocked",
+                    details: Some("Post_Race_Hidden_Event_Message"),
+                    image: r"Data\FE\NewImages\unlocks\A_Challenge_Unlock.gtf",
+                },
+            },
+        ],
+        movie: r"data\Videos\shipunlocks\{team}_{livery}.mp4",
+        locked_image: r"Data\FE\NewImages\lockedships\locked_{team}_{livery}.gtf",
+        prototype_livery: "prototype",
+        rank_text: "Ship_Select_Unlock_Rank",
+        prototype_rank_text: "Ship_Select_Proto_Unlock_Rank",
+        season_text: "Ship_Select_Season_Event_Unlock_Rank",
+    };
+
     /// A [`super::ShipModel`] resolved onto a `race::Options::team` id -
     /// `crate::race::TEAM_VARIANTS`' own join, e.g. `("Feisar2048",
     /// "speed")` -> `Feisar2048\3`. `None` for `"WINGMAN"` (empty

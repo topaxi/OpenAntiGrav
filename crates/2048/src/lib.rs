@@ -451,6 +451,7 @@ pub const TITLE: &Title = &Title {
             entry: campaign::SP_XML,
             teams: &race::NATIVE_TEAMS,
             liveries: &campaign::craft::LIVERIES,
+            presentation: &campaign::craft::PRESENTATION,
         }),
         // Circuits and loyalty: not wired, not measured absent.
         unlocks_origin: oag_title::Origin::Chosen,
