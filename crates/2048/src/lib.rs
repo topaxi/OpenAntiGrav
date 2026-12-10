@@ -847,6 +847,7 @@ const EXTRA_CANDIDATES: &[(&str, Platform)] = &[
 /// (`docs/formats/2048-dlc.md`).
 const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
+        network_modes: &[],
         archive: "dlc1.psarc",
         tracks: names::DLC_TRACK_DEFINITION,
         grids: names::GRIDS_DEFINITION,
@@ -858,6 +859,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         nodes: campaign::tier::NODES,
     },
     oag_title::AddOn {
+        network_modes: &["eliminator"],
         archive: "dlc2.psarc",
         tracks: names::DLC_TRACK_DEFINITION,
         grids: names::GRIDS_DEFINITION,

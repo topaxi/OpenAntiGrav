@@ -618,6 +618,9 @@ pub struct RaceSetup {
     /// override or this project's fallback. With the mods registered now they decide which
     /// modes are offered ([`Self::modes`]), so switching a mod needs no second open.
     pub mode_data_held: Vec<String>,
+    /// The modes a network race does not offer because their package is not mounted
+    /// ([`oag_title::AddOn::network_modes`]).
+    pub network_modes_withheld: Vec<oag_race::Mode>,
 }
 
 impl RaceSetup {
@@ -654,6 +657,7 @@ pub(super) fn read_race_setup(
 ) -> RaceSetup {
     let mut setup = read_setup_lists(archives, front_end.race_setup, report);
     setup.mode_data_held = mode_data_held(archives, title);
+    setup.network_modes_withheld = network_modes_withheld(archives, title);
     if let oag_title::eliminator::EliminatorRule::Score(rule) = title.eliminator.value
         && let oag_title::eliminator::ScoreTarget::Slider(path) = rule.target
     {
@@ -676,6 +680,26 @@ pub fn offered_modes(title: &oag_title::Title, held: &[String]) -> Vec<oag_race:
         held.iter().any(|h| h.eq_ignore_ascii_case(name))
             || oag_source::layers::registered_mods_hold(title, name)
     })
+}
+
+/// The network modes of every package of `title` that `archives` does not hold.
+fn network_modes_withheld(
+    archives: &oag_assets::Archives,
+    title: &oag_title::Title,
+) -> Vec<oag_race::Mode> {
+    title
+        .archives
+        .add_ons
+        .iter()
+        .filter(|add_on| {
+            !archives
+                .add_ons
+                .iter()
+                .any(|mounted| mounted.archive == add_on.archive)
+        })
+        .flat_map(|add_on| add_on.network_modes)
+        .filter_map(|name| oag_race::Mode::from_name(name))
+        .collect()
 }
 
 /// The entries of `title`'s own mode data that `archives` holds anywhere but in a mod layer
@@ -751,6 +775,7 @@ fn read_setup_lists(
                 .filter_map(|(string, value)| Some((string, value?)))
                 .collect(),
             mode_data_held: Vec::new(),
+            network_modes_withheld: Vec::new(),
         },
         Err(error) => {
             report.push(format!(
