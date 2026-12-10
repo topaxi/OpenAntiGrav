@@ -771,11 +771,12 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
 }
 
 /// Every cell's card is a grid cell's: a target page and no line under the title
-/// (`campaign-event-card.md`, "The grid cell's card"), worded as the race is judged, on the
-/// Medium rung.
+/// (`campaign-event-card.md`, "The grid cell's card"), at every difficulty, opening on the
+/// profile's default (`Easy`, "The rung").
 fn every_cell_card_carries_its_target_page(campaigns: &Campaigns, events: &[&frontend::MapEvent]) {
     for event in events {
-        assert!(event.card.target.is_some(), "{}", event.name);
+        let targets = event.card.target.as_ref().expect(&event.name);
+        assert_eq!(targets.rung, 0, "{}", event.name);
         assert_eq!(event.card.kind_label, None, "{}", event.name);
     }
     let target = |mode: &Mode| {
@@ -788,29 +789,43 @@ fn every_cell_card_carries_its_target_page(campaigns: &Campaigns, events: &[&fro
             .iter()
             .find(|event| event.name == cell.name)
             .expect("an event per cell");
-        event.card.target.clone().expect("a target page")
+        event
+            .card
+            .target
+            .as_ref()
+            .expect("a target page")
+            .shown()
+            .clone()
     };
     let race = events
         .iter()
         .find(|event| event.name == "grid0_3_1")
         .and_then(|event| event.card.target.as_ref())
         .expect("Vineta K's race");
-    assert_eq!(race.title, "TARGET (SKILLED)");
+    for (rung, word, badge, art) in [
+        (0, "NOVICE", "novice", "easy"),
+        (1, "SKILLED", "skilled", "medium"),
+        (2, "ELITE", "elite", "hard"),
+    ] {
+        let race = &race.rungs[rung];
+        assert_eq!(race.title, format!("TARGET ({word})"));
+        assert_eq!(
+            race.badge,
+            format!(r"Data\FE\NewImages\callout\HD_target_{badge}.gtf")
+        );
+        assert_eq!(
+            race.medals[0].0,
+            format!(r"Data\FE\NewImages\callout\HD_gold_{art}.gtf")
+        );
+    }
+    let race = race.shown();
     assert_eq!(race.mode_icon, r"Data\FE\NewImages\callout\Race_HDMode.gtf");
-    assert_eq!(
-        race.badge,
-        r"Data\FE\NewImages\callout\HD_target_skilled.gtf"
-    );
     let values: Vec<&str> = race
         .medals
         .iter()
         .map(|(_, value)| value.as_str())
         .collect();
     assert_eq!(values, ["1ST", "2ND", "3RD"]);
-    assert_eq!(
-        race.medals[0].0,
-        r"Data\FE\NewImages\callout\HD_gold_medium.gtf"
-    );
     let lap = target(&Mode::SpeedLap);
     assert!(lap.title.starts_with("TARGET LAP TIME"), "{}", lap.title);
     assert_eq!(lap.medals[0].1.matches('.').count(), 2, "{:?}", lap.medals);

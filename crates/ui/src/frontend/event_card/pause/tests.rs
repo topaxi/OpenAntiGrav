@@ -1,9 +1,9 @@
 use super::*;
-use crate::frontend::{CardTarget, EventCard, EventIcon, MapEvent};
+use crate::frontend::{CardTargets, EventCard, EventIcon, MapEvent};
 
 fn cell(kind: EventIcon) -> PauseCard {
     let card = EventCard {
-        target: Some(CardTarget::default()),
+        target: Some(CardTargets::default()),
         class_icon: Some("class".to_string()),
         ..EventCard::default()
     };
