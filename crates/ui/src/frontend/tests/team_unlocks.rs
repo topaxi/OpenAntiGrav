@@ -153,14 +153,16 @@ fn the_replay_tile_plays_an_open_crafts_movie_and_not_a_locked_ones() {
 #[test]
 fn a_locked_cell_wears_an_opaque_padlock_and_its_panel_no_ability_icons() {
     const LOCK: &str = r"Data\FE\NewImages\teamgrid\lock.gtf";
-    const NO_BOMB: &str = r"Data\FE\NewImages\weapons\no_bomb.gtf";
     const ICON: &str = r"Data\FE\NewImages\teamgrid\Fighter.gtf";
     let (mut frontend, mut input) = on_team();
-    for (x, name) in [(0, LOCK), (100, NO_BOMB), (200, ICON)] {
+    let names = crate::frontend::team_info_textures()
+        .into_iter()
+        .chain([LOCK, ICON]);
+    for (x, name) in names.enumerate() {
         frontend.placements.push((
             name.to_string(),
             Placed {
-                x,
+                x: x as u32 * 64,
                 y: 0,
                 width: 64,
                 height: 64,
@@ -172,28 +174,33 @@ fn a_locked_cell_wears_an_opaque_padlock_and_its_panel_no_ability_icons() {
         ));
     }
     enter(&mut frontend, &mut input);
-    // The lock is drawn 32 square, an ability icon 64.
-    let sized = |frontend: &Frontend, side: f32| -> Vec<[f32; 4]> {
+    let sprites = |frontend: &Frontend| -> Vec<([f32; 4], [f32; 4])> {
         frontend
             .draw_list()
             .into_iter()
             .filter_map(|draw| match draw {
-                Draw::Sprite { rect, color, .. } if rect[2] == side && rect[3] == side => {
-                    Some(color)
-                }
+                Draw::Sprite { rect, color, .. } => Some((rect, color)),
                 _ => None,
             })
             .collect()
     };
-    let locks = sized(&frontend, 32.0);
+    // The lock is drawn 32 square.
+    let locks: Vec<_> = sprites(&frontend)
+        .into_iter()
+        .filter(|(rect, _)| rect[2] == 32.0 && rect[3] == 32.0)
+        .collect();
     assert!(
-        !locks.is_empty() && locks.iter().all(|color| color[3] == 1.0),
+        !locks.is_empty() && locks.iter().all(|(_, color)| color[3] == 1.0),
         "{locks:?}"
     );
-    let open = sized(&frontend, 64.0).len();
+    // The ability icons are centred 83 above the panel's anchor, at y 224.
+    let abilities = |frontend: &Frontend| {
+        sprites(frontend)
+            .iter()
+            .filter(|(rect, _)| rect[1] == 192.0 && rect[0] > 700.0)
+            .count()
+    };
+    assert!(abilities(&frontend) > 0, "an open craft shows them");
     press(&mut frontend, &mut input, Button::Down);
-    assert!(
-        sized(&frontend, 64.0).len() < open,
-        "the locked craft's panel dropped the open craft's ability icons"
-    );
+    assert_eq!(abilities(&frontend), 0);
 }
