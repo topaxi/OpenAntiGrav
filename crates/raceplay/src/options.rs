@@ -668,6 +668,10 @@ pub struct SimSetup {
     /// The disc's `<Collision shipWallCofR>`, the craft-wall restitution; `None` where it
     /// authors none, which leaves the engine's ([`oag_physics::laws::Laws::wall_restitution`]).
     pub wall_restitution: Option<f32>,
+    /// The disc's `<AIShipKillBalancing>` for this race's class, `None` where the title's
+    /// damage code has no AI kill floor (`oag_title::destroyed::DestroyedCraft::ai_kill_floor`)
+    /// or its file authors none for the class (`crate::ai_kill_floor`).
+    pub ai_kill_floor: Option<oag_tables::handling::AiShipKill>,
     /// The chase camera's seven values, from `<ExternalCameraFar>`.
     pub chase: ChaseParams,
     /// Each slot's `Ship Muzzle` locator in its hull's model space, indexed like

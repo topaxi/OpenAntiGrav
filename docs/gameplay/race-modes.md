@@ -687,6 +687,22 @@ announcer line is not wired. This page, and the port, used to return the
 opponent to the track with a full pool after those two dwells
 (2026-09-16 to 2026-10-02).
 
+### An AI craft under the kill floor is destroyed
+
+**On HD/Fury, 2048 and Omega, a hit that leaves an AI craft under a race-wide floor destroys it
+outright, and each such kill lowers the floor.** The floor starts each race at the class's
+`<AIShipKillBalancing AIShipKillEnergy>` (40 % of the pool on every rung of all three discs) and
+falls by `AIShipKillEnergyStep` (10) per kill; any damage counts (a wall contact as much as a
+weapon), the player is never held to it, and multiplayer modes skip it. So on a 140 pool the
+first opponent dies under 56 and the next under 42. Pulse and Pure have no floor: their craft die at zero. Confidence 85 to 88 per claim,
+HD read to the instruction with a live threshold, 2048 and Omega read
+([ai-kill-floor.md](../ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md)).
+
+In this engine it holds the craft the **original driver** flies (the default for a race with
+opponents), not this project's own driver (`--ai ours`), which keeps the player's rules
+([ai.md](ai.md#which-ai-flies-2026-10-13)). The title fact is
+`oag_title::destroyed::DestroyedCraft::ai_kill_floor`; the numbers are the disc's.
+
 ### A destroyed craft records nothing
 
 **A player destroyed before the line in a Single Race, Head2Head or Time Trial gets no

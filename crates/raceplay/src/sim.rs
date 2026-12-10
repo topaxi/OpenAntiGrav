@@ -521,6 +521,8 @@ pub struct RaceSim {
     pub(super) field_start_boost: Option<oag_physics::launch::StartBoost>,
     /// Pilot Assist's laws for this class - see [`SimSetup::pilot_assist`].
     pub(super) pilot_assist: oag_physics::pilot_assist::Laws,
+    /// The AI kill floor this race is on, `None` without the rule ([`crate::ai_kill_floor`]).
+    pub(super) ai_kill_floor: Option<crate::ai_kill_floor::KillFloor>,
     /// The level each person-flown slot flies with; the settings decide, and a network room
     /// sets one per seat (`RaceSim::set_pilot_assist_seat`).
     pub(super) pilot_assist_levels: [oag_physics::pilot_assist::Level; oag_gameplay::MAX_PLAYERS],

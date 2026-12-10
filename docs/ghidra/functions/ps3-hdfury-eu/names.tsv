@@ -1330,3 +1330,7 @@
 0x0027fac8	function	ParticleManager_AllocParticle	92	particle-pool.md
 0x0027efe0	function	ParticleManager_FreeParticle	80	particle-pool.md
 0x0027eea0	function	ParticleManager_FreeBlockChain	75	particle-pool.md
+# 2026-12-10 ai-shield-floor: the AI kill floor, <AIShipKillBalancing> (ai-kill-floor.md)
+0x0098d690	data	g_AiShipKillEnergy	85	ai-kill-floor.md
+0x0098d6a0	data	g_AiShipKillEnergyStep	85	ai-kill-floor.md
+0x0093700c	data	g_AiKillFloor	85	ai-kill-floor.md

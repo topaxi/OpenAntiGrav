@@ -39,6 +39,9 @@ pub(super) struct GlobalTunables {
     /// `<Collision shipWallCofR>`, or `None` where the file authors none (Pulse, Pure):
     /// the craft-wall restitution then stays the engine's own.
     pub(super) wall_restitution: Option<f32>,
+    /// `<GlobalClass><AIShipKillBalancing/></GlobalClass>` for this race's rung, where the
+    /// title's damage code reads it (`crate::ai_kill_floor`).
+    pub(super) ai_kill_floor: Option<handling::AiShipKill>,
 }
 
 /// Reads the file and resolves the rung `options.class` names.
@@ -222,6 +225,8 @@ pub(super) fn resolve(
         ),
     });
 
+    let ai_kill_floor = ai_kill_floor(global.as_ref(), title, &options.class, report);
+
     let ship = stats.class_named(&options.class);
     let pilot_assist = pilot_assist::resolve(global.as_ref(), ship, &options.class, report);
 
@@ -234,5 +239,31 @@ pub(super) fn resolve(
         zone,
         weapon_pad_refresh,
         wall_restitution,
+        ai_kill_floor,
     }
+}
+
+/// The AI kill floor for `class`: the file's numbers where the title's damage code reads
+/// them, `None` (said in the report) where it does not or the file authors none.
+fn ai_kill_floor(
+    global: Option<&handling::Global>,
+    title: &oag_title::Title,
+    class: &str,
+    report: &mut Vec<String>,
+) -> Option<handling::AiShipKill> {
+    if !title.destroyed.value.ai_kill_floor {
+        return None;
+    }
+    let rule = global.and_then(|global| global.ai_ship_kill_named(class));
+    report.push(match rule {
+        Some(rule) => format!(
+            "<AIShipKillBalancing>: an original-driver opponent under {}% of its pool is destroyed, \
+             the floor falling {} per kill, for the {class} class",
+            rule.energy, rule.energy_step
+        ),
+        None => format!(
+            "<AIShipKillBalancing>: none for the {class} class, so no AI kill floor this run"
+        ),
+    });
+    rule
 }

@@ -588,3 +588,7 @@
 0x8104dc48	function	CampaignEventCard_BuildCellPageList	80	campaign-event-card.md
 0x8104eb54	function	CampaignEventCard_DrawCellTargetPage	85	campaign-event-card.md
 0x81060f24	function	CampaignEventCard_DrawCellModeIcon	85	campaign-event-card.md
+# 2026-12-10 ai-shield-floor: the AI kill floor, HD's law on 2048 (ai-kill-floor.md)
+0x818a6288	data	g_AiShipKillEnergy	80	ai-kill-floor.md
+0x818a629c	data	g_AiShipKillEnergyStep	80	ai-kill-floor.md
+0x8153fc68	data	g_AiKillFloor	78	ai-kill-floor.md

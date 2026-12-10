@@ -320,6 +320,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         pilot_assist,
         wall_restitution,
+        ai_kill_floor,
     } = global::resolve(&mut archives, options, &stats, title, &mut report);
     // Nothing is scaled here: the four pre-scaled fields are converted exactly once and this
     // is not the place it happens, and neither `<SpeedupPads>` nor `<Special>` is one of them.
@@ -689,6 +690,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         start_boost,
         pilot_assist,
         wall_restitution,
+        ai_kill_floor,
         pose_override,
         field_poses: options.field.clone(),
         tournament_grid: options.tournament_grid.clone(),
