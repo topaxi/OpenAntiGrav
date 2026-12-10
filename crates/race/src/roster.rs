@@ -1,4 +1,5 @@
-//! Which team flies each grid slot: Pulse's own AI roster draw.
+//! Which team flies each grid slot: Pulse's own AI roster draw, and the draw
+//! for a roster of several craft a team ([`craft_for_slots`]).
 //!
 //! **Recovered off Pulse PSP, `RaceSession_DrawAiRoster` (`0x08821bd4`)**, which
 //! the race-session constructor `RaceSession_Construct` calls on every launch, and
@@ -39,9 +40,11 @@
 //!   shorter than the grid, and a repeated livery beats a hang. Chosen, not
 //!   measured, and the load report names the repeat.
 //!
-//! **Every title draws this way.** Pulse is the only one measured; Pure, HD and
-//! the rest have no rule of their own on record, so they inherit Pulse's law
-//! rather than an invented ordering.
+//! **Every title with one id per team draws this way.** Pulse is the only one
+//! measured; Pure, HD and the rest have no rule of their own on record, so they
+//! inherit Pulse's law rather than an invented ordering. A 2048-era pick on
+//! 2048 or Omega takes [`craft_for_slots`] instead
+//! (`docs/gameplay/2048-grid-field.md`).
 
 /// Mixed into the race seed so the roster draw has a stream of its own and
 /// moving it never shifts a value the world's generator hands out.
