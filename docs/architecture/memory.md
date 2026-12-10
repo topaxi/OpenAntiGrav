@@ -638,7 +638,9 @@ stores hold no GPU memory, so no adapter figure enters. The memory is read from 
 (`MemAvailable`, `MemTotal`) on Linux and Android; where it cannot be read the budget is 0. A
 budget of 0 names nothing, so no fill starts and the next race, a tournament's next leg included,
 reads and decodes everything again; that is what a machine with less than half its memory free
-gets (31 GiB on a 62 GiB one). A test that asserts a fill gives the reading
+gets (31 GiB on a 62 GiB one). The pipelines are still kept, so what that costs is the entries'
+decode alone (about 9 MiB of entries on Pulse, 190 MiB and about 450 ms of worker decode on HD
+Fury); its share of a second race's load is not measured apart from the pipelines'. A test that asserts a fill gives the reading
 (`OAG_TEST_MEMINFO_MIB=total,available`) rather than take the machine's. On
 the web it is 0 because wasm memory, once grown, is never handed back to the system: a cache
 there would keep its high-water mark for the session.

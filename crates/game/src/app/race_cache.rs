@@ -195,9 +195,11 @@ pub(crate) fn memory_warning(pipelines: Option<&RacePipelines>) {
 }
 
 /// Whether a fill worker is reading entries into the store now.
+#[cfg(not(target_arch = "wasm32"))]
 static FILLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether the fill worker is still at it, for a `--drive` script to wait on.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn is_filling() -> bool {
     FILLING.load(Ordering::Relaxed)
 }
