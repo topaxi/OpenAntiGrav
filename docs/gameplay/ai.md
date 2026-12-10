@@ -7351,15 +7351,78 @@ Not fixed. Under Pulse handling an Elite craft laps Pure's Sebenco Climb at
   about 56 ticks drops to 6.7 u/s at 1107, then takes about 230 ticks to reach
   77 again.
 - The steering is not saturated: `max_turn_rate` is 1.71, the wanted rate is
-  0.4 to 0.9 and the actual rate within 0.1 of it. The aim point is 14 to 31
-  per cent vertical (`|to_aim . up| / |to_aim|`), so the pure-pursuit
-  curvature `2 offset / distance^2`, which divides by the whole 3D distance,
-  asks for too little turn on a climb.
+  0.4 to 1.3 and the actual rate tracks it with a standing shortfall (below).
 - Dividing by the distance in the craft's plane instead brought lone Sebenco
   laps from 48.6 to 44.8 s (VENOM) and 48.4 to 45.3 s (FLASH), but moved other
-  circuits both ways (Chenghou +5 per cent, 07_Track 49.3 to 51.7 s): the
-  controller's gains were tuned against the 3D distance, so that is a
-  controller change across every title, not a Pure fix.
+  circuits both ways. **The reading first given for this, that the pursuit
+  "divides by the 3D distance and so under-turns on a climb", is wrong**; the
+  next section has the corrected diagnosis.
+
+#### The 3D distance is the law, and the rate loop's standing error is the cause (2026-12-11, `ai-planar-steering`)
+
+**The distance.** Pure pursuit wants the chord to the aim point on the surface
+the craft travels, unrolled. A road bending vertically through angle θ over arc
+`s` has a 3D chord of `s (1 - θ²/24)`, within one per cent of the unrolled
+distance at θ = 0.5 rad, and the 3D distance does not depend on the craft's
+attitude. The distance in the craft's plane is the 3D distance times
+`sqrt(1 - f²)` (`f = |to_aim . up| / |to_aim|`), so it raises the curvature by
+`1 / (1 - f²)` wherever the aim leaves the craft's plane, and it moves with the
+craft's pitch. On Sebenco's climb (samples 1000-1090, Pulse VENOM Elite, lone)
+the craft is pitched 4 to 8.5 degrees nose-down against the road (`up . tangent`
+0.07 to 0.15): `f` against the craft's up is 0.15 to 0.34, against the road's
+normal 0.06 to 0.24, so about half of the "vertical aim" is attitude.
+Confidence 80.
+
+**No steering constant compensates for the 3D distance.** `f` measured per tick
+on the twelve Pulse forward circuits (lone Ace VENOM): p95 0.11 to 0.48, the
+planar boost p95 1.01 to 1.31.
+
+| constant | set by | where | why it is not compensation |
+|---|---|---|---|
+| `look_speed` 0.35 to 0.30 | 6b99084dd | `13_Track`'s S-bend | `f` p95 0.18 there: a 1.6 % lookahead shrink at p95 against the step's ~10 % |
+| `max_turn_rate` 1.8 | d27002a96 | `16_Track` | a permission clamp, its sweep flat from 1.6 to 2.2 |
+| `rate_gain` 5.0, `trail_*` | 99ff6ded9, a3e5ed84c | the rate loop | act on the rate error, after the distance |
+| `look_min`, `look_max` | 2d564c499 | none | never swept |
+| `lateral_accel`, `curvature_span` | | | the speed target, not the steering |
+
+**What holds the craft wide.** Over samples 990-1090 the wanted rate is 1.32 down
+to 0.42 rad/s and the actual 1.18 to 0.39: a standing shortfall
+`(wanted - actual) / wanted` of 0.11 to 0.12, the proportional loop's own error
+(`command = rate_gain * error`, command 0.70 to 0.17). The velocity's own turn
+rate in the road's plane matches `actual / v`; camber pulls inward (gravity
+along the road's lateral axis -0.42 g); the offset is a steady +5.9 to +6.7
+units for 100 samples. The planar boost on that stretch is 1.05 to 1.12, the size
+of the shortfall: that is why it "fixed" Sebenco, and why it is itself a
+compensation. **The shortfall is general**: median over turning ticks 0.123 on
+Sebenco, 0.142 on Pulse `17_Track` reversed, 0.125 on Pure Zone 2; command per
+rad/s 0.70 to 0.83, in the range of `pace::hull_yaw_ceiling`'s steady yaw per
+unit of input. Confidence 75.
+
+#### A circuit's noise is not its seed spread: plan learning is chaotic
+
+The speed plan is learned by `Driver::default()` at race start, which the world
+seed never touches, so seed-to-seed spread misses the plan's own variance. And
+the plan's acceptance is a cliff: one wall tick in verification sends a hull to
+`fallback_ring`. Pulse `07_Track` (lone Ace VENOM) under the planar distance
+failed verification by one contact (lap 2,918 against 2,905 ticks) and drove the
+reference at 0.657 share, 49.2 to 56.2 s, although its aim is barely vertical
+(`f` p95 0.109); **the steering curvature times `1 - 1e-4`, a change with no
+physics in it, fails the same verification (14 contacts)**, times `1 + 1e-4` and
+`1 + 3e-4` stay clean.
+
+So a before/after on the AI is judged against a **null-perturbation floor**: the
+same tree with the steering curvature multiplied by `1 + ε`, ε in {0, ±1e-4,
+±3e-4, 1e-5}, which re-rolls both the plan and the race. A row moved when
+`|Δ| > 2 SE` and over one per cent, the noise being the population spread over
+those six runs.
+
+Planar distance against the 3D one on that floor (Pulse, Pure under both
+handling sets, HD; Elite and Novice; lone VENOM both ways, field VENOM both
+ways, lone FLASH; 30,000 ticks): Pulse 7 rows slower, 11 faster, 102 unmoved;
+Pure (Pure handling) 2, 18, 76; Pure (Pulse handling) 7, 12, 77; HD 4, 5, 135.
+Sebenco (Pulse handling, Elite) went 1.085 to 1.004 lone VENOM, 1.119 to 1.020
+field; Chenghou Project went +3.3 to +5.3 per cent, Pulse `06_Track` +1.0 to
++2.5, HD `07_Track` +1.5 to +1.9. The planar distance is not wired.
 
 Under Pure handling Sebenco is in band (1.09 to 1.10 Elite) against a reference
 that shares its defect; the slow section there is 300-335, where the craft runs
