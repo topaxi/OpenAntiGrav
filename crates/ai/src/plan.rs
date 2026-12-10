@@ -329,6 +329,17 @@ impl SpeedPlan {
         self.pace[index % self.pace.len()]
     }
 
+    /// [`Self::pace`] at the first sample from `index` on, within `reach` samples, the
+    /// verification lap stood on: a lap moves more than one sample a tick, so it records
+    /// every other sample or so. Infinity where none is in reach.
+    #[must_use]
+    pub fn pace_from(&self, index: usize, reach: usize) -> f32 {
+        (0..=reach)
+            .map(|step| self.pace(index + step))
+            .find(|pace| pace.is_finite())
+            .unwrap_or(f32::INFINITY)
+    }
+
     /// Whether a sample the plan passed a wall within [`clearance::MARGIN`] of
     /// lies within `distance` along the line ahead of `index`.
     #[must_use]
