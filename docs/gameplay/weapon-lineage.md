@@ -318,7 +318,9 @@ its own values (`oag_ai::Tuning::aim`, a `WeaponAim` per weapon; C, every title 
 `RaceSim::armed_for`), chosen by a per-weapon sweep on Pulse and HD
 ([ai.md](ai.md#per-weapon)): holding a Cannon or a Rocket it leans across the road
 toward the craft it would shoot, on a straight with room to get back on its line, and
-holds the trigger until a led shot would pass within 4 units (at most 3 s); a Plasma neither
+holds the trigger until a led shot would pass within 4 units (at most 3 s; Skilled waits
+half as long and takes twice the miss, Novice not at all,
+[ai.md](ai.md#aim-by-difficulty)); a Plasma neither
 leans nor leads (a rival's drift at the press predicts its offset at the bolt's arrival
 worse than no lead).
 Under `FireLaw::Ours` a caller may also widen the aim gates (`oag_ai::Tuning`'s
