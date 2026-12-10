@@ -207,11 +207,18 @@ impl Frontend {
     pub(super) fn canvas_lattice(&self) -> Option<Draw> {
         let picture = self.placed(TILE)?;
         let (width, height) = self.space.size;
-        Some(Self::sprite_at(
-            [0.0, 0.0, width, height],
-            picture,
-            [1.0; 4],
-        ))
+        // Half a texel in, so the filtered draw never reads past the picture along the
+        // screen's edges: a line of the sheet's gutter there.
+        Some(Draw::Sprite {
+            rect: [0.0, 0.0, width, height],
+            uv: picture.sheet_rect([
+                0.5,
+                0.5,
+                picture.width as f32 - 1.0,
+                picture.height as f32 - 1.0,
+            ]),
+            color: [1.0; 4],
+        })
     }
 }
 
