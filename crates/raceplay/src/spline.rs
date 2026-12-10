@@ -111,16 +111,18 @@ pub(super) fn racing_line(
         collision,
         reach,
     );
-    if moved > 0 {
-        log::debug!("ai line: {moved} takeoff run-up sample(s) moved off a magstrip");
+    let count = moved.iter().filter(|&&m| m).count();
+    if count > 0 {
+        log::debug!("ai line: {count} takeoff run-up sample(s) moved off a magstrip");
     }
-    let unsupported = if moved > 0 {
+    let unsupported = if count > 0 {
         unsupported_under(&points)
     } else {
         unsupported
     };
     oag_ai::Line::with_corridor(points, corridor)
         .with_unsupported(unsupported)
+        .with_off_strip(if count > 0 { moved } else { Vec::new() })
         .with_strides(oag_ai::Tuning::default().curvature_span)
 }
 

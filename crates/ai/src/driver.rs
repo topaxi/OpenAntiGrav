@@ -435,6 +435,16 @@ impl Driver {
         } else {
             thrust * self.caution(ctx, &personality)
         };
+        // Too slow to clear a gap whose run-up carries its climb: lift, and fall
+        // short under the far side rather than into its face. See
+        // [`planned::short_of_gap`].
+        let thrust = if state.time_airborne <= 0.0
+            && followed.is_some_and(|plan| planned::short_of_gap(line, plan, index, speed))
+        {
+            0.0
+        } else {
+            thrust
+        };
         let thrust = if state.time_airborne > 0.0 {
             thrust
         } else {
