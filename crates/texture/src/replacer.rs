@@ -385,18 +385,12 @@ pub fn font(blob: &[u8]) -> Option<Arc<Image>> {
     pack.find(&Stored::from_font_atlas(blob).ok()?)
 }
 
-/// The active pack's picture for one block of a PSP ship skin file, `None` when no pack is on
-/// or it has nothing for it. The game copies the block into the hull's own texture and swizzles
-/// it there, so it is keyed as a swizzled-at-load 4-bit texture with the block's own palette.
+/// The active pack's picture for one block of a PSP ship skin file
+/// ([`crate::ship_skin::Block::with_stored`]), `None` when no pack is on or it has nothing for it.
 #[must_use]
 pub fn skin(block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
     let pack = active()?;
-    let (palette, texels) = block.guest_bytes();
-    let size = (
-        u16::try_from(block.width).ok()?,
-        u16::try_from(block.height).ok()?,
-    );
-    pack.find(&Stored::from_vex(size, 4, 1, 0, &palette, &texels))
+    block.with_stored(|stored| pack.find(stored))?
 }
 
 /// The active pack's picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
