@@ -218,9 +218,17 @@ fn visit(blob: &[u8], sources: &mut Vec<Source>, walked: &mut Walked) {
             });
         }
     } else if blob.len() == oag_texture::ship_skin::FILE_LEN
-        && oag_texture::ship_skin::parse(blob).is_ok()
+        && let Ok(skin) = oag_texture::ship_skin::parse(blob)
     {
         walked.ship_skins += 1;
+        for block in &skin.blocks {
+            if let Some(replacement) = block.with_stored(|s| s.replacement()).flatten() {
+                sources.push(Source {
+                    kind: "dat",
+                    replacement,
+                });
+            }
+        }
     }
 }
 
@@ -455,7 +463,7 @@ const PULSE_GROUPS: &[(&str, [usize; 5])] = &[
     ("in_game", [1, 0, 0, 0, 0]),
     ("in_game/adverts", [105, 1, 1, 0, 0]),
     ("in_game/effects", [9, 4, 1, 0, 16]),
-    ("in_game/ships", [276, 2, 0, 1, 167]),
+    ("in_game/ships", [444, 2, 0, 0, 0]),
     ("in_game/tracks", [1376, 235, 0, 0, 8]),
     ("intro", [2, 0, 0, 0, 5]),
     ("main_menu", [164, 1, 0, 0, 0]),
@@ -538,9 +546,9 @@ fn pulse_eu_keys() {
         "pulse-psp-eu.chd",
         PULSE_PACK,
         &Expect {
-            sources: 7633,
-            keyed: 6169,
-            files: [1592, 589],
+            sources: 8017,
+            keyed: 6553,
+            files: [1724, 625],
             keys: 2380,
             groups: PULSE_GROUPS,
         },
@@ -554,9 +562,9 @@ fn pulse_usa_keys() {
         "pulse-psp-usa.chd",
         PULSE_PACK,
         &Expect {
-            sources: 7633,
-            keyed: 6169,
-            files: [1592, 589],
+            sources: 8017,
+            keyed: 6553,
+            files: [1724, 625],
             keys: 2380,
             groups: PULSE_GROUPS,
         },
@@ -647,9 +655,9 @@ fn pack_2026_against_pulse_and_pure_eu() {
         &["pulse-psp-eu.chd", "pure-psp-eu.chd"],
         found,
         &Expect {
-            sources: 12206,
-            keyed: 10318,
-            files: [3144, 1895],
+            sources: 12590,
+            keyed: 10702,
+            files: [3348, 1895],
             keys: 7476,
             groups: &[
                 ("defaults", [37, 0, 0, 0, 21]),
@@ -665,7 +673,7 @@ fn pack_2026_against_pulse_and_pure_eu() {
                 ("pads", [9, 0, 0, 0, 0]),
                 ("psys", [0, 0, 0, 2, 78]),
                 ("ships/other", [260, 6, 0, 7, 142]),
-                ("ships/pulse", [274, 2, 0, 1, 206]),
+                ("ships/pulse", [478, 2, 0, 0, 3]),
                 ("skins", [24, 0, 0, 0, 273]),
                 ("tex", [18, 1, 0, 0, 4]),
                 ("tex/caustics", [16, 0, 0, 0, 0]),
@@ -696,9 +704,9 @@ fn pack_2026_against_pulse_eu() {
         &["pulse-psp-eu.chd"],
         found,
         &Expect {
-            sources: 7633,
-            keyed: 6169,
-            files: [2070, 166],
+            sources: 8017,
+            keyed: 6553,
+            files: [2274, 166],
             keys: 7476,
             groups: &[
                 ("defaults", [37, 0, 0, 0, 21]),
@@ -714,7 +722,7 @@ fn pack_2026_against_pulse_eu() {
                 ("pads", [3, 0, 0, 0, 6]),
                 ("psys", [0, 0, 0, 2, 78]),
                 ("ships/other", [19, 1, 0, 0, 395]),
-                ("ships/pulse", [274, 2, 0, 1, 206]),
+                ("ships/pulse", [478, 2, 0, 0, 3]),
                 ("skins", [1, 0, 0, 0, 296]),
                 ("tex", [10, 1, 0, 0, 12]),
                 ("tex/caustics", [16, 0, 0, 0, 0]),

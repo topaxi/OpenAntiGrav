@@ -20,6 +20,15 @@
 //!          0x6920  total
 //! ```
 //!
+//! # The file packs pixel 0 in the high nibble
+//!
+//! The GE (and every other texture here) reads a 4-bit pair low nibble first; a
+//! skin file's pair is the other way round, so the bytes the GE reads after the
+//! upload are the file's with each byte's nibbles swapped
+//! ([`Block::guest_bytes`]).
+//! [`ship-skin.md`](../../../docs/ghidra/functions/psp-pulse-usa/ship-skin.md),
+//! "The pixel order".
+//!
 //! # There is no dimension field anywhere in the file
 //!
 //! `Texture_UploadPaletted` reads width, height and palette length from the
@@ -47,6 +56,8 @@
 //! Confidence 90 on the layout: the offsets and the 128x128 size are plain
 //! immediates in `Skin_ApplyToModel` / `Skin_ComposeQuarterAtlas`, and the
 //! arithmetic closes with nothing left over against all sixteen real files.
+
+use crate::replacement::Stored;
 
 /// Bytes of the NUL-terminated team-name header before the first palette.
 pub const HEADER_LEN: usize = 0x20;
@@ -107,7 +118,7 @@ pub struct Block {
     pub height: usize,
     /// Sixteen RGBA8888 entries.
     pub palette: [[u8; 4]; 16],
-    /// One palette index per pixel, unpacked from 4-bit pairs, low nibble
+    /// One palette index per pixel, unpacked from 4-bit pairs, high nibble
     /// first. Always exactly `width * height` long.
     pub indices: Vec<u8>,
 }
@@ -120,12 +131,11 @@ impl Block {
             .try_into()
             .expect("PALETTE_LEN is 16 four-byte entries");
         let packed = &data[PALETTE_LEN..PALETTE_LEN + width * height / 2];
-        // Low nibble first, the same convention `texture::Texture` uses:
-        // pixel 0 is the low half of byte 0.
+        // High nibble first, unlike `texture::Texture`: see the module docs.
         let mut indices = Vec::with_capacity(width * height);
         for &byte in packed {
-            indices.push(byte & 0x0f);
             indices.push(byte >> 4);
+            indices.push(byte & 0x0f);
         }
         Self {
             width,
@@ -133,6 +143,33 @@ impl Block {
             palette,
             indices,
         }
+    }
+
+    /// The palette and the unswizzled level 0 as the GE reads them after the upload: the
+    /// file's own bytes with each byte's nibbles swapped. What a texture pack hashes
+    /// ([`Self::with_stored`]).
+    #[must_use]
+    fn guest_bytes(&self) -> (Vec<u8>, Vec<u8>) {
+        let texels = self
+            .indices
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[left, right]| left | (right << 4))
+            .collect();
+        (self.palette.concat(), texels)
+    }
+
+    /// Calls `f` with the block as a texture pack keys it: the game copies it into the hull's
+    /// own texture and swizzles it there, so it is a swizzled-at-load 4-bit texture with the
+    /// block's own palette. `None` for a block too large for a texture.
+    pub fn with_stored<R>(&self, f: impl FnOnce(&Stored<'_>) -> R) -> Option<R> {
+        let (palette, texels) = self.guest_bytes();
+        let size = (
+            u16::try_from(self.width).ok()?,
+            u16::try_from(self.height).ok()?,
+        );
+        Some(f(&Stored::from_vex(size, 4, 1, 0, &palette, &texels)))
     }
 
     /// Expands to RGBA8888, row-major from the top left.
