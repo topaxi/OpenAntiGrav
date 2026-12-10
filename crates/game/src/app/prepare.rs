@@ -129,7 +129,7 @@ impl Pending {
                 .movie_frames
                 .map_or(movie::Extent::Whole, movie::Extent::Frames),
             no_video: self.cli.boot.no_video,
-            // The packs on now, for the faces; a MODS page switch is read at the next boot.
+            // The packs on now; a MODS page switch reloads the shell with the new ones.
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         }
     }

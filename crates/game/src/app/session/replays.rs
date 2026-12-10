@@ -585,6 +585,8 @@ impl Session {
         // fields another hull there. Whether the packs are the recording's is the tick-zero
         // hash's to say.
         options.dlc = dlc;
+        // The packs on now: a replay is drawn as the race box draws.
+        crate::texture_pack::attach(&mut options, &self.settings.mods);
         // The recorded race mods, found by content among everything installed, in place of the
         // switches: the load picks the recording's own modules from them
         // (`Options::recorded_mods`), and a module that is another build is refused by name.
