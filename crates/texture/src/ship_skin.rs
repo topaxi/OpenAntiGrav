@@ -20,6 +20,15 @@
 //!          0x6920  total
 //! ```
 //!
+//! # The file packs pixel 0 in the high nibble
+//!
+//! The GE (and every other texture here) reads a 4-bit pair low nibble first; a
+//! skin file's pair is the other way round, so the bytes the GE reads after the
+//! upload are the file's with each byte's nibbles swapped
+//! ([`Block::guest_bytes`]).
+//! [`ship-skin.md`](../../../docs/ghidra/functions/psp-pulse-usa/ship-skin.md),
+//! "The pixel order".
+//!
 //! # There is no dimension field anywhere in the file
 //!
 //! `Texture_UploadPaletted` reads width, height and palette length from the
@@ -107,7 +116,7 @@ pub struct Block {
     pub height: usize,
     /// Sixteen RGBA8888 entries.
     pub palette: [[u8; 4]; 16],
-    /// One palette index per pixel, unpacked from 4-bit pairs, low nibble
+    /// One palette index per pixel, unpacked from 4-bit pairs, high nibble
     /// first. Always exactly `width * height` long.
     pub indices: Vec<u8>,
 }
@@ -120,12 +129,11 @@ impl Block {
             .try_into()
             .expect("PALETTE_LEN is 16 four-byte entries");
         let packed = &data[PALETTE_LEN..PALETTE_LEN + width * height / 2];
-        // Low nibble first, the same convention `texture::Texture` uses:
-        // pixel 0 is the low half of byte 0.
+        // High nibble first, unlike `texture::Texture`: see the module docs.
         let mut indices = Vec::with_capacity(width * height);
         for &byte in packed {
-            indices.push(byte & 0x0f);
             indices.push(byte >> 4);
+            indices.push(byte & 0x0f);
         }
         Self {
             width,

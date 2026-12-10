@@ -113,3 +113,32 @@ fn every_palette_entry_is_a_valid_rgba_alpha() {
         );
     }
 }
+
+/// The pixel order, read off the picture alone: a hull sheet is painted in runs, so the
+/// right order of a byte's two pixels leaves neighbours closer than the swapped order does.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn a_skins_pixels_run_in_the_order_that_makes_neighbours_agree() {
+    let Some(data) = skin() else { return };
+    let parsed = ship_skin::parse(&data).expect("parses");
+    for (index, block) in parsed.blocks.iter().enumerate() {
+        let steps = |rgba: &[u8]| -> u64 {
+            rgba.chunks_exact(block.width * 4)
+                .flat_map(|row| row.chunks_exact(4).zip(row.chunks_exact(4).skip(1)))
+                .map(|(a, b)| (0..3).map(|c| u64::from(a[c].abs_diff(b[c]))).sum::<u64>())
+                .sum()
+        };
+        let rgba = block.to_rgba();
+        let mut swapped = rgba.clone();
+        for pair in swapped.chunks_exact_mut(8) {
+            let (a, b) = pair.split_at_mut(4);
+            a.swap_with_slice(b);
+        }
+        assert!(
+            steps(&rgba) * 10 < steps(&swapped) * 9,
+            "block {index}: {} against {} with each pair swapped",
+            steps(&rgba),
+            steps(&swapped)
+        );
+    }
+}
