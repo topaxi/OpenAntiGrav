@@ -111,39 +111,22 @@ pub(crate) const RUN_UP_REACH: f32 = 450.0;
 /// measured off the original.**
 const RUN_UP_SHARE: f32 = 0.96;
 
-/// The share of the plan's own pace below which a craft on a run-up the line was
-/// moved off a magstrip for ([`crate::Line::is_off_strip_run_up`]) lifts.
+/// Whether a craft at `speed` on `index` of `line` is too slow to land beyond the gap
+/// ahead, on a run-up whose line was moved off a magstrip so a craft carries its climb
+/// off the lip: below the slowest run the plan saw land from there
+/// ([`SpeedPlan::clearing`], flown per hull from put-back craft).
 ///
-/// **Chosen, not measured**, from a sweep of `05_Track` forward, the one such run-up
-/// (seeds 1-12, a field of seven, `ai_dekonstruct_ramp_ground_truth.rs`): respawns went
-/// 74 to 14, 14 and 11 at 0.85, 0.87 and 0.90 at VENOM, 24 to 20, 20 and 18 at FLASH.
-/// A put-back craft enters the run-up at 0.82-0.84 of the pace and leaves the lip at
-/// 115-117 units/s, which reaches the far deck's face; craft that cleared entered from
-/// about 0.86. See
-/// `docs/gameplay/ai.md`, "A put-back craft lifts on Black's ramp".
-const SHORT_OF_GAP: f32 = 0.90;
-
-/// How many samples ahead [`short_of_gap`] looks for a sample the plan's verification
-/// lap stood on ([`SpeedPlan::pace_from`]): a lap at 130 units/s moves about two a
-/// tick. Chosen.
-const PACE_REACH: usize = 8;
-
-/// Whether a craft at `speed` on `index` of `line` is too slow to clear the gap ahead,
-/// on a run-up whose line was moved off a magstrip so a craft carries its climb off
-/// the lip.
-///
-/// Off the strip the climb that clears the gap at the plan's pace lifts a slower craft
-/// into the far side's face: on `05_Track` forward a craft put back before the ramp
-/// (the original's relaunch, `50 + 0.25 *` its last grounded speed) left the lip at
-/// 115-117 units/s, struck the far deck's face at its top, landed upside down on the
-/// road beneath and was put back at the same crumb, up to 20 times a race. The
-/// original's put-back craft does not clear this jump either; on the strip it falls
-/// short onto the road beneath and drives on (`docs/gameplay/leaving-the-track.md`,
-/// "`05_Track`'s climbing jump"). Lifting does the same off the strip: a craft that
-/// cannot clear leaves the lip slow enough to pass under the far deck. Once below the
-/// share, lifting keeps it below to the lip, so the choice holds without state.
+/// Off the strip the climb that clears the gap lifts a slower craft into the far
+/// side's face: on `05_Track` forward a craft put back before the ramp (the original's
+/// relaunch, `50 + 0.25 *` its last grounded speed) left the lip at 115-117 units/s,
+/// struck the far deck's face, landed upside down on the road beneath and was put back
+/// at the same crumb, up to 20 times a race. The original's put-back craft does not
+/// clear this jump either; on the strip it falls short onto the road beneath and drives
+/// on (`docs/gameplay/leaving-the-track.md`, "`05_Track`'s climbing jump"). Lifting does
+/// the same off the strip. Once below, lifting keeps it below to the lip, so the choice
+/// holds without state.
 pub(super) fn short_of_gap(line: &crate::Line, plan: &SpeedPlan, index: usize, speed: f32) -> bool {
-    line.is_off_strip_run_up(index) && speed < plan.pace_from(index, PACE_REACH) * SHORT_OF_GAP
+    line.is_off_strip_run_up(index) && speed < plan.clearing(index)
 }
 
 /// How much of a plan a driver gives away at a sample, by what lies ahead.

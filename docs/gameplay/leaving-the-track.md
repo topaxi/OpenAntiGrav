@@ -414,8 +414,12 @@ of seeds 1-12 have a craft rescued 12 to 20 times. It holds full throttle, leave
 four loop craft run at z -529 to -534; the fourth (seed 7) varies from -522 to -529. From one loop
 craft's put-back pose, our physics with its team (Qirex) and `cross` held and no stick stays near
 z -520 and passes x -562 at 114.1 u/s, where the driver does at 120.8. The same twelve seeds with
-the original driver (`use_original_ai`) give 28 respawns, at most 3 per craft. Confidence **75**
-that the driver's line is what carries it into the face: no changed driver was run to prove it.
+the original driver (`use_original_ai`) give 28 respawns, at most 3 per craft. The line
+carries it into the face (confidence **85**, our sim): the line was moved off the ramp's
+Mag Floor so a full-speed craft carries its climb, and a put-back craft at 115-117 u/s at
+the lip carries it too. A put-back craft too slow to clear now lifts and falls short
+onto path 1 as the original's does: VENOM 74 respawns to 16, at most 2 for one craft
+([ai.md](ai.md#a-put-back-craft-lifts-on-blacks-ramp)).
 
 **A finished opponent keeps racing** (same run, seven craft). Mean speed in the 40 s before its
 flag was 96-104 u/s at thrust output 57-81; 5 to 45 s after it, 110-128 u/s at 78-101. It does

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-10
-summary: "05_Track rescue loops are our own driver's lane and throttle on the ramp; the original falls short onto the lower road and never loops"
+summary: "05_Track rescue loops fixed (put-back lifts on the ramp); the charge pass's respawn excess needs re-measuring against that"
 size: M (45)
 difficulty: medium (50)
 ---
@@ -21,12 +21,10 @@ that holds the evidence ("Laid charges: the original does not steer round them")
   (`76b351e59`): trips 5,705 against 4,837; respawns 514 against 589. Counting only craft that
   had not yet finished: 346 against 402, of which 294 and 327 on `05_Track`. Excluding craft
   rescued six or more times in one race: 308 against 303. Loop craft: 3 against 11.
-- **The `05_Track` loop is our driver, measured against the original** (2026-12-10,
-  `docs/gameplay/leaving-the-track.md`, "`05_Track`'s climbing jump"). Our jump physics and the
-  contact under the gap match the original. The original's put-back craft falls short onto the
-  lower road and drives on; its opponents never loop. `oag_ai` holds full throttle, mostly 9-14 units left
-  of the line on the ramp, leaves at 115-125 u/s, strikes the far face and lies upside down.
-  It happens on main without the pass.
+- **The `05_Track` loop is fixed on main** (`docs/gameplay/ai.md`, "A put-back craft lifts on
+  Black's ramp"): a craft below the plan's flown clearing speed lifts on the off-strip run-up and
+  falls short onto the lower road, as the original's does. VENOM seeds 1-12: 74 respawns (20 for
+  one craft) to 16 (2). Re-measure the pass's excess above against that main.
 - **The sweep flies `oag_ai`, not the original driver** (it never calls `use_original_ai`), so
   its counts describe `--ai ours` and split screen, not a default Pulse race. With the original
   driver, `05_Track` VENOM seeds 1-12 give 28 respawns and no loop.
@@ -46,11 +44,7 @@ that holds the evidence ("Laid charges: the original does not steer round them")
 
 ## Next Steps
 
-1. **Fix `oag_ai` on `05_Track`'s ramp** (about 3 h). Keep it near the line on the run-up
-   (z about -520, where the original's field and the put-back go), or have it lift after a rescue
-   from the same crumb. Verify with `oag_ai` seeds 6, 7, 11 and 12 (12 to 20 respawns for one
-   craft today) and the `ai_*` ground-truth boards, which any change to the driver's lane or
-   throttle can move.
+1. Re-run the pass sweep on main with the `05_Track` lift, then decide on the pass.
 2. In the sweep, stop counting a craft's respawns at its finish.
 3. Read 2048's `0x8119b7b6` loop in full (what a threat is, the `driver+0x160/0x15c/0x148`
    writes) before porting it to `oag_ai::original` under a 2048 `Laws` flag.
