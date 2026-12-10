@@ -162,11 +162,8 @@ fn the_ps2_menus_hull_draws_the_pcsx2_pack_after_boot() {
             find_texture_packs: finder,
         };
         let (_, mut archives, title) = oag_game::boot::load_shell(&options).expect("the shell");
-        let entry = oag_game::preview::ship_entry(
-            title,
-            r"Data\Ships\Assegai",
-            oag_race::Mode::default(),
-        );
+        let entry =
+            oag_game::preview::ship_entry(title, r"Data\Ships\Assegai", oag_race::Mode::default());
         let model = oag_game::preview::model(&mut archives, &entry).expect("the hull");
         model
             .textures
@@ -188,6 +185,9 @@ fn the_ps2_menus_hull_draws_the_pcsx2_pack_after_boot() {
         .zip(&packed)
         .filter(|(d, p)| matches!((d, p), (Some(d), Some(p)) if p.0 > d.0))
         .count();
-    assert!(grown > 0, "no hull texture grew: {disc:?} against {packed:?}");
+    assert!(
+        grown > 0,
+        "no hull texture grew: {disc:?} against {packed:?}"
+    );
     assert_eq!(off, disc, "off draws the disc's own");
 }

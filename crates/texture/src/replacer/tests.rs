@@ -285,5 +285,9 @@ fn the_decoded_cache_never_holds_more_than_its_cap() {
         cache.hold(name, image(CACHE_CAP / 2));
         assert!(cache.bytes <= CACHE_CAP, "{}", cache.bytes);
     }
-    assert_eq!(cache.bytes, CACHE_CAP / 2, "the third picture dropped the first two");
+    assert_eq!(
+        cache.bytes,
+        CACHE_CAP / 2,
+        "the third picture dropped the first two"
+    );
 }

@@ -48,7 +48,10 @@ fn the_mods_page_switches_the_ship_select_crafts_textures_at_once() {
     let pack = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/texture-packs/WipEout-Pulse-Upscale-Version/textures.ini");
     if !pack.is_file() {
-        eprintln!("skipped: {} is absent (just fetch-texture-packs)", pack.display());
+        eprintln!(
+            "skipped: {} is absent (just fetch-texture-packs)",
+            pack.display()
+        );
         return;
     }
     let shots = oag_testdata::scratch::dir("drive-pack-preview");
@@ -63,7 +66,10 @@ fn the_mods_page_switches_the_ship_select_crafts_textures_at_once() {
     };
     let boot = "boot; until stage=menu within 3000; ticks 200";
     for (tag, script) in [
-        ("pack-preview-never", format!("{boot}; {OPEN}; screenshot {}", never.display())),
+        (
+            "pack-preview-never",
+            format!("{boot}; {OPEN}; screenshot {}", never.display()),
+        ),
         (
             "pack-preview-switched",
             format!(
