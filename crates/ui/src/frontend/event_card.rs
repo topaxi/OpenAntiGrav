@@ -557,15 +557,22 @@ impl Frontend {
     }
 
     /// The pad on the card: cross launches, circle goes back, square changes
-    /// craft, triangle turns a cell's difficulty (**chosen** - the original's card is
-    /// touch only), left and right turn the page.
+    /// craft, the face button Back leaves over (triangle by default) turns a cell's
+    /// difficulty (**chosen** - the original's card is touch only), left and right turn the
+    /// page.
     pub(super) fn update_event_card(&mut self, input: &mut Input) {
+        // Taken only where there is a difficulty to turn.
+        let turn = self.touch.roles.help;
+        if self.has_cell_rung() && input.is_pressed(turn) {
+            input.consume_press(turn);
+            self.turn_cell_rung();
+            return;
+        }
         for (pad, action) in [
             (self.touch.roles.back, Some(Button3::Back)),
             (Button::Cross, Some(Button3::Launch)),
             (Button::Start, Some(Button3::Launch)),
             (Button::Square, Some(Button3::ChangeCraft)),
-            (Button::Triangle, None),
             (Button::Left, None),
             (Button::Right, None),
         ] {
@@ -575,7 +582,6 @@ impl Frontend {
             input.consume_press(pad);
             match action {
                 Some(button) => self.press_card_button(button),
-                None if pad == Button::Triangle => self.turn_cell_rung(),
                 None => self.step_card_page(if pad == Button::Left { -1 } else { 1 }),
             }
             return;
