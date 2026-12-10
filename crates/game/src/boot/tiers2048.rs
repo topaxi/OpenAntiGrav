@@ -128,15 +128,7 @@ pub fn tiers(
                         .filter_map(move |cell| Some((index?, cell)))
                 })
                 .filter_map(|(index, cell)| {
-                    node(
-                        tier.add_on,
-                        index,
-                        cell,
-                        tracks,
-                        names,
-                        aliases,
-                        strings,
-                    )
+                    node(tier.add_on, index, cell, tracks, names, aliases, strings)
                 })
                 .collect(),
         })
@@ -323,9 +315,10 @@ pub fn difficulty(
     records: &crate::records::Store,
     campaign_title: &str,
 ) -> Difficulty {
-    records
-        .campaign_difficulty(campaign_title)
-        .map_or(add_on.default_difficulty, crate::unlock::to_campaign_difficulty)
+    records.campaign_difficulty(campaign_title).map_or(
+        add_on.default_difficulty,
+        crate::unlock::to_campaign_difficulty,
+    )
 }
 
 /// `difficulty`'s index in [`RUNGS`].

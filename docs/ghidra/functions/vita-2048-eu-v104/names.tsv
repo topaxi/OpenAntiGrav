@@ -592,3 +592,7 @@
 0x818a6288	data	g_AiShipKillEnergy	80	ai-kill-floor.md
 0x818a629c	data	g_AiShipKillEnergyStep	80	ai-kill-floor.md
 0x8153fc68	data	g_AiKillFloor	78	ai-kill-floor.md
+0x8100d1ee	function	Profile_GetDifficultyRC	80	campaign-event-card.md
+0x810056fe	function	Profile_SetDifficultyRC	85	campaign-event-card.md
+0x81077462	function	RaceSetup_ApplyFrontEndOptions	75	campaign-event-card.md
+0x81060584	function	CampaignEventCard_DrawTrackEmblem	85	campaign-event-card.md

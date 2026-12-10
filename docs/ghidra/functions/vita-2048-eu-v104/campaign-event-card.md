@@ -109,7 +109,7 @@ below is in the decompile and matches frame 14 to the pixel:
 | Photo | `x=16`, 404 wide, 334 tall (`y=92`); texture UV `0..404/512` | `FUN_81060744(x, trackName, isZone)` builds the quad `x..x+404`, `u1 = 0x3f4a0000 = 0.789 = 404/512`; the texture is a 512x512 `PVRTII4bpp` whose photo fills the top-left 404x334 (decoded: `trackscreens/Square.gxt`) |
 | Header panel | `x=420` `y=92` 524x86, `Transparent2048` (`0xc0ffffff`) | two `0x18`-stride quad writes, `y` `92`..`178` |
 | Body panel | `x=420` `y=182` 524x244 | second quad, `y` `182`..`426` |
-| Emblem | centre `(463, 134)`, 64 square (`+/-32`) | `FUN_81060584(x, y, trackName, colour)`; one textured quad tinted Blue2048 (the texture is a white square with the glyph as alpha) |
+| Emblem | centre `(463, 134)`, 64 square (`+/-32`) | `CampaignEventCard_DrawTrackEmblem` (`0x81060584`); one textured quad tinted Blue2048 (the texture is a white square with the glyph as alpha), the file looked up by circuit name in a 26-entry table, below |
 | Title | centre `x=682`, `y=100`, font `default`, scale `0.82` | `DAT_819488ec = 0x3f51eb85` |
 | Kind line | centre `x=682`, `y=140`, `NEOSANS` | the event's description, else the kind label: "The kind line" below |
 | Mode icon | centre `(902, 134)`, 64 square | `FUN_81061040(x, y, 1.0, event+0x190, colour)` picks one of four textures (`DAT_816c87e0`..`ec`) by the event's mode ordinal |
@@ -386,16 +386,50 @@ The target page (operands read, and every position found on the Vita frame):
   each with its target right-aligned 16 to the left and 16 down: a place (`IG_HUD_1ST`..`8TH`, else the number), a
   time as `M.SS.CC` (modes `5` and `10`) or `N ZONES` (`6`). The textures are loaded by `0x8104d1d0`.
 
-On the pause the box's tap cycles the difficulty when a DLC is mounted (**read, not wired**: ours fixes the rung at
-launch). The cell card's leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages differ from 2048's and are **not
+**The emblem of a DLC circuit is `TrackSelectEmblem_BW`.** The table at `0x8151cb2c`
+(`CampaignEventCard_DrawTrackEmblem`, 85) holds 26 `(name, file)` rows: `data/fe/newimages/tracks/<name>` for the ten
+2048 circuits and `Data/art/published/DLC1/environments/<name>/fe/TrackSelectEmblem_BW` for the twelve DLC circuits
+and `Zone_1`..`Zone_4`. The plain `TrackSelectEmblem` of most DLC circuits is a teal-tinted picture whose background is
+alpha `6/255`, which drew as a faint square behind the glyph; `_BW` is white with a clear background (all circuits
+read). **Read, not seen:** the table has no `_R` row and the lookup is a string compare, so a reversed circuit's card
+draws no emblem in the original; ours draws the forward circuit's (confidence 60, no frame of a reversed cell's card).
+
+## The rung
+
+**The difficulty is one profile value for both downloadable campaigns, and the card and the race read the same one.**
+Static, decompiled (`/2048/eboot-vita-2048-eu-v104.elf`, headless, 2026-12-10) and one Vita frame that reads `NOVICE`
+on a profile that never chose (confidence 85):
+
+| Address | Name | Conf. | What it does |
+| --- | --- | ---: | --- |
+| `0x81005d52` | (profile registration, not named) | - | Registers the profile variable `DifficultyRC` with the default `"Easy"` |
+| `0x8100d1ee` | `Profile_GetDifficultyRC` | 80 | Reads it |
+| `0x810056fe` | `Profile_SetDifficultyRC` | 85 | Writes it, from the node select and the card's box tap |
+| `0x810f3fa4`, `0x810f7060` | `FuryCampaignNode_Select`, `HDCampaignNode_Select` | 75 | A node tap reads the front-end option `SkillLevel`, sets it to `"Easy"` when absent, and writes `DifficultyRC` |
+| `0x81077462` | `RaceSetup_ApplyFrontEndOptions` | 75 | At race setup writes `g_skill_level` (`0x8153fd20`) from `SkillLevel` (`Easy`/`Medium`/`Hard` to `0`/`1`/`2`) |
+| `0x8104eb54` | `CampaignEventCard_DrawCellTargetPage` | 85 | The box (122 by 100 at `(510, 242)`) turns it: on release after a press, `(rung + 1) % 3`, written to `g_skill_level`, `SkillLevel` and `DifficultyRC`; Orange2048 while held; only with a DLC mounted and a node selected |
+
+`g_skill_level` is read by the opponents' thrust law every tick (`AI_ComputeOpponentThrust` calls
+`AI_ResolveSkillScale`), so a tap on the **pause** screen changes the running race in the original. A second cell
+launch path (`0x8108c570`) hard-sets `SkillLevel` `"Medium"` and `DifficultyRC` `1`; it is read, not walked, and does not
+change the default.
+
+**Ours.** The profile's rung is `records::Store::campaign_difficulty` under 2048's campaign key (one row for both
+packages), else `oag_title::AddOn::default_difficulty` (`Easy`). The map card's box turns it by click or tap, and
+TRIANGLE does by pad (**chosen**: the original's card is touch only; no Orange2048 while held), the launch carries it
+(medal targets, shield pools, opponent skill; the card shows what the race is judged on). **The pause screen's box is
+inert** (it takes the tap and does nothing): ours fixes the rung at launch, so the pause names the rung the race runs
+at. **Omega: checked, differs** for the rung and the `_BW` emblem: its HD campaign runs HD's `PI001` front end with
+HD's own difficulty screens (Easy by default on HD, `oag_game::campaign::with_opening_difficulty`) and no 2048 card or
+`Callout`. The cell card's leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages differ from 2048's and are **not
 read in full**: ours draws 2048's two for them.
 
 ### Ours
 
 `oag_ui::frontend::PauseCard` over the card the run was launched from (`RunContext::event_card`), at the screen's own
 callout (`oag_ui::screen::Screen::mode_callout`). A race launched from no card draws none. The cell's card on the map
-and the pause now carry the target page, the HD mode glyph and no kind line; the rung is `Medium`, the one the race is
-judged on ([2048-dlc.md](../../../formats/2048-dlc.md)), where the original's frame shows `NOVICE`. Pad users turn
+and the pause now carry the target page, the HD mode glyph and no kind line; the rung is the profile's ("The rung"
+above). Pad users turn
 pages with the shoulder buttons and pointers click the body's halves (**chosen**: the original is touch only). The page
 resets to the first on every pause (the original keeps it until the next countdown). **Checked against Omega:
 differs.** Omega's copy of `InGame_Definition.xml` is a stub with none of these screens or a `Callout`, and its HD

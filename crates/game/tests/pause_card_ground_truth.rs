@@ -105,7 +105,11 @@ fn an_hd_cell_races_the_difficulty_its_card_shows() {
     for (tag, turns, want) in [
         ("rung-default", "", "Easy"),
         ("rung-turned", "touch tap 856 438; ticks 5; ", "Medium"),
-        ("rung-pad", "press triangle; ticks 5; press triangle; ticks 5; ", "Hard"),
+        (
+            "rung-pad",
+            "press triangle; ticks 5; press triangle; ticks 5; ",
+            "Hard",
+        ),
     ] {
         let shots = oag_testdata::scratch::dir(tag);
         let run = drive_binary(
@@ -145,7 +149,11 @@ fn the_lattice_backdrop_has_no_line_along_its_edges() {
     let shot = shots.join("modes.png");
     // In the drive's window: `at` takes grid coordinates, a window pixel is 1/1.5 of one.
     let pixel = |x: u32, y: u32| at(&shot, f64::from(x) / 1.5 + 0.1, f64::from(y) / 1.5 + 0.1);
-    for (edge, inside) in [((100, 0), (100, 1)), ((700, 0), (700, 1)), ((0, 400), (1, 400))] {
+    for (edge, inside) in [
+        ((100, 0), (100, 1)),
+        ((700, 0), (700, 1)),
+        ((0, 400), (1, 400)),
+    ] {
         let (a, b) = (pixel(edge.0, edge.1), pixel(inside.0, inside.1));
         assert!(
             a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 8),

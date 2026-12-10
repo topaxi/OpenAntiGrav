@@ -807,7 +807,9 @@ impl CardPaint<'_> {
         self.card_sprite(
             card.target
                 .as_ref()
-                .map_or(event.kind.texture_name(), |target| &target.shown().mode_icon),
+                .map_or(event.kind.texture_name(), |target| {
+                    &target.shown().mode_icon
+                }),
             [870.0, 102.0, 64.0, 64.0],
             blue,
             out,
