@@ -51,10 +51,11 @@ pub(crate) struct MemInfo {
 }
 
 /// The system's memory, where this build can read it: `/proc/meminfo` on Linux, SteamOS and
-/// Android. `None` elsewhere, which keeps no archive entries. `OAG_TEST_MEMINFO_MIB` gives a test
-/// the reading instead, as `total,available` in MiB, so what it asserts of the store does not
-/// depend on what else the machine is running.
+/// Android. `None` elsewhere, which keeps no archive entries. In a debug build
+/// `OAG_TEST_MEMINFO_MIB` gives a test the reading instead, as `total,available` in MiB, so what
+/// it asserts of the store does not depend on what else the machine is running.
 pub(crate) fn meminfo() -> Option<MemInfo> {
+    #[cfg(debug_assertions)]
     if let Some(given) = std::env::var("OAG_TEST_MEMINFO_MIB")
         .ok()
         .and_then(|text| parse_given(&text))
@@ -72,6 +73,7 @@ pub(crate) fn meminfo() -> Option<MemInfo> {
 }
 
 /// `total,available` in MiB.
+#[cfg(any(debug_assertions, test))]
 fn parse_given(text: &str) -> Option<MemInfo> {
     let (total, available) = text.split_once(',')?;
     Some(MemInfo {
