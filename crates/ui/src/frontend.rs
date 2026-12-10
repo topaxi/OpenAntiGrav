@@ -115,7 +115,6 @@ mod team;
 mod team_info;
 mod team_unlocks;
 mod touch;
-mod unlock_cards;
 mod wipeout2048;
 pub use campaign_map::{
     CampaignMap, EarnedTier, EventIcon, HEX_SELECT, HOME_ICON, MODE_ICONS, MapEvent, ProgressState,
@@ -142,7 +141,7 @@ pub use team::team_grid_textures;
 pub use team_info::{TeamRating, team_info_textures};
 pub use team_unlocks::{TeamLock, team_unlock_textures};
 pub use touch::{EXTRA_TILES, ExtraTile, Launch, TouchState, label_under_tile};
-pub use unlock_cards::UnlockCardView;
+pub use wipeout2048::UnlockCardView;
 
 /// How long `Developer Publisher Screen` takes, as the reel's own length.
 ///
