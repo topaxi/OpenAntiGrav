@@ -259,6 +259,10 @@ impl Frontend {
             wrap_width: None,
         });
 
+        // A locked craft's panel shows no ability icons.
+        if self.team_cell_locked(team, craft) {
+            return;
+        }
         let (first, second) = abilities(NATIVE_TEAMS[team], craft);
         let centre = [ax + ABILITY_AT[0], ay + ABILITY_AT[1]];
         for (icon, dx) in [(first, 0.0), (second, -ABILITY_DX)] {

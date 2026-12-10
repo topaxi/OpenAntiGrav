@@ -148,3 +148,52 @@ fn the_replay_tile_plays_an_open_crafts_movie_and_not_a_locked_ones() {
     press(&mut frontend, &mut input, Button::Cross);
     assert!(frontend.machine().is(w2048::TEAM));
 }
+
+/// The padlock is untinted and a locked craft's panel has no ability icons.
+#[test]
+fn a_locked_cell_wears_an_opaque_padlock_and_its_panel_no_ability_icons() {
+    const LOCK: &str = r"Data\FE\NewImages\teamgrid\lock.gtf";
+    const NO_BOMB: &str = r"Data\FE\NewImages\weapons\no_bomb.gtf";
+    const ICON: &str = r"Data\FE\NewImages\teamgrid\Fighter.gtf";
+    let (mut frontend, mut input) = on_team();
+    for (x, name) in [(0, LOCK), (100, NO_BOMB), (200, ICON)] {
+        frontend.placements.push((
+            name.to_string(),
+            Placed {
+                x,
+                y: 0,
+                width: 64,
+                height: 64,
+                quad_extent: None,
+                quad_centre: None,
+                blend: None,
+                scale: [1.0, 1.0],
+            },
+        ));
+    }
+    enter(&mut frontend, &mut input);
+    // The lock is drawn 32 square, an ability icon 64.
+    let sized = |frontend: &Frontend, side: f32| -> Vec<[f32; 4]> {
+        frontend
+            .draw_list()
+            .into_iter()
+            .filter_map(|draw| match draw {
+                Draw::Sprite { rect, color, .. } if rect[2] == side && rect[3] == side => {
+                    Some(color)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let locks = sized(&frontend, 32.0);
+    assert!(
+        !locks.is_empty() && locks.iter().all(|color| color[3] == 1.0),
+        "{locks:?}"
+    );
+    let open = sized(&frontend, 64.0).len();
+    press(&mut frontend, &mut input, Button::Down);
+    assert!(
+        sized(&frontend, 64.0).len() < open,
+        "the locked craft's panel dropped the open craft's ability icons"
+    );
+}

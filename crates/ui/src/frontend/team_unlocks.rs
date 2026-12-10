@@ -298,8 +298,9 @@ impl Frontend {
         let orange = self.global_colour("Orange2048");
         let text = count.to_string();
         let (x, y) = (tile[0] + tile[2] - 20.0, tile[1] + 25.0);
-        let half = text.len() as f32 * 6.0 + 10.0;
-        let (top, bottom) = (y - 55.0, y - 18.0);
+        // 66 by 34 for one digit on the original's frame; wider counts are chosen.
+        let half = text.len() as f32 * 6.0 + 27.0;
+        let (top, bottom) = (y - 52.0, y - 18.0);
         out.push(Draw::Fill {
             rect: [x - half, top, half * 2.0, bottom - top],
             color: orange,
