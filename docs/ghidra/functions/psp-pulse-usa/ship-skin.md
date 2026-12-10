@@ -184,6 +184,28 @@ Two consequences for an implementation. **A parser must not validate a tag at
 string is the team's **display** name, not its directory name: `AG Systems`
 with a space, where the directory is `AG_Systems` with an underscore.
 
+### The pixel order: pixel 0 is the high nibble
+
+A skin file packs each pair of pixels **high nibble first**, the reverse of the
+GE's own 4-bit order and of every `.mip` and `.vex` texture. What the GE reads
+after the upload is therefore the file's bytes with each byte's nibbles swapped,
+swizzled like the hull texture they replace. Confidence 95, from two
+measurements on Pulse EU (disc plus the four DLC packs):
+
+- **Keys.** The PPSSPP texture pack authors were handed the bytes the GE read.
+  Hashing each block as `swizzle(nibble_swap(file texels))` with its own
+  16-entry palette ([ppsspp-texture-pack.md](../../../formats/ppsspp-texture-pack.md),
+  "The key") reproduces **96 of 96** `alternative` and `eliminator` keys of the
+  Pulse snapshot, full key and data hash (12 teams x 2 files x 4 blocks). The
+  file's own order, swizzled or not, reproduces none.
+- **The picture.** Decoded high nibble first, lettering on a hull sheet reads;
+  low nibble first every pair of columns is exchanged and it does not
+  (`a_skins_pixels_run_in_the_order_that_makes_neighbours_agree`).
+
+**Where the swap happens is not traced**: the two `memcpy`s below copy the bytes
+as they are, so either `Texture_UploadPaletted`'s format-setter call (the
+trailing `1`) or a step after it exchanges the nibbles.
+
 ### There is no dimension field in the file
 
 This is the single most important sentence for anyone writing a parser.

@@ -109,7 +109,11 @@ pub fn apply(
         .flatten()
         .filter_map(|slot| {
             let block = &skin.blocks[mesh::ship_skin::slot_of(&slot.label)?];
-            (slot.width != block.width as u32 || slot.height != block.height as u32).then(|| {
+            // A texture pack's slot is a whole multiple of the block it was cut from.
+            let times = slot.width / block.width as u32;
+            (slot.width != block.width as u32 * times.max(1)
+                || slot.height != block.height as u32 * times.max(1))
+            .then(|| {
                 format!(
                     "{} is {}x{} and its block is {}x{}",
                     slot.label, slot.width, slot.height, block.width, block.height

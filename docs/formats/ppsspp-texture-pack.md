@@ -152,16 +152,17 @@ four `.zip` packs, 16 archives; Pure's seven, 8 archives, decrypted with `data/k
 `oag_vex::vex::stored_textures` (new: the palette and texel bytes as the file
 holds them, which `textures()` now decodes from).
 
-| Image | `.mip` | `.fnt` atlases | `.vex` `Texture` nodes | keyed (window inside the block) | ship skins `.dat` (4 blocks each) | DLC archives |
+| Image | `.mip` | `.fnt` atlases | `.vex` `Texture` nodes | keyed (window inside the block; `.dat` blocks included) | ship skins `.dat` (4 blocks each) | DLC archives |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `pulse-psp-eu` | 491 | 10 | 7,132 | 6,169 of 7,633 | 96 | 16 |
-| `pulse-psp-usa` | 491 | 10 | 7,132 | 6,169 of 7,633 | 96 | 16 |
+| `pulse-psp-eu` | 491 | 10 | 7,132 | 6,553 of 8,017 | 96 | 16 |
+| `pulse-psp-usa` | 491 | 10 | 7,132 | 6,553 of 8,017 | 96 | 16 |
 | `pure-psp-eu` | 619 | 10 | 3,944 | 4,149 of 4,573 | 0 | 8 |
 | `pure-psp-usa` | 613 | 10 | 3,944 | 4,143 of 4,567 | 0 | 8 |
 
 (`.mip` and `.vex` counts include the DLC archives; the disc alone is 435 and 5,375
 on Pulse, 367 and 2,091 on Pure EU. 399 of Pulse's `.vex` files hold textures.) No
-`.vex` texture node is unreadable. The `.dat` skins are counted, not keyed (below).
+`.vex` texture node is unreadable. A `.dat` skin's four blocks are keyed as the game
+uploads them ("Ship skins and the menu lines" below).
 Not walked: Pure EU's `UCES00015/GENERAL/*.DRM` (four promo archives), the PNG and
 TGA images in the WADs (below), `SHARE.BIN`.
 
@@ -187,18 +188,17 @@ says the two pressings share the textures these keys name):
 | `in_game` (`hud.png`) | 1 | 1 | 0 | 0 | 0 | 0 |
 | `in_game/adverts` | 107 | 105 | 1 | 1 | 0 | 0 |
 | `in_game/effects` | 30 | 9 | 4 | 1 | 0 | 16 |
-| `in_game/ships` | 446 | 276 | 2 | 0 | 1 | 167 |
+| `in_game/ships` | 446 | 444 | 2 | 0 | 0 | 0 |
 | `in_game/tracks` | 1,619 | 1,376 | 235 | 0 | 0 | 8 |
 | `intro` | 7 | 2 | 0 | 0 | 0 | 5 |
 | `main_menu` | 165 | 164 | 1 | 0 | 0 | 0 |
-| **total** | **2,380** | **1,936** | **245** | **2** | **1** | **196** |
+| **total** | **2,380** | **2,104** | **245** | **2** | **0** | **29** |
 
-**N = 2,181 of 2,380 Pulse keys (91.6 %) are reproduced from the disc bytes**
-(1,936 exact, 245 wildcard), 2,184 by data hash alone. Without the four DLC
-packs the same count is 1,513 + 194 = 1,707: the four DLC circuits
-(`13_edgewinter`, `14_vostok_reef`, `15_gemini_dam`, `16_orcus`) and four teams
-are in the pack but not on the disc. Of the 2,181, **1,592 name a PNG the pack
-contains**; 589 do not.
+**N = 2,349 of 2,380 Pulse keys (98.7 %) are reproduced from the disc bytes**
+(2,104 exact, 245 wildcard). The four DLC circuits (`13_edgewinter`,
+`14_vostok_reef`, `15_gemini_dam`, `16_orcus`) and four teams are in the pack but
+not on the disc, so these counts include the DLC packs. Of the 2,349, **1,724 name
+a PNG the pack contains**; 625 do not.
 
 **Pure** (`pure-psp-eu` = `pure-psp-usa`):
 
@@ -222,7 +222,7 @@ Without the Pure DLC: 409 exact. Pure's `main_menu` is `previews` (376 keys), `s
 ### The 2026 pack against Pulse EU and Pure EU
 
 Same census, same classes, the discs plus their DLC (`pulse-psp-eu` and `pure-psp-eu`
-together: 1,110 `.mip`, 20 `.fnt`, 11,076 `.vex` textures, 24 DLC archives), against the
+together: 1,110 `.mip`, 20 `.fnt`, 11,076 `.vex` textures, 384 skin blocks, 24 DLC archives), against the
 one 2026 `textures.ini` (7,476 live keys). Tests `pack_2026_against_pulse_and_pure_eu`,
 `..._pulse_eu`, `..._pure_eu`; the zip is found at `OAG_TEXTURE_PACK_ZIP` or
 `data/texture-packs/WipEout-Pure-Pulse-PPSSPP-Pack-2026-07-25/textures.zip`.
@@ -242,7 +242,7 @@ one 2026 `textures.ini` (7,476 live keys). Tests `pack_2026_against_pulse_and_pu
 | `pads` | 9 | 9 | 0 | 0 | 0 | 0 |
 | `psys` | 80 | 0 | 0 | 0 | 2 | 78 |
 | `ships/other` | 415 | 260 | 6 | 0 | 7 | 142 |
-| `ships/pulse` | 483 | 274 | 2 | 0 | 1 | 206 |
+| `ships/pulse` | 483 | 478 | 2 | 0 | 0 | 3 |
 | `skins` | 297 | 24 | 0 | 0 | 0 | 273 |
 | `tex` | 23 | 18 | 1 | 0 | 0 | 4 |
 | `tex/caustics` | 16 | 16 | 0 | 0 | 0 | 0 |
@@ -258,11 +258,11 @@ one 2026 `textures.ini` (7,476 live keys). Tests `pack_2026_against_pulse_and_pu
 | `tournaments` | 176 | 16 | 0 | 0 | 0 | 160 |
 | `visual_effects` | 3 | 2 | 1 | 0 | 0 | 0 |
 | `weapons` | 39 | 31 | 5 | 0 | 0 | 3 |
-| **total** | **7,476** | **4,695** | **344** | **2** | **69** | **2,366** |
+| **total** | **7,476** | **4,899** | **344** | **2** | **68** | **2,163** |
 
-**N = 5,039 of 7,476 keys (67.4 %) are reproduced by the two EU discs and their DLC**
-(4,695 exact, 344 wildcard); 3,144 of those name a PNG the zip contains, 1,895 do not.
-Per game: **Pulse EU alone 2,236 (1,994 + 242), Pure EU alone 2,900 (2,794 + 106)**; the
+**N = 5,243 of 7,476 keys (70.1 %) are reproduced by the two EU discs and their DLC**
+(4,899 exact, 344 wildcard); 3,348 of those name a PNG the zip contains, 1,895 do not.
+Per game: **Pulse EU alone 2,440 (2,198 + 242), Pure EU alone 2,900 (2,794 + 106)**; the
 rest of a game's keys belong to the other game, which is why the union is the headline.
 
 Where it misses, by the pack's own folders (what the table says, no more):
@@ -278,7 +278,7 @@ Where it misses, by the pack's own folders (what the table says, no more):
   misses *inside* these folders, and it does not.
 - `fe` (134 keys): 33 exact, 3 wildcard, **36 other, 62 no-data**: the front-end fonts
   under runtime palettes, as the pack's Readme says, plus alternates.
-- `ships/pulse`: 206 no-data, the hull texels rewritten after load (below).
+- `ships/pulse`: 3 no-data.
 - `psys` (80): 78 no-data, 2 other: particle textures, not found among our sources.
 
 **On the lead's question whether a patched ISO changes the match:** the pack lists
@@ -326,15 +326,10 @@ the pictures do not.
 2. **Runtime palette: our bytes are right, the palette differs per draw.** Pure's
    HUD fonts (`ocr_a_hud`, `fx300_hud`: 22 keys sharing 2 data hashes) are the
    same atlas under many palettes. Pulse's `ships` has 1, `tracks` none.
-3. **Ship hull textures: the picture is ours, the RAM bytes are not.** Pulse ship
-   `classic`/`concept`/`zone` hull textures (Assegai `Data.wad#627.1/.3/.4`,
-   128x128 4-bit, flag byte `0xe4`) dump to keys whose data hash (`31ccdb80`,
-   `48812a95`, `4fcd8029`) is not that of our swizzled, as-stored or unswizzled
-   level 0 (`1bf1fe04`, `a9a8287a`, `f8d6c6fd`), yet the dumped PNG is pixel for
-   pixel the picture we decode. So the loader rewrites the texels after load
-   (each of these palettes has a yellow-green first entry, apparently a colour key, and a duplicated last entry). **Unresolved**: collapsing the duplicate, sorting the palette and
-   remapping indices do not reproduce it. This is the 167 `ships` no-data keys
-   (96 of them the `alternative` and `eliminator` livery keys, which should come from the `.dat` blocks hashed as stored or swizzled and match none; the oracle session raced a classic hull, so these are not dumped).
+3. **Ship hull textures as the menu draws them: another upload of the same
+   picture.** Resolved: see "Ship skins and the menu lines" below. The keys
+   this item used to list as unexplained (Assegai `31ccdb80`, `48812a95`,
+   `4fcd8029`) are `ship.dat`'s blocks.
 4. **Decoded at load from an image: not our bytes.** The WADs hold truecolour images (Pulse `Data.wad`: 12 PNGs, 480x272 and 144x80; Pure `Data.wad`: 146 uncompressed 24-bit TGAs, the ones sampled 480x272, and 6 PNGs). The game converts them; Pure's `main_menu/previews` (376 keys, 151 of
    all `main_menu` no-data) and `skins` previews are almost surely these. The key
    shape says they are palette textures (`LLLLLLLL` is not a bare `dim`), so the
@@ -345,6 +340,62 @@ the pictures do not.
    dumped picture for 20 of the 25 dumped no-data keys, so they are built at
    runtime or live in a container this census does not read; 5 more decode to our
    picture (the hulls above and two `.mip`s, `Data.wad#981` and `#1018`).
+
+## Ship skins and the menu lines
+
+A skin file ([ship-skin.md](../ghidra/functions/psp-pulse-usa/ship-skin.md)) is
+four palette-plus-pixels blocks the game copies into the hull's `texture1.tga` to
+`texture4.tga`. The GE reads each block **with every byte's nibbles swapped,
+swizzled**, under the block's own 16-entry palette
+(`oag_texture::ship_skin::Block::with_stored`). Keyed that way, the Pulse
+snapshot's ship lines come out whole (446 of 446). Which file gives which line
+(all 12 teams):
+
+| File | Blocks the pack names | Pack heading |
+| --- | --- | --- |
+| `ship.dat` | 1 to 3 | the `Classic` **first** line of each pair ("Main Menu") |
+| `extra.dat` | 1 to 3 | the `Concept` first line |
+| `ship_alt.dat` | 1 to 4 | `Alternative` |
+| `ship_eliminator.dat` | 1 to 4 | `Eliminator` |
+
+The second line of each `Classic`/`Concept` pair ("In Game") is the hull `.vex`'s
+own embedded texture, which is what this build draws on Ship Select and in a
+race. Both lines name one PNG, so nothing depends on `ship.dat`. Auricom and
+EG-X list a third line: their `ship_FE.vex` textures differ from `Ship.vex`'s, so
+Ship Select keys on a line of its own, naming the same PNG.
+
+### Why a hull variant drew without the pack
+
+Two causes, found 2026-12-10, and neither was the key of a `.vex` texture:
+
+1. **The skin swap never asked the pack.** `Alternative` and `Eliminator` paint
+   the `.dat` blocks over the hull *after* the `.vex` decode, which is the only
+   place the pack was consulted. It also kept the vertices' level-selection codes
+   of the pack's larger `Classic` picture over a 128 pixel block, two or more
+   levels too coarse. (`oag_mesh::mesh::ship_skin::apply` now does both.)
+2. **The blocks were decoded with each pair of pixels exchanged**
+   (ship-skin.md, "The pixel order"), which is what made those two skins look
+   soft with no pack at all.
+
+Textures per hull variant that draw a pack picture on the Pulse snapshot
+(`texture1.tga` to `texture4.tga` of the race hull; Ship Select's `ship_FE.vex`
+has no fourth), per team, for all 12 teams alike:
+
+| Variant | Before | After | Pack lines naming these slots |
+| --- | --- | --- | --- |
+| `Classic` (`Ship.vex`) | 4 | 4 | 4 |
+| `Alternative` (`ship_alt.dat`) | 0 | 4 | 4 |
+| `Eliminator` (`ship_eliminator.dat`) | 0 | 4 | 4 |
+| `Concept` (`extra.vex`) | 1 (`texture4`) | 1 | 4 |
+
+**`Concept` is a gap in the pack, not here**: our `extra.vex` keys are the pack's
+`Concept` lines for every team, but the 2020 snapshot ships only
+`concept/special/lod.png`, no PNG for the three hull sheets. The 2026
+`textures.zip` has files for them, but Assegai's (the one team looked at) are
+15-colour blocky enlargements of the disc's picture, so they add no detail. Pulse's Ship Select does not offer `Concept` (every team
+declares skins, so the row is on the skin axis); `--race --variant extra` flies
+it. `zone/standard` (the `Zone` model row) is not shipped either, and
+`zone/zone_mode` only for Assegai.
 
 ## Wired
 
@@ -472,8 +523,11 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   reliably") and nothing here measured the palette the original draws them with, so Pure is left on the
   disc's faces until a lane takes a Pure oracle dump. Pure's race HUD still asks the same function (not
   changed here). Test: `pure_keeps_the_discs_faces_with_a_pack_on_because_its_palette_moves`.
-- **Not replaced**: particle (`.pob`) textures and ship skins. Each is its own lane's check, in a
-  frame. Pulse's loading screen (checked at 1440x816 with `--track 16_Track`, pack on and off) draws
+- **Ship skins** (`oag_texture::replacer::skin`, in `oag_mesh::mesh::ship_skin::apply`): a block the
+  pack keys is drawn in place of the disc's, in the form the slot already had, with its levels and
+  vertex codes for the picture's own width. Test:
+  `texture_pack_ground_truth::a_pack_that_is_on_draws_both_skins_of_a_hull`.
+- **Not replaced**: particle (`.pob`) textures. Their own lane's check, in a frame. Pulse's loading screen (checked at 1440x816 with `--track 16_Track`, pack on and off) draws
   the tip, the circuit name and the generated wave and no sheet picture, so its picture is the face.
   Track Select and Ship Select (reached after a live MODS toggle on and off, 1440x816) draw the
   pack's hex panel, arrows and stat bars and the disc's after it is off, matching a boot with the
@@ -526,7 +580,7 @@ For the lane that draws a pack (opt-in, default off, rendering-only, lazy):
    alone, since the exact key is not reproducible. **Do not replace by data hash
    alone when the palette is a runtime variant** (Pure's HUD fonts): `other` keys
    need the palette bytes, so leave them unreplaced.
-5. **Skip a key whose PNG the pack lacks.** Only 1,592 Pulse and 110 Pure
+5. **Skip a key whose PNG the pack lacks.** Only 1,724 Pulse and 110 Pure
    reproduced keys have one. Read each PNG's own size and scale UVs per texture (below). Honour a blank value (leave the texture alone) and
    the `0909` wildcard.
 6. **A replacement is larger**: over the 175 Pulse keys both the dump and the pack have, the PNG is 4x the original on 101, 2x on 29, 8x on 16, 16x on 12, 1x on 6, and a different factor per axis on 7. UVs are fractions, so a draw needs no change; a texture the game atlases by pixel offset (fonts, the HUD sprite sheet) must be checked per frame. Judge in a race, not a still.
@@ -653,8 +707,6 @@ construction.
 
 ## Open
 
-- The ship hull texel rewrite (item 3): needs a guest-memory read of a hull texture
-  at draw time (the debugger's `memory.read`) against the file's bytes.
 - The load-time image conversion (item 4) and whether the Pure previews are the TGAs.
 - Pure's oracle: the dump above is Pulse EU only. Pure's classes are inferred from
   the same model, which Pulse's 97.5 % and 0 of 3,186 split supports but does not

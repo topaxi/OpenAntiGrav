@@ -385,6 +385,14 @@ pub fn font(blob: &[u8]) -> Option<Arc<Image>> {
     pack.find(&Stored::from_font_atlas(blob).ok()?)
 }
 
+/// The active pack's picture for one block of a PSP ship skin file
+/// ([`crate::ship_skin::Block::with_stored`]), `None` when no pack is on or it has nothing for it.
+#[must_use]
+pub fn skin(block: &crate::ship_skin::Block) -> Option<Arc<Image>> {
+    let pack = active()?;
+    block.with_stored(|stored| pack.find(stored))?
+}
+
 /// The active pack's picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
 /// `None` when no pack is on or it has nothing for the blob.
 #[must_use]

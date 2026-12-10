@@ -33,7 +33,7 @@ use std::sync::Arc;
 use oag_texture::ship_skin;
 use oag_vex::vex;
 
-use super::{Model, ModelTexture};
+use super::{Model, ModelTexture, Texels};
 
 /// A slot's own label, lower-cased, in [`ship_skin::Skin::blocks`] order.
 ///
@@ -88,16 +88,54 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
             continue;
         };
         let block = &skin.blocks[index];
-        *slot = Some(Arc::new(ModelTexture::rgba8(
-            existing.label.clone(),
-            block.width as u32,
-            block.height as u32,
-            block.to_rgba(),
-            None,
-        )));
+        let disc = (block.width as u32, block.height as u32);
+        let label = existing.label.clone();
+        let mut texture = match oag_texture::replacer::skin(block) {
+            Some(image) => ModelTexture::replaced(
+                label,
+                &image,
+                disc,
+                authored_levels(existing, disc.0),
+                matches!(existing.texels, Texels::Chain(_)),
+            ),
+            None => ModelTexture::rgba8(label, disc.0, disc.1, block.to_rgba(), None),
+        };
+        texture.lod_code = rescaled(existing.lod_code, existing.width, texture.width);
+        *slot = Some(Arc::new(texture));
         applied += 1;
     }
+    // The vertices carry the code of the picture they were built under, which a texture pack
+    // may have drawn several times the skin's width.
+    crate::mesh_render::texlod::assign_lod_codes(
+        &hull.textures,
+        &hull.indices,
+        &mut hull.vertices,
+        hull.draws
+            .iter()
+            .chain(&hull.alpha_tested_draws)
+            .chain(&hull.transparent_draws),
+    );
     applied
+}
+
+/// The levels the disc's own texture declares, behind a slot that a texture pack may have
+/// drawn `disc_width` times over, with the levels that scale added.
+fn authored_levels(slot: &ModelTexture, disc_width: u32) -> u8 {
+    let held = match &slot.texels {
+        Texels::Chain(levels) => levels.len() as u32,
+        _ => slot.mip_count.unwrap_or(1),
+    };
+    let added = (slot.width / disc_width.max(1)).max(1).ilog2();
+    u8::try_from(held.saturating_sub(added).max(1)).unwrap_or(u8::MAX)
+}
+
+/// A [`ModelTexture::lod_code`] for a picture `to` texels wide in place of one `from` wide.
+/// The two codes that carry no bias (the flat law's and the game's exact zero) stay.
+fn rescaled(code: f32, from: u32, to: u32) -> f32 {
+    if code <= 0.0 {
+        return code;
+    }
+    code + to.max(1).ilog2() as f32 - from.max(1).ilog2() as f32
 }
 
 /// The two spellings of a PS2 hull's one paintable atlas that
