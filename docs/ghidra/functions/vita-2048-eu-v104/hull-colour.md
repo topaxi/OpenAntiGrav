@@ -782,11 +782,55 @@ Read off the two RenderDoc captures (original `title_frame3902.rdc` events 4600-
   85.3,61.6,51.2. Hull-box error improves on all 17 posed pairs (mean 26.91 to 26.69; Empire
   Climb 21.88 to 21.21, Mall 17.02 to 16.46); the whole-frame grey error rises on Empire Climb
   (13.99 to 14.50) and falls on 16 others.
-- **Still short.** Ours' spike shapes cover less of the intake than the original's (event 4635:
-  ours' box y 434-463 against 438-473); the flicker scale on the spikes is the suspect, unread.
-- **Omega:** checked, applies, not verified: Omega's flare goes through the same reader and
+- **The spike shapes** were still short after that wiring (event 4635: ours' box y 434-463 against 438-473); see below.
+- **Omega (the flame program):** checked, applies, not verified: Omega's flare goes through the same reader and
   `flare.rs` branch, so the program is wired for it when its material declares `Speed`,
   `rgb_Scale` and the gradient; no Omega draw was read.
+
+### The spike shapes
+
+Read off `title_frame3902.rdc` (original, Empire Climb grid, throttle at rest) by fitting each draw's matrix from its
+vertex-shader input and output positions (the w row's norm is the shape's uniform scale times the hull's), 2026-12-10,
+one frame of eight craft. Confidence 90 for the at-rest law on the captured craft, from the capture and the executable's
+name strings together; nothing at thrust or boost was captured.
+
+- **No flicker and no group scale on the captured craft.** All 24 spike draws (events 4227-4596 and 4631/4635/4639, 180
+  indices each) carry the hull's own 0.7500 (0.7493 to 0.7504). A per-frame random factor on any of them would not give
+  24 equal values. The `EF_Main` body draws (4643/4647) carry the body law instead: x, y at 0.75 and z at 0.1875, that is
+  `lerp(0.25, 1.5, 0)` on z, the same rest scale HD has.
+- **No per-draw alpha term either.** The same 24 draws' fragment constants (read through `renderFragInfo`'s
+  `buffer_addresses`) are equal: `time` 56.9327, `Speed` 3.0, `rgb_Scale` 10.0 and the fog colour. The one word that
+  differs is the alignment gap before the fog colour. What moves on these shapes is the noise tap scrolling with `time`.
+- **Why: the names.** The eboot (`patch-v104/eboot.elf`) holds `ef_Spikes1Shape` to `ef_Spikes3Shape`,
+  `ef_SpikesLeftShape`, `ef_SpikesRightShape` and no `ef_SpikesShape<N>`. Every native craft (`Ships\<team>2048\<n>`)
+  names its three spikes `ef_SpikesShape1..3` (census of every `EngineFlare.vex` in the base and patch archives; the
+  re-shipped `hdships\` roster uses the bound spelling except `Feisar_c1`/`Feisar_n1`). So the lookup never finds them
+  and they are drawn at their node's matrix, HD's Feisar Fury case.
+- **Ours had two faults.** The loader read no node tree for the Vita container, so `ef_SpikesShape<N>` was never split
+  out of `EF_Main` and took its 0.25 z scale at rest, and bound spikes were all treated as unbound. Both are fixed:
+  `oag_2048`'s flare names the alternate spelling, and the tree is read for both containers.
+- **After, same capture pose (`ours_frame7094.rdc`):** spike boxes (960x544) against the original's, x then y:
+
+  | Original event | Original | Ours before | Ours after |
+  | --- | --- | --- | --- |
+  | 4631 | 520-549, 437-478 | 518-546, 440-461 | 520-549, 437-478 |
+  | 4635 | 415-450, 438-473 | 416-449, 434-463 | 414-449, 438-473 |
+  | 4639 | 433-442, 441-450 | 433-442, 443-450 | 433-442, 441-450 |
+
+  Posed pairs, intake box 400-442 x 435-468 mean RGB (original | before | after): Empire Climb 135.9,94.5,72.5 |
+  113.1,88.9,68.3 | 115.1,89.3,68.3; Mall 104.7,70.1,58.4 | 85.3,61.6,51.2 | 89.4,62.7,51.2. The intakes still
+  miss red.
+- **Bound shapes are inherited from HD.** `ef_Spikes<N>Shape` take `lerp(1, 1.5, s) + lerp(1, 2.0, b)` times a draw in
+  0.65-0.85. 2048's executable registers the same tuning keys at the same block offsets (`+0x42c` to `+0x438`, at
+  `0x81299f92` on) and its `Ships\ShipEffectsTweaks.txt` holds the same values, but the Vita code that applies them was
+  not read, and no 2048 frame of a bound craft was captured. Before this change ours drew the HD roster's main spikes on
+  2048 and Omega static at the hull's scale (the empty tree read every slot as unbound); they now grow 1.3 to 1.7 times
+  at rest and flicker.
+- **Unread, seen in passing:** the original also draws the three `EF_Boost` shapes at rest with z scaled to 0
+  (events 4619-4627, flat sheets); ours does not draw them until the boost blend rises.
+- **Omega: ported.** Its `eboot.bin` holds the same bound names, its files spell the same two ways and read through the
+  same loader branch, so it had the same two faults; `an_omega_craft_takes_the_same_two_spike_laws`
+  (`hd_flare_spike_names_ground_truth.rs`) covers both laws. No Omega draw was read.
 
 ### The probes on Omega, and the names
 

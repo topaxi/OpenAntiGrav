@@ -105,6 +105,25 @@ pub(super) fn hd_spike_transform(
         * Mat4::from_translation(-nozzle)
 }
 
+/// The transform one spike part is drawn with, by the law its shape takes.
+///
+/// A [`oag_livery::Scale::Hull`] shape is one the original's name lookup does not
+/// bind: no group scale and no flicker.
+pub(super) fn spike_part_transform(
+    race: &Race,
+    slot: usize,
+    scale: oag_livery::Scale,
+    boost: bool,
+    index: u32,
+    origin: Vec3,
+) -> Mat4 {
+    match scale {
+        oag_livery::Scale::Flicker => hd_spike_transform(race, slot, boost, index, origin),
+        oag_livery::Scale::Hull => Mat4::IDENTITY,
+        oag_livery::Scale::BoostLength => hd_flame_transform(race, slot, true, Some(origin)),
+    }
+}
+
 /// Whether an `EF_Boost` spike is drawn: the gate the boost group itself is
 /// drawn behind (the HD blend's reveal, or the PSP/PS2 plume's).
 pub(super) fn spike_boost_visible(race: &Race, slot: usize) -> bool {
@@ -112,5 +131,29 @@ pub(super) fn spike_boost_visible(race: &Race, slot: usize) -> bool {
         race.hd_flame_of(slot).boost_visible()
     } else {
         race.exhaust_of(slot).plume_visible()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// At rest an unbound spike keeps the hull's own scale, and a bound one is drawn at
+    /// 2.0 times its flicker draw (0.65 to 0.85) about its origin.
+    #[test]
+    fn an_unbound_spike_is_never_scaled_and_a_bound_one_flickers_about_its_origin() {
+        let mut race = crate::tests::race_with_a_grid();
+        race.view.hd_trail_active = true;
+        let origin = Vec3::new(0.0, 0.5, -6.0);
+        for index in 0..3 {
+            let hull =
+                spike_part_transform(&race, 0, oag_livery::Scale::Hull, false, index, origin);
+            assert_eq!(hull, Mat4::IDENTITY);
+            let m =
+                spike_part_transform(&race, 0, oag_livery::Scale::Flicker, false, index, origin);
+            let scale = m.x_axis.x;
+            assert!((1.3..=1.7).contains(&scale), "spike {index}: {scale}");
+            assert!((m.transform_point3(origin) - origin).length() < 1.0e-4);
+        }
     }
 }

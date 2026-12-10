@@ -84,8 +84,8 @@ pub struct Authored {
     /// The second spelling of [`Self::main_spikes`], slot for slot (empty for a
     /// title with none). Wipeout Fury's Feisar concept and neon craft author
     /// the same three shapes as `ef_SpikesShape1` to `ef_SpikesShape3`, with the
-    /// number after `Shape`; the census over every `engineflare.vex` HD ships
-    /// finds no other deviation. A slot takes the first spelling the file
+    /// number after `Shape`, and so does every native 2048 craft; the census
+    /// over every `engineflare.vex` HD ships finds no other deviation. A slot takes the first spelling the file
     /// carries, so the flicker stream stays keyed on the slot.
     pub main_spikes_alt: &'static [&'static str],
     /// The same for [`Self::boost`]: `ef_SpikesLeftShape` and
