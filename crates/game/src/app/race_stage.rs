@@ -493,6 +493,7 @@ impl RaceStage {
                 .run
                 .campaign_difficulty
                 .map(crate::unlock::to_record_difficulty),
+            zone: crate::race_capture::zone_run(&self.race),
         }
     }
 

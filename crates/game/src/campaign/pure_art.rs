@@ -123,8 +123,7 @@ pub fn record_entry(location: &str) -> String {
 /// `Best Score` `0`. **Chosen, not measured:** with a stored result, which of
 /// the profile's rows a record reads (the quickest finished race and the
 /// quickest lap on that circuit in any mode or class), and `Best Zone` and
-/// `Best Score` are left blank once a Zone result is stored, since how the
-/// original words them was not captured.
+/// `Best Score` are the highest of the circuit's Zone rows, printed as bare numbers.
 #[derive(Debug, Clone, Default)]
 pub struct Fills(std::collections::BTreeMap<String, Vec<(&'static str, String)>>);
 
@@ -158,9 +157,16 @@ impl Fills {
                         fills.push((name, count.to_string()));
                     }
                 }
-                let held = if mine.is_empty() { "0" } else { "" };
-                fills.push(("Best Zone", held.to_string()));
-                fills.push(("Best Score", held.to_string()));
+                let best = |field: fn(&crate::records::Record) -> Option<u32>| {
+                    mine.iter()
+                        .filter(|row| !crate::records::keeps_times(&row.mode))
+                        .filter_map(|row| field(row))
+                        .max()
+                        .unwrap_or(0)
+                        .to_string()
+                };
+                fills.push(("Best Zone", best(|row| row.best_zone)));
+                fills.push(("Best Score", best(|row| row.best_score)));
                 fills
             } else {
                 let race = mine.iter().filter_map(|row| row.best_total_ticks).min();

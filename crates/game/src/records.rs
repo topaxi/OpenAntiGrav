@@ -1,5 +1,6 @@
 //! What a race leaves behind after the window closes: the best lap, the best
-//! total time and the last result, per circuit, mode and speed class.
+//! total time and the last result, per circuit, mode and speed class. A Zone run keeps its zone,
+//! perfect zones and score instead of any time (`zone.rs`).
 //!
 //! Read from and written to `<config dir>/oag/records.toml` - a sibling of
 //! [`crate::settings`]'s `settings.toml` and [`oag_raceplay::pilots`]'s
@@ -20,11 +21,11 @@
 //! second path is why this cannot be built as "capture the finish and nothing
 //! else": [`oag_race::Mode::laps_target`] is `None` for `SpeedLap` and
 //! `Zone`, so [`oag_raceplay::RaceSim::finished`] never turns `true` for either
-//! of them - and Speed Lap is the one mode whose entire point is a fast lap
-//! time. Leaving a race is the only exit every mode has in common, so a best
-//! lap set there is captured on the way out rather than never.
+//! of them on its own - and Speed Lap is the one mode whose entire point is a fast lap
+//! time. Leaving a race is the only exit every mode has in common, so what was set
+//! there is captured on the way out rather than never.
 //!
-//! **What a hard quit (window close, a killed process) still loses**: a lap
+//! **What a hard quit (window close, a killed process) still loses**: what was
 //! set in Speed Lap or Zone between the last `escape`/finish and the crash.
 //! Nothing here runs on a timer or a background thread - see the module doc's
 //! opening rule again - so there is no cheaper fix than writing on every
@@ -125,6 +126,7 @@ pub use seen::SeenCraftRecord;
 mod lifetime;
 mod loyalty;
 mod score;
+mod zone;
 
 mod medal;
 /// The profile's XP total - see `xp.rs`.
@@ -132,6 +134,7 @@ mod xp;
 pub use cursor::CampaignCursor;
 pub use lifetime::{Lifetime, LifetimeRecord};
 pub use medal::{Difficulty, Medal};
+pub use zone::{ZoneRun, keeps_times};
 
 /// Which circuit/mode/class a [`Record`] is about.
 ///
@@ -255,6 +258,9 @@ pub struct Observation {
     /// scored no tier still ran at a real difficulty, and
     /// [`CampaignRecord::last_difficulty`] wants that regardless.
     pub campaign_difficulty: Option<Difficulty>,
+    /// A Zone run's numbers, `None` in every other mode. A `Some` also means the run has no lap
+    /// or race time to keep or compare ([`keeps_times`]).
+    pub zone: Option<ZoneRun>,
 }
 
 /// Laps completed, for the `laps_completed` field of an [`Observation`].
@@ -321,6 +327,13 @@ pub struct Record {
     /// (see [`Store::judge_score`]).
     #[serde(default)]
     pub best_score: Option<u32>,
+    /// The highest zone a Zone run on this row reached, and the most perfect zones: see
+    /// [`Store::zone_best`]. [`Self::best_score`] holds its score.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_zone: Option<u32>,
+    /// As [`Self::best_zone`], for perfect zones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_perfect_zones: Option<u32>,
     /// The best campaign medal ever earned on this row - never downgraded,
     /// the same "best-of" rule [`Self::best_lap_ticks`] follows, using
     /// [`Medal::better`]. `None` until a race on this row carries an
@@ -405,15 +418,17 @@ impl PersonalBest {
     /// medal did not move, whatever this particular race scored.
     #[must_use]
     pub fn compare(previous: Option<&Record>, obs: &Observation) -> Self {
+        let timed = obs.zone.is_none();
         let previous_lap = previous.and_then(|record| record.best_lap_ticks);
-        let (best_lap_ticks, lap_improved) = match (previous_lap, obs.best_lap_ticks) {
+        let new_lap = obs.best_lap_ticks.filter(|_| timed);
+        let (best_lap_ticks, lap_improved) = match (previous_lap, new_lap) {
             (None, new) => (new, new.is_some()),
             (Some(prev), None) => (Some(prev), false),
             (Some(prev), Some(new)) => (Some(prev.min(new)), new < prev),
         };
 
         let previous_total = previous.and_then(|record| record.best_total_ticks);
-        let (best_total_ticks, total_improved) = if obs.finished {
+        let (best_total_ticks, total_improved) = if obs.finished && timed {
             match previous_total {
                 None => (Some(obs.tick), true),
                 Some(prev) => (Some(prev.min(obs.tick)), obs.tick < prev),
@@ -664,6 +679,7 @@ impl Store {
     /// what "the last race" means, better or worse than the one before it.
     pub fn record(&mut self, key: Key, obs: Observation) {
         self.count_race(&key.title, &key.mode, obs.tick, obs.laps_completed);
+        let timed = keeps_times(&key.mode);
         let row = match self.records.iter_mut().find(|record| record.key() == key) {
             Some(row) => row,
             None => {
@@ -679,10 +695,13 @@ impl Store {
                     .expect("just pushed onto this exact vec")
             }
         };
-        if let Some(lap) = obs.best_lap_ticks {
+        if let Some(run) = obs.zone {
+            row.keep_zone_run(run);
+        }
+        if let Some(lap) = obs.best_lap_ticks.filter(|_| timed) {
             row.best_lap_ticks = Some(row.best_lap_ticks.map_or(lap, |best| best.min(lap)));
         }
-        if obs.finished {
+        if obs.finished && timed {
             row.best_total_ticks = Some(
                 row.best_total_ticks
                     .map_or(obs.tick, |best| best.min(obs.tick)),
@@ -692,7 +711,7 @@ impl Store {
         row.last_place = obs.place;
         row.last_laps_completed = obs.laps_completed;
         row.last_tick = obs.tick;
-        row.last_best_lap_ticks = obs.best_lap_ticks;
+        row.last_best_lap_ticks = obs.best_lap_ticks.filter(|_| timed);
         if let Some(medal) = obs.campaign_medal {
             row.best_medal = Some(row.best_medal.map_or(medal, |best| best.better(medal)));
             row.best_points = row.best_medal.map(Medal::points);
@@ -918,7 +937,10 @@ pub fn parse(text: &str) -> Result<(Store, Vec<String>)> {
         Some(toml::Value::Array(rows)) => {
             for (index, row) in rows.iter().enumerate() {
                 match row.clone().try_into::<Record>() {
-                    Ok(record) => records.push(record),
+                    Ok(mut record) => {
+                        record.drop_unkept_times();
+                        records.push(record);
+                    }
                     Err(e) => notes.push(format!("records[{index}] dropped: {e}")),
                 }
             }

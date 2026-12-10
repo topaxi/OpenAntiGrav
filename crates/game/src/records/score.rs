@@ -13,10 +13,15 @@ impl Store {
     /// The standing best score of `key`'s title, circuit and mode, `0` before one has scored.
     #[must_use]
     pub fn best_score(&self, key: &Key) -> u32 {
+        self.best_of(key, |row| row.best_score)
+    }
+
+    /// The highest `field` of every class row of `key`'s title, circuit and mode, `0` for none.
+    pub(super) fn best_of(&self, key: &Key, field: impl Fn(&Record) -> Option<u32>) -> u32 {
         self.records
             .iter()
             .filter(|row| row.title == key.title && row.track == key.track && row.mode == key.mode)
-            .filter_map(|row| row.best_score)
+            .filter_map(field)
             .max()
             .unwrap_or(0)
     }

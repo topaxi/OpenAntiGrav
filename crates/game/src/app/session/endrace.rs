@@ -164,7 +164,10 @@ impl Session {
                 })
             })
             .collect();
-        let new_best_lap_ticks = standing.best_lap_ticks;
+        // The menu's new-ghost line, which a mode that keeps no lap time has none of.
+        let new_best_lap_ticks = standing
+            .best_lap_ticks
+            .filter(|_| crate::records::keeps_times(mode.name()));
         // `Race End Photo` follows a finish by the line (measured) and a Single
         // Race wreck ("hold, then results": the
         // original never leaves `InGame` after one, so that the legend shows at

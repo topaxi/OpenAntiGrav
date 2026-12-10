@@ -550,3 +550,85 @@ fn pure_plays_no_lap_voice_and_says_so() {
     let run = lapped(&loaded, "lap-voice-pure.wav", true);
     assert!(run.cues.is_empty(), "{:?}", run.cues);
 }
+
+/// A Zone run driven past a completed lap, against a profile whose Zone row holds a lap time:
+/// no new-record line, no lap time kept, the zone and score kept.
+fn a_zone_run_keeps_zones_and_score_and_no_lap(loaded: &oag_raceplay::Loaded, title: &str) {
+    use oag_game::records::{Key, parse};
+    let key = Key::new(title, Some("circuit"), oag_race::Mode::Zone.name(), "venom");
+    let (mut store, _) = parse(&format!(
+        "[[records]]\ntitle = \"{}\"\ntrack = \"circuit\"\nmode = \"zone\"\n\
+         class = \"venom\"\nbest_lap_ticks = 36000\n",
+        key.title
+    ))
+    .expect("parses");
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    race.core.sim.set_autopilot(true);
+    race.watch_laps(
+        &loaded.hud,
+        store.get(&key).and_then(|row| row.best_lap_ticks),
+    );
+    let record_line = loaded.hud.art.lap_hud.expect("read").new_lap_record;
+    let mut after_lap = 0;
+    for _ in 0..30_000 {
+        race.core.sim.world.ships[0].physics.shield_pickup_timer = 1.0;
+        race.tick(&PlayerInputs::none());
+        assert!(
+            !race
+                .readout()
+                .messages
+                .iter()
+                .flatten()
+                .any(|line| line.text == record_line),
+            "{title}: a Zone lap announced a record"
+        );
+        if race.core.player_standing().best_lap_ticks.is_some() {
+            after_lap += 1;
+            if after_lap > 240 {
+                break;
+            }
+        }
+    }
+    assert!(
+        race.core.player_standing().best_lap_ticks.is_some(),
+        "{title}: no lap was completed, so nothing was tested"
+    );
+    let observation = oag_game::race_capture::observation(&race);
+    store.record(key.clone(), observation);
+    let row = store.get(&key).expect("recorded");
+    assert_eq!(row.best_lap_ticks, None, "{title}");
+    assert_eq!(row.last_best_lap_ticks, None, "{title}");
+    let best = store.zone_best(title, Some("circuit"));
+    assert!(best.zones > 0 && best.score > 0, "{title}: {best:?}");
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulses_zone_run_keeps_zones_and_score_and_no_lap() {
+    let Some(image) = oag_testdata::image("pulse-psp-usa.chd") else {
+        return;
+    };
+    let loaded = load(&image, oag_race::Mode::Zone);
+    a_zone_run_keeps_zones_and_score_and_no_lap(&loaded, oag_pulse::TITLE.name);
+}
+
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn omegas_zone_run_keeps_zones_and_score_and_no_lap() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::Zone,
+        seed: Some(1),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading Omega's Zone race");
+    a_zone_run_keeps_zones_and_score_and_no_lap(&loaded, oag_omega::TITLE.name);
+}
