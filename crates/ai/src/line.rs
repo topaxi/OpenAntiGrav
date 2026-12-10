@@ -120,6 +120,9 @@ pub struct Line {
     /// and the [`RUN_UP_REACH`] of line before them. See
     /// [`Self::is_diving_approach`].
     diving_approach: Vec<bool>,
+    /// Parallel to [`Self::points`], or empty: `true` where the caller moved the
+    /// line off a magstrip. See [`Self::with_off_strip`].
+    off_strip: Vec<bool>,
     /// Empty, or [`Self::max_curvature_stepped`]'s answers for one span. See
     /// [`Self::with_strides`].
     strides: Strides,
@@ -154,6 +157,7 @@ impl Line {
             takeoff: Vec::new(),
             diving: Vec::new(),
             diving_approach: Vec::new(),
+            off_strip: Vec::new(),
             strides: Strides::default(),
         }
     }
@@ -175,6 +179,7 @@ impl Line {
             takeoff: Vec::new(),
             diving: Vec::new(),
             diving_approach: Vec::new(),
+            off_strip: Vec::new(),
             strides: Strides::default(),
         }
     }
@@ -202,6 +207,31 @@ impl Line {
         (self.takeoff, self.diving, self.diving_approach) = self.takeoff_runups();
         self.strides = Strides::default();
         self
+    }
+
+    /// Marks the points the caller moved off a magstrip onto plain floor, on the
+    /// run-up to a gap, so a craft carries its climb off the lip
+    /// (`oag_raceplay`'s `takeoff_line`; `docs/gameplay/ai.md`, "de Konstruct
+    /// Black: the first jump is a magstrip"). A mask of the wrong length is
+    /// dropped, like [`Self::with_corridor`]'s.
+    #[must_use]
+    pub fn with_off_strip(mut self, off_strip: Vec<bool>) -> Self {
+        self.off_strip = if off_strip.len() == self.points.len() {
+            off_strip
+        } else {
+            Vec::new()
+        };
+        self
+    }
+
+    /// Whether `index` is on a takeoff run-up ([`Self::is_takeoff`]) whose line
+    /// was moved off a magstrip ([`Self::with_off_strip`]): where the climb the
+    /// line carries lifts a craft too slow to clear into the far side's face.
+    #[must_use]
+    pub fn is_off_strip_run_up(&self, index: usize) -> bool {
+        !self.off_strip.is_empty()
+            && self.off_strip[index % self.off_strip.len()]
+            && self.is_takeoff(index)
     }
 
     /// Tabulates [`Self::max_curvature_stepped`]'s per-sample work for `span`,

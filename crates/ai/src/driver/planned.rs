@@ -111,6 +111,24 @@ pub(crate) const RUN_UP_REACH: f32 = 450.0;
 /// measured off the original.**
 const RUN_UP_SHARE: f32 = 0.96;
 
+/// Whether a craft at `speed` on `index` of `line` is too slow to land beyond the gap
+/// ahead, on a run-up whose line was moved off a magstrip so a craft carries its climb
+/// off the lip: below the slowest run the plan saw land from there
+/// ([`SpeedPlan::clearing`], flown per hull from put-back craft).
+///
+/// Off the strip the climb that clears the gap lifts a slower craft into the far
+/// side's face: on `05_Track` forward a craft put back before the ramp (the original's
+/// relaunch, `50 + 0.25 *` its last grounded speed) left the lip at 115-117 units/s,
+/// struck the far deck's face, landed upside down on the road beneath and was put back
+/// at the same crumb, up to 20 times a race. The original's put-back craft does not
+/// clear this jump either; on the strip it falls short onto the road beneath and drives
+/// on (`docs/gameplay/leaving-the-track.md`, "`05_Track`'s climbing jump"). Lifting does
+/// the same off the strip. Once below, lifting keeps it below to the lip, so the choice
+/// holds without state.
+pub(super) fn short_of_gap(line: &crate::Line, plan: &SpeedPlan, index: usize, speed: f32) -> bool {
+    line.is_off_strip_run_up(index) && speed < plan.clearing(index)
+}
+
 /// How much of a plan a driver gives away at a sample, by what lies ahead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Approach {
