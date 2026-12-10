@@ -372,6 +372,10 @@ type = "array"
 itemtype = "types.requirement"
 optional = true
 
+[types.unlock.neighbours]
+type = "boolean"
+optional = true
+
 [types.unlock.earned]
 type = "types.earned"
 optional = true

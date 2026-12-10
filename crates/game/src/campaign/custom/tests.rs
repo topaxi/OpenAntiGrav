@@ -1326,6 +1326,29 @@ fn an_earned_unlock_counts_the_campaigns_events_holding_the_medal() {
 }
 
 #[test]
+fn a_gated_neighbour_event_locks_until_the_gate_then_leaves_it_to_the_title() {
+    let events = [
+        gate_event(0, "a", "{ open = true }"),
+        gate_event(
+            1,
+            "behind",
+            r#"{ requires = [{ event = "a" }], neighbours = true }"#,
+        ),
+    ]
+    .concat();
+    let module = gate_mod(&[("campaigns/n.toml", gate_campaign("n", "", &events))]);
+    let installed = Installed::for_title([&module], &[], oag_pulse::TITLE, &|_| true);
+    let custom = installed.get("test.gates/n").expect("compiles");
+    let gold = custom.tiers.find("gold").unwrap();
+    assert_eq!(custom.grids[0].cells[1].locked, None);
+    assert_eq!(custom.fixed_lock("grid0_1_0", &|_| None), Some(true));
+    assert_eq!(
+        custom.fixed_lock("grid0_1_0", &|name| (name == "grid0_0_0").then_some(gold)),
+        None
+    );
+}
+
+#[test]
 fn a_campaigns_platforms_leave_the_other_consoles_out() {
     let event = gate_event(0, "a", "{ open = true }");
     let module = gate_mod(&[
