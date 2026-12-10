@@ -195,6 +195,11 @@ pub(crate) fn memory_warning(pipelines: Option<&RacePipelines>) {
 /// Whether a fill worker is reading entries into the store now.
 static FILLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Whether the fill worker is still at it, for a `--drive` script to wait on.
+pub(crate) fn is_filling() -> bool {
+    FILLING.load(Ordering::Relaxed)
+}
+
 /// How many race loads have started, so a fill stops when the next one does.
 static LOADS: AtomicUsize = AtomicUsize::new(0);
 

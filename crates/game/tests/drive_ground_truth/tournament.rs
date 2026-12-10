@@ -446,8 +446,9 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 ///   The two legs race different circuits, so a read for the finished leg's own would not count.
 ///   Fails on a build that starts no read-ahead there.
 ///
-/// The end menu is held 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced,
-/// and a load that starts first stops both (the fill is named again for the next).
+/// The drive leaves the end menu only once both workers are done (`background_reads=idle`), as a
+/// player reading it does: a load that starts first stops both, and how long they take is the
+/// machine's.
 ///
 /// The memory the cache's budget follows is given (62 GiB installed, 51 free): a budget of 0 names
 /// nothing and starts no fill, as designed, so on a machine short of memory there is no fill to
@@ -477,7 +478,7 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
              select campaign-custom:test.twice/twice; press cross; until screen=campaign; \
              ticks 60; press cross; until screen.id=ship-select; press cross; \
              until stage=race within 4000; {TO_THE_END_MENU}; \
-             until endrace_options=ER_NEXT_RACE within 600; wait 1500; \
+             until endrace_options=ER_NEXT_RACE within 600; until background_reads=idle within 1000000; \
              expect endrace_option=ER_NEXT_RACE; press cross; \
              until stage=loading within 600; until stage=race within 4000; ticks 5"
         ),
