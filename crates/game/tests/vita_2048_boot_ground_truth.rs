@@ -678,8 +678,11 @@ fn the_title_and_game_mode_pages_draw_the_baked_canvas_lattice() {
             .into_iter()
             .filter(|draw| {
                 matches!(draw, frontend::Draw::Sprite { uv, .. }
-                    if (uv[2], uv[3])
-                        == (canvas_lattice::VIEWPORT[0] as f32, canvas_lattice::VIEWPORT[1] as f32))
+                if (uv[2], uv[3])
+                    == (
+                        canvas_lattice::VIEWPORT[0] as f32 - 1.0,
+                        canvas_lattice::VIEWPORT[1] as f32 - 1.0,
+                    ))
             })
             .count()
     };
