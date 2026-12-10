@@ -397,12 +397,12 @@ draws no emblem in the original; ours draws the forward circuit's (confidence 60
 ## The rung
 
 **The difficulty is one profile value for both downloadable campaigns, and the card and the race read the same one.**
-Static, decompiled (`/2048/eboot-vita-2048-eu-v104.elf`, headless, 2026-12-10) and one Vita frame that reads `NOVICE`
-on a profile that never chose (confidence 85):
+Static, decompiled (`/2048/eboot-vita-2048-eu-v104.elf`, headless, 2026-12-10): the default rests on this read, and
+the Vita frame of the pause (`vineta-k-pause.png`, its profile's history unknown) reads `NOVICE` too (confidence 85):
 
 | Address | Name | Conf. | What it does |
 | --- | --- | ---: | --- |
-| `0x81005d52` | (profile registration, not named) | - | Registers the profile variable `DifficultyRC` with the default `"Easy"` |
+| `0x81005d52` | (profile registration, not named) | 75 | Registers the profile variable `DifficultyRC` with the default `"Easy"` |
 | `0x8100d1ee` | `Profile_GetDifficultyRC` | 80 | Reads it |
 | `0x810056fe` | `Profile_SetDifficultyRC` | 85 | Writes it, from the node select and the card's box tap |
 | `0x810f3fa4`, `0x810f7060` | `FuryCampaignNode_Select`, `HDCampaignNode_Select` | 75 | A node tap reads the front-end option `SkillLevel`, sets it to `"Easy"` when absent, and writes `DifficultyRC` |
@@ -416,7 +416,8 @@ change the default.
 
 **Ours.** The profile's rung is `records::Store::campaign_difficulty` under 2048's campaign key (one row for both
 packages), else `oag_title::AddOn::default_difficulty` (`Easy`). The map card's box turns it by click or tap, and
-TRIANGLE does by pad (**chosen**: the original's card is touch only; no Orange2048 while held), the launch carries it
+the button Back leaves over does by pad (TRIANGLE by default; **chosen**: the original's card is touch only; no
+Orange2048 while held), the launch carries it
 (medal targets, shield pools, opponent skill; the card shows what the race is judged on). **The pause screen's box is
 inert** (it takes the tap and does nothing): ours fixes the rung at launch, so the pause names the rung the race runs
 at. **Omega: checked, differs** for the rung and the `_BW` emblem: its HD campaign runs HD's `PI001` front end with
