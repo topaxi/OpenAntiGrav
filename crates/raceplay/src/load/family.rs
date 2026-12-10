@@ -69,12 +69,20 @@ pub(super) enum Pool {
 }
 
 impl Pool {
-    /// The id each grid slot flies, the player first.
-    pub(super) fn draw(&self, player: &str, slots: usize, seed: u64) -> Vec<String> {
+    /// The id each grid slot flies, the player first. `authored` is the
+    /// event's own grid ([`crate::Options::grid_teams`]), which a draw of craft
+    /// works round.
+    pub(super) fn draw(
+        &self,
+        player: &str,
+        authored: &[Option<String>],
+        slots: usize,
+        seed: u64,
+    ) -> Vec<String> {
         match self {
             Self::Teams(ids) => oag_race::roster::teams_for_slots(player, ids, slots, seed),
             Self::Craft { teams, own } => {
-                oag_race::roster::craft_for_slots(player, *own, teams, slots, seed)
+                oag_race::roster::craft_for_slots(player, *own, teams, authored, slots, seed)
             }
         }
     }

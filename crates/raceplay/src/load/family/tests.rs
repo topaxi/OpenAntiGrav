@@ -206,6 +206,53 @@ fn an_authored_2048_grid_is_flown_as_authored() {
     }
 }
 
+/// An event that authors only its first slot (`SP.xml`'s `2050 - Event 3-4`
+/// and `6-4`): no drawn slot takes that craft, and teams stay evenly spread
+/// with the authored one counted.
+#[test]
+fn a_part_authored_2048_grid_draws_round_the_authored_craft() {
+    let base_of = |id: &str| id.split('\\').next().unwrap_or(id).to_ascii_lowercase();
+    for team in oag_2048::race::NATIVE_TEAMS {
+        for craft in ["1", "2", "3"] {
+            let authored = format!("{team}\\{craft}");
+            if authored.eq_ignore_ascii_case(r"feisar2048\3") {
+                continue;
+            }
+            for seed in 0..16 {
+                let options = Options {
+                    seed: Some(seed),
+                    grid_teams: vec![Some(authored.clone())],
+                    ..Options::default()
+                };
+                let slots = teams(
+                    oag_2048::TITLE,
+                    &options,
+                    r"feisar2048\3",
+                    &ids(&two_rosters()),
+                    &mut Vec::new(),
+                );
+                assert_eq!(slots[1], authored);
+                let mut unique: Vec<String> =
+                    slots.iter().map(|id| id.to_ascii_lowercase()).collect();
+                unique.sort();
+                unique.dedup();
+                assert_eq!(unique.len(), 8, "{authored} seed {seed}: {slots:?}");
+                let counts: Vec<usize> = oag_2048::race::NATIVE_TEAMS
+                    .iter()
+                    .map(|team| {
+                        slots
+                            .iter()
+                            .filter(|id| base_of(id) == team.to_ascii_lowercase())
+                            .count()
+                    })
+                    .collect();
+                let spread = counts.iter().max().unwrap() - counts.iter().min().unwrap();
+                assert!(spread <= 1, "{authored} seed {seed}: {slots:?}");
+            }
+        }
+    }
+}
+
 /// 2048's HD and Fury Campaigns: HD-derived rivals only, on the player's
 /// variant.
 #[test]
