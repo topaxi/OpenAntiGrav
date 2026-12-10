@@ -48,3 +48,12 @@ fn a_tap_on_the_card_turns_a_page() {
     assert!(!card.tap(at, (100.0, 300.0)));
     assert_eq!(card.page(), 0);
 }
+
+/// The difficulty box is inert on the pause: it takes the tap and neither turns a page nor
+/// changes the rung the race was launched on.
+#[test]
+fn a_tap_on_the_difficulty_box_does_nothing() {
+    let mut card = cell(EventIcon::Race);
+    assert!(card.tap([198.0, -5.0], (567.0, 287.0)));
+    assert_eq!(card.page(), 0);
+}
