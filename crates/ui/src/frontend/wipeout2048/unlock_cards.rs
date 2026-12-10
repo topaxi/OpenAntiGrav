@@ -14,12 +14,11 @@
 //! - Left and Right page the cards, Cross or Start takes the next (the tick on the last),
 //!   Circle leaves. The original's pad handling is unread.
 
-use oag_2048::frontend::states as w2048;
-
 use crate::pointer::{Pointer, contains};
 use crate::screen::argb_to_rgba;
 
-use super::*;
+use super::super::*;
+use super::w2048;
 
 /// `theImg`'s size, which the text card's apply writes over the authored widget
 /// (`0x812d7cd6`: `892.0` by `334.0`, centred on its `x`/`y`).
@@ -68,7 +67,7 @@ pub enum UnlockCardView {
 
 /// The queue the screen walks, and what the movie panel is showing.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(super) struct CardQueue {
+pub(in crate::frontend) struct CardQueue {
     cards: Vec<UnlockCardView>,
     at: usize,
     /// The craft `team_unlock_video` was opened on.
@@ -97,7 +96,12 @@ impl Frontend {
     }
 
     /// Opens `team_unlock_video` for a craft; its tick returns to Select Team.
-    pub(super) fn show_unlock_video(&mut self, team: usize, craft: usize, movie: String) {
+    pub(in crate::frontend) fn show_unlock_video(
+        &mut self,
+        team: usize,
+        craft: usize,
+        movie: String,
+    ) {
         if !self.machine.contains(w2048::TEAM_UNLOCK_VIDEO) {
             return;
         }
@@ -167,7 +171,7 @@ impl Frontend {
         }
     }
 
-    pub(super) fn update_unlock_cards(&mut self, input: &mut Input) {
+    pub(in crate::frontend) fn update_unlock_cards(&mut self, input: &mut Input) {
         if input.is_pressed(Button::Left) {
             input.consume_press(Button::Left);
             self.page_card(-1);
@@ -185,7 +189,7 @@ impl Frontend {
         }
     }
 
-    pub(super) fn update_unlock_video(&mut self, input: &mut Input) {
+    pub(in crate::frontend) fn update_unlock_video(&mut self, input: &mut Input) {
         for button in [self.touch.roles.back, Button::Cross, Button::Start] {
             if input.is_pressed(button) {
                 input.consume_press(self.touch.roles.back);
@@ -198,7 +202,7 @@ impl Frontend {
     }
 
     /// The pointer on either screen; `false` off them.
-    pub(super) fn unlock_pointer(&mut self, pointer: &Pointer) -> bool {
+    pub(in crate::frontend) fn unlock_pointer(&mut self, pointer: &Pointer) -> bool {
         let video = self.machine.is(w2048::TEAM_UNLOCK_VIDEO);
         if !video && !self.machine.is(w2048::UNLOCKS) {
             return false;
@@ -361,7 +365,7 @@ impl Frontend {
         }
     }
 
-    pub(super) fn draw_unlock_cards(&self) -> Vec<Draw> {
+    pub(in crate::frontend) fn draw_unlock_cards(&self) -> Vec<Draw> {
         let screen = w2048::UNLOCKS;
         let (width, height) = self.space.size;
         let mut out = vec![Draw::Fill {
@@ -419,7 +423,7 @@ impl Frontend {
         out
     }
 
-    pub(super) fn draw_unlock_video(&self) -> Vec<Draw> {
+    pub(in crate::frontend) fn draw_unlock_video(&self) -> Vec<Draw> {
         let (width, height) = self.space.size;
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, width, height],

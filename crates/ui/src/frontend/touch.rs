@@ -245,8 +245,8 @@ pub struct TouchState {
     /// player moves off the screen's own starting point - see
     /// [`Frontend::team_choice`]'s own doc for why that is the contract.
     pub team_choice: Option<(usize, usize)>,
-    /// The unlock cards and the movie replay, see [`super::unlock_cards`].
-    pub(super) cards: super::unlock_cards::CardQueue,
+    /// The unlock cards and the movie replay, see `wipeout2048::unlock_cards`.
+    pub(super) cards: super::wipeout2048::CardQueue,
     /// What the profile has not opened and not looked at, see [`super::team_unlocks`].
     pub(super) team_unlocks: super::team_unlocks::TeamUnlocks,
     /// Every craft's `<FE>` ratings for the Select Team panel - see
