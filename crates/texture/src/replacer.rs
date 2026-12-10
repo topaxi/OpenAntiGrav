@@ -7,9 +7,9 @@
 //! boot and nothing reaches simulation state: it is what a decoder asks while it builds
 //! a picture (`docs/formats/ppsspp-texture-pack.md`, "Ready to wire").
 //!
-//! One pack at a time is **active** ([`install`]), a process-wide switch the race load
-//! sets for the title it opened and every decoder on the load path reads through
-//! [`find`]; a decoder with no pack active pays one lock read.
+//! One pack at a time is **active** ([`install`]), a process-wide switch set for the title
+//! opened, which every decoder reads through [`find`] for as long as it is set; a decoder
+//! with no pack active pays one lock read.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -175,6 +175,30 @@ impl Replacements {
         &self.name
     }
 
+    /// Whether `other` is this pack opened again: the same name over the same keys for the
+    /// same discs.
+    #[must_use]
+    pub fn same_pack(&self, other: &Self) -> bool {
+        self.name == other.name && self.keys() == other.keys() && self.serials == other.serials
+    }
+
+    /// Bytes of decoded pictures held.
+    #[must_use]
+    pub fn cached_bytes(&self) -> usize {
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .bytes
+    }
+
+    /// Drops the decoded pictures; they are read again when next asked for.
+    pub fn release_cache(&self) {
+        *self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Cache::default();
+    }
+
     /// Keys the ini names.
     #[must_use]
     pub fn keys(&self) -> usize {
@@ -259,15 +283,26 @@ impl Replacements {
             .read(path)
             .and_then(|bytes| decode_picture(&bytes))
             .map(Arc::new);
-        if let Some(image) = &image {
-            if cache.bytes + image.rgba.len() > CACHE_CAP {
-                cache.images.clear();
-                cache.bytes = 0;
-            }
-            cache.bytes += image.rgba.len();
-        }
-        cache.images.insert(path.to_string(), image.clone());
+        cache.hold(path, image.clone());
         image
+    }
+}
+
+impl Cache {
+    /// Keeps `image` (or that `path` has none) under [`CACHE_CAP`]: a picture past the
+    /// whole cap is not kept, so the cap holds with a pack on for the whole session.
+    fn hold(&mut self, path: &str, image: Option<Arc<Image>>) {
+        if let Some(image) = &image {
+            if image.rgba.len() > CACHE_CAP {
+                return;
+            }
+            if self.bytes + image.rgba.len() > CACHE_CAP {
+                self.images.clear();
+                self.bytes = 0;
+            }
+            self.bytes += image.rgba.len();
+        }
+        self.images.insert(path.to_string(), image);
     }
 }
 

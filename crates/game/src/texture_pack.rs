@@ -1,4 +1,4 @@
-//! The texture packs a race draws with: the mods that are packs and on, opened for the load.
+//! The texture packs the game draws with: the mods that are packs and on, opened for a load.
 
 use std::path::Path;
 use std::sync::Arc;

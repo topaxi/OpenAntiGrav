@@ -268,3 +268,26 @@ fn a_pcsx2_picture_alpha_is_doubled() {
     let image = pack.find_ps2(&blob).expect("the pack names the blob");
     assert_eq!(&image.rgba[..4], &[10, 20, 30, 255]);
 }
+
+#[test]
+fn the_decoded_cache_never_holds_more_than_its_cap() {
+    let image = |bytes: usize| {
+        Some(Arc::new(Image {
+            width: 1,
+            height: 1,
+            rgba: vec![0; bytes],
+        }))
+    };
+    let mut cache = Cache::default();
+    cache.hold("oversize", image(CACHE_CAP + 4));
+    assert_eq!(cache.bytes, 0, "a picture past the cap is not kept");
+    for name in ["a", "b", "c"] {
+        cache.hold(name, image(CACHE_CAP / 2));
+        assert!(cache.bytes <= CACHE_CAP, "{}", cache.bytes);
+    }
+    assert_eq!(
+        cache.bytes,
+        CACHE_CAP / 2,
+        "the third picture dropped the first two"
+    );
+}

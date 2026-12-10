@@ -107,28 +107,53 @@ pub fn prompt_ink<'a>(
     }
 }
 
-/// Makes the texture pack that is on and names this disc the active one for the faces, unless
-/// this title's faces take a runtime palette ([`oag_title::FrontEnd::runtime_palette_faces`]):
-/// a pack is then not asked, and the report says why.
+/// Makes the texture pack that is on and names this disc the active one before the faces are
+/// built, unless this title's faces take a runtime palette
+/// ([`oag_title::FrontEnd::runtime_palette_faces`]): the faces and the sheet are then built
+/// with no pack and the report says why ([`engage_pack_after_art`] engages it).
 pub(super) fn engage_pack(
     front_end: &oag_title::FrontEnd,
     title: &oag_title::Title,
     options: &super::Options,
     archives: &oag_assets::Archives,
     report: &mut Vec<String>,
-) -> oag_raceplay::texture_pack::Engaged {
+) {
     if front_end.runtime_palette_faces {
         report.push(
             "front-end faces: the disc's own (this title draws them through a palette it rewrites \
              at run time, which a texture pack's keys cannot follow)"
                 .to_string(),
         );
+        oag_texture::replacer::install(None);
+        return;
     }
-    let finder = options
-        .find_texture_packs
-        .as_ref()
-        .filter(|_| !front_end.runtime_palette_faces);
-    oag_raceplay::texture_pack::engage(finder, title, archives, report)
+    oag_raceplay::texture_pack::engage(
+        options.find_texture_packs.as_ref(),
+        title,
+        archives,
+        report,
+    )
+    .keep();
+}
+
+/// [`engage_pack`]'s second half for a title whose faces take a runtime palette: the models
+/// the menus read draw the pack.
+pub(super) fn engage_pack_after_art(
+    front_end: &oag_title::FrontEnd,
+    title: &oag_title::Title,
+    options: &super::Options,
+    archives: &oag_assets::Archives,
+    report: &mut Vec<String>,
+) {
+    if front_end.runtime_palette_faces {
+        oag_raceplay::texture_pack::engage(
+            options.find_texture_packs.as_ref(),
+            title,
+            archives,
+            report,
+        )
+        .keep();
+    }
 }
 
 /// `font`'s atlas as the front end draws it: from the active texture pack's picture of the

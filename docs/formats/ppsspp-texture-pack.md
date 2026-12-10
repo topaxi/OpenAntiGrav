@@ -351,10 +351,12 @@ the pictures do not.
 A pack is a mod that starts off ([mods.md](../tools/mods.md), "Texture packs"): `oag-mod`
 recognises a `textures.ini` folder or zip (or a folder holding `textures.zip`) and
 `oag_mod::texture_pack::replacements` indexes it as an `oag_texture::replacer::Replacements`
-over the mod's own files. The race load (`oag_raceplay::texture_pack::engage`, which is the one
-place that knows the disc serial) makes the first enabled pack that names a PSP disc's serial
-the active one (the finder it asks hands over no pack at all on another platform, so Pulse PS2
-is skipped at `debug`, [mods.md](../tools/mods.md), "Texture packs"), and the decoders ask it:
+over the mod's own files. The front end's boot and a race load
+(`oag_raceplay::texture_pack::engage`, which knows the disc serial) make the first enabled pack
+that names a PSP disc's serial the active one: the boot keeps it for as long as it is enabled (a
+MODS switch reloads the shell), a race load restores what was active when it returns
+(the finder it asks hands over no pack at all on another platform, so Pulse PS2 is skipped at
+`debug`; [mods.md](../tools/mods.md), "Texture packs"), and the decoders ask it:
 
 - **`.vex` textures** (`oag_mesh::mesh::embedded_texture_slots`): each `Texture` node is keyed
   with `Stored::from_vex`; a hit becomes `ModelTexture::replaced`, in the **same form the disc's
@@ -384,7 +386,7 @@ is skipped at `debug`, [mods.md](../tools/mods.md), "Texture packs"), and the de
   rect and never the drawn one (a rect derived from a uv's width is the mistake: the stepping
   arrows' glow was a screen-sized block until it took its size from the spec).
 - **The front end's sheet** (`oag_game::boot::sprites::load`, `Sheet::build_replaced`): the boot
-  keeps the pack engaged through the sheet build as it does for the faces, so the menus' frame,
+  engages the pack before the faces and keeps it on, so the menus' frame,
   the footer capsules, the stepping arrows and the title logo draw the pack's picture at the disc's
   rects (Pulse EU: `pulse_assets.mip` 4096x1024 for the disc's 512x128, `pulse_logo.mip` the same,
   `hex_bg.mip` 128x64 for 32x16; the whole sheet 4096x2372 with the 2020 folder). Pure is held off
