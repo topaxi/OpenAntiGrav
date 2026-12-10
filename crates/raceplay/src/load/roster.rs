@@ -33,12 +33,10 @@ pub(super) fn resolve_team(
 /// here (the paths) and what is this project's (which team flies which
 /// slot). Slot 0 is the player's.
 ///
-/// The caller's own `opponent_teams` wins, because only the caller can know
-/// about mounted DLC packs - the front end passes the whole catalogue. When
-/// it is empty the disc's own plugin definition is read here instead, which
-/// is what makes `--race`, a capture and a test field a varied grid rather
-/// than eight identical ships; an entry point that forgot to pass the list is
-/// exactly how this was first found.
+/// The caller's own `opponent_teams` wins when the craft source can fly every
+/// team in it (see [`own_instead`]). When it is empty the disc's own plugin
+/// definition is read here instead, which is what makes `--race`, a capture and
+/// a test field a varied grid rather than eight identical ships.
 ///
 /// **The definition is `title`'s own**, and reaching for Pulse's constant
 /// regardless of title is one of the two ways this same grid went uniform on
@@ -64,7 +62,8 @@ pub(super) fn available(
     report: &mut Vec<String>,
 ) -> Vec<String> {
     if !opponent_teams.is_empty() {
-        return opponent_teams.to_vec();
+        return own_instead(archives, title, opponent_teams, report)
+            .unwrap_or_else(|| opponent_teams.to_vec());
     }
     let definition = title.plugin_definition;
     let declared = archives
@@ -90,6 +89,42 @@ pub(super) fn available(
         }
     };
     declared.into_iter().map(|team| team.id).collect()
+}
+
+/// The craft source's own roster, for a caller's list that names a team the
+/// source cannot fly: a two-title race keeps the booted title's list, and each
+/// such slot would wear the player's hull. `None` keeps the caller's list.
+fn own_instead(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    asked: &[String],
+    report: &mut Vec<String>,
+) -> Option<Vec<String>> {
+    let documents = crate::catalogue::documents(archives, &[title.plugin_definition]);
+    let own: Vec<String> = crate::catalogue::raceable_teams(
+        archives,
+        title.race,
+        crate::catalogue::all_teams(&documents),
+    )
+    .into_iter()
+    .map(|team| team.id)
+    .collect();
+    let foreign: Vec<&str> = asked
+        .iter()
+        .filter(|team| !own.contains(team))
+        .map(String::as_str)
+        .collect();
+    if foreign.is_empty() || own.is_empty() {
+        return None;
+    }
+    report.push(format!(
+        "grid: the caller's roster names {}, which {} cannot fly, so the grid is drawn from its \
+         own {} team(s)",
+        foreign.join(", "),
+        title.name,
+        own.len()
+    ));
+    Some(own)
 }
 
 #[cfg(feature = "view")]
