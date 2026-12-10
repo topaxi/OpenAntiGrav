@@ -127,6 +127,7 @@ mod tests {
                 ("FE_OFF".into(), "Off".into()),
             ],
             mode_data_held: Vec::new(),
+            network_modes_withheld: Vec::new(),
         };
         let mut model = oag_ui::menu::Menu::new(definition);
         let race = crate::settings::Race {

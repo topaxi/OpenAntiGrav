@@ -211,6 +211,7 @@ impl Session {
                 &crate::boot::offered_modes(title, &mode_data_held),
             ),
             mode_data_held,
+            network_modes_withheld: Vec::new(),
             kill_targets: Vec::new(),
             score_targets: Vec::new(),
             score_target_default: None,
