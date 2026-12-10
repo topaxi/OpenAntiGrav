@@ -1153,18 +1153,16 @@ def field_stops(s, pid, count, every, clock_cache):
     return out
 
 
-def attach_drawn_hulls(rows, hulls, within=3.0):
-    """Gives each field row the drawn-hull matrix nearest its body (`drawn`: position, unit rows left/up/forward, how many copies, the
-    offset from the body), when one is within `within` units: what the frame shows, where the body is what the physics holds."""
+def attach_drawn_hulls(rows, hulls, around=8.0):
+    """Gives each field row every distinct drawn-hull matrix within `around` units of its body (`copies`: position, unit rows left/up/forward,
+    how many copies, how far back along the craft's velocity in seconds): the renderer keeps one per frame in flight, so the frame on screen
+    is among them (`vita_2048_field.frame_pose`)."""
     import math
     for r in rows:
-        near = [h for h in hulls if math.dist(h[1], r["pos"]) < within]
-        if not near:
-            r["drawn"] = None
-            continue
-        count, pos, flat = max(near, key=lambda h: h[0])
-        unit = [[v / 0.75 for v in flat[k * 3:k * 3 + 3]] for k in range(3)]
-        r["drawn"] = {"pos": list(pos), "rows": unit, "count": count, "offset": [a - b for a, b in zip(pos, r["pos"])]}
+        speed = math.sqrt(sum(v * v for v in r["vel"])) or 1.0
+        r["copies"] = [{"pos": list(h[1]), "rows": [[v / 0.75 for v in h[2][k * 3:k * 3 + 3]] for k in range(3)], "count": h[0],
+                        "back_s": -sum((a - b) * v for a, b, v in zip(h[1], r["pos"], r["vel"])) / speed / speed}
+                       for h in hulls if math.dist(h[1], r["pos"]) < around]
 
 
 def in_view(cam, pos, max_dist=160.0, half_fov=40.0):
@@ -1203,19 +1201,19 @@ def field_flags(pair, out, stop, team):
     """`field.csv` off one stop and ours' flags for it: `--field-from` (the player as slot 0, the others in racer-table order) and
     `--hud-state` with the place, lap and clocks the player's row holds (`vita_2048_field.hud_numbers`)."""
     import vita_2048_field as vf
-    rows = [{"slot": r["slot"], "player": r["player"], "team": r["team"] or "", "left": r["rows"][0], "up": r["rows"][1],
-             "fwd": r["rows"][2], "pos": r["pos"], "vel": r["vel"]} for r in stop["rows"]]
+    rows = []
+    for r in stop["rows"]:
+        pos, basis, how = vf.frame_pose(r)
+        r["frame_pose"] = {"pos": pos, "rows": basis, "from": how}
+        rows.append({"slot": r["slot"], "player": r["player"], "team": r["team"] or "", "left": basis[0], "up": basis[1],
+                     "fwd": basis[2], "pos": pos, "vel": r["vel"]})
     teams = ce.write_field_csv(out / "field.csv", rows, with_player=True)
-    if all(r.get("drawn") for r in stop["rows"]):
-        drawn = [{**row, "left": r["drawn"]["rows"][0], "up": r["drawn"]["rows"][1], "fwd": r["drawn"]["rows"][2], "pos": r["drawn"]["pos"]}
-                 for row, r in zip(rows, stop["rows"])]
-        ce.write_field_csv(out / "field-drawn.csv", drawn, with_player=True)
     player = next(r for r in stop["rows"] if r["player"])
     hud = vf.hud_numbers(player)
     start = pair.rec["original"].get("field_health_at_hold")
     shield = 100.0 * player["health"] / start if start else 100.0
     pair.rec["original"]["field"] = [{k: r.get(k) for k in ("slot", "player", "ai_flag", "place", "location", "team", "pos", "vel", "crossings",
-                                                             "next_lap_at", "clock", "clock_at_line", "health", "drawn")} for r in stop["rows"]]
+                                                             "next_lap_at", "clock", "clock_at_line", "health", "frame_pose", "copies")} for r in stop["rows"]]
     pair.rec["original"]["race_time_s"] = stop["race_time_s"]
     pair.rec["original"]["hud_from_ram"] = {**hud, "shield_pct": shield}
     pair.check_equal("original field size", len(stop["rows"]), 8)
@@ -1229,8 +1227,11 @@ def field_flags(pair, out, stop, team):
         pair.check_equal("the player's craft (RAM) is the team ours draws", (player["team"] or "").lower(), team.lower())
     pair.rec["ours"]["field_teams"] = teams
     own = [] if team else ["--team", player["team"]]
+    lag = vf.HUD_LAG_S
+    pair.rec["original"]["hud_lag_s"] = {"value": lag, "basis": "the TOTAL the frame prints against the race clock read in the same stop, "
+                                         "0.103 to 0.110 s on ten stops of two Queens Mall boots (race-field.md)"}
     return own + ["--field-from", str(out / "field.csv"), "--field-warmup", "--hud-state", "%d,%d,%.4f,%.4f,%.1f,%.1f" % (
-        hud["place"], hud["lap"], hud["lap_s"], hud["race_s"], 0.0, shield)]
+        hud["place"], hud["lap"], max(0.0, hud["lap_s"] - lag), max(0.0, hud["race_s"] - lag), 0.0, shield)]
 
 
 def place_main(args, out, pair, plat, profile_dir, which, env):
@@ -1307,7 +1308,8 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     finally:
         hold.stop()
     near = [h for h in hulls if math.dist(h[1], pos) < 1.0]
-    pair.check("the player's body was written and read back at the pose", math.dist(held[0], pos) < 0.05,
+    # With --field every stop checks its own hold (`pick_field_stop`); this read comes after the stops, past the guest's periodic pull.
+    pair.check("the player's body was written and read back at the pose", args.field or math.dist(held[0], pos) < 0.05,
                "read back %s against %s" % (["%.2f" % v for v in held[0]], ["%.2f" % v for v in pos]))
     pair.check("the hold kept the body at the pose (largest move the guest made between two writes)", hold.window_drift < 2.0,
                "%.3f units over the grabs; %.3f over all %d writes; %d reads pulled off the pose, the last at %s s of %.1f s" % (
@@ -1354,10 +1356,6 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["ours"]["camera"] = {"kind": "rigid close chase camera behind the posed craft", **CHASE_CLOSE,
                                   "note": "the original's camera is not read; its eye is sprung, held still for the settle"}
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
-    if args.field and (out / "field-drawn.csv").exists():
-        drawn_flags = [str(out / "field-drawn.csv") if str(f) == str(out / "field.csv") else f for f in flags]
-        run(base + drawn_flags + ["--screenshot", out / "ours-drawn.png"], stdout=subprocess.DEVNULL, env=env)
-        pair.rec["ours"]["drawn_variant"] = "ours-drawn.png: the same flags with field-drawn.csv, every craft on its drawn-hull matrix instead of its body"
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:
@@ -1505,10 +1503,6 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
         flags = ["--pose-from", pose_csv, "--pose-hold"] + hud
     pair.rec["ours"]["flags"] = [str(c) for c in base[2:] + flags]
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
-    if args.field and (out / "field-drawn.csv").exists():
-        drawn_flags = [str(out / "field-drawn.csv") if str(f) == str(out / "field.csv") else f for f in flags]
-        run(base + drawn_flags + ["--screenshot", out / "ours-drawn.png"], stdout=subprocess.DEVNULL, env=env)
-        pair.rec["ours"]["drawn_variant"] = "ours-drawn.png: the same flags with field-drawn.csv, every craft on its drawn-hull matrix instead of its body"
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:

@@ -37,6 +37,12 @@ CRAFT_HEALTH = 0x5634
 BODY_ROWS = 0x08
 BODY_POS = 0x38
 BODY_VEL = 0x90
+#: What the frame's TOTAL prints behind the race clock read in the same stop (race-field.md, "The frame and its HUD lag the stop").
+HUD_LAG_S = 0.105
+#: How far behind the stop the frame on screen draws the craft: two 30 fps frames (race-field.md, "The frame and its HUD lag the stop").
+PICTURE_LAG_S = 2 / 30
+#: How far a drawn copy's lag may sit from `PICTURE_LAG_S` and still be taken for the frame's.
+COPY_TOLERANCE_S = 0.02
 
 
 class Mem:
@@ -115,3 +121,18 @@ def hud_numbers(player):
     lap = max(1, player["crossings"])
     return {"place": player["place"], "lap": lap, "lap_s": player["clock"] - player["clock_at_line"],
             "race_s": player["clock"]}
+
+
+def frame_pose(row):
+    """`(position, rows, how)` of a craft as the frame on screen draws it: the drawn-hull copy nearest `PICTURE_LAG_S` behind its body
+    (the renderer's copy of that frame; the most-copied of a tie), else the body moved back along its velocity by `PICTURE_LAG_S`. A craft
+    at rest (the held player) is its body."""
+    speed = sum(v * v for v in row["vel"]) ** 0.5
+    if speed < 0.5:
+        return list(row["pos"]), [list(r) for r in row["rows"]], "body (at rest)"
+    near = [c for c in row.get("copies", ()) if abs(c["back_s"] - PICTURE_LAG_S) <= COPY_TOLERANCE_S]
+    if near:
+        best = min(near, key=lambda c: (abs(c["back_s"] - PICTURE_LAG_S), -c["count"]))
+        return list(best["pos"]), [list(r) for r in best["rows"]], "drawn copy %.3f s back" % best["back_s"]
+    pos = [p - v * PICTURE_LAG_S for p, v in zip(row["pos"], row["vel"])]
+    return pos, [list(r) for r in row["rows"]], "body moved back %.3f s along its velocity" % PICTURE_LAG_S
