@@ -7,6 +7,10 @@
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content; run with `just test-data`.
 //!
+//! Every speed pad triangle on `speed_pads` or `speedup_material` draws the material's own
+//! colour times the second picture's alpha (`docs/rendering/pads.md`, "2048 and Omega speed
+//! pads"): drop either branch of `emissive_add::kind_of` and the count reads zero.
+//!
 //! Detonator draws its own `Detonator_Pad` in place of both
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hull.md`, "Pads"); a weapons-off race drops
 //! the weapon pads alone (`docs/gameplay/pickups.md`). Remove the skip in
@@ -18,7 +22,7 @@ use oag_mesh::mesh::rcs::psp2::{
     self,
     circuit_pads::{HidePads, PadClass},
 };
-use oag_mesh::mesh::{Model, slots};
+use oag_mesh::mesh::{Model, PROGRAM_EMISSIVE_ALPHA_MASK, slots};
 use oag_mesh::mesh_render::light_select::unpack_quake;
 
 const OMEGA: [&str; 9] = [
@@ -46,6 +50,9 @@ const ALTIMA: (usize, usize, usize) = (419_023, 18_389, 14_762);
 /// Omega's `zone_2`: its 5382 pad triangles are speed pads drawn on `weapon_pads.rcsmaterial`,
 /// and it has no weapon pad.
 const ZONE_2: (usize, usize, usize) = (0, 5382, 0);
+
+/// DLC1 Vineta K's `speedup_material` triangles (`psp2_material_dump`, 14 submeshes).
+const VINETA_SPEEDUP: usize = 2856;
 
 /// The triangles drawing their light bars from each class's glow entry, in [`PadClass::ALL`]
 /// order.
@@ -77,6 +84,35 @@ fn check_bars(name: &str, model: &Model, weapon: usize, classes: [bool; 3]) {
         bars.map(|n| n > 0),
         classes,
         "{name}: (offensive, defensive, other) present, {bars:?}"
+    );
+}
+
+/// The authored glow colours of the two speed pad materials: `speed_pads`' `W_Cycle` and
+/// `speedup_material`'s `Colour`.
+const SPEED_PADS_COLOUR: [f32; 3] = [0.0668, 0.9902, 1.0897];
+const SPEEDUP_COLOUR: [f32; 3] = [0.0, 0.7686, 0.9921];
+
+/// Exactly `speed` triangles add `colour` times the second picture's alpha after the light.
+fn check_speed_glow(name: &str, model: &Model, colour: [f32; 3], speed: usize) {
+    let glowing = model
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| {
+            let entry = slots::material_index(model.vertices[t[0] as usize].slots) as usize;
+            entry
+                .checked_sub(1)
+                .and_then(|e| model.emissive.get(e))
+                .is_some_and(|e| {
+                    e.program[0] == PROGRAM_EMISSIVE_ALPHA_MASK
+                        && (0..3).all(|c| (e.tint[c] - colour[c]).abs() < 1e-3)
+                })
+        })
+        .count();
+    assert_eq!(
+        glowing, speed,
+        "{name}: the speed pads' triangles glow in their authored colour"
     );
 }
 
@@ -112,6 +148,7 @@ fn check(
     blob: &[u8],
     (all, pads, weapon): (usize, usize, usize),
     classes: [bool; 3],
+    speed_colour: Option<[f32; 3]>,
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) {
     let build = |hide, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>| {
@@ -134,6 +171,9 @@ fn check(
         "{name}: exactly the pad triangles go"
     );
     check_bars(name, &whole, weapon, classes);
+    if let Some(colour) = speed_colour {
+        check_speed_glow(name, &whole, colour, pads - weapon);
+    }
     check_light_bounds(name, &whole);
     // A pad's vertices say so, and no other vertex does: a Zone race draws them on their own
     // program instead of the Zone surface (`slots::ZONE_PLAIN`).
@@ -213,21 +253,24 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
     // An HD circuit (`weapon_pads` and `speedup_pad` shapes) and a 2048 circuit (`speed_pads`
     // and `weapon_pads`). HD's names give no class, so every pad is the red `Other`; 2048's
     // name each `offensive` or `defensive`.
-    for (path, expected, classes) in [
+    for (path, expected, classes, speed_colour) in [
         (
             "Data/environments/talons_junction/track.final.rcsmodel",
             TALONS,
             [false, false, true],
+            None,
         ),
         (
             "Data/environments2048/arena/track.final.rcsmodel",
             ARENA,
             [true, true, false],
+            Some(SPEED_PADS_COLOUR),
         ),
         (
             "Data/environments/zone_2/track.rcsmodel",
             ZONE_2,
             [false; 3],
+            None,
         ),
     ] {
         let at = (0..archives.len())
@@ -235,7 +278,7 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
             .unwrap_or_else(|| panic!("{path} is in no archive"));
         let blob = archives[at].read_path(path).expect("the model");
         let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
-        check(path, &blob, expected, classes, &mut read);
+        check(path, &blob, expected, classes, speed_colour, &mut read);
     }
 }
 
@@ -258,5 +301,27 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         .read_path("data/art/published/environments/altima/track.rcsmodel")
         .expect("model");
     let mut read = |p: &str| archive.read_path(p).ok();
-    check("altima", &blob, ALTIMA, [true, true, false], &mut read);
+    check(
+        "altima",
+        &blob,
+        ALTIMA,
+        [true, true, false],
+        Some(SPEED_PADS_COLOUR),
+        &mut read,
+    );
+    // The HD-lineage DLC copy of Vineta K wears `speedup_material`.
+    let blob = archive
+        .read_path("data/art/published/DLC1/environments/Vineta_K/track.rcsmodel")
+        .expect("model");
+    let mut read = |p: &str| archive.read_path(p).ok();
+    let (vineta, _) = psp2::build_circuit(
+        "vineta_k",
+        &blob,
+        None,
+        &mut read,
+        oag_display::display::Water::Off,
+        HidePads::None,
+    )
+    .expect("builds");
+    check_speed_glow("vineta_k", &vineta, SPEEDUP_COLOUR, VINETA_SPEEDUP);
 }
