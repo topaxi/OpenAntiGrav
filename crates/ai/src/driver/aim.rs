@@ -1,5 +1,8 @@
 //! Lining up an unguided shot: a driver holding a Rocket, a Plasma bolt or a Cannon
-//! steers briefly across the road toward the craft it would shoot.
+//! steers briefly across the road toward the craft it would shoot, and its trigger waits
+//! for a led shot, each as far as that weapon's own [`WeaponAim`] says (by default the
+//! Cannon leans and leads, the Rocket only leads, the Plasma does neither;
+//! `docs/gameplay/ai.md`, "Per weapon").
 //!
 //! # Ours, chosen, not measured
 //!
