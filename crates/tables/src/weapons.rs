@@ -243,6 +243,7 @@ impl Weapon {
 }
 
 pub mod ai;
+pub mod aim;
 mod detonator;
 mod disruptor;
 mod error;

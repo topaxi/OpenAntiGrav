@@ -81,7 +81,7 @@ pub mod plan;
 pub mod probe;
 pub mod weapon_ai;
 
-pub use difficulty::Difficulty;
+pub use difficulty::{AimSkill, Difficulty};
 pub use driver::{
     AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, AimTuning, Context, Driver, Flight, Lanes, PAD_LOOKAHEAD,
     PackBand, Patience, Personality, Reflex, Tuning, WeaponAim, air_trim, hull_yaw_ceiling,

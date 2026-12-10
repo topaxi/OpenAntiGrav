@@ -5332,6 +5332,90 @@ to 0.84, 0.81 to 0.85; HD 0.86 to 0.89, 0.87 to 0.89) is what replicates. Rocket
 Plasma unused and held at the end are inside the nudge in every arm. Running the
 Rocket-pull-0 default as an arm reproduced `cand`'s 288 Pulse races exactly.
 
+##### Aim by difficulty
+
+Measured 2026-12-10, same provenance (ours; the factors are **chosen, not measured**, no
+confidence score).
+
+**What is built.** `oag_ai::Difficulty::tune` scales each weapon's measured `WeaponAim`
+(`Difficulty::aim`): `lead` by the level's lead share and `pull` by its pull share
+(`Difficulty::aim_skill`); every other aim value stays the measured one. `Elite` (the
+default) and `Ace` return the measured aim untouched (no multiply), so a default or Ace field
+aims bit for bit as before, and the test `the_top_levels_aim_exactly_as_measured` holds it. `Difficulty::tune_at_scale` (a
+campaign cell's skill scale) blends `lead` and `pull` between its two neighbouring levels.
+No aim error is drawn from the seeded `Rng`: a new draw would shift every level's stream,
+Ace's included.
+
+| Level | lead share | pull share |
+| --- | --- | --- |
+| Novice | 0 | 0 |
+| Skilled | 0.35 | 0.4 |
+| Elite | 1 | 1 |
+| Ace | 1 | 1 |
+
+Skilled's shares are chosen, not measured: the sweep below cannot tell Skilled from the
+levels above it. Elite at 0.7 and 0.7 was built first and ran the ladder below; it was set
+back to the measured aim because the sweep could not tell it from Ace either, while it moved
+three default races' outcomes past their thresholds (`eliminator_pads_ground_truth`'s
+steering-for-pads ratio 1.17 against 1.2, `projectile_tilt_ground_truth`'s HD Shuriken
+tilted 20.6 degrees, and 2048 Sol at Elite with a craft respawned 20 times and no flying
+lap; all green at 1.0). Those three are fragile race-outcome thresholds that a changed race
+path trips; they stay open.
+
+The rows are the same for the Rocket, the Plasma and the Cannon (`aim_skill` takes the
+weapon, so one can get its own row); the Plasma's measured `pull` and `lead` are zero, so no
+level of it leans or leads. A Novice also fires nothing (`Difficulty::aggression` is zero),
+so its row only says what the lean would be. A mod's `[ai-aim]` (`docs/tools/mods.md`, "AI aim") replaces
+the measured values each level is scaled from.
+
+**The ladder.** `aim_steer_sweep` with the field at Ace (`OAG_SWEEP_DIFFICULTY=ace`) and
+only the aim swapped per arm (`aim=<level>`), so the driver's other skills are equal in every
+arm. Natural races, every craft on our driver, VENOM, Single Race, Pulse circuits `01`, `02`,
+`03`, `05`, `10`, `16`. d is the sum over races of the arm's hits minus Ace's in the same
+race, with the standard deviation of that sum; `ace+eps` is Ace with the `1e-5` nudge.
+
+```sh
+OAG_SWEEP=1 OAG_SWEEP_SEEDS=48 OAG_REQUIRE_GAME_DATA=1 OAG_SWEEP_DIFFICULTY=ace \
+OAG_SWEEP_ARMS='novice:aim=novice;skilled:aim=skilled;elite:aim=elite;ace:aim=ace;ace+eps:aim=ace+eps' \
+    cargo nextest run -p oag-raceplay --cargo-profile release --run-ignored only \
+    --no-capture -j 1 aim_steer_sweep_pulse
+```
+
+| Seeds 0-47 (288 races) | Rocket hits / shots | d (sd) | Cannon hits / rounds | d (sd) |
+| --- | --- | --- | --- | --- |
+| Novice | 1059 / 2124 (0.499) | -32 (38) | 15209 / 17791 (0.855) | -415 (440) |
+| Skilled | 1149 / 2154 (0.533) | +58 (38) | 16043 / 18752 (0.856) | +419 (447) |
+| Elite (at 0.7) | 1080 / 2082 (0.519) | -11 (35) | 15938 / 18362 (0.868) | +314 (404) |
+| Ace | 1091 / 2070 (0.527) | 0 | 15624 / 18042 (0.866) | 0 |
+| Ace, nudged | 1108 / 2033 (0.545) | +17 (46) | 15677 / 18202 (0.861) | +53 (554) |
+
+| Seeds 48-95 (288 races) | Rocket | d (sd) | Cannon | d (sd) |
+| --- | --- | --- | --- | --- |
+| Novice | 857 / 1755 (0.488) | -87 (38) | 15187 / 17869 (0.850) | -275 (359) |
+| Ace | 944 / 1752 (0.539) | 0 | 15462 / 18055 (0.856) | 0 |
+| Ace, nudged | 922 / 1720 (0.536) | -22 (42) | 15344 / 17900 (0.857) | -118 (478) |
+
+Lap (40.48 to 40.52 s), respawns and end-of-run shield moved no more between arms than the
+nudge moves them.
+
+**Read.** The sweep separates only Novice from the rest; the middle is not resolved. Novice is the lowest per shot on
+both weapons and both seed sets (Rocket 0.499 and 0.488 against Ace's 0.527 and 0.539,
+Cannon 0.855 and 0.850 against 0.866 and 0.856), and on the fresh seeds the Rocket's
+difference is past two sds and the nudge (-87, sd 38). Skilled and Elite sit inside the
+nudge's spread of Ace, Skilled even above it. That is expected rather than a fault of the
+ordering: the whole aim effect is one to two sds at 288 races ("Per weapon": the Rocket's
+no lean and no lead cost 90, sd 43), so each rung's share of it is a fraction of a sd, and
+ordering the middle rungs would take on the order of ten times the races (about 2,900 an
+arm). The Rocket's gain
+lives in the trigger waiting (patience, `lead_miss`), which no level scales: a Novice with
+no lead still holds its Rocket up to 3 s for the rival's current offset within 4 units,
+which is why it loses 32 to 87 hits and not the full 90. Scaling `patience` or widening
+`lead_miss` with the level is the lever that would open the ladder (open).
+
+Omega and 2048: this is our driver's tuning, applied to every title alike, not a format or
+asset finding (checked, applies: the same `Tuning` drives every title's race; measured on
+Pulse only).
+
 ### Pads, and what an opponent does with a pickup
 
 **Both classes of pad now cross every craft**, not only the player's. Each racer

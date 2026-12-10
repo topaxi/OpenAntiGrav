@@ -624,7 +624,7 @@ pub fn capture(
             race.core.sim.set_autopilot_pilot(pilot, skill);
         }
         if let Some(skill) = options.autopilot_skill {
-            let tuning = skill.tune(&oag_ai::Tuning::default());
+            let tuning = skill.tune(&race.core.sim.ai_measured());
             race.core.sim.set_autopilot_tuning(tuning);
         }
     }

@@ -153,6 +153,10 @@ pub struct RaceSim {
     /// What the opponents' drivers are flown with. One set for the whole field:
     /// per-craft variation is the skill work, and this is the basic driver.
     pub(super) ai_tuning: oag_ai::Tuning,
+    /// What [`Self::ai_tuning`] was degraded from: the default with the mods' `[ai-aim]`
+    /// on it ([`crate::SimSetup::ai_measured`]). A campaign cell's skill scale and an
+    /// autopilot's level degrade from it too.
+    pub(super) ai_measured: oag_ai::Tuning,
     /// Which pilot each grid slot is flying.
     ///
     /// Not world state: it is read-only for the whole race and drawn from the

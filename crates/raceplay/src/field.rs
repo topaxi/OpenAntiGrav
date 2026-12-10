@@ -53,10 +53,7 @@ impl RaceSim {
     /// Before the first tick; both are simulation state a recording's rebuild must repeat
     /// ([`crate::Launch::campaign_skill`]).
     pub fn apply_campaign_skill(&mut self, scale: f32) {
-        self.set_ai_tuning(oag_ai::Difficulty::tune_at_scale(
-            scale,
-            &oag_ai::Tuning::default(),
-        ));
+        self.set_ai_tuning(oag_ai::Difficulty::tune_at_scale(scale, &self.ai_measured));
         self.set_finished_thrust_skill(scale);
     }
 

@@ -172,6 +172,7 @@ fn an_enabled_mod_is_listed_for_its_titles_platform_and_network() {
         only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
+        ai_aim: Vec::new(),
         effects: Vec::new(),
     };
     let pack = EnabledMod {
@@ -211,12 +212,14 @@ fn weapon_patches_follow_the_title_the_table_and_the_network() {
         only_platform: None,
         network: false,
         weapon_stats: vec![patch(Table::Elimination, 1.0)],
+        ai_aim: Vec::new(),
         effects: Vec::new(),
     };
     let two = EnabledMod {
         id: "b.two".to_string(),
         network: true,
         weapon_stats: vec![patch(Table::Elimination, 2.0), patch(Table::Race, 3.0)],
+        ai_aim: Vec::new(),
         effects: Vec::new(),
         ..one.clone()
     };

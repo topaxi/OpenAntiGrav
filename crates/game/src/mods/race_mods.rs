@@ -58,7 +58,7 @@ impl fmt::Display for Missing {
 impl std::error::Error for Missing {}
 
 /// SHA-256 over the files of `m` that change a race: its modules, `fallback/`, `tracks/` and
-/// `campaigns/`, and its `[weapon-stats]`. Nothing else in the mod (its id and version, its
+/// `campaigns/`, its `[weapon-stats]` and its `[ai-aim]`. Nothing else in the mod (its id and version, its
 /// menu, its strings) moves it.
 #[must_use]
 pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
@@ -99,6 +99,14 @@ pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
         .iter()
         .map(|patch| format!("{}={}", patch.path(), patch.value()))
         .collect();
+    patches.sort();
+    // `ai-aim:` keeps an aim value from ever spelling a weapon-stats path.
+    patches.extend(
+        m.manifest
+            .ai_aim
+            .iter()
+            .map(|patch| format!("ai-aim:{}={}", patch.path(), patch.value())),
+    );
     patches.sort();
     for patch in patches {
         hash.update(length(patch.len()));
