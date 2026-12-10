@@ -325,7 +325,7 @@ impl Frontend {
         }
         if let Some(movie) = self.team_movie(team, craft) {
             self.team_leave();
-            self.show_unlock_video(team, craft, movie);
+            self.show_unlock_video(movie);
         }
     }
 

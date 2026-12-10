@@ -51,6 +51,11 @@ Tests: `a_race_queues_the_cards_for_what_it_opened` and
 description>` (`PI_TeamModel` `+0x1b8`). On Select Team the `replay_unlock` and `replay_unlock_2`
 tiles redirect to `team_unlock_video`, and only an unlocked cell shows them (`0x8113a3b0`).
 
+**The replay shows the movie and its skip line only (observed, 75).** `team_unlock_video` nests
+`ShipDetails` and a tick under `TextBox_JAPAN`; the code writes the text (`0x8113a3b0`), and the EU
+original on Vita3K showed neither at about 5 and 8 seconds into Feisar Fighter's movie. What gates
+the box is unread; the name suggests the Japanese release.
+
 **Ours**: the tiles by pointer, **chosen** Square on a pad (the original's are touch only). The
 same file also holds the three season-end movies (`EndRace2048`/`2049`/`2050`, chained to
 `Unlocks2048`), which are **not wired**.

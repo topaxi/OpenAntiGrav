@@ -21,7 +21,10 @@ fn on_team() -> (Frontend, Input) {
     );
     let xml = xml.replacen(
         "<Screen name=\"teamshell\">",
-        "<Screen name=\"team_unlock_video\"></Screen><Screen name=\"teamshell\">",
+        "<Screen name=\"team_unlock_video\"><Image name=\"TextBox_JAPAN\"><Values x=\"15\" \
+         y=\"424\" width=\"793\" height=\"101\" Color=\"0x80ffffff\"></Values><Text \
+         name=\"ShipDetails\"><Values string=\"\" x=\"35\" y=\"435\"></Values></Text></Image>\
+         </Screen><Screen name=\"teamshell\">",
         1,
     );
     let mut frontend = boot_on(&xml, 0);
@@ -34,6 +37,12 @@ fn on_team() -> (Frontend, Input) {
         }],
         vec![(FEISAR, SPEED)],
     );
+    frontend.set_team_ratings(vec![TeamRating {
+        team: "Feisar2048",
+        craft: SPEED,
+        rows: [0.0; 4],
+        description: Some("SPEED_DESCRIPTION".to_string()),
+    }]);
     frontend.set_team_movies(vec![
         ((FEISAR, SPEED), "feisar.mp4".to_string()),
         ((FEISAR, FIGHTER), "locked.mp4".to_string()),
@@ -130,6 +139,12 @@ fn the_replay_tile_plays_an_open_crafts_movie_and_not_a_locked_ones() {
     tick(&mut frontend, &mut input, 0);
     assert!(frontend.machine().is(w2048::TEAM_UNLOCK_VIDEO));
     assert_eq!(frontend.unlock_movie(), Some("feisar.mp4"));
+    assert!(
+        !texts(&frontend)
+            .iter()
+            .any(|text| text == "SPEED_DESCRIPTION"),
+        "the EU original shows no description on the replay"
+    );
     press(&mut frontend, &mut input, Button::Cross);
     assert!(frontend.machine().is(w2048::TEAM));
 }
