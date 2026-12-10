@@ -923,6 +923,7 @@ pub(crate) fn race_launch(
                 motion_blur: render_profile.motion_blur,
                 motion_blur_resolution: render_profile.motion_blur_resolution,
                 bloom: render_profile.bloom,
+                glow_offset: render_profile.glow_offset,
                 hud_scale: settings.graphics.hud_scale,
                 hud_safe_area: settings.graphics.hud_safe_area,
                 dynamic_hud: settings.display.dynamic_hud,

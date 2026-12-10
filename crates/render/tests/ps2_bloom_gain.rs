@@ -122,7 +122,7 @@ fn added(buffer: &[u32], x: u32, y: u32, frame: (f32, f32)) -> f32 {
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn the_ps2_bloom_adds_what_the_gs_arithmetic_says_it_adds() {
-    check((FRAME_SIZE, FRAME_SIZE), None);
+    check((FRAME_SIZE, FRAME_SIZE), None, false);
 }
 
 /// The front end's 640 x 448 frame ([`Ps2Bloom::with_frame`]): the same five pixels are a
@@ -130,12 +130,20 @@ fn the_ps2_bloom_adds_what_the_gs_arithmetic_says_it_adds() {
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn the_front_end_frame_shifts_the_composite_by_its_own_fractions() {
-    check((640.0, 448.0), Some((640.0, 448.0)));
+    check((640.0, 448.0), Some((640.0, 448.0)), false);
+}
+
+/// [`Ps2Bloom::set_centred`] on a chain that has already prepared a frame: the same
+/// arithmetic with no shift.
+#[test]
+#[ignore = "needs a GPU adapter"]
+fn centred_adds_the_same_glow_with_no_shift() {
+    check((f32::INFINITY, f32::INFINITY), None, true);
 }
 
 /// Runs the bloom built for `built` (`None` is [`Ps2Bloom::new`]) and holds it to the GS arithmetic
 /// over a `frame` of pixels.
-fn check(frame: (f32, f32), built: Option<(f32, f32)>) {
+fn check(frame: (f32, f32), built: Option<(f32, f32)>, centred: bool) {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance).expect("no GPU adapter available");
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -186,6 +194,20 @@ fn check(frame: (f32, f32), built: Option<(f32, f32)>) {
     }
     .expect("bloom builds");
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    if centred {
+        bloom.prepare(
+            &device,
+            &queue,
+            &mut encoder,
+            Frame {
+                scene: &view,
+                size: (W, H),
+                origin: (0.0, 0.0),
+                viewport: (W, H),
+            },
+        );
+        bloom.set_centred(true);
+    }
     bloom.render(
         &device,
         &queue,

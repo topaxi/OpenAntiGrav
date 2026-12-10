@@ -2,6 +2,7 @@
 //! blooms, and by its value.
 
 use super::*;
+use oag_display::display::GlowOffset;
 use oag_ui::frontend::Draw;
 
 const W: u32 = 480;
@@ -14,7 +15,7 @@ fn frame(list: &[Draw]) -> Option<Vec<u8>> {
 
 /// [`frame`] over a sprite sheet of the caller's.
 fn frame_with(list: &[Draw], sheet: &oag_hud::sprite::Sheet) -> Option<Vec<u8>> {
-    frame_pass(list, sheet, None)
+    frame_pass(list, sheet, None, GlowOffset::Original)
 }
 
 /// [`frame_with`], drawn as a `LoadOp::Load` pass over the target when `over_scene` is
@@ -23,6 +24,7 @@ fn frame_pass(
     list: &[Draw],
     sheet: &oag_hud::sprite::Sheet,
     over_scene: Option<bool>,
+    offset: GlowOffset,
 ) -> Option<Vec<u8>> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
@@ -30,6 +32,7 @@ fn frame_pass(
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut renderer = Renderer::new(&device, &queue, format, None, Atlas::build(), sheet)
         .expect("the ui pipeline");
+    renderer.set_glow_offset(offset);
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("glow test"),
         size: wgpu::Extent3d {
@@ -154,8 +157,8 @@ fn a_load_pass_blooms_its_stamps_only_when_the_renderer_is_told_to() {
     let sheet = oag_hud::sprite::Sheet::default();
     let list = white_square(Some(200));
     let (Some(on), Some(off)) = (
-        frame_pass(&list, &sheet, Some(true)),
-        frame_pass(&list, &sheet, Some(false)),
+        frame_pass(&list, &sheet, Some(true), GlowOffset::Original),
+        frame_pass(&list, &sheet, Some(false), GlowOffset::Original),
     ) else {
         eprintln!("no GPU adapter: skipping");
         return;
@@ -411,4 +414,41 @@ fn the_ps2_chain_reads_the_letterboxed_picture() {
     assert_eq!(picture_rect((1280, 720), wide), ((0.0, 0.0), (1280, 720)));
     assert_eq!(picture_rect((1280, 960), wide), ((0.0, 120.0), (1280, 720)));
     assert_eq!(picture_rect((1600, 720), wide), ((160.0, 0.0), (1280, 720)));
+}
+
+/// The PS2 front end's composite sits up and left of what glows, and `centred` puts it back:
+/// left of the opaque half the original adds more than the centred one, and past the top edge too.
+#[test]
+fn the_glow_offset_moves_the_ps2_front_ends_glow() {
+    let sheet = half_transparent_sheet();
+    let list = half_sprite_list(Draw::GlowTexel);
+    let (Some(original), Some(centred)) = (
+        frame_pass(&list, &sheet, None, GlowOffset::Original),
+        frame_pass(&list, &sheet, None, GlowOffset::Centred),
+    ) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let left = |frame: &[u8]| {
+        (188..200)
+            .map(|x| u32::from(red(frame, x, 120)))
+            .sum::<u32>()
+    };
+    let above = |frame: &[u8]| {
+        (88..100)
+            .map(|y| u32::from(red(frame, 210, y)))
+            .sum::<u32>()
+    };
+    assert!(
+        left(&original) > left(&centred),
+        "left of the sprite: original {} centred {}",
+        left(&original),
+        left(&centred)
+    );
+    assert!(
+        above(&original) > above(&centred),
+        "above the sprite: original {} centred {}",
+        above(&original),
+        above(&centred)
+    );
 }

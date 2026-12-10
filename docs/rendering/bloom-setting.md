@@ -114,3 +114,8 @@ adb push args $F/oag-args.txt && adb logcat -c
 adb shell am start -n org.openantigrav.game/android.app.NativeActivity
 sleep 150; adb logcat -d -v threadtime -s oag > off.log
 ```
+
+## Pulse PS2's glow offset is a row of its own
+
+`graphics.glow_offset` (`original` or `centred`), offered on Pulse PS2 alone, moves
+the PS2 composite and nothing else: [ps2-bloom.md](ps2-bloom.md), "The offset".

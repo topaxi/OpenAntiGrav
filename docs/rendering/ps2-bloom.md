@@ -133,16 +133,71 @@ Junction was not reached**, so one circuit.
   the blur; the composite's vertex colour is 127, so its strength is `127/128 *
   64/128`, not `0.5`.
 - **Chosen, not measured:** the buffer maps the *whole viewport*, because the
-  original reads all of its 512 x 512 frame; and the five-pixel offset is `5/512`
-  of the viewport on each axis, so at anything but 512 x 512 it is a scaling of
-  the original's offset. The ghost craft stamps nothing on PS2 (its stamp
-  pipeline follows the PSP bloom). Neither is a measurement.
+  original reads all of its frame, and the ghost craft stamps nothing on PS2
+  (its stamp pipeline follows the PSP bloom). The offset is its own section,
+  below.
 - **The plume, the shield shell and the exhaust ribbon write no mask on PS2**
   (`Model::glow_by_texel` without `stamps_glow` builds `GlowMask::Protected`;
   `exhaust::Pipeline::new`'s `trail_stamps_mask` is `false`). The first build of
   this port let the PSP-recovered ribbon stamp its ramp on PS2 and the craft box of
   a boosting frame read 7.7 added luma against the original's 0.40; the original's
   readout has no ribbon in it.
+
+## The offset: five pixels of the frame, scaled with the picture (confidence 85)
+
+Ours draws the composite `5/512` of the viewport up and left on each axis in a race
+(about 12.5 x 7.0 px at 1280x720, 37.5 x 21.1 px at 3840x2160). **That is the PAL
+original's own fraction of its picture**, read 2026-12-10 off the registers of a
+16:9 race frame (PCSX2 v2.9.168, Moa Therma grid, `DAT_00284fe8 = 1`): the
+composite quad spans `-5..507` on a 512-wide frame (`FRAME_1` `FBW` 8) and
+`DISPLAY1` is `DW 2560 / MAGH 5` by `DH 512`, so all 512 x 512 reaches the screen.
+The 16:9 option changes the projection, not the frame.
+
+**The fraction depends on the video mode.** In the 60 Hz mode (the game's own
+"switch to 60Hz?" prompt) the race frame is **640 x 448** (`FBW` 10, `DH 448`) and
+the quad is still at `-5, -5`, so the shift is `5/640` by `5/448`. Ours keeps the
+PAL 50 Hz `5/512`, the disc's own mode and the one every measurement here was
+taken in; PAL front-end screens were not read, so the `640 x 448` front-end figure
+below is the 60 Hz profile's.
+
+**Measured on the picture, not only the registers.** The same PAL grid dump was
+cut just before and just after the composite and replayed (their difference is the
+added glow), against the alpha readout for the mask; the intensity-weighted
+centroid of an isolated source's glow minus that of its masked scene is the shift
+(a blur keeps a centroid). Nominal is `(-5, -5)` frame pixels:
+
+| source | at the replay's 1820 x 1024 | in frame pixels | short of nominal at 1280 x 720 |
+| --- | --- | --- | --- |
+| lit sign (unclipped) | `(-13.4, -5.8)` | `(-3.8, -2.9)` | `(3.1, 3.0)` px |
+| engine block | `(-15.8, -8.4)` | `(-4.4, -4.2)` | `(1.4, 1.1)` px |
+
+So **the original's glow lands 1 to 3 px short of `5/512` at 1280 x 720**, two
+sources, one frame. The likely reason, **not verified**: the GS samples a pixel at
+its integer corner where ours samples its centre. Not tuned. That the setting
+applies the nominal shift is checked separately: on ours, `original` minus
+`centred` glow on the same sign reads `(-12.3, -6.5)` px at 1280 x 720 against
+`(-12.5, -7.0)`.
+
+**Design or port leftover is not known.** The PSP's composite has no offset, the
+PS2's blur taps are symmetric (`16 32 32 64 32 32 16`), and no other pass of the
+chain compensates for the shift.
+
+**`graphics.glow_offset`** (`GLOW OFFSET`, Pulse PS2 alone): `original`, the
+default, or `centred`, which adds the glow back with no shift, in races and on the
+front end's selector halo (`Ps2Bloom::set_centred`).
+
+### A speed pad, matched
+
+Moa Therma White, PAL 16:9, player craft driven by pad input along the spline from
+the grid to the first speed pads (245 km/h), paused and grabbed with
+`scripts/pcsx2-pulse-pair.py --zone-capture`, ours posed on the state saved with
+`--race-hud 8,1,19.2,245,89`. The two pads, the glow halo above their far edges,
+the sign and the gantry line up. What differs: ours is magnified about 7 % in
+width (ours projects at 16:9, the game at `10/7 * 4/3`), the billboard is more
+saturated, the exhaust is a posed stand-in, no opponent is placed, and the HUD sits
+a few percent further out. **The grab trails the emulator's RAM at speed**: ours
+matched the state saved 3 to 4 emulated frames before the screenshot's frame,
+found by saving one state a frame and keeping the best.
 
 ## Is ours as strong as the original? (matched grid pose)
 

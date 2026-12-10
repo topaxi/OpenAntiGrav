@@ -230,6 +230,8 @@ pub struct Renderer {
     hud: HudStretch,
     /// The frame-end bloom, built the first time a list carries a [`Draw::GlowStamp`].
     glow: Option<glow::Glow>,
+    /// Where the PS2 front end's glow is added back ([`Self::set_glow_offset`]).
+    glow_offset: oag_display::display::GlowOffset,
     /// Whether a list drawn over what the target already holds (`LoadOp::Load`) blooms its stamps
     /// too; see [`Self::set_glow_over_scene`].
     glow_over_scene: bool,
@@ -267,6 +269,12 @@ impl Renderer {
     /// also draw with `Load` and stay unbloomed.
     pub fn set_glow_over_scene(&mut self, on: bool) {
         self.glow_over_scene = on;
+    }
+
+    /// Adds the PS2 front end's glow back where `offset` says (`graphics.glow_offset`) from
+    /// the next list on. No other title's front end has an offset to move.
+    pub fn set_glow_offset(&mut self, offset: oag_display::display::GlowOffset) {
+        self.glow_offset = offset;
     }
 
     /// Draws every widget of the lists it is given at `scale` about the grid's centre; the
@@ -513,6 +521,7 @@ impl Renderer {
             inset: 1.0,
             hud: HudStretch::default(),
             glow: None,
+            glow_offset: oag_display::display::GlowOffset::default(),
             glow_over_scene: false,
         })
     }
@@ -1294,6 +1303,9 @@ impl Renderer {
                 origin: (0.0, 0.0),
                 viewport: size,
             };
+            if let Some(ps2) = &glow.ps2 {
+                ps2.set_centred(self.glow_offset == oag_display::display::GlowOffset::Centred);
+            }
             match glow.ps2.as_ref().filter(|_| ps2_mask) {
                 // The PS2's composite is a fraction of the picture, so the chain reads and
                 // writes the letterboxed picture, not the bars around it.

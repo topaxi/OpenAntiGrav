@@ -173,6 +173,20 @@ impl Definition {
         }
     }
 
+    /// Drops the GLOW OFFSET row where the bloom has no offset: every title but Pulse on PS2,
+    /// whose glow chain alone draws its composite off the picture
+    /// (`oag_title::Looks::ps2_glow_mask`).
+    pub fn drop_unavailable_glow_offset(
+        &mut self,
+        title: &oag_title::Title,
+        platform: oag_title::Platform,
+    ) {
+        if title.looks.ps2_glow_mask.applies(platform) {
+            return;
+        }
+        self.drop_setting_row("graphics.glow_offset");
+    }
+
     /// Drops the PLAYER NAME and PLAYER TAG rows a title does not use
     /// (`oag_title::profile::Profile`): 2048 and Omega keep neither, HD only the name. Same
     /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].

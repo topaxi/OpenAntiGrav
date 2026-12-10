@@ -36,6 +36,12 @@ pub(crate) struct RenderArgs {
     #[arg(long)]
     pub(crate) trail_order: Option<oag_display::display::TrailOrder>,
 
+    /// Where Pulse PS2's glow is added back: `original` or `centred`, overriding
+    /// `[render_profiles.<title>] glow_offset` for this run only. See
+    /// `oag_display::display::GlowOffset`.
+    #[arg(long)]
+    pub(crate) glow_offset: Option<oag_display::display::GlowOffset>,
+
     /// How the circuit's blended list (trees, translucent floor patches, glass) is sorted:
     /// `original` or `depth`, overriding `[render_profiles.<title>] scenery_sort` for this
     /// run only. See `oag_display::display::ScenerySort`.
