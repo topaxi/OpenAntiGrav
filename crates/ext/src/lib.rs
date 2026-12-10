@@ -174,8 +174,8 @@ impl Craft<'_> {
     }
 
     /// The body's speed, track units a second: what a distance along the circuit
-    /// ([`Self::progress`], a [`Distance`](oag_ext_abi::Distance)) is flown at. Over
-    /// [`TICKS_PER_SECOND`](oag_ext_abi::TICKS_PER_SECOND) it is the units a tick.
+    /// ([`Self::progress`], a [`Distance`]) is flown at. Over
+    /// [`TICKS_PER_SECOND`] it is the units a tick.
     #[must_use]
     pub fn speed(&self) -> f32 {
         self.speed_kmh() / oag_ext_abi::SPEED_TO_KMH
