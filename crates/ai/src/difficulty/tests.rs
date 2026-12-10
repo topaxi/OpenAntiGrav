@@ -235,11 +235,11 @@ fn the_top_levels_aim_exactly_as_measured() {
     }
 }
 
-/// Below Elite every weapon leads by a smaller share of the drift and leans with a weaker
-/// pull, falling with the level; Novice neither leads nor leans. Every other aim value
-/// is the measured one.
+/// Below Elite every weapon leads by a smaller share of the drift, leans with a weaker
+/// pull and waits less for its lead, falling with the level, and accepts a wider miss;
+/// Novice neither leads, leans nor waits. Every other aim value is the measured one.
 #[test]
-fn a_lower_level_leads_less_and_leans_less() {
+fn a_lower_level_leads_leans_and_waits_less() {
     let measured = Tuning::default();
     for weapon in [Unguided::Rocket, Unguided::Cannon] {
         let at = |level: Difficulty| *level.tune(&measured).aim.of(weapon);
@@ -247,18 +247,31 @@ fn a_lower_level_leads_less_and_leans_less() {
         for pair in ladder.windows(2) {
             assert!(pair[0].lead < pair[1].lead, "{weapon:?} lead {pair:?}");
             assert!(pair[0].pull < pair[1].pull, "{weapon:?} pull {pair:?}");
+            assert!(
+                pair[0].patience < pair[1].patience,
+                "{weapon:?} patience {pair:?}"
+            );
         }
         let novice = at(Difficulty::Novice);
-        assert_eq!((novice.lead, novice.pull), (0.0, 0.0), "{weapon:?}");
+        assert_eq!(
+            (novice.lead, novice.pull, novice.patience),
+            (0.0, 0.0, 0.0),
+            "{weapon:?}"
+        );
         let skilled = at(Difficulty::Skilled);
         let skill = Difficulty::Skilled.aim_skill(weapon);
         let base = measured.aim.of(weapon);
         assert_eq!(skilled.lead, base.lead * skill.lead);
         assert_eq!(skilled.pull, base.pull * skill.pull);
+        assert_eq!(skilled.patience, base.patience * skill.patience);
+        assert_eq!(skilled.lead_miss, base.lead_miss * skill.miss_widen);
+        assert!(skilled.lead_miss > base.lead_miss, "{weapon:?}");
         assert_eq!(
             WeaponAim {
                 lead: base.lead,
                 pull: base.pull,
+                patience: base.patience,
+                lead_miss: base.lead_miss,
                 ..skilled
             },
             *base,
@@ -283,7 +296,28 @@ fn tune_at_scale_blends_the_aim() {
         half.lead > novice.lead && half.lead < skilled.lead,
         "{half:?}"
     );
+    assert!(
+        half.patience > novice.patience && half.patience < skilled.patience,
+        "{half:?}"
+    );
+    assert!(
+        half.lead_miss > novice.lead_miss && half.lead_miss < skilled.lead_miss,
+        "{half:?}"
+    );
+    let upper = Difficulty::tune_at_scale(2.5, &measured).aim.rocket;
+    assert!(
+        upper.patience > skilled.patience && upper.patience < elite.patience,
+        "{upper:?}"
+    );
+    assert!(
+        upper.lead_miss < skilled.lead_miss && upper.lead_miss > elite.lead_miss,
+        "{upper:?}"
+    );
     let top = Difficulty::tune_at_scale(3.0, &measured).aim.rocket;
+    assert_eq!(
+        (top.patience.to_bits(), top.lead_miss.to_bits()),
+        (elite.patience.to_bits(), elite.lead_miss.to_bits())
+    );
     assert!((top.pull - elite.pull).abs() <= f32::EPSILON);
     assert!((top.lead - elite.lead).abs() <= f32::EPSILON);
 }

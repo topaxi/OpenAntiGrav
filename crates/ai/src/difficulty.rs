@@ -228,9 +228,10 @@ impl Difficulty {
         }
     }
 
-    /// How much of `weapon`'s measured aim ([`WeaponAim`]) a driver at this level keeps:
-    /// the share of a rival's drift it leads by (its "lead skill") and the share of the
-    /// lean's pull. **Chosen, not measured**, like the aim values themselves
+    /// How a driver at this level holds `weapon`'s measured aim ([`WeaponAim`]): the share
+    /// of a rival's drift it leads by (its "lead skill"), the share of the lean's pull,
+    /// the share of the time its trigger waits for a lead, and how much wider a predicted
+    /// miss it accepts meanwhile. **Chosen, not measured**, like the aim values themselves
     /// (`docs/gameplay/ai.md`, "Aim by difficulty"): the original's opponents never aim.
     ///
     /// One row per level today for every weapon; a weapon that wanted its own ladder
@@ -242,26 +243,33 @@ impl Difficulty {
     pub fn aim_skill(self, weapon: Unguided) -> AimSkill {
         match (self, weapon) {
             // A novice never fires (`aggression` is zero), so this only states what
-            // the lean would be: none.
+            // the aim would be: none. With no patience its trigger never waits, so
+            // `miss_widen` is never read.
             (Self::Novice, _) => AimSkill {
                 lead: 0.0,
                 pull: 0.0,
+                patience: 0.0,
+                miss_widen: 1.0,
             },
             (Self::Skilled, _) => AimSkill {
                 lead: 0.35,
                 pull: 0.4,
+                patience: 0.5,
+                miss_widen: 2.0,
             },
             // Elite, the default level, aims as measured: on Pulse its 0.7 shares could not
             // be told from Ace in hits, and they moved three default races' outcomes.
             (Self::Elite | Self::Ace, _) => AimSkill {
                 lead: 1.0,
                 pull: 1.0,
+                patience: 1.0,
+                miss_widen: 1.0,
             },
         }
     }
 
-    /// `measured` as this level aims: each weapon's `lead` and `pull` scaled by
-    /// [`Self::aim_skill`]. `Elite` and `Ace` return it untouched (bit for bit, no multiply).
+    /// `measured` as this level aims: each weapon's `lead`, `pull`, `patience` and
+    /// `lead_miss` scaled by [`Self::aim_skill`]. `Elite` and `Ace` return it untouched (bit for bit, no multiply).
     #[must_use]
     pub fn aim(self, measured: &AimTuning) -> AimTuning {
         if matches!(self, Self::Elite | Self::Ace) {
@@ -273,6 +281,8 @@ impl Difficulty {
             WeaponAim {
                 lead: aim.lead * skill.lead,
                 pull: aim.pull * skill.pull,
+                patience: aim.patience * skill.patience,
+                lead_miss: aim.lead_miss * skill.miss_widen,
                 ..*aim
             }
         };
@@ -373,22 +383,29 @@ impl Difficulty {
     }
 }
 
-/// How much of a weapon's measured aim a level keeps ([`Difficulty::aim_skill`]), each a
-/// share in `0.0..=1.0`.
+/// How a level holds a weapon's measured aim ([`Difficulty::aim_skill`]): three shares in
+/// `0.0..=1.0` and one widening factor of at least `1.0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AimSkill {
     /// The share of [`WeaponAim::lead`]: how much of a rival's drift the led shot predicts.
     pub lead: f32,
     /// The share of [`WeaponAim::pull`]: how hard the lean goes toward the rival.
     pub pull: f32,
+    /// The share of [`WeaponAim::patience`]: how long the trigger waits for a lead.
+    pub patience: f32,
+    /// What [`WeaponAim::lead_miss`] is multiplied by: how wide a predicted miss the
+    /// waiting trigger accepts.
+    pub miss_widen: f32,
 }
 
-/// `lo`'s aim blended `t` of the way to `hi`'s, `lead` and `pull` only: every other
-/// value is the measured one in both.
+/// `lo`'s aim blended `t` of the way to `hi`'s, the values [`Difficulty::aim_skill`]
+/// scales only: every other value is the measured one in both.
 fn blend_aim(lo: &AimTuning, hi: &AimTuning, t: f32) -> AimTuning {
     let blend = |lo: &WeaponAim, hi: &WeaponAim| WeaponAim {
         lead: lo.lead.lerp_monotonic(hi.lead, t),
         pull: lo.pull.lerp_monotonic(hi.pull, t),
+        patience: lo.patience.lerp_monotonic(hi.patience, t),
+        lead_miss: lo.lead_miss.lerp_monotonic(hi.lead_miss, t),
         ..*lo
     };
     AimTuning {
