@@ -28,7 +28,7 @@ pub use pads::LOOKAHEAD as PAD_LOOKAHEAD;
 pub use personality::Personality;
 use planned::plan_slack;
 pub use reflex::Reflex;
-pub use tuning::Tuning;
+pub use tuning::{AimTuning, Tuning, WeaponAim};
 pub use weapons::{Flight, Patience};
 
 /// Everything a driver reads that is not its own craft.
