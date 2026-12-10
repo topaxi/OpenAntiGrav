@@ -369,9 +369,11 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   race load reads. Fractions of the picture are what they draw with, so a 4x picture needs no
   change.
 - **Level selection.** The slope rule (`texlod_slope`, `crates/mesh/shaders/shade.wesl`) picks a
-  level from view depth alone, so a 4x picture is sampled at the same level number as the
-  disc's: four times the texels at every distance, and the extra levels a replacement chain gains
-  are never reached. No shimmer showed in the frames; kept so a rule change cannot starve a deep level.
+  level from view depth. A texture with its own bias takes `log2` of the width ratio more
+  (`texlod_vertex_code`), so a 4x picture is read two levels down, at the disc's texels per PSP
+  pixel; the flat law has no such shift. A screen with more than 272 rows then reads finer by
+  `log2(rows / 272)`, which is where a pack's detail shows ([frame-audit](../rendering/frame-audit.md),
+  "Our rule: the level follows the screen's rows").
 - **The race HUD's sheet** (`oag_hud::sprite::Sheet::build_replaced`, which only the race load's
   `load_atlases` calls): a `.mip` the pack has a picture for is stacked into the sheet at the
   picture's own size. `Placed.width`/`height` stay the disc's pixels (the layouts' rects, the
