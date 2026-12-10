@@ -2,7 +2,6 @@
 //! test: the skin and the hull are both built by hand.
 
 use super::*;
-use crate::mesh::model_texture::Texels;
 
 /// A skin whose four blocks are distinguishable: block `n`'s palette entry 0
 /// is `[n, n, n, 255]`, so `to_rgba()`'s first pixel names which block it
@@ -196,4 +195,110 @@ fn a_replaced_sibling_lands_in_slots_of_the_disc_size_or_a_multiple() {
     assert_eq!(rgba(atlas), vec![7u8; 64]);
     assert_eq!(rgba(hull.textures[1].as_ref().unwrap())[0], 9);
     assert_eq!(apply_ps2_atlas_replaced(&mut hull, (2, 2), &image), 1);
+}
+
+/// A pack that has one 512x512 picture for the first block of `blob`, keyed as the real pack
+/// keys it: the file's texels with each byte's nibbles swapped, swizzled, under the block's
+/// own palette.
+fn pack_for(blob: &[u8]) -> std::sync::Arc<oag_texture::replacer::Replacements> {
+    struct One(Vec<u8>);
+    impl oag_texture::replacer::Files for One {
+        fn read(&self, name: &str) -> Option<Vec<u8>> {
+            (name == "skin.png").then(|| self.0.clone())
+        }
+    }
+    let at = ship_skin::HEADER_LEN;
+    let palette = &blob[at..at + ship_skin::PALETTE_LEN];
+    let swapped: Vec<u8> = blob[at + ship_skin::PALETTE_LEN..at + ship_skin::BLOCK_STRIDE]
+        .iter()
+        .map(|byte| byte.rotate_left(4))
+        .collect();
+    let key = oag_texture::replacement::Stored::from_vex((128, 128), 4, 1, 0, palette, &swapped)
+        .replacement()
+        .and_then(|r| r.key)
+        .expect("a 128x128 block holds its own palette window");
+    let ini = format!(
+        "[options]\nversion = 1\nhash = xxh64\nignoreAddress = true\n[games]\nUCES00465 = \
+         textures.ini\n[hashes]\n00000000{:08x}{:08x} = skin.png\n",
+        key.dim_clut, key.data
+    );
+    let png = oag_texture::png::encode_rgba(512, 512, &vec![7u8; 512 * 512 * 4]);
+    std::sync::Arc::new(
+        oag_texture::replacer::Replacements::new("test", &ini, Box::new(One(png)))
+            .expect("a well-formed pack"),
+    )
+}
+
+/// A skin file whose texels differ left from right, so a key made from the wrong order misses.
+fn blob() -> Vec<u8> {
+    let mut blob = vec![0u8; ship_skin::FILE_LEN];
+    for (at, byte) in blob.iter_mut().enumerate().skip(ship_skin::HEADER_LEN) {
+        *byte = (at % 251) as u8;
+    }
+    blob
+}
+
+/// A hull as a race builds it under a pack that drew `texture1.tga` four times over: a 512
+/// wide chain whose level-selection code includes the two levels that scale added.
+fn pack_drawn_hull() -> Model {
+    let mut slot = ModelTexture::chain(
+        "texture1.tga".into(),
+        512,
+        512,
+        (0..7)
+            .map(|level| vec![9; ((512 >> level) * (512 >> level) * 4) as usize])
+            .collect(),
+    );
+    slot.lod_code = 66.0;
+    let mut hull = Model::none("test hull");
+    hull.textures = vec![Some(std::sync::Arc::new(slot))];
+    hull.vertices = vec![bytemuck::Zeroable::zeroed()];
+    hull.indices = vec![0];
+    hull.draws = vec![crate::mesh::DrawCall {
+        range: 0..1,
+        texture: Some(0),
+        writes_depth: true,
+        moving: false,
+        blend: None,
+        blend_state: None,
+        depth_point: None,
+        layer: oag_vex::vex::LAYER_DEFAULT,
+        culled: false,
+        bounds: crate::mesh::Bounds {
+            centre: [0.0; 3],
+            radius: 1.0,
+        },
+        node: None,
+        chunk: None,
+        alpha_test_ref: None,
+    }];
+    hull
+}
+
+/// With a pack on, a skin's block draws the pack's picture, in the form the slot took and with
+/// the level code its width calls for.
+#[test]
+fn a_pack_that_keys_a_skin_block_draws_in_its_place() {
+    let blob = blob();
+    let skin = ship_skin::parse(&blob).expect("parses");
+    oag_texture::replacer::install(Some(pack_for(&blob)));
+    let mut hull = pack_drawn_hull();
+    let applied = apply(&mut hull, &skin);
+    oag_texture::replacer::install(None);
+    assert_eq!(applied, 1);
+    let slot = hull.textures[0].as_ref().unwrap();
+    assert_eq!((slot.width, slot.height), (512, 512));
+    assert!(matches!(&slot.texels, Texels::Chain(levels) if levels[0][0] == 7));
+    assert_eq!(hull.vertices[0].texcoord2[1], 66.0);
+}
+
+/// With no pack, the 128 wide block takes back the two levels the wider picture's code added,
+/// on the vertices that carry it.
+#[test]
+fn a_skin_block_in_a_wider_slot_takes_the_codes_of_its_own_width() {
+    let skin = ship_skin::parse(&blob()).expect("parses");
+    let mut hull = pack_drawn_hull();
+    assert_eq!(apply(&mut hull, &skin), 1);
+    assert_eq!(hull.textures[0].as_ref().unwrap().width, 128);
+    assert_eq!(hull.vertices[0].texcoord2[1], 64.0);
 }

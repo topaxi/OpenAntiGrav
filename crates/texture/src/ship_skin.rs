@@ -143,6 +143,21 @@ impl Block {
         }
     }
 
+    /// The palette and the unswizzled level 0 as the GE reads them after the upload: the
+    /// file's own bytes with each byte's nibbles swapped. What a texture pack hashes
+    /// ([`crate::replacer::skin`]).
+    #[must_use]
+    pub fn guest_bytes(&self) -> (Vec<u8>, Vec<u8>) {
+        let texels = self
+            .indices
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[left, right]| left | (right << 4))
+            .collect();
+        (self.palette.concat(), texels)
+    }
+
     /// Expands to RGBA8888, row-major from the top left.
     #[must_use]
     pub fn to_rgba(&self) -> Vec<u8> {

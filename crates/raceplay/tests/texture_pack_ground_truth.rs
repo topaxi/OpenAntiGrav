@@ -52,6 +52,16 @@ fn load(
     with_pack: bool,
     games: Option<&'static str>,
 ) -> Option<race::Loaded> {
+    load_flying(dir, with_pack, games, None)
+}
+
+/// [`load`] with the player on Assegai in `skin`, a `PI_ModelSkin` name.
+fn load_flying(
+    dir: &std::path::Path,
+    with_pack: bool,
+    games: Option<&'static str>,
+    skin: Option<&str>,
+) -> Option<race::Loaded> {
     let image = oag_testdata::image("data/images/pulse-psp-eu.chd")?;
     let dir = dir.to_path_buf();
     let finder = with_pack.then(|| {
@@ -71,6 +81,8 @@ fn load(
         race::load(&race::Options {
             source: image.display().to_string(),
             find_texture_packs: finder,
+            team: skin.map(|_| "Assegai".to_string()),
+            skin: skin.map(str::to_string),
             ..race::Options::default()
         })
         .expect("loading the race"),
@@ -223,4 +235,38 @@ fn a_pack_that_does_not_name_the_discs_serial_is_not_used_and_says_so() {
         other.report
     );
     assert!(oag_texture::replacer::active().is_none());
+}
+
+/// The player's skinned hull draws the pack's picture in every slot the skin file paints. The
+/// disc's blocks are 128 pixels a side (64 for the fourth) and the pack's are larger.
+#[test]
+#[ignore = "needs pulse-psp-eu.chd and the Pulse pack"]
+fn a_pack_that_is_on_draws_both_skins_of_a_hull() {
+    let Some(dir) = pack_dir() else { return };
+    for skin in ["Alternative", "Eliminator"] {
+        let (Some(off), Some(on)) = (
+            load_flying(&dir, false, None, Some(skin)),
+            load_flying(&dir, true, None, Some(skin)),
+        ) else {
+            return;
+        };
+        let widths = |loaded: &race::Loaded| -> Vec<(String, u32)> {
+            loaded.liveries[0]
+                .hull
+                .textures
+                .iter()
+                .flatten()
+                .filter(|t| oag_mesh::mesh::ship_skin::slot_of(&t.label).is_some())
+                .map(|t| (t.label.clone(), t.width))
+                .collect()
+        };
+        let (off, on) = (widths(&off), widths(&on));
+        assert_eq!(off.len(), 4, "{skin}: {off:?}");
+        assert!(
+            off.iter()
+                .zip(&on)
+                .all(|((_, disc), (_, pack))| pack > disc && pack % disc == 0),
+            "{skin}: every painted slot is the pack's larger picture: {off:?} against {on:?}"
+        );
+    }
 }
