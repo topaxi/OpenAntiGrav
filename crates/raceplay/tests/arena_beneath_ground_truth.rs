@@ -573,11 +573,10 @@ fn beneath_rescue_table_original_driver() {
 }
 
 /// The rescue still fires where a craft really is under the circuit: Pulse
-/// `05_Track` forward, FLASH, where one of the field leaves the corridor and
-/// drops into the pit under the upper road (slot 2 on lap 2, ring sample 350).
-/// Two did with a blast drained along forward; the side drain Pulse measures
-/// (`docs/ghidra/functions/psp-pulse-usa/contact-response.md`, "The drain pushes
-/// along the side row") leaves one.
+/// `05_Track` forward, VENOM, where one of the field drops into the pit under the
+/// upper road (slot 1 on lap 2, ring sample 450). At FLASH no craft of this field
+/// falls in: a put-back craft too slow to clear the first jump lifts on its
+/// ramp (`docs/gameplay/ai.md`, "A put-back craft lifts on Black's ramp").
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
 fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
@@ -594,8 +593,8 @@ fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
         .find(|t| t.id == "05_Track")
         .expect("05_Track is on the disc")
         .entry_name();
-    let out = run(&image, &track, "FLASH", Field::Measured);
-    println!("pulse 05_Track FLASH: respawns {:?}", out.respawns);
+    let out = run(&image, &track, "VENOM", Field::Measured);
+    println!("pulse 05_Track VENOM: respawns {:?}", out.respawns);
     assert_eq!(
         out.beneath_per_lap.iter().sum::<u32>(),
         1,
