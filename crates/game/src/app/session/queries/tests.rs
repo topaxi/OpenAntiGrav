@@ -558,3 +558,107 @@ fn a_track_file_loads_its_track_side_from_its_hosts_own_disc() {
     let why = crate::custom_tracks::host_disc(&titles, "wipeout-pure").unwrap_err();
     assert!(why.contains("Wipeout Pure"), "{why}");
 }
+
+/// Every mode RACE REMIX's MODE row offers for `craft`'s craft, on a circuit of Pulse's and of
+/// HD's, launches: the row's own list, the launch's own options, the load that refuses. The
+/// booted list is every mode there is, so the row's filter alone stands between a pick and a
+/// refusal. `detonator` says whether the row offers it (the craft's disc holds its data).
+fn every_offered_mode_launches(craft: &str, detonator: bool) {
+    let sources = [
+        oag_testdata::image("data/images/pulse-psp-eu.chd"),
+        oag_testdata::image("data/images/pure-psp-eu.chd"),
+        oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso"),
+        oag_testdata::exact("data/extracted/vita/PCSF00007"),
+        oag_testdata::exact("data/extracted/ps4"),
+    ];
+    let Some(sources) = sources.into_iter().collect::<Option<Vec<_>>>() else {
+        return;
+    };
+    let titles = crate::launcher::survey(&sources);
+    let strings = strings::project_table(None);
+    let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
+    let custom = crate::custom_tracks::Scan::default();
+    for track in [oag_pulse::TITLE.name, oag_hd::TITLE.name] {
+        let track_source = titles
+            .iter()
+            .find(|candidate| candidate.title() == track)
+            .map(|candidate| candidate.source.clone())
+            .expect("surveyed");
+        let offered = query_lists(
+            &titles,
+            &custom,
+            &strings,
+            &booted,
+            menu::Query::ModesOf,
+            title_lists::QueryArgs {
+                title: craft,
+                companion: Some(track),
+            },
+        )
+        .expect("the craft title opens");
+        assert_eq!(
+            offered.iter().any(|choice| choice.value == "detonator"),
+            detonator,
+            "{craft} on {track}"
+        );
+        for choice in offered {
+            let mut options = oag_raceplay::Options {
+                source: track_source.clone(),
+                ..Default::default()
+            };
+            let inputs = crate::app::session::launch_keys::Inputs {
+                track_title: track.to_string(),
+                track: String::new(),
+                craft_title: craft.to_string(),
+                team: String::new(),
+                variant: String::new(),
+                mode: choice.value.clone(),
+                class: "venom".to_string(),
+                difficulty: "elite".to_string(),
+            };
+            assert!(
+                crate::app::session::launch_keys::apply_two_source(
+                    &titles,
+                    &mut options,
+                    &inputs,
+                    None
+                ),
+                "{craft} on {track}, {}",
+                choice.value
+            );
+            if let Err(why) = oag_raceplay::load_sim(&options) {
+                panic!("{craft} on {track}, {}: {why:#}", choice.value);
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs disc images in data/"]
+fn every_remix_mode_offered_for_pulse_craft_launches() {
+    every_offered_mode_launches(oag_pulse::TITLE.name, false);
+}
+
+#[test]
+#[ignore = "needs disc images in data/"]
+fn every_remix_mode_offered_for_pure_craft_launches() {
+    every_offered_mode_launches(oag_pure::TITLE.name, false);
+}
+
+#[test]
+#[ignore = "needs disc images in data/"]
+fn every_remix_mode_offered_for_hd_craft_launches() {
+    every_offered_mode_launches(oag_hd::TITLE.name, true);
+}
+
+#[test]
+#[ignore = "needs disc images in data/"]
+fn every_remix_mode_offered_for_2048_craft_launches() {
+    every_offered_mode_launches(oag_2048::TITLE.name, true);
+}
+
+#[test]
+#[ignore = "needs disc images in data/"]
+fn every_remix_mode_offered_for_omega_craft_launches() {
+    every_offered_mode_launches(oag_omega::TITLE.name, true);
+}

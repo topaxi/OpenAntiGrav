@@ -578,11 +578,14 @@ pub enum Query {
     AiDifficulties,
     /// The custom circuits the player holds.
     CustomTracks,
+    /// The race modes the booted title offers that a craft of the title `of` names can race on
+    /// the circuits of its `track_title` setting (ADR-0112).
+    ModesOf,
 }
 
 impl Query {
     /// Every query, in documentation order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::TitlesAvailable,
         Self::TracksOf,
         Self::TeamsOf,
@@ -590,6 +593,7 @@ impl Query {
         Self::SpeedClassesUnion,
         Self::AiDifficulties,
         Self::CustomTracks,
+        Self::ModesOf,
     ];
 
     /// The spelling used in the definition file.
@@ -603,6 +607,7 @@ impl Query {
             Self::SpeedClassesUnion => "speed_classes_union",
             Self::AiDifficulties => "ai_difficulties",
             Self::CustomTracks => "custom_tracks",
+            Self::ModesOf => "modes_of",
         }
     }
 
@@ -616,18 +621,23 @@ impl Query {
     /// wherever they are asked.
     #[must_use]
     pub fn takes_of(self) -> bool {
-        matches!(self, Self::TracksOf | Self::TeamsOf | Self::VariantsOf)
+        matches!(
+            self,
+            Self::TracksOf | Self::TeamsOf | Self::VariantsOf | Self::ModesOf
+        )
     }
 
     /// The second setting a query with an `of` may read, by the key it is written under:
     /// `tracks_of` takes the `craft_title` a CUSTOM track must race with, `teams_of` the
-    /// `class` its teams must author, `variants_of` the `team` whose variants it lists.
+    /// `class` its teams must author, `variants_of` the `team` whose variants it lists,
+    /// `modes_of` the `track_title` the mode's circuit comes from.
     #[must_use]
     pub fn companion(self) -> Option<&'static str> {
         match self {
             Self::TracksOf => Some("craft_title"),
             Self::TeamsOf => Some("class"),
             Self::VariantsOf => Some("team"),
+            Self::ModesOf => Some("track_title"),
             _ => None,
         }
     }
@@ -644,6 +654,7 @@ impl Query {
             Self::SpeedClassesUnion => Some(ValueSource::SpeedClassesUnion),
             Self::AiDifficulties => Some(ValueSource::AiDifficulties),
             Self::CustomTracks => None,
+            Self::ModesOf => Some(ValueSource::RaceModes),
         }
     }
 }
