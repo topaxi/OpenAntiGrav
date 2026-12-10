@@ -1732,7 +1732,9 @@ Pure`), the grid wears Pure's roster and the HUD entry is Pure's own
 (`crates/source/src/pair.rs`) are the backend: `None`/omitted is
 byte-identical to an ordinary race, proven by `race_two_title_ground_truth.rs`
 loading every combination twice, once plain and once naming its own source
-as `craft_source`, and diffing the result.
+as `craft_source`, and diffing the result. The weapons, their effects and the cue banks are the
+craft's
+([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md)).
 
 A `RACE REMIX` entry under RACEBOX, carried by the official mod `oag.remix`
 ([mods](../tools/mods.md#official-mods-assetsmodsofficial), ADR-0083; with the mod off
