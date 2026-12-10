@@ -1,5 +1,5 @@
 ---
-status: wire
+status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-10
 summary: "Our driver's aim is per weapon (Tuning::aim, swept: Cannon leans and leads, Rocket leads, Plasma neither); open: mod exposure and difficulty scaling"
