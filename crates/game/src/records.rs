@@ -210,8 +210,9 @@ impl Key {
 /// testable with no disc, no GPU and no simulation step at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Observation {
-    /// Whether the race had reached its own finish condition - never
-    /// re-derived here, always [`oag_raceplay::RaceSim::finished`]'s own answer.
+    /// Whether the race had reached its own finish condition:
+    /// [`oag_raceplay::RaceSim::finished`]'s answer, except `false` for a race the player's
+    /// craft was destroyed out of ([`oag_raceplay::SimRace::result_forfeited`]).
     pub finished: bool,
     /// The player's own race position at the moment of capture, from
     /// [`oag_raceplay::SimRace::places`]. Always `Some` for a race that had a

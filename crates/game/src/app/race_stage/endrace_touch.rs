@@ -274,6 +274,14 @@ impl EndRace {
         }
     }
 
+    /// The results' headline - none on the touch pages or on Pure's.
+    pub(crate) fn headline(&self) -> Option<oag_ui_screens::endrace::Headline> {
+        match self {
+            Self::Disc(runtime) => runtime.headline(),
+            _ => None,
+        }
+    }
+
     /// `EndRace Menu`, while it is the screen up - never, on the touch pages.
     pub(crate) fn menu_on_screen(&self) -> Option<&oag_ui_screens::endrace::EndRaceMenu> {
         match self {

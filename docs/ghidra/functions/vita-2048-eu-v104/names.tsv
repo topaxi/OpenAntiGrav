@@ -578,3 +578,6 @@
 0x8151c6a4	data	g_SceneBlurStopping	80	scene-blur.md
 0x8151c6a8	data	g_SceneBlurActive	85	scene-blur.md
 0x8151c6ac	data	g_SceneBlurStartArg	55	scene-blur.md
+
+0x812b3538	function	GameModeBase_EvaluateObjective	80	destroyed-event.md
+0x812bbac6	function	GameModeRace_UpdateRacing	72	destroyed-event.md

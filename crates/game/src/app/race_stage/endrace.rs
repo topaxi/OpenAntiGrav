@@ -324,6 +324,15 @@ impl EndRaceRuntime {
         self.flow.tick();
     }
 
+    /// The results' `Line1`, where the table has one headline.
+    pub(crate) fn headline(&self) -> Option<oag_ui_screens::endrace::Headline> {
+        match &self.results {
+            ResultsModel::Pulse(results) => Some(results.headline),
+            ResultsModel::Hd(results) => Some(results.headline),
+            _ => None,
+        }
+    }
+
     /// Whether `Race End Photo` is on top, in its clean second or after: the
     /// race is running behind it and `SELECT` means photo mode, which this
     /// build does not have, so nothing in the session may act on it.
