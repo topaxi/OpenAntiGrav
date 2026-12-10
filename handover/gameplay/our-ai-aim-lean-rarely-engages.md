@@ -2,41 +2,34 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-10
-summary: "Our driver's aim is per weapon (Tuning::aim, swept: Cannon and Rocket lean and lead, Plasma neither); open: mod exposure and difficulty scaling"
-size: M (35)
+summary: "Aim scales with difficulty and mods set it ([ai-aim]); open: the per-level hit ladder separates only at its ends, patience is the lever"
+size: S (30)
 difficulty: medium (40)
 ---
 
 # Our AI's aim lean rarely engages
 
-Lane `ai-aim-steer` built `oag_ai`'s `driver/aim.rs` (the lean toward the rival a driver
-would shoot) and its follow-up the lead (`Rival::drift`, `Shot`, `led_miss`,
-`Driver::leads`). Lane `ai-aim-tuning` made every value per weapon
-(`oag_ai::Tuning::aim`, `WeaponAim` for the Rocket, Plasma and Cannon; `Shot` names its
-weapon) and set them from a per-weapon sweep on Pulse and HD, confirmed on fresh seeds:
-the Cannon and the Rocket lean (pull 0.8) and lead (3 s, 4 units), the Plasma does
-neither (the Rocket's pull 0 tied on hits but moved two Omega ground-truth races). Measured in `docs/gameplay/ai.md`, "Per weapon". Total hits
-against the earlier shared values are a tie on every weapon; the Rocket's lead against no
-lead at all is the one gain in totals (+90 on Pulse, two seed sets).
+Our driver's aim is per weapon (`oag_ai::Tuning::aim`, `docs/gameplay/ai.md`, "Per
+weapon"), scales with `oag_ai::Difficulty` (each level keeps a share of `lead` and `pull`,
+`Difficulty::aim_skill`; Ace untouched; "Aim by difficulty") and a mod sets the values in
+`oag-mod.toml`'s `[ai-aim.<weapon>]` (`docs/tools/mods.md`, "AI aim"), hashed into a race
+mod's content hash and mounted by a joiner.
 
 ## Open
 
-- The values are not reachable by a mod and do not scale with difficulty.
+- The per-level ladder of hits per shot separates only at its ends: Novice is lowest on
+  both weapons and seed sets (Rocket -87, sd 38, on seeds 48-95), Skilled and Elite sit
+  inside Ace's nudge. The Rocket's gain lives in the trigger waiting (`patience`,
+  `lead_miss`), which no level scales, so a Novice still lines its Rocket up for the
+  rival's current offset.
 
 ## Next Steps
 
-1. Expose the per-weapon values (`WeaponAim`'s fields) to mods (maintainer 2026-12-09,
-   "might also be interesting for the modding api"). Nearest existing surface:
-   `oag-mod.toml`'s `[weapon-stats.<mode>.<weapon>]` tables (`crates/mod/src`); a sibling
-   table for our driver's aim per weapon fits it. They change the simulation, so they
-   belong in what a race hashes and what a joiner mounts (ADR-0103), and the change
-   updates `assets/mods/examples/.claude/skills/oag-mod-author/SKILL.md` in the same commit
-   (CLAUDE.md, "A mod API change updates the mod author skill").
-2. Scale the lean and the lead by `oag_ai::Difficulty` (maintainer 2026-12-09), the way
-   `difficulty.rs` degrades a competent driver (`Difficulty::tune` carries `Tuning::aim`
-   through unchanged today): Ace keeps today's values; lower levels take a smaller
-   `WeaponAim::lead` share ("lead skill", little or none at Novice) and a weaker `pull`,
-   optionally a small aim error. Per weapon x per level.
-3. The sweep harness for either: `crates/raceplay/tests/aim_steer_sweep.rs`,
-   `OAG_SWEEP_ARMS` (per-weapon values per arm) and `OAG_SWEEP_FIRST_SEED` (a
-   confirmation on seeds a grid never saw).
+1. Scale `WeaponAim::patience` with the level's lead share, or widen `lead_miss` below Ace,
+   in `Difficulty::aim` (`crates/ai/src/difficulty.rs`); Ace stays untouched. It moves every
+   default (Elite) race: rerun `arena_beneath_ground_truth` and `sol_ground_truth` (Omega,
+   moved by aim changes before) and the `race_ground_truth` lone-craft gate. About 1 hour
+   plus the reruns.
+2. Re-run the ladder (`docs/gameplay/ai.md`, "Aim by difficulty", the command there) on
+   both seed sets and report per shot with d, sd and the nudge. Four rungs need roughly
+   ten times the 288 races an arm to resolve one by one; the ends are the claim to hold.

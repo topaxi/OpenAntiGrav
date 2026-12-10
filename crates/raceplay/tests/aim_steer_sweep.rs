@@ -25,8 +25,7 @@
 //! every weapon's aim to that difficulty's share of the measured one, and
 //! `OAG_SWEEP_DIFFICULTY` (default the race default) is the field's level: the ladder in
 //! `docs/gameplay/ai.md`, "Aim by difficulty", runs every arm at `ace` with only the aim
-//! swapped. The "Per weapon" figures were taken when every level aimed as measured; an Elite
-//! field with `aim=ace` repeats them.
+//! swapped. The "Per weapon" figures were taken when every level aimed as measured.
 
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
