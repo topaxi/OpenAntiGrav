@@ -282,6 +282,7 @@ OAG_GRAPHICS_SHADOW_RESOLUTION = { text = "SHADOW RESOLUTION", human = false }
 OAG_GRAPHICS_SCENE_PRECISION = { text = "SCENE PRECISION", human = false }
 OAG_GRAPHICS_CIRCUIT_LIGHTING = { text = "CIRCUIT LIGHTING", human = false }
 OAG_GRAPHICS_BLOOM = { text = "BLOOM", human = false }
+OAG_GRAPHICS_GLOW_OFFSET = { text = "GLOW OFFSET", human = false }
 OAG_GRAPHICS_REFLECTION_RESOLUTION = { text = "REFLECTION RESOLUTION", human = false }
 OAG_GRAPHICS_REFLECTION_AUTO = { text = "AUTO", human = false }
 OAG_GRAPHICS_WATER = { text = "WATER", human = false }

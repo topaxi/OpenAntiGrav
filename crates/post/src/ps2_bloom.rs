@@ -10,7 +10,7 @@
 //! | --- | --- | --- |
 //! | scratch buffers | 240 x 136 | 320 x 224 |
 //! | blur taps | 11, weights over 255, edge clamped | 7, weights over 128 (`16 32 32 64 32 32 16`), **zero past the edge** |
-//! | composite | 175/255, drawn at 1:1 of the bright pass's grid | `127/128 * 64/128`, drawn five pixels up and left |
+//! | composite | 175/255, drawn at 1:1 of the bright pass's grid | `127/128 * 64/128`, drawn five pixels up and left ([`Ps2Bloom::set_centred`] turns the shift off) |
 //! | mask | the stencil: a constant per batch, `4` elsewhere | the alpha channel: a glow batch's own alpha, `0` elsewhere |
 //!
 //! The mask is the other half of the port: `mesh_render::GlowMask::StampedByTexel`.
@@ -24,12 +24,11 @@
 //! bilinear on the downsample and the composite, and 1:1 point reads for the
 //! taps.
 //!
-//! **Chosen, not measured:** the original draws into a 512 x 512 frame and
-//! reads all of it, so the buffer maps the *whole viewport*, whatever its
-//! aspect or size - which is what this does, the way [`super::bloom`] maps its
-//! own - and the five-pixel offset is `5/512` of the viewport on each axis. At a
-//! viewport that is not 512 x 512 that is a scale of the original's offset, not
-//! a measurement of it.
+//! **Chosen, not measured:** the original reads all of its frame, so the buffer
+//! maps the *whole viewport*, whatever its aspect or size - which is what this
+//! does, the way [`super::bloom`] maps its own. A race's five-pixel offset is
+//! `5/512` of the viewport on each axis, which is the original's own fraction of
+//! the picture in PAL (`docs/rendering/ps2-bloom.md`, "The offset").
 
 use anyhow::Result;
 
@@ -89,8 +88,11 @@ struct Lane {
     composite_group: wgpu::BindGroup,
     constants_down: wgpu::Buffer,
     #[expect(dead_code, reason = "held so the groups' bindings stay valid")]
-    fixed: [wgpu::Buffer; 3],
+    fixed: [wgpu::Buffer; 2],
     written: std::cell::Cell<Option<Constants>>,
+    /// The composite's constants, rewritten when the offset changes.
+    constants_composite: wgpu::Buffer,
+    composite_shift: std::cell::Cell<[f32; 2]>,
     /// The downsample's group over the scene view it last read; the lane owns `constants_down`,
     /// so the scene view is the only thing that can change under it.
     down_group: super::group_cache::ViewGroup,
@@ -108,6 +110,8 @@ pub struct Ps2Bloom {
     /// The composite's shift as a fraction of the viewport, per axis: [`COMPOSITE_OFFSET`] over
     /// the frame the original draws into.
     shift: [f32; 2],
+    /// Whether [`Self::set_centred`] asked for the composite with no shift.
+    centred: std::cell::Cell<bool>,
     /// The whole picture's.
     base: Lane,
     /// A split screen's, one per view.
@@ -160,7 +164,7 @@ impl Lane {
         let constants_composite = buffer(
             "ps2 bloom composite constants",
             whole,
-            wgpu::BufferUsages::UNIFORM,
+            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         );
         let group = |label: &str, view: &wgpu::TextureView, constants: &wgpu::Buffer| {
             lane_group(device, layout, sampler, label, view, constants)
@@ -179,7 +183,9 @@ impl Lane {
             blur_y,
             composite_group,
             constants_down,
-            fixed: [constants_x, constants_y, constants_composite],
+            fixed: [constants_x, constants_y],
+            constants_composite,
+            composite_shift: std::cell::Cell::new(shift),
             written: std::cell::Cell::new(Some(whole)),
             down_group: super::group_cache::ViewGroup::default(),
         })
@@ -320,9 +326,16 @@ impl Ps2Bloom {
             sampler,
             format,
             shift,
+            centred: std::cell::Cell::new(false),
             base,
             views: std::cell::RefCell::new(Vec::new()),
         })
+    }
+
+    /// Adds the glow back where it glows instead of the original's five pixels up and left.
+    /// Takes effect on the next [`Ps2Bloom::prepare`], for every lane.
+    pub fn set_centred(&self, centred: bool) {
+        self.centred.set(centred);
     }
 
     /// Runs the three passes over the scene, reading its alpha as the mask and
@@ -406,6 +419,22 @@ impl Ps2Bloom {
         encoder: &mut wgpu::CommandEncoder,
         frame: Frame<'_>,
     ) {
+        let shift = if self.centred.get() {
+            [0.0, 0.0]
+        } else {
+            self.shift
+        };
+        if lane.composite_shift.get() != shift {
+            let composite = Constants {
+                uv_scale: [1.0, 1.0],
+                uv_max: [1.0, 1.0],
+                direction: [0.0, 0.0],
+                shift,
+                uv_offset: [0.0, 0.0],
+            };
+            queue.write_buffer(&lane.constants_composite, 0, bytemuck::bytes_of(&composite));
+            lane.composite_shift.set(shift);
+        }
         let scene = frame.scene;
         let (uv_offset, uv_scale, uv_max) = frame.uv();
         let wanted = Constants {
