@@ -72,6 +72,13 @@ fn an_hd_cell_s_pause_screen_draws_its_card_and_turns_its_pages() {
         shots.join("rules.png"),
     );
     assert_dots(&target, 3, 0);
+    // No square behind the circuit's emblem: the header reads the same either side of the
+    // picture's left edge (grid x 428), as the Vita frame does.
+    let (outside, inside) = (at(&target, 424.0, 106.0), at(&target, 432.0, 106.0));
+    assert!(
+        outside.iter().zip(inside).all(|(a, b)| a.abs_diff(b) <= 3),
+        "the header steps from {outside:?} to {inside:?} at the emblem"
+    );
     assert!(
         near(at(&target, 515.0, 245.0), BLUE),
         "the target page's badge box"

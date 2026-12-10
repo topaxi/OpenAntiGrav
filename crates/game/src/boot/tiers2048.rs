@@ -274,7 +274,9 @@ fn card(
         let forward = id.trim_suffix("_R");
         format!(r"Data\FE\NewImages\trackscreens\{forward}.gtf")
     });
-    let emblem = track.map(|track| format!(r"{}\fe\TrackSelectEmblem.gtf", track.location));
+    // The white-on-clear picture the card tints: the plain one carries a faint square behind
+    // the glyph (`campaign-event-card.md`, "The grid cell's card").
+    let emblem = track.map(|track| format!(r"{}\fe\TrackSelectEmblem_BW.gtf", track.location));
     EventCard {
         // A Tournament cell has no circuit of its own: the original titles it with the word.
         title: match cell.mode {
