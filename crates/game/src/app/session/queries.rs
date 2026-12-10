@@ -14,6 +14,7 @@ use crate::title_lists;
 use oag_ui::{menu, strings};
 
 use super::Session;
+use super::mode_data::ModeData;
 
 /// Brings a stored setting into step with the list its row is about to be
 /// given, by **`Menu::supply`'s own rule**: keep the stored value when the new
@@ -114,12 +115,12 @@ fn query_lists(
     titles: &[crate::launcher::Candidate],
     custom: &crate::custom_tracks::Scan,
     strings: &oag_ui::language::StringTable,
-    modes: &[menu::Choice],
+    modes: &mut ModeList<'_>,
     query: menu::Query,
     args: title_lists::QueryArgs<'_>,
 ) -> Option<Vec<menu::Choice>> {
     match query {
-        menu::Query::ModesOf => two_title_modes(titles, modes, args),
+        menu::Query::ModesOf => two_title_modes(titles, modes, strings, args),
         menu::Query::TracksOf if args.title == crate::custom_tracks::CUSTOM => {
             let craft = args
                 .companion
@@ -164,43 +165,52 @@ fn query_lists(
     }
 }
 
-/// `modes` (the MODE list of the booted title) narrowed to what the craft title `args.title`
-/// names can race on the circuits of the track title the companion names
-/// ([`title_lists::two_title_offers`]). `None` when the craft title cannot be opened here.
+/// What `modes_of` answers from: the booted title's MODE list, and what the craft discs hold.
+pub(super) struct ModeList<'a> {
+    pub booted: &'a [menu::Choice],
+    pub data: &'a mut ModeData,
+}
+
+/// The booted title's MODE list narrowed to what the craft title `args.title` names can race on
+/// the circuits of the track title the companion names ([`title_lists::two_title_offers`]).
+/// While the craft's disc is still being read, a mode that may need it stays listed, dimmed, so
+/// a saved pick is not overwritten. `None` when this machine has no such craft title.
 fn two_title_modes(
     titles: &[crate::launcher::Candidate],
-    modes: &[menu::Choice],
+    modes: &mut ModeList<'_>,
+    strings: &oag_ui::language::StringTable,
     args: title_lists::QueryArgs<'_>,
 ) -> Option<Vec<menu::Choice>> {
     let candidate = resolve_craft_backing(titles, args.title)?;
     let craft = candidate.playable()?;
-    // Only a mode with data of its own asks what the disc holds.
-    let held = match craft.race.detonator {
-        None => Vec::new(),
-        Some(_) => {
-            match oag_source::title::open_source(&candidate.source, Vec::new(), Vec::new()) {
-                Ok(opened) => crate::boot::mode_data_held(&opened.archives, craft),
-                Err(e) => {
-                    warn!("{}: {e:#}", candidate.source);
-                    return None;
-                }
-            }
-        }
-    };
+    let held = modes.data.held(&candidate.source, craft);
+    let reading = held.is_none();
+    let held = held.unwrap_or_default();
     let track = args
         .companion
         .and_then(|name| titles.iter().find(|candidate| candidate.title() == name))
         .and_then(crate::launcher::Candidate::playable);
-    Some(
-        modes
-            .iter()
-            .filter(|choice| {
-                oag_race::Mode::from_name(&choice.value)
-                    .is_none_or(|mode| title_lists::two_title_offers(mode, craft, &held, track))
-            })
-            .cloned()
-            .collect(),
-    )
+    let offered = |choice: &menu::Choice| {
+        let Some(mode) = oag_race::Mode::from_name(&choice.value) else {
+            return Some(choice.clone());
+        };
+        if title_lists::two_title_offers(mode, craft, held, track) {
+            return Some(choice.clone());
+        }
+        // Offered if the disc turns out to hold the data: asked as though it did.
+        let every: Vec<String> = craft
+            .detonator_data()
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        (reading && title_lists::two_title_offers(mode, craft, &every, track)).then(|| {
+            let why = strings
+                .get("OAG_REMIX_CHECKING_DISC")
+                .unwrap_or("checking the disc");
+            choice.clone().unusable(why)
+        })
+    };
+    Some(modes.booted.iter().filter_map(offered).collect())
 }
 
 /// The custom tracks as TRACK offers them under CUSTOM: the scan's files, each unavailable
@@ -237,24 +247,53 @@ impl Session {
     pub(crate) fn resupply_queries(&mut self, changed: Option<&str>) {
         let strings = strings::project_table(self.settings.language.as_deref());
         let (titles, custom) = (&self.titles, &self.custom_tracks);
-        let modes = self.shell.as_ref().map_or(&[][..], |shell| &shell.modes);
+        let mut modes = ModeList {
+            booted: self.shell.as_ref().map_or(&[][..], |shell| &shell.modes),
+            data: &mut self.mode_data,
+        };
         let mod_settings = &mut self.settings.mod_settings;
         if let Some(stage) = self.stack.menus_mut() {
             title_lists::settle_queries(&mut stage.menu, mod_settings, changed, |query, args| {
-                query_lists(titles, custom, &strings, modes, query, args)
+                query_lists(titles, custom, &strings, &mut modes, query, args)
+            });
+        }
+    }
+
+    /// Called once a frame: when a craft disc's mode data has been read, re-lists the
+    /// `modes_of` rows alone.
+    pub(crate) fn poll_mode_data(&mut self) {
+        if !self.mode_data.poll() {
+            return;
+        }
+        let strings = strings::project_table(self.settings.language.as_deref());
+        let titles = &self.titles;
+        let mut modes = ModeList {
+            booted: self.shell.as_ref().map_or(&[][..], |shell| &shell.modes),
+            data: &mut self.mode_data,
+        };
+        let mod_settings = &mut self.settings.mod_settings;
+        if let Some(stage) = self.stack.menus_mut() {
+            title_lists::settle_queries(&mut stage.menu, mod_settings, None, |query, args| {
+                (query == menu::Query::ModesOf)
+                    .then(|| two_title_modes(titles, &mut modes, &strings, args))
+                    .flatten()
             });
         }
     }
 
     /// [`Self::resupply_queries`] on a model not yet on screen.
-    pub(crate) fn resolve_menu_queries(&mut self, model: &mut menu::Menu, modes: &[menu::Choice]) {
+    pub(crate) fn resolve_menu_queries(&mut self, model: &mut menu::Menu, booted: &[menu::Choice]) {
         let strings = strings::project_table(self.settings.language.as_deref());
         let (titles, custom) = (&self.titles, &self.custom_tracks);
+        let mut modes = ModeList {
+            booted,
+            data: &mut self.mode_data,
+        };
         title_lists::settle_queries(
             model,
             &mut self.settings.mod_settings,
             None,
-            |query, args| query_lists(titles, custom, &strings, modes, query, args),
+            |query, args| query_lists(titles, custom, &strings, &mut modes, query, args),
         );
     }
 

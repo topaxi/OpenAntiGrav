@@ -579,6 +579,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
     let strings = strings::project_table(None);
     let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
     let custom = crate::custom_tracks::Scan::default();
+    let mut data = ModeData::default();
     let tracks = [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE];
     for circuit in tracks {
         let track = circuit.name;
@@ -587,18 +588,29 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
             .find(|candidate| candidate.title() == track)
             .map(|candidate| candidate.source.clone())
             .expect("surveyed");
-        let offered = query_lists(
-            &titles,
-            &custom,
-            &strings,
-            &booted,
-            menu::Query::ModesOf,
-            title_lists::QueryArgs {
+        let ask = |data: &mut ModeData| {
+            let mut modes = ModeList {
+                booted: &booted,
+                data,
+            };
+            let args = title_lists::QueryArgs {
                 title: craft,
                 companion: Some(track),
-            },
-        )
-        .expect("the craft title opens");
+            };
+            query_lists(
+                &titles,
+                &custom,
+                &strings,
+                &mut modes,
+                menu::Query::ModesOf,
+                args,
+            )
+            .expect("the craft title opens")
+        };
+        // The first ask starts the read of the craft's disc; the second reads the answer.
+        ask(&mut data);
+        data.wait();
+        let offered = ask(&mut data);
         assert_eq!(
             offered.iter().any(|choice| choice.value == "detonator"),
             detonator && circuit.race.detonator.is_some(),
@@ -664,4 +676,44 @@ fn every_remix_mode_offered_for_2048_craft_launches() {
 #[ignore = "needs disc images in data/"]
 fn every_remix_mode_offered_for_omega_craft_launches() {
     every_offered_mode_launches(oag_omega::TITLE.name, true);
+}
+
+/// The MODE row never opens a disc on the thread that lists it: the first list starts one read
+/// off it and keeps Detonator listed, dimmed, so a saved pick survives; every list after the read
+/// answers from the memo.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_remix_mode_re_list_reads_each_craft_disc_once() {
+    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let titles = crate::launcher::survey(&[hd]);
+    let strings = strings::project_table(None);
+    let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
+    let mut data = ModeData::default();
+    let args = title_lists::QueryArgs {
+        title: oag_hd::TITLE.name,
+        companion: Some(oag_hd::TITLE.name),
+    };
+    let detonator = |data: &mut ModeData| {
+        let list = two_title_modes(
+            &titles,
+            &mut ModeList {
+                booted: &booted,
+                data,
+            },
+            &strings,
+            args,
+        )
+        .expect("HD is here");
+        list.into_iter()
+            .find(|choice| choice.value == "detonator")
+            .expect("Detonator is listed")
+    };
+    assert!(detonator(&mut data).unavailable.is_some(), "still reading");
+    data.wait();
+    for _ in 0..3 {
+        assert!(detonator(&mut data).unavailable.is_none());
+    }
+    assert_eq!(data.opens, 1);
 }
