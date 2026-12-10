@@ -184,8 +184,15 @@ impl Session {
         ) {
             return None;
         }
+        // A campaign event on another disc's circuit swapped `source` to it; the screens
+        // are the booted title's, on the disc the event came from.
+        let source = stage
+            .run
+            .campaign_home
+            .as_ref()
+            .map_or_else(|| race_options.source.clone(), |home| home.source.clone());
         Some(EndRacePrepArgs {
-            source: race_options.source.clone(),
+            source,
             dlc: race_options.dlc.clone(),
             strings: shell.strings.clone(),
             faces: oag_ui_screens::picker::FaceScales {

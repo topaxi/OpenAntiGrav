@@ -20,6 +20,8 @@ use oag_ui::menu;
 #[derive(Debug)]
 pub struct Catalogue {
     pub tracks: Vec<(oag_raceplay::catalogue::Track, String)>,
+    /// Every circuit of any kind the disc declares and ships, for a campaign event.
+    pub every_track: Vec<oag_raceplay::catalogue::Track>,
     pub teams: Vec<menu::Choice>,
     /// The ids of the teams the definition marks `multiplayer="true"`.
     pub multiplayer_teams: Vec<String>,
@@ -36,6 +38,12 @@ impl Catalogue {
             .iter()
             .map(|(track, _)| track)
             .find(|track| track.id == id)
+    }
+
+    /// The circuit a mod campaign event names, whatever kind the disc declares it as.
+    #[must_use]
+    pub fn campaign_track(&self, id: &str) -> Option<&oag_raceplay::catalogue::Track> {
+        self.every_track.iter().find(|track| track.id == id)
     }
 
     /// Whether a stored id is one this title's roster offers, and its id.
@@ -114,6 +122,10 @@ pub fn catalogue(source: &str) -> anyhow::Result<Catalogue> {
         .into_iter()
         .filter(|track| archives.locate(&track.entry_name()).is_some())
         .collect();
+    let every_track = oag_raceplay::catalogue::every_track(&documents)
+        .into_iter()
+        .filter(|track| archives.locate(&track.entry_name()).is_some())
+        .collect();
     let circuit_names = crate::boot::roster::load_circuit_names(
         &mut archives,
         language,
@@ -141,6 +153,7 @@ pub fn catalogue(source: &str) -> anyhow::Result<Catalogue> {
         .collect();
     Ok(Catalogue {
         tracks,
+        every_track,
         teams,
         multiplayer_teams,
     })
