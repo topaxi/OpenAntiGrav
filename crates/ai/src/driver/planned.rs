@@ -146,6 +146,15 @@ pub(super) enum Approach {
     /// the gap, slowed from 118-120 to 106 units/s before the pad and left
     /// the lip at 153-157 against the 167 that lands. Chosen, not measured.
     Diving,
+    /// On a gap of any length or the `TAKEOFF_RUNUP` of road before it
+    /// (`Line::is_gap_approach`): **the plan whole**, as on [`Self::Diving`]. The
+    /// plan's own lap is the speed known to land; a level's margin taken into the
+    /// lip is speed that cannot be bought back in the air. On Wipeout Pure's
+    /// Manor Top an Elite craft held to its 0.84 margin left the 22-sample gap at
+    /// 376 at 69 units/s against the plan's 85, struck the far face and fell into
+    /// the reset surface, 49 to 81 times a lone run (`docs/gameplay/ai.md`, "A gap
+    /// is approached at the plan's pace"). Its pilot's line is untouched.
+    Gap,
 }
 
 impl Approach {
@@ -154,6 +163,8 @@ impl Approach {
     pub(super) fn at(line: &crate::Line, index: usize, run_up: bool) -> Self {
         if line.is_diving_approach(index) {
             Self::Diving
+        } else if line.is_gap_approach(index) {
+            Self::Gap
         } else if run_up {
             Self::RunUp
         } else {
@@ -165,7 +176,7 @@ impl Approach {
 /// The speed a driver of this level and character holds at `index` on `plan`:
 /// the plan's lowest target over the airbrake ramp ahead, times [`plan_margin`],
 /// and for lower levels no more than `Tuning::pace_share` of the plan's pace.
-/// The plan's own target on an [`Approach::Diving`].
+/// The plan's own target on an [`Approach::Diving`] or [`Approach::Gap`].
 pub(super) fn target(
     plan: &SpeedPlan,
     index: usize,
@@ -180,7 +191,7 @@ pub(super) fn target(
         crate::plan::LEAD_TICKS * personality.patience,
         PLAN_DT,
     );
-    if approach == Approach::Diving {
+    if matches!(approach, Approach::Diving | Approach::Gap) {
         return ahead;
     }
     let corners = ahead * plan_margin(tuning, personality);
@@ -312,6 +323,28 @@ mod tests {
         let held = |approach| target(&plan, 400, 100.0, &tuning, &Personality::NEUTRAL, approach);
         assert_eq!(held(Approach::Diving), 200.0);
         assert!(held(Approach::RunUp) < 120.0, "{}", held(Approach::RunUp));
+    }
+
+    /// Manor Top's gap is 22 samples, under `TAKEOFF_MIN_RUN`: no takeoff, but
+    /// the road before it is still a gap's approach, where an Elite drives the
+    /// plan's target whole and off it its margin.
+    #[test]
+    fn an_elite_takes_the_plan_whole_into_a_gap_too_short_to_be_a_takeoff() {
+        let points = (0..800)
+            .map(|step| oag_core::math::Vec3::new(0.0, 0.0, -(step as f32)))
+            .collect();
+        let unsupported = (0..800).map(|step| (600..622).contains(&step)).collect();
+        let line = crate::Line::new(points).with_unsupported(unsupported);
+        assert!(!line.is_takeoff(590), "a 22-sample gap is no takeoff");
+        assert_eq!(Approach::at(&line, 590, false), Approach::Gap);
+        assert_eq!(Approach::at(&line, 610, false), Approach::Gap);
+        assert_eq!(Approach::at(&line, 500, false), Approach::Open);
+        assert_eq!(Approach::at(&line, 640, false), Approach::Open);
+        let tuning = Difficulty::Elite.tune(&Tuning::default());
+        let plan = SpeedPlan::unlimited(&line).with_target(590, 85.0);
+        let held = |approach| target(&plan, 590, 80.0, &tuning, &Personality::NEUTRAL, approach);
+        assert_eq!(held(Approach::at(&line, 590, false)), 85.0);
+        assert!(held(Approach::Open) < 75.0, "{}", held(Approach::Open));
     }
 
     /// A driver over its target misses the braking point every time at rate one, except
