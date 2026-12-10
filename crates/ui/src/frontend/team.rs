@@ -53,7 +53,9 @@
 //! Circle leaves the way `select_button`'s own tick does
 //! (`redirect="PreviousScreen"`). Pointer: a click on a cell selects it outright, a click on
 //! the confirm tick leaves the way Cross does; a click elsewhere is a no-op the same way the
-//! touch grids elsewhere in this crate treat one.
+//! touch grids elsewhere in this crate treat one. A pad's cursor or a click on a locked cell
+//! shows its panel without choosing it; Square or the `replay_unlock` tiles play an open craft's
+//! unlock movie.
 //!
 //! # What feeds the campaign launch
 //!

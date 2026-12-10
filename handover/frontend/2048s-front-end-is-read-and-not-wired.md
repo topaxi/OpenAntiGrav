@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-09
+updated: 2026-12-10
 summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, 45 other canvas labels, ground relief open"
 difficulty: hard (30)
 ---
@@ -203,12 +203,10 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   **Resolved 2026-10-27 (`2048-team-grid`): `TouchTeamGrid`'s `teamgrid/` art
   draws** (badges, craft icons, cell colours, Feisar Speed ringed; layout
   and order read from `TouchTeamGrid_Item.cpp` in Ghidra, see
-  `frontend::team`'s module doc). Evidence: `docs/ghidra/functions/vita-2048-eu-v104/team-grid.md`. Open on `team`: ~~the padlock rule~~ (**resolved 2026-12-09**: `SP.xml`'s `WOShipModelData`
-  rows, `ShipModelData_IsUnlocked` `0x812d16f6`, wired through `Frontend::set_team_locks`;
-  `campaign-unlocks.md`, "Which craft are open"; open from it: the post-race unlock cards, the
-  locked craft's info text `FUN_812d1a0a`, the `NEW` badge's seen flag), the HD/Fury campaign mode's 4x3 grid (`FUN_81106a46`; ours draws the 2048 grid
-  there), Omega's use of the item (same class and art ship, no `Team_Definition.xml`), the `NEW` badge
-  and the `FE_SHIP_STATS_TUT` bubble.
+  `frontend::team`'s module doc). Evidence: `docs/ghidra/functions/vita-2048-eu-v104/team-grid.md`. Open on `team`: the
+  HD/Fury campaign mode's 4x3 grid (`FUN_81106a46`; ours draws the 2048 grid there) and the
+  `FE_SHIP_STATS_TUT` bubble. (The unlock presentation landed 2026-12-10:
+  `docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`.)
   **Resolved 2026-10-27 (`2048-team-table`): the statistics panel and the hull draw**
   (rows, 10-cell bars, numbers, header, ability icons, and the `ShipModel` hull through
   `oag_game::team_hull`; see `team-grid.md`, "The statistics panel" and "The hull"). Open on it: the
@@ -227,12 +225,13 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   and cycle and reach no setting this build has; the Options picker's
   starting value is this build's own default, not `CameraP1`'s authored one
   (threading the live `Settings` into `Frontend::booting` touches every
-  title's boot path for a value only 2048 reads); Extras' ship-unlock and
-  season-recap movies are not named by any widget reachable here, so
-  nothing plays rather than a guess. **Read 2026-12-09**: the ship-unlock movies are
-  `data/Videos/shipunlocks/<team>_<livery>.mp4`, played by Select Team's `replay_unlock` tiles on an
-  unlocked craft and by the post-race `Unlocks2048` screen (`campaign-unlocks.md`, "The ship-unlock
-  movies"); not wired.
+  title's boot path for a value only 2048 reads); the season-end movies
+  (`EndRace2048`/`2049`/`2050` in `Unlocks_Definition.xml`, chained to `Unlocks2048`) are not
+  played.
+- **Unlock presentation, what is left.** No Vita3K frame of a card, the locked panel or the badge
+  was taken, so their placement rests on static reading. Unread: whether the original's race
+  launch refuses a saved locked craft. Omega ships the locked pictures and badge art and no craft
+  grid draws them there.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
 - **`TouchNews` is not drawn** (no authored size). `TouchHomeButton` is drawn

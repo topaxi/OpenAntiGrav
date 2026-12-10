@@ -98,15 +98,10 @@ and whose string at `+0x15` equals the row's craft name, it stores
 `FUN_812d16f6(record)`. That function caches at `record+0x44` and is true when
 `*(record+0x3c)+0x2d8 > 2`, or when `record+0x40 - 1 < N` with `N` read by
 `FUN_810133da(DAT_81545468, *(DAT_81545468 + 0x3257c))`. On a fresh save the
-frame shows 19 of 20 cells locked (Feisar Speed open). **Hypothesis
-(confidence 40):** `record+0x40` is the ship's unlock order and `N` the number
-of unlocked ships; neither the record's source (an XML `Unlock` element or
-`SP.xml`) nor `N`'s save field was traced, and the unlock count is not
-derived from the frame. Open: read the record builder and
-`FUN_810133da`'s save offset.
-
-Also open: `record+0x158` per cell drives the `new_circle` badge and the text
-`ONL_CON_NEW` for an unlocked, unseen cell.
+frame shows 19 of 20 cells locked (Feisar Speed open). The record and its law are read:
+[campaign-unlocks.md](campaign-unlocks.md), "Which craft are open". The `new_circle` badge
+(`record+0x158` per cell), the locked craft's panel and the unlock movie are
+[unlock-presentation.md](unlock-presentation.md).
 
 ## The DLC2 toggle
 

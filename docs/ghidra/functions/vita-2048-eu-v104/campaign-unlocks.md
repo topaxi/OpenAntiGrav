@@ -150,16 +150,15 @@ is the law (a stored medal is a pass; the rank is `oag_tables::xp::Ranks::rank`,
 thresholds reached as `Profile_GetXPRank` does). `boot::reveals2048::refresh` sets
 `Frontend::set_team_locks` at every map build; the grid's padlock and tap refusal were already
 written from the original and now receive the answer. `--unlock-all` opens every craft. A forced
-craft (`M_PPLAYERSHIPMODELDATA`, the prototype challenges) still races. **Unread**: what the
-original does when the saved `Team2048`/`PlayerLivery2048` globals name a locked craft; ours races
-the saved craft. Test: `the_select_team_grid_locks_what_the_profile_has_not_opened` (a fresh
+craft (`M_PPLAYERSHIPMODELDATA`, the prototype challenges) still races. A saved
+locked craft stays selected in the original and ours races it
+([unlock-presentation.md](unlock-presentation.md), "The locked craft"). Test: `the_select_team_grid_locks_what_the_profile_has_not_opened` (a fresh
 profile opens Feisar Speed alone; a pass on `2048 - Event 4-2` opens Qirex Fighter; rank 24 opens
 Qirex Speed). Replacing the locks with an empty list turns it red. Unit tests in
 `oag_tables::mjolnir::campaign::unlocks`; the title names its file, teams and liveries in `oag_title::Campaign::craft_unlocks`.
 
-**Not wired:** the unlock cards and the "seen" flag (`NEW` badge), the locked craft's info text
-(`FUN_812d1a0a`: `Ship_Select_Unlock_Rank`, `Ship_Select_Proto_Unlock_Rank`,
-`Ship_Select_Season_Event_Unlock_Rank`), and the unlock movies below.
+The cards, the "seen" flag (`NEW` badge), the locked craft's info text and the unlock movies are
+[unlock-presentation.md](unlock-presentation.md).
 
 **Omega: checked, applies, not wired.** Omega registers the same six fields
 (`FUN_01770630`: `m_pCampaignUnlock` `+0x40`, `m_rankUnlock` `+0x48`, `m_rankARUnlock` `+0x58`)
@@ -175,7 +174,7 @@ The Select Team screen (`FUN_8113a3b0`) shows its `replay_unlock` / `replay_unlo
 an unlocked cell (`+0x100 == 0`, from `ShipModelData_IsUnlocked`) and, from them, loads the cell's
 movie into `team_unlock_video`'s `teamMovie`; the post-race `Unlocks2048` screen
 (`Unlocks_Definition.xml`, `FUN_8111001c`) plays the same path for each newly unlocked craft.
-Read, **not wired** (this build plays no movie on these screens).
+Wired: [unlock-presentation.md](unlock-presentation.md), "The movie".
 
 ## DLC-mounted content
 
@@ -194,7 +193,9 @@ Read, **not wired** (this build plays no movie on these screens).
   only while it is mounted (`docs/formats/2048-dlc.md`), the same split; `FUN_81001836` is the one
   unread input.
 - **Lobby modes** (`FUN_810a529e`, the online setup): without DLC 2 the `Eliminator` and
-  `ZoneBattle` entries are removed from the mode list.
+  `ZoneBattle` entries are removed from the mode list. Ours leaves Eliminator out of the LAN
+  and online MODE rows without `dlc2.psarc` (`oag_title::AddOn::network_modes`; this engine has no
+  Zone Battle), and a stored Eliminator hosts as a Single Race.
 
 **No lock on 2048's own circuits was found** in the lobby: the setup screen and the track select
 gate only the DLC sets above.

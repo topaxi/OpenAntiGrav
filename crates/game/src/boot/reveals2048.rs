@@ -72,8 +72,9 @@ pub fn refresh(
 /// locked on a title without rows, without the file, or under `--unlock-all`; the unseen set
 /// follows the law either way, so unlock-all badges no craft the profile has not earned.
 ///
-/// A saved `settings.race.team` naming a locked craft still races it: what the original does
-/// with a `Team2048`/`PlayerLivery2048` global naming a locked craft is unread.
+/// A saved `settings.race.team` naming a locked craft still races it, as the original's grid
+/// keeps it selected (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`, "The
+/// locked craft").
 fn refresh_ship_locks(
     frontend: &mut Frontend,
     archives: &mut oag_assets::Archives,
