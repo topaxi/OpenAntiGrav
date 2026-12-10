@@ -186,7 +186,7 @@ fn depth_puts_the_nearer_tree_on_top_whichever_order_the_list_draws_in() {
 /// the race resumes at once, draws in its previous sort until the last pair lands, and no draw
 /// that sorts trees by depth finds its pipelines missing (`Session::build_race_foliage`,
 /// `Scene::foliage_ready`, `docs/architecture/load-time.md`, "Foliage pipelines at the switch to
-/// depth").
+/// depth"). The race's seed is the clock's: nothing here depends on it.
 #[test]
 #[ignore = "needs a Pulse disc image in data/images/"]
 fn switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it() {

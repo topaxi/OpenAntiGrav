@@ -14,6 +14,7 @@
 //! are on the race the game says the loader was handed once `stage=race`, so a launch that dropped
 //! the picked track, the picked craft or the track file reports something else and fails.
 
+use crate::front_end_seed::{PIN, assert_pinned};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -180,7 +181,9 @@ fn drive_in(
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         // No display: the run must not need one.
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DISPLAY");
+        .env_remove("DISPLAY")
+        // Before the caller's `env`, which may name another.
+        .env(PIN.0, PIN.1);
     if !soundtrack {
         command.arg("--no-soundtrack");
     }
@@ -200,7 +203,10 @@ fn drive_in(
         .unwrap_or_default()
         .lines()
         .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
-        .collect();
+        .collect::<Vec<Value>>();
+    if !args.contains(&"--seed") {
+        assert_pinned(&states);
+    }
     Run {
         output,
         states,

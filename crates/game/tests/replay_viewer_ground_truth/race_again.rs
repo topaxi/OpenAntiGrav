@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::{Profile, text, verify};
+use crate::front_end_seed::{PIN, assert_pinned};
 
 /// Ticks of the race run again whose hashes are compared: past the countdown and into racing.
 const COMPARED: u64 = 700;
@@ -32,15 +33,15 @@ fn mods_dir(profile: &Profile) -> PathBuf {
     profile.dir.join("no-mods")
 }
 
-/// One drive of `script` on `image`: its states and its log. `loads` makes the game load the
-/// race again; `args` carry the seed and the autopilot.
+/// One drive of `script` on `image`: its states and its log. `extra` is added to the game's
+/// environment ([`ALWAYS_LOAD`], [`PIN`]); `args` carry `--seed` and the autopilot.
 fn run(
     tag: &str,
     image: &Path,
     script: &str,
     args: &[&str],
     mods: Option<&Path>,
-    loads: bool,
+    extra: &[(&str, &str)],
 ) -> (Profile, Vec<Value>) {
     let profile = Profile::new(tag);
     let none = mods_dir(&profile);
@@ -51,9 +52,7 @@ fn run(
         ),
         ("RUST_LOG", "oag_game=debug".to_string()),
     ];
-    if loads {
-        env.push((ALWAYS_LOAD.0, ALWAYS_LOAD.1.to_string()));
-    }
+    env.extend(extra.iter().map(|(k, v)| (*k, v.to_string())));
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let (status, states) = profile.drive_with(image, script, args, &env);
     assert!(status.success(), "{tag}: {}", profile.log());
@@ -100,8 +99,9 @@ fn same_ticks_over_the_half_and_loaded(
     mods: Option<&Path>,
 ) -> (Profile, Vec<Value>) {
     let args = ["--seed", "7", "--autopilot"];
-    let (profile, over) = run(tag, image, script, &args, mods, false);
-    let (loaded_profile, loaded) = run(&format!("{tag}-loads"), image, script, &args, mods, true);
+    let (profile, over) = run(tag, image, script, &args, mods, &[]);
+    let loads_tag = format!("{tag}-loads");
+    let (loaded_profile, loaded) = run(&loads_tag, image, script, &args, mods, &[ALWAYS_LOAD]);
 
     assert!(profile.log().contains(REUSED), "{}", profile.log());
     assert_eq!(
@@ -297,8 +297,10 @@ fn a_campaign_cell_raced_again_twice_keeps_its_cell_on_pulse() {
         &script,
         &["--autopilot"],
         Some(&fixture.join("mods")),
-        false,
+        // The medal depends on how the race goes; `--seed` would record none.
+        &[PIN],
     );
+    assert_pinned(&states);
     assert_eq!(
         profile.log().matches(REUSED).count(),
         2,
@@ -390,7 +392,9 @@ fn a_fresh_seed_keeps_the_field(tag: &str, image: &Path) {
     );
     for loads in [false, true] {
         let tag = format!("{tag}-fresh-{loads}");
-        let (profile, _) = run(&tag, image, &script, &["--autopilot"], None, loads);
+        let extra: &[(&str, &str)] = if loads { &[ALWAYS_LOAD] } else { &[] };
+        // No seed is given: the fresh draw is the claim, and the rest holds for any of them.
+        let (profile, _) = run(&tag, image, &script, &["--autopilot"], None, extra);
         assert_eq!(profile.log().contains(REUSED), !loads, "{}", profile.log());
         let recorded = recordings_after_writes(&profile, 2);
         assert_eq!(recorded.len(), 2, "{tag}: {:?}", profile.replays());

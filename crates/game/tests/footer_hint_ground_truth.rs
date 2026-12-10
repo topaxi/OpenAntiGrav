@@ -18,6 +18,7 @@
 //!     -E 'test(/^footer_hint_ground_truth::/)'
 //! ```
 
+use crate::front_end_seed::{PIN, assert_pinned};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -68,6 +69,7 @@ impl Profile {
             // The repository's example mods put a picker behind RACE CAMPAIGN and a REMIX row in
             // the racebox; these tests are about the disc's own screens.
             .env("OAG_MODS", self.0.join("no-mods"))
+            .env(PIN.0, PIN.1)
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")
@@ -79,11 +81,13 @@ impl Profile {
             output.status,
             String::from_utf8_lossy(&output.stderr)
         );
-        std::fs::read_to_string(&log)
+        let states: Vec<Value> = std::fs::read_to_string(&log)
             .unwrap_or_default()
             .lines()
             .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
-            .collect()
+            .collect();
+        assert_pinned(&states);
+        states
     }
 }
 
