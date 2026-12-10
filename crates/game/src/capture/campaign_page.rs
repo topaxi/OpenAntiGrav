@@ -282,7 +282,7 @@ pub(super) fn campaign_page(
     let custom = match &page.custom {
         Some(key) => {
             let mods = crate::mods::Mods::load_for_profile()?;
-            let installed = mods.installed_for(title, &|_| true);
+            let installed = mods.installed_for(title, platform, &|_| true);
             for (mod_id, reason) in &installed.failed {
                 log::error!("mod {mod_id}: campaign left out: {reason}");
             }
@@ -339,7 +339,7 @@ pub(super) fn campaign_page(
     );
     // The medal art a mod asks for, as `Session::open_campaign` resolves it live.
     let medal_art = crate::campaign::medal_art::apply(
-        &crate::mods::Mods::load_for_profile()?.installed_for(title, &|_| true),
+        &crate::mods::Mods::load_for_profile()?.installed_for(title, platform, &|_| true),
         custom.as_ref(),
         || crate::launcher::survey(&oag_source::source::candidates()),
         &mut campaign.sprites,

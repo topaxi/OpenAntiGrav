@@ -340,6 +340,7 @@ fn a_definition_built_in_code_writes_with_the_header() {
         id: "mine".to_string(),
         name: "Mine".to_string(),
         description: String::new(),
+        platforms: Vec::new(),
         titles: Vec::new(),
         reveal: Reveal::Locked,
         difficulty: None,
@@ -575,4 +576,17 @@ fn a_file_without_medal_tiers_reads_as_before() {
     let def = CampaignDef::parse(&with_header(SMALL)).expect("parses");
     assert!(def.medal_tiers.is_empty());
     assert!(!def.write().unwrap().contains("medal-tier"));
+}
+
+#[test]
+fn a_platform_the_engine_does_not_know_is_refused() {
+    let mut def = built();
+    def.campaign.platforms = vec!["psp".to_string(), "ps2".to_string()];
+    let text = def.write().unwrap();
+    oag_schema::validate::accepts(SCHEMA_KIND, SCHEMA_MAJOR, &text)
+        .unwrap_or_else(|e| panic!("{e:?}\n{text}"));
+    assert_eq!(CampaignDef::parse(&text).unwrap(), def);
+    def.campaign.platforms = vec!["psx".to_string()];
+    let error = def.write().unwrap_err().to_string();
+    assert!(error.contains("psx"), "{error}");
 }
