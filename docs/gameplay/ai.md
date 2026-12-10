@@ -5037,7 +5037,8 @@ score: the original's opponents never steer to aim (`WeaponAi_FindTargetInPath`,
 **What is built.** Our driver holding a Rocket, a Plasma bolt or a Cannon, or with a
 Plasma bolt still charging on its nose (the pickup is spent at the press and the bolt
 leaves along the craft's heading a `CHARGE_SECONDS` later), pulls its finished lateral
-offset 0.8 of the way toward the rival it would shoot (`oag_ai`'s `driver/aim.rs`,
+offset 0.8 of the way toward the rival it would shoot (since 2026-12-10 the Cannon alone:
+each weapon has its own values, "Per weapon" below) (`oag_ai`'s `driver/aim.rs`,
 `Driver::toward_target`; the caller sets `oag_ai::Field::armed` in
 `RaceSim::armed_for`). A steering input like a player's: no thrust, no motion the
 physics does not make. The rival is the one `Driver::aimable` accepts for a straight
@@ -5141,7 +5142,7 @@ original hard-codes the second and never reads the table's `charge_time`). Then:
   drift times delay and flight, no lead past 2 s of flight);
 - a Rocket's trigger and a Cannon's held trigger wait until that predicted miss is inside
   4 units (`Driver::leads`, the sixth gate of `wants_to_fire_as`, and `holds_fire`), for at
-  most 3 s of holding the pickup (`LEAD_PATIENCE`), then go back to the plain gates;
+  most 3 s of holding the pickup (`WeaponAim::patience`), then go back to the plain gates;
 - a Plasma press is not held: drift does not hold over a charge and a flight, and gating
   the press on it left most bolts unused (Pulse Plasma hits 32 to 9, unused 29 to 81);
   the lean lines the release up through the charge instead;
@@ -5175,22 +5176,154 @@ totals, lap, walls, rescues and shield all move less than the nudge does or than
 two of their own per-seed standard deviations (on minus off, seed by seed, summed:
 Pulse rescues `+54`, sd 32, nudge `+91`; HD armed walls `+72`, sd 92).
 
-**Patience is the trade.** Without `LEAD_PATIENCE` the trigger waited for a lead
+**Patience is the trade.** Without a patience the trigger waited for a lead
 indefinitely: Rocket hits per shot 0.75 on Pulse and 0.79 on HD, Cannon 0.93 and 0.98,
 but a Rocket held for a lead that never came was carried to the end (Pulse unused 167 to
 236), total Rocket hits did not rise, and the held pickup blocked the next one (a mod's
 slipstream was never picked up and used in
 `slipstream_energy_turbo_ground_truth`). Three seconds gives most of the pickups back and
-keeps part of the gain; it is one of the per-weapon values the lean's tuning will carry.
+keeps part of the gain; each weapon now carries its own ("Per weapon", below).
 
 **The Plasma does not gain.** With one handed to every empty slot every two seconds
 (`OAG_SWEEP_HAND=plasma`, 8 seeds a circuit, before the patience) hits per bolt are 0.42
 off, 0.42 on and 0.44 nudged on Pulse (1,541, 1,567 and 1,472 bolts) and 0.56, 0.55 and
-0.54 on HD: leaning through the charge does not line the release up, so the Plasma's
-lever is still open.
+0.54 on HD: leaning through the charge does not line the release up. Why, and the
+Plasma's values, in "Per weapon" below.
 
 Reproduce with the command above; `OAG_SWEEP_DIAG=1` prints one `SHOT` line per Rocket or
 Plasma release.
+
+##### Per weapon
+
+Measured 2026-12-10, same provenance (ours, chosen, not measured, maintainer decision; no
+confidence score).
+
+**What is built.** Every value of the lean and the lead is the held weapon's own:
+`oag_ai::Tuning::aim` holds an `oag_ai::WeaponAim` for the Rocket, the Plasma and the
+Cannon, and `oag_ai::Shot` names its weapon (`oag_ai::Unguided`) and whether its trigger is
+already pulled (a Plasma bolt charging), set by `RaceSim::armed_for`. Per weapon: `pull`
+(zero turns that weapon's lean off), `min_range`, `max_range` (`None` leans as far as
+`Tuning::weapon_range` shoots), `lead` (the share of the rival's drift predicted),
+`max_flight`, `lead_miss`, `patience`, and the lean's timing: `lean_after` (seconds held
+before it starts) and `let_go` (seconds of a pressed shot's delay left at which it stops).
+The charge and each shot's speed stay the disc's (`Shot::delay`, `Shot::gain`). Shared:
+`RECOVERY`, `MARGIN` and `MIN_GAIN` in `aim.rs`, and `Tuning::awareness_range`. A Plasma
+press stays ungated as its patience of zero. With the values below all equal to the earlier
+shared ones, 36 races (Pulse and HD, every weapon, a Plasma handout with `OAG_SWEEP_DIAG`)
+printed byte-identical results before and after the split.
+
+| Weapon | pull | lead | lead_miss | patience | other values |
+| --- | --- | --- | --- | --- | --- |
+| Rocket | **0** | 1 | 4 | 3 s | 40, `None`, 2 s, 0, 0 |
+| Plasma | **0** | **0** | 4 | 0 | the same |
+| Cannon | 0.8 | 1 | 4 | 3 s | the same |
+
+Other values: `min_range`, `max_range`, `max_flight`, `lean_after`, `let_go`.
+
+**The sweep.** `crates/raceplay/tests/aim_steer_sweep.rs` with named arms
+(`OAG_SWEEP_ARMS`, each `label:spec`, the spec `off`, `on` or per-weapon values, `+eps` for
+the nudged race), natural races, every craft on our driver, VENOM, Single Race, Pulse
+circuits `01`, `02`, `03`, `05`, `10`, `16` x 48 seeds (288 races an arm), HD Talon's
+Junction and Ubermall x 48 seeds (96 races an arm):
+
+```sh
+OAG_SWEEP=1 OAG_SWEEP_SEEDS=48 OAG_REQUIRE_GAME_DATA=1 \
+OAG_SWEEP_ARMS='off:off;on:on;on+eps:on+eps;nopull:rocket.pull=0;p1m2:rocket.patience=1,rocket.lead_miss=2' \
+    cargo nextest run -p oag-raceplay --cargo-profile release --run-ignored only \
+    --no-capture -j 1 aim_steer_sweep_pulse
+```
+
+`on` is the earlier shared values (pull 0.8, patience 3 s, miss 4 for all three).
+"d hits" is the sum over races of the arm's hits minus `on`'s in the same race, with the
+standard deviation of that sum; the nudged arm `on+eps` is `on` again with a `1e-5`
+gravity nudge, so its own d is what two runs of one law differ by. An effect counts only
+past both two of its sds and the nudged arm's d. Hits are craft hits (`*HitShip` cues),
+unused are pickups that left the slot without a shot, held are those still in it at the
+end; shield is the end-of-run field mean (per lap not measured).
+
+| Rocket, seeds 0-47 | Pulse hits / shots | d hits (sd) | unused, held | HD hits / shots | d hits (sd) |
+| --- | --- | --- | --- | --- | --- |
+| off (no lean, no lead) | 1081 / 2166 (0.50) | -90 (43) | 370, 104 | 458 / 723 (0.63) | -3 (27) |
+| on (0.8, 3 s, 4) | 1171 / 2088 (0.56) | 0 | 356, 147 | 461 / 726 (0.63) | 0 |
+| on, nudged | 1183 / 2151 (0.55) | +12 (49) | 350, 123 | 517 / 756 (0.68) | +56 (23) |
+| patience 0 (no lead) | 1119 / 2166 (0.52) | -52 (30) | 349, 127 | 483 / 753 (0.64) | +22 (18) |
+| pull 0 | 1155 / 2070 (0.56) | -16 (27) | 372, 139 | 469 / 726 (0.65) | +8 (18) |
+| 1 s, miss 2 / 4 / 8 | 0.52 / 0.51 / 0.51 | -47 / -80 / -77 | 345-354, 130-140 | 0.65 / 0.64 / 0.65 | +32 / +34 / +34 |
+| 3 s, miss 2 / 8 | 0.56 / 0.54 | +27 (22) / -44 (18) | 344-367, 151-159 | 0.65 / 0.65 | +7 / +38 |
+| 6 s, miss 2 / 4 / 8 | 0.56 / 0.57 / 0.56 | -33 / -26 / -62 | 384-388, 150-158 | 0.67 / 0.65 / 0.66 | +12 / +7 / +49 |
+
+| Cannon, seeds 0-47 | Pulse hits / rounds | d hits (sd) | HD hits / rounds | d hits (sd) |
+| --- | --- | --- | --- | --- |
+| off | 14631 / 18394 (0.80) | -800 (496) | 4579 / 5343 (0.86) | -344 (285) |
+| on (0.8, 3 s, 4) | 15431 / 18294 (0.84) | 0 | 4923 / 5539 (0.89) | 0 |
+| on, nudged | 15376 / 18043 (0.85) | -55 (536) | 4909 / 5515 (0.89) | -14 (290) |
+| patience 0 | 15266 / 18767 (0.81) | -165 (378) | 4801 / 5567 (0.86) | -122 (204) |
+| pull 0 | 14753 / 17832 (0.83) | -678 (265) | 4592 / 5390 (0.85) | -331 (181) |
+| 1 s, miss 2 / 4 / 8 | 0.82 / 0.82 / 0.83 | -176 / -427 / +23 | 0.87 / 0.87 / 0.87 | -221 / -133 / -142 |
+| 3 s, miss 2 / 8 | 0.83 / 0.83 | -460 / +401 | 0.88 / 0.87 | -125 / -159 |
+| 6 s, miss 2 / 4 / 8 | 0.85 / 0.87 / 0.85 | -478 / +442 (327) / +310 | 0.87 / 0.90 / 0.87 | -652 / -36 (177) / -64 |
+
+Lap (40.80 to 40.89 s on Pulse, 42.34 to 42.39 s on HD), rescues and end-of-run shield
+(61.1 to 62.7, 60.5 to 63.2) moved no more between arms than the nudge moves them. Cannon
+unused 205 to 234 and held 175 to 203 on Pulse in every arm.
+
+**The Plasma.** At every press (a bolt starting its charge, `PRESS` lines under
+`OAG_SWEEP_DIAG`, a Plasma handed to every empty slot every two seconds, 8 seeds a Pulse
+circuit and 16 an HD one), the craft nearest ahead in the cone, its offset across the
+nose and its drift relative to the firer, then that craft's offset across the firer's
+release heading at the tick the bolt came nearest to it: how well a lead of share `s`,
+offset plus `s` times drift times the true press-to-arrival time, predicts it. The true
+time is something the driver does not have, so the lead's showing is its best case. Presses
+whose bolt was gone on its first tick of flight (no arrival) are left out.
+
+| Lead share | Pulse, 1,437 presses: median miss of the prediction | within 4 units | HD, 793 presses | within 4 |
+| --- | --- | --- | --- | --- |
+| 0 (where it is now) | 6.6 | 36 % | 9.4 | 26 % |
+| 0.25 | 7.6 | 33 % | 9.7 | 25 % |
+| 0.5 | 9.3 | 28 % | 10.7 | 20 % |
+| 1 (the full lead) | 13.1 | 19 % | 14.8 | 12 % |
+
+Median 1.4 s from press to arrival, median drift 6.4 (Pulse) and 8.0 (HD) units a second:
+**no prediction over the charge and the flight beats none.** The lean itself does not
+gain either, whatever it aims at or when it lets go (the same handout, 48 Pulse and 32 HD
+races an arm; d against `on`): off 0.42 (-10, sd 17) and 0.57 (+19, 12), on 0.42 and 0.55,
+nudged 0.42 (+25, 18) and 0.54 (+4, 11), pull 0 0.42 (-10) and 0.55 (+18), lead 0 0.43
+(+8) and 0.51 (+10), `let_go` 0.5 s 0.43 (+3) and 0.55 (+3). So the Plasma neither leans
+nor leads.
+
+**Read, and the choice.**
+
+- **Rocket: the lead is the gain, the lean is not.** No lead (patience 0) costs 52 hits
+  on Pulse, about two sds, and off costs 90; pull 0 with the lead kept ties (-16, sd 27;
+  HD +8, sd 18). A patience of 1 s gives back up to 80 hits on Pulse; 6 s and a 2 or 8
+  unit miss land inside the nudge on both titles. So pull 0, patience 3 s, miss 4.
+- **Cannon: the lean is the gain.** Pull 0 costs 678 rounds hit on Pulse (2.6 sds) and 331
+  on HD (1.8). 6 s with a miss of 4 led the Pulse grid (+442, 0.87 a round) and lost on HD
+  (-36), the twelve arms against one base being where a winner by chance shows; the 3 s
+  and 4 it had stay.
+- **Plasma:** pull 0, lead 0, as above.
+
+**Confirmation on fresh seeds** (48-95, `OAG_SWEEP_FIRST_SEED=48`; `cand` is the chosen
+defaults, `rpull0` the Rocket's pull 0 alone):
+
+| Seeds 48-95 | Pulse Rocket | d (sd) | Pulse Cannon | d (sd) | HD Rocket | d (sd) | HD Cannon | d (sd) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| off | 874 / 1824 (0.48) | -89 (39) | 15538 / 19091 (0.81) | +428 (406) | 352 / 546 (0.64) | -90 (24) | 4980 / 5712 (0.87) | +17 (268) |
+| on | 963 / 1803 (0.53) | 0 | 15110 / 17693 (0.85) | 0 | 442 / 615 (0.72) | 0 | 4963 / 5570 (0.89) | 0 |
+| on, nudged | 867 / 1737 (0.50) | -96 (45) | 15023 / 17702 (0.85) | -87 (489) | 401 / 588 (0.68) | -41 (27) | 5035 / 5628 (0.89) | +72 (221) |
+| cand | 952 / 1800 (0.53) | -11 (29) | 15356 / 17947 (0.86) | +246 (257) | 421 / 612 (0.69) | -21 (16) | 4990 / 5649 (0.88) | +27 (123) |
+| cand, nudged | 860 / 1701 (0.51) | -103 (46) | 15476 / 18096 (0.86) | +366 (480) | 382 / 573 (0.67) | -60 (25) | 4976 / 5635 (0.88) | +13 (244) |
+| rpull0 | 939 / 1791 (0.52) | -24 (27) | 15212 / 17902 (0.85) | +102 (232) | 424 / 627 (0.68) | -18 (15) | 4874 / 5537 (0.88) | -89 (120) |
+
+The chosen defaults tie the shared ones on every weapon and title (Plasma, natural races:
+105 / 245 against 111 / 248 on Pulse, 27 / 45 against 29 / 44 on HD). Total hits do not
+rise against the shared values; what rose, against no lean and no lead at all, is the
+Rocket's lead on Pulse (+90 on seeds 0-47, +89 on 48-95, each above two sds and the nudge)
+and HD's Rocket on the fresh seeds only (+90, sd 24, against +3 on 0-47). The Cannon's
+total against off flips sign between the seed sets (-800, +428): its per-round rate (0.80
+to 0.84, 0.81 to 0.85; HD 0.86 to 0.89, 0.87 to 0.89) is what replicates. Rocket and
+Plasma unused and held at the end are inside the nudge in every arm. Running the new
+default as an arm reproduced `cand`'s 288 Pulse races exactly.
 
 ### Pads, and what an opponent does with a pickup
 
