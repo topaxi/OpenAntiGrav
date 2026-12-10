@@ -876,3 +876,47 @@ fn a_circuit_that_authors_vrfx_loads_the_classic_sound_banks_and_no_other_does()
         );
     }
 }
+
+/// Manor Top's 22-sample gap at line samples 376-397 is under `TAKEOFF_MIN_RUN`, so no
+/// takeoff: an Elite opponent held to its corner margin reached it at 69 units/s against
+/// the plan's 85, struck the far face and fell into Pure's reset surface, put back to the
+/// grid and falling again every 153 ticks. On a gap's approach a driver takes the plan
+/// whole (`oag_ai`'s `Approach::Gap`; `docs/gameplay/ai.md`, "A gap is approached at the
+/// plan's pace"). One lone Elite craft, its first lap: it gets round with no rescue.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_elite_opponent_clears_manor_tops_short_gap() {
+    let Some((label, image)) = images().into_iter().next() else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        difficulty: oag_ai::Difficulty::Elite,
+        track: Some(r"Data\ClassicsNS\03_Manor_Top\track.vex".to_string()),
+        ..race::Options::default()
+    })
+    .unwrap_or_else(|e| panic!("{label}: loading Manor Top: {e:#}"));
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.world.ships[0].active = false;
+    for slot in 2..usize::from(race.core.sim.world.ship_count) {
+        race.core.sim.world.ships[slot].active = false;
+    }
+    let first = race.core.sim.world.ships[1].standing.lap;
+    let mut tick = 0;
+    while race.core.sim.world.ships[1].standing.lap <= first + 1 && tick < 9_000 {
+        race.tick(&PlayerInputs::none());
+        tick += 1;
+    }
+    let respawns = race.core.sim.respawns_of(1);
+    println!("{label}: Manor Top, lone Elite VENOM: {respawns} respawns by tick {tick}");
+    assert!(
+        race.core.sim.world.ships[1].standing.lap > first + 1,
+        "{label}: no lap in {tick} ticks"
+    );
+    assert_eq!(
+        respawns, 0,
+        "{label}: put back {respawns} times on its first laps"
+    );
+}

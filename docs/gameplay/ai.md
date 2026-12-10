@@ -7272,6 +7272,100 @@ levels (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_*` and
 - The claim's window is thin where a craft loops: 2048 Ace has 213 ticks to
   spare and Novice 905, Omega Novice 811.
 
+### A gap is approached at the plan's pace (2026-12-10)
+
+**Law (ours):** over the `TAKEOFF_RUNUP` (75 units) of road before any run of
+unsupported line samples, whatever the run's length, a planned driver takes
+the plan's target whole (`Line::is_gap_approach`, `planned::Approach::Gap`),
+as it does on a diving takeoff. A takeoff needs `TAKEOFF_MIN_RUN` (40)
+unsupported samples; a gap shorter than that was approached at the corner
+margin (`plan_margin`: 0.55 Novice to 1.00 Ace), and a margin is speed the
+craft then lacks over the gap.
+
+**Evidence (Wipeout Pure, Manor Top, line samples 376-397, a 22-sample,
+about 35-unit gap; measured in this engine, confidence 85).** An Elite VENOM
+under Pure's handling met the lip at about 69 u/s against a plan target of
+about 87 (pace 85), left the ground at 373, struck the far face at about 392
+(72 to 41 u/s), fell into the reset surface and was put back 150 to 270
+samples earlier, to fall again: 49 to 81 respawns in a lone 30,000-tick run,
+905 to 1,259 in a field. The two takeoffs the census finds on Pure (Chenghou
+lip 3, Manor Top lip 2232) were never the problem. Shortening
+`TAKEOFF_MIN_RUN` to 20 alone changed nothing (352 and 287 respawns): the
+cause is the margin on the approach, not the takeoff shape.
+
+Holding the plan over the unsupported samples themselves too was tried and
+dropped: Manor Top clears either way, and Blue Ridge's field contact rose four
+to six times with it.
+
+**Before and after** (Pure, `crates/game/tests/ai_speed_plan_sweep.rs` with
+`OAG_SWEEP_TITLE=pure OAG_SWEEP_EVERY=1`, seeds 0-3, 30,000 ticks; ratio is
+the mean lap over the best clean lap any run of the "before" set made with that
+handling set and class):
+
+| Manor Top, Pure handling, Elite | before | after |
+| --- | --- | --- |
+| field FLASH: ratio, respawns | 1.518, 905 | 1.110, 3 |
+| field VENOM | 1.538, 1,259 | 1.129, 1 |
+| field around a player VENOM | 1.634, 1,213 | 1.133, 5 |
+| lone FLASH | 1.211, 81 | 1.112, 0 |
+| lone VENOM | 1.213, 49 | 1.109, 0 |
+
+Every Pure circuit, every class, both handling sets: the class medians move by
+at most 0.006, Manor Top drops into the band (within 1.08 of the class median)
+in every Pure-handling cell and in Pulse-handling lone VENOM (1.144 to 1.139).
+Respawns at Novice and Skilled fall too (Pure handling, field: 1,452 to 0 and
+688 to 12; Pulse handling 720 to 0 and 46 to 18). On Pulse (every circuit,
+both directions, Novice and Elite, seeds 0-1) Elite is unchanged in respawns,
+06_Track and 07_Track lap 0.3 to 0.7 s faster; Novice field respawns fall 32
+to 2 (FLASH) and 30 to 4 (VENOM), 06_Track 3 s a lap faster. The lone Pulse
+board (`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`)
+stays all twelve clean, 06_Track 35.0 to 34.9 s, 07_Track 49.0 to 49.1 s.
+
+Title-agnostic: the mask is built from the line's own unsupported samples on
+every title. **2048 and Omega: checked, applies** (same sweep, every circuit,
+VENOM lone and field, Novice and Elite, seed 0). Elite respawns are unchanged
+on both (2048 337 to 336 field, 82 to 82 lone; Omega 6 to 6, 2 to 2). At
+Novice, 2048's arena loses its 14 field respawns (lap 80.1 to 68.9 s) and
+Omega's park falls from 613 to 88 contact ticks; 2048 Novice lone gains 9
+respawns (57 to 66), all on sol, where that craft finished neither before nor
+after: the known loop ("Still open on `sol`" above). HD: Elite unchanged
+(2 and 1 respawns), Novice 04_Track one more respawn in a single seed.
+
+Pinned by `oag-ai`'s `an_elite_takes_the_plan_whole_into_a_gap_too_short_to_be_a_takeoff`
+and, on the disc, `pure_race_ground_truth::an_elite_opponent_clears_manor_tops_short_gap`
+(4 respawns on the first laps without the rule, 0 with).
+
+### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
+
+Not fixed. Under Pulse handling an Elite craft laps Pure's Sebenco Climb at
+1.12 to 1.21 of its reference against a class median of 1.05 to 1.09 (Ace:
+1.05, in band). Located, confidence 75:
+
+- Over line samples 1040-1110, a climbing left bend (craft forward.y 0.44 to
+  0.55, about 26 degrees), the craft runs 6 to 7 units right of the line with
+  the corridor's right bound 1.2 to 3.8 units out.
+- The plan learner meets real wall contacts there (normal (-0.17, -0.41,
+  0.90)) at 70 u/s as at 168, so contact is not speed-bound, and the slot's
+  adapted hull plan lowers its ceilings to 50-85 at 1080-1104 until the craft
+  crawls: it brakes from 110 to 37, and with the brake state falling off over
+  about 56 ticks drops to 6.7 u/s at 1107, then takes about 230 ticks to reach
+  77 again.
+- The steering is not saturated: `max_turn_rate` is 1.71, the wanted rate is
+  0.4 to 0.9 and the actual rate within 0.1 of it. The aim point is 14 to 31
+  per cent vertical (`|to_aim . up| / |to_aim|`), so the pure-pursuit
+  curvature `2 offset / distance^2`, which divides by the whole 3D distance,
+  asks for too little turn on a climb.
+- Dividing by the distance in the craft's plane instead brought lone Sebenco
+  laps from 48.6 to 44.8 s (VENOM) and 48.4 to 45.3 s (FLASH), but moved other
+  circuits both ways (Chenghou +5 per cent, 07_Track 49.3 to 51.7 s): the
+  controller's gains were tuned against the 3D distance, so that is a
+  controller change across every title, not a Pure fix.
+
+Under Pure handling Sebenco is in band (1.09 to 1.10 Elite) against a reference
+that shares its defect; the slow section there is 300-335, where the craft runs
+21 to 31 units right of the line at 31 to 47 u/s with the aim point under 10
+per cent vertical, so it is not the same cause.
+
 ## Branch choice at a fork
 
 **Recovered 2026-10-05**, `Ai_ChooseBranch` (`0x08854920`), evidence on
