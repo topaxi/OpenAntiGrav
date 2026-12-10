@@ -113,6 +113,7 @@ mod mode_grid;
 mod options2048;
 mod team;
 mod team_info;
+mod team_unlocks;
 mod touch;
 mod wipeout2048;
 pub use campaign_map::{
@@ -137,6 +138,7 @@ pub use oag_pulse::frontend::{FINISH_FRAME, HOLD_SECONDS, PAUSE_FRAMES, states};
 use oag_pure::frontend::states as pure_states;
 pub use options2048::{OptionDefaults, ScreenSize};
 pub use team::team_grid_textures;
+pub use team_unlocks::{TeamLock, team_unlock_textures};
 pub use team_info::{TeamRating, team_info_textures};
 pub use touch::{EXTRA_TILES, ExtraTile, Launch, TouchState, label_under_tile};
 

@@ -766,6 +766,17 @@ impl Session {
                         }
                         records::save_in_background(&self.records);
                     }
+                    if let Some(shell) = self.shell.as_ref() {
+                        let title = records::campaign_title(shell.title, shell.platform);
+                        if crate::boot::reveals2048::keep_seen(
+                            &mut stage.frontend,
+                            shell.title,
+                            &mut self.records,
+                            &title,
+                        ) {
+                            records::save_in_background(&self.records);
+                        }
+                    }
                     // A difficulty turned on a cell's card is the profile's, kept at once
                     // so a launch on the same tick reads it.
                     if let (Some(rung), Some(shell)) =

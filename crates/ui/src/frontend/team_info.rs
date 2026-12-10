@@ -217,6 +217,7 @@ impl Frontend {
         let x = ax + TABLE_X;
 
         if craft != PROTOTYPE
+            && !self.team_cell_locked(team, craft)
             && let Some(ratings) = self.team_rating(team, craft)
         {
             out.push(Draw::Fill {

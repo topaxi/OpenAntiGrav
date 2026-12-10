@@ -694,6 +694,7 @@ pub fn load_shell(
             ]
         })
         .unwrap_or_default();
+    let unlock_textures = reveals2048::textures(&mut archives, title);
     // The campaign map's selection ring, its four mode icons and the team
     // grid's `teamgrid/` art: named by no screen, drawn by the executable (see
     // `oag_ui::frontend::HEX_SELECT`).
@@ -710,6 +711,8 @@ pub fn load_shell(
         ]);
         block_textures.extend(oag_ui::frontend::team_grid_textures());
         block_textures.extend(oag_ui::frontend::team_info_textures());
+        block_textures.extend(oag_ui::frontend::team_unlock_textures());
+        block_textures.extend(unlock_textures.iter().map(String::as_str));
         block_textures.extend(campaign2048::card_textures(&campaign_events));
         block_textures.extend(tiers2048::card_textures(&tiers));
         block_textures.extend(load_textures.iter().map(String::as_str));
