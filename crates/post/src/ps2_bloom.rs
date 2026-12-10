@@ -26,9 +26,11 @@
 //!
 //! **Chosen, not measured:** the original reads all of its frame, so the buffer
 //! maps the *whole viewport*, whatever its aspect or size - which is what this
-//! does, the way [`super::bloom`] maps its own. A race's five-pixel offset is
-//! `5/512` of the viewport on each axis, which is the original's own fraction of
-//! the picture in PAL (`docs/rendering/ps2-bloom.md`, "The offset").
+//! does, the way [`super::bloom`] maps its own.
+//!
+//! A race's five-pixel offset is `5/512` of the viewport on each axis, the PAL
+//! original's own fraction of its picture (`docs/rendering/ps2-bloom.md`, "The
+//! offset").
 
 use anyhow::Result;
 

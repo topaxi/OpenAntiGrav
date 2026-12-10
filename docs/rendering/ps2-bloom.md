@@ -163,15 +163,20 @@ below is the 60 Hz profile's.
 **Measured on the picture, not only the registers.** The same PAL grid dump was
 cut just before and just after the composite and replayed (their difference is the
 added glow), against the alpha readout for the mask; the intensity-weighted
-centroid of each isolated source's glow minus that of its masked scene is the
-shift (a blur keeps a centroid). At the replay's 1820 x 1024, where `5/512` is
-`(-17.8, -10.0)` px: the lit sign `(-13.4, -5.8)`, the engine block
-`(-15.8, -8.4)`. Ours, the same method on `original` minus `centred` at 1280 x 720
-against `(-12.5, -7.0)`: sign `(-12.3, -6.5)`. So ours is within about 3 px at
-1280 x 720 (about one GS pixel) of the original's, and short of nominal on the
-original's side. The likely reason, **not verified**: the GS samples a pixel at its
-integer corner where ours samples its centre, which puts the original's net shift
-near `4.2` of 512. Not tuned.
+centroid of an isolated source's glow minus that of its masked scene is the shift
+(a blur keeps a centroid). Nominal is `(-5, -5)` frame pixels:
+
+| source | at the replay's 1820 x 1024 | in frame pixels | short of nominal at 1280 x 720 |
+| --- | --- | --- | --- |
+| lit sign (unclipped) | `(-13.4, -5.8)` | `(-3.8, -2.9)` | `(3.1, 3.0)` px |
+| engine block | `(-15.8, -8.4)` | `(-4.4, -4.2)` | `(1.4, 1.1)` px |
+
+So **the original's glow lands 1 to 3 px short of `5/512` at 1280 x 720**, two
+sources, one frame. The likely reason, **not verified**: the GS samples a pixel at
+its integer corner where ours samples its centre. Not tuned. That the setting
+applies the nominal shift is checked separately: on ours, `original` minus
+`centred` glow on the same sign reads `(-12.3, -6.5)` px at 1280 x 720 against
+`(-12.5, -7.0)`.
 
 **Design or port leftover is not known.** The PSP's composite has no offset, the
 PS2's blur taps are symmetric (`16 32 32 64 32 32 16`), and no other pass of the
@@ -190,9 +195,9 @@ the grid to the first speed pads (245 km/h), paused and grabbed with
 the sign and the gantry line up. What differs: ours is magnified about 7 % in
 width (ours projects at 16:9, the game at `10/7 * 4/3`), the billboard is more
 saturated, the exhaust is a posed stand-in, no opponent is placed, and the HUD sits
-a few percent further out. **The grab trails the saved state by about four frames
-at speed**: ours matched the state saved four to five emulated frames before the
-screenshot's frame, found by saving one state a frame and keeping the best.
+a few percent further out. **The grab trails the emulator's RAM at speed**: ours
+matched the state saved 3 to 4 emulated frames before the screenshot's frame,
+found by saving one state a frame and keeping the best.
 
 ## Is ours as strong as the original? (matched grid pose)
 

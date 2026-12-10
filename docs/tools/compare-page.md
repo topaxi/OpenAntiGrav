@@ -3468,8 +3468,8 @@ for pixel as before.
 The race pair assumes a resting craft. For a craft at speed run
 `pcsx2-pulse-pair.py --zone-capture` (paused, one frame advanced, a state saved)
 and then `--race-hud PLACE,LAP,LAP_S,KMH,SHIELD_PCT --zone-from <that directory>`.
-The grab trails the saved state by about four frames, which at 245 km/h moves the
-road visibly; save a state a frame ahead of the grab and keep the one ours matches.
+The picture trails the RAM by 3 to 4 emulated frames, which at 245 km/h moves the
+road visibly; save a state each frame before the grab and keep the one ours matches.
 PCSX2 2.9.168 refuses the 2.9.39 race states; walk to a race again
 ([pcsx2-debugger.md](../reverse-engineering/pcsx2-debugger.md), "The walk into a race"),
 and answer the 60 Hz prompt `no`: the main-menu state saved on 2.9.168 is 60 Hz.
