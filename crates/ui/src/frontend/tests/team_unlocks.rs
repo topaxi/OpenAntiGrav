@@ -34,7 +34,10 @@ fn on_team() -> (Frontend, Input) {
         }],
         vec![(FEISAR, SPEED)],
     );
-    frontend.set_team_movies(vec![((FEISAR, SPEED), "feisar.mp4".to_string())]);
+    frontend.set_team_movies(vec![
+        ((FEISAR, SPEED), "feisar.mp4".to_string()),
+        ((FEISAR, FIGHTER), "locked.mp4".to_string()),
+    ]);
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
     press(&mut frontend, &mut input, Button::Cross);
