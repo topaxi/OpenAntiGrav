@@ -775,6 +775,11 @@ fn state_of(session: &mut Session) -> State {
             .endrace
             .as_ref()
             .map(|endrace| if endrace.is_photo() { "photo" } else { "other" }.to_string());
+        state.endrace_headline = stage
+            .endrace
+            .as_ref()
+            .and_then(|e| e.headline())
+            .map(|headline| format!("{headline:?}").to_ascii_lowercase());
         if let Some(menu) = stage.endrace.as_ref().and_then(|e| e.menu_on_screen()) {
             let id = |option: oag_ui_screens::endrace::MenuOption| option.idstring().to_string();
             state.endrace_options = Some(menu.options().iter().copied().map(id).collect());

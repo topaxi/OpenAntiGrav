@@ -700,10 +700,11 @@ Lap are exempt from the gate, so all five record a destroyed run (a Time Trial a
 Lap cannot be destroyed in this build, damage being off).
 
 Implemented as `SimRace::result_forfeited`, read where a result is recorded and where the
-results are drawn. Pure takes Pulse PSP's rule by lineage (not read). 2048's records, loyalty
-and headline take HD's by lineage; **its campaign event grade, event row and XP are unchanged**,
-so a destroyed 2048 event can still be graded on the place held at the wreck (not read in the
-2048 executable). The `EndRace Rewards` panel is still shown,
+results are drawn. Pure takes Pulse PSP's rule by lineage (not read). **2048 differs**: it has
+no such gate. A destroyed craft is placed behind every survivor, its event is graded on that
+place (a "finish" bar fails), its XP is banked with the place award, and only best times are
+withheld ([destroyed-event.md](../ghidra/functions/vita-2048-eu-v104/destroyed-event.md); its
+loyalty, which the original has none of, stays withheld as HD's). The `EndRace Rewards` panel is still shown,
 with no medal and `0` loyalty (**chosen**: what the original shows after the headline there
 was not read). Held by `drive_ground_truth::destroyed_race`.
 

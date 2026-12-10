@@ -464,6 +464,12 @@ impl RaceStage {
             .filter(|board| board.scored())
             .and_then(|board| board.player())
             .map_or_else(|| self.race.core.player_place(), |row| row.place);
+        // A 2048 event places a wreck behind the survivors, and pays its place award for it.
+        let place = if forfeited && self.campaign_2048_event.is_some() {
+            self.race.core.wrecked_place()
+        } else {
+            place
+        };
         crate::records::Observation {
             finished,
             place: Some(place),
@@ -482,7 +488,7 @@ impl RaceStage {
             best_lap_ticks: standing.best_lap_ticks.filter(|_| !forfeited),
             campaign_medal: self
                 .campaign_medal(finished, standing.best_lap_ticks)
-                .or_else(|| self.campaign_2048_medal(self.race.core.sim.finished())),
+                .or_else(|| self.campaign_2048_medal()),
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
@@ -502,24 +508,10 @@ impl RaceStage {
     /// `Medal::Silver` is never produced by this function; floor maps to
     /// floor and top to top rather than squashing the two into adjacent
     /// rungs. See `docs/architecture/persistence.md`'s own 2048 paragraph.
-    fn campaign_2048_medal(&self, finished: bool) -> Option<crate::records::Medal> {
+    fn campaign_2048_medal(&self) -> Option<crate::records::Medal> {
         let progress = self.campaign_2048_event.as_ref()?;
         let objectives = progress.objectives.as_ref()?;
-        let standing = self.race.core.player_standing();
-        let outcome = oag_2048::campaign::EventOutcome {
-            finished,
-            place: self.race.core.player_place(),
-            finish_centiseconds: finished.then(|| {
-                ticks_to_centiseconds(oag_race::race_clock_ticks(
-                    standing
-                        .finish_tick
-                        .unwrap_or(self.race.core.sim.world.tick),
-                ))
-            }),
-            zone: self.race.core.sim.world.primary_race().zone,
-            kills: standing.kills,
-            score: standing.score as u32,
-        };
+        let outcome = crate::endrace::touch::event_outcome(&self.race);
         match oag_2048::campaign::evaluate_tier(objectives, &outcome)? {
             oag_2048::campaign::Tier::Elite => Some(crate::records::Medal::Gold),
             oag_2048::campaign::Tier::Pass => Some(crate::records::Medal::Bronze),
