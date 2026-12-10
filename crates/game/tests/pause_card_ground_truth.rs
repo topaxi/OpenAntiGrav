@@ -84,6 +84,38 @@ fn an_hd_cell_s_pause_screen_draws_its_card_and_turns_its_pages() {
     assert_dots(&rules, 3, 2);
 }
 
+/// A fresh profile launches an HD cell on `Easy`; a tap on the card's difficulty box turns it
+/// to `Medium` before the launch, and the profile keeps it (`campaign-event-card.md`,
+/// "The rung").
+#[test]
+#[ignore = "needs the extracted 2048 package in data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn an_hd_cell_races_the_difficulty_its_card_shows() {
+    let Some(source) = y2048() else {
+        return;
+    };
+    let open = "ticks 400; press cross; ticks 100; press cross; ticks 200; touch tap 715 243; \
+                ticks 200; press cross; ticks 60";
+    for (tag, turns, want) in [
+        ("rung-default", "", "Easy"),
+        ("rung-turned", "touch tap 856 438; ticks 5; ", "Medium"),
+        ("rung-pad", "press triangle; ticks 5; press triangle; ticks 5; ", "Hard"),
+    ] {
+        let shots = oag_testdata::scratch::dir(tag);
+        let run = drive_binary(
+            env!("CARGO_BIN_EXE_oag-game"),
+            &source,
+            tag,
+            &format!(
+                "{open}; {turns}press cross; until stage=race within 3000; \
+                 expect race_difficulty={want}"
+            ),
+            &shots,
+            &[],
+        );
+        assert!(run.status.success(), "{tag}: {}", run.stderr);
+    }
+}
+
 /// A 2048 campaign event's card: the objective page first, and the race load's mode page kept
 /// as a fourth.
 #[test]

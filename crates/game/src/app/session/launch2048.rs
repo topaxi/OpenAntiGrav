@@ -77,8 +77,12 @@ impl Session {
             tier.add_on.campaign
         );
         let cell = cell.clone();
+        let difficulty = self.shell.as_ref().map(|shell| {
+            let title = crate::records::campaign_title(shell.title, shell.platform);
+            boot::tiers2048::difficulty(tier.add_on, &self.records, &title)
+        });
         self.run_mut().campaign_add_on = Some(tier.add_on);
-        self.launch_campaign_cell(cell, None);
+        self.launch_campaign_cell(cell, difficulty);
         if let Some(run) = self.run.as_mut() {
             run.campaign_add_on = None;
             run.origin = Some(Origin::CampaignMap);

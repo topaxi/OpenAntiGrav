@@ -1166,6 +1166,9 @@ pub struct AddOn {
     /// The team the campaign flies when the player's pick is not on its roster:
     /// the id Select Team opens on in that campaign.
     pub default_team: &'static str,
+    /// The difficulty a profile that never chose one reads for this campaign's cells
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`, "The rung").
+    pub default_difficulty: oag_tables::race_campaign::Difficulty,
     /// The HUD layouts the campaign's events read in place of [`Title::hud`]: the
     /// race managers load other files for a downloadable campaign's modes.
     pub hud: &'static HudLayouts,

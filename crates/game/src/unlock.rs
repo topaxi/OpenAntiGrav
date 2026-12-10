@@ -68,6 +68,16 @@ pub fn to_campaign_difficulty(difficulty: records::Difficulty) -> race_campaign:
     }
 }
 
+/// The inverse of [`to_campaign_difficulty`], for what a profile stores.
+#[must_use]
+pub fn to_record_difficulty(difficulty: race_campaign::Difficulty) -> records::Difficulty {
+    match difficulty {
+        race_campaign::Difficulty::Easy => records::Difficulty::Easy,
+        race_campaign::Difficulty::Medium => records::Difficulty::Medium,
+        race_campaign::Difficulty::Hard => records::Difficulty::Hard,
+    }
+}
+
 /// The tier of `tiers` a stored campaign row stands for: the name it was earned under
 /// ([`records::CampaignRecord::best_tier_name`]; a row written before tiers had names carries
 /// the word of its medal, which every disc campaign's list names). `None` for a name the

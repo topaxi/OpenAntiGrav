@@ -798,6 +798,10 @@ fn state_of(session: &mut Session) -> State {
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());
+        state.race_difficulty = stage
+            .run
+            .campaign_difficulty
+            .map(|difficulty| format!("{difficulty:?}"));
         state.pilot_assist = Some(stage.race.core.sim.pilot_assist_level().name().to_string());
         state.ghost_visible = Some(stage.race.ghost_visible());
         state.recorded_events = stage.race.recorded_event_count();
