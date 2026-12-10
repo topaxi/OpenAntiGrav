@@ -20,8 +20,8 @@
 
 use oag_raceplay::catalogue::Track;
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
-use oag_title::TrackAlias;
-use oag_ui::frontend::{CardTarget, EventCard, EventIcon, MapEvent, Tier};
+use oag_title::{AddOn, TrackAlias};
+use oag_ui::frontend::{CardTarget, CardTargets, EventCard, EventIcon, MapEvent, Tier};
 use oag_ui::language::{CircuitNames, StringTable};
 
 use super::campaign2048::{card_tabs, class_icon, class_label, class_ordinal, weapons_off};
@@ -128,15 +128,7 @@ pub fn tiers(
                         .filter_map(move |cell| Some((index?, cell)))
                 })
                 .filter_map(|(index, cell)| {
-                    node(
-                        &tier.add_on.nodes,
-                        index,
-                        cell,
-                        tracks,
-                        names,
-                        aliases,
-                        strings,
-                    )
+                    node(tier.add_on, index, cell, tracks, names, aliases, strings)
                 })
                 .collect(),
         })
@@ -144,7 +136,7 @@ pub fn tiers(
 }
 
 fn node(
-    nodes: &oag_title::NodeMap,
+    add_on: &AddOn,
     grid: usize,
     cell: &Cell,
     tracks: &[Track],
@@ -152,7 +144,7 @@ fn node(
     aliases: &[TrackAlias],
     strings: &StringTable,
 ) -> Option<MapEvent> {
-    let (x, y) = nodes.node(grid, cell.grid_coords()?)?;
+    let (x, y) = add_on.nodes.node(grid, cell.grid_coords()?)?;
     let track = cell
         .track
         .as_deref()
@@ -186,6 +178,7 @@ fn node(
         forced_craft: None,
         refused_craft: Vec::new(),
         card: card(
+            add_on,
             cell,
             track,
             &card_title(cell, &circuit, aliases, strings),
@@ -250,6 +243,7 @@ fn icon(mode: &Mode) -> EventIcon {
 }
 
 fn card(
+    add_on: &AddOn,
     cell: &Cell,
     track: Option<&Track>,
     circuit: &str,
@@ -272,7 +266,9 @@ fn card(
         let forward = id.trim_suffix("_R");
         format!(r"Data\FE\NewImages\trackscreens\{forward}.gtf")
     });
-    let emblem = track.map(|track| format!(r"{}\fe\TrackSelectEmblem.gtf", track.location));
+    // The white-on-clear picture the card tints: the plain one carries a faint square behind
+    // the glyph (`campaign-event-card.md`, "The grid cell's card").
+    let emblem = track.map(|track| format!(r"{}\fe\TrackSelectEmblem_BW.gtf", track.location));
     EventCard {
         // A Tournament cell has no circuit of its own: the original titles it with the word.
         title: match cell.mode {
@@ -283,7 +279,7 @@ fn card(
         // grid cell's card").
         kind_label: None,
         description: None,
-        target: Some(target(cell, strings)),
+        target: Some(targets(cell, strings, add_on)),
         mode_body: super::campaign2048::mode_body(strings, kind_id),
         has_objective: false,
         laps,
@@ -307,17 +303,52 @@ fn card(
     }
 }
 
-/// The rung a downloadable campaign's cell is judged on: a launch off this map carries none,
-/// so it is the one [`Cell::evaluate_medal`] falls back to (`docs/formats/2048-dlc.md`).
-const DIFFICULTY: Difficulty = Difficulty::Medium;
+/// The difficulties in the order the profile's index names them.
+const RUNGS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard];
 
-/// The cell card's target page, as the race will be judged (`FUN_8104eb54`).
-fn target(cell: &Cell, strings: &StringTable) -> CardTarget {
+/// The difficulty a downloadable campaign's cells race and read at: the profile's, which is
+/// one value for every package, else the package's default
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`, "The rung").
+#[must_use]
+pub fn difficulty(
+    add_on: &AddOn,
+    records: &crate::records::Store,
+    campaign_title: &str,
+) -> Difficulty {
+    records.campaign_difficulty(campaign_title).map_or(
+        add_on.default_difficulty,
+        crate::unlock::to_campaign_difficulty,
+    )
+}
+
+/// `difficulty`'s index in [`RUNGS`].
+fn rung_of(difficulty: Difficulty) -> usize {
+    RUNGS
+        .iter()
+        .position(|rung| *rung == difficulty)
+        .unwrap_or_default()
+}
+
+/// The difficulty at `index`, as the card turns it.
+#[must_use]
+pub fn difficulty_at(index: usize) -> Difficulty {
+    RUNGS[index.min(2)]
+}
+
+/// The cell card's target page at every difficulty (`FUN_8104eb54`).
+fn targets(cell: &Cell, strings: &StringTable, add_on: &AddOn) -> CardTargets {
+    CardTargets {
+        rungs: RUNGS.map(|difficulty| target(cell, strings, difficulty)),
+        rung: rung_of(add_on.default_difficulty),
+    }
+}
+
+fn target(cell: &Cell, strings: &StringTable, difficulty: Difficulty) -> CardTarget {
     use oag_ui_screens::campaign::hd;
-    let rung = strings.get_or_id(hd::medal::hd_difficulty_id(DIFFICULTY));
-    let label = hd::medal::hd_target_label(cell, strings, DIFFICULTY);
-    let targets = cell.targets_for_difficulty(DIFFICULTY);
-    let (art, badge) = match DIFFICULTY {
+    let rung = strings.get_or_id(hd::medal::hd_difficulty_id(difficulty));
+    let label = hd::medal::hd_target_label(cell, strings, difficulty);
+    let targets = cell.targets_for_difficulty(difficulty);
+    let (art, badge) = match difficulty {
         Difficulty::Easy => ("easy", "novice"),
         Difficulty::Medium => ("medium", "skilled"),
         Difficulty::Hard => ("hard", "elite"),
@@ -370,7 +401,7 @@ pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
         .map(|event| &event.card)
     {
         let weapon_icons = card.weapons.iter().flat_map(|weapons| weapons.icons.iter());
-        let target = card.target.iter().flat_map(CardTarget::textures);
+        let target = card.target.iter().flat_map(CardTargets::textures);
         for name in weapon_icons
             .chain(card.photo.iter())
             .chain(card.emblem.iter())
@@ -458,4 +489,7 @@ pub fn refresh_locks(
     let unlock_all = crate::unlock::unlock_all();
     frontend
         .refresh_campaign_locks(|name| closed(&grids, records, campaign_title, unlock_all, name));
+    if let Some(tier) = grids.first() {
+        frontend.set_cell_rung(rung_of(difficulty(tier.add_on, records, campaign_title)));
+    }
 }

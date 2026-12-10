@@ -18,7 +18,9 @@ use oag_tables::race_campaign;
 use oag_ui_screens::campaign::selection::{Campaign, CampaignSelection};
 
 use crate::campaign::with_opening_difficulty;
-use crate::unlock::{campaign_medal_of, campaign_tier, to_campaign_difficulty};
+use crate::unlock::{
+    campaign_medal_of, campaign_tier, to_campaign_difficulty, to_record_difficulty,
+};
 
 /// One open campaign screen: `Campaign Selection` (HD and Omega), `Grid
 /// Selection`, or `Cell Selection` over one of its tiers.
@@ -652,11 +654,7 @@ impl CampaignStage {
         &mut self,
         difficulty: race_campaign::Difficulty,
     ) -> (String, crate::records::Difficulty) {
-        let stored = match difficulty {
-            race_campaign::Difficulty::Easy => crate::records::Difficulty::Easy,
-            race_campaign::Difficulty::Medium => crate::records::Difficulty::Medium,
-            race_campaign::Difficulty::Hard => crate::records::Difficulty::Hard,
-        };
+        let stored = to_record_difficulty(difficulty);
         self.records
             .set_campaign_difficulty(&self.campaign_title, stored);
         (self.campaign_title.clone(), stored)
