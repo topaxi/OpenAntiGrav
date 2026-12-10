@@ -1,8 +1,8 @@
 //! A craft destroyed out of a campaign Race cell takes no medal and records nothing
 //! (`docs/gameplay/race-modes.md`, "A destroyed craft records nothing").
 //!
-//! Each launch draws its own race seed, and a seeded launch (`--seed`) records no result, so
-//! every assertion here holds wherever the autopilot happens to be.
+//! What is recorded depends on how the race goes, so the drive pins its seed
+//! (`front_end_seed::PIN`); `--seed` would not do, as a seeded launch records no result.
 
 use std::path::{Path, PathBuf};
 
