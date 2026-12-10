@@ -927,6 +927,7 @@ impl Editor {
                 open: true,
                 requires: Vec::new(),
                 earned: None,
+                neighbours: false,
             }),
         }
     }
