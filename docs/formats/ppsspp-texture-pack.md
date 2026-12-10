@@ -360,7 +360,9 @@ snapshot's ship lines come out whole (446 of 446). Which file gives which line
 
 The second line of each `Classic`/`Concept` pair ("In Game") is the hull `.vex`'s
 own embedded texture, which is what this build draws on Ship Select and in a
-race. Both lines name one PNG, so nothing depends on `ship.dat`.
+race. Both lines name one PNG, so nothing depends on `ship.dat`. Auricom and
+EG-X list a third line: their `ship_FE.vex` textures differ from `Ship.vex`'s, so
+Ship Select keys on a line of its own, naming the same PNG.
 
 ### Why a hull variant drew without the pack
 
