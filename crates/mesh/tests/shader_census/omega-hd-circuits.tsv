@@ -88,7 +88,6 @@
 362a742b462917db	matcher:refraction
 36f9ff134b250c4f	generic
 370fa01896c061a6	generic
-3761282a9244cc86	generic
 3761282a9244cc86	matcher:emissive_add
 3761282a9244cc86	matcher:emissive_add+pad_bars
 37c60d3cdcc60d99	generic
@@ -233,7 +232,6 @@
 930c8a0cd574183f	matcher:glow_layer
 9335559ca668d368	generic
 93971ba0e0d13dc0	generic
-93d29cf8b7a4ea45	generic
 93d29cf8b7a4ea45	matcher:emissive_add
 93d29cf8b7a4ea45	matcher:emissive_add+pad_bars
 9403c6df9ee319f2	generic
