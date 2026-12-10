@@ -23,6 +23,7 @@ mod race_bench;
 mod shot;
 pub mod spectrum;
 pub mod tick;
+pub use describe::{observation, zone_run};
 use tick::advance_one_tick;
 
 /// Where window `window`'s picture goes: `path` itself for a race that is not windowed, and

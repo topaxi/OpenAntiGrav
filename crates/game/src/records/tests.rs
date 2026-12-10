@@ -74,6 +74,7 @@ fn the_first_race_on_a_key_seeds_every_field_from_itself() {
             best_lap_ticks: Some(1900),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     let row = store.get(&key("16_track")).expect("just recorded");
@@ -101,6 +102,7 @@ fn a_slower_race_does_not_erase_the_standing_best() {
             best_lap_ticks: Some(1900),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     store.record(
@@ -113,6 +115,7 @@ fn a_slower_race_does_not_erase_the_standing_best() {
             best_lap_ticks: Some(2100),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     let row = store.get(&key("16_track")).expect("still there");
@@ -143,6 +146,7 @@ fn a_faster_race_improves_both_bests() {
             best_lap_ticks: Some(2100),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     store.record(
@@ -155,6 +159,7 @@ fn a_faster_race_improves_both_bests() {
             best_lap_ticks: Some(1900),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     let row = store.get(&key("16_track")).expect("still there");
@@ -177,6 +182,7 @@ fn an_unfinished_race_can_still_set_a_best_lap_but_never_a_best_total() {
             best_lap_ticks: Some(1800),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     let row = store.get(&key("06_track")).expect("just recorded");
@@ -200,6 +206,7 @@ fn different_tracks_do_not_share_a_row() {
             best_lap_ticks: Some(1900),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     store.record(
@@ -212,6 +219,7 @@ fn different_tracks_do_not_share_a_row() {
             best_lap_ticks: Some(1600),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     assert_eq!(store.rows().len(), 2);
@@ -241,6 +249,7 @@ fn rows_stay_sorted_regardless_of_insertion_order() {
                 best_lap_ticks: Some(1900),
                 campaign_medal: None,
                 campaign_difficulty: None,
+                zone: None,
             },
         );
     }
@@ -264,6 +273,7 @@ fn a_store_round_trips_through_its_own_written_text() {
             best_lap_ticks: Some(1987),
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
     let text = toml::to_string_pretty(&store).expect("serialises");
@@ -375,6 +385,7 @@ fn observation_with_medal(medal: Option<Medal>) -> Observation {
         best_lap_ticks: Some(1900),
         campaign_medal: medal,
         campaign_difficulty: None,
+        zone: None,
     }
 }
 
@@ -474,6 +485,7 @@ fn personal_best_does_not_credit_a_slower_race() {
         best_lap_ticks: Some(2100),
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: None,
     };
     let pb = PersonalBest::compare(Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1900), "the standing lap survives");
@@ -503,6 +515,7 @@ fn personal_best_credits_a_faster_race() {
         best_lap_ticks: Some(1900),
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: None,
     };
     let pb = PersonalBest::compare(Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1900));
@@ -528,6 +541,7 @@ fn personal_best_never_credits_an_unfinished_race_with_the_total() {
         best_lap_ticks: Some(1800),
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: None,
     };
     let pb = PersonalBest::compare(Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1800));

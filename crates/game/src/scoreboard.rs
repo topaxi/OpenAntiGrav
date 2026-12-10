@@ -227,6 +227,46 @@ fn held_text(model: &menu::Menu, setting: &str) -> Option<String> {
         })
 }
 
+/// A Zone record's rows on the RECORDS page: the disc's `Zone Records` columns, one value each
+/// for the circuit (it has no class picker). The English is for a table that lacks the id.
+fn zone_table(
+    title_name: &str,
+    entry_name: &str,
+    store: &records::Store,
+    strings: &oag_ui::language::StringTable,
+) -> Vec<(String, String)> {
+    let best = store.zone_best(title_name, Some(entry_name));
+    [
+        ("IG_HUD_ZONES", "ZONES", best.zones),
+        ("PRO_STATS_PZONE", "PERFECT ZONES", best.perfect_zones),
+        ("IG_HUD_SCORE", "SCORE", best.score),
+    ]
+    .into_iter()
+    .map(|(id, english, value)| {
+        let value = if value == 0 {
+            "-".to_string()
+        } else {
+            value.to_string()
+        };
+        (strings.get(id).unwrap_or(english).to_string(), value)
+    })
+    .collect()
+}
+
+/// The track screen's Zone rows: the best zone and score, `--` before one is set
+/// (`TrackSelection_SetIntRow`, `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`).
+#[must_use]
+pub fn zone_panel_rows(title_name: &str, entry_name: &str, store: &records::Store) -> [String; 2] {
+    let best = store.zone_best(title_name, Some(entry_name));
+    [best.zones, best.score].map(|value| {
+        if value == 0 {
+            "--".to_string()
+        } else {
+            value.to_string()
+        }
+    })
+}
+
 /// The RECORDS page's own live per-class table, resolved off `model`'s
 /// current MODE/TRACK rows - `None` off any page but RECORDS, or while
 /// `track_entry` cannot resolve the held track at all.
@@ -245,6 +285,7 @@ pub fn records_table(
     model: &menu::Menu,
     title: &'static oag_title::Title,
     store: &records::Store,
+    strings: &oag_ui::language::StringTable,
     track_entry: impl Fn(oag_race::Mode, &str) -> Option<String>,
 ) -> Option<Vec<(String, String)>> {
     if model.page().id != RECORDS_PAGE_ID {
@@ -253,6 +294,9 @@ pub fn records_table(
     let mode = oag_race::Mode::from_name(&held_text(model, "race.mode")?)?;
     let track_id = held_text(model, "race.track")?;
     let entry_name = track_entry(mode, &track_id)?;
+    if !records::keeps_times(mode.name()) {
+        return Some(zone_table(title.name, &entry_name, store, strings));
+    }
     let classes = speed_class_choices(title);
     Some(class_table(title.name, &entry_name, mode, &classes, store))
 }

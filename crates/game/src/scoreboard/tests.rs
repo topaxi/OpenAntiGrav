@@ -334,6 +334,7 @@ fn class_table_observation(
         best_lap_ticks,
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: None,
     }
 }
 
@@ -490,9 +491,13 @@ mod records_table_tests {
         let model = fixture_menu("race");
         let store = records::Store::default();
         assert!(
-            records_table(&model, oag_pulse::TITLE, &store, |_, _| Some(
-                TRACK.to_string()
-            ))
+            records_table(
+                &model,
+                oag_pulse::TITLE,
+                &store,
+                &Default::default(),
+                |_, _| Some(TRACK.to_string())
+            )
             .is_none()
         );
     }
@@ -504,7 +509,16 @@ mod records_table_tests {
     fn none_when_track_entry_cannot_resolve_the_held_track() {
         let model = fixture_menu("records");
         let store = records::Store::default();
-        assert!(records_table(&model, oag_pulse::TITLE, &store, |_, _| None).is_none());
+        assert!(
+            records_table(
+                &model,
+                oag_pulse::TITLE,
+                &store,
+                &Default::default(),
+                |_, _| None
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -515,9 +529,13 @@ mod records_table_tests {
             records::Key::new("wipeout pulse", Some(TRACK), "time_trial", "venom"),
             class_table_observation(true, 6042, Some(1987)),
         );
-        let table = records_table(&model, oag_pulse::TITLE, &store, |_, _| {
-            Some(TRACK.to_string())
-        })
+        let table = records_table(
+            &model,
+            oag_pulse::TITLE,
+            &store,
+            &Default::default(),
+            |_, _| Some(TRACK.to_string()),
+        )
         .expect("MODE and TRACK are both held on this fixture's records page");
         let (_, venom_time) = table
             .iter()

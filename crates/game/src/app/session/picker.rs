@@ -116,11 +116,14 @@ impl Session {
     /// screen.
     pub(super) fn track_screen(&self, gate: &crate::unlock::Gate) -> Option<TrackScreen> {
         let shell = self.shell.as_ref()?;
-        let layout = shell.track_select.clone()?;
+        let mut layout = shell.track_select.clone()?;
         let mode = self.race_mode();
         let title = shell.title;
         let hd = layout.hd_track.is_some();
         let zone = mode == oag_race::Mode::Zone;
+        if zone && let Some(front_end) = title.front_end {
+            layout.override_labels(front_end.track_zone_labels, &shell.strings);
+        }
         let offered: Vec<_> = shell.tracks_for(mode).to_vec();
         let campaign_title = records::campaign_title(title, shell.platform);
         let offered: Vec<_> = offered
@@ -523,6 +526,16 @@ impl Session {
                 .is_some_and(|l| l.hd_track.is_some())
         }) {
             return ["-".into(), "-".into(), "-".into()];
+        }
+        let zone_panel = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.title.front_end)
+            .is_some_and(|front_end| !front_end.track_zone_labels.is_empty());
+        if mode == oag_race::Mode::Zone && zone_panel {
+            let [zones, score] =
+                crate::scoreboard::zone_panel_rows(title, &track.entry_name(), &self.records);
+            return ["-".to_string(), zones, score];
         }
         let empty = self
             .shell
