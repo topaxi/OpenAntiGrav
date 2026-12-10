@@ -71,7 +71,18 @@ reads `Ship_Select_Unlock_Rank`.
 (`Data\FE\NewImages\lockedships\locked_<team>_<livery>.gtf`, 19 rows, none for Feisar Speed) at x
 435..947, y 20..276; the `RB_LOCKED` plate in `Orange2048` centred on (688, 107), 44 high, text at
 scale 1.4; a `Transparent2048` panel; the info text at (433, 321), wrapped at 477, in `Blue2048`.
-Hull, skins, ratings and the replay tiles are hidden.
+Hull, skins, ratings, ability icons and the replay tiles are hidden. On the grid every locked cell
+carries `teamgrid/lock.gtf`, 32 square, at full `White2048` (`0x8110700e`).
+
+**Seen on the original (Vita3K, a rank 1 save, 2026-12-10)**: the `Home` callout, Select Team's NEW
+cell and panel circle, the held locked cell (AG Systems Speed: the silhouette, `LOCKED`, "This ship
+will become available at Rank 5") and Feisar Fighter's replay. Ours in the same states matches the
+text, pictures and placement.
+
+**Open: the lock's orange disc.** `lock.gtf`'s disc texels are stored `00 68 E0 FF`; the original
+draws it opaque orange. `oag_texture::gxt`'s `U8U8U8U8` reading (`A, R, G, B` in file order,
+[gxt.md](../../../formats/gxt.md)) makes that alpha 0, so ours shows the white bag alone. This one
+texture reads as `B, G, R, A`; the format's other textures need re-checking before the order changes.
 
 **Preview without choosing (72)**, `0x8110772e`: a locked cell becomes the pressed cell only after
 a 0.2 s hold and is never committed; the panel follows the pressed cell, else the selection
@@ -94,6 +105,9 @@ selection, and choosing another cell removes a badge already fading. The panel (
 `big_circle.gtf` 128 by 128 centred on (510, 97) with `ONL_CON_NEW` at (510, 85). `Home`
 (`0x811271b8`, count `0x812d24de`): the team tile carries the number of unlocked, unseen craft as an
 orange callout (`0x8105d52a`, shape 4) near its top right.
+
+**Also on the original's campaign map**, and not wired: a ship button with the same count beside the
+home button, and a "YOU HAVE UNLOCKED A NEW SHIP" callout under it (one for a new rank too).
 
 **Ours** keeps what was seen in `records.toml` (`[[craft_seen]]`). A craft is unseen when the law
 alone opens it and it has an unlock term, so `--unlock-all` badges nothing the player did not earn.

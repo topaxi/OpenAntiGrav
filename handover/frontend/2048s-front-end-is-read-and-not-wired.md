@@ -228,10 +228,12 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   title's boot path for a value only 2048 reads); the season-end movies
   (`EndRace2048`/`2049`/`2050` in `Unlocks_Definition.xml`, chained to `Unlocks2048`) are not
   played.
-- **Unlock presentation, what is left.** No Vita3K frame of a card, the locked panel or the badge
-  was taken, so their placement rests on static reading. Unread: whether the original's race
-  launch refuses a saved locked craft. Omega ships the locked pictures and badge art and no craft
-  grid draws them there.
+- **Unlock presentation, what is left** (`unlock-presentation.md`). (1) The padlock's orange disc:
+  `oag_texture::gxt` reads `U8U8U8U8` as `A,R,G,B` and `teamgrid/lock.gtf` is `B,G,R,A` on the
+  original's screen; re-check the format's 99 textures against the original and fix the decoder.
+  (2) The campaign map's ship button, its count and the "unlocked a new ship" / "new rank" callouts.
+  (3) No original frame of a post-race card was taken (needs a race that crosses a rank). (4) Unread:
+  whether the race launch refuses a saved locked craft, and what gates `TextBox_JAPAN`.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
 - **`TouchNews` is not drawn** (no authored size). `TouchHomeButton` is drawn
