@@ -676,7 +676,7 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
     let Some(eu) = package("PCSF00007") else {
         return;
     };
-    let campaigns = Campaigns::open(&eu);
+    let mut campaigns = Campaigns::open(&eu);
     let aliases = campaigns
         .title
         .front_end
@@ -736,6 +736,7 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         "VINETA K"
     );
     every_cell_card_carries_its_target_page(&campaigns, &events);
+    every_cell_emblem_has_a_clear_background(&mut campaigns.archives, &events);
     // The game list asks the same table by circuit id, and leaves 2048's own ten
     // to their picker names rather than answering for them.
     let strings = &campaigns.shell.strings;
@@ -831,4 +832,28 @@ fn every_cell_card_carries_its_target_page(campaigns: &Campaigns, events: &[&fro
     assert_eq!(lap.medals[0].1.matches('.').count(), 2, "{:?}", lap.medals);
     let zone = target(&Mode::Zone);
     assert!(zone.medals[0].1.ends_with("ZONES"), "{:?}", zone.medals);
+}
+
+/// The card's emblem is the white-on-clear picture the original's table names
+/// (`campaign-event-card.md`, "The grid cell's card"): its corner texel is clear, where the
+/// plain `TrackSelectEmblem` of most circuits is a square at `6/255`.
+fn every_cell_emblem_has_a_clear_background(
+    archives: &mut oag_assets::Archives,
+    events: &[&frontend::MapEvent],
+) {
+    let mut seen = std::collections::BTreeSet::new();
+    for event in events {
+        let Some(name) = &event.card.emblem else {
+            continue;
+        };
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let (_, blob) = archives.read_texture(name).expect(name);
+        let rgba = oag_texture::decode::decode_sniffed(&blob)
+            .expect(name)
+            .into_top_down_rgba();
+        assert_eq!(rgba[3], 0, "{name}");
+    }
+    assert!(seen.len() >= 16, "{} emblems", seen.len());
 }
