@@ -26,6 +26,12 @@ and paid; what it loses follows from where the wreck is placed and from the bit 
 4. The finish update (`0x812bbc5c`) pays `Finished Nth` for the sorted place, with no destroyed
    test, and `GameModeBase_OnRaceEnd` (`0x812b4872`) banks the race's XP tally.
 
+**The grade sees the re-sorted list.** The manager's tick (`0x812aef3e`) calls `0x812b0470`,
+which runs the mode's sort (vtable `+0x38`), before its phase switch, whose racing case calls
+the mode update (`+0x44`, `0x812bda96` to `0x812bbac6`). Nothing between the two
+(`0x812ade8e`, `0x811764b2`) changes a craft's state, so the tick that first sees the destroyed
+bit has already sorted on it.
+
 ## The objectives (`GameModeBase_EvaluateObjective`)
 
 The evaluator counts the race (`bVar1`) when the manager's phase is 2, which it still is at
@@ -54,8 +60,10 @@ this build.
 `oag_game::endrace::touch::event_outcome` feeds the stored medal and the end-race pages:
 `wrecked` with `SimRace::wrecked_place`. The place also pays `Finished Nth`. Best times are
 withheld as for the other titles. Held by
-`drive_ground_truth::destroyed_race::a_destroyed_2048_leader_fails_the_event_and_is_paid_for_last_place`.
+`drive_ground_truth::destroyed_race::a_destroyed_2048_craft_fails_the_event_and_is_placed_last`.
 
-**Omega: checked, applies; wired through the same path, no Omega test.** Its evaluator
-(`0x015986d0`) is the same switch: counted on phase 2 or `craft+0x79bc`, type 1 tests the
-destroyed bit (`craft+0x71f5 & 0x10`), type 4 does not. Omega's place sort was not read.
+**Omega: ported.** Its evaluator (`0x015986d0`) is the same switch: counted on phase 2 or
+`craft+0x79bc`, type 1 tests the destroyed bit (`craft+0x71f5 & 0x10`), type 4 does not. An
+event off Omega's 2048 map runs the same path
+(`drive_ground_truth::destroyed_race::a_destroyed_omega_2048_craft_fails_the_event_and_is_placed_last`).
+**Open:** Omega's own place sort and its tick order were not read; ours takes 2048's.
