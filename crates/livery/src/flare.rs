@@ -170,11 +170,7 @@ pub(super) fn per_team(
         }
     }
     // A main-spike slot takes the first spelling this file's node tree carries.
-    let tree = if vita {
-        Vec::new()
-    } else {
-        vex::nodes(&blob).unwrap_or_default()
-    };
+    let tree = vex::nodes(&blob).unwrap_or_default();
     let has_node = |wanted: &str| {
         tree.iter().any(|n| {
             n.name
@@ -232,8 +228,8 @@ pub(super) fn per_team(
     // three boost draws sit at (+-0.804, 0.0732, -4.6293) and (0, 0.1688, -5.8044),
     // the authored translations of `Joint_BoostLeft`/`Right` and `Joint_Diamonds`
     // to four decimals. The two boost spikes share their joint's node rule, which
-    // no frame read separately. A node the file does not carry and 2048's
-    // container keep the locator.
+    // no frame read separately. A node the file does not carry keeps the locator;
+    // 2048's container gives each part its mesh's node bind.
     let origins: Vec<Vec3> = if vita {
         mesh::groups::psp2_origins(&geometry, &blob, &groups)
             .unwrap_or_default()

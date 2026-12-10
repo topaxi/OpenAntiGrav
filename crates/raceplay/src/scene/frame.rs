@@ -13,8 +13,8 @@ use super::viewports::Layer;
 
 mod craft;
 use craft::{
-    cockpit_shield_visible, hd_flame_transform, hd_spike_transform, shell_visible,
-    spike_boost_visible,
+    cockpit_shield_visible, hd_flame_transform, shell_visible, spike_boost_visible,
+    spike_part_transform,
 };
 
 /// What a view is drawn with besides its camera and its rectangle: [`Scene::render`]'s
@@ -984,15 +984,14 @@ impl Scene {
                 if spike.boost && !spike_boost_visible(race, slot) {
                     continue;
                 }
-                let flame = match spike.scale {
-                    oag_livery::Scale::Flicker => {
-                        hd_spike_transform(race, slot, spike.boost, spike.index, spike.origin)
-                    }
-                    oag_livery::Scale::Hull => Mat4::IDENTITY,
-                    oag_livery::Scale::BoostLength => {
-                        hd_flame_transform(race, slot, true, Some(spike.origin))
-                    }
-                };
+                let flame = spike_part_transform(
+                    race,
+                    slot,
+                    spike.scale,
+                    spike.boost,
+                    spike.index,
+                    spike.origin,
+                );
                 spike.drawable.write(
                     queue,
                     view_projection,

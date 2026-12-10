@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-09
+updated: 2026-12-10
 summary: "2048 hull cube and texel decode wired; Mall beats main, Empire Climb 24.5 vs 21.8 (ours dark: intake glow, halo); live gamma-bit read open"
 difficulty: medium (50)
 ---
@@ -15,6 +15,10 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
+- **2026-12-10 (`2048-flare-flicker`): the engine spikes now match the original's boxes within 1 px; the intakes still
+  miss red** (Empire Climb 115,89,68 against 136,94,72; Mall 89,63,51 against 105,70,58). Left unread: the original draws
+  the three `EF_Boost` shapes at rest as flat sheets (z scale 0) and ours does not (hull-colour.md, "The spike shapes");
+  measure their share of the intake pixels in `title_frame3902.rdc` first (about 1 h, no boot).
 - **2026-12-09 (`2048-hull-ibl-wire`, second member): the overshoot was the raw hull texel; decoded.** `+Y = ibl2 + ibl3`
   holds (Vita3K's own `.dsm` of paint `#13` agrees with ours, confidence 85). The race draws `#13` (in Vita3K's cache, `#17`
   never), which multiplies the texel once, and the GXT loader sets the texture's gamma mode per load
