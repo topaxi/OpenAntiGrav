@@ -459,8 +459,8 @@ rival at 34.2: `WO_DAMAGE_CRITICAL` and `_MODERATE` play on it.
 
 Consequence for the effect table: on a 140 pool the AI **never shows CRITICAL** (the hit that would
 take it under 40 takes it under 56 first and destroys it); CRITICAL is the player's own craft or
-a title's other roles. This engine's AI is not under this rule (ours' AI obeys the player's physics and
-has no floor): not wired, a gameplay law of the original for the lead to rank. The rule also explains
+a title's other roles. Read in full and wired 2026-12-10 for the original driver's craft: the floor
+is the disc's `<AIShipKillBalancing>` and steps down per kill ([ai-kill-floor.md](ai-kill-floor.md)). The rule also explains
 the 2026-11-25 film, which destroyed the rival at shield 30, 50 and 54 and left it MODERATE at 75.
 `scripts/rpcs3-hd-missile-film.py --ai-floor 0 --rival-shield-at-launch 50` is the capture recipe.
 
