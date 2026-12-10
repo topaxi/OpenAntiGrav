@@ -141,8 +141,7 @@ fn hd_demos_have_nobody_in_them() {
 }
 
 /// `oag-game --demo --dry-run`, the headless run: it flies demos back to back, one line each, and
-/// the run's own report says nobody is in them. The seed is the clock's: all this asserts holds
-/// for any of them.
+/// the run's own report says nobody is in them.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
@@ -157,6 +156,9 @@ fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
             "--no-soundtrack",
             "--no-effects",
             "--demo",
+            // One chain of circuits every run; `OAG_TEST_RACE_SEED` does not reach this path.
+            "--seed",
+            "1",
             "--dry-run",
             "--ticks",
             "700",
@@ -194,7 +196,7 @@ fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
 /// `oag-game --wallpaper --windows 3 --screenshot`: a wallpaper on three outputs is three cameras,
 /// each on a craft of its own, from the one simulation (`Race::watch_in_windows`). Fails if a
 /// window is not written, or two windows show the same picture (a seat dealt as a person, or
-/// every window on the player's camera). The seed is the clock's: the claim holds for any.
+/// every window on the player's camera).
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_wallpaper_on_three_outputs_shows_three_cameras() {
@@ -210,6 +212,9 @@ fn a_wallpaper_on_three_outputs_shows_three_cameras() {
             "--no-soundtrack",
             "--no-effects",
             "--wallpaper",
+            // One race every run; `OAG_TEST_RACE_SEED` does not reach this path.
+            "--seed",
+            "1",
             "--windows",
             "3",
             "--ticks",
