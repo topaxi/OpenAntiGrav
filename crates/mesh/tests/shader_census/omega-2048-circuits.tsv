@@ -66,10 +66,10 @@
 578d0c04db9d376e	generic
 582d40e179892027	generic
 5a9f26b8103947fc	generic
-5bdec2cb286a3c6f	generic
+5bdec2cb286a3c6f	matcher:emissive_add
 5bdec2cb286a3c6f	matcher:emissive_add+pad_bars
 5dcdf57714bac987	generic
-5e243c9178347f01	generic
+5e243c9178347f01	matcher:emissive_add
 5e243c9178347f01	matcher:emissive_add+pad_bars
 60eeb5c4242187c1	generic
 627ddc4ed57c0103	generic
@@ -112,7 +112,7 @@ b7f3985c5aecc5c2	generic
 ba77a142ab58fb94	generic
 bb2d438308e8c0ed	generic
 bb2d438308e8c0ed	matcher:alpha_emissive
-bd5b63fa640a7308	generic
+bd5b63fa640a7308	matcher:emissive_add
 bd5b63fa640a7308	matcher:emissive_add+pad_bars
 bdf94a30a4fd5fbd	generic
 be2ed27a50a9540c	generic
