@@ -390,7 +390,8 @@ lead = 0          # aim where the rival is, not where it will be
   an unknown weapon or key, or a value out of range, refuses the mod at load, by name. A whole
   number is a value (`min-range = 60`).
 - **What happens.** The values replace the defaults to make the base every difficulty
-  degrades from: Ace flies them as set, a lower level its share of `pull` and `lead`
+  degrades from: Elite (the default) and Ace fly them as set, Skilled and Novice their share
+  of `pull` and `lead`
   (`oag_ai::Difficulty::aim_skill`), and a campaign cell's skill scale and an autopilot's
   level start from them too. Of two mods setting one value, the first in search order wins.
   The load report (`debug`) names each value with its mod (`ai aim: <id> sets rocket.pull =

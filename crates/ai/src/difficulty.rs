@@ -236,7 +236,8 @@ impl Difficulty {
     /// One row per level today for every weapon; a weapon that wanted its own ladder
     /// would get its own arm here. A Plasma bolt neither leans nor leads at any level,
     /// since its measured `pull` and `lead` are zero and a share of zero stays zero.
-    /// `Ace` keeps everything, and [`Self::tune`] does not even multiply its values.
+    /// `Elite` and `Ace` keep everything (`docs/gameplay/ai.md`, "Aim by difficulty"), and
+    /// [`Self::tune`] does not even multiply their values.
     #[must_use]
     pub fn aim_skill(self, weapon: Unguided) -> AimSkill {
         match (self, weapon) {
@@ -250,11 +251,9 @@ impl Difficulty {
                 lead: 0.35,
                 pull: 0.4,
             },
-            (Self::Elite, _) => AimSkill {
-                lead: 0.7,
-                pull: 0.7,
-            },
-            (Self::Ace, _) => AimSkill {
+            // Elite, the default level, aims as measured: on Pulse its 0.7 shares could not
+            // be told from Ace in hits, and they moved three default races' outcomes.
+            (Self::Elite | Self::Ace, _) => AimSkill {
                 lead: 1.0,
                 pull: 1.0,
             },
@@ -262,10 +261,10 @@ impl Difficulty {
     }
 
     /// `measured` as this level aims: each weapon's `lead` and `pull` scaled by
-    /// [`Self::aim_skill`]. `Ace` returns it untouched (bit for bit, no multiply).
+    /// [`Self::aim_skill`]. `Elite` and `Ace` return it untouched (bit for bit, no multiply).
     #[must_use]
     pub fn aim(self, measured: &AimTuning) -> AimTuning {
-        if self == Self::Ace {
+        if matches!(self, Self::Elite | Self::Ace) {
             return *measured;
         }
         let scaled = |weapon: Unguided| {
