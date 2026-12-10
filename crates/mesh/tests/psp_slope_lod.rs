@@ -94,6 +94,8 @@ struct Setup {
     code: f32,
     /// `Fog::texlod_frame`, the camera's shift of that code's bias.
     frame: f32,
+    /// The target's height, `SIZE` unless a test is about it.
+    rows: u32,
 }
 
 impl Setup {
@@ -107,6 +109,7 @@ impl Setup {
             texcoords: Texcoords::Constant,
             code: 0.0,
             frame: 0.0,
+            rows: SIZE,
         }];
         setups.extend(
             [
@@ -121,6 +124,7 @@ impl Setup {
                 texcoords: Texcoords::Stretched,
                 code: 0.0,
                 frame: 0.0,
+                rows: SIZE,
             }),
         );
         setups
@@ -258,7 +262,7 @@ fn level_at(
     }
     let image = draw(device, queue, &quad, depth, setup);
     // Dead centre of the triangle.
-    let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
+    let at = (((setup.rows / 2) * SIZE + SIZE / 2) * 4) as usize;
     let texel = &image[at..at + 4];
     (0..3).max_by_key(|&channel| texel[channel]).unwrap()
 }
@@ -343,6 +347,35 @@ fn assert_own_bias_levels(code: f32, frame: f32, expected: &[(f32, usize)]) {
                 "code {code} frame {frame} at view depth {depth}, anisotropy {}",
                 setup.anisotropy
             );
+        }
+    }
+}
+
+/// Our rule on top of the recovered law (`texture_lod.wesl`, `screen_levels`): a target with
+/// more rows than the PSP's 272 reads `log2(rows / 272)` levels finer, one with fewer does not
+/// read coarser.
+#[test]
+fn a_taller_target_than_the_psps_screen_reads_a_finer_level() {
+    let Some((device, queue)) = gpu() else { return };
+    let expected: [(u32, [usize; 4]); 4] = [
+        (272, [0, 1, 2, 2]),
+        (544, [0, 0, 1, 2]),
+        (1088, [0, 0, 0, 1]),
+        (136, [0, 1, 2, 2]),
+    ];
+    for (rows, levels) in expected {
+        // One footprint without a derivative and the widest anisotropic one.
+        let all = Setup::all(TextureDetail::Original);
+        for setup in [all[0], all[all.len() - 1]] {
+            let setup = Setup { rows, ..setup };
+            for (depth, level) in [128.0, 256.0, 512.0, 1024.0].into_iter().zip(levels) {
+                assert_eq!(
+                    level_at(&device, &queue, chain(), depth, setup),
+                    level,
+                    "{rows} rows at view depth {depth}, anisotropy {}",
+                    setup.anisotropy
+                );
+            }
         }
     }
 }
@@ -505,7 +538,7 @@ fn draw(
 
     let extent = wgpu::Extent3d {
         width: SIZE,
-        height: SIZE,
+        height: setup.rows,
         depth_or_array_layers: 1,
     };
     let make = |label, format, usage| {
@@ -572,7 +605,7 @@ fn draw(
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("slope readback"),
-        size: u64::from(SIZE * SIZE * 4),
+        size: u64::from(SIZE * setup.rows * 4),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -633,6 +666,7 @@ fn pixels_moved_by_anisotropy(texcoords: Texcoords, depth: f32) -> Option<usize>
                 texcoords,
                 code: 0.0,
                 frame: 0.0,
+                rows: SIZE,
             },
         )
     };
