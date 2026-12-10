@@ -461,9 +461,24 @@ def popup_up(path):
     return r > 190 and 60 < g < 130 and b < 60
 
 
+def welcome_up(path):
+    """The Single Player Campaign's welcome card ("It's the year 2048 ...", a navy panel over most of the screen, a check mark at the bottom
+    right a few seconds later) is on screen: it stands over the map until its check mark is tapped (seen on every boot of 2026-12-10)."""
+    def navy(xy):
+        r, g, b = pixel(path, *xy)
+        return r < 50 and g < 70 and 70 < b < 120
+    return navy((100, 300)) and navy((850, 380))
+
+
 def dismiss_popup(s):
-    for _ in range(3):
-        if not popup_up(s.shot("walk-popup.png")):
+    for _ in range(4):
+        frame = s.shot("walk-popup.png")
+        if welcome_up(frame):
+            time.sleep(2.0)
+            s.tap(CONFIRM)
+            time.sleep(6.0)  # the map pans in and draws its nodes for a few seconds after the card closes
+            continue
+        if not popup_up(frame):
             return
         s.tap((150, 150))
         time.sleep(1.5)
@@ -570,8 +585,10 @@ def boot_and_walk(s, args):
         dismiss_popup(s)
         s.tap(find_node(s, args, near=RECENTRED_NODE))
         time.sleep(3.0)
+    s.shot("walk-node.png")
     s.tap(CONFIRM)  # Play
     time.sleep(3.0)
+    s.shot("walk-play.png")
     s.tap(CONFIRM)  # the mode card
     # The menus are light (0.7-0.9 mean luma), the loading screen 0.9, the flyby and the race dark (0.2-0.4).
     # The HD Campaign's event card is a blurred picture of the circuit behind a white panel (mean luma under 0.55 long before
@@ -1107,6 +1124,115 @@ class PoseHold:
 
 
 
+def field_stops(s, pid, count, every, clock_cache):
+    """`count` stops of the guest `every` seconds apart: in each, a frame, every craft (`vita_2048_field.field_rows`), the race
+    manager's time and the scenery clock, then a second frame. The two frames are byte-compared: equal means the picture
+    stood still for the reads."""
+    import hashlib
+    import signal
+    import vita_2048_field as vf
+    out = []
+    for i in range(count):
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            frame = s.shot("field%d.png" % i)
+            with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+                m = vf.Mem(mem)
+                rows = vf.field_rows(m)
+                race_time = vf.race_time(m)
+            world = read_scenery_clock(pid, clock_cache, rescan=False) if clock_cache else None
+            attach_drawn_hulls(rows, scan_hull_matrices(pid))
+            after = s.shot("field%d-after.png" % i)
+        finally:
+            os.kill(pid, signal.SIGCONT)
+        same = hashlib.sha256(Path(frame).read_bytes()).digest() == hashlib.sha256(Path(after).read_bytes()).digest()
+        out.append({"frame": frame, "rows": rows, "race_time_s": race_time, "world_clock_s": world, "frame_still": same,
+                    "t": time.monotonic()})
+        print("field stop %d: race time %s, places %s, still %s" % (i, race_time, [r["place"] for r in rows], same), file=sys.stderr, flush=True)
+        time.sleep(every)
+    return out
+
+
+def attach_drawn_hulls(rows, hulls, within=3.0):
+    """Gives each field row the drawn-hull matrix nearest its body (`drawn`: position, unit rows left/up/forward, how many copies, the
+    offset from the body), when one is within `within` units: what the frame shows, where the body is what the physics holds."""
+    import math
+    for r in rows:
+        near = [h for h in hulls if math.dist(h[1], r["pos"]) < within]
+        if not near:
+            r["drawn"] = None
+            continue
+        count, pos, flat = max(near, key=lambda h: h[0])
+        unit = [[v / 0.75 for v in flat[k * 3:k * 3 + 3]] for k in range(3)]
+        r["drawn"] = {"pos": list(pos), "rows": unit, "count": count, "offset": [a - b for a, b in zip(pos, r["pos"])]}
+
+
+def in_view(cam, pos, max_dist=160.0, half_fov=40.0):
+    """Whether a craft at `pos` is inside the camera's cone (`cam` is `--camera-pose`'s eye, forward, up)."""
+    import math
+    d = [p - e for p, e in zip(pos, cam[0:3])]
+    dist = math.sqrt(sum(x * x for x in d))
+    return 3.0 <= dist <= max_dist and sum(a * b for a, b in zip(d, cam[3:6])) / dist >= math.cos(math.radians(half_fov))
+
+
+def pick_field_stop(pair, stops, cam, pose):
+    """The stop to pair: among those whose frame stood still and whose player is at the held pose, the one with the most rivals
+    in view (the latest of a tie). Records every stop's summary."""
+    import math
+    summary = []
+    best, best_key = None, None
+    for i, st in enumerate(stops):
+        player = [r for r in st["rows"] if r["player"]]
+        others = [r for r in st["rows"] if not r["player"]]
+        seen = [r["slot"] for r in others if in_view(cam, r["pos"])]
+        held = len(player) == 1 and math.dist(player[0]["pos"], pose) < 0.05
+        summary.append({"stop": i, "race_time_s": st["race_time_s"], "frame_still": st["frame_still"], "player_held": held,
+                        "rivals_in_view": seen, "places": [r["place"] for r in st["rows"]]})
+        if held and st["frame_still"]:
+            key = (len(seen), i)
+            if best_key is None or key > best_key:
+                best, best_key = i, key
+    pair.rec["original"]["field_stops"] = summary
+    pair.check("a stop with the frame still and the player held", best is not None, json.dumps(summary))
+    if best is None:
+        pair.finish()
+    return best
+
+
+def field_flags(pair, out, stop, team):
+    """`field.csv` off one stop and ours' flags for it: `--field-from` (the player as slot 0, the others in racer-table order) and
+    `--hud-state` with the place, lap and clocks the player's row holds (`vita_2048_field.hud_numbers`)."""
+    import vita_2048_field as vf
+    rows = [{"slot": r["slot"], "player": r["player"], "team": r["team"] or "", "left": r["rows"][0], "up": r["rows"][1],
+             "fwd": r["rows"][2], "pos": r["pos"], "vel": r["vel"]} for r in stop["rows"]]
+    teams = ce.write_field_csv(out / "field.csv", rows, with_player=True)
+    if all(r.get("drawn") for r in stop["rows"]):
+        drawn = [{**row, "left": r["drawn"]["rows"][0], "up": r["drawn"]["rows"][1], "fwd": r["drawn"]["rows"][2], "pos": r["drawn"]["pos"]}
+                 for row, r in zip(rows, stop["rows"])]
+        ce.write_field_csv(out / "field-drawn.csv", drawn, with_player=True)
+    player = next(r for r in stop["rows"] if r["player"])
+    hud = vf.hud_numbers(player)
+    start = pair.rec["original"].get("field_health_at_hold")
+    shield = 100.0 * player["health"] / start if start else 100.0
+    pair.rec["original"]["field"] = [{k: r.get(k) for k in ("slot", "player", "ai_flag", "place", "location", "team", "pos", "vel", "crossings",
+                                                             "next_lap_at", "clock", "clock_at_line", "health", "drawn")} for r in stop["rows"]]
+    pair.rec["original"]["race_time_s"] = stop["race_time_s"]
+    pair.rec["original"]["hud_from_ram"] = {**hud, "shield_pct": shield}
+    pair.check_equal("original field size", len(stop["rows"]), 8)
+    pair.check("every craft's modellocation maps to a team id", all(r["team"] for r in stop["rows"]),
+               ", ".join("%s=%s" % (r["slot"], r["location"]) for r in stop["rows"]))
+    pair.check("the player pointer and the AI flag name the same craft", sum(1 for r in stop["rows"] if r["player"]) == 1 and player["ai_flag"] == 0,
+               json.dumps([[r["slot"], r["player"], r["ai_flag"]] for r in stop["rows"]]))
+    pair.check("the places are 1..N once each", sorted(r["place"] for r in stop["rows"]) == list(range(1, len(stop["rows"]) + 1)),
+               str([r["place"] for r in stop["rows"]]))
+    if team:
+        pair.check_equal("the player's craft (RAM) is the team ours draws", (player["team"] or "").lower(), team.lower())
+    pair.rec["ours"]["field_teams"] = teams
+    own = [] if team else ["--team", player["team"]]
+    return own + ["--field-from", str(out / "field.csv"), "--field-warmup", "--hud-state", "%d,%d,%.4f,%.4f,%.1f,%.1f" % (
+        hud["place"], hud["lap"], hud["lap_s"], hud["race_s"], 0.0, shield)]
+
+
 def place_main(args, out, pair, plat, profile_dir, which, env):
     """The placed pair: the original is walked into a race, its player's body is written to `--place X,Y,Z,YAW` (ours' `--pose` numbers: the craft's
     position and its yaw off the spline) and held there while the chase camera settles, a frame is grabbed with the clock beside it, and ours is
@@ -1143,6 +1269,10 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
             time.sleep(0.5)
     ship, body, census = find_player_body(pid)
     before = read_body_pose(pid, body)
+    if args.field:
+        import vita_2048_field as vf
+        with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+            pair.rec["original"]["field_health_at_hold"] = next(r["health"] for r in vf.field_rows(vf.Mem(mem)) if r["player"])
     print("player ship %#x body %#x at %s before the write" % (ship, body, ["%.1f" % v for v in before[0]]), file=sys.stderr, flush=True)
     hold = PoseHold(pid, body, pos, rows).start()
     try:
@@ -1152,10 +1282,16 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
         hold.mark()
         frames = []
         clock_series = []
-        for i in range(3):
-            frames.append(s.shot("place%d.png" % i))
-            clock_series.append(read_scenery_clock(pid, clock_cache, rescan=False) if clock_cache else None)
-            time.sleep(0.3)
+        stops = []
+        if args.field:
+            stops = field_stops(s, pid, args.field_stops, args.field_every, clock_cache)
+            frames = [st["frame"] for st in stops]
+            clock_series = [st["world_clock_s"] for st in stops]
+        else:
+            for i in range(3):
+                frames.append(s.shot("place%d.png" % i))
+                clock_series.append(read_scenery_clock(pid, clock_cache, rescan=False) if clock_cache else None)
+                time.sleep(0.3)
         world_clock = clock_series[-1]
         pair.rec["original"]["world_clock"] = {
             "method": "the scan's groups (value shared by >= %d node pairs 0x40 apart) re-read 0.6 s apart: the one that advances by about the wall time; "
@@ -1178,6 +1314,12 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
                    hold.window_drift, hold.max_drift, hold.writes, len(hold.pulled), hold.pulled[-1] if hold.pulled else "-", time.monotonic() - hold.t0))
     pair.check("a drawn-hull matrix of the frame's stop is at the pose (the camera and hull follow the body)", bool(near),
                "%d matrices at the pose, the most seen %d times" % (len(near), near[0][0] if near else 0))
+    cam, fov = rigid_chase_camera(pos, [v * 0.75 for r in rows for v in r])
+    chosen = None
+    if args.field:
+        chosen = pick_field_stop(pair, stops, cam, pos)
+        frames = frames[:chosen + 1]
+        world_clock = clock_series[chosen]
     shutil.copyfile(frames[-1], out / "theirs.png")
     pair.rec["original"]["emulator"] = dict(plat["emulator"])
     pair.rec["original"]["hull_shake"] = {"state": "patched out", "camera_tripod_shake": "on", **args.hull_shake} if args.hull_shake else "on"
@@ -1197,9 +1339,11 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     cp.build(pair, args, "scenery", "cold_boot", None,
              {"value": 0, "unit": "ticks", "basis": "not measured on Vita3K: the pose is held, so the picture agrees with the body to the guest's frame",
               "what": "picture against the held body"})
-    cam, fov = rigid_chase_camera(pos, [v * 0.75 for r in rows for v in r])
     base = [args.oag_game, args.source, "--race"] + which + ["--ticks", 0] + ce.ours_flags(plat)
     flags = ["--pose=%.4f,%.4f,%.4f,%.4f" % (x, y, z, yaw), "--pose-hold", "--camera-pose=" + ",".join("%.5f" % v for v in cam), "--camera-fov", "%g" % fov]
+    if args.field:
+        flags = ["--pose-hold", "--camera-pose=" + ",".join("%.5f" % v for v in cam), "--camera-fov", "%g" % fov]
+        flags += field_flags(pair, out, stops[chosen], args.team)
     if world_clock is not None:
         flags += ["--world-clock-offset", "%.3f" % world_clock]
         pair.rec["ours"]["world_clock_offset_s"] = world_clock
@@ -1210,6 +1354,10 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["ours"]["camera"] = {"kind": "rigid close chase camera behind the posed craft", **CHASE_CLOSE,
                                   "note": "the original's camera is not read; its eye is sprung, held still for the settle"}
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
+    if args.field and (out / "field-drawn.csv").exists():
+        drawn_flags = [str(out / "field-drawn.csv") if str(f) == str(out / "field.csv") else f for f in flags]
+        run(base + drawn_flags + ["--screenshot", out / "ours-drawn.png"], stdout=subprocess.DEVNULL, env=env)
+        pair.rec["ours"]["drawn_variant"] = "ours-drawn.png: the same flags with field-drawn.csv, every craft on its drawn-hull matrix instead of its body"
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:
@@ -1217,8 +1365,9 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     pair.check("ours settings read back", not bad, "%d keys equal the profile" % (len(got) - len(bad)))
     pair.check_size("ours", out / "ours.png")
     pair.check_equal("original window size", ce.image_size(out / "theirs.png"), list(plat["output"]))
-    pair.caveat("the original's HUD shows a running race (clock, lap, position); ours draws none here. The original's AI race on, so another craft "
-                "may be in view")
+    if not args.field:
+        pair.caveat("the original's HUD shows a running race (clock, lap, position); ours draws none here. The original's AI race on, so another craft "
+                    "may be in view")
     run(["magick", "montage", out / "theirs.png", out / "ours.png", "-tile", "2x1", "-geometry", "+2+2", out / "side.png"])
     if args.meta:
         pair.rec["meta"] = json.loads(args.meta)
@@ -1356,6 +1505,10 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
         flags = ["--pose-from", pose_csv, "--pose-hold"] + hud
     pair.rec["ours"]["flags"] = [str(c) for c in base[2:] + flags]
     run(base + flags + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
+    if args.field and (out / "field-drawn.csv").exists():
+        drawn_flags = [str(out / "field-drawn.csv") if str(f) == str(out / "field.csv") else f for f in flags]
+        run(base + drawn_flags + ["--screenshot", out / "ours-drawn.png"], stdout=subprocess.DEVNULL, env=env)
+        pair.rec["ours"]["drawn_variant"] = "ours-drawn.png: the same flags with field-drawn.csv, every craft on its drawn-hull matrix instead of its body"
     got, bad = ce.read_back(plat, profile_dir)
     pair.rec["ours"]["settings_readback"] = got
     for b in bad:
@@ -1431,6 +1584,11 @@ def main():
     ap.add_argument("--census-seconds", type=float, default=0.0, help="with --place: print the craft array's role words and bodies every 0.5 s for this long before looking for the player")
     ap.add_argument("--allow-long-settle", action="store_true", help="with --place: allow a --place-settle that reaches the guest's ~8 s pull of the held body")
     ap.add_argument("--place-settle", type=float, default=3.0, help="with --place: seconds the pose is held before the first grab (the chase camera's spring settles)")
+    ap.add_argument("--field", action="store_true",
+                    help="with --place: grab the frame inside a stop of the guest and read every craft (pose, velocity, team, place, lap, clocks) in "
+                         "the same stop (`scripts/vita_2048_field.py`); ours draws that field (`--field-from`) and the HUD's place, lap and clocks")
+    ap.add_argument("--field-stops", type=int, default=5, help="with --field: how many stops to take after the settle; the one with the most rivals in view is kept")
+    ap.add_argument("--field-every", type=float, default=0.25, help="with --field: seconds the guest runs between two stops")
     ap.add_argument("--walk", action="store_true", help="boot and walk from the title to the HUD (else Vita3K is on a race already)")
     ap.add_argument("--display", type=int, default=int(os.environ.get("OAG_VITA3K_DISPLAY", 0)) or None)
     ap.add_argument("--socket", default=None, help="weston's socket name (with --walk, if the display is not up)")
