@@ -322,8 +322,10 @@ impl AimTuning {
     }
 }
 
-/// The lean and lead every unguided weapon started from, before the per-weapon sweep.
-const SHARED_AIM: WeaponAim = WeaponAim {
+/// The Cannon's lean and lead, which the others start from: a 0.8 pull past 40 units,
+/// a full lead trusted over 2 s of flight, and a trigger that waits up to 3 s for a led
+/// miss under 4 units (`docs/gameplay/ai.md`, "Per weapon").
+const CANNON_AIM: WeaponAim = WeaponAim {
     pull: 0.8,
     min_range: 40.0,
     max_range: None,
@@ -336,16 +338,24 @@ const SHARED_AIM: WeaponAim = WeaponAim {
 };
 
 impl Default for AimTuning {
+    /// Each weapon's values as the per-weapon sweep chose them (`docs/gameplay/ai.md`,
+    /// "Per weapon"): the Cannon leans and waits for its lead; the Rocket waits for its
+    /// lead but does not lean, its lean having tied with none on Pulse and HD; the
+    /// Plasma neither leans nor leads, since a rival's drift at the press predicts
+    /// where it will be when the bolt arrives worse than its offset does.
     fn default() -> Self {
         Self {
-            rocket: SHARED_AIM,
-            // A Plasma press is never held for a lead: drift does not hold over a
-            // charge and a flight, and gating the press left most bolts unused.
-            plasma: WeaponAim {
-                patience: 0.0,
-                ..SHARED_AIM
+            rocket: WeaponAim {
+                pull: 0.0,
+                ..CANNON_AIM
             },
-            cannon: SHARED_AIM,
+            plasma: WeaponAim {
+                pull: 0.0,
+                lead: 0.0,
+                patience: 0.0,
+                ..CANNON_AIM
+            },
+            cannon: CANNON_AIM,
         }
     }
 }

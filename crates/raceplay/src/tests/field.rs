@@ -530,10 +530,20 @@ fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
         race.core.sim.world.person_flown(0),
         "the fixture's slot 0 is a person's"
     );
-    for weapon in [Weapon::Rocket, Weapon::Plasma, Weapon::Cannon] {
+    for (weapon, unguided) in [
+        (Weapon::Rocket, oag_ai::Unguided::Rocket),
+        (Weapon::Plasma, oag_ai::Unguided::Plasma),
+        (Weapon::Cannon, oag_ai::Unguided::Cannon),
+    ] {
         race.core.sim.world.ships[3].pickup.weapon = Some(weapon);
         race.core.sim.world.ships[0].pickup.weapon = Some(weapon);
         assert!(armed(&race, 3), "an opponent holding a {weapon:?}");
+        // The driver lines each weapon up on that weapon's own values.
+        assert_eq!(
+            gain(&race).map(|shot| (shot.weapon, shot.pressed)),
+            Some((unguided, false)),
+            "a {weapon:?} held"
+        );
         // From a parked craft every one of the three leaves ahead of it.
         assert!(
             gain(&race).is_some_and(|shot| shot.gain > 0.0 && shot.gain.is_finite()),
@@ -562,6 +572,11 @@ fn an_opponent_holding_an_unguided_weapon_is_armed_and_nobody_else_is() {
             .charge_up(nose, Vec3::ZERO, 3, 1.0)
     );
     assert!(armed(&race, 3), "a Plasma bolt charging on the nose");
+    assert_eq!(
+        gain(&race).map(|shot| (shot.weapon, shot.pressed)),
+        Some((oag_ai::Unguided::Plasma, true)),
+        "a Plasma bolt charging"
+    );
     race.core.sim.set_aim_steering(false);
     race.core.sim.world.ships[3].pickup.weapon = Some(Weapon::Rocket);
     assert!(!armed(&race, 3), "the lean switched off");
