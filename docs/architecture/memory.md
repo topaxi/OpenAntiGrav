@@ -618,7 +618,8 @@ starts in a fraction of the first's time ([load time](load-time.md), "Twelfth ro
   (`Session::leave_race`: its results, or QUIT from its pause menu) a worker reads those
   entries again into the store (`race_cache::between_races`, `kept_reads::fill`: about 869
   entries, 194 MB in 450 ms on HD Fury's default circuit). A race load that starts while it
-  runs stops it, and what it had not read is named again. Not on "no race on the stage
+  runs stops it, even one whose worker had not been scheduled yet when the load began, and what
+  it had not read is named again. Not on "no race on the stage
   stack": a race's loading screen is not a race stage, so that fired during the load itself. Copying each entry as the load read it put a second copy in
   fresh pages on the critical path: about 42,000 more minor faults and +3.4 % on HD's first
   race ([load time](load-time.md), "Twelfth round"). A tournament's next leg loads a new
@@ -634,7 +635,11 @@ together. The pipelines come first, each counted at its measured 71 KiB; the arc
 get the rest (`race_cache::split`). On an adapter that shares system memory the GPU's
 allocations are already out of what is available; wgpu reports no adapter memory size, and the
 stores hold no GPU memory, so no adapter figure enters. The memory is read from `/proc/meminfo`
-(`MemAvailable`, `MemTotal`) on Linux and Android; where it cannot be read the budget is 0. On
+(`MemAvailable`, `MemTotal`) on Linux and Android; where it cannot be read the budget is 0. A
+budget of 0 names nothing, so no fill starts and the next race, a tournament's next leg included,
+reads and decodes everything again; that is what a machine with less than half its memory free
+gets (31 GiB on a 62 GiB one). A test that asserts a fill gives the reading
+(`OAG_TEST_MEMINFO_MIB=total,available`) rather than take the machine's. On
 the web it is 0 because wasm memory, once grown, is never handed back to the system: a cache
 there would keep its high-water mark for the session.
 

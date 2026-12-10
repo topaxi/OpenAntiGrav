@@ -448,6 +448,10 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 ///
 /// The end menu is held 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced,
 /// and a load that starts first stops both (the fill is named again for the next).
+///
+/// The memory the cache's budget follows is given (62 GiB installed, 51 free): a budget of 0 names
+/// nothing and starts no fill, as designed, so on a machine short of memory there is no fill to
+/// check.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
@@ -480,6 +484,7 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
         None,
         &[
             ("OAG_MODS", mods.to_str().expect("a path")),
+            ("OAG_TEST_MEMINFO_MIB", "63488,52224"),
             (
                 "RUST_LOG",
                 "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace,\
@@ -500,7 +505,17 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
     let fill = lines
         .iter()
         .position(|line| line.contains("entries read into the store"))
-        .expect("the finished leg's entries were read into the store");
+        .unwrap_or_else(|| {
+            panic!(
+                "the finished leg's entries were read into the store:\n{}",
+                lines
+                    .iter()
+                    .filter(|line| line.contains("race cache:"))
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )
+        });
     assert!(
         budgets[0] < fill && fill < budgets[1],
         "the fill runs between the legs, before the next leg's load: fill at {fill}, loads at \
