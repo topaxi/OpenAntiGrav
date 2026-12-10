@@ -1220,6 +1220,10 @@ pub fn menu_seeds(
         ),
         ("graphics.bloom", text(&profile.bloom.to_string())),
         (
+            "graphics.glow_offset",
+            text(&profile.glow_offset.to_string()),
+        ),
+        (
             "graphics.model_detail",
             text(&profile.model_detail.to_string()),
         ),

@@ -560,6 +560,7 @@ pub fn run(
                 motion_blur: render_profile.motion_blur,
                 motion_blur_resolution: render_profile.motion_blur_resolution,
                 bloom: render_profile.bloom,
+                glow_offset: render_profile.glow_offset,
                 hud_scale: options.settings.graphics.hud_scale,
                 hud_safe_area: options.settings.graphics.hud_safe_area,
                 dynamic_hud: options.settings.display.dynamic_hud,
@@ -1269,6 +1270,13 @@ pub fn run(
     };
     let mut renderer = Renderer::new(&device, &queue, format, video_format, face, &sprites)?;
     renderer.set_space(space);
+    renderer.set_glow_offset(
+        options
+            .settings
+            .render_profiles
+            .get(&crate::settings::profile_key(title, platform))
+            .map_or_else(Default::default, |profile| profile.glow_offset),
+    );
     // A menu page is drawn inside the title's `Safe Area Setting`, as the live menus are
     // (`main::session::menus`); a boot screen is not.
     if options.menu_page.is_some() {

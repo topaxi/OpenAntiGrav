@@ -327,19 +327,18 @@ pub struct CaptureOptions {
     pub presented: Option<Presented>,
     /// How hard the frame is smeared along each surface's own motion.
     ///
-    /// Honoured like `anti_aliasing` and the culling tiers, but this one changes
-    /// the *shape* of the run: every velocity is a delta against the previous
-    /// tick, so a one-render capture measures zero everywhere. With it on, the
-    /// capture holds the last tick back, renders a **primer** frame at the
-    /// tick-before-last pose (discarded; it seeds the previous-transform
-    /// cache), runs the final tick, and renders the frame written out. See
+    /// This one changes the *shape* of the run: every velocity is a delta against
+    /// the previous tick, so a one-render capture measures zero everywhere. With it
+    /// on, the capture holds the last tick back, renders a **primer** frame at the
+    /// tick-before-last pose (discarded; it seeds the previous-transform cache),
+    /// runs the final tick, and renders the frame written out. See
     /// `oag_post::motion_blur` and `docs/rendering/motion-blur.md`.
     pub motion_blur: oag_display::display::MotionBlur,
-    /// The blur's gather resolution - `--motion-blur-resolution`, or the
-    /// profile's. See `Scene::set_blur_resolution`.
+    /// The blur's gather resolution (`--motion-blur-resolution`). See `Scene::set_blur_resolution`.
     pub motion_blur_resolution: oag_display::display::BlurResolution,
-    /// The glow to draw (`graphics.bloom`). See `Scene::set_bloom`.
+    /// The glow to draw (`graphics.bloom`) and where PS2 adds it back (`graphics.glow_offset`).
     pub bloom: oag_display::display::BloomLevel,
+    pub glow_offset: oag_display::display::GlowOffset,
     /// `--touch-overlay`: the on-screen racing controls, drawn in this pose.
     pub touch_demo: Option<crate::touch_controls::Demo>,
     /// `[graphics] hud_scale`, which only a raster HUD obeys.
@@ -773,6 +772,7 @@ pub fn capture(
     )?;
     scene.set_blur_resolution(options.motion_blur_resolution);
     scene.set_bloom(&device, options.bloom);
+    scene.set_glow_offset(options.glow_offset);
     scene.attach_ripples(ripples);
     let fx = race.scenery_fx();
     scene.attach_mist(&device, &queue, format, fx.weather().mist_texture());

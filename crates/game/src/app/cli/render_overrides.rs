@@ -67,6 +67,9 @@ impl Cli {
         if let Some(detail) = self.render.texture_detail {
             profile.texture_detail = detail;
         }
+        if let Some(offset) = self.render.glow_offset {
+            profile.glow_offset = offset;
+        }
         if let Some(order) = self.render.trail_order {
             profile.trail_order = order;
         }

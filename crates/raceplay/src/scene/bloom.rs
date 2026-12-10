@@ -120,6 +120,14 @@ impl Scene {
         self.bloom_off.set(level == BloomLevel::Off);
     }
 
+    /// Adds Pulse PS2's glow back where `offset` says from the next frame on. A no-op on
+    /// every other chain, which has no offset.
+    pub fn set_glow_offset(&self, offset: oag_display::display::GlowOffset) {
+        if let Some(bloom) = &self.ps2_bloom {
+            bloom.set_centred(offset == oag_display::display::GlowOffset::Centred);
+        }
+    }
+
     /// How far 2048's scene blur has come in, `a` from 0 (none) to 1, for the frames drawn
     /// after: what a pause screen's `<SceneBlur>` draws over the parked race
     /// (`oag_post::wo_composite::Chain::run_blurred`). Only the 2048 chain draws it.

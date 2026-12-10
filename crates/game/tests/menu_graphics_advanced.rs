@@ -118,6 +118,7 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
     for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE] {
         let mut definition = built_in();
         definition.drop_unavailable_boost_zoom(title);
+        definition.drop_unavailable_glow_offset(title, oag_title::Platform::Psp);
         definition.drop_unavailable_scene_precision(title);
         definition.drop_unavailable_circuit_lighting(title);
         definition.drop_unavailable_reflection_resolution(title);
@@ -143,6 +144,7 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
     ] {
         let mut definition = built_in();
         definition.drop_unavailable_boost_zoom(title);
+        definition.drop_unavailable_glow_offset(title, oag_title::Platform::Psp);
         definition.drop_unavailable_scene_precision(title);
         definition.drop_unavailable_circuit_lighting(title);
         definition.drop_unavailable_reflection_resolution(title);
@@ -349,5 +351,35 @@ fn the_bloom_row_offers_reduced_only_where_the_chain_has_a_reduced_form() {
             })
             .expect("the BLOOM row");
         assert_eq!(offered, values, "{}", title.name);
+    }
+}
+
+/// GLOW OFFSET is offered only where the bloom is drawn off the picture, Pulse on PS2, and
+/// the trim every boot and live rebuild runs drops it everywhere else.
+#[test]
+fn the_glow_offset_row_is_offered_on_pulse_ps2_alone() {
+    use oag_title::Platform;
+    for (title, platform, offered) in [
+        (oag_pulse::TITLE, Platform::Ps2, true),
+        (oag_pulse::TITLE, Platform::Psp, false),
+        (oag_pure::TITLE, Platform::Psp, false),
+        (oag_hd::TITLE, Platform::Ps3, false),
+        (oag_2048::TITLE, Platform::Vita, false),
+        (oag_omega::TITLE, Platform::Ps4, false),
+    ] {
+        let mut definition = built_in();
+        oag_game::menu_tree::finish_definition(
+            &mut definition,
+            title,
+            platform,
+            &oag_ui::language::StringTable::default(),
+            &|_| false,
+        );
+        assert_eq!(
+            rows(&definition, "graphics_advanced").contains(&"graphics.glow_offset".to_string()),
+            offered,
+            "{} on {platform:?}",
+            title.name
+        );
     }
 }

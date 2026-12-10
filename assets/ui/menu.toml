@@ -1595,6 +1595,19 @@ string_id = "OAG_GRAPHICS_BLOOM"
 setting = "graphics.bloom"
 values = ["original", "reduced", "off"]
 
+# Where Pulse PS2's glow lands. `original` is the default and the PS2's own: its composite
+# is drawn five pixels of the frame up and left, which every resolution here scales with the
+# picture. `centred` adds it back on what glows: this project's own. Only Pulse PS2 draws
+# its glow off the picture, so the row is dropped on every other title and platform
+# (`Definition::drop_unavailable_glow_offset`). Applied to the next frame. See
+# `docs/rendering/ps2-bloom.md`, "The offset".
+[[page.entry]]
+kind = "choice"
+label = "GLOW OFFSET"
+string_id = "OAG_GRAPHICS_GLOW_OFFSET"
+setting = "graphics.glow_offset"
+values = ["original", "centred"]
+
 # How far out an authored `LodGroup` switches to its coarser tiers. `original`
 # is the recovered rule - `LodGroup_SelectChild`'s per-frame switch at the
 # distances the disc authors, 30 units on a Pulse craft - and the default.
