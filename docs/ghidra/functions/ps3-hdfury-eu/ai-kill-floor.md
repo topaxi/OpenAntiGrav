@@ -106,6 +106,16 @@ the two agree because nothing raises a shield between a hit and the check, and t
 falls. Two opponents put under it on one tick are taken in slot order, where the original takes
 them in hit order.
 
+## What it does to the damage effects
+
+`ShipDamageFx_Update` shows CRITICAL at a shield of 40 or less in pool units
+([particle-triggers.md](particle-triggers.md)), and the floor is a percentage of the pool. On a
+140 pool the floor is 56 units at the start and 42 after one kill, so **an original-driver rival
+never shows CRITICAL until two opponents have gone** (the hit that would take it to 40 destroys
+it first); after the second kill the floor is 28 units and a rival between 28 and 40 does. A
+craft this project's own driver flies is never held to the floor, so it shows CRITICAL like the
+player's. Arithmetic from the two read thresholds, not filmed; confidence 80.
+
 ## Open
 
 - A live read of `g_AiKillFloor` after a floor kill (expected 30) would lift F2 to 90:
