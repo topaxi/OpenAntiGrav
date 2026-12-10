@@ -10,6 +10,7 @@
 //!     -E 'test(/^campaign_return_2048_ground_truth::/)'
 //! ```
 
+use crate::front_end_seed::{PIN, assert_pinned};
 use std::path::Path;
 use std::process::Command;
 
@@ -141,6 +142,7 @@ impl Profile {
             .env("XDG_STATE_HOME", self.0.join("state"))
             .env("OAG_TRACKS", self.0.join("no-tracks"))
             .env("OAG_MODS", self.0.join("no-mods"))
+            .env(PIN.0, PIN.1)
             .env(
                 "OAG_OVERRIDES",
                 overrides.map_or_else(|| self.0.join("no-overrides"), Path::to_path_buf),
@@ -155,6 +157,12 @@ impl Profile {
             output.status,
             String::from_utf8_lossy(&output.stderr)
         );
+        let states: Vec<serde_json::Value> = std::fs::read_to_string(self.0.join("state.jsonl"))
+            .expect("the state log")
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
+            .collect();
+        assert_pinned(&states);
     }
 }
 

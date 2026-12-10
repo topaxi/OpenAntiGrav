@@ -19,7 +19,8 @@ const WHITE: u8 = 200;
 /// The corner searched, in pixels from the left and from the bottom.
 const CORNER: (usize, usize) = (400, 60);
 
-/// The white pixels in the bottom-left corner of the loading screen drawn with `mode`.
+/// The white pixels in the bottom-left corner of the loading screen drawn with `mode`. The race
+/// loading has a seed off the clock, which the screen does not show.
 fn white_in_corner(image: &Path, mode: &str) -> usize {
     let scratch = oag_testdata::scratch::dir(&format!("load-overlay-{mode}"));
     let config = scratch.join("config/oag");

@@ -378,7 +378,7 @@ fn a_preset_changes_the_picture_and_not_the_race_or_the_players_settings() {
 
 /// RUN BENCHMARK would replace a race parked behind the menus, so the row is not on the graphics
 /// page then, and is there when no race is parked. Fails on a build that offers it over a parked
-/// race.
+/// race. The race's seed is the clock's: only the menu's rows are read.
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
 fn run_benchmark_is_not_offered_over_a_parked_race() {

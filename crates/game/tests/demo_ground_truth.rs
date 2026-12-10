@@ -141,7 +141,8 @@ fn hd_demos_have_nobody_in_them() {
 }
 
 /// `oag-game --demo --dry-run`, the headless run: it flies demos back to back, one line each, and
-/// the run's own report says nobody is in them.
+/// the run's own report says nobody is in them. The seed is the clock's: all this asserts holds
+/// for any of them.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
@@ -193,7 +194,7 @@ fn the_headless_demo_run_chains_demos_with_nobody_in_them() {
 /// `oag-game --wallpaper --windows 3 --screenshot`: a wallpaper on three outputs is three cameras,
 /// each on a craft of its own, from the one simulation (`Race::watch_in_windows`). Fails if a
 /// window is not written, or two windows show the same picture (a seat dealt as a person, or
-/// every window on the player's camera).
+/// every window on the player's camera). The seed is the clock's: the claim holds for any.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_wallpaper_on_three_outputs_shows_three_cameras() {

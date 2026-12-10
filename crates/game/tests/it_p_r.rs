@@ -15,6 +15,8 @@
 // Tests index several parallel slot arrays with one slot; clippy 1.100 flags that.
 #![allow(clippy::needless_range_loop)]
 
+#[path = "support/front_end_seed.rs"]
+mod front_end_seed;
 mod pad_join_end_to_end;
 mod pause_card_ground_truth;
 mod pause_menu_ground_truth;

@@ -150,10 +150,6 @@ unlock = { open = true }
 medals = { gold = 1, silver = 2, bronze = 3 }
 "#;
 
-/// The front end seeds each race from the clock (`oag_game::race_seed`), so without this each run
-/// is another race, and one in which the autopilot is destroyed opens on the results, never on
-/// `Race End Photo`: `until endrace=photo` then waits out the drive's whole wall clock.
-const ONE_RACE: (&str, &str) = ("OAG_TEST_RACE_SEED", "1");
 /// Through a finished leg's end screens to `EndRace Menu`.
 const TO_THE_END_MENU: &str = "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
      press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
@@ -256,7 +252,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
              until stage=menu within 600; ticks 10"
         ),
         None,
-        &[("OAG_MODS", mods.to_str().expect("a path")), ONE_RACE],
+        &[("OAG_MODS", mods.to_str().expect("a path"))],
         &["--autopilot"],
         &["--no-audio", "--no-effects", "--no-intro"],
         false,
@@ -490,7 +486,6 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
         &[
             ("OAG_MODS", mods.to_str().expect("a path")),
             ("OAG_TEST_MEMINFO_MIB", "63488,52224"),
-            ONE_RACE,
             (
                 "RUST_LOG",
                 "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace,\
