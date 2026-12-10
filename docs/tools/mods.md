@@ -352,7 +352,10 @@ time = 2.5
   never adds an attribute: one the block does not author (or a weapon the table does not hold) is
   not applied. Of two mods setting one attribute, the first in search order wins. The load report
   (`debug`) names every value set, with the disc's, and every one that was not applied.
-- **Where.** The titles the mod's `titles` admit (empty: every title), in every race of that
+- **Where.** The titles the mod's `titles` admit (empty: every title), matched on a cross-disc
+  race against the **craft's** title, whose table is the one read
+  ([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md)),
+  in every race of that
   table: single races and **the original campaign** alike (a weapon patch is not a rules module,
   which no original campaign runs), the attract demo and replays. A campaign's medal targets are
   unchanged. `[mod] network-races = false` keeps the patches out of LAN and online races; the
@@ -397,7 +400,7 @@ lead = 0          # aim where the rival is, not where it will be
   The load report (`debug`) names each value with its mod (`ai aim: <id> sets rocket.pull =
   0.5`).
 - **Where.** In every race of the titles the mod's `titles` admit (empty: every title) that our
-  driver flies. The original's driver (`Racebox` with the original AI, the original
+  driver flies (on a cross-disc race the craft's title is the one matched). The original's driver (`Racebox` with the original AI, the original
   campaign's) never aims by steering and reads none of it. Like `[weapon-stats]`, the values
   change a race: they make the mod a race mod, they are part of its content hash, and a LAN or
   online race applies them unless `[mod] network-races = false` ("Network races" below).

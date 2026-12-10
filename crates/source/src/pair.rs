@@ -10,9 +10,9 @@
 //! coexisting is unremarkable, plain owned data with no global state
 //! (the movie prefetch's `Vec<oag_assets::Archive>` already does the same for
 //! one title). What is new is naming the split: which loader reads track
-//! content (collision, environment, pads, weapon tuning) and which reads
-//! craft content (livery, HUD, exhaust/flare, handling stats, boost plume) -
-//! see `oag_raceplay`'s `load.rs`.
+//! content (collision, environment, pads, scenery) and which reads
+//! craft content (livery, HUD, exhaust/flare, handling stats, boost plume,
+//! weapons, cue banks) - see `oag_raceplay`'s `load.rs` and ADR-0112.
 
 use crate::title::Opened;
 use oag_assets::{Result, dlc::Pack};

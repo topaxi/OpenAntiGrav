@@ -63,6 +63,14 @@ Four mechanisms, from most shared to most title-specific:
    particle triggers. A field that is `None` draws nothing; it never falls back to
    another title's model.
 
+## A cross-disc race
+
+On a race whose craft and circuit are from two discs (RACE REMIX, a custom campaign), all of the
+above is the **craft's** title's, the column it flies under; only the pads, and the Eliminator's
+pad stamp, are the circuit's
+([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md),
+`crates/raceplay/tests/cross_disc_weapons_ground_truth.rs`).
+
 ## Checked axes
 
 The table below is machine-checked by `scripts/check-weapon-lineage.py`
