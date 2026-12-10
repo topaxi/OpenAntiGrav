@@ -209,22 +209,33 @@ fn the_level_runs_easy_to_hard_and_the_default_is_medium() {
     assert_eq!(Difficulty::Ace.level(), 2);
 }
 
-/// Ace keeps every weapon's measured aim bit for bit, whatever the measurement says.
+/// Ace and Elite (the default) keep every weapon's measured aim bit for bit, whatever the
+/// measurement says.
 #[test]
-fn the_top_level_aims_exactly_as_measured() {
+fn the_top_levels_aim_exactly_as_measured() {
     let mut measured = Tuning::default();
     measured.aim.rocket.pull = 0.123_456_7;
     measured.aim.cannon.lead = 0.987_654_3;
-    let ace = Difficulty::Ace.tune(&measured);
-    for weapon in [Unguided::Rocket, Unguided::Plasma, Unguided::Cannon] {
-        let (got, want) = (ace.aim.of(weapon), measured.aim.of(weapon));
-        assert_eq!(got.pull.to_bits(), want.pull.to_bits(), "{weapon:?}");
-        assert_eq!(got.lead.to_bits(), want.lead.to_bits(), "{weapon:?}");
-        assert_eq!(got, want, "{weapon:?}");
+    for level in [Difficulty::Elite, Difficulty::Ace] {
+        let tuned = level.tune(&measured);
+        for weapon in [Unguided::Rocket, Unguided::Plasma, Unguided::Cannon] {
+            let (got, want) = (tuned.aim.of(weapon), measured.aim.of(weapon));
+            assert_eq!(
+                got.pull.to_bits(),
+                want.pull.to_bits(),
+                "{level:?} {weapon:?}"
+            );
+            assert_eq!(
+                got.lead.to_bits(),
+                want.lead.to_bits(),
+                "{level:?} {weapon:?}"
+            );
+            assert_eq!(got, want, "{level:?} {weapon:?}");
+        }
     }
 }
 
-/// Below Ace every weapon leads by a smaller share of the drift and leans with a weaker
+/// Below Elite every weapon leads by a smaller share of the drift and leans with a weaker
 /// pull, falling with the level; Novice neither leads nor leans. Every other aim value
 /// is the measured one.
 #[test]
@@ -232,7 +243,7 @@ fn a_lower_level_leads_less_and_leans_less() {
     let measured = Tuning::default();
     for weapon in [Unguided::Rocket, Unguided::Cannon] {
         let at = |level: Difficulty| *level.tune(&measured).aim.of(weapon);
-        let ladder = Difficulty::ALL.map(|(_, level)| at(level));
+        let ladder = [Difficulty::Novice, Difficulty::Skilled, Difficulty::Elite].map(at);
         for pair in ladder.windows(2) {
             assert!(pair[0].lead < pair[1].lead, "{weapon:?} lead {pair:?}");
             assert!(pair[0].pull < pair[1].pull, "{weapon:?} pull {pair:?}");
