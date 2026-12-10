@@ -1164,8 +1164,8 @@ figures.
 - **Omega's grid pose: checked, applies, not wired.** Ours' Omega grid slot is 2048's to 0.003 units with an identical
   basis, and the 2048 original's pose lines the Omega original up to 2 px, so Omega's original grid heading differs from
   ours by the same -2.05 degrees as 2048's (confidence 70: a picture match on one boot, the port has no pose readout).
-- **What a posed pair loses**: the capture draws no rival craft and no POS widget, because a pose override spawns no grid
-  (`--field-from` would need the rivals' poses, which nothing writes out).
+- **What a posed pair loses**: the capture draws no rival craft and no POS widget, because a pose override spawns no grid.
+  `--field` gives it both back ("2048 field pairs" below).
 - **Fixing ours' grid heading removes the need for the pose**: it exists only because ours' grid differs.
 - **Fixed (2026-12-06, `grid_walk::locate` picks the path by road cross-section,
   [ai-locate.md](../ghidra/functions/vita-2048-eu-v104/ai-locate.md))**: unposed, ours' slot 8 is at heading `177.47` against the original's `177.508` (was
@@ -1210,6 +1210,32 @@ A pair made with `--ram-poke` or `--ram-fill` is a probe: it always fails the ch
 adopted. The two probes of the exposure page, for instance: `--ram-poke 0x815cb93c=0:f32 --ram-poke 0x8151c5e8=1.15:f32
 --ram-poke 0x8151c5e8=2.3:f32@30` (bloom off, E doubled halfway) and `--ram-fill '[0x816aef2c]+3=0x40:4:34816@20'` (the gate target's alpha
 filled, after which E adapts).
+
+### 2048 field pairs (2026-12-10, `2048-pair-field`)
+
+`scripts/vita-2048-pair.py --field` (with `--walk ... --place`) draws the original's whole field in ours, as the Pulse PSP and HD `--field`
+pairs do. Addresses, confidences and the measurements behind each step:
+[race-field.md](../ghidra/functions/vita-2048-eu-v104/race-field.md).
+
+1. After the teleport and the settle, five stops (`--field-stops`, `--field-every` s apart). Each `SIGSTOP`s Vita3K, grabs the frame twice
+   (`frames/field<N>.png`, `field<N>-after.png`, equal on every stop so far), reads the racer table (`scripts/vita_2048_field.py`) and every drawn-hull
+   matrix, and `SIGCONT`s.
+2. The stop kept is the one whose frame is still, whose player is still at the held pose, and which has the most rivals in view (`original.field_stops`).
+3. Each craft is written at the pose the frame draws: its drawn-hull copy two 30 fps frames behind the stop, else its body moved back two frames along its
+   velocity; the held player at its body (`original.field[].frame_pose`). `field.csv` is in `--field-from`'s format (`slot,team,left_*,up_*,fwd_*,pos_*,vel_*`,
+   slot 0 the player); teams are ours' ids from each craft's `modellocation` (`Feisar2048\3`, or `Feisar` on an HD-mode race).
+4. Ours runs with `--field-from field.csv --field-warmup --hud-state PLACE,LAP,LAP_S,RACE_S,0,SHIELD`, the clocks less the HUD's lag of 0.105 s
+   (`original.hud_lag_s`, `original.hud_from_ram`).
+
+Refusals: a field that is not 8 craft, a craft whose `modellocation` maps to no team, a player row whose AI flag is set, places that are not 1..8 once each,
+or a `--team` that is not the player's team in memory.
+
+**Results (two boots each).** Queens Mall `mall-speed-pad`: LAP, TOTAL, CURRENT and POS print the same digits in both; the rival ahead lands
++1, +3 px from the original's (NCC 0.38), the player hull +2, -4. Vineta K `dlc-vineta-k-speed-pad`: the HUD agrees (TOTAL 0.22.63, POS 8/8, shield 99);
+no rival is in view at this pose, since the field is 20 s up the road. The shield percentage can differ by one (98 against 97 on one Queens Mall boot): the
+HUD's maximum is not known.
+
+**Omega: checked, applies, not wired** (race-field.md, "Omega"): the same racer-table shape, but `wipeout-pc-omega-pair.py` writes no field.
 
 ## Pure (PSP) pairs (2026-10-22, `pure-pairs`)
 
