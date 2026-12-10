@@ -137,6 +137,8 @@ pub struct Event {
     pub requires: Vec<(String, Option<Medal>)>,
     /// This many events of the campaign must also hold at least this medal (`None`: any).
     pub earned: Option<(Option<Medal>, u32)>,
+    /// Once the gates above hold, the title's neighbour rule still decides.
+    pub neighbours: bool,
     /// One target per tier of the campaign, best tier first, for every rung.
     pub tier_targets: TierTargets,
 }
@@ -402,6 +404,8 @@ impl Custom {
         let event = self.event(cell)?;
         if event.open {
             Some(false)
+        } else if event.neighbours {
+            (!self.requirements_met(cell, medal_of)).then_some(true)
         } else if event.requires.is_empty() && event.earned.is_none() {
             None
         } else {
@@ -970,7 +974,10 @@ fn compile_event(
 
     if let Some(unlock) = &def.unlock {
         event.open = unlock.open;
-        if unlock.open && (!unlock.requires.is_empty() || unlock.earned.is_some()) {
+        event.neighbours = unlock.neighbours;
+        if unlock.open
+            && (!unlock.requires.is_empty() || unlock.earned.is_some() || unlock.neighbours)
+        {
             return Err("unlock is `open` or `requires`, not both".to_string());
         }
         for requirement in &unlock.requires {
@@ -997,7 +1004,7 @@ fn compile_event(
     }
     cell.locked = if event.open {
         Some(false)
-    } else if event.requires.is_empty() && event.earned.is_none() {
+    } else if event.neighbours || (event.requires.is_empty() && event.earned.is_none()) {
         None
     } else {
         Some(true)
