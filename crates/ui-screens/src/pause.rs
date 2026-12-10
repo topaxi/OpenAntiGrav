@@ -164,6 +164,15 @@ impl PauseScreen {
             .any(oag_ui::screen::SceneBlur::blurs_while_open)
     }
 
+    /// Where the held event's card stands, on a screen or a screen it is nested in that
+    /// authors `<Callout CurGameMode="true">`.
+    #[must_use]
+    pub fn mode_callout(&self) -> Option<[f32; 2]> {
+        self.layouts()
+            .filter_map(|layout| layout.screen.mode_callout)
+            .last()
+    }
+
     /// Whether the screen is a page of `<TouchButton>` tiles.
     #[must_use]
     pub fn is_tiles(&self) -> bool {
@@ -278,7 +287,7 @@ fn touch_draw_list(
     menu: &Menu,
     skin: &Skin,
     sprites: &dyn Fn(&str) -> Option<Placed>,
-    pad_cursor: bool,
+    view: TileView<'_>,
 ) -> Layers {
     let mut chrome = Vec::new();
     for layout in screen.layouts() {
@@ -291,19 +300,21 @@ fn touch_draw_list(
             }
         }
         text_draws(layout, skin, &mut chrome);
-        if std::ptr::eq(layout, &screen.screen) {
-            continue;
-        }
-        let Some(behind) = table.screen(&layout.screen.name) else {
-            continue;
-        };
-        for button in &layout.screen.touch_buttons {
-            if tile_key(button)
-                .and_then(|key| behind.rows.iter().find(|row| row.disc_id == key))
-                .is_some_and(|row| row.builds.is_some())
-            {
-                tile_draw(screen, button, false, sprites, &mut chrome);
+        let behind = (!std::ptr::eq(layout, &screen.screen))
+            .then(|| table.screen(&layout.screen.name))
+            .flatten();
+        if let Some(behind) = behind {
+            for button in &layout.screen.touch_buttons {
+                if tile_key(button)
+                    .and_then(|key| behind.rows.iter().find(|row| row.disc_id == key))
+                    .is_some_and(|row| row.builds.is_some())
+                {
+                    tile_draw(screen, button, false, sprites, &mut chrome);
+                }
             }
+        }
+        if layout.screen.mode_callout.is_some() {
+            chrome.extend_from_slice(view.card);
         }
     }
     let mut body = Vec::new();
@@ -316,7 +327,7 @@ fn touch_draw_list(
                 screen,
                 button,
                 matches!(entry, Entry::Inert { .. })
-                    || (pad_cursor && placed.row == menu.selected()),
+                    || (view.pad_cursor && placed.row == menu.selected()),
                 sprites,
                 &mut body,
             ),
@@ -440,12 +451,26 @@ pub fn draw_list(
     frame: &Frame,
     sprites: &dyn Fn(&str) -> Option<Placed>,
 ) -> Layers {
-    draw_list_for(screen, table, menu, skin, frame, sprites, true)
+    let tiles = TileView {
+        pad_cursor: true,
+        card: &[],
+    };
+    draw_list_for(screen, table, menu, skin, frame, sprites, tiles)
 }
 
-/// [`draw_list`] with the pad's cursor shown or not: a screen of tiles fills the focused tile
-/// only while the pad is the device in use, as the front end's touch grids do, so a pointer
-/// that is moving over the tiles leaves them all at rest.
+/// What a screen of tiles draws beside the disc's own widgets.
+#[derive(Debug, Clone, Copy)]
+pub struct TileView<'a> {
+    /// The pad was the last device to speak: a pointer moving over the tiles leaves them all
+    /// at rest, as the front end's touch grids do.
+    pub pad_cursor: bool,
+    /// The held event's card, already placed on the screen's
+    /// [`PauseScreen::mode_callout`]; empty where the race has none. Drawn with the screen
+    /// that authors the callout, so a confirm screen nested in it dims it.
+    pub card: &'a [Draw],
+}
+
+/// [`draw_list`] with a screen of tiles' own [`TileView`].
 #[must_use]
 pub fn draw_list_for(
     screen: &PauseScreen,
@@ -454,10 +479,10 @@ pub fn draw_list_for(
     skin: &Skin,
     frame: &Frame,
     sprites: &dyn Fn(&str) -> Option<Placed>,
-    pad_cursor: bool,
+    tiles: TileView<'_>,
 ) -> Layers {
     if screen.tiles.is_some() {
-        return touch_draw_list(screen, table, menu, skin, sprites, pad_cursor);
+        return touch_draw_list(screen, table, menu, skin, sprites, tiles);
     }
     let mut layers = Layers::default();
     let mut chrome = Vec::new();

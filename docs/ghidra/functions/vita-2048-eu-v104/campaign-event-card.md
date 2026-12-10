@@ -341,6 +341,66 @@ the ship silhouette that is `Icon_Team_HomeBut` (matched by eye against frame
 14; the texture handles are stored by the card's constructor, not found, so this
 one is confidence 65).
 
+## The card on the pause screen (2026-12-10)
+
+The pause screens (`NEWGUI/InGame_Definition.xml`: `PauseMenuRace`, `PauseMenuTournament`, `PauseMenuSpeed`, the
+demo and online ones) each author `<Callout><Values x="198" y="-5" CurGameMode="true">`. The item's code:
+
+| Address | Name | Conf. | What it does |
+| --- | --- | ---: | --- |
+| `0x810829e0` | `CalloutItem_ReadValues` | 85 | Reads `x` into `+0xa0`, `y` into `+0xa4`, `CurGameMode` into `+0xb4`, `MPCallout` into `+0xa8`, `MPUseItemOffsets` into `+0xb5` (disassembled) |
+| `0x81082ad0` | `CalloutItem_Update` | 80 | `+0xb0 = CurGameMode ? the held event object (FUN_812b5890) : 0` |
+| `0x81082af4` | `CalloutItem_Draw` | 85 | With no event held (`+0xac`, `+0xb0` zero) or `DAT_8153fee8 == 1`: `CampaignEventCard_DrawCellPanel(x, y, alpha, PI_Cell)` when a cell is current (`DAT_8153fcd4`), else nothing. Otherwise `CampaignEventCard_DrawPanel(x, y, alpha, event)` |
+| `0x810518c2` | `CampaignEventCard_RewindForRace` | 75 | Called as the countdown starts (`FUN_811669e0`, `FUN_8117569c`, `FUN_812ae37e`): page index `0`, photo and tip flags cleared; for a multiplayer mode word it rebuilds the page list |
+
+So `DAT_8153fee8` says which card: `0x810f041e` (the 2048 canvas) writes `0`, `FE3DCanvas_AddHDCampaignEventButtons`
+(`0x810f817c`) and `FE3DCanvas_AddFuryCampaignEventButtons` (`0x810f5000`) write `1`. Both panel painters draw at
+`x - (1 - (1 - s)^2) * 202` once the photo and tip flags are off, so at rest the card stands `202` left of its callout:
+`(198, -5)` puts the header at `(416, 87)` and the body to `(940, 421)`, the Vita frame's box
+(`data/reference/2048-circuit-names/vineta-k-pause.png`, [pause-menu.md](../../../ui/pause-menu.md), "2048").
+
+The page list is the one the launch left, plus `CampaignEventCard_ShowModePage`'s mode page where `DAT_8153fee8 == 0`
+(`0x810517ae` appends it only then, so a cell's card has three dots, as the frame has). The page shown is the first.
+The painters run their arrow tap tests inside the draw, so the arrows page the card on the pause too.
+
+## The grid cell's card (2026-12-10)
+
+`CampaignEventCard_DrawCellPanel` (`0x8105021c`, 75) paints the HD and Fury `PI_Cell`s' card, in the same panels,
+emblem, arrows and dots as `DrawPanel`, with three differences: **no line under the title** (a Tournament writes
+`Tournament` and `"%s (%d/%d)"` of the leg), **its own mode glyphs** and **its own pages**.
+
+| Address | Name | Conf. | What it does |
+| --- | --- | ---: | --- |
+| `0x8104dc48` | `CampaignEventCard_BuildCellPageList` | 80 | Pages `5` (target), `1` (leaderboard), and `4` (rules) unless the cell's mode is `6`, `0xd` or `0xe` (Zone, Zone Battle, Detonator); callers are the cell tap paths: `0x810f3fa4` (called by `TouchCampaignFury_Item_OnTap`; it reads the profile's `SkillLevel` first) and `0x810f7060` (HD's twin by position, not read) |
+| `0x8104eb54` | `CampaignEventCard_DrawCellTargetPage` | 85 | Page `5`, below |
+| `0x81060f24` | `CampaignEventCard_DrawCellModeIcon` | 85 | 64 square at `(902, 134)`: `callout/<Mode>_HDMode`, by the mode word: `3`, `9`, `0x10` `Race`; `4`, `0x11` `Tourn`; `5` `TTrial`; `6` `Zone`; `8`, `0x14` `Elim`; `10` `SpeedLap`; `0xd`, `0x15` `Nitro`; `0xe` `Deton` |
+
+The target page (operands read, and every position found on the Vita frame):
+
+- the difficulty is the profile's `SkillLevel` (`Easy`, `Medium`, `Hard`, default `Easy`);
+- title, `NEOSANS_BOLD` at `0.7`, centred at `(571, 212)`: `FE_TARGTIME` (mode `5`), `FE_TLTIME` (`10`), else
+  `IG_HUD_TARGET`; the elimination family (`8`, `0xd`) appends the cell's per-difficulty score (`+0xd0`); then
+  ` (NOVICE)` and so on, always;
+- a `Blue2048` box 122 by 100 at `(510, 242)` with `callout/HD_target_{novice,skilled,elite}` centred;
+- three medals, `callout/HD_{gold,silver,bronze}_{easy,medium,hard}`, 65 square at `x = 788`, `y = 210, 275, 340`,
+  each with its target right-aligned 16 to the left and 16 down: a place (`IG_HUD_1ST`..`8TH`, else the number), a
+  time as `M.SS.CC` (modes `5` and `10`) or `N ZONES` (`6`). The textures are loaded by `0x8104d1d0`.
+
+On the pause the box's tap cycles the difficulty when a DLC is mounted (**read, not wired**: ours fixes the rung at
+launch). The cell card's leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages differ from 2048's and are **not
+read in full**: ours draws 2048's two for them.
+
+### Ours
+
+`oag_ui::frontend::PauseCard` over the card the run was launched from (`RunContext::event_card`), at the screen's own
+callout (`oag_ui::screen::Screen::mode_callout`). A race launched from no card draws none. The cell's card on the map
+and the pause now carry the target page, the HD mode glyph and no kind line; the rung is `Medium`, the one the race is
+judged on ([2048-dlc.md](../../../formats/2048-dlc.md)), where the original's frame shows `NOVICE`. Pad users turn
+pages with the shoulder buttons and pointers click the body's halves (**chosen**: the original is touch only). The page
+resets to the first on every pause (the original keeps it until the next countdown). **Checked against Omega:
+differs.** Omega's copy of `InGame_Definition.xml` is a stub with none of these screens or a `Callout`, and its HD
+campaign runs HD's `PI001` front end, not this panel ([pause-menu.md](../../../ui/pause-menu.md), "2048").
+
 ## `PostRace_ShipCategoryTip` - `0x8111eb74`
 
 **Confidence: 70.** A post-race "try a different ship class" tip picker -

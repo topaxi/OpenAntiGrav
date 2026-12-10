@@ -750,7 +750,10 @@ mod touch_tiles {
             &skin(),
             &frame(),
             &sprite,
-            false,
+            TileView {
+                pad_cursor: false,
+                card: &[],
+            },
         );
         let blue = argb_to_rgba(BLUE);
         assert!(fills(&layers.body).iter().all(|(_, color)| *color == blue));

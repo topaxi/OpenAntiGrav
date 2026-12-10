@@ -36,6 +36,7 @@ impl Session {
                 self.end_run();
                 let run = self.run_mut();
                 run.pending_event = Some(name);
+                run.event_card.clone_from(&card);
                 run.pending_card = card;
                 run.origin = Some(Origin::CampaignMap);
                 if let Err(e) = self.launch_race() {
@@ -46,6 +47,9 @@ impl Session {
             Some(Launch::Cell(name)) => {
                 self.keep_event_cursor(&name);
                 self.launch_tier_cell(&name);
+                if let Some(run) = self.run.as_mut() {
+                    run.event_card = card;
+                }
                 self.return_to_map_if_refused();
             }
             // Walked into rather than jumped to, so BACK from either page

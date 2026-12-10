@@ -16,6 +16,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod pad_join_end_to_end;
+mod pause_card_ground_truth;
 mod pause_menu_ground_truth;
 mod pause_resume_ground_truth;
 mod pause_scene_blur_ground_truth;
