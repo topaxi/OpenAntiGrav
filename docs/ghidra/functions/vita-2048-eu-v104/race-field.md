@@ -60,7 +60,7 @@ POS was not checked for its own lag: the place did not change between the frame 
 
 ## Results (`scripts/vita-2048-pair.py --field`)
 
-Each pair: the walk, the player teleported and held, five stops 0.3 s apart, the stop with the most rivals in view kept.
+Each pair: the walk, the player teleported and held, five stops 0.3 s apart, the stop with the most rivals in view kept. On Vineta K the pack passes the pose at about 17.2 s, so a 4 s settle leaves it 20 s up the road and no settle puts it in view.
 
 | Circuit | Boot | Field | HUD (original / ours) | Rivals in view, NCC shift dx, dy |
 | --- | --- | --- | --- | --- |
@@ -68,6 +68,8 @@ Each pair: the walk, the player teleported and held, five stops 0.3 s apart, the
 | Queens Mall | 4 | as above | LAP 1/3, TOTAL 0.03.33, CURRENT 0.03.3, POS 8/8 both; shield 98 / 97 | slot 6, 14 units ahead (its two-frame copy): +1, +3 (NCC 0.38, next peak 0.32); player hull control +2, -4 (0.68). Slots 2, 4 and 5, 70 to 140 units on, are a few px across and not measured |
 | Vineta K (DLC, HD mode) | 1 | 8 `hdships` teams, player `Feisar` | LAP 1/3, TOTAL 0.22.53, POS 8/8 both; shield 100 / 100 | none: the field is 20 s ahead. Ours-only check: slot 6 (`hdships\Mirage`) moved 45 units in front of the player draws its HD hull and exhaust |
 | Vineta K | 2 | as above | LAP 1/3, TOTAL 0.22.63, POS 8/8 both; shield 99 / 99 | none |
+| Vineta K, `--place-settle 0.5` | 3 | as above | LAP 1/3, POS 8/8 both; TOTAL 0.19.15 / 0.19.16 (one hundredth: the 0.105 s lag is a mean) | one, 67 units ahead: -2, -3 (NCC 0.68, flat: the trail dominates) |
+| Vineta K, `--place-settle 0 --field-every 0.15` | 4 | as above | LAP 1/3, TOTAL 0.17.36, CURRENT 0.17.3, POS 8/8 both | slot 4, 71 units ahead: by eye within 2 px (NCC flat, the trails dominate); slot 5 beside the player (4 ahead, 9 left): its team mark within about 3 px by eye, but ours' far hull edge about 20 px higher, a difference in the hull's tilt or model not resolved here; player control +3, +1 |
 
 ## Omega
 
