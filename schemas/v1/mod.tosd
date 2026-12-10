@@ -435,6 +435,16 @@ optional = true
 type = "any"
 optional = true
 
+# `[ai-aim.<weapon>]`: how this engine's own driver lines up the `rocket`, `plasma` or `cannon`
+# in a race of the mod's titles, the base each difficulty degrades from; each key is one of
+# pull, min-range, max-range, lead, max-flight, lead-miss, patience, lean-after, let-go and
+# each value a number (docs/tools/mods.md, "AI aim"). A whole number is a value too, so the
+# schema says "any"; the loader refuses an unknown weapon or key and a value out of range.
+
+[elements.ai-aim]
+type = "any"
+optional = true
+
 # `[tournament]`: `grid` names a `mod.<id>.<key>` setting of the mod whose pick
 # ("overall standing" or "previous leg") orders a Tournament's later-leg grids
 # (docs/tools/mods.md, "Tournament grid"). The loader refuses another mod's setting.

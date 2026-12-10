@@ -127,6 +127,7 @@ mod tests {
             only_platform: None,
             network: true,
             weapon_stats: Vec::new(),
+            ai_aim: Vec::new(),
             effects,
         }
     }

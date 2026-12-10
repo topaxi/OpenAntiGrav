@@ -61,6 +61,7 @@ titles = ["wipeout-pulse", "wipeout-pure"]
         only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
+        ai_aim: Vec::new(),
         effects: manifest
             .effects
             .into_iter()

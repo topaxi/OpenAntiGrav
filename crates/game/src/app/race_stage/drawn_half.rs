@@ -90,7 +90,7 @@ pub(crate) fn arm(race: &mut race::Race, arm: &Arm<'_>) -> oag_replay::Header {
             info!("--autopilot-skill: flying at {}", skill.name());
             race.core
                 .sim
-                .set_autopilot_tuning(skill.tune(&oag_ai::Tuning::default()));
+                .set_autopilot_tuning(skill.tune(&race.core.sim.ai_measured()));
         }
     }
     race.set_ghost_visible(settings.display.ghost_ship_shown(title));

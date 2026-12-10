@@ -331,6 +331,7 @@ fn setup(handling: Handling) -> SimSetup {
         laps_override: None,
         weapons_override: None,
         difficulty: oag_ai::Difficulty::default(),
+        ai_measured: oag_ai::Tuning::default(),
         class: "VENOM".to_string(),
         wall_restitution: None,
         opponents: false,

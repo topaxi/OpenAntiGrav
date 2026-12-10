@@ -355,6 +355,12 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         &options.layering(),
         &mut report,
     );
+    let ai_measured = ai_measured(
+        &options.layering(),
+        title,
+        archives.layout.platform,
+        &mut report,
+    );
     let weapon_ai = assets::load_weapon_ai(&mut archives, title, &mut report);
     let detonator = assets::load_detonator_layout(&mut archives, title, options.mode, &mut report);
     let rule = crate::score_law::of(options, title, &weapon_ai, &mut archives, &mut report);
@@ -565,6 +571,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         laps_override: crate::catalogue::launch_laps(title, &track, options),
         weapons_override: options.weapons_override,
         difficulty: options.difficulty,
+        ai_measured,
         finished_thrust,
         original_tables,
         class: options.class.clone(),
@@ -773,4 +780,27 @@ fn arm_pad_sets(
         armed.len()
     ));
     armed
+}
+
+/// The tuning our driver's levels degrade from in a race of `title`: the default with the
+/// enabled mods' `[ai-aim]` on it (`docs/tools/mods.md`, "AI aim"), each value reported.
+fn ai_measured(
+    layering: &oag_source::layers::Layering,
+    title: &oag_title::Title,
+    platform: oag_assets::Platform,
+    report: &mut Vec<String>,
+) -> oag_ai::Tuning {
+    let patches = layering.ai_aim_patches(title, platform);
+    for (id, patch) in &patches {
+        report.push(format!(
+            "ai aim: {id} sets {} = {}",
+            patch.path(),
+            patch.value()
+        ));
+    }
+    let measured = oag_ai::Tuning::default();
+    oag_ai::Tuning {
+        aim: measured.aim.patched(patches.iter().map(|(_, patch)| patch)),
+        ..measured
+    }
 }

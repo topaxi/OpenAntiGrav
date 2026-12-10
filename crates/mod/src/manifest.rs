@@ -4,6 +4,7 @@ use oag_tables::pickup_look::{Colour, Icon, OddsRow, PickupLook};
 use oag_tables::weapons::patch::Patch as WeaponPatch;
 use serde::Deserialize;
 
+mod ai_aim;
 mod effects;
 mod weapon_stats;
 
@@ -135,6 +136,10 @@ pub struct Manifest {
     /// `[weapon-stats]`: attributes the mod sets on the weapon tables of its `titles`, in
     /// table, weapon and attribute order.
     pub weapon_stats: Vec<WeaponPatch>,
+    /// `[ai-aim]`: how this engine's own driver lines up each unguided weapon in a race
+    /// of the mod's `titles`, in weapon and value order. The base each difficulty degrades
+    /// from; the original's driver never reads it.
+    pub ai_aim: Vec<oag_tables::weapons::aim::AimPatch>,
     /// `[tournament] grid`: the mod's own setting (`mod.<id>.<key>`) whose pick orders a
     /// Tournament's later-leg grids (`docs/tools/mods.md`, "Tournament grid").
     pub tournament_grid: Option<String>,
@@ -294,6 +299,8 @@ struct File {
     campaign_medals: Option<CampaignMedalsTable>,
     #[serde(default, rename = "weapon-stats")]
     weapon_stats: weapon_stats::Raw,
+    #[serde(default, rename = "ai-aim")]
+    ai_aim: ai_aim::Raw,
     tournament: Option<TournamentTable>,
 }
 
@@ -841,6 +848,7 @@ impl Manifest {
             default_enabled,
             network_races: t.network_races.unwrap_or(true),
             weapon_stats: weapon_stats::read(file.weapon_stats)?,
+            ai_aim: ai_aim::read(file.ai_aim)?,
             tournament_grid,
         })
     }

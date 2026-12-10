@@ -320,6 +320,60 @@ impl AimTuning {
             crate::Unguided::Cannon => &self.cannon,
         }
     }
+
+    /// These values with a mod's `[ai-aim]` set on them (`docs/tools/mods.md`, "AI aim"),
+    /// in `patches`' order with the first of two setting one value winning, as a load
+    /// orders the mods. A patch naming a weapon this driver does not aim changes nothing
+    /// (the manifest reader refuses one).
+    #[must_use]
+    pub fn patched<'a>(
+        &self,
+        patches: impl IntoIterator<Item = &'a oag_tables::weapons::aim::AimPatch>,
+    ) -> Self {
+        use oag_tables::weapons::Weapon;
+        use oag_tables::weapons::aim::AimField;
+        // Every value a mod may set: a new `WeaponAim` field fails to build here until
+        // it has an `AimField` too.
+        let WeaponAim {
+            pull: _,
+            min_range: _,
+            max_range: _,
+            lead: _,
+            max_flight: _,
+            lead_miss: _,
+            patience: _,
+            lean_after: _,
+            let_go: _,
+        } = self.rocket;
+        let mut out = *self;
+        let mut set: Vec<(Weapon, AimField)> = Vec::new();
+        for patch in patches {
+            let key = (patch.weapon(), patch.field());
+            if set.contains(&key) {
+                continue;
+            }
+            set.push(key);
+            let aim = match patch.weapon() {
+                Weapon::Rocket => &mut out.rocket,
+                Weapon::Plasma => &mut out.plasma,
+                Weapon::Cannon => &mut out.cannon,
+                _ => continue,
+            };
+            let value = patch.value();
+            match patch.field() {
+                AimField::Pull => aim.pull = value,
+                AimField::MinRange => aim.min_range = value,
+                AimField::MaxRange => aim.max_range = Some(value),
+                AimField::Lead => aim.lead = value,
+                AimField::MaxFlight => aim.max_flight = value,
+                AimField::LeadMiss => aim.lead_miss = value,
+                AimField::Patience => aim.patience = value,
+                AimField::LeanAfter => aim.lean_after = value,
+                AimField::LetGo => aim.let_go = value,
+            }
+        }
+        out
+    }
 }
 
 /// The Cannon's and the Rocket's lean and lead, which the Plasma starts from: a 0.8 pull past 40 units,

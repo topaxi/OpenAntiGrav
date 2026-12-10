@@ -38,6 +38,7 @@ impl Race {
             laps_override,
             weapons_override,
             difficulty,
+            ai_measured,
             finished_thrust,
             original_tables,
             opponents,
@@ -722,7 +723,8 @@ impl Race {
                     // **Degraded from the measured tuning**, never boosted toward it -
                     // see `oag_ai::Difficulty`. At the top level this is the
                     // measurement unchanged.
-                    ai_tuning: difficulty.tune(&oag_ai::Tuning::default()),
+                    ai_tuning: difficulty.tune(&ai_measured),
+                    ai_measured,
                     ai_pilots: Arc::new(ai_pilots),
                     finished_thrust,
                     original_tables: original_tables.map(Arc::new),

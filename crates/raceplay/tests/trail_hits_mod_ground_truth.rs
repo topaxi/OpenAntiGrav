@@ -45,6 +45,7 @@ fn trail_hits_mod() -> Option<EnabledMod> {
         only_platform: None,
         network: m.network_races,
         weapon_stats: m.weapon_stats,
+        ai_aim: m.ai_aim,
         effects: m
             .effects
             .into_iter()
@@ -280,6 +281,7 @@ theirs = { file = "fx/theirs.toml", as = [
         only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
+        ai_aim: Vec::new(),
         effects: manifest
             .effects
             .into_iter()
