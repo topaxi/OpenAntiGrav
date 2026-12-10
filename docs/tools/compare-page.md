@@ -1231,8 +1231,10 @@ Refusals: a field that is not 8 craft, a craft whose `modellocation` maps to no 
 or a `--team` that is not the player's team in memory.
 
 **Results (two boots each).** Queens Mall `mall-speed-pad`: LAP, TOTAL, CURRENT and POS print the same digits in both; the rival ahead lands
-+1, +3 px from the original's (NCC 0.38), the player hull +2, -4. Vineta K `dlc-vineta-k-speed-pad`: the HUD agrees (TOTAL 0.22.63, POS 8/8, shield 99);
-no rival is in view at this pose, since the field is 20 s up the road. The shield percentage can differ by one (98 against 97 on one Queens Mall boot): the
++1, +3 px from the original's (NCC 0.38), the player hull +2, -4. Vineta K `dlc-vineta-k-speed-pad` (`--place-settle 0 --field-every 0.15`, so the stops
+fall as the pack passes): TOTAL 0.17.36, CURRENT 0.17.3, POS 8/8 in both; the rival 71 units ahead within about 2 px by eye, the one beside the
+player within about 3 px at its team mark with its far hull edge about 20 px higher in ours (unresolved). With the default 4 s settle the pack is 20 s
+up the road and none is in view. The shield percentage can differ by one (98 against 97 on one Queens Mall boot): the
 HUD's maximum is not known.
 
 **Omega: checked, applies, not wired** (race-field.md, "Omega"): the same racer-table shape, but `wipeout-pc-omega-pair.py` writes no field.
