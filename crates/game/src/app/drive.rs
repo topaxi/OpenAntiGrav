@@ -719,6 +719,12 @@ fn state_of(session: &mut Session) -> State {
     .filter(|names| !names.is_empty());
     state.cursor = Some(session.cursor_report().to_string());
     state.race_voices_held = Some(session.audio.held_race_voices()).filter(|held| *held > 0);
+    let reading = crate::app::race_cache::is_filling()
+        || session
+            .read_ahead
+            .as_ref()
+            .is_some_and(oag_raceplay::Prefetch::is_reading);
+    state.background_reads = if reading { "busy" } else { "idle" };
     state.speech_voices = Some(
         session
             .audio
