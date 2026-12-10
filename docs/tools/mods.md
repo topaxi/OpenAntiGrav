@@ -196,7 +196,8 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   names the disc's serial (packs are tried newest first: the `YYYY-MM-DD` in a pack's name, the
   undated last, equal dates in the order found; `oag_mod::texture_pack::release_date`) (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
   they build a picture. The front end keeps its pack on from boot, or from the MODS switch, until
-  it is switched off, so the menus' 3D models (the Ship Select craft included) draw it too; a race
+  it is switched off, so the menus' 3D models (the Ship Select craft included) and the PS2 loading
+  screen's wave draw it too; a race
   load uses its own and puts the menus' back, and a load without mods (a benchmark) draws the disc's
   and then restores. On Pure the front end's faces and sheet stay the disc's (their palette is
   rewritten at run time) and Pure's menus draw no textured model (its Team Selection craft is a
