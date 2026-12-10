@@ -12,8 +12,10 @@ fn grid(percents: &[f32]) -> Vec<oag_gameplay::Ship> {
     percents
         .iter()
         .map(|&percent| {
-            let mut ship = oag_gameplay::Ship::default();
-            ship.active = true;
+            let mut ship = oag_gameplay::Ship {
+                active: true,
+                ..Default::default()
+            };
             ship.handling.dimensions.shield = 140.0;
             ship.physics.shield = 140.0 * percent / 100.0;
             ship.physics.craft_state = oag_physics::CraftState::Racing;

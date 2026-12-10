@@ -286,7 +286,7 @@ fn a_hit_under_the_floor_destroys_an_original_opponent_and_lowers_the_floor() {
         return;
     };
     assert_eq!(race.core.sim.ai_kill_floor(), Some(40.0));
-    while race.core.sim.world.tick < u64::from(oag_race::COUNTDOWN_TICKS) + 60 {
+    while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + 60 {
         race.tick_sim_only(&PlayerInputs::none());
     }
     let racing = oag_physics::CraftState::Racing;
