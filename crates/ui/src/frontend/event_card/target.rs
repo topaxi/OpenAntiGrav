@@ -29,8 +29,30 @@ impl CardTarget {
     }
 }
 
-/// The badge's box, `Blue2048`.
-const BOX: [f32; 4] = [510.0, 242.0, 122.0, 100.0];
+/// A cell card's target page at each difficulty, and the one showing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CardTargets {
+    /// Easy, Medium, Hard.
+    pub rungs: [CardTarget; 3],
+    /// The index into [`Self::rungs`] the card shows, the profile's difficulty.
+    pub rung: usize,
+}
+
+impl CardTargets {
+    /// The page for the difficulty showing.
+    #[must_use]
+    pub fn shown(&self) -> &CardTarget {
+        &self.rungs[self.rung.min(2)]
+    }
+
+    /// The textures of every difficulty, so a change of it draws without a load.
+    pub fn textures(&self) -> impl Iterator<Item = &str> {
+        self.rungs.iter().flat_map(CardTarget::textures)
+    }
+}
+
+/// The badge's box, `Blue2048`: a tap on it turns the difficulty on.
+pub(super) const BOX: [f32; 4] = [510.0, 242.0, 122.0, 100.0];
 const TITLE_Y: f32 = 212.0;
 const MEDAL_X: f32 = 788.0;
 const MEDAL_Y: f32 = 210.0;
@@ -42,7 +64,7 @@ const TEXT_SCALE: f32 = 0.7;
 
 impl CardPaint<'_> {
     pub(super) fn draw_target_page(&self, event: &MapEvent, out: &mut Vec<Draw>) {
-        let Some(target) = &event.card.target else {
+        let Some(target) = event.card.target.as_ref().map(CardTargets::shown) else {
             return;
         };
         let blue = self.global_colour("Blue2048");

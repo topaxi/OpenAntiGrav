@@ -766,6 +766,19 @@ impl Session {
                         }
                         records::save_in_background(&self.records);
                     }
+                    // A difficulty turned on a cell's card is the profile's, kept at once
+                    // so a launch on the same tick reads it.
+                    if let (Some(rung), Some(shell)) =
+                        (stage.frontend.take_cell_rung(), self.shell.as_ref())
+                    {
+                        let title = records::campaign_title(shell.title, shell.platform);
+                        let difficulty = crate::boot::tiers2048::difficulty_at(rung);
+                        self.records.set_campaign_difficulty(
+                            &title,
+                            crate::unlock::to_record_difficulty(difficulty),
+                        );
+                        records::save_in_background(&self.records);
+                    }
                     // The movie's sound outlives neither leg, and a skip leaves
                     // the state without finishing the player - see
                     // `Frontend::is_playing_movie`.

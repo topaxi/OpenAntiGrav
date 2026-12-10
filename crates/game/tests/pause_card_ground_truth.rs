@@ -72,6 +72,13 @@ fn an_hd_cell_s_pause_screen_draws_its_card_and_turns_its_pages() {
         shots.join("rules.png"),
     );
     assert_dots(&target, 3, 0);
+    // No square behind the circuit's emblem: the header reads the same either side of the
+    // picture's left edge (grid x 428), as the Vita frame does.
+    let (outside, inside) = (at(&target, 424.0, 106.0), at(&target, 432.0, 106.0));
+    assert!(
+        outside.iter().zip(inside).all(|(a, b)| a.abs_diff(b) <= 3),
+        "the header steps from {outside:?} to {inside:?} at the emblem"
+    );
     assert!(
         near(at(&target, 515.0, 245.0), BLUE),
         "the target page's badge box"
@@ -82,6 +89,77 @@ fn an_hd_cell_s_pause_screen_draws_its_card_and_turns_its_pages() {
         "the leaderboard's Personal tab"
     );
     assert_dots(&rules, 3, 2);
+}
+
+/// A fresh profile launches an HD cell on `Easy`; a tap on the card's difficulty box turns it
+/// to `Medium` before the launch, and the profile keeps it (`campaign-event-card.md`,
+/// "The rung").
+#[test]
+#[ignore = "needs the extracted 2048 package in data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn an_hd_cell_races_the_difficulty_its_card_shows() {
+    let Some(source) = y2048() else {
+        return;
+    };
+    let open = "ticks 400; press cross; ticks 100; press cross; ticks 200; touch tap 715 243; \
+                ticks 200; press cross; ticks 60";
+    for (tag, turns, want) in [
+        ("rung-default", "", "Easy"),
+        ("rung-turned", "touch tap 856 438; ticks 5; ", "Medium"),
+        (
+            "rung-pad",
+            "press triangle; ticks 5; press triangle; ticks 5; ",
+            "Hard",
+        ),
+    ] {
+        let shots = oag_testdata::scratch::dir(tag);
+        let run = drive_binary(
+            env!("CARGO_BIN_EXE_oag-game"),
+            &source,
+            tag,
+            &format!(
+                "{open}; {turns}press cross; until stage=race within 3000; \
+                 expect race_difficulty={want}"
+            ),
+            &shots,
+            &[],
+        );
+        assert!(run.status.success(), "{tag}: {}", run.stderr);
+    }
+}
+
+/// The GAME MODE page's lattice backdrop reaches the window's edges without a line of the
+/// sheet's gutter: its outermost row and column are the white of the one inside.
+#[test]
+#[ignore = "needs the extracted 2048 package in data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn the_lattice_backdrop_has_no_line_along_its_edges() {
+    let Some(source) = y2048() else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("lattice-edges");
+    let run = drive_binary(
+        env!("CARGO_BIN_EXE_oag-game"),
+        &source,
+        "lattice-edges",
+        "ticks 400; press cross; ticks 100; press cross; ticks 200; draw; \
+         screenshot SHOTS/modes.png",
+        &shots,
+        &[],
+    );
+    assert!(run.status.success(), "{}", run.stderr);
+    let shot = shots.join("modes.png");
+    // In the drive's window: `at` takes grid coordinates, a window pixel is 1/1.5 of one.
+    let pixel = |x: u32, y: u32| at(&shot, f64::from(x) / 1.5 + 0.1, f64::from(y) / 1.5 + 0.1);
+    for (edge, inside) in [
+        ((100, 0), (100, 1)),
+        ((700, 0), (700, 1)),
+        ((0, 400), (1, 400)),
+    ] {
+        let (a, b) = (pixel(edge.0, edge.1), pixel(inside.0, inside.1));
+        assert!(
+            a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 8),
+            "{edge:?} reads {a:?} against {b:?} inside it"
+        );
+    }
 }
 
 /// A 2048 campaign event's card: the objective page first, and the race load's mode page kept

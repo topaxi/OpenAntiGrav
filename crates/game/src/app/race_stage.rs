@@ -492,7 +492,7 @@ impl RaceStage {
             campaign_difficulty: self
                 .run
                 .campaign_difficulty
-                .map(Self::to_campaign_difficulty),
+                .map(crate::unlock::to_record_difficulty),
         }
     }
 
@@ -664,21 +664,6 @@ impl RaceStage {
                 difficulty,
                 self.title.campaign.counting_modes,
             ),
-        }
-    }
-
-    /// [`oag_tables::race_campaign::Difficulty`] -> `crate::records::Difficulty`,
-    /// the same shape the inline `Medal` match just above takes, restated
-    /// as its own function only because it has two call sites
-    /// ([`Self::observation`] and `Self::campaign_medal`'s own fallback
-    /// would make a third inline copy read oddly next to each other).
-    fn to_campaign_difficulty(
-        difficulty: oag_tables::race_campaign::Difficulty,
-    ) -> crate::records::Difficulty {
-        match difficulty {
-            oag_tables::race_campaign::Difficulty::Easy => crate::records::Difficulty::Easy,
-            oag_tables::race_campaign::Difficulty::Medium => crate::records::Difficulty::Medium,
-            oag_tables::race_campaign::Difficulty::Hard => crate::records::Difficulty::Hard,
         }
     }
 

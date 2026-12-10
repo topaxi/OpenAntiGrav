@@ -80,6 +80,14 @@ impl PauseCard {
     /// turns back a page, the right half on. Whether the card took it.
     pub fn tap(&mut self, at: [f32; 2], point: (f32, f32)) -> bool {
         let local = (point.0 - (at[0] - CARD_SLIDE), point.1 - at[1]);
+        // The difficulty is fixed once the race runs, so its box takes the tap and does
+        // nothing.
+        if self.card.event.card.target.is_some()
+            && self.page == 0
+            && contains(super::target::BOX, local)
+        {
+            return true;
+        }
         let pages = self.pages();
         if pages < 2 || !contains(TAP, local) {
             return false;

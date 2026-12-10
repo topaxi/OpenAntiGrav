@@ -508,7 +508,7 @@ fn check_the_game_mode_header_glyphs_and_labels(draws: &[Draw]) {
         .iter()
         .position(|draw| {
             matches!(draw, Draw::Sprite { uv, .. }
-                if uv[2] == frontend::canvas_lattice::VIEWPORT[0] as f32)
+                if uv[2] == frontend::canvas_lattice::VIEWPORT[0] as f32 - 1.0)
         })
         .expect("the lattice");
     assert!(

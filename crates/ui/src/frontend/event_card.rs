@@ -54,12 +54,13 @@ mod callout;
 mod load;
 mod objective;
 mod pause;
+mod rung;
 mod target;
 mod trophy;
 
 pub use callout::CardWeapons;
 pub use pause::PauseCard;
-pub use target::CardTarget;
+pub use target::{CardTarget, CardTargets};
 pub use trophy::CardTrophy;
 
 use crate::pointer::{Pointer, contains};
@@ -138,7 +139,7 @@ pub struct EventCard {
     /// The HD and Fury cells' target page (kind `5`). `Some` marks the card as a grid cell's,
     /// which lists its own pages and no line under its title
     /// (`campaign-event-card.md`, "The grid cell's card").
-    pub target: Option<CardTarget>,
+    pub target: Option<CardTargets>,
 }
 
 /// A forced craft on the rules page.
@@ -556,9 +557,17 @@ impl Frontend {
     }
 
     /// The pad on the card: cross launches, circle goes back, square changes
-    /// craft (**chosen** - the original's card is touch only), left and right
-    /// turn the page.
+    /// craft, the face button Back leaves over (triangle by default) turns a cell's
+    /// difficulty (**chosen** - the original's card is touch only), left and right turn the
+    /// page.
     pub(super) fn update_event_card(&mut self, input: &mut Input) {
+        // Taken only where there is a difficulty to turn.
+        let turn = self.touch.roles.help;
+        if self.has_cell_rung() && input.is_pressed(turn) {
+            input.consume_press(turn);
+            self.turn_cell_rung();
+            return;
+        }
         for (pad, action) in [
             (self.touch.roles.back, Some(Button3::Back)),
             (Button::Cross, Some(Button3::Launch)),
@@ -602,6 +611,9 @@ impl Frontend {
                 self.press_card_button(button);
                 return true;
             }
+        }
+        if self.tap_cell_rung(at) {
+            return true;
         }
         let body = [BODY[0], BODY[1], BODY[2], BODY[3]];
         if contains(body, at) {
@@ -801,7 +813,9 @@ impl CardPaint<'_> {
         self.card_sprite(
             card.target
                 .as_ref()
-                .map_or(event.kind.texture_name(), |target| &target.mode_icon),
+                .map_or(event.kind.texture_name(), |target| {
+                    &target.shown().mode_icon
+                }),
             [870.0, 102.0, 64.0, 64.0],
             blue,
             out,
