@@ -142,6 +142,9 @@ pub struct UnlockPresentation {
     pub chrome: UnlockCard,
     /// One card per kind of rank-bound event, in queue order.
     pub kinds: &'static [KindCard],
+    /// The picture behind a text card, which the executable loads over the authored widget
+    /// (the patched `Unlocks_Definition.xml` gives it no `src`).
+    pub card_background: &'static str,
     /// The ship-unlock movie's entry name, with `{team}` and `{livery}`.
     pub movie: &'static str,
     /// The locked craft's picture, with `{team}` and `{livery}`.

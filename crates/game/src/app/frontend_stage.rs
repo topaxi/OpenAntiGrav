@@ -56,6 +56,9 @@ pub(crate) struct FrontendStage {
     pub(crate) trace: bool,
     /// The Select Team hull, on a title whose touch front end places one.
     pub(crate) team_hull: Option<crate::team_hull::TeamHull>,
+    /// The ship-unlock movie the front end's unlock screens ask for, on a title that has
+    /// them.
+    pub(crate) unlock_movie: Option<crate::unlock_movie::UnlockMovie>,
 }
 
 /// One boot movie, waiting for the screen that plays it.
@@ -93,6 +96,7 @@ impl FrontendStage {
             backdrop_in_planes: false,
             trace: false,
             team_hull: None,
+            unlock_movie: None,
         }
     }
 
@@ -128,7 +132,11 @@ impl FrontendStage {
         backdrop: Option<&mut movie::Feed>,
     ) -> Result<()> {
         let mut list = self.frontend.draw_list();
-        self.sync_video(&gpu.queue, &mut list, backdrop)?;
+        let unlock_ready = self
+            .unlock_movie
+            .as_mut()
+            .is_some_and(|movie| movie.sync(&gpu.device, &gpu.queue, &mut self.renderer, &self.frontend));
+        self.sync_video(&gpu.queue, &mut list, backdrop, unlock_ready)?;
         // The disc's own screens, not our menus: nothing here ever marquees.
         self.renderer.render(
             &gpu.device,
@@ -213,6 +221,7 @@ impl FrontendStage {
         queue: &wgpu::Queue,
         list: &mut Vec<frontend::Draw>,
         backdrop: Option<&mut movie::Feed>,
+        unlock_ready: bool,
     ) -> Result<()> {
         // `find_map` is only correct because a list carries at most one video,
         // which `Frontend::insert_backdrop` is what guarantees - and the
@@ -307,6 +316,7 @@ impl FrontendStage {
         let ready = match drawn {
             Some((_, frontend::Video::Intro)) => self.feed.is_some() && self.shown,
             Some((_, frontend::Video::Backdrop)) => has_backdrop && self.backdrop_shown,
+            Some((_, frontend::Video::Unlock)) => unlock_ready,
             // The race loading screen's, fed by `LoadingStage`; a front-end
             // list never carries it.
             Some((_, frontend::Video::ModeIcon | frontend::Video::FlyBy)) | None => return Ok(()),

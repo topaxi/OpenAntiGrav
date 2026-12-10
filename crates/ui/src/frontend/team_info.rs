@@ -137,7 +137,7 @@ const PROTOTYPE: usize = 3;
 const ROW_LABELS: [&str; 4] = ["RC_SPEED", "RC_HANDLING", "RC_HEALTH", "RC_FIREPOWER"];
 
 /// One craft's `<FE>` ratings: what the panel's four rows show.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TeamRating {
     /// The team, as [`NATIVE_TEAMS`] spells it.
     pub team: &'static str,
@@ -145,6 +145,8 @@ pub struct TeamRating {
     pub craft: usize,
     /// `speed`, `handling`, `shield` (HEALTH) and `firepower`, in row order.
     pub rows: [f32; 4],
+    /// `<FE description>`, the string id the unlock screens write under the craft's movie.
+    pub description: Option<String>,
 }
 
 /// Every texture the panel draws that no widget names, for the sprite

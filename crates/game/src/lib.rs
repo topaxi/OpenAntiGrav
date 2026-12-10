@@ -110,6 +110,7 @@ pub mod sound;
 pub mod split_screen;
 pub mod steam;
 pub mod team_hull;
+mod unlock_movie;
 pub mod texture_cache;
 pub mod texture_pack;
 pub mod title_lists;

@@ -143,6 +143,10 @@ pub fn team_grid_textures() -> Vec<&'static str> {
         .collect()
 }
 
+/// The two authored hotspots that replay the craft's unlock movie: `replay_unlock` and
+/// `replay_unlock_2`.
+const REPLAY_TILE: &str = "replay_unlock";
+
 /// The authored confirm tick's name in `Team_Definition.xml`.
 const CONFIRM_TILE: &str = "select_button";
 
@@ -290,6 +294,12 @@ impl Frontend {
                 NATIVE_TEAMS[team], SHIP_TYPES[craft]
             ));
         }
+        // The `replay_unlock` tiles' pad key; chosen, the original's are touch only.
+        if input.is_pressed(Button::Square) {
+            input.consume_press(Button::Square);
+            self.replay_unlock();
+            return;
+        }
         // Cross and Start press the confirm tick, which the file authors as
         // `PreviousScreen` like Circle; chosen, the original's tick is touch only.
         for button in [self.touch.roles.back, Button::Cross, Button::Start] {
@@ -301,6 +311,19 @@ impl Frontend {
                 self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
                 break;
             }
+        }
+    }
+
+    /// Replays the shown craft's unlock movie, `team_unlock_video`: only an open craft has
+    /// the `replay_unlock` tiles.
+    fn replay_unlock(&mut self) {
+        let (team, craft) = self.team_shown();
+        if self.team_cell_locked(team, craft) {
+            return;
+        }
+        if let Some(movie) = self.team_movie(team, craft) {
+            self.team_leave();
+            self.show_unlock_video(team, craft, movie);
         }
     }
 
@@ -329,6 +352,10 @@ impl Frontend {
                 .push(format!("team: {} tapped", NATIVE_TEAMS[team]));
             self.notes
                 .push(format!("team: {} tapped", SHIP_TYPES[craft]));
+        } else if self.tiles(w2048::TEAM).iter().any(|tile| {
+            tile.name.starts_with(REPLAY_TILE) && contains(tile.rect, at)
+        }) {
+            self.replay_unlock();
         } else if self
             .tiles(w2048::TEAM)
             .iter()

@@ -709,6 +709,9 @@ pub(crate) struct Session {
     pub(crate) held_menu_backdrop: Option<crate::app::frontend_stage::HeldFrame>,
     /// The 2048 map the running event was launched from (`session::hosted_map`).
     pub(crate) parked_map: Option<hosted_map::ParkedMap>,
+    /// The profile as it stood before the first campaign event finished since the map was
+    /// last shown: what the unlock cards are the difference from.
+    pub(crate) unlock_before: Option<Box<crate::records::Store>>,
     /// The `--prefetch` worker, when this run started one.
     ///
     /// **On the session and not on the loading stage.** The stage is replaced

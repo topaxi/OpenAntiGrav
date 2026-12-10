@@ -8,8 +8,10 @@
 //! own table). Reads the tables afresh, as [`super::tiers2048::refresh_locks`]
 //! reads the grids, so `boot` carries nothing the front end has no use for.
 
-use oag_tables::mjolnir::campaign::unlocks::LockedBy;
-use oag_ui::frontend::{Frontend, Reveal, TeamLock};
+use oag_tables::mjolnir::campaign::unlocks::{
+    Announcement, CardRules, LockedBy, ShipUnlock, Standing, announcements,
+};
+use oag_ui::frontend::{Frontend, Reveal, TeamLock, UnlockCardView};
 
 /// Folds the profile into the map's rank-bound events: a hidden one found from the save, else
 /// [`Reveal::Revealable`] once the rank is met; any other locked until the rank is met
@@ -101,14 +103,7 @@ fn refresh_ship_locks(
     let presentation = unlocks.presentation;
     let (mut locks, mut unseen) = (Vec::new(), Vec::new());
     for craft in oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document) {
-        let Some(team) = unlocks.teams.iter().position(|name| *name == craft.team) else {
-            continue;
-        };
-        let Some(livery) = unlocks
-            .liveries
-            .iter()
-            .position(|name| *name == craft.livery)
-        else {
+        let Some((team, livery)) = cell_of(&unlocks, &craft) else {
             continue;
         };
         let open = craft.is_open(passed, rank);
@@ -131,6 +126,107 @@ fn refresh_ship_locks(
         }
     }
     frontend.set_team_unlocks(locks, unseen);
+    let movies = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document)
+        .iter()
+        .filter_map(|craft| {
+            let cell = cell_of(&unlocks, craft)?;
+            Some((cell, presentation.movie_for(&craft.team, &craft.livery)))
+        })
+        .collect();
+    frontend.set_team_movies(movies);
+}
+
+/// A row's `(team, craft)` on the grid.
+fn cell_of(unlocks: &oag_title::CraftUnlocks, craft: &ShipUnlock) -> Option<(usize, usize)> {
+    Some((
+        unlocks.teams.iter().position(|name| *name == craft.team)?,
+        unlocks
+            .liveries
+            .iter()
+            .position(|name| *name == craft.livery)?,
+    ))
+}
+
+/// Shows the cards for what the profile gained between `before` and `now`
+/// (`oag_tables::mjolnir::campaign::unlocks::announcements`). Nothing under `--unlock-all`'s
+/// own craft: the law is asked of the profile, whatever the debug switch opens.
+pub fn show_cards(
+    frontend: &mut Frontend,
+    source: &str,
+    title: &oag_title::Title,
+    before: &crate::records::Store,
+    now: &crate::records::Store,
+    campaign_title: &str,
+) {
+    let Some(unlocks) = title.campaign.craft_unlocks else {
+        return;
+    };
+    let Ok(opened) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
+        return;
+    };
+    let mut archives = opened.archives;
+    let ranks = super::campaign2048::xp_ranks(&mut archives);
+    let Some(document) = archives
+        .read_name(unlocks.entry)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(|text| oag_tables::mjolnir::parse(&text))
+    else {
+        return;
+    };
+    let presentation = unlocks.presentation;
+    let shapes: Vec<&[i64]> = presentation.kinds.iter().map(|kind| kind.shapes).collect();
+    let rules = CardRules {
+        chrome_event: presentation.chrome_event,
+        kinds: &shapes,
+    };
+    let passed = |records: &crate::records::Store, event: &str| {
+        records
+            .campaign_medal(campaign_title, event)
+            .is_some_and(|row| row.best_medal.is_some())
+    };
+    let rank = |records: &crate::records::Store| {
+        ranks.as_ref().map_or(0, |ranks| ranks.rank(records.xp()))
+    };
+    let passed_before = |event: &str| passed(before, event);
+    let passed_now = |event: &str| passed(now, event);
+    let cards = announcements(
+        &document,
+        &rules,
+        &Standing {
+            passed: &passed_before,
+            rank: rank(before),
+        },
+        &Standing {
+            passed: &passed_now,
+            rank: rank(now),
+        },
+    )
+    .into_iter()
+    .filter_map(|announcement| match announcement {
+        Announcement::Chrome => Some(notice(presentation.card_background, &presentation.chrome)),
+        Announcement::Kind(index) => presentation
+            .kinds
+            .get(index)
+            .map(|kind| notice(presentation.card_background, &kind.card)),
+        Announcement::Craft { team, livery } => {
+            let movie = presentation.movie_for(&team, &livery);
+            let team = unlocks.teams.iter().position(|name| *name == team)?;
+            let craft = unlocks.liveries.iter().position(|name| *name == livery)?;
+            Some(UnlockCardView::Craft { team, craft, movie })
+        }
+    })
+    .collect();
+    frontend.show_unlock_cards(cards);
+}
+
+fn notice(background: &'static str, card: &oag_title::UnlockCard) -> UnlockCardView {
+    UnlockCardView::Notice {
+        background,
+        title: card.title,
+        details: card.details,
+        image: card.image,
+    }
 }
 
 /// The pictures the unlock screens draw that no screen names: the card art, and the locked
@@ -145,6 +241,7 @@ pub fn textures(archives: &mut oag_assets::Archives, title: &oag_title::Title) -
         .chain(presentation.kinds.iter().map(|kind| &kind.card))
         .map(|card| card.image.to_string())
         .collect();
+    names.push(presentation.card_background.to_string());
     names.extend(
         archives
             .read_name(unlocks.entry)
