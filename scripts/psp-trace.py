@@ -258,6 +258,14 @@ def main():
         "position like pos_*. See docs/ghidra/functions/psp-pulse-usa/camera.md.",
     )
     parser.add_argument(
+        "--ring",
+        action="store_true",
+        help="also record the reset crumb ring on the entity per tick: crumb0..7_x/y/z "
+        "(`entity+0x380+i*0x40+0x30`), ring_head, ring_oldest (`+0x780`/`+0x784`), "
+        "ring_latch (`+0x78c`) and ring_flag (`+0xb51`). oag-trace reads past them. "
+        "docs/ghidra/functions/psp-pulse-usa/reset-relocation.md.",
+    )
+    parser.add_argument(
         "--mag-lock",
         action="store_true",
         help="also record the magnet-lock blend `craft+0x280` per tick, as the "
@@ -425,6 +433,9 @@ def main():
             names += [name for name, _ in FLARE_FIELDS]
         if args.mag_lock:
             names.append("mag_lock")
+        if args.ring:
+            names += ["crumb%d_%s" % (i, a) for i in range(8) for a in "xyz"]
+            names += ["ring_head", "ring_oldest", "ring_latch", "ring_flag"]
         print("tick," + ",".join(names), file=out)
 
         # Resolved once, on the first recorded tick, and reused: both hops are
@@ -606,6 +617,13 @@ def main():
                 ]
             if args.mag_lock:
                 values.append(struct.unpack("<f", craft_blob[MAG_LOCK : MAG_LOCK + 4])[0])
+            if args.ring:
+                ring = dbg.read(entity + 0x380, 0x200)
+                for i in range(8):
+                    values += list(struct.unpack_from("<3f", ring, i * 0x40 + 0x30))
+                values += list(struct.unpack("<2I", dbg.read(entity + 0x780, 8)))
+                values.append(dbg.read_f32(entity + 0x78C))
+                values.append(dbg.read_u8(entity + 0xB51))
             print("%d,%s" % (tick, ",".join("%.7g" % v for v in values)), file=out)
 
             if args.edram_every is not None and tick % args.edram_every == 0:
