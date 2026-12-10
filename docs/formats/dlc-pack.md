@@ -269,6 +269,17 @@ so the order is not load-bearing for real content. It is chosen for content that
 is not real: a modified pack that shadowed a disc entry would change the base
 game silently.
 
+### A two-title race mounts them behind both sources
+
+A race with a track from one title and craft from another
+([ADR-0034](../architecture/adr/0034-a-race-may-open-two-titles-at-once.md))
+opens each source with the packs its own title takes, so a pack team the grid
+draws has its hull on the craft source. The grid roster the front end passes is
+the booted title's; where it names a team the craft source cannot fly (HD or
+Pure craft under a Pulse boot), the craft source's own raceable roster is drawn
+instead, so no slot wears the player's hull. Pinned by
+`crates/raceplay/tests/two_title_field_ground_truth.rs`.
+
 ### Region independence is deliberate
 
 In the original a pack was locked to its own territory's disc. This engine does
