@@ -41,6 +41,11 @@ impl Frontend {
         event.card.target.as_ref().map(|targets| targets.rung)
     }
 
+    /// Whether the open card shows a difficulty to turn.
+    pub(super) fn has_cell_rung(&self) -> bool {
+        self.open_card_rung().is_some()
+    }
+
     /// Turns the open card's difficulty on, Easy to Medium to Hard and back.
     pub(super) fn turn_cell_rung(&mut self) {
         if let Some(rung) = self.open_card_rung() {

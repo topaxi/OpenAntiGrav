@@ -502,3 +502,41 @@ fn a_passed_event_adds_the_elite_row_and_an_unplayed_one_does_not() {
         assert!(words.contains(&wanted.to_string()), "{words:?}");
     }
 }
+
+/// An open card with a difficulty on its first page, as a downloadable campaign's cell.
+fn cell_card_event() -> Vec<MapEvent> {
+    let mut events = card_event();
+    events[0].card.target = Some(crate::frontend::CardTargets::default());
+    events
+}
+
+#[test]
+fn the_help_button_turns_a_cell_cards_difficulty_and_back_stays_back() {
+    for (roles, turn) in [
+        (crate::roles::Roles::DEFAULT, Button::Triangle),
+        (
+            crate::roles::Roles {
+                back: Button::Triangle,
+                help: Button::Circle,
+            },
+            Button::Circle,
+        ),
+    ] {
+        let (mut frontend, mut input) = on_the_card(cell_card_event());
+        frontend.set_roles(roles);
+        press(&mut frontend, &mut input, turn);
+        assert!(frontend.event_card_open(), "{turn:?}");
+        assert_eq!(frontend.take_cell_rung(), Some(1), "{turn:?}");
+        press(&mut frontend, &mut input, roles.back);
+        assert!(!frontend.event_card_open(), "{turn:?}");
+    }
+}
+
+#[test]
+fn a_card_with_no_difficulty_leaves_the_help_button_untaken() {
+    let (mut frontend, mut input) = on_the_card(card_event());
+    input.begin_frame(Button::Triangle.bit());
+    frontend.update_event_card(&mut input);
+    assert!(input.is_pressed(Button::Triangle));
+    assert_eq!(frontend.take_cell_rung(), None);
+}
