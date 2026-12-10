@@ -385,9 +385,9 @@ wide lower road** (half width about 25) that runs under the far deck at y 26-30.
 | long run-up from sample 8, left of the line (z -527) | 10 | 109.6 (122 at the lip) | touches the far deck edge, bounces off the side, reset to sample 65 |
 
 So **the original's put-back craft does not clear the gap, and it does not need to**: it lands
-on road (confidence **90**). The lateral lane decides lip speed and the outcome: on z about
--527 the ramp gives about 9 u/s more than on z -520 (the line is at z -520; `oag-trace pads`
-lists no pad there, and the cause is not identified). A craft that strikes the far deck's face
+on road (confidence **90**). The lateral lane changes the lip speed and the outcome: between
+x -526 and -550 the long run-up on z -527 gains 8.5 u/s, the z -520 runs 4.3 (`oag-trace pads`
+lists no pad there; the cause is not identified, and our physics reproduces it). A craft that strikes the far deck's face
 instead (z -523.6 from sample 55) was reset about 1.3 s after liftoff, not by the 4 s airborne
 clock; which trigger fired was not read.
 
@@ -411,10 +411,11 @@ fault. What loops is **this project's driver** (`oag_ai::Driver`, flown by `--ai
 screen and any race without the original's tables). On Pulse `05_Track` VENOM, 10,800 ticks, four
 of seeds 1-12 have a craft rescued 12 to 20 times. It holds full throttle, leaves the ramp at
 115-125 u/s, strikes the face at y 67 and lies upside down on path 1. On the ramp, three of the
-four loop craft run at z -529 to -534; the fourth (seed 7) varies from -522 to -529. The same
-twelve seeds with the original driver (`use_original_ai`) give 28 respawns, at most 3 per craft.
-Confidence **65** that lane and throttle are what carries it into the face: no changed driver was
-run to prove it.
+four loop craft run at z -529 to -534; the fourth (seed 7) varies from -522 to -529. From one loop
+craft's put-back pose, our physics with its team (Qirex) and `cross` held and no stick stays near
+z -520 and passes x -562 at 114.1 u/s, where the driver does at 120.8. The same twelve seeds with
+the original driver (`use_original_ai`) give 28 respawns, at most 3 per craft. Confidence **75**
+that the driver's line is what carries it into the face: no changed driver was run to prove it.
 
 **A finished opponent keeps racing** (same run, seven craft). Mean speed in the 40 s before its
 flag was 96-104 u/s at thrust output 57-81; 5 to 45 s after it, 110-128 u/s at 78-101. It does
