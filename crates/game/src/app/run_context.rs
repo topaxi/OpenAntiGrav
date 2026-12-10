@@ -52,6 +52,10 @@ pub(crate) struct RunContext {
     pub(crate) pending_event: Option<String>,
     /// The card that event was launched from, which the race load draws behind its box.
     pub(crate) pending_card: Option<oag_ui::frontend::LaunchedCard>,
+    /// The card the run was launched from, which every pause screen of its races draws
+    /// (2048's `<Callout CurGameMode>`). Kept across relaunches; `None` on a run launched from
+    /// no card.
+    pub(crate) event_card: Option<oag_ui::frontend::LaunchedCard>,
     /// A Tournament cell's leg list and running standings (`race::tournament::Progress`), from
     /// the cell's launch until its run ends: its last leg's `EndRace Menu` left, a leg that will
     /// not load, Team Selection backed out of, or any other launch. Each leg's relaunch carries
