@@ -22,7 +22,7 @@
 //!   `Blue2048`, `Orange2048` where the cursor is, the same Blue at
 //!   alpha `0x80` when locked; the craft icon (`teamgrid/*.gtf`) is
 //!   centred in it tinted `White2048` (alpha `0x80` when locked); a locked
-//!   cell also draws `lock.gtf` 32x32 at `(+74, +38)` from the cell's
+//!   cell also draws `lock.gtf` 32x32, untinted, at `(+74, +38)` from the cell's
 //!   top-left, centred on the icon's own size. The badge is the team
 //!   texture centred in its column.
 //! - **Prototype row.** The fourth row's icon depends on the column:
@@ -418,7 +418,8 @@ impl Frontend {
                     && let Some(icon) = self.placed(craft_icon(column, row))
                 {
                     // The original centres the lock on the craft icon's own
-                    // size and draws it 32x32 (`FUN_8110700e`).
+                    // size and draws it 32x32, in `White2048` at full alpha
+                    // (`FUN_8110700e`).
                     out.push(Self::sprite_at(
                         [
                             rect[0] + 74.0 - icon.width as f32 * 0.5,
@@ -427,7 +428,7 @@ impl Frontend {
                             32.0,
                         ],
                         placed,
-                        tint,
+                        white,
                     ));
                 }
                 if !locked {
