@@ -427,6 +427,10 @@ pub struct UnlockDef {
     /// And this many events of the campaign must hold at least a medal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub earned: Option<Earned>,
+    /// Once [`Self::requires`] and [`Self::earned`] hold, the event still opens by the
+    /// title's neighbour rule.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub neighbours: bool,
 }
 
 /// A count of events of the campaign holding at least a medal.
