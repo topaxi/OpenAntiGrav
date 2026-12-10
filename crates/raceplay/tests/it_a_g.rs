@@ -16,6 +16,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod add_on_circuits_ground_truth;
+mod ai_aim_mod_ground_truth;
 mod field_capture_ground_truth;
 mod floor_sparks_ground_truth;
 mod flyby_section_ground_truth;

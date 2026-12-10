@@ -21,7 +21,11 @@
 //! `OAG_SWEEP_ARMS` replaces the arms: `;`-separated `label:spec`, the spec `off`,
 //! `on` or comma-separated per-weapon values (`rocket.patience=1,cannon.pull=0`) the
 //! lean runs with, each optionally followed by `+eps` for the nudged race. Results:
-//! `docs/gameplay/ai.md`, "Per weapon".
+//! `docs/gameplay/ai.md`, "Per weapon". A value `aim=<level>` (`aim=skilled`) first sets
+//! every weapon's aim to that difficulty's share of the measured one, and
+//! `OAG_SWEEP_DIFFICULTY` (default the race default) is the field's level: the ladder in
+//! `docs/gameplay/ai.md`, "Aim by difficulty", runs every arm at `ace` with only the aim
+//! swapped. The "Per weapon" figures were taken when every level aimed as measured.
 
 use oag_gameplay::PlayerInputs;
 use oag_gameplay::cue::Cue;
@@ -120,6 +124,8 @@ fn hit_weapon(cue: Cue) -> Option<usize> {
 struct Arm {
     label: String,
     aim: bool,
+    /// The difficulty whose share of the measured aim every weapon starts from.
+    level: Option<oag_ai::Difficulty>,
     values: Vec<(String, String, f32)>,
     eps: f32,
 }
@@ -134,12 +140,17 @@ impl Arm {
         let mut arm = Self {
             label: label.to_string(),
             aim: spec != "off",
+            level: None,
             values: Vec::new(),
             eps,
         };
         if spec != "off" && spec != "on" {
             for value in spec.split(',') {
                 let (key, number) = value.split_once('=').expect("weapon.field=value");
+                if key == "aim" {
+                    arm.level = Some(number.parse().expect("a difficulty"));
+                    continue;
+                }
                 let (weapon, field) = key.split_once('.').expect("weapon.field");
                 let number = number.parse().expect("a number");
                 arm.values
@@ -150,6 +161,9 @@ impl Arm {
     }
 
     fn tune(&self, mut tuning: oag_ai::Tuning) -> oag_ai::Tuning {
+        if let Some(level) = self.level {
+            tuning.aim = level.aim(&oag_ai::Tuning::default().aim);
+        }
         for (weapon, field, value) in &self.values {
             let aim = match weapon.as_str() {
                 "rocket" => &mut tuning.aim.rocket,
@@ -194,6 +208,9 @@ fn race(image: &std::path::Path, track: Option<&str>, seed: u64, arm: &Arm) -> T
         mode: oag_race::Mode::SingleRace,
         track: track.map(str::to_string),
         seed: Some(seed),
+        difficulty: std::env::var("OAG_SWEEP_DIFFICULTY")
+            .map(|name| name.parse().expect("a difficulty"))
+            .unwrap_or_default(),
         ..oag_raceplay::Options::default()
     })
     .unwrap_or_else(|e| panic!("{track:?}: {e}"));

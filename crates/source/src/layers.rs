@@ -33,6 +33,7 @@ use std::sync::RwLock;
 
 use oag_assets::layers::{Kind, Layer};
 use oag_assets::{Archives, Platform};
+use oag_tables::weapons::aim::AimPatch;
 use oag_tables::weapons::patch::{Patch as WeaponPatch, Table as WeaponTable};
 use oag_title::Title;
 
@@ -123,6 +124,8 @@ pub struct EnabledMod {
     pub network: bool,
     /// The mod's `[weapon-stats]`.
     pub weapon_stats: Vec<WeaponPatch>,
+    /// The mod's `[ai-aim]`.
+    pub ai_aim: Vec<AimPatch>,
     /// The mod's `[effects]` that take over a disc trigger.
     pub effects: Vec<TakenEffect>,
 }
@@ -203,6 +206,18 @@ impl Layering {
                     .filter(|patch| patch.table() == table)
                     .map(|patch| (m.id.as_str(), *patch))
             })
+            .collect()
+    }
+
+    /// The values the enabled mods set on our driver's aim in a race of `title` from a
+    /// source of `platform`, each with its mod's id, in the mods' load order (of two setting
+    /// one value, the first wins).
+    #[must_use]
+    pub fn ai_aim_patches(&self, title: &Title, platform: Platform) -> Vec<(&str, AimPatch)> {
+        self.enabled
+            .iter()
+            .filter(|m| m.is_for(&[title], platform))
+            .flat_map(|m| m.ai_aim.iter().map(|patch| (m.id.as_str(), *patch)))
             .collect()
     }
 

@@ -208,3 +208,82 @@ fn the_level_runs_easy_to_hard_and_the_default_is_medium() {
     assert_eq!(Difficulty::default().level(), 1);
     assert_eq!(Difficulty::Ace.level(), 2);
 }
+
+/// Ace and Elite (the default) keep every weapon's measured aim bit for bit, whatever the
+/// measurement says.
+#[test]
+fn the_top_levels_aim_exactly_as_measured() {
+    let mut measured = Tuning::default();
+    measured.aim.rocket.pull = 0.123_456_7;
+    measured.aim.cannon.lead = 0.987_654_3;
+    for level in [Difficulty::Elite, Difficulty::Ace] {
+        let tuned = level.tune(&measured);
+        for weapon in [Unguided::Rocket, Unguided::Plasma, Unguided::Cannon] {
+            let (got, want) = (tuned.aim.of(weapon), measured.aim.of(weapon));
+            assert_eq!(
+                got.pull.to_bits(),
+                want.pull.to_bits(),
+                "{level:?} {weapon:?}"
+            );
+            assert_eq!(
+                got.lead.to_bits(),
+                want.lead.to_bits(),
+                "{level:?} {weapon:?}"
+            );
+            assert_eq!(got, want, "{level:?} {weapon:?}");
+        }
+    }
+}
+
+/// Below Elite every weapon leads by a smaller share of the drift and leans with a weaker
+/// pull, falling with the level; Novice neither leads nor leans. Every other aim value
+/// is the measured one.
+#[test]
+fn a_lower_level_leads_less_and_leans_less() {
+    let measured = Tuning::default();
+    for weapon in [Unguided::Rocket, Unguided::Cannon] {
+        let at = |level: Difficulty| *level.tune(&measured).aim.of(weapon);
+        let ladder = [Difficulty::Novice, Difficulty::Skilled, Difficulty::Elite].map(at);
+        for pair in ladder.windows(2) {
+            assert!(pair[0].lead < pair[1].lead, "{weapon:?} lead {pair:?}");
+            assert!(pair[0].pull < pair[1].pull, "{weapon:?} pull {pair:?}");
+        }
+        let novice = at(Difficulty::Novice);
+        assert_eq!((novice.lead, novice.pull), (0.0, 0.0), "{weapon:?}");
+        let skilled = at(Difficulty::Skilled);
+        let skill = Difficulty::Skilled.aim_skill(weapon);
+        let base = measured.aim.of(weapon);
+        assert_eq!(skilled.lead, base.lead * skill.lead);
+        assert_eq!(skilled.pull, base.pull * skill.pull);
+        assert_eq!(
+            WeaponAim {
+                lead: base.lead,
+                pull: base.pull,
+                ..skilled
+            },
+            *base,
+            "{weapon:?}: a level changed an aim value it does not scale"
+        );
+    }
+}
+
+/// A campaign cell between two levels aims between them too, rather than at Ace.
+#[test]
+fn tune_at_scale_blends_the_aim() {
+    let measured = Tuning::default();
+    let novice = Difficulty::Novice.tune(&measured).aim.rocket;
+    let skilled = Difficulty::Skilled.tune(&measured).aim.rocket;
+    let elite = Difficulty::Elite.tune(&measured).aim.rocket;
+    let half = Difficulty::tune_at_scale(1.5, &measured).aim.rocket;
+    assert!(
+        half.pull > novice.pull && half.pull < skilled.pull,
+        "{half:?}"
+    );
+    assert!(
+        half.lead > novice.lead && half.lead < skilled.lead,
+        "{half:?}"
+    );
+    let top = Difficulty::tune_at_scale(3.0, &measured).aim.rocket;
+    assert!((top.pull - elite.pull).abs() <= f32::EPSILON);
+    assert!((top.lead - elite.lead).abs() <= f32::EPSILON);
+}
