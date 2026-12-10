@@ -36,8 +36,6 @@ const CONTINUE: &str = "continueButton";
 const TICK: &str = "tickButton";
 const PREVIOUS_OFF: &str = "previousButtonDisabled";
 const PREVIOUS_OFF_BG: &str = "previousButtonDisabledBg";
-/// `team_unlock_video`'s own box and hint.
-const VIDEO_BOX: &str = "TextBox_JAPAN";
 const SKIP_TEXT: &str = "skipText";
 
 /// One card of `Unlocks2048`.
@@ -70,8 +68,8 @@ pub enum UnlockCardView {
 pub(in crate::frontend) struct CardQueue {
     cards: Vec<UnlockCardView>,
     at: usize,
-    /// The craft `team_unlock_video` was opened on.
-    replay: Option<(usize, usize, String)>,
+    /// The movie `team_unlock_video` was opened on.
+    replay: Option<String>,
 }
 
 impl Frontend {
@@ -95,17 +93,12 @@ impl Frontend {
         self.machine.apply();
     }
 
-    /// Opens `team_unlock_video` for a craft; its tick returns to Select Team.
-    pub(in crate::frontend) fn show_unlock_video(
-        &mut self,
-        team: usize,
-        craft: usize,
-        movie: String,
-    ) {
+    /// Opens `team_unlock_video` on a craft's movie; its tick returns to Select Team.
+    pub(in crate::frontend) fn show_unlock_video(&mut self, movie: String) {
         if !self.machine.contains(w2048::TEAM_UNLOCK_VIDEO) {
             return;
         }
-        self.touch.cards.replay = Some((team, craft, movie));
+        self.touch.cards.replay = Some(movie);
         self.redirect_touch(w2048::TEAM, "replay_unlock", w2048::TEAM_UNLOCK_VIDEO);
     }
 
@@ -129,12 +122,7 @@ impl Frontend {
     #[must_use]
     pub fn unlock_movie(&self) -> Option<&str> {
         if self.machine.is(w2048::TEAM_UNLOCK_VIDEO) {
-            return self
-                .touch
-                .cards
-                .replay
-                .as_ref()
-                .map(|(.., movie)| movie.as_str());
+            return self.touch.cards.replay.as_deref();
         }
         match self.unlock_card()? {
             UnlockCardView::Craft { movie, .. } => Some(movie),
@@ -337,7 +325,7 @@ impl Frontend {
             .unwrap_or_default()
     }
 
-    fn craft_movie_panel(&self, screen: &str, team: usize, craft: usize, out: &mut Vec<Draw>) {
+    fn unlock_picture(&self, out: &mut Vec<Draw>) {
         if self.unlock_movie().is_some() {
             out.push(Draw::Video {
                 rect: [0.0, 0.0, self.space.size.0, self.space.size.1],
@@ -345,23 +333,6 @@ impl Frontend {
                 position: 0,
                 source: Video::Unlock,
             });
-        }
-        let (box_name, button) = if screen == w2048::TEAM_UNLOCK_VIDEO {
-            (VIDEO_BOX, TICK)
-        } else {
-            (TEXT_BOX, "")
-        };
-        self.authored_fill(screen, box_name, out);
-        self.authored_text(
-            screen,
-            SHIP_DETAILS,
-            self.craft_description(team, craft),
-            out,
-        );
-        if !button.is_empty() {
-            let skip = self.strings.get_or_id("FE_TOUCH_TO_SKIP").to_string();
-            self.authored_text(screen, SKIP_TEXT, skip, out);
-            self.authored_button(screen, button, out);
         }
     }
 
@@ -408,7 +379,14 @@ impl Frontend {
                 }
             }
             Some(UnlockCardView::Craft { team, craft, .. }) => {
-                self.craft_movie_panel(screen, *team, *craft, &mut out);
+                self.unlock_picture(&mut out);
+                self.authored_fill(screen, TEXT_BOX, &mut out);
+                self.authored_text(
+                    screen,
+                    SHIP_DETAILS,
+                    self.craft_description(*team, *craft),
+                    &mut out,
+                );
             }
             None => return out,
         }
@@ -423,15 +401,18 @@ impl Frontend {
         out
     }
 
+    /// The replay is the movie and its skip line. The authored description box and tick sit
+    /// under `TextBox_JAPAN`, which the EU original does not show
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`, "The movie").
     pub(in crate::frontend) fn draw_unlock_video(&self) -> Vec<Draw> {
         let (width, height) = self.space.size;
         let mut out = vec![Draw::Fill {
             rect: [0.0, 0.0, width, height],
             color: [0.0, 0.0, 0.0, 1.0],
         }];
-        if let Some((team, craft, _)) = &self.touch.cards.replay {
-            self.craft_movie_panel(w2048::TEAM_UNLOCK_VIDEO, *team, *craft, &mut out);
-        }
+        self.unlock_picture(&mut out);
+        let skip = self.strings.get_or_id("FE_TOUCH_TO_SKIP").to_string();
+        self.authored_text(w2048::TEAM_UNLOCK_VIDEO, SKIP_TEXT, skip, &mut out);
         out
     }
 }
