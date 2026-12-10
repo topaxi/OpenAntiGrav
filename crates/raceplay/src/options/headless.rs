@@ -75,6 +75,7 @@ impl SimSetup {
             start_boost: None,
             pilot_assist: Default::default(),
             wall_restitution: None,
+            ai_kill_floor: None,
             // The cameras, all zeroed. Nothing here draws, and a camera whose
             // numbers were invented to look reasonable is the failure
             // `CLAUDE.md`'s "never invent what the assets already author"

@@ -295,6 +295,13 @@ pub struct DestroyedCraft {
     pub gaseous_flash: Option<&'static str>,
     /// The pieces the craft breaks into at the 4 -> 5 edge, `None` where it throws none.
     pub ship_debris: Option<ShipDebris>,
+    /// Whether the title's damage code destroys an AI craft whose hit leaves its shield under
+    /// the global file's `<AIShipKillBalancing>` floor, lowering the floor each time
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md`). The numbers are the disc's;
+    /// this says only that the code reads them. HD's `Ship_ApplyDamage` (`0x000e7760`), 2048's
+    /// `Pilot_TakeDamage` (`0x811c4a06`) and Omega's damage code (`0x0130a5e5`) carry it;
+    /// Pulse's `Ship_Damage` destroys at zero only and Pure's executable names no such element.
+    pub ai_kill_floor: bool,
 }
 
 impl DestroyedCraft {
@@ -314,6 +321,7 @@ impl DestroyedCraft {
         wreck_hidden_at_blast: true,
         gaseous_flash: None,
         ship_debris: None,
+        ai_kill_floor: false,
     };
 
     /// Pure's `Ship_SetState` states 4 to 6 (`ship-destroy.md`): Pulse's timers and edges, the
@@ -349,6 +357,7 @@ impl DestroyedCraft {
         wreck_hidden_at_blast: false,
         gaseous_flash: None,
         ship_debris: Some(ShipDebris::HD),
+        ai_kill_floor: true,
     };
 
     /// HD's sequence on a title whose destroy cues are not wired: it keeps `~BLOWUP`

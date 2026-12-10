@@ -606,6 +606,11 @@ impl Race {
             self.view.advance_repulser_visual(&self.core);
         }
 
+        // After the last damage phase of the tick (weapons, contacts, craft pairs, the
+        // Quake, the LeachBeam, the Repulser), so a hit that left an opponent under the
+        // floor destroys it on the tick it landed. See `crate::ai_kill_floor`.
+        self.core.sim.apply_ai_kill_floor();
+
         // **After the standings**, so the last crossing is in the table this
         // reads, and a no-op on every tick but the one the race ends on. It
         // takes a snapshot and touches no simulation state, which is what lets

@@ -254,3 +254,76 @@ fn a_venom_race_on_ubermall_keeps_its_full_lookahead() {
     };
     assert_eq!(window, None);
 }
+
+/// Lands a hit on `slot` that leaves it at `percent` of its pool, as a weapon would.
+fn hit_to(race: &mut oag_raceplay::Race, slot: usize, from: f32, percent: f32) {
+    let ship = &mut race.core.sim.world.ships[slot];
+    let max = ship.handling.dimensions.shield;
+    ship.physics.shield = max * from / 100.0;
+    let dimensions = ship.handling.dimensions;
+    let report = oag_physics::damage::apply_weapon(
+        &mut ship.physics,
+        &dimensions,
+        max * (from - percent) / 100.0,
+        oag_physics::DamageRules::default(),
+    );
+    assert!(report.landed(), "the hit on slot {slot} lands");
+}
+
+fn state(race: &oag_raceplay::Race, slot: usize) -> oag_physics::CraftState {
+    race.core.sim.world.ships[slot].physics.craft_state
+}
+
+/// HD's AI kill floor on Talon's Junction with the original field: the disc's
+/// `<AIShipKillBalancing>` puts the floor at 40 % with a step of 10
+/// (`docs/ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md`). A hit leaving an opponent at
+/// 40.5 % leaves it racing; one leaving another at 39.5 % destroys it and the floor drops to
+/// 30; then 31 % lives and 29 % dies. The player, at 5 %, is never held to it.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn a_hit_under_the_floor_destroys_an_original_opponent_and_lowers_the_floor() {
+    let Some(mut race) = race(1, 1.0) else {
+        return;
+    };
+    assert_eq!(race.core.sim.ai_kill_floor(), Some(40.0));
+    while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + 60 {
+        race.tick_sim_only(&PlayerInputs::none());
+    }
+    let racing = oag_physics::CraftState::Racing;
+    let destroyed = oag_physics::CraftState::Destroyed;
+    for slot in 0..4 {
+        assert_eq!(
+            state(&race, slot),
+            racing,
+            "slot {slot} is racing before the hits"
+        );
+    }
+
+    hit_to(&mut race, 0, 10.0, 5.0);
+    hit_to(&mut race, 1, 45.0, 40.5);
+    race.tick_sim_only(&PlayerInputs::none());
+    assert_eq!(
+        state(&race, 0),
+        racing,
+        "the player is never held to the floor"
+    );
+    assert_eq!(state(&race, 1), racing, "40.5 % is over the floor");
+    assert_eq!(race.core.sim.ai_kill_floor(), Some(40.0));
+
+    hit_to(&mut race, 2, 45.0, 39.5);
+    race.tick_sim_only(&PlayerInputs::none());
+    assert_eq!(state(&race, 2), destroyed, "39.5 % is under the floor");
+    assert_eq!(race.core.sim.ai_kill_floor(), Some(30.0));
+
+    hit_to(&mut race, 1, 40.5, 31.0);
+    race.tick_sim_only(&PlayerInputs::none());
+    assert_eq!(state(&race, 1), racing, "31 % is over the lowered floor");
+    hit_to(&mut race, 3, 45.0, 29.0);
+    race.tick_sim_only(&PlayerInputs::none());
+    assert_eq!(
+        state(&race, 3),
+        destroyed,
+        "29 % is under the lowered floor"
+    );
+    assert_eq!(race.core.sim.ai_kill_floor(), Some(20.0));
+}

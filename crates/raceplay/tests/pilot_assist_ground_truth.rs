@@ -157,7 +157,8 @@ fn the_hud_indicator_follows_the_switch_and_the_corrections() {
 }
 
 /// Each title's own engine-wide table, read the way a race reads it: HD, 2048 and
-/// Omega author `<PilotAssist>` for all four classes, Pulse for none.
+/// Omega author `<PilotAssist>` for all four classes, Pulse for none; and the AI kill floor
+/// alike ([`the_ai_kill_floor_is_authored_where_the_code_reads_it`]).
 #[test]
 #[ignore = "needs the HD, 2048, Omega and Pulse sources"]
 fn which_titles_author_pilot_assist() {
@@ -192,5 +193,29 @@ fn which_titles_author_pilot_assist() {
             println!("{title} {class:?}: {assist:?}");
             assert_eq!(assist.is_some(), expected, "{title} {class:?}");
         }
+        the_ai_kill_floor_is_authored_where_the_code_reads_it(title, &global, expected);
+    }
+}
+
+/// The same pass: HD, 2048 and Omega author `<AIShipKillBalancing AIShipKillEnergy="40.0"
+/// AIShipKillEnergyStep="10.0"/>` on every rung (2048 and Omega on `SUPERPHANTOM` too), and
+/// Pulse on none (`docs/ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md`, "Census").
+fn the_ai_kill_floor_is_authored_where_the_code_reads_it(
+    title: &str,
+    global: &oag_tables::handling::Global,
+    expected: bool,
+) {
+    let authored = oag_tables::handling::AiShipKill {
+        energy: 40.0,
+        energy_step: 10.0,
+    };
+    let mut rungs = vec!["VENOM", "FLASH", "RAPIER", "PHANTOM"];
+    if matches!(title, "2048" | "Omega") {
+        rungs.push("SUPERPHANTOM");
+    }
+    for rung in rungs {
+        let rule = global.ai_ship_kill_named(rung);
+        println!("{title} {rung}: {rule:?}");
+        assert_eq!(rule, expected.then_some(authored), "{title} {rung}");
     }
 }
