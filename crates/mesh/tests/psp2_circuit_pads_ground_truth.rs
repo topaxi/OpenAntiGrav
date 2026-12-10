@@ -51,6 +51,8 @@ const ALTIMA: (usize, usize, usize) = (419_023, 18_389, 14_762);
 /// and it has no weapon pad.
 const ZONE_2: (usize, usize, usize) = (0, 5382, 0);
 
+/// Omega Amphiseum's `speedup_material` triangles (`psp2_pad_census`, 16 submeshes).
+const AMPHISEUM_SPEEDUP: usize = 4785;
 /// DLC1 Vineta K's `speedup_material` triangles (`psp2_material_dump`, 14 submeshes).
 const VINETA_SPEEDUP: usize = 2856;
 
@@ -280,6 +282,23 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
         let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
         check(path, &blob, expected, classes, speed_colour, &mut read);
     }
+    // An HD-lineage circuit on `speedup_material`.
+    let path = "Data/environments/amphiseum/track.final.rcsmodel";
+    let at = (0..archives.len())
+        .find(|&i| archives[i].contains(path))
+        .unwrap_or_else(|| panic!("{path} is in no archive"));
+    let blob = archives[at].read_path(path).expect("the model");
+    let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
+    let (amphiseum, _) = psp2::build_circuit(
+        path,
+        &blob,
+        None,
+        &mut read,
+        oag_display::display::Water::Off,
+        HidePads::None,
+    )
+    .expect("builds");
+    check_speed_glow(path, &amphiseum, SPEEDUP_COLOUR, AMPHISEUM_SPEEDUP);
 }
 
 #[test]
