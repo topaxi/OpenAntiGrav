@@ -1,0 +1,122 @@
+//! Select Team's locked craft, `NEW` badge and `Home` count
+//! (`docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`).
+
+use oag_2048::frontend::states as w2048;
+
+use super::super::*;
+use super::wipeout2048::{boot_on, press, reach_the_grid, tick};
+use crate::pointer::Pointer;
+
+/// Feisar is `NATIVE_TEAMS`' third team; its craft are `SHIP_TYPES` indexes.
+const FEISAR: usize = 2;
+const FIGHTER: usize = 0;
+const SPEED: usize = 2;
+
+fn on_team() -> (Frontend, Input) {
+    let xml = super::wipeout2048::XML.replace(
+        "<Screen name=\"team\">",
+        "<Screen name=\"team\"><TouchButton name=\"replay_unlock\"><Values \
+         redirect=\"team_unlock_video\" x=\"480\" y=\"67\" width=\"428\" height=\"120\">\
+         </Values></TouchButton>",
+    );
+    let xml = xml.replacen(
+        "<Screen name=\"teamshell\">",
+        "<Screen name=\"team_unlock_video\"></Screen><Screen name=\"teamshell\">",
+        1,
+    );
+    let mut frontend = boot_on(&xml, 0);
+    frontend.set_team_unlocks(
+        vec![TeamLock {
+            team: FEISAR,
+            craft: FIGHTER,
+            image: "locked.gtf".to_string(),
+            text: Some(("RANK_TEXT", 7)),
+        }],
+        vec![(FEISAR, SPEED)],
+    );
+    frontend.set_team_movies(vec![((FEISAR, SPEED), "feisar.mp4".to_string())]);
+    let mut input = Input::new();
+    reach_the_grid(&mut frontend, &mut input);
+    press(&mut frontend, &mut input, Button::Cross);
+    press(&mut frontend, &mut input, Button::Cross);
+    press(&mut frontend, &mut input, Button::Triangle);
+    (frontend, input)
+}
+
+fn enter(frontend: &mut Frontend, input: &mut Input) {
+    press(frontend, input, Button::Cross);
+    assert!(frontend.machine().is(w2048::TEAM));
+}
+
+fn texts(frontend: &Frontend) -> Vec<String> {
+    frontend
+        .draw_list()
+        .into_iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_locked_cell_is_previewed_with_its_text_and_no_hull_and_never_chosen() {
+    let (mut frontend, mut input) = on_team();
+    enter(&mut frontend, &mut input);
+    assert!(frontend.team_hull().is_some(), "Feisar Speed's hull shows");
+    // Down a row from Speed is the Fighter.
+    press(&mut frontend, &mut input, Button::Down);
+    assert_eq!(frontend.team_hull(), None, "a locked craft shows no hull");
+    let drawn = texts(&frontend);
+    assert!(drawn.iter().any(|text| text == "RB_LOCKED"), "{drawn:?}");
+    assert!(drawn.iter().any(|text| text == "RANK_TEXT"), "{drawn:?}");
+    assert_eq!(
+        frontend.team_choice(),
+        None,
+        "previewing chooses nothing: the choice is still the start"
+    );
+}
+
+#[test]
+fn the_new_badge_counts_on_home_fades_and_is_seen_on_leaving() {
+    let (mut frontend, mut input) = on_team();
+    // `Home` shows the count of unseen craft before Select Team is opened.
+    assert!(frontend.machine().is(w2048::HOME));
+    assert!(texts(&frontend).iter().any(|text| text == "1"));
+    enter(&mut frontend, &mut input);
+    let labels = |frontend: &Frontend| {
+        texts(frontend)
+            .iter()
+            .filter(|text| *text == "ONL_CON_NEW")
+            .count()
+    };
+    assert_eq!(labels(&frontend), 2, "the cell's badge and the panel's circle");
+    for _ in 0..30 {
+        tick(&mut frontend, &mut input, 0);
+    }
+    assert_eq!(labels(&frontend), 1, "the cell's badge has faded off");
+    assert!(frontend.take_team_seen().is_empty(), "not until the screen is left");
+    press(&mut frontend, &mut input, Button::Circle);
+    assert_eq!(frontend.take_team_seen(), vec![("Feisar2048", SPEED)]);
+    assert_eq!(frontend.team_new_count(), 0);
+}
+
+#[test]
+fn the_replay_tile_plays_an_open_crafts_movie_and_not_a_locked_ones() {
+    let (mut frontend, mut input) = on_team();
+    enter(&mut frontend, &mut input);
+    press(&mut frontend, &mut input, Button::Down);
+    press(&mut frontend, &mut input, Button::Square);
+    assert!(frontend.machine().is(w2048::TEAM), "a locked craft has none");
+    press(&mut frontend, &mut input, Button::Up);
+    assert!(frontend.pointer(&Pointer {
+        at: Some((600.0, 100.0)),
+        clicked: true,
+        ..Pointer::default()
+    }));
+    tick(&mut frontend, &mut input, 0);
+    assert!(frontend.machine().is(w2048::TEAM_UNLOCK_VIDEO));
+    assert_eq!(frontend.unlock_movie(), Some("feisar.mp4"));
+    press(&mut frontend, &mut input, Button::Cross);
+    assert!(frontend.machine().is(w2048::TEAM));
+}
