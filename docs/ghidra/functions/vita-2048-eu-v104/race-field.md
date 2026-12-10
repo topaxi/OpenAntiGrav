@@ -49,7 +49,9 @@ A `SIGSTOP` stops the guest between frames; the presented frame is older than th
   | **copy 0.064 s back** | **-2, +8 (0.45)** | **-7, +3 (0.39)** |
   | copy 0.100 s back | +15, +4 (0.29) | -24, -1 (0.22) |
 
-  Only the two-frame copy gives a clear peak on both. The player is held still and sits at its body. Where no copy is within
+  Only the two-frame copy gives a clear peak on both. The player is held, and its body read at every stop is the pose to
+  0.05; its hull's own shift on this boot is -6, +21 in every row (NCC 0.46), +2, -4 on boot 4. Ours' camera is the rigid
+  chase camera at the pose, not one read from the original, so the player control carries the camera's error. Where no copy is within
   0.02 s of two frames, the body moved back two frames along its velocity stands in: the copies found agree with that to
   0.03 to 0.47 units on Vineta K (seven craft) and to 0.23 to 0.47 on Queens Mall's two near craft; one Queens Mall copy was
   2.3 units off along the velocity (a craft on a speed pad). Seen on one boot as a sweep and confirmed on a second (below).
@@ -63,8 +65,8 @@ Each pair: the walk, the player teleported and held, five stops 0.3 s apart, the
 | Circuit | Boot | Field | HUD (original / ours) | Rivals in view, NCC shift dx, dy |
 | --- | --- | --- | --- | --- |
 | Queens Mall (2048, Event 2) | 3 | 8 teams `AG_Systems2048\1..3`, player `Feisar2048\3`, places 1..8 once | LAP 1/3, TOTAL 0.03.50, CURRENT 0.03.5, POS 8/8 both | two: table above |
-| Queens Mall | 4 | as above | LAP 1/3, TOTAL 0.03.33, CURRENT 0.03.3, POS 8/8 both; shield 98 / 97 | one ahead: +1, +3 (NCC 0.38, next peak 0.32); player hull control +2, -4 (0.68) |
-| Vineta K (DLC, HD mode) | 1 | 8 `hdships` teams, player `Feisar` | LAP 1/3, TOTAL 0.22.53, POS 8/8 both; shield 100 / 100 | none: the field is 20 s ahead |
+| Queens Mall | 4 | as above | LAP 1/3, TOTAL 0.03.33, CURRENT 0.03.3, POS 8/8 both; shield 98 / 97 | slot 6, 14 units ahead (its two-frame copy): +1, +3 (NCC 0.38, next peak 0.32); player hull control +2, -4 (0.68). Slots 2, 4 and 5, 70 to 140 units on, are a few px across and not measured |
+| Vineta K (DLC, HD mode) | 1 | 8 `hdships` teams, player `Feisar` | LAP 1/3, TOTAL 0.22.53, POS 8/8 both; shield 100 / 100 | none: the field is 20 s ahead. Ours-only check: slot 6 (`hdships\Mirage`) moved 45 units in front of the player draws its HD hull and exhaust |
 | Vineta K | 2 | as above | LAP 1/3, TOTAL 0.22.63, POS 8/8 both; shield 99 / 99 | none |
 
 ## Omega
