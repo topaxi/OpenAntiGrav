@@ -56,6 +56,7 @@ impl Key {
 pub struct Prefetch {
     key: Key,
     ahead: Arc<ReadAhead>,
+    read: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl std::fmt::Debug for Prefetch {
@@ -92,14 +93,23 @@ impl Prefetch {
         {
             let (key, ahead) = (Key::of(options), ReadAhead::new());
             let (options, store) = (options.clone(), Arc::clone(&ahead));
+            let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let finished = Arc::clone(&read);
             let task = oag_thread::Task::spawn("race-prefetch", move || {
                 read_circuit(&options, &store);
+                finished.store(true, std::sync::atomic::Ordering::Release);
             });
             // Nothing waits on it and nothing is lost if it stops short: the load reads what it
             // does not hold.
             drop(task);
-            Some(Self { key, ahead })
+            Some(Self { key, ahead, read })
         }
+    }
+
+    /// Whether the reader is still at it.
+    #[must_use]
+    pub fn is_reading(&self) -> bool {
+        !self.read.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Hands the prefetch to the load on this thread until the returned scope drops: the reader
