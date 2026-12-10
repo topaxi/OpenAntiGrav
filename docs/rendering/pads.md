@@ -16,6 +16,7 @@ gets into a model at all is `oag_mesh::mesh::build_pads` on PSP/PS2 and
 | Pulse (PSP/PS2), Pure | `Speedup Pad` | the texture, unmodified | 90 |
 | Pulse (PSP/PS2), Pure | `Weapon Pad` | `pad+0x6c`, a per-tick runtime write | 85 |
 | HD / Fury | `Speedup Pad` | the texture, plus a per-circuit-authored additive glow tint (cyan on every circuit measured) | 88 |
+| 2048, Omega | `Speedup Pad` | the texture, plus the material's authored colour times the second picture's alpha (teal on 2048's own circuits, cyan on the HD-lineage ones), never rewritten | 92 |
 | HD / Fury | `Weapon Pad` | the texture, plus an additive glow on the light bars whose colour **the engine writes every frame from the pad's own cycle**: a 1 s loop through red `2.0, 0.06, 0` / `1.0, 0, 0` / `0.25, 0, 0` while the pad is ready, `0.025, 0, 0.01` while it cools down - on every circuit measured, whatever the material authors (see "The red is a cycle", 2026-10-08) | 88 |
 
 Three of the four rows agree on the finding worth carrying: **a pad's colour is
@@ -180,6 +181,58 @@ without the term. Why it draws none there is unread.
 **Open:** each pad's own start phase (the original seeds it from the object's address) and the
 cooling colour on a collected pad. Both need a glow entry per pad, which the 64-entry table does
 not hold.
+
+## 2048 and Omega speed pads (2026-12-10, `2048-speedpad-glow`)
+
+**Reported from play:** 2048's speed pads were not lit. Ours drew them as black triangles at Queens
+Mall and as dark cells on the DLC's Vineta K. The cause: the glow term was wired for weapon pads
+only.
+
+**The materials** (`cargo run -p oag-rcs --example psp2_pad_census -- <archive.psarc>...`, over
+the Vita packages and Omega's). Pads are baked world-space submeshes of each circuit's `.rcsmodel`:
+
+| Material | Circuits | Uniform | Value |
+| --- | --- | --- | --- |
+| `speed_pads` | 2048's own (`altima`, `arena`, `bridge`, `cathedral`, `mall`, `park`, `sol`, `square`, `subway`, `tower`, their `trackZone` too) | `W_Cycle` | `(0.067, 0.990, 1.090)` |
+| `speedup_material` | the HD-lineage circuits (2048's DLC1, Omega's) | `Colour` | `(0, 0.769, 0.992)`; one instance on Omega `(0, 1, 1)` |
+
+Both bind the plate (`speedpad_diff` or `*_speedup_cs`) as `Texture1` and the normal map as
+`Texture2`, whose alpha is the glow shape. A few reversed layouts draw their speed pads on
+`diffuse_normal_specular_emmissive` or, Omega's and 2048's `zone_1` to `zone_4`, `weapon_pads`;
+those already took their material's own add.
+
+**The law, from the Vita programs.** Every fragment program of the two materials that declares the
+uniform holds `mad.f16 out, <Texture2 texel>.wwww, sa<uniform>, light`: 270 of 270 for
+`speed_pads` and 171 of 171 for `speedup_material`, over `data.psarc`, `data1`, `data2`,
+`dlc1` and `dlc2` (`scripts/vita-gxp.py` and `scripts/vita-usse.py` over every program). So
+`rgb = light * Texture1^2 + Texture2.a * colour` (plus the specular, then fog): the weapon pads'
+shape. The programs that declare no uniform are the depth and lightmap passes and the Zone variants.
+Confidence 92.
+
+**Omega: ported.** The ambient-lit pixel programs of `environments2048/altima` `speed_pads`
+(`DATA04`, `0x2e44`) and `environments/amphiseum` `speedup_material` (`DATA02`, `0x32c4`) are
+instruction-for-instruction identical (`gcn_dump`, 60 lines): `rgb = Texture1 *
+constantAmbientColour + Texture2.a * colour`, then fog. Confidence 90.
+
+**Against the original** (Vita3K, craft written to a pose short of a pad,
+`vita-2048-pair.py --place`; grey is Rec.601 mean of the pad's box, 0-255):
+
+| Circuit, pose | Pad box (`WxH+X+Y`) | Original | Ours before | Ours after |
+| --- | --- | --- | --- | --- |
+| Queens Mall, `671,261,1195,0` | `170x32+283+214` | 47.7 | 28.9 | 45.3 |
+| | `170x32+520+214` | 36.0 | 15.8 | 34.4 |
+| DLC1 Vineta K, `-607,-141,412,0`, Feisar HD | `150x26+265+222` | 40.1 | 13.2 | 38.4 |
+| | `150x26+500+222` | 48.7 | 22.4 | 43.2 |
+
+The original's Mall pad kept one teal over three grabs 0.3 s apart, so nothing recolours it the way
+the weapon pads' red, yellow and green cycle does. What writes `W_Cycle` on a weapon pad has not
+been read for whether it could reach a speed pad; the picture says it does not.
+
+**What ours does.** `psp2::emissive_add` admits both materials through the weapon pads' path
+(`PROGRAM_EMISSIVE_ALPHA_MASK`, the instance's own colour). Pinned by
+`psp2_circuit_pads_ground_truth`. In a Zone race ours draws every pad on its plain program
+(`slots::ZONE_PLAIN`), so the glow shows there too; which program 2048 runs for a pad of its own
+circuits' `trackZone` is unread, as before.
 
 ## A speed pad is never recoloured, on any title
 
