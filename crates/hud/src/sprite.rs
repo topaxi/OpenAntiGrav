@@ -159,12 +159,11 @@ struct Staged {
     blend: Option<vex::BlendClass>,
 }
 
-/// Transparent rows left between stacked images.
+/// Transparent rows left between stacked images, and columns between the sheet's columns.
 ///
 /// Not optional. The sheet is sampled with linear filtering, so without a gutter
-/// a sample at an image's top edge blends in the last row of the image above it,
-/// which showed up immediately as a faint line across the Pulse logo drawn from
-/// the backdrop stacked over it.
+/// a sample at an image's edge blends in the last row or column of its neighbour,
+/// which shows as a faint line drawn beside it.
 const GUTTER: u32 = 1;
 
 /// The tallest a sheet stacks before it starts another column - wgpu's own
@@ -371,7 +370,7 @@ impl Sheet {
                 u32::from(staged.image.height),
             );
             if pen > 0 && pen + h > MAX_SIDE {
-                column_x += column_width;
+                column_x += column_width + GUTTER;
                 column_width = 0;
                 pen = 0;
             }
@@ -501,7 +500,7 @@ impl Sheet {
         let (at_x, at_y) = if self.height + below.height <= MAX_SIDE {
             (0, self.height)
         } else {
-            (self.width, 0)
+            (self.width + GUTTER, 0)
         };
         let width = self.width.max(at_x + below.width);
         let height = self.height.max(at_y + below.height);
@@ -818,8 +817,11 @@ mod tests {
         assert!(extended.height <= MAX_SIDE, "{} rows", extended.height);
         assert_eq!(base.get("a"), extended.get("a"), "a keeps its rectangle");
         let b = extended.get("b").expect("b");
-        assert_eq!((b.x, b.y, b.width, b.height), (base.width, 0, 6, 5000));
-        assert_eq!(extended.width, base.width + 6);
+        assert_eq!(
+            (b.x, b.y, b.width, b.height),
+            (base.width + GUTTER, 0, 6, 5000)
+        );
+        assert_eq!(extended.width, base.width + GUTTER + 6);
         let texel = |sheet: &Sheet, x: u32, y: u32| {
             let at = ((y * sheet.width + x) * 4) as usize;
             sheet.rgba[at..at + 4].to_vec()
@@ -850,13 +852,53 @@ mod tests {
         assert_eq!((a.x, a.y), (0, 0));
         assert_eq!(
             (b.x, b.y),
-            (4, 0),
+            (4 + GUTTER, 0),
             "b would end at 10001 rows, so it starts a column"
         );
-        assert_eq!((c.x, c.y), (8, 0));
-        assert_eq!(sheet.width, 12);
+        assert_eq!((c.x, c.y), (8 + 2 * GUTTER, 0));
+        assert_eq!(sheet.width, 12 + 2 * GUTTER);
         let at = ((b.y * sheet.width + b.x) * 4) as usize;
         assert_eq!(sheet.rgba[at..at + 4], [255, 255, 255, 255]);
+    }
+
+    /// A linear sample at any image's edge reads its gutter, never a neighbour, whether the
+    /// neighbour is above it or in the column beside it.
+    #[test]
+    fn no_two_images_touch_in_a_sheet_of_columns() {
+        let solid = |src: &str, width: u32, height: u32| DecodedImage {
+            src: src.to_string(),
+            width,
+            height,
+            rgba: vec![255; (width * height * 4) as usize],
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+        };
+        let mut report = Vec::new();
+        let built = Sheet::build_with(
+            &[],
+            vec![
+                solid("a", 4, 5000),
+                solid("b", 4, 3000),
+                solid("c", 6, 4000),
+                solid("d", 2, 4000),
+            ],
+            &mut report,
+        );
+        let sheet = built.extended_with(&[], vec![solid("e", 3, 5000)], &mut report);
+        let rects: Vec<_> = sheet.entries().iter().map(|(_, at)| *at).collect();
+        assert!(rects.iter().any(|at| at.x > 0), "the test needs columns");
+        for (i, a) in rects.iter().enumerate() {
+            for b in &rects[i + 1..] {
+                assert!(
+                    a.x + a.width + GUTTER <= b.x
+                        || b.x + b.width + GUTTER <= a.x
+                        || a.y + a.height + GUTTER <= b.y
+                        || b.y + b.height + GUTTER <= a.y,
+                    "{a:?} touches {b:?}"
+                );
+            }
+        }
     }
 
     #[test]
