@@ -126,6 +126,39 @@ impl GravityMul {
     }
 }
 
+/// The floor under which a hit destroys an AI craft outright.
+/// `<AIShipKillBalancing AIShipKillEnergy AIShipKillEnergyStep/>`.
+///
+/// HD/Fury's `Handling_ReadGlobalClasses` (`0x000c6af0`) stores the two attributes per class at
+/// `0x0098d690` and `0x0098d6a0`; `RaceManager_Construct` copies this race's `energy` into the
+/// game state, and `Ship_ApplyDamage` destroys an AI craft whose shield falls under it as a
+/// percentage of its pool, lowering it by `energy_step` each time. 2048 and Omega read and use
+/// it the same way; Pulse and Pure neither author nor parse it.
+/// `docs/ghidra/functions/ps3-hdfury-eu/ai-kill-floor.md`. Confidence **85**.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AiShipKill {
+    /// The floor a race starts on, as a percentage of the craft's pool.
+    pub energy: f32,
+    /// How far each AI craft destroyed under the floor lowers it.
+    pub energy_step: f32,
+}
+
+impl AiShipKill {
+    const ELEMENT: &'static str = "AIShipKillBalancing";
+
+    /// One `<GlobalClass>`'s element; `Ok(None)` when it authors none, an error when it
+    /// authors one with an attribute left out.
+    fn from_class(class: &Node) -> Result<Option<Self>> {
+        let Ok(node) = child(class, Self::ELEMENT) else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            energy: number(node, Self::ELEMENT, "AIShipKillEnergy")?,
+            energy_step: number(node, Self::ELEMENT, "AIShipKillEnergyStep")?,
+        }))
+    }
+}
+
 /// `<Special>`'s five attributes.
 ///
 /// The element carries `roll_cost roll_speed roll_turbotime speedpad_jump
@@ -307,6 +340,8 @@ pub struct ForeignGlobalClass {
     pub gravity_mul: GravityMul,
     /// `<WeaponPad/>` for this rung.
     pub weapon_pad: WeaponPad,
+    /// `<AIShipKillBalancing/>` for this rung, `None` where it authors none.
+    pub ai_ship_kill: Option<AiShipKill>,
 }
 
 /// The engine-wide `<Global>` block, out of [`GLOBAL_ENTRY`].
@@ -351,6 +386,9 @@ pub struct Global {
     /// `<GlobalClass><SteerAssist/></GlobalClass>`, indexed by [`SpeedClass`]:
     /// 2048's Normal speed ramp; `None` where the rung authors none.
     pub steer_assist: [Option<SteerAssist>; 4],
+    /// `<GlobalClass><AIShipKillBalancing/></GlobalClass>`, indexed by [`SpeedClass`]; `None`
+    /// where the rung authors none (Pulse, Pure).
+    pub ai_ship_kill: [Option<AiShipKill>; 4],
 }
 
 impl Global {
@@ -382,6 +420,20 @@ impl Global {
     #[must_use]
     pub fn gravity_mul(&self, class: SpeedClass) -> GravityMul {
         self.gravity_mul[class.index()]
+    }
+
+    /// The AI kill floor for a rung named as the document spells it, case-insensitively,
+    /// reaching [`Self::extra`] as [`Self::class_named`] does (2048's `SUPERPHANTOM`). `None`
+    /// where that rung authors none.
+    #[must_use]
+    pub fn ai_ship_kill_named(&self, name: &str) -> Option<AiShipKill> {
+        if let Some(class) = SpeedClass::census(name) {
+            return self.ai_ship_kill[class.index()];
+        }
+        self.extra
+            .iter()
+            .find(|block| block.name.eq_ignore_ascii_case(name))
+            .and_then(|block| block.ai_ship_kill)
     }
 
     /// The whole `<GlobalClass>` for a rung named as the document spells it,
@@ -447,6 +499,7 @@ pub fn parse_global(expanded: &str) -> Result<Option<Global>> {
         extra,
         pilot_assist: pilot_assist::per_class(global)?,
         steer_assist: pilot_assist::steer_per_class(global)?,
+        ai_ship_kill: ai_ship_kill_per_class(global)?,
     }))
 }
 
@@ -502,6 +555,7 @@ fn global_classes(global: &Node) -> Result<GlobalClasses> {
                     speedup_pads: block.0,
                     gravity_mul: block.1,
                     weapon_pad: block.2,
+                    ai_ship_kill: AiShipKill::from_class(node).ok().flatten(),
                 });
             }
             continue;
@@ -527,6 +581,21 @@ fn global_classes(global: &Node) -> Result<GlobalClasses> {
         found.map(|(_, _, weapon)| weapon),
         extra,
     ))
+}
+
+/// Every recognised `<GlobalClass>`'s [`AiShipKill`], indexed by [`SpeedClass`].
+fn ai_ship_kill_per_class(global: &Node) -> Result<[Option<AiShipKill>; 4]> {
+    let mut out = [None; 4];
+    for node in global.children_named("GlobalClass") {
+        let Some(class) = node
+            .value("name")
+            .and_then(|name| SpeedClass::census(name.trim()))
+        else {
+            continue;
+        };
+        out[class.index()] = AiShipKill::from_class(node)?;
+    }
+    Ok(out)
 }
 
 /// The three elements every `<GlobalClass>` carries, recognised rung or not.
