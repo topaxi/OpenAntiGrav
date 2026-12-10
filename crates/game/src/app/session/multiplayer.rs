@@ -247,6 +247,25 @@ mod tests {
     use oag_input::lobby::Device;
     use oag_ui::menu::{Definition, Menu};
 
+    /// A mode whose package is not mounted is left out of a network race's row and kept in a
+    /// local one (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`).
+    #[test]
+    fn a_withheld_mode_is_left_out_of_network_rows_only() {
+        let all: Vec<oag_ui::menu::Choice> = oag_race::Mode::ALL
+            .into_iter()
+            .map(|mode| oag_ui::menu::Choice::plain(mode.name()))
+            .collect();
+        let withheld = [oag_race::Mode::Eliminator];
+        let offers = |flow| {
+            mode_choices(&all, flow, &withheld, "two", |_| String::new())
+                .iter()
+                .any(|choice| choice.value == oag_race::Mode::Eliminator.name())
+        };
+        assert!(!offers(ModeFlow::LanHost));
+        assert!(!offers(ModeFlow::OnlineRoom));
+        assert!(offers(ModeFlow::Local(1)));
+    }
+
     #[test]
     fn the_flow_ends_off_the_race_page_and_not_under_its_own_screens() {
         assert!(!has_left_the_flow("race", false, false), "on the RACE page");

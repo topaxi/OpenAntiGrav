@@ -105,6 +105,12 @@ impl Frontend {
         self.redirect_touch(w2048::TEAM, "replay_unlock", w2048::TEAM_UNLOCK_VIDEO);
     }
 
+    /// Every card queued, in the order the screen pages them.
+    #[must_use]
+    pub fn unlock_queue(&self) -> &[UnlockCardView] {
+        &self.touch.cards.cards
+    }
+
     /// The card on show, `None` off `Unlocks2048`.
     #[must_use]
     pub fn unlock_card(&self) -> Option<&UnlockCardView> {

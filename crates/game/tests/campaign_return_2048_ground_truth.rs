@@ -111,6 +111,13 @@ impl Profile {
         Self(dir)
     }
 
+    /// Starts the profile at `xp`. The records file keeps its scalar before its tables.
+    fn seed_xp(&self, xp: u32) {
+        let path = self.0.join("config/oag/records.toml");
+        let rows = std::fs::read_to_string(&path).expect("the seeded profile");
+        std::fs::write(&path, format!("xp = {xp}\n\n{rows}")).expect("the seeded XP");
+    }
+
     /// Runs `script` against `source`; the drive's own `expect`s are the assertions.
     fn drive(&self, source: &Path, autopilot: bool, script: &str) {
         self.drive_overridden(source, None, autopilot, script);
@@ -183,6 +190,28 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
              {TO_END_PAGES}; ticks 90; press cross
              {BACK_ON_EVENT_2}
              ticks 30; press circle; until frontend=GameModeChoice within 300"
+        ),
+    );
+}
+
+/// An event that carries the profile over rank 1 (30,000 XP) opens a craft, so the exit lands
+/// on its unlock card, and the card's tick on the map. Fails if the profile is not kept from
+/// before the race or the cards are not shown.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn an_event_that_opens_a_craft_shows_its_card_before_the_map() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("campaign-return-unlock");
+    profile.seed_xp(20_000);
+    profile.drive(
+        &source,
+        true,
+        &format!(
+            "{TO_MAP}{RACE_EVENT_2}
+             {TO_END_PAGES}; ticks 90; press cross
+             until frontend=Unlocks2048 within 600; ticks 30
+             press cross; until frontend=newFEshell within 300
+             expect map_event=\"2048 - Event 2\""
         ),
     );
 }
