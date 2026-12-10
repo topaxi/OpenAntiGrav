@@ -42,9 +42,8 @@ pause screen where one applies). Online pause stays the maintainer's decision
   240x136 grid relative to the frame at any resolution). Open: whether 2048's race glow should
   take the same normalisation (it runs on our own quarter grid, so it is half as wide relative to
   the frame at 1080p and a quarter at 4K; the pause blur's `scene_blur_grid` is the model); the event card is drawn
-  (2026-12-10), with these left: the pause screen's difficulty box is inert (the original's changes the running race: opponent
-  skill and medal targets, read each tick; ours would need a mid-race skill change in the original driver and a
-  replay `EVNT` kind), the cell card's own leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages (ours draws
+  (2026-12-10), with these left: the pause screen's difficulty box is inert (maintainer's lead, 2026-12-10: no lane now; the live change
+  below is open), the cell card's own leaderboard (`0x8104de88`) and rules (`0x8104f4a2`) pages (ours draws
   2048's), the Tournament leg lines unpictured, and a reversed circuit's card draws the forward emblem where the
   executable's table has no `_R` row (read, not seen); the Speed Lap `CHOOSE_GHOST` tile opens `PauseMenuGhost`
   (NONE and MY BEST are `display.ghost_ship_visible`, the two online entries drawn grey and unselectable; layout
@@ -52,6 +51,13 @@ pause screen where one applies). Online pause stays the maintainer's decision
   tree; the Speed Lap and Tournament pages are tested by their tiles but were not walked live (the first campaign
   event is a Time Trial and `--race` has no `--drive`); the binder's default arm (an event object of ordinal 3 with
   no laps opens `PauseMenuSpeed`) is read, not walked.
+- **2048: the pause box does not change the running race** (open, no lane). In the original the box's tap
+  (`CampaignEventCard_DrawCellTargetPage`, `0x8104eb54`) writes `g_skill_level` (`0x8153fd20`) live, and
+  `AI_ComputeOpponentThrust` (`0x81199dc8`) calls `AI_ResolveSkillScale` (`0x8119fb5e`, reads it at `0x8119fb78`)
+  every tick, so the opponents change mid-race, as does what reads the rung at the finish. Ours would need a mid-race
+  skill change in the original driver (`RaceSim::use_original_ai` sets it once), the medal targets re-armed from
+  `run.campaign_difficulty`, and a new replay `EVNT` kind beside `oag_replay::Kind::PilotAssist` so a recording
+  reproduces. Law: `docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`, "The rung".
 - **HD, Fury: the FE Style** is the one thing a player in the HD style would see differ: the focused
   row, the opaque blocks and the grey follow `FEGlobals` (`HD_Blue`), and this build serves `DATA00`'s
   Fury palette on every page. The original's pause screen in the Fury style is red (RPCS3, Single Race and
