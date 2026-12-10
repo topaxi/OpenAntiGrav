@@ -20,6 +20,9 @@ moved the weapons, their effects and the cue banks to the craft's title.
 - A mod's simulation module (`extensions::sources_for_race`), `[effects]` and `[sounds]` match
   `titles` against the circuit's title, so a module that adds a pickup for `wipeout-pulse` is
   off on a Pure circuit flown in Pulse craft. Whether it should follow the craft is a ruling.
+- RACE REMIX's MODE row lists the booted title's modes (`shell.modes`), so DETONATOR can be
+  picked with a craft or circuit title that has none, and the launch then refuses. Offering it
+  only where both picks carry the data needs the row to follow TRACK TITLE and CRAFT TITLE.
 - Separate and not cross-disc: Pulse's HUD pickup box draws no weapon icon in a `--give`
   capture, on a single-disc Pulse race too (Pure's HUD draws it). Not investigated.
 
