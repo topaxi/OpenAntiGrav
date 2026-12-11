@@ -108,7 +108,12 @@ fn full_grid_fuel(module: &Module, ticks: u64) -> Vec<u64> {
                 routes: 1,
             };
             module
-                .tick(&observation, &mut state, &mut commands)
+                .tick(
+                    &observation,
+                    &mut state,
+                    &mut oag_core::Rng::new(1),
+                    &mut commands,
+                )
                 .unwrap_or_else(|(fault, _)| panic!("tick {tick}: {fault}"))
                 .fuel_used
         })

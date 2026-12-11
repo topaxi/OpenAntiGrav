@@ -56,7 +56,12 @@ fn a_tick_returns_the_blob_and_a_checked_command() {
     let mut commands = Vec::new();
     for tick in 0..3 {
         module
-            .tick(&observe(tick), &mut state, &mut commands)
+            .tick(
+                &observe(tick),
+                &mut state,
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
             .unwrap();
     }
     assert_eq!(&state[..4], &3_u32.to_le_bytes());
@@ -81,7 +86,12 @@ fn a_factor_outside_zero_to_two_or_nan_is_a_fault_not_a_clamp() {
         let mut state = vec![7; 8];
         let mut commands = Vec::new();
         let (fault, _) = module
-            .tick(&observe(0), &mut state, &mut commands)
+            .tick(
+                &observe(0),
+                &mut state,
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
             .unwrap_err();
         assert!(matches!(fault, Fault::Reply(_)), "{factor}: {fault:?}");
         assert_eq!(
@@ -103,7 +113,12 @@ fn a_loop_runs_out_of_fuel_at_the_same_point_every_time() {
     let costs: Vec<_> = (0..2)
         .map(|_| {
             let (fault, cost) = module
-                .tick(&observe(0), &mut [0; 4], &mut Vec::new())
+                .tick(
+                    &observe(0),
+                    &mut [0; 4],
+                    &mut oag_core::Rng::new(1),
+                    &mut Vec::new(),
+                )
                 .unwrap_err();
             assert_eq!(fault, Fault::OutOfFuel);
             cost
@@ -135,7 +150,12 @@ fn a_cost_carries_the_guests_memory_after_its_tick_growth_included() {
     let bytes = |wasm: &[u8]| {
         Module::compile(wasm, limits)
             .unwrap()
-            .tick(&observe(0), &mut [0; 4], &mut Vec::new())
+            .tick(
+                &observe(0),
+                &mut [0; 4],
+                &mut oag_core::Rng::new(1),
+                &mut Vec::new(),
+            )
             .unwrap()
             .memory_bytes
     };
@@ -161,7 +181,12 @@ fn a_faulting_call_still_reports_the_memory_it_reached() {
     };
     let (fault, cost) = Module::compile(&wasm, limits)
         .unwrap()
-        .tick(&observe(0), &mut [0; 4], &mut Vec::new())
+        .tick(
+            &observe(0),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut Vec::new(),
+        )
         .unwrap_err();
     assert!(matches!(fault, Fault::Trap(_)));
     assert_eq!(cost.memory_bytes, 4 * 65_536);
@@ -179,7 +204,12 @@ fn an_instance_is_fresh_every_tick() {
     let mut state = vec![0; 4];
     for tick in 0..3 {
         module
-            .tick(&observe(tick), &mut state, &mut Vec::new())
+            .tick(
+                &observe(tick),
+                &mut state,
+                &mut oag_core::Rng::new(1),
+                &mut Vec::new(),
+            )
             .unwrap();
         assert_eq!(state, 1_u32.to_le_bytes());
     }
@@ -238,7 +268,12 @@ fn a_slot_with_no_craft_is_refused() {
         routes: 0,
     };
     let (fault, _) = module
-        .tick(&only_slot_0, &mut [0; 4], &mut Vec::new())
+        .tick(
+            &only_slot_0,
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut Vec::new(),
+        )
         .unwrap_err();
     assert!(matches!(fault, Fault::Reply(e) if e.contains("slot 1")));
 }
@@ -277,6 +312,7 @@ fn events_reach_the_guest() {
                 routes: 0,
             },
             &mut state,
+            &mut oag_core::Rng::new(1),
             &mut Vec::new(),
         )
         .unwrap();
@@ -406,7 +442,12 @@ fn the_track_region_reaches_a_guest_that_exports_its_buffer() {
         ..observe(0)
     };
     module
-        .tick(&observation, &mut state, &mut Vec::new())
+        .tick(
+            &observation,
+            &mut state,
+            &mut oag_core::Rng::new(1),
+            &mut Vec::new(),
+        )
         .unwrap();
     assert_eq!(state, 1.5_f32.to_le_bytes());
 }
@@ -419,7 +460,14 @@ fn a_scale_pad_for_a_pad_the_track_lacks_is_refused() {
         speed_pads,
         ..observe(0)
     };
-    module.tick(&with(4), &mut [0; 4], &mut commands).unwrap();
+    module
+        .tick(
+            &with(4),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
+        .unwrap();
     assert_eq!(
         commands,
         [Command::ScalePad {
@@ -428,7 +476,12 @@ fn a_scale_pad_for_a_pad_the_track_lacks_is_refused() {
         }]
     );
     let (fault, _) = module
-        .tick(&with(3), &mut [0; 4], &mut commands)
+        .tick(
+            &with(3),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .unwrap_err();
     assert!(matches!(fault, Fault::Reply(e) if e.contains("speed pad 3")));
 }
@@ -455,7 +508,12 @@ fn a_prefer_route_past_the_tracks_routes_or_twice_for_a_slot_is_refused() {
     };
     let mut commands = Vec::new();
     prefer(1)
-        .tick(&with(2), &mut [0; 4], &mut commands)
+        .tick(
+            &with(2),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .unwrap();
     assert_eq!(
         commands,
@@ -465,14 +523,24 @@ fn a_prefer_route_past_the_tracks_routes_or_twice_for_a_slot_is_refused() {
         }]
     );
     let (fault, _) = prefer(1)
-        .tick(&with(1), &mut [0; 4], &mut commands)
+        .tick(
+            &with(1),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .unwrap_err();
     assert!(
         matches!(&fault, Fault::Reply(e) if e.contains("route 1")),
         "{fault}"
     );
     let (fault, _) = prefer(2)
-        .tick(&with(2), &mut [0; 4], &mut commands)
+        .tick(
+            &with(2),
+            &mut [0; 4],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .unwrap_err();
     assert!(
         matches!(&fault, Fault::Reply(e) if e.contains("two prefer-route")),
@@ -503,7 +571,12 @@ fn two_shield_commands_for_one_slot_in_a_tick_are_refused() {
         let module = Module::compile(&track_reader(&body), Limits::default()).unwrap();
         let mut commands = Vec::new();
         module
-            .tick(&observe(0), &mut [0; 4], &mut commands)
+            .tick(
+                &observe(0),
+                &mut [0; 4],
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
             .map(|_| commands)
     };
     assert_eq!(
@@ -597,7 +670,12 @@ fn a_reply_past_the_fire_effect_cap_is_a_fault_and_the_cap_itself_is_fine() {
         let module = Module::compile(&wasm, Limits::default()).unwrap();
         let mut commands = Vec::new();
         module
-            .tick(&observe(0), &mut [0; 8], &mut commands)
+            .tick(
+                &observe(0),
+                &mut [0; 8],
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
             .map(|_| commands.len())
     };
     assert_eq!(
@@ -633,7 +711,12 @@ fn sends(wasm: &[u8]) -> Result<Vec<Command>, Fault> {
     let module = Module::compile(wasm, Limits::default()).unwrap();
     let mut commands = Vec::new();
     module
-        .tick(&observe(0), &mut [0; 8], &mut commands)
+        .tick(
+            &observe(0),
+            &mut [0; 8],
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .map(|_| commands)
         .map_err(|(fault, _)| fault)
 }
@@ -671,3 +754,110 @@ fn the_view_commands_for_a_craft_land_and_for_an_empty_slot_or_out_of_range_are_
 mod engines;
 
 mod race;
+
+/// A guest that draws twice and stores both draws in the blob's first two words.
+fn drawer() -> Vec<u8> {
+    module(&format!(
+        r#"(module (import "oag" "rng_next" (func $draw (result i32)))
+            (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {{ABI_WORD}})
+            (func (export "oag_io") (result i32) i32.const 1024)
+            (func (export "tick") (result i32)
+                (i32.store (i32.const {STATE}) (call $draw))
+                (i32.store (i32.const {at}) (call $draw))
+                i32.const 0))"#,
+        at = STATE + 4
+    ))
+}
+
+#[test]
+fn rng_next_hands_the_guest_the_callers_stream_in_order_and_advances_it() {
+    let module = Module::compile(&drawer(), Limits::default()).unwrap();
+    assert!(module.draws());
+    let mut mine = oag_core::Rng::new(7);
+    let mut expected = oag_core::Rng::new(7);
+    let mut state = [0; 8];
+    for _ in 0..3 {
+        module
+            .tick(&observe(0), &mut state, &mut mine, &mut Vec::new())
+            .unwrap();
+        assert_eq!(state[..4], expected.next_u32().to_le_bytes());
+        assert_eq!(state[4..], expected.next_u32().to_le_bytes());
+    }
+    assert_eq!(mine, expected);
+}
+
+#[test]
+fn a_faulting_call_leaves_the_stream_where_it_was() {
+    let wasm = module(&format!(
+        r#"(module (import "oag" "rng_next" (func $draw (result i32)))
+            (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {{ABI_WORD}})
+            (func (export "oag_io") (result i32) i32.const 1024)
+            (func (export "tick") (result i32) (drop (call $draw)) unreachable))"#
+    ));
+    let module = Module::compile(&wasm, Limits::default()).unwrap();
+    let mut rng = oag_core::Rng::new(7);
+    assert!(
+        module
+            .tick(&observe(0), &mut [0; 4], &mut rng, &mut Vec::new())
+            .is_err()
+    );
+    assert_eq!(rng, oag_core::Rng::new(7));
+}
+
+#[test]
+fn a_module_that_imports_no_draw_is_not_marked_as_drawing() {
+    let module = Module::compile(&counter("(f32.const 1.0)"), Limits::default()).unwrap();
+    assert!(!module.draws());
+}
+
+#[test]
+fn only_the_named_imports_with_their_signature_load() {
+    let nope = module(
+        r#"(module (import "oag" "log" (func (param i32)))
+            (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
+            (func (export "oag_io") (result i32) i32.const 0)
+            (func (export "tick") (result i32) i32.const 0))"#,
+    );
+    assert_eq!(
+        Module::compile(&nope, Limits::default()).unwrap_err(),
+        LoadError::Import("`oag.log`".to_string())
+    );
+    let wrong = module(
+        r#"(module (import "oag" "rng_next" (func (param i32) (result i32)))
+            (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
+            (func (export "oag_io") (result i32) i32.const 0)
+            (func (export "tick") (result i32) i32.const 0))"#,
+    );
+    assert!(matches!(
+        Module::compile(&wrong, Limits::default()),
+        Err(LoadError::Import(e)) if e.contains("oag.rng_next") && e.contains("signature")
+    ));
+}
+
+#[test]
+fn a_draw_in_the_race_check_is_a_fault_not_a_stream() {
+    let wasm = module(
+        r#"(module (import "oag" "rng_next" (func $draw (result i32)))
+            (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
+            (func (export "oag_io") (result i32) i32.const 1024)
+            (func (export "oag_wants_race") (result i32) (drop (call $draw)) i32.const 1)
+            (func (export "tick") (result i32) i32.const 0))"#,
+    );
+    let module = Module::compile(&wasm, Limits::default()).unwrap();
+    let race = RaceInfo {
+        title: 0,
+        class: 0,
+        mode: oag_ext_abi::RaceMode::SingleRace,
+        weapons: false,
+        campaign: false,
+        people: 1,
+        crafts: 8,
+        options: [0; 4],
+    };
+    assert!(matches!(module.wants_race(&race), Err(Fault::Trap(_))));
+}

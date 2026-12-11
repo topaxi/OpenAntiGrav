@@ -202,7 +202,12 @@ fn fire_commands(module: &Module, title: u32) -> (Vec<Command>, u64) {
         routes: 0,
     };
     let cost = module
-        .tick(&observation, &mut state, &mut commands)
+        .tick(
+            &observation,
+            &mut state,
+            &mut oag_core::Rng::new(1),
+            &mut commands,
+        )
         .expect("no fault");
     (commands, cost.fuel_used)
 }
@@ -417,7 +422,12 @@ fn portal_commands_ending(
         };
         let mut commands = Vec::new();
         module
-            .tick(&observation, &mut state, &mut commands)
+            .tick(
+                &observation,
+                &mut state,
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
             .expect("no fault");
         all.extend(commands);
     }

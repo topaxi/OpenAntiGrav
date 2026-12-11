@@ -716,7 +716,7 @@ impl Race {
         let race = Self {
             core: SimRace {
                 sim: RaceSim {
-                    extensions: crate::extensions::Extensions::new(modules),
+                    extensions: crate::extensions::Extensions::new(modules).seeded(seed),
                     racing_line: Arc::new(line),
                     ai_order: order.into(),
                     routes: routes.into(),
