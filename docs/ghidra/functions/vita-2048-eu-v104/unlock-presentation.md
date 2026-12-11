@@ -150,6 +150,11 @@ callout, the pointer apex at (88, 66, mid-bob) and the plate (88, 84) to (408, 1
 coordinates to the pixel. **Ours** (2026-12-11) draws the same header and callout at the same pixels;
 the original's frame also carries a profile and rank strip at top right, which ours does not draw.
 
+**The clear, seen on the original (Vita3K, 2026-12-11, one session).** From that map: `Home`, Select
+Team, tap the new Feisar Fighter, back, back: `Home`'s Team tile has no count and the map has no ship
+button and no callout. Frames `15` and `16` of `data/reference/2048-frontend/`. A second boot showed
+the callout again: the viewed mark had not reached the save when that session was stopped.
+
 **Ours.** `oag_ui::frontend::map_ships` and `callout`; the open count is handed to
 `Frontend::set_team_unlocks` by `boot::reveals2048`. A hosted map and the downloadable maps draw
 neither. **Chosen**: 60 frames a second for the bob and fade, and the callout's text width and line
