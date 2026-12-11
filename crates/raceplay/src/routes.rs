@@ -587,8 +587,9 @@ impl RaceSim {
         // **The mouth rule, ours.** A sibling point within a track width of the driver's
         // own line point is no candidate. The original has no such test; without it, on
         // 2048 `sol` the re-commit moves craft onto route 1 where they drive its road,
-        // and the race it makes leaves a craft reset at the gap after the descent in a
-        // loop (`docs/gameplay/ai.md`, "The re-commit's guards").
+        // and in the race that makes a craft put back before the gap after the descent
+        // fails it in a loop. The rule does not guard the gap; it keeps the field in a
+        // race where that craft escapes (`docs/gameplay/ai.md`, "The re-commit's guards").
         let mouth = record.half_width_left + record.half_width_right;
         let own_line = self
             .ai_sample_for(slot, index)

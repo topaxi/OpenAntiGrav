@@ -7999,7 +7999,19 @@ per-lap / end shield 105.9 / 109.8 -> 109.1 / 113.5. Park, before -> wired: wall
   (ring 20, route 1.5), and in that race slot 6 falls into the reset zone in the gap after
   the descent's speed pad (line index 3272) every 293 ticks, 20 times, and never laps
   (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_skilled`). It stands in for
-  route 1 and the gap being undrivable by our craft. On cathedral it also takes 2,448
+  route 1 and the gap being undrivable by our craft.
+
+  Slot 6 makes no re-commit in either run, so the rule reaches it only through the race.
+  The gap is ours in both: with the rule, slot 6 also falls into that reset zone (line
+  index 3274, tick 6135), gets through on the next approach and laps, and is reset there
+  twice more on lap 3. Without it, the first fall comes at tick 6177, and every reset puts
+  slot 6 back to repeat the same 293-tick approach, which fails 20 times. A reset there is a
+  loop our driver cannot break by itself, and the rule's effect is which state the field
+  is in when slot 6 meets it. The first divergence between the two runs is slot 7's
+  re-commit onto route 1 at tick 1600, which the rule skips; from there the other craft's
+  positions, contacts and weapon fire differ. So the rule is not a guard for the gap. It
+  keeps the field in a race where slot 6 escapes, and the real cause is the gap: a craft
+  put back before it cannot clear it. On cathedral it also takes 2,448
   wall ticks off the fork-nose pin (16 seeds, nose 5,581 -> 3,133; elsewhere 5,877 ->
   5,947).
 - **The airborne guard stays, ours.** Without it ours re-commits over 05's deck at
