@@ -164,7 +164,7 @@ fn a_mod_that_did_not_load_is_listed_dimmed_with_its_error() {
     let fixtures = proof_mods();
     let built = build(&fixtures, oag_pulse::TITLE);
     let strings = StringTable::default();
-    let choices = mods::choices(&built.listing, &strings);
+    let choices = mods::choices(&built.listing, &strings, Some(24));
     assert!(choices[0].unavailable.is_none() && choices[1].unavailable.is_none());
     let wrong = &choices[3];
     assert_eq!(wrong.value, "test.wrong");
@@ -188,7 +188,10 @@ fn the_page_row_steps_through_the_list_and_the_table_follows_it() {
     let strings = StringTable::default();
     let mut model = Menu::new(built.definition);
     assert_eq!(
-        model.supply(ValueSource::Mods, &mods::choices(&built.listing, &strings)),
+        model.supply(
+            ValueSource::Mods,
+            &mods::choices(&built.listing, &strings, Some(24))
+        ),
         1,
         "one row reads the list"
     );
@@ -214,7 +217,10 @@ fn a_menu_built_again_keeps_the_mod_the_row_was_on() {
     let strings = StringTable::default();
     let model = |built: &mods::Built| {
         let mut model = Menu::new(built.definition.clone());
-        model.supply(ValueSource::Mods, &mods::choices(&built.listing, &strings));
+        model.supply(
+            ValueSource::Mods,
+            &mods::choices(&built.listing, &strings, Some(24)),
+        );
         assert!(model.open(mods::DETAIL));
         model
     };

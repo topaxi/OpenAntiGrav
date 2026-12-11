@@ -46,11 +46,20 @@ fn five() -> Vec<Listing> {
 }
 
 fn model(listing: &[Listing]) -> Menu {
+    model_in(listing, Some(24))
+}
+
+/// The skin's own answer to how many letters of a name a row holds: Pulse's bare-text rows
+/// scroll the selected one, so they hold all of it ([`mods::name_room`]); HD's boxes cut.
+fn model_in(listing: &[Listing], name_room: Option<usize>) -> Menu {
     let strings = StringTable::default();
     let mut definition = Definition::built_in(&strings).unwrap();
-    mods::expand(&mut definition, listing, &strings);
+    mods::expand(&mut definition, listing, &strings, name_room);
     let mut model = Menu::new(definition);
-    model.supply(ValueSource::Mods, &mods::choices(listing, &strings));
+    model.supply(
+        ValueSource::Mods,
+        &mods::choices(listing, &strings, name_room),
+    );
     model.set_item_toggle_label("TOGGLE");
     model
 }
@@ -221,4 +230,30 @@ fn a_rebuild_after_a_toggle_keeps_the_order_and_the_next_entry_sorts_it() {
         ],
         "on first, each group in the listing's order"
     );
+}
+
+/// A front end whose rows scroll the selected label keeps a long mod name whole, in the list
+/// and on the detail page's MOD row; one with fixed boxes cuts it.
+#[test]
+fn a_front_end_that_scrolls_labels_gets_whole_names() {
+    let name = "A mod with a very long name indeed";
+    let pulse = oag_ui::menu::Skin::new(
+        oag_pulse::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    let hd = oag_ui::menu::Skin::new(
+        oag_hd::frontend::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    assert_eq!(mods::name_room(&pulse), None, "Pulse scrolls the label");
+    assert!(mods::name_room(&hd).is_some(), "HD's boxes are fixed");
+
+    let mut whole = model_in(&five(), mods::name_room(&pulse));
+    assert!(whole.open(mods::PAGE));
+    assert_eq!(shown(&whole, "test.long").0, name);
+    let mut cut = model_in(&five(), mods::name_room(&hd));
+    assert!(cut.open(mods::PAGE));
+    assert_eq!(shown(&cut, "test.long").0, "A mod with a very lon...");
 }
