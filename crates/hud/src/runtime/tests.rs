@@ -602,7 +602,18 @@ fn proximity_layout() -> Layout {
              </Image>
              <Image name="ProxBackground">
                <Values x="907" y="972" width="107" height="69" U="415" V="54"
-                       TxtrWidth="107" TxtrHeight="69" Src="{SRC}"/>
+                       TxtrWidth="107" TxtrHeight="69" Src="{SRC}"
+                       RotationCentreOffsetY="-782"/>
+             </Image>
+             <Image name="Prox0">
+               <Values x="907" y="1021" width="107" height="18" U="415" V="195"
+                       TxtrWidth="107" TxtrHeight="18" Src="{SRC}"
+                       RotationCentreOffsetY="-806"/>
+             </Image>
+             <Image name="Prox1">
+               <Values x="907" y="1010" width="107" height="17" U="415" V="178"
+                       TxtrWidth="107" TxtrHeight="17" Src="{SRC}"
+                       RotationCentreOffsetY="-795"/>
              </Image>
            </Screen>"#
     ))
@@ -610,7 +621,7 @@ fn proximity_layout() -> Layout {
 
 fn proximity_rects(art: &oag_title::HudArt) -> Vec<[f32; 4]> {
     with_layout(&proximity_layout(), art, |cx| {
-        proximity_sprites(cx)
+        proximity_sprites(cx, &Readout::blank())
             .iter()
             .map(|draw| match draw {
                 Draw::Sprite { rect, .. } => *rect,
@@ -656,4 +667,112 @@ fn a_title_without_the_rule_draws_no_proximity_arc() {
         ..*oag_hd::hud::ART
     };
     assert!(proximity_rects(&art).is_empty());
+}
+
+fn near_readout(gap: f32, right: f32) -> Readout {
+    let mut readout = Readout::blank();
+    readout.proximity_craft[3] = Some(crate::proximity::Candidate { gap, right });
+    readout
+}
+
+fn proximity_draws(readout: &Readout) -> Vec<Draw> {
+    with_layout(&proximity_layout(), oag_hd::hud::ART, |cx| {
+        proximity_sprites(cx, readout)
+    })
+}
+
+fn centre(rect: [f32; 4]) -> [f32; 2] {
+    [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5]
+}
+
+fn rect_and_turn(draw: &Draw) -> ([f32; 4], f32) {
+    match draw {
+        Draw::Sprite { rect, .. } => (*rect, 0.0),
+        Draw::RotatedSprite { rect, rotation, .. } => (*rect, *rotation),
+        other => panic!("unexpected draw {other:?}"),
+    }
+}
+
+/// A craft a little behind lights segments and drops the marker to its authored place;
+/// a craft ahead, or none, leaves the idle arc.
+#[test]
+fn a_craft_close_behind_lights_segments_and_a_craft_ahead_does_not() {
+    let idle = proximity_draws(&Readout::blank()).len();
+    assert_eq!(idle, 2, "bar and raised marker");
+    let behind = proximity_draws(&near_readout(-10.0, 0.0));
+    assert_eq!(
+        behind.len(),
+        4,
+        "bar, marker, two of the two authored segments"
+    );
+    assert_eq!(
+        rect_and_turn(&behind[1]).0[1],
+        972.0,
+        "marker back on its authored y"
+    );
+    assert_eq!(proximity_draws(&near_readout(10.0, 0.0)).len(), idle);
+}
+
+/// A craft far behind (past the 250 unit range) lights nothing.
+#[test]
+fn a_craft_past_the_range_lights_nothing() {
+    assert_eq!(proximity_draws(&near_readout(-260.0, 0.0)).len(), 2);
+}
+
+/// Which side the craft is on moves the marker to that side, and the turn clamps at 0.43.
+#[test]
+fn the_marker_slides_towards_the_side_the_craft_is_on() {
+    let at = |right: f32| {
+        let draws = proximity_draws(&near_readout(-10.0, right));
+        let (rect, turn) = rect_and_turn(&draws[1]);
+        (centre(rect)[0], turn)
+    };
+    let (straight, _) = at(0.0);
+    let (right_x, right_turn) = at(1.0);
+    let (left_x, left_turn) = at(-1.0);
+    assert!(right_x > straight + 100.0, "{right_x} against {straight}");
+    assert!(left_x < straight - 100.0, "{left_x} against {straight}");
+    assert!((right_turn + 0.43).abs() < 1e-6 && (left_turn - 0.43).abs() < 1e-6);
+    assert_eq!(at(0.2).1, -0.2);
+}
+
+/// Closer lights more: `int((1 - gap * 0.004) * 5 + 0.5)`.
+#[test]
+fn the_closer_the_craft_the_more_segments_light() {
+    let rule = oag_hd::hud::ART
+        .runtime
+        .and_then(|r| r.proximity)
+        .unwrap()
+        .rule;
+    let lit = |gap: f32| {
+        crate::proximity::lit(
+            &rule,
+            Some(crate::proximity::Near {
+                distance: gap,
+                right: 0.0,
+            }),
+        )
+    };
+    assert_eq!(
+        [
+            lit(0.0),
+            lit(50.0),
+            lit(125.0),
+            lit(200.0),
+            lit(250.0),
+            lit(900.0)
+        ],
+        [5, 4, 3, 1, 0, 0]
+    );
+}
+
+/// Going the wrong way watches the craft ahead instead.
+#[test]
+fn the_wrong_way_watches_the_other_side() {
+    let mut ahead = near_readout(10.0, 0.0);
+    ahead.wrong_way = true;
+    assert_eq!(proximity_draws(&ahead).len(), 4);
+    let mut behind = near_readout(-10.0, 0.0);
+    behind.wrong_way = true;
+    assert_eq!(proximity_draws(&behind).len(), 2);
 }

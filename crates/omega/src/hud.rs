@@ -552,5 +552,12 @@ const RUNTIME: &oag_title::hud::RuntimeHud = &oag_title::hud::RuntimeHud {
         bar: "ProximityBar",
         background: "ProxBackground",
         lift: 20,
+        rule: oag_title::hud::ProximityRule {
+            segment_prefix: "Prox",
+            segments: 5,
+            gain_thousandths: 4,
+            search_start_tenths: 9999,
+            max_turn_hundredths: 43,
+        },
     }),
 };

@@ -68,6 +68,7 @@ pub mod pickup_fade;
 mod pickup_figures;
 mod placement;
 pub mod player_tags;
+pub mod proximity;
 pub mod race_line;
 pub mod radar;
 pub mod reverse_view;
@@ -410,6 +411,8 @@ impl Layout {
             // [`Sprite::rotation`]; `Node::value` folds the two spellings the
             // Zone layout ships.
             rotation: number(&self.constants, node.value("RotationTheta")).unwrap_or(0.0),
+            rotation_pivot_y: number(&self.constants, node.value("RotationCentreOffsetY"))
+                .unwrap_or(0.0),
             gradient: None,
             centred,
         })
@@ -968,6 +971,10 @@ pub struct Readout {
     /// slot `N`); `None` hides the dot. Drawn by [`radar::dot_sprites`] on a title whose art draws
     /// the `Radar`.
     pub radar_blips: [Option<radar::Blip>; radar::DOTS],
+    /// Each other craft as HD's rear-proximity indicator sees it, by grid slot; `None` for the
+    /// player's own slot and slots past the field. [`proximity::nearest`] picks the one the
+    /// title's [`oag_title::hud::ProximityIdle`] rule watches.
+    pub proximity_craft: [Option<proximity::Candidate>; radar::DOTS],
 }
 
 impl Readout {

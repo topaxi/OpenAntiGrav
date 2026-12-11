@@ -832,9 +832,8 @@ pub struct RuntimeHud {
     pub proximity: Option<ProximityIdle>,
 }
 
-/// The arc the HUD keeps under the craft: HD's `ProximityIndicator` as it draws with no craft
-/// near behind (`docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`, "The proximity
-/// indicator"). The lit segments are not part of this.
+/// The arc the HUD keeps under the craft: HD's `ProximityIndicator` (`docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`,
+/// "The proximity indicator"), as it draws with no craft near behind, and the law that lights it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProximityIdle {
     /// The arc itself, drawn where the layout authors it.
@@ -843,6 +842,26 @@ pub struct ProximityIdle {
     pub background: &'static str,
     /// How far above its authored `y` the idle marker sits, in layout units.
     pub lift: u16,
+    /// The red segments and the law that lights them.
+    pub rule: ProximityRule,
+}
+
+/// Which segments light and how far they turn (`oag_hud::proximity`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProximityRule {
+    /// The segments' name prefix: `Prox` names `Prox0`..`Prox{segments - 1}`, the one nearest the
+    /// craft lighting first.
+    pub segment_prefix: &'static str,
+    /// How many segments there are.
+    pub segments: usize,
+    /// What the along-track gap is scaled by before it fades the segments out, in thousandths
+    /// (`4` is `0.004`, a range of 250 units). Integers because [`HudArt`] compares by value.
+    pub gain_thousandths: u16,
+    /// The gap the nearest-craft search starts from, in tenths of a unit; a craft further off is
+    /// not watched.
+    pub search_start_tenths: u16,
+    /// The largest turn either way, in hundredths of a radian.
+    pub max_turn_hundredths: u16,
 }
 
 /// The alpha byte the original's HUD writes into the vertex colour of its lit

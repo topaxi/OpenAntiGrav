@@ -107,6 +107,7 @@ pub(super) fn bare(sprite: &Sprite) -> Sprite {
         uv: sprite.uv,
         color: sprite.color,
         rotation: sprite.rotation,
+        rotation_pivot_y: sprite.rotation_pivot_y,
         gradient: sprite.gradient,
         centred: sprite.centred,
     }
@@ -1047,7 +1048,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     frame.sprites.extend(
         super::runtime::arc_sprites(cx, readout)
             .into_iter()
-            .chain(super::runtime::proximity_sprites(cx))
+            .chain(super::runtime::proximity_sprites(cx, readout))
             .map(|draw| lit_draw(cx, draw)),
     );
     frame.sprites.extend(super::assist::sprites(cx, readout));
