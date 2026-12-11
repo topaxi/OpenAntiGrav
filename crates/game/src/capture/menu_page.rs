@@ -695,7 +695,7 @@ fn records_draws(
     rows.iter()
         .enumerate()
         .flat_map(|(index, (label, value))| {
-            let back = (model.page().id == crate::scoreboard::RECORDS_PAGE_ID)
+            let back = crate::scoreboard::lines_are_banded(&model.page().id)
                 .then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
             back.into_iter()
                 .chain(oag_ui_screens::prompt::record_row_draw(

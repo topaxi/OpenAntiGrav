@@ -575,15 +575,21 @@ and no lap or race time; a lap time a file holds on such a row is dropped on loa
 independent bests across every class row (chosen, not measured: the original ranks whole runs into
 four places, with a name per row, which this store has no field for). Shown by the RECORDS page,
 the campaign cell's record line, Pulse's track panel and Pure's Zone panel. Tests:
-`oag_game::records::zone`, `lap_messages_ground_truth` (Pulse and Omega),
+`oag_game::records::zone`, `lap_messages_ground_truth` (Pulse, 2048 and Omega),
 `selection_screens_ground_truth`, `pure_menu_art_ground_truth`.
 
-2048 and Omega: **ported** (one store and one rule for every title; Omega has its own disc test,
-2048 none). HD, 2048 and Omega track screens show no record rows here, so nothing changes there.
+2048 and Omega: **ported** (one store and one rule for every title, each with its own disc test
+in `lap_messages_ground_truth`). HD, 2048 and Omega track screens show no record rows here, so nothing changes there.
 
 **Not wired:** `IG_HUD_NEW_ZONE_RECORD`/`IG_HUD_NEW_SCORE_RECORD`. A store census finds no writer
-of those bits in Pulse, Pure or HD (75), so there is no trigger to port; 2048 and Omega carry the
-bits in their drain and their writers are not searched.
+of those bits in Pulse (`0x80`/`0x100` into `*(hud+0x3c)+0xe0`), Pure (`0x40`/`0x80` into `+0xdc`)
+or HD (`0x400`/`0x800` into `*(hud+0x40)+0xf4`), 75, so there is no trigger to port. 2048 and Omega
+have the bits in their drains and their writers are not searched. To read them: in 2048
+(`program=/2048/eboot-vita-2048-eu-v104.elf`) the drain is `Hud_UpdateMessages` (`0x81150730`,
+reads `*(*(hud+0x3c)+0xf4)`); in Omega (`program=/omega/eboot-ps4-omega-eu.bin`) it is inlined in
+the `Hud_Update` at `0x0125e9b0`. Run HD's census on each: every load of the flag word at `+0xf4`
+followed by an OR of `0x400` or `0x800` and a store back (ARM `ldr`/`orr`/`str`, x86-64
+`or dword ptr [reg+0xf4], imm` or the load/or/store triple).
 
 Eliminator, Head2Head and Free Play are also missing from the getter's slots; this build still
 keeps lap times for them.
