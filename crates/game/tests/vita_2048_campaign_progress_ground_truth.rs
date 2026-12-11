@@ -595,6 +595,15 @@ fn every_unlock_movie_and_picture_is_on_the_disc(text: &str) {
             assert!(oag_video::mp4::is_mp4(&blob), "{movie}");
         }
     }
+    // Every row has a cell, or the new-craft count would silently miss it.
+    let rows = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&oag_tables::mjolnir::parse(
+        &String::from_utf8(archives.read_name(unlocks.entry).expect("SP.xml")).expect("UTF-8"),
+    ));
+    assert_eq!(rows.len(), 20, "five teams by four craft");
+    assert!(rows.iter().all(|row| {
+        unlocks.teams.contains(&row.team.as_str())
+            && unlocks.liveries.contains(&row.livery.as_str())
+    }));
     let pictures = boot::reveals2048::textures(&mut archives, oag_2048::TITLE);
     // Four cards, their background, and the locked pictures of the nineteen locked craft.
     assert_eq!(pictures.len(), 24, "{pictures:?}");
@@ -630,6 +639,7 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     };
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
     assert_eq!(open_cells(frontend), vec![(feisar, speed)]);
+    assert_eq!(frontend.map_ship_count(), None, "nothing new");
 
     store.record_campaign(
         "wipeout 2048",
@@ -642,14 +652,24 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     assert!(frontend.team_cell_locked(qirex, speed));
     assert!(frontend.team_cell_new(qirex, fighter), "opened and unseen");
     assert!(!frontend.team_cell_new(feisar, speed), "never locked");
+    // The map's button and callout: the one new craft is every one but the starting craft.
+    assert_eq!(frontend.map_ship_count(), Some(1));
+    assert!(frontend.map_ship_callout());
     let mut looked = store.clone();
     looked.record_seen("wipeout 2048", "Qirex2048", "combat");
     boot::reveals2048::refresh(frontend, text, &looked, "wipeout 2048");
     assert!(!frontend.team_cell_new(qirex, fighter), "seen");
+    assert_eq!(frontend.map_ship_count(), None);
 
     store.bank_xp(ranks.threshold_xp(24, 0));
     boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
     assert!(!frontend.team_cell_locked(qirex, speed));
+    assert!(frontend.map_ship_callout(), "none of them looked at");
+    let new = frontend.map_ship_count().expect("new craft");
+    store.record_seen("wipeout 2048", "Qirex2048", "combat");
+    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    assert_eq!(frontend.map_ship_count(), Some(new - 1));
+    assert!(!frontend.map_ship_callout(), "one was looked at");
 }
 
 /// The rank gate on events that are not hidden: the ten Super Phantom speed laps author rank 15
