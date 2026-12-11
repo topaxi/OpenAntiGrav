@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse, 2048]
 updated: 2026-12-11
-summary: "2048's +0x150 override writer unread, 2048's re-commit, the airborne guard and margin kept as ours, cathedral nose pin, route pad seeking"
+summary: "2048's +0x150 override writer unread, 2048's re-commit, three re-commit guards kept as ours (sol, nose pin, in-air), 05 crest jump, route pad seeking"
 ---
 
 # AI fork choice: what is left after the coin
@@ -25,22 +25,22 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   cannot drive it: it slows near sample 1289, falls into a reset zone near 1350, is put back at
   sample 941 before the same fork, and repeats, 28 resets in 12,000 ticks. It holds a Cannon and is
   never hit. Deterministic; `OAG_PERTURB` does not reach this test. **2026-12-11
-  (`recommit-guards`):** `a_field_of_seven_laps_2048_sol_at_skilled` is parked behind the same
-  guard. With the mouth rule gone, other craft are re-committed onto that route at ring sample
-  5185 (ring 20, route 1.5, the original's law) and get round; slot 6 makes no re-commit, but in
-  the changed race it falls into the reset zone at line index 3272 (the gap after the descent's
-  speed pad, ai.md "A lip on a descent is taken nose up") every 293 ticks from tick 6177, 20
-  times, and never laps. Why a reset there does not clear the gap is the next read
-  (`OAG_SWEEP_CAUSES=1 OAG_REVIEW_FINDINGS=1`).
+  (`recommit-guards`):** the same route is why the mouth rule stays: without it
+  `a_field_of_seven_laps_2048_sol_at_skilled` goes red (other craft re-committed onto the route
+  at ring sample 5185, slot 6 then reset at the gap, line index 3272, 20 times).
 - **2048's per-circuit override.** `Ai_ChooseBranch` (`0x8119ae90`) can force a
   side after the coin from the circuit record's `+0x150`/`+0x154`/`+0x158`
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
-- **Two re-commit guards of ours stay, each standing in for a named cause** (2026-12-11, lane
+- **Three re-commit guards of ours stay, each standing in for a named cause** (2026-12-11, lane
   `recommit-guards`; `docs/gameplay/ai.md`, "The re-commit's guards"). The original's scoring
-  (projected own record, sibling control point) and its turn gate are wired; the mouth rule is
-  gone.
+  (projected own record, sibling control point) and its turn gate are wired.
+  - *Mouth rule, for 2048 sol:* without it slot 6 of the Skilled field is reset at sol's gap
+    (line index 3272) 20 times and never laps, after other craft are re-committed onto route 1.
+    It costs the original's pre-merge re-commits on 05 (rate 0.54 against 0.57 without it,
+    original 0.61); `a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does` is
+    parked behind `OAG_REVIEW_FINDINGS` until sol's route 1 and gap are drivable.
   - *Airborne guard, for the in-air cause:* the original never re-commits over 05's deck in
     flight (captured deck scores 0.2-3.1), though state 2 reads no grounded flag; ours without
     the guard still scores the deck 1.8-21.6 in the air under the original's scoring. Read
@@ -55,18 +55,19 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   - *Omega's turn gate:* ours runs Omega's re-commit one tick in eight from its measured
     `every_tick` (false); the gate in Omega's `FUN_012c0480` (2048's is `racer+0x988` at
     `0x8119ae9e`) is not read. Read it and say whether it is the turn flag.
-  - *Round-robin cost on our driver:* `05_Track` field, 8 seeds, Elite respawns 4 -> 7
-    (three `Cage`, each 9-12 ticks after a deck re-commit that came 3-6 ticks after
-    touchdown), Novice 1 -> 3. Why our driver meets the cage there in those few ticks is not
-    traced.
+  - *05 crest jump:* a craft leaves the ring's crest at x -545, flies at y 60-63, stops dead at
+    x -649 (ring index 207), falls onto route 1's deck and crawls until the cage rescue. Every
+    extra 05 respawn under the round robin was this (Elite 4 -> 5 with the mouth rule, 4 -> 7
+    without); every tick meets it too. Trace what it hits at x -649 and why the craft is that
+    high (`OAG_RG_TRACE` scratch probe on `recommit_board`, seed 2, slots 1 and 7).
 - **Omega `mall` has no field test for the re-commit's stretch-end rule** (2026-12-11). 2048's
   `the_field_finishes_mall` pins it; Omega ships the same circuit and code. A `the_field_finishes_mall`
   row in `omega_original_ai_ground_truth.rs` would close it.
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
   re-committed onto route 1, then held against the divider at route index 4649-4650 until a `Stalled`
   respawn. Both the tangent law and the height law make that re-commit (8 seeds, Elite field: 10 and 9);
-  respawns 3 and 4. With the original's scoring and the mouth rule gone it carries 5,581 of
-  cathedral's 11,472 wall ticks (16 seeds), and the margin stands in for it. The steering after
+  respawns 3 and 4. Under the original's scoring it carries 3,133 of cathedral's 9,092 wall
+  ticks (16 seeds; 5,581 of 11,472 without the mouth rule), and the margin stands in for it. The steering after
   it is ours; a trace of the pinned craft's commanded heading
   against the route's line is the next step (`recommit_board`, `OAG_EVENTS=1 OAG_ONLY=cathedral`).
 - **Pad seeking on a route.** Weapon-pad indices are ring indices, so a craft
