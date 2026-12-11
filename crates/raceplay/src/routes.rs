@@ -585,6 +585,9 @@ impl RaceSim {
             consider(0, &self.ai_order, split, split + span);
         }
         let Some((route, at, _)) = best else { return };
+        if let Some(count) = self.recommits.get_mut(slot) {
+            *count += 1;
+        }
         let driver = &mut self.world.ships[slot].driver;
         driver.index = u32::try_from(at).unwrap_or(0);
         driver.branching.route = route;

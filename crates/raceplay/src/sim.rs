@@ -331,6 +331,10 @@ pub struct RaceSim {
     /// bookkeeping outside [`Self::state_hash`], for the test that a tick steers
     /// a craft once.
     pub(super) branching_steps: [u32; oag_gameplay::MAX_SHIPS],
+    /// How many times each craft's driver was re-committed to another side of a
+    /// fork ([`Self::recommit`]): bookkeeping outside [`Self::state_hash`], for the
+    /// re-commit's tests and sweeps.
+    pub(super) recommits: [u32; oag_gameplay::MAX_SHIPS],
     /// Each craft's latest contact, wall or craft: see [`crate::ContactReport`].
     pub(super) last_contact: [Option<crate::ContactReport>; oag_gameplay::MAX_SHIPS],
     /// What those contacts **charged** each opponent, in shield-pool units.
