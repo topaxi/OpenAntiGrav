@@ -40,7 +40,10 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
     (line index 3272) 20 times and never laps, after other craft are re-committed onto route 1.
     It costs the original's pre-merge re-commits on 05 (rate 0.54 against 0.57 without it,
     original 0.61); `a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does` is
-    parked behind `OAG_REVIEW_FINDINGS` until sol's route 1 and gap are drivable.
+    parked behind `OAG_REVIEW_FINDINGS` until sol's route 1 and gap are drivable. The rule
+    reaches slot 6 only through the race: slot 6 falls into the gap's reset zone with the rule
+    too (tick 6135) but escapes. The real fix is a craft put back before the gap clearing it
+    (`OAG_SWEEP=1 OAG_SWEEP_CAUSES=1`).
   - *Airborne guard, for the in-air cause:* the original never re-commits over 05's deck in
     flight (captured deck scores 0.2-3.1), though state 2 reads no grounded flag; ours without
     the guard still scores the deck 1.8-21.6 in the air under the original's scoring. Read
