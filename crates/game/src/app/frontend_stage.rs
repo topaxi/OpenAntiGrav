@@ -146,11 +146,19 @@ impl FrontendStage {
             viewport,
             None,
         );
+        let target = crate::team_hull::Target {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            format: gpu.output.config.format,
+        };
+        if let (Some(hull), Some(craft)) =
+            (self.team_hull.as_mut(), self.frontend.team_hull_ahead())
+        {
+            hull.warm(target, craft);
+        }
         if let (Some(hull), Some(craft)) = (self.team_hull.as_mut(), self.frontend.team_hull()) {
             hull.draw(
-                &gpu.device,
-                &gpu.queue,
-                gpu.output.config.format,
+                target,
                 encoder,
                 view,
                 viewport,

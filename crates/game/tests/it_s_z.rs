@@ -33,6 +33,7 @@ mod split_recording_ground_truth;
 mod split_screen_ground_truth;
 mod start_countdown_ground_truth;
 mod taller_window_ground_truth;
+mod team_hull_ground_truth;
 mod texture_detail_ground_truth;
 mod texture_pack_frontend_ground_truth;
 mod texture_pack_pcsx2_ground_truth;

@@ -15,6 +15,13 @@
 //! the 2-D list rather than between its widgets (nothing the hull covers is
 //! drawn over it on the frame).
 //!
+//! **Nothing here reads the disc, parses or compiles on the frame thread.** The read, the
+//! mesh decode, the upload and the pipelines are one worker job; the front end asks for the
+//! craft the screen will open on while the menus that lead to it are still up
+//! ([`TeamHull::warm`]), and the hull of a craft still loading is the one last shown
+//! (`docs/rendering/frame-thread-cpu.md`, "2048's Select Team hull"). The web build loads in
+//! place: wgpu's types are not `Send` there.
+//!
 //! Not drawn: the touch turntable (`+0xa8..+0xb0` follow a drag), the livery
 //! skin the player picked (`livery1` is the model's own default), and the
 //! screen's slide-in.
@@ -24,7 +31,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh::mesh_render::{Anisotropy, KeptBuildCache};
 
 use crate::preview::Preview;
 
@@ -63,27 +70,100 @@ pub fn matrices(origin: (f32, f32), space: Space) -> (Mat4, Mat4) {
     (Mat4::from_translation(shift) * projection, model)
 }
 
-/// The hull on its way to the screen: opens the source on first use and keeps the
-/// one model the cursor is on.
-pub struct TeamHull {
-    /// Entries that would not read or build: never asked for again.
-    failed: Vec<String>,
+/// A craft as the front end names it, `(team, craft suffix)`.
+pub type Craft = (&'static str, &'static str);
+
+/// The GPU handles a hull is built on. They are clones, so a worker can hold them.
+#[derive(Debug, Clone, Copy)]
+pub struct Target<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub format: wgpu::TextureFormat,
+}
+
+/// What reads and builds a hull: owned by whichever side is loading.
+struct Reader {
     source: String,
     dlc: Vec<PathBuf>,
     /// The title's native ship directory (`title.race.ship_dir`).
     ship_dir: &'static str,
+    archives: Option<oag_assets::Archives>,
+    /// Pipelines kept between craft, which share them.
+    pipelines: KeptBuildCache,
+    /// The source would not open: never asked again.
+    gave_up: bool,
+}
+
+impl Reader {
+    fn model(&mut self, craft: Craft) -> Result<oag_mesh::mesh::Model> {
+        if self.archives.is_none() {
+            match crate::preview::open_archives(&self.source, &self.dlc) {
+                Ok(archives) => self.archives = Some(archives),
+                Err(error) => {
+                    self.gave_up = true;
+                    return Err(error);
+                }
+            }
+        }
+        let archives = self.archives.as_mut().expect("opened above");
+        let entry = entry(self.ship_dir, craft.0, craft.1);
+        crate::preview::psp2_scene::model(archives, &entry)
+            .with_context(|| format!("reading the Select Team hull {entry}"))
+    }
+
+    fn build(&mut self, target: Target<'_>, craft: Craft) -> Result<Preview> {
+        let started = web_time::Instant::now();
+        let model = self.model(craft)?;
+        let read = started.elapsed();
+        let built = self.pipelines.build(|| {
+            Preview::new(
+                target.device,
+                target.queue,
+                target.format,
+                Anisotropy::default(),
+                model,
+            )
+        });
+        log::debug!(
+            "Select Team hull {craft:?}: read in {:.0} ms, built in {:.0} ms",
+            read.as_secs_f64() * 1e3,
+            (started.elapsed() - read).as_secs_f64() * 1e3
+        );
+        built
+    }
+}
+
+/// A finished load: the reader back, and what it built.
+struct Loaded {
+    reader: Box<Reader>,
+    craft: Craft,
+    built: Result<Preview>,
+}
+
+/// Who holds the reader.
+enum Load {
+    Idle(Box<Reader>),
+    #[cfg(not(target_arch = "wasm32"))]
+    Busy(oag_thread::Task<Loaded>),
+    /// The worker panicked and took the reader with it.
+    Lost,
+}
+
+/// The hull on its way to the screen: one model, the craft the cursor was last on.
+pub struct TeamHull {
+    /// Craft that would not read or build: never asked for again.
+    failed: Vec<Craft>,
     /// The widget's authored `OriginX`/`OriginY`.
     origin: (f32, f32),
-    archives: Option<oag_assets::Archives>,
-    gave_up: bool,
-    shown: Option<(String, Preview)>,
+    load: Load,
+    shown: Option<(Craft, Preview)>,
+    started: u32,
 }
 
 impl std::fmt::Debug for TeamHull {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TeamHull")
-            .field("source", &self.source)
-            .field("shown", &self.shown.as_ref().map(|(entry, _)| entry))
+            .field("shown", &self.shown.as_ref().map(|(craft, _)| craft))
             .finish_non_exhaustive()
     }
 }
@@ -97,72 +177,137 @@ impl TeamHull {
         origin: (f32, f32),
     ) -> Self {
         Self {
-            source,
-            dlc,
-            ship_dir,
-            origin,
             failed: Vec::new(),
-            archives: None,
-            gave_up: false,
+            origin,
+            load: Load::Idle(Box::new(Reader {
+                source,
+                dlc,
+                ship_dir,
+                archives: None,
+                pipelines: KeptBuildCache::default(),
+                gave_up: false,
+            })),
             shown: None,
+            started: 0,
         }
     }
 
-    fn load(&mut self, entry: &str) -> Result<oag_mesh::mesh::Model> {
-        if self.archives.is_none() {
-            match crate::preview::open_archives(&self.source, &self.dlc) {
-                Ok(archives) => self.archives = Some(archives),
-                Err(error) => {
-                    self.gave_up = true;
-                    return Err(error);
-                }
+    /// The craft whose hull is built, if any.
+    #[must_use]
+    pub fn shown(&self) -> Option<Craft> {
+        self.shown.as_ref().map(|(craft, _)| *craft)
+    }
+
+    /// How many loads have been started.
+    #[must_use]
+    pub fn loads_started(&self) -> u32 {
+        self.started
+    }
+
+    /// Takes in a finished load and, if `craft` is neither shown nor refused and no load is
+    /// running, starts reading it. Never waits.
+    pub fn warm(&mut self, target: Target<'_>, craft: Craft) {
+        self.poll();
+        if self.shown() == Some(craft) || self.failed.contains(&craft) {
+            return;
+        }
+        match std::mem::replace(&mut self.load, Load::Lost) {
+            Load::Idle(reader) if !reader.gave_up => self.start(reader, target, craft),
+            other => self.load = other,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start(&mut self, mut reader: Box<Reader>, target: Target<'_>, craft: Craft) {
+        self.started += 1;
+        let (device, queue, format) = (target.device.clone(), target.queue.clone(), target.format);
+        let guard = oag_thread::gpu_workers::Guard::enter("team-hull");
+        self.load = Load::Busy(oag_thread::Task::spawn("team-hull", move || {
+            guard.hold_to_thread_end();
+            let target = Target {
+                device: &device,
+                queue: &queue,
+                format,
+            };
+            let built = reader.build(target, craft);
+            Loaded {
+                reader,
+                craft,
+                built,
+            }
+        }));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn start(&mut self, mut reader: Box<Reader>, target: Target<'_>, craft: Craft) {
+        self.started += 1;
+        let built = reader.build(target, craft);
+        self.land(Loaded {
+            reader,
+            craft,
+            built,
+        });
+    }
+
+    fn land(&mut self, loaded: Loaded) {
+        let Loaded {
+            reader,
+            craft,
+            built,
+        } = loaded;
+        self.load = Load::Idle(reader);
+        match built {
+            Ok(preview) => self.shown = Some((craft, preview)),
+            Err(error) => {
+                log::warn!("{error:#} - the Select Team screen draws no hull for it");
+                self.failed.push(craft);
             }
         }
-        let archives = self.archives.as_mut().expect("opened above");
-        crate::preview::psp2_scene::model(archives, entry)
-            .with_context(|| format!("reading the Select Team hull {entry}"))
     }
 
-    /// Draws the craft `(team, suffix)` over `view`, loading its model first when the cursor has
-    /// moved to another craft. A hull that will not read is logged once and
-    /// nothing is drawn in its place.
+    fn poll(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(&self.load, Load::Busy(task) if task.is_finished()) {
+            self.wait();
+        }
+    }
+
+    /// Waits for the load in progress, for a headless still that has one frame to be right in.
+    /// The window never calls this.
+    pub fn wait(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        match std::mem::replace(&mut self.load, Load::Lost) {
+            Load::Busy(mut task) => match task.join() {
+                Some(Ok(loaded)) => self.land(loaded),
+                _ => log::warn!("the Select Team hull worker failed: no more hulls are drawn"),
+            },
+            other => self.load = other,
+        }
+    }
+
+    /// Draws `craft` over `view`, loading it on a worker first when the cursor has moved to
+    /// another craft; until it lands the hull last shown stays up. A hull that will not read is
+    /// logged once and nothing is drawn in its place.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
+        target: Target<'_>,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
         space: Space,
-        (team, suffix): (&str, &str),
+        craft: Craft,
     ) {
-        let entry = entry(self.ship_dir, team, suffix);
-        if self.shown.as_ref().is_none_or(|(held, _)| *held != entry) {
-            // A craft that will not load draws no hull, not the previous craft's.
-            self.shown = None;
-            if self.gave_up || self.failed.contains(&entry) {
-                return;
-            }
-            let built = self.load(&entry).and_then(|model| {
-                Preview::new(device, queue, format, Anisotropy::default(), model)
-            });
-            match built {
-                Ok(preview) => self.shown = Some((entry, preview)),
-                Err(error) => {
-                    log::warn!("{error:#} - the Select Team screen draws no hull for it");
-                    self.failed.push(entry);
-                    return;
-                }
-            }
+        self.warm(target, craft);
+        if self.failed.contains(&craft) {
+            return;
         }
         let (view_projection, model) = matrices(self.origin, space);
         if let Some((_, preview)) = &mut self.shown {
             preview.draw_matrices(
-                device,
-                queue,
+                target.device,
+                target.queue,
                 encoder,
                 view,
                 viewport,
