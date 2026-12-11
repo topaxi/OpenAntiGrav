@@ -1092,8 +1092,8 @@ port landed.
 
 **The original clamps; we do not.** Everything above stands for the original:
 unity gain end to end into a 16-bit buffer that clamps
-(`Audio_Init_q` `0x089906e4`, `Audio_OutputThread_q` `0x0898ca54`). On the
-maintainer's direction ("clear and audible comes first", with a headphones
+(`Audio_Init_q` `0x089906e4`, `Audio_OutputThread_q` `0x0898ca54`). By
+direction (clear and audible comes first, with a headphones
 report of crackle at 100 % volumes and many SFX) this port no longer reproduces
 that clamp. Per-cue volumes stay as authored; `oag_audio::limiter::Limiter`
 runs after the sum in `Mixer::render`. Where a reference is wanted, the modern

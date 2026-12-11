@@ -5,8 +5,8 @@ inside an invisible tube along the AI track data
 ([collision-cage.md](../psp-pulse-usa/collision-cage.md)), turned on by bit 0 of
 the track header word `+0x18`. HD's `04_chenghou_project` is the one HD circuit
 whose header sets that bit, with cage bytes on all 839 points, so our race ran
-Pulse's cage there, **inherited and not measured**. The maintainer reported the
-craft "pulled down quite strongly on the first two jumps" on Chenghou Project
+Pulse's cage there, **inherited and not measured**. Play reported the
+craft pulled down quite strongly on the first two jumps on Chenghou Project
 (Time Trial, Piranha).
 
 **Answer: HD's original runs no cage there.** Our cage was the whole pull-down.

@@ -234,7 +234,7 @@ atlas frame count as a float.
 
 ## The draw layer (added 2026-08-01, second pass)
 
-Prompted by three visual mismatches the user reported against the running
+Prompted by three visual mismatches reported from play against the running
 original - invisible smoke, insufficiently spiky sparks, and bursts not
 tracking the hull - the draw dispatch turned out to be findable through the
 blend table's own xrefs, and it resolves all three.

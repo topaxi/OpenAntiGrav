@@ -140,7 +140,7 @@ per-title law.
 ### Under player input (2026-10-21, `pulse-gate-tensor`)
 
 The dynamic leg above flew the original's Autopilot (the rail undone, the driver's raw
-output for controls), which the maintainer's rule of 2026-10-20 does not accept as a physics
+output for controls), which the rule of 2026-10-20 does not accept as a physics
 reference. This leg is player input only.
 
 - **The capture.** PPSSPP v1.20.4, software renderer, muted, `pulse-psp-usa`, Time Trial,
@@ -431,7 +431,7 @@ for a day while our AI's gates regressed; this engine's driver now holds it off 
 | Pulse (PSP, PS2) | on | measured |
 | Wipeout HD | on | measured under player input: each team's own `+0x9c` (`-4` Feisar and Harimau, `+4` Assegai), the airborne pitch residual closing to `-0.007`..`+0.009` with it, confidence 92 ([below](#wipeout-hd-under-player-input-2026-10-20-hd-air-player-input)) |
 | Omega | on | inherited from HD |
-| 2048 | on | inherited from HD via Omega (2026-10-20): held off until HD's was re-measured under player input, then switched to the original's (maintainer's decision); `vita_2048_original_ai_ground_truth` passes 18 of 18 with it at `eps = 0`. 2048's own pitch update is unread |
+| 2048 | on | inherited from HD via Omega (2026-10-20): held off until HD's was re-measured under player input, then switched to the original's (a decision); `vita_2048_original_ai_ground_truth` passes 18 of 18 with it at `eps = 0`. 2048's own pitch update is unread |
 | Pure | off | **measured**: Pure's `Ship_UpdatePitch` has no `weight_distribution` term, and Pure authors none ([pure-physics.md](pure-physics.md#pitch-is-three-code-literals)) |
 
 2048/Omega: **not checkable** here (no executable read of their pitch update, no Omega

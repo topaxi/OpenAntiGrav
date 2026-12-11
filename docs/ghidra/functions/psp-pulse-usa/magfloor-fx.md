@@ -23,8 +23,8 @@ question this page originally left open is closed**: the constructor proves
 `+0xac` is `MagEffect1.vex` and `+0xb0` is `MagEffect2.vex`, not an inference
 from proximity - see [The trigger](#the-trigger).
 
-**Found starting from an `AskUserQuestion` to the maintainer** (they play these
-games): both a visible spark/glow below the craft and an audible hum were
+**Found starting from an `AskUserQuestion` to a player of these
+games**: both a visible spark/glow below the craft and an audible hum were
 reported. This page recovers the gfx half in full down to the trigger; the sfx
 half is open - see below.
 
@@ -59,7 +59,7 @@ other authored `.vex` on this disc carries), not generated or stray data.
 the same for `MagEffect2.vex` both render: thin, additive-looking
 purple/blue streak geometry, splayed outward from a point - `MagEffect1` a
 narrower cluster of three or four spikes, `MagEffect2` a wider symmetric fan.
-Matches the maintainer's "spark/glow below the craft" description well enough
+Matches the spark/glow below the craft description well enough
 to be the effect, though the identification is still via the trigger's
 structural position (see below), not a side-by-side capture against the
 running game.
@@ -147,7 +147,7 @@ So both nodes get the local matrix **identity with translation
 `+0x30` row of the local matrix onto the parent's `+0x30` row). Row 1 of a craft's
 matrix is its up axis ([input-bindings.md](input-bindings.md): `body+0x10` is
 `up`, `body+0x20` the nose), so `-2.5` is **2.5 craft units below the craft
-origin**, the "glow under the craft" the maintainer describes.
+origin**, the glow under the craft described from play.
 
 ### Who constructs it, and `entity+0x8bc` is the effect object itself
 
@@ -412,7 +412,7 @@ its own update function the way `Engine Flare` is. A generic mesh node has
 nowhere to hide an emitter. Combined with the bank census finding nothing,
 **the more honest reading is that the hum is not attached to this effect at
 all** - it is plausibly one of the per-track ambience loops found above
-(`~HUM`/`~bighum`/`~SINGLE_GRINDER`), and the maintainer associates it with
+(`~HUM`/`~bighum`/`~SINGLE_GRINDER`), and play associates it with
 magstrip sections because that is where those sections happen to place it,
 not because riding the strip triggers it. Not confirmed either way - it
 would need the pad/emitter placement data for a magstrip track, not just the

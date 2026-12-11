@@ -191,7 +191,7 @@ match its 7 trigger volumes). Ground truth:
 
 Neither 2048's nor Omega's executable was read for this: the rule is
 **inherited** from Pulse and HD by lineage. That Omega should follow the other
-titles here is the maintainer's report from play; no frame of the original was
+titles here is a report from play; no frame of the original was
 matched at a pad. 2048 and Omega share the container, so both are **ported**.
 
 ### 2048's pad sets
@@ -276,10 +276,10 @@ returns nothing with exit code 0. Expand before grepping, or use the parser.
 and lap 1 never crosses that edge on its way in.** The fix landed at the time
 called `Race::start` directly, at tick 0, on the reasoning that lap 1 is a lap
 too and should get its turbo "at its own start instead of its own end". **That
-reasoning was wrong, caught 2026-09-07 by a maintainer-requested side-by-side
+reasoning was wrong, caught 2026-09-07 by a side-by-side
 against the original**: a green `TurboIcon` hexagon sat over the start gantry
-in every Time Trial screenshot with no counterpart in the original, and the
-maintainer confirmed directly on `pulse-psp-eu` (our own render target) that
+in every Time Trial screenshot with no counterpart in the original, and it was
+confirmed directly on `pulse-psp-eu` (our own render target) that
 the free Turbo appears only *after* the countdown releases the craft - the
 original never holds anything in the pickup slot through the countdown at
 all. Confidence 85 (a single, direct play-test on the render-target disc, not
@@ -471,8 +471,8 @@ the first time this build has drawn any part of Pure's pickup on screen.
 
 ### Pure's icons are the mesh, not a stretched strip (2026-10-30, `pure-hud-weapon-icons`)
 
-The maintainer's report from play was "all icons look the same except for
-their color", and it was true: `model_draw` drew each icon as its whole
+The report from play was that all icons look the same except for
+their color, and it was true: `model_draw` drew each icon as its whole
 128x16 texture strip squeezed into the mesh's bounding box, at the model's `y`
 read downwards. Three things were wrong, each read off the original (PPSSPP
 software renderer, Pure USA, Vineta K from the saved Time Trial state, each

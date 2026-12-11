@@ -6,7 +6,7 @@
 | **Subsystem** | rigid body step, ship state machine |
 | **Related** | [`contact-response.md`](contact-response.md) (`Body_StepWorld`, `Body_ResolveContactPair`), [`collision.md`](collision.md) (`Collision_BoxAgainstBox`, "Settled 2026-09-07"), [`shield.md`](shield.md) ("State 6 measured", "State 8 measured"), [`ship-wreck-model.md`](ship-wreck-model.md) |
 
-Lane `wreck-faithful`, 2026-10-12. Question from the maintainer: should a destroyed craft collide with
+Lane `wreck-faithful`, 2026-10-12. Question: should a destroyed craft collide with
 the craft still racing? Answered by a live PPSSPP measurement and the instruction that explains it.
 
 ## The law

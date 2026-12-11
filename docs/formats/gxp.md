@@ -563,9 +563,9 @@ source** - see the license note below:
   bit across every format at once.
 
 **Naming an opcode was not attempted then (superseded 2026-10-27), and the oracle rule
-changed (maintainer, 2026-10-19).** The two findings above were derived from the bytes
-and checked afterward against Vita3K's USSE decoder. The maintainer has since
-approved reading Vita3K's frames, its behaviour, the `.dsm` shader logs it
+changed (2026-10-19).** The two findings above were derived from the bytes
+and checked afterward against Vita3K's USSE decoder. Approval has since been
+given for reading Vita3K's frames, its behaviour, the `.dsm` shader logs it
 writes and its source code as evidence. Everything that lands here is
 handwritten: no opcode tables, bit-field names, mnemonics or code are pasted,
 ported line by line or translated, and the `.dsm` files stay under
@@ -729,7 +729,7 @@ attributed to materials by the `.rcsmaterial` name ahead of each texture path in
 Chenghou, Moa Therma and 64x64 on Vineta K: min 0, max 233-255, mean 93 of 255, about 29% of
 texels under 32), so the strip draws as a dark, patterned `Constant1` band.
 
-**Wired 2026-10-31, same lane** (maintainer's instruction): `mesh::rcs::psp2::alpha_product`
+**Wired 2026-10-31, same lane**: `mesh::rcs::psp2::alpha_product`
 binds the product picture for the family on both titles; the census moved as predicted, **2048
 41 to 10 and Omega 149 to 67** (every Omega circuit's ratchet re-set in
 `omega_transparency_ground_truth.rs`). Not compared against an original frame (no Vita3K race pose

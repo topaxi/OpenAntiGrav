@@ -603,7 +603,7 @@ wing's is not yet). That is a band crossing the hull, so the original darkens pa
 (ours' thirds at tick 373 and 374 sweep the same way). **One frame in one boot: confidence 45.** The other boots'
 frames either side of the edge are fully lit or fully dark, which fits an edge crossed within one frame step.
 
-The question the maintainer asked, "does the hull partially darken", therefore comes out: **partial in both, as far as
+The question asked, does the hull partially darken, therefore comes out: **partial in both, as far as
 this rig can see**; ours' stripe case and the original's stripe case are not the same stripe (the original drifts 25
 units to the side of ours by z -556). Nothing here supports a fix. Left open: the same stripe on both sides, which
 needs ours flown on the original's path (its recorded positions as a pose per tick) or a lower-speed original.

@@ -94,7 +94,7 @@ confidence; the wiring is ours.
 | HUD | the title's **arcade** layout, so the clock and `POS n / m` per view (Pulse measured, 80; no place list, no pickup widgets). Every other title takes Pulse's rule, chosen: HD and Omega draw their authored arcade split layout (`PositionPanel`), Pure's, Omega's and 2048's arcade layouts carry the clock and `POS` too, and no fallback layer was needed on any title | `hud_layout_for`, `split_assets` |
 | Ranking | the board is `oag_race::places`, which orders finishers by finishing tick: the total race time from the common start. The board names every person by seat | `oag_game::results_tables::people_rows` |
 | Records | **a multiplayer run writes no record and no ghost**, the same as every split race. The original keeps the lowest total time in the one profile; here a profile's Time Trial row is one person's, and writing a multiplayer total into it would change that person's solo records. Chosen | `Session::frame` |
-| Speed Lap | several people in Speed Lap are left as they were (the hatch fields the AI): the original has none. A multiplayer Speed Lap, with the other players as ghosts on one shared start spot, is the maintainer's mod idea (2026-10-14), not built | - |
+| Speed Lap | several people in Speed Lap are left as they were (the hatch fields the AI): the original has none. A multiplayer Speed Lap, with the other players as ghosts on one shared start spot, is a mod idea (2026-10-14), not built | - |
 
 Tests: `oag_raceplay`'s `tests::multiplayer_time_trial` (field, rows, pass-through against a
 Single Race contact, the time ranking) and the disc-backed

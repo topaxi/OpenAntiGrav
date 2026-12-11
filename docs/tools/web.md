@@ -732,7 +732,7 @@ RECONSTRUCTION, MSAA, MOTION BLUR, SHADOWS and SCREEN FILTER from the menus
 while the page runs, and requires each to reach the saved settings with no
 report.
 
-**Chromium on Linux: sound plays and the canvas stays white** (the maintainer's
+**Chromium on Linux: sound plays and the canvas stays white** (a
 report of 2026-11-30, Chromium 158; the machine, an AMD RX 7800 XT under niri,
 is inferred from the edit that followed on it, not confirmed). The report ended
 after `Vulkan` was added to the `--enable-features` line of that machine's
@@ -765,7 +765,7 @@ headed Firefox 159 (2026-11-30). Nothing uses it: it was never run against a
 white headed window. What the page does instead is name the software adapter and
 report a lost device (below).
 
-**A software (CPU) adapter, and the white page that follows** (the maintainer's
+**A software (CPU) adapter, and the white page that follows** (a user's
 console, 2026-11-30): Chromium on Linux without the Vulkan
 feature logged `web: adapter "" (Cpu)`, then
 `web: the WebGPU device was lost (Destroyed): Device was destroyed.` after the
@@ -959,7 +959,7 @@ deploys it. The project `openantigrav` (`openantigrav.pages.dev`) is the officia
 website's, from its own repository, and serves the TOML schemas
 (`https://openantigrav.pages.dev/mods/schemas/v1/<kind>.tosd`, `oag_schema::BASE`).
 Browser storage is per origin, so a profile kept at an old host does not follow
-to a new one. GitHub Pages was dropped on 2026-10-09 (maintainer's
+to a new one. GitHub Pages was dropped on 2026-10-09 (a
 decision): it cannot send response headers, and the threaded module needs two.
 
 Cloudflare reads `_headers` from the deployed folder: `Cross-Origin-Opener-Policy:
@@ -1474,8 +1474,8 @@ on a private compositor, `dist` build, Pulse PSP EU, a private PipeWire holding
 one null sink and no hardware): the intro's track decoded in the page
 (3,543,040 samples, `s16le` FNV-1a `59568250d4557f39`), the worklet ran at 48 kHz
 with 0 under-runs, and the sink's monitor held what the tap held (correlation
-1.0, gain 1.0, peak -7.6 dBFS). The maintainer reported a silent intro in
-Firefox that day and later that it played, suspecting the cache ("Hosting"); the
+1.0, gain 1.0, peak -7.6 dBFS). A silent intro was reported in
+Firefox that day, and later reported to play, with the cache suspected ("Hosting"); the
 cause was not established.
 
 **A context that cannot start freezes the intro** (same Firefox and build,
@@ -1800,7 +1800,7 @@ them (2026-11-28); no mod was exercised there.
 - **The key path beyond Chromium.** Firefox and WebKit were not tried with an
   encrypted image, and the decrypt cost is measured on a dev build only.
 - **Racing from a package.** One Omega circuit raced headless from its base package, and one
-  2048 campaign circuit traps (both "Packages"). The maintainer raced Omega from its base and patch
+  2048 campaign circuit traps (both "Packages"). Omega was raced from its base and patch
   packages and 2048 from its `.vpk` set in a browser (2026-11-30, not recorded
   here). The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
@@ -1817,7 +1817,7 @@ them (2026-11-28); no mod was exercised there.
   with a pad; touch is not tried. The keyboard and the mouse work.
 - **Other titles in the browser.** Pulse PSP and HD race (Chromium and
   Firefox, headless); Pulse USA PSP races (Chromium, 2026-10-09); Pulse PS2
-  and Pure PSP play through the front end and race (the maintainer's own play,
+  and Pure PSP play through the front end and race (play,
   2026-10-10; browser not recorded). HD drew its race with no Tint error on the one circuit tried.
 - **Firefox draws slowly**: 9 to 14 fps in a race in headless Firefox 155,
   against Chromium's 60 on the same machine, and the same before threads

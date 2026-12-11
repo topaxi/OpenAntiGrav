@@ -341,7 +341,7 @@ divergence is libm alone: 90 (two cross-platform hashes reproduced bit for bit;
 the other stages, physics, race-level and driver, never ran on macOS or Windows
 because the job stopped at the first assert, so whether *they* hold is unknown).
 
-**Fixed 2026-10-07, the maintainer's decision:** the probe takes `sin` and the
+**Fixed 2026-10-07 (decision):** the probe takes `sin` and the
 axis-angle quaternion from `oag_core::math`, the reference trajectory hashes moved
 to `0xbcd056e334f2b1cb`, `0xa774f231b9e343d0`, `0x31337c04f2032805` (finals
 unchanged), debug and release identical on x86-64 Linux, and the probe left

@@ -2208,7 +2208,7 @@ located first. Pure keeps the **checked, applies, not measured** label from item
 
 **The setting.** `[render_profiles.<title>] trail_order` (`oag_display::display::TrailOrder`, menu row TRAIL ORDER,
 `--trail-order`): `original` is this order and the default; `over-floors` draws the ribbons after the circuit's blended
-list, which is this project's order before the measurement (**chosen, not measured**, the maintainer's request). Offered
+list, which is this project's order before the measurement (**chosen, not measured**). Offered
 only where `Title::exhaust` is `Exhaust::Named` (Pulse on PSP and PS2, Pure); `Definition::drop_unavailable_trail_order`
 drops the row on HD/Fury, Omega and 2048, whose tube keeps its own order whatever the profile holds
 (`Race::ribbons_first`). On `pulse-psp-race/talons-alongside`, re-rendered from the same inputs: `original` is

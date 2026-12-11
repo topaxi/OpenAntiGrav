@@ -107,7 +107,7 @@ called `set_person_names` on a local race. Fixed at the race start in `oag-game`
 frame; it fails with the `race_capture` call removed). `build_race_stage`'s own call is not
 pinned by a test: it is in the binary, which only a window reaches.
 
-### Names for further players (maintainer's decision, 2026-11-06)
+### Names for further players (decision 2026-11-06)
 
 1. **Local split**: seat 1 takes the stored name, further seats keep `Player 2`, `Player 3` and so on.
    Naming them is optional, so no prompt asks for them, ever. Built and tested

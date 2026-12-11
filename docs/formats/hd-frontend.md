@@ -850,7 +850,7 @@ What is established is the load order and this one file.
 `<Movie>` widget in the front end the source served, and the chain's
 `StudioLiverpool.bik` plays only where that widget names no entry the source
 holds. A Fury disc therefore plays `StudioLiverpool_fury.bik` (558 frames, the
-red-tinted cut with a short distortion, maintainer's report of the original),
+red-tinted cut with a short distortion, a report from play of the original),
 which it used to replace with the plain reel; plain PSN HD, whose skin names the
 plain reel, is unchanged by construction (not run here: no plain HD base image).
 `hd_boot_ground_truth::the_logo_step_plays_the_reel_the_live_skin_names` pins it.
@@ -2506,8 +2506,8 @@ Track Select, Campaign Select) on the save the HUD pairs came from (setting 96):
 footer rule span x 192..1728 where the authored layout spans 160..1760 (1536/1600 = 0.96), the title
 text at y 76 and the footer rule at y 990 where unscaled they sit at 56 and 1010 (centred on 540).
 **Confidence 85**: three pages, one save value, extents agree to a pixel after the change
-(`ink` extent 191..1728 on ours), the same value the HUD reads (maintainer: "the HUD also draws in a
-safe area, it probably shares the same value"). The consumer in the executable was not read, so the
+(`ink` extent 191..1728 on ours), the same value the HUD reads (the HUD also draws in a
+safe area, so it probably shares the same value). The consumer in the executable was not read, so the
 link to the slider rests on the value 96 matching on the same save, not on an address.
 
 Ours: `oag_game::render::inset` (one `Renderer::set_inset`, applied per draw in `render_with`,

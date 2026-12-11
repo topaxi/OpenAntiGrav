@@ -389,7 +389,7 @@ not draw is the light bars - see the open question below.
 ([`renderer.md`](../ghidra/functions/ps3-hdfury-eu/renderer.md)), so a
 counterpart is plausible. Nothing has been read that says it exists.
 
-The maintainer's own recollection from play is that an HD weapon pad **does**
+A recollection from play is that an HD weapon pad **does**
 go dark and then relight, offered explicitly as memory rather than as a
 measurement, so it is a lead rather than evidence. What the disc shows is
 consistent with it and does not establish it: a per-circuit emissive mask
@@ -475,7 +475,7 @@ invent what the assets already author".
 
 ### The `_ne` file's RGB is a normal map, not paint - measured, 2026-09-07
 
-A maintainer report from play (verbatim): HD weapon pads light up red, go
+A report from play: HD weapon pads light up red, go
 dark when they give a weapon, then relight when arming - and only the light
 bars, not the whole pad. Since the `_ne` mask's alpha is already established
 to cover exactly the bars, the cheapest open question was whether the same
@@ -523,11 +523,11 @@ literals a Blinn-Phong log/exp trick needs, and the placeholder zero
 constants sun colour/direction and ambient patch at draw time - none of
 which is a colour that could read as red.
 
-**So, asset-side, nothing measured explains "light up red" for the light
+**So, asset-side, nothing measured explains the reported red light-up of the light
 bars specifically.** The `_ne` file's own colour channels are a normal map,
 not paint; no tint - baked or parameter-driven - exists anywhere in either
 pad's own shader; and the disc's declared default for this accumulate shape
-is white. What the maintainer describes from play remains a lead this pass
+is white. What play describes remains a lead this pass
 could not close: settling it needs a Ghidra-side read of the pad importer's
 per-frame update, outside this pass's tools (no Ghidra bridge held here).
 
@@ -543,7 +543,7 @@ texels) - nothing like the tight ~7%, bars-only mask `_ne`'s alpha carries.
 **If that generic mechanism is what actually runs for a pad material, wiring
 it would spread a normal-map-coloured glow across nearly the whole plate**,
 gated by the diffuse's own opacity, not confined to the light bars at all -
-which would contradict the maintainer's "only the light bars" report even
+which would contradict the report that only the light bars do even
 more directly than the tint question above, and would mean `_ne`'s own
 alpha (established to cover exactly the bars) is never even sampled by this
 path. **Which of the two actually governs a pad material is unresolved by
@@ -577,8 +577,8 @@ only the fallback tint value and each file's own alpha coverage.
 ### Which alpha channel gates the accumulate - settled, asset-side, 2026-09-07
 
 > **PARTLY CONTRADICTED BY PLAY, 2026-09-08, and it lands exactly on this
-> section's own stated weakness.** The maintainer reports from playing the
-> original: **speed pads are cyan, weapon pads are red.** This trace measured
+> section's own stated weakness.** A report from playing the
+> original says: **speed pads are cyan, weapon pads are red.** This trace measured
 > the patched colour as light cyan/blue `(0, 196, 253)` and reported it
 > **identical between the Speedup and the Weapon Pad material files** - and it
 > is that *identity*, not the cyan, that the play report refutes. Cyan is
@@ -601,7 +601,7 @@ only the fallback tint value and each file's own alpha coverage.
 >
 > Everything else in this section stands, including the finding that matters
 > most: the accumulate is gated by the `_ne`'s own ~7% bars-only alpha, which
-> the same play report independently corroborates ("only the light bars").
+> the same play report independently corroborates (only the light bars).
 
 The open question above is answered by tracing register writes with their
 own swizzle and write mask (the trace was
@@ -732,13 +732,13 @@ its authored value.
 `_ne`'s own alpha - not the diffuse's - is the one genuinely wired into an
 additive term in the pad's own shader, on both pad classes, at the identical
 structural position. That is consistent with (though it does not explain
-the colour of) the maintainer's "only the light bars" report, since `_ne`'s
-alpha is exactly that mask. It does **not** reopen "light up red": the
+the colour of) the light-bars-only report, since `_ne`'s
+alpha is exactly that mask. It does **not** reopen the red light-up: the
 colour this channel actually gates is measured, authored blue, and shared
 between two otherwise-independent material files, which is a second,
 independent reason (beyond the already-closed "no tint anywhere in either
 program") to doubt this material record is the source of what the
-maintainer described. What gates the diffuse's own alpha is a straight
+report described. What gates the diffuse's own alpha is a straight
 multiplier on the sum that already includes the `_ne`-gated term, not a
 second selection between two different light-bar masks - so the "the
 generic shape would spread a normal-map-coloured glow across 93% of the
@@ -748,7 +748,7 @@ real formula is not that shape at all, on either channel.
 This still does not identify a cooldown state, and does not need to: the
 `_ne`-alpha-gated term above runs through the same unconditional accumulate
 already established (no parameter patch gates it, 18 of 18 chunks), so
-whatever the maintainer describes from play is not sitting in this material
+whatever the report from play describes is not sitting in this material
 record any more than the earlier tint check found it there. Steps 2-3 of the
 handover thread's Next Steps - the Ghidra-side vtable diff - remain the way
 to find it, unchanged by this section.
@@ -807,7 +807,7 @@ authored colour is red on `talons_junction`, `tech_de_ra`, `modesto_heights`
 and `15_anulpha_pass`, and cyan/blue on the other eight; `Speedup Pad`'s is
 cyan (or near-white on `15_anulpha_pass`) on every circuit that has one at
 all.** `talons_junction` - this project's default circuit - is one of the
-red ones, which is exactly the maintainer's play report. Confidence **88**:
+red ones, which is exactly the play report. Confidence **88**:
 a direct field read (`Material::parameters`) across every circuit that ships
 the geometry, not an inference through the register trace, and not a hand
 correction - the measurement came back red on its own.

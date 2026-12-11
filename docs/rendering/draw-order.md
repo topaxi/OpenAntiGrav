@@ -228,7 +228,7 @@ the paragraph that follows is what the first lane saw untinted.
 maintainer's whole Pulse PSP profile: `over-floors`, FOV 100, high model detail, mapped shadows) are byte-identical
 before and after this change, and `original` against `over-floors` is identical on all of them, so the report is not
 this ordering. Trees inside one list-B mesh keep the mesh's own triangle order in the original too (the key is per
-mesh). Still wanted: the maintainer's frame (tick and camera of the wrong pair) to set against the original's.
+mesh). Still wanted: the reported frame (tick and camera of the wrong pair) to set against the original's.
 
 Confidence: the pad layers and order against list B, **85** (a runtime trace of one frame of one circuit, two boots, the
 bump reproducing); the depth states, **85** (the GE command words of the same frame); the hull's layer, **70** (the
@@ -365,7 +365,7 @@ Four ways this is not the original, all of them ours:
 
 ## Trees overlapping trees on Platinum Rush White (2026-11-11, `tree-overlap`)
 
-The maintainer's play report: on `13_Track` a tree behind another is drawn over it, in the fly-by and in a race.
+A report from play: on `13_Track` a tree behind another is drawn over it, in the fly-by and in a race.
 The circuit's blended list (list B) writes no depth, so tree against tree is draw order alone.
 
 **The instrument.** `OAG_DEBUG_TINT_BLENDED=draw|tree` (off and byte-identical unset or `0`, held by
@@ -401,10 +401,10 @@ velocity and no depth, `motion_blur = high`), which the maintainer plays with; a
 fsr3 against off at fly-by ticks 120 and 480 differs by 0.5 to 0.6 % of the pixels with no tree over a nearer one, but a single
 frame carries no history. A windowed run was not completed (the race opened on the grid, not the fly-by).
 
-**Faithful, maintainer-confirmed; and not the field of view (`tree-overlap-2`, 2026-11-11).** The maintainer
-reproduced the overlap in PPSSPP itself ("painfully obvious while the camera pans"), so the original draws these trees the
+**Faithful, confirmed in PPSSPP; and not the field of view (`tree-overlap-2`, 2026-11-11).** The
+overlap reproduces in PPSSPP itself, plainly visible while the camera pans, so the original draws these trees the
 same way; reconstruction, motion blur and the field of view were each turned off or changed and the fault stayed. It is
-a flip, not a wrong still: on Platinum Rush White's fly-by at `fov = 100` on a 3360x1440 window (the maintainer's frame:
+a flip, not a wrong still: on Platinum Rush White's fly-by at `fov = 100` on a 3360x1440 window (the reported frame:
 the two strips right of the right tower, in front of the small far dome), ticks 120, 148 and 176 show one strip over
 the other, then the other over the first, then the first again, as the camera pans and the per-mesh keys cross.
 Measured by drawing the list in the opposite order (`OAG_DEBUG_REVERSE_BLENDED=1`, off unless set) with each tree its
@@ -438,7 +438,7 @@ checked, differs - its trees are alpha-tested cutout draws that already write de
 byte-identical under both values), so the row changes only its few list-B meshes. **Pure:** the same path, not
 photographed (Vineta K has no list-B foliage in its fly-by). **Not default, and why:** the original draws these trees with
 no depth, and a nearer soft edge now blends over a farther solid one (a dark rim inside a big tree at 3360x1440);
-whether to make `depth` the default is the maintainer's call.
+whether to make `depth` the default is an open call.
 
 **Lineage.** Pure and the PS2 pressing: checked, applies - the tint hooks `Scene::new`'s track model, which every title's
 circuit passes, and PS2's list B takes the PSP's key by inheritance (below); neither was photographed over a tree and
@@ -451,7 +451,7 @@ The PS2 executable's mesh submit is not read, and until this change PS2 VIF
 batches carried no `DrawCall::depth_point`, so a PS2 circuit's blended meshes
 drew in file order. In Talon's Junction (`16_Track\zone_track.vex`, Zone) that
 put a far row of dark window panels in front of the nearer translucent grid
-(maintainer report, tick 2100 near `[-198.8, -50.5, -769.8]`; our frame at that
+(report from play, tick 2100 near `[-198.8, -50.5, -769.8]`; our frame at that
 pose shows a dark panel band where PSP shows white glow). PS2 list-B batches now
 get the PSP's key (`Model::blended_order`), **inherited from PSP, no PS2
 confidence**: the PS2 law itself stays open (read the submit in `SCES_547.48`

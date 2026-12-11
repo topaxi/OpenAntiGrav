@@ -155,7 +155,7 @@ and `4` hide `Zone` again or never show it.
   ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#zone-read-live-the-ray-the-class-the-grid-and-the-brakes-2026-10-20-hd-zone-handling)).
   Its race box XML was not read for the row.
 
-**What this build does** (maintainer's rule, 2026-11-29): in Zone and Detonator the
+**What this build does** (rule 2026-11-29): in Zone and Detonator the
 race box greys SPEED CLASS to `Zone` on every title and the race runs Venom
 (`oag_race::Mode::fixed_class`), so the row never says one thing while a hidden pick
 sets the handling block, speed pads, gravity scale and records key. **This diverges
@@ -526,8 +526,8 @@ Two tells were available and not taken:
    would be jagged. This is offline-rendered art, shipped as a texture.
 2. The preview stays blurry as PPSSPP's internal resolution is raised.
    PPSSPP upscales geometry *and* render targets with internal resolution,
-   but not a fixed 256x128 source image. (This was the maintainer's own
-   observation, and it is the cheapest live check for the next case.)
+   but not a fixed 256x128 source image. (This was an observation
+   from play, and it is the cheapest live check for the next case.)
 
 The correction also **closes** an open question rather than leaving one:
 neither `TeamSelection_ApplySelection` nor `TrackSelection_ApplySelection`

@@ -767,7 +767,7 @@ the entry and 11 of 14 on the ship followed; the three that did not
 (`ship+0x160`, `+0x62e0`, `+0x6320`) did not follow, and what reads them is unknown. The hull points and probes on the entry re-derived from the body, and the first frame after a settle shows the camera at the new place. So `place` writes the body only, and the 11 placements below show nothing relying on those three.
 
 **The game accepts it.** Placed with `--speed 0` (11 placements over 5 boots in total, five of them in the table) on Talon's Junction at three
-points and Vineta K at the maintainer's, settled 8 s and re-read 3 s later:
+points and Vineta K at the reported one, settled 8 s and re-read 3 s later:
 
 | Pose asked | Kept after 8 s | Drift | Moved in next 3 s |
 | --- | --- | --- | --- |
@@ -807,11 +807,11 @@ slope of the track at rest, not a correction.
 **Boot repeatability.** The Vineta point kept `-840.6,-146.7,214.2` on each of three separate boots (with and without yaw 180: `-841.0,-146.8,213.6-213.7`).
 
 **Matched pictures.** `data/reference/hd-capture/talons-teleport/` (three
-poses, clipped frames) and `data/reference/hd-capture/vineta-teleport/` (the maintainer's
+poses, clipped frames) and `data/reference/hd-capture/vineta-teleport/` (the reported
 point and yaw 180, whole frames; `pair-00.png` is RPCS3 left, ours right). Talon's
 matches in geometry, pad and lane at all three points. At Vineta K the
 tunnel's curve and the wall are the same, and the **original shows a lit
-floor and a teal hexagonal glass ceiling where ours shows a black water floor and a dark ceiling** - the maintainer's
+floor and a teal hexagonal glass ceiling where ours shows a black water floor and a dark ceiling** - the
 report reproduces from the original side. The craft's own yaw in the RPCS3
 frame (about 15 degrees) is not explained: the body's rows read back identical
 to what was written, and it is **not** the drawn steering lean, which reads input
@@ -1192,7 +1192,7 @@ keyed on it misses every airborne frame. Results:
 > RPCS3 setting. A cold boot to the same race draws clean glass. The "runtime paraboloid probe" reading below rests on garbage pixels
 > and is withdrawn.**
 
-The maintainer read the HD reference frames as carrying texture artifacts ("greenish noisy windows" on Moa Therma). Measured on
+The HD reference frames were read as carrying texture artifacts (greenish noisy windows on Moa Therma). Measured on
 `hd-timetrial-moa-therma-harimau-classic-start`, restored and `Restart Race`d under the compare profile, one setting changed per
 boot with `scripts/rpcs3-hd-variant.sh <lane> moa-therma <out> 'Video:Key=value;...'` (overrides through `OAG_RPCS3_EXTRA_EDITS`,
 written into the private config and the game's custom config; read the effective value back from `RPCS3.log`).

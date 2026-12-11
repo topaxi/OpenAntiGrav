@@ -33,9 +33,9 @@ about the normal and sets `position = hit + normal * 3.0`. Until then the
 Cannon ran the generic follower above, seeded with world up, so on a banked or
 looping track its first probe went straight down the *world*, found a floor
 that was not under the craft and snapped the round up to 7 units off its
-muzzle (and about 1 unit down on flat track). Maintainer report: "on a tilted
+muzzle (and about 1 unit down on flat track). Report from play: on a tilted
 track, for example the Moa Therma loop, the cannon fires with an offset to the
-side of the craft."
+side of the craft.
 
 Measured on Moa Therma (`03_Track`), autopilot lap, a burst every 1.5 s, 496
 rounds, offset of each round after its first tick from `cannon::launch` plus
@@ -187,9 +187,9 @@ which both models resolve identically.
 
 ## Do the other projectiles share the Cannon's bank fault? (2026-10-08)
 
-Maintainer report, played on HD after the Cannon fix: "a similar issue might be
-going on with rockets" - asked of the Missile, Plasma and Shuriken too, "across
-all titles". **Answer: no. The Rocket, Missile and Shuriken ride a bank
+Report from play on HD after the Cannon fix: a similar issue might be
+going on with rockets - asked of the Missile, Plasma and Shuriken too, across
+all titles. **Answer: no. The Rocket, Missile and Shuriken ride a bank
 correctly; one real fault was found, the Plasma's fall axis, and fixed.**
 
 The Cannon's fault was a ridden normal seeded with world up, so its first probe
@@ -328,8 +328,8 @@ angle is still judged on every one of those ticks.
 
 ## On a tilted track ours fall off and the original's do not: the cage (2026-11-11, `weapon-bank-follow`)
 
-Maintainer report: "on tilted track our weapons (plasma and others) fall off the track along
-gravity, instead of following the track as in the originals." Measured on Moa Therma White's
+Report from play: on tilted track our weapons (plasma and others) fall off the track along
+gravity, instead of following the track as in the originals. Measured on Moa Therma White's
 85 degree banked helix and on Outpost 7's first ramp against PPSSPP; evidence, numbers and the
 recovered law are on
 [rocket-visuals.md](../ghidra/functions/psp-pulse-usa/rocket-visuals.md#2026-11-11-code-4-is-the-collision-cage-and-what-a-bank-does-to-every-flyer-weapon-bank-follow).

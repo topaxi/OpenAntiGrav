@@ -3,7 +3,7 @@
 **Status: a design review, 2026-11-19.** It challenges
 [ADR-0093](../adr/0093-a-custom-campaign-keeps-a-bounded-run-state-and-its-mod-sets-bounded-modifiers-at-race-start.md)
 (Proposed) and [progression.md](progression.md) as they stand at commit `fd75340aa`.
-It changes neither. **Resolved:** the maintainer answered every objection on
+It changes neither. **Resolved:** every objection was answered on
 2026-11-20; each answer stands under its objection. Nothing here is built or
 measured by this review; where a number is derived from a documented law it says so.
 
@@ -124,7 +124,7 @@ A reward that makes the engine stronger is already expressible with `scale-thrus
 re-sent each tick from the tick state ([hooks.md](hooks.md): "`scale-thrust` above
 1.0 is the mod's engine scale"). The first slice needs no engine parameter at all.
 
-**Answered by the maintainer (2026-11-20): `Launch` and `TopEnd`.** The second option:
+**Answered (2026-11-20): `Launch` and `TopEnd`.** The second option:
 `Launch` scales `accelcap`, `TopEnd` scales `engine.amount`, each refused until its
 held-throttle ground truth lands. Neither applies in Zone, which is its own mode, at
 least for now (ADR-0093 decision 4, progression.md section 4.2).
@@ -146,7 +146,7 @@ and an abandoned Time Trial. `race-end` is called wherever `Launch::record_resul
 is called and nowhere else. The "quit stages nothing" row then applies only to modes
 with a lap target.
 
-**Answered by the maintainer (2026-11-20): both medal sites.** An event ends where its
+**Answered (2026-11-20): both medal sites.** An event ends where its
 medal is recorded today, the finish site or the escape site. The race goes on as it
 does today, and `race-end` (the mod's award and end-of-run logic) runs once, when the
 player exits the race (ADR-0093 decision 6, progression.md section 5).
@@ -171,7 +171,7 @@ event's position in the campaign file, so a cleared set is a bitmask). With thos
 guest decides in one comparison whether a finish earns anything. Then see objection 6:
 the staging can go.
 
-**Answered by the maintainer (2026-11-20): `prior_tier`, no staging.** `race-end` gets
+**Answered (2026-11-20): `prior_tier`, no staging.** `race-end` gets
 `prior_tier` and `event_index` and decides itself whether a replay earns anything
 (ADR-0093 decision 6, progression.md section 5). Answered together with objection 6.
 
@@ -191,7 +191,7 @@ world and records only). A second for start-time modifiers, after objection 1. T
 choice and the stats get their own ADR once objections 14 and 15 are answered; as
 proposed there they need no frontend world, so they stop depending on ADR-0080.
 
-**Answered by the maintainer (2026-11-20): two ADRs.** ADR-0093 keeps everything that
+**Answered (2026-11-20): two ADRs.** ADR-0093 keeps everything that
 needs no frontend world (the run, the exports, modifiers, pickup parameters, own
 unlocks, replays and records). The choice screen and the stats moved to ADR-0094,
 Proposed, to be settled with objections 14 and 15.
@@ -217,10 +217,10 @@ factors before `begin_speed_plans`, and learn the person's Autopilot and Pilot A
 plan from the modified `Handling`. Defer `give-autopilot` until a ground truth shows
 a modified craft's Autopilot laps without wall contact.
 
-**Answered by the maintainer (2026-11-20): adapt per slot, allow `give-autopilot`.**
+**Answered (2026-11-20): adapt per slot, allow `give-autopilot`.**
 AI slots stay allowed (settled 2026-11-19). Factors are applied before the speed plans
 are built, and each modified slot adapts the reference plan under the 40,000-step
-budget. `give-autopilot` runs on any craft: the maintainer has seen the pickup
+budget. `give-autopilot` runs on any craft: play has shown the pickup
 Autopilot hold the spline hard without a crash, even on a poor plan (an observation,
 not a measurement). ADR-0093 decisions 4 and 5, progression.md sections 4.1 and 6.
 
@@ -240,7 +240,7 @@ is the committed run, saved in the same `save_in_background` call as the medal. 
 the player re-enters from the grid and the guest sees `prior_tier`. RESTART RACE
 before the end is unchanged (nothing was written). One code path for every campaign.
 
-**Answered by the maintainer (2026-11-20): drop the staging, keep RACE AGAIN.**
+**Answered (2026-11-20): drop the staging, keep RACE AGAIN.**
 `race-end` runs once when the player exits the race (objection 2's answer) and commits
 at once. RACE AGAIN is an exit: it commits, then relaunches from the new run. A mod
 that wants no RACE AGAIN sets `[run] race_again = false`.
@@ -256,7 +256,7 @@ cannot be rebuilt.
 **Proposed change.** Write to a sibling file and `rename` (the module already
 re-exports `rename`). It is a small change that stands alone and should land first.
 
-**Answered by the maintainer (2026-11-20): yes, as a general rule outside mods.**
+**Answered (2026-11-20): yes, as a general rule outside mods.**
 `rejoin_record.toml`, `music.toml` and the identity file are already written temp then
 rename; `records.toml` and the settings are not, and an unparsable `records.toml` is
 moved aside so the player starts with no records. Every profile file gets the atomic
@@ -285,7 +285,7 @@ the module's blob inside the sim on the tick the person's race ends (plain data,
 guest call), and build `RunResult` from the latch. The escape-site modes use the
 state at the leave, which is the player's own timing.
 
-**Answered by the maintainer (2026-11-20): score and latch, as proposed.** ADR-0093
+**Answered (2026-11-20): score and latch, as proposed.** ADR-0093
 decisions 3 and 6, progression.md sections 3 and 5.
 
 ### 9. A tournament event is unspecified
@@ -301,7 +301,7 @@ ordinal counts.
 `race-end` runs once, after the last leg, with the final rank as `place`. The tick
 state does not carry between legs.
 
-**Answered by the maintainer (2026-11-20): once per event, and the state carries.**
+**Answered (2026-11-20): once per event, and the state carries.**
 `race-start` runs per leg with the same committed bytes and the previous leg's latched
 tick state; `race-end` runs once after the last leg. A per-leg `race-end` is for the
 future (ADR-0093 decision 6, progression.md section 5).
@@ -319,7 +319,7 @@ page with a line naming the mod and the fault. Then an out-of-range factor can b
 fault like every other command, the README's "a fault, never a clamp" holds, and the
 "clamp where the convention is a fault" consequence goes away.
 
-**Answered by the maintainer (2026-11-20): refuse the launch; the clamp stays.** Any
+**Answered (2026-11-20): refuse the launch; the clamp stays.** Any
 `race-start` fault refuses the launch with a line naming the mod. An out-of-range factor
 still clamps with a load-report warning (settled 2026-11-19), so only the first half of
 the proposed change is taken (ADR-0093 decision 3, progression.md section 4.1).
@@ -340,7 +340,7 @@ modifier: no per-track record, no loyalty, no XP. Or decide that loyalty is paid
 write that down. The engine-power path through `scale-thrust` has the same question
 today, so the rule belongs to MODDED races in general.
 
-**Answered by the maintainer (2026-11-20): loyalty and XP are paid.** A modified race
+**Answered (2026-11-20): loyalty and XP are paid.** A modified race
 withholds only its per-track record, as the draft had it. The modded records table is
 later work, outside ADR-0093 (decision 9; progression.md section 5.1, question 4).
 
@@ -359,7 +359,7 @@ section 3 row names "a weapon pad's grant".
 wants it, make it a signed delta clamped to the engine bounds and list it among the
 narrowed statements.
 
-**Answered by the maintainer (2026-11-20): keep counts, down only.** Going only down
+**Answered (2026-11-20): keep counts, down only.** Going only down
 is the point: a campaign may start a craft on one rocket and level the pickup up to
 two and three, ending at today's limit. The count is clamped to `1..=` the craft's
 own count (ADR-0093 decision 5), which keeps decision 4's rule: it reduces the
@@ -377,7 +377,7 @@ and three weapon-lineage rows for this. Only the Autopilot has no existing lever
 `give-autopilot` (objection 5). The combined pickup stays: shield plus boost is
 `give-shield`, `scale-thrust` and `clear-pickup` today.
 
-**Answered by the maintainer (2026-11-20): keep all three, outside `World`.** The
+**Answered (2026-11-20): keep all three, outside `World`.** The
 built commands only approximate a longer pad Shield or Turbo, so the Turbo, Shield and
 Autopilot scales stay, as per-slot overrides in the extension state behind one grant
 helper. The rule behind it: original content must not regress, mod content may be
@@ -402,7 +402,7 @@ ordinal, pick index) that returns the new run bytes. All run logic stays in one
 deterministic module with one layout. No dependency on ADR-0080 and no narrowing of
 its decision 6.
 
-**Answered by the maintainer (2026-11-20): the mod screen, as drafted.** The choice
+**Answered (2026-11-20): the mod screen, as drafted.** The choice
 stays an ADR-0080 screen that returns the new run bytes, so a campaign owns its
 reward screen; it waits for the frontend world (ADR-0094 decision 1, progression.md
 section 8.1).
@@ -426,7 +426,7 @@ beside the run as a display cache and draws them on pages it owns for the campai
 values, never misread bytes. Defer rows on a title's Ship Select until a campaign
 exists that needs them.
 
-**Answered by the maintainer (2026-11-20): the guest reports rows now, Ship Select
+**Answered (2026-11-20): the guest reports rows now, Ship Select
 rows as a follow-up.** Up to 8 `stat` rows from `race-end` and the choice screen,
 cached beside the run, drawn on the campaign page (ADR-0094 decision 2, progression.md
 section 8.2). Nit 24 falls with it.
@@ -455,7 +455,7 @@ a grid craft (slot, person flag, team key) that the reply methods take. Under
 objection 10 a refused value is the author's bug, found by `cargo test`; the example
 should use `?` or handle the error, not discard it.
 
-**Answered by the maintainer (2026-11-20): default methods, and the SDK clamps.**
+**Answered (2026-11-20): default methods, and the SDK clamps.**
 `race_start` and `race_end` are default methods on `Extension` with `type Run: Blob`,
 and the reply methods take a grid craft handle. An out-of-range factor clamps in the
 SDK exactly as on the host, and the test harness records a warning a test can assert
@@ -475,7 +475,7 @@ Overlap the regions by call: `race-start` never uses the result or the final tic
 state, `race-end` never uses the command reply. Start `MAX_RUN_BYTES` at 256 (the
 example uses 6); raising a cap later breaks nobody, lowering one does.
 
-**Answered by the maintainer (2026-11-20): a per-slot table, and 4 KiB.** AI slots
+**Answered (2026-11-20): a per-slot table, and 4 KiB.** AI slots
 are allowed (settled), so the premise "person slots only" is gone. `race-start` fills
 a fixed table, a row per grid slot (16 factor columns with 8 spare, 4 counts, 3
 durations, 80 bytes), zero meaning untouched; no command cap. The run cap goes up, not
@@ -494,7 +494,7 @@ fault" does not say whose. The precedent for a shared factor is `scale-thrust`:
 may send start commands; another module's is a fault of that module. Revisit with
 the composition question (README open question 8).
 
-**Answered by the maintainer (2026-11-20): the bound module only.** Stricter than
+**Answered (2026-11-20): the bound module only.** Stricter than
 proposed: no other module is called at race start or end at all, so there is nothing
 to fault (ADR-0093 decision 2, progression.md section 7). Composition stays README
 open question 8.
@@ -529,7 +529,7 @@ open question 8.
     ([cornering-ground-truth.md](../../physics/cornering-ground-truth.md)), which
     gives 0.5 at factor 2.0. **Unsettled** for other craft: a census of the largest
     authored `grip_ground` and `grip_air` per title settles the range.
-    **Answered by the maintainer (2026-11-20): a per-craft safety clamp.** The host
+    **Answered (2026-11-20): a per-craft safety clamp.** The host
     clamps the factor to `0.9 * 60 / (grip * 1.5)` for each craft, with a load-report
     warning; the census becomes documentation (ADR-0093 decision 4, progression.md
     section 4.1).
@@ -538,7 +538,7 @@ The worked example has small faults of its own: both offers can be the same rewa
 (`roll % 3` twice), `mix` is not an SDK function, and a failed race writes nothing
 without the draft saying what "no write" does to the ordinal.
 
-**Answered by the maintainer (2026-11-20): nits 19 to 23 as proposed** (question 9
+**Answered (2026-11-20): nits 19 to 23 as proposed** (question 9
 answered by `drives_ai_pickup`; the side effects named in the table; `RunResult`
 offsets; `oag_run_len` instead of `[run] run_bytes`; the `ModUse` wording). Nit 24 fell
 with objection 15. Nit 25 is taken separately. The worked example's faults were fixed

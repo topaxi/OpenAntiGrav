@@ -663,7 +663,7 @@ between races and the pipelines only while a scene builds, with one exception: t
 `memory_warning`: Android's `onLowMemory`, iOS's warning) empties the entry store, sets the
 budget to 0 until the next load, and trims the pipelines to the last race's set, at whatever
 frame it arrives (nothing a running race reads is in either store). The ceiling and the 32 MiB
-entry limit are the maintainer's; the reserve of half the installed memory is what keeps a
+entry limit are chosen; the reserve of half the installed memory is what keeps a
 machine whose free memory is under half its installed memory (a phone running the game) at 0.
 
 **Peak RSS.** Two races in one process (the `--drive` walk of the Twelfth round), three runs

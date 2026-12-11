@@ -235,7 +235,7 @@ stick:
 race quit, `Team Selection` reopened on Feisar). **This build keeps the team**, as every other
 title's Ship Select does (`oag_game::settings::Race::opening_team`,
 `settings::race::tests::pure_opens_team_selection_on_feisar_until_a_team_is_picked`); that is
-the maintainer's choice, 2026-12-03.
+a choice of 2026-12-03.
 
 This build matches the rest: every chain screen arrives on its first row, Back is one screen,
 `SINGLE PLAYER` opens on the mode screen with no position kept across openings or launches,
@@ -275,7 +275,7 @@ again`, `Next Race`, `Quit Tournament`, `Race Complete`, `Ship Destroyed`, `DNF`
 | `Race Again` relaunches the race (`Session::race_again`); `Next Race` in a Tournament is the existing leg advance, in a Single Race the next circuit of the CIRCUIT list without the event's cell (nothing is judged or recorded); `Return to Main Menu` and `Quit Tournament` leave the finished race for `Main Menu` | chosen for the single race's `Next Race`; the rest is the redirect table |
 | The outcome word (`Race Complete`, or `Ship Destroyed` when the craft has no finish) draws beside `Results`' title | chosen: no widget is authored for it |
 
-**Not drawn**: `Race End Save` (this port has no save UI: progress persists on its own, maintainer decision), `Enter Tag` and the tag entry (this build keeps no hi-score tag), `Race End Save
+**Not drawn**: `Race End Save` (this port has no save UI: progress persists on its own, a decision), `Enter Tag` and the tag entry (this build keeps no hi-score tag), `Race End Save
 Ghost` (no ghost to save on Pure here), `Save`'s failure and ghost lines, the multiplayer
 `SyncMessage`, `DebugInfo`. `Stats` and `InGame` text is the menu face scaled, as the help line is
 (`LTe50325.fnt` is not loaded). A split screen or a network race several people flew keeps the

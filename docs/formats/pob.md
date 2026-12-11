@@ -1937,7 +1937,7 @@ hull, the wall's contact sparks (the first dashes seen near a left wall were the
 90 with the hit (MILD alone) adds a few smooth orange streaks; 55 (MODERATE) adds grey smoke and orange
 blobs; 30 (CRITICAL and MODERATE) adds the same smoke and, at the nozzle, **a white blown-out block
 with horizontal bands**, which is `WO_DAMAGE_CRITICAL`'s one class 6 emitter on the procedural
-profile (confidence 75 that this is the white the maintainer means; which dash of the wreck effects is
+profile (confidence 75 that this is the white the report means; which dash of the wreck effects is
 white is answered in "The wreck against the original").
 
 It is a **`FAR_BARS`** matter for the class 6 emitters, **`CAPPED_BARS`** for the debris fire's class 7
@@ -2146,8 +2146,8 @@ at 0.5 s; the hulls were 5 units apart and the rival's shield kept falling (34.2
 those are the hull-to-hull contact spark, not the damage fire, and are not used.
 
 **What ours drew and draws.** Ours, moving (`--hold cross`, shield 30, hit 35 ticks before tick 680,
-1280x720): before, a white blown-out column at the nozzle (the procedural strip, as the maintainer
-saw) with grey smoke; after listing `WO_DAMAGE_MODERATE` and `WO_DAMAGE_CRITICAL` in `far_bars` and
+1280x720): before, a white blown-out column at the nozzle (the procedural strip, as seen
+in play) with grey smoke; after listing `WO_DAMAGE_MODERATE` and `WO_DAMAGE_CRITICAL` in `far_bars` and
 `WO_DAMAGE_CRITICAL` in `sprites`, the column is an orange-yellow flame and MODERATE's `sparks` are
 orange streaks (shield 55). **Not wired: `WO_DAMAGE_MILD`.** No original frame shows its nozzle, so it
 stays on the profile (`HD_ALL_STREAK_UNLISTED` no longer names CRITICAL; the census reads 55 white

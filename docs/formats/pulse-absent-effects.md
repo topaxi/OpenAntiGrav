@@ -159,8 +159,8 @@ now the mod's ("Trail hits as a mod", below), which the same stage rules bind. H
 about 30 ticks, so a craft inside a rival's trail holds about 30 `oag_fx::psys::Stage`
 instances when it fires every tick (HD's measured rate), and the stage's 32 instances were
 all trail hits: a play with no free slot recycles the instance with the fewest live
-particles, which took detonations, absorb bursts and pickups. A maintainer report ("other
-effects stop playing when trail hits happen") started this.
+particles, which took detonations, absorb bursts and pickups. A report that other
+effects stop playing when trail hits happen started this.
 
 What changed, in `oag-fx` and `oag-raceplay`:
 
@@ -169,7 +169,7 @@ What changed, in `oag-fx` and `oag-raceplay`:
    reserve of six, count them as free. Red-to-green test:
    `tests::trail_hits::a_detonation_started_while_trail_hits_stream_still_plays_to_completion`.
 2. **A mod's burst fires every other tick** per owner and intruder pair, on the first tick
-   inside and every second one after (a maintainer ruling, "30-50 % fewer", on 2026-11-11).
+   inside and every second one after (a ruling of 2026-11-11: 30-50 % fewer).
    A burst the title authors and fires (HD) keeps the measured every-tick rate.
 3. **`MAX_INSTANCES` is 64**, from a measurement: `oag-game --race --mode single_race --seed
    N --ticks 20000` on Pulse PSP EU, trail hits on (HD mounted as the lender), `OAG_MODS` an

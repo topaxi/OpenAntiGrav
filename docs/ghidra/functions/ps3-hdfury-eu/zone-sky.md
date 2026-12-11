@@ -4,9 +4,9 @@
 throughout, so every score here is capped at 84 per the
 [confidence rubric](../../../reverse-engineering/confidence-rubric.md).
 
-**The question this page answers.** From the maintainer, playing HD/Fury: *"the
+**The question this page answers.** From play of HD/Fury: *the
 skybox looks visibly different in zone races, almost like solid colours or
-gradients."* Two mechanisms were candidates - a gradient built from the
+gradients.* Two mechanisms were candidates - a gradient built from the
 `Sky horizon colour` / `Sky zenith colour` keys the Zone stage table
 cross-fades, or a different cubemap - and
 [zone-effectsettings-loader.md](zone-effectsettings-loader.md)'s own next step
@@ -140,7 +140,7 @@ as one of several routes.
 Against `01_vineta_k`'s own `sky.gtf` - `2048x2048` DXT1, 12,582,912 B of
 payload - that is **1,024 times fewer texels a face**, which is the measured
 form of the
-maintainer's observation. It is not itself a flat fill: decoded, five of its
+observation from play. It is not itself a flat fill: decoded, five of its
 six faces carry 445-628 distinct colours in the cyan-teal the Zone palette
 works in, and only face 3 (the nadir) is near-flat at 14. Asserted against the
 disc by `crates/raceplay/tests/zone_sky_ground_truth.rs`, which races the *same*

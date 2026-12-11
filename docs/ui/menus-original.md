@@ -744,7 +744,7 @@ the 2-unit raise runs along the world's Y axis, the local player's own craft nev
 (`FUN_0883e37c`, confidence 80) is the track-section row: a craft is tagged only where the viewer's section row holds its
 section. **Chosen, not measured:** only other person-flown craft are tagged (the original also tags AI craft; whether a
 multiplayer race has any is unread); a name is the lobby's where the race has one, else seat 1's stored player name (`SimRace::set_person_names`), and otherwise
-`Player N`, the maintainer's stop gap (the original falls back to one shared string, `ONL_CRJ_PLAYER`, for every
+`Player N`, a stop gap (the original falls back to one shared string, `ONL_CRJ_PLAYER`, for every
 unnamed slot). There is no occlusion test beyond that section row (a tag shows through a wall inside a visible section, as the
 original's does). A craft behind a view's camera has no tag in that view.
 

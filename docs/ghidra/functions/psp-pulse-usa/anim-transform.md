@@ -187,7 +187,7 @@ instead.
   which is wrong where keys alternate a quaternion's sign: `05_Track`'s `start_grid.vex`
   (de Konstruct, Black and White share it) stores `q`/`-q` around frames 0-40, 73-95, 402-462 and
   623-671, and the lerp passed through the identity, turning the view up to 173 degrees a tick
-  (the maintainer's "flickers and weird camera movements" in White's flyby). Checked on Pure,
+  (the reported flickers and weird camera movements in White's flyby). Checked on Pure,
   HD and 2048: the widened-`f32` path now slerps too, unmeasured on those titles (checked,
   applies, not measured; the same reader, scenery tests unchanged). A count of `0` copies a constant identity basis.
 - **Scale** (`0x088ffc08`): lerped raw, then scaled by `0x3b800000` = **1/256**

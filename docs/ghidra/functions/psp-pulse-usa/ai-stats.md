@@ -276,7 +276,7 @@ the `SkillScalePoint1/2/3` stride (`+0xc4`, `+0xdc`, `+0xf4` - exactly
 `RubberBanding` fields (`+0xa8`..`+0xbc`) in the exact `WhenLeading`/
 `WhenBehind` shape `ai-stats.md`'s own table already has.
 
-**Superseded for the campaign (2026-10-11):** the maintainer's decision of that
+**Superseded for the campaign (2026-10-11):** a decision of that
 day gives the campaign the original's own opponent, rubber banding included
 (`docs/gameplay/ai.md`, "The original driver, recovered"). The refusal below
 still holds for race box, remix and multiplayer, which keep this project's

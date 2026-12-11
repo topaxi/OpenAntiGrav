@@ -44,7 +44,7 @@ chain watched the real firmware sit on the screen until START was pressed. That
 is authored evidence plus a runtime observation, which is what a 90 means here.
 
 **This build also takes CROSS** here and on Pulse's `Show Logo` (2026-10-31, an
-intended divergence at the maintainer's request): CROSS confirms on every other
+intended divergence): CROSS confirms on every other
 screen, and 2048's own title screen already takes any face button.
 
 **Where it goes, on the original**: **still not established**, and this is the

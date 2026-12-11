@@ -306,7 +306,7 @@ circuit's `sky.gtf` at all. It draws `Data/Tex/ZoneSky.gtf` - a 64x64 cubemap
 where `01_vineta_k`'s is 2048x2048 - swapped in by the same gate byte, through the
 same loader call and into the same handle. See
 [zone-sky.md](../ghidra/functions/ps3-hdfury-eu/zone-sky.md). That is what the
-maintainer's "solid colours or gradients" is measuring, and it is what
+solid colours or gradients report is measuring, and it is what
 `oag_hd::race::ZONE_SKY` now loads.
 
 **And nothing moves the stage.** A Zone race rests on stage `0` - which is
@@ -507,7 +507,7 @@ traced.
 
 ## The `EQ` keys are an audio spectrum, observed in play
 
-2026-08-31. **From the maintainer playing the original, on HD/Fury**: during a
+2026-08-31. **From play of the original, on HD/Fury**: during a
 Zone race the floor textures and the billboards carry an audio-spectrum
 animation that tracks the music playing. Reported for HD/Fury specifically;
 2048 not checked.
@@ -544,7 +544,7 @@ but no shader has been read and no runtime trace taken.
   [ADR-0018](../architecture/adr/0018-audio-mixer-architecture.md) makes audio
   cues a per-tick *output* of the simulation and keeps the mixer hardware-free;
   a visualiser wants the opposite direction, and which side owns the analysis
-  is a decision for the maintainer, not something to settle in passing. It is
+  is an open decision, not something to settle in passing. It is
   also a determinism constraint: nothing the simulation can see may depend on
   an audio device, so any analysis has to stay render-side or be derived from
   the sample stream deterministically

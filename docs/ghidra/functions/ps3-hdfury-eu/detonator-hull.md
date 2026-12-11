@@ -7,7 +7,7 @@ was resolved through the function's own OPD TOC (`scripts/ps3-toc.py resolve`; G
 wrong for this binary, [memory.md](memory.md)). The data checks are against `DATA00.PSARC` and
 `DATA02.PSARC` of `hdfury-ps3-eu-dec.iso` (`scripts/psarc.py list|cat|extract`).
 
-This page answers the maintainer's report that Detonator flies a custom hull, as Zone does, and that
+This page answers a report that Detonator flies a custom hull, as Zone does, and that
 our mines and bombs wear the wrong models. Both reports hold. The Zone half of the hull loader is
 [zone-craft.md](zone-craft.md). The mode's rules are [detonator-mode.md](detonator-mode.md), and
 the objects' laws are [detonator-mine.md](detonator-mine.md), [detonator-bomb.md](detonator-bomb.md)

@@ -4,7 +4,7 @@
 `0` to vaddr `0x00010000`. Static reading throughout, so every score here is
 capped at 84 per the
 [confidence rubric](../../../reverse-engineering/confidence-rubric.md) - except
-where a maintainer's play or a frame of the running original corroborates it,
+where play or a frame of the running original corroborates it,
 which is stated per claim.
 
 **The question this page answers**, and it is two questions that turn out to be
@@ -142,10 +142,10 @@ alone could reach.
 The compared value is a float, so nothing in the arithmetic says what it counts.
 Two observations of the original pin it, and they pin different rows:
 
-- **A Zone frame supplied by the maintainer** (not kept in the repository)
+- **A Zone frame supplied from play** (not kept in the repository)
   reads `SUB-VENOM` beside zone `1`. Record 13's band is `[0, 2)`. ✓
-- **The maintainer's own play**: "not every single zone is a speedclass bump",
-  and then "zone 2 should already be venom though (kindof the exception)".
+- **Play**: not every single zone is a speedclass bump,
+  and zone 2 should already be Venom (something of an exception).
   Record 12's threshold is `2` and its band is exactly the single zone `2`. ✓
 - **A second frame, at zone 8** (not kept in the repository),
   reads `8  SUB-RAPIER` on the current row and `RAPIER` on row `12`. Record 9's

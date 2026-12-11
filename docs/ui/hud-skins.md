@@ -210,7 +210,7 @@ font role names, the authoring size, and its unlock row. The title's own entry
 is index 0, so every existing call site reads index 0 unchanged.
 
 **Config first.** One key, `[hud] skin = "default"`, with `"2097"`, `"wo3"`,
-`"2048"` accepted; no settings row until the maintainer wants one. The value is
+`"2048"` accepted; no settings row until one is wanted. The value is
 a *request*, resolved at load against what the mounted sources can supply:
 
 1. a skin counts as reachable only if **every** file its `HudLayouts` names
@@ -353,7 +353,7 @@ four modes at each size):
 | 3840x2160 | 7.94 | 8 (100.7 %, small readouts 4 of 4.8: 84 %) | same |
 | 1280x800 (Deck) | 2.67 | 2 (**75 %**, small readouts 1 of 1.6: **63 %**) | integer is visibly smaller and the small readouts shrink to 1 px strokes; sharp-bilinear stays full size and crisp |
 
-**This departs from the maintainer's hint**, which guessed integer (nearest)
+**This departs from the earlier hint**, which guessed integer (nearest)
 as the default: integer is the same picture at 1080p and 2160p and a smaller
 one on the Deck, so the default is the mode that is never worse. One line
 flips it: `hud_scale = "integer"` under `[graphics]` (or change

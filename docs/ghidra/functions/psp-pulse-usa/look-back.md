@@ -214,7 +214,7 @@ and the team files author `<BackwardCamera>`; the function that poses the backwa
 not located in any of the three (the PPC TOC trap on HD). On Omega the `<BackwardCamera>`
 parser (`FUN_012d8e30`, branch `0x012df9ee`) stores four floats at stats `+0x20`, `+0x24`,
 `+0x28`, `+0x2c`; their reader was not traced. Ours poses it with the PSP law on every title:
-**inherited, chosen, not measured** there (the maintainer's call, 2026-12-01). The read's
+**inherited, chosen, not measured** there (a call of 2026-12-01). The read's
 start point is that parser.
 
 ## Ours

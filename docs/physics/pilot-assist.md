@@ -39,7 +39,7 @@ is yawed back clear of it and holds 100-120 units/s with it on.
 ## The three levels, on every title
 
 2048 offers Off, **Normal (its default)** and Extreme ("Super" in its own strings), and since
-2026-10-10 (maintainer) every title offers the same three. Both levels run the one law above:
+2026-10-10 every title offers the same three. Both levels run the one law above:
 
 - **Extreme** is HD's law on a global table: `<GlobalClass><PilotAssist/>` plus
   `<PilotAssistPenalty/>`, at strength `1`.
@@ -125,7 +125,7 @@ on the side of the wall it steered away from.
 - **The corridor**: the race's spline table (`oag_raceplay::pilot_assist`). The located record
   is the nearest sample; the fork sibling is the nearest sample on another path within 20
   units of it, **chosen, not measured** (the original takes it off its junction graph).
-- **Who gets it**: the player's craft only. Opponents never do (maintainer: the AI flies the
+- **Who gets it**: the player's craft only. Opponents never do (the AI flies the
   player's physics), pinned by `pilot_assist_ground_truth::no_opponent_ever_gets_the_assist`.
   Off in Zone, as in the original, and on the grid.
 - **The switch**: `[controls] pilot_assist = "off" | "normal" | "extreme"`
@@ -134,8 +134,7 @@ on the side of the wall it steered away from.
   switch (the pause screen's PILOT ASSIST) is an `EVNT` entry in the recording
   (`Race::change_pilot_assist`, [replay file](../formats/replay-file.md)). A recording's header
   carries `pilot_assist = "normal"|"extreme"` when it was on at the start (`oag_raceplay::Launch`),
-  read back by a rebuild; the older `"true"` reads as Extreme. **Extreme on Android, off everywhere else** (maintainer,
-  2026-10-10: touch controls are much harder than a pad; a desktop player is assumed to know
+  read back by a rebuild; the older `"true"` reads as Extreme. **Extreme on Android, off everywhere else** (2026-10-10: touch controls are much harder than a pad; a desktop player is assumed to know
   Wipeout. Extreme rather than Normal because Normal barely moved the never-steering run off
   the wall: 13 contacts against Off's 16, Extreme's 0). A file from when this was a switch holds `true`/`false`, read as Extreme/Off so a
   saved choice keeps what it ran. A headless capture or trace takes `--pilot-assist

@@ -1,6 +1,6 @@
 # A screenshot's own description (`iTXt` `oag` and `oaGs`)
 
-Maintainer's request, 2026-11-16: every PNG the engine writes of a race carries what is
+Request, 2026-11-16: every PNG the engine writes of a race carries what is
 needed to make the shot again. A bug report about a render is a photo-mode shot, and the file says
 which title, race, camera and settings it was and holds the pilot's input stream. **Chosen, not
 measured**: nothing here is an original's format. Code: `oag_game::shot_meta` (text and chunks),

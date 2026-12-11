@@ -213,7 +213,7 @@ has an RPCS3 session on a Fury Eliminator cell (`grid8_3_2`):
 **Departure, chosen not measured:** the tail above overwrites the saved `SkillLevel` with the
 rung of a better medal even when that rung is easier (a gold on Easy replaces a silver on Hard).
 Ours (`oag_game::records::CampaignRecord::best_difficulty`) keeps the hardest rung and the best
-medal, and neither ever goes down. The maintainer chose this on 2026-11-13; the original's
+medal, and neither ever goes down. This was chosen on 2026-11-13; the original's
 write is `PI_Cell`'s tail at `0x0001f60c`.
 
 ## Other titles

@@ -301,7 +301,7 @@ three rows from "ours" to "recovered" because of this page.
   keeping: the bit-`0x2` handler was found first, reads as a plausible
   multi-shot weapon, and was written up at 68 confidence as the Rocket - which
   would have produced a staggered burst 0.1 s apart rather than a fan. A
-  maintainer who had actually played the game said the three fly in parallel,
+  person who had actually played the game said the three fly in parallel,
   which sent the search back out and turned up `Weapon_FireRocket` and its three
   literal spawn calls. **The lesson is the one the methodology already states**:
   a handler that merely *could* be the weapon is not the weapon, and "fires

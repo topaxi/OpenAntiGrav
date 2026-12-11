@@ -164,7 +164,7 @@ service (`F00DUrlKeyEncryptor` sends the key and takes the derived key back) or
 a cache file. The project's own `data/README.md` already says the extraction used
 that tool. **Conclusion, confidence 75**: reading a Vita `.pkg` offline would need
 a hardware-derived key, which is not a public package constant and is outside
-the maintainer's 2026-10-07 decision (`docs/overview/legal.md`). It is not higher
+the 2026-10-07 decision (`docs/overview/legal.md`). It is not higher
 because the negative result is one file under three families of derivation,
 not a proof over every branch of the tool.
 

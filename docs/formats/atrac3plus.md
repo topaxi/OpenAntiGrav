@@ -66,7 +66,7 @@ the tables it reads).
 
 ## The Rust port, measured 2026-11-28
 
-The maintainer asked for `atrac3p-decoder` linked unmodified. It was measured
+The request was `atrac3p-decoder` linked unmodified. It was measured
 and not wired.
 
 **0.1.2 does not link.** It depends on `rodio` 0.11, so `cpal` 0.11 and
@@ -307,7 +307,7 @@ aarch64 target (Android, iOS, arm64 Linux). Its code is all under
 speed up a checksum no decoder here computes. `build.rs` fails on any other
 compiled source whose header says GPL. The x86-64 build has none. FFmpeg's
 `LICENSE.md` does not list the file, so it may be a header mistake upstream;
-filing it is the maintainer's call.
+filing it is an open call.
 
 ### Web
 

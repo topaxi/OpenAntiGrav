@@ -157,7 +157,7 @@ debugger's breakpoint and memory reads, a screenshot per sample. One race, one p
 - **A race start picks the next song.** The profile's first race had played `Aphex Twin - Fenix
   Funk 5 (Wipeout Edit)`; after the restart the player held `DJ Fresh - X-Project (100% Pure Mix)`
   with `player+0x48` at 3 and the pick (`+0x3c0`) at -1, so the song came from the player's own
-  "after `+0x48`" rule rather than a resume. This build resumes instead, by the maintainer's
+  "after `+0x48`" rule rather than a resume. This build resumes instead, by
   decision (`docs/architecture/race-music-resume.md`).
 - Ours at the same crop (`--screenshot` at 960x544, ticks after the release) matches the bar,
   the face, the direction and the timing; the song, the ship and the track differ, so no pixel

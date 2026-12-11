@@ -1,7 +1,7 @@
 # Particle fill: a Rocket hit near the camera
 
-The maintainer, playing HD/Fury on the Steam Deck at 3840x2160 (2026-11-25): "When hitting craft
-with rockets, especially when two hits happen close on the screen, the FPS tank quite a bit."
+From play of HD/Fury on the Steam Deck at 3840x2160 (2026-11-25): hitting craft with rockets,
+especially when two hits happen close on the screen, drops the FPS quite a bit.
 
 **Reproduced on the workstation (RX 7800 XT, RADV, Vulkan).** The cost is GPU fill, sustained
 while the explosion lives. It is not a first-use hitch (pipeline creation, upload or allocation).

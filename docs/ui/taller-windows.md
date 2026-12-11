@@ -6,8 +6,8 @@ the window without distortion. On a window taller than the grid the picture used
 with an empty band above and below it. Now the chrome reaches the window's edges.
 
 **Chosen, not measured** (the originals ran at one shape, so there is no confidence score). The
-maintainer asked on 2026-11-28 that "the top and bottom should be properly aligned with the top and
-bottom of the actual viewport"; the rule below is how that was done. Code: `oag_ui::bands`.
+request of 2026-11-28 was that the top and bottom should be properly aligned with the top and
+bottom of the actual viewport; the rule below is how that was done. Code: `oag_ui::bands`.
 
 ## The rule
 

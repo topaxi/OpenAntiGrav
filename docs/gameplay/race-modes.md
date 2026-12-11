@@ -372,8 +372,8 @@ per step, and `Super Phantom` and everything above it are labels, not tables.
 | HD/Fury | fourteen thresholds, `14 - i` indexes `zonemode.effectsettings` ([zone-speed-class-table.md](../ghidra/functions/ps3-hdfury-eu/zone-speed-class-table.md), 86) | Sub Venom .. Supersonic, Super Phantom at zones 27-34 (HD's thresholds differ from Pulse's) | `/data/ships/zone`: `<Stats team="ZoneMode">`, no `<Class>`; HD reads it into class 0 and a Zone race flies class 0, so every class flies this file (live, 90, [hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#zone-read-live-the-ray-the-class-the-grid-and-the-brakes-2026-10-20-hd-zone-handling)); wired as `oag_hd::race::ZONE_HANDLING` |
 | 2048 | seventeen thresholds (`Hud_UpdateZoneSpeedClassWidget`, 78) | `MX_CLASS` .. `D_CLASS` ids, stage `0`..`16`; grade palettes in `.effectSettings` | `Zone`, `Zone Battle`, `Detonator` author no `<Class>` (measured on both regions, `speed_ladder_ground_truth.rs`); the five native teams' `SUPERPHANTOM` block is for ordinary races |
 
-So no title makes a Zone step select a different `<Class>`; the maintainer's
-"Super Phantom and higher are used in Zone" is the HUD/grade ladder reaching that
+So no title makes a Zone step select a different `<Class>`; the report that
+Super Phantom and higher are used in Zone is the HUD/grade ladder reaching that
 name, which Pulse also has (a ladder of its own thresholds, in the executable,
 unwired here). What Zone handling would need is in the Zone handover thread: the
 speed law per title, the ladder as `Title` data, and the one-block question.
@@ -913,7 +913,7 @@ original only. Law, evidence and the other titles:
 
 On Pulse, PSP and PS2 alike, the Racebox's `RULES` row (under `MODE`, there only while `MODE` is
 Eliminator, `oag_game::rules_row`) picks between **PULSE** (this page's kills, the default) and
-**FURY**, HD/Fury's Eliminator played on Pulse's craft, circuits and weapons. Maintainer's request;
+**FURY**, HD/Fury's Eliminator played on Pulse's craft, circuits and weapons. Added on request;
 nothing in Pulse's own executable has it, so the whole set is HD's law applied, **inherited from
 HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
 
@@ -1032,7 +1032,7 @@ lone-craft gate is unchanged):
    confidence score): `PACK_REACH` 0, `PACK_EASE_SPAN` 30, `PACK_MIN_THRUST` 0.1
    (`PACK_LOST` stays 1,500; 300 gives the same 22 of 24). A craft with nobody ahead lifts as its nearest follower falls back. Only ever a
    throttle *reduction*, so the AI keeps the player's physics; **whether catch-up by slowing the
-   front is acceptable is the maintainer's call**. Fix alone, 11 of 24; fix plus this tether, 22
+   front is acceptable is an open call**. Fix alone, 11 of 24; fix plus this tether, 22
    of 24; with the easing off (`PACK_MIN_THRUST` 1.0) 0 of 8. What the leader does under it: below half
    its top speed for 9 to 18 % of ticks and for at most 2.5 to 5.1 s at a stretch over six
    seeds (cornering and crash recovery included; not separated from the tether).
@@ -1542,7 +1542,7 @@ an `AllWeapons` row and an `EliminatorAIStats` row. 2048's `data.psarc` carries 
 and `WeaponAIStats2048.xml`, both 1,369 bytes and byte-identical to each other and to HD's
 `DATA00` copy (md5 `21e1062b`); `oag_2048::TITLE` names the suffixed one. Omega's `data00.psarc`
 carries both spellings too; `oag_omega::TITLE` names the unsuffixed one, which has **no**
-Eliminator row (see the next section). So the maintainer's rule (an unmeasured title runs Pulse's
+Eliminator row (see the next section). So the rule (an unmeasured title runs Pulse's
 law) needed no restated table: **every title runs `oag_ai::weapon_ai` on its own odds, inherited
 from Pulse and unmeasured on HD, Omega and 2048**, with no confidence score for those three. Omega's
 decision code is read since 2026-11-03 and differs on a missing Eliminator row
@@ -1604,7 +1604,7 @@ reaches 70" verdicts below: use scale replaces `x5`, absorb scale replaces the f
 | none | `*ScoreScale` | Multiplies an opponent's every Eliminator award ([eliminator-score.md](../ghidra/functions/ps3-hdfury-eu/eliminator-score.md), 1.15 read live at Novice) | 90 |
 
 No mapping reaches 70, so **nothing is wired**: HD, Omega and 2048 stay on Pulse's hard-coded
-mode-8 terms (the maintainer's inherit rule), Pulse and Pure are untouched, and no golden moved.
+mode-8 terms (the inherit rule), Pulse and Pure are untouched, and no golden moved.
 `WeaponAiStats::eliminator` has no caller.
 
 The file-selection trap, for whoever wires it: Omega's named file has no row while its
@@ -2014,7 +2014,7 @@ Three things happen on that tick, and they are in three layers on purpose:
    being stepped** (`RaceSim::runs_on_after_the_line`): the original keeps the race
    running behind the panels with the player's craft flown by the AI, see
    [after-the-finish.md](after-the-finish.md). A wreck, an Eliminator target and a
-   Zone run still stand still, and a Single Race wreck runs on too (2026-10-02, the maintainer's "hold, then results").
+   Zone run still stand still, and a Single Race wreck runs on too (2026-10-02, "hold, then results").
 
 **The table is ours and is labelled as one.** The original ends a race in a
 sequence of screens whose names are recovered - `"Race End Photo"`,
@@ -2098,7 +2098,7 @@ values since this was written.
 ## The race clock starts at the release
 
 **Measured 2026-09-29, Pulse (PSP), Time Trial, Talon's Junction - four
-captures, the same ticks each time.** The maintainer's report from play was that
+captures, the same ticks each time.** The report from play was that
 the timer ran during the countdown and that "GO" showed well before the craft
 answered. Both are real, and this is what the original does instead. Method: a
 breakpoint in `Ship_UpdateCraft` counts ticks, and each tick reads `throttleState`

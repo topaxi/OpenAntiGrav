@@ -485,7 +485,7 @@ output by it (`shield_shading`). The multiply is the stand-in for
 blue, Piranha orange, EGX green).
 
 **Zone.** Our archive order mounts `DATA00` first, so a Zone shell loads
-DATA00's copy `(1.0, 0.302, 0.0, 0.0)`. Normal Zone mode has no shield (maintainer), so
+DATA00's copy `(1.0, 0.302, 0.0, 0.0)`. Normal Zone mode has no shield (from play), so
 the alpha-0 target is consistent and not a bug. Zone Battle (Fury) may differ;
 unverified. The ground-truth test pins what ours resolves.
 

@@ -1,8 +1,8 @@
 # Leaving the track: where craft do it in this engine, and what was ruled out
 
-2026-09-29. Started from a maintainer report, made by feel and unmeasured:
+2026-09-29. Started from a report from play, made by feel and unmeasured:
 **it is easier to fall off the track here than in the original (Pulse PSP)**,
-no specific circuit, with "flying too high?" and "collision less forgiving?" as
+no specific circuit, with flying too high and a less forgiving collision as
 the guesses. This page is the measurement pass. **Nothing was tuned.** The one
 divergence it found, a craft sunk into the floor, was read out of the binary
 afterwards and, with the original's own rescue for a beached craft measured
@@ -77,7 +77,7 @@ also does not see the second row at Ace: an Ace craft crosses the `01_Track` hol
 speed and clears it; Skilled and slower do not.
 
 **Ace is clean almost everywhere.** That is the known result and it is the reason
-this pass had to look past the AI: the maintainer is a human, and a clean driver
+this pass had to look past the AI: the report came from a human, and a clean driver
 cannot show whether a small error becomes a fall.
 
 ### The gate's own `01_Track` respawn (index 794) is not a fall-off
@@ -257,7 +257,7 @@ counts as airborne.
   (the `13_Track`/`29_Track` Novice jump pathology is the rest; fewer reset
   events there because each reset now costs shield).
 - **The AI no longer brakes for a bend over a gap** - chosen, not measured
-  (maintainer decision: opponents obey the player's physics and drive smarter).
+  (decision: opponents obey the player's physics and drive smarter).
   The racing line carries a mask of samples with no track under them, and a
   curvature reading whose chord touches one reads straight. Read in 3D, the
   lip's pitch was a 0.075 rad/unit "corner", and our Ace braked from 127 u/s to

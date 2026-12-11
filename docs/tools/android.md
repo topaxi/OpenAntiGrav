@@ -5,7 +5,7 @@ bring up wgpu on Vulkan and reach the front end, reading the player's own disc
 images from the app's files directory. It has been built, linked, packaged, run on Waydroid and driven through a race
 with touch. It has run on a phone: a Galaxy S24 (EU) took the install, the
 reinstall with kept data and the audio fallback ("Install on a phone" and
-"Startup on a phone" below), and the maintainer reports it running well there
+"Startup on a phone" below), and play reports it running well there
 (Xclipse 940, 2026-10-14), and a Galaxy S21 (Mali-G78) has been measured through whole races ("Performance on the Galaxy S21" below). Touch layout tuning and rotation are not measured yet. Lifecycle polish is open; "Known gaps" lists it.
 
 ## Build
@@ -391,7 +391,7 @@ Verified on Waydroid (`adb shell input keyevent 4`): from the RACE page Back wen
 the root (log line `system back`, at `debug`), at the root and at the Language Selection the
 process stayed alive, and in a race it opened the root menu over the parked race.
 
-There is no QUIT row on Android (2026-10-07, maintainer): a phone app is left with
+There is no QUIT row on Android (2026-10-07): a phone app is left with
 the system's home or app switcher, not quit from inside, and the app is suspended
 (race paused) rather than ended. `menu::Definition::drop_quit` removes the row at
 boot (`app/prepare.rs`, `oag_mobile::MOBILE`); desktop keeps it.
@@ -442,8 +442,8 @@ analogue `airbrake_left`/`right` axes.
   Easy band read only while the finger is over GO itself. A finger inside a rectangle beats a rectangle
   whose slop it is only in (the 0.03 gap and the nearest-edge rule keep a thumb at GO's bottom from
   being read as ABSORB).
-- **The brake carries on past GO's edge (chosen, not measured; the maintainer: the drag "should behave a
-  little like the stick").** For a finger latched on GO the pull is read off its position clamped to GO's
+- **The brake carries on past GO's edge (chosen, not measured: the drag should behave a
+  little like the stick).** For a finger latched on GO the pull is read off its position clamped to GO's
   rectangle, not gated on being inside it: past GO's left or right side the pull holds the value it had at the edge
   at that height, above or below GO it holds the value of that column, and thrust stays on. Over the
   core there is none, and coming back inside returns to the analogue value. The same
@@ -470,7 +470,7 @@ analogue `airbrake_left`/`right` axes.
   `novice_airbrakes(pull, stick_x)` unchanged, so it brakes the side the other thumb is steering
   (stick below -0.1 left, above +0.1 right) and **both when centred**. Each side is the larger of the
   stick's rim and the band. With GO BRAKE ZONES **off** there is no band: the bar under GO is split,
-  one row `EASY_BAR_W` (0.36) wide, right-aligned with GO, in two equal halves with a divider, BRAKE (left) and ABSORB (right), each labelled with its word, and BRAKE pulls 1.0 the same way (the maintainer's
+  one row `EASY_BAR_W` (0.36) wide, right-aligned with GO, in two equal halves with a divider, BRAKE (left) and ABSORB (right), each labelled with its word, and BRAKE pulls 1.0 the same way (a
   decision: separate BRAKE L/R buttons are hard on a phone). A pull is amber-lit inside GO's own outline.
 - **Under the simulation's own Novice scheme** (`[controls] scheme`) the sim reads only `airbrake_right`
   and sides it off the steering, ignoring `airbrake_left`; Easy then puts `max(left, right)` on
@@ -480,8 +480,8 @@ analogue `airbrake_left`/`right` axes.
   the earlier ones.
 
 
-**Side wings (2026-10-25, chosen, not measured; the maintainer: L/R "on the left and right side of
-the GO button, so that fire and absorb are not accidentally triggered").** The brake corners in GO's
+**Side wings (2026-10-25, chosen, not measured: L/R go on the left and right side of
+the GO button, so that fire and absorb are not accidentally triggered).** The brake corners in GO's
 bottom half made a full pull a slide *down*, toward ABSORB, and a thumb resting low on GO braked.
 GO is now a 0.36 core (narrowed since, see "GO's size" below) with a 0.14 wing on each side, the left wing `L` and the right `R` at any
 height, the pull rising with the slide *outward* and the height ignored. FIRE and ABSORB keep the
@@ -491,9 +491,9 @@ GO widens only in Standard with the zones on; Easy and the zones-off layout keep
 Each wing draws an outward arrow over its letter, and the lit patch widens from the outer edge. The
 paragraph below is the corner design this replaced.
 
-**GO's size (2026-10-26, touch-go-size lane, chosen, not measured; the maintainer: "reduce the width
-of the GO button by maybe 25%-33% and the height by 10% - 20%", then "the brake zones should not keep the
-proportions, only the height should be reduced there").** GO's core went from a 0.36 square to
+**GO's size (2026-10-26, touch-go-size lane, chosen, not measured; the request: reduce the width
+of the GO button by maybe 25%-33% and the height by 10% - 20%, then the brake zones should not keep the
+proportions, only the height should be reduced there).** GO's core went from a 0.36 square to
 `GO_CORE_W` 0.25 wide (-31%) by `GO_CORE_H` 0.305 tall (-15%), about 17 by 20 mm on a 6.2 in phone;
 the former `GO_CORE` is split in two because the core is no longer square. The brake wings keep
 their 0.14 (`GO_WING`, unchanged), so with the zones on GO is 0.53 wide against 0.64 and `GO_ZONE_SIDE`,
@@ -518,7 +518,7 @@ GO is split into a left corner (42% of its width, `L`), a dead centre column and
 right corner (42%, `R`; see Schemes below for the 2026-10-07 sizes); the centre and everything above is thrust alone. Sliding
 between zones needs no lift, and a thumb in the slop below GO still reads the corner.
 It is on by default behind `[controls] touch_go_zones` (CONTROLS > TOUCH CONTROLS, GO BRAKE ZONES,
-`on`/`off`); off makes GO thrust alone. The separate BRAKE L/R buttons are dropped while the zones are on (the maintainer: "L/R are not necessary when they are embedded in the go button itself") and come back with the setting off, as does pause/view's old place beside BRAKE L. GO draws
+`on`/`off`); off makes GO thrust alone. The separate BRAKE L/R buttons are dropped while the zones are on (L/R are not necessary when they are embedded in the go button itself) and come back with the setting off, as does pause/view's old place beside BRAKE L. GO draws
 the two corners with `L` and `R` and thin dividers, and the corner under a finger lights
 amber. **The brake is analogue** (`GoZone::strength`, chosen, not measured): 0 on the zone's inner edge
 (the dead centre column) and on its top, 1 in the outer bottom corner, the geometric mean of

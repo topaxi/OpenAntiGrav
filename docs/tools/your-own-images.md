@@ -236,7 +236,7 @@ In a source checkout, `scripts/make-test-vpk.sh PCSF00007` does this from
 
 - Desktop: a `.vpk`, or the unpacked folder. Not a `.pkg`.
 - Web: a `.vpk`. Pick the patch and DLC `.vpk` files in the same go. Not a
-  folder and not a `.pkg`. It races (maintainer, in a browser, 2026-11-30; 2048's
+  folder and not a `.pkg`. It races (seen in a browser, 2026-11-30; 2048's
   racing is incomplete): see [the web build](web.md#packages).
 
 ## Wipeout Omega Collection (PS4)
@@ -279,7 +279,7 @@ and the reader in [PS4 packages](../formats/ps4-package.md).
 - Desktop: the base and patch `.pkg` side by side, or the unpacked folders; the
   base alone, as an older build.
 - Web: the base and patch `.pkg`, picked together, or the base alone. Pick both
-  at once: a base picked on its own boots straight away. It races (maintainer, in a browser, 2026-11-30; Omega's racing is incomplete): see
+  at once: a base picked on its own boots straight away. It races (seen in a browser, 2026-11-30; Omega's racing is incomplete): see
   [the web build](web.md#packages).
 
 ## Check that it worked

@@ -107,7 +107,7 @@ puts the player's back. Chosen, not measured:
   whole screen as in a one-player race. The extra cameras keep stepping through the
   flyby, so each is settled on its craft when the split appears. A flyby that never
   begins (a headless capture without `--intro-ticks`) leaves the split alone.
-  Reported from play by the maintainer 2026-10-13; checked by
+  Reported from play 2026-10-13; checked by
   `split_screen_ground_truth::the_flyby_plays_full_screen_and_the_split_starts_after_it`.
 - Extra views are blended between ticks by the draw alpha like the player's, with
   their own previous pose, and re-snap on a respawn.
@@ -839,7 +839,7 @@ single runs, so only the order of magnitude: 1.2 to 2.0 ms of CPU, which is the 
 business more than the CPU's on Omega, whose scene passes cost 1.1 ms).
 
 **Vertical against horizontal cut, two views (2026-10-14, `split-vertical-cost`): the vertical
-cut is not dearer in this build.** Asked because the maintainer saw the vertical cut tank on the
+cut is not dearer in this build.** Asked because play showed the vertical cut tanking on the
 Steam Deck. Not reproduced, on either machine, so no fix was made. Pulse (PSP EU), Single Race,
 tick 300 / autopilot, the same seed and track, release build with `perf-probe`.
 
@@ -1121,7 +1121,7 @@ Pure at any count) the GPU is the limit, where a lower render scale would help a
 work does not matter. Eight views hold 16.7 ms on this machine either way: Pulse at 9.7 ms
 and Pure at 6.2 ms pipelined, 1280x720 in all.
 
-**Product rule (maintainer, 2026-10-14): split screen is offered for every title on every GPU
+**Product rule (2026-10-14): split screen is offered for every title on every GPU
 class.** An earlier rule (2026-10-13) withheld HD, 2048 and Omega on integrated GPUs; it is gone
 (`Title::split_on_integrated_gpu` and `oag_game::split_screen::offered` removed), because iGPUs
 improve and a player may try it. What the Raphael numbers say about Pulse and Pure: the GPU cost is set by the pixels and barely
@@ -1141,7 +1141,7 @@ evidence here.
    the floor, redone every rendered frame though the craft moves once per 60 Hz tick. Caching
    it per tick, or per craft, is a view-independent win that also helps one view; it needs a
    check that the picture at an interpolated draw alpha does not move.
-2. **The Deck number decides the next lever, and it is the maintainer's to take.** The
+2. **The Deck number decides the next lever, and it is still to be taken.** The
    workstation's discrete card is CPU-bound and the Raphael iGPU is GPU-bound at one and two
    views (and Pure at every count) and CPU-bound at eight on Pulse; the Deck pairs a stronger GPU than Raphael's with a weaker CPU,
    so it can land on either side.
@@ -1459,7 +1459,7 @@ and a windowed split with FSR 3 on, to look at how each view's history settles i
 
 ### The overlay's BLUR row in a split (2026-10-14, `split-blur-cost`)
 
-**The maintainer saw about 30 ms attributed to motion blur on the Deck in a split with no blur
+**Play showed about 30 ms attributed to motion blur on the Deck in a split with no blur
 on screen.** A split draws no blur (rule 3; `render_viewports` passes `MotionBlur::Off` and no
 timestamps), so the row could not be a measurement of this frame. What was measured and read:
 
@@ -1515,12 +1515,12 @@ seated device, not the keyboard's slot alone (`Controls::take_presses`): with de
 a pad's presses land on its own slot, and before 2026-10-13 a Steam Deck's own Start
 did nothing in a split race (reported from play). The pause then belongs to the player
 who pressed: only their Start resumes and only their Circle leaves the race
-(maintainer's rule, 2026-10-13). A pause nobody pressed for, the window losing focus,
+(decision, 2026-10-13). A pause nobody pressed for, the window losing focus,
 is anyone's to lift. A one-player race is unchanged, since every press is slot 0's there.
 All of it is `oag_game::pause`, a pure function of the state, the tick's Start presses,
 "now" and which seats still have a device, with the session's wall clock as "now" (a
 frozen race has no ticks to count; nothing here is hashed). **Chosen, not measured**
-(2026-10-14, maintainer's decisions and the thread's leanings, no confidence score):
+(2026-10-14, decisions and the thread's leanings, no confidence score):
 
 - **The owner's claim lapses 30 s after the pause itself**, no setting. From then the
   pause is anyone's (owner `None`), so a walked-away player or a dead battery cannot
@@ -1543,7 +1543,7 @@ frozen race has no ticks to count; nothing here is hashed). **Chosen, not measur
   new pause (the 30 s runs from there); Circle and a click do nothing through it; a window
   that loses focus during it gives way to an unowned pause. A resume while the race is
   still counting down its own start (`thrust_gated`, or the flyby) is immediate, so two
-  countdowns never overlap. **Multiplayer only, the maintainer's decision (2026-10-14):** a
+  countdowns never overlap. **Multiplayer only (decision 2026-10-14):** a
   single-player resume stays instant, with no countdown.
 - **The countdown's art is the title's own**: Pulse's `Cockpit_321GO.vex` overlay, played
   on its own clock started 0.6 s in so that its `GO` (lit from 3.6 s, the texel-grid
@@ -1643,7 +1643,7 @@ apart before either has a slot) and from the keyboard's newly pressed bits
 ### Where the entry is, per title (2026-10-14, `mp-menu-flow`)
 
 **One entry on every title: a MULTIPLAYER row on the main menu** (**chosen, not measured**, the
-maintainer's plan, 2026-10-14). It replaces every per-title split entry this section used to
+plan of 2026-10-14). It replaces every per-title split entry this section used to
 describe: Pulse's and Pure's two borrowed SPLIT SCREEN VERTICAL and HORIZONTAL rows, the
 generic SPLIT SCREEN row of the built-in extras, and the `NUMBER OF PLAYERS` and `SPLIT SCREEN`
 rows HD and Omega authored on the race box and 2048 borrowed (all gone from the RACE page;
@@ -1652,7 +1652,7 @@ loads and ignores them).
 
 | Title | The row | Words | Authored by the original? |
 | --- | --- | --- | --- |
-| Pulse (both pressings) | between RACEBOX/REMIX and OPTIONS, where the PSP's `FE_MP` stands (`Title::main_menu`, `OriginalRow::builds`) | `MULTIPLAYER & SHARING`, line `Race online or over Ad Hoc, and share data`: the PSP disc's own `FE_MP` and `FE_HELP_MP` (`oag_title::MainMenu::multiplayer`; `the_multiplayer_rows_words_are_the_psp_discs_own`) | **PSP: yes**, an online and ad-hoc flow (`Multiplayer_Definition.xml`: `Create Single Race`, `Create Tournament`, `Create Time Trial`, `Join Game`) that this build does not have; the page behind our row has LAN (HOST GAME and JOIN GAME, `docs/networking/README.md`) and ONLINE (the lobby flow of `docs/networking/online-lobby.md`) for it. **PS2: no such row**, it authors `FE_RACE_CAM_SS`/`_SSH` instead (`pulses_ps2_main_menu_has_split_rows_that_multiplayer_replaces`); the PSP's design serves both (the maintainer's rule: Pulse's invented parts are shared) |
+| Pulse (both pressings) | between RACEBOX/REMIX and OPTIONS, where the PSP's `FE_MP` stands (`Title::main_menu`, `OriginalRow::builds`) | `MULTIPLAYER & SHARING`, line `Race online or over Ad Hoc, and share data`: the PSP disc's own `FE_MP` and `FE_HELP_MP` (`oag_title::MainMenu::multiplayer`; `the_multiplayer_rows_words_are_the_psp_discs_own`) | **PSP: yes**, an online and ad-hoc flow (`Multiplayer_Definition.xml`: `Create Single Race`, `Create Tournament`, `Create Time Trial`, `Join Game`) that this build does not have; the page behind our row has LAN (HOST GAME and JOIN GAME, `docs/networking/README.md`) and ONLINE (the lobby flow of `docs/networking/online-lobby.md`) for it. **PS2: no such row**, it authors `FE_RACE_CAM_SS`/`_SSH` instead (`pulses_ps2_main_menu_has_split_rows_that_multiplayer_replaces`); the PSP's design serves both (the rule: Pulse's invented parts are shared) |
 | Pure | right after `Single Player`, where its `Multiplayer` row stands | `MULTIPLAYER` (the disc's word is ours too) | **Yes**, a row (`docs/ui/menus-original.md`) |
 | HD, Omega | right after RACEBOX, from the built-in extras (`assets/mods/oag-extras/menu.toml`, `only_if_missing`); their `FE_ONLINE` tab builds nothing, so the strip keeps its five tabs | `MULTIPLAYER`, ours | `FE_ONLINE` is the online tab; local split was a race-box pair (`NumberOfPlayers`, `SplitScreen`, read from `racebox_definition.xml`, **checked, no longer used**: the head count is the join screen's and the cut the layout screen's) |
 | 2048 | a third tile under RACEBOX and REMIX on `GameModeChoice` (`Launch::Multiplayer`, `EXTRA_TILES[2]`, `(16, 342)`, **chosen**) | `MULTIPLAYER`, ours | Not authored; **checked against Omega**, which shares the extras row: **ported**, same page and flow |
@@ -1763,7 +1763,7 @@ Ship Select to walk).
 
 No GPU class is gated: a split is offered for every title on every adapter, and the MULTIPLAYER
 row is on every title's main page. (The 2026-10-13 rule that withheld HD, 2048 and Omega on an
-integrated GPU was removed 2026-10-14 by the maintainer.)
+integrated GPU was removed 2026-10-14.)
 
 A split screen writes **no result and no ghost** (`records.toml` and the ghost
 store are for the one person the result is about), and it **fields opponents
@@ -2159,7 +2159,7 @@ Threads lower `total` in every cell. p99 is worse in three: **Pure three views a
 cost**, +0.53 to +0.82 ms in all four new rounds as in the four before, with no gain in `total`;
 Pure two views at 1080p reads +0.14 and +0.21 at a paced rate; HD two views at 4K reads -0.13 and
 +1.19, the rounds' spread, GPU-bound. The release criterion written beforehand kept the rule off for
-any worse p99. The maintainer flipped it anyway: 14.2 ms stays inside
+any worse p99. It was flipped anyway: 14.2 ms stays inside
 the frame budget at 90 fps, and the gain is up to 1.9 ms of frame thread and 25 fps elsewhere.
 
 ## One submission (2026-11-06, `uploads-encoder`)

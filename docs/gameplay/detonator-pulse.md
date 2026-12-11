@@ -1,8 +1,8 @@
 # Detonator on Wipeout Pulse
 
-Wipeout Pulse ships no Detonator. This engine races one on Pulse (PSP and PS2) at the
-maintainer's request: "backport detonator to Pulse, shall use zone races for tracks, normal
-mines for mines, speed and weapon pads replaced by red weapon pads". The mode's law is HD's
+Wipeout Pulse ships no Detonator. This engine races one on Pulse (PSP and PS2) by
+decision: Detonator is backported to Pulse, on zone-race tracks, with normal
+mines for mines and speed and weapon pads replaced by red weapon pads. The mode's law is HD's
 (`docs/ghidra/functions/ps3-hdfury-eu/detonator-*.md`); everything shown is Pulse's own disc
 data. Nothing on this page is measured on Pulse: every value is **chosen, not measured**,
 because the original has no such mode.
@@ -26,7 +26,7 @@ then lists the Zone circuits only). With it off, Pulse has no Detonator.
 | Cannon | HD's cannon: 15 volleys, one every 0.1 s, one wall rebound, four hits to a bomb; the rounds leave from the hull's dimensions (Pulse's hulls author no `cannon_flash`); each round is drawn as Pulse's own Cannon's (see [The cannon](#the-cannon)); a wall hit sparks Pulse's `WO_CANNON_SPARKS` | `WeaponStats_Detonator.xml` |
 | Explosions | a mine and a bomb go up as Pulse's `WO_MINE_EXPLO` | `oag_pulse::effects` |
 | Sounds | Pulse's own `MINEEXPL` and `BOMBEXPL` (`weapons.bnk`) and, on a pad charge, `WEAPONPICKUP` (`hud.bnk`) | `oag_sound::sfx::Banks::load_detonator` |
-| End of a run | as a Pulse Zone run: out of the race when the 0.5 s explosion ends, the results at once, the blast, wreck and destroy camera going on behind them (the maintainer's ruling, 2026-11-27) | `DestroyedCraft::detonator_end` `None` |
+| End of a run | as a Pulse Zone run: out of the race when the 0.5 s explosion ends, the results at once, the blast, wreck and destroy camera going on behind them (ruling of 2026-11-27) | `DestroyedCraft::detonator_end` `None` |
 | Scoring | Fury's figures (100 a live mine, 50 a dark one, 2000 a bomb, 50 an EMP'd live mine) | `DetonatorScoring.xml` in the same directory |
 | HUD | this project's own layout, arranged as Fury's (see [The HUD](#the-hud)) | `oag_pulse::hud::layouts::DETONATOR`, `ps2_hud` |
 | Not drawn | the stage grade (Pulse ships none), the medals, the announcer lines | `palette: None`, `shows_medals`, `voices: None` |
@@ -34,7 +34,7 @@ then lists the Zone circuits only). With it off, Pulse has no Detonator.
 
 ## The numbers
 
-The maintainer asked for the rules close to Fury's (2026-11-27). The figures in this project's
+The rules are to be close to Fury's (2026-11-27). The figures in this project's
 `WeaponStats_Detonator.xml`, `GamePlayValues.xml` and `DetonatorScoring.xml` are chosen after
 HD's own, as recorded in [weapon-stats.md](../formats/weapon-stats.md) and
 [detonator-layouts.md](../formats/detonator-layouts.md). Pulse's shields run 95 to 110 against
@@ -60,11 +60,11 @@ medals, score targets, campaign events, EMP voice lines or floating `+N` popups.
 
 ## Mine size
 
-HD scales a laid mine's body to the music. On Pulse the maintainer ruled that out (2026-11-27),
+HD scales a laid mine's body to the music. On Pulse that is ruled out (2026-11-27),
 so this project's `DetonatorLayouts_Pulse/GamePlayValues.xml` sets `MinesScaleToMusic="0"`. The
 attribute is this project's: no shipped file names it, so HD, Omega and 2048 scale as before.
 
-A held mine is sized to the distance a craft sets it off at (the maintainer's ruling,
+A held mine is sized to the distance a craft sets it off at (ruling of
 2026-11-27): the contact test is the craft's position within the Mine's `trigger_radius` of the
 mine, 3 in this project's Detonator table, and `Pulse_Mine.vex` reaches 3.18 from its origin at its
 authored size (its additive spikes; the solid body ends at 1.32). The size is `trigger_radius`

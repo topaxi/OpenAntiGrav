@@ -438,7 +438,7 @@ So the half ink is not in the game's state and not a translucent layer the canva
 is outside the memory read: Vita3K's host-side texture decode or filtering of the PVRTC-II atlas (the file
 header says `0x83000000`, `PVRTII4BPP`; the descriptor word 1 reads `0x82721600`, whose packing was not decoded
 and is a lead), or a layer drawn by another item after the canvas. By elimination only: the GPU copy of the
-texture was not reachable. A pair judged on this basis is a question for the maintainer (the lead asks).
+texture was not reachable. A pair judged on this basis is an open question.
 
 Omega: **checked, applies** for the scroll law (the same `TouchScroll_Item.cpp` and shell parent ship); the live
 value is **not checkable** (shadPS4 has no memory readout), and its campaign-map centring was not read.
