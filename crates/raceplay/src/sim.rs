@@ -65,7 +65,7 @@ use super::*;
 /// **Whole-struct `Clone` rather than a hand-written snapshot type,
 /// deliberately.** [`Self::state_hash`] is not an oracle for whether a
 /// snapshot is complete: [`Self::rolls_armed`], [`Self::rolls_spent`],
-/// [`Self::wall_contact_ticks`], [`Self::wall_damage`],
+/// [`Self::wall_contact_ticks`], [`Self::branching_steps`], [`Self::wall_damage`],
 /// [`Self::contact_cue_cooldown`] and the three per-tick output accumulators
 /// are all outside it, each for its own recorded reason. A snapshot type that
 /// forgot one of them would pass a hash-equality test anyway, and the field it
@@ -326,6 +326,11 @@ pub struct RaceSim {
     /// The inbound subset of [`Self::wall_contact_ticks`]: ticks on which
     /// `WallResponse::impact` was set - a crash rather than a scrape.
     pub(super) wall_inbound_ticks: [u32; oag_gameplay::MAX_SHIPS],
+    /// How many times each craft's driver was steered between the ring and the
+    /// routes ([`Self::steer_branching`] and [`Self::steer_opponent`]):
+    /// bookkeeping outside [`Self::state_hash`], for the test that a tick steers
+    /// a craft once.
+    pub(super) branching_steps: [u32; oag_gameplay::MAX_SHIPS],
     /// Each craft's latest contact, wall or craft: see [`crate::ContactReport`].
     pub(super) last_contact: [Option<crate::ContactReport>; oag_gameplay::MAX_SHIPS],
     /// What those contacts **charged** each opponent, in shield-pool units.
