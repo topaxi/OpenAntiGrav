@@ -772,6 +772,7 @@ fn state_of(session: &mut Session) -> State {
         state.photo_fx = session.photo_fx_name();
         state.photo_job = session.photo_fx_name().map(|_| session.photo_job_name());
         state.race_scene = Some(stage.scene.is_some());
+        state.count = stage.count_shown.clone();
         state.glass_target = stage
             .scene
             .as_ref()

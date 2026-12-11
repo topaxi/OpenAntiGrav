@@ -768,6 +768,7 @@ impl Stage {
             medals,
             resume_art: None,
             count_go: String::new(),
+            count_shown: None,
             track_panel,
             demo_overlay,
             circuit: circuit.clone(),

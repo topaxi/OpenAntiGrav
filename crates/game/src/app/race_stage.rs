@@ -51,6 +51,8 @@ pub(crate) struct RaceStage {
     /// The language's `GO` for a count drawn as text, a resume's or a start's; set
     /// by the session while one may show, empty otherwise.
     pub(crate) count_go: String,
+    /// What the last HUD draw counted with, `art` or the word; `--drive` reports it.
+    pub(crate) count_shown: Option<String>,
     /// The track-description panel over the pre-race flyby, or `None` off Pulse's PSP disc and
     /// when any part of it would not read - see `crate::track_panel`.
     pub(crate) track_panel: Option<Box<crate::track_panel::Overlay>>,
@@ -971,8 +973,11 @@ impl RaceStage {
                     target_size,
                 );
             }
+            let art = self.resume_art.or(start_line);
+            self.count_shown = word
+                .or_else(|| (self.countdown.is_some() && art.is_some()).then(|| "art".to_string()));
             if let Some(countdown) = &mut self.countdown
-                && let Some(seconds) = self.resume_art.or(start_line)
+                && let Some(seconds) = art
             {
                 for rect in rects {
                     countdown.draw(
