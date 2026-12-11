@@ -58,7 +58,7 @@ fn early_counts(image: &Path, passes: &str, label: &str) -> (u32, u32) {
             .unwrap_or_else(|_| panic!("a count in {line}"))
     };
     // `... ; N asked for by the load, M of them used`
-    (number(words[at - 1]), number(words[at + 6]))
+    (number(words[at - 1]), number(words[at + 5]))
 }
 
 fn every_request_is_used(image: &str, passes: &str, label: &str) {
