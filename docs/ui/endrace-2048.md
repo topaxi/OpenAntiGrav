@@ -110,7 +110,7 @@ An event that opened something puts the `Unlocks2048` cards over the map first
 cards").
 
 The original returns from a finished campaign event to the map, with that event
-under the cursor (the maintainer, from play, 2026-11-30; no Vita capture of it is
+under the cursor (from play, 2026-11-30; no Vita capture of it is
 held). Before this was wired, every exit landed on this build's own menu.
 
 An event launched off the map marks its run `Origin::CampaignMap` (ADR-0099's
@@ -125,7 +125,7 @@ change made in the pause menu since is not overwritten by the next launch.
 
 | Way out of the race | Lands on | Provenance |
 | --- | --- | --- |
-| End pages: exit tile | the map, on the event | maintainer, from play |
+| End pages: exit tile | the map, on the event | from play |
 | Escape on a finished race, the built-in results table's dismissal | the same | ours (a PC key; a split screen's table) |
 | Pause menu: QUIT RACE | the same | **chosen, not measured**: not walked on the original |
 | RACE AGAIN (restart tile), RESTART RACE | the race; the run keeps its origin, so the next exit still lands on the map | - |
