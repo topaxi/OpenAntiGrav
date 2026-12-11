@@ -79,20 +79,28 @@ fn a_one_block_ubc2_texture_decodes_to_its_two_endpoints_and_alpha_nibbles() {
     );
 }
 
-/// A 2x2 `Argb8888` texture, one distinct texel per storage slot, checking the
-/// twiddle mapping and `A, R, G, B` order against `twiddle`'s hand-verified 2x2
-/// answer (`twiddle_over_a_square_grid_is_a_plain_bit_interleave`): storage 0
-/// lands at `(0, 0)`, 1 at `(0, 1)`, 2 at `(1, 0)`, 3 at `(1, 1)`.
+/// The descriptor's `format` word with `SceGxmTextureSwizzle4Mode` bits.
+fn swizzled(format: u32, width: u16, height: u16, len: u32) -> [u8; DESCRIPTOR_LEN] {
+    let mut out = descriptor(0x0c, width, height, len);
+    out[0x14..0x18].copy_from_slice(&format.to_le_bytes());
+    out
+}
+
+/// A 2x2 `U8U8U8U8` texture, one distinct texel per storage slot, checking the
+/// twiddle mapping and the `SWIZZLE4_ARGB` byte order (blue first, alpha last) against
+/// `twiddle`'s hand-verified 2x2 answer
+/// (`twiddle_over_a_square_grid_is_a_plain_bit_interleave`): storage 0 lands at
+/// `(0, 0)`, 1 at `(0, 1)`, 2 at `(1, 0)`, 3 at `(1, 1)`.
 #[test]
-fn a_two_by_two_argb8888_texture_twiddles_and_reorders_channels() {
+fn a_two_by_two_argb_swizzle_twiddles_and_reads_blue_first() {
     #[rustfmt::skip]
     let texels: [u8; 16] = [
-        255, 255,   0,   0, // storage 0 -> (0, 0): opaque red
-        255,   0, 255,   0, // storage 1 -> (0, 1): opaque green
+          0,   0, 255, 255, // storage 0 -> (0, 0): opaque red
+          0, 255,   0, 255, // storage 1 -> (0, 1): opaque green
         255,   0,   0, 255, // storage 2 -> (1, 0): opaque blue
-          0,  10,  20,  30, // storage 3 -> (1, 1): transparent, distinct RGB
+         30,  20,  10,   0, // storage 3 -> (1, 1): transparent, distinct RGB
     ];
-    let data = blob(&descriptor(0x0c, 2, 2, 16), &texels);
+    let data = blob(&swizzled(0x0c00_1000, 2, 2, 16), &texels);
 
     let gxt = Gxt::parse(&data).expect("parses");
     let texture = gxt.only().expect("one texture");
@@ -104,6 +112,22 @@ fn a_two_by_two_argb8888_texture_twiddles_and_reorders_channels() {
     assert_eq!(rgba[1], [0, 0, 255, 255], "(1, 0): blue");
     assert_eq!(rgba[2], [0, 255, 0, 255], "(0, 1): green");
     assert_eq!(rgba[3], [10, 20, 30, 0], "(1, 1): transparent, RGB kept");
+}
+
+#[test]
+fn the_abgr_swizzle_reads_red_first_and_an_unread_one_is_refused() {
+    let texels = [1u8, 2, 3, 4];
+    let data = blob(&swizzled(0x0c00_0000, 1, 1, 4), &texels);
+    let gxt = Gxt::parse(&data).expect("parses");
+    let rgba = gxt.only().expect("one").to_rgba(&data).expect("decodes");
+    assert_eq!(rgba, [[1, 2, 3, 4]]);
+
+    let data = blob(&swizzled(0x0c00_2000, 1, 1, 4), &texels);
+    let gxt = Gxt::parse(&data).expect("parses");
+    assert!(matches!(
+        gxt.only().expect("one").to_rgba(&data),
+        Err(Error::Unsupported { .. })
+    ));
 }
 
 /// No `MIN_LEVEL_LEN` floor applies to `Argb8888` (see `Texture::level_len`), so a

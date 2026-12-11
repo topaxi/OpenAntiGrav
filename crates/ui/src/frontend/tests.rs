@@ -23,6 +23,7 @@ mod hosted_map;
 mod intro;
 mod map_focus;
 mod map_mode_icons;
+mod map_ships;
 mod navs;
 mod pointer;
 mod screens;

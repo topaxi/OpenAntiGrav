@@ -89,8 +89,9 @@ const ICON_SHARE: f32 = 0.6;
 /// when it decoded.
 pub const HEX_SELECT: &str = r"Data\FE\Images\hex_select.gtf";
 
-/// The home button's glyph, a 64x64 single-channel mask the shell tints white.
-pub const HOME_ICON: &str = r"Data\FE\NewImages\Icon_Home_Header.gtf";
+/// The home button's glyph, the texture `TouchHomeButton`'s item loads, drawn at its own size
+/// centred in the square and tinted `White2048` (`0x810fa8e0`).
+pub const HOME_ICON: &str = r"Data\FE\NewImages\Icon_Home_Canvas.gtf";
 
 /// The home button's square, in viewport units: `(16, 16)` as the shell authors it, 44 wide
 /// as the original's frame measures.
@@ -100,6 +101,20 @@ const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
 /// a fixed `(836, 472)` rectangle, 134 by 66, at the bottom right where the original draws its
 /// two square icons (`docs/formats/2048-frontend.md`, "The map's mode tap").
 const MODE_RECT: [f32; 4] = [836.0, 472.0, 134.0, 66.0];
+
+/// Where a header square's glyph sits: its own size, centred.
+pub(super) fn header_glyph(square: [f32; 4], placed: Placed, scale: (f32, f32)) -> [f32; 4] {
+    let (w, h) = (
+        placed.width as f32 * scale.0,
+        placed.height as f32 * scale.1,
+    );
+    [
+        square[0] + (square[2] - w) * 0.5,
+        square[1] + (square[3] - h) * 0.5,
+        w,
+        h,
+    ]
+}
 
 /// The two squares the original draws over [`MODE_RECT`]: the single-player campaign's
 /// (`Orange2048`) and the multiplayer campaign's (`Blue2048`), in viewport units as its frame
@@ -760,7 +775,7 @@ impl Frontend {
         if pointer.clicked
             && let Some(at) = pointer.at
             && contains(
-                HOME_RECT,
+                self.home_tap_rect(),
                 (
                     at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
                     at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
@@ -821,9 +836,8 @@ impl Frontend {
         true
     }
 
-    /// The shell's `<TouchHomeButton>`: `Blue2048` square at `(16, 16)` with the disc's white
-    /// `Icon_Home_Header` house over it (measured off the original's map frame; the widget
-    /// authors no size, so the 44-unit square is the frame's).
+    /// The shell's `<TouchHomeButton>`: a `Blue2048` square at `(16, 16)` with the house over it
+    /// (`0x810fa8e0`).
     fn draw_home_button(&self, out: &mut Vec<Draw>) {
         let (width, height) = self.space.size;
         let scale = (
@@ -841,7 +855,12 @@ impl Frontend {
             color: self.global_colour("Blue2048"),
         });
         if let Some(icon) = self.placed(HOME_ICON) {
-            out.push(Self::sprite_at(rect, icon, [1.0, 1.0, 1.0, 1.0]));
+            let colour = self.global_colour("White2048");
+            out.push(Self::sprite_at(
+                header_glyph(rect, icon, scale),
+                icon,
+                colour,
+            ));
         }
     }
 
@@ -1264,6 +1283,7 @@ impl Frontend {
             }
         }
         self.draw_home_button(out);
+        self.draw_map_ships(scale, out);
         self.draw_mode_icons(out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {

@@ -94,6 +94,7 @@ use oag_hd::frontend::states as hd_states;
 /// drives the five screens its declared chain walks off their own
 /// redirects, `touch.rs` the two icon grids after them, `campaign_map.rs`
 /// the map the grids lead to. See each module's own docs.
+mod callout;
 mod campaign_map;
 mod campaign_reveal;
 mod campaign_tiers;
@@ -109,6 +110,7 @@ mod faces;
 mod hosted_map;
 mod map_cursor;
 mod map_focus;
+mod map_ships;
 mod mode_grid;
 mod options2048;
 mod team;
@@ -126,6 +128,7 @@ pub use event_card::{
     CardTarget, CardTargets, CardTrophy, CardWeapons, EventCard, GameTip, LaunchedCard, PauseCard,
 };
 pub(crate) use faces::{font_line_height, lighten};
+pub use map_ships::map_ship_textures;
 /// The reel's frame counts and every state name: `oag_pulse::frontend`.
 ///
 /// Both are literals off Pulse's executable and its front-end XML, so they moved

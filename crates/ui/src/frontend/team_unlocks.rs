@@ -15,6 +15,7 @@
 //!   click, or moving the pad cursor onto it, previews it until the cursor moves on; only an
 //!   open craft becomes the choice either way.
 
+use super::callout::Plate;
 use super::team::NATIVE_TEAMS;
 use super::*;
 
@@ -65,6 +66,8 @@ pub(super) struct TeamUnlocks {
     locks: Vec<TeamLock>,
     /// Craft opened and not yet looked at, with the grid badge's alpha.
     unseen: Vec<((usize, usize), f32)>,
+    /// How many craft the unlock law opens, the starting one included.
+    open: usize,
     /// The cell the panel shows when it is not the choice: a locked one.
     pub(super) preview: Option<(usize, usize)>,
     /// Cells whose panel was shown since the screen was entered.
@@ -83,9 +86,17 @@ pub fn team_unlock_textures() -> Vec<&'static str> {
 
 impl Frontend {
     /// Gives Select Team what the profile has not opened and what it has opened but not
-    /// looked at, `(team, craft)` as [`NATIVE_TEAMS`] and `SHIP_TYPES` index them.
-    pub fn set_team_unlocks(&mut self, locks: Vec<TeamLock>, unseen: Vec<(usize, usize)>) {
+    /// looked at, `(team, craft)` as [`NATIVE_TEAMS`] and `SHIP_TYPES` index them. `open` is
+    /// how many craft the law opens, the starting one included: it is what tells the campaign
+    /// map that none of the new ones has been looked at.
+    pub fn set_team_unlocks(
+        &mut self,
+        locks: Vec<TeamLock>,
+        unseen: Vec<(usize, usize)>,
+        open: usize,
+    ) {
         self.touch.team_unlocks.locks = locks;
+        self.touch.team_unlocks.open = open;
         self.touch.team_unlocks.unseen = unseen.into_iter().map(|cell| (cell, 1.0)).collect();
     }
 
@@ -288,45 +299,25 @@ impl Frontend {
         });
     }
 
-    /// The count of unseen craft on `Home`'s Team tile (`0x811271b8`), a plate pointing at
-    /// `(tile.x + tile.w - 20, tile.y + 25)` (`0x810edc10`, shape 4 of `0x8105d52a`).
+    /// The count of unseen craft on `Home`'s Team tile (`0x811271b8`), a callout pointing at
+    /// `(tile.x + tile.w - 20, tile.y + 25)` (`0x810edc10`, shape 4).
     pub(super) fn draw_home_team_count(&self, tile: [f32; 4], out: &mut Vec<Draw>) {
         let count = self.touch.team_unlocks.unseen.len();
         if count == 0 {
             return;
         }
-        let orange = self.global_colour("Orange2048");
-        let text = count.to_string();
-        let (x, y) = (tile[0] + tile[2] - 20.0, tile[1] + 25.0);
-        // 66 by 34 for one digit on the original's frame; wider counts are chosen.
-        let half = text.len() as f32 * 6.0 + 27.0;
-        let (top, bottom) = (y - 52.0, y - 18.0);
-        out.push(Draw::Fill {
-            rect: [x - half, top, half * 2.0, bottom - top],
-            color: orange,
-        });
-        // The pointer: a right triangle from the plate's underside down to the anchor.
-        for row in 0..18 {
-            out.push(Draw::Fill {
-                rect: [x, bottom + row as f32, 18.0 - row as f32, 1.0],
-                color: orange,
-            });
-        }
-        out.push(Draw::Text {
-            x,
-            y: top + 4.0,
-            scale: self.face_scale("NEOSANS_BOLD"),
-            color: self.global_colour("White2048"),
-            border: None,
-            align: Align::Centre,
-            text,
-            wrap_width: None,
-        });
+        let tip = [tile[0] + tile[2] - 20.0, tile[1] + 25.0];
+        self.draw_callout(tip, Plate::Above, count.to_string(), (1.0, 1.0), out);
     }
 
     /// The unseen count, for tests and the draw.
     #[must_use]
     pub fn team_new_count(&self) -> usize {
         self.touch.team_unlocks.unseen.len()
+    }
+
+    /// How many craft the profile has open, as [`Self::set_team_unlocks`] was told.
+    pub(super) fn team_open_count(&self) -> usize {
+        self.touch.team_unlocks.open
     }
 }

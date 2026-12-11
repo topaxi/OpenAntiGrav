@@ -310,3 +310,35 @@ fn the_map_draws_its_two_mode_icons_from_the_discs_art() {
         );
     }
 }
+
+/// The map's header draws the disc's `Icon_Home_Canvas` and `Icon_Team_Canvas` glyphs at their own
+/// size on their squares and the count in `Popup_New_Canvas`'s circle. Fails if the boot stops
+/// loading them or a glyph is stretched to its square.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_map_draws_its_ship_button_from_the_discs_art() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    walk.reach_mode_grid();
+    walk.frontend.set_team_unlocks(Vec::new(), vec![(0, 0)], 2);
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    walk.idle(60);
+    let list = walk.frontend.draw_list();
+    for (art, rect) in [
+        ("Icon_Home_Canvas", [6.0, 22.0, 64.0, 32.0]),
+        ("Icon_Team_Canvas", [70.0, 22.0, 32.0, 32.0]),
+        ("Popup_New_Canvas", [86.0, 44.0, 32.0, 32.0]),
+    ] {
+        assert!(
+            list.iter()
+                .any(|draw| matches!(draw, Draw::Sprite { rect: at, .. } if *at == rect)),
+            "{art} decoded and placed at {rect:?}"
+        );
+    }
+    assert!(
+        list.iter().any(|draw| matches!(draw,
+            Draw::Text { text, .. } if text == "YOU HAVE UNLOCKED A NEW SHIP")),
+        "the disc's own line"
+    );
+}
