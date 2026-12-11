@@ -56,7 +56,9 @@ fn the_place_is_ranked_among_the_live() {
 #[test]
 fn pulse_and_pure_count_the_live_field_and_hd_does_not() {
     use oag_title::destroyed::DestroyedCraft;
-    assert!(DestroyedCraft::PULSE.place_among_live);
-    assert!(DestroyedCraft::PURE.place_among_live);
-    assert!(!DestroyedCraft::HD.place_among_live);
+    const {
+        assert!(DestroyedCraft::PULSE.place_among_live);
+        assert!(DestroyedCraft::PURE.place_among_live);
+        assert!(!DestroyedCraft::HD.place_among_live);
+    }
 }
