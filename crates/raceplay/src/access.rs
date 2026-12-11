@@ -498,6 +498,13 @@ impl RaceSim {
         self.wall_contact_ticks.get(slot).copied().unwrap_or(0)
     }
 
+    /// How many times `slot`'s driver has been steered between the ring and
+    /// the routes: once a tick it is driven ([`crate::RaceSim::branching_steps`]).
+    #[must_use]
+    pub fn branching_steps_of(&self, slot: usize) -> u32 {
+        self.branching_steps.get(slot).copied().unwrap_or(0)
+    }
+
     /// The tuning every level of our driver degrades from in this race: the default with
     /// the enabled mods' `[ai-aim]` on it (`docs/tools/mods.md`, "AI aim").
     #[must_use]

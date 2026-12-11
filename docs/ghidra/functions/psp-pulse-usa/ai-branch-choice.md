@@ -372,11 +372,6 @@ cadence: it runs one tick, which is not slot 1's turn, and passes with the caden
    What goes wrong is our driver after the decision: a re-commit at a mouth, and a
    craft pinned head-on. Main's wider search hides both.
 
-Found on the way: on a tick an opponent holds the Autopilot pickup,
-`RaceSim::steer_branching` runs twice for it. It is called once from
-`Race::step_opponents` for this project's driver and once from
-`original_autopilot_controls`, so main's re-commit runs twice on those ticks.
-
 **What would settle it:** whether the original re-commits at fork mouths in normal
 racing. A PPSSPP watchpoint on `ai+0x60` over a field on `05_Track` for several laps,
 counting state 0's coin writes (`0x08854a4c`) apart from the re-commit's
@@ -386,6 +381,66 @@ counting state 0's coin writes (`0x08854a4c`) apart from the re-commit's
 
 The measured effects of the law on main are in
 [the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).
+
+### Re-commit and the Autopilot
+
+Fixed 2026-12-11. An opponent flown by its Autopilot pickup was steered twice a
+tick: once from `Race::step_opponents` with this project's sibling rule, and again
+from `original_autopilot_controls` with the original's. So on those ticks states
+0-2 and the re-commit both ran twice, first with `original = false` and then with
+`original = true`. Now `RaceSim::steer_opponent` steers once:
+
+1. States 0-2 (the coin, the move onto a route, the move back past the merge) run
+   first. They do not depend on which driver flies.
+2. Whether the original's autopilot flies the craft this tick is decided next
+   (`RaceSim::opponent_autopilot_flies`): it holds an Autopilot and is not on a
+   jump's run-up.
+3. The re-commit runs once, with the sibling rule of the driver that flies.
+
+**Why the original's rule is the one kept on a flown tick.** `original` means
+"the original's driver flies the craft this tick". That driver reads no speed
+plan, so it follows the craft onto any route, planned or not. That is the
+re-commit the original makes (`Ai_ChooseBranch`'s state 2 has no notion of a
+plan), and the Autopilot stint is the original's driver on that craft. This
+project's planned-only rule is wrong for it: a craft the original flies has no
+route plans to rely on, and under that rule a Zone craft that fell short of
+`05_Track`'s first jump onto route 1's deck kept steering at the ring 60 units
+above it and ground the wall until its shield was gone (`RaceSim::recommit`). The
+FireLaw rule (ours everywhere, the original's only with Racebox and the
+original AI, and in the original campaign) is about which driver the field
+runs. Here the original's driver is already flying the craft, so the
+re-commit is the one that driver makes. On a run-up tick the stint is
+released, this project's driver flies, and its own rule applies. Main ran
+`false` then `true`, so the last word was already the original's. Keeping
+`true` keeps what main ended on, without the first pass.
+
+**What changed, measured** (Pulse VENOM, `opponent_autopilot_sweep`, same seeds
+before and after):
+
+- **No Autopilot stint, no change.** Ten 12,000-tick races (Pulse `05_Track`
+  weapons off with the switch on, `05_Track` and `01_Track` with the switch off,
+  2048 `altima` both ways; Novice and Ace) hash identically tick for tick to the
+  parent commit.
+- **Field races, the same to the printed digit.** Whole-race rows (lap, finish,
+  wall-contact ticks, respawns, per-lap and end shield) on Pulse `05_Track` and
+  2048 `altima`, seeds 1-4 at Novice and Ace, are the same before and after. That
+  holds with natural pickups (0-8 stints a race) and with every opponent handed
+  an Autopilot every 300 ticks (153-289 stints a race).
+- **One tick of coin timing.** With every opponent always on its Autopilot, the
+  per-tick hashes differ on 20 of 12,000 ticks on `05_Track` (Novice) and agree
+  at the end. Every one is the same event: a craft leaves route 1 at its merge
+  onto ring index 1016-1017, which is on the next fork's pre-fork path. The
+  second pass on main threw that fork's coin on the merge tick. The single pass
+  throws it on the next tick, as for every craft not on its Autopilot. The draw
+  is the same (the stream is per craft and per visit), and so is everything
+  after it. The doubled re-commit itself changed no hashed state in any run.
+
+So the fix is a cost and consistency fix: one steer per craft per tick
+(`an_opponents_autopilot_steers_it_once_a_tick`), not a change a player sees. The
+player's own Autopilot (`RaceSim::autopilot_controls`) still steers twice on a
+tick where the original's driver cannot fly it (`drive_original_autopilot`
+returns `None` after the steer) and this project's takes over. That is a rare
+fallback, and it is left open.
 
 ## Who honours the excluded path
 
