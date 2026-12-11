@@ -9,6 +9,7 @@
 use super::*;
 
 mod fire_law;
+mod opponent_autopilot;
 mod opponent_weapons;
 mod pad_seek;
 
@@ -487,8 +488,10 @@ impl RaceSim {
     /// place itself on the track.
     ///
     /// `relocate` searches the whole line for a cold stint, for a person's
-    /// craft whose driver was not following it. An opponent's driver already
-    /// is, and on a branch the whole-line search lands it on the ring.
+    /// craft whose driver was not following it, and steers it between the
+    /// ring and the routes. An opponent's driver already follows it, and on a
+    /// branch the whole-line search lands it on the ring; it was steered by
+    /// [`Self::steer_opponent`], once.
     fn original_autopilot_controls(
         &mut self,
         slot: usize,
@@ -510,7 +513,9 @@ impl RaceSim {
         {
             self.locate_player_driver(slot);
         }
-        self.steer_branching(slot, true);
+        if relocate {
+            self.steer_branching(slot, true);
+        }
         let ship = &mut self.world.ships[slot];
         let position = ship.physics.body.position;
         let route = ship.driver.branching.route;
@@ -534,67 +539,6 @@ impl RaceSim {
         if let Some(rail) = self.autopilot_rail.get_mut(slot) {
             *rail = None;
         }
-    }
-
-    /// Lets an opponent on this project's driver fly the original's player
-    /// driver while it holds an Autopilot ([`Self::engage_opponent_autopilot`]),
-    /// where it otherwise absorbs the pickup. A race starts with the title's
-    /// per-class rule (`oag_title::RaceDefaults::opponent_autopilot`: on at
-    /// VENOM and FLASH, chosen); this overrides it, for the paired-fork sweep. It
-    /// speeds an opponent up in every cell measured, and at PHANTOM it also
-    /// hits more walls and, on HD, gets rescued more (`docs/gameplay/ai.md`,
-    /// "An opponent's Autopilot, wired below PHANTOM").
-    pub fn set_opponent_autopilot(&mut self, on: bool) {
-        self.opponent_autopilot = on;
-    }
-
-    /// Hands opponent `slot` to the original's player driver for the
-    /// authored Autopilot `time`, as `Autopilot_Fire` arms the player's.
-    /// Returns whether it did: the switch is on, the table authors an
-    /// Autopilot, and the slot is an opponent.
-    pub fn engage_opponent_autopilot(&mut self, slot: usize) -> bool {
-        // The original's own field never fires it outside an Eliminator
-        // (`WeaponAi_Update`'s default arm): it keeps the absorb.
-        if !self.opponent_autopilot || self.world.person_flown(slot) || self.original_ai_active() {
-            return false;
-        }
-        let Some(time) = self
-            .weapons
-            .as_deref()
-            .and_then(|weapons| weapons.simple(oag_tables::weapons::Weapon::Autopilot))
-            .map(|simple| simple.time)
-        else {
-            return false;
-        };
-        self.world.ships[slot].autopilot_timer = time;
-        true
-    }
-
-    /// The original's autopilot for an opponent holding one under
-    /// [`Self::set_opponent_autopilot`], with its rail write; `None` when it
-    /// holds none (its stint released) or the original cannot fly it.
-    pub(super) fn opponent_autopilot_controls(
-        &mut self,
-        slot: usize,
-    ) -> Option<(
-        oag_physics::ShipControls,
-        Option<oag_ai::original::RailCorrection>,
-    )> {
-        if !self.opponent_autopilot {
-            return None;
-        }
-        let route = self.world.ships[slot].driver.branching.route;
-        let line = super::routes::line_for(&self.routes, &self.racing_line, route);
-        // A jump's run-up is flown by this project's driver, which takes it
-        // at the plan's clearing speed: chosen, `docs/gameplay/ai.md`.
-        if self.world.ships[slot].autopilot_timer <= 0.0
-            || self.world.ships[slot].driver.on_run_up(line)
-        {
-            self.release_autopilot(slot);
-            return None;
-        }
-        let controls = self.original_autopilot_controls(slot, false)?;
-        Some((controls, self.autopilot_rail[slot].take()))
     }
 
     /// The wall counters for `slot` after its step: bookkeeping outside
@@ -791,17 +735,18 @@ impl Race {
             // `oag_physics::damage::CraftState` and `crate::eliminator`.
             let pilot = self.core.sim.ai_pilots[slot];
             let field = self.core.sim.field_for(slot, &places);
-            self.core.sim.steer_branching(slot, false);
+            // Captured before `oag_physics::step`, because `damage::advance_state`
+            // runs *inside* it: the wall counters below must not charge a craft
+            // for the tick it was wrecked on, nor for the thousands after.
+            let was_racing = self.core.sim.world.ships[slot].physics.craft_state
+                == oag_physics::CraftState::Racing;
+            let flies = (self.core.sim).steer_opponent(slot, was_racing && lane_slot.is_none());
             let ship = &mut self.core.sim.world.ships[slot];
             let route = ship.driver.branching.route;
             let handling = ship.handling;
             let position = ship.physics.body.position;
-            // Captured before `oag_physics::step`, because `damage::advance_state`
-            // runs *inside* it: the wall counters below must not charge a craft
-            // for the tick it was wrecked on, nor for the thousands after.
-            let was_racing = ship.physics.craft_state == oag_physics::CraftState::Racing;
             let mut rail = None;
-            let flown = if was_racing && lane_slot.is_none() {
+            let flown = if flies {
                 self.core.sim.opponent_autopilot_controls(slot)
             } else {
                 None

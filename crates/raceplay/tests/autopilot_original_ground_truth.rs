@@ -440,6 +440,71 @@ fn an_opponents_autopilot_keeps_its_place_and_leaves_the_jump_to_its_driver() {
     }
 }
 
+/// An opponent flown by its Autopilot is steered between the ring and the
+/// routes once a tick, like every other opponent: the re-commit runs with the
+/// original's sibling rule and not a second time
+/// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "Re-commit and
+/// the Autopilot"). One Pulse 05 stint at Ace, weapons off, on the fork-rich
+/// circuit the jump test above flies. Fails if the stint steers it twice.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_opponents_autopilot_steers_it_once_a_tick() {
+    let Some(image) = oag_testdata::image("pulse-psp-usa.chd") else {
+        return;
+    };
+    let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        track: Some(r"Data\Environments\05_Track\track.vex".to_string()),
+        seed: Some(2),
+        difficulty: oag_ai::Difficulty::Ace,
+        weapons_override: Some(false),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the track");
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup,
+        oag_raceplay::ViewSetup::headless(),
+        loaded.modules,
+    );
+    assert!(race.core.sim.route_count() > 0, "05_Track has forks");
+    race.core.sim.set_autopilot(true);
+    race.core.sim.set_opponent_autopilot(true);
+    for _ in 0..3_000 {
+        race.tick_sim_only(&PlayerInputs::none());
+    }
+    let count = race.core.sim.world.ship_count as usize;
+    // Weapons off, so no table: the Pulse table's `time`, 5 s.
+    race.core.sim.world.ships[4].autopilot_timer = 5.0;
+    let mut flown = 0;
+    for tick in 0..300 {
+        let before: Vec<u32> = (0..count)
+            .map(|slot| race.core.sim.branching_steps_of(slot))
+            .collect();
+        race.tick_sim_only(&PlayerInputs::none());
+        flown += u32::from(
+            race.core.sim.world.ships[4].autopilot_timer > 0.0
+                && race
+                    .core
+                    .sim
+                    .original_autopilot(4)
+                    .is_some_and(|a| !a.is_cold()),
+        );
+        for (slot, before) in before.iter().enumerate().skip(1) {
+            assert_eq!(
+                race.core.sim.branching_steps_of(slot) - before,
+                1,
+                "tick {tick}: slot {slot} steered other than once"
+            );
+        }
+    }
+    assert!(
+        flown > 200,
+        "the original flew slot 4 for {flown} ticks of 300"
+    );
+}
+
 /// The original's own field keeps absorbing it even with the switch on:
 /// `WeaponAi_Update` never fires the Autopilot outside an Eliminator.
 #[test]
