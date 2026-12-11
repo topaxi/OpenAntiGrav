@@ -188,6 +188,49 @@ fn the_hd_campaigns_zone_reads_its_hd_layout() {
     assert_eq!(authored(&hd), [true; 4], "{:#?}", hd.report);
     the_zone_line_names_the_class_in_the_players_language(&hd);
     the_zone_score_is_up_before_the_first_zone(&hd);
+    the_zone_medal_badge_follows_the_cells_targets(&hd);
+}
+
+/// `HUD_medals_HD.xml`'s `RaceMedalImage`: nothing below the cell's bronze zone, then each
+/// tier's own picture on the same rectangle, and none in a race with no cell. The HD cell's
+/// Easy targets are zones 10, 9 and 8.
+fn the_zone_medal_badge_follows_the_cells_targets(loaded: &oag_raceplay::Loaded) {
+    let context = loaded.hud.context().expect("the layout parses");
+    let targets = oag_tables::race_campaign::MedalTargets {
+        gold: 10,
+        silver: 9,
+        bronze: 8,
+    };
+    let badge = |zone: u32, cell: bool| {
+        let frame = oag_hud::draw_list(
+            &context,
+            &oag_hud::Readout {
+                mode: oag_race::Mode::Zone,
+                zone,
+                cell_medals: cell.then_some((targets, oag_tables::race_campaign::Difficulty::Easy)),
+                ..oag_hud::Readout::blank()
+            },
+        );
+        frame
+            .sprites
+            .iter()
+            .filter_map(|draw| match draw.unstretched() {
+                Draw::Sprite { rect, uv, .. } if rect[2] == 96.0 && rect[3] == 96.0 => {
+                    Some((*rect, *uv))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(badge(7, true).is_empty(), "below bronze");
+    assert!(badge(12, false).is_empty(), "a race with no cell");
+    let tiers = [badge(8, true), badge(9, true), badge(12, true)];
+    for tier in &tiers {
+        assert_eq!(tier.len(), 1, "{tiers:?}");
+        assert_eq!(tier[0].0, [852.0, 7.0, 96.0, 96.0], "centred on (900, 55)");
+    }
+    assert_ne!(tiers[0][0].1, tiers[1][0].1, "bronze and silver differ");
+    assert_ne!(tiers[1][0].1, tiers[2][0].1, "silver and gold differ");
 }
 
 /// A Zone run draws its `Score` at zone 0 on 2048's own HD-layout Zone HUD, centred where it

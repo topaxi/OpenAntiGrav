@@ -56,6 +56,30 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
     skins: &[],
 };
 
+/// The HD and Fury campaigns' Zone medal badge: `HUD_medals_HD.xml`'s `RaceMedalImage`, whose
+/// picture the executable picks from `data/fe/newimages/callout/HD_{medal}_{difficulty}`
+/// (`docs/rendering/2048-zone-frame.md`, "The Zone medal badge is the cell's zone targets").
+pub const ZONE_MEDAL_BADGE: &oag_title::ZoneMedalBadge = &oag_title::ZoneMedalBadge {
+    widget: "RaceMedalImage",
+    textures: [
+        [
+            r"data\fe\newimages\callout\HD_gold_easy.gtf",
+            r"data\fe\newimages\callout\HD_gold_medium.gtf",
+            r"data\fe\newimages\callout\HD_gold_hard.gtf",
+        ],
+        [
+            r"data\fe\newimages\callout\HD_silver_easy.gtf",
+            r"data\fe\newimages\callout\HD_silver_medium.gtf",
+            r"data\fe\newimages\callout\HD_silver_hard.gtf",
+        ],
+        [
+            r"data\fe\newimages\callout\HD_bronze_easy.gtf",
+            r"data\fe\newimages\callout\HD_bronze_medium.gtf",
+            r"data\fe\newimages\callout\HD_bronze_hard.gtf",
+        ],
+    ],
+};
+
 /// The class name the HD-layout Zone HUD writes into `SpeedClass`, keyed on the zone counter.
 ///
 /// `FUN_811538c2` (`0x811538c2`, v1.04) walks fourteen `{ zoneThreshold, stringId }` records at
@@ -214,6 +238,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     // The class name above `ZONE`, off the zone: see [`ZONE_SPEED_CLASSES`].
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),
     zone_score: oag_title::ZoneScore::CentredOnValue,
+    zone_medal_badge: Some(ZONE_MEDAL_BADGE),
     // **Measured `true`, 2026-09-16.** Every Vita3K race frame reads the
     // shield with a `%` - `100%` on the grid, `99%`/`95%`/`93%` after wall
     // hits, `27%` in Zone - under the silhouette at `EnergyText`'s authored

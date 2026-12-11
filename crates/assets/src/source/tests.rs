@@ -264,6 +264,7 @@ const TITLE: &Title = &Title {
         shield_drain_widget: None,
         zone_speed_classes: None,
         zone_score: oag_title::ZoneScore::Authored,
+        zone_medal_badge: None,
         shield_percent: true,
         sub_weapon_line: true,
         speed_full_kmh: 600,

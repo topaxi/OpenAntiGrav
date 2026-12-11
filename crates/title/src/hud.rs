@@ -505,6 +505,9 @@ pub struct HudArt {
     pub zone_speed_classes: Option<&'static ZoneSpeedClasses>,
     /// Where a Zone run's `Score` value hangs. See [`ZoneScore`].
     pub zone_score: ZoneScore,
+    /// The medal badge a Zone campaign cell raises, or `None` where none is drawn.
+    /// See [`ZoneMedalBadge`].
+    pub zone_medal_badge: Option<&'static ZoneMedalBadge>,
     /// Whether `ShieldBarText` carries a `%` after its digits.
     ///
     /// Pulse's reference frame reads `100%`. Three HD/Fury frames of the running
@@ -1174,6 +1177,15 @@ pub struct SegmentArc {
     pub prefix: &'static str,
     /// How many segments the ring has.
     pub segments: u32,
+}
+
+/// The badge a Zone race raises as the zone passes a campaign cell's medal targets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZoneMedalBadge {
+    /// The layout's `<Image>` that places it, authored disabled.
+    pub widget: &'static str,
+    /// `[gold, silver, bronze]`, each `[easy, medium, hard]`: the pictures the executable names.
+    pub textures: [[&'static str; 3]; 3],
 }
 
 /// The name of each rung of a title's Zone escalation ladder, as string-table

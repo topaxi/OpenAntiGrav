@@ -973,6 +973,7 @@ impl Race {
                 campaign_event,
                 score_pass,
                 medal_targets: None,
+                medal_rung: oag_tables::race_campaign::Difficulty::Easy,
                 trail_inside: [0; MAX_SHIPS],
                 trail_hit_rest: [0; MAX_SHIPS],
                 hd_flame: [exhaust::hd::Flame::new(); MAX_SHIPS],
