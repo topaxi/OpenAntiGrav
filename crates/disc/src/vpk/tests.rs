@@ -7,6 +7,8 @@ fn zip(entries: &[(&str, u16, &[u8], Vec<u8>)]) -> Vec<u8> {
     let mut central = Vec::new();
     for (name, method, data, packed) in entries {
         let local = out.len() as u32;
+        let mut sum = flate2::Crc::new();
+        sum.update(data);
         out.extend_from_slice(&LOCAL.to_le_bytes());
         out.extend_from_slice(&[20, 0, 0, 0]);
         out.extend_from_slice(&method.to_le_bytes());
@@ -23,7 +25,7 @@ fn zip(entries: &[(&str, u16, &[u8], Vec<u8>)]) -> Vec<u8> {
         central.extend_from_slice(&[20, 0, 20, 0, 0, 0]);
         central.extend_from_slice(&method.to_le_bytes());
         central.extend_from_slice(&[0, 0, 0, 0]);
-        central.extend_from_slice(&0u32.to_le_bytes());
+        central.extend_from_slice(&sum.sum().to_le_bytes());
         central.extend_from_slice(&(packed.len() as u32).to_le_bytes());
         central.extend_from_slice(&(data.len() as u32).to_le_bytes());
         central.extend_from_slice(&(name.len() as u16).to_le_bytes());
@@ -159,3 +161,5 @@ fn what_cannot_be_read_is_refused_by_name() {
     );
     assert!(VpkSet::open(&not_zip).is_err());
 }
+
+mod unpacking;
