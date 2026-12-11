@@ -40,7 +40,6 @@ use anyhow::{Context, Result};
 use log::{debug, warn};
 
 use crate::loading;
-use oag_hud::sprite;
 use oag_raceplay::catalogue;
 use oag_ui::{font, language, menu, placeholder, strings};
 
