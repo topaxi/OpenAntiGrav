@@ -155,6 +155,7 @@ const TITLE: &Title = &Title {
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: None,
+        gift_cannon_table: None,
         detonator: None,
         ai: None,
         leach_drain: oag_title::weapons::LeachDrain::PerTick,

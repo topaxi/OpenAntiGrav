@@ -380,6 +380,33 @@ pub struct CannonStats {
     pub slowdown_time: f32,
 }
 
+/// `<Weapon type="GiftCannon">`: the heavy Cannon a craft with `gift_cannon_time` is handed
+/// (2048's and Omega's `_2048` tables). Not a pickup, so it is no [`super::Weapon`]
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct GiftCannonStats {
+    /// The block's own Cannon figures; `rounds` is the most the craft can bank.
+    pub cannon: CannonStats,
+    /// `num_clips`: each gift adds `rounds / num_clips`, integer division.
+    pub num_clips: u8,
+}
+
+impl GiftCannonStats {
+    /// The most rounds a craft can bank.
+    #[must_use]
+    pub fn full(&self) -> u8 {
+        self.cannon.rounds.clamp(0.0, 255.0) as u8
+    }
+
+    /// Rounds one gift adds.
+    #[must_use]
+    pub fn per_gift(&self) -> u8 {
+        self.full()
+            .checked_div(self.num_clips)
+            .unwrap_or_else(|| self.full())
+    }
+}
+
 /// The Quake's `<Stats>`: four attributes and no speed; the wave's travel rate
 /// is not authored, see `oag_weapons::projectile::quake::SPEED_UNITS_PER_SECOND`.
 ///

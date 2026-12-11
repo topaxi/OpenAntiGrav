@@ -321,12 +321,7 @@ impl Race {
         {
             return;
         }
-        let absorb = self
-            .core
-            .sim
-            .weapons
-            .as_deref()
-            .and_then(|weapons| weapons.absorb(weapon));
+        let absorb = self.core.sim.absorb_figure(slot, weapon);
         self.core.sim.absorb_opponent_pickup(slot, absorb);
     }
 
@@ -384,13 +379,12 @@ impl Race {
         // Looked up and copied out before the branches, so the borrow of
         // `self.core.sim.weapons` ends here: the Rocket arm needs `&mut self` to put
         // anything in the air, and every one of these returns an owned value.
-        let Some((simple, absorb)) = self
-            .core
-            .sim
-            .weapons
-            .as_deref()
-            .map(|weapons| (weapons.simple(looked_up), weapons.absorb(looked_up)))
-        else {
+        let Some((simple, absorb)) = self.core.sim.weapons.as_deref().map(|weapons| {
+            (
+                weapons.simple(looked_up),
+                self.core.sim.absorb_figure(slot, looked_up),
+            )
+        }) else {
             return;
         };
         // **The original's absorb half** (`WeaponAi_DecideFireOrAbsorb`): only

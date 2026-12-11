@@ -152,3 +152,51 @@ fn a_round_leaves_at_the_displayed_scale_times_craft_kmh_plus_the_base() {
         }
     }
 }
+
+/// A gifted craft's round costs its victim the `GiftCannon` block's figure, whoever the
+/// victim is.
+#[test]
+fn a_round_hurts_by_the_firers_block() {
+    let table = oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Cannon"><Stats absorb="1" rounds="30" rate="20" damage_per_bullet="1" slowdown_time="0"/></Weapon>
+             <Weapon type="GiftCannon"><Stats absorb="1" rounds="30" rate="30" damage_per_bullet="6" slowdown_time="0" num_clips="3"/></Weapon>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture table must parse");
+    let cost = |firer_gifted: bool, victim_gifted: bool| {
+        let mut firer = Ship {
+            active: true,
+            heavy_cannon: firer_gifted,
+            ..Ship::default()
+        };
+        let mut victim = Ship {
+            active: true,
+            heavy_cannon: victim_gifted,
+            ..Ship::default()
+        };
+        firer.handling.dimensions.shield = 100.0;
+        victim.handling.dimensions.shield = 100.0;
+        victim.physics.shield = 100.0;
+        let mut ships = [firer, victim];
+        apply_impact(
+            &mut ships,
+            Some(&table),
+            &crate::projectile::Impact {
+                point: Vec3::ZERO,
+                kind: Weapon::Cannon,
+                owner: 0,
+                struck: Some(1),
+                effect: None,
+                blast: true,
+            },
+            oag_physics::DamageRules::default(),
+            &mut [],
+        );
+        100.0 - ships[1].physics.shield
+    };
+    assert!(cost(false, false) > 0.0, "the control did no damage");
+    assert_eq!(cost(true, false), 6.0 * cost(false, false));
+    assert_eq!(cost(false, true), cost(false, false));
+}

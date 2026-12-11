@@ -191,6 +191,7 @@ impl Race {
         // the *held* state of fire rather than the press edge `spend_pickup`
         // above consumes - see `Race::advance_cannons`'s own doc comment.
         self.advance_cannons(inputs);
+        self.core.sim.tick_gift_cannons();
         // Phase C: each simulation mod's one call, its commands into the steps below.
         self.tick_extensions(inputs, transited);
 

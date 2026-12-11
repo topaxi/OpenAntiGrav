@@ -308,6 +308,10 @@ impl Race {
         ship.active = true;
         ship.handling = handling;
         ship.armament = armament;
+        // A race with weapons off hands out no gift either.
+        if !weapons_on {
+            ship.armament.gift_cannon_time = None;
+        }
         ship.physics.body.mass = handling.physical.mass;
         ship.physics.body.inertia = inertia;
         ship.physics.hover_rig = rig;
@@ -525,6 +529,9 @@ impl Race {
                     .copied()
                     .flatten()
                     .unwrap_or(armament);
+                if !weapons_on {
+                    opponent.armament.gift_cannon_time = None;
+                }
                 opponent.physics.body.mass = handling.physical.mass;
                 opponent.physics.body.inertia = inertia;
                 opponent.physics.hover_rig = rig;

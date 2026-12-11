@@ -465,6 +465,9 @@ pub struct Weapons {
     pub number_of_rockets: Option<f32>,
     /// `number_of_mines`, absent on a craft that lays the default cluster.
     pub number_of_mines: Option<f32>,
+    /// `gift_cannon_time`: seconds between the heavy Cannon rounds a craft is handed with no
+    /// pad (2048 and Omega's Qirex prototype alone).
+    pub gift_cannon_time: Option<f32>,
 }
 
 impl Weapons {
@@ -477,6 +480,7 @@ impl Weapons {
         Ok(Self {
             number_of_rockets: optional_number(node, e, "number_of_rockets")?,
             number_of_mines: optional_number(node, e, "number_of_mines")?,
+            gift_cannon_time: optional_number(node, e, "gift_cannon_time")?,
         })
     }
 }

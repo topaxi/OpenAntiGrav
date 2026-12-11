@@ -257,8 +257,8 @@ pub use disruptor::{
 };
 pub use error::Error;
 pub use stats::{
-    BombStats, CannonStats, LeachBeamStats, MineStats, MissileStats, PlasmaStats, QuakeStats,
-    RepulserStats, RocketStats, ShurikenStats, Simple,
+    BombStats, CannonStats, GiftCannonStats, LeachBeamStats, MineStats, MissileStats, PlasmaStats,
+    QuakeStats, RepulserStats, RocketStats, ShurikenStats, Simple,
 };
 
 /// How likely a pad is to hand out one weapon, from one `<Pickupodds>` block.
@@ -333,6 +333,8 @@ pub struct WeaponStats {
     bomb: Option<BombStats>,
     /// The Cannon's block, or `None`; read through [`Self::cannon`].
     cannon: Option<CannonStats>,
+    /// The `GiftCannon` block, or `None`; read through [`Self::gift_cannon`].
+    gift_cannon: Option<GiftCannonStats>,
     /// The Quake's block, or `None`; read through [`Self::quake`].
     quake: Option<QuakeStats>,
     /// The Repulser's block, or `None`; read through [`Self::repulser`].
@@ -413,6 +415,18 @@ impl WeaponStats {
     #[must_use]
     pub fn cannon(&self) -> Option<CannonStats> {
         self.cannon
+    }
+
+    /// The `GiftCannon` block, where the document authors one.
+    #[must_use]
+    pub fn gift_cannon(&self) -> Option<GiftCannonStats> {
+        self.gift_cannon
+    }
+
+    /// Takes `other`'s `GiftCannon` block where this table authors none, for a title whose race
+    /// table leaves it to a second document.
+    pub fn adopt_gift_cannon(&mut self, other: &Self) {
+        self.gift_cannon = self.gift_cannon.or(other.gift_cannon);
     }
 
     /// The Detonator-only attributes (Global stage recharge, Mine scoring, Cannon reload, Bomb
@@ -553,6 +567,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
     let mut mine = None;
     let mut bomb = None;
     let mut cannon = None;
+    let mut gift_cannon = None;
     let mut quake = None;
     let mut repulser = None;
     let mut leach_beam = None;
@@ -571,6 +586,13 @@ fn decode(root: &Node) -> Result<WeaponStats> {
         };
         if kind == "Global" {
             slowdown_limit = Some(number(block, "Stats", "slowdown_limit")?);
+            continue;
+        }
+        if kind == "GiftCannon" {
+            gift_cannon = Some(GiftCannonStats {
+                cannon: cannon_block(block)?,
+                num_clips: number(block, "Stats", "num_clips")?.clamp(0.0, 255.0) as u8,
+            });
             continue;
         }
         let Some(weapon_kind) = Weapon::from_type(kind) else {
@@ -692,21 +714,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
             // Optional for the Bomb's reason. Pure ships no `<Weapon
             // type="Cannon">` at all, per `pickups.md`'s reading of its
             // loading-screen icon set.
-            cannon = optional_block(&mut skipped, weapon_kind, || {
-                Ok(CannonStats {
-                    absorb: number(block, "Stats", "absorb")?,
-                    // Truncated, not rounded: `WeaponStats_ParseCannon` stores
-                    // `(int)Xml_AttributeAsFloat(...)` at `stats+0x70`.
-                    rounds: number(block, "Stats", "rounds")?.trunc(),
-                    // The reciprocal, as `WeaponStats_ParseCannon` (`0x0880c774`)
-                    // stores `1.0 / attribute` at `stats+0x78`: the attribute is
-                    // rounds per second, the field seconds per round. See
-                    // `CannonStats::rate`.
-                    rate: 1.0 / number(block, "Stats", "rate")?,
-                    damage_per_bullet: number(block, "Stats", "damage_per_bullet")?,
-                    slowdown_time: number(block, "Stats", "slowdown_time")?,
-                })
-            })?;
+            cannon = optional_block(&mut skipped, weapon_kind, || cannon_block(block))?;
             continue;
         }
         if weapon_kind == Weapon::LeachBeam {
@@ -818,6 +826,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
         mine,
         bomb,
         cannon,
+        gift_cannon,
         quake,
         repulser,
         leach_beam,
@@ -835,6 +844,22 @@ fn find<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
         return Some(node);
     }
     node.children.iter().find_map(|child| find(child, name))
+}
+
+/// A `<Stats>` of the Cannon's shape, the `GiftCannon`'s too.
+fn cannon_block(block: &Node) -> Result<CannonStats> {
+    Ok(CannonStats {
+        absorb: number(block, "Stats", "absorb")?,
+        // Truncated, not rounded: `WeaponStats_ParseCannon` stores
+        // `(int)Xml_AttributeAsFloat(...)` at `stats+0x70`.
+        rounds: number(block, "Stats", "rounds")?.trunc(),
+        // The reciprocal, as `WeaponStats_ParseCannon` (`0x0880c774`) stores
+        // `1.0 / attribute` at `stats+0x78`: the attribute is rounds per second, the
+        // field seconds per round. See `CannonStats::rate`.
+        rate: 1.0 / number(block, "Stats", "rate")?,
+        damage_per_bullet: number(block, "Stats", "damage_per_bullet")?,
+        slowdown_time: number(block, "Stats", "slowdown_time")?,
+    })
 }
 
 /// Decodes one weapon's block, or records that this build cannot.
