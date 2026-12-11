@@ -205,9 +205,29 @@ impl EarlyPipelines {
     }
 }
 
+/// Which of the load's passes ask (`OAG_EARLY_PIPELINES`): `0` neither, `craft` only the
+/// craft pass at the staging, `end` only the pass at the load's end; anything else both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Passes {
+    Craft,
+    End,
+    Both,
+}
+
+impl Passes {
+    fn read() -> Option<Self> {
+        match std::env::var("OAG_EARLY_PIPELINES").as_deref() {
+            Ok("0") => None,
+            Ok("craft") => Some(Self::Craft),
+            Ok("end") => Some(Self::End),
+            _ => Some(Self::Both),
+        }
+    }
+}
+
 thread_local! {
-    /// The device and settings [`armed`] hands the load on this thread.
-    static ARMED: std::cell::RefCell<Option<(wgpu::Device, wgpu::Queue, SceneTarget)>> =
+    /// The device and settings [`arm`] hands the load on this thread.
+    static ARMED: std::cell::RefCell<Option<(wgpu::Device, wgpu::Queue, SceneTarget, Passes)>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -223,123 +243,276 @@ impl Drop for Armed {
     }
 }
 
-/// Arms the early pass for the load about to run on this thread: its scene will be built from
+/// Arms the early passes for the load about to run on this thread: its scene will be built from
 /// `device` with `target`. Off with `OAG_EARLY_PIPELINES=0`, the scene then asking for every
 /// pipeline itself.
 #[must_use]
 pub fn arm(device: &wgpu::Device, queue: &wgpu::Queue, target: SceneTarget) -> Option<Armed> {
-    if std::env::var("OAG_EARLY_PIPELINES").is_ok_and(|value| value == "0") {
-        return None;
-    }
+    let passes = Passes::read()?;
     ARMED.with(|cell| {
-        *cell.borrow_mut() = Some((device.clone(), queue.clone(), target));
+        *cell.borrow_mut() = Some((device.clone(), queue.clone(), target, passes));
     });
     Some(Armed { _private: () })
 }
 
-/// Asks for the pipelines of `loaded`'s mesh drawables (the track, the sky, the hulls and what
-/// each slot carries, the pads, the weapon bodies), where a load on this thread was [`arm`]ed;
-/// `None` where it was not, or on the web, where wgpu's objects stay on the thread that made
-/// them.
-pub(crate) fn request(loaded: &crate::Loaded) -> Option<EarlyPipelines> {
+/// What the circuit's staging decides for every pipeline of the scene, owned, so the craft pass
+/// can carry it to its own thread.
+#[derive(Debug, Clone)]
+pub(crate) struct Staged {
+    pub(crate) light: mesh_render::Light,
+    pub(crate) circuit_lighting: oag_display::display::CircuitLighting,
+    pub(crate) disc_lod_bias: f32,
+    pub(crate) zone_grade: Option<crate::zone_grade::ZoneGrade>,
+    pub(crate) hd_bloom: Option<oag_post::hd_bloom::Params>,
+    pub(crate) omega_tonemap: Option<oag_post::omega_tonemap::Params>,
+    pub(crate) wo: bool,
+}
+
+/// Copies of the craft and weapon models whose pipelines the craft pass asks for. Each is final
+/// once the staging is read, on a title whose later load steps leave them alone (see
+/// [`start_craft`]).
+#[derive(Debug, Default)]
+pub(crate) struct CraftModels {
+    pub(crate) hulls: Vec<Model>,
+    pub(crate) shields: Vec<Model>,
+    pub(crate) absorb_shells: Vec<Model>,
+    pub(crate) weapons: Vec<Model>,
+}
+
+/// The craft pass, asking on a thread of its own while the load goes on.
+#[derive(Debug)]
+pub(crate) struct Started {
+    #[cfg(not(target_arch = "wasm32"))]
+    task: oag_thread::Task<mesh_render::EarlyPipelines>,
+}
+
+/// Starts the craft pass where a load on this thread was [`arm`]ed for it: the hulls, the
+/// per-slot shields and absorb shells, and the weapon bodies `models` copies, asked for on a
+/// thread of its own once `staged` is read, so they compile while the circuit loads. `models` is
+/// only called when the pass runs. The caller starts it only where no later load step rewrites
+/// those models (Pulse's glow stamp and hull lights, the PS2's glow rule); a model rewritten
+/// anyway is only a compile the scene does not use.
+pub(crate) fn start_craft(
+    staged: &Staged,
+    models: impl FnOnce() -> CraftModels,
+) -> Option<Started> {
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = loaded;
+        let _ = (staged, models);
         None
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let (device, queue, target) = ARMED.with(|cell| cell.borrow().clone())?;
+        let (device, queue, target, passes) = ARMED.with(|cell| cell.borrow().clone())?;
+        if passes == Passes::End {
+            return None;
+        }
+        let (staged, models) = (staged.clone(), models());
+        let guard = oag_thread::gpu_workers::Guard::enter("scene-pipeline-requests");
+        let task = oag_thread::Task::spawn("scene-pipeline-requests", move || {
+            guard.hold_to_thread_end();
+            in_kept(&target, None, |scope| {
+                ask_for_craft(&device, &queue, &target, &staged, &models, scope);
+            })
+        });
+        Some(Started { task })
+    }
+}
+
+/// Runs `ask` in a scope opened on `prior`, inside the kept cache where there is one, and
+/// detaches what it asked for.
+#[cfg(not(target_arch = "wasm32"))]
+fn in_kept(
+    target: &SceneTarget,
+    prior: Option<mesh_render::EarlyPipelines>,
+    ask: impl FnOnce(&mesh_render::BuildCacheScope),
+) -> mesh_render::EarlyPipelines {
+    let run = || {
+        let scope = mesh_render::BuildCacheScope::open_with(prior);
+        ask(&scope);
+        scope.detach()
+    };
+    match &target.kept {
+        Some(kept) => kept
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .build(run),
+        None => run(),
+    }
+}
+
+/// Joins the craft pass, if `craft` started, and asks for the pipelines of the rest of
+/// `loaded`'s mesh drawables (the sky, the track, the pads, the cockpit shield) on top where the
+/// end pass is armed. Empty where the load was not armed, and on the web, where wgpu's objects
+/// stay on the thread that made them.
+pub(crate) fn request(loaded: &crate::Loaded, craft: Option<Started>) -> EarlyPipelines {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (loaded, craft);
+        EarlyPipelines::default()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let prior = craft.and_then(|mut started| match started.task.join() {
+            Some(Ok(early)) => Some(early),
+            _ => None,
+        });
+        let Some((device, queue, target, passes)) = ARMED.with(|cell| cell.borrow().clone()) else {
+            return EarlyPipelines { early: prior };
+        };
+        if passes == Passes::Craft {
+            return EarlyPipelines { early: prior };
+        }
         oag_assets::load_trace::phase("scene pipeline requests");
-        let ask = || {
-            let scope = mesh_render::BuildCacheScope::open();
-            ask_for(&device, &queue, &target, loaded, &scope);
-            scope.detach()
+        let staged = Staged {
+            light: loaded.light,
+            circuit_lighting: loaded.circuit_lighting,
+            disc_lod_bias: loaded.title.looks.every_texture_lod_levels(),
+            zone_grade: loaded.zone_grade.clone(),
+            hd_bloom: loaded.hd_bloom,
+            omega_tonemap: loaded.omega_tonemap,
+            wo: loaded.wo_composite.is_some(),
         };
-        let early = match &target.kept {
-            Some(kept) => kept
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .build(ask),
-            None => ask(),
-        };
+        let early = in_kept(&target, prior, |scope| {
+            ask_for(&device, &queue, &target, &staged, loaded, scope);
+        });
         log::debug!(
             "scene pipeline requests: {} compiling from the load",
             early.compiled()
         );
-        Some(EarlyPipelines { early: Some(early) })
+        EarlyPipelines { early: Some(early) }
     }
 }
 
-/// The requests themselves, in the order `Scene::new` makes them, so the workers take the same
-/// pipelines first.
+/// The scope's settings and the scene's targets for `staged`.
+#[cfg(not(target_arch = "wasm32"))]
+fn configure(
+    target: &SceneTarget,
+    staged: &Staged,
+    scope: &mesh_render::BuildCacheScope,
+) -> Targets {
+    Lighting {
+        light: &staged.light,
+        scenery_sort: target.scenery_sort,
+        disc_lod_bias: staged.disc_lod_bias,
+        circuit_lighting: staged.circuit_lighting,
+        zone_grade: staged.zone_grade.as_ref(),
+    }
+    .configure(scope);
+    Targets::of(
+        target.format,
+        target.msaa,
+        target.anisotropy,
+        Chains {
+            hd_bloom: staged.hd_bloom.as_ref(),
+            omega_tonemap: staged.omega_tonemap.as_ref(),
+            wo: staged.wo,
+        },
+    )
+}
+
+/// Asks for `model`'s pipelines under `options`; a model the scene skips (empty) is skipped.
+#[cfg(not(target_arch = "wasm32"))]
+fn ask(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    model: Option<&Model>,
+    options: mesh_render::BuildOptions<'_>,
+) {
+    if let Some(model) = model.filter(|model| !model.indices.is_empty())
+        && let Err(e) = Drawable::request_pipelines(device, queue, model, options)
+    {
+        log::debug!("scene pipeline requests: {}: {e:#}", model.label);
+    }
+}
+
+/// The craft pass's requests, in the order `Scene::new` makes them. A grid's hulls repeat; the
+/// scope answers a second ask of the same pipelines from the first.
+#[cfg(not(target_arch = "wasm32"))]
+fn ask_for_craft(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    target: &SceneTarget,
+    staged: &Staged,
+    models: &CraftModels,
+    scope: &mesh_render::BuildCacheScope,
+) {
+    let targets = configure(target, staged, scope);
+    let gpu = (device, queue);
+    let (zone, maps) = (
+        &mesh_render::zone::StageArt::NONE,
+        mesh_render::ShadowMaps::default(),
+    );
+    scope.craft(true);
+    for hull in &models.hulls {
+        ask(gpu, Some(hull), targets.craft(zone, maps));
+    }
+    scope.craft(false);
+    for (set, kind) in [
+        (&models.shields, per_slot::Kind::Shield),
+        (&models.absorb_shells, per_slot::Kind::AbsorbShell),
+    ] {
+        for model in set {
+            ask(
+                gpu,
+                Some(model),
+                per_slot::requested(&targets, (zone, maps), model, kind),
+            );
+        }
+    }
+    for model in &models.weapons {
+        ask(gpu, Some(model), targets.written(zone, maps));
+    }
+}
+
+/// The end pass's requests, in the order `Scene::new` makes them, so the workers take the same
+/// pipelines first. What the craft pass asked for is answered from its scope.
 #[cfg(not(target_arch = "wasm32"))]
 fn ask_for(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     target: &SceneTarget,
+    staged: &Staged,
     loaded: &crate::Loaded,
     scope: &mesh_render::BuildCacheScope,
 ) {
-    Lighting {
-        light: &loaded.light,
-        scenery_sort: target.scenery_sort,
-        disc_lod_bias: loaded.title.looks.every_texture_lod_levels(),
-        circuit_lighting: loaded.circuit_lighting,
-        zone_grade: loaded.zone_grade.as_ref(),
-    }
-    .configure(scope);
-    let targets = Targets::of(
-        target.format,
-        target.msaa,
-        target.anisotropy,
-        Chains {
-            hd_bloom: loaded.hd_bloom.as_ref(),
-            omega_tonemap: loaded.omega_tonemap.as_ref(),
-            wo: loaded.wo_composite.is_some(),
-        },
+    let targets = configure(target, staged, scope);
+    let gpu = (device, queue);
+    let (zone, maps) = (
+        &mesh_render::zone::StageArt::NONE,
+        mesh_render::ShadowMaps::default(),
     );
-    let zone = &mesh_render::zone::StageArt::NONE;
-    let maps = mesh_render::ShadowMaps::default();
-    let ask = |model: Option<&Model>, options| {
-        if let Some(model) = model.filter(|model| !model.indices.is_empty())
-            && let Err(e) = Drawable::request_pipelines(device, queue, model, options)
-        {
-            log::debug!("scene pipeline requests: {}: {e:#}", model.label);
-        }
-    };
-    ask(loaded.sky_model.as_ref(), targets.sky(zone, maps));
-    ask(Some(&loaded.track_model), targets.track(zone, maps));
+    ask(gpu, loaded.sky_model.as_ref(), targets.sky(zone, maps));
+    ask(gpu, Some(&loaded.track_model), targets.track(zone, maps));
     scope.craft(true);
-    // A grid's hulls repeat; the scope answers a second ask of the same pipelines from the
-    // first, so each distinct hull costs its compiles once.
     for livery in &loaded.liveries {
-        ask(Some(&livery.hull), targets.craft(zone, maps));
+        ask(gpu, Some(&livery.hull), targets.craft(zone, maps));
     }
     scope.craft(false);
-    let written = |model: Option<&Model>| ask(model, targets.written(zone, maps));
+    let written = |model: Option<&Model>| ask(gpu, model, targets.written(zone, maps));
     written(loaded.collision_model.as_ref());
     written(loaded.pad_model.as_ref());
     if loaded.setup.weapons_on() {
         written(loaded.weapon_pad_model.as_ref());
     }
-    let slots = per_slot::Build {
-        device,
-        queue,
-        liveries: &loaded.liveries,
-        format: targets.format,
-        store: targets.store,
-        anisotropy: targets.anisotropy,
-        sample_count: targets.sample_count,
-        zone_art: zone,
-        shadow_maps: maps,
-    };
-    slots.request(per_slot::Kind::Shield);
+    for livery in &loaded.liveries {
+        if let Some(model) = &livery.shield {
+            let options =
+                per_slot::requested(&targets, (zone, maps), model, per_slot::Kind::Shield);
+            ask(gpu, Some(model), options);
+        }
+    }
     ask(
+        gpu,
         loaded.shield_cockpit.as_ref(),
         targets.shield_cockpit(zone, maps),
     );
-    slots.request(per_slot::Kind::AbsorbShell);
+    for livery in &loaded.liveries {
+        if let Some(model) = &livery.absorb_shell {
+            let options =
+                per_slot::requested(&targets, (zone, maps), model, per_slot::Kind::AbsorbShell);
+            ask(gpu, Some(model), options);
+        }
+    }
     for model in [
         &loaded.rocket_model,
         &loaded.mine_model,
