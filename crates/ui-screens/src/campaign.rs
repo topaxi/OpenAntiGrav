@@ -1219,7 +1219,7 @@ impl CellSelection {
 /// only the two diagonals flip between up-left/up-right (even columns) and
 /// down-left/down-right (odd columns), the offset-column convention this
 /// screen's own staggered hex grid needs.
-fn neighbour_offsets(x: u32) -> [(i64, i64); 6] {
+pub fn neighbour_offsets(x: u32) -> [(i64, i64); 6] {
     if x.is_multiple_of(2) {
         [(-1, 0), (0, -1), (1, 0), (0, 1), (-1, -1), (1, -1)]
     } else {
