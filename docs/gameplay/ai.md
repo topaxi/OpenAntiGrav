@@ -7505,55 +7505,97 @@ The lone Pulse board stays twelve of twelve clean. The two largest moves are
 Coverage gaps: no Omega Novice, and Omega was run with three perturbations per
 law.
 
-#### Parked: `06_Track` PHANTOM's hull plan floors the run-up to a drop (2026-12-11)
+#### A turn past a gap is not fed forward (2026-12-11)
 
-The feed-forward is not on main. `ai_clean_lap_gate::track_06_phantom` (Ace,
-lone) fails with it: the median clean lap is 1602 ticks against a baseline of
-1463 plus 90 tolerance. Its five perturbed runs read 1678, 1438, 1649, 1599
-and 1602. Without the feed-forward the gate passes. Two other disc tests also
-move with it:
-- `arena_beneath_ground_truth`'s `05_Track` pit fall happens 0 times against 1.
-- `split_screen_ground_truth`'s tag over seat 1 has nothing behind it at the
-  capture tick.
+**The law.** The feed-forward is withheld while any line sample from the craft's
+to its aim point has no road under it (`Line::unsupported_between`); the rate
+loop alone steers there, as it does with no hull. The hull's steady yaw at full
+lock is a rate held with grip, and a turn whose far end lies past a gap is not
+one the craft holds on the ground. Nothing is fitted: the look distance, the
+ceiling and the gain are the ones already in use. Confidence 70.
 
-**Where the loss is.** All 3.6 s per lap sits in bins where PHANTOM's own
-plan differs between the two laws.
-- The reference plan, learned on the reference hull, is the same under both:
-  348 u/s at sample 1150.
-- PHANTOM's adapted copy (`hull_ring_for`, `SpeedPlan::adapt`) floors samples
-  1170-1190 at 16 to 43 u/s, with `hold` set.
-- Without the feed-forward the same copy holds 316 to 348 there.
-- The section is the run-up to an unflagged drop: the line falls from y 14 to
-  y -5 at sample 1200, `unsupported` true, `takeoff` false. The craft is
-  airborne from about 1196 to past 1236.
+**What it fixes: `06_Track` PHANTOM (Ace, lone).** With the feed-forward on
+everywhere, `ai_clean_lap_gate::track_06_phantom` failed: median 1602 ticks
+against 1463 plus 90, runs 1678, 1438, 1649, 1599 and 1602. The trace, first of
+the five adaptations of PHANTOM's hull plan, learning pass 1, second lap:
 
-**The adaptation report.**
-- Without the feed-forward: 1 pass, 585 lowerings, nothing unresolved,
-  verification lap 1497 ticks.
-- With it: 2 passes, 1696 lowerings, `unresolved: [(1230, Wall)]`,
-  verification lap 1707 ticks.
+| sample | without feed-forward | with it |
+|---|---|---|
+| 1158-1167 | command 0.70, yaw rate 0.91-0.93 | command saturated at +1.0, yaw rate 0.92-0.98 |
+| 1177-1195 | yaw rate within 0.08 rad/s of the wanted rate | yaw rate **leads** the wanted rate by 0.15-0.35 rad/s, command -1.0 (at 1186 wanted 0.456, actual 0.748) |
+| lip, 1195 | aim offset 5.2, lateral -1.3, 213.5 u/s | aim offset 1.6, lateral -1.0, 213.8 u/s |
+| 1255 (landing) | lateral -1.08 | lateral +0.56 |
+| 1275 | lateral 3.73, no contact | lateral 4.73, **wall** |
 
-So a wall touch on landing at 1230 could not be bought off by lowering upstream,
-and the learner lowered the run-up to its floor.
+After the landing the line runs along the right-hand edge, so a unit wider is a
+wall. The fed-forward turn reached the lip at full lock that the loop alone had
+already unwound, and the craft left the lip rotated against the landing. Then
+the plan learner did the rest:
+- the wall at 1275 (160 u/s) is `TooFast`, and its lowering window, which skips
+  airborne ticks, reaches back over the flight into the run-up (1125-1275);
+- five more walls at 1267-1229 take the run-up down to 27 u/s, where the craft
+  falls into the gap (`Stalled`, `ShortOfTheLip`, 2.6 s in the air) and the run-up
+  is held;
+- every landing wall after that is `LandedLong`, which walks the held ceilings
+  from 120 down to 69 (unresolved at 1230), then to 16 u/s in pass 2.
 
-**Flown on the reference plan, both laws clear the drop** at about 210 u/s
-with no contact. In flight the feed-forward commands up to -0.87 where the
-loop alone commands -0.53.
+Without the feed-forward no failure fires anywhere in 1100-1300 on either lap.
+Gating on ground contact alone (`ShipState::grounded`) could not close it,
+because the overshoot happens on the ground, before the lip.
 
-**Gating the feed-forward on ground contact does not close it.** The gate was
-the control groundedness the driver already reads for `steer_y`
-(`ShipState::grounded`), and then also the previous frame's
-(`grounded_prev`).
-- The unresolved wall goes, and the plan verifies at 1622 and 1623 ticks.
-- The gate still fails, at medians of 1583 and 1594 ticks.
-- The adapted plan still floors sample 1195 at 37 u/s against 301 without the
-  feed-forward.
-- Smaller dips remain at 899-931, 1383-1388 and 2460-2474.
+**With the law**, over the gate's five runs: the yaw rate leads the wanted rate
+by at most 0.07 rad/s over 1177-1195, and the aim offset at the lip is 4.5-5.8.
+The five adaptations make 450-720 lowerings (without the feed-forward 585-720,
+with it ungated 450-1696), nothing is unresolved, and the verification laps run
+1470-1476 ticks (without it 1495-1497). The gate's median is 1447.
 
-So the airborne command is part of the cause, but not all of it. The approach
-itself (the command up to the takeoff at about 1195, 21 down to -28 against
-5 down to -20) is the next thing to read. Not wired; the matrix above stands
-as a measurement of the parked law.
+**The gate, every row** (`ai_clean_lap_gate`'s nine-offset medians, same tree):
+- against no feed-forward, 44 rows faster, 4 slower;
+- against the ungated feed-forward, the law moves `06_Track` PHANTOM 1616 to
+  1447 and `01_Track` PHANTOM 1286 to 1344 (no feed-forward 1507).
+
+The slower rows are just as slow with the feed-forward ungated, so they are the
+feed-forward's, not this law's:
+- `01_Track` VENOM, +54. The best lap without the feed-forward carries a boost
+  over 2100-2224, 245-290 u/s at full throttle in a class that runs 127 there.
+  The feed-forward's laps run 126-127.
+- `03_Track` FLASH, +35. Bins 380-410 and 1480-1510 run 144-149 u/s against
+  175-195, in bins whose plan is unlimited in both: also a boost difference.
+- `13_Track` PHANTOM, +44, bimodal (1716-1735 or 1884-1888, against 1838-1844).
+  In a slow run the plan floors sample 1145 at 16 u/s. A learning lap met the
+  wall there head-on and the contact tick read 4 u/s, the speed the wall left.
+  `Lowering::Window`, which `SpeedPlan::adapt` uses, includes the failing tick, so
+  the sample went to the floor. This is the trap `Lowering::FromTrough` exists
+  for; adaptation does not use it.
+
+**The null-perturbation matrix** (the setup above, six perturbations;
+2048 Elite four):
+
+| title | faster | slower | unmoved |
+|---|---|---|---|
+| Pulse | 100 | 1 | 19 |
+| 2048 Elite | 25 | 6 | 67 |
+
+- Pulse's slower row is `05_Track` Elite lone VENOM, +1.2 %: the speed pad
+  grazed at 2.0 against 1.9 units, explained above.
+- 2048's six are rows the ungated feed-forward already had (pads grazed on
+  Zone 1, Zone 2 and arena; cathedral's plan floor), plus arena FLASH at +1.1 %,
+  inside the ungated feed-forward's noise.
+
+**Two disc tests moved with the law.**
+- `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
+  goes under the line, so the witness is now FLASH, where slot 5 runs wide onto
+  the road under the line at sample 299 on lap 2.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`
+  is still open. Seat 1 starts behind seat 2 on the grid. Under this law seat 2
+  stays ahead at every tick sampled from 60 to 6000, so seat 2's view never
+  frames seat 1 and its tag.
+
+**Also seen, not caused by the law.**
+- `05_Track` PHANTOM, seed 1, the measured field: slot 4 is put back by the
+  cage at sample 96 thirteen times and eliminated.
+- The cage loop at 96 is older than the law: without the feed-forward, seeds 2
+  and 4 put a craft back there four times each.
 
 ## Branch choice at a fork
 
