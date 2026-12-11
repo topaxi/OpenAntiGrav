@@ -1,8 +1,8 @@
 # Race music resumes where it left off
 
-**Status: built (2026-10-12).** Maintainer request: "persist the music track playlist
+**Status: built (2026-10-12).** Request: persist the music track playlist
 state across restarts, so that in a race we resume where we left off, one second
-resolution accuracy is enough". **Chosen, not measured**: the original's race music is
+resolution accuracy is enough. **Chosen, not measured**: the original's race music is
 not recovered (`docs/formats/ps2-audio.md`), so what resumes is this engine's own
 playlist. No confidence score applies.
 
