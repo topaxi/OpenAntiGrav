@@ -6262,7 +6262,7 @@ before the airbrake fix and 3 after it. `07_Track` still respawns once (at tick
 ## The speed plan
 
 Added 2026-10-03 (lane `pulse-ai-speedplan`), against the
-standard: *the AI does perfect laps at almost full speed and
+standard: *the AI should do perfect laps at almost full speed and
 airbrake use.* **Ours, not the original's**: the original's opponents take
 their speed from a schedule keyed on the player (see
 [what we build instead](#what-we-build-instead)); this uses nothing a player's

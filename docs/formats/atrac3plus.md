@@ -307,7 +307,7 @@ aarch64 target (Android, iOS, arm64 Linux). Its code is all under
 speed up a checksum no decoder here computes. `build.rs` fails on any other
 compiled source whose header says GPL. The x86-64 build has none. FFmpeg's
 `LICENSE.md` does not list the file, so it may be a header mistake upstream;
-filing it is the maintainer's call.
+filing it is an open call.
 
 ### Web
 
