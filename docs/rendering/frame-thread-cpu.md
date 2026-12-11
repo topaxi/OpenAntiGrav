@@ -1240,9 +1240,9 @@ openers would have to keep the old screen. So the read goes ahead of the tap
   as before and log `opens waiting for its read` at debug level.
 - The web build opens no menus' source, so it reads nothing ahead and behaves as it did.
 
-The reads are CPU only: they touch no GPU object, so nothing registers with
-`oag_thread::gpu_workers`. Cost: one speculative read per change of pick, 6 to 9 ms of a worker
-on the Deck, plus holding one extended sheet per screen while the menus are up.
+The reads were CPU only when this was written; they build the mesh on the worker now (see "The
+ship picker under quick taps" below). Cost: one speculative read per change of pick, 6 to 9 ms of
+a worker on the Deck, plus holding one extended sheet per screen while the menus are up.
 
 Test: `drive_ground_truth::a_selection_screen_opens_on_a_read_that_has_landed` waits on the
 `opening_reads` state key, opens Track Select, Ship Select and Track Select again, and fails if
@@ -2726,4 +2726,95 @@ frame is the worst between the `24:cross` tap and `-> team`.
 (`oag_omega::frontend`, `team_model_origin: None`), so it draws no such hull; its ship screen is
 the race box's picker, whose previews the menu source worker builds ahead (a `--drive` walk of the
 package logs `menu source: ... 7 preview pipeline(s) built`).
+
+## The ship picker under quick taps (2026-12-11, `omega-ship-picker`)
+
+Claim: tapping through Omega's race box ship picker 0.4 s apart never blocks the frame thread for
+more than one frame's worth, and the hull drawn is the focused craft's. Found by
+`team-select-preload` (the section above): Track Select waited 0.6 to 1.0 s for the menus' worker
+at 0.4 s taps, none at 1 s taps.
+
+**What the block waited on** (release, RX 7800 XT, `Session::menu_source`, `menu source: waited`):
+the whole menu worker. It opens the source in 12 to 15 ms and then reads and builds all 19
+teams' hulls and the circuit's model, 4.3 to 4.8 s on Omega, and the frame thread joined all of it
+to get the archives and the unlock gate. The first frame of Track Select waited 468 to 1081 ms for
+it. Three smaller costs sat behind it:
+
+- `poll_preview` copied the front end's whole sprite sheet for the read job, 9 to 12 ms on the
+  frame thread at every team step on Omega (a probe, removed). The sheet is shared now
+  (`Shell::sprites` is an `Arc`).
+- The mesh and its pipelines were built on the frame thread (`finish_preview`): a tick of 203 to
+  246 ms on one tap cold and 26 to 33 ms warm (not split between pipeline and upload).
+- The frame that opened a screen joined the first read whatever it took, 28 ms for Track Select.
+
+**Fix.** (`picker_stage/read.rs`, `session/menu_source.rs`)
+
+1. The menu worker returns the archives, gate, spare and `FEData.wad` once they are open, and
+   starts the previews' pipelines on a second worker (`menu-warm`, its own open of the source, so
+   the shared archives' lock stays free). Nothing waits for that one; the pipelines it builds are
+   in `Gpu::preview_pipelines`, now an `Arc<Mutex<KeptBuildCache>>` that only workers lock.
+   `adopt_preview_pipelines` is gone.
+2. A selection's read worker (`preview-read`, registered with `gpu_workers`) reads, parses **and
+   builds** the mesh. The frame thread takes a finished `Preview`. The speculative opening reads
+   build too, so the screen opens on a built hull.
+3. The first read of a screen is waited for at most 8 ms (`OPENING_WAIT`), then the picture comes
+   late.
+4. A craft's hull is a read of 0.2 to 0.35 s on Omega, so under taps it is late by that much. The
+   previous hull stays up for 3 ticks (`STALE_TICKS`, a read of a few ms swaps without a blink) and
+   is then not drawn; a read for a craft the cursor has already left is dropped, never shown. A
+   circuit's picture is unchanged (the previous one stays until the next lands).
+
+**Before and after**, worst frame `total` of the whole picker part of a walk (`--frame-log`
+`frame-spike` lines), headless `gamescope --backend headless -W 960 -H 544`, vsync off, no limit,
+`OAG_PIPELINE_CACHE=0`, fresh `MESA_SHADER_CACHE_DIR` for cold and a copy primed by that run for
+warm; before and after interleaved; load average in brackets. The walk: START to the race page,
+Track Select, Ship Select, then fourteen Right taps 0.4 s apart.
+
+| Omega, ms | Before | After |
+| --- | --- | --- |
+| Track Select opens, cold | 976 (8.4), 1042 (6.6), 1057 (4.7), 889 (1.2), 916 (1.2) | 15.6 (6.4), 16.1 (5.4), 17.6 (4.5), 18.1 (1.2), 18.8 (1.2) |
+| Track Select opens, warm | 584 (7.2), 634 (6.3), 578 (4.7), 520 (1.5), 567 (1.3) | 16.0 (6.1), 18.2 (5.2), 16.5 (4.4), 16.9 (1.2), 18.8 (1.2) |
+| worst team step, cold | 208 (8.4), 198 (6.6), 202 (4.7), 196 (1.2), 193 (1.2) | 16.8, 19.8, 19.6, 18.6, 18.0 |
+| worst team step, warm | 31.7, 26.1, 31.6, 25.6, 31.7 | 15.5, 18.9, 19.9, 16.3, 18.5 |
+| `menu source: waited` | every run, 468 to 1081 ms | never |
+
+| Other titles, worst, ms (load 0.7 to 2.3) | Before | After |
+| --- | --- | --- |
+| HD/Fury Ship Select, cold, 14 Right taps | 218, 215 | 6.4, 6.9 |
+| HD/Fury Ship Select, warm | 39.9, 39.7 | 6.6, 6.8 |
+| HD/Fury Track Select opens | 11.2 to 12.9 | 5.8 to 7.5 |
+| Pulse PSP Ship Select, 14 Down taps | 2.4 to 3.5 | 1.5 to 1.7 |
+| Pulse PSP Track Select opens | 2.0 to 3.2 | 1.6 to 3.0 |
+
+Omega's remaining worst frames, 15 to 20 ms, are the frame thread waiting while the worker
+uploads: the 2D pass's `render_with` read 7 to 15 ms of wall on 0.2 to 0.55 ms of its thread's CPU
+time (probes, removed). Which wgpu lock, and whether the texture upload can avoid it, was not
+identified. The picker's median frame fell from 1.5 to 1.7 ms to 0.7 ms (the sheet copy, and no
+hull drawn while one loads); the menus' own p99 before the picker (10 to 14 ms on Omega) is the same
+on both builds. Each hull lands 12 to 21 ticks after its tap (a probe), inside the 0.4 s.
+
+**The "Feisar2048 shows Assegai's hull" still was an artefact of the drive**: `ticks N` does not
+take wall time, so 600 ticks pass before a read of 0.3 s lands and the log's `screen.preview` is the
+last landed craft. Real windows (Xvfb, `lvp`, before and after) show Feisar2048's own hull
+(`Data\art\published\Ships\Feisar2048\<variant>\ship.vex`, 14488 vertices). A drive that
+checks a hull has to `wait` (wall time). What did hold, before the change, was the other half of
+the claim: the old craft stayed up for the whole read, and a read for a craft the cursor had left
+landed under the new one's name.
+
+Pictures: Track Select, Ship Select and Ship Select after one step, Pulse, HD and Omega, a
+`--drive` walk that waits, before and after: byte-identical (Pulse's after-step still differs from
+a second run of the before binary in the footer ticker, which is timing).
+
+Test: `drive_ground_truth::ship_picker::omegas_ship_select_never_draws_another_crafts_hull`
+(three taps right and two back with no time to load, then settled): no craft is drawn under
+another's name for more than 4 ticks, none appears after the picture has been dropped, the focused
+one is drawn in the end, and Track Select opens before the previews are all built. Reverting
+`STALE_TICKS` to never, the drop of a stale read, or building the previews inline in the menu
+worker each turn it red.
+
+**2048: checked, applies, not wired as a screen.** 2048's Select Team is `team_hull`, not this
+picker, and has no race box; the shared change reaches it only through `Gpu::preview_pipelines`'
+type. **Omega's five `*2048` teams** still log `no Ship preview to build ahead` in the warm (their
+hulls are `<Team>2048\<n>\ship.vex`, the warm asks for `<Team>2048\ship.vex`), so their first hull
+compiles on the `preview-read` worker, late rather than a stall.
 

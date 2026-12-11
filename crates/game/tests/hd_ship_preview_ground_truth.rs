@@ -554,7 +554,7 @@ fn the_live_screen_draws_the_hull_where_the_fit_rests_it() {
         "boot; select racebox; press cross; until page=race; select launch_race; \
          press cross; until screen=picker; press cross; until screen.id=ship-select; \
          until opening_reads=landed; ticks 120; press right; screenshot {gap}; \
-         ticks 240; screenshot {settled}; quit",
+         until screen.preview!=Assegai within 100000; ticks 240; screenshot {settled}; quit",
         gap = shot("gap").display(),
         settled = shot("settled").display(),
     );
@@ -817,7 +817,8 @@ fn ship_selects_hull_is_as_bright_as_the_original_on_both_paths() {
     let script = format!(
         "boot; select racebox; press cross; until page=race; select launch_race; \
          press cross; until screen=picker; press cross; until screen.id=ship-select; \
-         until opening_reads=landed; ticks 120; {steps}ticks 240; screenshot {}; quit",
+         until opening_reads=landed; ticks 120; {steps}until screen.preview=Feisar within 100000; \
+         ticks 240; screenshot {}; quit",
         shot.display(),
         // A fresh profile opens the screen on Assegai; Feisar is seven steps left.
         steps = "press left; ticks 30; ".repeat(7),

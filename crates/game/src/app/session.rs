@@ -1000,7 +1000,9 @@ pub(crate) struct Shell {
     /// labelled by its own `FE_ON`/`FE_OFF` strings.
     pub(crate) weapons: Vec<menu::Choice>,
     pub(crate) font: oag_ui::font::Atlas,
-    pub(crate) sprites: oag_hud::sprite::Sheet,
+    /// Shared, not copied, with the preview workers: the sheet is large and a read starts on a
+    /// frame.
+    pub(crate) sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
     /// The front end's own `FEGlobals` table, carried from `boot::Shell`'s
     /// parsed screens for the one thing that re-reads the disc's XML after
     /// boot: a selection screen's per-entity `screen.xml` declares no globals
@@ -1213,7 +1215,7 @@ impl Shell {
             face_scales: boot_shell.face_scales.clone(),
             title_font: boot_shell.title_font.clone(),
             buttons_font: boot_shell.buttons_font.clone(),
-            sprites: boot_shell.sprites.clone(),
+            sprites: std::sync::Arc::new(boot_shell.sprites.clone()),
             globals: boot_shell
                 .screens
                 .globals

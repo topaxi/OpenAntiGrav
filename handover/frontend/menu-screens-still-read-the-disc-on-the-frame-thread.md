@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-11
-summary: "A fast player waits on the menu worker on Omega (1 s); Omega 2048-team previews; Grid Selection tap; Deck, Pure and HD walks"
+summary: "Omega ship picker 15-20 ms worst tap (wgpu lock suspected), Omega 2048-team warm, Grid Selection tap; Deck, Pure and HD walks"
 categories: [rendering]
 difficulty: easy (35)
 ---
@@ -35,22 +35,18 @@ disc reads and parses leave the render thread, though none of it passes 50 ms on
   locks from the disc and builds the map's renderer on the frame thread: 4.3 ms and 18.6 ms
   (debug build, desktop, load 13, two runs). Not measured on the Deck.
 
-- **A player faster than the menu worker waits for it on the frame thread** (2026-12-11, release,
-  RX 7800 XT, load 4, Omega, headless gamescope). The worker takes 3.8 to 4.0 s, warm Mesa cache
-  included, and `Session::menu_source` joins it, preview build and all. Taps 1 s apart (7 s from
-  menu to Track Select): no wait, entry frame 18 ms. Taps 0.4 s apart: `menu source: waited` 967
-  ms cold, 585 ms warm, entry frame 1027 and 639 ms. The archives and gate are open after 15 ms,
-  so handing those over and letting the previews finish would remove the wait
-  (`adopt_preview_pipelines` adopts only if the frame thread has built none).
-  Measure: `oag-game omega-ps4-eu.pkg --no-audio --no-intro --unlock-all --frame-log --script
-  "3:cross,4:down,4.4:cross,4.8:down,5.2:down,5.6:down,6:down,6.4:cross,18:quit"` with
-  `OAG_PHASE_SPIKE_MS=0` and `RUST_LOG=oag_game=debug`.
-- **Omega's five `*2048` teams have no `Ships\<Team>2048\ship.vex`** in the package (the worker's
-  warm logs `no Ship preview to build ahead`). A `--drive` still with `Feisar2048` focused showed
-  Assegai's hull under the Feisar badge; whether a window does too is not checked. Measure:
-  `--drive "boot; select racebox; press cross; until page=race; select launch_race; press cross;
-  until screen=picker within 600; press cross; ticks 600; select Feisar2048; ticks 3000;
-  screenshot out.png; quit"`.
+- **A player faster than the menu worker** (closed 2026-12-11, `omega-ship-picker`): Track Select
+  no longer waits for the previews, and the ship picker builds on a worker
+  (`docs/rendering/frame-thread-cpu.md`, "The ship picker under quick taps"). Left:
+  - **Omega's worst taps are 15 to 20 ms**, the frame thread waiting on a wgpu lock while a worker
+    uploads a hull (`render_with` 7 to 15 ms wall on 0.5 ms CPU). Not identified which lock;
+    `wgpu::Queue::write_texture` from a worker is the suspect. Measure: the Omega walk in that
+    section, `OAG_PHASE_SPIKE_MS=0 --frame-log`.
+  - **A hull is 0.2 to 0.35 s late at each tap on Omega**, so it is visible for a quarter of a 0.4 s
+    tap. Reading the two neighbouring teams ahead would remove it.
+  - **Omega's five `*2048` teams are not warmed** (`no Ship preview to build ahead`): the warm
+    asks `<Team>2048\ship.vex`, the hull is `<Team>2048\<n>\ship.vex`.
+  - A `--drive` that checks a hull must `wait`, not `ticks`.
 
 ## Next Steps
 

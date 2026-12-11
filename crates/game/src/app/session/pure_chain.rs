@@ -44,7 +44,7 @@ impl Session {
         };
         let art = Player::new(
             archives,
-            shell.sprites.clone(),
+            oag_hud::sprite::Sheet::clone(&shell.sprites),
             shell.globals.clone(),
             shell.strings.clone(),
             (
