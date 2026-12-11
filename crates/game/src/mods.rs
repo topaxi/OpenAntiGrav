@@ -238,6 +238,14 @@ pub const ENABLED: &str = "mods.enabled";
 /// `ALWAYS ON`.
 const NAME_CHARS: usize = 24;
 
+/// How many letters of a mod's name a list row may hold on a front end with this `skin`: `None`
+/// where the row's own selected label scrolls when it is too wide (the bare-text rows,
+/// `oag_ui_screens::marquee`), [`NAME_CHARS`] where the row is a fixed box (Wipeout HD's list).
+#[must_use]
+pub fn name_room(skin: &oag_ui::menu::Skin) -> Option<usize> {
+    skin.blocks().is_some().then_some(NAME_CHARS)
+}
+
 /// The mod a list row's setting is about.
 #[must_use]
 pub fn item_of(setting: &str) -> Option<&str> {
@@ -247,7 +255,12 @@ pub fn item_of(setting: &str) -> Option<&str> {
 /// Replaces the list page's template row with one row per mod, in `listing`'s order; the
 /// menus put the ones that are on first when the list is entered. A mod that did not load, or
 /// is left out, has its error under the rows.
-pub fn expand(definition: &mut Definition, listing: &[Listing], strings: &StringTable) {
+pub fn expand(
+    definition: &mut Definition,
+    listing: &[Listing],
+    strings: &StringTable,
+    name_room: Option<usize>,
+) {
     let items: Vec<RowItem> = listing
         .iter()
         .map(|mod_| {
@@ -260,7 +273,7 @@ pub fn expand(definition: &mut Definition, listing: &[Listing], strings: &String
             }
             RowItem {
                 id: mod_.id.clone(),
-                label: cut(&mod_.name, NAME_CHARS),
+                label: name_room.map_or_else(|| mod_.name.clone(), |room| cut(&mod_.name, room)),
                 detail: None,
                 values,
                 current: current.to_string(),
@@ -459,8 +472,15 @@ pub fn switch(
 
 /// The choices for `ValueSource::Mods`.
 #[must_use]
-pub fn choices(listing: &[Listing], strings: &StringTable) -> Vec<oag_ui::menu::Choice> {
-    listing.iter().map(|mod_| mod_.choice(strings)).collect()
+pub fn choices(
+    listing: &[Listing],
+    strings: &StringTable,
+    name_room: Option<usize>,
+) -> Vec<oag_ui::menu::Choice> {
+    listing
+        .iter()
+        .map(|mod_| mod_.choice(strings, name_room))
+        .collect()
 }
 
 /// The detail lines for the mod the MODS page's row is on; `None` off that page.
@@ -534,8 +554,9 @@ impl Listing {
     /// The MODS page's choice for this mod: dimmed, with the error as the reason, when it
     /// is not in the game.
     #[must_use]
-    pub fn choice(&self, _strings: &StringTable) -> oag_ui::menu::Choice {
-        let choice = oag_ui::menu::Choice::labelled(self.id.clone(), fit(&self.name));
+    pub fn choice(&self, _strings: &StringTable, name_room: Option<usize>) -> oag_ui::menu::Choice {
+        let name = name_room.map_or_else(|| self.name.clone(), |room| cut(&self.name, room));
+        let choice = oag_ui::menu::Choice::labelled(self.id.clone(), name);
         match &self.error {
             Some(error) => choice.unusable(error.clone()),
             None => choice,
