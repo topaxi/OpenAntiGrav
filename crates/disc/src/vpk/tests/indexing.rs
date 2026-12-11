@@ -78,6 +78,12 @@ fn read_at(path: &Path, options: &Options, offset: u64, len: u64) -> Result<Vec<
 
 /// An index of `data` held in memory, as the browser holds one.
 fn in_memory(data: &[u8], span: u64) -> (Index, Vec<u8>) {
+    let (bytes, packed, of) = index_bytes_of(data, span);
+    let index = Index::open(Backing::Memory(Arc::new(bytes)), of).expect("a whole index");
+    (index, packed)
+}
+
+fn index_bytes_of(data: &[u8], span: u64) -> (Vec<u8>, Vec<u8>, index::Of) {
     let packed = deflate(data);
     let mut sum = flate2::Crc::new();
     sum.update(data);
@@ -96,8 +102,7 @@ fn in_memory(data: &[u8], span: u64) -> (Index, Vec<u8>) {
         IndexError::Io(e.to_string())
     })
     .unwrap();
-    let index = Index::open(Backing::Memory(Arc::new(bytes)), of).expect("a whole index");
-    (index, packed)
+    (bytes, packed, of)
 }
 
 fn span_of(index: &Index, packed: &[u8], at: usize) -> std::result::Result<Vec<u8>, String> {
@@ -119,6 +124,13 @@ fn every_checkpoint_resumes_the_stream_it_was_taken_from() {
         whole.extend(span_of(&index, &packed, at).unwrap());
     }
     assert_eq!(whole, data);
+}
+
+#[test]
+fn a_saved_index_with_damaged_windows_is_not_taken_back() {
+    let (mut bytes, _, of) = index_bytes_of(&big(), 50_000);
+    bytes[100] ^= 1;
+    assert!(Index::open(Backing::Memory(Arc::new(bytes)), of).is_none());
 }
 
 #[test]
@@ -181,7 +193,7 @@ fn a_damaged_index_is_never_read_from_and_is_built_again() {
             // The first record's span CRC, which only the table's own CRC
             // can tell is wrong before a read.
             "table" => {
-                let foot = bytes.len() - 44;
+                let foot = bytes.len() - 48;
                 let table = u64::from_le_bytes(bytes[foot..foot + 8].try_into().unwrap());
                 bytes[table as usize + 28] ^= 1;
             }
