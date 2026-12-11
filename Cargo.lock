@@ -2596,6 +2596,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "libz-rs-sys"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f03f646627118e75ffb67077e6c263a188ef0c84092e6459f073bf4d0e8def67"
+dependencies = [
+ "zlib-rs",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3119,6 +3128,7 @@ dependencies = [
  "chd",
  "dirs",
  "flate2",
+ "libz-rs-sys",
  "num-bigint 0.5.1",
  "oag-io",
  "oag-testdata",

@@ -1,14 +1,14 @@
 //! The chooser's side of a `.vpk`: why one is refused, said in plain words, and
-//! the one-time unpack of a compressed one (`docs/formats/vita-package.md`).
+//! the one-time indexing of a compressed one (`docs/formats/vita-package.md`).
 //!
 //! A refused file is a dim row with two lines under the list: what is wrong and
-//! what to do. A compressed one is a row the player confirms; the unpack runs on
+//! what to do. A compressed one is a row the player confirms; the pass runs on
 //! a worker the stage owns, and the row shows how far it got.
 
 use std::path::Path;
 
 use oag_disc::Platform;
-use oag_disc::vpk::{Problem, UnpackError};
+use oag_disc::vpk::{IndexError, Problem};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 
@@ -36,7 +36,7 @@ pub enum Refusal {
 impl Refusal {
     fn of(problem: &Problem) -> Self {
         match problem {
-            Problem::Damaged(_) | Problem::NeedsUnpack { .. } => Self::Damaged,
+            Problem::Damaged(_) | Problem::NeedsIndex { .. } => Self::Damaged,
             Problem::Encrypted { .. } => Self::Password,
             Problem::Method { .. } => Self::Method,
             Problem::LockedFiles { .. } => Self::Locked,
@@ -63,30 +63,30 @@ impl Refusal {
     }
 }
 
-/// How a started unpack ended short of a playable file.
+/// How a started pass ended short of a playable file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnpackFailure {
+pub enum IndexFailure {
     /// The disk is full.
     NoSpace,
     /// Anything else the file system said.
     Other,
 }
 
-/// The unpack the player started.
+/// The pass the player started.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unpacking {
-    /// The row being unpacked.
+pub struct Indexing {
+    /// The row being prepared.
     pub source: String,
     /// How far, 0 to 100.
     pub percent: u8,
 }
 
-/// The chooser's unpack state, beside the list's.
+/// The chooser's indexing state, beside the list's.
 #[derive(Debug, Default)]
-pub(super) struct Unpacks {
+pub(super) struct Indexes {
     /// A row the player confirmed that the stage has not started yet.
     wanted: Option<String>,
-    running: Option<Unpacking>,
+    running: Option<Indexing>,
     cancel: bool,
     words: Words,
 }
@@ -126,7 +126,12 @@ fn gigabytes(bytes: u64) -> String {
     }
 }
 
-/// What a `.vpk` at `path` is: playable, in need of unpacking, or refused.
+/// The disk a pass over `bytes` of inflated game data takes.
+fn index_size(bytes: u64) -> String {
+    gigabytes(oag_disc::vpk::index_bytes(bytes))
+}
+
+/// What a `.vpk` at `path` is: playable, in need of indexing, or refused.
 pub(super) fn examine(source: String, name: String) -> Candidate {
     let path = Path::new(&source);
     let (serial, state) = match oag_disc::vpk::check(path) {
@@ -139,10 +144,10 @@ pub(super) fn examine(source: String, name: String) -> Candidate {
                 .and_then(|info| info.serial);
             (serial, State::Refused(Refusal::of(&problem)))
         }
-        Ok(checked) if checked.unpack > 0 => (
+        Ok(checked) if checked.index > 0 => (
             checked.title_id,
-            State::NeedsUnpack {
-                bytes: checked.unpack,
+            State::NeedsIndex {
+                bytes: checked.index,
                 failed: None,
             },
         ),
@@ -169,12 +174,12 @@ pub(super) fn examine(source: String, name: String) -> Candidate {
     }
 }
 
-/// Unpacks `source` before a run that has no chooser to show progress on.
+/// Indexes `source` before a run that has no chooser to show progress on.
 ///
 /// # Errors
 ///
-/// [`UnpackError`].
-pub fn ensure_unpacked(source: &str) -> Result<(), UnpackError> {
+/// [`IndexError`].
+pub fn ensure_indexed(source: &str) -> Result<(), IndexError> {
     if !oag_source::title::is_vpk(source) {
         return Ok(());
     }
@@ -183,17 +188,17 @@ pub fn ensure_unpacked(source: &str) -> Result<(), UnpackError> {
     let Ok(checked) = oag_disc::vpk::check(path) else {
         return Ok(());
     };
-    if checked.unpack == 0 {
+    if checked.index == 0 {
         return Ok(());
     }
     log::info!(
-        "{source}: unpacking {} once into {}",
-        gigabytes(checked.unpack),
+        "{source}: preparing it once, a seek index of about {} in {}",
+        index_size(checked.index),
         oag_disc::vpk::cache_dir().display()
     );
     let (done, cancel) = Default::default();
     let started = web_time::Instant::now();
-    oag_disc::vpk::unpack_set(
+    oag_disc::vpk::index_set(
         path,
         oag_disc::vpk::Watch {
             done: &done,
@@ -201,7 +206,7 @@ pub fn ensure_unpacked(source: &str) -> Result<(), UnpackError> {
         },
     )?;
     log::info!(
-        "{source}: unpacked in {:.1} s",
+        "{source}: prepared in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Ok(())
@@ -211,65 +216,65 @@ impl Launcher {
     /// The refusals' words in `table`'s language.
     #[must_use]
     pub fn with_strings(mut self, table: StringTable) -> Self {
-        self.unpacks.words = Words(table);
+        self.indexes.words = Words(table);
         self
     }
 
-    /// The unpack in progress.
+    /// The pass in progress.
     #[must_use]
-    pub fn unpacking(&self) -> Option<&Unpacking> {
-        self.unpacks.running.as_ref()
+    pub fn indexing(&self) -> Option<&Indexing> {
+        self.indexes.running.as_ref()
     }
 
-    /// If the row under the cursor needs unpacking, asks for it and says so.
-    pub(super) fn request_unpack(&mut self) -> bool {
+    /// If the row under the cursor needs indexing, asks for it and says so.
+    pub(super) fn request_index(&mut self) -> bool {
         let Some(row) = self.rows.get(self.cursor) else {
             return false;
         };
-        if !matches!(row.state, State::NeedsUnpack { .. }) {
+        if !matches!(row.state, State::NeedsIndex { .. }) {
             return false;
         }
-        if self.unpacks.running.is_none() {
-            self.unpacks.wanted = Some(row.source.clone());
+        if self.indexes.running.is_none() {
+            self.indexes.wanted = Some(row.source.clone());
         }
         true
     }
 
-    /// The unpack the stage is to start, once.
-    pub fn take_unpack_request(&mut self) -> Option<String> {
-        let source = self.unpacks.wanted.take()?;
-        self.unpacks.running = Some(Unpacking {
+    /// The pass the stage is to start, once.
+    pub fn take_index_request(&mut self) -> Option<String> {
+        let source = self.indexes.wanted.take()?;
+        self.indexes.running = Some(Indexing {
             source: source.clone(),
             percent: 0,
         });
-        self.unpacks.cancel = false;
+        self.indexes.cancel = false;
         Some(source)
     }
 
-    /// How far the running unpack is.
-    pub fn set_unpack_percent(&mut self, percent: u8) {
-        if let Some(running) = &mut self.unpacks.running {
+    /// How far the running pass is.
+    pub fn set_index_percent(&mut self, percent: u8) {
+        if let Some(running) = &mut self.indexes.running {
             running.percent = percent.min(100);
         }
     }
 
-    /// Asks the running unpack to stop. Says whether there was one.
-    pub fn cancel_unpack(&mut self) -> bool {
-        self.unpacks.cancel |= self.unpacks.running.is_some();
-        self.unpacks.running.is_some()
+    /// Asks the running pass to stop. Says whether there was one.
+    pub fn cancel_index(&mut self) -> bool {
+        self.indexes.cancel |= self.indexes.running.is_some();
+        self.indexes.running.is_some()
     }
 
-    /// Whether the player asked the running unpack to stop.
+    /// Whether the player asked the running pass to stop.
     #[must_use]
-    pub fn unpack_cancelled(&self) -> bool {
-        self.unpacks.cancel
+    pub fn index_cancelled(&self) -> bool {
+        self.indexes.cancel
     }
 
-    /// Takes the end of an unpack: `row` is the file read again after it, or
+    /// Takes the end of a pass: `row` is the file read again after it, or
     /// why it stopped. Returns the source to boot when it now plays.
-    pub fn finish_unpack(&mut self, outcome: Result<Candidate, UnpackError>) -> Option<String> {
-        let running = self.unpacks.running.take()?;
-        self.unpacks.cancel = false;
+    pub fn finish_index(&mut self, outcome: Result<Candidate, IndexError>) -> Option<String> {
+        let running = self.indexes.running.take()?;
+        self.indexes.cancel = false;
         let at = self.rows.iter().position(|r| r.source == running.source)?;
         match outcome {
             Ok(row) => {
@@ -280,12 +285,12 @@ impl Launcher {
             }
             Err(error) => {
                 log::warn!("{}: {error}", running.source);
-                if let State::NeedsUnpack { failed, .. } = &mut self.rows[at].state {
+                if let State::NeedsIndex { failed, .. } = &mut self.rows[at].state {
                     *failed = match error {
-                        UnpackError::Cancelled => None,
-                        UnpackError::NoSpace { .. } => Some(UnpackFailure::NoSpace),
-                        UnpackError::Io(_) => Some(UnpackFailure::Other),
-                        UnpackError::Damaged(_) => {
+                        IndexError::Cancelled => None,
+                        IndexError::NoSpace { .. } => Some(IndexFailure::NoSpace),
+                        IndexError::Io(_) => Some(IndexFailure::Other),
+                        IndexError::Damaged(_) => {
                             self.rows[at].state = State::Refused(Refusal::Damaged);
                             return None;
                         }
@@ -309,23 +314,21 @@ impl Launcher {
 
     /// The word the CANCEL target and its footer hint say.
     pub(super) fn cancel_word(&self) -> String {
-        self.unpacks.words.say("OAG_VPK_CANCEL")
+        self.indexes.words.say("OAG_VPK_CANCEL")
     }
 
     /// A row's headline, in the launcher's language where it is one of ours.
     #[must_use]
     pub(super) fn row_title(&self, row: &Candidate) -> String {
         match row.state {
-            State::NeedsUnpack { .. } => {
-                match self.unpacking().filter(|u| u.source == row.source) {
-                    Some(running) => self
-                        .unpacks
-                        .words
-                        .say("OAG_VPK_UNPACKING")
-                        .replace("{percent}", &running.percent.to_string()),
-                    None => self.unpacks.words.say("OAG_VPK_NEEDS_UNPACK"),
-                }
-            }
+            State::NeedsIndex { .. } => match self.indexing().filter(|u| u.source == row.source) {
+                Some(running) => self
+                    .indexes
+                    .words
+                    .say("OAG_VPK_INDEXING")
+                    .replace("{percent}", &running.percent.to_string()),
+                None => self.indexes.words.say("OAG_VPK_NEEDS_INDEX"),
+            },
             _ => row.title().to_string(),
         }
     }
@@ -334,7 +337,7 @@ impl Launcher {
     /// Empty for a row that has nothing of this kind to say.
     #[must_use]
     pub fn package_lines(&self, row: &Candidate) -> Vec<String> {
-        let words = &self.unpacks.words;
+        let words = &self.indexes.words;
         let name = short_name(&row.name);
         let (what, fix) = match &row.state {
             State::Refused(refusal) => {
@@ -344,25 +347,25 @@ impl Launcher {
                     words.say(&format!("{}_FIX", refusal.id())),
                 )
             }
-            State::NeedsUnpack { bytes, failed } => {
-                let size = gigabytes(*bytes);
-                match (self.unpacking().filter(|u| u.source == row.source), failed) {
+            State::NeedsIndex { bytes, failed } => {
+                let size = index_size(*bytes);
+                match (self.indexing().filter(|u| u.source == row.source), failed) {
                     (Some(running), _) => (
                         words
-                            .say("OAG_VPK_UNPACKING")
+                            .say("OAG_VPK_INDEXING")
                             .replace("{percent}", &running.percent.to_string()),
-                        words.say("OAG_VPK_UNPACKING_FIX"),
+                        words.say("OAG_VPK_INDEXING_FIX"),
                     ),
-                    (None, Some(UnpackFailure::NoSpace)) => (
+                    (None, Some(IndexFailure::NoSpace)) => (
                         words.say("OAG_VPK_NO_SPACE"),
                         words.say("OAG_VPK_NO_SPACE_FIX").replace("{size}", &size),
                     ),
-                    (None, Some(UnpackFailure::Other)) => {
+                    (None, Some(IndexFailure::Other)) => {
                         (words.say("OAG_VPK_FAILED"), words.say("OAG_VPK_FAILED_FIX"))
                     }
                     (None, None) => (
                         words.say("OAG_VPK_COMPRESSED"),
-                        words.say("OAG_VPK_UNPACK_FIX").replace("{size}", &size),
+                        words.say("OAG_VPK_INDEX_FIX").replace("{size}", &size),
                     ),
                 }
             }
@@ -371,10 +374,10 @@ impl Launcher {
         vec![format!("{name}: {what}"), format!("  {fix}")]
     }
 
-    /// The CANCEL target while an unpack runs, as `[x, y, w, h]`.
+    /// The CANCEL target while a pass runs, as `[x, y, w, h]`.
     #[must_use]
     pub fn cancel_target(&self) -> Option<[f32; 4]> {
-        self.unpacks.running.as_ref()?;
+        self.indexes.running.as_ref()?;
         let width = self.cancel_word().chars().count() as f32 * 6.0 + 12.0;
         Some([SCREEN.0 - MARGIN - width, 32.0, width, 14.0])
     }

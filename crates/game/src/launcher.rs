@@ -87,13 +87,13 @@ pub enum State {
     /// It did not open. The string is for the player, and names the fix when
     /// there is one to name.
     Unavailable(String),
-    /// A `.vpk` whose compressed game archive has to be written out once.
-    /// Selecting the row unpacks it ([`package`]).
-    NeedsUnpack {
-        /// Bytes to write.
+    /// A `.vpk` whose compressed game archives have to be indexed once.
+    /// Selecting the row does it ([`package`]).
+    NeedsIndex {
+        /// Inflated bytes to pass over.
         bytes: u64,
         /// Why the last try stopped.
-        failed: Option<package::UnpackFailure>,
+        failed: Option<package::IndexFailure>,
     },
     /// A `.vpk` that cannot be played, said in the launcher's own words.
     Refused(package::Refusal),
@@ -113,7 +113,7 @@ impl Candidate {
             State::Playable(title) => Some(title),
             State::Unavailable(_)
             | State::NeedsKey
-            | State::NeedsUnpack { .. }
+            | State::NeedsIndex { .. }
             | State::Refused(_) => None,
         }
     }
@@ -124,7 +124,7 @@ impl Candidate {
     pub fn is_selectable(&self) -> bool {
         matches!(
             self.state,
-            State::Playable(_) | State::NeedsKey | State::NeedsUnpack { .. }
+            State::Playable(_) | State::NeedsKey | State::NeedsIndex { .. }
         )
     }
 
@@ -135,7 +135,7 @@ impl Candidate {
             State::Playable(title) => title.name,
             State::NeedsKey => NEEDS_KEY,
             State::Unavailable(_) | State::Refused(_) => UNAVAILABLE,
-            State::NeedsUnpack { .. } => NEEDS_UNPACK,
+            State::NeedsIndex { .. } => NEEDS_INDEX,
         }
     }
 
@@ -153,7 +153,7 @@ impl Candidate {
 const UNAVAILABLE: &str = "WILL NOT OPEN";
 
 /// What a compressed `.vpk` row is headed in the console's report.
-const NEEDS_UNPACK: &str = "NEEDS UNPACKING";
+const NEEDS_INDEX: &str = "NEEDS PREPARING";
 
 /// What an encrypted PS3 row is headed instead of a title.
 const NEEDS_KEY: &str = "NEEDS DISC KEY";
@@ -234,7 +234,7 @@ pub fn wingtip_contrails(on: bool) -> oag_raceplay::WingtipContrails {
 }
 
 /// Whether a stated source gets the chooser instead of a boot that would fail
-/// or stall: a `.vpk` that is refused or still has to be unpacked, or a disc
+/// or stall: a `.vpk` that is refused or still has to be indexed, or a disc
 /// [`needs_key`] names.
 #[must_use]
 pub fn needs_screen(source: &str) -> bool {
@@ -243,7 +243,7 @@ pub fn needs_screen(source: &str) -> bool {
         // still does not boot reaches the chooser from the boot's own failure.
         return !matches!(
             oag_disc::vpk::check(Path::new(source)),
-            Ok(checked) if checked.unpack == 0
+            Ok(checked) if checked.index == 0
         );
     }
     needs_key(source)
@@ -347,7 +347,7 @@ pub fn advice(row: &Candidate) -> Option<String> {
     let why = match &row.state {
         State::Unavailable(why) => why.clone(),
         // The file's own reason was logged as it was read; this is the row's line.
-        State::Refused(_) | State::NeedsUnpack { .. } => {
+        State::Refused(_) | State::NeedsIndex { .. } => {
             return Some(Launcher::new(Vec::new()).package_lines(row).join(" "));
         }
         State::Playable(_) | State::NeedsKey => return None,
@@ -377,8 +377,8 @@ pub struct Launcher {
     hovering: bool,
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
-    /// The `.vpk` unpack and its words.
-    unpacks: package::Unpacks,
+    /// The `.vpk` indexing and its words.
+    indexes: package::Indexes,
     /// The Steam action, `None` where there is no Steam.
     steam: Option<steam::SteamUi>,
 }
@@ -403,7 +403,7 @@ impl Launcher {
             hovering: false,
             cards: None,
             steam: None,
-            unpacks: package::Unpacks::default(),
+            indexes: package::Indexes::default(),
         }
     }
 
@@ -432,7 +432,7 @@ impl Launcher {
             hovering: false,
             cards: None,
             steam: None,
-            unpacks: package::Unpacks::default(),
+            indexes: package::Indexes::default(),
         }
     }
 
@@ -589,7 +589,7 @@ impl Launcher {
             self.follow_row(at, true);
             return Some(source);
         }
-        if !self.request_unpack() {
+        if !self.request_index() {
             self.open_entry();
         }
         None
@@ -681,10 +681,10 @@ impl Launcher {
             self.settle(outcome);
             return None;
         }
-        if self.unpacking().is_some() {
+        if self.indexing().is_some() {
             // Nothing else moves while the archive is written out.
             if input.take(back) {
-                self.cancel_unpack();
+                self.cancel_index();
             }
             return None;
         }
@@ -700,7 +700,7 @@ impl Launcher {
 
         let confirmed = input.take(Button::Cross) | input.take(Button::Start);
         if confirmed {
-            if self.open_entry() || self.request_unpack() {
+            if self.open_entry() || self.request_index() {
                 return None;
             }
             self.pick()
@@ -733,7 +733,7 @@ impl Launcher {
                 .at
                 .is_some_and(|(px, py)| px >= x && px < x + w && py >= y && py < y + h);
             if pointer.clicked && hit {
-                self.cancel_unpack();
+                self.cancel_index();
             }
             return None;
         }
@@ -756,7 +756,7 @@ impl Launcher {
             && let Some(row) = row
         {
             self.cursor = row;
-            if self.open_entry() || self.request_unpack() {
+            if self.open_entry() || self.request_index() {
                 return None;
             }
             return self.pick();
@@ -972,7 +972,7 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
             State::Unavailable(why) => why.as_str(),
             State::NeedsKey => "ENCRYPTED - PRESS X TO ENTER THE DISC KEY",
             State::Playable(_) => continue,
-            State::NeedsUnpack { .. } | State::Refused(_) => {
+            State::NeedsIndex { .. } | State::Refused(_) => {
                 for line in launcher.package_lines(row) {
                     out.push(text(MARGIN, note, 1.0, UNAVAILABLE_COLOUR, &line));
                     note += ROW;

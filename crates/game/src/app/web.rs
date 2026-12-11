@@ -1,10 +1,11 @@
 //! The browser entry point's body: what `oag_web`'s `#[wasm_bindgen]` exports
-//! (`inspect`, `start`, `fault_test`) call. The page in `web/` reads the disc
+//! (`inspect`, `start`, `fault_test`, [`prepare`]'s) call. The page in `web/` reads the disc
 //! image the player picks and hands it to [`start`]. See docs/tools/web.md.
 
 use clap::Parser;
 
 mod image;
+pub mod prepare;
 
 /// Where the picked image is registered, and so the path the run is told.
 const MOUNT_DIR: &str = "/web";
