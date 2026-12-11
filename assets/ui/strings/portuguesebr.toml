@@ -23,20 +23,19 @@ OAG_MENU_RACE_CAMPAIGN_SUBTITLE = { text = "O modo história: suba na grade do t
 OAG_MENU_RACEBOX = { text = "RACEBOX", human = false }
 OAG_MENU_RACEBOX_SUBTITLE = { text = "Monte sua própria corrida", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MULTIJOGADOR", human = false }
-OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Corra com outras pessoas, neste computador e, mais tarde, em rede", human = false }
+OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Tela dividida, LAN e online", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MULTIJOGADOR E COMPARTILHAMENTO", human = false }
-OAG_MENU_MULTIPLAYER_SHARING_HELP = { text = "Corra online ou via Ad Hoc e compartilhe dados", human = false }
 OAG_MP_PAGE_TITLE = { text = "MULTIJOGADOR", human = false }
 OAG_MP_LOCAL = { text = "MULTIJOGADOR LOCAL", human = false }
-OAG_MP_LOCAL_SUBTITLE = { text = "Até oito pessoas neste computador, em uma tela ou em várias janelas", human = false }
+OAG_MP_LOCAL_SUBTITLE = { text = "Tela dividida, até oito jogadores", human = false }
 OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "ONLINE", human = false }
-OAG_MP_ONLINE_SUBTITLE = { text = "Corra pela internet em um lobby online", human = false }
+OAG_MP_ONLINE_SUBTITLE = { text = "Entre em um lobby online", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "ONLINE", human = false }
 OAG_ONLINE_CREATE = { text = "CRIAR JOGO", human = false }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Escolha a corrida e espere os outros entrarem", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Crie uma corrida", human = false }
 OAG_ONLINE_JOIN = { text = "ENTRAR EM JOGO", human = false }
-OAG_ONLINE_JOIN_SUBTITLE = { text = "Escolha uma sala do lobby", human = false }
+OAG_ONLINE_JOIN_SUBTITLE = { text = "Entre em uma sala", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "ENDEREÇO DO LOBBY", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "O ENDEREÇO DO SERVIDOR, ex.: race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICADO DO LOBBY", human = false }
@@ -83,15 +82,15 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRME PARA REMOVER ESTE JOGADOR DA PARTIDA",
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "O ANFITRIÃO QUER CORRER DE NOVO", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "O frente a frente é para duas pessoas", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HOSPEDAR JOGO", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "A corrida roda nesta máquina: requer porta UDP aberta", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Hospede a corrida você mesmo", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HOSPEDADO POR JOGADOR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HOST JOGADOR: RODADA POR UM JOGADOR, NÃO O SERVIDOR - NÃO OFICIAL", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "VERIFICANDO SE O LOBBY ALCANÇA ESTA MÁQUINA...", human = false }
-OAG_MP_LAN_SUBTITLE = { text = "Hospede uma corrida na sua rede ou entre em uma", human = false }
+OAG_MP_LAN_SUBTITLE = { text = "Jogo em rede local", human = false }
 OAG_LAN_HOST = { text = "CRIAR JOGO", human = false }
-OAG_LAN_HOST_SUBTITLE = { text = "Escolha a corrida e espere os outros entrarem", human = false }
+OAG_LAN_HOST_SUBTITLE = { text = "Crie uma corrida", human = false }
 OAG_LAN_JOIN = { text = "ENTRAR NO JOGO", human = false }
-OAG_LAN_JOIN_SUBTITLE = { text = "Encontre um jogo na sua rede", human = false }
+OAG_LAN_JOIN_SUBTITLE = { text = "Encontre uma partida", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "SALA LAN", human = false }
 OAG_LAN_LOBBY_HINT = { text = "OS OUTROS ENTRAM EM ENTRAR NO JOGO, DEPOIS VOCÊ COMEÇA", human = false }
 OAG_LAN_WAITING = { text = "AGUARDANDO JOGADORES", human = false }
@@ -322,12 +321,11 @@ OAG_CAMPAIGN_TRACK_UNAVAILABLE = { text = "O CIRCUITO DESTE EVENTO NÃO ESTÁ NE
 OAG_CAMPAIGN_EVENT_UNAVAILABLE = { text = "ESTE EVENTO NÃO PODE SER CORRIDO COM O QUE ESTA MÁQUINA TEM", human = false }
 OAG_MENU_CAMPAIGN_PICKER = { text = "CAMPANHAS", human = false }
 OAG_MENU_SINGLE_PLAYER = { text = "UM JOGADOR", human = false }
-OAG_MENU_SINGLE_PLAYER_SUBTITLE = { text = "Arcade, torneios, contra o relógio e Zona, classe por classe", human = false }
 OAG_MEDAL_GOLD = { text = "OURO", human = false }
 OAG_MEDAL_SILVER = { text = "PRATA", human = false }
 OAG_MEDAL_BRONZE = { text = "BRONZE", human = false }
 OAG_MENU_MODS = { text = "MODS", human = false }
-OAG_MENU_MODS_SUBTITLE = { text = "Ligue ou desligue cada mod; quem o fez, a licença e o que adiciona", human = false }
+OAG_MENU_MODS_SUBTITLE = { text = "Gerencie seus mods", human = false }
 OAG_MODS_PAGE_TITLE = { text = "MODS", human = false }
 OAG_MODS_DETAIL_PAGE_TITLE = { text = "MOD", human = false }
 OAG_MODS_TOGGLE = { text = "LIGAR/DESLIGAR", human = false }
@@ -368,7 +366,7 @@ OAG_COUNTDOWN_GO = { text = "VAI", human = false }
 
 # Photo mode: the pause menu's row and the screen over the picture.
 OAG_MENU_PHOTO_MODE = { text = "MODO FOTO", human = false }
-OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Mova a câmera pela corrida e salve uma imagem", human = false }
+OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Câmera livre e capturas de tela", human = false }
 OAG_PHOTO_CAMERA = { text = "CÂMERA", human = false }
 OAG_PHOTO_INTERNAL = { text = "INTERNA", human = false }
 OAG_PHOTO_CLOSE = { text = "PRÓXIMA", human = false }
@@ -429,17 +427,15 @@ OAG_PLAYER_TAG_TITLE = { text = "DIGITE SUA TAG", human = false }
 
 # The REPLAYS page and the replay viewer (ADR-0087).
 OAG_MENU_EXTRAS = { text = "EXTRAS", human = false }
-OAG_MENU_EXTRAS_SUBTITLE = { text = "Ferramentas e recursos extras", human = false }
+OAG_MENU_EXTRAS_SUBTITLE = { text = "Ferramentas e extras", human = false }
 OAG_MENU_BENCHMARK = { text = "BENCHMARK", human = false }
-OAG_MENU_BENCHMARK_SUBTITLE = { text = "Corra uma prova fixa e veja a taxa de quadros, as mínimas e os tempos de quadro", human = false }
+OAG_MENU_BENCHMARK_SUBTITLE = { text = "Teste o desempenho", human = false }
 OAG_MENU_LICENCES = { text = "LICENÇAS", human = false }
-OAG_MENU_LICENCES_SUBTITLE = { text = "O software e a arte incluídos nesta versão, e os termos", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Licenças de terceiros", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LICENÇAS", human = false }
 OAG_LICENCES_ROW = { text = "COMPONENTE", human = false }
 OAG_LICENCES_LICENCE = { text = "LICENÇA:", human = false }
 OAG_LICENCES_SOURCE = { text = "FONTE:", human = false }
-OAG_GRAPHICS_RUN_BENCHMARK = { text = "EXECUTAR BENCHMARK", human = false }
-OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE = { text = "Corra uma prova fixa com estas configurações e veja a taxa de quadros", human = false }
 OAG_BENCH_OPTIONS_TITLE = { text = "OPÇÕES DO BENCHMARK", human = false }
 OAG_BENCH_MODS = { text = "MODS", human = false }
 OAG_BENCH_MODS_SUBTITLE = { text = "DESLIGADO executa o jogo como distribuído, para que os resultados sejam comparáveis entre máquinas", human = false }
@@ -486,7 +482,7 @@ OAG_BENCH_D_BUILD = { text = "VERSÃO", human = false }
 OAG_BENCH_D_TITLE = { text = "JOGO", human = false }
 OAG_BENCH_D_CIRCUIT = { text = "CIRCUITO", human = false }
 OAG_MENU_REPLAYS = { text = "REPLAYS", human = false }
-OAG_MENU_REPLAYS_SUBTITLE = { text = "Assista, guarde ou apague as corridas que você gravou", human = false }
+OAG_MENU_REPLAYS_SUBTITLE = { text = "Assista e gerencie replays", human = false }
 OAG_REPLAYS_PAGE_TITLE = { text = "REPLAYS", human = false }
 OAG_REPLAYS_ROW = { text = "REPLAY", human = false }
 OAG_REPLAYS_WATCH = { text = "ASSISTIR", human = false }
@@ -534,7 +530,7 @@ OAG_REPLAY_POSE_END = { text = "FIM DA TRILHA DE POSES: ELA GUARDA NO MÁXIMO UM
 
 # The campaign editor.
 OAG_MENU_CAMPAIGN_EDITOR = { text = "NOVA CAMPANHA", human = false }
-OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Coloque eventos na grade hexagonal e salve como uma campanha", human = false }
+OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Crie sua própria campanha", human = false }
 OAG_EDITOR_TITLE = { text = "EDITOR DE CAMPANHA", human = false }
 OAG_EDITOR_FIELD_MODE = { text = "MODO", human = false }
 OAG_EDITOR_FIELD_CIRCUIT = { text = "CIRCUITO", human = false }

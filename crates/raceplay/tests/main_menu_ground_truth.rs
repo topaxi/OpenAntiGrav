@@ -165,9 +165,10 @@ fn pulses_ps2_main_menu_has_split_rows_that_multiplayer_replaces() {
     );
 }
 
-/// The wording of Pulse's MULTIPLAYER row and its help is the PSP disc's own `FE_MP` and
-/// `FE_HELP_MP`: `assets/ui/strings/english.toml` carries it, so the PS2 pressing and the
-/// others, which author no such row (or the same word), show the same words.
+/// The wording of Pulse's MULTIPLAYER row is the PSP disc's own `FE_MP` (`english.toml` carries
+/// it, so the PS2 pressing, which authors no such row, shows the same word); its help line is
+/// read from the disc by `FE_HELP_MP`, with the PSP's words as the fallback for a pressing
+/// whose table lacks or marks it unused.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_multiplayer_rows_words_are_the_psp_discs_own() {
@@ -190,15 +191,21 @@ fn the_multiplayer_rows_words_are_the_psp_discs_own() {
         .main_menu
         .multiplayer
         .expect("a worded row");
-    for (disc, wording) in [("FE_MP", row.label), ("FE_HELP_MP", row.subtitle)] {
-        assert_eq!(
-            ours.get(wording.id),
-            table.get(disc),
-            "{} against the disc's {disc}",
-            wording.id
-        );
-        assert!(table.get(disc).is_some(), "{disc} is on the disc");
-    }
+    assert_eq!(
+        ours.get(row.label.id),
+        table.get("FE_MP"),
+        "{} against the disc's FE_MP",
+        row.label.id
+    );
+    assert_eq!(
+        row.subtitle.id, "FE_HELP_MP",
+        "the help line is read by the disc's id"
+    );
+    assert_eq!(
+        Some(row.subtitle.text),
+        table.get("FE_HELP_MP"),
+        "the fallback words are the disc's own"
+    );
 }
 
 /// The EU disc authors five rows; the USA disc the same four without `Teasers`

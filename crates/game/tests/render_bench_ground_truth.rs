@@ -376,12 +376,13 @@ fn a_preset_changes_the_picture_and_not_the_race_or_the_players_settings() {
     );
 }
 
-/// RUN BENCHMARK would replace a race parked behind the menus, so the row is not on the graphics
-/// page then, and is there when no race is parked. Fails on a build that offers it over a parked
-/// race. The race's seed is the clock's: only the menu's rows are read.
+/// BENCHMARK would replace a race parked behind the menus, so no page the pause menu reaches
+/// offers it, and the EXTRAS page has it when no race is parked (the graphics page has no
+/// benchmark row). Fails on a build that offers it over a parked race. The race's seed is the
+/// clock's: only the menu's rows are read.
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
-fn run_benchmark_is_not_offered_over_a_parked_race() {
+fn benchmark_is_not_offered_over_a_parked_race() {
     let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
         return;
     };
@@ -420,15 +421,21 @@ fn run_benchmark_is_not_offered_over_a_parked_race() {
             .filter_map(|row| row["label"].as_str().map(str::to_string))
             .collect()
     };
-    // Control: with no race, the row is there.
+    // Control: with no race, the EXTRAS page has the row; the graphics page has none.
     assert!(
-        rows(
+        rows("select extras; press cross; until page=extras")
+            .iter()
+            .any(|label| label == "BENCHMARK"),
+        "the control run has no BENCHMARK row"
+    );
+    assert!(
+        !rows(
             "select options; press cross; until page=options; select GRAPHICS; press cross; \
               until page=graphics"
         )
         .iter()
-        .any(|label| label == "RUN BENCHMARK"),
-        "the control run has no RUN BENCHMARK row"
+        .any(|label| label.contains("BENCHMARK")),
+        "the graphics page has no benchmark row"
     );
     // A race flown a moment and left with Escape is parked; its pause menu reaches the same
     // OPTIONS page through GAME OPTIONS.
@@ -441,7 +448,7 @@ fn run_benchmark_is_not_offered_over_a_parked_race() {
     );
     assert!(parked.iter().any(|label| label == "ADVANCED"), "{parked:?}");
     assert!(
-        !parked.iter().any(|label| label == "RUN BENCHMARK"),
+        !parked.iter().any(|label| label.contains("BENCHMARK")),
         "{parked:?}"
     );
 }

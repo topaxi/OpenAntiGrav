@@ -5,7 +5,7 @@
 use oag_gameplay::input::{Button, Input};
 use oag_ui::menu::*;
 
-const TOP: [&str; 12] = [
+const TOP: [&str; 11] = [
     "graphics.renderer",
     "graphics.render_scale",
     "graphics.target_fps",
@@ -15,7 +15,6 @@ const TOP: [&str; 12] = [
     "graphics.msaa",
     "graphics.anisotropy",
     "graphics.camera_view",
-    "action:benchmark",
     "submenu:graphics_advanced",
     "back",
 ];

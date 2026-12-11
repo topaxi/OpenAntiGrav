@@ -64,20 +64,19 @@
 OAG_MENU_MAIN_TITLE = { text = "OPENANTIGRAV", human = false }
 OAG_MENU_RACEBOX = { text = "COURSE", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MULTIJOUEUR", human = false }
-OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Courez avec d'autres joueurs, sur cette machine et plus tard en réseau", human = false }
+OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Écran partagé, LAN et en ligne", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MULTIJOUEUR ET PARTAGE", human = false }
-OAG_MENU_MULTIPLAYER_SHARING_HELP = { text = "Courez en ligne ou en Ad Hoc et partagez des données", human = false }
 OAG_MP_PAGE_TITLE = { text = "MULTIJOUEUR", human = false }
 OAG_MP_LOCAL = { text = "MULTIJOUEUR LOCAL", human = false }
-OAG_MP_LOCAL_SUBTITLE = { text = "Jusqu'à huit joueurs sur cette machine, sur un écran ou dans plusieurs fenêtres", human = false }
+OAG_MP_LOCAL_SUBTITLE = { text = "Écran partagé, jusqu'à huit joueurs", human = false }
 OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "EN LIGNE", human = false }
-OAG_MP_ONLINE_SUBTITLE = { text = "Courir sur Internet via un salon en ligne", human = false }
+OAG_MP_ONLINE_SUBTITLE = { text = "Rejoindre un salon en ligne", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "EN LIGNE", human = false }
 OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Choisir la course, puis attendre les autres", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Créer une course", human = false }
 OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
-OAG_ONLINE_JOIN_SUBTITLE = { text = "Choisir une salle du salon", human = false }
+OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "ADRESSE DU SALON", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "L'ADRESSE DU SERVEUR, p. ex. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICAT DU SALON", human = false }
@@ -116,15 +115,15 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE",
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Le face-à-face est pour deux personnes", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Course sur cette machine : port UDP ouvert requis", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Héberger la course vous-même", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "VÉRIFICATION : LE SALON PEUT-IL JOINDRE CETTE MACHINE...", human = false }
-OAG_MP_LAN_SUBTITLE = { text = "Héberger une course sur votre réseau ou en rejoindre une", human = false }
+OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
-OAG_LAN_HOST_SUBTITLE = { text = "Choisir la course, puis attendre les autres", human = false }
+OAG_LAN_HOST_SUBTITLE = { text = "Créer une course", human = false }
 OAG_LAN_JOIN = { text = "REJOINDRE", human = false }
-OAG_LAN_JOIN_SUBTITLE = { text = "Trouver une partie sur votre réseau", human = false }
+OAG_LAN_JOIN_SUBTITLE = { text = "Trouver une partie", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "SALON LAN", human = false }
 OAG_LAN_LOBBY_HINT = { text = "LES AUTRES REJOIGNENT PAR REJOINDRE, PUIS VOUS LANCEZ", human = false }
 OAG_LAN_WAITING = { text = "EN ATTENTE DE JOUEURS", human = false }
@@ -326,7 +325,6 @@ OAG_LOADING_COUNTS_CACHED_SUFFIX = { text = ", {cached} déjà en cache", human 
 OAG_LOADING_COUNTS_FAILED_SUFFIX = { text = ", {failed} échoué(s)", human = false }
 
 OAG_MENU_SINGLE_PLAYER = { text = "UN JOUEUR", human = false }
-OAG_MENU_SINGLE_PLAYER_SUBTITLE = { text = "Arcade, tournois, contre-la-montre et Zone, classe par classe", human = false }
 OAG_MEDAL_GOLD = { text = "OR", human = false }
 OAG_MEDAL_SILVER = { text = "ARGENT", human = false }
 OAG_MEDAL_BRONZE = { text = "BRONZE", human = false }
@@ -384,7 +382,7 @@ OAG_STEAM_NOT_ADDED = { text = "PAS DANS STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "STEAM EST OUVERT - QUITTEZ STEAM D'ABORD", human = false }
 OAG_STEAM_FAILED = { text = "ÉCHEC DU RACCOURCI STEAM - VOIR LE JOURNAL", human = false }
 OAG_MENU_LICENCES = { text = "LICENCES", human = false }
-OAG_MENU_LICENCES_SUBTITLE = { text = "Les logiciels et les ressources de cette version, et leurs conditions", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Licences tierces", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }
 OAG_LICENCES_ROW = { text = "COMPOSANT", human = false }
 OAG_LICENCES_LICENCE = { text = "LICENCE :", human = false }
@@ -657,8 +655,6 @@ ids = [
     "OAG_MENU_EXTRAS_SUBTITLE",
     "OAG_MENU_BENCHMARK",
     "OAG_MENU_BENCHMARK_SUBTITLE",
-    "OAG_GRAPHICS_RUN_BENCHMARK",
-    "OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE",
     "OAG_BENCH_OPTIONS_TITLE",
     "OAG_BENCH_MODS",
     "OAG_BENCH_MODS_SUBTITLE",

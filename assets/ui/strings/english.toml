@@ -67,20 +67,19 @@ OAG_MENU_RACE_CAMPAIGN_SUBTITLE = { text = "The story mode: work your way up the
 OAG_MENU_RACEBOX = { text = "RACEBOX", human = false }
 OAG_MENU_RACEBOX_SUBTITLE = { text = "Set up your own race", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MULTIPLAYER", human = false }
-OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Race with other people, on this machine and later over a network", human = false }
+OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Split screen, LAN and online", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MULTIPLAYER & SHARING", human = false }
-OAG_MENU_MULTIPLAYER_SHARING_HELP = { text = "Race online or over Ad Hoc, and share data", human = false }
 OAG_MP_PAGE_TITLE = { text = "MULTIPLAYER", human = false }
 OAG_MP_LOCAL = { text = "LOCAL MULTIPLAYER", human = false }
-OAG_MP_LOCAL_SUBTITLE = { text = "Up to eight people on this machine, on one screen or in several windows", human = false }
+OAG_MP_LOCAL_SUBTITLE = { text = "Split screen, up to eight players", human = false }
 OAG_MP_LAN = { text = "LAN", human = false }
 OAG_MP_ONLINE = { text = "ONLINE", human = false }
-OAG_MP_ONLINE_SUBTITLE = { text = "Race people over the internet on an online lobby", human = false }
+OAG_MP_ONLINE_SUBTITLE = { text = "Join an online lobby", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "ONLINE", human = false }
 OAG_ONLINE_CREATE = { text = "CREATE GAME", human = false }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Choose the race, then wait for the others to join", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Create a race", human = false }
 OAG_ONLINE_JOIN = { text = "JOIN GAME", human = false }
-OAG_ONLINE_JOIN_SUBTITLE = { text = "Pick a room on the lobby", human = false }
+OAG_ONLINE_JOIN_SUBTITLE = { text = "Join a room", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "LOBBY ADDRESS", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "THE SERVER'S ADDRESS, e.g. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "LOBBY CERTIFICATE", human = false }
@@ -127,15 +126,15 @@ OAG_ONLINE_KICK_HINT = { text = "CONFIRM TO REMOVE THIS PERSON FROM THE GAME", h
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "THE HOST WANTS TO RACE AGAIN", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Head to Head is for two people", human = false }
 OAG_ONLINE_HOSTGAME = { text = "HOST GAME", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Run the race on this machine: needs an open UDP port", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Host the race yourself", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "PLAYER-HOSTED", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL", human = true }
 OAG_ONLINE_HOST_CHECKING = { text = "CHECKING THAT THE LOBBY CAN REACH THIS MACHINE...", human = false }
-OAG_MP_LAN_SUBTITLE = { text = "Host a race on your network, or join one", human = false }
+OAG_MP_LAN_SUBTITLE = { text = "Local network play", human = false }
 OAG_LAN_HOST = { text = "HOST GAME", human = false }
-OAG_LAN_HOST_SUBTITLE = { text = "Choose the race, then wait for the others to join", human = false }
+OAG_LAN_HOST_SUBTITLE = { text = "Create a race", human = false }
 OAG_LAN_JOIN = { text = "JOIN GAME", human = false }
-OAG_LAN_JOIN_SUBTITLE = { text = "Find a game on your network", human = false }
+OAG_LAN_JOIN_SUBTITLE = { text = "Find a game", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "LAN LOBBY", human = false }
 OAG_LAN_LOBBY_HINT = { text = "THE OTHERS JOIN FROM JOIN GAME, THEN YOU START", human = false }
 OAG_LAN_WAITING = { text = "WAITING FOR PLAYERS", human = false }
@@ -500,7 +499,7 @@ OAG_MENU_CAMPAIGN_PICKER = { text = "CAMPAIGNS", human = false }
 # The campaign editor (`oag_game::campaign::editor`): the picker's NEW CAMPAIGN row and the
 # screen's own words.
 OAG_MENU_CAMPAIGN_EDITOR = { text = "NEW CAMPAIGN", human = false }
-OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Place events on the hex grid and save them as a campaign", human = false }
+OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Build your own campaign", human = false }
 OAG_EDITOR_TITLE = { text = "CAMPAIGN EDITOR", human = false }
 OAG_EDITOR_FIELD_MODE = { text = "MODE", human = false }
 OAG_EDITOR_FIELD_CIRCUIT = { text = "CIRCUIT", human = false }
@@ -553,12 +552,11 @@ OAG_EDITOR_PROGRESSION_RAMP = { text = "RAMP", human = false }
 # Wipeout Pure's SINGLE PLAYER chain: our own wording around the disc's circuit,
 # tournament, class and mode names. `crates/game/src/app/pure_chain_stage.rs`.
 OAG_MENU_SINGLE_PLAYER = { text = "SINGLE PLAYER", human = false }
-OAG_MENU_SINGLE_PLAYER_SUBTITLE = { text = "Arcade, tournaments, time trials and Zone, class by class", human = false }
 OAG_MEDAL_GOLD = { text = "GOLD", human = false }
 OAG_MEDAL_SILVER = { text = "SILVER", human = false }
 OAG_MEDAL_BRONZE = { text = "BRONZE", human = false }
 OAG_MENU_MODS = { text = "MODS", human = false }
-OAG_MENU_MODS_SUBTITLE = { text = "Turn each mod on or off; who made it, its licence and what it adds", human = false }
+OAG_MENU_MODS_SUBTITLE = { text = "Manage your mods", human = false }
 OAG_MODS_PAGE_TITLE = { text = "MODS", human = false }
 OAG_MODS_DETAIL_PAGE_TITLE = { text = "MOD", human = false }
 OAG_MODS_TOGGLE = { text = "TURN ON/OFF", human = false }
@@ -608,7 +606,7 @@ OAG_COUNTDOWN_GO = { text = "GO", human = false }
 
 # Photo mode: the pause menu's row and the screen over the picture.
 OAG_MENU_PHOTO_MODE = { text = "PHOTO MODE", human = false }
-OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Fly the camera round the race and save a picture", human = false }
+OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Free camera and screenshots", human = false }
 OAG_PHOTO_CAMERA = { text = "CAMERA", human = false }
 OAG_PHOTO_INTERNAL = { text = "INTERNAL", human = false }
 OAG_PHOTO_CLOSE = { text = "CLOSE", human = false }
@@ -673,19 +671,17 @@ OAG_OPTIONS_PLAYER_TAG = { text = "PLAYER TAG", human = false }
 OAG_PLAYER_NAME_TITLE = { text = "ENTER YOUR NAME", human = false }
 OAG_PLAYER_TAG_TITLE = { text = "ENTER YOUR TAG", human = false }
 
-# The BENCHMARK row and the graphics page's RUN BENCHMARK row. Ours, in no original.
+# The BENCHMARK row. Ours, in no original.
 OAG_MENU_EXTRAS = { text = "EXTRAS", human = false }
-OAG_MENU_EXTRAS_SUBTITLE = { text = "Extra tools and features", human = false }
+OAG_MENU_EXTRAS_SUBTITLE = { text = "Tools and extras", human = false }
 OAG_MENU_BENCHMARK = { text = "BENCHMARK", human = false }
-OAG_MENU_BENCHMARK_SUBTITLE = { text = "Fly one fixed race and read the frame rate, the lows and the frame times", human = false }
+OAG_MENU_BENCHMARK_SUBTITLE = { text = "Test performance", human = false }
 OAG_MENU_LICENCES = { text = "LICENCES", human = false }
-OAG_MENU_LICENCES_SUBTITLE = { text = "The software and art this build carries, and their terms", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Third-party licences", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }
 OAG_LICENCES_ROW = { text = "COMPONENT", human = false }
 OAG_LICENCES_LICENCE = { text = "LICENCE:", human = false }
 OAG_LICENCES_SOURCE = { text = "SOURCE:", human = false }
-OAG_GRAPHICS_RUN_BENCHMARK = { text = "RUN BENCHMARK", human = false }
-OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE = { text = "Fly one fixed race with these settings and read the frame rate", human = false }
 OAG_BENCH_OPTIONS_TITLE = { text = "BENCHMARK OPTIONS", human = false }
 OAG_BENCH_MODS = { text = "MODS", human = false }
 OAG_BENCH_MODS_SUBTITLE = { text = "OFF runs the game as shipped, so results compare across machines", human = false }
@@ -734,7 +730,7 @@ OAG_BENCH_D_CIRCUIT = { text = "CIRCUIT", human = false }
 
 # The REPLAYS page and the replay viewer (ADR-0087). Ours, in no original.
 OAG_MENU_REPLAYS = { text = "REPLAYS", human = false }
-OAG_MENU_REPLAYS_SUBTITLE = { text = "Watch, keep or delete the races you have recorded", human = false }
+OAG_MENU_REPLAYS_SUBTITLE = { text = "Watch and manage replays", human = false }
 OAG_REPLAYS_PAGE_TITLE = { text = "REPLAYS", human = false }
 OAG_REPLAYS_ROW = { text = "REPLAY", human = false }
 OAG_REPLAYS_WATCH = { text = "WATCH", human = false }
