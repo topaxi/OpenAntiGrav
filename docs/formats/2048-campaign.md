@@ -685,7 +685,7 @@ Verified against the real EU v1.04 package:
 - `--event "2048 - Event 3" --ticks 300 --screenshot` resolves to **Park**
   (`M_TRACKDEF` `-1892961298`, `METRO PARK`), **Flash** (`eClass` `1`), **2
   laps**, mode **`time_trial`** (one of the 13 `TIME TRIAL` events: a solo run against the
-  clock, no opponents; the maintainer confirmed the original fields none, 2026-12-09). Its pass
+  clock, no opponents; confirmed that the original fields none, 2026-12-09). Its pass
   is a `BEAT M:SS` **total race time** (`finish_centiseconds` is the finish tick on the race
   clock, not a best lap), which is what `evaluate_tier` already compares, so the medal law needed no
   change. Launch paths: `--event` and the front end both go through `race::load_event`

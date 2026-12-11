@@ -59,7 +59,7 @@ from 177 to 269 of 1,142 entries.
 ### White and Black
 
 **There is no fixed rule.** Which of a circuit's two Track Select entries is
-titled White and which Black depends on the circuit: see the table. Maintainer ruling, 2026-10-03: *align with the original*; the authors
+titled White and which Black depends on the circuit: see the table. Ruling, 2026-10-03: *align with the original*; the authors
 may have relabelled tracks, so this build reads the disc and invents no
 convention. Earlier lanes inferred a colour from `Definition.xml`'s entry order, and a
 later one from a "White = forward" rule; neither is evidence, and the second is

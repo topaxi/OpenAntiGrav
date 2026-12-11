@@ -971,7 +971,7 @@ the player flew, and a player on `Feisar_c1` could face `Feisar`. Worse, and for
 every title: `start.rs` gave **every opponent the player's handling**
 (`opponent.handling = handling`), so no opponent ever flew its own team's
 numbers. Now every title loads each AI slot's own `handlingstats.xml` for the
-race's class (maintainer decision 2026-10-12); a slot whose file will not load keeps
+race's class (decision 2026-10-12); a slot whose file will not load keeps
 the player's handling and the load report says so. HD's variant rule then picks
 which variant's file.
 

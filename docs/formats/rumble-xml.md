@@ -51,7 +51,7 @@ through a second reader).
 ### Our own TOML form
 
 `<name>.toml`, schema `schemas/v1/rumble.tosd` ([ADR-0064](../architecture/adr/0064-project-toml-files-declare-a-toml-schema.md)),
-the maintainer's shape (2026-11-04). Words are the XML's, so a pattern converts by eye.
+a chosen shape (2026-11-04). Words are the XML's, so a pattern converts by eye.
 
 ```toml
 [toml-schema]

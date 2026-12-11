@@ -3169,8 +3169,8 @@ those pairs are capture-mismatched and do not frame a cone, so Talon's is not in
 
 ## A lightmapped material's picture must be a sampler its variant declares (2026-10-07, `hd-vineta-floor`)
 
-**The report** was the maintainer's, from play on Vineta K (tick 2820, world `[-839.8, -146.6, 215.0]`): "the floor
-texture seems off compared to the original". **Reference:** an RPCS3 capture of the same circuit, eight shots, under
+**The report** came from play on Vineta K (tick 2820, world `[-839.8, -146.6, 215.0]`): the floor
+texture seems off compared to the original. **Reference:** an RPCS3 capture of the same circuit, eight shots, under
 `data/reference/hd-capture/vineta-floor/` (shot `03`, eye `[-861.6, -145.6, 179.0]`, looks at the reported spot;
 untracked, `data/` is gitignored). It shows a grey road with a blue stripe and drain grates across the whole width.
 Ours drew the **left third as black glass with cyan ripple rings**.
@@ -3205,7 +3205,7 @@ engine-bound slot like `0x8365b1f3` cannot be asked.
 
 ## Vineta K's ceiling: the tunnel glass reads the screen, and the arch lights lost their glow (2026-10-07, `hd-vineta-ceiling`)
 
-**The report** was the maintainer's: meshes on Vineta K's ceiling "that should not be there". **Reference:** RPCS3
+**The report**: meshes on Vineta K's ceiling "that should not be there". **Reference:** RPCS3
 `data/reference/hd-capture/vineta-teleport/pair-00.png` and `vineta-floor/03.png` (matched pose rendered with
 `--camera-pose`, untracked). In the original the tunnel's hex windows are teal glass with the sea behind them and
 the arch pillars carry smooth yellow-orange light blocks. Ours drew the hex frames over **black** panels and the
@@ -3270,7 +3270,7 @@ and does not run on either.
 
 ## A picture the program reads one lane wide is a scalar, not the colour (2026-10-07, `hd-sebenco`)
 
-**Reports** (maintainer play): Sebenco Climb's rails and surfaces violet (tick 720, world `[-337.1, 16.7, -14.9]`; tick
+**Reports** (from play): Sebenco Climb's rails and surfaces violet (tick 720, world `[-337.1, 16.7, -14.9]`; tick
 4380, `[-429.9, 21.7, 369.4]`), and Vineta K's tunnel glass showing a saturated red shape. **References:** RPCS3
 `place` captures (forward, both poses; forward sky poses; reversed); ours at the kept pose beside each (`pair_00.png`, `pair_01.png`, `rvpair_0.png`, `rvpair_1.png`,
 `vk_rab.png`; untracked).
@@ -3287,7 +3287,7 @@ first in the file is a map the program reads as a scalar or a normal.**
 **This corrects two earlier readings.** The 2026-10-07 `hd-vineta-floor` section's `sebenco_ice` change (`and_ice2` ->
 `and_ice1`, "no reference frame taken") **was wrong**: `and_ice1` is the purple scalar map; the reference pool is white with
 cyan water (`pair_01.png`, `rvpair_1.png`). It also named the reversed circuit only: the forward track has the same slots
-(slot 366), which is where the maintainer saw it. The Vineta glass lane's "sky behind the glass is `hd-sky-luma`'s" is
+(slot 366), which is where it was seen. The Vineta glass lane's "sky behind the glass is `hd-sky-luma`'s" is
 **not the sky**: `OAG_SKIP_SKY`-style masking changes nothing behind the panes (`vk_skysky.png`); the red was terrain
 (`OAG_TINT_MATERIALS` + `hd_slot_list` hue decode: slot 26), now grey-green rock (`vk_rab.png`, ref | before | after).
 
@@ -3502,7 +3502,7 @@ Window pixel means at the capture's pose (x scaled by 1882/1600), reference / be
   and is now pale `(176,217,219)` against the reference's teal. A program with no picture is lit vertex colour, which is
   pale here; the reference's teal is therefore carried by the term this lane leaves out, the reflection times the engine
   tint `0x7480de6d`. Drawing the program's colour minus its one unknown term is the honest reading and is also further
-  from the capture in this window. If the maintainer prefers the old blue, dropping the `water::water` call in
+  from the capture in this window. If the old blue is preferred, dropping the `water::water` call in
   `rcs/setup.rs` restores it, and `OAG_WATER_OFF=1` shows it.
 - `OAG_ONLY_SLOT` isolation: `water_test_2` draws the sea plane (teal when seen alone, `iso_test2.png`) and `water_noref`
   a horizon band.
@@ -3556,8 +3556,8 @@ measurement.
 
 ## Vineta K against a draw capture: the start line's light bars, the sea's real inputs, and the alternate fog (2026-10-07, `vineta-k-fidelity`)
 
-**Reports (the maintainer's):** the sea is cyan where the original's is teal; meshes show on the tunnel ceiling that the
-original does not show; purple textures at the start line. **Method:** one RPCS3 frame at the maintainer's pose
+**Reports (from play):** the sea is cyan where the original's is teal; meshes show on the tunnel ceiling that the
+original does not show; purple textures at the start line. **Method:** one RPCS3 frame at the reported pose
 (`place --pose=-839.8,-146.6,215.0`, kept `-840.6,-146.7,214.2`, three boots agree to 0.1) and one at the start slot
 (`178.0,36.9,-116.75`), each with the RSX command stream, every fragment program, the index and vertex ranges and the
 first bytes of every bound texture read out of guest memory while the emulator was paused
@@ -4669,7 +4669,7 @@ binds no normal map at all, so its packing is not checkable.
 
 ## Two surfaces the maintainer saw wrong: Modesto Heights reversed's banner band and Metropia's lattice floor (2026-11-12, `hd-modesto-textures`)
 
-**Report (maintainer, from play):** Modesto Heights reversed at `[741.7, 61.9, -120.9]` (tick 1020, spline 14.71) and Metropia
+**Report (from play):** Modesto Heights reversed at `[741.7, 61.9, -120.9]` (tick 1020, spline 14.71) and Metropia
 at `[-311.2, 101.1, -13.8]` (tick 900, spline 8.28) "probably wrong textures", Metropia's "floor". **Claim:** the two
 surfaces are named (slot, material, pictures) and each is measured against the original on a pair. **Came out true for
 both; neither is a fidelity match. Metropia needs no new reverse-engineering step; Modesto needs the distortion and overlay
@@ -4881,7 +4881,7 @@ three pushbuffer reads and is not used).
   branches; red without the `mag_glow` term).
 - **After (same boxes, y .03-.32 x .15-.85, over grey 200 / blue-white).** Ours at the matched pose `729.72,58.95,-119.54`:
   **0.26 % / 0.78 %** (was 8.5 % / 5.2 %; original 0.1 % / 0.0 % and 0.3 % / 0.5 %). At boot 3's pose `731.4,56.9,-112.7`:
-  0.25 % / 0.65 %; at the maintainer's spot `741.7,61.9,-120.9`: 0.27 % / 0.81 %. Mean grey 59.6, 60.3, 56.9 against the
+  0.25 % / 0.65 %; at the reported spot `741.7,61.9,-120.9`: 0.27 % / 0.81 %. Mean grey 59.6, 60.3, 56.9 against the
   original's 70.4 and 64.6 (ours 81.7 before, 61.4 with the slot skipped): the band is now dark where the original's is, a
   little darker than it. Read as pictures: the grille with a dark-teal mottle, the original's teal blocks brighter and larger.
   The forward circuit's slot 551 draws the same dark grille (skipping it removes it).

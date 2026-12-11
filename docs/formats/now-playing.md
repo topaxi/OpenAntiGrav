@@ -74,7 +74,7 @@ A translucent bar with `Artist - song` in the `HUDSmall` face scrolling left thr
 - The playlist resumes across races here (`docs/architecture/race-music-resume.md`): a race after
   the menus continues the same track, mid-way, from the green light, where the original starts
   the next song at every race start (`MusicPlayer_StartNextSong`, watched on PPSSPP after a
-  restart). **Deliberate: the maintainer's resume decision.** A resume is not a new song, so its
+  restart). **Deliberate: the resume decision.** A resume is not a new song, so its
   first show of the name depends on whether the race before it showed one.
 - Pulse's `Dynamic HUD` option (default, concave, flat, off) is wired as a DYNAMIC HUD row on
   Pulse's Display page, `default` or `off` (`[display] dynamic_hud`, applied live): `off` draws
