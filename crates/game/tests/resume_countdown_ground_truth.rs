@@ -88,7 +88,7 @@ fn pixels(
         &mut encoder,
         &view,
         vec![Readout::blank(), Readout::blank()],
-        countdown,
+        countdown.map(oag_game::hud_views::HudCount::Resume),
         cut,
         VIEWPORT,
     );

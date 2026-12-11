@@ -533,9 +533,7 @@ impl Session {
                 // for the same reason its state does: it is one hold for the
                 // frame, not one per drawable that reads it.
                 stage.resume_art = resume_art;
-                if resume_art.is_none()
-                    && !crate::start_countdown::counting(stage.race.core.sim.world.tick)
-                {
+                if resume_art.is_none() {
                     stage.count_go.clear();
                 } else if stage.count_go.is_empty() {
                     stage.count_go = super::pause::say(

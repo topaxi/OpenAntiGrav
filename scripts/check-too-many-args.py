@@ -57,7 +57,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/capture/preview_pass.rs": 1,
     "crates/game/src/capture/pure_chain_page.rs": 1,
     "crates/game/src/flyer.rs": 2,
-    "crates/game/src/hud_countdown.rs": 1,
     "crates/game/src/hud_medal.rs": 1,
     "crates/game/src/hud_overlay.rs": 3,
     "crates/game/src/hud_views.rs": 3,

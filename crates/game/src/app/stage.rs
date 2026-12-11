@@ -558,7 +558,7 @@ impl Stage {
             bomb_blast_models,
             leach_ball_model,
             shield_cockpit,
-            countdown_model,
+            start_art,
             medal_models,
             fog_volumes,
             light,
@@ -699,7 +699,7 @@ impl Stage {
         // that is gone before the next one is built, and this one holds a pointer.
         let overlay = hud_overlay(gpu, &hud, settings)?;
         let scoreboard = scoreboard_overlay(gpu, &hud)?;
-        let countdown = countdown_overlay(gpu, countdown_model)?;
+        let countdown = countdown_overlay(gpu, start_art, hud.art.start_countdown)?;
         let medals = (!medal_models.is_empty()).then(|| {
             Box::new(crate::hud_medal::Medals::new(
                 gpu.device(),
@@ -853,24 +853,19 @@ fn scoreboard_overlay(
     ))
 }
 
-/// The countdown's own `<Mode3D>` model, when this mode's layout carries one -
-/// see `crate::hud_countdown`.
+/// The start countdown's models, when the title shows one - see
+/// `crate::hud_countdown`.
 fn countdown_overlay(
     gpu: &impl GpuContext,
-    model: Option<(oag_mesh::mesh::Model, oag_hud::Model)>,
-) -> Result<Option<Box<crate::hud_countdown::Countdown>>> {
-    model
-        .map(|(model, widget)| {
-            crate::hud_countdown::Countdown::new(
-                gpu.device(),
-                gpu.queue(),
-                gpu.format(),
-                model,
-                &widget,
-            )
-            .map(Box::new)
-        })
-        .transpose()
+    art: race::StartArt,
+    countdown: Option<oag_title::hud::StartCountdown>,
+) -> Result<Option<Box<crate::hud_countdown::StartModels>>> {
+    let Some(countdown) = countdown else {
+        return Ok(None);
+    };
+    let pass = countdown.pass();
+    crate::hud_countdown::StartModels::new((gpu.device(), gpu.queue(), gpu.format()), art, pass)
+        .map(|models| Some(Box::new(models)))
         .context("building the countdown overlay")
 }
 

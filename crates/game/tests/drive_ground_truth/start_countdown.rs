@@ -30,20 +30,14 @@ fn race(image: &str, tag: &str, to_race: &str, reads: &[(u32, &str)]) {
 
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
-fn a_pure_race_from_the_menus_counts_down_in_text() {
+fn a_pure_race_from_the_menus_shows_ready_and_go_over_the_rings() {
     race(
         "pure-psp-eu.chd",
         "count-pure",
         "boot; until stage=menu within 3000; select campaign; press cross; \
          until screen=pure-chain; ticks 20; press cross; ticks 20; press cross; ticks 20; \
          press cross; ticks 20; press cross; ticks 20; press cross; ticks 20; press cross;",
-        &[
-            (115, "3"),
-            (175, "2"),
-            (235, "1"),
-            (310, "GO"),
-            (420, "none"),
-        ],
+        &[(115, "Ready..."), (235, "art"), (285, "GO!"), (420, "none")],
     );
 }
 

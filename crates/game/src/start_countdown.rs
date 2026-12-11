@@ -1,60 +1,173 @@
 //! What the HUD shows for a race start, which is nothing where the circuit's own
-//! gantry counts it down. The window (`app::race_stage`) and a `--screenshot`
-//! (`race_capture`) both ask here (`docs/rendering/start-gantry.md`, "A start
-//! with no gantry").
+//! gantry counts it down. A pure function of the tick, asked by the window
+//! (`app::race_stage`) and by a `--screenshot` (`race_capture`)
+//! (`docs/rendering/start-gantry.md`, "A start with no gantry").
 
-use oag_race::RaceState;
-use oag_raceplay::countdown::{GO_TICK, READY_TICK};
+use oag_title::hud::{DigitCountdown, RingCountdown, StartCountdown};
 
-use crate::pause::{ART_CLOCK_START, Count, GO_LINGER};
+/// Pure's `ready`: its alpha is full until here and gone [`READY_FADE`] after,
+/// seconds on `ready`'s clock (`docs/ghidra/functions/psp-pure-usa/ready-go.md`,
+/// as are the other constants here).
+const READY_HOLD: f32 = 0.8;
+const READY_FADE: f32 = 1.0;
+/// How fast the blue rings fade in, alpha bytes a second.
+const RING_FADE_IN: f32 = 512.0;
+/// The `go` fade is `1 - (2 (t - 0.2))^3`, seconds on `go`'s clock.
+const GO_HOLD: f32 = 0.2;
+const GO_FADE_RATE: f32 = 2.0;
+/// The rings recede this far a second from `ready`, and rush forward this far a
+/// second from `go`.
+const RING_RECEDE: f32 = 10.0;
+const RING_RUSH: f32 = 110.0;
+/// The words' widget scales: `1.2 (1 + 0.1 t)` and `1.35 (1 + t)`.
+const READY_SCALE: f32 = 1.2;
+const READY_GROWTH: f32 = 0.1;
+const GO_SCALE: f32 = 1.35;
+/// Ticks between two typed glyphs of `ready`: one 30 Hz update.
+const TYPE_TICKS: u64 = 2;
 
-/// Where the title's countdown art ([`crate::hud_countdown`]) is on its own clock
-/// at `tick`, `clock` seconds into the race: while the start gate holds, on a
-/// circuit with no gantry.
-#[must_use]
-pub fn art_seconds(tick: u64, clock: f32, draws_gantry: bool) -> Option<f32> {
-    (!draws_gantry && RaceState::thrust_gated(tick)).then_some(clock)
+/// The `ReadyGo` model of one frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ring {
+    pub rgb: [u8; 3],
+    pub alpha: f32,
+    /// Added to the widget's authored depth, towards the camera when positive.
+    pub advance: f32,
+    /// Where the model is on its own animation clock: the race clock, which is
+    /// what two original frames half a loop apart fit
+    /// (`docs/rendering/start-gantry.md`).
+    pub seconds: f32,
 }
 
-/// The count as text, for a title whose HUD has no countdown digits
-/// (`oag_title::HudArt::start_countdown_text`): `3` with the `ready` cue, one
-/// second a digit, `go` with the `go` cue and for [`GO_LINGER`] after.
+/// One of the layout's two word widgets of one frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Word {
+    /// `ReadyText` or `GoText`.
+    pub widget: &'static str,
+    /// The disc string's id.
+    pub string: &'static str,
+    /// How many glyphs are typed in; `None` for all of them.
+    pub typed: Option<usize>,
+    pub alpha: f32,
+    /// The widget's scale, over the one the layout authors.
+    pub scale: f32,
+}
+
+/// What a start shows at one moment.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Shown {
+    /// The digits' time on their own clock.
+    pub digits: Option<f32>,
+    pub ring: Option<Ring>,
+    pub word: Option<Word>,
+}
+
+impl Shown {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The start's picture at `tick`, `clock` seconds into the race
+/// (`oag_raceplay::Race::clock_seconds`, which drives what moves between ticks):
+/// `None` with nothing to show.
 #[must_use]
-pub fn word(tick: u64, draws_gantry: bool, text: bool, go: &str) -> Option<&str> {
-    if draws_gantry || !text || tick < READY_TICK || !counting(tick) {
+pub fn shown(
+    art: Option<StartCountdown>,
+    tick: u64,
+    clock: f32,
+    draws_gantry: bool,
+) -> Option<Shown> {
+    if draws_gantry {
         return None;
     }
-    let seconds = (tick - READY_TICK) as f32 / 60.0;
-    Some(Count::at(ART_CLOCK_START + seconds).text(go))
+    let shown = match art? {
+        StartCountdown::Digits(digits) => digit_frame(digits, tick, clock),
+        StartCountdown::Rings(rings) => ring_frame(rings, tick, clock),
+    };
+    (!shown.is_empty()).then_some(shown)
 }
 
-/// Whether `tick` is still inside the start's count, `go`'s linger included.
-#[must_use]
-pub fn counting(tick: u64) -> bool {
-    tick < GO_TICK + (GO_LINGER * 60.0) as u64
+/// Whether an alpha reaches the screen: the original truncates it to a byte.
+fn visible(alpha: f32) -> bool {
+    alpha * 255.0 >= 1.0
+}
+
+/// Seconds since `zero`, never negative.
+fn since(clock: f32, zero: u64) -> f32 {
+    (clock - zero as f32 / 60.0).max(0.0)
+}
+
+/// The original sets the digits to 3.2 s on the release only where a gantry
+/// stands, which is a start this never draws, so the clock runs through.
+fn digit_frame(art: DigitCountdown, tick: u64, clock: f32) -> Shown {
+    if tick < art.art_zero_tick || tick >= art.hidden_tick {
+        return Shown::default();
+    }
+    let seconds = since(clock, art.art_zero_tick);
+    let fade = since(clock, art.ring_fade_tick) * 2.0;
+    let alpha = (1.0 - fade * fade * fade).clamp(0.0, 1.0);
+    Shown {
+        digits: Some(seconds),
+        ring: (tick >= art.ring_first_tick && visible(alpha)).then_some(Ring {
+            rgb: art.ring_rgb,
+            alpha,
+            advance: 0.0,
+            seconds: clock,
+        }),
+        word: None,
+    }
+}
+
+fn ring_frame(art: RingCountdown, tick: u64, clock: f32) -> Shown {
+    if tick < art.ready_tick {
+        return Shown::default();
+    }
+    let ready = since(clock, art.ready_tick);
+    if tick < art.go_tick {
+        let alpha = (ready * RING_FADE_IN / 255.0).min(1.0);
+        let fading = ((READY_HOLD + READY_FADE - ready) / READY_FADE).clamp(0.0, 1.0);
+        let typed = ((tick - art.ready_tick) / TYPE_TICKS) as usize;
+        return Shown {
+            digits: None,
+            ring: visible(alpha).then_some(Ring {
+                rgb: art.ready_rgb,
+                alpha,
+                advance: -RING_RECEDE * ready,
+                seconds: clock,
+            }),
+            word: (typed > 0 && visible(fading)).then_some(Word {
+                widget: "ReadyText",
+                string: art.ready_string,
+                typed: Some(typed),
+                alpha: fading,
+                scale: (1.0 + READY_GROWTH * ready) * READY_SCALE,
+            }),
+        };
+    }
+    let go = since(clock, art.go_tick);
+    let fade = (go - GO_HOLD) * GO_FADE_RATE;
+    let alpha = (1.0 - fade * fade * fade).clamp(0.0, 1.0);
+    if !visible(alpha) {
+        return Shown::default();
+    }
+    Shown {
+        digits: None,
+        ring: Some(Ring {
+            rgb: art.go_rgb,
+            alpha,
+            advance: RING_RUSH * go - RING_RECEDE * ready,
+            seconds: clock,
+        }),
+        word: Some(Word {
+            widget: "GoText",
+            string: art.go_string,
+            typed: None,
+            alpha,
+            scale: (1.0 + go) * GO_SCALE,
+        }),
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_word_runs_from_ready_to_past_go() {
-        let said = |tick| word(tick, false, true, "GO");
-        assert_eq!(said(READY_TICK - 1), None);
-        assert_eq!(said(READY_TICK), Some("3"));
-        assert_eq!(said(READY_TICK + 60), Some("2"));
-        assert_eq!(said(READY_TICK + 120), Some("1"));
-        assert_eq!(said(GO_TICK), Some("GO"));
-        assert_eq!(said(GO_TICK + 89), Some("GO"));
-        assert_eq!(said(GO_TICK + 90), None);
-    }
-
-    #[test]
-    fn a_gantry_stands_both_forms_down() {
-        assert_eq!(art_seconds(100, 1.5, true), None);
-        assert_eq!(word(100, true, true, "GO"), None);
-        assert_eq!(art_seconds(100, 1.5, false), Some(1.5));
-        assert_eq!(art_seconds(oag_race::COUNTDOWN_TICKS, 4.6, false), None);
-    }
-}
+mod tests;

@@ -891,7 +891,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
 
     // The countdown's own `<Mode3D><Model>` mesh - see `load::countdown`.
     // Read from the same disc as the HUD that places it: the craft's.
-    let countdown_model = countdown::model(&hud, craft_of(&mut craft, &mut archives), &mut report);
+    let start_art = countdown::models(&hud, craft_of(&mut craft, &mut archives), &mut report);
     let medal_models = countdown::medal_models(&hud, &mut archives, &mut report);
     stages::reach(stages::Stage::CraftsBuilt)?;
     oag_assets::load_trace::phase("cockpit, intro and clouds");
@@ -1168,7 +1168,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         bomb_blast_models,
         leach_ball_model,
         shield_cockpit: roster::own_cockpit(shield_cockpit, options, craft_title),
-        countdown_model,
+        start_art,
         medal_models,
         visibility,
         flare,
