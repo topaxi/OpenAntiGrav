@@ -33,9 +33,14 @@ pub(crate) const SWITCH_SAMPLES: usize = 320;
 /// when deciding a re-commit - the driver's own search window. Ours.
 const RECOMMIT_WINDOW: usize = 48;
 
-/// How much better a sibling must score than the craft's own line before a
-/// re-commit moves it. Ours: one tenth of a track width outside, or one unit
-/// along.
+/// How much better a sibling must score than the craft's own record before a
+/// re-commit moves it. Ours: the original's compare is a strict `<`
+/// (`0x08854e00`). It stands in for two things of ours: the own record is the
+/// nearest discrete sample rather than the original's projected lap cursor, so at
+/// a near-tie the two sides score asymmetrically, and our steering pins a craft
+/// on 2048 cathedral's fork nose. Without it, that pinned craft is moved between
+/// the sides every tick and Omega park's mouth moves a craft onto route 3 at a
+/// 0.98 against 0.91 tie (`docs/gameplay/ai.md`, "The re-commit's guards").
 const RECOMMIT_MARGIN: f32 = 1.0;
 
 /// One route's AI line and the bookkeeping that maps it onto the ring.
@@ -468,7 +473,8 @@ impl RaceSim {
     /// is on.
     ///
     /// `Ai_ChooseBranch`'s state 2 re-commit (`0x08854ae4`-`0x08854e58`): only
-    /// when the craft is **off the track and moving**, score it against its own
+    /// on the craft's round-robin tick, one in eight ([`RaceSim::racer_tick`]),
+    /// and only when the craft is **off the track and moving**, score it against its own
     /// side's located record and against one point on each sibling with
     /// [`fork_placement_score`], and take the sibling that scores lower.
     /// Siblings are the ring and every route leaving the same fork. The original
@@ -483,14 +489,19 @@ impl RaceSim {
     /// short of `05_Track`'s first jump onto route 1's deck kept steering at the
     /// ring 60 units above it and ground the wall until its shield was gone.
     fn recommit(&mut self, slot: usize, original: bool) {
+        if !self.racer_tick(slot) {
+            return;
+        }
         let Some(n) = self.course.as_deref().map(Course::len) else {
             return;
         };
         let ship = &self.world.ships[slot];
-        // **Not in the air, ours.** Over a jump both lines are under the craft
-        // at once, neither is "the track", and scoring them flipped a craft
-        // between them every tick across `05_Track`'s first jump (328 switches
-        // in one five-minute run).
+        // **Not in the air, ours.** State 2 reads no grounded flag, but the
+        // original never re-commits in flight: all 65 captured re-commits onto
+        // `05_Track`'s deck scored the deck 0.2-3.1, at 1-5 above it. Without this,
+        // ours re-commits 10-20 above the deck, scoring it 6-19. What holds the
+        // original back is not found (`docs/gameplay/ai.md`, "The re-commit's
+        // guards").
         if ship.physics.time_airborne > 0.0 {
             return;
         }
@@ -499,14 +510,14 @@ impl RaceSim {
         let branching = ship.driver.branching;
         let index = ship.driver.index as usize;
         let routes = &self.routes;
-        // Which fork's stretch the craft is in, and where it is now.
-        let (fork, current) = match branching.route.checked_sub(1).map(usize::from) {
+        // Which fork's stretch the craft is in.
+        let fork = match branching.route.checked_sub(1).map(usize::from) {
             Some(k) => {
                 let Some(r) = routes.get(k) else { return };
                 if !branching.entered || index < r.kept {
                     return;
                 }
-                (r.pre_fork, self.ai_sample_for(slot, index))
+                r.pre_fork
             }
             None => {
                 let ring = index % n;
@@ -516,10 +527,9 @@ impl RaceSim {
                 }) else {
                     return;
                 };
-                (r.pre_fork, self.ai_sample_for(slot, index))
+                r.pre_fork
             }
         };
-        let Some(current) = current else { return };
         // The craft's own side is scored at one record, the original's lap
         // cursor (`racer+0x260`): located in 3D on the side the craft is
         // committed to (`Craft_UpdateLapProgress` honours the excluded path).
@@ -566,13 +576,6 @@ impl RaceSim {
         // stretch, for the reason the own record is not: scored that way, a
         // craft between two converging roads flipped between them every tick.
         let mut best: Option<(u16, usize, f32)> = None;
-        // **Hysteresis, ours**: near the fork mouth the two lines lie on top
-        // of each other, and a wall scrape there would otherwise score the
-        // sibling better and flip a craft between them. A sibling sample only
-        // counts once it is more than a track width from where the craft's own
-        // line is.
-        let mouth = current.half_width_left + current.half_width_right;
-        let own = Vec3::from_array(current.pos);
         let anchor = Vec3::from_array(located.pos);
         let mut consider = |route: u16, order: &[u32], from: usize, to: usize| {
             let mut nearest: Option<(usize, &Sample, f32)> = None;
@@ -598,9 +601,6 @@ impl RaceSim {
                 return;
             }
             let at = i % order.len();
-            if (Vec3::from_array(sample.pos) - own).length() <= mouth {
-                return;
-            }
             let score = fork_placement_score(sample, position);
             if score < here && best.is_none_or(|(_, _, b)| score < b) {
                 best = Some((route, at, score));

@@ -129,6 +129,19 @@ impl RaceSim {
         Some(ai.field.begin_tick(&list[..n]))
     }
 
+    /// Whether `slot`'s racer has its round-robin `+0x360` set this tick, the gate
+    /// `Ai_ChooseBranch` returns on at `0x08854930`
+    /// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The re-commit runs one
+    /// tick in eight"). The original field's own counter when it flies; otherwise the
+    /// same period of eight phased by slot, the counter's phase from tick 0.
+    pub(super) fn racer_tick(&self, slot: usize) -> bool {
+        let lane = match self.original_ai.as_deref() {
+            Some(ai) => ai.field.lane_slot(),
+            None => (self.world.tick % oag_ai::original::SLOTS as u64) as usize,
+        };
+        slot % oag_ai::original::SLOTS == lane
+    }
+
     /// Every active craft no person flies, in slot order, and how many.
     ///
     /// With one person in slot 0 this is slots `1..count`, the list the round
