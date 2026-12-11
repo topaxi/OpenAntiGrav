@@ -750,9 +750,9 @@ fn place_opponent(race: &mut Race, depth: f32, across: f32) {
 }
 
 /// **A craft that ran wide onto a road under its own line is lost**, though
-/// it is close to the line point: `05_Track` forward's pit under the upper
-/// road, 30-80 units down and inside the distance trigger. It is on the
-/// ground outside its corridor first, then under the line. See
+/// it is close to the line point: 30-80 units down, inside the distance
+/// trigger. It is on the ground outside its corridor first, then under the
+/// line. See
 /// [`BENEATH_LINE`].
 #[test]
 fn an_opponent_on_the_ground_well_below_its_line_is_lost_after_the_dwell() {
