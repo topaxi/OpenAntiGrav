@@ -1387,7 +1387,6 @@ pub fn capture(
                         &mut encoder,
                         &hud_view,
                         (&race, &scene, &overlay),
-                        &hud,
                         &medal_models,
                         countdown_model.as_ref(),
                         hud_viewport,
