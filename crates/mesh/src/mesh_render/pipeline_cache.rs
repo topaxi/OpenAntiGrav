@@ -19,7 +19,7 @@
 //! and pays nothing beyond the one `thread_local` read to check.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod compile;
 
@@ -40,7 +40,7 @@ pub(crate) use compile::Request;
 /// descriptors regardless of the model it was called for, so a pipeline
 /// cached from one call's layouts binds exactly as validly against a later
 /// call's bind groups as one built fresh for it would have.
-#[derive(PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 struct Key {
     /// Which of the two modules [`shared_shader_module`] hands out.
     shader: wgpu::ShaderModule,
@@ -65,7 +65,6 @@ struct Key {
 
 impl Key {
     /// Everything but the shader module (a scope's own), for comparing two scopes' sets.
-    #[cfg(test)]
     fn described(&self) -> String {
         format!(
             "{} {:?} {} {:?} {:?} {:?} {:?} {:?}",
@@ -129,6 +128,12 @@ struct Cache {
     kept_outer: bool,
     /// Pipelines this cache's scope compiled itself.
     built: u32,
+    /// Their keys, in the order they were asked for, for [`Scope::detach`].
+    built_keys: Vec<Key>,
+    /// The pipelines an [`Early`] pass compiled that this scope has not asked for yet.
+    early: HashSet<Key>,
+    /// `(pipelines the early pass compiled, of those asked for by this scope)`.
+    early_counts: (u32, u32),
     /// One upload per distinct decoded texture across the whole scene, keyed
     /// by the `Arc`'s address. The `Weak` is what makes the address a safe
     /// key: it keeps the allocation reserved after every strong owner lets go
@@ -210,6 +215,77 @@ impl Scope {
             *slot = Some(cache);
         });
         Self { _private: () }
+    }
+
+    /// [`Self::open`] on what an [`Early`] pass compiled: its shader modules, its pipelines and
+    /// the workers still compiling them. Every request of this scope the early pass made too is
+    /// then a hit, and [`Self::finish_compiles`] waits for the early pass's compiles with this
+    /// scope's own. The settings ([`Self::lit_by`] and the rest) start empty as in
+    /// [`Self::open`]: the caller sets them again, to what the early pass was given, or its
+    /// pipelines are not the ones asked for and only cost their compile.
+    #[must_use]
+    pub fn open_with(early: Option<Early>) -> Self {
+        let scope = Self::open();
+        let Some(mut early) = early else {
+            return scope;
+        };
+        CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            let Some(cache) = slot.as_mut() else {
+                return;
+            };
+            let shader = std::mem::take(&mut early.shader);
+            let pipelines = std::mem::take(&mut early.pipelines);
+            let pool = early.pool.take();
+            let built = std::mem::take(&mut early.built);
+            for (at, module) in shader.into_iter().enumerate() {
+                if module.is_some() {
+                    cache.shader[at] = module;
+                }
+            }
+            cache.pipelines.extend(pipelines);
+            cache.pool = pool;
+            cache.early_counts = (built.len() as u32, 0);
+            cache.early = built.into_iter().collect();
+        });
+        scope
+    }
+
+    /// Hands what this scope compiled, with the workers still compiling it, to a scope opened
+    /// later, on this thread or another ([`Self::open_with`]): a race load requests the scene's
+    /// pipelines once their models and light are read, and the scene build that follows opens on
+    /// them (`docs/architecture/load-time.md`, "Sixteenth round"). Inside [`Kept::build`] the
+    /// kept pipelines go too, and that cache stays empty until the scope opened on them drops.
+    #[must_use]
+    pub fn detach(self) -> Early {
+        let cache = CACHE
+            .with(|cell| cell.borrow_mut().take())
+            .expect("Scope is open for the life of `self`");
+        Early {
+            shader: cache.shader,
+            pipelines: cache.pipelines,
+            pool: cache.pool,
+            built: cache.built_keys,
+        }
+    }
+
+    /// `(pipelines the early pass this scope opened on compiled, of those asked for here)`; the
+    /// difference is compiles no drawable of this scope asked for.
+    #[must_use]
+    pub fn early_counts(&self) -> (u32, u32) {
+        with_open_cache(|cache| {
+            if std::env::var("OAG_EARLY_DEBUG").is_ok() {
+                for key in &cache.early {
+                    eprintln!("EARLYMISS {}", key.described());
+                }
+                for key in cache.pipelines.keys() {
+                    if !cache.early.contains(key) {
+                        eprintln!("SCENEKEY {}", key.described());
+                    }
+                }
+            }
+            cache.early_counts
+        })
     }
 
     /// Every pipeline built in this scope draws under `light`'s title rig, so
@@ -355,10 +431,13 @@ impl Scope {
     /// Every pipeline this scope compiles from now on is created on one of `workers` threads
     /// while the build goes on, and read where it is first used ([`Pipeline`]); with 0 (or where
     /// no thread starts, the browser among them) each is created where it is asked for, as
-    /// without this call. Call [`Self::finish_compiles`] before the scene draws.
+    /// without this call. Call [`Self::finish_compiles`] before the scene draws. A scope opened
+    /// on an [`Early`] pass keeps that pass's workers.
     pub fn compile_on_workers(&self, workers: usize) {
         CACHE.with(|cell| {
-            if let Some(cache) = cell.borrow_mut().as_mut() {
+            if let Some(cache) = cell.borrow_mut().as_mut()
+                && cache.pool.is_none()
+            {
                 cache.pool = compile::Pool::start(workers);
             }
         });
@@ -447,6 +526,43 @@ impl Drop for Scope {
                 _ => None,
             };
         });
+    }
+}
+
+/// What a [`Scope`] compiled, taken off its thread by [`Scope::detach`] for a later
+/// [`Scope::open_with`]. Dropping it waits for its compiles.
+pub struct Early {
+    shader: [Option<wgpu::ShaderModule>; 2],
+    pipelines: HashMap<Key, (Pipeline, u64)>,
+    pool: Option<compile::Pool>,
+    /// The pipelines the early scope compiled itself, not those a [`Kept`] cache brought in.
+    built: Vec<Key>,
+}
+
+impl Early {
+    /// How many pipelines the early pass compiled.
+    #[must_use]
+    pub fn compiled(&self) -> usize {
+        self.built.len()
+    }
+}
+
+/// A load whose scene is never built (left, or failed) does not wait here for what it asked for:
+/// the workers finish on their own.
+impl Drop for Early {
+    fn drop(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.release();
+        }
+    }
+}
+
+impl std::fmt::Debug for Early {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Early")
+            .field("pipelines", &self.pipelines.len())
+            .field("compiled", &self.built.len())
+            .finish_non_exhaustive()
     }
 }
 
@@ -722,6 +838,9 @@ pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
             if let Some((pipeline, used)) = cache.pipelines.get_mut(&key) {
                 cache.pipeline_hits += 1;
                 *used = generation;
+                if cache.early.remove(&key) {
+                    cache.early_counts.1 += 1;
+                }
                 return pipeline.clone();
             }
             let pipeline = match cache.pool.as_mut() {
@@ -729,6 +848,7 @@ pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
                 None => Pipeline::ready(request.create()),
             };
             cache.built += 1;
+            cache.built_keys.push(key.clone());
             cache.pipelines.insert(key, (pipeline.clone(), generation));
             pipeline
         }

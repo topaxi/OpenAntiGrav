@@ -44,12 +44,14 @@ impl CaptureGpu {
         })
     }
 
-    /// The sink a load opens to upload through this device.
+    /// The sink a load opens to upload through this device, asking for the pipelines of a
+    /// scene built with `scene` where it is given.
     #[must_use]
-    pub fn texture_sink(&self) -> super::TextureSink {
+    pub fn texture_sink(&self, scene: Option<oag_raceplay::SceneTarget>) -> super::TextureSink {
         super::TextureSink {
             device: self.device.clone(),
             queue: self.queue.clone(),
+            scene,
         }
     }
 }

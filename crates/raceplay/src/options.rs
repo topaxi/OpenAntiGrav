@@ -1043,6 +1043,9 @@ pub struct Loaded {
     /// race onto the linear float scene target and the read `FunkLayerBloom`
     /// chain - see `oag_post::hd_bloom`.
     pub hd_bloom: Option<oag_post::hd_bloom::Params>,
+    /// The scene's pipelines the load asked for, compiling: hand them to
+    /// [`crate::SceneBuild::early`]. Empty unless the load was armed ([`crate::arm_early`]).
+    pub early_pipelines: crate::EarlyPipelines,
     /// Omega's `Tonemap` block, read into the curve its executable applies -
     /// see `oag_post::omega_tonemap`. `None` for every other title.
     pub omega_tonemap: Option<oag_post::omega_tonemap::Params>,

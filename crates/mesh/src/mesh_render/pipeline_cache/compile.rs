@@ -344,6 +344,18 @@ impl Pool {
     }
 }
 
+impl Pool {
+    /// Stops taking work and lets the workers finish their queue without waiting for them: they
+    /// exit once it is empty, and the process waits for them at exit (`oag_thread::gpu_workers`).
+    pub(super) fn release(mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.jobs = None;
+            self.workers.clear();
+        }
+    }
+}
+
 impl Drop for Pool {
     fn drop(&mut self) {
         self.finish();

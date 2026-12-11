@@ -27,7 +27,11 @@ fn sink() -> Option<TextureSink> {
         ..Default::default()
     }))
     .expect("requesting the device");
-    Some(TextureSink { device, queue })
+    Some(TextureSink {
+        device,
+        queue,
+        scene: None,
+    })
 }
 
 /// `(uploaded, still on the CPU, CPU bytes)` over one model's distinct textures.
@@ -199,7 +203,14 @@ fn talons_junction_floor_goes_up_whole_on_the_renderers_own_device() {
     ))
     .expect("requesting the device");
     let limit = device.limits().max_texture_dimension_2d;
-    let floor = floor_texture(&load(options, Some(TextureSink { device, queue })));
+    let floor = floor_texture(&load(
+        options,
+        Some(TextureSink {
+            device,
+            queue,
+            scene: None,
+        }),
+    ));
     let expected = u32::from(limit < 16384);
     assert!(
         floor

@@ -286,6 +286,7 @@ pub(super) fn scene_with_billboards_sorted(
             shadows: Default::default(),
             behind_glass: Default::default(),
             disc_lod_bias: 0.0,
+            early: Default::default(),
         },
     )
     .expect("the scene builds")
@@ -533,6 +534,7 @@ fn built_race_scene(image: &std::path::Path) -> Option<BuiltRace> {
             shadows: Default::default(),
             behind_glass: Default::default(),
             disc_lod_bias,
+            early: Default::default(),
         },
     )
     .expect("the scene builds");
