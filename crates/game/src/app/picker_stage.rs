@@ -27,7 +27,7 @@ mod craft;
 mod fly_by;
 mod read;
 
-pub(crate) use read::{Builder, OpeningRead, SharedPipelines};
+pub(crate) use read::{Builder, Opening, OpeningRead, SharedPipelines};
 use read::{Pending, Read, ReadFacts, ReadJob, ShowRead};
 
 /// The longest the frame that opens a screen waits for its first read, half a 60 Hz frame:
