@@ -1580,8 +1580,12 @@ frozen race has no ticks to count; nothing here is hashed). **Chosen, not measur
   original's size fitted into the view with a single scale on both axes. On one view it is
   drawn where its layout puts it, 37% down, at the original's size
   ([start-gantry.md](start-gantry.md#wipeout-pulse-the-hud-countdown), 2026-12-11).
-- **Its size changed 2026-12-11**: the art is projected through the original's pass, about
-  3.6 times larger than before, so the split's earlier extra scale is gone.
+- **Its size changed 2026-12-11**: the art is projected through the original's pass, so it has
+  the start's size, 16% of the view's height. That is about 1.66 times the earlier split drawing
+  (131 x 66 px against 79 x 40 in a 1440 x 408 view), and the split's extra scale is gone.
+- **The original resumes at once** (PPSSPP v1.20.4, `pulse-psp-usa.chd`, 2026-12-11: a Zone race
+  in zone 8, START then CONTINUE, 12 frames over 4 s): no countdown widget at any of them. Zone is
+  the mode that shows the start's art in chase view, so there is no original size to match here.
 - **A click on a paused race is slot 0's Start**, through the same owner rule, so a mouse
   cannot lift player 2's pause inside their 30 s. The whole window is the target: there is
   no resume row, since the pause draws no menu.
