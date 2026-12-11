@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Feed-forward gated; open: fork re-commit timing (ours after landing), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
+summary: "Feed-forward gated; open: fork re-commit timing (ours' own score), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -88,13 +88,16 @@ another reason: the climb pulls the craft wide".
 2. **Measured 2026-12-11** (`ai-branch-choice.md`, "Re-commits on `05_Track`,
    measured"): the original re-commits on 0.61 of `05_Track` fork passages,
    ours on 0.45. Both mostly move primary-coin craft onto the alternate about
-   50 control points in. So the gap is our steering after a re-commit, and
-   its timing: ours waits for touchdown and moves about 125 units later, and it
-   skips the original's pre-merge re-commit (path 0, points 215-220).
-   - Next: trace one primary-coin `05_Track` craft in ours from the jump to the
-     merge with the re-commit allowed in the air on a one-in-eight cadence (the
-     original's). Then see whether park and cathedral move. That is about 2 h
-     of wire and matrix.
+   50 control points in, at touchdown on its deck. So the gap is our steering
+   after a re-commit, and its timing. Ours lands at the same place but moves
+   34-183 ticks later (median 92), because its own score (best `fit` in a
+   ±48-sample window, less `RECOMMIT_MARGIN`) reads 0.0-0.4 where the
+   original's lap-cursor record reads 8-71. The airborne guard is not the cause.
+   Ours also skips the original's pre-merge re-commit (path 0, points 215-220).
+   - Next: score ours' own side the original's way, `fit` on the lap-locate
+     sample of the committed line rather than the windowed best. Check that
+     `05_Track` re-commits move to touchdown, then rerun park and cathedral.
+     That is about 2 h of wire and matrix.
    - The same capture on Omega park cannot be made (no memory readout on
      shadPS4).
    - 2048 cathedral needs a Vita3K capture lane.
