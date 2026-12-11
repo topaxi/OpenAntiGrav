@@ -312,7 +312,8 @@ and the original part; see "What it shows" below.
 circuit, lone VENOM, lone FLASH and field VENOM, forward). Coverage: Pulse Elite and
 Novice at 6 null perturbations each, 2048 Elite at 2, Omega Elite at 1, plus Omega park
 and subway at 3. The law-on-main column reproduces `ai-ff-finish`'s law runs byte for
-byte (Pulse Elite n0, Omega Elite n0). Contacts are summed over every craft in a row
+byte where compared: every Pulse Elite null-0 row, Omega Elite null 0's lone park and
+subway rows, and 2048 Elite's park, cathedral and altima rows at nulls 0 and 1e-4. Contacts are summed over every craft in a row
 for one null. Shield is reported twice: lost per lap, and the pool when the run
 stopped.
 
@@ -346,25 +347,30 @@ cadence: it runs one tick, which is not slot 1's turn, and passes with the caden
 
 **What it shows:**
 
-1. **The reset is not how the original leaves park's wrong commit** (refutes the
-   hypothesis above). On Omega park (lone VENOM, null 0) the craft is re-committed
+1. **The reset is not how park's wrong commit is left**, in ours, measured. On Omega park (lone VENOM, null 0) the craft is re-committed
    onto route 3 at the fork mouth: at tick 4887 it scores 0.79 on the ring's record
    (just past the ring's edge), and route 3's control point scores 0.00. The ring path is then excluded, so
    the lap cursor stays on route 3's path, `own`, and state 2's first test never
    fires. The craft is pinned in the gap between the two roads from about tick 4991
    to 5103, until the sibling scores 3.87 against its 4.44. 2048 park's field shows
-   the same thing at the same mouth (slot 1 at 4735, slot 7 at 8265).
+   the same thing at the same mouth (slot 1 at 4735, slot 7 at 8265). For the
+   original this is an inference from topology, not runtime-verified: with the ring
+   path excluded and route 3's path its own side, its lap cursor cannot land on a
+   third path while the craft sits between those two. So the reset cannot be the
+   way out there either (confidence 65: the static read of state 2 at 84, and a
+   stateful projection that could behave differently in the gap).
 2. **Cathedral: a craft pinned on a fork nose stays pinned.** 2048 cathedral, lone
    VENOM, null 0: at tick 7326 the craft meets the second fork's divider at ring
-   index 1098, 111 to 17 u/s in one tick. It stays at 1099-1100 until it is put back
-   (`Stalled`). Its own record scores 0.66-2.3; the sibling's control point nearest
+   index 1098, 111 to 17 u/s in one tick. It stays at 1099-1100 until it is put back.
+   The field run at the same null shows the same pin: slot 1, index 1099, put back at
+   tick 5737 with cause `Stalled`. Its own record scores 0.66-2.3; the sibling's control point nearest
    the cursor's point scores about 15. Main's re-commit searches every sibling
    sample in a window, so it finds one that scores better, and the craft steers off
    the nose. **That search is ours, and it is a rescue the original's rule does not
    make.**
-3. The decision is the original's in both cases. What differs is our driver after a
-   decision (a re-commit at a mouth, and a craft pinned head-on), which main's wider
-   search hides.
+3. Both decisions follow the original's rule as read (82-84, not runtime-verified).
+   What goes wrong is our driver after the decision: a re-commit at a mouth, and a
+   craft pinned head-on. Main's wider search hides both.
 
 Found on the way: on a tick an opponent holds the Autopilot pickup,
 `RaceSim::steer_branching` runs twice for it. It is called once from

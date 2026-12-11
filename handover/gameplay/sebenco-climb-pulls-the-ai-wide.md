@@ -52,9 +52,9 @@ another reason: the climb pulls the craft wide".
   - The whole of state 2 ported (2026-12-11, lane `ai-choosebranch-port`):
     path-level lap locate, reset, sibling locate with the three-nearest gate,
     one-in-eight cadence. Subway clean on both titles, but park doubles and
-    2048 cathedral, bridge, arena and square regress. The reset never fires
-    on park, because the cursor stays on the route the craft was
-    re-committed to at the mouth. Cathedral's craft pinned on a fork nose
+    2048 cathedral, bridge, arena and square regress. In ours the reset never
+    fires on park, because the cursor stays on the route the craft was
+    re-committed to at the mouth (for the original, inferred, 65). Cathedral's craft pinned on a fork nose
     is freed only by main's windowed search. Zone 05 ends at shield 93.1 of
     95. Not wired (`ai-branch-choice.md`, "Tried 2026-12-11, not wired: the
     whole of state 2").
@@ -87,8 +87,9 @@ another reason: the climb pulls the craft wide".
    (`0x08854a4c`) apart from re-commit writes (`0x08854e10`-`0x08854e58`).
    - Rare: the gap is our lateral line at fork mouths.
    - Frequent: it is our steering after a re-commit.
-   Capture lane, about 2 h. The port is kept as a patch by the lane that
-   measured it; re-deriving it is about an hour from the page.
+   Capture lane, about 2 h. Re-deriving the port from the page
+   (`ai-branch-choice.md`, "Tried 2026-12-11, not wired: the whole of state
+   2") is about an hour.
 3. Give a grounded slide out of the corridor a learning cause that lowers
    back to where the craft left it, as `Cause::LeftTheRoad` does for a
    flight; check on cathedral Novice (adapt, 941-1104). Then decide whether

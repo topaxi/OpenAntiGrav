@@ -7707,8 +7707,9 @@ The slower rows and their causes:
     to 2, Omega field 1387 to 11, 2048 field 817 to 43. But park doubles (Omega
     lone VENOM 52 to 103 at null 0, field +3 respawns over 3 nulls), and 2048
     cathedral, bridge, arena and square regress.
-    - The reset is not park's way out. With the ring excluded, the lap cursor
-      stays on the route the craft was re-committed to at the mouth.
+    - The reset is not park's way out in ours. With the ring excluded, the lap
+      cursor stays on the route the craft was re-committed to at the mouth. For
+      the original this is inferred from topology (65), not measured.
     - On cathedral, main's windowed sibling search is what frees a craft
       pinned on a fork nose. The original's one-point locate does not.
     - Not wired
