@@ -7945,8 +7945,8 @@ shield is the field mean, per-lap at each lap's end and end-of-run), first under
 sample score, then under the original's own scoring (the projected lap-cursor record
 against the sibling's control point,
 [read here](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-re-commit-scores-a-projected-record-against-a-control-point-2026-12-11)).
-Result: the original's scoring and its turn gate are wired, the mouth rule is removed,
-the margin and the airborne guard stay as ours, each standing in for a named cause.
+Result: the original's scoring and its turn gate are wired; the margin, the airborne
+guard and the mouth rule stay as ours, each standing in for a named cause.
 
 **Each guard removed alone, sample score.** Pulse `05_Track` with the original's driver at level 0
 (the measured capture's setup), Novice, seeds 1-4; 2048 `cathedral`, our driver, field
@@ -7968,34 +7968,40 @@ identical in every row.
 
 | Guards left | 05 re-commits per craft-lap | 05 in the air / pre-merge | 05 walls | cathedral walls, 8 seeds (flips) | park walls (per-lap / end shield) |
 | --- | --- | --- | --- | --- | --- |
-| margin, airborne, mouth | 0.54 | 0 / 0 | 60 | 6,531 (4); 16 seeds 9,092 | 78 (52.2 / 37.4) |
+| **margin, airborne, mouth: wired** | **0.54** | **0 / 0** | **60** | **6,531 (4); 16 seeds 9,092** | **78 (52.2 / 37.4)** |
 | airborne, mouth (margin off) | 0.54 | 0 / 0 | 60 | 7,706 (12) | 213 (61.7 / 49.6) |
-| **margin, airborne (mouth off): wired** | **0.57** | **0 / 3** | **61** | **8,909 (5); 16 seeds 11,472** | **78 (52.2 / 37.4)** |
+| margin, airborne (mouth off) | 0.57 | 0 / 3 | 61 | 8,909 (5); 16 seeds 11,472 | 78 (52.2 / 37.4) |
 | airborne only (margin and mouth off) | 0.57 | 0 / 3 | 61 | 15,899 (22,058) | 248 (58.4 / 41.2) |
 | none | 0.88 | 71 / 3 | 34 | 15,970 (22,024) | 81 (58.9 / 55.3) |
 
-On `05_Track` the scoring alone moves nothing (the wired 05 rows are the sample
-score's wired row to the digit); on cathedral it takes the wired set from
-16,886 to 11,472 walls over 16 seeds, under the 13,337 the sample score started from.
+On `05_Track` the scoring alone moves nothing (the mouth-off 05 rows are the sample
+score's mouth-off row to the digit); on cathedral it takes the three-guard set from
+13,337 to 9,092 walls over 16 seeds.
 
 The original on `05_Track`: 0.61 per passage, 9 pre-merge re-commits in 262 passages,
 every re-commit onto the deck at 1-5 above it with the deck scoring 0.2-3.1
 ([the capture](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#re-commits-on-05_track-measured-2026-12-11)).
 05 per-lap / end shield, Novice: 130.6 / 128.9 before, 130.8 / 129.3 wired. Elite (the
 original's driver): rate 0.57 both, walls 132 -> 160, respawns 7 -> 6, end shield 71.8
--> 75.4. Cathedral, before -> wired: 8 seeds walls 9,353 -> 8,909, per-lap / end shield
-109.7 / 114.6 -> 110.5 / 122.8; 16 seeds walls 13,337 -> 11,472, per-lap / end shield
-105.9 / 109.8 -> 106.8 / 112.7. Park, before -> wired: walls 90 -> 78, per-lap / end
-51.5 / 36.0 -> 52.2 / 37.4.
+-> 75.4 with the mouth rule off; wired (rule kept), Elite 0.51, walls 166, respawns 5,
+per-lap / end 79.6 / 71.8. Cathedral, before -> wired: 8 seeds walls 9,353 -> 6,531,
+per-lap / end shield 109.7 / 114.6 -> 113.7 / 123.6; 16 seeds walls 13,337 -> 9,092,
+per-lap / end shield 105.9 / 109.8 -> 109.1 / 113.5. Park, before -> wired: walls 90 ->
+78, per-lap / end 51.5 / 36.0 -> 52.2 / 37.4.
 
-- **The mouth rule hid the original's pre-merge re-commits, and is removed.** Without it
-  ours re-commits ring to route at x -721 to -704, z 180-213, inside the original's spot,
-  3 in 84 craft-laps against the original's 9 in 262 passages. On cathedral, under the
-  original's scoring, it adds 26 % wall contact over 16 seeds (9,092 -> 11,472), and all of
-  it is the pre-existing fork-nose pin: binning every wall episode by place, the nose
-  (x 3946, z -5) goes 3,133 -> 5,581 ticks and everywhere else together 5,947 -> 5,877.
-  The pin is our steering (open on the fork-choice thread).
-  Pinned by `ai_fork_split_ground_truth::a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`.
+- **The mouth rule stays, ours, for 2048 `sol`.** It hides the original's pre-merge
+  re-commits on `05_Track`: without it ours re-commits ring to route at x -721 to -704,
+  z 180-213, inside the original's spot, 3 in 84 craft-laps against the original's 9 in
+  262 passages, and the original's driver's rate rises 0.54 -> 0.57 toward its 0.61
+  (`a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`, an open
+  defect behind `OAG_REVIEW_FINDINGS`). But on 2048 `sol` at Skilled, without it the
+  re-commit moves other craft onto route 1 at ring sample 5185, where they drive its road
+  (ring 20, route 1.5), and in that race slot 6 falls into the reset zone in the gap after
+  the descent's speed pad (line index 3272) every 293 ticks, 20 times, and never laps
+  (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_skilled`). It stands in for
+  route 1 and the gap being undrivable by our craft. On cathedral it also takes 2,448
+  wall ticks off the fork-nose pin (16 seeds, nose 5,581 -> 3,133; elsewhere 5,877 ->
+  5,947).
 - **The airborne guard stays, ours.** Without it ours re-commits over 05's deck at
   45-50 high (the deck is at 26-43), scoring the deck 6.3-18.6 (median 11); under the
   original's scoring the deck scores 1.8-21.6 (median 11) at 71 in-air re-commits, still
@@ -8018,9 +8024,13 @@ original's driver): rate 0.57 both, walls 132 -> 160, respawns 7 -> 6, end shiel
 - **The round robin** is the original's. Every re-commit of a field falls on one residue
   of `tick - slot` modulo eight (the touchdown test). The original's own field reads its
   counter; with our driver the phase is `tick % 8`. Cost, our driver on `05_Track`, 8
-  seeds: Elite respawns 4 -> 7 (three `Cage`, each 9-12 ticks after a deck re-commit the
-  round robin put 3-6 ticks after touchdown), Novice 1 -> 3; per-lap shield unchanged
-  within a point, end shield 72.5 -> 72.8 (Elite).
+  seeds, wired set: Elite respawns 4 -> 5, Novice 1 -> 1 (mouth rule off: 4 -> 7). Traced,
+  the extra respawns are all one failure of ours that the round robin does not cause: a
+  craft leaves the ring's crest at x -545 rising at about 77 units/s, flies at y 60-63 for
+  about a second, stops dead at x -649 (ring index 207), falls onto route 1's deck and
+  crawls there until the cage rescue fires (put back at x -418 to -445, z -527). Every
+  tick, the same run meets it too (seed 2, slot 1, tick 3008). The round robin only moves
+  a deck re-commit a few ticks, which changes which craft reach that crest.
 
 **Where the field's shield went when the height score landed.** The height law
 (`fork_placement_score`) lowered the field's end-of-run shield on Omega `park` (47.4 ->

@@ -385,8 +385,9 @@ code, but no test races its field there. Ours, kept: a sibling must win by
 `RECOMMIT_MARGIN` (1.0; the original's `<` is strict) and no re-commit runs in the air,
 each standing in for a named cause of ours
 ([the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11)).
-It runs on the racer's turn tick (one in eight on Pulse), and the mouth rule (a sibling
-sample within a track width of the driver's own sample skipped) is gone.
+It runs on the racer's turn tick (one in eight on Pulse). The mouth rule (a sibling
+point within a track width of the driver's own line point skipped) stays, ours, standing
+in for 2048 `sol`'s route 1 and gap being undrivable by our craft.
 
 Both experiments below scored along the tangent, before `+0x20` was read as
 `down` ([the score is height](#the-score-is-height-not-distance-along-2026-12-11)).
@@ -671,7 +672,7 @@ and on path 1's when it is moved.
   cause: every one of these re-commits came after touchdown. Measured with a
   per-tick print of each ring-committed craft's airborne state from the split
   to the deck (seeds 1-4, the same run).
-- Ours never re-commits at the pre-merge spot (path 0, points 215-220). (Since 2026-12-11 it does, 4 in 84 craft-laps at level 0: our mouth rule had hidden them, [the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).)
+- Ours never re-commits at the pre-merge spot (path 0, points 215-220). (Our mouth rule hides them; without it ours makes 3 in 84 craft-laps at level 0. The rule stays for 2048 `sol`: [the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).)
 
 **What this settles, and what it does not.**
 - On `05_Track`, re-commits are frequent in the original (0.61 per passage, all
