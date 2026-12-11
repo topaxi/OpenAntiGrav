@@ -50,6 +50,25 @@ pub struct Surface<'a> {
     pub target_size: (u32, u32),
 }
 
+/// The views the window being drawn shows, as rectangles of `viewport`: one of
+/// the whole of it for a single view.
+#[must_use]
+pub fn view_rects(
+    race: &oag_raceplay::Race,
+    window: usize,
+    viewport: (f32, f32, f32, f32),
+) -> Vec<(f32, f32, f32, f32)> {
+    let (views, cut) = if race.windowed() {
+        (
+            race.window_drawn(window).len().max(1),
+            race.window_cut(window),
+        )
+    } else {
+        (race.view_state().viewport_count(), race.cut())
+    };
+    oag_render::viewport::layout(views, viewport, cut)
+}
+
 /// The two models of a title's start countdown, built for the GPU.
 #[derive(Debug)]
 pub struct StartModels {
@@ -80,15 +99,20 @@ impl StartModels {
     }
 
     /// Draws `shown`: the ring first, the digits over it. `true` if either drew.
+    /// `split` says `surface` is one view of a split, where each model sits at
+    /// its layout's fraction of the view without being stretched with it, as the
+    /// start's words do.
     pub fn draw(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
         surface: Surface<'_>,
         shown: &crate::start_countdown::Shown,
+        split: bool,
     ) -> bool {
         let mut drew = false;
         if let (Some(model), Some(ring)) = (&mut self.ring, shown.ring) {
+            let anchor = split.then(|| model.own_anchor());
             let [r, g, b] = ring.rgb.map(|c| f32::from(c) / 255.0);
             model.draw(
                 gpu,
@@ -98,12 +122,13 @@ impl StartModels {
                     seconds: ring.seconds,
                     tint: Some([r, g, b, ring.alpha]),
                     advance: ring.advance,
-                    anchor: None,
+                    anchor,
                 },
             );
             drew = true;
         }
         if let (Some(model), Some(seconds)) = (&mut self.digits, shown.digits) {
+            let anchor = split.then(|| model.own_anchor());
             model.draw(
                 gpu,
                 encoder,
@@ -112,7 +137,7 @@ impl StartModels {
                     seconds,
                     tint: None,
                     advance: 0.0,
-                    anchor: None,
+                    anchor,
                 },
             );
             drew = true;
@@ -202,6 +227,14 @@ impl Countdown {
             pass,
             depth: None,
         })
+    }
+
+    /// The layout's own place, as an [`Anchor`] of a view.
+    fn own_anchor(&self) -> Anchor {
+        Anchor {
+            across: self.centre[0],
+            down: self.centre[1],
+        }
     }
 
     /// Where the widget's origin lands, as fractions of the screen.

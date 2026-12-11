@@ -89,6 +89,7 @@ impl Stand {
                 target_size: (WIDTH, HEIGHT),
             },
             shown,
+            false,
         );
         let padded = (WIDTH as usize * 4).div_ceil(256) * 256;
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
