@@ -600,6 +600,6 @@
 0x8189d8c8	data	g_PlayerRacer	80	race-field.md
 0x8189bf3c	data	g_RaceManager	75	race-field.md
 0x810fa8e0	function	TouchHomeButton_Draw	88	unlock-presentation.md
-0x810fb68c	function	TouchHomeButton_Update	85	unlock-presentation.md
+0x810fb68c	function	TouchHomeButton_Update	84	unlock-presentation.md
 0x812d2530	function	ShipModelData_CountOpenAndUnseen	88	unlock-presentation.md
 0x8105d52a	function	Callout_Draw	88	unlock-presentation.md
