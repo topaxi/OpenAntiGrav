@@ -142,6 +142,11 @@ pub struct Sprite {
     /// art. Confidence 60 on the sign, 90 on the attribute being a rotation at
     /// all.
     pub rotation: f32,
+    /// `RotationCentreOffsetY`: how far below the rectangle's centre the turn's pivot sits, in
+    /// layout pixels (negative is above it). `0.0` where the widget turns about its own centre.
+    /// HD's proximity segments author it so that a turn slides each one along the arc
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`, "The proximity indicator").
+    pub rotation_pivot_y: f32,
     /// The colour at the left and at the right edge, when the widget authors a
     /// gradient: a `<CurveBar>`'s `color1`/`color2` (left) and `color3`/`color4`
     /// (right). `None` for every `<Image>`, which modulates by [`Self::color`].

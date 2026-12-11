@@ -85,6 +85,7 @@ fn half_radar_layout() -> Layout {
         src: "hud".to_string(),
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred,
     };
     let mut layout = Layout::default();
