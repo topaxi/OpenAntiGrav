@@ -447,7 +447,11 @@ async function prepareImage(name) {
   const keys = glueExports.index_keys(name);
   if (!keys.length) return true;
   await savedIndexes(keys);
-  if (!glueExports.prepare(name)) return true;
+  if (!glueExports.prepare(name)) {
+    console.log(`prepare: ${keys.length} index(es) already held`);
+    return true;
+  }
+  const began = performance.now();
   let cancelled = false;
   cancelPrepare.onclick = () => { cancelled = true; glueExports.prepare_cancel(); };
   cancelPrepare.hidden = false;
@@ -467,6 +471,7 @@ async function prepareImage(name) {
     cancelPrepare.hidden = true;
   }
   say("");
+  console.log(`prepare: built in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   await saveIndexes(keys);
   return true;
 }
