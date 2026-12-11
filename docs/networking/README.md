@@ -47,7 +47,7 @@
 
 ## Decided
 
-Maintainer decisions, 2026-09-16 (the protocol) and 2026-10-13 (the trust
+Decisions of 2026-09-16 (the protocol) and 2026-10-13 (the trust
 model):
 
 1. **Tick-based, not time-based.** The fixed 60 Hz step of
@@ -82,7 +82,7 @@ other's motion tick to tick. A racing pack does: ship contact and weapon hits
 change a craft's motion on contact, and a predicted local craft meeting an
 interpolated remote one resolves against a state close to a round trip stale.
 
-**Status: measured on the desktop, 2026-10-14; the maintainer decides.** M1 to M4
+**Status: measured on the desktop, 2026-10-14; the decision is open.** M1 to M4
 are in ("Reconciliation cost", "Remote-input predictability", "What a correction
 looks like" below) and favour the recommendation, with two conditions still unmet
 (the Galaxy S24 cost and weapons). [ADR-0069](../architecture/adr/0069-remote-craft-are-predicted-in-one-timeline-and-corrected-on-a-threshold.md)
@@ -840,13 +840,13 @@ network runs above replay 7 to 11 ticks a correction, so about **0.4 to 0.65 ms 
 correction and 0.05 to 0.10 ms of CPU a second** averaged (the 4-client run's 1,019 to
 1,788 replayed ticks over 90 s is 11 to 20 ticks a second, 0.7 to 1.2 ms a second at 59
 us a tick, 0.07 to 0.12 percent of one core). **Condition 1 (the Galaxy S24) stays open:
-the maintainer deferred it on 2026-10-19; no APK or phone steps were prepared.** The
+it was deferred on 2026-10-19; no APK or phone steps were prepared.** The
 pass condition (a 100 ms round trip at most 25 percent of a frame) holds on a phone up
 to 10 times slower than this desktop, unmeasured, as before.
 
 ## Transport: WebTransport (2026-10-14)
 
-**Decided by the maintainer (2026-10-14): WebTransport, plain UDP only if it fails.**
+**Decision (2026-10-14): WebTransport, plain UDP only if it fails.**
 It did not fail. [ADR-0070](../architecture/adr/0070-the-network-transport-is-webtransport.md)
 records it; what follows the decision there (the crate, the certificate scheme, the
 wire shape) is Proposed.
@@ -882,7 +882,7 @@ one session only); with an accept loop the refusal is the TLS error.
 days (a browser's `serverCertificateHashes` accepts at most 14; from memory, verify),
 for `localhost`, `127.0.0.1`, `::1` and any `--cert-name`, and prints its SHA-256. A
 client accepts that certificate only (`--cert-hash`). Self-signed on a LAN is the
-maintainer's decision (2026-10-13); a public server would present a CA-signed one
+project's decision (2026-10-13); a public server would present a CA-signed one
 (not built).
 
 **What crosses the wire** (`oag_net::wire`, version 1):
@@ -908,7 +908,7 @@ maintainer's decision (2026-10-13); a public server would present a CA-signed on
 Pulse, HD and Omega, so the per-room process below is affordable on a 1 GB host
 ([the server roadmap](server-roadmap.md#performance-measured-2026-11-17-localhost)).
 
-**Chosen, not measured.** Direction from the maintainer discussion of 2026-10-14.
+**Chosen, not measured.** Direction from a discussion of 2026-10-14.
 `oag-server` already runs one race per process; the online lobby (item 3's "separate small lobby") was built as a first spike on 2026-10-16 ([online-lobby.md](online-lobby.md), part 5); the warm loop is not.
 
 1. **One race per `oag-server` process.** Each process runs one match: one canonical
@@ -1090,13 +1090,13 @@ unaffected: a real client connects after it has loaded.
 
 **Not covered here** (weapons, loss, jitter, four clients and the own craft's correction
 are measured in ADR-0071's follow-up and "An analog stick, 2026-10-19" below): the
-Galaxy S24 (deferred by the maintainer), a recorded human analog hand, a client joining
+Galaxy S24 (deferred), a recorded human analog hand, a client joining
 late, a real network.
 
 ## LAN play (2026-10-14)
 
-**Chosen, not measured**, except where a number is quoted. The maintainer approved the
-lane on 2026-10-14; the decisions it builds on are 3 (a LAN host is a listen server inside a
+**Chosen, not measured**, except where a number is quoted. The lane was approved
+on 2026-10-14; the decisions it builds on are 3 (a LAN host is a listen server inside a
 client, trusted) and the transport of ADR-0070. Code: `oag-net` (`discovery`, `lobby`, `serve`,
 `lan`), `oag-game` (`session::lan`, `net_play::Pending`), the LAN page of `assets/ui/menu.toml`.
 
@@ -1169,7 +1169,7 @@ page's mode (2026-12-03; every mode `oag_net::race::network_mode` keeps, an Elim
 and `KILLS` picks), a Single Race for Head to Head and Detonator. Race again is not offered on a network race (the end screen's RACE AGAIN returns
 to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobby.md` part 11).
 
-### The join list says whether you can join (maintainer's requirement)
+### The join list says whether you can join
 
 Every host the browser finds stays in the list. The advert carries the title, the platform of its image, the build
 (`BUILD_VERSION`), the wire protocol, the race mods the host has on (one entry each, and an overall hash over their content hashes and picks;
@@ -1372,4 +1372,4 @@ from.
 
 **Android needs the `INTERNET` permission** (`scripts/build-apk.sh`'s manifest; a test guards it): without it the host
 browser's UDP socket is refused, JOIN GAME's Ship Select was followed by no host list and the player was back on the LAN
-page (maintainer, Android joiner against a Steam Deck host, 2026-10-19). Not yet confirmed on a device.
+page (from play: Android joiner against a Steam Deck host, 2026-10-19). Not yet confirmed on a device.

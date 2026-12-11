@@ -716,7 +716,7 @@ materials; HD's nine add `diffuse_with_specular_from_alpha_n`, `diffuse` and a s
 textures: **checked, applies, not wired** (Omega's hulls build through the PS4 path, which has none of this; it ships
 no `.probes`, so the tint is moot there). 2048's is **not checkable** from its `.pkg` here (PFS-encrypted).
 
-**The Zone flame hangs on the Zone hull (2026-11-01, `hd-zone-exhaust`).** The maintainer saw the exhaust flare and trail
+**The Zone flame hangs on the Zone hull (2026-11-01, `hd-zone-exhaust`).** Play showed the exhaust flare and trail
 misplaced in HD Zone races. `Locators.vex` (the trail's nozzle, `(0, 0.518, -7.005)`) already came from
 `/data/ships/zone`, but the flare model, whose `EF_Main` node origin is where the flame is baked
 (`oag_livery::flare::per_team`), came from the **player's team** directory: the origin was the team hull's
@@ -750,8 +750,8 @@ and its absorb-shell rule is off. **Not moved: the wreck.** The PS3/Vita livery 
 directory was not measured for it. **Open:** what the original does with the HD Zone wreck is unread.
 Hull brightness: a headless Zone frame (Assegai, VENOM, `--camera-view far`) over the hull's bounding box went 75.1 to 73.6
 mean (tick 300) and 87.6 to 87.1 (tick 900): slightly darker, about 1-2 % (not isolated per piece; plausibly the Zone light's `Distance` 1.3 placing the
-light 1.3 behind the flare node where the team's 0.0 sat on it). It does not lighten the hull, so it is not the maintainer's
-"too dark" cause; that was the stage table's file (see "Zone hull brightness" above). 2048: **not checkable** (PFS-encrypted).
+light 1.3 behind the flare node where the team's 0.0 sat on it). It does not lighten the hull, so it is not the cause of the reported
+darkness; that was the stage table's file (see "Zone hull brightness" above). 2048: **not checkable** (PFS-encrypted).
 
 ## Hull normal maps (2026-10-20, `hd-hull-normals`)
 
@@ -1189,8 +1189,8 @@ confirm the fade input is speed. Cross-title: Omega and 2048 inherit HD's law; n
 
 ## The nitro hull's picture was a ramp and a mask (2026-11-13, `fury-nitro-colours`)
 
-Every Fury Nitro hull (`<team>_n1`, all twelve) drew green and purple patches over its paint. The maintainer's report was "every
-team's nitro skin is the wrong colour", so the term was one every nitro hull shares: its two lit materials, `nitro_body_new` and
+Every Fury Nitro hull (`<team>_n1`, all twelve) drew green and purple patches over its paint. The report was that every
+team's nitro skin is the wrong colour, so the term was one every nitro hull shares: its two lit materials, `nitro_body_new` and
 `nitro_perspex_new`.
 
 **The model lists the wrong texture first.** Both materials' model tables begin with a texture their program does not use as a

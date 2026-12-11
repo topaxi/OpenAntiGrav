@@ -1,6 +1,6 @@
 # Pure: how a Rocket and a Plasma bolt follow the floor
 
-Question (maintainer, 2026-11-25): do Pure, Pulse and HD differ in how Rockets and Plasma bolts
+Question (2026-11-25): do Pure, Pulse and HD differ in how Rockets and Plasma bolts
 follow the floor? Pure carried Pulse's law by inheritance (`floor_arms_steer_to_ride_point`,
 "Pure's own `Rocket_Update` and `Plasma_Update` unread").
 

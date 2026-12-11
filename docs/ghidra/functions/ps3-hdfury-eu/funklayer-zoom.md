@@ -334,7 +334,7 @@ stay sharp, strongest in the hold, gone by `E = 0.1`, and the HUD is drawn after
 The scene differs (ours is the grid on Talon's with the default craft, the originals are racing
 at speed), so the comparison is of the ring's character and its envelope, not of pixels.
 
-**It is not a blur**, so the motion blur setting's `original` value (the maintainer's rule of
+**It is not a blur**, so the motion blur setting's `original` value (the rule of
 2026-10-05) is not offered on HD, and there is no setting for the ring: it is the title's own.
 
 ## Other titles
@@ -352,7 +352,7 @@ at speed), so the comparison is of the ring's character and its envelope, not of
 
 ## Back-ported to Pulse and Pure as a setting, off by default (2026-10-12)
 
-The maintainer asked for HD's ring on Pulse and Pure behind a setting that is off by default.
+The request was for HD's ring on Pulse and Pure behind a setting that is off by default.
 
 **Do they have a ring of their own?** No, by static reading, **confidence 75 on Pulse PSP, 65
 on Pure PSP, 55 on Pulse PS2** (no live frame of a speed pad was taken on PPSSPP for this).
@@ -385,7 +385,7 @@ measured** on those titles (no confidence score): HD's numbers, HD's triggers, a
 With the setting off nothing is built: no pulse, no host, no extra target, and the frame is
 byte-identical to before. Evidence in tests: `oag-post` `hd_zoom::host::tests`,
 `oag-raceplay` `tests::zoom`. 2048 and Omega: **checked, applies, not wired** (the same
-borrow would work, but their posts are unread and the maintainer asked for Pulse and Pure).
+borrow would work, but their posts are unread and the request named Pulse and Pure).
 
 ## Names
 

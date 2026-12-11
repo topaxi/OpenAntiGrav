@@ -70,7 +70,7 @@ seated player's pick still override the draw.
 | --- | --- | --- |
 | HD-derived pick | HD-derived teams, the player's excluded, Pulse's roster draw | measured (the three boots above) |
 | ...its variant | the player's (`GUEST_TEAM_VARIANTS.opponents_match_player_variant`) | measured for `_c1` and `normal`; `_n1` not watched |
-| 2048-era pick with no authored grid (Race Box, `--race`) | craft `1`-`3` of the five teams: slots 1-4 are the four other teams, one each; slots 5-7 come from a second round over all five (the player's included), each on a craft its team is not yet flying, never the player's own | **chosen, not measured**: the original has no such race on 2048. Distinct teams first is the maintainer's ruling |
+| 2048-era pick with no authored grid (Race Box, `--race`) | craft `1`-`3` of the five teams: slots 1-4 are the four other teams, one each; slots 5-7 come from a second round over all five (the player's included), each on a craft its team is not yet flying, never the player's own | **chosen, not measured**: the original has no such race on 2048. Distinct teams first is a ruling |
 
 The draw is `oag_race::roster::craft_for_slots`, off the same seeded stream as
 Pulse's; a mod's team that belongs to neither roster joins it as a team of one

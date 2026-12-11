@@ -376,7 +376,7 @@ units at the same time.
 
 ## The original driver, recovered (2026-10-11)
 
-The maintainer's decision of 2026-10-11 gave the campaign a third AI mode:
+A decision of 2026-10-11 gave the campaign a third AI mode:
 **the original's own opponent, rubber banding included**, beside this project's
 driver and this project's driver on the cell's `SkillScale` curve (already on
 main). Since 2026-10-13 it is not campaign-only: [it flies every race with
@@ -449,7 +449,7 @@ follows it; where it departs, [built](#built-2026-10-12-oag_aioriginal) says so.
 
 - **Where.** `oag_ai::original`, beside `Driver`, sharing nothing with it but the
   output type. `Field` picks one per race from the mode: the campaign gets
-  `OriginalDriver`, everything else keeps `Driver` (the maintainer's rule: never a
+  `OriginalDriver`, everything else keeps `Driver` (rule: never a
   player setting).
 - **Read from the disc, never transcribed** (ADR-0006): `AIControlStats.xml`
   (`SteerMul`, `SteerDamp`, `LookAheadSecs`, `xtrackMul`) and the whole of
@@ -562,8 +562,7 @@ does not author.
 ### Which AI flies (2026-10-13)
 
 Until this project's own driver is solid, **every race with opponents flies the
-recovered original driver**, not only a campaign launch (maintainer's decision,
-2026-10-13). `oag_game::ai_choice` decides, once per race start, and the same
+recovered original driver**, not only a campaign launch (decision 2026-10-13). `oag_game::ai_choice` decides, once per race start, and the same
 rule serves a windowed session, a direct `--race`, a `--screenshot` capture and
 `--trace-out`:
 
@@ -845,9 +844,9 @@ port).**
 
 ### The autopilot flies the original's player driver (2026-10-19)
 
-The maintainer asked for the autopilot to fly the original AI whatever the
-opponents fly, and whether the original gives it a speed-up ("it feels like
-autopilot can easily overtake AI opponents"). The read is on
+The request was for the autopilot to fly the original AI whatever the
+opponents fly, and whether the original gives it a speed-up (it seems that the
+autopilot can easily overtake AI opponents). The read is on
 [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md#the-players-own-driver-the-autopilot):
 
 - **Who drives:** the original's own opponent driver, on the player's own
@@ -927,8 +926,8 @@ weapon hits, not walls.
 
 ### The Autopilot's rail is the opponents', and its pace is the engine's (2026-10-19)
 
-The maintainer's question: "so autopilot still does wall hits, in the original,
-it shouldn't, I think it snaps harder to the spline?" The evidence is on
+The question: does the autopilot still hit walls in the original,
+or does it not, perhaps because it snaps harder to the spline? The evidence is on
 [autopilot.md](../ghidra/functions/psp-pulse-usa/autopilot.md#what-the-running-bit-does-to-the-craft-2026-10-19-autopilot-rail).
 
 **No harder snap.** `Ai_SnapToLane` has no player-only gain, clamp or hard snap.
@@ -1151,10 +1150,10 @@ original's player driver for the pickup's `time` at VECTOR (Pure), VENOM and
 FLASH at every difficulty, at RAPIER at Skilled and Elite only, and absorbs it
 at PHANTOM and SUPERPHANTOM at every difficulty.** Chosen, not measured, no
 confidence score: the original's own field never fires one outside an
-Eliminator (below), so this is the maintainer's rule, applied per class and
-difficulty from the measurement of this engine below (2026-10-19: "if
-autopilot helps them / speeds them up"; 2026-10-20: "Ace and Elite should
-probably absorb if they are better without it"). Against the class-only rule
+Eliminator (below), so this is a rule of ours, applied per class and
+difficulty from the measurement of this engine below (2026-10-19: fire it if
+autopilot helps them or speeds them up; 2026-10-20: Ace and Elite
+absorb if they are better without it). Against the class-only rule
 before it (next section), the one change is **RAPIER Skilled and Elite turning
 on**. The rule is title data, `oag_title::opponent_autopilot::BY_CLASS_AND_DIFFICULTY`
 on all five titles (`RaceDefaults::opponent_autopilot`, every switch
@@ -1219,7 +1218,7 @@ from zero tolerated on a circuit, a positive median on all but one circuit):
 medians throughout and none from zero. RAPIER Novice fails under both on the
 same circuit, Pulse `03_Track` (rescues 0 -> 4 over the five runs, median
 0 -> 1). Tolerating one rescue from zero on one circuit would turn it on; that
-is the maintainer's call, not this measurement's.
+is an open call, not this measurement's.
 
 | Class, level | Circuits | Gain, s summed (circuits not faster) | Walls A -> B, summed medians (circuits up) | Rescues A -> B, summed medians | Circuits rescued from zero | Rescues A -> B, all runs | Shield a stint: A / A with the absorb / B | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1235,7 +1234,7 @@ is the maintainer's call, not this measurement's.
 | FLASH Skilled | 19 | +14.75 (0) | 4229 -> 1817 (4) | 12 -> 5 | 0 | 61 -> 32 | -1.6 / +17.9 / -2.0 | flies |
 | FLASH Elite | 19 | +7.53 (1) | 1807 -> 1428 (3) | 1 -> 0 | 0 | 13 -> 4 | -1.4 / +18.1 / -1.7 | flies |
 | FLASH Ace | 19 | +5.16 (1) | 2114 -> 1782 (6) | 3 -> 1 | 0 | 21 -> 6 | -1.8 / +17.8 / -1.9 | flies |
-| RAPIER Novice | 19 | +39.61 (0) | 17966 -> 7598 (1) | 1 -> 1 | 1 | 23 -> 7 | -2.4 / +17.2 / -1.5 | fails, flies (maintainer) |
+| RAPIER Novice | 19 | +39.61 (0) | 17966 -> 7598 (1) | 1 -> 1 | 1 | 23 -> 7 | -2.4 / +17.2 / -1.5 | fails, flies (decision) |
 | RAPIER Skilled | 19 | +21.07 (0) | 4450 -> 3411 (7) | 2 -> 0 | 0 | 14 -> 5 | -1.5 / +18.0 / -1.9 | flies |
 | RAPIER Elite | 19 | +15.23 (0) | 3280 -> 2966 (7) | 3 -> 2 | 0 | 22 -> 12 | -1.7 / +17.9 / -2.0 | flies |
 | RAPIER Ace | 19 | +9.50 (0) | 3321 -> 4407 (10) | 4 -> 3 | 1 | 26 -> 20 | -1.6 / +18.0 / -1.9 | absorbs |
@@ -1253,7 +1252,7 @@ is the maintainer's call, not this measurement's.
 - **RAPIER: on at Novice, Skilled and Elite, off at Ace.** Novice is the
   cleanest in total (walls 17,966 -> 7,598, rescues 23 -> 7 over every run)
   but Pulse `03_Track` gets a rescue its absorb never had, so it fails the
-  rule; it flies anyway, the maintainer's choice (2026-10-20), chosen. Ace raises walls
+  rule; it flies anyway, a choice of 2026-10-20, chosen. Ace raises walls
   (3,321 -> 4,407; up on 10 of 19 circuits, HD `12_sol_2` 217 -> 513, Pulse
   07 214 -> 740, 02 175 -> 471) and rescues 2048 from zero (median 0 -> 1,
   0 -> 4 over the runs). Skilled and Elite pass in total, with walls up on 7
@@ -1414,8 +1413,8 @@ for its method and evidence. Its numbers predate the Zone route re-commit.
 original's player driver for the pickup's `time` at VENOM and FLASH (and
 Pure's VECTOR), and absorbs it at RAPIER and PHANTOM.** Chosen, not measured,
 no confidence score: the original's own field never fires one outside an
-Eliminator (below), so this is the maintainer's rule (2026-10-19: "if
-autopilot helps them / speeds them up", wired below PHANTOM), applied per
+Eliminator (below), so this is a rule of ours (2026-10-19: fire it if
+autopilot helps them or speeds them up, wired below PHANTOM), applied per
 class from the measurement of this engine below. RAPIER is held off by that
 measurement, not by the rule. The rule is title data,
 `oag_title::opponent_autopilot::BELOW_RAPIER` on all five titles
@@ -2085,7 +2084,7 @@ measured.
 ### An original opponent never fired, and now does (2026-10-19)
 
 **Measured, all five titles: an opponent flown by the original driver picked up
-one weapon and held it to the flag.** The maintainer reported campaign
+one weapon and held it to the flag.** Play reported campaign
 opponents not using weapons. A race box race flies the same driver
 (`oag_game::ai_choice`, "Which AI flies"), so it was the same there. Single
 race, seed 1, player parked, 240 s, weapons on:
@@ -2130,7 +2129,7 @@ opponent, it emptied a shield of 93 to 130 in 94 to 119 ticks: this engine
 drained at Pulse's per-tick rate, and those titles author `damage` 1.5 against
 Pulse's 0.1. With the opponent beam off, the measured HD and 2048 readings
 (`54.51`, `63`, `74`) held again, so for a few hours those titles' opponents
-held the beam (chosen, maintainer, 2026-10-19). The same day HD's own drain
+held the beam (chosen, 2026-10-19). The same day HD's own drain
 was read: **once per ball trip** (0.3 to 1.0 s), not per tick
 ([weapons.md](../ghidra/functions/ps3-hdfury-eu/weapons.md), confidence 80).
 `oag_title::weapons::LeachDrain::PerTrip` runs it on HD, and on 2048 and
@@ -2373,7 +2372,7 @@ driving better, never by being handed thrust. That single rule is what makes
 ### A pack band for an embedder (2026-12-09)
 
 **No race this game starts has a rubber band on this project's driver**
-(maintainer, 2026-12-09). An embedder may opt in, for a race of AI craft that
+(2026-12-09). An embedder may opt in, for a race of AI craft that
 nobody flies, where the field spreads round the lap and the weapons have nothing
 to hit:
 
@@ -2385,8 +2384,8 @@ race.core.sim.set_ai_tuning(tuning);
 
 `oag_ai::Tuning::pack_band` is `None` by default, so every existing race,
 campaign, Racebox, online race and replay drives exactly as before. The law is
-**chosen, not measured (maintainer decision)**. The maintainer allowed the
-behind side (catch-up) for this opt-in on 2026-12-09.
+**chosen, not measured**. The
+behind side (catch-up) was allowed for this opt-in on 2026-12-09.
 
 - **The reference is the field's middle, never a player.** Each tick, before
   any craft moves, `RaceSim::pack_leads` (public, for an embedder that measures
@@ -2458,7 +2457,7 @@ embedder's background race), `RaceSim::rubber_band_reference` used to read
 `World::primary_slot`, an AI craft in slot 0. It now reads the racing craft
 nearest the field's middle, taken once at the head of the tick, as
 `AiManager_SnapshotRacers` refreshes its single player record once a tick.
-This is **chosen, not measured (maintainer decision)**, with no `Tuning`
+This is **chosen, not measured**, with no `Tuning`
 switch, since no player exists to read. The original's tables come off the
 disc, so an embedder with no disc cannot fly the original driver;
 `use_original_ai` returns `false` there.
@@ -3078,7 +3077,7 @@ a mid-order insert would move.
 the barrel roll's tap history out of the human player's pad block and nothing
 else - recovered at confidence 85, three independent legs, on
 [input-bindings.md](../ghidra/functions/psp-pulse-usa/input-bindings.md). Its
-opponents therefore never roll. Ours do, on a maintainer's directive of
+opponents therefore never roll. Ours do, on a directive of
 2026-09-06: an `Ace` rolls whenever the energy budget allows, and lower tiers
 roll less.
 
@@ -3139,7 +3138,7 @@ long a craft spends airborne and therefore how often it clears
 | `passive` | 0 / 0.0 | 1 / 7.6 | 0 / 0.0 | 5 / 38.0 |
 | `shy` | 0 / 0.0 | 0 / 0.0 | 2 / 15.2 | 1 / 7.6 |
 
-Summed over all four pilots, the ordering the maintainer specified holds
+Summed over all four pilots, the specified ordering holds
 cleanly: **5 -> 20 -> 26 -> 68** rolls, novice to ace, monotonic. **Per pilot it
 does not always hold**, and the counts explain why rather than a design fault:
 `balanced` (7 skilled vs 6 elite), `passive` (1 skilled vs 0 elite) and `shy`
@@ -4242,7 +4241,7 @@ Three things that follows from this, and one that does not:
   *left* of the line, and the craft is marginally outside its right bound.
 
 **2026-09-29: the driver reads a bend over one of these runs as straight.**
-Chosen, not measured (maintainer decision: opponents obey the player's physics
+Chosen, not measured (decision: opponents obey the player's physics
 and drive smarter). `oag_ai::Line::with_unsupported` carries the same cast as a
 per-sample mask, and `Line::curvature` returns zero for a chord touching a masked
 sample: over a gap the craft is flying, not steering. It was `01_Track`'s lip
@@ -4921,7 +4920,7 @@ at.
 Measured 2026-12-08.
 
 
-The maintainer's bar: under `FireLaw::Ours` an opponent uses every weapon it can hold
+The bar: under `FireLaw::Ours` an opponent uses every weapon it can hold
 at least as well as under `FireLaw::Original`, and never sits on one it will not use.
 Measured first with `crates/raceplay/tests/opponent_weapon_use_sweep.rs` (a scratch sweep:
 Pulse PSP, VENOM, Single Race, the player parked, `03_Track`, `04_Track`, `07_Track` and
@@ -5029,7 +5028,7 @@ Pinned by `weapon_use_tests` in `oag-ai`, `tests::ours_weapon_use` and
 
 #### Lining up a shot
 
-Measured 2026-12-09. **Ours, chosen, not measured (maintainer decision)**, no confidence
+Measured 2026-12-09. **Ours, chosen, not measured**, no confidence
 score: the original's opponents never steer to aim (`WeaponAi_FindTargetInPath`,
 `0x08850edc`, only predicts whether a craft crosses the shot's path;
 [weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md)).
@@ -5118,7 +5117,7 @@ of the nose while leaning: Pulse Rocket hits per shot 0.53 with it and without.
 
 ##### Leading the target
 
-Measured 2026-12-09, same provenance (ours, chosen, not measured, maintainer decision).
+Measured 2026-12-09, same provenance (ours, chosen, not measured).
 
 **Where the shot goes at release.** Following every Rocket and Plasma bolt from its
 release (`OAG_SWEEP_DIAG`, Rocket and Plasma handed out, 6 seeds a Pulse circuit) against
@@ -5195,7 +5194,7 @@ Plasma release.
 
 ##### Per weapon
 
-Measured 2026-12-10, same provenance (ours, chosen, not measured, maintainer decision; no
+Measured 2026-12-10, same provenance (ours, chosen, not measured; no
 confidence score).
 
 **What is built.** Every value of the lean and the lead is the held weapon's own:
@@ -6262,9 +6261,9 @@ before the airbrake fix and 3 after it. `07_Track` still respawns once (at tick
 
 ## The speed plan
 
-Added 2026-10-03 (lane `pulse-ai-speedplan`), against the maintainer's
-standard: *"I'd expect the AI to do perfect laps at almost full speed and
-airbrake use."* **Ours, not the original's**: the original's opponents take
+Added 2026-10-03 (lane `pulse-ai-speedplan`), against the
+standard: *the AI should do perfect laps at almost full speed and
+airbrake use.* **Ours, not the original's**: the original's opponents take
 their speed from a schedule keyed on the player (see
 [what we build instead](#what-we-build-instead)); this uses nothing a player's
 craft does not have. Every constant below is **chosen, not measured**, and
@@ -6864,8 +6863,8 @@ to ten ticks' worth.
 
 ### Floors in the speed plan (2026-10-11)
 
-Opened on a maintainer report from play: *"in certain tracks it slows down a
-lot, making it super easy as a human player"*, on every title.
+Opened on a report from play: *on certain tracks it slows down a
+lot, making it super easy for a human player*, on every title.
 
 **The measurement.** `crates/game/tests/ai_speed_plan_sweep.rs` runs every
 layout of a title (`OAG_SWEEP_TITLE`: Pulse, Pure, HD, 2048, Omega) at one
@@ -6962,10 +6961,10 @@ unchanged, so `race_ground_truth`'s twelve circuits read exactly as before.
   zero-contact row went red, and it overturns "commitment stays the margin".
 
 **Where only the trough plan verifies (2026-10-12, adopted on the
-maintainer's decision of 2026-10-12).** The maintainer asked for Pulse
+decision of 2026-10-12).** The aim was Pulse
 `06_Track` RAPIER's trough plan *and* an Ace that holds a clean line on it. The
 fix below does that and breaks 2048 `cathedral` PHANTOM. It was first left
-unadopted for that reason; the maintainer then decided to adopt it and accept
+unadopted for that reason; it was then decided to adopt it and accept
 the `cathedral` loss. The code is `crates/ai/src/plan/harden.rs`
 (`SpeedPlan::choose`, `harden_or`, `harden`, `MARGIN` = 0.96).
 
@@ -8026,11 +8025,11 @@ about twofold between two sessions with the host's load, the ratios did not):
 | `06_Track` RAPIER | 1.21 s, 1.3 s | 4.9-5.3 s, 29.7-30.8 s | 3.0-3.2 s, 6.2-6.4 s (main 2.4-2.7 s) |
 
 A search per hull is 12 to 24 times main's CPU, and on the web it would run serially.
-The maintainer's decision (2026-10-13): **own-hull plans are computed ahead of the race
+Decision (2026-10-13): **own-hull plans are computed ahead of the race
 and bundled**, in a lane of their own, and adapted plans are what the race builds
 meanwhile and the fallback for anything not bundled (a mod, a custom track).
 
-**Pretrained plans per track, and what may ship** (maintainer, 2026-10-13, recorded as
+**Pretrained plans per track, and what may ship** (2026-10-13, recorded as
 design, not built). Plans can be trained ahead of time for every circuit, **the original
 discs' included**, and shipped, so a race only trains on a custom track (on first use,
 with an adapted plan as the fallback until then). [`legal.md`](../overview/legal.md)
@@ -8161,8 +8160,8 @@ Konstruct Black") and it was **measured live on PPSSPP, 2026-10-03**: the Track
 Select entry titled Black started the craft at (-39.86, -16.40, -193.97), ours on
 the forward `05_Track` is (-39.57, -16.40, -191.02); the entry titled White
 started at (21.98, -17.48, -63.71), ours on `21_Track` is (20.05, -17.40, -67.61).
-See [track.md](../formats/track.md#white-and-black). The maintainer's report ("the
-AI really struggles with de Konstruct Black") was therefore about the forward
+See [track.md](../formats/track.md#white-and-black). The report that the
+AI really struggles with de Konstruct Black was therefore about the forward
 `05_Track`, which is the worse field measured below.
 
 **The report, measured** (`crates/raceplay/tests/ai_dekonstruct_black_board.rs`,
@@ -8389,7 +8388,7 @@ run-up, and no White cell moved on the board. The board is
 `ai_dekonstruct_black_board.rs` (`OAG_SWEEP=1`), three seeds; the symptoms are
 `ai_dekonstruct_symptoms_ground_truth.rs`.
 
-### The maintainer's report, measured on both layouts
+### The report, measured on both layouts
 
 The report ("the AI really struggles with de Konstruct Black - unnecessary slow
 driving, and hitting a wall to full stop") is about **this** layout: Black is
@@ -8445,7 +8444,7 @@ often past the jump, which skipped part of the lap. The lone RAPIER Ace that
 overshoots off the road at sample 318 (271 u/s) used to come back at 688; it
 now comes back at 89 at 113 u/s.
 
-**Re-baselined, by the maintainer's choice to keep the faithful reset:**
+**Re-baselined, by the choice to keep the faithful reset:**
 - `ai_clean_lap_gate` `05_Track` RAPIER: 0 -> 16 contact ticks;
 - `ai_dekonstruct_symptoms_ground_truth`, field dead stops: VENOM 1 -> 5,
   FLASH 3 -> 5, PHANTOM 1 -> 4; lone RAPIER 0 -> 1;
@@ -8502,8 +8501,8 @@ flies by default ([which AI flies](#which-ai-flies-2026-10-13)).
 
 ## The field's contact time against the original's
 
-**Measured 2026-11-11 (lane `ai-contact-duration`).** The maintainer's play report: "They clump together, I see
-it while playing often in the beginning of a race." **Our field holds craft-to-craft contact about twice as long
+**Measured 2026-11-11 (lane `ai-contact-duration`).** A report from play: the field clumps together,
+often at the beginning of a race. **Our field holds craft-to-craft contact about twice as long
 as the original's, in long side-by-side episodes the original never has, and the original's driver has two
 rules that separate touching craft which ours did not run** (both wired since, [below](#the-two-rules-what-keeps-the-originals-craft-apart)). Confidence 85 for the comparison (eight VENOM boots of the
 original on two circuits, six of 30 s and two of 3 min, against six seeds of ours per cell), 92 for the two

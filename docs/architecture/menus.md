@@ -148,8 +148,7 @@ row holds the `Eliminator` skin alone; in Zone it holds the Zone hull alone. Con
 choice on Pulse's Ship Select needs a mixed skin-and-hull axis and is not offered there (open).
 
 RACE REMIX's craft-side variant row is ungated by decision: RACE REMIX is
-this project's own mode, so no disc unlock applies to it (maintainer,
-2026-10-02).
+this project's own mode, so no disc unlock applies to it (2026-10-02).
 
 ### What the originals actually do, because the contrast is the point
 
@@ -194,7 +193,7 @@ with no enum widened to fit it. Despite that, **the ordinary per-title RACE
 page offers four**, even when the booted title is Wipeout Pure - `VECTOR` is
 offered on the RACE REMIX page only.
 
-Decided 2026-09-05 (maintainer: "the ordinary page offers four on every title"); 2048's `SUPERPHANTOM` followed on
+Decided 2026-09-05: the ordinary page offers four on every title. 2048's `SUPERPHANTOM` followed on
 2026-10-12 (chosen, not measured), since no ordinary page of that title offers it (it has no race box).
 
 The mechanism is `oag_title::SpeedClasses::is_offered_on_race_page` (named `is_offered_outside_remix`, with
@@ -209,7 +208,7 @@ narrower question and drops the one name that fails it.
 **Why offer four when Pure authors five:** asked whether a Pure-only boot
 offering five classes on the ordinary RACE page (a side effect of making
 `VECTOR` selectable at all, wider than what had been asked for) was wanted,
-the maintainer's answer was **"Confined to remix."** That is the whole of the
+the answer was **confined to remix.** That is the whole of the
 reasoning - the same kind of call as the unlocks section above, made by the
 person who gets to make it, and it is recorded here for the same reason: so
 the four-rung RACE page reads as this decision to the next contributor and
@@ -238,7 +237,7 @@ new saved choice - the clamp is a per-launch correction, not a migration.
 
 The RACE REMIX CLASS row is the union of every mounted title's ladder, slowest
 first: with Pulse, Pure and 2048 mounted it reads `VECTOR, VENOM, FLASH, RAPIER,
-PHANTOM, SUPERPHANTOM` (maintainer decision). 2048's `SUPERPHANTOM` is confined
+PHANTOM, SUPERPHANTOM` (decision). 2048's `SUPERPHANTOM` is confined
 to remix on the same footing as `VECTOR` (chosen, not measured; 2048 has no race
 box anyway).
 
@@ -260,7 +259,7 @@ Pinned by `super_phantom_hides_the_hd_teams_and_vector_hides_every_2048_team` an
 
 ### A class no controller covers races without opponents (2026-10-12)
 
-Maintainer rule: AI opponents exist only for a class something defines how to
+Rule: AI opponents exist only for a class something defines how to
 fly. This project's driver covers the classes its sweeps verify
 (`oag_ai::coverage::PROJECT_DRIVER_CLASSES`: Pulse's four and Pure's `VECTOR`);
 the original's driver covers the classes its title's AI tables author, in the
@@ -311,7 +310,7 @@ MONITOR is; none exists today.
 
 ## RACE REMIX: CUSTOM tracks
 
-> **Own-format tracks are in every build; Workshop tracks are not (maintainer, 2026-10-27).** CUSTOM is one
+> **Own-format tracks are in every build; Workshop tracks are not (2026-10-27).** CUSTOM is one
 > title holding both kinds. In a default build it lists only the own-format `*.track.toml` files (no
 > `oag-ballisticng` or `oag-unity` is linked; `oag-trackfile` reads them), and the Workshop directories are not
 > even looked at. The off-by-default `ballisticng` cargo feature (`oag-raceplay`, forwarded by `oag-game`) adds the
@@ -432,8 +431,7 @@ that this module knows nothing about what a setting means: the answer is read
 off the other *row*, not out of the settings file. `menu.rs` has not heard of
 vsync.
 
-**The front end runs under a cap derived from FRAME LIMIT** (maintainer's rule,
-2026-10-07; **chosen, not measured**), `oag_present::perf::FrameLimit::front_end`:
+**The front end runs under a cap derived from FRAME LIMIT** (rule 2026-10-07; **chosen, not measured**), `oag_present::perf::FrameLimit::front_end`:
 unlimited or 120 and above gives 120, 60 up to 119 gives 60, below 60 keeps the
 limit. Exactly 120 counts as "120 and above". The launcher, boot reel, loading
 wave, menus and the in-race pause menu use it (the pause menu is a `Stage::Menu`
@@ -1090,7 +1088,7 @@ rows then these, and `rows` stays the disc's list, so the ground truth reads it 
 **Chosen**, not measured
 ([ADR-0108](adr/0108-a-title-may-add-a-page-row-of-ours-to-its-main-menu.md)).
 
-Pure adds `extras` (2026-11-29, maintainer's request): its disc has no extras row, and none of its
+Pure adds `extras` (2026-11-29): its disc has no extras row, and none of its
 language plugins (`PI000`, `PI001`, `PI008`-`PI012`, EU and USA) has an extras or bonus id or
 value, so the row reads our `OAG_MENU_EXTRAS`. The EXTRAS page then holds BENCHMARK and LICENCES
 as on Pulse, and the built-in extras skip their copies (`only_if_missing`). HD and Omega do not
@@ -1282,7 +1280,7 @@ disc's own touch grids and campaign map, walked by `oag_ui::frontend`
 and its `SINGLE PLAYER CAMPAIGN` starts a race without ever opening a page
 here. What it has no counterpart for is the race box and the pages mods hang
 under it - the disc ships none, and every other title reaches them from this
-tree's root. So, at the user's request, tiles that **are this build's own and
+tree's root. So, by request, tiles that **are this build's own and
 not on the disc** sit on 2048's `GameModeChoice` after the four the file
 authors: `RACEBOX`, each submenu row a mod attaches under it (REMIX, with the
 official `oag.remix` on), and `MULTIPLAYER`, labelled as the built tree's rows are
@@ -1475,7 +1473,7 @@ Fury, 2048 and Omega, which share these models):
 
 | Surface | Wheel (one detent; trackpad pixels accumulate at 40 px, chosen) | Finger drag |
 | --- | --- | --- |
-| A `Menu` page longer than the screen (GRAPHICS, CONTROLS and the like) | scrolls the **view** a row per detent, clamped at both ends, the cursor pushed inside the window as a drag pushes it (until 2026-10-07 it walked the cursor, which the maintainer found wrong: the list should move, not the selection) | scrolls the **view** to the row nearest the finger (pitch read off the page's own regions), coasts after a flick and rests on a row; the cursor is pushed only as far as keeps it in the new window, so selection and view stay coherent. Whole rows only: `Draw` has no clip to cut a row at the header or footer, so the rubber band is felt rather than seen. A pad move, a page change or a wheel turn stops a coast |
+| A `Menu` page longer than the screen (GRAPHICS, CONTROLS and the like) | scrolls the **view** a row per detent, clamped at both ends, the cursor pushed inside the window as a drag pushes it (until 2026-10-07 it walked the cursor, which was found wrong: the list should move, not the selection) | scrolls the **view** to the row nearest the finger (pitch read off the page's own regions), coasts after a flick and rests on a row; the cursor is pushed only as far as keeps it in the new window, so selection and view stay coherent. Whole rows only: `Draw` has no clip to cut a row at the header or footer, so the rubber band is felt rather than seen. A pad move, a page change or a wheel turn stops a coast |
 | 2048's campaign map | pans one marker row (`PITCH.1`) down the canvas, chosen; selection untouched | pans the canvas with the finger on both axes, coasts after a flick (no snap: a free canvas), rubber-bands half a view past an edge and springs back; selection untouched |
 | HD's `Team Selection` and track hex grids | steps the entry as before | pans the columns; a flick coasts across several, each column passed is the pad's own step; rests on a column (see [selection-screens.md](../ui/selection-screens.md)) |
 | Language picker, PSP selection screens, the race box chooser, campaign grids, prompts, tag entry | steps the entry as before; none of them has more rows than the screen holds (Pulse's `Grid Selection` pages by its own arrows and draws nothing between pages) | nothing to scroll |
@@ -1787,8 +1785,8 @@ whether the video draw survived:
    matters: `Session::frame` draws it **once and then stalls** building the
    menus, so it is on screen for the whole of that load - a few hundred
    milliseconds of black, which is most of what the START press looked like.
-   (It once also wrote `LAUNCH GAME` across that wait; the maintainer read it as a
-   text card flashing past and it was removed 2026-10-12. The state now draws the
+   (It once also wrote `LAUNCH GAME` across that wait; it read as a
+   text card flashing past and was removed 2026-10-12. The state now draws the
    held backdrop and no words, so a title with no loop shows plain black. The wait
    itself is a synchronous main-thread stall of about 190-240 ms measured in a
    debug build on llvmpipe, warm cache; no cold path was found, so it has no
@@ -2302,7 +2300,7 @@ language this source does not carry falls back to asking, with a note.
 **Fixed 2026-09-27.** The LANGUAGE row used to only write `settings.language`;
 the string table, the tables built from it and the menu's own faces stayed
 whatever they were at boot, so the switch a player just made showed nowhere
-until the next launch - reported by a maintainer playing Pulse on the PSP,
+until the next launch - reported from play of Pulse on the PSP,
 alongside a second bug this shares its root with (see below).
 `Session::resupply_language` (`app/session/language.rs`) is the reload, and it
 runs the LANGUAGE row's own `apply_setting` arm:

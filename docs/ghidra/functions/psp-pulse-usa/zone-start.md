@@ -102,7 +102,7 @@ Ported for that one term (`oag_physics::engine::engine`, the auto-speed branch a
 | about -490 | 125.2 | 115.0 | 126.2 |
 
 **The turbo/roll-payout add reaches the Zone branch too, ported 2026-10-21** (`deviations-to-original`,
-the maintainer's "Original shall always be the default"). Read off the disassembly: the branch's
+the rule that original is always the default). Read off the disassembly: the branch's
 `swc1 f12,0x0(sp)` at `0x0884c86c` is the throttle path's own store, and everything after it runs for
 both: `flags & 4` (`0x0884c870`), then `(flags & 0x200 || flags & 0x400) && craft+0x2a4 == 1`
 (`0x0884c898`-`0x0884c8d0`) adds `*(craft+0x70)+0x34` (`Engine.turbo`) and, with d-pad Up held,
@@ -115,7 +115,7 @@ a payout running gets `0 + turbo`. Confidence **85** (control flow read once, no
 **What fires it in Zone.** A Turbo pickup cannot: Zone hands out no weapons. The barrel roll can: its
 payout writer, `Ship_UpdateSideshiftInput_q` (`0x0884703c`, `craft+0x1c0 |= 0x400` while
 `entity+0x898 > 0`), reads `g_game_mode` only to send a network message (`> 0xd`), so a player's Zone
-roll arms the add, and so does one of this project's opponents: our AI rolls by the maintainer's directive
+roll arms the add, and so does one of this project's opponents: our AI rolls by directive
 (`ShipControls::roll_request`, `docs/gameplay/ai.md`), where the original's opponents never do. The 119
 Zone tests and the lone-craft gate pass with the port.
 

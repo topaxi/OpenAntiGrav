@@ -224,7 +224,7 @@ race to the second and third crossings, so an in-race pair is still open.
 **Confidence 90** for the window selection and bounds (live, forced `n`);
 the natural lap crossing itself was not flown, so the events that move `n`
 rest on [race-progress.md](race-progress.md). PS2 Pulse: **not checked**
-(inherits the PSP windows by the maintainer's rule, unread on `SCES_547.48`). HD: its own numbers, read
+(inherits the PSP windows by the project's rule, unread on `SCES_547.48`). HD: its own numbers, read
 independently ([ps3-hdfury-eu/gantry-clock.md](../ps3-hdfury-eu/gantry-clock.md));
 not re-measured here.
 

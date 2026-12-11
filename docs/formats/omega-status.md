@@ -187,7 +187,7 @@ lineage since 2026-11-12 (below).
 ## The base package alone (2026-11-30, `omega-base-only`)
 
 **A base package with no patch boots to the menus and races, as an older build.** The
-console requires the patch; this build does not (maintainer, 2026-11-30). `data00.psarc` is
+console requires the patch; this build does not (2026-11-30). `data00.psarc` is
 the fallback bulk archive when `data09` is absent (`crates/omega/src/lib.rs`,
 `DATA_CANDIDATES`), a lone base `.pkg` is recognised by its content id and an unpacked
 folder by `omega-eu/uroot/data00.psarc` (`crates/source/src/title.rs`). A base-only source
@@ -920,7 +920,7 @@ circuit id that resolves to nothing. Grids 16-18 lack
     - A `<Location>\stringtable.xml` or `<plugin>\stringtable.xml` would join the lookup chain (`0x810663ae`). None ships in either region. No `<StringTable>` sits outside the language plugins, and no `entries.xml` has a `VINETA_K`-style key.
     - So those sites would print `Vineta_K`, and `square` for 2048's own ten as well. What a player actually *sees* for the sixteen was open (about 50) and is answered in the next bullet: the original shows `VINETA K`: the ten's visible names come from `TrackDefinition` `m_displayName` (consumer unread), and the DLC grid draws photos, not text. A Vita3K still of a DLC-circuit label settles it.
     - **Keying the rule:** our `CircuitNames` lookup matches keys case-insensitively and falls back to the id, which is the `PI_Track` rule read in the executable. The still below shows it is not the whole of what the original draws: ours is **not** done (next bullet).
-    - **Keying a nicer name:** `01_TRACK` ... `08_TRACK` are HD's own keys (HD's ids are `01_Track` ...), shipped unused. Keying the sixteen to them through `soundregister` or `trackNN` would be a **chosen stand-in, not measured**, and is a maintainer decision.
+    - **Keying a nicer name:** `01_TRACK` ... `08_TRACK` are HD's own keys (HD's ids are `01_Track` ...), shipped unused. Keying the sixteen to them through `soundregister` or `trackNN` would be a **chosen stand-in, not measured**, and is an open decision.
   - **2048 <-> Omega: checked, differs.** Omega's `PI_Track` authors the key (`StringTableId="Track_Altima_0"`) and its HD-lineage circuits are `NN_Track` ids, so one copy names all 38 through `choose`. The executables agree: Omega's parser `FUN_014b1330` stores `StringTableId` at `+0x278`, and its display sites (`FUN_015c6e60`, `FUN_015c9860`) look up `StringTableId` if it is authored, else the name. That is Vita's rule plus one override that Vita's parser lacks ([`circuit-name-key.md`](../ghidra/functions/vita-2048-eu-v104/circuit-name-key.md), "Omega: checked, differs"). Vita authors neither; the shared part is that both end up on the same `Track_*_0` strings for the ten (Omega via the key, Vita via the campaign file's identical spelling). Omega's 38 and HD's 28 resolve as before (`omega_track_model_ground_truth::every_circuit_a_menu_reaches_has_a_name_not_an_id`, `hd_boot_ground_truth`: both pass). Test: `vita_2048_dlc_menus_ground_truth::the_ten_circuits_of_2048_show_their_names_and_the_rest_keep_their_ids` (red on main: `square` read `square`).
   - **What a player sees, measured 2026-11-12 (`vita-2048-trackname-still`): the authored name as text, `VINETA K`, not the id.** Original: Vita3K, EU `PCSF00007` patch 1.04 with DLC1 (`data/extracted/vita/PCSF00007`), the maintainer's save copied into a private pref tree, muted, on its own weston and Xwayland. Stills under `data/reference/2048-circuit-names/` (960x544, the Vita's own grid), text read off the pixels by eye:
     - **HD Campaign, Uplift group, Race event on Vineta K** (cell `grid0_3_1`, `track="Vineta_K"`): the **event card** title reads `VINETA K`, with the class glyph and the `TARGET (NOVICE)` page (`vineta-k-event-card-race.png`). The same name sits on the **mode card drawn over the race's loading backdrop** (`vineta-k-mode-card-over-load.png`) and on the **pause screen's card** (`vineta-k-pause.png`). The Speed Lap cell of the same circuit reads `VINETA K` too.
@@ -1887,7 +1887,7 @@ Reproducers: `omega_rcsmodel_census.rs`; and the ground-truth suite
 
 ## Zone flies one shared hull, `hdships\Zone` (2026-10-06, `zone-craft`)
 
-The maintainer's report ("Zone does not pick the appropriate craft") was a
+The report that Zone does not pick the appropriate craft traced to a
 placeholder: `zone_craft` was `PlayerShip`, a "not a finding" value. Omega's
 ship-model loader (`Ship_LoadModelSet`, `0x01301ba0`, confidence 75) names
 `Data\Art\Published\HDShips\Zone\Ship.vex` for game mode 6 without reading the
@@ -1941,7 +1941,7 @@ present, and its own list drops the 2048-era teams to that row.
   craft are smaller on Omega, the rest larger). Textures are `.gxt` against
   `.gnf`. Not decoded to a per-vertex or LOD comparison here.
 
-**Race Remix offers both** (maintainer, 2026-10-06): with only Omega mounted,
+**Race Remix offers both** (2026-10-06): with only Omega mounted,
 CRAFT TITLE offers the plain "Wipeout 2048", backed by Omega; with only the
 Vita disc, unchanged; with both, "Wipeout 2048" is the Vita disc's and
 "Wipeout 2048 (Omega)" Omega's, each loading its own source.

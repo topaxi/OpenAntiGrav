@@ -27,7 +27,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | Omega 2048 circuits (`reflectplane_mid`, `_edge`, `_pond`, `_dc_seawater_new`, `_dc_seawater_tow`) | `Watercolour` times light, two `.ag` taps of the wave normal map, Phong sun highlight, Fresnel-weighted **planar reflection** | `u + 0.05 Speed t` and `-u + 0.05 Speed t` (`Speed` 0.5 or 0.6) | `screenSpaceReflectionTex` at weight `Strength (Min + Scale (1 - N.V)^Power)`, fed by `wohdmeshreflect` meshes | 90 (taps, scroll), 85 (decode, light, highlight, weight), 80 (projection as read) |
 | Omega HD circuits | HD's materials | as HD | as HD; Amphiseum reads a cube instead | 75 |
 
-The maintainer's from-play description ("HD has a simple wavy effect") is the
+The from-play description (HD has a simple wavy effect) is the
 two scrolled normal taps; the mirrored scenery in Moa Therma's sea is the
 planar reflection.
 
@@ -903,7 +903,7 @@ Zone colour, lit by the vertex normal, with no highlight. **That reading is what
 engine's Zone race on an Omega 2048 circuit loads the circuit's race model, not
 `trackZone.rcsmodel`, so no frame shows these batches yet.
 
-**The 2048 side (maintainer rule: an Omega finding is checked against 2048).**
+**The 2048 side (rule: an Omega finding is checked against 2048).**
 
 - *The reflective sea as the `omega` choice on 2048's own circuits:* **checked, applies, not
   wired.** The Vita meshes Omega re-materials carry what the law reads (a tangent, `uv1`, and
@@ -1279,7 +1279,7 @@ back to back:
 allocation (the full texture's clear and store on a tiler): this change's `quarter` arms read 27.2 and 28.9 ms
 against main's 28.7 and 35.0.
 
-**`off` is not added** (the maintainer's bar: about 4 to 5 fps over `quarter` on the S21). Leaving the pass out
+**`off` is not added** (the bar: about 4 to 5 fps over `quarter` on the S21). Leaving the pass out
 entirely (`OAG_SKIP_PASSES=glass` on top of `quarter`) read 28.5 and 34.3 fps against `quarter`'s 32.3 and
 28.8 on main (+0.9 fps pooled), and 28.6 and 34.0 against 35.6 and 32.1 on this change (-2.5 fps pooled): inside
 the spread both times, and nowhere near 4 fps. At `quarter` the pass is 1.6 to 2.0 ms of a 27 ms frame. One
@@ -1293,7 +1293,7 @@ titles, **ported** by construction (`reflection_resolution_ground_truth` loads a
 covers the three sizes). Measured on the phone on HD Vineta K only; Moa Therma's sea and the psp2 titles'
 targets on a phone are open.
 
-**The default is `original` on every platform** (maintainer's decision). What a setting costs depends on the
+**The default is `original` on every platform** (decision). What a setting costs depends on the
 hardware, not the platform, so Android gets no cheaper default; a player picks `half` or `quarter` for their
 own hardware.
 
@@ -1306,7 +1306,7 @@ the test spawns.
 ## Enhanced: this project's own water on Pulse and Pure
 
 2026-11-17, lane `water-enhanced`. **Chosen, not measured, everywhere but the shape of the
-law**: the maintainer's decision (2026-11-17) is an `enhanced` value of the WATER row on a
+law**: the decision (2026-11-17) is an `enhanced` value of the WATER row on a
 title whose original draws no water program, with no other disc involved. The shape is HD's
 sea (two taps of a wave normal map scrolled in opposite directions, light times a colour, a sun
 glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our shader

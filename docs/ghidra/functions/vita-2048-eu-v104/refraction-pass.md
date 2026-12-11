@@ -2,7 +2,7 @@
 
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image
 base `0x81000000`. Recovered 2026-11-01 (`psp2-glass-re`) while chasing the
-extra meshes the maintainer sees in the 2048 and Omega Vineta K tunnels. Wipeout
+extra meshes seen in play in the 2048 and Omega Vineta K tunnels. Wipeout
 HD keeps the same split in a file field, chunk render flag `0x10`
 ([ps3-hdfury-eu visibility](../ps3-hdfury-eu/visibility.md)). 2048 has no such
 field: **the flag is derived at load from the mesh object's name.**

@@ -263,8 +263,8 @@ touch geometry (`Modifier_WrapBox` only wraps and blows them), so it has no spla
   blob shadows use (`RaceSim::floor_crossing`, hoverable surfaces, from above). The pool is
   not touched and the simulation never knows.
 - **Rain**: a ring flat on the road, fading over 0.35 s, and three droplets thrown up
-  and back under a chosen gravity. Sizes (chosen; a quarter of the first version's, on the
-  maintainer's play report 2026-10-29): `RING_RADIUS` 0.125 to 0.65, `DROPLET_SIZE` 0.075,
+  and back under a chosen gravity. Sizes (chosen; a quarter of the first version's, on a
+  play report of 2026-10-29): `RING_RADIUS` 0.125 to 0.65, `DROPLET_SIZE` 0.075,
   `FLAKE_SIZE` 0.16 (see "Snow melt"), `LIFT` 0.03, `SPRAY_UP` 1.75 to 3.0, `SPRAY_OUT` 1.0, `GRAVITY`
   13.75 (speeds and gravity scale with the lengths, so a droplet's flight time is as before). **Snow**: one flake that settles on the road and
   melts over 0.8 s ("Snow melt" below). At most `splash::CAPACITY` (48) alive; a hit past it is
@@ -338,7 +338,7 @@ touch geometry (`Modifier_WrapBox` only wraps and blows them), so it has no spla
 
 ### Snow melt (ours, 2026-11-12)
 
-**Chosen, not measured; no confidence score.** The maintainer asked for flakes that hit
+**Chosen, not measured; no confidence score.** The request was for flakes that hit
 the track and melt, very subtly. The hits were already found (Outpost 7, 1,500 ticks of
 `PlayerInputs::none()` under the autopilot: 61 flakes settle, 51 of them ahead of the
 craft); what failed was the flake's own life, `splash::flake`:

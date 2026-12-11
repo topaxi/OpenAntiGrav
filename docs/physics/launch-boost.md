@@ -95,9 +95,8 @@ falsifier.
   `StartBoost[8]` ([ai-stats.md](../ghidra/functions/psp-pulse-usa/ai-stats.md)).
   Read from the decompile, **not watched**, confidence 80. That is the original's AI
   getting a launch boost the player cannot earn without a thrust edge in the window,
-  and the maintainer's rule is that the AI obeys the player's physics.
-- **Applied on every title that authors it, the law inherited where not measured** (maintainer,
-  2026-11-03). The grading law was watched on Pulse PSP (USA) only. Title data
+  and the rule is that the AI obeys the player's physics.
+- **Applied on every title that authors it, the law inherited where not measured** (2026-11-03). The grading law was watched on Pulse PSP (USA) only. Title data
   (`Looks::start_boost`, `start_boost_carried`) says who flies it and whose it is, and the loader
   reports it: Pulse PSP **measured**; Pulse PS2 **inherited from Pulse PSP**; HD **inherited from
   Pulse PSP**; Omega and 2048 **inherited from HD** (itself Pulse PSP's; whichever of the two is
@@ -171,7 +170,7 @@ geometry [grid-state.md](grid-state.md) already named, not these terms.
 - **The AI's grade 3 is confirmed from both ends** (2026-10-04, 85, static): the
   grader writes it with no thrust edge and `Ship_UpdateStartBoost` multiplies
   `boostMul` by the per-slot `StartBoost[8]`, which on Venom falls from the front
-  of the grid to the back. Not ported, by the maintainer's rule. **Tried and
+  of the grid to the back. Not ported, by that rule. **Tried and
   reverted the same day**: the field timing its first thrust into the perfect
   window (earning grade 2 the player's way, chosen) put eight
   `ai_dekonstruct_black_ground_truth` seeds one or two destroyed craft over their

@@ -62,7 +62,7 @@ terminal, which is unchanged. It exists because a launcher that swallows stderr
   `oag_log::tool::LogArgs`) and the file's filter is the environment variable
   `OAG_LOG_FILE_FILTER` in `RUST_LOG` syntax, else the same default as the
   game's. **Chosen, not measured:** the tools log to a file by default, as the
-  maintainer's default is "a file in addition", so a launch under a launcher
+  chosen default is a file in addition, so a launch under a launcher
   that swallows stderr is not blind. A parse error from clap exits before the
   file opens and leaves no file.
 

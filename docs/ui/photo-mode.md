@@ -205,12 +205,12 @@ and 3 above, free to orbit; Pulse's measured offset, **chosen** on the others), 
 circuit's authored `Camera` node nearest the craft, aimed at it; only where a circuit authors
 one, left out of the cycle otherwise), and `free`, which is ours ("The free lens" below). **The
 mode opens on `free`, seeded from the camera on screen when the pause began, so the first frame is
-the frame the pause left** (maintainer's instruction, 2026-11-15; both originals open on `internal`, a
+the frame the pause left** (2026-11-15; both originals open on `internal`, a
 camera 5 ahead of the nose, which cut the picture on entering). Where that camera is not a rotation
 (Wipeout Pure's chase views) the lens is carried by the free camera ("A sheared view"). The cycle is `internal`, `close`,
 `track` (where the circuit has one), `free`.
 
-**No visibility culling while it is open** (maintainer's decision: a shot must never lose
+**No visibility culling while it is open** (decision: a shot must never lose
 scenery). On every title the section set (`Race::visible_set`: Pulse, Pure, 2048 and Omega
 circuits that author sections) is every section, including over the director's station camera,
 and HD's chunk set is not built; the draws still go through the frustum test. Leaving the mode
@@ -341,7 +341,7 @@ forward, right and up). **Chosen, not measured**, all of it:
 **The stick layout is HD's measured one** (`docs/ghidra/functions/ps3-hdfury-eu/photo-mode.md`, lines 95-98 and 140-141: the left stick
 orbits, SQUARE held with it pans, the right stick's Y zooms). **ADR-0088's binding plan misnames a different layout as
 HD's** ("the right stick orbits and the left stick pans and zooms"); the layout above, the measured one, is what is built,
-at the maintainer's direction. **Chosen, not measured, and different from HD:** the right stick's X axis tilts (HD has no
+by direction. **Chosen, not measured, and different from HD:** the right stick's X axis tilts (HD has no
 such binding; it tilts on L2 and R2, which scrub the rewind row here per ADR-0088), and SELECT held still turns the left
 stick or the arrows into zoom and tilt for a pad with no right stick. The roles live in one function
 (`oag_raceplay::photo::roles`). A left stick and the arrows are the one snapshot stick, so a keyboard player and a pad player
@@ -679,7 +679,7 @@ keyframe at or before the tick and a motion blur is not offered. Every race reco
 page's `[replay] record`, on by default), so a Single Race rewinds and blurs; with the setting off
 the keyframe rule applies.
 
-**What this rests on, the maintainer's two conditions** (kept by ADR-0088, which records this departure from decision 5). Photo mode never offers a take-over: it shows the
+**What this rests on, two conditions** (kept by ADR-0088, which records this departure from decision 5). Photo mode never offers a take-over: it shows the
 past and cannot play from it (a take-over is the replay viewer's, decision 9), and the race resumes exactly
 where it was, to the bit (the proofs below).
 

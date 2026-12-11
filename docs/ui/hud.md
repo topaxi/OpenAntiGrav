@@ -857,7 +857,7 @@ Note that `just audit-leakage` would **not** catch it: the check is
 extension-based (`.chd`, `.wad`, `.elf`, …) and a `.toml` passes. The rule is the
 constraint here, not the tooling - and committing one would be a new and much
 larger instance of the breach [`HANDOVER.md`](../../HANDOVER.md) already flags as
-an unresolved maintainer decision, where two physics pages quote shipped tuning
+an unresolved decision, where two physics pages quote shipped tuning
 values.
 
 ### What the idea is right about, and how to get it
@@ -1163,7 +1163,7 @@ the race's archives, so it keeps `TOTAL` (checked, differs: unmeasured here).
 
 ### Medal messages, 2026-10-06
 
-**The maintainer's report from play: a Zone run or a Speed Lap goes on after
+**The report from play: a Zone run or a Speed Lap goes on after
 gold, and nothing on screen says a medal was earned.** The question was whether
 the original draws something there that this build lacks.
 
@@ -1179,7 +1179,7 @@ original does show mid-race is the live target tier in `TotalTimeTxt`
 (`IG_HUD_GOLD`/`SILVER`/`BRONZE`, "Medal targets" above) - the tier the current
 lap is on pace for, which in Speed Lap resets every lap and so is not an award.
 
-**What ships, because the maintainer asked for it: chosen, not measured, no
+**What ships, on request: chosen, not measured, no
 confidence score.** A campaign **Zone** or **Speed Lap** cell raises
 `Gold medal awarded` (`ER_GMA`, `ER_SMA`, `ER_BMA` - the end-of-race screen's own
 phrases, resolved from the disc's table) the tick the player's result first
@@ -1385,8 +1385,8 @@ alignment and whole-pixel pens.
 A race on Pulse under the FURY rule set (`docs/gameplay/race-modes.md`, "Pulse's FURY rule set") shows
 HD's race line on its end, down the left of the HUD: a thin bar, one chevron per craft at its place round the
 lap with the lap's end at the top (a craft just past the line is at the bottom), the player's larger and red, a craft facing back turned over. **Ours, not
-HD's art or placement:** the maintainer asked for it ("a HUD element on the left hand side, vertically, that shows
-the player/racer field, like Fury has on the bottom horizontally"), and the layout is the fallback layer's
+HD's art or placement:** it was requested (a HUD element on the left hand side, vertically, that shows
+the player/racer field, like Fury has on the bottom horizontally), and the layout is the fallback layer's
 (`assets/fallback/Data/XML/HUD_field_strip.xml`, art `FieldStrip.pix` from `scripts/gen-fallback-strip-art.py`,
 authored in the PSP's 480x272 grid, scaled onto the PS2's). It carries HD's widget names (`EliminatorPositions`,
 `ShipLinePos0`-`7`), so `oag_hud::race_line` draws it: a bar taller than it is wide stands the placement on its end
@@ -1398,7 +1398,7 @@ extra texture beyond a 48x24 mask (`oag_hud` tests, `rule_sets` in `eliminator_f
 
 ## HD's Eliminator race line (2026-11-06, `eliminator-hud`)
 
-The maintainer's report: in HD's Eliminator the HUD is missing many elements. Compared on RPCS3
+The report: in HD's Eliminator the HUD is missing many elements. Compared on RPCS3
 (HD Fury EU, Racebox Eliminator, Vineta K, weapons on: the intro board, the countdown, 30 s of
 racing with a weapon held; evidence and addresses in
 [`eliminator-hud.md`](../ghidra/functions/ps3-hdfury-eu/eliminator-hud.md)) against

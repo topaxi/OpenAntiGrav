@@ -2,7 +2,7 @@
 
 A **project language** is one this build offers on every title whether or not
 that title's disc ships it. There is one today, **PortugueseBR**
-("Português (Brasil)"), added 2026-10-06 on the maintainer's decision to support
+("Português (Brasil)"), added 2026-10-06 by a decision to support
 Brazilian Portuguese across all titles with this project's own translations.
 The name is **chosen, not measured**; it is spelled the way Wipeout Omega's own
 on-disc plugin names itself (`portuguesebr`), so one saved setting and one file
@@ -66,8 +66,8 @@ under `PortugueseBR` as under `English`).
 **Pure keys most strings by their English text** (535 of its 888 ids read
 `key == value`, e.g. `Overwrite Current State Save?`, and most of the rest are
 English phrases with spaces). Spelling those ids in a committed file would commit
-disc text, which legal.md forbids even for a key, so the maintainer ruled
-(2026-10-06): **the file stores them as `h_xxxxxxxx`**, `h_` and the 32-bit
+disc text, which legal.md forbids even for a key, so the ruling
+(2026-10-06) is: **the file stores them as `h_xxxxxxxx`**, `h_` and the 32-bit
 FNV-1a of the exact id string in eight hex digits (`oag_ui::strings::hashed_key`;
 exact bytes, not the folding CRC of `oag_formats::wad::hash_name`, because Pure has
 ids that differ only by case). `overlay_disc` hashes every id of the base table at

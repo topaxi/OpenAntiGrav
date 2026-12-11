@@ -91,7 +91,7 @@ grid to the back and none exceeds 1.0, so the original's AI launches at
 `boostMul` at the front and up to a quarter less at the back, with no thrust
 timing at all.
 
-**Not ported as read**, by the maintainer's rule that the AI obeys the
+**Not ported as read**, by the rule that the AI obeys the
 player's physics: a grade without a thrust edge and a multiplier no player can
 earn are both outside it. What this project's AI may do is earn grade 2 the
 player's way, by timing its first thrust into the perfect window; see

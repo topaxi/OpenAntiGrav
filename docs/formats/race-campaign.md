@@ -250,8 +250,8 @@ What ours does (`Cell::evaluate_medal_for_difficulty(value, difficulty, counting
   targets.
 - **The saved rung is the departure, chosen not measured.** The original overwrites the saved
   `SkillLevel` with the rung of a *better* medal even when that rung is easier. Ours
-  (`CampaignRecord::best_difficulty`) never goes down and neither does the saved medal; the
-  maintainer kept it (2026-11-13).
+  (`CampaignRecord::best_difficulty`) never goes down and neither does the saved medal; it
+  was kept (2026-11-13).
 - `Cell::ends_on_nitro_score` is what is left of `medal_law_is_unmeasured`: it only stops the
   cell's dummy `gold = 1` becoming a one-kill target (`plan_cell`).
 - `NitroBattle` cells are still refused by `race_mode_for_cell` (`Detonator`'s launch is below), so no one launches one; the

@@ -41,8 +41,8 @@ oag-game --race --window-seats 4,2 --screenshot shot.png --ticks 300   # headles
   on right now and windowed (back at its previous size and position). Drag each window to its monitor,
   press F11 in each. Per window and per session: the saved WINDOW MODE setting is not rewritten
   (**chosen, not measured**). F11 is never a game input and no keyboard-seat routing sees it. Checked
-  under openbox on Xvfb (the window filled the screen and returned); a second monitor is the
-  maintainer's to try. On the web F11 is the browser's own.
+  under openbox on Xvfb (the window filled the screen and returned); a second monitor is still
+  to be tried. On the web F11 is the browser's own.
 
 **Measuring without a person at it (2026-10-14, lane `split-preseat`).** Three dev switches, off by
 default, none a setting (`oag_game::devrun`, **chosen, not measured**):
@@ -250,7 +250,7 @@ it** (`Race::windows`, window `i` of the race is window `i` of the run; `Race::w
     screen does), and blur and FSR 3.1 stay on in the windows of one seat. A split screen in one
     window is unchanged. Pulse's bloom and HD's and Omega's chains are *kept*, which a split cannot do.
 - **The flyby and the end.** The pre-race flyby is the player's camera and **every window that
-  holds a seat plays it** (2026-10-14, maintainer's request): `Race::window_drawn` answers the
+  holds a seat plays it** (2026-10-14): `Race::window_drawn` answers the
   player's slot alone for each such window while `in_intro()` holds, so each draws the same flyby
   camera full window at its own size and aspect (`Scene::render_view`, as window 1 always did),
   and each goes back to its own seats, cut by its own cut, on the tick the flyby ends. A window
@@ -266,8 +266,8 @@ it** (`Race::windows`, window `i` of the race is window `i` of the run; `Race::w
   runs on the one clock (`Race::track_panel_progress`, the flyby's ticks, then the world's while it
   fades), so every window fades it together behind its own seats. Window 1 and single-window frames
   are unchanged. Skipping is any flown person's, above.
-  **The end screens are on every window that holds a seat** (2026-10-16, maintainer's request:
-  "show the end race screen on all windows on multi window"; **chosen, not measured**, view-side only).
+  **The end screens are on every window that holds a seat** (2026-10-16;
+  **chosen, not measured**, view-side only).
   Once every flown person has finished, `Race::window_drawn` answers the player's slot alone for every
   window with a seat, exactly as for the flyby (the spectator camera the end screens sit over), and each
   window draws `RaceStage::draw_end_screens` over it at its own size and aspect: `EndRace Results`,
@@ -588,7 +588,7 @@ holding every seat, cut like a split screen (`window::one_window_under_gamescope
 measured**). Details: `docs/tools/packaging.md`, "Under gamescope".
 
 **The WINDOW LAYOUT screen offers one window under gamescope (2026-10-14, lane `gamescope-menu`,
-maintainer's decision, **chosen, not measured**).** The composition root hands
+**chosen, not measured**).** The composition root hands
 `oag_ui_screens::window_layout::Picker` one bit of plain data, `.one_window_only(under_gamescope)`,
 and the screen never reads the environment. With it set: every seat is dealt into window 1; the
 WINDOWS row stays but reads 1 and cannot change (pad, click and wheel all end in a no-op); the mode
@@ -698,7 +698,7 @@ the log says so).
 
 ## The WINDOW LAYOUT screen's CUT row costs nothing (2026-10-14, lane `split-preseat`)
 
-The maintainer saw the frame rate fall on the WINDOW LAYOUT screen itself the moment CUT went to
+Play showed the frame rate falling on the WINDOW LAYOUT screen itself the moment CUT went to
 VERTICAL, on a Steam Deck in gaming mode at 3840x2160. It is **not reproduced** by the path below,
 on either machine. The reading of the code agrees (a Fill and a Text or two either way;
 `apply_window_layout` runs only at START); this is the measurement.
@@ -726,7 +726,7 @@ at start, so neither the window nor the surface moves on CUT. START on the scree
 goes on to the seat assignment screen and the RACE page (the log names each stage); the race is
 measured in the next section.
 
-What this leaves: the drop the maintainer saw needs something the probe does not have - a real
+What this leaves: the reported drop needs something the probe does not have - a real
 profile (a screen filter, an upscaler, motion blur), real pads, or the Steam launch path. Launch
 the game from Steam with `--frame-log` in its launch options (or `OAG_FRAME_LOG=1`) and read the
 log file: the line names the stage, so the CUT toggle shows up with its own fps, CPU and present time.
@@ -774,7 +774,7 @@ was set up (the CLI `--race` defaults against the RACE page's choices), **not** 
 it was not chased here (**open**, not part of this question). The craft stand still in these
 walks (nobody drives), so a moving race is a few CPU-ms dearer than either column.
 
-So the maintainer's drop is not on the Pulse path from WINDOW LAYOUT to the race with a default
+So the reported drop is not on the Pulse path from WINDOW LAYOUT to the race with a default
 profile. What is left is what the probe does not have, as above: a real profile, real pads, or the
 Steam launch path - run the game from Steam with `--frame-log` and read the log's `stage=` and
 `cut=` fields. Two things seen on the Deck while measuring, both `gamescope-window`'s area and

@@ -7,7 +7,7 @@ rows are scored on the decompile (an unambiguous few-line function at 85, as els
 binary's pages); the `.fft` file census is an arithmetic invariant over every file that ships and is
 scored as such.
 
-Question (the maintainer, from play): on the campaign map the lattice moves with the music; the
+Question (from play): on the campaign map the lattice moves with the music; the
 fifteen hidden prototype events (`m_options & 0x10`) stay still, show nothing until the player
 taps their spot, and then draw a tile. The cell texture and the mesh are
 [canvas3d-lattice.md](canvas3d-lattice.md); the tiles, rings and the state table are

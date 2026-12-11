@@ -7,7 +7,7 @@ status *Proposed*; the `frontend` world (mod screens) is
 *Proposed*. This page is the shape of the API: the extension kinds, how
 each is declared, the interface sketch (the `sim`, `hud` and `frontend` worlds,
 their events and commands), the explicit non-capabilities, limits, trust, targets, licences,
-and the maintainer's examples walked end to end. The engine half is beside it:
+and the motivating examples walked end to end. The engine half is beside it:
 [hooks.md](hooks.md) (where each event is raised and each command lands, at its
 `file:line`, and where the one guest call per tick sits) and
 [determinism-and-state.md](determinism-and-state.md) (floats, fuel, the state
@@ -615,7 +615,7 @@ Quoted from the handover thread on custom race modes and the ADRs it cites; the
 page builds on them rather than re-deriving them.
 
 - **Custom race modes are implemented through mods, potentially WebAssembly**
-  (maintainer, 2026-10-12). Rules a mod can say as data come first (`modes/*.toml`);
+  (2026-10-12). Rules a mod can say as data come first (`modes/*.toml`);
   the WebAssembly hook is for what data cannot express.
 - **Two phases, then a third.** Phase 1 runs modules only where nothing reaches a
   race's state (HUD widgets, and the frontend world's mod screens, section 2.3). Phase 2 opens the simulation hook; a mod that touches
@@ -648,7 +648,7 @@ page builds on them rather than re-deriving them.
 - **Modern saves**: progress persists automatically, no save slots.
 - **Pre-release**: a wire or format change edits v1 in place; no migration paths.
 
-The maintainer's ask this page answers (2026-10-29, verbatim intent): a wasmtime
+The request this page answers (2026-10-29): a wasmtime
 extension design where custom crafts, custom tracks and mods define their own
 behaviour, inspired by 2048's prototype craft with individual specialties (Feisar
 gets faster on each speed pad); custom tracks that trigger or add physics (spring
@@ -1228,7 +1228,7 @@ are (section 5). The screen shows a loading state until `open` returns; a module
 will not validate leaves the screen unopened, named in the load report, like any mod
 row that does not fit (ADR-0066 decision 8). Guest calls themselves are fast (a
 view is a few hundred bytes), and are made on the UI thread between frames; I/O, the
-blob save included, is off the render thread (maintainer, 2026-10-27).
+blob save included, is off the render thread (2026-10-27).
 
 **Text.** A label is a string id the mod ships in its own `strings/<language>.toml`
 (ADR-0066's consequence: "a mod that asks for a string id must ship it or use a
@@ -1250,8 +1250,8 @@ wants a disc table's numbers (a tune editor showing the stock handling next to a
 slider) is open question 15.
 
 **The data blob.** `reply.save` is the screen's only output. It is the fixed shape
-of the thing the maintainer asked for ("a mod's editor saves a tune, a race picks it
-up") and it is the same blob the section 3 non-capability row and open question 9
+of the thing asked for (a mod's editor saves a tune, a race picks it
+up) and it is the same blob the section 3 non-capability row and open question 9
 already proposed, so the number is reused: **at most 4 KiB per mod and title**, one
 blob (a mod wanting several packs them), checked against the manifest's
 `data_bytes`. The host writes it through the records path, not a file of the mod's:
@@ -1369,7 +1369,7 @@ load (an import outside `oag`) or faults at the command check.
 | **No change to an original title's faithful modes unless the player opts into the mod** | The MODS page's ENABLED switch is the opt-in (ADR-0078). With a sim module on, the session is MODDED (phase 2): records go to the modded table, ghosts are off, the HUD says so; the input stream is still recorded and names the module. The original campaigns never load an extension (settled) |
 | **No projectile of the mod's own in v1** | `World::projectiles` is a fixed-size pool of plain `Copy` data (`crates/gameplay/src/world.rs:378`); the Quake, Leach Beam and Repulser each have their own single-slot pool. A guest-defined projectile would change the snapshot's size and every golden hash. A custom weapon is a timed self-effect first (section 7.5); a projectile pool for mods, with a visual from the mod's files, is open question 4 |
 | **No menu rows beyond ADR-0066's closed vocabulary, no settings, no new disc pages, no behaviour in a disc's own menus.** The one allowance is a mod's own screen in the frontend world: one extra action, `open-mod-screen`, and a page the mod owns (section 2.3, [ADR-0080](../adr/0080-a-wasm-mod-may-own-a-screen-and-save-a-small-blob.md), which supersedes ADR-0066 decision 4 for wasm screens only) | A mod still cannot invent front-end behaviour on the disc's pages; its screen is a page of its own that cannot start a race, change a setting or reach a file. The sim, craft, track, rules and weapon kinds still attach to a race, not to the menus |
-| **No AI advantage.** A craft module runs for every slot flying its hull, the AI's included; `controller` is readable so a rules mod can handicap, but nothing in `oag-extras` ever favours the AI | The AI obeys the player's physics (maintainer's rule). A third-party mod that does otherwise is the player's choice and is MODDED |
+| **No AI advantage.** A craft module runs for every slot flying its hull, the AI's included; `controller` is readable so a rules mod can handicap, but nothing in `oag-extras` ever favours the AI | The AI obeys the player's physics (project rule). A third-party mod that does otherwise is the player's choice and is MODDED |
 | **No unbounded work**: fuel per call, a declared memory maximum, a call-depth cap, a command cap, an event cap, string caps | A tick has a budget on a Steam Deck and a phone; a guest that loops forever must be a named, deterministic fault, not a hang ([determinism-and-state.md](determinism-and-state.md#fuel-not-time)) |
 | **No floating-point escape hatches**: no relaxed SIMD, no SIMD in v1, no threads, no shared memory, NaN canonicalised, a NaN in any reply a fault | The three-engine rule ([determinism-and-state.md](determinism-and-state.md#floating-point)) |
 | **No access to the disc's archives, other mods' files or the asset layers** | A mod's module reads its own files, registered at load (`hud-host.texture`); the HUD sheet by name is the one exception, read-only. The disc is the player's; a mod never streams it |
@@ -1508,7 +1508,7 @@ with wasmtime's own switches left on as a second line
 
 ### 4.5 With no mods loaded, nothing runs
 
-*Proposed, not built.* The maintainer's question: does wasmtime run when no mod is
+*Proposed, not built.* The question: does wasmtime run when no mod is
 registered? **No.**
 
 - **Without the `extensions` feature**, wasmtime is not linked at all, and the web
@@ -1544,7 +1544,7 @@ registered? **No.**
 | iOS | wasmtime, Cranelift compiling to **Pulley** bytecode on the device (no native code), +11.4 MB; the runtime-and-Pulley-only build (+0.8 MB) needs precompiled `.cwasm` per wasmtime build, brittle | same | **not checked on iOS**: `cargo check --target aarch64-apple-ios` of wasmtime 50 stops in a build script needing Apple's `xcrun`, the macOS-only toolchain `just ios-app` needs; whether `signals_based_traps` must be off there is owed to a macOS machine ([determinism-and-state.md](determinism-and-state.md#web-and-ios)) |
 | Web | the browser's own `WebAssembly`, through `js-sys`; **the web build never links wasmtime** | compiled asynchronously at race load, never per tick (browsers limit synchronous compiles on the main thread); the race load already runs on a Web Worker (`docs/tools/web.md`, "Threads"); per-tick calls copy the observation into the module's memory as on native | needs the load-time rewrite (fuel, NaN canonicalisation, call depth) before it can match; not run yet |
 
-**Pulley on desktop is a build feature** (2026-11-12, maintainer's request: measure the
+**Pulley on desktop is a build feature** (2026-11-12, to measure the
 interpreter against Cranelift locally). `oag-modhost`'s `pulley` feature turns on
 wasmtime's `pulley` and builds the engine with `target("pulley64")`; it is forwarded as
 `wasm-interpreter` on `oag-raceplay` and `oag-game` and implies `extensions`. Off by
@@ -1602,11 +1602,11 @@ without the LLVM exception, BSD-2/3, ISC, Zlib, Unicode, MPL-2.0 for the existin
 case) is proposed as part of phase 1 so this table stays true without re-reading the
 lock file (open question 7).
 
-## 7. The maintainer's examples, end to end
+## 7. The motivating examples, end to end
 
 Each walk names the extension kind, the manifest row, the events read, the
 commands returned, what the host does with them, and what a player sees.
-[hooks.md](hooks.md#the-maintainers-examples-mapped) says which of these the engine
+[hooks.md](hooks.md#the-motivating-examples-mapped) says which of these the engine
 can do today and which need an engine change first.
 
 ### 7.1 Feisar gets faster on each speed pad
@@ -1695,9 +1695,9 @@ Junction inverted section). So there are two routes, and the walk takes both:
    `0.2` a frame, `maglock.rs`), and, the author choosing, an `impulse` toward the
    surface. The hold releases when `ticks` run out and no magnetic floor is under
    the craft.
-3. **The switch the maintainer described** (gravity itself turns, and the craft
+3. **The switch as described** (gravity itself turns, and the craft
    falls to the underside) is **an engine change**, mapped in
-   [hooks.md](hooks.md#the-maintainers-examples-mapped): a gravity direction in
+   [hooks.md](hooks.md#the-motivating-examples-mapped): a gravity direction in
    `Environment` defaulting to `-Y` (bit-identical for every race that does not set
    it), per-craft gravity state on `Ship`, and a `set-gravity{slot, direction}`
    command from the same event with a unit direction. The craft side then follows
@@ -1712,7 +1712,7 @@ Junction inverted section). So there are two routes, and the walk takes both:
 The thread's order stands: rules as data first, open splines later. The extension's
 part is the piece data cannot say. **Partly on today's engine**: a sprint over part
 of a closed circuit needs only `set-finished`; a truly open track does not fit the
-loop every lap structure assumes ([hooks.md](hooks.md#the-maintainers-examples-mapped)).
+loop every lap structure assumes ([hooks.md](hooks.md#the-motivating-examples-mapped)).
 
 1. **Mode**: `modes/a-to-b.toml` with `finish = "mod"` (the rules-as-data step; it
    passes `laps_target: None` to `RaceState` and `Standing`, which already means
@@ -1818,8 +1818,8 @@ channel; the HUD layout files are planned separately.
    the next race reads is drafted in [progression.md](progression.md).
 10. **The pilot-controller thread's three questions** (may a pilot fly `"original"`
     outside the campaign; mod controllers in multiplayer; WebAssembly as the mod
-    ABI): this page assumes yes to the third and leaves the first two to the
-    maintainer.
+    ABI): this page assumes yes to the third and leaves the first two
+    open.
 11. **Hot reload** of a module during a race for mod authors (a `--reload-extensions`
     debug flag): useful, and incompatible with the hash; debug builds only, if at all.
 12. **iOS and AArch64**: the measurements on an AArch64 machine and the wasmtime build on

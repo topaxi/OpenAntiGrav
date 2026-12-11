@@ -113,6 +113,7 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 - **Never write a compare-page manifest (`data/reference/compare-page/*.toml`) from your worktree** (`data/` there is a symlink into the main checkout; a manifest pointing into a reaped worktree broke the maintainer's page, 2026-10-21), and **do not run `scripts/compare-rerender-ours.py` on `data/reference/compare-page`** (it rewrites the shared pairs with your branch's binary). Copy the pair dirs to `data/scratch/<lane>/pairs/`, call its `rerender(pair_json, <worktree>/target/debug/oag-game)` on the copies, and give the lead the commands to adopt them; the lead re-renders the page after merging.
 - **Steam Deck builds from a worktree**: `data/appimage` must be a real directory, not the `link-data` symlink. Jobs started detached over ssh die when the session closes; run them in the foreground.
 - **The original's Autopilot is not a physics reference** (maintainer, 2026-10-20). Never measure a physics law, jump, landing, wall response or speed curve off an Autopilot run. Drive the original with player input (held throttle, scripted stick via the emulator's virtual pad), run ours under the same script, aligned by track position. Autopilot is fine for getting somewhere.
+- **Docs state a decision as the project's, with its date**, never attributing it to the maintainer by quote or tag. ADRs are immutable and excepted.
 - No em or en dashes in anything you write; no decorative separator comments.
 
 ## Report

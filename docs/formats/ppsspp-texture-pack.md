@@ -590,7 +590,7 @@ For the lane that draws a pack (opt-in, default off, rendering-only, lazy):
 
 ### A pack is a mod to the game
 
-The maintainer wants a texture pack to be enabled and disabled like any other mod. Today
+The goal is for a texture pack to be enabled and disabled like any other mod. Today
 `oag-mod` has **no texture path**: its manifest carries menus, strings, settings, tracks,
 icons, effects, rumble, campaigns and simulation modules, and a pack is keyed by a hash of
 the original's guest memory, not by an asset name. The design that fits:
@@ -603,7 +603,7 @@ the original's guest memory, not by an asset name. The design that fits:
   a zip with `textures.ini` at its root and a `[games]` table, and no `oag-mod.toml`.
   A hand-written `oag-mod.toml` stays possible for a pack whose author wants a name,
   version and licence, and wins over the synthesis.
-- **Generated manifest (done).** The maintainer asked for one in the folders the fetch script
+- **Generated manifest (done).** One was requested in the folders the fetch script
   makes, and the objection above holds only for a pack we did not fetch: `just
   fetch-texture-packs` writes an `oag-mod.toml` (`oag-mod init-pack`, rendered from the same
   `recognise` the synthesis uses) into each checkout, which wins over recognition; the file is

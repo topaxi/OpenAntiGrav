@@ -7,7 +7,7 @@ Buffers` on): ten restores or cold boots. The claim under test, written before t
 > so it is an effect separate from the trail-hit burst.
 
 **It came out false.** The glow is not there in a Time Trial or a Zone run at race speed with nothing ahead. What
-the maintainer reads as white contrails at the Zone ship's wing tips is a real, separate effect, found in the
+reads in play as white contrails at the Zone ship's wing tips is a real, separate effect, found in the
 executable: HD's `wingtip` locators drive two ribbons that run while a speed pad or a turbo acts
 ([wingtip-vortices.md](../ghidra/functions/ps3-hdfury-eu/wingtip-vortices.md)). It is not the nose glow either: the
 streaks start at the wing tips and run back, and they appear in frames with no glow at the nose.
@@ -74,7 +74,7 @@ ribbon. Both restores held 111 to 126 units/s through the A/B.
 
 **What is not shown:** a natural crossing of a speed pad or a Turbo pickup; the streaks' alpha and length against a
 frame of ours; the Zone ship's pair (its locators are on the forward wings, 4.6 units behind the cannon flashes,
-where the maintainer places the contrails). The streaks here are thin and pale, not a compact glow, and sit
+where play places the contrails). The streaks here are thin and pale, not a compact glow, and sit
 behind the wing tips, so they are not the nose glow of the trail-hit pairs either.
 
 ## The burst, for contrast
@@ -107,7 +107,7 @@ fresh restore, keeping the frames where the rival's rear overlaps the player's n
 | Is it the burst's? | **Not separated** from the rival's flare; needs a rival ahead | 40 |
 | Do HD's `wingtip` locators draw anything? | **Yes**: two ribbons, run by the speed-pad force time or a turbo, scaled by forward speed | 80 (code read, live node fields, A/B frames) |
 | What sets it off in play? | The speed pad's force time (`entry+0x2e8`): **60 natural refills on all eight craft, each with a pad crossing** (2026-11-09, below); Turbo flags `0x20`/`0x40` code only | 90 (pad); 80 (Turbo) |
-| Are the maintainer's Zone contrails these? | **Probably**: the Zone ship's two nodes refill on Zone's pads at 75 to 137 units/s and lay the ribbon at strength up to `0.3` (below); a frame isolating the streaks from wall-scrape sparks was not taken | 75 |
+| Are the Zone contrails seen in play these? | **Probably**: the Zone ship's two nodes refill on Zone's pads at 75 to 137 units/s and lay the ribbon at strength up to `0.3` (below); a frame isolating the streaks from wall-scrape sparks was not taken | 75 |
 
 ## Measured live: the natural trigger and the Zone ship (2026-11-09, lane `hd-wingtip-vortices`)
 

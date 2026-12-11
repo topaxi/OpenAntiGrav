@@ -118,7 +118,7 @@ counting the samples where a slot sits within 40 world units of the eye and insi
 | Ubermall `start_grid_ta.vex` | 4,324 | 385 | 275 | 0 |
 
 The plain file spends most of its close-ups on empty slots; `_ta` spends them on slot 1. The
-maintainer's report (a Time Trial fly-by panning over empty grid) is the plain file played for a
+report (a Time Trial fly-by panning over empty grid) is the plain file played for a
 mode whose original plays `_ta`. For Head to Head's two craft (our slots 1 and 2) `_ta` also frames
 only those two on Talon's Junction (26 empty-only samples of 5,450 at 40 units against 907 of 5,650
 for the plain file); the executable, though, gives mode 9 the plain file. Vineta K's `_de` frames no

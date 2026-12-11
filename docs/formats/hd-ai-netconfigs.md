@@ -7,7 +7,7 @@
 `feisar`, `goteki`, `harimau`, `icaras`, `mantis`, `piranha`, `qirex`, `triakis`) by two speed
 classes (`flash`, `venom`). The PSN release's `data02.psarc` ships the same 48 files, byte-identical.
 
-**How this project uses it (maintainer ruling, 2026-10-08):** the networks and HD's controller tables
+**How this project uses it (ruling 2026-10-08):** the networks and HD's controller tables
 are reference material for improving this project's own AI, which drives on the player's physics; they are
 not ported as the original's behaviour.
 

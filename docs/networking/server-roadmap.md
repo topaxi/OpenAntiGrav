@@ -10,18 +10,18 @@ measured (and where) or estimated. The netcode it builds on is still Proposed
 the transport is [ADR-0070](../architecture/adr/0070-the-network-transport-is-webtransport.md).
 Background: [networking](README.md), [the online lobby](online-lobby.md).
 
-## Decisions asked of the maintainer, ranked
+## Decisions to take, ranked
 
 Each line says what it would become once accepted.
 
-**Answered 2026-11-17 (maintainer):**
+**Answered 2026-11-17:**
 
 - **1 accepted**: the input journal is the session.
 - **2 accepted, with the hand-back shown as a pickup**: once a returning player is
   reconnected, the HUD shows a fake **Autopilot** pickup with a countdown of 2 to 3
   seconds while the craft is handed back (the exact length is to be chosen). A pickup
   the player held before the disconnect is held again, usable, once that autopilot ends.
-  Two rules (maintainer, 2026-11-17): the countdown is cancelled by a deliberate input from
+  Two rules (2026-11-17): the countdown is cancelled by a deliberate input from
   the returning person (a thrust press, an airbrake past half, the stick past half, or absorb;
   not in the first quarter second), at once, as a journaled input; and nothing about being
   away may pay, so the AI holding an away seat flies at no more than half thrust, collects and
@@ -422,7 +422,7 @@ both ends; the AI driver's state for that slot must be built the same way each t
 `PROTOCOL` becomes 2. A restarted client on a slow phone replays about ten times slower
 than a desktop (unmeasured).
 
-**Landed (item 1, a seat can be taken back; no `PROTOCOL` change; maintainer 2026-11-17 for the hand-back).**
+**Landed (item 1, a seat can be taken back; no `PROTOCOL` change; decision of 2026-11-17 for the hand-back).**
 `TickRecord.retired` is now the seats away *now*: the host seats a hello whose token names a seat
 that left (`Host::reseat`: the welcome again, `left` cleared, buffered inputs dropped, the seat's
 held input and press edges kept so both ends' edges go on from the same place), answers the returning
@@ -649,7 +649,7 @@ links feel a little tighter. Nothing else.
   later first sight than before.
 
 **Risks.** 8-bit axes change what a network race feels like against a local one; this is
-a maintainer's call and can be dropped from the version at a cost of about 10 KB/s.
+an open call and can be dropped from the version at a cost of about 10 KB/s.
 Clock steering interacts with the frame pacing of a windowed client.
 
 **Boundary.** Unchanged.

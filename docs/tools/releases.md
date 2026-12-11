@@ -2,7 +2,7 @@
 
 Two workflows live in [`.github/workflows/`](../../.github/workflows/):
 `ci.yml` gates every push and pull request, `release.yml` builds the downloads.
-Neither is verified by pushing: the maintainer's rule is that members never push,
+Neither is verified by pushing: the rule is that members never push,
 tag or trigger a run, so both were checked with local builds and a clean-container
 rerun of the same commands (see "What was verified" below).
 

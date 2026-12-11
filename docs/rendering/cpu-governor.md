@@ -15,7 +15,7 @@ unlimited loop).
 - **Knobs** (`session/cpu_governor.rs`): `shadows mapped` down to the title's authored tier
   (`original`, or `off` where the title authors none), then `model_detail` `maximum` to `high` to
   `original`. Nothing goes below what a title authors, so a default profile has no steps.
-- **Setting:** `graphics.cpu_governor` (CPU GOVERNOR on the advanced graphics page), **on by default** (maintainer decision 2026-10-27, from the unlocked Deck numbers below).
+- **Setting:** `graphics.cpu_governor` (CPU GOVERNOR on the advanced graphics page), **on by default** (decision 2026-10-27, from the unlocked Deck numbers below).
 - **Log:** one `cpu governor:` info line per change (what, CPU and GPU ms, budget); `--frame-log`
   lines end in `governor=N`.
 
@@ -106,7 +106,7 @@ At limit 500 it steps the same three knobs and fps goes 299.7 to 328.9 (+10 %), 
 90.0 fps, p99 11.19 to 11.24 ms, CPU row 6.8 against 6.7, and `governor=0` with no change line in either on run.
 Nothing was shed, so nothing visible was lost where the race holds its target.
 
-**Verdict: default on (maintainer decision 2026-10-27, unlocked Deck numbers).** fps and mean p99 improve beyond
+**Verdict: default on (decision 2026-10-27, unlocked Deck numbers).** fps and mean p99 improve beyond
 run-to-run noise when the frame rate is unlocked (HD +3.7 %, Pulse +10 % where the CPU is over budget), and in a
 capped race that holds its target the governor never acts. A settings file with no `cpu_governor` key reads as on. The earlier "0.25 ms is not worth trading tiers" reading was a capped
 measurement; the same 0.25 ms is 3.7 % of frame time once the cap is gone. The cost is real: when it acts it
@@ -135,7 +135,7 @@ skip on its own knob.
   it is skipped.
 - **An undo is not a restore.** It sets no relapse window and does not double the next restore's patience.
 - **Skips are per combination, per launch.** What a knob saves depends on what is on screen, so the weak-reading
-  counts and the skips are kept per combination of **title, track and mode** (maintainer decision 2026-11-05).
+  counts and the skips are kept per combination of **title, track and mode** (decision 2026-11-05).
   `Session::feed_governor` names the combination with `Governor::enter`, hashed from the race's `result_key`
   (`session/cpu_governor.rs`, `combination`: title, circuit entry name, mode; a reversed run is its own track, the
   speed class is not part of it). The generic governor sees only the opaque `u64` and knows no title. A combination

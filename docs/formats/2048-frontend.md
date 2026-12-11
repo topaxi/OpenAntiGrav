@@ -845,7 +845,7 @@ including screen. Every `.gtf` the XML names is respelled `.gxt` once the
 name as written fails, which is every one of them on this package. The
 `--dry-run` report names each include and each image.
 
-**Two tiles the disc does not author.** At the user's request, `RACEBOX`
+**Two tiles the disc does not author.** By request, `RACEBOX`
 and `REMIX` sit on `GameModeChoice` after the four authored tiles and the
 tick - **this build's own, not on the disc**. 2048 ships no race box and
 no `CellMode_Definition.xml` (base, patch and both DLC packages checked);
@@ -1024,7 +1024,7 @@ Two independent readings:
 - *Live* (Vita3K v0.2.1, EU v1.04, a progressed save, d-pad, cross, circle, triangle): the frames
   of `GameModeChoice`, `Home`, `options` and `2048extras` are bit-identical before and after every
   press (0 differing pixels); `team`'s cursor row is bit-identical (the hull and the callout
-  animate on their own); the campaign map shows no marker that follows a key. The maintainer's
+  animate on their own); the campaign map shows no marker that follows a key. A
   real Vita was not available; this is the evidence.
 
 **What the original does author is a selected look**: `TouchButton` fills a pressed or latched tile
@@ -1061,7 +1061,7 @@ have none of them. `Draw` colours come from the skin's own globals.
 `OptionsControls`' `FE_CTRL_VIEW_CONFIG` tile, `2048extras`' AR Museum (the `<aTouchButton>` typo), `team`'s
 `ar_view` and `replay_unlock` hotspots. They are drawing gaps, not focus gaps.
 
-**Chosen, not measured, for the maintainer** (every case where the disc authors nothing): the pad
+**Chosen, not measured, to review** (every case where the disc authors nothing): the pad
 as a device on touch screens; Up/Down on the grids (nearest tile in that direction, no vertical
 wrap); Cross/Start as activate; Circle as back (the screen's own tick, else the `PreviousScreen`
 stack); Cross on `team` as the confirm tick; the slider's orange-versus-grey value. The fill colour itself is the

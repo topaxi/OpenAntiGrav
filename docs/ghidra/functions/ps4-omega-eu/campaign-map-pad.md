@@ -234,6 +234,6 @@ focuses it and scrolls the view to centre it.
 **Checked, differs.** Vita 2048's `TouchCampaign` update (`0x810f2f04`) answers touch only
 ([pad-focus.md](../vita-2048-eu-v104/pad-focus.md)); Omega's adds the d-pad
 focus, the scroll-to-focus, the pulse and the ripple. The XML is not the place
-either title authors it. The maintainer's rule (one shared map, Omega's
+either title authors it. The rule (one shared map, Omega's
 behaviour on both) makes this the law for 2048 too:
 [`2048-frontend.md`](../../../formats/2048-frontend.md), "Controller focus".

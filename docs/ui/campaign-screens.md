@@ -75,7 +75,7 @@ not one.** This section used to read the `up arrow`/`down arrow` at
 `(117, 84)`/`(117, 167)` as cycling all sixteen tiers one at a time, on the
 reasoning that `CellMode_Definition.xml` authors no left/right arrow image -
 and, following that same reasoning, `GridSelection::update` left `Left`/
-`Right` unbound entirely. Both are wrong: a maintainer playing this build
+`Right` unbound entirely. Both are wrong: play of this build
 reported left/right dead on this screen, and measuring live against PPSSPP
 settled it the other way - `Up`/`Down` page by a full four-hex row and
 `Left`/`Right` step one tile within the page, and **neither wraps**, both
@@ -492,7 +492,7 @@ the same resolver ([back-and-help.md](back-and-help.md)).
 
 ## Menu back, 2026-11-20 (CONTROLS > MENU BACK)
 
-A maintainer request: "I'm more used to using (B) over (Y) for back", and the default is the original's.
+A request to use (B) rather than (Y) for back, with the default staying the original's.
 `[controls] menu_back` is `original` (the default), `circle` or `triangle`
 (`oag_title::prompts::MenuBack`); the CONTROLS row MENU BACK offers the three as words, because a button
 glyph in the row would be exchanged by the very substitution the row controls.
@@ -546,7 +546,7 @@ on Pulse's `Cell Selection` draws a frame of HD's `Hexmedal_HD` atlas in
 place of the tinted `hex_filled` swatch (`oag_ui_screens::campaign::MedalArt`, chosen by the
 mod's `[campaign-medals]`, `docs/tools/mods.md`). Mod off, or HD absent, draws the swatch:
 `cell-select`/`grid-select` stills are byte-identical to before. `Grid Selection`'s tier hexagons
-keep the swatch with the mod on too (2026-11-12, maintainer): HD's Grid Selection has no tier medal
+keep the swatch with the mod on too (2026-11-12): HD's Grid Selection has no tier medal
 hexagons (`grid-select@N` stills, mod on against off: byte-identical).
 
 - **Frame choice.** Tier row and difficulty block are `hd_medal_frame`'s (60 px frames, 61 px row
@@ -852,7 +852,7 @@ could disagree with independently of the `Selector` bug above.
 
 ## Measured against PPSSPP, 2026-09-25: `left`/`right` on `Grid Selection`
 
-**A maintainer playing this build reported left/right dead on the first
+**Play of this build reported left/right dead on the first
 campaign screen** - `oag_ui_screens::campaign::GridSelection::update` left `Left`/
 `Right` entirely unbound, and bound `Down`/`Up` to a single-tile wrapping
 step, both on the reasoning (struck above) that no left/right arrow image is
@@ -1882,7 +1882,7 @@ XDG_CONFIG_HOME=<scratch>/hd-medals/scratch-cfg cargo run -q -p oag-game -- \
 
 ## One shape per difficulty, not just one colour per tier - confirmed 2026-09-28
 
-**The maintainer's own play observation - HD medals reflect three
+**The observation from play - HD medals reflect three
 difficulties, and each difficulty's own medal has a different icon shape -
 is confirmed, measured directly off the disc's own texture data, not
 inferred from play alone.**
@@ -2082,7 +2082,7 @@ the seeded value. This pass's own render
 
 ## Wipeout HD/Fury: the TARGET block reads `DATA06` too, 2026-09-27
 
-The maintainer's own "medals render off/wrong" report had a second cause
+The report that medals render wrong had a second cause
 flagged but not chased by the pass above: `Cell Selection`'s `Target0/1/2
 Image` drew a plain grey `Subtitle_Arrow_HD.gtf` bullet on every
 `TimeTrial`/`Zone`/`Elimination`/`SpeedLap` cell, needing no earned medal to
@@ -2516,7 +2516,7 @@ times a global scale) and binds them as a material instance parameter, so the ca
 it (confidence 60: the consuming shader is unread). The same update moves the cards' pose by a linear approach
 (`0x002137c0`, six floats per card toward their target, speed `|delta|` times a global, settled when all are
 within `DAT_008afd50`), which is the swing between the two selections; the colour is written in one step
-there, with no ramp in this function (the maintainer observes the dimming animating too, so a ramp may sit in
+there, with no ramp in this function (play shows the dimming animating too, so a ramp may sit in
 the material or the setter's callee `0x002c32c8`; not read). The authored `<Flyer>` widgets carry no colour
 attribute, so nothing is playable from the XML: this is code.
 On the frame the factor on the card's texels is **not** `80 / 255`: medians over the panel (white texel) and the
@@ -2537,7 +2537,7 @@ within `0.05` (`0x008afd50`) of its target is set to it (confidence 85). Only `R
 states, so `oag_game::flyer::CardSwing` animates the yaw alone and `campaign_pose_at` redoes the pivot composition each
 frame; `CampaignStage::tick_cards` steps it from `MenuStage::tick`, and `--menu-page` stills draw it settled. The colour
 write (`0x001d33f0`, then `0x002c32c8` down the card's nodes) has no ramp in these functions, so the tint changes at once
-here; the maintainer sees the dimming animate on the original, which would sit in a callee of `0x002c32c8`
+here; play shows the dimming animating on the original, which would sit in a callee of `0x002c32c8`
 (`0x00685f38`, unread). Not watched live: the unit test steps the swing at 60 Hz (12 frames), no windowed session was run.
 **Omega: checked, applies, not wired.** Omega's executable (`/omega/eboot-ps4-omega-eu.bin`) carries the same
 `HDCampaignFlyerModel`/`FuryCampaignFlyerModel` strings plus `2048CampaignFlyerModel`, and `mov esi, 0xff505050`
@@ -2990,12 +2990,12 @@ and page (RAM and frame agree, repeated), **80** for (c) (two reboots, the write
 one binary), **60** for the field meanings above, **40** for Head2Head.
 
 **Ours versus the original.** Ours already matches (a), (b) and the Grid Selection rule. It differs on (c) alone:
-`[[campaign_cursor]]` keeps the cell and the grid across a relaunch. That is the maintainer's ask (below) and our product
+`[[campaign_cursor]]` keeps the cell and the grid across a relaunch. That is a request (below) and our product
 rule (progress persists with no save slots), so it stays: the trade-off is that a player who wants the original's fresh
 `Grid 1` on boot gets the grid they left instead. It throws no player state away, which a reset would.
 
-**Ours, not the original's** (maintainer ask, 2026-10-29: "store the selected grid and cell in campaigns, so when
-navigating through it, we end up quickly where we left off"): the same slot **and** the grid `Grid Selection` was last
+**Ours, not the original's** (request, 2026-10-29: store the selected grid and cell in campaigns, so
+navigating through it returns quickly to where the player left off): the same slot **and** the grid `Grid Selection` was last
 on persist per campaign in `records.toml`, so the rule holds after a relaunch too.
 
 - One `[[campaign_cursor]]` row per campaign (`oag_game::records::CampaignCursorRecord`), filed under
@@ -3007,7 +3007,7 @@ on persist per campaign in `records.toml`, so the rule holds after a relaunch to
   Selection` opens on the campaign that grid belongs to and its `Grid Selection` on the grid). Opening a grid lands
   on the shared slot, which is that grid's last cell when it is the grid last left. **Not per-grid memory**: that was
   falsified against the original (rows A, B1) and the original's rule is kept where it was measured.
-- **A campaign of one grid skips `Grid Selection`** (maintainer ask, 2026-11-09): picking it opens that grid's `Cell
+- **A campaign of one grid skips `Grid Selection`** (request, 2026-11-09): picking it opens that grid's `Cell
   Selection` and `Back` there closes the campaign to the picker it came from (`CampaignStage::skips_grid_selection`:
   one grid, no `Campaign Selection`, not the editor). It applies on every title and every source (mod campaigns, the
   editor's saves; HD/Omega mods draw the HD screens with no chooser, so the same rule). A disc campaign never has one
@@ -4266,7 +4266,7 @@ liveries (`""`, `_c1`, `_n1`), each on the row its model occupies
 with the widget's own clock, not six outline copies (`docs/ghidra/functions/ps3-hdfury-eu/ship-select-ring.md`);
 the reading below is the history of the frame fit, whose 6 px band is that art's own thickness.
 
-**The cursor ring (2026-11-19, `hd-ship-variant-outline`)**: the maintainer
+**The cursor ring (2026-11-19, `hd-ship-variant-outline`)**: play
 reported that Ship Select did not highlight the selected variant. The ring was
 drawn, but as the outline art alone: `Hexagon_HD_OUTLINE.gtf` is a ring 0.87
 texel wide (alpha 221 on one texel, 128x64 art), about one pixel at 1920x1080,
@@ -4348,7 +4348,7 @@ through the binary).
 
 ### Ship Select follows the variant, and draws what it adds in red, 2026-10-09 (hd-ship-variants)
 
-A maintainer report from play: the livery row listed `HD`, `Fury Concept`,
+A report from play: the livery row listed `HD`, `Fury Concept`,
 `Fury Nitro`, but the craft stayed on the classic hull, and the stat bars were
 plain on a Fury variant where the original paints the difference red.
 
@@ -4712,7 +4712,7 @@ returned to the RACE page. Shots in a scratch directory, not kept.
 
 ## Wipeout HD/Fury and Omega: a hover lands on the hexagon drawn, 2026-09-30
 
-`omega-frontend-fixes`. A maintainer playing Omega could not start a race from a
+`omega-frontend-fixes`. A player of Omega could not start a race from a
 hexagon. Walked from the language picker under Xvfb: the keyboard path was fine
 (`Return`, `Return` launches `grid0_3_1`; `Down`, `Return` launches `grid0_3_2`), and
 the **mouse** failed. The hex sprites (`Hexagon_HD.mip`, `_OUTLINE`, `_THICK_OUT`) are
@@ -5246,7 +5246,7 @@ lookup stays dead on this screen (confidence 85; the string has one xref, no aut
   1.5 px low; the ring is 32x28 at `(5,9)` in the canvas, so it now lands on the hex's 32 px width and 2 px down inside its height.
   `oag_ui_screens::campaign::draw::SELECTOR_ORIGIN`. Edge alignment (gradient-magnitude correlation of the 48x48 window around the
   cursor, parabolic sub-pixel peak, `Selector`'s ring against the original's): ours had to move `dx 0.00, dy -1.33` (grid) and
-  `dx 0.00, dy -1.17` (cell) before, `0.00, 0.00` on both after. **The maintainer's 1-2 px horizontal offset was not
+  `dx 0.00, dy -1.17` (cell) before, `0.00, 0.00` on both after. **The reported 1-2 px horizontal offset was not
   reproduced**: the columns agree to well under a pixel before and after; the vertical 1.2 to 1.3 px was the whole error.
 - **Score, controlled** (same `theirs.png` as the previous lane, ours at the recorded 2.07 s, mean grey difference in the
   cursor-hex box): grid 59.33 to 52.36, cell 69.25 to 65.05. What remains is the bloom (the original is white-filled with a

@@ -659,7 +659,7 @@ counted the stages the race compiles: 101 pipelines, 202 stages, **64 distinct**
 modules. Blended twins and the plain-draw copies differ in blend, cull or depth state only,
 so two thirds of the stage compiles write SPIR-V that an earlier pipeline already wrote.
 
-**Designs left to the maintainer** (both break the approved invariant, "the blob is
+**Designs left open** (both break the approved invariant, "the blob is
 naga's build-time output", so neither was built):
 
 1. Memoise in process: write each distinct stage once with naga at run time and hand it to
@@ -1081,7 +1081,7 @@ method there, and the menu path's 99.6 % is the measured one.
 
 #### The ship's reads: a negative result (2026-12-02)
 
-**Question** (maintainer): at Track Select, prefetch the ships Ship Select and the race will want,
+**Question**: at Track Select, prefetch the ships Ship Select and the race will want,
 the preselected team first. Measured and dropped: a byte read-ahead of the ships cannot pay.
 
 **Ship Select's open is already free.** `session::opening_reads` reads the screen's first picture
@@ -1640,7 +1640,7 @@ HD on another circuit misses 30 %: the circuit's model, textures and pads are no
 (25 of its 552 pipeline asks are new too), only the liveries, effects, HUD and the shared
 pipelines are. What is left of an HD second race on the same circuit is RCS and GTF decode
 (34 and 27 % of `race-load`) and the texture mip chains (half of `race-build`): decoded
-pictures and models are not kept (the maintainer chose the byte store over a decoded one).
+pictures and models are not kept (the byte store was chosen over a decoded one).
 
 **The first race.** Instructions unchanged (Pulse 6.65 to 6.78 G against 6.76 to 6.81; HD
 15.42 to 16.19 against 15.96 to 16.27). Wall: Pulse 655 against 654 ms (median of 12), HD
@@ -1708,8 +1708,8 @@ confirm-to-frame path.
 
 ### Thirteenth round (2026-12-03): a cold first race is the driver's compile; uniforms would cost frame time
 
-**Question** (maintainer: the per-track drawable, the shadow maps and the targets each take
-seconds on a cold Steam Deck; "measure first"; "run time perf over load time"): for a first race
+**Question** (the per-track drawable, the shadow maps and the targets each take
+seconds on a cold Steam Deck; measure first, and run-time performance ranks over load time): for a first race
 with an empty driver shader cache, how many pipelines does each `race-build` step create, how
 many distinct shader binaries reach the driver, what does it cost cold, which override constants
 vary per track, what would turning the per-material constants into uniforms save, and what do
@@ -1946,12 +1946,12 @@ tables above; no Deck or phone number is measured):
 3. **Uniforms for the per-material constants: no.** -11 % (Pulse) to -20 % (HD) of the mesh pipelines at most
    (counterfactual above), -9.9 % of a cold Pulse launch and **+8.9 % of an HD one** for the one
    constant measured, and +46 to +72 % of the race pass's GPU time on every frame of every race. That
-   is the trade the maintainer ruled out (run time over load time), and the Deck figure that put the
+   is a trade ruled out (run time over load time), and the Deck figure that put the
    constants in says the same. Keep the constants.
 4. **Drop the naga-side work** (the `wgpu-hal` stage cache, resolve-once, build-time SPIR-V of the Fifth
    and Sixth rounds): at most the 13 % of a cold race-build that is not the driver (and about the same
-   share of a warm one it is already measured against). It does not touch the cold launch the maintainer
-   describes; its case is unchanged for a second race on a cold driver cache.
+   share of a warm one it is already measured against). It does not touch the cold launch
+   reported from play; its case is unchanged for a second race on a cold driver cache.
 
 **Frame-thread work during the load** is nil: the first race frames create 0 or 1 pipelines
 (0.1 ms) in a cold run. **A second race**: on the same circuit the 70 and 83 mesh pipelines are kept
@@ -2449,7 +2449,7 @@ AP gate; the control is the prototype APK with the cache off, which reads like t
   against 12.03 and 11.57 ms without.
 
 **What a real implementation still needs** (the prototype is none of these): the `unsafe`
-`create_pipeline_cache` call under the maintainer's allowance for a large benefit, with its
+`create_pipeline_cache` call under the allowance for a large benefit, with its
 `// SAFETY:` line; the cache on every pipeline of a race, not the mesh ones alone; a file keyed per
 adapter (`wgpu::util::pipeline_cache_key`; wgpu-core's header already rejects another device or driver
 version, and the driver keys entries on the shader, so a changed shader misses); an atomic write off the
@@ -2499,7 +2499,7 @@ S21 the load had ended before the first pipeline asked in all ten launches that 
 in a checkout), written atomically (`oag_io::write_shared`). A headless capture has no cache unless
 `OAG_PIPELINE_CACHE=1`; `OAG_PIPELINE_CACHE=0` turns it off everywhere.
 
-**The `unsafe`.** `create_pipeline_cache` is the one `unsafe` wgpu call, allowed by the maintainer for
+**The `unsafe`.** `create_pipeline_cache` is the one `unsafe` wgpu call, allowed for
 the size of the gain; no other hatch. wgpu's header names the adapter and the driver version but checks
 no payload (its hash field is reserved), so ours wraps it: a key over vendor, device, adapter name,
 driver, driver info and a digest of the build's `.wesl` and `.wgsl` sources and pinned wgpu and naga

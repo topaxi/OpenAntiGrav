@@ -229,7 +229,7 @@ anisotropy override.
 
 ## The capture profile moves to 1920x1080 at Resolution Scale 100 (2026-10-21, `hd-capture-profile`)
 
-The maintainer chose scale 100. The candidate that keeps 1080p pairs was RPCS3 `Resolution 1920x1080` at `Resolution Scale 100`
+Scale 100 was chosen. The candidate that keeps 1080p pairs was RPCS3 `Resolution 1920x1080` at `Resolution Scale 100`
 (the game believes it is on a 1080p TV). Method: a **cold boot** to the Time Trial grid (Harimau, classic hull, the
 cold-pair walk), then six reads of the PPU's adapted luma at `FunkLayer + 0x25c` (`0xc50ee0`'s object) two to three
 seconds apart starting five seconds after the walk returned, then one frame of RSX draw state
@@ -254,7 +254,7 @@ seconds apart starting five seconds after the walk returned, then one frame of R
   stayed put inside a boot (three dumps of Anulpha, all 1300). **Corrected 2026-11-05:** it does not stay put. Scanning the live ring through an attract race on one boot (02.00, 1920x1080, scale 100) over 25 s found 16 widths: 1300, 1320, 1340, 1380, 1420, 1460, 1500, 1580, 1600, 1620, 1660, 1680, 1860, 1880, 1900, 1920, and a single dumped frame drew all 393 of its scene draws at 1460. Every one is a multiple of 20 and the bottom seen is 1300, so a 20-pixel step with `1280` as the likely floor (`1920 - 32 * 20`), confidence 75. A third party quotes Digital Foundry's 2009 interview as 32-pixel steps from 1920 to 1280: 32 is the number of steps here, not their size, on this evidence. The article itself could not be fetched to check the wording. The controller is unlocated: the option `Debug.Enable Frame Buffer Throttling` is registered at `0x003a9464`/`0x003a9fd4` and has no direct reader at its offset. **Located 2026-11-10:** the width is `1920 - 20 * level`, level 0 to 31 at `g_RenderGlobals + 0x88`, so the floor is 1300 and not 1280; the end of `Render_FinishFrame` (`0x003e3320`) moves it one level a frame, narrower when the RSX's timed frame is 16112 us or more or the flip missed its vblank, wider under 15556 us ([scene-width-throttle.md](../ghidra/functions/ps3-hdfury-eu/scene-width-throttle.md)). Both inputs are wall-clock, so a loaded host pins RPCS3 at 1300; each pair now records its frame's width (`pair.json` `original.scene_width`). At 1280x720 the scene surface is 1280x720 at both scales: at 150 the game still draws 1280x720 and RPCS3
   scales the surface, which is where the exposure's readback goes wrong.
 - **What it costs.** The pair's original is 1300 to 1660 px of real horizontal resolution upscaled to 1920 (full 1080 lines), a little
-  soft and different from boot to boot in the horizontal axis; 1280x720/100 would be a fixed 1280x720. The maintainer's rule was to keep 1080p if the
+  soft and different from boot to boot in the horizontal axis; 1280x720/100 would be a fixed 1280x720. The rule was to keep 1080p if the
   exposure agreed, which it does.
 - Cold boot Anulpha Pass pair re-made on the final profile: grey difference over the frame 17.33 before, 14.43 after (the
   pair's ship and camera drifted 0.01 and 0.02 units from the stored pair).
@@ -455,9 +455,9 @@ emissive (`emask.a * (0, 1, 0) * wave`, a green outline live) and its
 
 ### 2048 and Omega (2026-11-14, `anulpha-tone`)
 
-**Ported to both, each read on its own programs.** The maintainer reported from play that
-Omega's and 2048's Anulpha Pass "render with the colours quite off, which HD used to have
-too"; the compare pairs showed saturated cyan bars and purple stripes on Omega's road and a blue
+**Ported to both, each read on its own programs.** Reported from play:
+Omega's and 2048's Anulpha Pass render with the colours quite off, as HD used to;
+the compare pairs showed saturated cyan bars and purple stripes on Omega's road and a blue
 cast on 2048's walls and plates. Neither title's loader set `slots::LIT_ALPHA`: the flag came
 only from the PS3 microcode reader. Both titles ship these families under Anulpha Pass alone (a
 census of every `*.psarc` of both titles for `reversed_diffuse`, `chevron_pulse` and
@@ -692,7 +692,7 @@ the original. Reported, not wired.
 
 ## Texture crispness: ours is 10-20 % soft in the near fine band, and the original's `-1.5` bias is the cause (2026-10-27, `texture-crispness`)
 
-**Claim (maintainer: "ours look washed out in all HD shots"): ours is blurrier than the original on the cold HD pairs. Result: true, a modest
+**Claim (ours look washed out in all HD shots): ours is blurrier than the original on the cold HD pairs. Result: true, a modest
 gap, concentrated in near surfaces; the named cause is the held-off `material_lod_bias`. Confidence 75** (5 pairs ablated, 2 metrics, one
 RPCS3 capture per pair, no second boot of the original).
 
@@ -741,10 +741,10 @@ Ra the glass road grid is absent (the section above): missing content, not sharp
 
 **Pulse and Pure** (same band metric rescaled for 480x272, PPSSPP software renderer): Pulse's two race pairs read fine 1.04 and 0.99, mid 1.01
 and 1.00; Pure's Modesto 0.99 and 0.94 (Blue Ridge, Chenghou, Vineta have 1-4 boxes, 0.98-1.39, too few to read). No gap, so the cause does not
-apply; the maintainer's impression there is the simpler textures.
+apply; the impression from play there is the simpler textures.
 
 **Landed (2026-10-27, `hd-texture-bias`).** HD applies the filter word's own `-1.5` (`Looks::material_lod_bias`, `Platforms::Any`,
-`Origin::Measured`). **The request is read off the original (the filter word); choosing it over the -0.75 fit to RPCS3 is the maintainer's
+`Origin::Measured`). **The request is read off the original (the filter word); choosing it over the -0.75 fit to RPCS3 is a
 decision**, made after comparing full frames at -0.75 and -1.5 against the original; it is not a fitted value. It reaches only circuit
 materials: `material_lod_levels()` is read once, in `oag_raceplay::load::geometry::track_model`, and set on the track and behind-glass
 models (`Model::material_lod_bias`), so the HUD, shadow and sky samplers never see it. Nothing else gates it (no setting). Hulls, mine and bomb followed on 2026-11-09, see "The LOD bias on hulls, pads and weapons" below.
@@ -1004,7 +1004,7 @@ The prediction held on all three. Vineta K moves toward 1, Ubermall stays inside
 
 **Left, named:**
 
-- **Wired 2026-10-27 (maintainer's choice, the lead): the encoded mean, as RPCS3 shows the original** (`fs_reduce_first` encodes, `fs_adapt` no longer does; confidence 80, one boot). Kept below for the record: the adaptation's input law (linear-filtered ladder as the hardware's gamma nibble 7 and ROP encode imply, against the encoded mean RPCS3 shows) is "Decide the adaptation law" above, open item 2: RPCS3 may decode after filtering where the console filters in linear light. The variant is the whole change (two lines in `hd_bloom.wesl`); the maintainer's choice is the original as RPCS3 shows it or the console's static read. The profile that made the earlier trial's comparison unfair (originals at 150) is retired for new captures, but the thirteen stored `hd/*` originals still carry it.
+- **Wired 2026-10-27 (decision): the encoded mean, as RPCS3 shows the original** (`fs_reduce_first` encodes, `fs_adapt` no longer does; confidence 80, one boot). Kept below for the record: the adaptation's input law (linear-filtered ladder as the hardware's gamma nibble 7 and ROP encode imply, against the encoded mean RPCS3 shows) is "Decide the adaptation law" above, open item 2: RPCS3 may decode after filtering where the console filters in linear light. The variant is the whole change (two lines in `hd_bloom.wesl`); the choice is between the original as RPCS3 shows it and the console's static read. The profile that made the earlier trial's comparison unfair (originals at 150) is retired for new captures, but the thirteen stored `hd/*` originals still carry it.
 - **Anulpha still 0.029 low in luma with the variant** (0.971, `x4 on both terms` gave 1.002): the remaining part is the alpha term. The original's own mask with authored 0.5 reproduces the original's board glow (eff/sim 0.9 on HUD-free blocks), so the constant is right and the shortfall is ours' mask coverage (`hd-glow-mask.md`), the GO letters (original 167/175/179, ours 112/131/134).
 - **The top cyan lights** (original G 82, ours 61) are scene source, striped in ours, not bloom; not chased.
 - The gate's bias and subtractive clamp slots read 0 and the clamp is the `contribution.w` factor above; the resolve program (`downsamplescaleaddfeedback_fp`) could not be read live, its program address is reused by the HUD's draws and the dump keeps the last patch. Its `scale` / `scaleAdd` stay the static read (1.0), consistent with the 0.85 above. The bloom buffers themselves are not readable (a VRAM read of `0x42240000` is noise; the RSX keeps them on the host side).
@@ -1580,8 +1580,8 @@ records) and blended states with bit 2 (`0x3d`, `0x7d`, `0x2d`) on both. Their b
 
 ## Vineta K's sky was dark because ours tinted the encoded texel (2026-10-22, `hd-tone-vineta`)
 
-**Claim** (the maintainer, from the compare page: "`hd/vineta-k`: the light looks
-different, our sky is too dark"): on `hd/vineta-k`, our sky and overall light are within
+**Claim** (from the compare page: on `hd/vineta-k` the light looks
+different and our sky is too dark): on `hd/vineta-k`, our sky and overall light are within
 10 grey of the original's in a sky box and a lit-scenery box, and the cause is fixed from
 measured law. **True.** The stage that carried it is the **sky tint**, not the exposure, the
 tone map or the sky texel; one lit surface family on the right-hand building is a separate
@@ -1981,7 +1981,7 @@ Speed: [hires-gpu-levers.md](hires-gpu-levers.md), "HD's scene in 8 bits".
 
 ## Vineta K's warm light pool on the wall top: ours draws a second, lightmap-less copy over it (2026-10-27, `vineta-warm-pool`)
 
-**Claim (the maintainer, from the compare page):** on `hd/vineta-k` the original shows a warm, orange-white pool of light on the
+**Claim (from the compare page):** on `hd/vineta-k` the original shows a warm, orange-white pool of light on the
 top of the dark wall left of the craft; ours has only a thin orange line. **Result:** the pool is in our data and our slot
 392 draws it. A second chunk, slot **633**, covers it with the unlit-by-lightmap navy of the same wall. The original does not
 draw that chunk at this camera (confidence 70, one boot, see below). Why it does not is open.

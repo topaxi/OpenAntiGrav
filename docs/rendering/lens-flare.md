@@ -108,7 +108,7 @@ Ring `k >= 1` sits at `(1 - 0.2 * 1.5^(k-1)) S`, size factor `1.45^(k-1)` times 
 `[1.0, 2.0, 0.5, 1.2][(k-1) & 3]`. `j` is one random per frame in `[0.98, 1.02]`, `r` one
 per ring in `[0.5, 0.9]` (when the engine's flag `DAT_002883fc` is set: `j = 1.0`, `r = 0.7`;
 who sets it is unread). Ring 5 sits within `0.0125 |S|` of the screen centre whatever `S` is: **that is the
-faint circle the maintainer sees at the start line**.
+faint circle seen at the start line**.
 Confidence 92 on positions (ten live centres matched to three decimals), 88 on sizes (within `j`'s
 band on the ten live quads, ring 0 exact), 85 on alpha (ring 0 `0.353` against `0.355`; ring `1..9`
 `0.20..0.31`, all in `a0 * [0.5, 0.9]`).

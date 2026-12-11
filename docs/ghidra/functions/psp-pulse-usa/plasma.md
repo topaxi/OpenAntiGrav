@@ -755,7 +755,7 @@ shot back**:
 3. `Weapon_FirePlasma` spawns on the very next `Weapons_DispatchFire`, and
    `Plasma_Update` reads `+0x54` as a plain age and gates nothing on it.
 
-**And a maintainer who plays Pulse, asked cold, says the Plasma does wind up
+**And a player of Pulse, asked cold, says the Plasma does wind up
 before it fires.** That is the same oracle that settled the Rocket's parallel
 fan and the Mine-versus-Bomb attribution, and it has been right both times. So
 the reading here is *not* "the attribute is vestigial" - it is **the consumer
@@ -2586,7 +2586,7 @@ Omega: **checked, not wired** (`.rcsmodel` hulls, no locator reader; both keep t
 
 ## 2026-11-11: on a bank the bolt ends at the cage, and its unridden first updates are a craft's box (weapon-bank-follow)
 
-Maintainer report: on tilted track our Plasma falls off the track where the original's follows it.
+Report from play: on tilted track our Plasma falls off the track where the original's follows it.
 The whole account, the method and the law are on
 [rocket-visuals.md](rocket-visuals.md#2026-11-11-code-4-is-the-collision-cage-and-what-a-bank-does-to-every-flyer-weapon-bank-follow); this is the Plasma's part. Capture: Moa Therma White (`03_Track`), the
 85 degree banked helix, fired from the original's Autopilot-flown craft at spline sample 1330 so

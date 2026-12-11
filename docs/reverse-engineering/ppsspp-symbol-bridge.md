@@ -3,7 +3,7 @@
 `kotcrab/ghidra-allegrex` (the Allegrex Ghidra processor module `just
 build-allegrex` builds) ships two Ghidra scripts that were never used here
 until this page: `PpssppImportSymFile.py` and `PpssppExportSymFile.py`, at
-`data/tools/ghidra-allegrex/ghidra_scripts/`. The maintainer's own note on
+`data/tools/ghidra-allegrex/ghidra_scripts/`. A note on
 them:
 
 > PPSSPP identifies many functions automatically, it's useful to get those
@@ -236,8 +236,8 @@ no bridge needed:
   `psp-imports.tsv` missed), then immediately re-run `just apply-names` - it
   applies every `names.tsv` row unconditionally, so it repairs exactly the
   seven real collisions above without anyone hand-tracking which ones PPSSPP
-  touched. Running `apply-names` second is the safety net the maintainer's
-  own note gestures at ("your work can only get overwritten if you've
+  touched. Running `apply-names` second is the safety net the
+  note above gestures at ("your work can only get overwritten if you've
   renamed one of the autodetected functions") - it can be overwritten, but
   only until the next `apply-names`.
 - **Or skip the file round trip and the crash risk entirely: `hle.func.rename`

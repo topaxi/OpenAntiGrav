@@ -119,12 +119,12 @@ on the same day), 90 for "identical" (by construction and by ten pixel diffs).
 
 ## What a player sees
 
-The maintainer compared Pulse and HD at 3840x2160, FSR 3, blur `high`, tick 1500, one
-hard-turn frame each: full gather at render scale 100, full gather at 75, half gather at
+A visual comparison of Pulse and HD at 3840x2160, FSR 3, blur `high`, tick 1500, one
+hard-turn frame each, covered full gather at render scale 100, full gather at 75, half gather at
 100. **75 % looks worse than half blur at 100 %**: the lower scale softens the hull, its
 decals and the edges; the half gather keeps the hull sharp and coarsens only a background
 the blur has already smeared. One still per title, no motion and no temporal check, so
-this is strong but unproven. The maintainer also reports the half gather is more visible
+this is strong but unproven. The half gather was also reported as more visible
 at `high` than at `low` in some scenes, which is why the rung's thresholds are one set
 and easy to change rather than tuned per strength.
 
