@@ -157,7 +157,9 @@ impl Index {
             return None;
         }
         let points: Vec<Point> = table
-            .chunks_exact(RECORD)
+            .as_chunks::<RECORD>()
+            .0
+            .iter()
             .map(|r| Point {
                 out: le64(r, 0),
                 input: le64(r, 8),
