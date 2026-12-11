@@ -608,7 +608,11 @@ impl Driver {
     /// a gap is not one the craft holds on the ground. Fed forward there, it
     /// carried a turn onto the lip that the loop alone had already unwound, and
     /// the craft left `06_Track`'s drop at sample 1196 rotated against the
-    /// landing (`docs/gameplay/ai.md`, "A turn past a gap is not fed forward").
+    /// landing. **Nor while the craft is off the ground**, for the same reason:
+    /// fed forward again once the aim had cleared a gap but the craft had not,
+    /// 2048 `sol`'s Novice field flew past the landing of its jump at 4390 and
+    /// one craft was put back before it ten times (`docs/gameplay/ai.md`,
+    /// "A turn past a gap is not fed forward").
     fn steering(
         &self,
         state: &ShipState,
@@ -620,7 +624,8 @@ impl Driver {
         let (line, tuning) = (ctx.line, ctx.tuning);
         let body = &state.body;
         let aim = line.aim(self.index as usize, look);
-        let road_to_aim = !line.unsupported_between(self.index as usize, aim.index);
+        let held_with_grip =
+            state.is_grounded() && !line.unsupported_between(self.index as usize, aim.index);
         // The drift moves the aim point, not the command: noise on a rate loop
         // with gain five is unfiltered, noise on the aim is a different line.
         let aim = aim.point + self.drift(&aim, look, ctx, personality, Some(body));
@@ -644,7 +649,7 @@ impl Driver {
         let rate_error = wanted - actual;
         let feed = ctx
             .yaw_ceiling
-            .filter(|&ceiling| ceiling > 0.0 && road_to_aim)
+            .filter(|&ceiling| ceiling > 0.0 && held_with_grip)
             .map_or(0.0, |ceiling| wanted / ceiling);
         Steer {
             command: (feed + tuning.rate_gain * rate_error).clamp(-1.0, 1.0),

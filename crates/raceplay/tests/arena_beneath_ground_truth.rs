@@ -574,7 +574,7 @@ fn beneath_rescue_table_original_driver() {
 
 /// The rescue still fires where a craft really is under the circuit: Pulse
 /// `05_Track` forward, FLASH, where one of the field runs wide onto the road
-/// under the line (slot 5 on lap 2, ring sample 299) and is rescued. The field
+/// under the line (slot 1 on lap 4, ring sample 470) and is rescued. The field
 /// that did it at VENOM (slot 1 at 450) now holds the upper road there, since
 /// the steering feeds its turn forward through the hull's steady yaw
 /// (`docs/gameplay/ai.md`, "A turn past a gap is not fed forward"); seed 1's
