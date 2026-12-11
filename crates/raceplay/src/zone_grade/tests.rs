@@ -748,15 +748,3 @@ fn the_track_fog_reaches_a_chunk_only_where_the_title_asks_for_it() {
         mesh_render::TrackFog::authored([1.8, 0.141_176, 0.007_059], 0.001_5)
     );
 }
-
-/// The glow's up bias reaches the uniform: 2048's `max(N.y, 0)` is a bias of `0`, HD's
-/// `sat(N.y - 0.5)` the `0.5` a grade keeps when no frame sets one.
-#[test]
-fn the_uniform_carries_the_titles_glow_up_bias() {
-    let mut grade = hd_grade();
-    grade.show_zone(0);
-    grade.follow(0, 0.0, DT, [0.0; 3]);
-    assert_eq!(grade.zone_uniform().glow[0], GLOW_UP_BIAS_WITHOUT_FRAME);
-    let grade = grade.with_glow_up_bias(oag_2048::race::ZONE_FRAME.glow_up_bias);
-    assert_eq!(grade.zone_uniform().glow[0], 0.0);
-}

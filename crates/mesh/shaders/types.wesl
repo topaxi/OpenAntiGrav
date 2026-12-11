@@ -195,8 +195,6 @@ struct Zone {
     // stage colours are in force), sun diffuse, sun direction.
     stage_colours: array<vec4<f32>, 8>,
     stage_light: array<vec4<f32>, 3>,
-    // `.x` the visualiser glow's up bias: the glow scales by `clamp(N.y - .x, 0, 1)`.
-    glow: vec4<f32>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

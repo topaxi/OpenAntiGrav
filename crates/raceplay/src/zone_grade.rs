@@ -168,11 +168,6 @@ impl Wavefront {
     }
 }
 
-/// The visualiser glow's up bias where the title has no [`oag_title::ZoneFrame`]: the `0.5`
-/// HD's microcode subtracts
-/// (`docs/ghidra/functions/ps3-hdfury-eu/zone-shader.md`).
-pub const GLOW_UP_BIAS_WITHOUT_FRAME: f32 = 0.5;
-
 /// A title's stage table, plus which stage of it is showing.
 #[derive(Debug, Clone)]
 pub struct ZoneGrade {
@@ -233,8 +228,6 @@ pub struct ZoneGrade {
     glow_window_near: f32,
     /// The visualiser strip is sRGB-decoded on fetch. See [`Self::with_glow_vis_srgb`].
     glow_vis_srgb: bool,
-    /// The glow's up bias. See [`Self::with_glow_up_bias`].
-    glow_up_bias: f32,
     /// Whether a track chunk takes the stage's Track fog ([`oag_title::ZoneFrame::track_fog`]).
     track_fog: bool,
 }
@@ -267,7 +260,6 @@ impl ZoneGrade {
             stage_lit: false,
             glow_window_near: 0.0,
             glow_vis_srgb: false,
-            glow_up_bias: GLOW_UP_BIAS_WITHOUT_FRAME,
             track_fog: false,
             hull_probe_tint_scale: None,
         })
@@ -340,14 +332,6 @@ impl ZoneGrade {
     #[must_use]
     pub fn with_glow_window_near(mut self, near: f32) -> Self {
         self.glow_window_near = near;
-        self
-    }
-
-    /// The visualiser glow's up bias ([`oag_title::ZoneFrame::glow_up_bias`]); a title with no
-    /// Zone frame keeps [`GLOW_UP_BIAS_WITHOUT_FRAME`].
-    #[must_use]
-    pub fn with_glow_up_bias(mut self, bias: f32) -> Self {
-        self.glow_up_bias = bias;
         self
     }
 
@@ -1105,7 +1089,6 @@ impl ZoneGrade {
                 if self.stage_lit { 1.0 } else { 0.0 },
             ],
             aniso,
-            glow: [self.glow_up_bias, 0.0, 0.0, 0.0],
             ..off
         }
     }

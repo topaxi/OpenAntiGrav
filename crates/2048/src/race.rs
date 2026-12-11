@@ -145,15 +145,10 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     }),
 };
 
-/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]) but for
-/// the visualiser glow, which 2048's own programs measure: the strip and the target it is baked
-/// into are never gamma-decoded, and the glow's up factor is `max(N.y, 0)`
-/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`). 2048's Detonator is
-/// unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
+/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]). 2048's
+/// Detonator is unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     detonator_arm: false,
-    glow_vis_srgb: false,
-    glow_up_bias: 0.0,
     ..*oag_hd::race::ZONE_FRAME
 };
 
@@ -1075,17 +1070,3 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
     reads_h_ray: true,
     origin: oag_title::Origin::Measured,
 };
-
-#[cfg(test)]
-mod zone_frame_tests {
-    /// 2048's Zone glow is its own Vita program's, not HD's: the strip and its baked target
-    /// are never gamma-decoded and the up factor is `max(N.y, 0)`
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`).
-    #[test]
-    fn the_zone_glow_is_measured_on_2048_not_inherited_from_hd() {
-        assert_eq!(super::ZONE_FRAME.glow_up_bias, 0.0);
-        assert!(!super::ZONE_FRAME.glow_vis_srgb);
-        assert_eq!(oag_hd::race::ZONE_FRAME.glow_up_bias, 0.5);
-        assert!(oag_hd::race::ZONE_FRAME.glow_vis_srgb);
-    }
-}

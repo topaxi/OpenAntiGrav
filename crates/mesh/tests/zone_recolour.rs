@@ -214,8 +214,6 @@ fn scene_zone(set: ZoneSet) -> Zone {
         scene: set,
         track_outer: track,
         scene_outer: set,
-        // HD's up bias, `sat(N.y - 0.5)` (`oag_title::ZoneFrame::glow_up_bias`).
-        glow: [0.5, 0.0, 0.0, 0.0],
         ..Zone::default()
     }
 }
@@ -630,51 +628,6 @@ fn the_visualiser_glow_depth_factor_takes_the_originals_near_plane() {
             got.abs_diff(51) <= 2,
             "{channel} came out {got}, want about 51: the glow ignored the original's near plane"
         );
-    }
-}
-
-/// **2048's glow takes the whole up factor, HD's only what is past `0.5`**
-/// (`oag_title::ZoneFrame::glow_up_bias`). The up-facing quad of the test above: HD's
-/// `sat(1 - 0.5) * 0.5 * 1.6` is `0.4` (`102`); 2048's Vita program's `max(N.y, 0)` makes it
-/// `1 * 0.5 * 1.6 = 0.8` (`204`). Drawing 2048's bias with HD's law gives `102` for both.
-#[test]
-fn the_visualiser_glow_up_factor_follows_the_titles_bias() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return;
-    };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
-    let surface = up_facing_model(texture("albedo", [255, 255, 255, 255]));
-    let stage = texture("zone stage", [200, 200, 200, 128]);
-    let mut bands = [0.0f32; 16];
-    bands[12] = 1.0;
-    let art = scene_art(&stage);
-    for (bias, want) in [(0.5, 102u8), (0.0, 204)] {
-        let mut scene = Scene::off();
-        scene.light.enabled = 0.0;
-        scene.zone = scene_zone(ZoneSet {
-            effect: [0.0, 0.0, 0.0, 1.6],
-            base: [0.0; 4],
-            base_alt: [0.0; 4],
-        });
-        scene.zone.glow[0] = bias;
-        let lit = draw(
-            &device,
-            &queue,
-            &surface,
-            &art,
-            scene,
-            Some((&bands, [255, 255, 255])),
-        );
-        for (channel, got) in [("red", lit[0]), ("green", lit[1]), ("blue", lit[2])] {
-            assert!(
-                got.abs_diff(want) <= 2,
-                "{channel} came out {got} with up bias {bias}, want about {want}"
-            );
-        }
     }
 }
 
