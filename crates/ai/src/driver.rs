@@ -587,9 +587,20 @@ impl Driver {
     /// on its difference from the rate the craft has.
     ///
     /// **`L` is the measured distance, not the requested lookahead**: they
-    /// differ on a curve and `k` divides by the square. Cross-track error needs
-    /// no term of its own, the aim point already carries it (a second term
-    /// double-counted it).
+    /// differ on a curve and `k` divides by the square. It is the 3D distance,
+    /// not the one in the craft's plane: a road bending vertically has a 3D chord
+    /// within `θ²/24` of the distance unrolled along it, and the in-plane one
+    /// moves with the craft's pitch. Cross-track error needs no term of its own,
+    /// the aim point already carries it (a second term double-counted it).
+    ///
+    /// **The command feeds the wanted rate forward through the hull's steady yaw
+    /// per unit of input**, [`pace::hull_yaw_ceiling`] (the rate held at full
+    /// lock), and closes the loop on what is left. A proportional loop alone holds
+    /// any turn only by a standing error, `command / rate_gain`: 11 to 14 per
+    /// cent of the wanted rate on every held turn, which left a Pulse-handled
+    /// craft a steady six units wide up Sebenco Climb's bend (`docs/gameplay/ai.md`,
+    /// "The 3D distance is the law, and the rate loop's standing error is the
+    /// cause"). No feed-forward without a hull (`Context::yaw_ceiling` `None`).
     fn steering(
         &self,
         state: &ShipState,
@@ -622,8 +633,12 @@ impl Driver {
         let actual = -body.angular_velocity.dot(body.up());
 
         let rate_error = wanted - actual;
+        let feed = ctx
+            .yaw_ceiling
+            .filter(|&ceiling| ceiling > 0.0)
+            .map_or(0.0, |ceiling| wanted / ceiling);
         Steer {
-            command: (tuning.rate_gain * rate_error).clamp(-1.0, 1.0),
+            command: (feed + tuning.rate_gain * rate_error).clamp(-1.0, 1.0),
             rate_error,
         }
     }
