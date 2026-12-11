@@ -73,6 +73,22 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
   (`--campaign-cell` for a capture). **Zone 0** reads `SUB-VENOM` and `0`
   (`ZoneSpeedClasses::names_zone_zero`).
 
+## The HD circuits' visualiser glow is 2048's own (2026-12-11, `2048-zone-re`)
+
+On DLC1's Vineta K the road's Zone program scales the glow by `max(N.y, 0)`, not HD's
+`saturate(N.y - 0.5)` (confidence 72), and reads a baked 256x256 target that no stage of the path
+gamma-decodes (confidence 80): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
+`oag_2048::race::ZONE_FRAME` carries both (`glow_up_bias: 0.0`, `glow_vis_srgb: false`).
+
+**The pairs do not show it.** The glow is drawn only where a band is lit, and the 2048 compare pairs carry
+no music levels, so `zone-vineta-k-z8`, `-z6` and `zone-dlc-vineta-k-z5` render identically before and after.
+The dark near road on those pairs (mean grey about 12 against the original's about 65 in box
+`(250,420,170,124)` on z8) is the missing glow input, not a missing surface term: z8 rendered with sixteen
+synthetic levels of 0.5 (`--zone-bands`) lights the road (grey 20 under HD's law, 91 under 2048's). Synthetic
+levels are not the original's, so neither number is a measurement. To measure it, the capture has to read
+the held levels the palette writer uses (16 `f32` at `0x8151c0a8`, raw at `0x8151c0e8`) at each stop and
+pass them as `--zone-bands`/`--zone-bands-raw`, the way the HD pairs do.
+
 ## A native circuit's colours are the stage table's (`altima/ZoneMode2048.effectSettings`)
 
 | Seen | Stage, zone | Original | Authored key |
