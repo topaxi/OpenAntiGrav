@@ -163,9 +163,39 @@ Omega's `WeaponPads_TestCraft` (`0x01304c50`) has the same craft gate, with the 
 **The craft gate before the grant.** `WeaponPads_TestCraft` grants a class-0 pad only when
 `Craft_HasOffensiveWeapon` (handling bits `0 1 2 5 7`) and a class-1 pad only when
 `Craft_HasDefensiveWeapon` (bits `3 4 6 8 9`, Leach Beam left out); otherwise the hit is
-dropped and the pad is not stamped. `+0x4a8` is the craft handling file's `<WeaponSet>`
-(`Handling_ReadWeaponSet`: `rocket`, `missile`, ..., `leechbeam` attributes set or clear bits
-`0..10`). Ours does not read `<WeaponSet>`, so this gate is open (every craft holds everything).
+dropped, the loop over the pads ends and the pad is not stamped. For a person's craft the
+refusal also calls `0x812b4306` -> `0x811963c6`: the `NGP_DenyWeapon` cue and a one-second HUD
+flash, one for each class (not wired). `+0x4a8` is the craft handling file's `<WeaponSet>`.
+
+**The set.** The handling record is constructed with `0x1fff`, every bit on (2048
+`0x811ab7e0`; Omega `0x01485b60`, `[R15+0x714]`). `Handling_ReadWeaponSet` then sets (`"true"`)
+or clears (any other value) the bit of each attribute the file writes: `rocket`, `missile`,
+`quake`, `turbo`, `shield`, `cannon`, `autopilot`, `plasma`, `bomb`, `mine`, `leechbeam` are
+bits `0..10`. An attribute left out keeps its bit, so most native files, which omit `shield`,
+still hold the Shield. Confidence 85.
+
+### The census
+
+2026-12-11. Every `handlingstats.xml` of the 2048 EU and USA packages and of Omega's. Only the
+twenty native craft author `<WeaponSet>`; the HD teams both titles reship, and every Pulse,
+Pure and HD team, author none and hold everything. 2048 and Omega agree craft for craft
+(`two_title_2048_sources_ground_truth::rocket_and_mine_counts_per_craft`).
+
+| Craft (folder) | Clears |
+| --- | --- |
+| Fighter (`1`), all five teams | Mine |
+| Agility (`2`), all five teams; AG Systems prototype (`4`) | Bomb |
+| Speed (`3`), all five teams; Feisar and Piranha prototypes | Quake, Bomb |
+| Auricom prototype | Turbo, Shield, Autopilot, Bomb, Mine, LeachBeam |
+| Qirex prototype | all eleven |
+
+So the Auricom prototype is refused every green pad, and the Qirex prototype every classed pad;
+the Qirex is armed by the [gift Cannon](gift-cannon.md) instead.
+
+**Ours.** `oag_tables::handling::WeaponSet` on `CraftArmament`; `RaceSim::pad_answers` before
+the stamp, and in the opponents' pad seeking; the draw leaves out what the set clears. The set
+follows the craft's file, so a cross-disc race gates by the craft's title. **Omega: ported**
+(the same gate at `0x01304c50`, the same default and the same files).
 
 **`GameMode_WeaponAllowed`** (`0x81001b6e`): for a racebox mode id below `0x17` the bit of
 `DAT_8153fc40+0xea` (Quake refused in mode 2), else the bit of `+0xec` with Quake refused when
