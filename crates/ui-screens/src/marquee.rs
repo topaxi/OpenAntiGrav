@@ -94,7 +94,7 @@ pub fn row_key(menu: &Menu) -> Option<(String, usize, String)> {
     ))
 }
 
-/// Fixes up every overflowing value, and the selected row's overflowing label, and says where
+/// Fixes up every overflowing value and label (only the selected row's label moves), and says where
 /// to clip each one that is scrolling - `(draw index, left, right)`, for `Renderer::render`.
 ///
 /// **Every overflowing value is fixed, not only the selected one.** The bug
@@ -107,13 +107,11 @@ pub fn row_key(menu: &Menu) -> Option<(String, usize, String)> {
 /// eventually reads at rest, just never animated - nothing here should catch
 /// a player's eye that they are not currently adjusting.
 ///
-/// **A label is different: only the selected row's moves.** An unselected
-/// label that is too wide is left as drawn, so a page whose labels fit
-/// (every row `menu.toml` declares) and every row that is not selected look
-/// exactly as `menu::draw_list` drew them. The selected label slides inside
-/// the room between the margin and the row's value ([`LABEL_GAP`] short of
-/// it), or the value column's edge on a row with no value, and is clipped
-/// to that room. Only the bare-text idiom has such a label: a title whose
+/// **A label is different: only the selected row's moves.** Every label
+/// that is too wide is clipped to the room between the margin and its row's
+/// value ([`label_gap`] short of it), or the value column's edge on a row
+/// with no value; the selected one also slides along that room. A label
+/// that fits is left exactly as `menu::draw_list` drew it. Only the bare-text idiom has such a label: a title whose
 /// skin carries row blocks (Wipeout HD's list) is left alone.
 ///
 /// Every row whose value already fits is left exactly as `menu::draw_list`
@@ -184,10 +182,10 @@ pub fn apply(
             *text = fit_right(text, measure, MAX_WIDTH / *scale).to_string();
         }
     }
-    if let Some(row_y) = label_y {
-        scroll_label(
+    if skin.blocks().is_none() {
+        fit_labels(
             &mut list,
-            (row_y, &value_left),
+            (label_y, &value_left),
             skin,
             measure,
             elapsed,
@@ -203,24 +201,20 @@ fn label_gap(skin: &Skin) -> f32 {
     skin.row_pitch() * 0.5
 }
 
-/// Slides the label drawn at `row_y` along its room when it is wider than it. `values` holds
-/// where each row's value now starts, by row `y`.
-fn scroll_label(
+/// Keeps every bare-text label inside its room, the margin to [`label_gap`] short of its
+/// row's value (or the value column's edge on a row with no value): the selected row's label
+/// slides along that room when it is wider, every other label is clipped to it at rest, so a
+/// long label never runs into its value. `values` holds where each row's value now starts,
+/// by row `y`.
+fn fit_labels(
     list: &mut [Draw],
-    (row_y, values): (f32, &[(f32, f32)]),
+    (selected_y, values): (Option<f32>, &[(f32, f32)]),
     skin: &Skin,
     measure: &dyn Fn(&str) -> f32,
     elapsed: f32,
     clips: &mut Vec<(usize, f32, f32)>,
 ) {
     let left = skin.menu_x();
-    let right = values
-        .iter()
-        .find(|(y, _)| *y == row_y)
-        .map_or(skin.value_right(), |(_, start)| *start - label_gap(skin));
-    if right <= left {
-        return;
-    }
     for (index, draw) in list.iter_mut().enumerate() {
         let Draw::Text {
             x,
@@ -233,16 +227,25 @@ fn scroll_label(
         else {
             continue;
         };
-        if *y != row_y || (*x - left).abs() >= 0.5 {
+        if (*x - left).abs() >= 0.5 {
+            continue;
+        }
+        let row_y = *y;
+        let right = values
+            .iter()
+            .find(|(y, _)| *y == row_y)
+            .map_or(skin.value_right(), |(_, start)| *start - label_gap(skin));
+        if right <= left {
             continue;
         }
         let overflow = measure(text) * *scale - (right - left);
         if overflow <= 0.0 {
             continue;
         }
-        *x = left - oag_ui::anim::marquee_offset(elapsed, overflow);
+        if selected_y == Some(row_y) {
+            *x = left - oag_ui::anim::marquee_offset(elapsed, overflow);
+        }
         clips.push((index, left, right));
-        return;
     }
 }
 
