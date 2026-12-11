@@ -178,14 +178,21 @@ fn a_damaged_index_is_never_read_from_and_is_built_again() {
         let mut bytes = std::fs::read(&held).unwrap();
         match damage {
             "truncated" => bytes.truncate(1000),
+            // The first record's span CRC, which only the table's own CRC
+            // can tell is wrong before a read.
             "table" => {
-                let at = bytes.len() - 60;
-                bytes[at] ^= 1;
+                let foot = bytes.len() - 44;
+                let table = u64::from_le_bytes(bytes[foot..foot + 8].try_into().unwrap());
+                bytes[table as usize + 28] ^= 1;
             }
             // Past the magic: inside the first stored windows.
             _ => bytes[8..4000].iter_mut().for_each(|b| *b ^= 0x55),
         }
         std::fs::write(&held, bytes).unwrap();
+        // Table damage shows before anything is read; a window only on the read.
+        if damage != "windows" {
+            assert_eq!(owed(&path, &options), data.len() as u64, "{damage}");
+        }
         let read = read_at(&path, &options, 0, 1 << 30);
         assert!(read.is_err(), "{damage}: read through a bad index");
         assert_eq!(owed(&path, &options), data.len() as u64, "{damage}");
