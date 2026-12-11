@@ -8,6 +8,11 @@ Wipeout HD's own DLC ports into this title have no Zone palette of their
 own; the second traced the three functions that first pass left unread and
 found the actual per-stage selection and blend logic.
 
+**2026-12-11, live (Vita3K):** the stage words of an HD-campaign Zone race are read on
+[2048-zone-frame.md](../../../rendering/2048-zone-frame.md), "Guest words": on Vineta K
+`Zone_UpdateStage`'s current/next/previous words never moved, and the seventeen-record widget's
+`+0x640`/`+0x644` stayed `0`/`9999` while `+0x634` climbed on HD's fourteen-record ladder.
+
 ## `Environment_Load` (`0x8102f6d0`), confidence 80
 
 Called unconditionally from the track loader
