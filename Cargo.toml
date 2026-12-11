@@ -251,6 +251,12 @@ atrac9dec = "0.9"
 # zlib backend feature is on, and `zlib-rs` implies one (`any_zlib`).
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
+# The same pure-Rust inflater through its C-shaped API, for the one thing neither
+# `flate2` nor `zlib_rs::Inflate` offers: resuming a deflate stream mid-byte
+# (`inflatePrime`) and knowing the bit a block ended on (`data_type`), which is
+# what the `.vpk` seek index is made of (`oag_disc::vpk`). No symbols are exported.
+libz-rs-sys = { version = "0.6.9", default-features = false, features = ["std", "rust-allocator"] }
+
 # zstd, for a texture pack's `.zim` pictures (`oag_texture::zim`): PPSSPP's own image format
 # compresses with it. Pure Rust, no C toolchain (the `zstd` crate the mod loader's `zip` pulls in
 # is a C library and native-only, which a texture decoder is not); `std` alone, since the

@@ -26,11 +26,11 @@ pub enum Problem {
         /// The entry.
         entry: String,
     },
-    /// A deflated entry past the in-memory limit that is not yet unpacked.
-    NeedsUnpack {
+    /// A deflated entry past the in-memory limit that has no seek index yet.
+    NeedsIndex {
         /// The entry.
         entry: String,
-        /// Its unpacked size.
+        /// Its inflated size.
         bytes: u64,
     },
 }
@@ -49,10 +49,10 @@ impl fmt::Display for Problem {
                 "{entry} is still PFS-encrypted (not a game archive, and sce_pfs/ is present): \
                  copy the installed game off the Vita decrypted"
             ),
-            Self::NeedsUnpack { entry, bytes } => write!(
+            Self::NeedsIndex { entry, bytes } => write!(
                 f,
-                "{entry} is deflated and {bytes} bytes: it has to be unpacked to disk once \
-                 (starting the file in the game does that), or re-packed stored"
+                "{entry} is deflated and {bytes} bytes: it has to be indexed once (starting the \
+                 file in the game does that), or re-packed stored"
             ),
         }
     }

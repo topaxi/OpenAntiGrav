@@ -14,6 +14,7 @@ aes.workspace = true
 chd.workspace = true
 dirs = "7"
 flate2.workspace = true
+libz-rs-sys.workspace = true
 num-bigint.workspace = true
 oag-io.workspace = true
 # The locks a browser's page and Web Workers share (the mount table, the package
