@@ -565,7 +565,7 @@ Intermediates: 48.4 to 32.8 MiB at 1280x800, 107.3 to 72.6 MiB at 2340x1080 (-32
   narrow farthest depth reads half-rounded as upstream's does (tolerance 1e-3 against 1e-4), and
   a 32-frame still, jittered, sub-pixel-moving scene resolves within 0.0156 of the f32 one with
   f16 history (the settle residual the convergence test records is 0.0176). **Not judged by eye
-  on a moving race**: this machine cannot run a windowed temporal capture, so the maintainer's
+  on a moving race**: this machine cannot run a windowed temporal capture, so a
   look at a driven race with `FSR3 REN/OUT` up is what remains.
 
 Reproduce (the bench; `OAG_FSR3_FORMATS=baseline OAG_FSR3_HALF=off` is the baseline row):

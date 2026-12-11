@@ -38,8 +38,8 @@ capture behind it. What is known now, by title, with the evidence:
 | Pulse PS2, Pure, 2048 | Unread. | Open; tracked in `HANDOVER.md`'s thread index. |
 | Omega (PS4) | Unread. Its settings registrar names a `MotionBlur` group beside Vignette and DepthOfField, so HD's answer does not carry over. | [lightmap-prelit.md](../ghidra/functions/ps4-omega-eu/lightmap-prelit.md) (strings only). |
 
-So no measured original has the effect this page designs. The maintainer's rule
-(2026-10-05) stands: the motion blur setting gains an `original` value only on a
+So no measured original has the effect this page designs. The rule of
+2026-10-05 stands: the motion blur setting gains an `original` value only on a
 title whose original has a recovered blur, offered only there, the way the shadow
 setting's `original` tier is ([shadows.md](shadows.md)). None qualifies yet, so no
 title is offered one.
@@ -351,7 +351,7 @@ picture changes judged from the captures:
   over the full-size frame - premultiplied by the share of the result the
   taps rather than the centre contributed, and upsampled by depth as well as
   distance so a still edge keeps its own side. The chain 4.6 ms at 1600x900
-  and 19.3 at 3200x1800. The smear reads grainier, which the maintainer
+  and 19.3 at 3200x1800. The smear reads grainier, which was
   judged too much to make it the default: it is the setting for hardware
   that needs it. Two shapes failed on the way and are pinned by the tests: a
   *difference* from the half-size centre left a two-pixel block unsmeared
@@ -740,7 +740,7 @@ with `Rgba16Float` as the fallback), and both unsolved cases above.
 
 ## Ghosting: measured, not reproduced (2026-10-05)
 
-The maintainer reported the bilinear tile lookup ("Grain, and what replaced the
+Play reported that the bilinear tile lookup ("Grain, and what replaced the
 tile wobble") sometimes reads as ghosting. `motion_blur/ghost_tests.rs` builds
 scenes whose swept path is known (a still block over a fast background,
 opposing movers, perpendicular movers) and measures the energy the chain puts
@@ -749,7 +749,7 @@ outside that path: 0.0003, 0.0000 and 0.0000 of the scene's energy.
 Those numbers are identical on the pre-grain shader (`bd229d257^`), because
 every region has one uniform velocity and the tile lookup then returns the same
 value either way. So the scenes guard against off-path leakage but do not
-isolate the lookup; the ghosting the maintainer sees needs a velocity
+isolate the lookup; the ghosting seen in play needs a velocity
 *gradient* scene, not yet built. The line profile also shows gaps inside the
 swept band at v=0.1 (discrete tap copies) on both shaders - a tap-count
 effect, not the grain change.

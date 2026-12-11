@@ -112,7 +112,7 @@ sixteen seconds in, which is `k = 954` from a commit at about the race's
 first frame - so a `Start`-to-`Sub Venom` sweep during the countdown is the
 likelier original behaviour, and whether the player ever sees `Start`'s
 black outside it before the sphere clears the visible track is unmeasured.
-The maintainer's own observation is `Sub Venom`'s cyan already on the start
+The observation from play is `Sub Venom`'s cyan already on the start
 line, which is what settling gives.
 
 ### Open

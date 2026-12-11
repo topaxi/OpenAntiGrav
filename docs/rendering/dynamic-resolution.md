@@ -1243,7 +1243,7 @@ Not covered: the same time trial undocked.
 ### Open: the undocked clock park
 
 **What parks an undocked Deck at 1040 MHz is not answered.** The question above is answered for a
-docked Deck only; the maintainer kept it docked. Recipe for a later undocked pass, about 8 minutes:
+docked Deck only; it stayed docked. Recipe for a later undocked pass, about 8 minutes:
 
 1. Deck undocked and on AC: `/sys/class/drm/card0-DP-3/status` reads `disconnected` and
    `power_dpm_force_performance_level` reads `auto`. Check both before each run and stop if not.

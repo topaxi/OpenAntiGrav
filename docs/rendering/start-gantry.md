@@ -283,7 +283,7 @@ Pulse's gantry clock is `(tick - 92) / 60`.
 
 **HD's start tick and what it does after the release are both read from its
 EBOOT (the HD and "After the release" bullets below). The rest of this section
-is inherited from Pulse, unmeasured (2026-10-03, maintainer's rule: a title
+is inherited from Pulse, unmeasured (2026-10-03, rule: a title
 with no measured rule runs the known one). No confidence score.** The rule is
 that the board's `GO` edge lands on the tick after the thrust gate (273) and
 the clock is held on `GO` from there. `race::gantry::clock::go_edge` reads the
@@ -505,7 +505,7 @@ and holds it for 1.4 s after. **Both halves are wrong for the gantry.**
 - The original's `GO` is drawn **on** the release, not 0.93 s before it. The
   strobing `GO` column the asset authors is what the board shows from there on.
 
-The consequence the maintainer reported from play was real and was ours: the
+The consequence reported from play was real and was ours: the
 gantry ran off `world.tick / 60` from tick 0, so `GO` lit at tick ~182 and the
 board was green for the last ~90 ticks of the countdown, before the craft could
 move. It is fixed by starting the gantry's own clock at tick 92; nothing else on
@@ -963,7 +963,7 @@ the original's. With the mask wired and the phase pinned Metropia's `GO` reads b
 
 ## Wipeout HD: the gantry is a card, and the mode picks the file (2026-10-08, `hd-gantry`)
 
-**The maintainer's two reports from play, both measured on RPCS3** (private instance,
+**Two reports from play, both measured on RPCS3** (private instance,
 muted, 1280x720 at render scale 100; Talon's Junction, Vineta K). Captures under
 a scratch directory, not kept (`pl1`, `pl2`, `zp` RSX dumps; `cd1`, `zcd2`, `zb`, `det`,
 `elim-cd` recordings). Not a new binary read: the mode numbers below agree with the
@@ -1075,7 +1075,7 @@ in view). The change rounds every HD advert card (slots 2, 3, 5, 7 and the Zone 
 at player size.
 
 **2048 and Omega: ported (2026-11-10).** Both titles' `Title::adverts` is HD's pass with `CardStore::R5G6B5Linear`, inherited
-by the maintainer's rule; the Vita's and PS4's own target format is not measured (RPCS3 has no Vita or PS4 counterpart;
+by the project's rule; the Vita's and PS4's own target format is not measured (RPCS3 has no Vita or PS4 counterpart;
 Vita3K gives no VRAM readout and shadPS4 no memory readout).
 
 ### "Zone levels have a different gantry animation": the mode picks the file
@@ -2247,7 +2247,7 @@ texture reports - so this needed recording rather than fixing.
 
 ## The board's background is black on the original and transparent here
 
-**Reported from play by the maintainer, 2026-09-07, on `pulse-psp-eu` - not
+**Reported from play, 2026-09-07, on `pulse-psp-eu` - not
 fixed, deliberately, and recorded so it is not rediscovered.**
 
 > *"the gantry does have a black background, while ours is transparent"*
@@ -2362,7 +2362,7 @@ by a test: a sampler descriptor cannot be read back.
 adverts' two-tile slots (slot 1) against the original; PS2 against PCSX2; whether the second `billboard8` quad on circuits `11` (75 vertices) and `14` (81
 vertices, U 0..2) is a second board or debris.
 
-### The final-lap and finish boards (2026-10-18, maintainer's narrowing: "sometimes on the final lap or finish display")
+### The final-lap and finish boards (2026-10-18, narrowed to: sometimes on the final lap or finish display)
 
 **Original** (PPSSPP software renderer, Talon's Junction, the crossing count forced with
 `scripts/psp-gantry-clock.py --force-n LAPS-1,LAPS`, 10 fps video, one run): the lap-before-last
@@ -2381,7 +2381,7 @@ and the phase was not matched, so that is open. Only Talon's Junction was captur
 
 ## HD: "the gantry is blurry, it has transparent edges" - measured on all twelve circuits (2026-10-18, `gantry-hd`)
 
-**Reported from play by the maintainer, all titles.** This section is the HD half; a negative result on the hypotheses
+**Reported from play, all titles.** This section is the HD half; a negative result on the hypotheses
 that could be tested here, with what is still open.
 
 **What was run.** `oag-game --race --track /data/environments/<env>/track.vex --ticks 273` (and 150, 215, 245, 330 on

@@ -110,7 +110,7 @@ HD only; the screenshots were also compared on Pure.
 
 ## On the Steam Deck (2026-10-21, `deck-read`)
 
-**Measure unlocked (maintainer, 2026-10-27).** A CPU change on the Deck is judged with the frame rate
+**Measure unlocked (2026-10-27).** A CPU change on the Deck is judged with the frame rate
 unlocked: `vsync = "off"`, the frame limit off or far above the panel, and gamescope's own framerate
 limit not applied. Capped at the panel's 90 Hz, fps and p99 hold at the cap whatever the CPU does
 (`cpu-governor.md`: p99 11.2 ms either way). A capped run is a second check, that the race still holds 90.
@@ -149,7 +149,7 @@ and 2880x1620.
   on both titles; `scene` is 1 to 1.8 ms, `present` about 1 ms (the `PRESENT` row's 7 to 10 ms is
   mostly the swapchain acquire wait, which is the GPU and the limiter, not CPU).
 - **A paused frame costs 5.3 to 5.5 ms of thread time, about 4.5 ms of it in the `CPU` row**, 4 to
-  5 times the host's 1.2 to 1.9 ms. The maintainer's 8 to 10 ms `CPU` row was **not reproduced**:
+  5 times the host's 1.2 to 1.9 ms. The reported 8 to 10 ms `CPU` row was **not reproduced**:
   this lane reads 4.5 to 6.0 on both titles. See "What could still differ" below.
 
 ### Render scale: not the GPU
@@ -219,7 +219,7 @@ the evidence supports it:
    the `powersave` governor and nothing else running. Steam's own client, a TDP cap or a
    background download in the maintainer's session could push it lower, and the frame thread
    scales with the clock. A 2x clock difference would be the whole gap. Not measured.
-2. **A different profile or window.** The maintainer's figure is on a title and profile this lane
+2. **A different profile or window.** The reported figure is on a title and profile this lane
    did not ask for (the `Pulse (PS2)` profile has 4x MSAA and a `crt-aperture` filter).
 3. **The build: ruled out.** The maintainer's install is
    `~/Desktop/OpenAntiGrav-x86_64-portable.AppImage` (`--version` bb68bbb, 27 commits before the
@@ -267,13 +267,13 @@ directory was removed afterwards; the maintainer's install and settings were not
 
 ## HD Anulpha Pass on the Deck (2026-10-26, `deck-anulpha-submit`)
 
-The maintainer's 60 fps on Anulpha Pass (vsync `smooth`, `frame_limit` 90, 1280x800) is the
+The reported 60 fps on Anulpha Pass (vsync `smooth`, `frame_limit` 90, 1280x800) is the
 frame thread passing 11.1 ms, so frames alternate one and two vblanks.
 
 **Measure a moving race: `--no-intro`.** Without it, `--race` on HD plays the pre-race flyby
 (`start_grid.vex`) for as long as the run lasts: ticks 0.06 to 0.08 ms, compose 0.01, total 7.5 to
 8.4, a steady 90. With `--no-intro --autopilot` the race moves (ticks 0.9, compose 0.2) and
-reproduces the maintainer's played numbers (submit 5.3 against 5.1, total 10.1 against 9.4,
+reproduces the played numbers (submit 5.3 against 5.1, total 10.1 against 9.4,
 fps 75, p99 19 to 20).
 
 Native on the Deck, under the gaming-mode gamescope (`DISPLAY=:1`, `ENABLE_GAMESCOPE_WSI=1`,
@@ -656,7 +656,7 @@ for Pulse), under `flock -o ~/.cache/oag/deck.lock`, then `perf script -F tid,ip
 
 ## The reported phone regression, 2026-10-22 against 2026-10-27 (`android-cpu-regression`)
 
-The maintainer read the S24's perf meter `CPU` at about 9 ms on a 2026-10-22 build and 12 to 13 ms
+The S24's perf meter `CPU` was read at about 9 ms on a 2026-10-22 build and 12 to 13 ms
 on one of 2026-10-27 (before `between-ticks`), from the pre-race flyby on. The phone's own log names
 the two builds, `e5c996527` and `78275344a`, both on HD/Fury Vineta K with the phone's settings
 (HD: `fsr1`, motion blur `medium` at half resolution, shadows `original`, `target_fps` 60,
@@ -682,7 +682,7 @@ section above. `scene` and `ticks` hold within 0.15 ms.
 **S24**, the same race through the launch file (`docs/tools/android.md`), 40 s, each run from a
 battery at 27.0 C (it reads 29.5 to 30 C at the end), `--no-audio`. CPU row (`cpu_ms - present_ms`,
 what the meter draws), median per run: main with the split finish 7.94 and 10.03, main with
-`OAG_SPLIT_FINISH=0` 9.00 and 9.13, `e5c996527` 8.58 (one run; the maintainer needed the phone
+`OAG_SPLIT_FINISH=0` 9.00 and 9.13, `e5c996527` 8.58 (one run; the phone was needed
 back). The phone is GPU-bound in this scene (about 57 fps, `present` 8 to 12 ms) and the dynamic
 resolution settled alike on both builds (GPU 8.7 against 9.1 ms). Within one split-finish run
 `submit` swings between 3.5 and 7.7 ms from second to second, where without the split it holds at
@@ -747,7 +747,7 @@ does not name the path), so both builds take the split encoder finish.
 
 ## The finish frame (2026-10-28, `finish-stutter`)
 
-The maintainer reported a stutter when crossing the finish line on a Steam Deck (Pulse PSP,
+Reported from play: a stutter when crossing the finish line on a Steam Deck (Pulse PSP,
 CPU bound, 90 Hz). **Cause, measured on the desktop: `Session::build_endrace` ran on the frame
 that crosses the line.** It opened the disc image again (`open_source`), read
 `EndRace_Definition.xml` and the sprite sheet (`oag_game::endrace::load`), uploaded the sprites
@@ -857,7 +857,7 @@ that profile's log.
 
 ## Outpost 7 White race start on the Deck, from the menus (2026-10-31, `outpost7-deck-repro`)
 
-The maintainer reported a very noticeable stutter or hang on the race start of Outpost 7 White
+Reported from play: a very noticeable stutter or hang on the race start of Outpost 7 White
 (`07_Track`) on Pulse PSP. **Not reproduced.** Talon's Junction White (`16_Track`) was the control.
 
 Method: Steam Deck, gaming-mode gamescope (`DISPLAY=:1`, Steam's `GAMESCOPE_*` env), release
@@ -965,7 +965,7 @@ HD's default track (original driver, no fork): `needs_speed_plans` is false, the
 started, and neither binary logs a plan line (`--mode single_race`, HD EU); load numbers there
 are cold-cache noise (8.5 s first run against 0.6 s) and not a comparison.
 
-Deck confirmation, for the maintainer: a build of this branch, the same menu route to Outpost 7
+Deck confirmation, still to do: a build of this branch, the same menu route to Outpost 7
 White with `--frame-log`: the `WARN frame: 1639 ms` after `ai speed plan` lines should be gone and
 the plan lines should print during the loading screen.
 
@@ -1249,7 +1249,7 @@ Test: `drive_ground_truth::a_selection_screen_opens_on_a_read_that_has_landed` w
 the log says an opening frame waited. It fails with adoption switched off.
 
 **Deck, before / copy of before / after, worst frame `total`, ms, one round in that rotation.** Pulse
-PSP EU, the method of the section above, `dist` `znver2`, load 0.4 to 1.0. The maintainer's game
+PSP EU, the method of the section above, `dist` `znver2`, load 0.4 to 1.0. A play session
 took the Deck back before the second round, so there is one round, and Pure's chain and HD's
 campaign were not walked.
 
@@ -1797,7 +1797,7 @@ one view in one window to the next submit, which did the work on the frame threa
 race and the front end kept the thread; nobody measured them without it.
 
 **Reverted the same day: the reaper runs after every frame, one view included.** It was a trade, and
-the maintainer took the side of p99. The rule is on the branch `park/reaper-one-view`, one
+p99 won. The rule is on the branch `park/reaper-one-view`, one
 commit on the reverted tree. Final build, 800p, 3 rounds, reaper on after every frame against the rule:
 
 | One view | `total` | fps | p99 | `present_ms` |
@@ -2583,7 +2583,7 @@ with the same arguments). The level of detail and the hidden panels are not aske
 superset of what the pass draws. Every other frame draws every card: a split's first view and a
 shared window do the frame's work for views they have not culled. **A portal view** (a mod's
 `engine_texture`, `scene/portal_view.rs`) reads last frame's cards without culling them for itself, so
-a card it shows may be stale or blank: accepted (maintainer, 2026-11-25), and the cull holds with a mod
+a card it shows may be stale or blank: accepted (2026-11-25), and the cull holds with a mod
 shader attached. The glass and sea target draws drawables of its own that are never bound to a card.
 
 **Cards shown per frame** (a whole autopilot race, `--seed 1`, HD, census of the culled set):

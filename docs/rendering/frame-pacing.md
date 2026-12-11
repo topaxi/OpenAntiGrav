@@ -63,14 +63,14 @@ wait; the workstation check is the decision line above.
 
 ## The Steam Deck's 60 (a different cause)
 
-A second report (maintainer, 2026-10-26: a Steam Deck OLED at 90 Hz reading 60 fps with a
+A second report (from play, 2026-10-26: a Steam Deck OLED at 90 Hz reading 60 fps with a
 spiky graph and an 8 ms `CPU` row) is **not** this mechanism. Settings there were
 `vsync = "smooth"` with `frame_limit = "90"`, which already queues two frames, and gamescope's
 WSI keeps three images either way. Native under the Deck's gamescope with `vsync = "on"` at
 200 % render scale, the build before and after this change wrote frame logs within 0.1 ms of
 each other (present 11.48 against 11.49 ms): gamescope keeps three images either way.
 
-The cause is the frame thread's CPU on one circuit. The maintainer raced HD's Anulpha Pass:
+The cause is the frame thread's CPU on one circuit. In a race on HD's Anulpha Pass:
 `frame-phases` total 9.4 ms (submit 5.1, scene 2.5, ticks 1.0). Past 11.1 ms a frame takes two
 vblanks, so frames alternate one and two: 60 fps, p99 22.3 ms. Autopilot on the same Deck and
 circuit (probably held on the grid: ticks 0.06 ms, compose 0.01, so a floor): submit 5.0 to

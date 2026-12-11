@@ -7,8 +7,8 @@ corroboration in the executable). **Ported 2026-10-02**: `oag_post::ps2_bloom`
 runs the chain and `mesh_render::GlowMask::StampedByTexel` writes the mask, see
 "What ours does" below. It is the same shape as the PSP's
 ([`bloom.md`](../ghidra/functions/psp-pulse-usa/bloom.md)) with different
-constants. The maintainer's hypothesis, that the PS2 build left it out to hold
-frame rate, is **falsified**: the passes are drawn on the grid and while
+constants. The hypothesis that the PS2 build left it out to hold
+frame rate is **falsified**: the passes are drawn on the grid and while
 racing. Whether it costs frame rate is not judged here.
 
 ## Method
