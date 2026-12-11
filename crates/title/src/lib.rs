@@ -148,6 +148,10 @@ pub struct Title {
     pub archives: ArchiveCandidates,
     /// Serials known to belong to a *different* title. See [`ArchiveCandidates`].
     pub foreign_serials: &'static [ForeignSerial],
+    /// Serials of releases of this title that no other table here lists (demos),
+    /// so a package that does not open is still named for what it is. Rules a
+    /// title in by name only; a source is still identified by its archives.
+    pub other_serials: &'static [&'static str],
     /// This title's front end, or `None` when none of it has been recovered. See
     /// [`FrontEnd`] for why layout and boot chain are one field and why `None` is
     /// a measurement.

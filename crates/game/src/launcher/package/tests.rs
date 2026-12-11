@@ -24,6 +24,9 @@ fn compressed(name: &str) -> Candidate {
     )
 }
 
+/// The most characters a line of the 480-unit screen holds.
+const LINE: usize = 74;
+
 const REFUSALS: [&str; 7] = [
     "damaged", "password", "method", "locked", "unknown", "files", "boot",
 ];

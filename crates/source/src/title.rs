@@ -320,7 +320,9 @@ pub fn by_serial(serial: &str) -> Option<&'static Title> {
             .flat_map(|other| other.foreign_serials)
             .filter(|foreign| foreign.title == title.name)
             .map(|foreign| foreign.serial);
-        own.chain(named_by_sibling).any(|s| bare(s) == wanted)
+        own.chain(named_by_sibling)
+            .chain(title.other_serials.iter().copied())
+            .any(|s| bare(s) == wanted)
     })
 }
 

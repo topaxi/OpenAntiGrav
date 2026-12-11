@@ -55,8 +55,8 @@ only while the stamp matches its size and modification time; anything else is
 unpacked again. A flipped bit under an unchanged modification time is not
 caught (re-hashing gigabytes every start was the price). Nothing unpacks on a
 read: the chooser starts it on a worker with progress and cancel, and a
-windowless run (`--race`, `--screenshot`, `--dry-run`, `--drive`) does it
-before opening, with log lines.
+windowless run (`--race`, `--screenshot`, `--dry-run`, and `--drive` with the
+file named) does it before opening, with log lines.
 
 A set that has to be unpacked at all also writes out its other deflated entries
 over 64 MiB. Without that, the patch and two DLC archives (700 MB together) did
@@ -81,7 +81,9 @@ protected, unsupported method, **PFS-encrypted** (an archive that does not start
 `PSAR` while `sce_pfs/` is present), an unknown Vita `TITLE_ID`, a known one with
 no game files, and a failed or disk-full unpack. A `.vpk` is offered to the Vita
 title only; it no longer falls through to Pulse's and reports missing PSP `.wad`
-names. A region nobody measured plays if its layout resolves.
+names. A region nobody measured plays if its layout resolves. Known serials, from
+`Title` data: `PCSF-00007` (EU), `PCSA-00015` (USA), demos `PCSF-00110`,
+`PCSA-00043`, `PCSC-90003`. No Japanese retail ID is recorded anywhere here.
 
 **The PFS case is real**, seen on a `PCSA00015` (USA) dump (2026-12-11):
 `sce_sys/param.sfo` is plain, `PSP2/data.psarc` is stored in the ZIP and starts

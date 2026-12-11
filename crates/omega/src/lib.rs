@@ -78,6 +78,7 @@ pub const TITLE: &Title = &Title {
     // Omega's own archive *names* could be confused with HD's or 2048's is a
     // different, checkable question - see `crates/omega/tests` for the
     // answer, run rather than argued.
+    other_serials: &[],
     foreign_serials: &[],
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,

@@ -239,7 +239,12 @@ pub fn wingtip_contrails(on: bool) -> oag_raceplay::WingtipContrails {
 #[must_use]
 pub fn needs_screen(source: &str) -> bool {
     if oag_source::title::is_vpk(source) {
-        return !examine(Path::new(source)).is_playable();
+        // The directories and a few bytes, not a mount: a file that passes and
+        // still does not boot reaches the chooser from the boot's own failure.
+        return !matches!(
+            oag_disc::vpk::check(Path::new(source)),
+            Ok(checked) if checked.unpack == 0
+        );
     }
     needs_key(source)
 }

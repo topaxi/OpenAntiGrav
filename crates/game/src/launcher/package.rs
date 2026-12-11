@@ -107,9 +107,7 @@ impl Words {
     }
 }
 
-/// The most characters a line of the 480-unit screen holds, and the most of a
-/// file name that goes before a sentence.
-const LINE: usize = 74;
+/// The most of a file name that goes before a sentence.
 const NAME: usize = 22;
 
 fn short_name(name: &str) -> String {
@@ -370,9 +368,7 @@ impl Launcher {
             }
             _ => return Vec::new(),
         };
-        let first = format!("{name}: {what}");
-        let first: String = first.chars().take(LINE).collect();
-        vec![first, format!("  {fix}")]
+        vec![format!("{name}: {what}"), format!("  {fix}")]
     }
 
     /// The CANCEL target while an unpack runs, as `[x, y, w, h]`.

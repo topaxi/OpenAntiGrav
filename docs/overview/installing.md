@@ -223,8 +223,8 @@ the unpacked folder instead (see "For the curious"). Both the European
 **Compressed `.vpk` files work, after one unpacking step.** Most packing tools
 compress the files. The game then shows `NEEDS UNPACKING`: select it and press
 Enter or X. It unpacks the big archives once (about **2.3 GB** of disk space with
-patch and both add-ons, about 5 seconds on a fast SSD, longer on a Steam Deck
-card; you can cancel) and starts the game. Later starts skip this. The unpacked
+patch and both add-ons, about 5 seconds on a fast SSD, not measured on a Steam
+Deck or SD card; you can cancel) and starts the game. Later starts skip this. The unpacked
 copy is in the cache folder (`oag/vpk`, see "Where things are kept"); deleting it
 only means it is unpacked again. A `.vpk` made without compression
 (`zip -0`) needs none of this.
