@@ -243,8 +243,9 @@ unstamped; every draw leaves out what the craft clears; an opponent does not ste
 that would not answer it. Only 2048's and Omega's own twenty craft author one
 ([the census](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md#the-census)). The Qirex
 prototype clears everything and is armed by a
-[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md) on a timer instead. The
-original also plays a refusal cue and flash for a person's craft; ours does not.
+[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md) on a timer instead. A person's
+craft that is refused hears `NGP_DenyWeapon` and, on 2048, sees a crossed-out disc where the icon
+appears ([the refusal](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md#the-refusal)).
 
 ### The free Turbo, and how the second record was found
 

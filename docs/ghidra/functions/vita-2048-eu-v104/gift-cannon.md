@@ -49,6 +49,11 @@ if (handling+0x4c0 > 0 && (slot->rounds < stats+0xd0 || slot->weapon == -1)) {
 }
 ```
 
+**No weapons-off test.** The block reads neither the global weapons flag `WeaponPads_TestCraft`
+reads (`DAT_8153fc58`) nor the event's `m_bDisableWeapons`, so on a static reading an arcade race
+that turns its pads off still arms the prototype (confidence 70; no such event was run). Ours does
+the same: such an event arms no pad set and leaves weapons on.
+
 So the prototype gains 10 rounds every 3 s and banks at most 30. The timer does not advance on
 a full magazine and is not reset by one.
 
@@ -90,6 +95,9 @@ prototype is not left unarmed.
 | Grant, absorb, heavy figures | `oag_raceplay`'s `weapons::gift_cannon` |
 | Heavy damage on impact | `oag_weapons::projectile::cannon::apply_impact` through `Craft::heavy_cannon` |
 | Off in a race with weapons off | `oag_raceplay`'s `start` clears the craft's gift time |
+
+**Open on Omega.** The grant's mode test is on the game mode object's class; what that class
+holds in the HD-lineage races ours launches on Omega was not read.
 
 Not ported: `weapon_damage_multiplier` (unread for every craft; the Qirex authors `1`). Chosen:
 the incoming-fire warning of a gifted Cannon announces once per clip, and a slot holding
