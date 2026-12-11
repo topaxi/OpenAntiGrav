@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-10
+updated: 2026-12-11
 summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, 45 other canvas labels, ground relief open"
 difficulty: hard (30)
 ---
@@ -228,16 +228,17 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   title's boot path for a value only 2048 reads); the season-end movies
   (`EndRace2048`/`2049`/`2050` in `Unlocks_Definition.xml`, chained to `Unlocks2048`) are not
   played.
-- **Unlock presentation, what is left** (`unlock-presentation.md`). (1) The padlock's orange disc:
-  `oag_texture::gxt` reads `U8U8U8U8` as `A,R,G,B` and `teamgrid/lock.gtf` is `B,G,R,A` on the
-  original's screen; re-check the format's 99 textures against the original and fix the decoder.
-  To verify, not concluded: a GXM swizzle name reads a packed word most significant byte first, so
-  on a little-endian Vita `SWIZZLE4_ARGB` would sit in memory as `B,G,R,A`. The Zone track art
-  cannot separate the two readings (it becomes a grey mask with an alpha gradient); `lock.gtf` can.
-  (2) The campaign map's ship button, its count and the "unlocked a new ship" / "new rank" callouts.
-  (3) No original frame of a post-race card: set the XP word (profile `+0x3257c`) just under an
-  `XPRanks` threshold with `scripts/vita3k-mem.py`, then finish `2048 - Event 2`. (4) Unread:
-  whether the race launch refuses a saved locked craft, and what gates `TextBox_JAPAN`.
+- **Unlock presentation, what is left** (`unlock-presentation.md`). (1) The campaign map's top-right
+  profile and rank strip is not drawn, and with it the "new rank" callout (`Tut_Rank_FE_Overlay` /
+  `RESULTS_NEW_RANK`, `TouchHomeButton_Draw` `0x810fa8e0`). (2) No original frame of a post-race card:
+  set the XP word (profile `+0x3257c`) just under an `XPRanks` threshold with `scripts/vita3k-mem.py`,
+  then finish `2048 - Event 2`. (3) Unread: whether the race launch refuses a saved locked craft, and
+  what gates `TextBox_JAPAN`.
+- **The Zone road on HD's circuits is dark**: in the `2048-vita-zone-vineta-k-z5` pair the original's
+  road is neutral grey (65, 66, 66) and ours is (12, 12, 12). The surface term's texture is black but
+  for a thin line, so the grey likely comes from the visualiser bands lit by music, which a silent
+  still has none of; not checked with audio. Before the `U8U8U8U8` order fix the road carried a blue
+  cast (13, 13, 28) that scored closer on RMSE.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
 - **`TouchNews` is not drawn** (no authored size). `TouchHomeButton` is drawn
