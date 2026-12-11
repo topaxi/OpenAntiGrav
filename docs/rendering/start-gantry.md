@@ -687,7 +687,8 @@ original title has a split countdown).
 
 **PS2 Pulse** takes PSP's clock, pass and place (**inherited from PSP**, unmeasured on PS2); the
 digits draw at the same screen position. Its `Pulse_Ready_Go.vex` decodes to 120 vertices within
-0.15 units against PSP's 285 within 16, so no ring is seen there: a PS2 mesh decode gap.
+0.15 units against PSP's 285 within 16, so no ring is seen there. The cause is not separated (our
+PS2 decoder, or a differently authored mesh).
 
 **Where ours differs from the original**, on purpose or still open:
 

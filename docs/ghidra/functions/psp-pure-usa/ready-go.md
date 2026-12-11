@@ -29,7 +29,8 @@ byte set it hides all three widgets and zeroes both clocks.
 - ring alpha `min(t * 512, 255)`, colour `0xce7200` (BGR: red 0, green 114, blue 206);
 - ring depth, written to the model's `z` at `+0xa8`: `-70 - 10 t`;
 - `ReadyText`: shown, the `Ready...` string, alpha 255 up to `t = 0.8` and then `(1.8 - t) * 255`,
-  scale `1.2 (1 + 0.1 t)` on both axes (`+0x1dc`, `+0x1e0`, over the layout's 1.5);
+  scale `1.2 (1 + 0.1 t)` on both axes, written to `+0x1dc` and `+0x1e0` in place of the layout's
+  1.5;
 - on the first update (`t == 0`) the widget's glyph-by-glyph reveal is started (`0x088d2310`,
   `+0x238`, `+0x9d`). The reveal itself is unread: the frames give one glyph an update.
 
@@ -42,6 +43,23 @@ byte set it hides all three widgets and zeroes both clocks.
 - `ReadyText` hidden.
 
 Both clocks then advance by `dt`.
+
+## The instructions
+
+| Address | Instruction | Value |
+| --- | --- | --- |
+| `0x0882137c` | `beqz` on `+0x59` | picks the released branch |
+| `0x08821384`, `0x08821398` | `lui 0x3e4c` / `0x4000` | `g - 0.2`, times 2 |
+| `0x088213b8`, `0x088213cc` | `lui 0x61` / `addiu -0x1000` | `0x60f000`, the green |
+| `0x088214c4` | `lui 0x3fac` / `ori 0xcccc` | 1.35, `GoText`'s scale |
+| `0x08821530`, `0x08821540`, `0x08821548` | `lui 0x4120` / `0xc28c` / `0x42dc` | 10, -70, 110 |
+| `0x08821560` | `swc1 $f12, 0xa8` | the ring's `z`, released |
+| `0x088215a4` | `lbu 0x58` | the counting branch |
+| `0x088215b4` | `lui 0x4400` | 512, the ring's fade in |
+| `0x08821608`, `0x08821624` | `lui 0x3f4c` / `0x3fe6` | 0.8 and 1.8, `ready`'s hold and end |
+| `0x088216b4` | `lui 0xce` / `addiu 0x7200` | `0xce7200`, the blue |
+| `0x088216d0`, `0x088216e0`, `0x088216ec` | `lui 0x4120` / `0xc28c`, `swc1 0xa8` | `-70 - 10 t` |
+| `0x0882175c`, `0x08821774` | `0x3dcccccd`, `0x3f99999a` | 0.1 and 1.2, `ReadyText`'s scale |
 
 ## Against the frames
 
