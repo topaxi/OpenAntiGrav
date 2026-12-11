@@ -72,7 +72,7 @@ impl RaceSim {
             &stats,
             &self.class,
             slot as u8,
-            ship.weapon_counts.rockets,
+            ship.armament.rockets,
             ship.launch_normal(),
             release,
         ) else {
@@ -692,7 +692,7 @@ impl Race {
         let Some(weapons) = self.core.sim.weapons.as_deref() else {
             return false;
         };
-        let counts = self.core.sim.world.ships[slot].weapon_counts;
+        let counts = self.core.sim.world.ships[slot].armament;
         let Some(drop) = oag_weapons::projectile::mine::Drop::for_weapon(weapon, weapons, counts)
         else {
             // The table authors no block for this weapon, so nothing to lay.

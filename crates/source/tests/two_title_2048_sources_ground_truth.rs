@@ -90,15 +90,50 @@ fn census_of_the_two_2048_sources() {
 /// (`docs/ghidra/functions/ps4-omega-eu/weapon-counts.md`). Roles are the numbered folder:
 /// 1 Fighter (no count authored, so the executable's default 3 and 5), 2 Agility, 3 Speed,
 /// 4 Prototype.
+/// The weapons each native craft's `<WeaponSet>` clears, by folder; the table is
+/// `docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The census".
+fn check_weapon_sets(source: &str, craft: &[Craft]) {
+    use oag_tables::weapons::Weapon::{self, *};
+    const FIGHTER: &[Weapon] = &[Mine];
+    const AGILITY: &[Weapon] = &[Bomb];
+    const SPEED: &[Weapon] = &[Quake, Bomb];
+    const OFFENSIVE_ONLY: &[Weapon] = &[Turbo, Shield, Autopilot, Bomb, Mine, LeachBeam];
+    const NOTHING: &[Weapon] = &[
+        Rocket, Missile, Quake, Cannon, Turbo, Shield, Autopilot, Plasma, Bomb, Mine, LeachBeam,
+    ];
+    for craft in craft {
+        let id = craft.id.to_ascii_lowercase();
+        let cleared = match id.split_once('\\').expect("team\\folder") {
+            (_, "1") => FIGHTER,
+            (_, "2") | ("ag_systems2048", "4") => AGILITY,
+            (_, "3") | ("feisar2048" | "piranha2048", "4") => SPEED,
+            ("auricom2048", "4") => OFFENSIVE_ONLY,
+            ("qirex2048", "4") => NOTHING,
+            _ => panic!("{source}: unexpected craft {id}"),
+        };
+        for weapon in Weapon::ALL {
+            assert_eq!(
+                craft.stats.weapon_set.holds(weapon),
+                !cleared.contains(&weapon),
+                "{source} {id}: {weapon:?}"
+            );
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs the Vita 2048 and Omega extractions"]
 fn rocket_and_mine_counts_per_craft() {
-    use oag_weapons::counts::WeaponCounts;
+    use oag_weapons::armament::CraftArmament;
     let Some((vita, omega)) = both() else { return };
-    let counts = |craft: &Craft| WeaponCounts::from_stats(&craft.stats);
-    let named = |rockets, mines| WeaponCounts { rockets, mines };
+    let counts = |craft: &Craft| {
+        let armament = CraftArmament::from_stats(&craft.stats);
+        (armament.rockets, armament.mines)
+    };
+    let named = |rockets, mines| (rockets, mines);
     for (source, craft) in [("2048", &vita), ("Omega", &omega)] {
         assert_eq!(craft.len(), 20);
+        check_weapon_sets(source, craft);
         let mut prototypes = Vec::new();
         for (i, craft) in craft.iter().enumerate() {
             let got = counts(craft);
@@ -112,7 +147,7 @@ fn rocket_and_mine_counts_per_craft() {
         println!("{source} prototypes: {prototypes:?}");
         let by_team: Vec<_> = prototypes
             .iter()
-            .map(|(id, counts)| (id.to_ascii_lowercase(), counts.rockets, counts.mines))
+            .map(|(id, counts)| (id.to_ascii_lowercase(), counts.0, counts.1))
             .collect();
         assert_eq!(
             by_team,
@@ -131,12 +166,12 @@ fn rocket_and_mine_counts_per_craft() {
     assert_eq!(omega_counts, vita_counts, "Omega's counts equal 2048's");
 }
 
-/// Pulse, Pure and HD author neither count (their executables carry neither attribute string),
-/// so every team's file must parse to no `<Weapons>` line: the one place a stray authored line
-/// would switch the count on for a title whose executable never read it.
+/// Pulse, Pure and HD author neither a count nor a `<WeaponSet>`, so every team's file must
+/// parse to no `<Weapons>` line and the all-on set: the one place a stray authored line would
+/// switch either on for a title this was not measured on.
 #[test]
 #[ignore = "needs the Pulse, Pure and HD images"]
-fn the_other_titles_author_no_weapon_counts() {
+fn the_other_titles_author_no_weapon_counts_or_set() {
     fn census(
         what: &str,
         mut archives: oag_assets::Archives,
@@ -150,6 +185,11 @@ fn the_other_titles_author_no_weapon_counts() {
                 .unwrap_or_else(|e| panic!("{what} {name}: {e}"));
             let stats = handling::from_blob(&blob).unwrap_or_else(|e| panic!("{what} {name}: {e}"));
             assert_eq!(stats.weapons, None, "{what} {name} authors a weapon count");
+            assert_eq!(
+                stats.weapon_set,
+                handling::WeaponSet::default(),
+                "{what} {name} authors a weapon set"
+            );
             println!("{what}: {name} authors none");
         }
     }
@@ -157,7 +197,7 @@ fn the_other_titles_author_no_weapon_counts() {
     if let Some(image) = oag_testdata::exact("pulse-psp-eu.chd") {
         let archives = oag_pulse::open(&image.display().to_string()).expect("Pulse");
         let defaults = oag_pulse::race::DEFAULTS;
-        census("Pulse", archives, defaults, &[defaults.team]);
+        census("Pulse", archives, defaults, &oag_pulse::race::TEAMS);
     }
     if let Some(image) = oag_testdata::exact("pure-psp-eu.chd") {
         let archives = oag_pure::open(&image.display().to_string()).expect("Pure");

@@ -203,14 +203,14 @@ fn a_fired_plasma_puts_exactly_one_projectile_in_the_air() {
 }
 
 /// A craft whose stats author one rocket puts one in the air, not three: the count is the
-/// craft's own (`Ship::weapon_counts`), read where the press spawns the volley. Drops with
+/// craft's own (`Ship::armament`), read where the press spawns the volley. Drops with
 /// the wiring, because the default is three.
 #[test]
 fn a_craft_with_one_rocket_fires_one() {
     let mut race =
         race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_rocket_table());
-    race.core.sim.world.ships[0].weapon_counts =
-        oag_weapons::counts::WeaponCounts::from_authored(Some(1.0), None);
+    race.core.sim.world.ships[0].armament =
+        oag_weapons::armament::CraftArmament::from_authored(Some(1.0), None);
     let mut buttons = Buttons::new();
 
     race.tick(&PlayerInputs::single(buttons.tick(0)));
@@ -227,8 +227,8 @@ fn a_craft_with_one_rocket_fires_one() {
 fn a_craft_with_three_mines_lays_three() {
     let mut race = race_with_a_grid();
     race.core.sim.weapons = Some(Arc::new(one_mine_table()));
-    race.core.sim.world.ships[0].weapon_counts =
-        oag_weapons::counts::WeaponCounts::from_authored(None, Some(3.0));
+    race.core.sim.world.ships[0].armament =
+        oag_weapons::armament::CraftArmament::from_authored(None, Some(3.0));
     race.core.sim.world.ships[0].pickup.weapon = Some(oag_tables::weapons::Weapon::Mine);
     let mut buttons = Buttons::new();
     let mut laid = 0;

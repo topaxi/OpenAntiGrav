@@ -1,14 +1,15 @@
-//! How many rockets a press fires and how many mines a drop lays, per craft.
+//! What one craft's `handlingstats.xml` says about its weapons: how many rockets a press
+//! fires, how many mines a drop lays, and which weapons it may be handed at all.
 //!
 //! 2048 and Omega read `number_of_rockets` and `number_of_mines` off the craft's own
 //! `<Weapons>` line; the executable truncates the number and clamps it to `1..=3`
 //! and `1..=5`, and a craft whose file leaves the attribute out keeps the value its
 //! stats record is constructed with, three and five
-//! (`docs/ghidra/functions/ps4-omega-eu/weapon-counts.md`). Pulse, Pure and HD author
-//! neither attribute and their executables carry neither string, so every craft there
-//! is the default.
+//! (`docs/ghidra/functions/ps4-omega-eu/weapon-counts.md`). The set is the `<WeaponSet>`
+//! beside it (`oag_tables::handling::WeaponSet`). Pulse, Pure and HD author none of these,
+//! so every craft there is the default.
 
-use oag_tables::handling::Stats;
+use oag_tables::handling::{Stats, WeaponSet};
 
 /// The most rockets one press puts in the air: the array every volley is built in.
 pub const MAX_ROCKETS: u8 = 3;
@@ -16,26 +17,29 @@ pub const MAX_ROCKETS: u8 = 3;
 /// The most mines one drop lays.
 pub const MAX_MINES: u8 = 5;
 
-/// One craft's rocket and mine counts.
+/// One craft's rocket and mine counts and its weapon set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WeaponCounts {
+pub struct CraftArmament {
     /// Rockets per press, `1..=`[`MAX_ROCKETS`].
     pub rockets: u8,
     /// Mines per drop, `1..=`[`MAX_MINES`].
     pub mines: u8,
+    /// What the craft may be handed.
+    pub set: WeaponSet,
 }
 
-impl Default for WeaponCounts {
+impl Default for CraftArmament {
     /// The stats record's constructor values: a craft that authors no count.
     fn default() -> Self {
         Self {
             rockets: MAX_ROCKETS,
             mines: MAX_MINES,
+            set: WeaponSet::default(),
         }
     }
 }
 
-impl WeaponCounts {
+impl CraftArmament {
     /// The counts a craft's authored `<Weapons>` line gives, the executable's law:
     /// truncate toward zero, then clamp (rockets `1..=3`, mines `1..=5`); an attribute
     /// the line leaves out is the [`Default`].
@@ -45,17 +49,19 @@ impl WeaponCounts {
         Self {
             rockets: rockets.map_or(default.rockets, |n| clamp(n, MAX_ROCKETS)),
             mines: mines.map_or(default.mines, |n| clamp(n, MAX_MINES)),
+            set: default.set,
         }
     }
 
-    /// The counts one craft's `handlingstats.xml` gives.
+    /// What one craft's `handlingstats.xml` gives.
     #[must_use]
     pub fn from_stats(stats: &Stats) -> Self {
-        match stats.weapons {
-            Some(weapons) => {
-                Self::from_authored(weapons.number_of_rockets, weapons.number_of_mines)
-            }
-            None => Self::default(),
+        let counts = stats.weapons.map_or_else(Self::default, |weapons| {
+            Self::from_authored(weapons.number_of_rockets, weapons.number_of_mines)
+        });
+        Self {
+            set: stats.weapon_set,
+            ..counts
         }
     }
 }
@@ -74,54 +80,60 @@ mod tests {
     #[test]
     fn the_default_is_the_constructor_values() {
         assert_eq!(
-            WeaponCounts::default(),
-            WeaponCounts {
+            CraftArmament::default(),
+            CraftArmament {
                 rockets: 3,
-                mines: 5
+                mines: 5,
+                set: WeaponSet::default()
             }
         );
         assert_eq!(
-            WeaponCounts::from_authored(None, None),
-            WeaponCounts::default()
+            CraftArmament::from_authored(None, None),
+            CraftArmament::default()
         );
     }
 
     #[test]
     fn an_authored_count_truncates_then_clamps() {
-        let counts = |r, m| WeaponCounts::from_authored(Some(r), Some(m));
+        let counts = |r, m| CraftArmament::from_authored(Some(r), Some(m));
         assert_eq!(
             counts(2.0, 4.0),
-            WeaponCounts {
+            CraftArmament {
                 rockets: 2,
-                mines: 4
+                mines: 4,
+                set: WeaponSet::default()
             }
         );
         assert_eq!(
             counts(1.9, 3.9),
-            WeaponCounts {
+            CraftArmament {
                 rockets: 1,
-                mines: 3
+                mines: 3,
+                set: WeaponSet::default()
             }
         );
         assert_eq!(
             counts(0.0, 0.0),
-            WeaponCounts {
+            CraftArmament {
                 rockets: 1,
-                mines: 1
+                mines: 1,
+                set: WeaponSet::default()
             }
         );
         assert_eq!(
             counts(-2.0, -1.0),
-            WeaponCounts {
+            CraftArmament {
                 rockets: 1,
-                mines: 1
+                mines: 1,
+                set: WeaponSet::default()
             }
         );
         assert_eq!(
             counts(9.0, 9.0),
-            WeaponCounts {
+            CraftArmament {
                 rockets: 3,
-                mines: 5
+                mines: 5,
+                set: WeaponSet::default()
             }
         );
     }
@@ -129,10 +141,11 @@ mod tests {
     #[test]
     fn one_attribute_leaves_the_other_at_its_default() {
         assert_eq!(
-            WeaponCounts::from_authored(Some(1.0), None),
-            WeaponCounts {
+            CraftArmament::from_authored(Some(1.0), None),
+            CraftArmament {
                 rockets: 1,
-                mines: 5
+                mines: 5,
+                set: WeaponSet::default()
             }
         );
     }

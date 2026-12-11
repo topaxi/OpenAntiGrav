@@ -45,7 +45,7 @@ objections are not read as "everything is wrong".
   nothing for a race start or end (`crates/ext-abi/src/lib.rs` header, `REVISION`).
   No `[[extension.screen]]` in `crates/mod/src/manifest.rs`, no `open-mod-screen`
   in any crate. ADR-0080 is Proposed.
-- `Ship::handling` and `Ship::weapon_counts` are deliberately unhashed
+- `Ship::handling` and `Ship::armament` are deliberately unhashed
   (`crates/gameplay/src/hash.rs`, the destructure in the ship hash).
 - `Extensions` hashes nothing when no module is loaded (`On::hash_into` in
   `crates/raceplay/src/extensions/on.rs` returns on `slots.is_empty()`).
@@ -346,7 +346,7 @@ later work, outside ADR-0093 (decision 9; progression.md section 5.1, question 4
 
 ### 12. A pickup `count` replaces an authored value, and on Pulse and HD it can only go down
 
-**Evidence.** `WeaponCounts::default()` is 3 rockets and 5 mines, which are
+**Evidence.** `CraftArmament::default()` is 3 rockets and 5 mines, which are
 `MAX_ROCKETS` and `MAX_MINES` (`crates/weapons/src/counts.rs`). Pulse and HD author
 none (the draft's own section 10), so on two of the three titles with custom
 campaigns the range 1 to 3 and 1 to 5 can only take away. On Omega and 2048 the

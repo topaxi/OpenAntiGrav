@@ -647,11 +647,11 @@ pub struct SimSetup {
     /// flew before.
     pub opponent_handling: Vec<Option<Handling>>,
     /// The player's rocket and mine counts, from the same `handlingstats.xml` as
-    /// [`Self::handling`] (`oag_weapons::counts`).
-    pub weapon_counts: oag_weapons::counts::WeaponCounts,
+    /// [`Self::handling`] (`oag_weapons::armament`).
+    pub armament: oag_weapons::armament::CraftArmament,
     /// Each grid slot's own counts, from the file [`Self::opponent_handling`] read; `None`,
-    /// or an empty list, is the player's [`Self::weapon_counts`].
-    pub opponent_weapon_counts: Vec<Option<oag_weapons::counts::WeaponCounts>>,
+    /// or an empty list, is the player's [`Self::armament`].
+    pub opponent_armament: Vec<Option<oag_weapons::armament::CraftArmament>>,
     /// The per-class scale on grounded gravity, from `<GlobalClass><GravityMul/>`.
     ///
     /// `1.0` when the engine-wide file could not be read, which leaves gravity

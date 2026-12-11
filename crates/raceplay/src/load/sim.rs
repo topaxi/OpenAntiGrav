@@ -419,7 +419,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     stages::checkpoint()?;
     // Each AI slot's own tuning where the title's variant family says it flies a
     // different team's file than the player's - see `family`.
-    let (opponent_handling, opponent_weapon_counts) = family::opponent_handling(
+    let (opponent_handling, opponent_armament) = family::opponent_handling(
         craft_of(&mut craft, &mut archives),
         craft_title.race,
         &slot_teams,
@@ -621,8 +621,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         collision,
         handling,
         opponent_handling,
-        weapon_counts: oag_weapons::counts::WeaponCounts::from_stats(&stats),
-        opponent_weapon_counts,
+        armament: oag_weapons::armament::CraftArmament::from_stats(&stats),
+        opponent_armament,
         chase,
         cannon_flash: muzzle::cannon_flash(
             craft_of(&mut craft, &mut archives),

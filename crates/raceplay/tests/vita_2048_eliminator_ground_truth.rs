@@ -112,6 +112,21 @@ fn a_2048_elimination_event_heads_its_hud_with_the_score_over_its_bar() {
     );
 }
 
+/// Each craft carries its own file's `<WeaponSet>`: the player's Auricom prototype holds no
+/// defensive weapon, and an opponent flying another craft is not given that set.
+fn check_weapon_sets(race: &oag_raceplay::Race, slot_teams: &[String]) {
+    let ships = &race.core.sim.world.ships;
+    let player = ships[0].armament.set;
+    assert!(player.has_offensive() && !player.has_defensive());
+    println!("slot teams: {slot_teams:?}");
+    assert!(
+        ships[1..slot_teams.len()]
+            .iter()
+            .any(|ship| ship.armament.set.has_defensive()),
+        "every opponent flies the player's set"
+    );
+}
+
 /// `Auricom2048`'s prototype authors `eliminator_flip_time="0.5"`, so the half turn is thirty
 /// ticks, not the default twelve.
 #[test]
@@ -136,7 +151,9 @@ fn a_2048_craft_turns_over_its_own_flip_time() {
     assert_eq!(loaded.setup.row_teams[0], "Auricom2048");
     // No event and no Racebox slider: the manager's own default.
     check_score(&loaded.setup, 200);
+    let slot_teams = loaded.setup.slot_teams.clone();
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    check_weapon_sets(&race, &slot_teams);
     assert!(race.core.sim.l1_is_flip(), "2048's L1 is the flip");
     for _ in 0..60 * 6 {
         race.tick(&PlayerInputs::none());
