@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Sebenco Climb: the hull yaw feed-forward fixes Pulse handling but is parked on branch ai-planar-steering by 06_Track PHANTOM's plan floor at a drop"
+summary: "Feed-forward wired (no feed past a gap); open: split-screen seat-1 tag fixture, 13_Track adapt floor, Pure 300-335, Blue Ridge, Karbonis"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -16,29 +16,36 @@ another reason: the climb pulls the craft wide".
 
 ## Open
 
-- The steering feed-forward puts Sebenco Climb (Pulse handling) in band, but
-  it is parked on branch `ai-planar-steering`. With it, `06_Track` PHANTOM's
-  adapted plan floors the run-up to the drop at sample 1200, and
-  `ai_clean_lap_gate::track_06_phantom` fails. Gating it on ground contact
-  does not close that (`docs/gameplay/ai.md`, "Parked: `06_Track` PHANTOM's
-  hull plan floors the run-up to a drop").
-- With the feed-forward, two disc fixtures also need new witnesses: the
-  `05_Track` pit fall in `arena_beneath_ground_truth`, and the seat 1 tag in
-  `split_screen_ground_truth`.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`
+  fails with the feed-forward: seat 1 starts behind seat 2 and seat 2 stays ahead
+  at every tick sampled from 60 to 6000 on the default circuit, so seat 2's view
+  never frames seat 1's tag. It needs a capture where seat 1 is ahead (another
+  circuit, or a setup that puts seat 1 ahead), not a looser assertion.
+- `13_Track` PHANTOM (Ace): some adaptations floor sample 1145 at 16 u/s. A
+  head-on wall reads 4 u/s on its contact tick and `Lowering::Window` (what
+  `SpeedPlan::adapt` uses) lowers that tick too (`docs/gameplay/ai.md`, "A turn
+  past a gap is not fed forward").
+- `05_Track` PHANTOM field, seed 1: slot 4 is put back by the cage at sample 96
+  thirteen times and eliminated. The loop is older than the feed-forward: without
+  it, seeds 2 and 4 put a craft back there four times.
+- With the gap law, the matrix was re-run on Pulse (both levels) and 2048 Elite
+  (four perturbations) only. Pure, HD, Omega and 2048 Novice still have only the
+  ungated feed-forward's numbers.
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
   unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
 - Blue Ridge under Pulse handling, FLASH Elite: not looked into.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
-- The feed-forward's null-perturbation matrix has no Omega Novice cells.
 
 ## Next Steps
 
-1. Read PHANTOM's adaptation on `06_Track` around the takeoff at about sample
-   1195: the feed-forward's command on the approach and why landing at 1230
-   touches the wall. Then re-run the gate and the matrix rows.
-2. Locate Pure handling's 300-335 loss on Sebenco with
+1. Re-derive the split-screen tag capture: find a circuit and tick where seat 1
+   is ahead of seat 2 in seat 2's view (frame diff of a plain and a named run).
+2. Decide whether `SpeedPlan::adapt` should skip the contact tick, as
+   `Lowering::FromTrough` does. This changes base plans everywhere, so it is its
+   own lane with its own matrix.
+3. Locate Pure handling's 300-335 loss on Sebenco with
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
-3. Blue Ridge and Karbonis: profile against the class band the same way.
+4. Blue Ridge and Karbonis: profile against the class band the same way.
