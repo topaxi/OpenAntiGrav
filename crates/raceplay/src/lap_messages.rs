@@ -66,6 +66,11 @@ impl LapWatch {
         }
     }
 
+    /// Forgets the stored best lap: nothing is announced as a record from here on.
+    pub fn forget_stored_best(&mut self) {
+        self.stored_best_ticks = None;
+    }
+
     /// The lap that just became the race's best, once.
     pub fn take_new_best(&mut self) -> Option<u32> {
         self.new_best.take()

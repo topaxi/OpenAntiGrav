@@ -159,7 +159,7 @@ impl Fills {
                 }
                 let best = |field: fn(&crate::records::Record) -> Option<u32>| {
                     mine.iter()
-                        .filter(|row| !crate::records::keeps_times(&row.mode))
+                        .filter(|row| crate::records::is_zone_row(&row.mode))
                         .filter_map(|row| field(row))
                         .max()
                         .unwrap_or(0)

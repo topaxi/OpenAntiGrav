@@ -126,6 +126,7 @@ pub use seen::SeenCraftRecord;
 mod lifetime;
 mod loyalty;
 mod score;
+mod times;
 mod zone;
 
 mod medal;
@@ -134,7 +135,7 @@ mod xp;
 pub use cursor::CampaignCursor;
 pub use lifetime::{Lifetime, LifetimeRecord};
 pub use medal::{Difficulty, Medal};
-pub use zone::{ZoneRun, keeps_times};
+pub use zone::{FREE_PLAY_MODE, ZoneRun, is_zone_row, keeps_times};
 
 /// Which circuit/mode/class a [`Record`] is about.
 ///
@@ -417,8 +418,8 @@ impl PersonalBest {
     /// `best_medal` at gold and `medal_improved` at `false` - the standing
     /// medal did not move, whatever this particular race scored.
     #[must_use]
-    pub fn compare(previous: Option<&Record>, obs: &Observation) -> Self {
-        let timed = obs.zone.is_none();
+    pub fn compare(mode: &str, previous: Option<&Record>, obs: &Observation) -> Self {
+        let timed = obs.zone.is_none() && keeps_times(mode);
         let previous_lap = previous.and_then(|record| record.best_lap_ticks);
         let new_lap = obs.best_lap_ticks.filter(|_| timed);
         let (best_lap_ticks, lap_improved) = match (previous_lap, new_lap) {

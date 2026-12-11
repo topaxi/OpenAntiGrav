@@ -1266,6 +1266,7 @@ impl Session {
                 // still be read. See `crate::scoreboard`'s own "personal
                 // best" line, the one reader of this field.
                 stage.personal_best = Some(records::PersonalBest::compare(
+                    &key.mode,
                     self.records.get(&key),
                     &observation,
                 ));
