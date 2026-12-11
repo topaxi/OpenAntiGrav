@@ -7569,8 +7569,8 @@ feed-forward's, not this law's:
   the sample went to the floor. This is the trap `Lowering::FromTrough` exists
   for; adaptation does not use it.
 
-**The null-perturbation matrix** (the setup above, six perturbations;
-2048 Elite four):
+**The null-perturbation matrix under the gap condition alone** (before the
+ground term; the setup above, six perturbations, 2048 Elite four):
 
 | title | faster | slower | unmoved |
 |---|---|---|---|
@@ -7619,6 +7619,97 @@ the craft is eliminated.
 - While airborne the rate loop swings between full lock both ways under every
   law: the aim point slides across as the craft flies (offset -4.5 to +10 without
   the feed-forward). That is older than the feed-forward and still open.
+
+**The matrix on the committed law** (gap and ground conditions). Base is the
+same tree with the feed-forward off, which is the steering without it to the
+bit. Six null perturbations per cell, Omega Elite three and Novice two; the slices and the 30,000
+ticks are the ones above. A row moved when `|Δ| > 2 SE` and over one per cent.
+
+| title, handling | level | faster | slower | unmoved |
+|---|---|---|---|---|
+| Pulse | Elite | 38 | 2 | 20 |
+| Pulse | Novice | 60 | 0 | 0 |
+| Pure, Pure handling | Elite | 39 | 0 | 9 |
+| Pure, Pure handling | Novice | 34 | 0 | 14 |
+| Pure, Pulse handling | Elite | 32 | 0 | 16 |
+| Pure, Pulse handling | Novice | 40 | 2 | 6 |
+| HD | Elite | 43 | 0 | 29 |
+| HD | Novice | 50 | 0 | 22 |
+| 2048 | Elite | 32 | 5 | 59 |
+| 2048 | Novice | 43 | 3 | 50 |
+| Omega | Elite | 50 | 4 | 45 |
+| Omega | Novice | 63 | 0 | 36 |
+
+2048 `sol`, lone VENOM and FLASH at both levels, flies no lap under any law
+(hundreds of put-backs per run, the known loop above).
+
+The slower rows and their causes:
+- **The feed-forward's own rows, same size with it ungated.** These have the
+  causes given above:
+  - Pulse `05_Track` Elite lone VENOM, +1.1 %;
+  - Pure Vineta K Novice under Pulse handling, lone +2.5 % and field +1.6 %;
+  - 2048 Zone 1 VENOM +1.1 %, Zone 2 VENOM +1.1 % and FLASH +1.2 %;
+  - 2048 cathedral FLASH +1.1 %, arena VENOM +1.8 % and Moa Therma Novice +1.1 %.
+  - On arena VENOM, at 25-sample bins, the loss sits in 2675-3350, the
+    approach to the corner at 3400.
+- Omega `03_Track` lone VENOM +1.8 % (a different plan), and `25_Track` +1.8 %
+  and `26_Track` +2.1 % (pads grazed), the same size ungated.
+- **Omega subway, Elite lone VENOM, +1.1 %: the feed-forward touches the
+  wall.** Ungated it reads +0.9 %, inside its noise.
+  - Its best lap is faster: 67.5 s with the feed-forward, ungated or gated,
+    against 68.9 s without it.
+  - But its laps touch the wall: 167-260 contact ticks per run under the law,
+    151-160 ungated, and 0, 121 and 0 in base. At 25-sample bins the contacts
+    are at 1500-1525, 1825-1875 and 5325, all where the plan is unlimited.
+  - No sample there is a gap condition the law acts on, so this is the
+    feed-forward's steering. Not traced further; open.
+- **2048 arena FLASH**, +1.1 % under the gap condition alone at four
+  perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
+  in bins 200-250, where the two plans' targets differ.
+- **Pulse `21_Track` reversed, field VENOM, +1.5 %: weapon hits.** Lone, the
+  same circuit is unmoved (+0.4 %) and touches no wall under any law.
+  - In the field, the law's runs touch the wall more: 330 contact ticks over 42
+    craft-runs, against 134 in base and 158 with the feed-forward ungated.
+  - At 25-sample bins, the seven crafts lose 4.0 s a lap between them. Of that,
+    0.9 s is in 375-475 with no contact, and the contacts are in 2850.
+  - Trace of perturbation -1e-4, samples 2780-2900: no sample there is
+    unsupported and no craft leaves the ground, so the law steers exactly as
+    the ungated feed-forward does.
+  - Slot 6 is hit at 2800 on lap 3 (slowdown timer 1.23 s, 123 down to 33
+    u/s) and touches the wall at 2857-2864 while slowed. Base has no hit in
+    that window.
+- **2048 bridge, Novice lone VENOM, +2.0 %: bimodal.** Its runs come in at
+  about 103.5 or about 106.5 s: base slow in 0 of 6, ungated 2 of 6, the law 4
+  of 6. In a slow run (no perturbation) the law's best lap is 101.9 s against
+  base's 103.1, and the targets it follows over 7340-7800 are within 1 u/s of
+  base's. The slow mean is one slower lap. Not located further.
+- **2048 cathedral, Novice lone VENOM, +19.0 %: a different plan, not the
+  steering.** Its runs come in at 80-84 or 103-107 s: base slow in 0 of 6,
+  ungated 1 of 6, the law 4 of 6.
+  - In a slow run, the plan the craft follows asks 59-61 u/s over samples
+    3240-3400, where base's asks 114-122. The craft brakes to that target on
+    a straight it otherwise takes at full throttle.
+  - The curvature, hull and yaw ceiling there are the same in both runs.
+  - Which learning failure set that floor is not traced. It is the class of the
+    `13_Track` adaptation floor above.
+
+**Respawns.** Total respawns over the same runs (base, ungated, law), sol
+excepted:
+
+| title, level | base | ungated | law |
+|---|---|---|---|
+| Pulse Elite | 22 | 26 | 11 |
+| Pulse Novice | 6 | 3 | 0 |
+| Pure, Pure handling, Elite | 30 | 21 | 18 |
+| HD Elite | 25 | 36 | 45 |
+| HD Novice | 12 | 16 | 14 |
+| 2048 Elite | 30 | 15 | 21 |
+| 2048 Novice | 20 | 12 | 9 |
+
+HD Elite's rise comes from the feed-forward, not this law: lone FLASH on
+`04_Track` takes one put-back per run both ungated and under the law (0 in
+base), and the field's rise is on `04_Track`, `12_Track` reversed and
+`24_Track` reversed. Its laps are not slower. Not traced further.
 
 **Also seen, not caused by the law.**
 - `05_Track` PHANTOM, seed 1, the measured field: slot 4 is put back by the
