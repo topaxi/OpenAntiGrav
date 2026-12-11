@@ -2627,8 +2627,9 @@ named):
    preview pipelines (`menu-source`, 6 built in 2 s) already do that for the menus.
 
 6. **HD's craft pipelines start compiling at the circuit's staging**: done on the workstation
-   ("Sixteenth round" below), -0.47 s cold on HD Fury; the Deck is unmeasured, the command is in that
-   section. Pulse needs its hull glow stamp and hull lights moved ahead of the request first.
+   ("Sixteenth round" below), -0.47 s cold on HD Fury, -1.1 to -1.3 s on the Deck, a wash on the
+   S21 (the compiles compete with the load). Pulse needs its hull glow stamp and hull lights moved
+   ahead of the request first; on the Deck its share is plausibly 0.5 s or more.
 
 **Galaxy S21**:
 
@@ -2862,11 +2863,14 @@ none of those changes.
 models and light are read, rather than in `race::Scene::new` after `race-load` lands, does press
 to first race frame fall on a cold driver cache, with the frame and the picture unchanged?
 **Result: on HD Fury, yes: 0.47 s at the median of 16 interleaved pairs on the workstation, the
-same binary with the pass on against off, faster in 13 of the 16. On Pulse PSP the pass does not
-run, because Pulse rewrites its hulls after it reads them; asking for the scene's pipelines at
-the end of the load instead measured nothing on either title. A warm driver cache, the frame's
-pixels and the race's simulation are unchanged. The price is peak memory: +160 MiB on a cold HD
-launch, +30 MiB warm.**
+same binary with the pass on against off, faster in 13 of the 16, and 1.1 to 1.3 s on a Steam Deck
+at every size (9 of 9 pairs). On a Galaxy S21 the pass's compiles slow the load by about as much as
+they save (median pair -0.5 s, one pair +1.6 s). 2048 and Omega gain 0.24 and 0.33 s of compile
+stage. On Pulse PSP the pass does not run, because Pulse rewrites its hulls after it reads them;
+asking for the scene's pipelines at the end of the load instead measured nothing on either title.
+A warm driver cache, the frame time, the frame's pixels and the race's simulation are unchanged.
+The price is peak memory on a cold launch: +160 MiB on HD on the workstation, 10 to 75 MiB on the
+Deck, +400 MiB on Omega; +30 MiB warm.**
 
 **What changed.** A mesh pipeline is a function of its model, the scene scope's settings (the
 light, foliage, LOD bias, Zone flags, the craft toggle) and the scene target (format, store,
@@ -2886,7 +2890,7 @@ layouts are fixed and not part of the key).
   end of the load.
 - The pass runs only where no later load step rewrites those models: not where `hull_lights`,
   `psp_glow_mask` or the PS2's glow rule apply (Pulse PSP and PS2). It runs on HD, 2048 and Omega;
-  only HD was measured.
+  every one is measured below.
 - `Scene::new` opens its scope on what the pass compiled (`SceneBuild::early`), configures it
   through the same `early::Lighting::configure`, and builds every drawable through the same
   `early::Targets` options, so a request matches its drawable by construction. A request that
@@ -2952,29 +2956,104 @@ earlier than the end needs the models final earlier: the track's glow stamp, cau
 behind-glass groups, and Pulse's hull glow stamp and hull lights, all run after the circuit's
 geometry. That move is the open item.
 
-**Frame time.** `just bench-render pulse hd --binary <base> --tag epc-before`, then the same with
-the change's binary as `epc-after`: the race pass's GPU time p50 194.1 against 193.9 us (Pulse)
-and 710.2 against 712.3 us (HD), the same draw counts (291 and 620 at p50). The CPU columns moved
-3 % the other way, but the before run sat at load 60 to 70 and the after at 11, so they say
-nothing; the drawables, their pipelines and the per-frame code are the same ones.
+**Which titles get the pass.** Its switch is Title data (`title.looks.hull_lights`,
+`psp_glow_mask` and the PS2's glow rule), not a title branch: `just check-title-branching` and
+`check-title-reach` pass.
 
-**Not measured: the Steam Deck** (not reachable over ssh). Two dist AppImages (`just
-appimage-portable` of `872c27896` and of the change; `data/appimage` a real directory), per title
-three cold launches of each, interleaved, at 1280x800, 1920x1080 and 3840x2160, vsync off and no
-frame limiter (`vsync = "off"` and `frame_limit = "unlimited"` in the copied profile's
-`settings.toml`, as in "On a Steam Deck and a Galaxy S21"):
+| Title | Pass | Measured (asked for by the load / used) |
+| --- | --- | --- |
+| HD Fury | runs | 26 or 27 / all; rows above and below |
+| 2048 | runs | 7 / 7; cold row below |
+| Omega | runs | 13 / 13; cold row below |
+| Pulse PSP | off: `hull_lights` and `psp_glow_mask` rewrite the hulls after they are read | 0 (`early_pipelines_ground_truth`) |
+| Pulse PS2 | off: the PS2's glow rule rewrites them | 0 |
+| Pure PSP | off: `psp_glow_mask` | 0 |
+
+**2048 and Omega, cold** (workstation, headless `--race --screenshot --ticks 1 --seed 7 --size
+640x360`, fresh `MESA_SHADER_CACHE_DIR` and `OAG_PIPELINE_CACHE=0` per run, `OAG_EARLY_PIPELINES=0`
+against on, 4 rounds rotated, load 6.6 to 8.5). The headless path has no confirm, so the column is
+the stage the pass shortens:
+
+| cold, medians of 4 | `scene: pipeline compiles` off | on | paired | peak RSS off | on |
+| --- | --- | --- | --- | --- | --- |
+| 2048 (`PCSF00007`) | 1,213 ms | 978 ms | -244 ms, 4 of 4 | 1,022 MiB | 1,050 MiB |
+| Omega | 1,254 ms | 890 ms | -330 ms, 4 of 4 | 1,663 MiB | 2,069 MiB |
+
+Omega's cold peak is 400 MiB higher with the pass on, in every round (2058 to 2075 against 1662 to
+1666 MiB), against +30 MiB warm: the driver compiling Omega's 13 craft pipelines while `race-load`
+holds its own peak. That is inferred from the warm/cold split, not measured inside Mesa.
+
+**Frame time.** `taskset -c 0-5 just bench-render hd --binary <this branch> --tag epc-pin-<arm>-<n>`
+with `OAG_EARLY_PIPELINES=0` for `off`, the same binary, interleaved (off on, on off, on off), load 5
+to 10:
+
+| HD Fury, on against off | CPU p50 | CPU p95 | frame p50 | GPU p50 | draws |
+| --- | --- | --- | --- | --- | --- |
+| round 1 | +1.5 % | +2.6 % | +1.4 % | +0.6 % | 620 = 620 |
+| round 2 | -3.5 % | -5.4 % | -2.7 % | -0.7 % | 620 = 620 |
+| round 3 | -15.4 % | -35.3 % | -14.2 % | +1.7 % | 620 = 620 |
+
+No round is slower beyond the spread of the others: the pass adds no per-frame code, and the
+drawables and pipelines are the same ones. A single round swings 15 % on the pinned cores, so the
+earlier unpinned pair (+12.5 % CPU p50, with the `on` run at load 28 and the `off` run at 15) says
+nothing either way. 2048 and Omega, unpinned at load 3
+to 8: frame p50 +0.1 % and -0.7 %, the same draw counts.
+
+**Steam Deck** (LCD, RADV; `just appimage-portable` of `872c27896` as `base` and of this branch as
+`early`; HD Fury, the `--measure-race-load 2` command below, `gamescope --backend headless` at each
+size, `vsync = "off"` and `frame_limit = "unlimited"`; cold = fresh XDG and Mesa cache plus
+`OAG_PIPELINE_CACHE=0`, warm = the same directories launched again; 3 rounds, arm order rotated,
+load 1.5 to 3.6). Medians, ms:
+
+| HD Fury | base cold | early cold | paired | compiles base / early | warm base / early | peak RSS cold base / early |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1280x800 | 16,323 | 15,595 | -1,275 (3 of 3) | 12,861 / 11,864 | 2,934 / 2,967 | 1,312 / 1,323 MiB |
+| 1920x1080 | 16,874 | 15,537 | -1,337 (3 of 3) | 13,458 / 11,545 | 3,084 / 3,065 | 1,310 / 1,365 MiB |
+| 3840x2160 | 17,158 | 15,964 | -1,133 (3 of 3) | 13,586 / 12,094 | 3,140 / 3,123 | 1,301 / 1,375 MiB |
+
+A cold HD launch on the Deck is 1.1 to 1.3 s shorter, faster in all 9 pairs; warm is unchanged
+(the paired warm differences straddle zero). In round 1 two `early` warm runs still compiled for
+0.7 s (Mesa cache misses on the second launch, not seen in rounds 2 or 3). Pulse PSP at 1280x800,
+cold: base 14,906, early 14,661 ms, `scene: pipeline compiles` 10,886 against 10,781 ms. The pass
+does not run there, so that difference (-127 to -245 ms) comes from the staging moved ahead of the
+track model.
 
 ```sh
 rm -rf <own>/mesa && MESA_SHADER_CACHE_DIR=<own>/mesa OAG_PIPELINE_CACHE=0 \
 gamescope --backend headless -W 1920 -H 1080 -w 1920 -h 1080 -- env XDG_CONFIG_HOME=<copy> \
   XDG_DATA_HOME=<symlinks> XDG_CACHE_HOME=<own> XDG_STATE_HOME=<own> ENABLE_GAMESCOPE_WSI=0 \
-  RUST_LOG=warn,oag=debug oag-game <image> --no-audio --measure-race-load 2
+  RUST_LOG=warn,oag=debug oag-game <image> --no-audio --no-intro --measure-race-load 2
 # grep: 'race load run [12]: confirm to first race frame', 'scene: pipeline compiles',
 #       'race scene pipelines:' (K asked for by the load, U used)
 ```
 
-The Deck has 4 compile workers and a slower `race-load`, so both the pass's room and its
-contention with the load are larger there: read `race-load landed` per arm as well.
+**Galaxy S21** (Mali-G78; dev-CLI arm64 APK of this branch, `OAG_EARLY_PIPELINES=0` for `off`;
+the method of "The S21: pipeline workers at 0, 2 and 4", AP at or under 33.0 before each launch;
+first launch = the app's `pipelines` cache directory deleted, second launch = the same app started
+again; 3 rounds, arm order rotated). Medians, ms:
+
+| | off | on | paired | compiles off / on | VmHWM off / on |
+| --- | --- | --- | --- | --- | --- |
+| HD Fury, first launch | 11,986 | 11,468 | -487 (+1,613, -939, -487) | 7,401 / 5,700 | 2,154 / 2,190 MiB |
+| HD Fury, first launch, `OAG_PIPELINE_CACHE=0` | 17,422 | 17,555 | -69 (-855, -69, +151) | 12,767 / 11,087 | 2,154 / 2,176 MiB |
+| HD Fury, second launch | 3,475 | 3,632 | +207 | 11 / 5 | 2,090 / 2,121 MiB |
+| Pulse PSP, first launch | 6,887 | 6,863 | -24 | 3,875 / 3,651 | 972 / 976 MiB |
+| Pulse PSP, second launch | 1,633 | 1,578 | -55 | 37 / 16 | 842 / 836 MiB |
+
+On the S21 the pass takes 1.7 s off HD's compile stage but pays for it inside `race-load`: its
+workers compete with the load's threads for the phone's cores. `pad models: read` went from
+0.69 to 0.72 s (off) to 3.05, 1.16 and 1.31 s (on), and `circuit staging` from 0.89 to 0.93 s
+to 3.57, 1.39 and 1.54 s. The net is about 0.5 s in two rounds and 1.6 s worse in the third. With
+`OAG_PIPELINE_CACHE=0` the same holds: `pad models: read` 0.73 to 0.76 s off against 1.24 to
+1.32 s on, and the first frame within its spread (median pair -69 ms). The
+second launch reads the pipelines from the kept cache, and +0.2 s is within its spread. Pulse
+rows are noise: the pass does not run there.
+
+**Pulse's ceiling, per machine.** Pulse would ask for its 13 craft pipelines (the break-it's
+count). On the workstation that is 50 to 100 ms of its cold compile. On the Deck Pulse's compile
+stage is 10.9 s, and HD's 26 requests saved 1.1 to 1.3 s there, so Pulse's share is plausibly
+0.5 s or more; on the S21 (3.9 s of compiles) the HD result says the gain would compete with the
+load. Pulse stays unwired until its hull glow stamp and hull lights move ahead of the request.
 
 Safe for determinism: `oag-mesh`, `oag-raceplay`'s load and scene and `oag-game` are outside the
 simulation crates; no simulation code changes, and the tick-300 state is the same.
