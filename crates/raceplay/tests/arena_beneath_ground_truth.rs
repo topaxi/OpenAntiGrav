@@ -573,10 +573,12 @@ fn beneath_rescue_table_original_driver() {
 }
 
 /// The rescue still fires where a craft really is under the circuit: Pulse
-/// `05_Track` forward, VENOM, where one of the field drops into the pit under the
-/// upper road (slot 1 on lap 2, ring sample 450). At FLASH no craft of this field
-/// falls in: a put-back craft too slow to clear the first jump lifts on its
-/// ramp (`docs/gameplay/ai.md`, "A put-back craft lifts on Black's ramp").
+/// `05_Track` forward, FLASH, where one of the field runs wide onto the road
+/// under the line (slot 5 on lap 2, ring sample 299) and is rescued. The field
+/// that did it at VENOM (slot 1 at 450) now holds the upper road there, since
+/// the steering feeds its turn forward through the hull's steady yaw
+/// (`docs/gameplay/ai.md`, "A turn past a gap is not fed forward"); seed 1's
+/// FLASH field is the one of the four classes with a craft under the line.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
 fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
@@ -593,8 +595,8 @@ fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
         .find(|t| t.id == "05_Track")
         .expect("05_Track is on the disc")
         .entry_name();
-    let out = run(&image, &track, "VENOM", Field::Measured);
-    println!("pulse 05_Track VENOM: respawns {:?}", out.respawns);
+    let out = run(&image, &track, "FLASH", Field::Measured);
+    println!("pulse 05_Track FLASH: respawns {:?}", out.respawns);
     assert_eq!(
         out.beneath_per_lap.iter().sum::<u32>(),
         1,
