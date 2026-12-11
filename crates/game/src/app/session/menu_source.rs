@@ -14,10 +14,13 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+#[cfg(not(target_arch = "wasm32"))]
 use log::{debug, warn};
 use oag_ui_screens::picker::Kind;
 
-use crate::app::picker_stage::{Builder, LiveryAxis, PreviewSource, Previews, SharedArchives};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::app::picker_stage::{Builder, LiveryAxis};
+use crate::app::picker_stage::{PreviewSource, Previews, SharedArchives};
 
 use super::Session;
 

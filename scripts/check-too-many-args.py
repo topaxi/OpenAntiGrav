@@ -39,7 +39,7 @@ BASELINE: dict[str, int] = {
     "crates/fx/src/weapon_quads.rs": 1,
     "crates/game/src/app/menu_stage/screens.rs": 4,
     "crates/game/src/app/menu_stage.rs": 1,
-    "crates/game/src/app/picker_stage.rs": 2,
+    "crates/game/src/app/picker_stage.rs": 1,
     "crates/game/src/app/race_stage/endrace.rs": 2,
     "crates/game/src/app/race_stage/endrace_touch.rs": 1,
     "crates/game/src/app/race_stage/ghost.rs": 1,
