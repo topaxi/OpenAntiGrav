@@ -13,6 +13,7 @@ use super::*;
 use oag_weapons::Craft as _;
 
 mod disruptor;
+mod gift_cannon;
 mod repulser;
 mod reticle;
 mod single_instance;
@@ -359,7 +360,7 @@ impl Race {
                         &stats,
                         &self.core.sim.class,
                         slot as u8,
-                        ship.weapon_counts.rockets,
+                        ship.armament.rockets,
                         ship.launch_normal(),
                         release,
                     ) else {
@@ -489,7 +490,7 @@ impl Race {
                     }
                 }
                 oag_tables::weapons::Weapon::Mine | oag_tables::weapons::Weapon::Bomb => {
-                    let counts = self.core.sim.world.ships[slot].weapon_counts;
+                    let counts = self.core.sim.world.ships[slot].armament;
                     let Some(drop) =
                         oag_weapons::projectile::mine::Drop::for_weapon(weapon, weapons, counts)
                     else {
@@ -669,7 +670,7 @@ impl Race {
                 self.eliminator_absorb(slot);
                 return;
             }
-            let Some(amount) = weapons.absorb(weapon) else {
+            let Some(amount) = self.core.sim.absorb_figure(slot, weapon) else {
                 return;
             };
             let handling = self.core.sim.world.ships[slot].handling;
@@ -729,7 +730,7 @@ impl RaceSim {
             let Some(weapon) = self.world.ships[slot].pickup.weapon else {
                 continue;
             };
-            let counts = self.world.ships[slot].weapon_counts;
+            let counts = self.world.ships[slot].armament;
             let Some(drop) =
                 oag_weapons::projectile::mine::Drop::for_weapon(weapon, weapons, counts)
             else {
@@ -895,6 +896,9 @@ impl Race {
         {
             return;
         }
+        #[cfg(feature = "view")]
+        let gift = self.core.sim.gift_cannon_of(slot);
+        let cannon = &self.core.sim.cannon_stats_of(slot, cannon);
         // Saturating: a disc that ever authored more than 255 rounds
         // would clamp here rather than panic, and none measured does.
         let rounds = cannon.rounds.max(0.0).round() as u8;
@@ -949,7 +953,11 @@ impl Race {
             // rounds come from `Cannon_UpdateReload`), or the warning's 2.0 s timer
             // would restart on every round and never reach a lit phase.
             #[cfg(feature = "view")]
-            if remaining + 1 == rounds {
+            // A gifted magazine is topped up a clip at a time, so each clip's first round
+            // announces (chosen).
+            if gift.map_or(remaining + 1 == rounds, |gift| {
+                (remaining + 1).is_multiple_of(gift.per_gift().max(1))
+            }) {
                 self.view
                     .note_incoming_fire(&self.core, slot, oag_tables::weapons::Weapon::Cannon);
             }

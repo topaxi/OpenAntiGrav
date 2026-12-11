@@ -53,8 +53,8 @@ impl Race {
             collision,
             handling,
             opponent_handling,
-            weapon_counts,
-            opponent_weapon_counts,
+            armament,
+            opponent_armament,
             chase,
             muzzles,
             cannon_flash,
@@ -307,7 +307,11 @@ impl Race {
         let ship = &mut world.ships[0];
         ship.active = true;
         ship.handling = handling;
-        ship.weapon_counts = weapon_counts;
+        ship.armament = armament;
+        // A race with weapons off hands out no gift either.
+        if !weapons_on {
+            ship.armament.gift_cannon_time = None;
+        }
         ship.physics.body.mass = handling.physical.mass;
         ship.physics.body.inertia = inertia;
         ship.physics.hover_rig = rig;
@@ -520,11 +524,14 @@ impl Race {
                 let opponent = &mut world.ships[ship_index];
                 opponent.active = true;
                 opponent.handling = handling;
-                opponent.weapon_counts = opponent_weapon_counts
+                opponent.armament = opponent_armament
                     .get(ship_index)
                     .copied()
                     .flatten()
-                    .unwrap_or(weapon_counts);
+                    .unwrap_or(armament);
+                if !weapons_on {
+                    opponent.armament.gift_cannon_time = None;
+                }
                 opponent.physics.body.mass = handling.physical.mass;
                 opponent.physics.body.inertia = inertia;
                 opponent.physics.hover_rig = rig;
@@ -853,6 +860,7 @@ impl Race {
                     weapon_pad_refresh_left: vec![0.0; weapon_pads.len()],
                     weapon_pads: weapon_pads.into(),
                     weapon_pad_current: [None; MAX_SHIPS],
+                    pad_refusals: Default::default(),
                     weapon_pad_refresh,
                     weapon_pad_line: weapon_pad_line.into(),
                     // A score Eliminator steers for no pad (`crate::score_pace`).

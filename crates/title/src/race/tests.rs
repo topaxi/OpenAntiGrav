@@ -353,6 +353,7 @@ const SOUNDS: SoundBanks = SoundBanks {
     crossfade: None,
     wwise: None,
     vr: None,
+    pad_refused: None,
     leach_attach: crate::LeachAttachEmitter::BeamMidpoint,
 };
 

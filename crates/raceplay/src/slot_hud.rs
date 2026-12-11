@@ -255,9 +255,15 @@ impl RaceSim {
             .held_for_hud(slot)
             .filter(|w| *w != oag_tables::weapons::Weapon::LeachBeam)?;
         let stats = self.weapon_stats()?;
-        let absorb = stats.absorb(weapon)?;
+        let absorb = self.absorb_figure(slot, weapon)?;
+        let gift = (weapon == oag_tables::weapons::Weapon::Cannon)
+            .then(|| self.gift_cannon_of(slot))
+            .flatten();
         Some(oag_hud::PickupFigures {
-            damage: stats.damage(weapon),
+            damage: gift.map_or_else(
+                || stats.damage(weapon),
+                |gift| gift.cannon.damage_per_bullet,
+            ),
             absorb,
         })
     }

@@ -567,6 +567,9 @@ pub struct RaceSim {
     /// [`Self::pad_current`]'s edge is what pays the Zone score. Two pads
     /// overlapping on one tick is one entry. One per racer.
     pub(super) weapon_pad_current: [Option<usize>; MAX_SHIPS],
+    /// The refusal flash running on each craft's HUD. Presentation only: nothing in the
+    /// simulation reads it, so it is not hashed.
+    pub(super) pad_refusals: [crate::pad_refusal::PadRefusal; MAX_SHIPS],
     /// Seconds each weapon pad has left before it can be triggered again.
     ///
     /// The original's `pad+0x1a0`, stamped by `WeaponPads_TestCraft` with

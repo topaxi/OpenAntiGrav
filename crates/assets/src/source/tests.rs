@@ -94,6 +94,7 @@ const TITLE: &Title = &Title {
             crossfade: None,
             wwise: None,
             vr: None,
+            pad_refused: None,
             leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
         },
         // Unread here too: nothing in this crate reads the Zone ladder.
@@ -155,6 +156,7 @@ const TITLE: &Title = &Title {
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: None,
+        gift_cannon_table: None,
         detonator: None,
         ai: None,
         leach_drain: oag_title::weapons::LeachDrain::PerTick,
@@ -261,6 +263,7 @@ const TITLE: &Title = &Title {
         bar_models: None,
         time_ladder_captions: None,
         pickup_icon_uv: None,
+        pad_refused_uv: None,
         state_widgets_2048: false,
         shield_drain_widget: None,
         zone_speed_classes: None,

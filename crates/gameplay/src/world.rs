@@ -127,9 +127,12 @@ pub struct Ship {
     /// force.
     pub pickup: oag_weapons::pickup::Held,
     /// How many rockets a press fires and how many mines a drop lays, from this craft's own
-    /// `handlingstats.xml` (`oag_weapons::counts`). Load-time data like [`Self::handling`]:
+    /// `handlingstats.xml` (`oag_weapons::armament`). Load-time data like [`Self::handling`]:
     /// no tick writes it.
-    pub weapon_counts: oag_weapons::counts::WeaponCounts,
+    pub armament: oag_weapons::armament::CraftArmament,
+    /// Seconds a gifted craft's timer has run towards its next Cannon rounds
+    /// ([`oag_weapons::armament::CraftArmament::gift_cannon_time`]); `0` for any other craft.
+    pub gift_timer: f32,
     /// Where this craft's driver last found itself on the racing line.
     ///
     /// Only an opponent uses it - slot 0 is flown by the player - and it is the
@@ -306,7 +309,8 @@ impl Default for Ship {
             handling: Handling::ZERO,
             segment: 0,
             pickup: oag_weapons::pickup::Held::empty(),
-            weapon_counts: oag_weapons::counts::WeaponCounts::default(),
+            armament: oag_weapons::armament::CraftArmament::default(),
+            gift_timer: 0.0,
             driver: oag_ai::Driver::default(),
             weapon_ai: oag_ai::weapon_ai::WeaponAi::default(),
             standing: oag_race::Standing::default(),
@@ -683,7 +687,9 @@ mod tests {
         // +8: `Wave::{forked, fork}`, the EMP wave's second front (a branch, a ring flag and an
         // entry), padded.
         // +64: `Handling::eliminator_flip_time`, the craft's authored flip time, 8 bytes per ship.
-        const LIMIT: usize = 23_440;
+        // +128: the craft's `<WeaponSet>` and gift time on `Ship::armament`, and `Ship::gift_timer`,
+        // 16 bytes per ship.
+        const LIMIT: usize = 23_568;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

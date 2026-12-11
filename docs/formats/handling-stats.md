@@ -60,6 +60,7 @@ gets. The ground-truth tests assert shapes and signs, never magnitudes.
     <FE speed thrust handling shield/>
     <BespokeStats>             <!-- 2048 and Omega's own five teams -->
       <Weapons number_of_rockets number_of_mines weapon_damage_multiplier lockon_speed_multiplier gift_cannon_time/>
+      <WeaponSet rocket missile quake turbo shield cannon autopilot plasma bomb mine leechbeam/>
     </BespokeStats>
 
     <Class name="VENOM|FLASH|RAPIER|PHANTOM">
@@ -83,12 +84,19 @@ presentation only and need not agree with the physics.
 
 `<Stats><BespokeStats><Weapons number_of_rockets number_of_mines/></BespokeStats></Stats>` is
 authored only by 2048's and Omega's own five teams (`weapon_damage_multiplier`,
-`lockon_speed_multiplier` and `gift_cannon_time` ride on the same line, unread). Both titles'
+`gift_cannon_time` on the same line arms the
+[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md); `weapon_damage_multiplier`
+and `lockon_speed_multiplier` are unread). Both titles'
 executables read the two counts, truncate and clamp them to `1..=3` and `1..=5`, and give a
 craft that omits one three rockets and five mines; Pulse, Pure and HD author and read none
 ([weapon-counts.md](../ghidra/functions/ps4-omega-eu/weapon-counts.md)). Parsed to
-`handling::Stats::weapons`, spent by `oag_weapons::counts::WeaponCounts`
+`handling::Stats::weapons`, spent by `oag_weapons::armament::CraftArmament`
 (`two_title_2048_sources_ground_truth::rocket_and_mine_counts_per_craft`).
+
+`<BespokeStats><WeaponSet/>` is the same twenty craft's set of weapons they may be handed:
+`"true"` keeps a weapon, any other value clears it, an attribute left out keeps it
+([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md#the-census)).
+Parsed to `handling::Stats::weapon_set`.
 
 ## What is decoded
 

@@ -11,13 +11,13 @@ use oag_tables::weapons::RocketStats;
 use super::KMH_PER_UNIT_PER_SECOND;
 
 /// How many rockets a press puts in the air at most, and the volley of a craft that
-/// authors no count ([`crate::counts::WeaponCounts`]).
+/// authors no count ([`crate::armament::CraftArmament`]).
 ///
 /// **Recovered, confidence 88.** `Weapon_FireRocket` (`0x0886e104`) makes three
 /// calls to one spawn helper, no timer between them: the craft's matrix, rotated
 /// `+spread`, rotated `-spread`. See
 /// `docs/ghidra/functions/psp-pulse-usa/weapon-fire.md`.
-pub const ROCKET_SHOTS: usize = crate::counts::MAX_ROCKETS as usize;
+pub const ROCKET_SHOTS: usize = crate::armament::MAX_ROCKETS as usize;
 
 /// How long a rocket that hits nothing stays in the air, in seconds.
 ///

@@ -736,6 +736,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     }),
     wwise: None,
     vr: None,
+    pad_refused: Some(oag_title::PadRefusedCue::Hashed {
+        bank: r"Data\audio\sound\Weapons_NGP.bnk",
+        name: "NGP_DenyWeapon",
+    }),
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 

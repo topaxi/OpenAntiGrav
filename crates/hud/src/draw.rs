@@ -1096,6 +1096,11 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         frame.sprites.extend(sprite_draw(&sprite, cx.sheet));
     }
 
+    frame.sprites.extend(
+        super::dialect_2048::refused_pad(cx.layout, cx.art, readout)
+            .and_then(|sprite| sprite_draw(&sprite, cx.sheet)),
+    );
+
     // The pickup, after the always-on sprites and before the text. Conditional
     // rather than allow-listed, because *which* icon is live changes with what
     // the craft is holding - see `pickup_sprites`.

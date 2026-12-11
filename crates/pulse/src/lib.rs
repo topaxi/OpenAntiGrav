@@ -175,6 +175,7 @@ pub const TITLE: &Title = &Title {
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: Some(r"Data\XML\WeaponStats_Elimination.xml"),
+        gift_cannon_table: None,
         // Ours, a mod's fallback entry: Pulse ships no Detonator (`docs/gameplay/detonator-pulse.md`).
         detonator: Some(r"Data\XML\DetonatorLayouts_Pulse\WeaponStats_Detonator.xml"),
         ai: Some(r"Data\XML\WeaponAIstats.xml"),

@@ -71,6 +71,7 @@ mod extension_odds;
 #[cfg(feature = "extensions")]
 mod extension_replay;
 mod foliage_gate;
+mod gift_cannon;
 mod grid_flaps;
 mod hand_back;
 mod look_back;
@@ -358,8 +359,8 @@ fn setup(handling: Handling) -> SimSetup {
         collision: CollisionWorld::new(),
         handling,
         opponent_handling: Vec::new(),
-        weapon_counts: oag_weapons::counts::WeaponCounts::default(),
-        opponent_weapon_counts: Vec::new(),
+        armament: oag_weapons::armament::CraftArmament::default(),
+        opponent_armament: Vec::new(),
         // Round numbers, chosen to make the geometry readable. None of these
         // claims to be the game's; a real race reads all seven off the disc.
         chase: ChaseParams {

@@ -28,6 +28,11 @@ pub struct Weapons {
     /// `oag_raceplay`'s `load_weapons` opens it for `Mode::Eliminator` and falls
     /// back to [`Self::race`], with a report line, where it is `None`.
     pub elimination: Option<&'static str>,
+    /// A second table whose `GiftCannon` block a race takes when [`Self::race`] and
+    /// [`Self::elimination`] author none. Omega alone: its `_2048` tables author the block,
+    /// and the original reads them only under its 2048-lineage modes, which this project does
+    /// not launch (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`, "Omega").
+    pub gift_cannon_table: Option<&'static str>,
     /// The table a Detonator race reads, or `None` for a title with no Detonator. HD's family
     /// ships it; Pulse's is this project's own, a mod's fallback entry (ADR-0100).
     ///

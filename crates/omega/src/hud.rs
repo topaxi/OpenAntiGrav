@@ -167,6 +167,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     pickup_colours: None,
     pickup_fade: None,
     pickup_icon_uv: Some(PICKUP_ICON_UV_2048),
+    pad_refused_uv: None,
     shield_percent: true,
     sub_weapon_line: false,
     // Inherited from 2048, Omega's HUD update unread: its `2048_hud\` damage indicator
@@ -428,6 +429,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     bar_models: None,
     time_ladder_captions: None,
     pickup_icon_uv: None,
+    pad_refused_uv: None,
     state_widgets_2048: false,
     shield_drain_widget: None,
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),
