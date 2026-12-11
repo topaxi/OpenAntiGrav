@@ -255,15 +255,128 @@ nulls; Pulse Elite at three of six.
 
 Only park was traced; the other rows are inferred to be the same class.
 
-In the original, a craft committed to the wrong side would also leave through state
-2's first test: the lap cursor, which honours the excluded path, landing on a path
-that is neither `+0x5c` nor `+0x60` resets the fork (`0x08854aa4`-`0x08854ae0`).
-That is a hypothesis, not measured. Ours has no path-level lap cursor, so the
-sibling point alone ports half a mechanism. Wiring it needs, together:
-- a per-AiTrack-path locate of the craft that honours the excluded path;
-- state 2's reset off that locate;
-- the three-nearest-paths gate;
-- the one-in-eight cadence.
+### Tried 2026-12-11, not wired: the whole of state 2
+
+The whole of state 2 was ported as one experiment (lane `ai-choosebranch-port`), against
+a path-level lap locate, and measured against the law on main on the same binary. **It is
+not wired**: it removes subway's wall contacts on both titles that ship it, but it
+roughly doubles park's and adds respawns on 2048. The decision law is not where ours
+and the original part; see "What it shows" below.
+
+**What was ported, and how our lines map onto paths:**
+
+- **The paths.** Our spline table lays every `AiTrack` path's samples out
+  contiguously, four to a control point. So every sample has a path, a route line's
+  own samples are its paths' samples in order, and the ring line is the primary
+  paths' samples. The mapping is exact at the path level. The fork's two sides are
+  the ring's path at the route's split (the primary successor) and the route's
+  first own path (the alternate). Excluded is the side the craft is not committed
+  to: the alternate on the ring, the ring's path on a route. Excluded is taken
+  from our committed line, not from the coin; our driver moves onto a route's line
+  only `SWITCH_SAMPLES` short of the split.
+- **The lap locate** (`Craft_UpdateLapProgress`'s cursor, `craft+0xad8`): the sample
+  nearest the craft in 3D, lifted, on any path but the excluded one. **Where it
+  cannot be exact**: the original projects onto the curve. It refines from last
+  tick's point on its own path, and elsewhere from a spatial hash's three cached
+  paths ([track.md](../../../formats/track.md#locating-a-ship-on-the-track)). Ours
+  keeps no state; the two differ only where a path doubles back within reach of
+  itself.
+- **State 2's reset** (`0x08854aa4`-`0x08854ae0`), when the cursor's path is neither
+  side. How a reset moves our driver is ours: onto the line holding the cursor's
+  sample, unless the driver's own line already holds it. A route's line runs on
+  round the ring from its merge, so a craft past the merge stays on its line until
+  the line wraps, as before.
+  - A first version moved a route driver onto the ring as soon as the cursor
+    reached the ring past the merge.
+  - The craft was still beside the ring's other side of the fork. The driver's
+    windowed search then found that side, on another road, and steered off the
+    edge: 10 of 11 respawns on 2048 cathedral's field were that (cause
+    `Beneath`).
+- **The sibling locate**, as read above: the sibling's control point nearest the
+  cursor's own control point in 3D, among the three nearest paths. The hash is not
+  ported; ours always scans, so the rescan past `100.0` has nothing to add.
+- **The score**: `fit` on the cursor's sample against `fit` on the sibling's raw
+  control point, strict `<`, no margin, no mouth rule.
+- **The cadence.** One tick in eight per craft, phased `(tick + slot) % 8 == 0`;
+  the phase is ours.
+- **The airborne guard** was kept as ours. The original has none; it is untested
+  either way.
+- **2048: checked, applies, not wired.** Its state 2 reset and off-track re-commit
+  are Pulse's ([the 2048 page](../vita-2048-eu-v104/ai-branch-choice.md)), and the
+  port is title-agnostic, so it ran on 2048's circuits unchanged. 2048's extra
+  on-track rule keys on the player's craft (`craft+0x58dc == 0`), so an AI-only
+  sweep never meets it; it stays unported. **Omega** inherits by lineage;
+  `FUN_012c0480`'s state-2 block was not read.
+
+**Measured, the law on main against the port, the same binary** (30,000 ticks, every
+circuit, lone VENOM, lone FLASH and field VENOM, forward). Coverage: Pulse Elite and
+Novice at 6 null perturbations each, 2048 Elite at 2, Omega Elite at 1, plus Omega park
+and subway at 3. The law-on-main column reproduces `ai-ff-finish`'s law runs byte for
+byte (Pulse Elite n0, Omega Elite n0). Contacts are summed over every craft in a row
+for one null. Shield is reported twice: lost per lap, and the pool when the run
+stopped.
+
+| Row (Elite, fwd) | Nulls | Contacts main → port | Respawns | Mean lap (s) | Lap shield | End shield |
+| --- | --- | --- | --- | --- | --- | --- |
+| Omega subway, lone VENOM | 0, 3e-4, -3e-4 | 260, 370, 0 → 2, 0, 4 | 0 → 0 | 70.38 → 68.61 (n0) | 0 → 0 | 105 → 105 |
+| Omega subway, field VENOM | 0, 3e-4, -3e-4 | 1387, 1418, 1112 → 11, 28, 34 | 0 → 0 | 71.66 → 71.02 (n0) | 18.3 → 19.2 (n0) | 59.2 → 58.0 (n0) |
+| 2048 subway, field VENOM | 0, 1e-4 | 817, 246 → 43, 133 | 0 → 0 | 65.90 → 65.54 (n0) | 19.5 → 12.4 (n0) | 90.3 → 113.7 (n0) |
+| Omega park, lone VENOM | 0, 3e-4, -3e-4 | 52, 57, 55 → 103, 112, 80 | 0 → 0 | 69.94 → 71.05 (n0) | 0 → 0 | 105 → 105 |
+| Omega park, field VENOM | 0, 3e-4, -3e-4 | 137, 361, 193 → 349, 747, 236 | 0 → 3 | 71.53 → 71.99 (n0) | n/a → 34.6 (n0) | 27.1 → 38.4 (n0) |
+| 2048 park, field VENOM | 0, 1e-4 | 5, 7 → 346, 67 | 0 → 0 | 64.83 → 65.48 (n0) | 15.0 → 13.2 (n0) | 95.6 → 106.3 (n0) |
+| 2048 park, lone FLASH | 0, 1e-4 | 116, 42 → 65, 72 | 0 → 0 | 59.55 → 59.03 (n0) | 0 → 5.8 (n0) | 155 → 131.8 (n0) |
+| 2048 cathedral, lone VENOM | 0, 1e-4 | 224, 136 → 1465, 136 | 0 → 1 | 67.53 → 65.85 (n0) | 0 → 4.9 (n0) | 155 → 140.4 (n0) |
+| 2048 cathedral, field VENOM | 0, 1e-4 | 179, 129 → 2568, 116 | 0 → 1 | 64.17 → 66.47 (n0) | 6.0 → n/a (n0) | 138.2 → 133.0 (n0) |
+| 2048 bridge, lone FLASH | 0, 1e-4 | 13, 0 → 1890, 0 | 0 → 0 | 81.58 → 100.13 (n0) | 0 → 0 | 155 → 155 |
+| 2048 arena, field VENOM | 0, 1e-4 | 153, 355 → 1034, 499 | 0 → 2 | 59.36 → 58.51 (n0) | 13.4 → 11.5 (n0) | 118.7 → 105.9 (n0) |
+| 2048 square, field VENOM | 0, 1e-4 | 86, 107 → 814, 211 | 4 → 1 | 56.39 → 58.22 (n0) | 18.3 → 24.9 (n0) | 90.7 → 109.3 (n0) |
+| 2048 subway, lone VENOM | 0, 1e-4 | 0, 0 → 167, 126 | 0 → 2 | 66.51 → 64.78 (n0) | 0 → 1.0 (n0) | 155 → 152.0 (n0) |
+| 2048 altima, field VENOM | 0, 1e-4 | 638, 375 → 606, 405 | 0 → 0 | 70.75 → 70.47 (n0) | 10.0 → 7.9 (n0) | 121.0 → 129.4 (n0) |
+| Pulse `05_Track`, field VENOM | 3 of 6 moved | 511, 270, 553 → 495, 326, 503 | 0 → 0 | within 0.07 s | within 2.2 | within 6.4 |
+
+`n/a` is a mean over laps that includes a run with no completed lap. Pulse Elite was
+bit-identical at 3 of 6 nulls, Novice at 2 of 6. Only `05_Track` moved on Pulse, inside its own spread (Novice by
+at most 9 contact ticks a run, no respawns). The lone board
+(`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`)
+is identical, all twelve clean, under both. The Zone `05_Track` deck test follows the
+deck but ends at shield 93.1 of 95 (94.25 with the cadence off), so it fails its
+"shield untouched" assertion. The shove test
+(`a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side`) fails only on the
+cadence: it runs one tick, which is not slot 1's turn, and passes with the cadence off.
+
+**What it shows:**
+
+1. **The reset is not how the original leaves park's wrong commit** (refutes the
+   hypothesis above). On Omega park (lone VENOM, null 0) the craft is re-committed
+   onto route 3 at the fork mouth: at tick 4887 it scores 0.79 on the ring's record
+   (just past the ring's edge), and route 3's control point scores 0.00. The ring path is then excluded, so
+   the lap cursor stays on route 3's path, `own`, and state 2's first test never
+   fires. The craft is pinned in the gap between the two roads from about tick 4991
+   to 5103, until the sibling scores 3.87 against its 4.44. 2048 park's field shows
+   the same thing at the same mouth (slot 1 at 4735, slot 7 at 8265).
+2. **Cathedral: a craft pinned on a fork nose stays pinned.** 2048 cathedral, lone
+   VENOM, null 0: at tick 7326 the craft meets the second fork's divider at ring
+   index 1098, 111 to 17 u/s in one tick. It stays at 1099-1100 until it is put back
+   (`Stalled`). Its own record scores 0.66-2.3; the sibling's control point nearest
+   the cursor's point scores about 15. Main's re-commit searches every sibling
+   sample in a window, so it finds one that scores better, and the craft steers off
+   the nose. **That search is ours, and it is a rescue the original's rule does not
+   make.**
+3. The decision is the original's in both cases. What differs is our driver after a
+   decision (a re-commit at a mouth, and a craft pinned head-on), which main's wider
+   search hides.
+
+Found on the way: on a tick an opponent holds the Autopilot pickup,
+`RaceSim::steer_branching` runs twice for it. It is called once from
+`Race::step_opponents` for this project's driver and once from
+`original_autopilot_controls`, so main's re-commit runs twice on those ticks.
+
+**What would settle it:** whether the original re-commits at fork mouths in normal
+racing. A PPSSPP watchpoint on `ai+0x60` over a field on `05_Track` for several laps,
+counting state 0's coin writes (`0x08854a4c`) apart from the re-commit's
+(`0x08854e10`-`0x08854e58`), decides it.
+- **Rare re-commits**: the difference is our lateral line at the mouths.
+- **Frequent ones**: it is our steering after a re-commit.
 
 The measured effects of the law on main are in
 [the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).

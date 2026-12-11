@@ -7701,6 +7701,19 @@ The slower rows and their causes:
     longer moved back, because ours lacks the original's path-level lap cursor
     and state 2's reset off it. Not wired; numbers on the same page. A height
     term in `fit` would be a condition of ours. Open.
+  - The whole of state 2 ported against a path-level lap locate (2026-12-11):
+    the reset, the sibling locate with its three-nearest gate, and the
+    one-in-eight cadence. Subway's contacts go on both titles: Omega lone 260
+    to 2, Omega field 1387 to 11, 2048 field 817 to 43. But park doubles (Omega
+    lone VENOM 52 to 103 at null 0, field +3 respawns over 3 nulls), and 2048
+    cathedral, bridge, arena and square regress.
+    - The reset is not park's way out. With the ring excluded, the lap cursor
+      stays on the route the craft was re-committed to at the mouth.
+    - On cathedral, main's windowed sibling search is what frees a craft
+      pinned on a fork nose. The original's one-point locate does not.
+    - Not wired
+      ([the branch choice page](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#tried-2026-12-11-not-wired-the-whole-of-state-2)).
+    - Next: a live count of the original's re-commits at fork mouths.
 - **2048 arena FLASH**, +1.1 % under the gap condition alone at four
   perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
   in bins 200-250, where the two plans' targets differ.
