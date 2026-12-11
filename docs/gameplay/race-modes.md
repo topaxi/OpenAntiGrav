@@ -2160,9 +2160,11 @@ was our clock starting at tick 0, not the original's behaviour.
 title runs Pulse's rule on its own `GO` edge (inherited from Pulse, unmeasured -
 `docs/rendering/start-gantry.md`), except HD, whose code puts frame 0 on tick 93
 (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`). The
-cockpit-view overlay
-(`Cockpit_321GO.vex`, only drawn where no gantry is) was **not** measured in the
-original and still runs off `world.tick / 60`.
+HUD overlay
+(`Cockpit_321GO.vex`) is measured too: it runs from tick 91, is shown in Zone and in
+the cockpit view of any other mode, and is not tied to a gantry's absence
+([start-gantry.md](../rendering/start-gantry.md#the-start-countdown-on-the-original-2026-12-11-start-countdown-capture)).
+Ours still draws it only where no gantry is, off `world.tick / 60`.
 
 **The countdown voice is two cues and lands one tick before the release.**
 Measured 2026-09-29 by breaking on `Scream_StartSound` and logging the cycle

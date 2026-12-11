@@ -318,7 +318,9 @@ Good PPSSPP points: `data/saves/pulse-psp/time-trial-talons-venom-grid.ppst`
 `psp-drive.py menu` with the wanted selection (`--track-down`, see its `--help`), then
 `psp-state.py save <slot> --keep data/saves/pulse-psp/<point>.ppst`. A pre-fly-by or
 mid-race point is taken the same way at that moment. Pure and the EU disc: not measured here, and `psp-state.py load --file` needs `--serial
-<SERIAL>_<VERSION>` for them (the default is Pulse USA's `UCUS98712_1.00`); a state is per disc serial. Fallback where a state
+<SERIAL>_<VERSION>` for them (the default is Pulse USA's `UCUS98712_1.00`); a state is per disc serial. Pure
+USA's `.chd` reports version `2.00`: `--serial UCUS98612_2.00` (with `_1.00` the slot shows empty and the load
+silently does nothing; 2026-12-11). Fallback where a state
 does not restore: `psp-drive.py menu` / `restart`.
 
 Everything under `data/saves/` is game-derived and gitignored; members reach it through
