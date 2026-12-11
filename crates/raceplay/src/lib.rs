@@ -439,6 +439,7 @@ pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 pub use replay::{Ghost, GhostCapture};
 pub use respawn::RespawnCause;
 pub use results::RunStats;
+pub use routes::fork_placement_score;
 #[cfg(feature = "view")]
 pub use scene::Recording;
 #[cfg(feature = "view")]

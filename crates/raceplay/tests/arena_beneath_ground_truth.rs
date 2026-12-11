@@ -5,9 +5,9 @@
 //! a road under the circuit (`docs/gameplay/ai.md`, "A road under the
 //! line is a failure").
 //!
-//! A field of seven per class, race to the flag: no `Beneath` respawn. And the
-//! rescue that rule exists for still fires: Pulse `05_Track`'s field runs wide
-//! into the pit under its upper road.
+//! A field of seven per class, race to the flag: no `Beneath` respawn. Nor on
+//! Pulse `05_Track`, where the road under the upper one is the fork's alternate
+//! deck, which a craft that lands on it is re-committed to.
 
 use oag_raceplay as race;
 use oag_raceplay::RespawnCause;
@@ -572,16 +572,21 @@ fn beneath_rescue_table_original_driver() {
     }
 }
 
-/// The rescue still fires where a craft really is under the circuit: Pulse
-/// `05_Track` forward, FLASH, where one of the field runs wide onto the road
-/// under the line (slot 1 on lap 4, ring sample 470) and is rescued. The field
-/// that did it at VENOM (slot 1 at 450) now holds the upper road there, since
-/// the steering feeds its turn forward through the hull's steady yaw
-/// (`docs/gameplay/ai.md`, "A turn past a gap is not fed forward"); seed 1's
-/// FLASH field is the one of the four classes with a craft under the line.
+/// `05_Track` forward's "pit under the upper road" at ring sample 470 is route
+/// 1's deck: the one `Beneath` rescue this FLASH field made there (slot 1, lap
+/// 4, on the ground at the position below) was a craft on the alternate,
+/// 43 units under the ring's line and on route 1's road. The original's
+/// re-commit scores height off the road, so a craft there is moved onto the
+/// deck it is on, not rescued (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
+/// "The score is height, not distance along"). The witness's scores pin that;
+/// the field's zero rescues hold with the re-commit off too, since the race's
+/// history then sends no craft there, so the re-commit itself is pinned by
+/// `ai_fork_split_ground_truth`'s touchdown test. The rescue is pinned by
+/// `tests::respawn::an_opponent_on_the_ground_well_below_its_line_is_lost_after_the_dwell`.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
-fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
+fn the_pulse_05_track_field_on_the_alternates_deck_is_re_committed_not_rescued() {
+    use oag_core::math::Vec3;
     let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
         return;
     };
@@ -595,12 +600,46 @@ fn the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road() {
         .find(|t| t.id == "05_Track")
         .expect("05_Track is on the disc")
         .entry_name();
+    // Where the rescued craft was, scored against the nearest sample of each
+    // side: off the ring's road, on route 1's.
+    let loaded = race::load_sim(&race::Options {
+        source: image.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        track: Some(track.clone()),
+        ..race::Options::default()
+    })
+    .expect("loading 05_Track");
+    let sim = race::Race::start(
+        loaded.setup,
+        oag_raceplay::ViewSetup::headless(),
+        loaded.modules,
+    );
+    let spline = sim.core.sim.spline();
+    let witness = Vec3::new(-952.607, 36.601, -322.540);
+    let score_on = |path: u16| {
+        (0..spline.len())
+            .filter(|&i| spline.path_of(i) == Some(path))
+            .filter_map(|i| spline.sample(i))
+            .min_by(|a, b| {
+                Vec3::from_array(a.pos)
+                    .distance_squared(witness)
+                    .total_cmp(&Vec3::from_array(b.pos).distance_squared(witness))
+            })
+            .map(|sample| race::fork_placement_score(sample, witness))
+            .expect("the path has samples")
+    };
+    let (ring, alternate) = (score_on(0), score_on(1));
+    println!("witness scored: ring {ring:.2}, route 1 {alternate:.2}");
+    assert!(
+        ring > 40.0 && alternate < 5.0,
+        "the witness is on route 1's road: ring {ring}, route 1 {alternate}"
+    );
     let out = run(&image, &track, "FLASH", Field::Measured);
     println!("pulse 05_Track FLASH: respawns {:?}", out.respawns);
     assert_eq!(
         out.beneath_per_lap.iter().sum::<u32>(),
-        1,
-        "05_Track's pit rescues changed: {:?}",
+        0,
+        "a craft on 05_Track's alternate deck was rescued: {:?}",
         out.respawns
     );
 }
