@@ -868,6 +868,17 @@ pub struct SimSetup {
     pub capture_zone: Option<CaptureZone>,
 }
 
+/// The start countdown's two `<Mode3D>` models. Each is `None` where the mode's
+/// layout authors no such widget or its entry did not load.
+#[cfg(feature = "view")]
+#[derive(Debug, Clone, Default)]
+pub struct StartArt {
+    /// `Cockpit321Go`.
+    pub digits: Option<(Model, oag_hud::Model)>,
+    /// `ReadyGo`.
+    pub ring: Option<(Model, oag_hud::Model)>,
+}
+
 /// A race's two setups plus the geometry to draw it with.
 #[cfg(feature = "view")]
 #[derive(Debug)]
@@ -996,11 +1007,8 @@ pub struct Loaded {
     /// `Data\Weapons`. `None` on a source that does not carry it, on the same
     /// terms as [`Self::rocket_model`].
     pub shield_cockpit: Option<Model>,
-    /// The countdown's own `<Mode3D><Model>` mesh, `Data\HUD\Cockpit_321GO.vex` -
-    /// see `oag_hud::countdown`. `None` on the same terms as
-    /// [`Self::rocket_model`], and also whenever this mode's own layout carries
-    /// no `Cockpit321Go` widget to place it by (Pure's, and any other title's).
-    pub countdown_model: Option<(Model, oag_hud::Model)>,
+    /// The start countdown's meshes, each with the widget that places it.
+    pub start_art: StartArt,
     /// Detonator's medal models, each with the `<ImageModel>` that places it (empty outside
     /// Detonator, on a title that does not show them, and for a medal that did not decode).
     pub medal_models: Vec<(oag_hud::ImageModel, Model)>,

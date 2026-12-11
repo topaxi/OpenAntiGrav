@@ -38,7 +38,7 @@ pub(crate) struct RaceStage {
     /// The start-line countdown's own `<Mode3D>` model, or `None` when this
     /// mode's layout carries no `Cockpit321Go` widget to place it by - see
     /// `crate::hud_countdown`.
-    pub(crate) countdown: Option<Box<crate::hud_countdown::Countdown>>,
+    pub(crate) countdown: Option<Box<crate::hud_countdown::StartModels>>,
     /// Detonator's three medal models, or `None` outside a Detonator race on a title that shows
     /// them - see `crate::hud_medal`.
     pub(crate) medals: Option<Box<crate::hud_medal::Medals>>,
@@ -878,22 +878,46 @@ impl RaceStage {
             && self.race.hud_shown()
         {
             // A title with no countdown art says a resume's count in its own HUD
-            // face (`oag_title::hud::ResumeCountdown::Text`), and a start's where
-            // no gantry shows it (`crate::start_countdown`), inside the HUD's own
-            // frame so it is not overwritten by it.
+            // face (`oag_title::hud::ResumeCountdown::Text`), and a start with no
+            // gantry shows its word (`crate::start_countdown`), both inside the HUD's
+            // own frame so they are not overwritten by it.
+            let start = crate::start_countdown::shown(
+                hud.start_countdown(),
+                self.race.core.sim.world.tick,
+                self.race.clock_seconds(),
+                scene.draws_gantry(),
+            )
+            .unwrap_or_default();
             let word = self
                 .resume_art
                 .filter(|_| hud.resume_countdown() == oag_title::hud::ResumeCountdown::Text)
-                .map(|seconds| crate::pause::Count::at(seconds).text(&self.count_go))
-                .or_else(|| {
-                    crate::start_countdown::word(
-                        self.race.core.sim.world.tick,
-                        scene.draws_gantry(),
-                        hud.start_countdown_text(),
-                        &self.count_go,
+                .map(|seconds| {
+                    crate::hud_views::HudCount::Resume(
+                        crate::pause::Count::at(seconds).text(&self.count_go),
                     )
                 })
-                .map(str::to_string);
+                .or_else(|| start.word.map(crate::hud_views::HudCount::Start));
+            // The start's models go **under** the HUD: their `<Mode3D>` block is
+            // `FirstPass`, drawn before the HUD's own text.
+            let rects = crate::hud_countdown::view_rects(&self.race, window, viewport);
+            let mut start_drawn = false;
+            if self.resume_art.is_none()
+                && let Some(models) = &mut self.countdown
+            {
+                for &rect in &rects {
+                    start_drawn |= models.draw(
+                        (gpu.device(), gpu.queue()),
+                        encoder,
+                        crate::hud_countdown::Surface {
+                            view,
+                            viewport: rect,
+                            target_size,
+                        },
+                        &start,
+                        rects.len() > 1,
+                    );
+                }
+            }
             crate::hud_views::draw(
                 hud,
                 gpu.device(),
@@ -905,56 +929,20 @@ impl RaceStage {
                 window,
                 self.run.campaign_cell.as_ref(),
                 self.record_target.as_ref(),
-                word.as_deref(),
+                word,
                 viewport,
             );
-            // The countdown, for exactly the measured start-line gate's
-            // span and no other window - see `crate::hud_countdown`
-            // and `oag_race::RaceState::thrust_gated`, whose own doc
-            // names the three live captures behind the 272-tick figure.
-            // Not gated further by mode: the capture that measured it
-            // was Time Trial alone, and `thrust_gated` already applies
-            // it to every mode on the same reasoning
-            // `RaceState::eliminate` uses, so this follows it rather
-            // than adding a second, narrower guess on top.
-            //
-            // **Not while the gantry is showing it.** The countdown
-            // belongs on the start gantry - the original's, and what `race::gantry` now draws -
-            // so this overlay is the fallback for a circuit that
-            // stands no gantry, not a second countdown beside one.
-            //
             // **A resume countdown draws the same art on its own clock,
-            // wherever on the track the race was paused.**
-            let start_line = crate::start_countdown::art_seconds(
-                self.race.core.sim.world.tick,
-                self.race.clock_seconds(),
-                scene.draws_gantry(),
-            );
-            // The start's is one picture over the whole screen; a resume's is
-            // one per view of a split, each centred as it would be alone
-            // (chosen: a split's seam is no place for a digit). **In a multi-window
-            // race a window's views are its own**: one picture per view the window
-            // cuts, so a window of one seat draws one over the whole of it.
-            let (views, cut) = if self.race.windowed() {
-                (
-                    self.race.window_drawn(window).len().max(1),
-                    self.race.window_cut(window),
-                )
-            } else {
-                (self.race.view_state().viewport_count(), self.race.cut())
-            };
-            let rects = if self.resume_art.is_some() {
-                oag_render::viewport::layout(views, viewport, cut)
-            } else {
-                vec![viewport]
-            };
-            // Only a resume is placed here; the start's is the authored one.
-            let anchor =
-                (self.resume_art.is_some() && views > 1).then(|| crate::hud_countdown::Anchor {
+            // wherever on the track the race was paused**, over the HUD, one picture
+            // per view of a split, centred as it would be alone (chosen: a split's
+            // seam is no place for a digit). In a multi-window race a window's views
+            // are its own, so a window of one seat draws one over the whole of it.
+            let anchor = (self.resume_art.is_some() && rects.len() > 1).then(|| {
+                crate::hud_countdown::Anchor {
                     across: 0.5,
-                    down: crate::pause::anchor_y(views),
-                    scale: crate::pause::SPLIT_ART_SCALE,
-                });
+                    down: crate::pause::anchor_y(rects.len()),
+                }
+            });
             // Detonator's medal: the best the score has reached, in its widget's rectangle, where
             // the HUD's safe area puts it. One view only: a split screen has no Detonator.
             if let Some(medals) = &mut self.medals {
@@ -973,20 +961,30 @@ impl RaceStage {
                     target_size,
                 );
             }
-            self.count_shown = hud.count_drawn().map(str::to_string);
-            if let Some(countdown) = &mut self.countdown
-                && let Some(seconds) = self.resume_art.or(start_line)
+            self.count_shown = hud
+                .count_drawn()
+                .map(str::to_string)
+                .or_else(|| start_drawn.then(|| "art".to_string()));
+            // A resume draws the digits alone.
+            if let Some(seconds) = self.resume_art
+                && let Some(models) = &mut self.countdown
+                && let Some(digits) = &mut models.digits
             {
                 for rect in rects {
-                    countdown.draw(
-                        gpu.device(),
-                        gpu.queue(),
+                    digits.draw(
+                        (gpu.device(), gpu.queue()),
                         encoder,
-                        view,
-                        seconds,
-                        anchor,
-                        rect,
-                        target_size,
+                        crate::hud_countdown::Surface {
+                            view,
+                            viewport: rect,
+                            target_size,
+                        },
+                        crate::hud_countdown::Pose {
+                            seconds,
+                            tint: None,
+                            advance: 0.0,
+                            anchor,
+                        },
                     );
                     self.count_shown = Some("art".to_string());
                 }

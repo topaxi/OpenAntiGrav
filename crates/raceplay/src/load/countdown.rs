@@ -1,50 +1,31 @@
-//! The countdown's own `<Mode3D><Model>` mesh.
-//!
-//! Split out of `load.rs` under the 1,000-line rule in
-//! `scripts/check-file-size.py` - `load.rs` was already at the ceiling and
-//! the LeachBeam ribbon's own texture load needed the room. A move, with no
-//! behaviour change.
+//! The start countdown's `<Mode3D><Model>` meshes.
 
 use super::*;
 
-/// See `oag_hud::countdown` for why this one is drawn through the mesh
-/// pipeline rather than `oag_hud::draw::model_draw`'s baked-quad shortcut
-/// every other `<Mode3D>` widget uses. `archives` is the one `hud` came out of. Placed by this mode's own layout,
-/// found by name rather than assumed present: Pure's HUD authors
-/// `Ready_GO.vex` and no `Cockpit321Go` widget at all, so a title or mode
-/// with no such widget has nothing to place this model by and gets none, the
-/// same "absence is reported, not fatal" rule `weapon_models::load` follows.
-pub(super) fn model(
+/// Loads the two models a mode's own layout places a start countdown by, found by
+/// widget name: `Cockpit321Go` (Pulse's digits) and `ReadyGo` (the ring behind
+/// them, and on Pure the whole of it). A layout with neither gets neither, and an
+/// absent or undecodable entry is reported. What is shown when is the title's
+/// (`oag_title::HudArt::start_countdown`).
+pub(super) fn models(
     hud: &oag_hud::Assets,
     archives: &mut oag_assets::Archives,
     report: &mut Vec<String>,
-) -> Option<(Model, oag_hud::Model)> {
-    if hud.art.start_countdown_text {
-        report.push(
-            "the countdown: this HUD authors no digits (Ready_GO.vex is three ring loops, not \
-             drawn), so a start with no gantry counts in the HUD face"
-                .into(),
-        );
-    }
-    hud.layout
-        .as_ref()
-        .and_then(|layout| {
-            layout
-                .models
-                .iter()
-                .find(|model| model.name == "Cockpit321Go")
-        })
-        .filter(|widget| !widget.src.is_empty())
-        .and_then(|widget| match archives.read_name(&widget.src) {
+) -> crate::StartArt {
+    let mut named = |name: &str| {
+        let widget = hud
+            .layout
+            .as_ref()
+            .and_then(|layout| layout.models.iter().find(|model| model.name == name))
+            .filter(|widget| !widget.src.is_empty())?;
+        match archives.read_name(&widget.src) {
             Ok(blob) => match crate::hud::build_model(archives, &widget.src, &blob) {
                 Ok(model) => {
                     report.push(format!(
-                        "{}: {} triangle(s), radius {:.2} - the countdown's own Mode3D \
-                         model, placed at its widget's authored {:?}",
+                        "{}: {} triangle(s), radius {:.2} - the countdown's {name} Mode3D model",
                         widget.src,
                         model.indices.len() / 3,
                         model.radius,
-                        widget.position
                     ));
                     Some((model, widget.clone()))
                 }
@@ -55,12 +36,17 @@ pub(super) fn model(
             },
             Err(_) => {
                 report.push(format!(
-                    "{}: absent - the countdown draws nothing this race",
+                    "{}: absent - the countdown draws without {name} this race",
                     widget.src
                 ));
                 None
             }
-        })
+        }
+    };
+    crate::StartArt {
+        digits: named("Cockpit321Go"),
+        ring: named("ReadyGo"),
+    }
 }
 
 /// Detonator's three medal `<ImageModel>`s (`DetonatorGoldMedal`, `Silver`, `Bronze`), decoded

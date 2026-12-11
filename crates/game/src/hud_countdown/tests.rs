@@ -1,5 +1,4 @@
-//! The invariant [`Countdown::draw`]'s own doc states: `target_size` has to
-//! be `view`'s real pixel dimensions, or its own depth attachment disagrees
+//! [`Surface::target_size`] has to be `view`'s real pixel dimensions, or its own depth attachment disagrees
 //! with the colour one it is paired with.
 //!
 //! **Why this lives here rather than exercising `RaceStage::warm_up`
@@ -139,14 +138,19 @@ fn draw_and_catch_validation(
         device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     countdown.draw(
-        device,
-        queue,
+        (device, queue),
         &mut encoder,
-        view,
-        0.0,
-        None,
-        viewport,
-        target_size,
+        Surface {
+            view,
+            viewport,
+            target_size,
+        },
+        Pose {
+            seconds: 0.0,
+            tint: None,
+            advance: 0.0,
+            anchor: None,
+        },
     );
     queue.submit(Some(encoder.finish()));
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
@@ -180,6 +184,11 @@ fn the_depth_attachment_matches_the_view_actually_drawn_into_not_the_window() {
         format,
         one_triangle_model("countdown regression"),
         &origin_widget(),
+        CountdownPass {
+            fov_y: 1.0,
+            near: 20.0,
+            far: 100.0,
+        },
     )
     .expect("a minimal countdown model builds");
 

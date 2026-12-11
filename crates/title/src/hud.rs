@@ -716,12 +716,79 @@ pub struct HudArt {
     /// How the 3 s `3`, `2`, `1`, `GO` countdown a split race runs on resume is
     /// drawn. See [`ResumeCountdown`].
     pub resume_countdown: ResumeCountdown,
-    /// Whether a **race start** with no gantry counts down as that same text in
-    /// the HUD face. For a title whose HUD authors no countdown digits; a title
-    /// with [`ResumeCountdown::Authored`] plays its art instead.
-    /// **Chosen, not measured**: Pure's start count has no capture
-    /// (`docs/rendering/start-gantry.md`, "A start with no gantry").
-    pub start_countdown_text: bool,
+    /// What a **race start** with no gantry shows on the HUD, from the layout's
+    /// `ReadyGo` and `Cockpit321Go` widgets. `None` shows nothing. See
+    /// [`StartCountdown`].
+    pub start_countdown: Option<StartCountdown>,
+}
+
+/// The pass a start countdown's `<Mode3D>` widgets are drawn in: an identity view
+/// through this perspective, in a screen-sized viewport centred on the block's own
+/// `OriginX`/`OriginY` from the screen's centre, `y` up
+/// (`docs/rendering/start-gantry.md`, "The start countdown on the original").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CountdownPass {
+    /// Vertical field of view, radians.
+    pub fov_y: f32,
+    pub near: f32,
+    pub far: f32,
+}
+
+/// The fields are constants of a title package, never NaN.
+impl Eq for CountdownPass {}
+
+/// A title's start countdown. Ticks are race ticks, `ready` voiced on 91 and the
+/// thrust release on 272.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartCountdown {
+    /// Pulse: the `Cockpit321Go` digits over a dark, fading `ReadyGo` ring.
+    Digits(DigitCountdown),
+    /// Pure: the three `ReadyGo` rings behind a typed `Ready...` and then `GO!`.
+    Rings(RingCountdown),
+}
+
+impl StartCountdown {
+    /// The widgets' own pass.
+    #[must_use]
+    pub fn pass(&self) -> CountdownPass {
+        match self {
+            Self::Digits(art) => art.pass,
+            Self::Rings(art) => art.pass,
+        }
+    }
+}
+
+/// [`StartCountdown::Digits`]
+/// (`docs/ghidra/functions/psp-pulse-usa/countdown-widgets.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DigitCountdown {
+    pub pass: CountdownPass,
+    /// The tick the digits' animation clock is zero on.
+    pub art_zero_tick: u64,
+    /// The first tick the `ReadyGo` ring is shown.
+    pub ring_first_tick: u64,
+    /// The tick the ring's cubic fade starts on, over half a second.
+    pub ring_fade_tick: u64,
+    /// The first tick neither widget is shown.
+    pub hidden_tick: u64,
+    /// The ring's colour.
+    pub ring_rgb: [u8; 3],
+}
+
+/// [`StartCountdown::Rings`]
+/// (`docs/ghidra/functions/psp-pure-usa/ready-go.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RingCountdown {
+    pub pass: CountdownPass,
+    /// The tick `ready`'s clock is zero on.
+    pub ready_tick: u64,
+    /// The tick `go`'s clock is zero on: the release.
+    pub go_tick: u64,
+    pub ready_rgb: [u8; 3],
+    pub go_rgb: [u8; 3],
+    /// The string ids of the two words.
+    pub ready_string: &'static str,
+    pub go_string: &'static str,
 }
 
 /// How a resume countdown reaches the screen on a title.
@@ -732,7 +799,7 @@ pub struct HudArt {
 /// `Cockpit_321GO.vex`; Pure, HD, 2048 and Omega have none in a layout this
 /// build reads (Pure authors `Ready_GO.vex`, HD's `hud_ready_go.xml` is
 /// disabled), so they draw the count as text in the title's `HUD` face. Whether a
-/// race start does the same is [`HudArt::start_countdown_text`].
+/// race start draws is [`HudArt::start_countdown`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResumeCountdown {
     /// Play the title's authored overlay (`oag_game::hud_countdown`). If it did

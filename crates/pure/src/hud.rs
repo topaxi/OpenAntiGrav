@@ -267,7 +267,22 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     // `docs/architecture/asset-layers.md`); the names follow HD's and the layout
     // and art are this project's own fallback, `assets/fallback/`.
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
-    start_countdown_text: true,
+    // `Hud_UpdateReadyGo` (`0x08821348`) and one GE list dump.
+    start_countdown: Some(oag_title::hud::StartCountdown::Rings(
+        oag_title::hud::RingCountdown {
+            pass: oag_title::hud::CountdownPass {
+                fov_y: 65.0 * std::f32::consts::PI / 180.0,
+                near: 20.0,
+                far: 100.0,
+            },
+            ready_tick: 92,
+            go_tick: 272,
+            ready_rgb: [0, 114, 206],
+            go_rgb: [0, 240, 96],
+            ready_string: "HUD_Ready...",
+            go_string: "HUD_GO!",
+        },
+    )),
     assist: Some(oag_title::hud::AssistIndicator {
         background: "AssistIndicatorBG",
         main: "AssistIndicatorMain",

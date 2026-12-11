@@ -427,6 +427,8 @@ pub use load::{export_host_textures, export_named_host_textures, list_host_textu
 pub use load::{load_event, load_event_sim};
 #[cfg(feature = "view")]
 pub(crate) use oag_title::Trigger;
+#[cfg(feature = "view")]
+pub use options::StartArt;
 pub use options::{
     CameraOverride, Campaign2048Progress, CaptureHeadToHead, CaptureHud, CaptureShieldFlash,
     CaptureSong, CaptureZone, Loaded, Options, PoseRequest, SeatPick, Sighting, SimSetup,
