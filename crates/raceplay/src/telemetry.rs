@@ -219,7 +219,7 @@ impl Race {
             } else {
                 0
             },
-            ships: u32::from(self.core.sim.world.ship_count),
+            ships: self.core.sim.field_total(),
             // The racing clock, not the raw tick: the original's clocks read
             // zero through the whole start-line countdown and start on the
             // release. `oag_race::race_clock_ticks` has the measurement.
@@ -553,11 +553,30 @@ impl RaceSim {
     /// results keep reading [`Self::places`] as they always did.
     fn field_place(&self, slot: usize) -> u32 {
         let places = self.places();
-        let world = &self.world;
         let empty_ahead = (0..oag_gameplay::MAX_SHIPS)
-            .filter(|&other| !world.ships[other].active && places[other] < places[slot])
+            .filter(|&other| !self.counts_in_field(other) && places[other] < places[slot])
             .count();
         u32::from(places[slot]) - u32::try_from(empty_ahead).unwrap_or(0)
+    }
+
+    #[cfg(feature = "view")]
+    /// Whether `slot` is one of the craft the HUD's place and total count: a craft with a
+    /// body in the race, and on a title that counts the live field
+    /// ([`oag_title::destroyed::DestroyedCraft::place_among_live`]) not a wreck out of it.
+    fn counts_in_field(&self, slot: usize) -> bool {
+        let ship = &self.world.ships[slot];
+        ship.active
+            && !(self.destroyed.place_among_live
+                && ship.physics.craft_state == oag_physics::CraftState::Eliminated)
+    }
+
+    #[cfg(feature = "view")]
+    /// The total of the HUD's `place / total`: the craft that count.
+    fn field_total(&self) -> u32 {
+        let in_race = (0..usize::from(self.world.ship_count))
+            .filter(|&slot| self.counts_in_field(slot))
+            .count();
+        u32::try_from(in_race).unwrap_or(0)
     }
 }
 
