@@ -9,9 +9,13 @@
 //! grid the renderer defaults to. The art is read on a worker
 //! ([`crate::launcher::art`]) and swapped in when it lands.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
 use crate::steam::{self, Report};
+use oag_disc::vpk::UnpackError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
@@ -40,6 +44,24 @@ pub(crate) struct LauncherStage {
     upload: bool,
     /// The Steam change in flight, and the id it is for.
     steam: Option<(String, Task<Report>)>,
+    /// The `.vpk` unpack in flight.
+    unpack: Option<Unpack>,
+}
+
+/// A worker writing a `.vpk`'s archive out, and what it is watched by.
+struct Unpack {
+    task: Task<Result<launcher::Candidate, UnpackError>>,
+    done: Arc<AtomicU64>,
+    cancel: Arc<AtomicBool>,
+    total: u64,
+}
+
+impl Drop for LauncherStage {
+    fn drop(&mut self) {
+        if let Some(unpack) = &self.unpack {
+            unpack.cancel.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 /// The chooser's reach on a `viewport` taller than its PSP grid (`oag_ui::bands`).
@@ -58,12 +80,13 @@ impl LauncherStage {
             requested: Vec::new(),
             upload: false,
             steam: None,
+            unpack: None,
         }
     }
 
     /// Whether a card's art is still being read.
     pub(crate) fn reading_art(&self) -> bool {
-        self.art.is_some() || self.wants_art() || self.steam.is_some()
+        self.art.is_some() || self.wants_art() || self.steam.is_some() || self.unpack.is_some()
     }
 
     /// Takes a finished Steam change, and starts the one the player asked for.
@@ -107,9 +130,65 @@ impl LauncherStage {
                 .any(|source| !self.requested.iter().any(|seen| seen == source))
     }
 
+    /// Starts the unpack the player confirmed, reports how far it is, and
+    /// boots the file once it is read again.
+    fn poll_unpack(&mut self) {
+        if let Some(unpack) = &mut self.unpack {
+            if self.launcher.unpack_cancelled() {
+                unpack.cancel.store(true, Ordering::Relaxed);
+            }
+            let done = unpack.done.load(Ordering::Relaxed);
+            let percent = done.saturating_mul(100) / unpack.total.max(1);
+            self.launcher.set_unpack_percent(percent.min(100) as u8);
+            if unpack.task.is_finished() {
+                let outcome = match unpack.task.join() {
+                    Some(Ok(outcome)) => outcome,
+                    _ => Err(UnpackError::Io("the unpack worker stopped".into())),
+                };
+                self.unpack = None;
+                if let Some(source) = self.launcher.finish_unpack(outcome) {
+                    self.picked = Some(source);
+                }
+            }
+            return;
+        }
+        let Some(source) = self.launcher.take_unpack_request() else {
+            return;
+        };
+        let total = self
+            .launcher
+            .rows()
+            .iter()
+            .find_map(|row| match row.state {
+                launcher::State::NeedsUnpack { bytes, .. } if row.source == source => Some(bytes),
+                _ => None,
+            })
+            .unwrap_or(0);
+        let done = Arc::new(AtomicU64::new(0));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (worker_done, worker_cancel) = (done.clone(), cancel.clone());
+        let task = Task::spawn("vpk-unpack", move || {
+            let path = std::path::PathBuf::from(&source);
+            let watch = oag_disc::vpk::Watch {
+                done: &worker_done,
+                cancel: &worker_cancel,
+            };
+            oag_disc::vpk::unpack_set(&path, watch)?;
+            // Read again here: identifying the title mounts the archives.
+            Ok(launcher::survey(&[path]).remove(0))
+        });
+        self.unpack = Some(Unpack {
+            task,
+            done,
+            cancel,
+            total,
+        });
+    }
+
     /// Takes a finished read, and starts one for whatever has none.
     pub(crate) fn poll_art(&mut self) {
         self.poll_steam();
+        self.poll_unpack();
         if let Some(task) = &mut self.art
             && task.is_finished()
         {

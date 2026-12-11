@@ -341,10 +341,7 @@ impl Session {
         let ladders = self
             .titles
             .iter()
-            .filter_map(|candidate| match &candidate.state {
-                crate::launcher::State::Playable(title) => title.race.speed_classes,
-                crate::launcher::State::Unavailable(_) | crate::launcher::State::NeedsKey => None,
-            });
+            .filter_map(|candidate| candidate.playable()?.race.speed_classes);
         let union = oag_title::SpeedClasses::union(ladders);
         super::menus::to_choices(
             union

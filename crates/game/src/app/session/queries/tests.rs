@@ -440,10 +440,9 @@ fn an_unavailable_source_contributes_no_classes() {
         },
     ];
 
-    let ladders = rows.iter().filter_map(|row| match &row.state {
-        crate::launcher::State::Playable(title) => title.race.speed_classes,
-        crate::launcher::State::Unavailable(_) | crate::launcher::State::NeedsKey => None,
-    });
+    let ladders = rows
+        .iter()
+        .filter_map(|row| row.playable()?.race.speed_classes);
 
     assert_eq!(
         oag_title::SpeedClasses::union(ladders),

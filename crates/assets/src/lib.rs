@@ -98,6 +98,15 @@ pub enum Error {
         looked_for: Vec<String>,
     },
 
+    /// A `.vpk` that is no game this build can run, and why, in words a player can act on.
+    #[error("{path}: {reason}")]
+    UnreadableVpk {
+        /// The `.vpk`.
+        path: String,
+        /// Why not.
+        reason: String,
+    },
+
     /// The disc identifies as a Studio Liverpool title this project does not
     /// play.
     ///

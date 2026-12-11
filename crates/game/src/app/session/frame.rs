@@ -171,6 +171,9 @@ impl Session {
             // screen and the other rows are still there to try. A disc that
             // will not boot is exactly the case this screen exists to survive.
             error!("cannot boot {source}: {e:#}");
+            if let Stage::Launcher(stage) = self.stack.top_mut() {
+                stage.launcher.mark_failed(&source);
+            }
         }
 
         #[cfg(target_arch = "wasm32")]
