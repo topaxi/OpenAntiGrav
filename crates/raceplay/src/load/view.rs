@@ -1156,6 +1156,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         probes,
         authored_fog,
         hd_bloom: hd_bloom.map(|p| p.with_eight_bit(options.scene_precision.is_eight_bit())),
+        early_pipelines: Default::default(),
         omega_tonemap,
         wo_composite,
         zone_grade,
@@ -1258,6 +1259,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut loaded,
         vex_geometry && pulse_ps2::is_pulse_ps2(title, &archives),
     );
+    // Every model the scene is built from is final, so its pipelines start compiling now, while
+    // the race build is started (`crate::scene::early`).
+    loaded.early_pipelines = crate::scene::early::request(&loaded).unwrap_or_default();
     loaded.report = super::seams::weave(sim_report, &sim_seams, loaded.report, &seams);
     closing_report::finish(&mut loaded.report, &mut archives, craft.as_mut());
     Ok(loaded)

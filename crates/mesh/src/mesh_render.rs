@@ -75,7 +75,9 @@ mod anisotropy;
 pub use anisotropy::Anisotropy;
 
 mod pipeline_cache;
-pub use pipeline_cache::{Kept as KeptBuildCache, Pipeline, Scope as BuildCacheScope};
+pub use pipeline_cache::{
+    Early as EarlyPipelines, Kept as KeptBuildCache, Pipeline, Scope as BuildCacheScope,
+};
 
 mod shadow_map;
 pub use shadow_map::{
@@ -272,6 +274,36 @@ pub fn build(
     model: &Model,
     options: BuildOptions<'_>,
 ) -> Result<Built> {
+    build_or_request(device, queue, model, options, false)
+        .map(|built| built.expect("a full build returns what it built"))
+}
+
+/// Asks the open [`BuildCacheScope`] for every pipeline [`build`] would ask it for, with the
+/// same `model` and `options`, and builds nothing else: no geometry, no texture, no material
+/// group. A race load calls it once the models and the light are read, so the scene build's
+/// [`build`] of the same model finds them compiled or compiling
+/// (`docs/architecture/load-time.md`, "Sixteenth round").
+///
+/// # Errors
+///
+/// As [`build`], up to its pipelines.
+pub fn request_pipelines(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    options: BuildOptions<'_>,
+) -> Result<()> {
+    build_or_request(device, queue, model, options, true).map(drop)
+}
+
+/// [`build`], or with `pipelines_only` [`request_pipelines`]: `None` then.
+fn build_or_request(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    options: BuildOptions<'_>,
+    pipelines_only: bool,
+) -> Result<Option<Built>> {
     let BuildOptions {
         format,
         store,
@@ -1135,6 +1167,9 @@ pub fn build(
         multisample,
         glow,
     });
+    if pipelines_only {
+        return Ok(None);
+    }
     let geometry = Geometry::new(device, model, device.limits().max_buffer_size)?;
     if !geometry.is_whole() {
         log::debug!(
@@ -1340,7 +1375,7 @@ pub fn build(
         }],
     });
 
-    Ok(Built {
+    Ok(Some(Built {
         uniform_layout: layout.clone(),
         anim_layout: anim_layout.clone(),
         prepass,
@@ -1372,7 +1407,7 @@ pub fn build(
         index_buffer,
         texture_binds,
         bindless,
-    })
+    }))
 }
 
 pub mod bindless;

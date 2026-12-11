@@ -647,6 +647,28 @@ pub(crate) struct RaceRoute {
 /// **Returns the window's app rather than running it**, so the frame this function needs for the
 /// load, a capture's options and the app itself (about 530 KB) is gone before the event loop starts
 /// (`crate::app::Launch`; `docs/tools/android.md`, "The stack").
+/// What a capture's scene is built with, read before the load so it can ask for the scene's
+/// pipelines: the source's render profile under the command line's overrides, as the capture
+/// resolves it after the load, and the capture's own target format.
+fn capture_scene_target(
+    cli: &Cli,
+    settings: &settings::Settings,
+    options: &race::Options,
+    anisotropy: Anisotropy,
+) -> race::SceneTarget {
+    let mut profile = crate::water_setting::profile_for_source(settings, &options.source)
+        .cloned()
+        .unwrap_or_default();
+    cli.apply_render_overrides(&mut profile, None);
+    race::SceneTarget {
+        format: crate::race_capture::CAPTURE_FORMAT,
+        msaa: profile.msaa,
+        anisotropy,
+        scenery_sort: profile.scenery_sort,
+        kept: None,
+    }
+}
+
 #[inline(never)]
 pub(crate) fn race_launch(
     cli: &Cli,
@@ -703,9 +725,11 @@ pub(crate) fn race_launch(
     oag_assets::load_trace::begin("race load (headless)");
     let _trace = oag_assets::load_trace::join();
     let loaded = {
-        let sink = gpu
-            .as_ref()
-            .map(crate::race_capture::gpu::CaptureGpu::texture_sink);
+        let sink = gpu.as_ref().map(|gpu| {
+            gpu.texture_sink(Some(capture_scene_target(
+                cli, settings, &options, anisotropy,
+            )))
+        });
         let _scope = race::TextureSink::open_if(sink.as_ref());
         match &cli.race_setup.event {
             Some(name) => race::load_event(&options, name)?,
