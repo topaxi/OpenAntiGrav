@@ -426,17 +426,14 @@
 0x812bd128	function	GameModeAttract_Construct	88	race-load.md
 0x811538c2	function	Hud_UpdateZoneSpeedClassText	80	zone-speed-class-text.md
 0x8151f434	data	g_zone_speed_class_text_table	85	zone-speed-class-text.md
-
 # 2026-11-22 hd-wreck-re: the destroyed-craft twins of HD's Ship_SetState (../ps3-hdfury-eu/ship-destroy.md)
 0x811c711e	function	Ship_SetState	82	../ps3-hdfury-eu/ship-destroy.md
 0x811c6f72	function	Ship_SelectWreckModel	78	../ps3-hdfury-eu/ship-destroy.md
 0x811bc2bc	function	Ship_PlayDestroyExplosion	78	../ps3-hdfury-eu/ship-destroy.md
-
 # 2026-11-22 detonator-placement: HD's placer, checked structurally (detonator-placement.md)
 0x8117cf22	function	Detonator_PlaceStageObjects	70	detonator-placement.md
 0x8117cb9c	function	Detonator_SpawnObject	60	detonator-placement.md
 0x810bfd54	function	Team_LoadHandlingStats	75	detonator-hull.md
-
 0x811a1870	function	Collision_PairFriction	82	craft-laws.md
 # 2026-11-23 destroy-cameras-re: the race camera twins of HD's (../ps3-hdfury-eu/destroy-camera.md)
 0x8121963a	function	Camera_SetMode	82	../ps3-hdfury-eu/destroy-camera.md
@@ -455,12 +452,10 @@
 0x812156a0	function	Camera_Construct	82	../ps3-hdfury-eu/destroy-camera.md
 0x81217ff4	function	Camera_UpdateOrbitView	84	../ps3-hdfury-eu/destroy-camera.md
 0x81218cd8	function	Camera_EnterOrbitView	82	../ps3-hdfury-eu/destroy-camera.md
-
 0x8128ceca	function	Particle_PushScaledQuadBatch	75	particle-near-law.md
 0x8128e100	function	Particle_PushQuadBatch	75	particle-near-law.md
 0x81206928	function	Rocket_SpawnCraftBlast	80	../ps3-hdfury-eu/rocket-craft-blast.md
 0x812aa644	function	Psys_SetInheritedVelocity	80	../ps3-hdfury-eu/rocket-craft-blast.md
-
 0x811e8650	function	EMP_DrawLights	85	../ps3-hdfury-eu/detonator-emp.md
 0x812f0ec4	function	GxtLoader_LoadTexture	85	gxt-loader.md
 0x81204248	function	Rocket_Update	85	../ps3-hdfury-eu/projectile-floor-arms.md
@@ -499,7 +494,6 @@
 0x812908a2	function	Pen_BuildGlyphQuads	75	hud-text-quads.md
 0x812f3f8c	function	EngineParams_RegisterSlot	80	hull-colour.md
 0x812ee0c0	function	EngineParams_SetSlot	80	hull-colour.md
-
 # 2026-12-08 hull-shade-2048: the hull sun-occlusion atlas (ship-shadows.md, "Does 2048 shade its hull from a per-craft map?")
 0x8102d5b6	function	ShipSunOcclusion_AssignSlots	75	ship-shadows.md
 0x81040136	function	ShipSunOcclusion_BuildMatrices	85	ship-shadows.md
@@ -518,7 +512,6 @@
 0x816aea48	data	g_vertex_light_picked	85	engine-light.md
 0x816aea60	data	g_vertex_light_candidates	88	engine-light.md
 0x816aeee0	data	g_vertex_light_count	88	engine-light.md
-
 # 2026-12-08 2048-hull-ibl: the ibl writer, track.probes blended per craft (hull-colour.md, "The `ibl` writer")
 0x812f3766	function	DrawParams_OverrideSlot	80	hull-colour.md
 0x81020258	function	LightProbes_Construct	75	hull-colour.md
@@ -538,7 +531,6 @@
 0x8151c580	data	g_light_probes	90	hull-colour.md
 0x8151961c	data	g_light_probe_scale	85	hull-colour.md
 0x816adf6c	data	g_probe_reflection_atlas	80	hull-colour.md
-
 # 2026-12-08 2048-occl-draw-set: the sun-occlusion caster list (ship-shadows.md, "Which sub-meshes the pass draws")
 0x8103ff9a	function	ShipSunOcclusion_BuildChunkList	85	ship-shadows.md
 0x8103ff58	function	ShipSunOcclusion_ChunkCount	85	ship-shadows.md
@@ -578,7 +570,6 @@
 0x8151c6a4	data	g_SceneBlurStopping	80	scene-blur.md
 0x8151c6a8	data	g_SceneBlurActive	85	scene-blur.md
 0x8151c6ac	data	g_SceneBlurStartArg	55	scene-blur.md
-
 0x812b3538	function	GameModeBase_EvaluateObjective	80	destroyed-event.md
 0x812bbac6	function	GameModeRace_UpdateRacing	72	destroyed-event.md
 0x810829e0	function	CalloutItem_ReadValues	85	campaign-event-card.md
@@ -606,13 +597,9 @@
 0x81028226	function	Zone_BakeVisualiserTargets	75	zone-glow-bake.md
 0x81026f52	function	Zone_WriteVisualiserPalette	80	zone-glow-bake.md
 0x8102865c	function	Zone_BlendStageWipe	72	zone-glow-bake.md
-
-||||||| 34c9cf975
-
 0x811abe80	function	Handling_ReadWeapons	85	gift-cannon.md
 0x81010502	function	WeaponStats_ParseGiftCannon	85	gift-cannon.md
 0x812cfec2	function	Craft_UpdateCannonReload	80	gift-cannon.md
 0x811e0e1c	function	WeaponPickup_ArmCannon	80	gift-cannon.md
 0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
 0x811963c6	function	Hud_RefusePickup	85	weapon-pad-sets.md
-
