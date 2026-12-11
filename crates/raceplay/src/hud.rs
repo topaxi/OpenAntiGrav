@@ -257,6 +257,11 @@ pub(super) fn load_hud(
             );
         }
     }
+    if let (Some(layout), Some(badge)) = (layout.as_mut(), title.hud_art.zone_medal_badge)
+        && mode == Mode::Zone
+    {
+        oag_hud::zone_medal::add_variants(layout, badge);
+    }
     let shows_medals = title
         .race
         .detonator

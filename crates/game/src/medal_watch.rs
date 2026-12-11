@@ -115,6 +115,17 @@ pub fn improvement(had: Option<Medal>, now: Option<Medal>) -> Option<Medal> {
     had.is_none_or(|had| now < had).then_some(now)
 }
 
+/// Hands a Zone or Detonator cell's targets to the race, for the HUD's medal widgets
+/// (`detonator-hud.md`; `docs/rendering/2048-zone-frame.md`). A capture of zero ticks calls
+/// this alone.
+pub fn arm(cell: &Cell, difficulty: Difficulty, race: &mut Race) {
+    if cell.mode == Mode::Zone
+        || cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string())
+    {
+        race.set_medal_targets(Some(cell.targets_for_difficulty(difficulty)), difficulty);
+    }
+}
+
 /// One tick of the watch, after `Race::tick`: if the race has just earned a
 /// better medal than `earned`, records it, raises the four-second line and
 /// updates the standing one. Returns the new tier.
@@ -129,11 +140,9 @@ pub fn tick(
     earned: &mut Option<Medal>,
     race: &mut Race,
 ) -> Option<Medal> {
+    arm(cell, difficulty, race);
     if cell.mode == Mode::Other(crate::campaign::DETONATOR_CELL_MODE.to_string()) {
-        // A Detonator cell's HUD shows the medal the score has reached against these
-        // (`detonator-hud.md`, `DetonatorGoldMedal`..); the line and the cue are Zone's and
-        // Speed Lap's own, so nothing is raised.
-        race.set_medal_targets(Some(cell.targets_for_difficulty(difficulty)));
+        // The line and the cue are Zone's and Speed Lap's own, so nothing is raised.
         return None;
     }
     if cell.mode == Mode::SpeedLap && race.speed_lap_medal_rule().is_some() {

@@ -244,6 +244,11 @@ impl Race {
                     let medal = super::detonator_hud::medal(cannon.score, self.view.medal_targets);
                     super::detonator_hud::readout(cannon, stage, emp, medal, &hud.chain)
                 }),
+            cell_medals: self
+                .view
+                .medal_targets
+                .filter(|_| primary)
+                .map(|targets| (targets, self.view.medal_rung)),
             score_popups: self.score_popups(slot),
             campaign_event: self.view.campaign_event,
             // The reticle, whatever it is doing. `Sight::visible` is what

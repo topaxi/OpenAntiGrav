@@ -601,7 +601,7 @@ pub fn capture(
     race.watch_laps(&hud, best_lap);
     race.set_camera_view(options.camera_view);
     race.set_look_back(options.look_back);
-    picture::apply(&mut race, &options.shot);
+    picture::apply(&mut race, &options.shot, &options.medals);
     race.core.sim.apply_launch(&oag_raceplay::Launch {
         scheme: options.scheme,
         difficulty,

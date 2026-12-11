@@ -1156,6 +1156,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
 
     frame.sprites.extend(lap_split_sprites(cx, readout));
     frame.sprites.extend(super::detonator::sprites(cx, readout));
+    frame.sprites.extend(super::zone_medal::sprite(cx, readout));
 
     // The time gap's icon, tinted as its text is. Up only with a line.
     if let Some(line) = &readout.time_gap
