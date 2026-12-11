@@ -407,9 +407,9 @@ contact ([ai-controls.md](ai-controls.md#the-players-own-driver-the-autopilot)).
 
 ## Absorb cancels it, fire does not, and no corner holds it (2026-10-26, `autopilot-re`)
 
-Request, 2026-10-26: the autopilot powerup should be able to be cancelled (probably
-think via the absorb button? unsure, needs recovery) and there's also some logic
-in the original that prevents it from automatically stopping at sharp turns.
+Request, 2026-10-26: the autopilot powerup should be cancellable (probably
+with the absorb button; unsure, needs recovery), and some logic
+in the original is thought to keep it from stopping on its own at sharp turns.
 The first half is right. The second is not, on Pulse, and not on HD or Pure as
 read.
 
