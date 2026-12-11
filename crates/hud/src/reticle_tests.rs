@@ -246,6 +246,7 @@ static HD_ART: oag_title::HudArt = oag_title::HudArt {
     safe_area: None,
     dynamic_hud: None,
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
+    start_countdown_text: false,
     assist: None,
 };
 
@@ -346,6 +347,7 @@ static HD_LEACH_ART: oag_title::HudArt = oag_title::HudArt {
     safe_area: None,
     dynamic_hud: None,
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
+    start_countdown_text: false,
     assist: None,
 };
 
@@ -1079,6 +1081,7 @@ fn an_unread_sight_dialect_draws_nothing() {
         safe_area: None,
         dynamic_hud: None,
         resume_countdown: oag_title::hud::ResumeCountdown::Text,
+        start_countdown_text: false,
         assist: None,
     };
 
