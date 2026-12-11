@@ -549,36 +549,67 @@ nothing is behind. A Shield running changes neither draw.
 `0x0009c000`) into `hud+0x290`. `ProximityBar` is one of the status groups
 `Hud_ShowStatusGroups` shows and hides ([hud-start-gate.md](hud-start-gate.md)).
 
-**The per-tick law** (`Hud_Update`, `0x0009e96c`..`0x0009facc`, read
-statically; confidence **75**, the lit state not seen live):
+**The per-tick law** (`Hud_Update`, `0x0009e96c`..`0x0009facc`; first read statically, then
+re-read instruction by instruction on 2026-12-11 with `analyzeHeadless -noanalysis -readOnly` on
+`/hdfury/EBOOT-ps3-hdfury-eu.elf`; confidence **88**, the lit state not seen on the running
+original):
 
-1. Over every other craft, `FUN_000d0398` gives the signed along-track distance:
-   the difference of the two craft's progress (`ship+0x7010`) wrapped into half a
-   lap either side (`0x008a8b04` is `0.5`, the lap length is `*(ship+0x6f64)`).
-2. Craft on one side only are kept, the side chosen by the byte at
-   `*(hud+0x40)+0x54`; the smallest `|d|` wins, starting from `999.9`
-   (`0x008a7c00`).
-3. `lit = int((1 - min(|d| * 0.004, 1)) * 5 + 0.5)`: `0.004` (`0x008a7c0c`) is a
-   range of **250 units**.
+1. Over every other craft, `FUN_000d0398(player, other, 0)` gives the signed along-track gap
+   `progress(other) - progress(player)` (`ship+0x7010`), folded into half a lap either side
+   (`0x008a8b04` is `0.5`, the lap length is `*(ship+0x6f64)`). A negative gap is behind.
+2. **The side is the wrong-way flag.** The byte `*(hud+0x40)+0x54` is `status+0x54`, the byte
+   `Hud_UpdateWrongWay` (`0x00093c48`) drives the `WrongWay` widget off
+   ([hud-message-triggers.md](hud-message-triggers.md)). `0x0009ea40`..`0x0009ea50`: byte `0` keeps
+   gaps below zero (`blt cr1`), non-zero keeps gaps above it (`ble cr6`). So the indicator watches
+   the craft behind, and the craft ahead while the player drives the wrong way. The smallest `|gap|`
+   wins, starting from `999.9` (`0x008a7c00`, bytes `4479f99a`).
+3. `lit = int((1 - min(|gap| * 0.004, 1)) * 5 + 0.5)` (`0x0009eab0`..`0x0009ead8`: `fabs`, `fsel`
+   against `1.0`, `fmadds` by `5.0` and `0.5`, `fctidz`); `0.004` is `0x008a7c0c`, bytes
+   `3b83126f`, a range of **250 units**.
 4. `lit == 0`: `Prox0`..`Prox4` hidden, `ProxBackground` unrotated at
-   `y = hud+0x290 - 20` (`0x008a7678`).
-5. `lit > 0`: `Prox0`..`Prox(lit-1)` and `ProxBackground` visible at their
-   authored `y`, rotated about their own centres by an angle taken from a vector
-   dot product clamped to `[-0.43, 0.43]` radians (halved under bit `0x200` of
-   `hud+0x44`). Which two vectors, and the rotation's sign, are unread.
+   `y = hud+0x290 - 20` (`0x008a7678`, bytes `41a00000`).
+5. `lit > 0`: `Prox0`..`Prox(lit-1)` and `ProxBackground` visible at their authored `y`, each
+   rotated (`+0x12c`, the same field `0x0009fa7c` zeroes) by one angle. **The angle**
+   (`0x0009f9d4`..`0x0009fa50`): `v = other.pos - player.pos` (`ship+0x6ff0`, the body position),
+   normalised (`vrsqrtefp` with a Newton step), dotted with `*(*(ship+0x6944)+0x1d0)`, which is
+   the body's **right row** ([collision-cues.md](collision-cues.md): "dot with body right,
+   `+0x1d0`"; [physics.md](physics.md)), then clamped to `[-0.43, 0.43]` (`0x008a7c04` is
+   `bedc28f6`, `0x008a7c08` is `3edc28f6`). Bit `0x200` of `hud+0x44` halves it (`0x0009ea94`);
+   which mode sets that bit is **not read**.
+6. **The pivot is authored.** Every segment and `ProxBackground` carries `RotationCentreOffsetY`
+   (`-806`, `-795`, `-784`, `-774`, `-764` for `Prox0`..`4`, `-782` for the marker; Eliminator's
+   `HUD_Elim_proximity.xml` `-1700`..`-1656` and `-1682`): the circle's centre sits that far
+   above the widget, so a turn slides each along the arc. A craft dead right (`dot = +1`) turns
+   them by `+0.43`.
 
-Wired as `RuntimeHud::proximity`, the idle state only. The 2097 and WIP3OUT skins author
-their own widgets (`ProxArrow`, `ProxBar`) and draw none of it (`RETRO_ART.runtime` is
-`None`).
+**What is not read:** the rotation's screen direction. `Sprite::rotation` passes the layout's
+`RotationTheta` through as clockwise (confidence 60 on that sign, `hd-hud.md`); ours draws the
+marker and segments **towards the craft's side** (a craft behind-right moves them right), which
+is what an indicator of "which side" has to do, and so takes the original's positive turn as
+counter-clockwise. A frame of the original with a craft close behind would settle it:
+`scripts/rpcs3-drive.py` with `grab_with_clock` on `arcade_hud`, a craft behind-left.
+
+Wired 2026-12-11 (lane `hd-behind-indicator`): `oag_hud::proximity` (the law),
+`oag_title::hud::ProximityIdle::rule` (HD's and Omega's numbers as data),
+`RuntimeHud::proximity` drawing the lit state, `Race::proximity_craft` feeding it per view (so each
+split-screen seat has its own). Pinned by `runtime::tests` (side, range, lit count, wrong way,
+the pivot slide, each with a break-it) and `hd_hud_runtime_ground_truth::the_proximity_segments_carry_the_pivot_they_swing_about`.
+Headless HD frames (single race, Autopilot, ticks 300 to 1600, 1920x1080) show no segment with
+nothing behind, and the red stack sliding to the right and to the left as the craft behind
+changes side. Only the arcade and elimination roots load the widgets; time trial, speed lap, zone,
+detonator and duel draw none, which is why those modes show no indicator. The 2097 and WIP3OUT
+skins author their own `ProxArrow`/`ProxBar` and draw none of it (`RETRO_ART.runtime` is `None`);
+their law is **not read**.
 
 **2048: checked, differs** (confidence 70). 2048's `data/xml/2048_hud/HUD_proximity.xml`
 authors its own `ProximityIndicator` and `ProximityBar` with `ProxBackground2048`
 and `Prox2048_*` children. Its original frames show no idle arc this build lacks
 (the ring under the craft is already in both). Not wired; its law is unread.
 
-**Omega: checked, applies, wired** (confidence 70; no Omega test of its own yet). `data/xml/HUD_proximity.xml` ships the same two
-names and its original pairs (a native PC build of the same game) show the same
-arc; Omega draws HD's `ALWAYS_ON` list. Its update function is unread.
+**Omega: checked, applies, wired** (confidence 70; no Omega test of its own yet). `data/xml/HUD_proximity.xml` ships the same
+names (`Prox0`..`4` included: an Omega HD-mode race frame lit the stack, 2026-12-11) and its original pairs (a native PC build of the same game) show the same
+arc; Omega draws HD's `ALWAYS_ON` list. **Its own update function is unread**, so the lit law is
+**inherited from HD** there, and the state gate Omega's `FUN_0126b030` puts on the group is not decoded.
 
 ## Not read
 
