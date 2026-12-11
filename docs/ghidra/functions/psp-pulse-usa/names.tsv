@@ -1303,7 +1303,7 @@
 # 2026-10-04 pulse-repulser-2 lane: the fork wave's helpers (repulser.md)
 0x088765e4	function	Repulser_CursorPastHalfPath	80	repulser.md
 0x0887d37c	function	AiTrack_PathIndex	90	repulser.md
-0x0887d4d4	function	AiTrack_LocateOnSiblingPath	65	repulser.md
+0x0887d4d4	function	AiTrack_LocateOnSiblingPath	82	ai-branch-choice.md
 0x0887d970	function	AiTrack_PathListsNeighbour	60	repulser.md
 
 
@@ -1552,3 +1552,6 @@
 # 2026-12-03 hd-particle-pool: the particle block pool
 0x088f3d84	function	ParticleManager_AllocParticle	85	../ps3-hdfury-eu/particle-pool.md
 0x088f2f74	function	ParticleManager_Construct	85	../ps3-hdfury-eu/particle-pool.md
+# 2026-12-11 ai-sibling-locate-re: the sibling locate's nearest-point helpers (ai-branch-choice.md)
+0x0887d5bc	function	AiTrack_NearestPointOnPath	80	ai-branch-choice.md
+0x0887d6c8	function	AiTrack_DescendToNearestPoint	80	ai-branch-choice.md

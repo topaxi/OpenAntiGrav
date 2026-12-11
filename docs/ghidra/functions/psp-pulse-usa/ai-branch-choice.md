@@ -13,6 +13,9 @@ The same law was found, at the same structure, in three more binaries (Wipeout
 | `0x0887d39c` | `AiTrack_SampleAhead` | 80 |
 | `0x08852318` | `Ai_Rand` | 90 |
 | `0x08852334` | `Ai_RandUnit` | 90 |
+| `0x0887d4d4` | `AiTrack_LocateOnSiblingPath` | 82 |
+| `0x0887d5bc` | `AiTrack_NearestPointOnPath` | 80 |
+| `0x0887d6c8` | `AiTrack_DescendToNearestPoint` | 80 |
 
 ## The law, in one paragraph
 
@@ -38,8 +41,10 @@ gate `FUN_08854e7c` uses). Its state lives on the AI record:
 | `ai+0x5c` | the path index the craft was on when the state last moved | this function |
 | `ai+0x60` | the **excluded path**, `-1` for none | this function; `Ai_Construct` (`0x088536bc`) initialises it to `-1` (`param_1[0x18] = 0xffffffff`) |
 
-The cursor is the craft's own, at `craft+0x248` (`{track, path_index, point,
-point_ptr}`); the path record is `track->paths + path_index * 0x20`, its exit
+The cursor is the craft's own, at `racer+0x248` (`{track, path_index, point,
+point_ptr}`; `ai+0x00` is the craft's racer record, and `racer+0x248` is
+`craft+0xad8`, the lap-progress cursor: see
+[the sibling locate](#the-sibling-locate-where-the-search-starts-2026-12-11)); the path record is `track->paths + path_index * 0x20`, its exit
 junction at `path+0x10`, and a junction's successors at `+0x08` (`next[0]`,
 primary) and `+0x0c` (`next[1]`, alternate) - the layout of
 [track.md](../../../formats/track.md#junctions).
@@ -84,7 +89,7 @@ and the **re-commit** below runs.
 
 ### The re-commit: a craft knocked onto the other side keeps it
 
-Still in state 2, from `0x08854ae4`. With the located record at `craft+0x260`
+Still in state 2, from `0x08854ae4`. With the located record at `racer+0x260` (`craft+0xaf0`)
 (position `+0x00`, tangent `+0x20`, lateral `+0x30`, half-widths `+0x44`/`+0x48`):
 
 - `along = |dot(pos - rec.pos, rec.tangent)|` (`0x08854b34`);
@@ -95,8 +100,13 @@ Still in state 2, from `0x08854ae4`. With the located record at `craft+0x260`
 If the craft is **on the track** (`across == 0` and `along < 5.0`,
 `0x08854c34`-`0x08854c60`) or **barely moving** (`craft->+0x94->+0x2b0 < 0.1`,
 `0x08854c68`), nothing happens. Otherwise `AiTrack_LocateOnSiblingPath`
-(`0x0887d4d4`) relocates a copy of the cursor on the sibling path, the same two
-numbers are computed there, and if `|across'| * 10 + along' < |across| * 10 +
+(`0x0887d4d4`) relocates a copy of the cursor on the sibling path (where that
+search starts and what it measures:
+[below](#the-sibling-locate-where-the-search-starts-2026-12-11)); if it found no
+point (`0x08854ce0 lw a0,0x3c(sp)`, `beq a0,zero`) nothing happens; the same two
+numbers are computed on the sibling's **control point** itself (`+0x20`
+tangent, `+0x30` lateral, `+0x44`/`+0x48` half-widths), not on an interpolated
+record, and if `|across'| * 10 + along' < |across| * 10 +
 along` the craft is better placed on the sibling: the excluded path becomes the
 current one and `+0x5c` the sibling (`0x08854e10`-`0x08854e58`). So a craft
 shoved across the divider follows the side it is on rather than fighting its
@@ -106,6 +116,157 @@ A third branch (`0x08854bec`-`0x08854c30`) applies only to the player's own
 record (`ai+0xa8`, set by `Ai_Update` for `DAT_08b34418`'s craft) with `ai+0x21`
 clear: if the player is on the excluded path, `+0x5c` and `+0x60` swap. That is
 the autopilot following the player's own choice; it never runs for an opponent.
+
+## The sibling locate: where the search starts (2026-12-11)
+
+Read 2026-12-11 (`ai-sibling-locate-re`), headless decompile plus the
+instruction listing of `0x0887d4d4`, `0x0887e464`'s filter, `0x0887d5bc`,
+`0x0887d6c8`, `0x0887d37c` and `AiManager_SnapshotRacers` (`0x088352c0`).
+**Not runtime-verified.**
+
+**`AiTrack_LocateOnSiblingPath(track a0, cursor a1)`** (`0x0887d4d4`,
+confidence 82, read whole at instruction level and the same function found in
+2048, below):
+
+```text
+0887d514: lw a3,0xc(a2)        ; path's entry junction
+0887d51c: lw a1,0x8(a3)        ; its next[0]; if that is this path, next[1]
+0887d530: lw a3,0x0(a0)        ; else the exit junction's prev[0] if not this path
+0887d544: lw a0,0x4(a0)        ;   then prev[1]
+0887d564: jal 0x0887d37c       ; AiTrack_PathIndex(track, sibling) - a1 still holds it
+0887d574: lv.q C400,0x0(a1)    ; a1 = cursor->point: the control point's position
+0887d58c: li a3,-0x1           ; excluded path: none
+0887d590: move t0,v0           ; restrict to: the sibling's index
+0887d598: jal 0x0887e464       ; AiTrack_UpdateCursor(500.0, track, cursor, &pos, -1, sibling, 0, 0)
+```
+
+The sibling is found by topology (entry junction's other successor, else the
+exit junction's other predecessor), but it only names the path to restrict to.
+The **query point is the cursor's own control point** (`cursor[3] + 0x00`), not
+the craft's position. `AiTrack_UpdateCursor`'s fifth and sixth arguments are
+read from its body: `a3` is the excluded path (`local_58 != path`) and `t0`
+restricts to one path (`local_5c == -1 || local_5c == path`). The function
+returns `cursor[0] != 0`, which is always true (the track); the caller tests the
+point instead. `AiTrack_PathIndex` (`0x0887d37c`) takes `(track, path)`:
+`(path - track->paths) / 0x20`.
+
+**Which cursor.** `ai+0x00` is the racer record
+(`AiManager_AddDriver`, `0x08834c5c`: `*driver = &racer_table[i]`), and
+`AiManager_SnapshotRacers` copies `craft+0x900..` to `racer+0x70..` every tick
+(`0x08835450 addiu a2,a2,0x900` source, `0x08835458 addiu t0,t0,0x70`
+destination). So `racer+0x248` is `craft+0xad8` and `racer+0x260` is
+`craft+0xaf0`: the cursor and record `Craft_UpdateLapProgress` locates from the
+body position (`0x08842af0 addiu a3,s0,0xad8`, `0x08842ae8 addiu s2,s0,0xaf0`),
+honouring the excluded path `craft+0x8f0`. Confidence 85: two independent
+reads agree (the copy's offsets, and the reader's use of `+0x248` as a cursor
+with `+0x254` its point pointer). **The search starts at the craft's own
+located point on the side it is committed to.**
+
+**The search** (`AiTrack_UpdateCursor` with a restriction):
+
+1. Candidates are the **three nearest paths** to the query point, cached per
+   spatial-hash bucket; on a miss, `AiTrack_NearestPointOnPath` (`0x0887d5bc`)
+   over every path, keeping three.
+2. Each candidate is refined by `AiTrack_DescendToNearestPoint` (`0x0887d6c8`)
+   from the bucket's point (or from the cursor's own point when the candidate
+   is the cursor's path, which the sibling never is). Only the sibling passes
+   the filter. **If the sibling is not among the three, no point is returned and
+   there is no re-commit.**
+3. If the found point is over `100.0` from the query, the search reruns with
+   the hash bypassed (`t1 = 1`). `500.0` is passed through only.
+
+**The metric is 3D Euclidean, height included**, in both helpers:
+
+- `AiTrack_NearestPointOnPath(track, pos, path, &dist)`: a coarse walk of one
+  path's control points by `vsub.q` and `vdot.t` over `xyz`, skipping ahead by
+  `(d - best) / path.spacing` (`path+0x04`) points; returns the nearest point's
+  index and its distance. Confidence 80, read whole.
+- `AiTrack_DescendToNearestPoint(track, pos, path, seed, &dist)`: from `seed`
+  (clamped to `count - 2`), steps toward whichever neighbour is nearer in 3D
+  squared distance until it stops getting nearer; returns the index and the
+  distance. Confidence 80, read whole.
+
+**The law, in short.** The re-commit compares the craft's own located record
+against **one point** on the sibling: the sibling control point nearest, in 3D,
+to the craft's own located control point. It is not the sibling point that
+scores best, not the point nearest the craft, and not the point nearest the
+driver's progress index. The score (`fit`) has no height term; the search that
+picks the point does.
+
+**Wipeout 2048: checked, applies, not wired** (decompile only, 80). `FUN_81214808`,
+called from `Ai_ChooseBranch` (`0x8119ae90`) with a copy of `craft+0x898..+0x8a4`
+(2048's lap cursor), is the same function: the same topology walk, then
+`FUN_81214150(cursor point's xyzw, 500.0, track, cursor, -1, sibling index, 0, 0, -1)`,
+returning `cursor point != 0`.
+
+**Omega: open.** The coin is in `FUN_012c0480` (above), but its four large callees
+(`0x0137fcd0`, `0x01380140`, `0x01381300`, `0x013819b0`) are path walks without the
+topology-then-`500.0` shape, so the sibling locate may be inlined. The next read is
+`FUN_012c0480`'s state-2 block after the off-track test: look for the
+entry-junction `+0x08`/`+0x0c` and exit-junction `+0x00`/`+0x04` loads beside a
+`500.0` constant.
+
+**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`): it scores
+**every** sample on each sibling's stretch and takes the best-scoring one. The
+craft's own score is its best `fit` in the driver's window less `RECOMMIT_MARGIN`.
+A sibling sample within a track width of the driver's own sample is skipped (the
+mouth rule). It runs every tick, where the original runs it on the one tick in eight
+the racer's `+0x360` is set. All of that is ours.
+
+### Tried 2026-12-11, not wired: the sibling point nearest the located point
+
+Variant C, as an experiment:
+- **Anchor:** the own-line sample nearest the craft over the whole own line, our
+  analog of the lap-progress locate. A route's line leaves the bypassed ring out,
+  as the excluded path does.
+- **Candidate:** one per sibling, the sample nearest the anchor in 3D.
+- **Score:** `fit`, with the window, the margin and the mouth rule kept. Dropping
+  the mouth rule changed nothing on subway.
+
+Anchoring at the driver's index window instead failed the shove test
+(`ai_fork_split_ground_truth`): the anchor sat 76 units from the craft. So the
+whole-line anchor is ours, and the regressions below are not separated from that
+choice.
+
+| Row (Elite, fwd, null 0 unless noted) | Old contact ticks | C contact ticks | Respawns old/C | Mean lap old/C (s) |
+| --- | --- | --- | --- | --- |
+| Omega subway, lone VENOM | 260 | 0 | 0/0 | 70.38/68.43 |
+| Omega subway, field VENOM | 329 | 0 | 0/0 | 72.62/71.66 |
+| Omega park, lone VENOM | 52 | 1088 | 0/2 | 69.94/70.33 |
+| Omega park, lone FLASH | 117 | 1392 | 0/2 | 61.40/61.48 |
+| 2048 park, lone FLASH (2 nulls) | 158 | 1920 | 0/2 | 59.25/57.94 |
+| 2048 cathedral, lone VENOM | 224 | 1041 | 0/0 | 67.53/82.03 |
+| 2048 altima, field VENOM | 49 | 496 | 0/0 | 69.31/69.31 |
+| Pulse `05_Track`, field VENOM (3 nulls) | 726 | 5145 | 0/3 | 38.60/34.82 |
+
+The Zone `05_Track` deck test ends at shield 94.05 of 95 under C, against 95 under
+the old law (with no re-commit at all it ends at 10.9, on lap 1). C re-commits at
+tick 808 where the old law did at 797. Pulse Novice was bit-identical at all six
+nulls; Pulse Elite at three of six.
+
+**Park's mechanism (traced, Omega lone VENOM):**
+1. At tick 4890, near the fork mouth (own score 0.07), both laws move the craft
+   onto route 3. It stays on the ring side.
+2. At tick 4953 the old law moves it back: best ring sample 2.49 against its own
+   2.50.
+3. Under C, the ring sample nearest the route-3 anchor (49 units away, the craft
+   35.7 units from the anchor) scores 5.62. The craft stays committed to route 3
+   while it drives the ring, and from tick 4984 the contacts run on.
+
+Only park was traced; the other rows are inferred to be the same class.
+
+In the original, a craft committed to the wrong side would also leave through state
+2's first test: the lap cursor, which honours the excluded path, landing on a path
+that is neither `+0x5c` nor `+0x60` resets the fork (`0x08854aa4`-`0x08854ae0`).
+That is a hypothesis, not measured. Ours has no path-level lap cursor, so the
+sibling point alone ports half a mechanism. Wiring it needs, together:
+- a per-AiTrack-path locate of the craft that honours the excluded path;
+- state 2's reset off that locate;
+- the three-nearest-paths gate;
+- the one-in-eight cadence.
+
+The measured effects of the law on main are in
+[the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).
 
 ## Who honours the excluded path
 
@@ -135,7 +296,7 @@ first exceeds `distances[i] * 20.0`, for `count` distances. At a path end it
 takes the exit junction's `+0x08` successor, **or `+0x0c` if `+0x08` is the
 excluded path** - the traversal recorded in
 [track.md](../../../formats/track.md#topology-a-graph-not-a-ring), here with its
-caller. `Ai_Update` calls it with `count = 3` from `craft+0x248` and
+caller. `Ai_Update` calls it with `count = 3` from `racer+0x248` and
 `ai+0x60`: the three lookahead points the steering reads follow the chosen
 branch before the craft reaches it. Confidence 80: read whole, one caller.
 

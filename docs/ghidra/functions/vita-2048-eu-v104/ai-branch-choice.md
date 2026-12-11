@@ -34,7 +34,7 @@ Two things Pulse's constructor does not have:
 
 Same three states on `ai+0x134` (Pulse `+0x58`), the same path index in
 `ai+0x138` (`+0x5c`), the same excluded path in `ai+0x13c` (`+0x60`). The cursor
-is `craft+0x898` (Pulse `craft+0x248`).
+is `craft+0x898` (Pulse `racer+0x248`, which is `craft+0xad8`).
 
 **State 0, the coin: identical.** The current path's exit junction (`+0x10`),
 its alternate (`+0x0c`) tested non-zero, `SceLibc_C0883865()` (`rand`), and
