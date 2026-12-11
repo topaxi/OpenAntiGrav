@@ -20,7 +20,7 @@ pub fn is_track_shape(name: &str) -> bool {
 /// that carries `fc01_dummy`, namespaces its shapes: `tracksurface:` and `zone_tracksurface:`
 /// are the road, while `trackpart*:` (hills, buildings, barriers) contains "track" and is
 /// scenery, which takes the stage's Environment fog
-/// (`docs/rendering/2048-zone-frame.md`, "The road and the scenery take two fogs").
+/// (`docs/rendering/2048-zone-frame.md`, "What ours draws").
 pub(super) fn is_road(name: &str, zone_model: bool) -> bool {
     if zone_model {
         name.split_once(':')
