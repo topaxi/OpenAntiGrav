@@ -24,24 +24,32 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   RNG draws shifted with it, and the fork coin put slot 1 on the route at path sample 5168. The craft
   cannot drive it: it slows near sample 1289, falls into a reset zone near 1350, is put back at
   sample 941 before the same fork, and repeats, 28 resets in 12,000 ticks. It holds a Cannon and is
-  never hit. Deterministic; `OAG_PERTURB` does not reach this test.
+  never hit. Deterministic; `OAG_PERTURB` does not reach this test. **2026-12-11
+  (`recommit-guards`):** `a_field_of_seven_laps_2048_sol_at_skilled` joins it behind the same
+  guard. With the mouth rule gone, craft 6 is re-committed from the ring onto that route at ring
+  sample 5185, where it is driving the route's road (ring 20, route 1.5, the original's law), and
+  is reset 20 times without a lap; four other craft are re-committed there and get round. The
+  route's fix removes both guards.
 - **2048's per-circuit override.** `Ai_ChooseBranch` (`0x8119ae90`) can force a
   side after the coin from the circuit record's `+0x150`/`+0x154`/`+0x158`
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
-- **Two re-commit guards of ours stay, each masking something not found** (2026-12-11, lane
-  `recommit-guards`; `docs/gameplay/ai.md`, "The re-commit's guards"). The round robin is wired
-  and the mouth rule is gone.
-  - *Airborne guard:* the original never re-commits over 05's deck in flight (captured deck
-    scores 0.2-3.1), though state 2 reads no grounded flag. Read what keeps it from doing so:
-    first whether `Craft_UpdateLapProgress` stops moving the lap cursor (`racer+0x260`) while
-    airborne. If it does, port that and drop the guard.
-  - *Margin:* masks our own record being the nearest discrete sample rather than the
-    original's projected lap cursor (at cathedral's nose the two ring scores are 0.92 and
-    0.41 at one position), park's mouth near-tie (0.98 against 0.91), and the nose pin
-    below. A projected own record is the next try; re-run `recommit_board` with the margin
-    at 0 on park, cathedral (16 seeds) and 05.
+- **Two re-commit guards of ours stay, each standing in for a named cause** (2026-12-11, lane
+  `recommit-guards`; `docs/gameplay/ai.md`, "The re-commit's guards"). The original's scoring
+  (projected own record, sibling control point) and its turn gate are wired; the mouth rule is
+  gone.
+  - *Airborne guard, for the in-air cause:* the original never re-commits over 05's deck in
+    flight (captured deck scores 0.2-3.1), though state 2 reads no grounded flag; ours without
+    the guard still scores the deck 1.8-21.6 in the air under the original's scoring. Read
+    whether `Craft_UpdateLapProgress` (`0x08842a18`) stops moving the lap cursor
+    (`racer+0x260`) while airborne. If it does, port that and drop the guard.
+  - *Margin, for two causes in our driver:* the cathedral nose pin below (margin and mouth
+    off: 22,058 flips over 8 seeds), and our line at Omega park's fork mouth (x about 800),
+    where the craft runs just over the ring's edge (own 1.08-1.23 against route 3's
+    0.91-1.11; margin off, park's walls 78 -> 213-248). Fix either and re-run
+    `recommit_board` with the margin at 0 (scratch toggle) on park, cathedral (16 seeds)
+    and 05.
   - *Omega's turn gate:* ours runs Omega's re-commit one tick in eight from its measured
     `every_tick` (false); the gate in Omega's `FUN_012c0480` (2048's is `racer+0x988` at
     `0x8119ae9e`) is not read. Read it and say whether it is the turn flag.
@@ -55,7 +63,9 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
   re-committed onto route 1, then held against the divider at route index 4649-4650 until a `Stalled`
   respawn. Both the tangent law and the height law make that re-commit (8 seeds, Elite field: 10 and 9);
-  respawns 3 and 4. The steering after it is ours; a trace of the pinned craft's commanded heading
+  respawns 3 and 4. With the original's scoring and the mouth rule gone it carries 5,581 of
+  cathedral's 11,472 wall ticks (16 seeds), and the margin stands in for it. The steering after
+  it is ours; a trace of the pinned craft's commanded heading
   against the route's line is the next step (`recommit_board`, `OAG_EVENTS=1 OAG_ONLY=cathedral`).
 - **Pad seeking on a route.** Weapon-pad indices are ring indices, so a craft
   on a route seeks no pad until it is back (ours).

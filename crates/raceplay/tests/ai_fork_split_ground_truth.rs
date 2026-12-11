@@ -513,11 +513,11 @@ fn a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does() {
     );
 }
 
-/// At Omega `park`'s fork mouth a craft taking the split tight is a few hundredths
-/// of a width outside the ring and scores route 3 a hair better (0.98 against
-/// 0.91). A strict compare moves it onto route 3 while it drives the ring, and our
-/// driver then steers for route 3 for about 50 ticks. `RECOMMIT_MARGIN` (ours)
-/// holds it on the ring (`docs/gameplay/ai.md`, "The re-commit's guards").
+/// At Omega `park`'s fork mouth our craft runs just over the ring's edge, so the
+/// ring's record scores it about 1.1 and route 3's control point a hair better (0.91).
+/// A strict compare moves it onto route 3 while it drives the ring, and our driver then
+/// steers for route 3 for about 50 ticks. `RECOMMIT_MARGIN` (ours) holds it on the ring
+/// (`docs/gameplay/ai.md`, "The re-commit's guards").
 #[test]
 #[ignore = "needs the Omega package in data/images/"]
 fn a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring() {
