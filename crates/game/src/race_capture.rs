@@ -11,7 +11,7 @@ use oag_mesh::mesh_render::Anisotropy;
 use oag_raceplay::*;
 mod accumulate;
 mod bench;
-mod describe;
+pub mod describe;
 pub mod gpu;
 mod overlays;
 mod picture;

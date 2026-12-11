@@ -334,6 +334,7 @@ fn class_table_observation(
         best_lap_ticks,
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: None,
     }
 }
 
@@ -490,10 +491,55 @@ mod records_table_tests {
         let model = fixture_menu("race");
         let store = records::Store::default();
         assert!(
-            records_table(&model, oag_pulse::TITLE, &store, |_, _| Some(
-                TRACK.to_string()
-            ))
+            records_table(
+                &model,
+                oag_pulse::TITLE,
+                &store,
+                &Default::default(),
+                |_, _| Some(TRACK.to_string())
+            )
             .is_none()
+        );
+    }
+
+    /// A Zone page is the circuit's bests, not a class table of lap times, and the
+    /// track panel's rows are the same bests.
+    #[test]
+    fn a_zone_mode_shows_zones_and_score_and_no_time() {
+        let mut model = fixture_menu("records");
+        model.supply(
+            menu::ValueSource::RaceModes,
+            &[menu::Choice::labelled("zone", "ZONE")],
+        );
+        let (store, _) = records::parse(
+            "[[records]]\ntitle = \"wipeout pulse\"\ntrack = 'data\\environments\\16_track\\track.vex'\n\
+             mode = \"zone\"\nclass = \"venom\"\nbest_lap_ticks = 1500\nbest_zone = 26\n\
+             best_score = 24014\n",
+        )
+        .expect("parses");
+        let table = records_table(
+            &model,
+            oag_pulse::TITLE,
+            &store,
+            &Default::default(),
+            |_, _| Some(TRACK.to_string()),
+        )
+        .expect("a Zone table");
+        assert_eq!(
+            table,
+            [
+                ("ZONES".to_string(), "26".to_string()),
+                ("PERFECT ZONES".to_string(), "-".to_string()),
+                ("SCORE".to_string(), "24014".to_string()),
+            ]
+        );
+        assert_eq!(
+            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &store),
+            ["26", "24014"]
+        );
+        assert_eq!(
+            zone_panel_rows(oag_pulse::TITLE.name, TRACK, &records::Store::default()),
+            ["--", "--"]
         );
     }
 
@@ -504,7 +550,16 @@ mod records_table_tests {
     fn none_when_track_entry_cannot_resolve_the_held_track() {
         let model = fixture_menu("records");
         let store = records::Store::default();
-        assert!(records_table(&model, oag_pulse::TITLE, &store, |_, _| None).is_none());
+        assert!(
+            records_table(
+                &model,
+                oag_pulse::TITLE,
+                &store,
+                &Default::default(),
+                |_, _| None
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -515,9 +570,13 @@ mod records_table_tests {
             records::Key::new("wipeout pulse", Some(TRACK), "time_trial", "venom"),
             class_table_observation(true, 6042, Some(1987)),
         );
-        let table = records_table(&model, oag_pulse::TITLE, &store, |_, _| {
-            Some(TRACK.to_string())
-        })
+        let table = records_table(
+            &model,
+            oag_pulse::TITLE,
+            &store,
+            &Default::default(),
+            |_, _| Some(TRACK.to_string()),
+        )
         .expect("MODE and TRACK are both held on this fixture's records page");
         let (_, venom_time) = table
             .iter()

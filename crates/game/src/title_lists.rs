@@ -216,6 +216,22 @@ pub fn query_choices(
     }
 }
 
+/// Whether a two-title race of `craft`'s craft on `track`'s circuit launches `mode`: the craft's
+/// title must hold what the mode loads (`craft_held`, or an enabled mod), and a Detonator
+/// circuit's title must race Detonator itself, as `oag_raceplay`'s load refuses either
+/// (ADR-0112). `track` is `None` for a track whose title is not known yet (CUSTOM).
+#[must_use]
+pub fn two_title_offers(
+    mode: oag_race::Mode,
+    craft: &oag_title::Title,
+    craft_held: &[String],
+    track: Option<&oag_title::Title>,
+) -> bool {
+    crate::boot::offered_modes(craft, craft_held).contains(&mode)
+        && (mode != oag_race::Mode::Detonator
+            || track.is_none_or(|track| track.race.detonator.is_some()))
+}
+
 /// Answers every table-form query on `model` from the values of the settings its `of` and
 /// companion name, read off the rows that edit them (an engine setting or a `mod.<id>.<key>`
 /// one alike). With `changed` set, only the queries that read that setting are re-listed.

@@ -506,6 +506,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     list_screens: &[],
     page_headings: &[],
     track_label_overrides: &[],
+    track_zone_labels: &[],
     card_track_aliases: &[],
     track_record_empty: "-",
     track_distance_authored: false,

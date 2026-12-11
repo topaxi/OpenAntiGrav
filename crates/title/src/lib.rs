@@ -686,6 +686,12 @@ pub struct FrontEnd {
     /// `MSC_DISTANCE` (`Distance(m)`) where `Track Creation` authors
     /// `IG_HUD_DISTANCE` (`Distance`).
     pub track_label_overrides: &'static [(&'static str, &'static str)],
+    /// As [`Self::track_label_overrides`], applied on top of it in Zone mode, where the
+    /// screen's class shows the circuit's best zone and score in the second and third stat
+    /// rows. Empty where the title's Zone panel is not read; the rows then stay as in every
+    /// other mode. Pulse's `TrackSelection_ApplySelection`
+    /// (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`).
+    pub track_zone_labels: &'static [(&'static str, &'static str)],
     /// The key an event card titles a circuit by, per circuit and direction,
     /// where the executable keeps a table for it ([`TrackAlias`]). A circuit the
     /// table has no row for keeps its ordinary name; empty where the title has

@@ -204,9 +204,10 @@ this build already had changes appearance.
 - **An unset record reads `-.--.--`** (`0x08a84914`, drawn by `0x088edd60` for `0` or `0xffff`),
   `oag_title::FrontEnd::track_record_empty`. Pure's panel draws `0'00"00` through its own binary: a
   different literal, not switched on (open).
-- **The panel draws the same three rows in every mode.** The original moves the distance to
-  `Info2` and blanks `Info1`/`Info3` outside modes 3, 5, 6, 9 and 10, and Zone shows a zone score
-  (`race-box-screens.md`); not wired (open).
+- **Zone shows the best zone and score** in the second and third rows on Pulse
+  (`oag_title::FrontEnd::track_zone_labels`, `--` before one is set). The original also moves the
+  distance to `Info2` and blanks `Info1`/`Info3` outside modes 3, 5, 6, 9 and 10
+  (`race-box-screens.md`); that part is not wired (open).
 - **Lap record / Race record are this build's own store**, keyed the way
   the RECORDS page keys them - circuit, mode and the RACE page's class.
 - **The counter is `1 / 3` on a fresh profile**, as the original's: circuits gate since 2026-10-02

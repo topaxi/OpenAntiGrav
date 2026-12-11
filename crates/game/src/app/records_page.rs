@@ -69,12 +69,18 @@ pub(crate) fn table_for(
     shell: &Shell,
     store: &Store,
 ) -> Option<Vec<(String, String)>> {
-    scoreboard::records_table(model, shell.title, store, |mode, track_id| {
-        shell
-            .tracks_for(mode)
-            .iter()
-            .map(|(track, _)| track)
-            .find(|track| track.id == track_id)
-            .map(oag_raceplay::catalogue::Track::entry_name)
-    })
+    scoreboard::records_table(
+        model,
+        shell.title,
+        store,
+        &shell.strings,
+        |mode, track_id| {
+            shell
+                .tracks_for(mode)
+                .iter()
+                .map(|(track, _)| track)
+                .find(|track| track.id == track_id)
+                .map(oag_raceplay::catalogue::Track::entry_name)
+        },
+    )
 }

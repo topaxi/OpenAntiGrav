@@ -723,17 +723,30 @@ impl Effects {
         self.names_where(|spec| spec.on.applies(platform))
     }
 
-    fn names_where(&self, keep: impl Fn(&EffectSpec) -> bool) -> Vec<&'static str> {
+    /// [`Self::names_on`] without [`Self::scenery`]: what a race's craft throw.
+    #[must_use]
+    pub fn triggered_names_on(&self, platform: Platform) -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
-        let triggered = Trigger::ALL
+        for name in self.triggered(|spec| spec.on.applies(platform)) {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
+    fn triggered(&self, keep: impl Fn(&EffectSpec) -> bool) -> impl Iterator<Item = &'static str> {
+        Trigger::ALL
             .iter()
             .filter_map(|&t| self.on(t))
-            .chain(self.quake_vr.as_ref().map(|vr| &vr.effect));
-        for name in triggered
-            .filter(|spec| keep(spec))
+            .chain(self.quake_vr.as_ref().map(|vr| &vr.effect))
+            .filter(move |spec| keep(spec))
             .map(|spec| spec.effect)
-            .chain(self.scenery.iter().copied())
-        {
+    }
+
+    fn names_where(&self, keep: impl Fn(&EffectSpec) -> bool) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = Vec::new();
+        for name in self.triggered(keep).chain(self.scenery.iter().copied()) {
             if !names.contains(&name) {
                 names.push(name);
             }

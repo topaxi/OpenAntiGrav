@@ -114,6 +114,7 @@ fn a_zone_cells_medal_evaluates_persists_and_round_trips() {
             best_lap_ticks: None,
             campaign_medal: Some(to_records_medal(medal)),
             campaign_difficulty: None,
+            zone: None,
         },
     );
 
@@ -181,6 +182,7 @@ fn a_gold_zone_run_persists_as_gold_not_bronze() {
             best_lap_ticks: None,
             campaign_medal: Some(to_records_medal(medal)),
             campaign_difficulty: None,
+            zone: None,
         },
     );
 

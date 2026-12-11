@@ -283,7 +283,8 @@ pub(super) fn menu_page(
         strings,
         &settings.race,
     );
-    query_sources::supply(&mut model, title, tracks, teams, settings, strings);
+    let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
+    query_sources::supply(&mut model, title, tracks, teams, settings, strings, &modes);
     model.supply(
         oag_ui::menu::ValueSource::Mods,
         &crate::mods::choices(&mods, strings),
@@ -680,19 +681,26 @@ fn records_draws(
     mods: &[crate::mods::Listing],
     strings: &oag_ui::language::StringTable,
 ) -> Vec<oag_ui::frontend::Draw> {
-    let Some(rows) = crate::scoreboard::records_table(model, title, records, |_mode, track_id| {
+    let entry = |_mode, track_id: &str| {
         tracks
             .iter()
             .find(|track| track.id == track_id)
             .map(oag_raceplay::catalogue::Track::entry_name)
-    })
-    .or_else(|| crate::mods::table_for(model, mods, strings)) else {
+    };
+    let Some(rows) = crate::scoreboard::records_table(model, title, records, strings, entry)
+        .or_else(|| crate::mods::table_for(model, mods, strings))
+    else {
         return Vec::new();
     };
     rows.iter()
         .enumerate()
         .flat_map(|(index, (label, value))| {
-            oag_ui_screens::prompt::record_row_draw(model, skin, index, label, value)
+            let back = crate::scoreboard::lines_are_banded(&model.page().id)
+                .then(|| oag_ui_screens::prompt::record_row_back(model, skin, index));
+            back.into_iter()
+                .chain(oag_ui_screens::prompt::record_row_draw(
+                    model, skin, index, label, value,
+                ))
         })
         .collect()
 }
@@ -1016,6 +1024,17 @@ pub(super) fn picker_page(
     use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
     let mut grid_columns = 0;
     let mode = oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default();
+    // The live screen relabels its stat rows in Zone: `session::picker::track_screen`.
+    let zone_layout;
+    let layout = match title.front_end {
+        Some(front_end) if kind == Kind::Track && mode == oag_race::Mode::Zone => {
+            let mut relabelled = layout.clone();
+            relabelled.override_labels(front_end.track_zone_labels, strings);
+            zone_layout = relabelled;
+            &zone_layout
+        }
+        _ => layout,
+    };
     let (entries, previews): (Vec<Entry>, Vec<Option<String>>) = match kind {
         Kind::Track => {
             let (entries, previews, columns) = track_entries::track_entries(

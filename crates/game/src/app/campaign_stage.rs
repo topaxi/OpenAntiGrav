@@ -1039,7 +1039,7 @@ impl CampaignStage {
         true
     }
 
-    /// `Line5`'s own value - `Cell_SavedRecord`, in centiseconds. Read off
+    /// `Line5`'s own value - `Cell_SavedRecord`, in centiseconds, or zones for a Zone cell. Read off
     /// the general per-track/mode/class [`crate::records::Store`] rather
     /// than a per-cell store this build does not keep (see
     /// [`oag_ui_screens::campaign::CellSelection::records`]'s own doc): a campaign
@@ -1050,9 +1050,9 @@ impl CampaignStage {
     /// quantity `docs/ui/campaign-screens.md`'s own live playthrough found
     /// under `Campaign record` after a first attempt); **Speed Lap** reads
     /// `best_lap_ticks` (its only meaningful quantity - it never finishes).
-    /// Every other mode answers `None`: `Race`'s own record is a position,
-    /// not a time, and `Zone`/`Elimination` have no raw count anywhere in
-    /// [`crate::records::Record`] to read at all.
+    /// **Zone** reads the best zone of the circuit across classes. Every other mode answers
+    /// `None`: `Race`'s own record is a position, not a time, and `Elimination` has no kill
+    /// count in [`crate::records::Record`] to read.
     fn saved_record_centiseconds(
         cells: &[race_campaign::Cell],
         records: &crate::records::Store,
@@ -1061,6 +1061,11 @@ impl CampaignStage {
     ) -> Option<i64> {
         let cell = cells.iter().find(|cell| cell.name == cell_name)?;
         let mode = crate::campaign::race_mode_for_cell(cell.mode.clone())?;
+        if mode == oag_race::Mode::Zone {
+            // A count, not a time: the cell screen words it `<n> ZONES`.
+            let zones = records.zone_best(title, cell.track.as_deref()).zones;
+            return (zones > 0).then_some(i64::from(zones));
+        }
         let key = crate::records::Key::new(title, cell.track.as_deref(), mode.name(), &cell.class);
         let record = records.get(&key)?;
         let ticks = match mode {
@@ -1435,6 +1440,31 @@ mod tests {
         assert!(
             (model.entry().seconds() - 0.2).abs() < 1e-4,
             "Cell Selection"
+        );
+    }
+
+    /// A Zone cell's record line is the circuit's best zone, whatever class the cell names.
+    #[test]
+    fn a_zone_cells_record_is_the_best_zone_of_its_circuit() {
+        let (records, _) = crate::records::parse(
+            "[[records]]\ntitle = \"wipeout pulse\"\ntrack = \"a\"\nmode = \"zone\"\n\
+             class = \"venom\"\nbest_zone = 26\n",
+        )
+        .expect("parses");
+        let cell = Cell {
+            mode: Mode::Zone,
+            track: Some("a".into()),
+            class: "Zone".into(),
+            ..cell("z")
+        };
+        assert_eq!(
+            super::CampaignStage::saved_record_centiseconds(
+                &[cell],
+                &records,
+                "Wipeout Pulse",
+                "z"
+            ),
+            Some(26)
         );
     }
 

@@ -639,7 +639,7 @@ pub fn hd_cell_draw_list(
             // `Line5`/`Line8` in. See the module doc.
             "Record" => Some(model.selected_record().map_or_else(
                 || strings.get_or_id("MSC_NONE").to_string(),
-                hd_format_centiseconds,
+                |value| hd_record_value(value, &cell.mode, strings),
             )),
             "Points" => Some(format!(
                 "{}/{}",
@@ -758,6 +758,16 @@ pub fn hd_target_value(value: i64, cell: &Cell, strings: &StringTable) -> String
         Mode::TimeTrial | Mode::SpeedLap => hd_format_centiseconds(value),
         Mode::Zone => value.to_string(),
         _ => hd_ordinal(value, strings),
+    }
+}
+
+/// A saved record's text: a Zone cell's is its zone count (inherited from Pulse's
+/// `"<n> ZONES"`), a timed mode's a time.
+fn hd_record_value(value: i64, mode: &Mode, strings: &StringTable) -> String {
+    if *mode == Mode::Zone {
+        super::draw::record_value(value, mode, strings)
+    } else {
+        hd_format_centiseconds(value)
     }
 }
 
