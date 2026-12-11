@@ -527,7 +527,7 @@ the engine names none of them.
   `--mode detonator` refuses. Detonator is single player, so it sets
   `network-races = false`: no LAN or online race mounts its entries, and it leaves the
   fingerprint alone (a player with it on races one without it).
-- **`pure-campaign/` (`oag.pure-campaign`): Pure Campaign.** Off until turned on. Wipeout
+- **`pure-campaign/` (`oag.pure-campaign`): Pure Campaign in Pulse.** Off until turned on. Wipeout
   Pure's campaign on Wipeout Pulse PSP as a custom campaign
   ([custom-campaign.md](../formats/custom-campaign.md)): RACE CAMPAIGN lists it as PURE, with
   Pulse craft on Pure's circuits, Vector left out, medal targets 3 % tighter than Pure's
