@@ -19,7 +19,7 @@ just bench-render pulse --tag after
 just bench-compare data/bench/before data/bench/after     # or two .json files
 ```
 
-## Take the gate lock (maintainer's rule, 2026-10-14)
+## Take the gate lock (rule 2026-10-14)
 
 A bench is only worth reading on a quiet machine, so it takes **the same
 lockfile as the test suites**, `$HOME/.cache/oag/gate.lock`, for the runs. The
