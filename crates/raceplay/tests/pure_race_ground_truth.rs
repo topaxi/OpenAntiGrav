@@ -920,3 +920,74 @@ fn an_elite_opponent_clears_manor_tops_short_gap() {
         "{label}: put back {respawns} times on its first laps"
     );
 }
+
+/// Sebenco Climb's climbing left bend (line samples 1000-1090) under Pulse handling: the
+/// proportional rate loop alone holds a standing 11-14 % shortfall of the turn rate it
+/// asks for, and there it left a lone Elite VENOM a steady 6 to 7 units right of the line,
+/// against walls the hull's plan then slowed it for. The steering's feed-forward from the
+/// hull's steady yaw per unit of input (`oag_ai::hull_yaw_ceiling`) removes the shortfall
+/// (`docs/gameplay/ai.md`, "The 3D distance is the law, and the rate loop's standing error
+/// is the cause"). Its flying laps: the mean offset over the bend stays under 5.5 units.
+/// Over six null perturbations of the steering curvature (that page, "A circuit's noise is
+/// not its seed spread") it read 6.12 to 6.69 without the feed-forward and 4.47 to 5.03
+/// with it.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend() {
+    let Some((label, image)) = images()
+        .into_iter()
+        .find(|(label, _)| *label == "pure-psp-usa")
+    else {
+        return;
+    };
+    let Some(pulse) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let sebenco = circuits(&image)
+        .into_iter()
+        .find(|track| track.id == "Sebenco Climb")
+        .expect("Pure declares Sebenco Climb");
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        difficulty: oag_ai::Difficulty::Elite,
+        track: Some(sebenco.entry_name()),
+        craft_source: Some(pulse.display().to_string()),
+        ..race::Options::default()
+    })
+    .unwrap_or_else(|e| panic!("{label}: loading Sebenco Climb: {e:#}"));
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.world.ships[0].active = false;
+    for slot in 2..usize::from(race.core.sim.world.ship_count) {
+        race.core.sim.world.ships[slot].active = false;
+    }
+    let first = race.core.sim.world.ships[1].standing.lap;
+    let (mut sum, mut count, mut tick) = (0.0f32, 0u32, 0);
+    // The standing lap and two flying ones, then stop: the claim is decided.
+    while race.core.sim.world.ships[1].standing.lap <= first + 2 && tick < 12_000 {
+        race.tick(&PlayerInputs::none());
+        tick += 1;
+        let ship = &race.core.sim.world.ships[1];
+        let index = ship.driver.index as usize;
+        if ship.standing.lap > first && (1000..=1090).contains(&index) {
+            let line = race.core.sim.line_of(1);
+            if let Some(frame) = line.corridor_at(index) {
+                sum += (ship.physics.body.position - line.point(index)).dot(frame.lateral);
+                count += 1;
+            }
+        }
+    }
+    let mean = sum / count.max(1) as f32;
+    println!(
+        "{label}: Sebenco Climb 1000-1090, Pulse handling Elite: mean offset {mean:.2} over {count} ticks"
+    );
+    assert!(
+        count > 60,
+        "{label}: the bend was flown for {count} ticks only"
+    );
+    assert!(
+        mean < 5.5,
+        "{label}: the craft held {mean:.2} units off the line up the bend"
+    );
+}

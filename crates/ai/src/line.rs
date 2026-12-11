@@ -439,6 +439,26 @@ impl Line {
         !self.unsupported.is_empty() && self.unsupported[index % self.unsupported.len()]
     }
 
+    /// Whether any sample from `from` to `to`, both included, walking forward
+    /// and wrapping, has no road under it ([`Self::is_unsupported`]).
+    #[must_use]
+    pub fn unsupported_between(&self, from: usize, to: usize) -> bool {
+        let n = self.unsupported.len();
+        if n == 0 {
+            return false;
+        }
+        let (mut at, to) = (from % n, to % n);
+        loop {
+            if self.unsupported[at] {
+                return true;
+            }
+            if at == to {
+                return false;
+            }
+            at = (at + 1) % n;
+        }
+    }
+
     /// Whether this line knows how much room there is around it.
     #[must_use]
     pub fn has_corridor(&self) -> bool {
