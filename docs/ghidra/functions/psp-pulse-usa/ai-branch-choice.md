@@ -302,8 +302,10 @@ and the original part; see "What it shows" below.
   control point, strict `<`, no margin, no mouth rule.
 - **The cadence.** One tick in eight per craft, phased `(tick + slot) % 8 == 0`;
   the phase is ours.
-- **The airborne guard** was kept as ours. The original has none; it is untested
-  either way.
+- **The airborne guard** was kept as ours. The original has none. On `05_Track`
+  the guard is not what delays ours' re-commit: ours touches down where the
+  original re-commits and then waits about 1.5 s more
+  ([measured](#re-commits-on-05_track-measured-2026-12-11)).
 - **2048: checked, applies, not wired.** Its state 2 reset and off-track re-commit
   are Pulse's ([the 2048 page](../vita-2048-eu-v104/ai-branch-choice.md)), and the
   port is title-agnostic, so it ran on 2048's circuits unchanged. 2048's extra
@@ -388,10 +390,12 @@ Lane `fork-recommit-capture`. **The original re-commits on about six of every te
 fork passages on `05_Track`, more often than ours (about five in ten), and in the
 same direction.** Almost every craft the coin sends to the primary side (path 0)
 is moved onto the alternate (path 1). The move does not happen at the fork mouth:
-it happens about 50 control points into the branch, while the craft is still
-falling onto path 1's deck. By this page's rule, the difference is therefore
-**our steering after a re-commit, not our lateral line at the mouths.** Ours also
-re-commits later: about 125 units further along the deck, after touchdown.
+it happens about 50 control points into the branch, where the craft comes down
+onto path 1's deck. By this page's rule, the difference is therefore **our
+steering after a re-commit, not our lateral line at the mouths.** Ours also
+re-commits later. Its craft land at the same place, but ours re-commits 34-183
+ticks after touchdown (median about 92), about 125 units further along the deck.
+The delay is ours' own-line score, not the airborne guard.
 
 **Scenario, the same on both sides.** Pulse PSP USA, Single Race, de Konstruct
 Black (`05_Track` forward), VENOM, weapons on, the player (Assegai) parked on the
@@ -465,8 +469,9 @@ alone read 30 to 19, so a single capture's split says little.
 
 | Re-commit | Where | Vertical velocity |
 | --- | --- | --- |
-| Original, path 0 to path 1 (65) | cursor path 0, points 47-64; x -737 to -604 (median -658), y 25-42 | -63 to 0 u/s, all but one falling |
-| Ours, ring to route 1 (44) | ring samples 228-356 past the split (57-89 control points), one at 587; x -840 to -698 (median -783), y 26-40 | grounded (our airborne guard, `RaceSim::recommit`) |
+| Original, path 0 to path 1 (65) | cursor path 0, points 47-64; x -737 to -604 (median -658), y 25-42 | -63 to 0 u/s (the deck falls toward -x) |
+| Ours, touchdown on the deck before those re-commits (43) | ring samples 168-253 past the split (42-63 control points); x -732 to -595 (median -654), y 27-43 | landing |
+| Ours, ring to route 1 (44) | ring samples 228-356 past the split (57-89 control points), one at 587; x -840 to -698 (median -783), y 26-40 | grounded, 34-183 ticks after touchdown (median about 92) |
 | Original, path 1 to path 0 (12) | cursor path 1, points 50-53; y 67-75 | -10 to 22 u/s |
 | Ours, route 1 to ring (4) | x -894 to -856, y 101-107 | grounded |
 | Original, path 0 to path 1 before the merge (9) | cursor path 0, points 215-220; x -736 to -705, z 177-206 | -11 to 7 u/s |
@@ -475,22 +480,31 @@ alone read 30 to 19, so a single capture's split says little.
 The original's own score (`f20`) at a re-commit is 8 to 71 (median 37) against
 the sibling's 0.2 to 3.1. So a craft committed to path 0 is far off path 0's road
 and on path 1's when it is moved.
-- The original moves it on a one-in-eight tick while it is still falling onto the
-  deck.
-- Ours holds the move until touchdown (the guard against flipping over the jump),
-  and so moves it about 125 units later.
+- **The original moves it at touchdown.** At each re-commit its height is 1 to 5
+  units above the lowest height ours' grounded craft read at the same x (deck
+  y 26.2 at x -700, 30.6 at -660). The negative vertical velocity is the deck's
+  fall toward -x, not a flight.
+- **Ours lands at the same place** (median x -654 against the original's -658)
+  and then holds the move 34-183 ticks. Ours scores its own line by the best
+  sample in a 48-sample window either side, less `RECOMMIT_MARGIN` (1.0). At
+  ours' re-commits that came to 0.0-0.4. The original scores the lap cursor's
+  record, which stays on path 0, at 8-71. So ours' windowed own score reads a
+  craft on the other deck as nearly on its line. Its airborne guard is not the
+  cause: every one of these re-commits came after touchdown. Measured with a
+  per-tick print of each ring-committed craft's airborne state from the split
+  to the deck (seeds 1-4, the same run).
 - Ours never re-commits at the pre-merge spot (path 0, points 215-220).
 
 **What this settles, and what it does not.**
 - On `05_Track`, re-commits are frequent in the original (0.61 per passage, all
   five captures 0.54-0.67). That is not below ours (0.45-0.50), so a mouth rule
   that makes ours re-commit less would move ours away from the original. The gap
-  is in what ours does after a re-commit and in when it makes one.
+  is in what ours does after a re-commit, and in when it makes one: ours' own
+  score holds the move about 1.5 s past the original's.
 - Confidence **88** for the rate and the direction: a runtime trace on one binary,
   five captures on two boots, and two independent counters that agree exactly on
-  the one capture where both logged. **85** for the location: positions from
-  three captures, and the sample-to-control-point scale assumed (four samples to
-  a point).
+  the one capture where both logged. **85** for the location and the
+  touchdown reading: positions from three captures, compared in world space.
 - Not measured: Omega park and 2048 cathedral, where the regressions in "Tried
   2026-12-11, not wired: the whole of state 2" live. Other classes, other
   difficulties, and a driving player were not measured either. This is one

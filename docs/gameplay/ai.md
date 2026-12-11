@@ -7827,9 +7827,11 @@ craft knocked onto the other side off the track takes that side instead.
 original re-commits on 0.61 of fork passages (161 of 262) and ours on 0.45
 (48 of 106). Both mostly move a craft the coin sent to the primary side onto
 the alternate: 94 % of those passages in the original, 86 % in ours.
-- The original does it about 50 control points into the branch, while the
-  craft is still falling onto the alternate's deck.
-- Ours does it about 125 units later, after touchdown.
+- The original does it about 50 control points into the branch, at
+  touchdown on the alternate's deck.
+- Ours lands at the same place but does it about 1.5 s (about 125 units)
+  later. Its windowed own-line score reads the craft as nearly on its line; the
+  airborne guard is not the cause.
 
 So on that circuit, re-commits at the mouth are not where ours parts from the
 original. Evidence and tables:
