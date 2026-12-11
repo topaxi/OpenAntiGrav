@@ -77,14 +77,14 @@ carries `teamgrid/lock.gtf`, 32 square, at full `White2048` (`0x8110700e`).
 **Seen on the original (Vita3K, a rank 1 save, 2026-12-10)**: the `Home` callout, Select Team's NEW
 cell and panel circle, the held locked cell (AG Systems Speed: the silhouette, `LOCKED`, "This ship
 will become available at Rank 5") and Feisar Fighter's replay. Ours in the same states matches the
-text, pictures and placement, except the padlock's disc (below), the hull's livery (open before
+text, pictures and placement, except the hull's livery (open before
 this, [team-grid.md](team-grid.md)) and the blurred map behind the original's screens. No original
 frame of a post-race card or of a lobby without DLC 2 was taken.
 
-**Open: the lock's orange disc.** `lock.gtf`'s disc texels are stored `00 68 E0 FF`; the original
-draws it opaque orange. `oag_texture::gxt`'s `U8U8U8U8` reading (`A, R, G, B` in file order,
-[gxt.md](../../../formats/gxt.md)) makes that alpha 0, so ours shows the white bag alone. This one
-texture reads as `B, G, R, A`; the format's other textures need re-checking before the order changes.
+**The lock's orange disc (92).** `lock.gtf`'s disc texels are stored `00 68 E0 FF`: blue, green,
+red, alpha, the `SWIZZLE4_ARGB` byte order ([gxt.md](../../../formats/gxt.md), "The swizzle names the
+word from its top"). Read so, ours draws the disc as the original does (side by side on Select Team,
+2026-12-11).
 
 **Preview without choosing (72)**, `0x8110772e`: a locked cell becomes the pressed cell only after
 a 0.2 s hold and is never committed; the panel follows the pressed cell, else the selection
@@ -108,11 +108,59 @@ selection, and choosing another cell removes a badge already fading. The panel (
 (`0x811271b8`, count `0x812d24de`): the team tile carries the number of unlocked, unseen craft as an
 orange callout (`0x8105d52a`, shape 4) near its top right.
 
-**Also on the original's campaign map**, and not wired: a ship button with the same count beside the
-home button, and a "YOU HAVE UNLOCKED A NEW SHIP" callout under it (one for a new rank too).
-
 **Ours** keeps what was seen in `records.toml` (`[[craft_seen]]`). A craft is unseen when the law
 alone opens it and it has an unlock term, so `--unlock-all` badges nothing the player did not earn.
+
+## The campaign map's ship button
+
+Read from `TouchHomeButton`'s item (`TouchHomeButton_Item.cpp`, vtable `0x8150eb20`): draw
+`0x810fa8e0` (`TouchHomeButton_Draw`), update `0x810fb68c` (`TouchHomeButton_Update`), texture loads at
+`0x810fa31a` onwards. Coordinates below are the 960 by 544 frame's.
+
+**Counts (88).** The update calls `ShipModelData_CountOpenAndUnseen` (`0x812d2530`) each frame: the
+craft rows that are unlocked (`ShipModelData_IsUnlocked`), and of those the unseen ones
+(`ShipModelData_IsSeen`). Feisar Speed counts as unlocked and seen from the start.
+
+**Button (88).** The home square is 44 square at (16, 16); the ship square stands 48 to its right at
+(64, 16), only while the unseen count is above zero (it fades at 3 alpha a second). It is a
+`White2048` fill with `Icon_Team_Canvas.gxt` in `Blue2048`; the home square is `Blue2048` with
+`Icon_Home_Canvas.gxt` in `White2048`; both glyphs at their own size, centred. The count's circle is
+`Popup_New_Canvas.gxt`, 32 square at the button's corner plus (22, 28), in `Orange2048`, with the
+number centred at +(16, 6) in `NEOSANS_BOLD` at 0.7.
+
+**Callout (88).** `FE_UNLOCKED_SHIP` is drawn when the button is up, **more than one craft is unlocked
+and the unseen count is exactly one less than the unlocked count**, i.e. nothing but the starting
+craft has been looked at. It is not drawn on the HD and Fury maps (`g_bDlc1Mounted` /
+`g_bDlc2Mounted` map state), with a popup open (`FUN_812d4cae`), in a network race state
+(`FUN_81247236`) or in campaign mode 2 (`DAT_8153feec`). It clears when a new craft is viewed in
+Select Team, since that craft stops being unseen.
+
+**The plate (88)**, `Callout_Draw` (`0x8105d52a`), shape 0: a right triangle with its apex at the anchor,
+18 across and 18 tall, then a plate from `(x, y + 18)`, `(half + 10) * 2` wide and the wrapped text's
+height plus 14 tall, `half` being half the measured text clamped to 23 and 150; the text left-aligned
+at `(x + 10, y + 22)`, wrapped at 300 in 20-unit lines, `White2048` on `Orange2048`. The anchor is the
+button's centre, `(88, 60 + 10 sin a)`, `a` stepping 3 degrees a frame and snapping back to 0 past 90.
+Shape 4 (the count on `Home`'s Team tile) is the same plate above its anchor.
+
+**Tap (85).** There is no separate hit region: the home square's region widens from 44 to 92 while the
+ship square stands (padded 10 each side), and both fire the widget's `Redirect` (`+0xa8`, `Home`).
+
+**Seen on the original (Vita3K, a rank 1 save, 2026-12-10).** The button with count 1 and the
+callout, the pointer apex at (88, 66, mid-bob) and the plate (88, 84) to (408, 138): the read
+coordinates to the pixel. **Ours** (2026-12-11) draws the same header and callout at the same pixels;
+the original's frame also carries a profile and rank strip at top right, which ours does not draw.
+
+**Ours.** `oag_ui::frontend::map_ships` and `callout`; the open count is handed to
+`Frontend::set_team_unlocks` by `boot::reveals2048`. A hosted map and the downloadable maps draw
+neither. **Chosen**: 60 frames a second for the bob and fade, and the callout's text width and line
+count estimated by characters, which this front end has no glyph advances for. Tests:
+`frontend::tests::map_ships`, `team_unlocks`, `vita_2048_campaign_progress_ground_truth` and
+`vita_2048_menu_walk_ground_truth::the_map_draws_its_ship_button_from_the_discs_art`.
+
+**Not wired**: the rank callout under the same item (`Tut_Rank_FE_Overlay` at rank 1,
+`RESULTS_NEW_RANK` above it, shown for 5 seconds after the rank changes, apex at `x + 860`, shape 2)
+hangs off the profile strip, which ours does not draw. The community and extras badges
+(`+0x184`, `+0x188`) are zeroed every frame in this build, so they never appear.
 
 ## Omega
 
@@ -124,6 +172,8 @@ using these strings was read.**
 
 | Item | Omega |
 | --- | --- |
+| Campaign map ship button and callout | checked, differs in part: `TouchHomeButton` and the `Icon_Team_Canvas`, `Popup_New_Canvas`, `Icon_Home_Canvas` and `teamgrid/lock` art (as `.gnf`) are in Omega's executable or packages, but `FE_UNLOCKED_SHIP` is in neither executable, so no ship callout. Ours' Omega map is hosted and draws no craft unlocks. No Omega function was read |
+| Padlock's channel order | checked, differs: Omega ships `.gnf` textures and no `.gxt` (`data00` to `data09` listings), so the GXT swizzle rule has nothing to apply to there |
 | Cards | checked, differs: no `Unlocks_Definition.xml` and none of the four card pictures ship |
 | Ship movie | checked, differs: no `shipunlocks` video in any package listing |
 | Locked craft pictures and badge art | checked, applies, not wired: 20 `lockedships/*.gnf`, `teamgrid/new_circle.gnf` and `big_circle.gnf` ship |
