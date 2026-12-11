@@ -29,6 +29,7 @@ mod pointer;
 mod screens;
 mod selection;
 mod team_confirm;
+mod team_hull;
 mod team_unlocks;
 mod wipeout2048;
 
