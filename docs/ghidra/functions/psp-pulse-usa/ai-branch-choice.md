@@ -93,14 +93,17 @@ and the **re-commit** below runs.
 ### The re-commit: a craft knocked onto the other side keeps it
 
 Still in state 2, from `0x08854ae4`. With the located record at `racer+0x260` (`craft+0xaf0`)
-(position `+0x00`, tangent `+0x20`, lateral `+0x30`, half-widths `+0x44`/`+0x48`):
+(position `+0x00`, down `+0x20`, lateral `+0x30`, half-widths `+0x44`/`+0x48`):
 
-- `along = |dot(pos - rec.pos, rec.tangent)|` (`0x08854b34`);
+- `height = |dot(pos - rec.pos, rec.down)|` (`0x08854b24`-`0x08854b44`): how far
+  the craft is off the record's lifted surface. This page read `+0x20` as the
+  tangent until 2026-12-11; it is `down`
+  ([below](#the-score-is-height-not-distance-along-2026-12-11));
 - `across = (dot(pos - rec.pos, rec.lateral) + hw_left) / (hw_left + hw_right)`,
   folded to the excess outside `[0, 1]` - `0` inside the track, `x - 1` past the
   right edge, negative past the left (`0x08854b8c`-`0x08854be8`).
 
-If the craft is **on the track** (`across == 0` and `along < 5.0`,
+If the craft is **on the track** (`across == 0` and `height < 5.0`,
 `0x08854c34`-`0x08854c60`) or **barely moving** (`craft->+0x94->+0x2b0 < 0.1`,
 `0x08854c68`), nothing happens. Otherwise `AiTrack_LocateOnSiblingPath`
 (`0x0887d4d4`) relocates a copy of the cursor on the sibling path (where that
@@ -108,9 +111,9 @@ search starts and what it measures:
 [below](#the-sibling-locate-where-the-search-starts-2026-12-11)); if it found no
 point (`0x08854ce0 lw a0,0x3c(sp)`, `beq a0,zero`) nothing happens; the same two
 numbers are computed on the sibling's **control point** itself (`+0x20`
-tangent, `+0x30` lateral, `+0x44`/`+0x48` half-widths), not on an interpolated
-record, and if `|across'| * 10 + along' < |across| * 10 +
-along` the craft is better placed on the sibling: the excluded path becomes the
+down, `+0x30` lateral, `+0x44`/`+0x48` half-widths), not on an interpolated
+record, and if `|across'| * 10 + height' < |across| * 10 +
+height` the craft is better placed on the sibling: the excluded path becomes the
 current one and `+0x5c` the sibling (`0x08854e10`-`0x08854e58`). So a craft
 shoved across the divider follows the side it is on rather than fighting its
 way back.
@@ -119,6 +122,85 @@ A third branch (`0x08854bec`-`0x08854c30`) applies only to the player's own
 record (`ai+0xa8`, set by `Ai_Update` for `DAT_08b34418`'s craft) with `ai+0x21`
 clear: if the player is on the excluded path, `+0x5c` and `+0x60` swap. That is
 the autopilot following the player's own choice; it never runs for an opponent.
+
+### The score is height, not distance along (2026-12-11)
+
+Lane `recommit-own-line-score`. **The re-commit's second term is the craft's
+height off the located surface, not its distance along the track.** Confidence
+**92**: an instruction read, and five captured re-commits reproduced to within
+0.11.
+
+**The read** (`BOOT.BIN`, Pulse USA, raw words with capstone; the VFPU words
+are shown as words):
+
+```text
+08854ae8 addiu a0,s2,0x260      ; a0 = racer+0x260, the located record
+08854aec addiu s2,s2,0x10       ; the craft's position copy
+08854afc lv.q  C300,0(s2)       ; position
+08854b08 0x608d8c8e             ; vsub: position - record.pos
+08854b24 addiu a1,a0,0x20       ; record + 0x20
+08854b28 lv.q  C200,0(a1)       ;   the axis
+08854b34 0x6489880a             ; vdot with the offset
+08854b40 lwc1  f22,0xd0(sp)
+08854b44 abs.s f22,f22          ; f22 = |dot(offset, record[+0x20])|
+08854b7c addiu a1,a0,0x30       ; record + 0x30, lateral: the across term
+08854c48 lui   a1,0x40a0        ; 5.0: "on the track" is f20 == 0 && f22 < 5
+```
+
+`+0x20` of a `SplinePt` is `down`, `+0x10` the tangent
+([track.md](../../../formats/track.md#a-located-sample-is-a-splinept-and-the-physics-reads-one);
+`Craft_UpdateLapProgress` reads its tangent at `+0x10`). The located record and a
+control point are both **lifted** 3.0 along `down` at load, so the term is the
+craft's height off the road plus or minus 3.
+
+**The check against the captures.** At five of the 2026-12-11 captures' re-commits
+(captures 3-5, below), take the lap cursor's control point on path 0 and path 1's
+control point nearest it in 3D, from our own spline (the same disc data), and
+score the captured craft position against each:
+
+| Cursor point | Craft position | Original `f20` | Height score | Original `f12` | Sibling height score | Tangent score (own) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 52 | (-661.8, 31.8, -510.5) | 38.91 | 38.87 | 0.52 | 0.51 | 0.41 |
+| 50 | (-651.2, 33.9, -519.3) | 32.77 | 32.76 | 0.87 | 0.86 | 2.04 |
+| 45 | (-612.1, 41.4, -520.2) | 11.55 | 11.52 | 3.08 | 3.10 | 1.55 |
+| 43 | (-603.8, 41.9, -517.4) | 8.08 | 8.03 | 2.62 | 2.64 | 2.96 |
+| 56 | (-688.4, 29.3, -507.5) | 50.89 | 50.87 | 1.63 | 1.52 | 0.58 |
+
+The craft is on path 1's deck, 6-48 units under path 0, inside path 0's width
+in plan. So the tangent reading scores it as on path 0's road (under 3), and the
+height reading gives the original's 8-51. Pinned by
+`ai_fork_split_ground_truth::the_fork_score_is_the_originals_at_its_captured_re_commits`.
+
+**Two consequences.**
+- "On the track" means within the width **and** within 5 of the surface. A
+  craft on a deck stacked under or over its committed side is off the track.
+- The score is not local along a path. Over a whole stretch some sample's
+  surface passes level with the craft, so a best score over a stretch is near 0
+  anywhere. The original scores one record and one sibling point; scored the
+  other way, ours flipped a craft between `05_Track`'s two sides at the merge
+  every tick.
+
+**Ours, measured after wiring it** (the original's driver at level 0, `05_Track`
+forward, VENOM, seeds 1-4, the field of seven, whole races; `recommit_board`
+with `OAG_AI=original`):
+
+| Level | Re-commits per craft per lap | Ticks after touchdown (median, range) | Re-commit x (median) | Wall-contact ticks (seeds 1-4) |
+| --- | --- | --- | --- | --- |
+| Novice, before | 42 of 84 (0.50) | 93-166 (49-2759) | -775 to -818 | 20, 5628, 1, 70 |
+| Novice, after | 45 of 84 (0.54) | 1 (1-64) | -650 to -665 | 15, 14, 56, 32 |
+| Elite, before | 48 of 84 (0.57) | 60-133 (43-1295) | -763 to -813 | 84, 84, 1088, 73 |
+| Elite, after | 48 of 84 (0.57) | 1 (1-2321) | -647 to -689 | 31, 32, 35, 34 |
+
+The original: 0.61 per passage, at touchdown, x median -658. A range's long tail
+is a re-commit far from any landing. Ours still never re-commits at the original's
+pre-merge spot (path 0, points 215-220; 9 of its 262 passages).
+
+**2048 and Omega: not checked.** 2048's off-track re-commit (`0x8119ae90`) was read
+from the decompile only, and no Ghidra instance was up to read which record axis
+its height-or-along term loads. The next read: the off-track block of
+`0x8119ae90`, the offset of the vector its first dot product loads from the
+located record at `craft+0x898..`. Omega's state-2 block is not read. Ours runs the
+height law on every title, as it ran the tangent law on every title before.
 
 ## The sibling locate: where the search starts (2026-12-11)
 
@@ -209,12 +291,19 @@ topology-then-`500.0` shape, so the sibling locate may be inlined. The next read
 entry-junction `+0x08`/`+0x0c` and exit-junction `+0x00`/`+0x04` loads beside a
 `500.0` constant.
 
-**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`): it scores
-**every** sample on each sibling's stretch and takes the best-scoring one. The
-craft's own score is its best `fit` in the driver's window less `RECOMMIT_MARGIN`.
-A sibling sample within a track width of the driver's own sample is skipped (the
-mouth rule). It runs every tick, where the original runs it on the one tick in eight
-the racer's `+0x360` is set. All of that is ours.
+**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`), since
+2026-12-11: the score is the original's, height and all
+(`oag_raceplay::fork_placement_score`). The craft's own record is the committed
+line's sample nearest it in 3D within the driver's search window (ours: our analog
+of the lap cursor, which honours the excluded path); on the track there, nothing
+happens. Each sibling is scored at one sample, its stretch's sample nearest that
+own record in 3D (the original's rule, without the three-nearest-paths gate). Ours,
+kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict);
+a sibling sample within a track width of the driver's own sample is skipped (the
+mouth rule); no re-commit in the air; it runs every tick, where the original runs
+it on the one tick in eight the racer's `+0x360` is set. Before, ours scored
+along the tangent and took the best sample over the driver's window and over each
+sibling's whole stretch.
 
 ### Tried 2026-12-11, not wired: the sibling point nearest the located point
 
@@ -395,7 +484,8 @@ onto path 1's deck. By this page's rule, the difference is therefore **our
 steering after a re-commit, not our lateral line at the mouths.** Ours also
 re-commits later. Its craft land at the same place, but ours re-commits 34-183
 ticks after touchdown (median about 92), about 125 units further along the deck.
-The delay is ours' own-line score, not the airborne guard.
+The delay is ours' own-line score, not the airborne guard. (Since 2026-12-11 ours re-commits at touchdown: the score read the wrong axis,
+[the score is height](#the-score-is-height-not-distance-along-2026-12-11).)
 
 **Scenario, the same on both sides.** Pulse PSP USA, Single Race, de Konstruct
 Black (`05_Track` forward), VENOM, weapons on, the player (Assegai) parked on the
