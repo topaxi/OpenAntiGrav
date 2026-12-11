@@ -21,9 +21,9 @@ use super::zran::Inflater;
 const MAGIC: &[u8; 8] = b"OAGZIDX1";
 /// Output, input, window offset (u64), window length, span CRC32 (u32), bits (u8).
 const RECORD: usize = 33;
-/// Table offset, entry size, packed size (u64), count, table CRC32, entry CRC32
-/// (u32), [`MAGIC`].
-const FOOTER: usize = 44;
+/// Table offset, entry size, packed size (u64), count, table CRC32, entry CRC32,
+/// windows CRC32 (u32), [`MAGIC`].
+const FOOTER: usize = 48;
 const WINDOW: usize = 32 << 10;
 /// A span past this is refused: one deflate block is never near it in what the
 /// common compressors write.
@@ -136,12 +136,21 @@ impl Index {
             packed: le64(&foot, 16),
             crc: le32(&foot, 32),
         };
-        if &foot[36..] != MAGIC
+        if &foot[40..] != MAGIC
             || wanted != of
             || table_at.checked_add(count as u64 * RECORD as u64) != Some(body)
             || backing.read_at(0, MAGIC.len()).ok()? != MAGIC
         {
             return None;
+        }
+        // An index in memory came from the page's store, which nothing deletes
+        // after a failed read: its windows are checked on the way in. A file's
+        // are checked span by span, and the file deleted.
+        if let Backing::Memory(bytes) = &backing {
+            let windows = bytes.get(MAGIC.len()..usize::try_from(table_at).ok()?)?;
+            if crc32(windows) != le32(&foot, 36) {
+                return None;
+            }
         }
         let table = backing.read_at(table_at, count * RECORD).ok()?;
         if crc32(&table) != le32(&foot, 28) {
@@ -278,6 +287,7 @@ struct Builder<W> {
     written: u64,
     points: Vec<Point>,
     span_crc: flate2::Crc,
+    windows: flate2::Crc,
 }
 
 impl<W: Write> Builder<W> {
@@ -309,6 +319,7 @@ impl<W: Write> Builder<W> {
             bits,
         });
         let held = held.to_vec();
+        self.windows.update(&held);
         self.put(&held)
     }
 }
@@ -330,6 +341,7 @@ pub(super) fn build(
         written: 0,
         points: Vec::new(),
         span_crc: flate2::Crc::new(),
+        windows: flate2::Crc::new(),
     };
     build.put(MAGIC).map_err(|e| failed(&e))?;
     build.checkpoint(0, 0, 0, &[]).map_err(|e| failed(&e))?;
@@ -426,6 +438,7 @@ pub(super) fn build(
     foot.extend((build.points.len() as u32).to_le_bytes());
     foot.extend(crc32(&table).to_le_bytes());
     foot.extend(of.crc.to_le_bytes());
+    foot.extend(build.windows.sum().to_le_bytes());
     foot.extend(MAGIC);
     build.put(&table).map_err(|e| failed(&e))?;
     build.put(&foot).map_err(|e| failed(&e))?;
