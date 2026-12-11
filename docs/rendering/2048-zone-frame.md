@@ -3,10 +3,13 @@
 Vita3K v0.2.1 (4285-885f9168), EU v1.04, 960x544, hull shake patched out. The HD Campaign's Uplift Zone
 cell on Vineta K (authored), and the same cell with its circuit name overwritten to `altima` (a native
 circuit, a substituted event: [compare-page.md](../tools/compare-page.md), "Zone pairs: Wipeout 2048").
-The craft flies itself. Its shield health (`craft+0x5634`) was written to 100 every 0.2 s so the run went
-past the crash near zone 7; one frame every ~0.7 s, each in one `SIGSTOP` with the stage words read.
-Runs: one on Vineta K to zone 13, one on Altima to zone 11. A second Altima boot was tried four times
-and never left the intro screen, so **the Altima readings are seen once**.
+Driver: `scripts/vita-2048-zone-run.py` (its docstring has the command). The craft flies itself; its
+shield health (`craft+0x5634`) is written to 100 every 0.2 s so the run goes past the crash near zone 7,
+and a frame is taken every ~0.7 s, each in one `SIGSTOP` with the stage words read.
+
+Boots: **Vineta K one** (to zone 13); **Altima two** (to zones 11 and 8) and a third that Retried to read
+the race start. So every Vineta K reading below is from one boot; the stage ladder and the medal badge
+were also seen on Altima. Frames and sample logs: `data/reference/2048-zone/`.
 
 ## Guest words
 
@@ -23,6 +26,9 @@ and never left the intro screen, so **the Altima readings are seen once**.
 - **On Vineta K `Zone_UpdateStage`'s guarded block never ran** (confidence 80, one run): `0x816c6bac`
   held 0, next 1, previous -1 for the whole run while `+0x634` climbed. On Altima the three words
   followed `+0x634`.
+- **Race start** (one boot, Altima, after a Retry): the words read stage 0 only while the loading card
+  covers the race; the grid at zone 0 is already stage 1, and the HUD writes `SUB-VENOM` and `0`
+  (`altima-race-start.png`). The `Start` stage's own look is therefore never on screen there.
 - `+0x640`/`+0x644` never moved, so in an HD-campaign race the seventeen-record widget
   (`Hud_UpdateZoneSpeedClassWidget`, `0x81197d6c`) is not what writes `+0x634`
   ([zone-environment-fallback.md](../ghidra/functions/vita-2048-eu-v104/zone-environment-fallback.md));
@@ -34,7 +40,7 @@ and never left the intro screen, so **the Altima readings are seen once**.
 
 ## A stage change sweeps the world (confidence 75, Vineta K, two changes)
 
-At the changes into zone 7 and zone 12 the frames show a bright white front with the new palette behind it
+At the changes into zone 7 and zone 12 (`vineta-0115..0118`, `vineta-0240..0244`) the frames show a bright white front with the new palette behind it
 and the old one ahead, gone within about two seconds. On Altima the two frames either side of a change
 (0.7 s apart) showed no front: not observed there, not ruled out. This engine sets
 `zone_transition: None` for 2048. `Zone_UpdateStage` fires the cue `ZONE_Wave` on a change
@@ -51,14 +57,14 @@ and the old one ahead, gone within about two seconds. On Altima the two frames e
 | outline on hull and scenery edges | 5, zone 7 | amber | `Edge Colour` = `(0.659, 0.494, 0)` |
 | sky | 2, zone 2 | `(188, 189, 187)`, flat | `Sky.Horizon Colour` = `(174, 192, 194)` |
 
-- **The far road is the stage's Track fog** (confidence 70, two stages of one run, read by pixel, no
-  shader or binding read). Ours binds the circuit's own fog colour to `fc01_dummy` once at load
+- **The far road is the stage's Track fog** (confidence 70: two stages by pixel, stage 2's cyan again
+  on the second boot; no shader or binding read). Ours binds the circuit's own fog colour to `fc01_dummy` once at load
   ([2048-material-params.md](../formats/2048-material-params.md), "The Zone surface"), and parses no
   2048 `Fog.Track Fog Colour` (`TRACK_FOG_COLOUR_2048` is declared and unused).
 - **The near and mid road is not that fog**: it is yellow-green at stage 2, where `fc01_dummy` alone
   would give black near. What paints it is unread.
 - **Edges are outlined in the stage's `Edge Colour`**, panel lines and decals on the hull included
-  (confidence 75 for the key, two stages; the pass is unread). Ours has no consumer of the key. HD's
+  (confidence 80 for the key, two stages on two boots; the pass is unread). Ours has no consumer of the key. HD's
   tables author none and Vineta K shows no outline.
 - The sky is a flat stage colour with no cloud, sun or flare (confidence 65: stage 5's reading,
   `(21..23, 36..42, 38)`, does not match its keys and may be fogged scenery).
@@ -78,5 +84,5 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
 - `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
 - The sweep and an HD-style Zone frame: **checked, applies, not wired** (`zone_transition`,
   `zone_frame` are `None`); which program Omega runs is unread.
-- The edge outline: the stored original frame of Capital Reach in Zone shows pink edges round the
-  windows (confidence 55, one frame); the pass is unread.
+- The edge outline: **checked, applies, not wired** (confidence 55: one stored original frame of Capital
+  Reach in Zone shows pink edges round the windows); the pass is unread.
