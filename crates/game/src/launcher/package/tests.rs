@@ -336,3 +336,16 @@ fn a_known_id_with_no_game_files_says_so() {
         row.state
     );
 }
+
+#[test]
+fn clicking_a_compressed_card_starts_its_unpack() {
+    let mut launcher = Launcher::new(vec![compressed("a.vpk")])
+        .with_cards(crate::launcher::cards::Words::default(), Default::default());
+    let [x, y, w, h] = crate::launcher::cards::layout(1, 2)[0];
+    launcher.pointer(&Pointer {
+        at: Some((x + w / 2.0, y + h / 2.0)),
+        clicked: true,
+        ..Pointer::default()
+    });
+    assert!(launcher.take_unpack_request().is_some());
+}
