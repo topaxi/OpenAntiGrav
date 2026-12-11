@@ -1308,7 +1308,8 @@ run); one hull.
 
 **Not wired.** Setting Pulse's `Looks::laid_from_rear` to `Measured` turns four disc tests red,
 and each passes again with the rule off: `ai_dekonstruct_black_ground_truth::venom_seed_1`,
-`arena_beneath_ground_truth::the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`,
+`arena_beneath_ground_truth::the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`
+(since renamed `the_pulse_05_track_field_on_the_alternates_deck_is_re_committed_not_rescued`),
 `weapon_stamp_ground_truth::a_laid_bombs_body_and_lamp_stamp_the_mask` and
 `mine_texture_scroll_ground_truth::a_laid_mines_texture_follows_the_animation_clock`. So Pulse,
 HD, 2048 and Omega still lay at the body.

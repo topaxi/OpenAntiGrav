@@ -57,7 +57,9 @@ Pulse's original lays its Mine and Bomb at the rear anchor; ours still lays at t
 wire (one `Rule` in `crates/pulse/src/effects.rs`, 1 to 2 hours): with it on these fail, and pass
 with it off. `ai_dekonstruct_black_ground_truth::venom_seed_1` ("VENOM seed 1: 2 of 7 destroyed on
 the reversed layout, bound 1"); `arena_beneath_ground_truth::the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`
-("05_Track's pit rescues changed: [\"slot 2 lap 2 Some(ResetZone)@114\"]", left 0, right 1);
+("05_Track's pit rescues changed: [\"slot 2 lap 2 Some(ResetZone)@114\"]", left 0, right 1; renamed
+2026-12-11 to `the_pulse_05_track_field_on_the_alternates_deck_is_re_committed_not_rescued`, which
+asserts 0 such rescues, so re-check it with the rule on);
 `weapon_stamp_ground_truth::a_laid_bombs_body_and_lamp_stamp_the_mask` ("0 lamp pixels at 0xba: the
 bomb's glow batch did not stamp"); `mine_texture_scroll_ground_truth::a_laid_mines_texture_follows_the_animation_clock`
 ("the mines moved by only 0 (floor 200000) between two clocks whose node poses match: their texture
