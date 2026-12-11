@@ -1135,6 +1135,7 @@ pub fn run(
                     platform,
                     page,
                     tracks: &tracks,
+                    circuit_names: &circuit_names,
                     teams: &teams,
                     race_setup: &race_setup,
                     languages: &languages,

@@ -301,7 +301,7 @@ pub fn records_table(
     let mode = oag_race::Mode::from_name(&held_text(model, "race.mode")?)?;
     let track_id = held_text(model, "race.track")?;
     let entry_name = track_entry(mode, &track_id)?;
-    if !records::keeps_times(mode.name()) {
+    if records::is_zone_row(mode.name()) {
         return Some(zone_table(title.name, &entry_name, store, strings));
     }
     let classes = speed_class_choices(title);

@@ -313,6 +313,17 @@ impl Mode {
     /// exactly this reason, rather than the player's own alone.
     pub const ELIMINATOR_KILL_TARGET_DEFAULT: u32 = 5;
 
+    /// Whether a run of this mode stores a lap or race time and announces a record against one.
+    ///
+    /// Pulse's stored-lap getter `Profile_GetStoredLapRecord` (`0x088090a0`) has a slot for
+    /// Single Race, Tournament, Time Trial and Speed Lap and returns `0` for every other mode,
+    /// so `Profile_IsNewLapRecord` never fires there (`docs/gameplay/race-modes.md`, "What a
+    /// run records"). Detonator is HD's own and has no Pulse slot to read; it keeps its times.
+    #[must_use]
+    pub const fn keeps_times(self) -> bool {
+        !matches!(self, Self::Zone | Self::Eliminator | Self::Head2Head)
+    }
+
     /// The token this mode is stored and configured as.
     ///
     /// Lowercase with underscores, matching the speed-class and team rows the

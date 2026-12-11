@@ -460,7 +460,7 @@ fn best_points_matches_the_medal_it_was_earned_by() {
 /// comparison rather than the merge.
 #[test]
 fn personal_best_credits_the_first_race_on_a_key_with_setting_it() {
-    let pb = PersonalBest::compare(None, &observation_with_medal(None));
+    let pb = PersonalBest::compare("time_trial", None, &observation_with_medal(None));
     assert_eq!(pb.best_lap_ticks, Some(1900));
     assert!(pb.lap_improved);
     assert_eq!(pb.best_total_ticks, Some(6000));
@@ -487,7 +487,7 @@ fn personal_best_does_not_credit_a_slower_race() {
         campaign_difficulty: None,
         zone: None,
     };
-    let pb = PersonalBest::compare(Some(&previous), &obs);
+    let pb = PersonalBest::compare("time_trial", Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1900), "the standing lap survives");
     assert!(!pb.lap_improved);
     assert_eq!(
@@ -517,7 +517,7 @@ fn personal_best_credits_a_faster_race() {
         campaign_difficulty: None,
         zone: None,
     };
-    let pb = PersonalBest::compare(Some(&previous), &obs);
+    let pb = PersonalBest::compare("time_trial", Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1900));
     assert!(pb.lap_improved);
     assert_eq!(pb.best_total_ticks, Some(6000));
@@ -543,7 +543,7 @@ fn personal_best_never_credits_an_unfinished_race_with_the_total() {
         campaign_difficulty: None,
         zone: None,
     };
-    let pb = PersonalBest::compare(Some(&previous), &obs);
+    let pb = PersonalBest::compare("time_trial", Some(&previous), &obs);
     assert_eq!(pb.best_lap_ticks, Some(1800));
     assert!(pb.lap_improved, "the first lap ever recorded on this row");
     assert_eq!(
@@ -563,7 +563,11 @@ fn personal_best_does_not_credit_a_medal_that_only_ties() {
         best_points: Some(3),
         ..Record::default()
     };
-    let pb = PersonalBest::compare(Some(&previous), &observation_with_medal(Some(Medal::Gold)));
+    let pb = PersonalBest::compare(
+        "time_trial",
+        Some(&previous),
+        &observation_with_medal(Some(Medal::Gold)),
+    );
     assert_eq!(pb.best_medal, Some(Medal::Gold));
     assert!(!pb.medal_improved);
 }
@@ -578,7 +582,7 @@ fn personal_best_leaves_the_standing_medal_untouched_with_no_campaign_cell() {
         best_points: Some(2),
         ..Record::default()
     };
-    let pb = PersonalBest::compare(Some(&previous), &observation_with_medal(None));
+    let pb = PersonalBest::compare("time_trial", Some(&previous), &observation_with_medal(None));
     assert_eq!(pb.best_medal, Some(Medal::Silver));
     assert!(!pb.medal_improved);
 }

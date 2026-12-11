@@ -11,7 +11,7 @@
 pub(super) fn supply(
     model: &mut oag_ui::menu::Menu,
     title: &'static oag_title::Title,
-    tracks: &[oag_raceplay::catalogue::Track],
+    tracks: &[oag_ui::menu::Choice],
     teams: &[oag_raceplay::catalogue::Team],
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
@@ -21,13 +21,7 @@ pub(super) fn supply(
         race.team.as_str(),
         oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
     );
-    model.supply(
-        oag_ui::menu::ValueSource::Tracks,
-        &tracks
-            .iter()
-            .map(|track| oag_ui::menu::Choice::labelled(&track.id, strings.get_or_id(&track.id)))
-            .collect::<Vec<_>>(),
-    );
+    model.supply(oag_ui::menu::ValueSource::Tracks, tracks);
     model.supply(
         oag_ui::menu::ValueSource::Teams,
         &teams

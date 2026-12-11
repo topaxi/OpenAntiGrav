@@ -86,6 +86,8 @@ pub(super) struct MenuPageArgs<'a> {
     pub(super) platform: oag_disc::Platform,
     pub(super) page: &'a str,
     pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
+    /// The circuits' own names, which label the TRACK rows.
+    pub(super) circuit_names: &'a oag_ui::language::CircuitNames,
     pub(super) teams: &'a [oag_raceplay::catalogue::Team],
     pub(super) race_setup: &'a crate::boot::RaceSetup,
     pub(super) languages: &'a [oag_ui::language::Language],
@@ -140,6 +142,24 @@ pub(super) struct MenuPageArgs<'a> {
     pub(super) ticker_tips: &'a [String],
 }
 
+/// The TRACK rows' choices: the circuit's own name, as the live menus label them
+/// ([`oag_raceplay::catalogue::label`]).
+fn track_choices(
+    tracks: &[oag_raceplay::catalogue::Track],
+    names: &oag_ui::language::CircuitNames,
+    strings: &oag_ui::language::StringTable,
+) -> Vec<oag_ui::menu::Choice> {
+    tracks
+        .iter()
+        .map(|track| {
+            oag_ui::menu::Choice::labelled(
+                &track.id,
+                oag_raceplay::catalogue::label(track, names, strings, tracks),
+            )
+        })
+        .collect()
+}
+
 pub(super) fn menu_page(
     args: MenuPageArgs<'_>,
 ) -> Result<(Vec<oag_ui::frontend::Draw>, TickerClip)> {
@@ -150,6 +170,7 @@ pub(super) fn menu_page(
         platform,
         page,
         tracks,
+        circuit_names,
         teams,
         race_setup,
         languages,
@@ -274,17 +295,26 @@ pub(super) fn menu_page(
     crate::mods::expand(&mut definition, &mods, strings);
     oag_ui_screens::licences::expand(&mut definition);
     let mut model = oag_ui::menu::Menu::new(definition);
+    let track_choices = track_choices(tracks, circuit_names, strings);
     race_sources::supply(
         &mut model,
         title,
-        tracks,
+        &track_choices,
         teams,
         race_setup,
         strings,
         &settings.race,
     );
     let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
-    query_sources::supply(&mut model, title, tracks, teams, settings, strings, &modes);
+    query_sources::supply(
+        &mut model,
+        title,
+        &track_choices,
+        teams,
+        settings,
+        strings,
+        &modes,
+    );
     model.supply(
         oag_ui::menu::ValueSource::Mods,
         &crate::mods::choices(&mods, strings),

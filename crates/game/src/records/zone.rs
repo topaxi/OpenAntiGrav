@@ -10,11 +10,24 @@ use super::{Key, Record, Store};
 /// [`oag_race::Mode::Zone`]'s name, the [`Key::mode`] of a Zone row.
 const ZONE_MODE: &str = "zone";
 
-/// Whether rows of `mode` keep lap and race times. A Zone run keeps neither: the original's
-/// stored lap has no Zone slot (`Profile_GetStoredLapRecord`).
+/// The [`Key::mode`] of a Pure Free Play race, which runs as a Single Race and files apart from
+/// it because it records nothing.
+pub const FREE_PLAY_MODE: &str = "free_play";
+
+/// Whether rows of `mode` are Zone rows, which hold the zone, perfect zones and score.
+#[must_use]
+pub fn is_zone_row(mode: &str) -> bool {
+    mode == ZONE_MODE
+}
+
+/// Whether rows of `mode` keep lap and race times, and a lap beating one is announced. The
+/// original's stored lap has slots for Single Race, Tournament, Time Trial and Speed Lap only
+/// (`Profile_GetStoredLapRecord`, [`oag_race::Mode::keeps_times`]), so a Zone, Eliminator, Head
+/// to Head or Free Play row keeps none.
 #[must_use]
 pub fn keeps_times(mode: &str) -> bool {
-    mode != ZONE_MODE
+    mode != FREE_PLAY_MODE
+        && oag_race::Mode::from_name(mode).is_none_or(oag_race::Mode::keeps_times)
 }
 
 /// One Zone run's numbers, or the bests of a circuit; `0` is none.
@@ -95,7 +108,7 @@ mod tests {
     fn a_zone_run_keeps_no_lap_and_no_total_and_says_no_lap_record() {
         let mut store = Store::default();
         let observation = run(20, 4, 9000);
-        let best = PersonalBest::compare(store.get(&key("venom")), &observation);
+        let best = PersonalBest::compare("zone", store.get(&key("venom")), &observation);
         assert_eq!(best, PersonalBest::default());
         store.record(key("venom"), observation);
         let row = store.get(&key("venom")).expect("recorded");
