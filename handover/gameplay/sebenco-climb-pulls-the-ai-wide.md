@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Feed-forward with no feed past a gap; open: 2048 sol Novice reset loop, split-screen tag fixture, 13_Track adapt floor, Pure 300-335"
+summary: "Feed-forward off past a gap or in the air; open: matrix re-run, sol jump loop, split-screen tag fixture, 13_Track adapt floor, Pure 300-335"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -16,11 +16,11 @@ another reason: the climb pulls the craft wide".
 
 ## Open
 
-- `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_novice` fails with the gap
-  law: slot 6 is reset at ring sample 3269-3274 ten times (eight in a row on lap
-  2) and never flies a lap. Respawns per craft: gap law [2,0,0,3,1,10,0] (fail),
-  no feed-forward [1,0,0,1,0,1,0] and ungated feed-forward [1,0,0,3,0,0,0] (both
-  pass). Not traced yet.
+- 2048 `sol` Novice's jump at 4390-4510 is marginal under every law, and a
+  put-back run replays to the bit, so one miss from there loops (slot 4 misses
+  it six times under the committed law and still passes). The AI's airborne
+  steering swings between full lock both ways there. Same class as the
+  `05_Track` cage loop below: a put-back that restores a state known to fail.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`
   fails with the feed-forward: seat 1 starts behind seat 2 and seat 2 stays ahead
   at every tick sampled from 60 to 6000 on the default circuit, so seat 2's view
@@ -33,8 +33,9 @@ another reason: the climb pulls the craft wide".
 - `05_Track` PHANTOM field, seed 1: slot 4 is put back by the cage at sample 96
   thirteen times and eliminated. The loop is older than the feed-forward: without
   it, seeds 2 and 4 put a craft back there four times.
-- With the gap law, the matrix was re-run on Pulse (both levels) and 2048 Elite
-  (four perturbations) only. Pure, HD, Omega and 2048 Novice still have only the
+- The matrix was re-run with the gap law (before the grounded term) on Pulse
+  (both levels) and 2048 Elite (four perturbations) only; not with the
+  committed law. Pure, HD, Omega and 2048 Novice still have only the
   ungated feed-forward's numbers.
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
   unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
@@ -45,10 +46,9 @@ another reason: the climb pulls the craft wide".
 
 ## Next Steps
 
-1. Trace slot 6 on 2048 sol Novice (gap law against no feed-forward): the put-back
-   pose near 3240, the plan there, and where the gap condition switches the feed
-   off. A refinement must be a law (for example, only the run-up the craft is
-   grounded for), not a new number.
+1. Steer in the air by heading, not by an aim point sliding across the gap,
+   and give a put-back run a way not to replay a known miss; check on 2048
+   `sol` Novice (slot 4) and `05_Track`'s cage at 96.
 2. Re-derive the split-screen tag capture: find a circuit and tick where seat 1
    is ahead of seat 2 in seat 2's view (frame diff of a plain and a named run).
 3. Decide whether `SpeedPlan::adapt` should skip the contact tick, as
