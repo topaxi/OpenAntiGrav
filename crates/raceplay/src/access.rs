@@ -554,6 +554,29 @@ impl RaceSim {
         self.pair_damage.get(slot).copied().unwrap_or(0.0)
     }
 
+    /// What weapon hits took from a craft's pool, in shield-pool units: the pool's
+    /// fall across the projectile step and the Quake, LeachBeam and Repulser
+    /// advances.
+    #[must_use]
+    pub fn weapon_shield_lost_of(&self, slot: usize) -> f32 {
+        self.weapon_damage.get(slot).copied().unwrap_or(0.0)
+    }
+
+    /// Every craft's shield pool, for [`Self::charge_weapon_damage`].
+    pub(super) fn shields(&self) -> [f32; oag_gameplay::MAX_SHIPS] {
+        std::array::from_fn(|slot| self.world.ships[slot].physics.shield)
+    }
+
+    /// Adds each pool's fall since `before` to [`Self::weapon_shield_lost_of`].
+    pub(super) fn charge_weapon_damage(&mut self, before: &[f32; oag_gameplay::MAX_SHIPS]) {
+        for (slot, before) in before.iter().enumerate() {
+            let lost = before - self.world.ships[slot].physics.shield;
+            if lost > 0.0 {
+                self.weapon_damage[slot] += lost;
+            }
+        }
+    }
+
     /// Ticks a craft has spent touching another craft, counted once a tick
     /// however many pairs it is in.
     #[must_use]
