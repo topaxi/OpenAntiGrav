@@ -29,7 +29,7 @@ use super::*;
 /// move onto, its lookahead walks the excluded path from the moment it draws.
 pub(crate) const SWITCH_SAMPLES: usize = 320;
 
-/// Line samples either side of a driver's index its own line is scored over
+/// Line samples either side of a driver's index its own record is located in
 /// when deciding a re-commit - the driver's own search window. Ours.
 const RECOMMIT_WINDOW: usize = 48;
 
@@ -468,13 +468,12 @@ impl RaceSim {
     /// is on.
     ///
     /// `Ai_ChooseBranch`'s state 2 re-commit (`0x08854ae4`-`0x08854e58`): only
-    /// when the craft is **off the track and moving**, score where it is on its
-    /// own line and on each sibling as `|across| * 10 + along` - `across` how far
-    /// outside the track's width it is as a fraction of that width, `along` its
-    /// distance along the tangent from the located point - and take the sibling
-    /// that scores lower. Siblings are the ring and every route leaving the same
-    /// fork. The original relocates on one sibling path; a nested fork has
-    /// several, and all are tried here.
+    /// when the craft is **off the track and moving**, score it against its own
+    /// side's located record and against one point on each sibling with
+    /// [`fork_placement_score`], and take the sibling that scores lower.
+    /// Siblings are the ring and every route leaving the same fork. The original
+    /// relocates on one sibling path; a nested fork has several, and all are
+    /// tried here.
     ///
     /// **Which siblings count is ours.** This project's driver is kept off a
     /// route with no verified speed plan, so for it only a plannable route is a
@@ -521,30 +520,51 @@ impl RaceSim {
             }
         };
         let Some(current) = current else { return };
-        if !moving || fit(current, position) == 0.0 {
-            return;
-        }
-        // The craft's own line scored the way a sibling is - its best sample
-        // in the driver's own search window - so the comparison is like for
-        // like, and a sibling must beat it by `RECOMMIT_MARGIN`. Both ours.
+        // The craft's own side is scored at one record, the original's lap
+        // cursor (`racer+0x260`): located in 3D on the side the craft is
+        // committed to (`Craft_UpdateLapProgress` honours the excluded path).
+        // Ours is the committed line's sample nearest the craft within the
+        // driver's own search window, which keeps the locate off an overpass
+        // and off a third path. The best score in the window is not the same
+        // thing: some sample's surface passes level with a craft on the other
+        // deck (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
+        // "The score is height, not distance along").
         let order: &[u32] = match branching.route.checked_sub(1).map(usize::from) {
             Some(k) => &routes[k].order,
             None => &self.ai_order,
         };
-        let here = (index.saturating_sub(RECOMMIT_WINDOW)..index + RECOMMIT_WINDOW)
+        let located = (index.saturating_sub(RECOMMIT_WINDOW)..index + RECOMMIT_WINDOW)
             .filter_map(|i| {
                 order
                     .get(i % order.len().max(1))
                     .and_then(|&s| self.spline.sample(s as usize))
             })
-            .map(|sample| fit(sample, position))
-            .fold(f32::INFINITY, f32::min)
-            - RECOMMIT_MARGIN;
+            .fold(None::<(&Sample, f32)>, |best, sample| {
+                let distance = Vec3::from_array(sample.pos).distance_squared(position);
+                // Strictly nearer, so a tie keeps the earlier sample.
+                if best.is_none_or(|(_, b)| distance < b) {
+                    Some((sample, distance))
+                } else {
+                    best
+                }
+            });
+        let Some((located, _)) = located else { return };
+        if !moving || on_the_track(located, position) {
+            return;
+        }
+        let own = fork_placement_score(located, position);
+        // A sibling must beat the craft's own record by `RECOMMIT_MARGIN`; the
+        // original's comparison is strict `<`. Ours.
+        let here = own - RECOMMIT_MARGIN;
         if here <= 0.0 {
             return;
         }
-        // Every sibling's own stretch: the ring's bypassed span, or a route's
-        // own samples, each as (line, first index, end index, sample order).
+        // Each sibling is scored at one sample, as the original scores one
+        // control point (`AiTrack_LocateOnSiblingPath`): the sample of its own
+        // stretch (the ring's bypassed span, or a route's own samples) nearest
+        // the craft's located record in 3D. Not the best score over the
+        // stretch, for the reason the own record is not: scored that way, a
+        // craft between two converging roads flipped between them every tick.
         let mut best: Option<(u16, usize, f32)> = None;
         // **Hysteresis, ours**: near the fork mouth the two lines lie on top
         // of each other, and a wall scrape there would otherwise score the
@@ -553,18 +573,37 @@ impl RaceSim {
         // line is.
         let mouth = current.half_width_left + current.half_width_right;
         let own = Vec3::from_array(current.pos);
+        let anchor = Vec3::from_array(located.pos);
         let mut consider = |route: u16, order: &[u32], from: usize, to: usize| {
+            let mut nearest: Option<(usize, &Sample, f32)> = None;
             for i in from..to {
                 let Some(sample) = self.spline.sample(order[i % order.len()] as usize) else {
                     continue;
                 };
-                if (Vec3::from_array(sample.pos) - own).length() <= mouth {
-                    continue;
+                let distance = Vec3::from_array(sample.pos).distance_squared(anchor);
+                // Strictly nearer, so a tie keeps the earlier sample.
+                if nearest.is_none_or(|(_, _, b)| distance < b) {
+                    nearest = Some((i, sample, distance));
                 }
-                let score = fit(sample, position);
-                if score < here && best.is_none_or(|(_, _, b)| score < b) {
-                    best = Some((route, i % order.len(), score));
-                }
+            }
+            let Some((i, sample, _)) = nearest else {
+                return;
+            };
+            // Nearest at either end of the stretch: the craft is not alongside
+            // it but before or past it, where the stretch joins the ring. On
+            // 2048 `mall` a route sharing the fork merges behind the craft, and
+            // re-committing onto its last sample put the driver back at that
+            // merge every tick.
+            if i == from || i + 1 == to {
+                return;
+            }
+            let at = i % order.len();
+            if (Vec3::from_array(sample.pos) - own).length() <= mouth {
+                return;
+            }
+            let score = fork_placement_score(sample, position);
+            if score < here && best.is_none_or(|(_, _, b)| score < b) {
+                best = Some((route, at, score));
             }
         };
         for (k, r) in routes.iter().enumerate() {
@@ -585,6 +624,9 @@ impl RaceSim {
             consider(0, &self.ai_order, split, split + span);
         }
         let Some((route, at, _)) = best else { return };
+        if let Some(count) = self.recommits.get_mut(slot) {
+            *count += 1;
+        }
         let driver = &mut self.world.ships[slot].driver;
         driver.index = u32::try_from(at).unwrap_or(0);
         driver.branching.route = route;
@@ -593,11 +635,34 @@ impl RaceSim {
 }
 
 /// `Ai_ChooseBranch`'s placement score: how far outside the track's width
-/// `position` is, as a fraction of that width, times ten, plus how far along
-/// the tangent it is from the sample. `0` on the track at the sample.
-fn fit(sample: &Sample, position: Vec3) -> f32 {
-    let offset = position - Vec3::from_array(sample.pos);
-    let along = offset.dot(Vec3::from_array(sample.tangent)).abs();
+/// `position` is, as a fraction of that width, times ten, plus how far it is
+/// off the road's surface.
+///
+/// The second term reads the record's `+0x20` axis (`0x08854b24`), which is
+/// `down`, not the tangent: the height off the located point, which the
+/// original's track has lifted `HOVER_LIFT` along `down` at load. At five
+/// captured re-commits on `05_Track` it gives the original's own two scores to
+/// within 0.11 (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The
+/// score is height, not distance along").
+#[must_use]
+pub fn fork_placement_score(sample: &Sample, position: Vec3) -> f32 {
+    let (outside, height) = placement(sample, position);
+    outside * 10.0 + height
+}
+
+/// Whether `position` is on the track at `sample`, the re-commit's first test
+/// (`0x08854c34`-`0x08854c60`): inside its width and under 5 off its surface.
+fn on_the_track(sample: &Sample, position: Vec3) -> bool {
+    let (outside, height) = placement(sample, position);
+    outside == 0.0 && height < 5.0
+}
+
+/// [`fork_placement_score`]'s two terms: the fraction of the track's width
+/// `position` is outside it, and its height off the lifted surface.
+fn placement(sample: &Sample, position: Vec3) -> (f32, f32) {
+    let down = Vec3::from_array(sample.down);
+    let offset = position - (Vec3::from_array(sample.pos) - down * oag_vex::track::HOVER_LIFT);
+    let height = offset.dot(down).abs();
     let width = sample.half_width_left + sample.half_width_right;
     let across = if width > 0.0 {
         (offset.dot(Vec3::from_array(sample.lateral)) + sample.half_width_left) / width
@@ -611,10 +676,5 @@ fn fit(sample: &Sample, position: Vec3) -> f32 {
     } else {
         0.0
     };
-    // The original's "on the track" is outside == 0 and along < 5.
-    if outside == 0.0 && along < 5.0 {
-        0.0
-    } else {
-        outside * 10.0 + along
-    }
+    (outside, height)
 }

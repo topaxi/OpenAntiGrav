@@ -7585,7 +7585,10 @@ ground term; the setup above, six perturbations, 2048 Elite four):
 **Two disc tests moved with the law.**
 - `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
   goes under the line, so the witness is now FLASH, where slot 1 runs wide onto
-  the road under the line at sample 470 on lap 4.
+  the road under the line at sample 470 on lap 4. That road is route 1's deck (2026-12-11:
+  the craft scores 0.82 on route 1 and 46 on the ring, 43 units overhead). Under
+  the re-commit's height score it is re-committed there rather than rescued, and
+  the test now pins that.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`:
   on the default seed under this law seat 2's view never frames seat 1, so its
   tag never shows (sampled every 50 to 300 ticks from 60 to 6000). The test now
@@ -7675,9 +7678,9 @@ The slower rows and their causes:
     1495-1525 and 1825-1875 are the craft held against the wall steering for
     that line. It is pinned at 31.8 units off from about sample 1880 until it
     is put back at 5334.
-  - The re-commit's score (`fit`) is the original's: across the width and
-    along the tangent, no height. So a deck stacked above or below scores as
-    if under the craft.
+  - The re-commit's score then read along the tangent, no height, so a deck
+    stacked above or below scored as if under the craft. That was a misreading:
+    the original scores height (2026-12-11, below).
   - Two readings of `AiTrack_LocateOnSiblingPath` were tried, one candidate
     per sibling instead of the best-scoring sample:
     - The sibling sample nearest the driver's own located point (the
@@ -7715,6 +7718,14 @@ The slower rows and their causes:
     - Not wired
       ([the branch choice page](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#tried-2026-12-11-not-wired-the-whole-of-state-2)).
     - Next: a live count of the original's re-commits at fork mouths.
+  - **Closed 2026-12-11** with the height law, the own record and one sibling
+    point ([the score is height](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-score-is-height-not-distance-along-2026-12-11)).
+    VENOM, seeds 1-4, whole races, wall-contact ticks before and after: Omega
+    subway lone Elite 260, 0, 580, 235 to 0 each; field Elite 708-833 to 20-32;
+    field Novice 3652-5877 to 250-352. Omega park field Elite 170, 34, 170, 112
+    to 30, 27, 28, 5. 2048 bridge unchanged; 2048 cathedral field Elite moves
+    both ways (8 seeds: 8607 to 9353 ticks, Stalled respawns 3 to 4), each
+    respawn the same fork-nose pin after a re-commit both laws make.
 - **2048 arena FLASH**, +1.1 % under the gap condition alone at four
   perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
   in bins 200-250, where the two plans' targets differ.
@@ -7829,9 +7840,13 @@ original re-commits on 0.61 of fork passages (161 of 262) and ours on 0.45
 the alternate: 94 % of those passages in the original, 86 % in ours.
 - The original does it about 50 control points into the branch, at
   touchdown on the alternate's deck.
-- Ours lands at the same place but does it about 1.5 s (about 125 units)
-  later. Its windowed own-line score reads the craft as nearly on its line; the
-  airborne guard is not the cause.
+- Ours landed at the same place but did it about 1.5 s (about 125 units)
+  later, because its score read the record's `+0x20` axis as the tangent. It is
+  `down`: the original scores the craft's height off the road, so a craft on a
+  deck under its committed side is off the track. **Wired 2026-12-11**: ours
+  now re-commits 1 tick after touchdown (median), at x -650 to -689 against the
+  original's -658, 0.54 per craft per lap at Novice
+  ([the score is height](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-score-is-height-not-distance-along-2026-12-11)).
 
 So on that circuit, re-commits at the mouth are not where ours parts from the
 original. Evidence and tables:
@@ -7873,12 +7888,13 @@ is ported. See [the 2048 page](../ghidra/functions/vita-2048-eu-v104/ai-branch-c
     corridor is held to 1 unit either side of its line: a Novice on the far
     side of path 1's corridor rode the ring's take-off ramp and met the divider
     every lap;
-  - the re-commit (below) never fires in the air, scores the craft's own line
-    over its search window, and needs a margin of 1: as first ported it flipped
-    craft between lines every tick over 05's jump, 328 times in one run.
+  - the re-commit (below) never fires in the air and needs a margin of 1: as
+    first ported it flipped craft between lines every tick over 05's jump, 328
+    times in one run. Its own record is the committed line's sample nearest the
+    craft within the driver's search window, our analog of the lap cursor.
 - **The re-commit** is otherwise the original's Pulse rule: off the track and
-  moving, a craft scored better on a sibling (`|across| * 10 + along`) switches
-  to it.
+  moving, a craft scored better on a sibling (`|across| * 10 + height`, at the
+  sibling's sample nearest the craft's own record) switches to it.
 - **Lap progress** on a route is read off the ring span it replaces - see
   [lap counting](lap-counting.md#where-we-differ).
 
@@ -8643,7 +8659,9 @@ pit ends at a wall at 586-614, where the craft creeps along it at 1-3 u/s with
 the throttle full, 33-50 units from its line point: **the wedge of the section
 above is the same fall**. No authored `Reset` volume reaches the pit floor (the
 nearest sheets sit 15-30 units above it), and at full throttle the plan's craft
-fell short on every lap.
+fell short on every lap. (2026-12-11: that second floor is route 1's deck, the
+fork's alternate; a craft landing on it is re-committed to route 1, see
+[branch choice at a fork](#branch-choice-at-a-fork).)
 
 ### Why it fell short: the run-up is a magstrip
 

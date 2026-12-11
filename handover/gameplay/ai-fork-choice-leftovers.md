@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [pulse, 2048]
-updated: 2026-11-25
-summary: "2048's +0x150 override writer unread, 2048's re-commit, pad seeking on a route; undriven routes moved to their own threads"
+updated: 2026-12-11
+summary: "2048's +0x150 override writer unread, 2048's re-commit, no pre-merge re-commit, cathedral nose pin, route pad seeking"
 ---
 
 # AI fork choice: what is left after the coin
@@ -30,6 +30,22 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
+- **Three re-commit guards of ours rest on flips measured under the tangent score** (2026-12-11): the
+  margin `RECOMMIT_MARGIN` (1.0; the original's `<` is strict), the airborne guard and the mouth rule
+  (`crates/raceplay/src/routes.rs`). Each was justified by flips the misread score made (328 in one run on
+  05). Remove each alone and run `recommit_board` on 05 with `OAG_AI=original OAG_EVENTS=1` (count
+  pre-merge re-commits and flips), 2048 cathedral Elite at 8 seeds, and Omega park. A guard whose removal
+  changes nothing is a compensation to drop; it may also be why the pre-merge re-commits are missing.
+- **Omega `mall` has no field test for the re-commit's stretch-end rule** (2026-12-11). 2048's
+  `the_field_finishes_mall` pins it; Omega ships the same circuit and code. A `the_field_finishes_mall`
+  row in `omega_original_ai_ground_truth.rs` would close it.
+- **No re-commit at `05_Track`'s pre-merge spot.** The original makes 9 in 262 passages there (path 0,
+  points 215-220, x -736 to -705); ours makes none, before or after the height law.
+- **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
+  re-committed onto route 1, then held against the divider at route index 4649-4650 until a `Stalled`
+  respawn. Both the tangent law and the height law make that re-commit (8 seeds, Elite field: 10 and 9);
+  respawns 3 and 4. The steering after it is ours; a trace of the pinned craft's commanded heading
+  against the route's line is the next step (`recommit_board`, `OAG_EVENTS=1 OAG_ONLY=cathedral`).
 - **Pad seeking on a route.** Weapon-pad indices are ring indices, so a craft
   on a route seeks no pad until it is back (ours).
 - **Runtime confirmation.** A PPSSPP watchpoint on `ai+0x60` over a few races

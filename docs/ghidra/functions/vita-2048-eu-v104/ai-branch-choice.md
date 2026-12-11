@@ -62,7 +62,9 @@ override is recorded and not ported.
 `ai+0x13c = -1` once the cursor is past the merge).
 
 **State 2, the re-commit, differs.** The Pulse rule (relocate on the sibling,
-compare `|across| * 10 + along`, adopt the sibling if it scores better) is
+compare `|across| * 10 + height`, adopt the sibling if it scores better; the
+second term reads the record's `+0x20`, `down`, at `0x8119b056`, so it is height,
+[the Pulse page](../psp-pulse-usa/ai-branch-choice.md#the-score-is-height-not-distance-along-2026-12-11)) is
 still there, but only when the craft is **off the track and moving**. When it
 is on the track or slow, 2048 runs a second rule Pulse does not have: with
 a timer at `ai+0x160` at or below zero and `ai+0xcc` clear, it walks the other

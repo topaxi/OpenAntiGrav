@@ -83,6 +83,8 @@ of the four gated tests red: Omega VENOM still fires twice (a rise at ring 4516 
 PHANTOM on our driver fires at the airborne rise. Not small, so not made.
 
 **2048 and Omega:** the same arena layout and corridor on both (checked: the same rise rings and
-bounds 4516-4554 on both), so one fix serves both. Pulse and HD: Pulse's `05_Track` pit rescue
-(`the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`) is the one real
-Beneath case measured; HD has no ring line here, not checked.
+bounds 4516-4554 on both), so one fix serves both. Pulse and HD: Pulse's `05_Track` pit rescue was the one
+Beneath case measured, and it turned out to be a craft on route 1's deck. Since the fork
+re-commit scores height (2026-12-11) that craft is re-committed, not rescued
+(`the_pulse_05_track_field_on_the_alternates_deck_is_re_committed_not_rescued`). HD has no
+ring line here, not checked.
