@@ -850,19 +850,19 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // Cards unless the list was asked for. The not-found screen and the disc-key
     // prompt look the same either way.
     let cards = launcher::wants_cards(cli.boot.launcher_list, settings.launcher.style);
-    let launcher = launcher.map(|chooser| {
-        let chooser =
-            chooser.with_strings(oag_ui::strings::project_table(settings.language.as_deref()));
+    let dress = |chooser: launcher::Launcher| {
+        let table = oag_ui::strings::project_table(settings.language.as_deref());
+        let chooser = chooser.with_strings(table.clone());
         if !cards {
             return chooser;
         }
-        let table = oag_ui::strings::project_table(settings.language.as_deref());
         let chooser = chooser.with_cards(
             launcher::cards::Words::from_table(&table),
             settings.launcher.pictures.clone(),
         );
         with_steam_action(chooser, &table)
-    });
+    };
+    let mut launcher = launcher.map(dress);
 
     // With no chooser there is exactly one source and it is loaded before the
     // window, as it always was. With one, everything below waits for the pick -
@@ -874,7 +874,21 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 Some(source) => source,
                 None => source::resolve(None, None)?,
             };
-            Some(pending.windowed(&source)?)
+            match pending.windowed(&source) {
+                Ok(prepared) => Some(prepared),
+                // A `.vpk` that passed the checks and still would not boot: the
+                // chooser says so rather than the process ending unseen.
+                Err(e) if !scripted && oag_source::title::is_vpk(&source) => {
+                    log::error!("cannot boot {source}: {e:#}");
+                    let rows = launcher::survey(&[std::path::PathBuf::from(&source)]);
+                    let mut chooser =
+                        launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE);
+                    chooser.mark_failed(&source);
+                    launcher = Some(dress(chooser));
+                    None
+                }
+                Err(e) => return Err(e),
+            }
         }
     };
 

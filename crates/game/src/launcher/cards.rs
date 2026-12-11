@@ -580,7 +580,7 @@ impl Launcher {
     /// there only when the focused card has somewhere to switch to.
     fn card_hints(&self, cards: &Cards) -> Vec<Entry> {
         if self.unpacking().is_some() {
-            return vec![Entry::new(Some(Press::Escape), &self.cancel_word())];
+            return vec![Entry::new(Some(Press::Escape), self.cancel_word())];
         }
         let mut entries = vec![
             Entry::new(None, &cards.words.r#move),
