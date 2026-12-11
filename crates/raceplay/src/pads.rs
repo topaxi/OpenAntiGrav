@@ -348,6 +348,7 @@ impl SimRace {
         // A craft whose `<WeaponSet>` holds nothing of the pad's class is not answered, and
         // the pad is left unstamped for the next one.
         if !self.sim.pad_answers(slot, index) {
+            self.sim.refuse_pad(slot, index);
             return;
         }
         self.sim.weapon_pad_refresh_left[index] = self.sim.weapon_pad_refresh;

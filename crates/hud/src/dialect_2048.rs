@@ -261,6 +261,26 @@ pub(super) fn grant_look(sprites: &mut [Sprite], layout: &Layout, readout: &Read
     }
 }
 
+/// The layout's widget for a weapon pad that refused the craft.
+const DENY_PICKUP: &str = "DenyPickup";
+
+/// `DenyPickup` while [`Readout::pad_refused`] runs: white, dimmed to alpha `0x64` on the odd
+/// eighths of the time left, over the rect of the refused pad's class (`0x811963c6` and the tail
+/// of `Hud_UpdatePickupIcon`).
+pub(super) fn refused_pad(
+    layout: &Layout,
+    art: &oag_title::HudArt,
+    readout: &Readout,
+) -> Option<Sprite> {
+    let refused = readout.pad_refused?;
+    let uv = art.pad_refused_uv?[usize::from(!refused.offensive)];
+    let mut sprite = layout.sprite(DENY_PICKUP)?.clone();
+    sprite.uv = uv.map(f32::from);
+    let dim = (refused.left * PICKUP_BLINK_HZ) as u32 % 2 == 1;
+    sprite.color = [1.0, 1.0, 1.0, if dim { 100.0 / 255.0 } else { 1.0 }];
+    Some(sprite)
+}
+
 /// The weapon whose icon is still collapsing after release, on a title whose art carries the
 /// uv-rewrite table: [`Readout::pickup_releasing`] while nothing is held. The icon stays at the
 /// slot (the flight is over) and [`grant_look`] scales its height by [`Readout::pickup_pop`].

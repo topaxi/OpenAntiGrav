@@ -82,8 +82,26 @@ pub struct SoundBanks {
     /// (`TrackStartup.xml`'s `<VrFx>`) loads in place of [`Self::ship`] and [`Self::weapons`], or
     /// [`None`] where the title has no such set. See [`VrBanks`] and [`Self::for_circuit`].
     pub vr: Option<VrBanks>,
+    /// The cue a weapon pad that refuses a person's craft plays, or [`None`] on a title whose
+    /// craft author no `<WeaponSet>`. See [`PadRefusedCue`].
+    pub pad_refused: Option<PadRefusedCue>,
     /// Where a locked LeachBeam's `~LEACHATTACH` is heard from. See [`LeachAttachEmitter`].
     pub leach_attach: LeachAttachEmitter,
+}
+
+/// Where a title keeps its refused-pad cue, `NGP_DenyWeapon`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PadRefusedCue {
+    /// A cue of an `SBlk` version 5 bank, found by its name's hash (2048).
+    Hashed {
+        bank: &'static str,
+        name: &'static str,
+    },
+    /// A Wwise event out of the bank (Omega).
+    Wwise {
+        bank: &'static str,
+        event: &'static str,
+    },
 }
 
 /// The emitter a title plays `~LEACHATTACH` on.

@@ -232,6 +232,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     bar_models: None,
     time_ladder_captions: None,
     pickup_icon_uv: Some(PICKUP_ICON_UV),
+    pad_refused_uv: Some(PAD_REFUSED_UV),
     state_widgets_2048: true,
     // See `oag_title::HudArt::shield_drain_widget`.
     shield_drain_widget: Some("ManualShield"),
@@ -454,6 +455,10 @@ pub const ALWAYS_ON: &[&str] = &[
     // authored by the Detonator layout alone).
     "DetonatorWeaponDisplay",
 ];
+
+/// `DenyPickup`'s sheet rects for a refused red and a refused green pad (`DAT_81489160` and
+/// `DAT_81489150`, `0x811963c6`).
+pub const PAD_REFUSED_UV: [[u16; 4]; 2] = [[399, 301, 85, 86], [886, 201, 85, 86]];
 
 /// `PickupIcon`'s per-weapon source rectangle, as [`oag_title::HudArt::pickup_icon_uv`]
 /// carries it - `[U, V, W, H]` in `hud_2048.gxt` atlas pixels, indexed in

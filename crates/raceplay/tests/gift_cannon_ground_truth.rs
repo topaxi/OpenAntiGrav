@@ -73,3 +73,70 @@ fn a_time_trial_hands_out_no_gift() {
             .is_none()
     );
 }
+
+/// The refused pad's cue is decoded out of each title's own weapons bank, and 2048's HUD layout
+/// authors the widget the flash draws.
+fn check_refusal_assets(source: &str) {
+    let Some(source_path) = oag_testdata::exact(source) else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source_path.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(PROTOTYPE.to_string()),
+        seed: Some(1),
+        mode: oag_race::Mode::SingleRace,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    assert!(
+        loaded
+            .view
+            .sounds
+            .voices_available(oag_gameplay::cue::Cue::PadRefused),
+        "{source}: NGP_DenyWeapon did not load"
+    );
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package under data/extracted/vita/"]
+fn the_2048_refused_pad_cue_loads() {
+    check_refusal_assets("data/extracted/vita/PCSF00007");
+}
+
+#[test]
+#[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
+fn the_omega_refused_pad_cue_loads() {
+    check_refusal_assets("data/extracted/ps4");
+}
+
+/// 2048's own arcade layout draws one more sprite while the flash runs.
+#[test]
+#[ignore = "needs the extracted Vita package under data/extracted/vita/"]
+fn the_2048_layout_draws_the_refusal_flash() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(PROTOTYPE.to_string()),
+        seed: Some(1),
+        mode: oag_race::Mode::SingleRace,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let context = loaded.hud.context().expect("2048's race has a HUD");
+    let quiet = oag_hud::Readout::blank();
+    let refused = oag_hud::Readout {
+        pad_refused: Some(oag_hud::PadRefused {
+            offensive: true,
+            left: 1.0,
+        }),
+        ..quiet.clone()
+    };
+    assert_eq!(
+        oag_hud::draw_list(&context, &refused).sprites.len(),
+        oag_hud::draw_list(&context, &quiet).sprites.len() + 1
+    );
+}

@@ -167,3 +167,44 @@ fn an_opponent_does_not_steer_for_a_pad_that_would_not_answer_it() {
     race.core.sim.world.ships[SLOT].armament.set = WeaponSet::without(&NO_OFFENCE);
     assert!(!ahead(&race));
 }
+
+/// A refused pad says so once to a person's craft, naming its class, and not at all to a
+/// driven one; a held weapon ends the flash.
+#[test]
+fn a_refused_pad_cues_and_flashes_for_a_person_alone() {
+    use oag_gameplay::cue::Cue;
+    let mut race = race_with_weapon_table(
+        Mode::SingleRace,
+        classed_pad(PadClass::Offensive),
+        5.0,
+        turbo_and_rocket(),
+    );
+    race.core.sim.weapon_pad_sets = Some(WeaponPadSets::LINEAGE);
+    race.core.sim.world.ships[0].armament.set = WeaponSet::without(&NO_OFFENCE);
+    let refusals = |race: &Race| {
+        race.core
+            .sim
+            .cues
+            .iter()
+            .filter(|event| event.cue == Cue::PadRefused)
+            .count()
+    };
+    race.tick(&PlayerInputs::none());
+    assert_eq!(refusals(&race), 1);
+    let flash = race.core.sim.pad_refusals[0];
+    assert!(flash.offensive && flash.left > 0.9, "{flash:?}");
+    let shown = race
+        .readout()
+        .pad_refused
+        .expect("the flash reaches the HUD");
+    assert_eq!((shown.offensive, shown.left), (true, flash.left));
+
+    race.core.sim.refuse_pad(0, 0);
+    assert_eq!(refusals(&race), 1, "a running flash says nothing again");
+    race.core.sim.refuse_pad(1, 0);
+    assert_eq!(race.core.sim.pad_refusals[1].left, 0.0, "a driven craft");
+
+    race.core.sim.world.ships[0].pickup.grant(Weapon::Turbo);
+    race.core.sim.tick_pad_refusals();
+    assert_eq!(race.core.sim.pad_refusals[0].left, 0.0);
+}

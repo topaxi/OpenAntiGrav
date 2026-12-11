@@ -269,6 +269,12 @@ impl Race {
             pickup_releasing: hud
                 .pickup_last
                 .filter(|_| held.is_none() && hud.pickup_pop[1] > 0.0),
+            pad_refused: Some(self.core.sim.pad_refusals[slot])
+                .filter(|refusal| refusal.left > 0.0)
+                .map(|refusal| oag_hud::PadRefused {
+                    offensive: refusal.offensive,
+                    left: refusal.left,
+                }),
             race_xp: self.core.sim.xp_tally().map(|tally| {
                 if primary {
                     hud.xp.value(tally)

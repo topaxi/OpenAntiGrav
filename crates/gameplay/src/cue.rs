@@ -736,6 +736,11 @@ pub enum Cue {
     /// where `oag_title::CountdownVoice::beat` names it, through
     /// `oag_sound::sfx::Banks::load_countdown`.
     StartBeat,
+    /// A weapon pad refused the craft, its `<WeaponSet>` holding nothing of the pad's class:
+    /// 2048's and Omega's `NGP_DenyWeapon`, for a person's craft only
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The refusal"). Not in
+    /// [`Self::ALL`]: it loads only where `oag_title::SoundBanks::pad_refused` names it.
+    PadRefused,
 }
 
 impl Cue {
