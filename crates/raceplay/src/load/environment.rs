@@ -33,9 +33,17 @@ pub(super) fn ps3_sky_model(
         oag_race::Mode,
         oag_gpu::formats::SceneStore,
     ),
+    stage_sky: bool,
     report: &mut Vec<String>,
 ) -> Option<mesh::Model> {
-    if mesh::rcs::psp2::is_psp2(geometry) {
+    if mesh::rcs::psp2::is_psp2(geometry) && stage_sky {
+        report.push(
+            "sky: the Zone stage's gradient dome in its Sky horizon and zenith colours, in place \
+             of the circuit's own sky, clouds and sun flare"
+                .to_string(),
+        );
+        Some(mesh::sky_cube::zone_dome())
+    } else if mesh::rcs::psp2::is_psp2(geometry) {
         psp2_sky_model(archives, track, (title, store), report)
     } else {
         hd_sky_model(archives, track, title.race, mode, store, report)
@@ -210,12 +218,9 @@ const PSP2_SKY_TARGET_RADIUS: f32 = 32.0;
 /// [`oag_gpu::formats::SceneStore::texel_gain`] gives. 2048 (Vita) authors the key too and its
 /// program is unread, so its dome keeps the plain texture.
 ///
-/// **Zone's sky swap is not wired.** `data/Tex/zoneSky.gxt` exists on the
-/// disc, the same file HD's `Data/Tex/ZoneSky.gtf` names, but nothing here
-/// reads it - a Zone race draws the circuit's own dome, same as every other
-/// mode. Recorded as located-and-unwired rather than chased, the same
-/// `CLAUDE.md` line this whole function follows: draw what is read, say what
-/// is not.
+/// **A native circuit's Zone race does not draw this**: it takes the stage's gradient dome
+/// ([`ps3_sky_model`]). `data/Tex/zoneSky.gxt` exists on the disc, the same file HD's
+/// `Data/Tex/ZoneSky.gtf` names, and nothing here reads it.
 pub(super) fn psp2_sky_model(
     archives: &mut oag_assets::Archives,
     track: &str,
@@ -681,16 +686,20 @@ pub(super) use light::{envsettings_light, envsettings_ship_shadow_axis, envsetti
 pub(super) use probes::read_probes;
 pub(super) use sh_probes::read_sh_probes;
 
-/// Writes the circuit's fog colour into the track vertices that carry `fc01_dummy`'s placeholder
-/// pixel, and says how many.
+/// Writes the colour of the track vertices that carry `fc01_dummy`'s placeholder pixel, and says
+/// how many. Its program outputs `fogColour * (1 - visibility)`: black under the stage's two fogs
+/// where the grade drives them (`stage_fogged`), else the circuit's own fog colour, flat.
 #[cfg(feature = "view")]
 pub(super) fn fill_flat_fog(
     track_model: &mut mesh::Model,
     authored_fog: Option<mesh_render::Fog>,
     output_scale: f32,
+    stage_fogged: bool,
     report: &mut Vec<String>,
 ) {
-    let flat = authored_fog.map_or([0.0; 3], |fog| fog.colour.map(|c| c * output_scale));
+    let flat = authored_fog
+        .filter(|_| !stage_fogged)
+        .map_or([0.0; 3], |fog| fog.colour.map(|c| c * output_scale));
     let mut filled = 0usize;
     for v in &mut track_model.vertices {
         if v.colour == mesh::rcs::psp2::FOG_FLAT {
@@ -701,7 +710,9 @@ pub(super) fn fill_flat_fog(
     if filled > 0 {
         report.push(format!(
             "fc01_dummy: {filled} vertices drawn as fogColour {flat:?} ({})",
-            if authored_fog.is_some() {
+            if stage_fogged {
+                "black under the Zone stage's Track and Environment fogs, as `fogColour * (1 - visibility)`"
+            } else if authored_fog.is_some() {
                 "the circuit's authored fog colour, fixed at load and not moved by the Zone grade; which value the engine binds is chosen, not measured"
             } else {
                 "the circuit authors no fog, so black"
@@ -1018,6 +1029,11 @@ pub(super) fn zone_grade(
         }
         _ => return None,
     };
+    // A title whose frame has no Detonator arm takes neither the frame nor the sweep there.
+    let unmeasured = mode == oag_race::Mode::Detonator
+        && race.zone_frame.is_some_and(|frame| !frame.detonator_arm);
+    let zone_frame = race.zone_frame.filter(|_| !unmeasured);
+    let zone_transition = race.zone_transition.filter(|_| !unmeasured);
     let mut stage_textures = stage_textures;
     let mut zone_stages = zone_stages;
     let own = palette.and_then(|p| Some((p, p.entry_for(track)?)));
@@ -1076,24 +1092,17 @@ pub(super) fn zone_grade(
     };
     let mut grade =
         crate::zone_grade::ZoneGrade::new(name.clone(), table, zone_stages, art, scene_art)
-            // How a stage step sweeps the world, where the title's own law is read -
-            // HD/Fury's sphere out of the craft; `None` on 2048, whose rate is
-            // unread. See `oag_title::ZoneTransition`.
-            .map(|grade| grade.with_transition(race.zone_transition))
+            // How a stage step sweeps the world: HD/Fury's sphere out of the craft.
+            // See `oag_title::ZoneTransition`.
+            .map(|grade| grade.with_transition(zone_transition))
             .map(|grade| {
-                grade.with_stage_light(
-                    race.zone_frame
-                        .is_some_and(|frame| frame.lit_by_stage_alone),
-                )
+                grade.with_stage_light(zone_frame.is_some_and(|frame| frame.lit_by_stage_alone))
             })
             .map(|grade| {
-                grade.with_hull_probe_tint(
-                    race.zone_frame
-                        .and_then(|frame| frame.hull_probe_tint_scale),
-                )
+                grade.with_hull_probe_tint(zone_frame.and_then(|frame| frame.hull_probe_tint_scale))
             })
             .map(|grade| {
-                grade.with_glow_window_near(race.zone_frame.map_or(0.0, |frame| {
+                grade.with_glow_window_near(zone_frame.map_or(0.0, |frame| {
                     if mode == oag_race::Mode::Detonator {
                         frame.detonator_glow_window_near
                     } else {
@@ -1102,9 +1111,9 @@ pub(super) fn zone_grade(
                 }))
             })
             .map(|grade| {
-                grade.with_glow_vis_srgb(race.zone_frame.is_some_and(|frame| frame.glow_vis_srgb))
+                grade.with_glow_vis_srgb(zone_frame.is_some_and(|frame| frame.glow_vis_srgb))
             })
-            .map(|grade| grade.with_track_fog(race.zone_frame.is_some_and(|frame| frame.track_fog)))
+            .map(|grade| grade.with_track_fog(zone_frame.is_some_and(|frame| frame.track_fog)))
             .map(|grade| grade.with_arena(in_play.on_zone_circuit(track)))
             .map(|grade| {
                 if mode == oag_race::Mode::Detonator {

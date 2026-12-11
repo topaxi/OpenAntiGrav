@@ -829,10 +829,30 @@ impl ZoneGrade {
         Some(mesh_render::Fog::authored_exp2(colour, density))
     }
 
+    /// Whether the Zone race's sky is the stage's gradient dome in place of the circuit's:
+    /// the table spells 2048's own `Sky.Horizon Colour`, which only its native circuits' files
+    /// do (`docs/rendering/2048-zone-frame.md`, "A native circuit's colours are the stage
+    /// table's"). HD's title carries its swap as [`oag_title::RaceDefaults::zone_sky`].
+    #[must_use]
+    pub fn draws_stage_sky(&self) -> bool {
+        use oag_tables::effectsettings::key;
+        self.table
+            .stage_rgb(self.blend.current, key::SKY_HORIZON_COLOUR_2048)
+            .is_some()
+    }
+
+    /// Whether `fc01_dummy`'s pixel, `fogColour * (1 - visibility)`, is drawn as black under
+    /// the stage's own two fogs: the grade authors both and its title draws the Track one.
+    #[must_use]
+    pub fn fogs_placeholder(&self) -> bool {
+        let palette = self.palette();
+        palette.fog_colour.is_some() && self.track_fog().authored > 0.0
+    }
+
     /// The Track fog this stage authors, taken by a track-flagged chunk
     /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`, "The fog pick").
-    /// [`mesh_render::TrackFog::NONE`] where the table names none (2048's blocks are
-    /// not read), so those chunks keep [`Self::fog`].
+    /// [`mesh_render::TrackFog::NONE`] where the table names none or the title has no
+    /// [`oag_title::ZoneFrame::track_fog`], so those chunks keep [`Self::fog`].
     #[must_use]
     pub fn track_fog(&self) -> mesh_render::TrackFog {
         if !self.track_fog {

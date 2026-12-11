@@ -43,7 +43,8 @@ pub struct ZoneFrame {
     /// `adaption_boost`, which stay the circuit's there. HD's frame preparation has a mode
     /// arm for Detonator that writes the feedback, sizes, frame exponent and alpha
     /// contribution and skips those two
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`).
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`). `false` also keeps the
+    /// title's [`crate::ZoneTransition`] out of a Detonator race.
     pub detonator_arm: bool,
     /// A track-flagged chunk takes the stage's `Lighting.Track Fog` in place of its primary fog
     /// (`Scene_GetZoneTrackFog`, `docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`,
