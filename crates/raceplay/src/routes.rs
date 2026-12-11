@@ -584,6 +584,16 @@ impl RaceSim {
         else {
             return;
         };
+        // **The mouth rule, ours.** A sibling point within a track width of the driver's
+        // own line point is no candidate. The original has no such test; without it, on
+        // 2048 `sol` the re-commit moves craft onto route 1 where they drive its road,
+        // and the race it makes leaves a craft reset at the gap after the descent in a
+        // loop (`docs/gameplay/ai.md`, "The re-commit's guards").
+        let mouth = record.half_width_left + record.half_width_right;
+        let own_line = self
+            .ai_sample_for(slot, index)
+            .map(|c| Vec3::from_array(c.pos))
+            .unwrap_or(position);
         let mut best: Option<(u16, usize, f32)> = None;
         let spline = &self.spline;
         let mut consider = |route: u16, order: &[u32], from: usize, to: usize| {
@@ -622,6 +632,9 @@ impl RaceSim {
                 return;
             }
             let at = i % order.len();
+            if (Vec3::from_array(control.pos) - own_line).length() <= mouth {
+                return;
+            }
             let score = fork_point_score(control, position);
             if score < here && best.is_none_or(|(_, _, b)| score < b) {
                 best = Some((route, at, score));

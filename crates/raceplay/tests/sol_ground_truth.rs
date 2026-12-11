@@ -279,27 +279,12 @@ macro_rules! sol_fields {
 
 sol_fields! {
     a_field_of_seven_laps_2048_sol_at_novice => "2048", Novice;
+    a_field_of_seven_laps_2048_sol_at_skilled => "2048", Skilled;
     a_field_of_seven_laps_2048_sol_at_elite => "2048", Elite;
     a_field_of_seven_laps_2048_sol_at_ace => "2048", Ace;
     a_field_of_seven_laps_omega_sol_at_novice => "omega", Novice;
     a_field_of_seven_laps_omega_sol_at_skilled => "omega", Skilled;
     a_field_of_seven_laps_omega_sol_at_elite => "omega", Elite;
-}
-
-/// **An open defect, not a gate.** Slot 6 makes no re-commit, but from tick 6,177 it
-/// falls into the reset zone at line index 3,272, in the gap after the descent's speed
-/// pad, every 293 ticks, 20 times, and never laps (`docs/gameplay/ai.md`, "A lip on a
-/// descent is taken nose up"). The re-commit moves other craft onto Sol's route 1 at
-/// ring sample 5,185, where they drive its road, and that race history is what reaches
-/// slot 6. Runs with `OAG_REVIEW_FINDINGS=1`; clearing the gap from where a reset puts
-/// a craft removes both the guard and the `#[ignore]`.
-#[test]
-#[ignore = "open defect: slot 6 is reset at Sol's gap in a loop; set OAG_REVIEW_FINDINGS=1"]
-fn a_field_of_seven_laps_2048_sol_at_skilled() {
-    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
-        return;
-    }
-    a_field_of_seven_laps("2048", oag_ai::Difficulty::Skilled);
 }
 
 /// **An open defect, not a gate.** Slot 1 is reset 28 times in the window: the coin sends it
