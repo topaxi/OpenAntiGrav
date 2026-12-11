@@ -279,7 +279,10 @@ def rigid_chase_camera(pos, rows):
 def zone_hud_up(path):
     """A Zone race's HUD is on screen: the white SCORE caption at the top centre (a Zone race draws no LAP or TOTAL block)."""
     if mean_luma(path) > 0.55:
-        return False
+        # A white stage (Sub-Rapier on) reads past the luma gate and washes out the caption box: read the `ZONE` label bottom left, which
+        # stands over the dark road, white glyphs on dark pixels (a white loading screen has no dark ones).
+        label = crop_bytes(path, "70x22+135+415")
+        return sum(1 for v in label if v >= 235) >= 80 and sum(1 for v in label if v <= 140) >= 200
     return sum(1 for v in crop_bytes(path, "300x80+330+15") if v >= 235) >= 120
 
 
@@ -1634,6 +1637,9 @@ def main():
             args.autopilot = "off"  # a Zone race is flown by the game's own Zone rules; no Autopilot pickup is armed
     which = ["--track", args.track, "--mode", args.mode] if args.track else ["--event", args.event]
     which += ["--team", args.team] if args.team else []
+    # A DLC campaign's Zone, Time Trial and Elimination races read their `_HD` HUD layouts, which ours draws only with the add-on named
+    # (`docs/formats/2048-hud.md`, "The HD Campaign's other modes read different layouts").
+    which += ["--add-on-campaign", {"hd": "HD", "fury": "Fury"}[args.game_mode]] if args.track and args.game_mode in ("hd", "fury") else []
     env = {**os.environ, **ce.ours_env(profile_dir)}
     if args.zone or args.zone_capture:
         zone_main(args, out, pair, plat, profile_dir, which, env)
