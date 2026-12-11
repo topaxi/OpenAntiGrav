@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse, 2048]
 updated: 2026-12-11
-summary: "2048's +0x150 override writer unread, 2048's re-commit and its score's axis, no pre-merge re-commit, cathedral nose pin, route pad seeking"
+summary: "2048's +0x150 override writer unread, 2048's re-commit, no pre-merge re-commit, cathedral nose pin, route pad seeking"
 ---
 
 # AI fork choice: what is left after the coin
@@ -30,11 +30,6 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
-- **Which axis 2048's re-commit score reads** (2026-12-11, `recommit-own-line-score`). Pulse's reads
-  the record's `+0x20`, `down`, so the score is height (`ai-branch-choice.md`, "The score is height, not
-  distance along"); ours runs that law on every title. 2048's off-track block in `0x8119ae90` was read from
-  the decompile only: read the offset of the vector its first dot product loads from the record at
-  `craft+0x898..`. No Ghidra instance was up in that lane. Omega's state-2 block is unread.
 - **No re-commit at `05_Track`'s pre-merge spot.** The original makes 9 in 262 passages there (path 0,
   points 215-220, x -736 to -705); ours makes none, before or after the height law.
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is

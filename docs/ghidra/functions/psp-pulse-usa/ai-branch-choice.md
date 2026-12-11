@@ -195,12 +195,25 @@ The original: 0.61 per passage, at touchdown, x median -658. A range's long tail
 is a re-commit far from any landing. Ours still never re-commits at the original's
 pre-merge spot (path 0, points 215-220; 9 of its 262 passages).
 
-**2048 and Omega: not checked.** 2048's off-track re-commit (`0x8119ae90`) was read
-from the decompile only, and no Ghidra instance was up to read which record axis
-its height-or-along term loads. The next read: the off-track block of
-`0x8119ae90`, the offset of the vector its first dot product loads from the
-located record at `craft+0x898..`. Omega's state-2 block is not read. Ours runs the
-height law on every title, as it ran the tangent law on every title before.
+**2048 and Omega: checked, applies; ours runs it on both** (shared
+`RaceSim::recommit`; no 2048- or Omega-specific test pins the score, the matrix rows
+above are measurements). Raw disassembly with capstone, 2026-12-11, confidence 85:
+- **2048** (`eboot.elf`, `PCSF00007` patch v1.04, Thumb): the located record is
+  `craft+0x8a8`. `0x8119b056 adds r0,#0x20` then `vld1.8 {d8,d9},[r0]` loads its
+  `+0x20`, dotted with `position - record.pos` into `d8`; `0x8119b0b2 vabs.f32`;
+  `0x8119b0da vmov.f32 d0,#5.0` and `vacgt` is the on-the-track test. The lateral is
+  `+0x30` with half-widths at `craft+0x8ec`/`+0x8f0` (`+0x44`/`+0x48`). 2048's
+  `0x107` control point agrees with Pulse's word for word up to `+0x58`
+  ([track.md](../../../formats/track.md#wipeout-2048-authors-version-0x107-and-the-control-point-shrank-to-96-bytes)),
+  so `+0x20` is `down` there too.
+- **Omega** (`eboot.bin`, EU base, a fake-signed SELF read segment by segment;
+  `FUN_012c0480`, the address the coin row below cites): record at `craft+0x8c0`;
+  `0x012c350e vpermilps xmm1,[r13+0x8e0]` (`+0x20`) dotted with the offset, `vandps`
+  with the abs mask into `xmm3`, compared against `5.0` (`0x0180124c`) at
+  `0x012c35de`. The lateral is `+0x8f0` (`+0x30`), the half-widths `+0x904`/`+0x908`.
+  After the sibling locate (`call 0x013819b0`) the sibling point's `[rax+0x20]` and
+  `[rax+0x30]`, `+0x44`/`+0x48` are scored the same way, the across term times
+  `10.0` (`0x01801264`). So Omega's state 2 is Pulse's, with the height term.
 
 ## The sibling locate: where the search starts (2026-12-11)
 
@@ -284,12 +297,13 @@ called from `Ai_ChooseBranch` (`0x8119ae90`) with a copy of `craft+0x898..+0x8a4
 `FUN_81214150(cursor point's xyzw, 500.0, track, cursor, -1, sibling index, 0, 0, -1)`,
 returning `cursor point != 0`.
 
-**Omega: open.** The coin is in `FUN_012c0480` (above), but its four large callees
-(`0x0137fcd0`, `0x01380140`, `0x01381300`, `0x013819b0`) are path walks without the
-topology-then-`500.0` shape, so the sibling locate may be inlined. The next read is
-`FUN_012c0480`'s state-2 block after the off-track test: look for the
-entry-junction `+0x08`/`+0x0c` and exit-junction `+0x00`/`+0x04` loads beside a
-`500.0` constant.
+**Omega: the score is read, the sibling locate is not.** State 2's off-track test and
+score are Pulse's
+([below](#the-score-is-height-not-distance-along-2026-12-11)), and the sibling is
+located by `call 0x013819b0` at `0x012c365a`. That callee is a path walk without the
+topology-then-`500.0` shape, so how it picks the point is not read. The next read is
+`0x013819b0`: look for the entry-junction `+0x08`/`+0x0c` and exit-junction
+`+0x00`/`+0x04` loads beside a `500.0` constant.
 
 **What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`), since
 2026-12-11: the score is the original's, height and all
@@ -304,6 +318,11 @@ mouth rule); no re-commit in the air; it runs every tick, where the original run
 it on the one tick in eight the racer's `+0x360` is set. Before, ours scored
 along the tangent and took the best sample over the driver's window and over each
 sibling's whole stretch.
+
+Both experiments below scored along the tangent, before `+0x20` was read as
+`down` ([the score is height](#the-score-is-height-not-distance-along-2026-12-11)).
+Their regressions are judged under that misreading and are worth re-running
+against the height score.
 
 ### Tried 2026-12-11, not wired: the sibling point nearest the located point
 
@@ -722,7 +741,7 @@ and the reverse; HD is checked because Omega's lineage runs through it.
 | --- | --- | --- |
 | **Wipeout 2048** (Vita, v1.04) | `Ai_ChooseBranch` `0x8119ae90`, `Ai_Construct` `0x81198708` - see [the 2048 page](../vita-2048-eu-v104/ai-branch-choice.md) | **checked, applies, with additions.** Same three-state machine (`ai+0x134` state, `+0x138` path, `+0x13c` excluded, initialised `-1`), same `rand() & 0x100` coin on junction `+0x08`/`+0x0c`. Two additions: an authored per-circuit override after the coin, and a different re-commit. |
 | **Wipeout HD/Fury** (PS3) | `FUN_000fe818`, `0x000fe8a8`-`0x000fe8d8` | **checked, applies.** `lwz r0,0x10(r27)` (exit junction), `lwz r0,0xc(r30)` (alternate, zero test), `bl 0x006762f8` (`rand`), `rlwinm r3,r3,0,23,23` (bit 8), then `lwz r29,0x8(r30)` (primary). It is followed by a mode check (`lwz r0,0xe0(r26)`, `cmpwi r0,0xd`) not read further. |
-| **Omega Collection** (PS4) | `FUN_012c0480`, `0x012c345a`-`0x012c3494` | **checked, applies.** `movsxd rax,[r13+0xc]` (alternate) against `0x7fffffff`, `call 0x017a59f0` (`rand`), `test ah,1` (bit 8), else `movsxd rax,[r13+0x8]` (primary). Not read beyond the coin. |
+| **Omega Collection** (PS4) | `FUN_012c0480`, `0x012c345a`-`0x012c3494` | **checked, applies.** `movsxd rax,[r13+0xc]` (alternate) against `0x7fffffff`, `call 0x017a59f0` (`rand`), `test ah,1` (bit 8), else `movsxd rax,[r13+0x8]` (primary). State 2's score read 2026-12-11 ([the score is height](#the-score-is-height-not-distance-along-2026-12-11)). |
 
 ## What would raise these
 
