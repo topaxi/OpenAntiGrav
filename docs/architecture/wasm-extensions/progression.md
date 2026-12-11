@@ -1,6 +1,6 @@
 # WebAssembly extensions: a campaign whose races change the craft and the pickups
 
-**Challenged and answered:** [progression-challenge.md](progression-challenge.md) lists 25 numbered objections to the first draft; the maintainer answered each on 2026-11-20, and this page carries the answers.
+**Challenged and answered:** [progression-challenge.md](progression-challenge.md) lists 25 numbered objections to the first draft; each was answered on 2026-11-20, and this page carries the answers.
 
 **Status: the design of an Accepted ADR (ADR-0093, 2026-11-20) and a Proposed one
 (ADR-0094); nothing built.** The decision records are
@@ -10,7 +10,7 @@
 (the choice screen and the stats; section 8), both *Proposed*. This page holds the proposed surface of `oag-ext-abi` and
 `oag-ext` as Rust signatures, the lifecycle of the data, and the open questions.
 It changes no crate: `crates/ext-abi`, `crates/ext` and the mod author skill stay
-as they are until the maintainer accepts the ADR. Every number here is **chosen,
+as they are until the ADR is accepted. Every number here is **chosen,
 not measured** and carries no confidence score.
 
 The motivating example, in generic terms: a custom campaign whose rewards change
@@ -49,13 +49,12 @@ behaviour" rule (section 8).
 A **run** is one playthrough of one custom campaign by one profile. It has:
 
 - `bytes`: the **run state**, opaque to the host, at most `MAX_RUN_BYTES` = 4,096
-  (maintainer, 2026-11-20; section 3). The cap is on raw bytes.
+  (2026-11-20; section 3). The cap is on raw bytes.
 - `seed`: a `u64` the host draws from the OS once when the run is created (or the
   campaign's fixed `[run] seed`, so every run rolls the same), so the guest can
   derive reward rolls without an RNG stream (section 4.3).
 - `ordinal`: how many `race-end` calls the run has committed. Every commit advances
-  it, changed bytes or not, so a failed race moves the offer rolls on (maintainer,
-  2026-11-20).
+  it, changed bytes or not, so a failed race moves the offer rolls on (2026-11-20).
 - `over`: set when a committed `race-end` asked to end the run (`END_RUN_OVER`).
 - `end_owed`: only after a faulted `race-end`, the latched `RunResult` and tick state
   it still owes (about 1.1 KiB), until RETRY or DISCARD settles it (section 5).
@@ -96,7 +95,7 @@ as every revision change is.
 ```rust
 // crates/ext-abi, new module `run`. Proposed.
 
-/// The most run-state bytes a campaign may keep (maintainer, 2026-11-20). Chosen.
+/// The most run-state bytes a campaign may keep (2026-11-20). Chosen.
 pub const MAX_RUN_BYTES: usize = 4096;
 /// The run buffer's own size, independent of the tick buffer's `IO_LEN`, so raising
 /// `MAX_RUN_BYTES` later is a host change and a guest rebuild, nothing else. Chosen.
@@ -151,7 +150,7 @@ pub struct SlotStart {
 }
 ```
 
-**Why a second buffer, sized on its own (maintainer, 2026-11-20).** The run state may
+**Why a second buffer, sized on its own (2026-11-20).** The run state may
 be up to 4 KiB, ADR-0080's cap for a screen blob, so it cannot sit in the 4,096-byte
 tick buffer. The run buffer is `RUN_IO_LEN` = 16 KiB, a size of its own, and the two
 calls overlap their regions: `race-start` never reads the result or the latch, and
@@ -168,7 +167,7 @@ guest copies what the race needs. Raising the cap later breaks nobody, lowering 
 would, so it starts where a campaign with per-event histories and large tables fits.
 Replays may then favour compression again; recorded in the handover thread.
 
-**Why a slot table, not commands (maintainer, 2026-11-20;
+**Why a slot table, not commands (2026-11-20;
 [progression-challenge.md](progression-challenge.md), objection 17).** A full grid is 16
 crafts with 14 settings each, 224 commands, past any command cap that fits beside the
 run state. The table is 1,280 bytes for every slot and every setting, has no count cap
@@ -266,7 +265,7 @@ because a running Autopilot is not refreshed and a pad grants nothing during it.
 
 ### The guest SDK (`oag-ext`)
 
-**Shape (maintainer, 2026-11-20;
+**Shape (2026-11-20;
 [progression-challenge.md](progression-challenge.md), objection 16).** Default methods
 on `Extension`, as `wants_race` is, so `export!` (a `macro_rules!` that cannot see a
 trait impl) always emits the exports, and an extension that ignores runs compiles and
@@ -353,7 +352,7 @@ guest names a slot, a parameter and a factor.
 | `Turning` | `turning.amount` | 0.5 to 2.0 | Yaw authority, no speed factor |
 | `Airbrake` | `airbrake.amount`, `airbrake.turn` | 0.5 to 2.0 | The two gains that shape airbrake steering; the other five fields stay |
 | `Brake` | `brakes.amount` | 0.5 to 2.0 | Stored negative; a positive factor keeps the sign |
-| `Grip` | `antigrav.grip_ground`, `antigrav.grip_air` | 0.5 to 2.0, and at most each craft's own safety ceiling | The slide correction removes `grip * |k| * (1.5 in a roll payout) / 60` of the sideways speed a tick (`airbrake.rs`; confidence 92 in [cornering-ground-truth.md](../../physics/cornering-ground-truth.md)), and overshoots past 1. The host clamps the factor per craft to `0.9 * 60 / (grip * 1.5)`, for the larger of `grip_ground` and `grip_air`, with a load-report warning (maintainer, 2026-11-20; challenge nit 25). A census of the largest authored grip per title is documentation, not a blocker |
+| `Grip` | `antigrav.grip_ground`, `antigrav.grip_air` | 0.5 to 2.0, and at most each craft's own safety ceiling | The slide correction removes `grip * |k| * (1.5 in a roll payout) / 60` of the sideways speed a tick (`airbrake.rs`; confidence 92 in [cornering-ground-truth.md](../../physics/cornering-ground-truth.md)), and overshoots past 1. The host clamps the factor per craft to `0.9 * 60 / (grip * 1.5)`, for the larger of `grip_ground` and `grip_air`, with a load-report warning (2026-11-20; challenge nit 25). A census of the largest authored grip per title is documentation, not a blocker |
 | `ShieldMax` | `dimensions.shield` | 0.25 to 4.0 | The maximum and the start together ("It is the maximum as well as the start", `params.rs`), so the host sets the slot's pool to the new maximum; `shield-delta`'s bound follows the new maximum. **Also scales** the barrel roll's shield cost and the Eliminator's lap refill, both fractions of `dimensions.shield` |
 | `TurboStrength` | `engine.turbo` | 0.5 to 2.0 | Per ship already; the Turbo pickup's boost. **Also scales** the barrel roll's landing boost, which adds `engine.turbo` while `roll_payout_timer` runs, in Zone too (`engine.rs`) |
 
@@ -372,7 +371,7 @@ an index.
 multiply, so no vanilla bit moves. A zero in the slot table means untouched; a
 non-zero value on a slot with no craft, or a non-finite one, is a fault.
 
-**The speed plan (maintainer, 2026-11-20).** The AI, the Autopilot and Pilot Assist
+**The speed plan (2026-11-20).** The AI, the Autopilot and Pilot Assist
 drive a plan learned per hull at race load from that hull's `Handling`
 (`crates/raceplay/src/speed_plan.rs`: `HullPlans`, `other_hulls`, `flown_by`). A
 modified slot, AI or person, counts as its own hull and **adapts the reference plan**
@@ -389,7 +388,7 @@ module off for the race, so the player would fly the stock craft with no hint th
 their rewards did not apply. A non-finite value is still a fault. This departs from
 the established convention, so it is open question 1.
 
-**A fault refuses the launch (maintainer, 2026-11-20).** Any other fault in
+**A fault refuses the launch (2026-11-20).** Any other fault in
 `race-start` (a trap, spent fuel, a malformed record, a non-finite factor) refuses the
 launch: back to the campaign page with a line naming the mod and the fault. A stock
 race never runs in its place, so it never earns a medal in a run campaign
@@ -417,7 +416,7 @@ A race with no run module hashes nothing for it. A restored snapshot also restor
 `Ship::handling` (it is in `World`), so the record is for the hash, not for
 re-applying.
 
-### 4.2 The engine: `Launch` and `TopEnd` (maintainer, 2026-11-20)
+### 4.2 The engine: `Launch` and `TopEnd` (2026-11-20)
 
 The engine law is `T = 2 * min(throttle * amount, 0.5 * speed + accelcap)`
 (`oag_physics::engine::engine`; the cap arm at confidence 95 in
@@ -450,7 +449,7 @@ reward, if wanted later, is `scale-thrust`, which acts after the law in every mo
   stat = "engine_level", per_level = 0.1`). Data first is the project's habit for
   race rules. It is rejected as the only path because the shape of a reward is the
   mod's whole point (stacking, caps, trade-offs), and a formula table grows into a
-  worse scripting language. **Rejected outright** (maintainer, 2026-11-20), also
+  worse scripting language. **Rejected outright** (2026-11-20), also
   beside the guest path: a campaign with no module has nothing to count levels with,
   so the host would own a run schema. Changing the craft takes a wasm module.
 - *A per-tick modifier command.* Needs a timer or re-sending, keeps the factor out of
@@ -470,7 +469,7 @@ Two bytes-in, one bytes-out, and one commit point: the exit from the race.
 | Campaign entered, no run | Host creates a run: all zero bytes of the module's run length (`oag_run_len`), a drawn `seed`, ordinal 0 |
 | NEW RUN (a host-drawn row on the campaign's page with a confirm naming what it clears, or a request from the mod's screen through the same confirm) | Clears `bytes`, `offer_pending`, `over`, ordinal and the seed; clears this campaign's medal rows if the campaign says `new_run = "clear-medals"` (section 7) |
 | An event is launched | Host reads the committed bytes into the start description; `race-start` runs; no write. Refused while the run is `over` |
-| A committed `race-end` set `END_RUN_OVER` | The run is marked `over`, with its final bytes and stat rows kept. The campaign page shows that summary and offers only NEW RUN (maintainer, 2026-11-20) |
+| A committed `race-end` set `END_RUN_OVER` | The run is marked `over`, with its final bytes and stat rows kept. The campaign page shows that summary and offers only NEW RUN (2026-11-20) |
 | The person's craft finishes (or is wrecked or eliminated), or, in Zone, Speed Lap or an abandoned Time Trial, the player leaves | The medal is captured at its site as today, and the race goes on running as today. Nothing is written to the run yet |
 | The player **exits the race** (leaves the results for the campaign screens, presses CONTINUE, or, in Zone and Speed Lap, escapes) | `Race::end_run(result)` calls `race-end` once with `prior_tier` and `event_index`. **Commit** at once, in one records save: its output becomes `bytes`, ordinal += 1, and `offer_pending` is set if it asked for an offer. Then the choice screen opens, if there is one (section 8.1) |
 | RACE AGAIN on the results page | An exit: `race-end` runs and commits as above, then the event relaunches from the **new** run bytes (after the offer, if one was asked for). Hidden when the campaign sets `[run] race_again = false` |
@@ -479,10 +478,10 @@ Two bytes-in, one bytes-out, and one commit point: the exit from the race.
 | RESTART RACE in the pause menu, before the medal is captured | Nothing was written; the race restarts from the same committed bytes |
 | QUIT RACE or escape **before** the finish, in a mode with a lap target | No `race-end`, nothing written, committed bytes untouched |
 | `race-end` faults at the exit (a trap, spent fuel, bytes over the cap) | The medal stays. The run bytes and ordinal are untouched; the latch is saved as `end_owed` and a line names the mod. While it is set the campaign's events refuse to launch, and its page offers **RETRY** (call `race-end` on the saved latch again, for example after a mod update; on success it commits as usual) or **DISCARD** (drop the latch, the run stays as it was) |
-| The game closes or crashes after the medal is captured, before the exit | The medal is kept, as today, and its save also wrote the latch as `end_owed`, which a normal commit on exit clears. The next launch of the campaign offers RETRY (`race-end` on the saved latch) or DISCARD, as after a `race-end` fault, so no reward is lost (maintainer, 2026-11-20) |
+| The game closes or crashes after the medal is captured, before the exit | The medal is kept, as today, and its save also wrote the latch as `end_owed`, which a normal commit on exit clears. The next launch of the campaign offers RETRY (`race-end` on the saved latch) or DISCARD, as after a `race-end` fault, so no reward is lost (2026-11-20) |
 | A replay rebuild, `--from-png`, a demo, an unofficial run, a split screen | `race-end` is not called, nothing is written |
 
-**Why nothing is staged (maintainer, 2026-11-20).** The first draft staged the run
+**Why nothing is staged (2026-11-20).** The first draft staged the run
 bytes and the medal at the finish, committed them on leaving and discarded them on
 RACE AGAIN. That closed RACE AGAIN but not the grid: a cleared event stays enterable,
 and each finish rolled a fresh reward
@@ -501,7 +500,7 @@ modules the race started with ([endrace-screens](../../ui/endrace-screens.md), "
 without a load"): new run bytes would have to be part of what the launch is compared on, or
 handed into that setup.
 
-**Where an event ends (maintainer, 2026-11-20).** At the two sites that record a
+**Where an event ends (2026-11-20).** At the two sites that record a
 medal today (`Launch::record_result`): the finish site in `Session::frame` for a
 lap-count mode, and the escape site in `Session::escape` for Zone, Speed Lap and an
 abandoned Time Trial, where leaving is how the mode ends
@@ -510,14 +509,14 @@ as it does today: the world keeps stepping under the results, and Zone runs unti
 player leaves. The mod's award and end-of-run logic (`race-end`) runs once, when the
 player exits the race, not at the finish moment.
 
-**A tournament (maintainer, 2026-11-20)** is one run event over several legs. Each
+**A tournament (2026-11-20)** is one run event over several legs. Each
 leg's `race-start` gets the same committed run bytes plus, after the first leg, the
 tick state latched at the end of the previous one, so a mod can count across legs
 (total kills, a shield that does not refill). `race-end` runs once after the last leg
 ([progression-challenge.md](progression-challenge.md), objection 9). A per-leg
 `race-end`, paying rewards between legs, is a later addition.
 
-**The latch (maintainer, 2026-11-20).** The world keeps stepping under the results,
+**The latch (2026-11-20).** The world keeps stepping under the results,
 by a frame-dependent number of ticks, so a state read at the exit would differ between
 two machines with the same inputs. On the tick the person's race ends the sim
 **latches** the `RunResult` fields and a copy of the module's tick state (plain data
@@ -550,12 +549,12 @@ and where `race_is_unofficial()` is true.
   files **no** per-track `[[record]]`. The modded table README phase 2 planned is not
   built, so without this rule a doubled engine files a personal best on a
   leaderboard row (open question 4). Medals are the campaign's own and stay.
-  **Loyalty and XP are paid** as for any official race (maintainer, 2026-11-20;
+  **Loyalty and XP are paid** as for any official race (2026-11-20;
   [progression-challenge.md](progression-challenge.md), objection 11): only the
   per-track record is withheld.
 - **Network.** Single-player. The lobby carries no run state, the start description
   has campaign key 0 in a lobby race, and a run module declines it in
-  `oag_wants_race`. **Later (maintainer, 2026-11-20):** once network races run
+  `oag_wants_race`. **Later (2026-11-20):** once network races run
   guests, an online run campaign uses the host's run for every seat (co-op), carried
   in `RaceParams` like a `sim` pick and checked by the applied record's hash at tick 0.
 - **MODS page.** Lists the run's size and offers CLEAR, as for the tune blob. Turning
@@ -592,7 +591,7 @@ what the engine already has.
 | strength | Turbo | `Handling::engine.turbo` (per ship) | 0.5 to 2.0 | Named `Param::TurboStrength`, a factor column of the slot table; no other weapon has a strength to scale |
 | strength | Shield | none: the Shield absorbs all damage for its time | n/a | Breakable armour is the mod's own logic (`hit`, `clear-shield`) |
 
-**Counts only go down (maintainer, 2026-11-20).** A `count` is clamped to
+**Counts only go down (2026-11-20).** A `count` is clamped to
 `1..=` the craft's own number, the authored per-craft count on 2048 and Omega and
 the default elsewhere. Taking a pickup away and giving it back is the intended
 use: a campaign can start a craft on one rocket per press and level the pickup up
@@ -602,7 +601,7 @@ to two and then three, and the progression ends where today's limit is.
 and mine pool, which are hashed projectile state: an engine change with its own
 proof, not a range edit.
 
-**Damage (maintainer, 2026-11-20).** Two factor columns of the slot table (spare
+**Damage (2026-11-20).** Two factor columns of the slot table (spare
 columns, `Param` 9 and 10): `DamageTaken` on the craft that is hit, `DamageDealt` on
 the craft that fired. Every projectile already carries its owner, and every `Impact`
 copies it (`crates/weapons/src/projectile/flight.rs`; the same owner credits an
@@ -611,7 +610,7 @@ Eliminator kill to `Standing::kills`), so the impact site scales the damage by
 durations, and a race with no module is untouched. Range 0.25 to 4.0 each, chosen. The
 weapon tables stay race-wide.
 
-**Where the overrides live (maintainer, 2026-11-20).** The cannon's starting rounds
+**Where the overrides live (2026-11-20).** The cannon's starting rounds
 and the three duration scales (Turbo, Shield, Autopilot, all kept) are **not** fields
 of `Ship` or `World`. They are per-slot overrides in `SlotMods`, the extension state of
 section 4.1, which exists (heap-allocated if need be) only when a module is loaded.
@@ -640,7 +639,7 @@ guest's reply to that event:
    is not refreshed, an absorb cancels it, a fire does not, and a craft whose
    Autopilot runs is granted nothing by a pad. It starts `Ship::autopilot_timer`.
    It runs on any craft, a modified one included, on the slot's adapted plan
-   (section 4.1). The maintainer's observation (2026-11-20, not a measurement): the
+   (section 4.1). The observation from play (2026-11-20, not a measurement): the
    pickup Autopilot holds the spline hard and has not been seen to crash, even on a
    poor plan.
 3. `clear-pickup{slot}`.
@@ -686,8 +685,7 @@ race_again = true             # false: the results page offers no RACE AGAIN for
 **Binding.** The start description carries the campaign and event keys, and the
 `[run]` table names the module. A rules module otherwise "runs in every race the
 mod is on for" unless it declines, so the host calls `race-start` and `race-end` on
-the named module only, and only in a race launched from this campaign (maintainer,
-2026-11-20; [progression-challenge.md](progression-challenge.md), objection 18). Any
+the named module only, and only in a race launched from this campaign (2026-11-20; [progression-challenge.md](progression-challenge.md), objection 18). Any
 other module that is on, of this mod or another, still ticks as usual but is never
 called at a race's start or end, so exactly one module fills the slot table. In a
 Single Race no module gets either call.
@@ -695,7 +693,7 @@ Single Race no module gets either call.
 The mod declares `simulation = true`, so every race of the campaign is MODDED. The
 campaign page names this, as the MODS page does.
 
-### 7.1 Own unlocks (maintainer, 2026-11-19)
+### 7.1 Own unlocks (2026-11-19)
 
 A campaign decides whether Team Selection follows the title's global unlocks or the
 campaign's own. The global ones are the title's loyalty and `<Unlock>` rows that
@@ -741,11 +739,11 @@ run_flag = "feisar-concept"   # opened when the run's unlock set holds this name
 - **Validation.** A team or variant the disc does not ship is refused at load by
   name, as a missing team is today (`custom-campaign.md`).
 
-- **Mod liveries (maintainer, 2026-11-20).** Once mods ship liveries, a variant row
+- **Mod liveries (2026-11-20).** Once mods ship liveries, a variant row
   may name a livery the same mod ships, checked at load like a disc variant; another
   mod's livery is refused. Wired when mod liveries exist.
 
-- **Without a module (maintainer, 2026-11-20).** A campaign with no `[run]` module uses
+- **Without a module (2026-11-20).** A campaign with no `[run]` module uses
   `open`, `requires` (every listed medal, so "all gold" works) and **`requires_points
   = { grid = "opening", points = 12 }`**, the tiers' own points law (`grid_points_met`,
   [custom-campaign.md](../../formats/custom-campaign.md), "Tier"), which covers "enough
@@ -756,12 +754,12 @@ run_flag = "feisar-concept"   # opened when the run's unlock set holds this name
 ## 8. Capabilities 4 and 5: the choice screen and mod-defined stats
 
 Decided in [ADR-0094](../adr/0094-a-campaign-run-offers-a-choice-between-races-and-shows-the-mods-stats.md),
-split out of ADR-0093 so the run needs no frontend world (maintainer, 2026-11-20).
+split out of ADR-0093 so the run needs no frontend world (2026-11-20).
 
 ### 8.1 The choice screen
 
 A mod screen (ADR-0080), named by `[run] choice_screen`; kept over a host-drawn page
-with an `oag_run_pick` export (maintainer, 2026-11-20;
+with an `oag_run_pick` export (2026-11-20;
 [progression-challenge.md](progression-challenge.md), objection 14), so a campaign owns
 its reward screen's look. The flow:
 
@@ -778,7 +776,7 @@ its reward screen's look. The flow:
    `offer_pending` set.
 
 **Back.** Back writes nothing. `offer_pending` stays set, and the screen re-opens at
-the campaign's next launch. If the maintainer allows skipping (open question 5), Back
+the campaign's next launch. If skipping is allowed (open question 5), Back
 clears the flag and the offers stay in the run bytes for the guest to ignore or reuse.
 
 **Pointer and pad.** The screen is a host-widget screen, so the pad and the pointer
@@ -801,7 +799,7 @@ UI side is not a function of the seed the replay carries.
 
 ### 8.2 Mod-defined stats
 
-**Reported by the guest (maintainer, 2026-11-20;
+**Reported by the guest (2026-11-20;
 [progression-challenge.md](progression-challenge.md), objection 15).** `race-end`'s
 reply and the choice screen's reply may carry up to 8 rows:
 
@@ -938,13 +936,12 @@ counts; **not checkable until the build** for the panel on Omega.
 ## 11. Order of building (proposed)
 
 Prerequisite, outside this design: the records file is written atomically (temp
-file, then rename), under a general ADR for every profile file (maintainer,
-2026-11-20; [progression-challenge.md](progression-challenge.md), objection 7):
+file, then rename), under a general ADR for every profile file (2026-11-20; [progression-challenge.md](progression-challenge.md), objection 7):
 [ADR-0095](../adr/0095-every-file-under-the-profile-folder-is-written-atomically.md), built 2026-11-20.
 
 Each step is its own merge, with a proof that a race with no run module hashes
 exactly as before (`VANILLA_FOLD`) and keeps `World`'s size (ADR-0093 decision 12).
-Reconciled with the maintainer's answers of 2026-11-20.
+Reconciled with the answers of 2026-11-20.
 
 1. **The ABI, revision 7.** `oag_run`, `oag_run_len`, `oag_race_start`,
    `oag_race_end`; the run buffer (`RUN_IO_LEN`), `RunResult` with its offsets, the
@@ -975,58 +972,58 @@ Steps 1 to 5 need no frontend world.
 
 ## 12. Open questions
 
-1. **Clamp or fault at `race-start`?** **Settled (maintainer, 2026-11-19): clamp.**
+1. **Clamp or fault at `race-start`?** **Settled (2026-11-19): clamp.**
    An out-of-range factor is clamped to the host's range and named in the load report
    (section 4.1), never a fault.
-2. **Who owns NEW RUN?** **Settled (maintainer, 2026-11-20): both.** A host row on
+2. **Who owns NEW RUN?** **Settled (2026-11-20): both.** A host row on
    every `[run]` campaign's page, with a confirm, which a mod cannot hide; and the
    mod's own screen (ADR-0094) may request a new run through the same confirm.
-3. **Does a failed race commit?** **Settled (maintainer, 2026-11-19): the mod
+3. **Does a failed race commit?** **Settled (2026-11-19): the mod
    decides.** `race-end` gets `finished` and `tier` and chooses whether the run goes
    on; the host imposes no rule. **Mechanism settled (2026-11-20):** an `END_RUN_OVER`
    flag in `race-end`'s reply; the campaign page then shows the run's summary and only
    NEW RUN (section 5).
-4. **A modded records table.** **Settled (maintainer, 2026-11-20): later, outside
+4. **A modded records table.** **Settled (2026-11-20): later, outside
    ADR-0093.** The "no `[[record]]` for a modified race" rule drops personal bests
    until a separate modded table (README phase 2) is built; it is already owed in the
    custom race modes thread.
-5. **May the player skip the offer?** **Settled (maintainer, 2026-11-19): the mod
+5. **May the player skip the offer?** **Settled (2026-11-19): the mod
    decides**, per offer (skippable, or blocking until a pick); the host offers both.
 6. **Do `TopEnd` and `scale-thrust` compose freely?** They are different levers:
    `TopEnd` scales the plateau arm inside the law, `scale-thrust` the finished force
    after it. At the plateau both multiply the force, so the largest effective factor
-   is 2.0 x 2.0 = 4.0. **Settled (maintainer, 2026-11-20): they stack freely.** Each
+   is 2.0 x 2.0 = 4.0. **Settled (2026-11-20): they stack freely.** Each
    is bounded on its own; a levelled engine still gets a boost at full strength, and
    how fast a late run gets is the campaign's balance.
 7. **A data-first modifier table** (`[[run.modifier]]`) beside the guest path.
-   **Settled (maintainer, 2026-11-20): never.** A campaign that changes the craft has
+   **Settled (2026-11-20): never.** A campaign that changes the craft has
    a wasm module (section 4.3).
-8. **Per-owner damage scale.** **Settled (maintainer, 2026-11-20):** `DamageTaken`
+8. **Per-owner damage scale.** **Settled (2026-11-20):** `DamageTaken`
    and `DamageDealt` are slot-table columns now (section 6). The draft's premise was
    wrong: projectiles already carry their owner, as Eliminator's kill credit shows.
 9. **The AI and a mod pickup.** **Answered by the build:** the manifest key
    `drives_ai_pickup` lets the module decide when an AI craft uses its pickup; the
    Turbo's gate is only the default (section 6; challenge nit 19).
 10. **Which page shows stats when Team Selection is skipped** (preset craft).
-    **Settled (maintainer, 2026-11-20):** the campaign page's stats block, which every
+    **Settled (2026-11-20):** the campaign page's stats block, which every
     event has (section 8.2).
-11. **Slots beyond the person's.** **Settled (maintainer, 2026-11-19): allowed.**
+11. **Slots beyond the person's.** **Settled (2026-11-19): allowed.**
     The slot table has a row for every grid slot, so a campaign may scale the AI's craft too
     (README section 3: a third-party mod is the player's choice). **Settled
     (2026-11-20):** a scaled craft adapts the reference speed plan per slot before the
     plans are built (section 4.1).
-12. **`TopSpeed`.** **Settled (maintainer, 2026-11-20):** replaced by `Launch`
+12. **`TopSpeed`.** **Settled (2026-11-20):** replaced by `Launch`
     (`accelcap`) and `TopEnd` (`engine.amount`), each gated on its own held-throttle
     ground truth; neither applies in Zone (section 4.2).
-13. **The run seed's source.** **Settled (maintainer, 2026-11-20):** drawn from the
+13. **The run seed's source.** **Settled (2026-11-20):** drawn from the
     OS at run creation and stored; a campaign may fix it with `[run] seed` so every run
     rolls the same.
-14. **The cap.** **Settled (maintainer, 2026-11-20): 4,096 bytes**, in a run buffer of
+14. **The cap.** **Settled (2026-11-20): 4,096 bytes**, in a run buffer of
     its own size (`RUN_IO_LEN` = 16 KiB), so a later raise is a host change and a
     rebuild (section 3).
-15. **ADR-0080's fate.** **Settled for ADR-0093 (maintainer, 2026-11-20):** the
+15. **ADR-0080's fate.** **Settled for ADR-0093 (2026-11-20):** the
     choice screen and the stats are split into ADR-0094, so the run, modifiers and
     pickups no longer wait for the frontend world. ADR-0094 still does, as drafted.
-16. **A per-seat run on the wire.** **Settled (maintainer, 2026-11-20):**
+16. **A per-seat run on the wire.** **Settled (2026-11-20):**
     single-player now; online later, every seat shares the host's run (co-op), not a
     run per seat (section 5.1).
