@@ -7654,17 +7654,46 @@ The slower rows and their causes:
     approach to the corner at 3400.
 - Omega `03_Track` lone VENOM +1.8 % (a different plan), and `25_Track` +1.8 %
   and `26_Track` +2.1 % (pads grazed), the same size ungated.
-- **Omega subway, Elite lone VENOM, +1.1 %: the feed-forward touches the
-  wall.** Ungated it reads +0.9 %, inside its noise.
+- **Omega subway, Elite lone VENOM, +1.1 %: a fork re-commit onto the wrong
+  deck, not the steering.** Ungated it reads +0.9 %, inside its noise.
   - Its best lap is faster: 67.5 s with the feed-forward, ungated or gated,
     against 68.9 s without it.
   - But its laps touch the wall: 167-260 contact ticks per run under the law,
     151-160 ungated, and 0, 121 and 0 in base. At 25-sample bins the contacts
-    are at 1500-1525, 1825-1875 and 5325, all where the reference plan's
-    targets are unlimited.
-  - Over 1480-1900 no line sample is unsupported and the craft never leaves
-    the ground (first wall tick at 1495), so neither condition of this law acts:
-    this is the feed-forward's steering. Not traced further; open.
+    are at 1500-1525, 1825-1875 and 5325.
+  - Traced (no perturbation, lap 3, the race's own `LAT` and steering lines):
+    both laws leave the corridor's right edge on the bend at 4840-4915, the
+    law at most 24.9 units right of the line, base 24.2, against an edge at
+    14.7. Both are on the ground and at full lock with the feed-forward
+    saturated, so the command is the same.
+  - At tick 9604 the fork re-commit (`RaceSim::recommit`,
+    `Ai_ChooseBranch`'s state 2, [the branch choice page](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md))
+    moves the law's driver from ring sample 4915 to a sibling's sample 1450.
+    There the craft is 22.5 units left of that line, outside its corridor's
+    -15.1, and 23 units below it. Base, 0.7 units less wide, scores its own
+    line better and is not moved.
+  - From then on the driver aims at a deck it is not on. The contacts at
+    1495-1525 and 1825-1875 are the craft held against the wall steering for
+    that line. It is pinned at 31.8 units off from about sample 1880 until it
+    is put back at 5334.
+  - The re-commit's score (`fit`) is the original's: across the width and
+    along the tangent, no height. So a deck stacked above or below scores as
+    if under the craft.
+  - Two readings of `AiTrack_LocateOnSiblingPath` were tried, one candidate
+    per sibling instead of the best-scoring sample:
+    - The sibling sample nearest the driver's own located point (the
+      reading of [the collision cage page](../ghidra/functions/psp-pulse-usa/collision-cage.md)'s
+      step 2) removes every subway contact: lap 68.43 s at three
+      perturbations, 0 contact ticks. But it fails both re-commit tests,
+      `ai_fork_split_ground_truth::a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side`
+      and `zone_ground_truth::a_zone_craft_that_falls_short_of_05_tracks_first_jump_follows_the_deck_it_lands_on`.
+      When the driver's index is still on the route it was shoved off, its
+      located point is 89 units from the craft.
+    - The sibling sample nearest the craft keeps both tests green but makes
+      the same jump on subway.
+  - Neither is wired. Which point the original's sibling search starts from
+    has to be read at `0x0887d4d4` first. A height term in `fit` would be a
+    condition of ours. Open.
 - **2048 arena FLASH**, +1.1 % under the gap condition alone at four
   perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
   in bins 200-250, where the two plans' targets differ.
@@ -7685,16 +7714,42 @@ The slower rows and their causes:
   about 103.5 or about 106.5 s: base slow in 0 of 6, ungated 2 of 6, the law 4
   of 6. In a slow run (no perturbation) the law's best lap is 101.9 s against
   base's 103.1, so the slow mean is one slower lap. Not located further.
-- **2048 cathedral, Novice lone VENOM, +19.0 %: a different plan, not the
-  steering.** Its runs come in at 80-84 or 103-107 s: base slow in 0 of 6,
-  ungated 1 of 6, the law 4 of 6.
-  - In a slow run, the plan the craft follows asks 59-61 u/s over samples
-    3240-3400, where base's asks 114-122. The craft brakes to that target on
-    a straight it otherwise takes at full throttle.
-  - The curvature, hull and yaw ceiling there are the same in both runs.
-  - Which learning failure set that floor is not traced. It is the class of the
-    `13_Track` adaptation floor above.
-
+- **2048 cathedral, Novice lone VENOM, +19.0 %: the VENOM hull's adapted
+  plan fails, and the race falls back to the reference.** Its runs come in at
+  80-84 or 103-107 s: base slow in 0 of 6, ungated 1 of 6, the law 4 of 6.
+  - In a slow run, the craft is held to 59-61 u/s over samples 3240-3400,
+    where base's plan asks 114-122. It brakes on a straight it otherwise takes
+    at full throttle.
+  - That is not a ceiling. The reference plan is learned on slot 0's hull, and
+    its targets there are unlimited. The craft follows it at
+    `SpeedPlan::share_for`, the ratio of the two hulls' yaw ceilings (0.578),
+    times the Novice's pace share (0.88) of the plan's pace (120):
+    120 × 0.88 × 0.578 = 61.
+  - It follows the reference because `SpeedPlan::adapt` on the VENOM hull
+    (turn 1.040) does not verify: 12 wall ticks at ring samples 1100-1104
+    remain after its two passes. Base's adapts clean.
+  - The fallback's shares (1 down to 0.85) all verify the same: lap 3,515
+    ticks, 59 wall ticks. Share times an unlimited target is still unlimited,
+    so the reference is kept at its yaw ratio.
+  - **The learning failure.** On adapt's second lap, both laws take the
+    left-hander at 941-1030 at 129 u/s, at full lock (wanted -1.8, actual
+    -0.83), and run 25-27 units right of the line against a corridor edge at
+    8.8. The steering is saturated in both, the feed-forward changes nothing.
+    - Base's first lap of the same adapt touched the wall inside the bend
+      (1031-1065), lowered there, and leaves the bend at 75-79 u/s.
+    - The law's first lap first touched it at 1099, after the bend. Its plan
+      stays fast through 1040-1060 (86-93 u/s). It swings from 13 units right
+      to 11.5 left across the right-hander at 1061, against a corridor of ±4.
+    - The learner lowers at the contact (`Lowering::Window`) and resumes 8
+      samples before the earliest changed target. So it restarts at 1096 with
+      the craft already 11 units left, at 9 u/s, and touches the wall at any
+      ceiling. 14 tries take 1104 and then 1100 to the 16 u/s floor, and both
+      are noted unresolved.
+  - `Cause::LeftTheRoad` would lower back to where the craft left the road,
+    but it applies only to a craft airborne or over a road beneath. A
+    grounded slide out of the corridor has no cause of its own.
+  - Not wired: a new cause would be a new condition, not a law read from the
+    data. Open.
 **Shield** over the same runs, sol excepted (the sweep's two labelled columns:
 pool lost per completed lap, and the pool when the run stops; base, then law):
 

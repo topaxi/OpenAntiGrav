@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Feed-forward gated, matrix re-run; open: Omega subway walls, 2048 cathedral Novice floor, sol jump loop, 13_Track floor, HD respawns"
+summary: "Feed-forward gated; open: subway fork re-commit (no height), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -21,19 +21,29 @@ another reason: the climb pulls the craft wide".
   it six times under the committed law and still passes). The AI's airborne
   steering swings between full lock both ways there. Same class as the
   `05_Track` cage loop below: a put-back that restores a state known to fail.
-- 2048 cathedral, Novice lone VENOM: +19 % on the matrix, bimodal (slow in
-  4 of 6 perturbations under the law, 1 ungated, 0 base). In a slow run the
-  plan the craft follows asks 59-61 u/s over 3240-3400 where base's asks
-  114-122, so the craft brakes on a straight. Which learning failure floors it
-  is not traced (`docs/gameplay/ai.md`, "The matrix on the committed law").
+- 2048 cathedral, Novice lone VENOM: +19 %, bimodal. Traced: the VENOM
+  hull's `SpeedPlan::adapt` leaves 12 wall ticks at 1100-1104 unresolved, so
+  the race follows the reference (slot 0's hull) at its yaw ratio 0.578, and
+  the Novice is held to 120 × 0.88 × 0.578 = 61 u/s on an unlimited stretch.
+  - The contact ends a grounded slide. The craft runs 25-27 units wide at full
+    lock through 941-1030 and swings to 11.5 left at 1061.
+  - The learner lowers and rewinds at the contact, so it restarts already
+    outside a ±4 corridor and floors it at 16 u/s to no effect.
+  - Base touched the wall inside the bend and lowered there.
+  - A grounded slide has no `Cause` that lowers back to where the craft left
+    the corridor (`docs/gameplay/ai.md`, "The matrix on the committed law").
 - 2048 bridge, Novice lone VENOM: +2.0 %, bimodal (4 of 6, ungated 2, base
   0); the law's best lap is faster (101.9 against 103.1 s), the slow mean is
   one slow lap. Not located.
-- Omega subway, Elite lone VENOM: +1.1 % with the feed-forward (ungated +0.9 %),
-  best lap 67.5 against 68.9 s, but 151-260 wall contact ticks per run against
-  0-121 without it, at samples 1500-1525, 1825-1875 and 5325. No sample there
-  is unsupported and the craft stays grounded, so this is the feed-forward's
-  steering, not the gap or ground condition; not traced.
+- Omega subway, Elite lone VENOM: +1.1 %, contacts 167-260 per run. Traced:
+  not the steering. At tick 9604 the fork re-commit moves the driver from
+  ring 4915 to a sibling's 1450, a line 23 units above the craft. `fit` reads
+  no height, and the law was 0.7 units wider there than base.
+  - Candidate nearest the driver's located point: 0 contacts, but it fails
+    the shove and Zone 05 re-commit tests.
+  - Candidate nearest the craft: green, but makes the same jump.
+  - Read the start point of `AiTrack_LocateOnSiblingPath` (`0x0887d4d4`)
+    before choosing (`docs/gameplay/ai.md`, same section).
 - HD Elite respawns 25 (base), 36 (ungated feed-forward), 45 (law) over the
   matrix; laps not slower. `04_Track` lone FLASH takes one put-back per run
   with the feed-forward. Not traced.
@@ -56,11 +66,14 @@ another reason: the climb pulls the craft wide".
 1. Steer in the air by heading, not by an aim point sliding across the gap,
    and give a put-back run a way not to replay a known miss; check on 2048
    `sol` Novice (slot 4) and `05_Track`'s cage at 96.
-2. Trace the cathedral Novice floor: run `ai_speed_plan_sweep`'s lone VENOM
-   slice (`OAG_SWEEP_TITLE=2048 OAG_SWEEP_LEVEL=novice OAG_SWEEP_ONLY=cathedral`)
-   and log each learning failure's cause and lowering over 3240-3400; compare
-   with base, where the plan holds 114-122.
-3. Decide whether `SpeedPlan::adapt` should skip the contact tick, as
+2. Read `AiTrack_LocateOnSiblingPath` (`0x0887d4d4`): which point the
+   sibling search starts from (the cursor's located point or the craft). Then
+   wire the re-commit's candidate per sibling to it and re-run subway plus
+   the two re-commit tests.
+3. Give a grounded slide out of the corridor a learning cause that lowers
+   back to where the craft left it, as `Cause::LeftTheRoad` does for a
+   flight; check on cathedral Novice (adapt, 941-1104). Then decide whether
+   `SpeedPlan::adapt` should skip the contact tick, as
    `Lowering::FromTrough` does. This changes base plans everywhere, so it is its
    own lane with its own matrix.
 4. Locate Pure handling's 300-335 loss on Sebenco with
