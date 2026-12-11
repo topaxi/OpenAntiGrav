@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Feed-forward gated; open: fork re-commit needs a path-level lap cursor, cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
+summary: "Feed-forward gated; open: fork re-commit (state 2 port measured, not wired), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -49,6 +49,17 @@ another reason: the climb pulls the craft wide".
     regress (Omega park lone VENOM 52 to 1088 contacts, 2 respawns): a craft
     committed to the wrong side is not moved back. Not wired.
   - Omega's sibling locate is not found yet (`FUN_012c0480`'s state 2).
+  - The whole of state 2 ported (2026-12-11, lane `ai-choosebranch-port`):
+    path-level lap locate, reset, sibling locate with the three-nearest gate,
+    one-in-eight cadence. Subway clean on both titles, but park doubles and
+    2048 cathedral, bridge, arena and square regress. In ours the reset never
+    fires on park, because the cursor stays on the route the craft was
+    re-committed to at the mouth (for the original, inferred, 65). Cathedral's craft pinned on a fork nose
+    is freed only by main's windowed search. Zone 05 ends at shield 93.1 of
+    95. Not wired (`ai-branch-choice.md`, "Tried 2026-12-11, not wired: the
+    whole of state 2").
+  - On a tick an opponent holds the Autopilot pickup, `steer_branching`
+    runs twice for it (`step_opponents`, then `original_autopilot_controls`).
 - HD Elite respawns 25 (base), 36 (ungated feed-forward), 45 (law) over the
   matrix; laps not slower. `04_Track` lone FLASH takes one put-back per run
   with the feed-forward. Not traced.
@@ -71,14 +82,14 @@ another reason: the climb pulls the craft wide".
 1. Steer in the air by heading, not by an aim point sliding across the gap,
    and give a put-back run a way not to replay a known miss; check on 2048
    `sol` Novice (slot 4) and `05_Track`'s cage at 96.
-2. Port `Ai_ChooseBranch` states 1-2 against a path-level lap cursor, as one
-   change (opus, multi-hour): locate the craft per AiTrack path honouring the
-   excluded path (start from `oag_gameplay::cage`'s per-path points and
-   `sibling()`), state 2's reset when that cursor is on neither `+0x5c` nor
-   `+0x60` (`0x08854aa4`-`0x08854ae0`), the sibling locate from the cursor's
-   point with the three-nearest-paths gate, and the one-in-eight `+0x360`
-   cadence. Re-run subway, Omega/2048 park, 2048 cathedral and altima,
-   `05_Track` field, and the shove and Zone 05 tests.
+2. Count the original's fork re-commits live: a PPSSPP watchpoint on
+   `ai+0x60` over a `05_Track` field for several laps, coin writes
+   (`0x08854a4c`) apart from re-commit writes (`0x08854e10`-`0x08854e58`).
+   - Rare: the gap is our lateral line at fork mouths.
+   - Frequent: it is our steering after a re-commit.
+   Capture lane, about 2 h. Re-deriving the port from the page
+   (`ai-branch-choice.md`, "Tried 2026-12-11, not wired: the whole of state
+   2") is about an hour.
 3. Give a grounded slide out of the corridor a learning cause that lowers
    back to where the craft left it, as `Cause::LeftTheRoad` does for a
    flight; check on cathedral Novice (adapt, 941-1104). Then decide whether
