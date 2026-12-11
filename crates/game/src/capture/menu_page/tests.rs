@@ -324,3 +324,31 @@ fn the_player_grids_open_on_the_stored_name_and_tag() {
         ));
     }
 }
+
+/// The TRACK rows of a `--menu-page` still carry the circuit's own name, not its id.
+#[test]
+fn the_track_rows_are_labelled_with_the_circuits_name_not_its_id() {
+    let strings = oag_ui::language::StringTable::from_xml(
+        r#"<Strings><Entry ID="TRACK_ONE" String="VINETA K"/></Strings>"#,
+    );
+    let names = oag_ui::language::CircuitNames::choose(
+        &[("copy".to_string(), strings.clone())],
+        &[("01_Track".to_string(), "TRACK_ONE".to_string())],
+    )
+    .expect("the copy covers the list");
+    let track = oag_raceplay::catalogue::Track {
+        id: "01_Track".to_string(),
+        location: r"Data\Environments\01_Track".to_string(),
+        reversed: false,
+        available_in_zone: false,
+        unlock_grid: None,
+        sound_register: None,
+        string_id: None,
+        model_pose: None,
+        foreign: None,
+    };
+    let choices = super::track_choices(&[track], &names, &strings);
+    assert_eq!(choices.len(), 1);
+    assert_eq!(choices[0].value, "01_Track");
+    assert_eq!(choices[0].label, "VINETA K");
+}
