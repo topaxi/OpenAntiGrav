@@ -600,7 +600,7 @@ impl Session {
         let base = self
             .shell
             .as_ref()
-            .map(|shell| shell.sprites.clone())
+            .map(|shell| Arc::clone(&shell.sprites))
             .unwrap_or_default();
         let Some(previews) = self.picker_previews() else {
             return false;

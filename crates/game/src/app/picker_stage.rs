@@ -223,7 +223,7 @@ pub(crate) struct PickerStage {
     /// nothing and says so in the log.
     slideshow: Option<Slideshow>,
     /// The front end's own sheet, as the menus were built with it.
-    base: Sheet,
+    base: Arc<Sheet>,
     /// [`Self::base`] extended with the selected circuit's stills - what the
     /// renderer has to be drawing from for [`Self::slideshow_draws`] to show
     /// anything - and whether the renderer has been handed it yet.
@@ -272,7 +272,7 @@ impl PickerStage {
         archives: SharedArchives,
         distances: Option<Distances>,
         anisotropy: Anisotropy,
-        base: Sheet,
+        base: Arc<Sheet>,
         previews: Previews,
         opening: Option<OpeningRead>,
     ) -> Self {
@@ -453,7 +453,7 @@ impl PickerStage {
             .and_then(|opening| opening.adopt(&facts, &self.archives, &builder));
         self.pending = Some(adopted.unwrap_or_else(|| {
             Pending::start(ReadJob {
-                base: facts.slideshow.then(|| self.base.clone()),
+                base: facts.slideshow.then(|| Arc::clone(&self.base)),
                 facts,
                 previews: self.previews.clone(),
                 archives: Arc::clone(&self.archives),

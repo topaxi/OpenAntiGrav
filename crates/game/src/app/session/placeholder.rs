@@ -219,7 +219,7 @@ impl Session {
             entries: None,
             front_end_styles: Vec::new(),
             font: font::Atlas::build(),
-            sprites: sprite::Sheet::default(),
+            sprites: Default::default(),
             globals: Vec::new(),
             circuit_names: oag_ui::language::CircuitNames::default(),
             menu_skin: &placeholder::MENU_SKIN,

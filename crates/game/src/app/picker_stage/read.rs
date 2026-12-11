@@ -108,7 +108,7 @@ pub(super) struct ReadJob {
     pub(super) archives: SharedArchives,
     pub(super) builder: Builder,
     /// The sheet to extend with the entry's stills, when [`ReadFacts::slideshow`] asks for them.
-    pub(super) base: Option<Sheet>,
+    pub(super) base: Option<Arc<Sheet>>,
 }
 
 pub(super) enum ShowRead {
@@ -313,13 +313,13 @@ impl OpeningRead {
         sources: &[PreviewSource],
         previews: &Previews,
         archives: &SharedArchives,
-        base: &Sheet,
+        base: &Arc<Sheet>,
         builder: Builder,
     ) -> Self {
         let key = (model.index(), model.variant().map(|(id, _)| id.clone()));
         let facts = ReadFacts::of(key, model, layout, axis, sources, previews, true);
         let job = ReadJob {
-            base: facts.slideshow.then(|| base.clone()),
+            base: facts.slideshow.then(|| Arc::clone(base)),
             facts: facts.clone(),
             previews: previews.clone(),
             archives: Arc::clone(archives),

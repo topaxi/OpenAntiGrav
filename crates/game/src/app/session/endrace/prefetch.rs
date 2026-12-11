@@ -210,7 +210,7 @@ impl Session {
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
             style: crate::front_end_style::style_of(&self.settings).map(str::to_string),
-            base_sprites: shell.sprites.clone(),
+            base_sprites: oag_hud::sprite::Sheet::clone(&shell.sprites),
             atlas: shell
                 .menu_font
                 .clone()
