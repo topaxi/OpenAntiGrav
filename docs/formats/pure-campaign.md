@@ -156,8 +156,8 @@ silver and bronze (the circuit's `<ZoneMedals>`, equal in `stats.xml` on both pr
 `0` for `Best Zone` and `Best Score`. `oag_game::campaign::pure_art::Fills` writes those:
 a record is `oag_hud::format_lap_time` of the profile's quickest finished race and quickest lap
 on that circuit, **chosen, not measured** (any mode and class: which rows the original reads
-was not captured), and `Best Zone`/`Best Score` are left blank once a Zone result is stored
-(how the original words them is not captured). Compared by eye at 960x544 against the same screens on PPSSPP
+was not captured), and `Best Zone`/`Best Score` are the highest of the circuit's stored Zone
+results as bare numbers (how the original words a stored one is not captured). Compared by eye at 960x544 against the same screens on PPSSPP
 (software renderer), the class graph, the emblem, the map and the panel sit where the original's
 do; the tests pin the authored positions on both pressings.
 
