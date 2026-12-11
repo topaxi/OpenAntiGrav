@@ -893,14 +893,19 @@ impl Extensions {
 
     /// Seeds each module's random stream from the race's `seed` and the module's id.
     #[must_use]
-    pub fn seeded(mut self, seed: u64) -> Self {
+    pub fn seeded(self, seed: u64) -> Self {
         #[cfg(feature = "extensions")]
         {
-            self.on = self.on.with_seed(seed);
+            Self {
+                on: self.on.with_seed(seed),
+                ..self
+            }
         }
         #[cfg(not(feature = "extensions"))]
-        let _ = seed;
-        self
+        {
+            let _ = seed;
+            self
+        }
     }
 
     /// The stream a module of `mod_id` draws from in a race seeded `seed`.

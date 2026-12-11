@@ -789,13 +789,13 @@ fn rng_next_hands_the_guest_the_callers_stream_in_order_and_advances_it() {
 
 #[test]
 fn a_faulting_call_leaves_the_stream_where_it_was() {
-    let wasm = module(&format!(
+    let wasm = module(
         r#"(module (import "oag" "rng_next" (func $draw (result i32)))
             (memory (export "memory") 1)
-            (func (export "oag_abi") (result i32) i32.const {{ABI_WORD}})
+            (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
             (func (export "oag_io") (result i32) i32.const 1024)
-            (func (export "tick") (result i32) (drop (call $draw)) unreachable))"#
-    ));
+            (func (export "tick") (result i32) (drop (call $draw)) unreachable))"#,
+    );
     let module = Module::compile(&wasm, Limits::default()).unwrap();
     let mut rng = oag_core::Rng::new(7);
     assert!(
