@@ -85,7 +85,7 @@ and not one this project can lift.
 ### Provenance, and what is not claimed
 
 **The PSP presets are a plausible model, not a measurement.** They were
-shaped from a design discussion - a ChatGPT thread the maintainer shared on
+shaped from a design discussion - a ChatGPT thread shared on
 2026-09-16, not tracked here - whose own conclusions were:
 
 - The PSP-3000's "interlacing" is **not fields**. Contemporary reports (Sony's

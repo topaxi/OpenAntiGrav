@@ -163,7 +163,7 @@ a rotation. That drops the shear, so every frame drawn between ticks (in a
 running race, all of them) showed about half the pitch of the tick and a roll
 that neither tick had, changing with heading and jumping where the quaternion
 extraction switched formula. A paused frame draws the tick exactly, so pausing
-moved the camera. The maintainer reported it as the camera tilting in steps.
+moved the camera. It was reported from play as the camera tilting in steps.
 
 A view whose linear part is not orthonormal (to `1e-4`) is now split into
 `shape * rotation` about the eye (the rotation takes the view's back axis and

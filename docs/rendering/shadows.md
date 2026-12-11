@@ -62,7 +62,7 @@ it does not render shadows "better"; it renders *more of them*, dynamically,
 and in doing so **discards art the disc authored**. See
 [What `mapped` actually changes, per title](#what-mapped-actually-changes-per-title).
 
-**The default is per title (maintainer decision, 2026-10-11).** A title starts
+**The default is per title (decision, 2026-10-11).** A title starts
 on `original` where that tier is built and draws, and on `off` elsewhere: Pulse
 and HD/Fury `original`; Pure `off` (it authors no shadow, so `original` would
 draw nothing and `off` says so without a pass); 2048 `original` since 2026-12-08 (the
@@ -748,13 +748,13 @@ variant. **That is this project's mechanism on Omega's data, not Omega's own, so
 - 2048's own mechanism (proximity and environment shadows) is the closer lineage and is
   unread.
 
-Next step, if the maintainer wants it on by default anyway: that is a **chosen**
+Next step, if it is wanted on by default anyway: that is a **chosen**
 default (HD's map along Omega's sun), to be labelled so, not a `Built`. Reading
 what `Debug.Draw Ship Env Shadows` gates in the executable is the measured route.
 
 ## 2048's and Omega's `original`: the mechanism read; 2048 `Built` since 2026-12-08, Omega `Unbuilt`
 
-**2048 is `Built` since 2026-12-08** (`2048-occl-box-fit`, maintainer-approved). What `original` draws there: the
+**2048 is `Built` since 2026-12-08** (`2048-occl-box-fit`, approved). What `original` draws there: the
 road's sun-occlusion atlas read by the hull alone (`HullShade::RoadMask`, the original's mechanism,
 [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "Does 2048 shade its hull from a per-craft
 map?"), with the original's draw set and order, plus the per-craft coverage map on the road that every title's
@@ -871,7 +871,7 @@ agree with the original ([track-shadow.md](../ghidra/functions/ps4-omega-eu/trac
 map").
 
 **What is still not built on Omega.** The road's `S` is not built: the road keeps the earlier path. The default stays
-`off`, so a player sees no change until the maintainer flips it. The `mapped` tier and every other title keep the earlier
+`off`, so a player sees no change until the default is flipped. The `mapped` tier and every other title keep the earlier
 path. The compare page draws `original` on Omega, so the adopted Omega pairs move: the hull first.
 
 **2048: checked, differs.** 2048 casts along `Ship shadow direction` into one map out to 60 units; Omega along the sun into
@@ -1325,7 +1325,7 @@ bridge.
    title already authors the scenery's shadows in its own lighting (Pulse's vertex
    colours, HD's and later titles' lightmaps), so casting the circuit too darkened
    them a second time from a sun of our choosing - and gave the map's box an edge.
-   The maintainer's report on Moa Therma White: under the stadium's roof the road
+   The report on Moa Therma White: under the stadium's roof the road
    was shadowed to about 110 units ahead and lit past that, along a straight line
    that travelled with the craft, because a receiver outside the one box
    `MAPPED_RADIUS` (70) across read lit. Reproduced at tick 1500 by diffing
@@ -1456,8 +1456,8 @@ craft whose hull is `10.5` long
 
 ## Shadow resolution
 
-2026-11-17, `shadow-tier`. The maintainer's observation from play: "ours are
-also much less sharp". Measured, then fixed where it was a deviation, then
+2026-11-17, `shadow-tier`. The observation from play: ours are
+also much less sharp. Measured, then fixed where it was a deviation, then
 offered as a setting.
 
 **The measurement.** One view, Wipeout HD, Talon's Junction's grid from the
@@ -1535,7 +1535,7 @@ inside run-to-run noise. **Not proven to measure the setting**: a headless
 HD frame at tick 400 of the same race was pixel-identical between `original`
 and `ultra`, so the bench pose may draw no shadow edge the setting changes; a
 result file does not record `shadow_resolution` either. Not investigated
-further (the maintainer's call).
+further.
 
 **Checked on the other titles.** Pulse's four tiers are pixel-identical before
 and after at one pose (Talon's Junction, tick 600). `mapped` at the default

@@ -140,7 +140,7 @@ the buffer's readers, the motion blur and a temporal upscaler; masked pipelines 
 colour-identical to the written ones by a render test) and **left out of the branch**:
 it buys nothing measurable on the Intel iGPU and a few percent on the NVIDIA card for a
 second set of pipelines and a reversal of the documented "always written" rule. It is
-kept as the branch `hd-gpu-velocity-gate` (commit `e58a38d0e`) for the maintainer to try
+kept as the branch `hd-gpu-velocity-gate` (commit `e58a38d0e`) to try
 on the Deck, where a shared-memory APU is the most likely place for a bandwidth saving
 to show. **Measured on AMD 2026-10-31 and merged: see the next section.**
 

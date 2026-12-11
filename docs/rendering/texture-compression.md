@@ -26,8 +26,8 @@ format and a small loss. It is closer to `mip_chain`'s box filter than to a stan
 ## The setting
 
 `[graphics] texture_compression = "auto" | "original" | "astc"`, the TEXTURE COMPRESSION row on
-the graphics page (`OAG_GRAPHICS_TEXTURE_COMPRESSION`). Default `auto` (2026-12-04, the
-maintainer's decision). Global rather than per title, because the device is. Read by the next
+the graphics page (`OAG_GRAPHICS_TEXTURE_COMPRESSION`). Default `auto` (decision of
+2026-12-04). Global rather than per title, because the device is. Read by the next
 race load.
 
 **`auto` follows the hardware**: ASTC on a device that lacks BC and samples ASTC, nothing to do
