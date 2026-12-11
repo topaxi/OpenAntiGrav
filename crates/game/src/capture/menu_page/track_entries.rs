@@ -32,11 +32,16 @@ pub(super) fn track_entries(
     } else {
         (labelled, 0)
     };
+    let records = if mode == oag_race::Mode::Zone {
+        crate::records::load()
+    } else {
+        crate::records::Store::default()
+    };
     let (entries, previews): (Vec<Entry>, Vec<Option<String>>) = labelled
         .iter()
         .map(|(track, label)| {
-            // A capture keeps no records store; the distance is the
-            // caller's, for the selected circuit only.
+            // The distance is the caller's, for the selected circuit only; the
+            // lap and race record rows stay unset, a Zone panel's are the profile's.
             let laps = oag_raceplay::catalogue::race_laps_on(
                 title,
                 &track.id,
@@ -50,6 +55,11 @@ pub(super) fn track_entries(
                     .map_or("-", |front_end| front_end.track_record_empty)
                     .to_string()
             };
+            let zone_panel = mode == oag_race::Mode::Zone
+                && layout.hd_track.is_none()
+                && title
+                    .front_end
+                    .is_some_and(|front_end| !front_end.track_zone_labels.is_empty());
             let info = match (measured, layout.hd_track.is_some()) {
                 (Some(d), true) => {
                     let [length, race] = oag_ui_screens::picker::hd::track::length_rows(d, laps);
@@ -57,6 +67,14 @@ pub(super) fn track_entries(
                 }
                 (Some(d), false) => [oag_ui_screens::picker::distance_text(d), empty(), empty()],
                 (None, _) => ["-".into(), empty(), empty()],
+            };
+            let info = if zone_panel {
+                let [zones, score] =
+                    crate::scoreboard::zone_panel_rows(title.name, &track.entry_name(), &records);
+                let [distance, _, _] = info;
+                [distance, zones, score]
+            } else {
+                info
             };
             (
                 Entry {

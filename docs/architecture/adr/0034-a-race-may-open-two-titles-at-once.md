@@ -6,6 +6,8 @@ Accepted. Clarifies [ADR-0022](0022-title-packages.md) rather than superseding
 it - ADR-0022 never ruled on how many `Title`/`Archives` values may be alive in
 one process, only on how a title is *reached*.
 
+Superseded in part by [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md).
+
 ## Context
 
 Race Remix (`crates/game/src/remix.rs`) lets a race load its track,

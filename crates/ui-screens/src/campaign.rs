@@ -564,15 +564,12 @@ pub struct CellSelection {
     /// module doc's "a player-progress source is optional".
     medals: Vec<Option<Medal>>,
     /// Parallel to [`Self::cells`] - `records[i]` is `cells[i]`'s own saved
-    /// best, in centiseconds (`Cell_SavedRecord`, drawn as `Line5`). All
+    /// best, in centiseconds, or in zones for a Zone cell (`Cell_SavedRecord`, drawn as `Line5`). All
     /// `None` when built through [`Self::new`]/[`Self::with_medals`] - see
-    /// [`Self::with_medals_and_records`]. **Time Trial/Speed Lap only**
-    /// today: the general per-track/mode/class record store
-    /// (`oag_game::records::Store`) keeps a lap/total tick count for every
-    /// mode, but Zone's zone count and Elimination's kill count have no
-    /// field there at all, so a caller building this has nothing honest to
-    /// pass for either - see `crate::app::campaign_stage::CampaignStage`'s
-    /// own construction of the closure.
+    /// [`Self::with_medals_and_records`]. **Time Trial, Speed Lap and Zone**:
+    /// Elimination's kill count has no field in `oag_game::records::Store`, so
+    /// a caller has nothing honest to pass for it - see
+    /// `crate::app::campaign_stage::CampaignStage`'s own construction of the closure.
     records: Vec<Option<i64>>,
     /// Parallel to [`Self::cells`] - `difficulties[i]` is `cells[i]`'s own
     /// medal's earned [`Difficulty`], only ever set via

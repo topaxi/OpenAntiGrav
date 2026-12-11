@@ -234,14 +234,13 @@ fn the_team_row_is_narrowed_by_the_class_the_race_runs() {
         ValueSource::SpeedClassesUnion,
         &choices(&["venom", "superphantom"]),
     );
-    menu.supply(
-        ValueSource::RaceModes,
-        &choices(&["single_race", "time_trial", "zone", "detonator"]),
-    );
     menu.seed("mod.oag.remix.class", &Value::Text("superphantom".into()));
-    let lists = |query: Query, args: title_lists::QueryArgs<'_>| {
-        (query == Query::TeamsOf).then(|| vec![Choice::plain(args.companion.unwrap_or(""))])
+    let lists = |query: Query, args: title_lists::QueryArgs<'_>| match query {
+        Query::TeamsOf => Some(vec![Choice::plain(args.companion.unwrap_or(""))]),
+        Query::ModesOf => Some(choices(&["single_race", "time_trial", "zone", "detonator"])),
+        _ => None,
     };
+    title_lists::resolve_queries(&mut menu, None, lists);
     for (mode, class) in [
         ("single_race", "superphantom"),
         ("zone", "venom"),

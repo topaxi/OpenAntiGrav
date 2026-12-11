@@ -310,15 +310,18 @@ fn a_stored_result_replaces_the_fresh_record_and_zone_shows_its_medal_counts() {
             track: record_entry(&zone.location),
             mode: "zone".into(),
             class: "venom".into(),
-            best_total_ticks: Some(600),
+            best_zone: Some(37),
+            best_score: Some(12_345),
             ..Record::default()
         };
         let fills = Fills::of(disc.chain.campaign(), oag_pure::TITLE.name, &[held]);
         let said = texts(&drawn(&disc, &key, &fills));
-        assert!(
-            !said.contains(&"0".to_string()),
-            "{image}: a stored Zone result is not shown as the fresh 0: {said:?}"
-        );
+        for want in ["37", "12345"] {
+            assert!(
+                said.contains(&want.to_string()),
+                "{image}: the Zone bests, {want} in {said:?}"
+            );
+        }
     }
 }
 

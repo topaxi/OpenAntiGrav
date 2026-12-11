@@ -638,6 +638,7 @@ impl App {
             // for why this is a fresh survey rather than the chooser's.
             titles: launcher::distinct_titles(&launcher::survey(&source::candidates())),
             foliage_builds: Vec::new(),
+            mode_data: Default::default(),
             // The search path's tracks, then the mods' that are on (`docs/tools/mods.md`).
             custom_tracks: {
                 let mut scan = crate::custom_tracks::Scan::discover();

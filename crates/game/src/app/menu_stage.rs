@@ -1223,10 +1223,8 @@ impl MenuStage {
                         .iter()
                         .enumerate()
                         .flat_map(|(index, (label, value))| {
-                            // The REPLAYS page's lines have a band of their own: Omega's
-                            // backdrop is light and the lines are white.
-                            let back =
-                                (self.menu.page().id == crate::replays::page::PAGE).then(|| {
+                            let back = crate::scoreboard::lines_are_banded(&self.menu.page().id)
+                                .then(|| {
                                     oag_ui_screens::prompt::record_row_back(
                                         &self.menu, &self.skin, index,
                                     )

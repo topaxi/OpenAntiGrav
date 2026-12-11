@@ -19,6 +19,11 @@ pub(super) fn open(options: &Options) -> Option<oag_assets::Archives> {
 /// [`open`] without the read memo: for a reader that hands each entry on instead of keeping it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn open_plain(options: &Options) -> Option<oag_assets::Archives> {
+    open_of(options, &options.source)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn open_of(options: &Options, source: &str) -> Option<oag_assets::Archives> {
     if options.server_source {
         return None;
     }
@@ -26,14 +31,20 @@ pub(super) fn open_plain(options: &Options) -> Option<oag_assets::Archives> {
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );
-    match oag_source::title::open_source_in(&options.source, packs, pure_packs, &options.layering())
-    {
+    match oag_source::title::open_source_in(source, packs, pure_packs, &options.layering()) {
         Ok(opened) => Some(opened.archives),
         Err(why) => {
             log::debug!("no second archive handle, reading on the load's own: {why:#}");
             None
         }
     }
+}
+
+/// [`open`] on `options.craft_source`, with the packs that source takes ([`super::sim`]).
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn open_craft(options: &Options) -> Option<oag_assets::Archives> {
+    let source = options.craft_source.as_deref()?;
+    open_of(options, source).map(oag_assets::Archives::memoising_reads)
 }
 
 /// `hits` the second handle recorded, in the load's own list, once each as a read there would

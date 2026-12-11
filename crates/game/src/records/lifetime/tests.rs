@@ -21,6 +21,7 @@ fn race(store: &mut Store, mode: &str, ticks: u64, laps: u32) {
             best_lap_ticks: None,
             campaign_medal: None,
             campaign_difficulty: None,
+            zone: None,
         },
     );
 }

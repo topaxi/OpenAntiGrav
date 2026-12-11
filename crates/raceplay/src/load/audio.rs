@@ -8,7 +8,12 @@ use super::*;
 /// What [`BanksJob`] needs to read the sound banks: nothing that waits on the track model, the
 /// textures or the pads.
 pub(super) struct BanksInputs {
+    /// The craft's title: the banks are read from its source (ADR-0112).
     pub title: &'static oag_title::Title,
+    /// Whether that source is a second disc, `Options::craft_source`.
+    pub craft_source: bool,
+    /// The circuit's `<VrFx>` where it was read off another disc; `None` reads it off the banks'.
+    pub vr_fx: Option<bool>,
     pub mode: Mode,
     pub track: String,
     pub slot_teams: Vec<String>,
@@ -46,7 +51,10 @@ impl BanksJob {
         let task = oag_thread::Task::spawn("race-banks", move || {
             let _trace = oag_assets::load_trace::join();
             oag_assets::load_trace::phase("sound banks: open handle");
-            let mut archives = super::second_handle::open(&options)?;
+            let mut archives = match thread_inputs.craft_source {
+                true => super::second_handle::open_craft(&options)?,
+                false => super::second_handle::open(&options)?,
+            };
             oag_assets::load_trace::phase("sound banks: read");
             Some(read_banks(&mut archives, &thread_inputs))
         });
@@ -86,6 +94,8 @@ impl BanksInputs {
     fn clone_for_thread(&self) -> Self {
         Self {
             title: self.title,
+            craft_source: self.craft_source,
+            vr_fx: self.vr_fx,
             mode: self.mode,
             track: self.track.clone(),
             slot_teams: self.slot_teams.clone(),
@@ -103,7 +113,9 @@ pub(super) fn circuit_vr_fx(archives: &mut oag_assets::Archives, track: &str, mo
 }
 
 fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> BanksLoaded {
-    let vr_fx = circuit_vr_fx(archives, &inputs.track, inputs.mode);
+    let vr_fx = inputs
+        .vr_fx
+        .unwrap_or_else(|| circuit_vr_fx(archives, &inputs.track, inputs.mode));
     let mut report = Vec::new();
     // A waveform many cues bind decodes once (`oag_sound::sfx::pcm_memo`).
     let (sounds, announcer, class_announcer) = oag_sound::sfx::pcm_memo::scoped(|| {
