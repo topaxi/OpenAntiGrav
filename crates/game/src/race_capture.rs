@@ -497,6 +497,7 @@ pub fn capture(
         track_stats,
         title,
         campaign_2048_event,
+        early_pipelines,
         ..
     } = loaded;
     let mode = setup.mode;
@@ -701,13 +702,7 @@ pub fn capture(
     } = options.open_gpu()?;
     // Asked here because this path builds its own adapter; see `upscale::Temporal`.
     let temporal_supported = oag_post::fsr3::supported(&adapter);
-    // **`Rgba8Unorm` on both paths now**, because every shader in this pipeline
-    // writes gamma-space values and nothing may encode them again - see
-    // [ADR-0020](../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md).
-    // `--presented` used to be `Rgba8UnormSrgb`; the window stopped encoding in
-    // the same change, which made two captures of one frame differ by up to
-    // 73/255. The non-sRGB twin keeps FSR 1 working (`remove_srgb_suffix`).
-    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let format = gpu::CAPTURE_FORMAT;
     // The scene's own size, which presented is the aspect rectangle scaled and
     // otherwise is the whole capture.
     let presented = options.presented.map(|state| PresentedState {
@@ -768,6 +763,7 @@ pub fn capture(
             shadows,
             behind_glass,
             disc_lod_bias: title.looks.every_texture_lod_levels(),
+            early: early_pipelines,
         },
     )?;
     scene.set_blur_resolution(options.motion_blur_resolution);

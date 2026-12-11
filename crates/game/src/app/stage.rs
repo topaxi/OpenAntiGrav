@@ -585,6 +585,7 @@ impl Stage {
             ripples,
             started,
             circuit,
+            early_pipelines,
             ..
         } = loaded;
         // Read before `setup` moves into `race::Race::start` below - `mode`
@@ -663,6 +664,7 @@ impl Stage {
                 shadows,
                 behind_glass,
                 disc_lod_bias: title.looks.every_texture_lod_levels(),
+                early: early_pipelines,
             },
         )?);
         oag_assets::load_trace::phase("scene attachments");

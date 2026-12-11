@@ -19,19 +19,36 @@ use oag_mesh::mesh_render::TextureSinkScope;
 pub struct TextureSink {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
+    /// What the scene will be built with, where the caller knows: the load then asks for the
+    /// scene's pipelines through this device as soon as it has read their models
+    /// (`crate::scene::early`).
+    pub scene: Option<crate::SceneTarget>,
+}
+
+/// A [`TextureSink`] open on the current thread.
+#[derive(Debug)]
+pub struct SinkScope {
+    _textures: TextureSinkScope,
+    _early: Option<crate::EarlyArmed>,
 }
 
 impl TextureSink {
     /// Opens the sink on the current thread until the returned scope drops.
     #[must_use]
-    pub fn open(&self) -> TextureSinkScope {
-        TextureSinkScope::open(&self.device, &self.queue)
+    pub fn open(&self) -> SinkScope {
+        SinkScope {
+            _textures: TextureSinkScope::open(&self.device, &self.queue),
+            _early: self
+                .scene
+                .clone()
+                .and_then(|scene| crate::arm_early(&self.device, &self.queue, scene)),
+        }
     }
 
     /// [`Self::open`] for a load that may have no device: `None` opens nothing
     /// and the load keeps every texture on the CPU, as it always did.
     #[must_use]
-    pub fn open_if(sink: Option<&Self>) -> Option<TextureSinkScope> {
+    pub fn open_if(sink: Option<&Self>) -> Option<SinkScope> {
         sink.map(Self::open)
     }
 }

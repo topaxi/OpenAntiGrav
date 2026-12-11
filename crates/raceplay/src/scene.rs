@@ -18,6 +18,7 @@ mod boost_flare;
 mod clouds;
 mod craft_cull;
 mod detonator_look;
+pub(crate) mod early;
 mod frame;
 mod ghost;
 mod hd_chain;
@@ -645,6 +646,8 @@ pub struct SceneBuild<'a> {
     pub behind_glass: behind_glass::BehindGlassModels,
     /// `oag_title::Looks::every_texture_lod_levels`: 0 leaves each model's own bias.
     pub disc_lod_bias: f32,
+    /// The pipelines the load asked for (`Loaded::early_pipelines`), or the default for none.
+    pub early: early::EarlyPipelines,
 }
 
 impl Scene {
@@ -697,6 +700,7 @@ impl Scene {
             shadows,
             behind_glass,
             disc_lod_bias,
+            early,
         } = args;
 
         // **Opened here, not by the caller.** Every drawable below shares this
@@ -714,21 +718,16 @@ impl Scene {
             quality: advert_quality,
         } = billboards;
         oag_assets::load_trace::phase("scene: targets and shadow maps");
-        let cache_scope = mesh_render::BuildCacheScope::open();
-        // The driver compiles each pipeline on the thread that asks, so the scene's pipelines
-        // compile on workers while the build goes on, and are waited for below
-        // (`docs/architecture/load-time.md`, "Fourteenth round").
-        cache_scope.compile_on_workers(mesh_render::BuildCacheScope::default_workers());
-        cache_scope.lit_by(&light);
-        cache_scope.defer_foliage(!scenery_sort.writes_foliage_depth());
-        cache_scope.every_texture_lod_bias(disc_lod_bias);
-        cache_scope.simplified_lighting(circuit_lighting.is_simplified());
-        cache_scope.zoned(zone_grade.is_some());
-        cache_scope.zone_stage_light(
-            zone_grade
-                .as_ref()
-                .is_some_and(crate::zone_grade::ZoneGrade::lights_every_stage),
-        );
+        // Opened on what the load asked for already (`early`), with the same settings.
+        let cache_scope = mesh_render::BuildCacheScope::open_with(early.take());
+        early::Lighting {
+            light: &light,
+            scenery_sort,
+            disc_lod_bias,
+            circuit_lighting,
+            zone_grade: zone_grade.as_ref(),
+        }
+        .configure(&cache_scope);
         // The far plane comes from the track's own bounding sphere: a track is
         // hundreds of units across, and a fixed guess would either clip it away or
         // waste the depth range on empty space.
@@ -759,6 +758,12 @@ impl Scene {
         // What the scene target stores, which every pipeline drawing into it is
         // built for: HD's chain or 2048's says (`oag_gpu::formats::SceneStore`).
         let store = hd_chain::store(hd.as_ref(), omega.as_ref(), wo.is_some());
+        let targets = early::Targets {
+            format,
+            store,
+            anisotropy,
+            sample_count,
+        };
         // **The Zone stage's own texture, bound once per model.** The showing
         // stage's `zoneModeTrack<n>.gtf`, which `mesh.wgsl` samples at
         // `zoneColourTint.xy * (1 - meshUV)` wherever the material's albedo is
@@ -867,28 +872,7 @@ impl Scene {
             });
         let sky = sky_model
             .filter(|model| !model.indices.is_empty())
-            .map(|model| {
-                Drawable::new(
-                    device,
-                    queue,
-                    model,
-                    mesh_render::BuildOptions {
-                        store,
-                        anisotropy,
-                        sample_count,
-                        depth: mesh_render::Depth::Sky,
-                        zone: zone_art,
-                        shadow_maps,
-                        // The sky reads no map at all: it is drawn at infinity with the
-                        // depth test disabled, so a shadow on it is a dark patch hanging
-                        // in the air.
-                        receives_shadow: mesh_render::ShadowReceiver::Never,
-                        velocity: mesh_render::Velocity::Write,
-                        bindless: true,
-                        ..mesh_render::BuildOptions::new(format)
-                    },
-                )
-            })
+            .map(|model| Drawable::new(device, queue, model, targets.sky(zone_art, shadow_maps)))
             .transpose()?;
         crate::stages::checkpoint()?;
         let measured_mask = track_model.stamps_glow; // see `bloom` below
@@ -932,27 +916,14 @@ impl Scene {
             device,
             queue,
             track_model,
-            mesh_render::BuildOptions {
-                store,
-                anisotropy,
-                sample_count,
-                depth: scene_depth,
-                zone: zone_art,
+            targets.track(
+                zone_art,
                 // The circuit's glass reads the behind-the-glass target.
-                shadow_maps: mesh_render::ShadowMaps {
+                mesh_render::ShadowMaps {
                     behind_glass: behind_glass.as_ref().map(behind_glass::Target::colour),
                     ..shadow_maps
                 },
-                // **The one receiver of the coverage map**, which is what Wipeout
-                // HD's own materials say: the track surface declares
-                // `shadowMapTex` and a craft's does not. It reads the `mapped`
-                // tier's depth map too, hence `Both`.
-                receives_shadow: mesh_render::ShadowReceiver::Both,
-                prepass: true,
-                velocity: mesh_render::Velocity::Gated,
-                bindless: true,
-                ..mesh_render::BuildOptions::new(format)
-            },
+            ),
         )?;
         crate::stages::checkpoint()?;
         let zone_equaliser = crate::zone_equaliser::bind_into(
@@ -989,63 +960,20 @@ impl Scene {
                 device,
                 queue,
                 livery.hull.clone(),
-                mesh_render::BuildOptions {
-                    store,
-                    anisotropy,
-                    sample_count,
-                    depth: scene_depth,
-                    zone: zone_art,
-                    shadow_maps,
-                    velocity: mesh_render::Velocity::Gated,
-                    bindless: true,
-                    ..mesh_render::BuildOptions::new(format)
-                },
+                targets.craft(zone_art, shadow_maps),
             )?);
         }
         cache_scope.craft(false);
         crate::stages::checkpoint()?;
         oag_assets::load_trace::phase("scene: collision, pads, gantry");
+        let written = || targets.written(zone_art, shadow_maps);
         let collision = collision_model
-            .map(|model| {
-                Drawable::new(
-                    device,
-                    queue,
-                    model,
-                    mesh_render::BuildOptions {
-                        store,
-                        anisotropy,
-                        sample_count,
-                        depth: scene_depth,
-                        zone: zone_art,
-                        shadow_maps,
-                        velocity: mesh_render::Velocity::Write,
-                        bindless: true,
-                        ..mesh_render::BuildOptions::new(format)
-                    },
-                )
-            })
+            .map(|model| Drawable::new(device, queue, model, written()))
             .transpose()?;
         let pad_drawable = |model: Option<Model>| {
             model
                 .filter(|model| !model.indices.is_empty())
-                .map(|model| {
-                    Drawable::new(
-                        device,
-                        queue,
-                        model,
-                        mesh_render::BuildOptions {
-                            store,
-                            anisotropy,
-                            sample_count,
-                            depth: scene_depth,
-                            zone: zone_art,
-                            shadow_maps,
-                            velocity: mesh_render::Velocity::Write,
-                            bindless: true,
-                            ..mesh_render::BuildOptions::new(format)
-                        },
-                    )
-                })
+                .map(|model| Drawable::new(device, queue, model, written()))
                 .transpose()
         };
         crate::stages::checkpoint()?;
@@ -1154,19 +1082,7 @@ impl Scene {
                 device,
                 queue,
                 model,
-                mesh_render::BuildOptions {
-                    store,
-                    anisotropy,
-                    sample_count,
-                    depth: scene_depth,
-                    blend: exhaust::BLEND,
-                    glow: mesh_render::GlowMask::Written,
-                    zone: zone_art,
-                    shadow_maps,
-                    velocity: mesh_render::Velocity::Write,
-                    bindless: true,
-                    ..mesh_render::BuildOptions::new(format)
-                },
+                targets.shield_cockpit(zone_art, shadow_maps),
             )?),
             None => None,
         };
@@ -1211,22 +1127,7 @@ impl Scene {
         let mut leach_ball = Vec::new();
         if let Some(model) = leach_ball_model.filter(|model| !model.indices.is_empty()) {
             for _ in 0..oag_weapons::projectile::leach_beam::POOL_SIZE {
-                leach_ball.push(Drawable::new(
-                    device,
-                    queue,
-                    model.clone(),
-                    mesh_render::BuildOptions {
-                        store,
-                        anisotropy,
-                        sample_count,
-                        depth: scene_depth,
-                        zone: zone_art,
-                        shadow_maps,
-                        velocity: mesh_render::Velocity::Write,
-                        bindless: true,
-                        ..mesh_render::BuildOptions::new(format)
-                    },
-                )?);
+                leach_ball.push(Drawable::new(device, queue, model.clone(), written())?);
             }
         }
         // 64 is a stand-in size only, and only when the disc's own texture did not
@@ -1336,8 +1237,10 @@ impl Scene {
         let attachment_views = Attachments::new(&depth, &velocity, msaa_color.as_ref());
         oag_assets::load_trace::phase("scene: pipeline compiles");
         let (on_workers, waited) = cache_scope.finish_compiles();
+        let (early_compiled, early_used) = cache_scope.early_counts();
         debug!(
-            "race scene pipelines: {on_workers} compiled on workers, {waited} read before they were done"
+            "race scene pipelines: {on_workers} compiled on workers, {waited} read before they were done; \
+             {early_compiled} asked for by the load, {early_used} of them used"
         );
         let (shader_calls, shader_hits) = cache_scope.shader_counts();
         let (texture_calls, texture_hits) = cache_scope.texture_counts();
