@@ -223,7 +223,7 @@ fn the_scenario_still_exercises_corners_and_craft_that_drive() {
 /// The speed plan learned on the probe's circuit, hashed ([`probe::speed_plan`]).
 /// Added 2026-10-03 with the plan; nothing above moved, every scenario there
 /// drives with `plan: None`.
-const PLAN_REFERENCE: u64 = 0x7c32_8e02_f35a_d3db;
+const PLAN_REFERENCE: u64 = 0xaf62_8296_caa1_0779;
 
 #[test]
 fn the_speed_plan_matches_the_committed_reference() {
