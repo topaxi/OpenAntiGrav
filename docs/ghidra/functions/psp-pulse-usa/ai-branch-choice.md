@@ -311,7 +311,12 @@ topology-then-`500.0` shape, so how it picks the point is not read. The next rea
 line's sample nearest it in 3D within the driver's search window (ours: our analog
 of the lap cursor, which honours the excluded path); on the track there, nothing
 happens. Each sibling is scored at one sample, its stretch's sample nearest that
-own record in 3D (the original's rule, without the three-nearest-paths gate). Ours,
+own record in 3D (the original's rule, without the three-nearest-paths gate). A
+point at either end of its stretch is no candidate: the craft is not alongside that
+stretch but before or past where it joins the ring. Ours, forced by 2048 `mall`,
+where a route sharing the fork merges behind a craft on the ring. Re-committed onto
+that route's last sample, the driver ran off its end back to the merge every tick, and
+the original driver's field never finished. Ours,
 kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict);
 a sibling sample within a track width of the driver's own sample is skipped (the
 mouth rule); no re-commit in the air; it runs every tick, where the original runs

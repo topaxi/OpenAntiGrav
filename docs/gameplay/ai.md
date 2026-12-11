@@ -7585,7 +7585,10 @@ ground term; the setup above, six perturbations, 2048 Elite four):
 **Two disc tests moved with the law.**
 - `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
   goes under the line, so the witness is now FLASH, where slot 1 runs wide onto
-  the road under the line at sample 470 on lap 4.
+  the road under the line at sample 470 on lap 4. That road is route 1's deck (2026-12-11:
+  the craft scores 0.82 on route 1 and 46 on the ring, 43 units overhead). Under
+  the re-commit's height score it is re-committed there rather than rescued, and
+  the test now pins that.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`:
   on the default seed under this law seat 2's view never frames seat 1, so its
   tag never shows (sampled every 50 to 300 ticks from 60 to 6000). The test now
@@ -8656,7 +8659,9 @@ pit ends at a wall at 586-614, where the craft creeps along it at 1-3 u/s with
 the throttle full, 33-50 units from its line point: **the wedge of the section
 above is the same fall**. No authored `Reset` volume reaches the pit floor (the
 nearest sheets sit 15-30 units above it), and at full throttle the plan's craft
-fell short on every lap.
+fell short on every lap. (2026-12-11: that second floor is route 1's deck, the
+fork's alternate; a craft landing on it is re-committed to route 1, see
+[branch choice at a fork](#branch-choice-at-a-fork).)
 
 ### Why it fell short: the run-up is a magstrip
 
