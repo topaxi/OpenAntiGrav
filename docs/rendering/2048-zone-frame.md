@@ -78,7 +78,9 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
 On DLC1's Vineta K the road's Zone program scales the glow by `max(N.y, 0)`, not HD's
 `saturate(N.y - 0.5)` (confidence 72), and reads a baked 256x256 target that no stage of the path
 gamma-decodes (confidence 80): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
-`oag_2048::race::ZONE_FRAME` carries both (`glow_up_bias: 0.0`, `glow_vis_srgb: false`).
+Not wired yet: with real music the read law put the near road at grey 204.9 against the original's
+68.6 (HD's law: 35.2), so 2048 keeps HD's glow until the original's band levels are captured
+([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "In this engine").
 
 **The pairs do not show it.** The glow is drawn only where a band is lit, and the 2048 compare pairs carry
 no music levels, so `zone-vineta-k-z8`, `-z6` and `zone-dlc-vineta-k-z5` render identically before and after.

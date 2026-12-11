@@ -690,9 +690,6 @@ pub struct Zone {
     /// max(N.L, 0) + Emissive)`
     /// (`docs/formats/2048-material-params.md`, "The Zone surface").
     pub stage_light: [[f32; 4]; 3],
-    /// The visualiser glow's title law: `.x` is the up bias, the glow scaling by
-    /// `clamp(N.y - .x, 0, 1)` (`oag_title::ZoneFrame::glow_up_bias`). `.yzw` unused.
-    pub glow: [f32; 4],
 }
 
 /// One 17-texel `zoneAnisoPalette` ramp, `.w` unused. See [`Zone::aniso`].
@@ -1140,8 +1137,8 @@ impl Scene {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 16,
-    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights and the glow law"
+    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16,
+    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours and three lights"
 );
 const _: () = assert!(
     std::mem::offset_of!(Scene, zone).is_multiple_of(16),

@@ -102,13 +102,11 @@ in the binary is the cube target [hull-colour.md](hull-colour.md) names, not the
 
 ## In this engine
 
-`oag_2048::race::ZONE_FRAME` sets `glow_vis_srgb: false` and `glow_up_bias: 0.0`
-(`oag_title::ZoneFrame::glow_up_bias`; HD's is `0.5`); `zone.wesl`'s `zone_glow` scales by
-`clamp(N.y - bias, 0, 1)`. Tests: `oag-2048`'s
-`race::zone_frame_tests::the_zone_glow_is_measured_on_2048_not_inherited_from_hd`, `oag-raceplay`'s
-`zone_grade::tests::the_uniform_carries_the_titles_glow_up_bias`, and `oag-mesh`'s
-`zone_recolour::the_visualiser_glow_up_factor_follows_the_titles_bias` (102 against 204 on the
-same quad).
+**Read, not wired (2026-12-11).** Wired as read (`glow_up_bias` 0.0 on a linear strip), a Vineta K
+Zone 8 run with real music (`--dump-audio`, 300 ticks) put the near road at grey 204.9 in box
+`(250,420,170,124)`, against the original's 68.6; HD's law on the same run gave 35.2. Either our band
+levels or this reading is off, and the original's held levels (16 `f32` at `0x8151c0a8`) decide
+which, so 2048 keeps HD's glow until they are captured.
 
 The glow is drawn only where a band is lit. The compare pairs carry no music levels, so the law
 does not move them; see [2048-zone-frame.md](../../../rendering/2048-zone-frame.md).

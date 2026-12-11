@@ -1113,10 +1113,6 @@ pub(super) fn zone_grade(
             .map(|grade| {
                 grade.with_glow_vis_srgb(zone_frame.is_some_and(|frame| frame.glow_vis_srgb))
             })
-            .map(|grade| match zone_frame {
-                Some(frame) => grade.with_glow_up_bias(frame.glow_up_bias),
-                None => grade,
-            })
             .map(|grade| grade.with_track_fog(zone_frame.is_some_and(|frame| frame.track_fog)))
             .map(|grade| grade.with_arena(in_play.on_zone_circuit(track)))
             .map(|grade| {

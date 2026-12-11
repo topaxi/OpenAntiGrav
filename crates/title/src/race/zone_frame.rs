@@ -61,9 +61,4 @@ pub struct ZoneFrame {
     /// glow adds the decoded texel to the linear scene
     /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-vis-gamma.md`, "The law").
     pub glow_vis_srgb: bool,
-    /// How far the visualiser glow's up factor is offset: the glow scales by
-    /// `clamp(N.y - glow_up_bias, 0, 1)`. HD's microcode subtracts `0.5`
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-shader.md`); 2048's Vita program takes
-    /// `max(N.y, 0)` (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`).
-    pub glow_up_bias: f32,
 }
