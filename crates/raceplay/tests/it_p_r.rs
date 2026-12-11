@@ -58,6 +58,7 @@ mod replay_timeline_ground_truth;
 mod repulser_fork_ground_truth;
 mod repulser_guard_band_ground_truth;
 mod reset_zone_ground_truth;
+mod recommit_board;
 mod reversed_grid_ground_truth;
 mod rocket_floor_trace;
 mod rocket_launch_ground_truth;

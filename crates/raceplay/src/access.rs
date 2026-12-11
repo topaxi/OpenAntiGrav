@@ -505,6 +505,13 @@ impl RaceSim {
         self.branching_steps.get(slot).copied().unwrap_or(0)
     }
 
+    /// How many times `slot`'s driver has been re-committed to another side of a
+    /// fork it is past the split of ([`crate::RaceSim::recommits`]).
+    #[must_use]
+    pub fn recommits_of(&self, slot: usize) -> u32 {
+        self.recommits.get(slot).copied().unwrap_or(0)
+    }
+
     /// The tuning every level of our driver degrades from in this race: the default with
     /// the enabled mods' `[ai-aim]` on it (`docs/tools/mods.md`, "AI aim").
     #[must_use]
