@@ -23,5 +23,20 @@ pub fn observation(race: &Race) -> crate::records::Observation {
         best_lap_ticks: standing.best_lap_ticks,
         campaign_medal: None,
         campaign_difficulty: None,
+        zone: zone_run(race),
     }
+}
+
+/// The player's Zone run so far, `None` in every other mode.
+#[must_use]
+pub fn zone_run(race: &Race) -> Option<crate::records::ZoneRun> {
+    if race.core.sim.world.mode() != oag_race::Mode::Zone {
+        return None;
+    }
+    let state = race.core.sim.world.primary_race();
+    Some(crate::records::ZoneRun {
+        zones: u32::from(state.zone),
+        perfect_zones: race.core.run_stats().perfect_zones,
+        score: u32::try_from(state.score).unwrap_or(0),
+    })
 }

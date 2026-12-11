@@ -20,6 +20,7 @@ use oag_ui::language::StringTable;
 use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
 
 mod lists;
+mod zone_rows;
 
 fn image() -> Option<PathBuf> {
     oag_testdata::image("data/images/pulse-psp-usa.chd")

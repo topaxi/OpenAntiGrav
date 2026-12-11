@@ -868,6 +868,11 @@ filling them with something this project cannot back. That omission is the
 same "draw nothing and say so" rule `CLAUDE.md`'s own root doc states for a
 `.pob` that will not parse - a card this project has no answer for.
 
+**Zone is the exception**: the disc's `Zone Records` is a track list with no class, so MODE
+`Zone` draws the circuit's zones, perfect zones and score
+([race-modes.md](../gameplay/race-modes.md#what-a-zone-run-records-2026-12-11)). Every line has
+the dark band the REPLAYS page has, so it reads over Omega's light backdrop.
+
 **MODE collapsing the disc's four sub-screens into one row is ours - the
 tree is ours, the same line every other section on this page draws.** The
 per-class rows and the time column underneath are the disc's.

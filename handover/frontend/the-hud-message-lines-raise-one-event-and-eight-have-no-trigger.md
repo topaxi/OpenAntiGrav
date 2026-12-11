@@ -70,7 +70,10 @@ Announcer voices: `oag_title::lap_hud::LapVoices`.
 - **Unraised bits** (`PERF_ZONE`, `PERF_BOOST`, `NEW_ZONE_RECORD`,
   `NEW_SCORE_RECORD`): no setter on Pulse, Pure or HD (a census, 75). Pure's
   `HUD_Perfect Zone!` and `HUD_New Zone Record` are strings it ships and never
-  raises.
+  raises. 2048's and Omega's writers are not searched: census `+0xf4 |= 0x400`/`0x800`,
+  drain `0x81150730` (`/2048/eboot-vita-2048-eu-v104.elf`) and the `Hud_Update` at `0x0125e9b0`
+  (`/omega/eboot-ps4-omega-eu.bin`); recipe in `docs/gameplay/race-modes.md`, "What a Zone run
+  records". This build keeps the Zone bests either way.
 - **Elimination** (kills against gold) would raise through the same hook.
 
 ## Next Steps
