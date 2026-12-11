@@ -481,7 +481,7 @@ Two refusals have messages of their own ("Troubleshooting"):
   ([your own images](your-own-images.md#wipeout-2048-vita), which the message
   links).
 
-**A compressed `.vpk` is prepared before the game starts**
+**A `.vpk` with a deflated entry past 1 GiB is prepared before the game starts**
 ([Vita packages](../formats/vita-package.md#compressed-sets-are-indexed-once)):
 the page starts the one pass on a Web Worker (`prepare`, `prepare_poll`,
 `app/web/prepare.rs`), shows the percentage and a Cancel button, and then boots.
