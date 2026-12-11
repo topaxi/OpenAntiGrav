@@ -401,7 +401,11 @@ from `original_autopilot_controls` with the original's. So on those ticks states
 "the original's driver flies the craft this tick". That driver reads no speed
 plan, so it follows the craft onto any route, planned or not. That is the
 re-commit the original makes (`Ai_ChooseBranch`'s state 2 has no notion of a
-plan), and the Autopilot stint is the original's driver on that craft. The
+plan), and the Autopilot stint is the original's driver on that craft. This
+project's planned-only rule is wrong for it: a craft the original flies has no
+route plans to rely on, and under that rule a Zone craft that fell short of
+`05_Track`'s first jump onto route 1's deck kept steering at the ring 60 units
+above it and ground the wall until its shield was gone (`RaceSim::recommit`). The
 FireLaw rule (ours everywhere, the original's only with Racebox and the
 original AI, and in the original campaign) is about which driver the field
 runs. Here the original's driver is already flying the craft, so the
