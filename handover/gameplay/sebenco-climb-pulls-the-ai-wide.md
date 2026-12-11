@@ -58,8 +58,11 @@ another reason: the climb pulls the craft wide".
     is freed only by main's windowed search. Zone 05 ends at shield 93.1 of
     95. Not wired (`ai-branch-choice.md`, "Tried 2026-12-11, not wired: the
     whole of state 2").
-  - On a tick an opponent holds the Autopilot pickup, `steer_branching`
-    runs twice for it (`step_opponents`, then `original_autopilot_controls`).
+  - The player's own Autopilot (`RaceSim::autopilot_controls`) still steers
+    twice on a tick where `drive_original_autopilot` returns `None` after the
+    steer and `our_autopilot_controls` takes over. A rare fallback. The
+    opponent's double steer is fixed (`ai-branch-choice.md`, "Re-commit and
+    the Autopilot").
 - HD Elite respawns 25 (base), 36 (ungated feed-forward), 45 (law) over the
   matrix; laps not slower. `04_Track` lone FLASH takes one put-back per run
   with the feed-forward. Not traced.
