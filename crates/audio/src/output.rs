@@ -27,7 +27,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use log::{error, warn};
 
 use crate::mixer::{CHANNELS, Mixer};
-use crate::spectrum::Spectrum;
+use crate::spectrum::{Analyzer, Spectrum};
 
 mod health;
 mod render;
@@ -125,6 +125,10 @@ pub struct Output {
     /// outright because [`render::Ahead`]'s thread writes it directly - see
     /// [`Self::spectrum`].
     spectrum: Arc<Spectrum>,
+    /// The analyser a dump's [`Self::render_tick`] runs on the music it just rendered, so a
+    /// run with no device publishes the same [`Self::spectrum`] the render-ahead thread does.
+    /// `None` on every other backend.
+    dump_analyzer: Option<Mutex<Analyzer>>,
 }
 
 // `cpal::Stream` is deliberately not `Debug`, and the workspace warns on a
@@ -167,6 +171,7 @@ impl Output {
             // never publishes - which is the honest reading for a machine
             // with nothing playing, not an invented level.
             spectrum: Arc::new(Spectrum::new()),
+            dump_analyzer: None,
         }
     }
 
@@ -174,9 +179,15 @@ impl Output {
     /// ([`Mixer::set_silent`]), for a run no one hears and nothing reads, which still needs its
     /// voices to start and end. A dump wants the mix, so it is not silent.
     #[must_use]
+    ///
+    /// A mix that is kept (`silent` false) is also analysed as it is rendered, so the Zone
+    /// visualiser reads the music's spectrum on a dump the way it does on a device.
     pub fn headless(sample_rate: u32, silent: bool) -> Self {
-        let output = Self::null(sample_rate);
+        let mut output = Self::null(sample_rate);
         output.with_mixer(|mixer| mixer.set_silent(silent));
+        if !silent {
+            output.dump_analyzer = Some(Mutex::new(Analyzer::new()));
+        }
         output
     }
 
@@ -303,6 +314,7 @@ impl Output {
             health,
             tap: recording,
             spectrum,
+            dump_analyzer: None,
         })
     }
 
@@ -484,7 +496,18 @@ impl Output {
         if self.is_streaming() {
             return 0;
         }
-        self.with_mixer(|mixer| mixer.render_tick(tick_hz, out))
+        let sample_rate = self.sample_rate;
+        self.with_mixer(|mixer| {
+            let frames = mixer.render_tick(tick_hz, out);
+            if let Some(analyzer) = &self.dump_analyzer {
+                let mut analyzer =
+                    oag_thread::lock(analyzer).expect("the dump analyser lock is poisoned");
+                self.spectrum
+                    .publish(analyzer.process(mixer.music_tap(), sample_rate));
+                self.spectrum.publish_total(analyzer.total());
+            }
+            frames
+        })
     }
 }
 
