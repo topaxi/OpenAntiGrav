@@ -82,11 +82,12 @@ nothing left in the profile is a loop it would pay for.
 - **The load asks for HD's craft pipelines early; Pulse's and the circuit's are not**
   (`load-time.md`, "Sixteenth round"). The craft pass (hulls, shells, weapon bodies from the
   staging on) runs where no later load step rewrites those models, so not on Pulse PSP or PS2
-  (glow stamp, hull lights). Measured: -0.47 s workstation, -0.8 to -1.3 s Deck (HD cold); on
-  the S21 a wash on a first launch and +0.16 to +0.42 s on every second launch; 2048 and Omega -0.24 and -0.33 s of compile stage. Open: (1) on the S21 the
-  pass slows `race-load` (`pad models: read` 0.7 s off, 1.2 to 3.0 s on; on a second launch,
-  where it saves nothing, by 0.15 to 0.25 s): gate it by core count or give it fewer or
-  lower-priority workers there, measured with the S21 method in that section; (2) Pulse PSP: moving `pulse_psp::finish`'s glow stamp and hull lights ahead of
+  (glow stamp, hull lights), and only while the persisted pipeline cache began cold. Measured:
+  -0.47 s workstation, -0.8 to -1.3 s Deck, -0.68 s S21 first launch (HD cold); 2048 and Omega
+  -0.24 and -0.33 s of compile stage. Open: (1) on the S21 a second launch in the `on` arm
+  measured +0.16 to +0.57 s after a first launch of the same arm even with the pass skipped, and
+  about +0.1 s (noise) alternated: no core-count gate is needed, but the order effect is
+  unexplained; (2) Pulse PSP: moving `pulse_psp::finish`'s glow stamp and hull lights ahead of
   the request would let the pass run there, ceiling 50 to 100 ms on the workstation and, scaled by
   HD's Deck/workstation ratio, near 0.09 to 0.28 s on the Deck; unmeasured; (3) the
   track, sky and pads are final only at the load's end, where an end pass measured nothing; (4) a

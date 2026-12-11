@@ -2628,7 +2628,8 @@ named):
 
 6. **HD's craft pipelines start compiling at the circuit's staging**: done on the workstation
    ("Sixteenth round" below), -0.47 s cold on HD Fury, -0.8 to -1.3 s on the Deck, a wash on the
-   S21 on a first launch and +0.16 to +0.42 s on a second (the pass competes with the load).
+   S21 a wash on a first launch before the pass was limited to a cold pipeline cache, -0.68 s
+   (3 of 3) after; a launch on a warm cache skips it.
    Pulse needs its hull glow stamp and hull lights moved ahead of the request first; its ceiling
    on the Deck is near 0.09 to 0.28 s, unmeasured.
 
@@ -2865,10 +2866,9 @@ models and light are read, rather than in `race::Scene::new` after `race-load` l
 to first race frame fall on a cold driver cache, with the frame and the picture unchanged?
 **Result: on HD Fury, yes: 0.47 s at the median of 16 interleaved pairs on the workstation, the
 same binary with the pass on against off, faster in 13 of the 16, and 0.8 to 1.3 s on a Steam
-Deck at every size (13 of 13 pairs). On a Galaxy S21 the pass's compiles slow the load by about as much as
-they save on a first launch (median pair -0.5 s, one pair +1.6 s) and cost 0.16 to 0.42 s on
-every later launch. 2048 and Omega gain 0.24 and 0.33 s of compile
-stage. On Pulse PSP the pass does not run, because Pulse rewrites its hulls after it reads them;
+Deck at every size (13 of 13 pairs), and 0.68 s on a Galaxy S21's first launch (3 of 3). The pass
+runs only while the persisted pipeline cache began cold: on a warm one its compiles are reads.
+2048 and Omega gain 0.24 and 0.33 s of compile stage. On Pulse PSP the pass does not run, because Pulse rewrites its hulls after it reads them;
 asking for the scene's pipelines at the end of the load instead measured nothing on either title.
 A warm driver cache, the frame time, the frame's pixels and the race's simulation are unchanged.
 The price is peak memory on a cold launch: +160 MiB on HD on the workstation, 10 to 75 MiB on the
@@ -2901,6 +2901,11 @@ layouts are fixed and not part of the key).
 - The menus' launch arms the pass through `TextureSink::scene`, inside the kept cache, so a
   pipeline the last race compiled is not compiled again. Headless `--race --screenshot` arms it
   through its capture target. `OAG_EARLY_PIPELINES=0` turns it off.
+- The pass runs only while the device's persisted pipeline cache began cold
+  (`oag_gpu::driver_cache::warmth`: no file, a file not used, no cache, `OAG_PIPELINE_CACHE=0`).
+  On a warm cache its compiles are reads and it would save nothing. The check reads what the
+  cache's own loading thread published and never waits for it: a load still running counts as
+  cold. "Only on a cold pipeline cache" below has the numbers.
 - The web compiles inline as before: no pass (`just check-web`).
 
 The scene build's debug line counts both: `race scene pipelines: N compiled on workers, M read
@@ -3053,11 +3058,37 @@ to 3.57, 1.39 and 1.54 s. The net is about 0.5 s in two rounds and 1.6 s worse i
 `OAG_PIPELINE_CACHE=0` the same holds: `pad models: read` 0.73 to 0.76 s off against 1.24 to
 1.32 s on, and the first frame within its spread (median pair -69 ms).
 
-**The second launch is slower with the pass, in every round** (+157 to +422 ms): its pipelines
-come from the kept cache, so the pass saves nothing, but its requests still take the cores from
-`race-load` (`circuit staging` 0.83 to 0.96 s off, 1.08 to 1.12 s on). On this phone the pass is
-a wash on a first launch and a loss on every launch after it. Pulse rows are noise: the pass does
-not run there.
+The second launch was slower in the `on` arm in every round (+157 to +422 ms). Its pipelines
+come from the persisted cache, so the pass could save nothing there. Pulse rows are noise: the
+pass does not run there.
+
+**Only on a cold pipeline cache.** The pass now runs only while the persisted cache began cold
+(see "What changed"). The same S21 method, rebuilt, 3 rounds rotated, medians in ms:
+
+| HD Fury, S21 | off | on | paired | compiles off / on | asked / used (on) | VmHWM off / on |
+| --- | --- | --- | --- | --- | --- | --- |
+| first launch (cache deleted) | 12,072 | 11,518 | -676 (-676, -554, -993) | 7,730 / 4,398 | 26 / 26 | 2,142 / 2,154 MiB |
+| second launch | 3,401 | 3,563 | +327 (+159, +327, +572) | 32 / 17 | 0 ("began warm") | 2,113 / 2,089 MiB |
+
+The first launch keeps its win, now 3 of 3. On the second launch the `on` arm asks for nothing,
+yet it was again slower in all three rounds, by as much as before. So that difference was never
+the pass's requests: each second launch here follows a first launch of the same arm, and the
+order or the phone's state carries over. Six second launches alternated directly on one cache
+file (off, on, on, off, off, on) measured off 3,415, 4,063 and 3,422 ms against on 3,444, 3,529 and
+4,514 ms: medians 3,422 against 3,529, with an outlier in each arm and nothing asked for. A
+residual of about 0.1 s cannot be told from the noise in that many launches; the code the two arms
+then run differs only in arming a thread-local.
+
+Workstation check, HD cold, the census route, load 10 to 11: off 3,421 and 3,434 ms, on 2,827 and
+2,710 ms (paired -594 and -724), `scene: pipeline compiles` 2,205 to 2,241 against 1,461 to
+1,515 ms, 27 asked for and used; the cache was off (`OAG_PIPELINE_CACHE=0`), so cold.
+
+`early_pipelines_ground_truth::hd_fury_load_asks_only_while_the_pipeline_cache_is_cold` launches
+HD twice on one cache directory: the first asks (> 0, all used), the second asks for none. With
+the warm check removed it fails (the second launch asks for 26).
+`driver_cache::tests::warmth_is_the_file_this_build_wrote_and_never_waits_for_the_load` holds
+`Loading` while the load runs, `Cold` without a file or with another build's, `Warm` with this
+build's; it fails when `warmth` waits for the load or counts a file not used as warm.
 
 **Pulse's ceiling, per machine.** Pulse would ask for its 13 craft pipelines (the break-it's
 count). On the workstation that is 50 to 100 ms of its cold compile. HD's gain is 1.7 to 2.8 times
