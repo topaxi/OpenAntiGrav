@@ -7429,6 +7429,82 @@ that shares its defect; the slow section there is 300-335, where the craft runs
 21 to 31 units right of the line at 31 to 47 u/s with the aim point under 10
 per cent vertical, so it is not the same cause.
 
+#### The steering feeds the wanted rate forward through the hull's steady yaw
+
+`Driver::steering` commands `wanted / yaw_ceiling + rate_gain * (wanted -
+actual)`, clamped to ±1. `yaw_ceiling` is `pace::hull_yaw_ceiling`, the hull's
+steady yaw at full lock, which the race already hands the driver
+(`Context::yaw_ceiling`); without a hull there is no feed-forward. Nothing is
+fitted and no gain moved. The proportional term now closes only what the hull
+model misses.
+
+**What it does to the rate loop.** Here is the median standing shortfall on
+held turns, lone Elite VENOM, before and after:
+
+| circuit | before | after |
+|---|---|---|
+| Pulse `05_Track` | 0.142 | 0.005 |
+| HD `07_Track` | 0.108 | 0.000 |
+| 2048 Zone 2 | 0.177 | 0.033 |
+| 2048 arena | 0.182 | 0.090 |
+
+On 2048 the steady yaw per unit of command, measured under the feed-forward,
+is 0.80 to 0.89 rad/s against a ceiling of 0.867. So the ceiling holds there,
+and the remainder on 2048 is turns that saturate the command. Overshoot past
+115 % of the wanted rate stays under 3 per cent of turning ticks, and command
+reversals do not increase. Confidence 75.
+
+**Sebenco Climb** (Pure, Pulse handling, Elite):
+- Lone VENOM: 1.085 to 1.008 of reference, which is 0.991 of the class median (was 1.032).
+- Field VENOM: 1.119 to 1.019, which is 0.981 of the class median (was 1.044).
+- The mean offset over samples 1000-1090: 6.67 to 4.48 units. Across the null perturbations it ranged 6.12 to 6.69 before and 4.47 to 5.03 after.
+
+`pure_race_ground_truth::a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend`
+holds it under 5.5.
+
+**On the null-perturbation floor.** Faster, slower and unmoved rows per title:
+
+| title | faster | slower | unmoved |
+|---|---|---|---|
+| Pulse | 101 | 2 | 17 |
+| Pure (Pulse handling) | 80 | 2 | 14 |
+| Pure (Pure handling) | 77 | 0 | 19 |
+| HD | 91 | 0 | 53 |
+| 2048 | 69 | 9 | 118 |
+| Omega, Elite only, three perturbations | 49 | 3 | 47 |
+
+The sixteen slower rows are 1.0 to 2.6 per cent. None loses time to the
+steering. Each falls into one of two kinds.
+
+- **A speed pad grazed.** The rows are Pulse `05_Track`, 2048 Zone 1 and Zone 2
+  (VENOM and FLASH), 2048 tower, and Omega `25_Track` and `26_Track` (the Zone
+  circuits re-shipped).
+  - A craft that held a turn wide clipped pads authored beside the line, which
+    pays a boost. On a flying lap, base against feed-forward, it took 2
+    against 1 pads on Zone 1, 8 against 6 on Zone 2, and 15 against 13 on tower.
+  - On `05_Track` the line crosses a pad's edge at 2.0 units, and the
+    feed-forward craft passes at 1.9.
+  - The loss sits in bins where the plan is the same for both, with boost-shaped
+    speeds (169 against a flat 133 u/s on Zone 1).
+- **A different plan.** The rows are Pure Vineta K Novice, Omega `03_Track`,
+  2048 Moa Therma Novice, Vineta K reversed Novice, cathedral FLASH, and arena.
+  - The plan learned with the feed-forward limits a section that the plan
+    learned without it left faster. On `03_Track`, samples 200-265 were
+    unlimited before, and the craft ran there up to five units outside the
+    corridor at 112 to 124 u/s. Now they are limited from 120 down to 91, and
+    the craft stays inside.
+  - Moa Therma and Vineta K reversed lose 0.97 of 1.04 s and all of 0.68 s per
+    lap in bins whose own plan differs between the laws.
+  - On 2048 arena only 0.31 of 1.11 s sits in such bins. The rest is braking
+    to the plan's approach into the 67 u/s corner at sample 3400, where the
+    craft without the feed-forward ran past its target.
+
+The lone Pulse board stays twelve of twelve clean. The two largest moves are
+`07_Track` 49.1 to 44.0 s and `13_Track` 37.0 to 35.2 s per lap.
+
+Coverage gaps: no Omega Novice, and Omega was run with three perturbations per
+law.
+
 ## Branch choice at a fork
 
 **Recovered 2026-10-05**, `Ai_ChooseBranch` (`0x08854920`), evidence on
