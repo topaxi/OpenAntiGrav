@@ -358,7 +358,8 @@ fn deck_frame(
     rgba_of(&std::fs::read(&out).expect("the frame"), size.0, size.1)
 }
 
-/// The columns `[left, right]` of the bottom fifth where two frames differ, over the left
+/// The columns `[left, right]` of the bottom fifth where two frames differ at all (the marquee's
+/// bar darkens the track by a fifth, which is a few levels), over the left
 /// `limit` fraction of the width.
 fn changed_columns(
     (a, b): (&[u8], &[u8]),
@@ -369,7 +370,7 @@ fn changed_columns(
     for row in height * 4 / 5..height {
         for col in 0..(width as f32 * limit) as usize {
             let at = (row * width + col) * 4;
-            if (0..3).any(|c| a[at + c].abs_diff(b[at + c]) > 24) {
+            if (0..3).any(|c| a[at + c].abs_diff(b[at + c]) > 4) {
                 found = Some(found.map_or((col, col), |(l, r)| (l.min(col), r.max(col))));
             }
         }
