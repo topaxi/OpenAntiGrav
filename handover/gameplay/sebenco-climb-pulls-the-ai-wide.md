@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Sebenco Climb, Pulse handling: Elite 1.09-1.12 of reference; the rate loop's standing 11-14 % shortfall; a hull yaw feed-forward is the candidate"
+summary: "Sebenco Climb: Pulse handling fixed by the steering feed-forward; Pure handling's slow section 300-335, Blue Ridge and Karbonis remain"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -16,23 +16,20 @@ another reason: the climb pulls the craft wide".
 
 ## Open
 
-- Under Pulse handling, Elite on Sebenco Climb laps above the class band.
-  Over samples 1000-1090 the craft holds a steady 6-7 units right of the line.
-  The cause is the proportional rate loop's standing shortfall (11-14 % on
-  every held turn, every circuit), not the 3D aim distance: the 3D distance is
-  the law and no gain compensates for it (`docs/gameplay/ai.md`, "The 3D
-  distance is the law, and the rate loop's standing error is the cause").
-- The planar distance is not wired: it is a gain boost that moves Chenghou
-  Project +3-5 % and Pulse 06_Track +1-2.5 % beyond the null-perturbation floor.
+- Under Pulse handling Sebenco Climb is in band since the steering feed-forward
+  (`docs/gameplay/ai.md`, "The steering feeds the wanted rate forward through
+  the hull's steady yaw").
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
-  unlocated.
+  unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
 - Blue Ridge under Pulse handling, FLASH Elite: not looked into.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
+- 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
+  turns; not looked into.
+- The feed-forward's null-perturbation matrix has no Omega Novice cells.
 
 ## Next Steps
 
-1. Lane `ai-planar-steering`: a steering feed-forward from the hull's measured
-   steady yaw at full lock (`pace::hull_yaw_ceiling`), judged on the
-   null-perturbation matrix and the lone Pulse board.
-2. Before/after with `crates/game/tests/ai_speed_plan_sweep.rs`, base and
-   change each under six null perturbations of the steering curvature.
+1. Locate Pure handling's 300-335 loss on Sebenco with
+   `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
+   `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
+2. Blue Ridge and Karbonis: profile against the class band the same way.
