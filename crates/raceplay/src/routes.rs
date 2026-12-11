@@ -468,13 +468,12 @@ impl RaceSim {
     /// is on.
     ///
     /// `Ai_ChooseBranch`'s state 2 re-commit (`0x08854ae4`-`0x08854e58`): only
-    /// when the craft is **off the track and moving**, score where it is on its
-    /// own line and on each sibling as `|across| * 10 + along` - `across` how far
-    /// outside the track's width it is as a fraction of that width, `along` its
-    /// distance along the tangent from the located point - and take the sibling
-    /// that scores lower. Siblings are the ring and every route leaving the same
-    /// fork. The original relocates on one sibling path; a nested fork has
-    /// several, and all are tried here.
+    /// when the craft is **off the track and moving**, score it against its own
+    /// side's located record and against one point on each sibling with
+    /// [`fork_placement_score`], and take the sibling that scores lower.
+    /// Siblings are the ring and every route leaving the same fork. The original
+    /// relocates on one sibling path; a nested fork has several, and all are
+    /// tried here.
     ///
     /// **Which siblings count is ours.** This project's driver is kept off a
     /// route with no verified speed plan, so for it only a plannable route is a
@@ -522,15 +521,14 @@ impl RaceSim {
         };
         let Some(current) = current else { return };
         // The craft's own side is scored at one record, the original's lap
-        // cursor (`racer+0x260`): located in 3D, height included, on the side
-        // the craft is committed to (`Craft_UpdateLapProgress` honours the
-        // excluded path). Ours is the committed line's sample nearest the craft
-        // within the driver's own search window, which keeps the locate off an
-        // overpass and off a third path. `fit` has no height term, so the best
-        // `fit` in the window read a ring sample above or below the other deck
-        // as nearly on the line and held a re-commit 34-183 ticks past
-        // touchdown (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
-        // "Re-commits on `05_Track`, measured").
+        // cursor (`racer+0x260`): located in 3D on the side the craft is
+        // committed to (`Craft_UpdateLapProgress` honours the excluded path).
+        // Ours is the committed line's sample nearest the craft within the
+        // driver's own search window, which keeps the locate off an overpass
+        // and off a third path. The best score in the window is not the same
+        // thing: some sample's surface passes level with a craft on the other
+        // deck (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
+        // "The score is height, not distance along").
         let order: &[u32] = match branching.route.checked_sub(1).map(usize::from) {
             Some(k) => &routes[k].order,
             None => &self.ai_order,
@@ -551,10 +549,10 @@ impl RaceSim {
                 }
             });
         let Some((located, _)) = located else { return };
-        let own = fit(located, position);
-        if !moving || own == 0.0 {
+        if !moving || on_the_track(located, position) {
             return;
         }
+        let own = fork_placement_score(located, position);
         // A sibling must beat the craft's own record by `RECOMMIT_MARGIN`; the
         // original's comparison is strict `<`. Ours.
         let here = own - RECOMMIT_MARGIN;
@@ -564,9 +562,9 @@ impl RaceSim {
         // Each sibling is scored at one sample, as the original scores one
         // control point (`AiTrack_LocateOnSiblingPath`): the sample of its own
         // stretch (the ring's bypassed span, or a route's own samples) nearest
-        // the craft's located record in 3D. Not the best `fit` over the
-        // stretch: the height term is not local, and somewhere along a stretch
-        // a sample's surface passes level with the craft.
+        // the craft's located record in 3D. Not the best score over the
+        // stretch, for the reason the own record is not: scored that way, a
+        // craft between two converging roads flipped between them every tick.
         let mut best: Option<(u16, usize, f32)> = None;
         // **Hysteresis, ours**: near the fork mouth the two lines lie on top
         // of each other, and a wall scrape there would otherwise score the
@@ -588,11 +586,13 @@ impl RaceSim {
                     nearest = Some((i % order.len(), sample, distance));
                 }
             }
-            let Some((at, sample, _)) = nearest else { return };
+            let Some((at, sample, _)) = nearest else {
+                return;
+            };
             if (Vec3::from_array(sample.pos) - own).length() <= mouth {
                 return;
             }
-            let score = fit(sample, position);
+            let score = fork_placement_score(sample, position);
             if score < here && best.is_none_or(|(_, _, b)| score < b) {
                 best = Some((route, at, score));
             }
@@ -627,15 +627,30 @@ impl RaceSim {
 
 /// `Ai_ChooseBranch`'s placement score: how far outside the track's width
 /// `position` is, as a fraction of that width, times ten, plus how far it is
-/// off the road's surface. `0` on the track at the sample.
+/// off the road's surface.
 ///
 /// The second term reads the record's `+0x20` axis (`0x08854b24`), which is
 /// `down`, not the tangent: the height off the located point, which the
-/// original's track has lifted `HOVER_LIFT` along `down` at load. Five captured
-/// re-commits on `05_Track` reproduce to within 0.06
-/// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The score is
-/// height, not distance along").
-fn fit(sample: &Sample, position: Vec3) -> f32 {
+/// original's track has lifted `HOVER_LIFT` along `down` at load. At five
+/// captured re-commits on `05_Track` it gives the original's own two scores to
+/// within 0.11 (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The
+/// score is height, not distance along").
+#[must_use]
+pub fn fork_placement_score(sample: &Sample, position: Vec3) -> f32 {
+    let (outside, height) = placement(sample, position);
+    outside * 10.0 + height
+}
+
+/// Whether `position` is on the track at `sample`, the re-commit's first test
+/// (`0x08854c34`-`0x08854c60`): inside its width and under 5 off its surface.
+fn on_the_track(sample: &Sample, position: Vec3) -> bool {
+    let (outside, height) = placement(sample, position);
+    outside == 0.0 && height < 5.0
+}
+
+/// [`fork_placement_score`]'s two terms: the fraction of the track's width
+/// `position` is outside it, and its height off the lifted surface.
+fn placement(sample: &Sample, position: Vec3) -> (f32, f32) {
     let down = Vec3::from_array(sample.down);
     let offset = position - (Vec3::from_array(sample.pos) - down * oag_vex::track::HOVER_LIFT);
     let height = offset.dot(down).abs();
@@ -652,10 +667,5 @@ fn fit(sample: &Sample, position: Vec3) -> f32 {
     } else {
         0.0
     };
-    // The original's "on the track" is outside == 0 and height < 5.
-    if outside == 0.0 && height < 5.0 {
-        0.0
-    } else {
-        outside * 10.0 + height
-    }
+    (outside, height)
 }

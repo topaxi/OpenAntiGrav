@@ -238,10 +238,18 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         .iter()
         .map(|(s, n)| format!("{:.1}", s / (*n).max(1) as f32))
         .collect();
-    let mut delays: Vec<u64> = row.events.iter().filter_map(|e| e.after_touchdown).collect();
+    let mut delays: Vec<u64> = row
+        .events
+        .iter()
+        .filter_map(|e| e.after_touchdown)
+        .collect();
     let (lo, hi) = (delays.iter().min().copied(), delays.iter().max().copied());
     let med = median(&mut delays);
-    let onto: u32 = row.events.iter().filter(|e| e.from == 0 && e.to != 0).count() as u32;
+    let onto: u32 = row
+        .events
+        .iter()
+        .filter(|e| e.from == 0 && e.to != 0)
+        .count() as u32;
     let mut xs: Vec<f32> = row.events.iter().map(|e| e.x).collect();
     xs.sort_by(f32::total_cmp);
     println!(
@@ -274,7 +282,10 @@ fn recommit_board() {
     };
     let lone_too = std::env::var_os("OAG_NO_LONE").is_none();
     for circuit in circuits() {
-        if only.as_ref().is_some_and(|o| !circuit.label.contains(o.as_str())) {
+        if only
+            .as_ref()
+            .is_some_and(|o| !circuit.label.contains(o.as_str()))
+        {
             continue;
         }
         for &difficulty in &difficulties {
@@ -287,73 +298,5 @@ fn recommit_board() {
                 }
             }
         }
-    }
-}
-
-#[test]
-#[ignore = "scratch probe"]
-fn probe_cursor_geometry() {
-    if std::env::var_os("OAG_SWEEP").is_none() {
-        return;
-    }
-    let c = &circuits()[0];
-    let loaded = race::load_sim(&race::Options {
-        source: c.source.as_ref().unwrap().display().to_string(),
-        class: "VENOM".into(),
-        mode: oag_race::Mode::SingleRace,
-        track: Some(c.track.to_string()),
-        ..race::Options::default()
-    })
-    .unwrap();
-    let race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
-    let spline = race.core.sim.spline();
-    let fit = |s: &oag_vex::track::Sample, p: oag_core::math::Vec3| {
-        let o = p - oag_core::math::Vec3::from_array(s.pos);
-        let along = o.dot(oag_core::math::Vec3::from_array(s.tangent)).abs();
-        let w = s.half_width_left + s.half_width_right;
-        let a = (o.dot(oag_core::math::Vec3::from_array(s.lateral)) + s.half_width_left) / w;
-        let out = if a < 0.0 { -a } else if a > 1.0 { a - 1.0 } else { 0.0 };
-        (out * 10.0 + along, out, along)
-    };
-    let lift = oag_vex::track::HOVER_LIFT;
-    let fitd = |s: &oag_vex::track::Sample, p: oag_core::math::Vec3| {
-        let down = oag_core::math::Vec3::from_array(s.down);
-        let o = p - (oag_core::math::Vec3::from_array(s.pos) - down * lift);
-        let h = o.dot(down).abs();
-        let w = s.half_width_left + s.half_width_right;
-        let a = (o.dot(oag_core::math::Vec3::from_array(s.lateral)) + s.half_width_left) / w;
-        let out = if a < 0.0 { -a } else if a > 1.0 { a - 1.0 } else { 0.0 };
-        (out * 10.0 + h, out, h)
-    };
-    // (cursor point, pos, f20) from the original's hits.
-    let hits = [
-        (52usize, [-661.84f32, 31.78, -510.53], 38.9f32), // f12 0.52
-        (50, [-651.21, 33.89, -519.32], 32.77),
-        (45, [-612.13, 41.41, -520.16], 11.55),
-        (43, [-603.78, 41.88, -517.36], 8.08),
-        (56, [-688.37, 29.26, -507.47], 50.89),
-    ];
-    let path_samples = |p: u16| -> Vec<usize> {
-        (0..spline.len()).filter(|&i| spline.path_of(i) == Some(p)).collect()
-    };
-    let p0 = path_samples(0);
-    let p1 = path_samples(1);
-    println!("path0 {} samples first {:?} path1 {} samples", p0.len(), p0.first(), p1.len());
-    for (point, pos, f20) in hits {
-        let pos = oag_core::math::Vec3::from_array(pos);
-        let at = p0[point * 4];
-        let s = spline.sample(at).unwrap();
-        let near0 = *p0.iter().min_by(|a, b| oag_core::math::Vec3::from_array(spline.sample(**a).unwrap().pos).distance(pos).total_cmp(&oag_core::math::Vec3::from_array(spline.sample(**b).unwrap().pos).distance(pos))).unwrap();
-        let n0 = spline.sample(near0).unwrap();
-        let near1 = *p1.iter().min_by(|a, b| oag_core::math::Vec3::from_array(spline.sample(**a).unwrap().pos).distance(pos).total_cmp(&oag_core::math::Vec3::from_array(spline.sample(**b).unwrap().pos).distance(pos))).unwrap();
-        let n1 = spline.sample(near1).unwrap();
-        let cp1 = *p1.iter().step_by(4).min_by(|a, b| oag_core::math::Vec3::from_array(spline.sample(**a).unwrap().pos).distance(oag_core::math::Vec3::from_array(s.pos)).total_cmp(&oag_core::math::Vec3::from_array(spline.sample(**b).unwrap().pos).distance(oag_core::math::Vec3::from_array(s.pos)))).unwrap();
-        println!("  DOWN: own at cursor point {:?} sibling cp {} {:?}", fitd(s, pos), p1.iter().position(|x| *x == cp1).unwrap() / 4, fitd(spline.sample(cp1).unwrap(), pos));
-        println!(
-            "hit point {point} f20 {f20}: p0[pt] pos {:?} dist {:.1} fit {:?} | nearest p0 ord {} pos {:?} dist {:.1} fit {:?} | nearest p1 ord {} dist {:.1} fit {:?}",
-            s.pos, oag_core::math::Vec3::from_array(s.pos).distance(pos), fit(s, pos),
-            p0.iter().position(|x| *x == near0).unwrap() as f32 / 4.0, n0.pos, oag_core::math::Vec3::from_array(n0.pos).distance(pos), fit(n0, pos),
-            p1.iter().position(|x| *x == near1).unwrap() as f32 / 4.0, oag_core::math::Vec3::from_array(n1.pos).distance(pos), fit(n1, pos),
-        );
     }
 }

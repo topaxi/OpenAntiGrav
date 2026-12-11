@@ -269,3 +269,161 @@ fn a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side() {
         "a craft {stray:.0} units from its route, on the ring, still follows the route"
     );
 }
+
+/// `05_Track` forward's entry name on the Pulse disc, and the disc's path.
+fn pulse_05_track() -> Option<(String, String)> {
+    let image = oag_testdata::image("data/images/pulse-psp-usa.chd")?;
+    let source = image.display().to_string();
+    let mut archives = oag_pulse::open(&source).expect("mounting the disc");
+    let blob = archives
+        .read_name(oag_pulse::names::GAME_PLUGIN_DEFINITION)
+        .expect("the game plugin definition");
+    let definition = oag_tables::fexml::expand(&blob).expect("expanding it");
+    let track = race::catalogue::tracks(&definition)
+        .into_iter()
+        .find(|t| t.id == "05_Track" && !t.reversed)
+        .expect("05_Track is on the disc")
+        .entry_name();
+    Some((source, track))
+}
+
+/// The re-commit's placement score reproduces the original's own two scores at five
+/// captured re-commits on `05_Track` (`scripts/psp-fork-recommit.py` captures 3-5;
+/// `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The score is height,
+/// not distance along"): `f20`, the craft against its lap cursor's control point on
+/// path 0, and `f12`, the craft against path 1's control point nearest that one. The
+/// craft is on path 1's deck, under path 0, so `f20` is its height below path 0's
+/// lifted surface; scored along the tangent it reads under 3.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
+    use oag_core::math::Vec3;
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let loaded = race::load_sim(&race::Options {
+        source,
+        mode: oag_race::Mode::SingleRace,
+        track: Some(track),
+        ..race::Options::default()
+    })
+    .expect("loading 05_Track");
+    let race = race::Race::start(
+        loaded.setup,
+        oag_raceplay::ViewSetup::headless(),
+        loaded.modules,
+    );
+    let spline = race.core.sim.spline();
+    // A path's control points, as the spline lays them out: four samples a point.
+    let points = |path: u16| -> Vec<usize> {
+        (0..spline.len())
+            .filter(|&i| spline.path_of(i) == Some(path))
+            .step_by(4)
+            .collect()
+    };
+    let (primary, alternate) = (points(0), points(1));
+    assert_eq!(
+        (primary.len(), alternate.len()),
+        (254, 258),
+        "05_Track's two sides"
+    );
+    // (cursor point on path 0, craft position, f20, f12), as captured.
+    let hits = [
+        (52, [-661.84, 31.78, -510.53], 38.905, 0.518),
+        (50, [-651.21, 33.89, -519.32], 32.769, 0.871),
+        (45, [-612.13, 41.41, -520.16], 11.549, 3.080),
+        (43, [-603.78, 41.88, -517.36], 8.076, 2.616),
+        (56, [-688.37, 29.26, -507.47], 50.888, 1.625),
+    ];
+    for (point, position, f20, f12) in hits {
+        let position = Vec3::from(position);
+        let cursor = spline.sample(primary[point]).expect("in range");
+        let own = race::fork_placement_score(cursor, position);
+        let anchor = Vec3::from_array(cursor.pos);
+        let sibling = alternate
+            .iter()
+            .map(|&i| spline.sample(i).expect("in range"))
+            .min_by(|a, b| {
+                let da = Vec3::from_array(a.pos).distance_squared(anchor);
+                let db = Vec3::from_array(b.pos).distance_squared(anchor);
+                da.total_cmp(&db)
+            })
+            .expect("path 1 has points");
+        let there = race::fork_placement_score(sibling, position);
+        assert!(
+            (own - f20).abs() < 0.1 && (there - f12).abs() < 0.15,
+            "cursor point {point}: own {own:.3} against the original's {f20}, \
+             sibling {there:.3} against {f12}"
+        );
+    }
+}
+
+/// A craft committed to the ring that comes down onto route 1's deck under it is
+/// moved onto route 1 at touchdown, as the original moves it (at its first check,
+/// one tick in eight; `ai-branch-choice.md`, "Re-commits on `05_Track`, measured").
+/// The original's driver at level 0, as that capture ran, Novice, seed 1, until three
+/// re-commits. Scored along the tangent, each waited 78-137 ticks on the deck.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
+    /// The original runs `Ai_ChooseBranch` one tick in eight, ours every tick.
+    const WITHIN: u64 = 8;
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let loaded = race::load_sim(&race::Options {
+        source,
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        difficulty: oag_ai::Difficulty::Novice,
+        track: Some(track),
+        seed: Some(1),
+        ..race::Options::default()
+    })
+    .expect("loading 05_Track");
+    let mut race = race::Race::start(
+        loaded.setup,
+        oag_raceplay::ViewSetup::headless(),
+        loaded.modules,
+    );
+    assert!(race.core.sim.use_original_ai(None, 0));
+    let count = race.core.sim.ship_count() as usize;
+    let mut touchdown = vec![None::<u64>; count];
+    let mut airborne = vec![false; count];
+    let mut seen = vec![0u32; count];
+    let mut delays = Vec::new();
+    for tick in 1..=6_000u64 {
+        race.tick_sim_only(&PlayerInputs::none());
+        for slot in 0..count {
+            let ship = &race.core.sim.world.ships[slot];
+            let up = ship.physics.time_airborne > 0.0;
+            if airborne[slot] && !up {
+                touchdown[slot] = Some(tick);
+            }
+            airborne[slot] = up;
+            let now = race.core.sim.recommits_of(slot);
+            if now > seen[slot] {
+                seen[slot] = now;
+                delays.push((
+                    slot,
+                    ship.driver.branching.route,
+                    touchdown[slot].map(|t| tick - t),
+                ));
+            }
+        }
+        if delays.len() >= 3 {
+            break;
+        }
+    }
+    assert_eq!(
+        delays.len(),
+        3,
+        "three re-commits in 6,000 ticks: {delays:?}"
+    );
+    for (slot, route, delay) in &delays {
+        assert!(
+            *route == 1 && delay.is_some_and(|d| d <= WITHIN),
+            "slot {slot} re-committed onto route {route} {delay:?} ticks after touchdown: {delays:?}"
+        );
+    }
+}
