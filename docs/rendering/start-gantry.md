@@ -753,20 +753,27 @@ Ticks are +/- 2. **There are no digits at any tick.** Confidence 90 for what is 
 | Element | First | Last | Detail |
 | --- | ---: | ---: | --- |
 | `READY...` | 94 (`R`) | ~184 | typed in one glyph an update, whole word by 102, dots by ~110, fades from ~144 |
-| three rings, blue | 96 (fading in) | 270 | `Ready_GO.vex`; all three arcs show together and turn, none lights alone; about `(7, 118, 207)` |
-| three rings, green | 272 | 312 | the same, about `(6, 240, 100)`, from the release |
+| three rings, blue | 96 (fading in) | 270 | `Ready_GO.vex`; all three arcs show together and turn, none lights alone; `(0, 114, 206)` |
+| three rings, green | 272 | 312 | the same, `(0, 240, 96)`, from the release |
 | `GO!` | 272 | ~310 | whole at once, fades with the rings; gone at 314 |
 
-Ring colours are read off the software framebuffer; a RAM scan did not find the colour words. Ring
-outer radius about 35 to 39 px until the release, then (from the top edge, centre y 101) 41 at tick
-280, 48 at 288, 52 at 292, 57 at 296, 64 at 300, 73 at 304, 80 at 308.
+**The rings' pass** (GE dumps): identity view, perspective with vertical fov 65 degrees
+(`P00 = 0.8895`, `P11 = 1.5697`), near 20, far 100, the same viewport centred on (240, 101).
+`loftedSurfaceShape1` (outer, half extent 17.9 units), `loftedSurfaceShape2` (middle, 12.7) and
+`loftedSurfaceShape3` (inner, 8.8) share one translation, `z = -93.69` while blue (the authored
+`z=-70` is not what is drawn).
 
-**The rings' pass** (GE dumps, one each at three updates): identity view, perspective with vertical fov
-65 degrees (`P00 = 0.8895`, `P11 = 1.5697`), near 20, far 100, the same viewport centred on (240, 101).
-Three meshes, half extents 17.9, 12.7 and 8.8 units, share one translation. **The growth is that
-translation moving toward the camera**: `z` -93.69 while blue, -79.64 and -52.97 in the frames
-following the 4th and 12th update after the release (about 1.7 units a tick). The authored `z=-70` is
-not what is drawn; the code that moves it is unread. Confidence 85. The rings' animation zero was not
+**Colour** is the GE's global ambient (`0x5C`, alpha `0x5D`) over a white material with lighting on:
+`0xce7200` (BGR) alpha `0xff` while blue, `0x60f000` alpha `0xd8` in a green frame that is already
+fading. The `TEXOFFSET` V offset differs between the two dumps, so the file's scroll is playing.
+
+**Growth.** After the release the rings grow. Outer radius from the pixels (top edge, centre y 101):
+36 px up to update 140 (tick 272), then 42 at tick 280, 49 at 288, 53 at 292, 58 at 296, 65 at 300,
+74 at 304, 81 at 308; the same on 2 boots. Dumps taken in the green phase read the shared translation
+at `z = -79.64` and `-52.97`, so the growth is that translation moving toward the camera; with the
+projection above the radius is about `3670 / |z|` px. Which frame each dump holds is not pinned (the
+game runs on between the request and the recording), and the variable was not found in RAM, so **the
+motion law is unread**: only the radius table is measured. The rings' animation zero was not
 read.
 
 The disc authors the rest (`Data\XML\Arcade_HUD.xml`, `TimeTrial_HUD.xml`): `<Mode3D>` model
