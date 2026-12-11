@@ -247,6 +247,33 @@ pub fn handle(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     entry(device)?.ready().map(|ready| ready.cache.clone())
 }
 
+/// How `device`'s cache began, asked without waiting for the load.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Warmth {
+    /// With a file's pipelines, written for this adapter, driver and build.
+    Warm,
+    /// Empty: no file, a file not used, no cache on this device, or none installed.
+    Cold,
+    /// The load has not ended yet.
+    Loading,
+}
+
+/// How `device`'s cache began. Never waits for the load: [`Warmth::Loading`] until it ends.
+#[must_use]
+pub fn warmth(device: &wgpu::Device) -> Warmth {
+    let Some(entry) = entry(device) else {
+        return Warmth::Cold;
+    };
+    match entry.ready.get() {
+        None => Warmth::Loading,
+        Some(Some(Ready {
+            loaded: Loaded::Bytes(bytes),
+            ..
+        })) if *bytes > 0 => Warmth::Warm,
+        Some(_) => Warmth::Cold,
+    }
+}
+
 fn entry(device: &wgpu::Device) -> Option<Arc<Entry>> {
     installed()
         .iter()

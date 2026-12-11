@@ -275,6 +275,11 @@ pub(crate) struct Started {
 /// only called when the pass runs. The caller starts it only where no later load step rewrites
 /// those models (Pulse's glow stamp and hull lights, the PS2's glow rule); a model rewritten
 /// anyway is only a compile the scene does not use.
+///
+/// Nor where the device's persisted pipeline cache began warm: its compiles are then reads, the
+/// pass saves nothing, and its requests only take cores from the load (`docs/architecture/
+/// load-time.md`, "Sixteenth round"). A cache still loading counts as cold, so the load never
+/// waits for the file.
 pub(crate) fn start_craft(
     staged: &Staged,
     models: impl FnOnce() -> CraftModels,
@@ -287,6 +292,14 @@ pub(crate) fn start_craft(
     #[cfg(not(target_arch = "wasm32"))]
     {
         let (device, queue, target) = ARMED.with(|cell| cell.borrow().clone())?;
+        let warmth = oag_gpu::driver_cache::warmth(&device);
+        if warmth == oag_gpu::driver_cache::Warmth::Warm {
+            log::debug!(
+                "scene pipeline requests: none from the load, the pipeline cache began warm"
+            );
+            return None;
+        }
+        log::debug!("scene pipeline requests: the pipeline cache is {warmth:?}, so the load asks");
         let (staged, models) = (staged.clone(), models());
         let guard = oag_thread::gpu_workers::Guard::enter("scene-pipeline-requests");
         let task = oag_thread::Task::spawn("scene-pipeline-requests", move || {
