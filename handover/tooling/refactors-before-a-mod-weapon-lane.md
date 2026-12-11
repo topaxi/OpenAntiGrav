@@ -229,7 +229,7 @@ The reading below is kept for the evidence.
 ### 8. ~~The rocket count as data~~ (landed)
 
 Per-craft rocket and mine counts are read from `<BespokeStats><Weapons>` and spent by
-`oag_weapons::counts::WeaponCounts` on 2048 and Omega; the executable's default for an absent
+`oag_weapons::armament::CraftArmament` on 2048 and Omega; the executable's default for an absent
 field is three and five (`docs/ghidra/functions/ps4-omega-eu/weapon-counts.md`). Still open:
 the original's loop for a count below three (the 1 and 2 fans are chosen, not measured).
 

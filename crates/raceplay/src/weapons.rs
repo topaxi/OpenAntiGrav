@@ -359,7 +359,7 @@ impl Race {
                         &stats,
                         &self.core.sim.class,
                         slot as u8,
-                        ship.weapon_counts.rockets,
+                        ship.armament.rockets,
                         ship.launch_normal(),
                         release,
                     ) else {
@@ -489,7 +489,7 @@ impl Race {
                     }
                 }
                 oag_tables::weapons::Weapon::Mine | oag_tables::weapons::Weapon::Bomb => {
-                    let counts = self.core.sim.world.ships[slot].weapon_counts;
+                    let counts = self.core.sim.world.ships[slot].armament;
                     let Some(drop) =
                         oag_weapons::projectile::mine::Drop::for_weapon(weapon, weapons, counts)
                     else {
@@ -729,7 +729,7 @@ impl RaceSim {
             let Some(weapon) = self.world.ships[slot].pickup.weapon else {
                 continue;
             };
-            let counts = self.world.ships[slot].weapon_counts;
+            let counts = self.world.ships[slot].armament;
             let Some(drop) =
                 oag_weapons::projectile::mine::Drop::for_weapon(weapon, weapons, counts)
             else {

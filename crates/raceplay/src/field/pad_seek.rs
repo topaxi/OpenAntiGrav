@@ -111,6 +111,21 @@ impl RaceSim {
         self.pad_seeking = seeking;
     }
 
+    /// Whether weapon pad `index` answers slot `slot`'s craft at all: a classed pad needs a
+    /// weapon of its class in the craft's `<WeaponSet>`, a pad of no class answers everyone
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The craft gate before
+    /// the grant").
+    pub(crate) fn pad_answers(&self, slot: usize, index: usize) -> bool {
+        let set = self.world.ships[slot].armament.set;
+        self.weapon_pads
+            .get(index)
+            .is_none_or(|pad| match pad.set.class {
+                oag_vex::pads::PadClass::Offensive => set.has_offensive(),
+                oag_vex::pads::PadClass::Defensive => set.has_defensive(),
+                oag_vex::pads::PadClass::Other => true,
+            })
+    }
+
     /// The weapon pad slot `slot` should swing over, if any.
     ///
     /// The next pad ahead on the line within [`oag_ai::PAD_LOOKAHEAD`], and of
@@ -157,7 +172,7 @@ impl RaceSim {
         // Samples ahead, for every armed pad in front.
         let ahead = |index: usize| -> Option<u32> {
             let (at, _) = self.weapon_pad_line[index]?;
-            if self.weapon_pad_refresh_left[index] > 0.0 {
+            if self.weapon_pad_refresh_left[index] > 0.0 || !self.pad_answers(slot, index) {
                 return None;
             }
             let steps = (at + len - here) % len;

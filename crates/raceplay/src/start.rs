@@ -53,8 +53,8 @@ impl Race {
             collision,
             handling,
             opponent_handling,
-            weapon_counts,
-            opponent_weapon_counts,
+            armament,
+            opponent_armament,
             chase,
             muzzles,
             cannon_flash,
@@ -307,7 +307,7 @@ impl Race {
         let ship = &mut world.ships[0];
         ship.active = true;
         ship.handling = handling;
-        ship.weapon_counts = weapon_counts;
+        ship.armament = armament;
         ship.physics.body.mass = handling.physical.mass;
         ship.physics.body.inertia = inertia;
         ship.physics.hover_rig = rig;
@@ -520,11 +520,11 @@ impl Race {
                 let opponent = &mut world.ships[ship_index];
                 opponent.active = true;
                 opponent.handling = handling;
-                opponent.weapon_counts = opponent_weapon_counts
+                opponent.armament = opponent_armament
                     .get(ship_index)
                     .copied()
                     .flatten()
-                    .unwrap_or(weapon_counts);
+                    .unwrap_or(armament);
                 opponent.physics.body.mass = handling.physical.mass;
                 opponent.physics.body.inertia = inertia;
                 opponent.physics.hover_rig = rig;

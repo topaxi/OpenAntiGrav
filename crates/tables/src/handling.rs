@@ -288,10 +288,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 mod cameras;
 mod names;
 mod pilot_assist;
+mod weapon_set;
 
 pub use cameras::{AirbrakeGraphics, BonnetCamera, Camera, ExternalCamera};
 pub use names::{SHIP_DIR, entry_name, entry_name_in};
 pub use pilot_assist::{Assist, PilotAssist, SteerAssist};
+pub use weapon_set::WeaponSet;
 
 /// Hull dimensions and the shield pool. `<Misc/>`. Per ship, shared by all four
 /// `<Class>` blocks.
@@ -455,7 +457,7 @@ impl Tilt {
 /// 2048 and Omega author it per craft (Agility 2 rockets and 4 mines, Speed 1 and 3); Pulse,
 /// Pure and HD do not (their executables carry neither attribute string). The values are
 /// kept as written: the executable truncates and clamps them
-/// (`oag_weapons::pickup::WeaponCounts::from_authored`), and an attribute the file leaves out
+/// (`oag_weapons::armament::CraftArmament::from_authored`), and an attribute the file leaves out
 /// stays `None` so the default is the reader's, not the parser's.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Weapons {
@@ -840,6 +842,9 @@ pub struct Stats {
     /// `<BespokeStats><Weapons/>`: the craft's rocket and mine counts, when the file authors the
     /// element (2048 and Omega's own five teams).
     pub weapons: Option<Weapons>,
+    /// `<BespokeStats><WeaponSet/>`: what the craft may be handed; everything where the file
+    /// authors none.
+    pub weapon_set: WeaponSet,
     /// `<BespokeStats><Misc eliminator_flip_time/>`: how long this craft's Eliminator half turn
     /// takes, seconds. `None` where the file authors none, which leaves the title's default
     /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Per title").
@@ -976,6 +981,10 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             Some(node) => Some(Weapons::from_node(node)?),
             None => None,
         },
+        weapon_set: stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(WeaponSet::ELEMENT).next())
+            .map_or_else(WeaponSet::default, WeaponSet::from_node),
         eliminator_flip_time: match stats
             .children_named(Weapons::PARENT)
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())

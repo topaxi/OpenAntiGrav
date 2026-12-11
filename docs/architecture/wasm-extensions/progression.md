@@ -395,7 +395,7 @@ race never runs in its place, so it never earns a medal in a run campaign
 ([progression-challenge.md](progression-challenge.md), objection 10; ADR-0077 decision
 6). The clamp of an out-of-range factor stays as settled.
 
-**The hash.** `Ship::handling` and `Ship::weapon_counts` are deliberately not
+**The hash.** `Ship::handling` and `Ship::armament` are deliberately not
 hashed (`oag_gameplay::hash`: "named in the destructure so this is a decision rather
 than an omission"). Writing modifiers into them would let a replay run on other run
 bytes survive the tick-0 check and drift later. So the host keeps the **applied
@@ -584,8 +584,8 @@ what the engine already has.
 
 | Parameter | Weapon | Where it lives today | Range (chosen) | Needs |
 | --- | --- | --- | --- | --- |
-| `count` | Rocket | `Ship::weapon_counts.rockets`, `1..=MAX_ROCKETS` = 3 (`oag_weapons::counts`) | 1 to the craft's own count (settled 2026-11-20: down only) | Nothing. The machinery exists: 2048 and Omega author `number_of_rockets` per craft; Pulse, Pure and HD default to 3 |
-| `count` | Mine | `weapon_counts.mines`, `1..=MAX_MINES` = 5 | 1 to the craft's own count (down only) | Nothing |
+| `count` | Rocket | `Ship::armament.rockets`, `1..=MAX_ROCKETS` = 3 (`oag_weapons::armament`) | 1 to the craft's own count (settled 2026-11-20: down only) | Nothing. The machinery exists: 2048 and Omega author `number_of_rockets` per craft; Pulse, Pure and HD default to 3 |
+| `count` | Mine | `armament.mines`, `1..=MAX_MINES` = 5 | 1 to the craft's own count (down only) | Nothing |
 | `count` | Cannon | `Held::cannon_rounds`, armed from the race-wide `<Stats rounds>` | 1 to 32 | A per-slot starting-rounds override in the extension state (below) |
 | `Duration` | Turbo, Shield, Autopilot | race-wide `WeaponStats::simple` (`<Stats time>`) | 0.25 to 4.0 | A per-slot override in the extension state, read where the pickup starts through one grant helper (below). Editing the shared table would change every craft, the AI's too |
 | strength | Turbo | `Handling::engine.turbo` (per ship) | 0.5 to 2.0 | Named `Param::TurboStrength`, a factor column of the slot table; no other weapon has a strength to scale |

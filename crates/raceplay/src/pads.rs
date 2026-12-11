@@ -345,6 +345,11 @@ impl SimRace {
             // `Pad_ContainsPoint` is asked about before the hit is reported.
             return;
         }
+        // A craft whose `<WeaponSet>` holds nothing of the pad's class is not answered, and
+        // the pad is left unstamped for the next one.
+        if !self.sim.pad_answers(slot, index) {
+            return;
+        }
         self.sim.weapon_pad_refresh_left[index] = self.sim.weapon_pad_refresh;
 
         // **Nothing is granted to a craft whose Autopilot runs**, on any slot, an
@@ -440,6 +445,16 @@ impl SimRace {
                 );
             }
         }
+        // The craft's own `<WeaponSet>`, on every pad: a weapon it clears leaves the roll the
+        // same way. After the fallback above for the same reason as the class.
+        let set = self.sim.world.ships[slot].armament.set;
+        excluded.extend(
+            table
+                .odds
+                .iter()
+                .map(|&(weapon, _)| weapon)
+                .filter(|&weapon| !set.holds(weapon)),
+        );
         // The title's pickup roster for this mode, or a 2048 event's weapon set; `None`
         // with neither - the same "empty is no restriction" reading
         // `SimSetup::allowed_weapons`'s own doc comment gives. AI slots are gated

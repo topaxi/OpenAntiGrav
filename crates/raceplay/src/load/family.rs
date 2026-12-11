@@ -273,7 +273,7 @@ pub(super) fn opponent_handling(
     report: &mut Vec<String>,
 ) -> (
     Vec<Option<oag_physics::Handling>>,
-    Vec<Option<oag_weapons::counts::WeaponCounts>>,
+    Vec<Option<oag_weapons::armament::CraftArmament>>,
 ) {
     let Shared {
         class,
@@ -302,13 +302,13 @@ pub(super) fn opponent_handling(
                 super::code_laws::apply(&mut handling, &stats, class, race.craft_laws);
                 Ok((
                     handling,
-                    oag_weapons::counts::WeaponCounts::from_stats(&stats),
+                    oag_weapons::armament::CraftArmament::from_stats(&stats),
                 ))
             });
         match loaded {
-            Ok((handling, weapon_counts)) => {
+            Ok((handling, armament)) => {
                 out[slot] = Some(handling);
-                counts[slot] = Some(weapon_counts);
+                counts[slot] = Some(armament);
             }
             Err(error) => report.push(format!(
                 "{name}: {error} - slot {slot} flies the player's tuning instead"
