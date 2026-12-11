@@ -71,6 +71,7 @@ mod extension_odds;
 #[cfg(feature = "extensions")]
 mod extension_replay;
 mod foliage_gate;
+mod gift_cannon;
 mod grid_flaps;
 mod hand_back;
 mod look_back;

@@ -272,6 +272,7 @@ pub const TITLE: &Title = &Title {
     weapons: &oag_title::weapons::Weapons {
         race: r"Data\XML\WeaponStats_Race.xml",
         elimination: Some(r"Data\XML\WeaponStats_Elimination.xml"),
+        gift_cannon_table: Some(r"Data\XML\WeaponStats_Race_2048.xml"),
         detonator: Some(r"Data\XML\WeaponStats_Detonator.xml"),
         // `data00.psarc` carries `weaponaistats.xml` and `WeaponAIStats2048.xml`
         // beside the weapon tables (searched 2026-10-03). The unsuffixed one,

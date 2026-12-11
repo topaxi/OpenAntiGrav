@@ -13,6 +13,10 @@ use oag_weapons::disruption::Disruption;
 use crate::world::Ship;
 
 impl Craft for Ship {
+    fn heavy_cannon(&self) -> bool {
+        self.armament.gift_cannon_time.is_some()
+    }
+
     fn active(&self) -> bool {
         // A craft in a transit is out of the world: nothing hits, drains or locks it.
         self.in_world()

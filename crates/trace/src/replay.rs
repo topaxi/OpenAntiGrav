@@ -476,6 +476,7 @@ pub fn replay<R: Raycaster + ?Sized>(
         physics: initial_state(first, handling, options.basis, options.angular),
         handling: *handling,
         armament: oag_weapons::armament::CraftArmament::default(),
+        gift_timer: 0.0,
         segment: 0,
         // Slot 0 is flown by the script, not by a driver, and a replay has no
         // racing line for one to follow anyway.
@@ -722,6 +723,7 @@ where
         physics: initial,
         handling: *handling,
         armament: oag_weapons::armament::CraftArmament::default(),
+        gift_timer: 0.0,
         segment: 0,
         // Slot 0 is flown by the script, not by a driver, and a replay has no
         // racing line for one to follow anyway.

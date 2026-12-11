@@ -18,7 +18,7 @@ pub const MAX_ROCKETS: u8 = 3;
 pub const MAX_MINES: u8 = 5;
 
 /// One craft's rocket and mine counts and its weapon set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CraftArmament {
     /// Rockets per press, `1..=`[`MAX_ROCKETS`].
     pub rockets: u8,
@@ -26,6 +26,10 @@ pub struct CraftArmament {
     pub mines: u8,
     /// What the craft may be handed.
     pub set: WeaponSet,
+    /// Seconds between the heavy Cannon rounds this craft is handed with no pad, or `None`
+    /// for a craft with no gift. A craft with one also fires and hits with the table's
+    /// `GiftCannon` block (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`).
+    pub gift_cannon_time: Option<f32>,
 }
 
 impl Default for CraftArmament {
@@ -35,6 +39,7 @@ impl Default for CraftArmament {
             rockets: MAX_ROCKETS,
             mines: MAX_MINES,
             set: WeaponSet::default(),
+            gift_cannon_time: None,
         }
     }
 }
@@ -50,6 +55,7 @@ impl CraftArmament {
             rockets: rockets.map_or(default.rockets, |n| clamp(n, MAX_ROCKETS)),
             mines: mines.map_or(default.mines, |n| clamp(n, MAX_MINES)),
             set: default.set,
+            gift_cannon_time: None,
         }
     }
 
@@ -61,6 +67,11 @@ impl CraftArmament {
         });
         Self {
             set: stats.weapon_set,
+            // The executable asks only whether it is above zero.
+            gift_cannon_time: stats
+                .weapons
+                .and_then(|weapons| weapons.gift_cannon_time)
+                .filter(|&seconds| seconds > 0.0),
             ..counts
         }
     }
@@ -84,7 +95,8 @@ mod tests {
             CraftArmament {
                 rockets: 3,
                 mines: 5,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
         assert_eq!(
@@ -101,7 +113,8 @@ mod tests {
             CraftArmament {
                 rockets: 2,
                 mines: 4,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
         assert_eq!(
@@ -109,7 +122,8 @@ mod tests {
             CraftArmament {
                 rockets: 1,
                 mines: 3,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
         assert_eq!(
@@ -117,7 +131,8 @@ mod tests {
             CraftArmament {
                 rockets: 1,
                 mines: 1,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
         assert_eq!(
@@ -125,7 +140,8 @@ mod tests {
             CraftArmament {
                 rockets: 1,
                 mines: 1,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
         assert_eq!(
@@ -133,7 +149,8 @@ mod tests {
             CraftArmament {
                 rockets: 3,
                 mines: 5,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
     }
@@ -145,7 +162,8 @@ mod tests {
             CraftArmament {
                 rockets: 1,
                 mines: 5,
-                set: WeaponSet::default()
+                set: WeaponSet::default(),
+                gift_cannon_time: None
             }
         );
     }

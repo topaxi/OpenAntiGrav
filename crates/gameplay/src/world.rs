@@ -130,6 +130,9 @@ pub struct Ship {
     /// `handlingstats.xml` (`oag_weapons::armament`). Load-time data like [`Self::handling`]:
     /// no tick writes it.
     pub armament: oag_weapons::armament::CraftArmament,
+    /// Seconds a gifted craft's timer has run towards its next Cannon rounds
+    /// ([`oag_weapons::armament::CraftArmament::gift_cannon_time`]); `0` for any other craft.
+    pub gift_timer: f32,
     /// Where this craft's driver last found itself on the racing line.
     ///
     /// Only an opponent uses it - slot 0 is flown by the player - and it is the
@@ -307,6 +310,7 @@ impl Default for Ship {
             segment: 0,
             pickup: oag_weapons::pickup::Held::empty(),
             armament: oag_weapons::armament::CraftArmament::default(),
+            gift_timer: 0.0,
             driver: oag_ai::Driver::default(),
             weapon_ai: oag_ai::weapon_ai::WeaponAi::default(),
             standing: oag_race::Standing::default(),
