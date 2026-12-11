@@ -37,6 +37,7 @@ mod ps2_source_ground_truth;
 mod pulse_menu_ticker_ground_truth;
 mod pulse_settings_ground_truth;
 mod pure_boot_ground_truth;
+mod pure_campaign_grids;
 mod pure_chain_walk_ground_truth;
 mod pure_menu_art_ground_truth;
 mod pure_menu_pens_ground_truth;
