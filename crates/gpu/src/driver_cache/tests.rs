@@ -273,3 +273,31 @@ fn a_device_without_the_feature_has_no_cache_and_writes_nothing() {
     save(&device);
     assert!(!directory.exists());
 }
+
+/// A cache that began with this build's file is warm, one that began empty is cold, and asking
+/// never waits for the load: a load still running says so.
+#[test]
+fn warmth_is_the_file_this_build_wrote_and_never_waits_for_the_load() {
+    let Some((device, info)) = device(true) else {
+        return;
+    };
+    assert_eq!(warmth(&device), Warmth::Cold, "nothing installed");
+    let scratch = oag_testdata::scratch::dir("pipeline-cache-warmth");
+    let directory = scratch.path().join("pipelines");
+    LOAD_DELAY.set(Duration::from_millis(300));
+    for (shaders, expected) in [(1, Warmth::Cold), (1, Warmth::Warm), (2, Warmth::Cold)] {
+        let installed = install(&device, &info, shaders, &directory).expect("a cache");
+        let start = Instant::now();
+        assert_eq!(warmth(&device), Warmth::Loading, "shaders {shaders}");
+        assert!(
+            start.elapsed() < Duration::from_millis(300),
+            "it waited for the load"
+        );
+        compile(&device);
+        assert!(installed.loaded().is_some());
+        assert_eq!(warmth(&device), expected, "shaders {shaders}");
+        drop(installed);
+        settle();
+    }
+    LOAD_DELAY.set(Duration::ZERO);
+}
