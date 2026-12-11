@@ -187,6 +187,12 @@ fn records_draws_builds_one_row_per_class_below_the_pages_own_rows() {
         &[],
         &oag_ui::language::StringTable::default(),
     );
+    assert!(
+        table_draws
+            .iter()
+            .any(|draw| matches!(draw, oag_ui::frontend::Draw::Fill { .. })),
+        "each line has a band, so it reads over a light backdrop"
+    );
     let texts: Vec<&str> = table_draws
         .iter()
         .filter_map(|draw| match draw {
