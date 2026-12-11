@@ -219,6 +219,26 @@ pub(super) fn banks_and_announcers(
             mode.name(),
         );
     }
+    match race.sounds.pad_refused {
+        Some(oag_title::PadRefusedCue::Hashed { bank, name }) => sounds.load_named_as(
+            archives,
+            bank,
+            tick,
+            true,
+            &[(oag_gameplay::cue::Cue::PadRefused, name)],
+        ),
+        Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
+            let mut rng = oag_core::rng::Rng::new(0);
+            sounds.load_wwise_event(
+                archives,
+                bank,
+                oag_gameplay::cue::Cue::PadRefused,
+                event,
+                &mut rng,
+            );
+        }
+        None => {}
+    }
     // The start-of-race voice, from the speech bank this mode opened rather
     // than the title's: Zone and Eliminator each load their own. See
     // `oag_title::CountdownVoice`.

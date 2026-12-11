@@ -627,6 +627,15 @@ fn collect_constants(node: &Node, out: &mut HashMap<String, String>) {
 #[cfg(test)]
 const TICKS_PER_SECOND: f64 = 60.0;
 
+/// A refused weapon pad on screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PadRefused {
+    /// Whether the pad was a red one.
+    pub offensive: bool,
+    /// Seconds of the flash left.
+    pub left: f32,
+}
+
 /// What the HUD needs to know about the race this frame.
 ///
 /// A plain snapshot, deliberately: [`draw_list`] takes this rather than a
@@ -850,6 +859,8 @@ pub struct Readout {
     /// `SlotHud::advance`; drawn only by a title whose art carries
     /// [`oag_title::HudArt::pickup_icon_uv`].
     pub pickup_releasing: Option<oag_tables::weapons::Weapon>,
+    /// The flash of a weapon pad that refused the craft, while it runs.
+    pub pad_refused: Option<PadRefused>,
     /// The running XP of the race's event (the `"%d"` `Hud_UpdateXpLines` writes into `RaceXP`),
     /// or `None` when no tally is armed: outside a campaign event the caption draws alone.
     pub race_xp: Option<u32>,

@@ -202,7 +202,8 @@ impl CueTables for Cue {
             | Self::ShipDestroyedStop
             | Self::ShipOnFire
             | Self::ShipOnFireStop
-            | Self::Turbo => BankName::Weapons,
+            | Self::Turbo
+            | Self::PadRefused => BankName::Weapons,
             Self::ShipDestroy | Self::ShipExplosionSmall => BankName::Ship,
             Self::ShieldActive
             | Self::Engaging
@@ -262,6 +263,7 @@ impl CueTables for Cue {
             Self::Ready => "ready",
             Self::Go => "go",
             Self::StartBeat => "HBEAT",
+            Self::PadRefused => "NGP_DenyWeapon",
             Self::ContElim => "cont_elim",
             Self::PerfectLap => "PERFECT_LAP",
             Self::NewLapRecord => "NEW_LAP_REC",
@@ -444,6 +446,8 @@ impl CueTables for Cue {
             Self::Ready | Self::Go | Self::ContElim => Placement::Unplaced,
             // `RaceManager_SetPhase` plays it through `Sound_PlayBankCue` at `0x400`, dry.
             Self::StartBeat => Placement::Unplaced,
+            // `Sound_Play` at full volume with no emitter (`0x811963c6`), the HUD's own call.
+            Self::PadRefused => Placement::Unplaced,
             // `FUN_08829778` plays `PERFECT_LAP` through `Sound_PlayNamedInSlot` at
             // `0x400` with no emitter, as the start voice does.
             Self::PerfectLap | Self::NewLapRecord => Placement::Unplaced,

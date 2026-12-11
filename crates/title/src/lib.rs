@@ -113,6 +113,7 @@ pub use pause_menu::{
     PauseTouch,
 };
 pub use pressing::{Pressing, Pressings};
+pub use race::PadRefusedCue;
 pub use race::sound::{
     FrontEndSounds, MedalScreen, MenuCues, ResultsLaw, ResultsVoices, StyledCue, TournamentPlace,
 };

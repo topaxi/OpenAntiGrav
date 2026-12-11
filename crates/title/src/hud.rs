@@ -488,6 +488,10 @@ pub struct HudArt {
     /// (`Repulser`/`Shuriken`, unimplemented on 2048 per
     /// `docs/gameplay/pickups.md`); every weapon 2048 grants has an entry.
     pub pickup_icon_uv: Option<[Option<[u16; 4]>; 14]>,
+    /// The sheet rects the layout's `DenyPickup` widget takes when a weapon pad refuses the
+    /// craft, `[offensive, defensive]`, or [`None`] where the title's are not read
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The refusal").
+    pub pad_refused_uv: Option<[[u16; 4]; 2]>,
     /// Whether the HUD drives 2048's other state-gated widgets off the race: `SpeedBar0`-`4`,
     /// `ThrustBar`, `PilotAssist` and `ZoneLight0`-`9` (`oag_hud::dialect_2048::state_sprites`).
     pub state_widgets_2048: bool,
