@@ -109,6 +109,7 @@ fn a_bar_is_cropped_horizontally_and_keeps_its_height() {
         src: oag_pulse::hud::ATLAS.to_string(),
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred: false,
     };
     let half = crop_horizontally(&sprite, 0.5);
@@ -132,6 +133,7 @@ fn a_bar_is_cropped_vertically_from_the_bottom_and_keeps_its_width() {
         src: oag_2048::hud::skins::played::ARCADE.to_string(),
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred: false,
     };
 

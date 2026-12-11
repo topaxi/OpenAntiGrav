@@ -68,6 +68,7 @@ fn sprite(uv: [f32; 4]) -> Sprite {
         src: "hud".to_string(),
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred: false,
     }
 }

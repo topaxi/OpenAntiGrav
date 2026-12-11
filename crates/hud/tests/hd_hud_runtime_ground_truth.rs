@@ -205,6 +205,42 @@ fn the_proximity_indicator_is_where_the_original_draws_it() {
     );
 }
 
+/// The segments the lit indicator swings are authored with the pivot they turn about
+/// (`RotationCentreOffsetY`, a circle round the point above the arc) and the marker's is the
+/// same circle, so that a turn slides each along the arc. Without the pivot read, a turn spins
+/// each about its own centre and nothing moves along the arc.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_proximity_segments_carry_the_pivot_they_swing_about() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let rule = oag_hd::hud::RUNTIME.proximity.expect("HD's rule").rule;
+    let want = [
+        (
+            "/data/xml/arcade_hud.xml",
+            [-806.0, -795.0, -784.0, -774.0, -764.0],
+            -782.0,
+        ),
+        (
+            "/data/xml/elimination_hud.xml",
+            [-1700.0, -1686.0, -1675.0, -1664.0, -1656.0],
+            -1682.0,
+        ),
+    ];
+    for (root, pivots, marker) in want {
+        let layout = composed(&mut archives, root).layout;
+        for (k, pivot) in pivots.into_iter().enumerate().take(rule.segments) {
+            let sprite = layout
+                .sprite(&format!("{}{k}", rule.segment_prefix))
+                .unwrap_or_else(|| panic!("{root}: segment {k}"));
+            assert_eq!(sprite.rotation_pivot_y, pivot, "{root} segment {k}");
+        }
+        let background = layout.sprite("ProxBackground").expect("the marker");
+        assert_eq!(background.rotation_pivot_y, marker, "{root} marker");
+    }
+}
+
 /// Pilot Assist's indicator: which of the default skin's layouts author the six
 /// widgets `oag_hd::hud::ART.assist` names. A layout without them draws no
 /// indicator, which is the original's behaviour for that mode.
