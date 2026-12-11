@@ -295,3 +295,132 @@ fn the_capture_flags_draw_the_marquee_bar_and_the_head_to_head_bar() {
         mint(&bars)
     );
 }
+
+/// A posed Pulse single-race frame at `size` whose lap clock reads `lap` seconds, with the
+/// now-playing marquee held on a long song when `song` is set, in a profile whose
+/// `display.aspect` is `aspect`.
+fn deck_frame(
+    image: &Path,
+    scratch: &Path,
+    name: &str,
+    (size, aspect): ((usize, usize), &str),
+    (lap, song): (&str, bool),
+) -> Vec<u8> {
+    let config = scratch.join("config").join("oag");
+    std::fs::create_dir_all(&config).expect("the profile directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        format!("[display]\naspect = \"{aspect}\"\n"),
+    )
+    .expect("the profile");
+    let out = scratch.join(format!("{name}.png"));
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
+    command
+        .arg(image)
+        .args(["--race", "--no-audio", "--no-soundtrack", "--no-effects"])
+        .args(["--size", &format!("{}x{}", size.0, size.1)])
+        .args([
+            "--render-scale",
+            "100",
+            "--msaa",
+            "off",
+            "--screen-filter",
+            "off",
+        ])
+        .args([
+            "--anisotropy",
+            "off",
+            "--motion-blur",
+            "off",
+            "--ticks",
+            "0",
+        ])
+        .args(["--mode", "single_race", "--class", "venom"])
+        .args(["--track", r"Data\Environments\16_Track\track.vex"])
+        .arg("--pose=-118.4,-49.2,-702.0,2.8")
+        .args(["--hud-state", &format!("5,2,{lap},39.3,562.9,99.4,56.34")])
+        .arg("--screenshot")
+        .arg(&out)
+        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_DATA_HOME", scratch.join("data"))
+        .env("XDG_STATE_HOME", scratch.join("state"));
+    if song {
+        command.args([
+            "--hud-song",
+            "A Terribly Long Song Title That Keeps Going For Ever And Ever",
+            "--hud-song-artist",
+            "Some Very Long Artist Name",
+            "--hud-song-ticks",
+            "200",
+        ]);
+    }
+    assert!(command.status().expect("running oag-game").success());
+    rgba_of(&std::fs::read(&out).expect("the frame"), size.0, size.1)
+}
+
+/// The columns `[left, right]` of the bottom fifth where two frames differ, over the left
+/// `limit` fraction of the width.
+fn changed_columns(
+    (a, b): (&[u8], &[u8]),
+    (width, height): (usize, usize),
+    limit: f32,
+) -> Option<(usize, usize)> {
+    let mut found: Option<(usize, usize)> = None;
+    for row in height * 4 / 5..height {
+        for col in 0..(width as f32 * limit) as usize {
+            let at = (row * width + col) * 4;
+            if (0..3).any(|c| a[at + c].abs_diff(b[at + c]) > 24) {
+                found = Some(found.map_or((col, col), |(l, r)| (l.min(col), r.max(col))));
+            }
+        }
+    }
+    found
+}
+
+/// On a Pulse PSP race at the Steam Deck's 1280x800 and at 1080p, in the PSP-shaped frame and
+/// the one that fills the window, the now-playing marquee (its bar and its text, however long
+/// the song) stays right of the bottom-left HUD, whose lap clock is widest at its longest
+/// reading, and inside the bar's own authored columns (`x 130..280` of 480). Moving the bar
+/// left in `oag_hud::now_playing::geometry` puts its left edge inside the clock and fails this.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
+fn a_long_song_title_never_reaches_the_bottom_left_hud_at_1280x800_and_1080p() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let scratch = scratch();
+    for size in [(1280usize, 800usize), (1920, 1080)] {
+        for aspect in ["psp", "free"] {
+            let at = |name: &str, lap: &str, song: bool| {
+                deck_frame(
+                    &image,
+                    &scratch,
+                    &format!("{name}-{}x{}-{aspect}", size.0, size.1),
+                    (size, aspect),
+                    (lap, song),
+                )
+            };
+            let short = at("short", "1.0", false);
+            let long = at("long", "688.8", false);
+            let sung = at("sung", "688.8", true);
+            // The widest clock this readout takes, against the shortest: where the left
+            // cluster ends.
+            let (_, hud_right) = changed_columns((&short, &long), size, 0.5)
+                .expect("a different clock draws different pixels");
+            let (bar_left, bar_right) = changed_columns((&long, &sung), size, 1.0)
+                .expect("a held song draws its bar and text");
+            let (width, label) = (size.0 as f32, format!("{}x{} {aspect}", size.0, size.1));
+            assert!(
+                bar_left > hud_right,
+                "{label}: the marquee starts at column {bar_left}, inside the HUD that ends at {hud_right}"
+            );
+            let (authored_left, authored_right) = (130.0 / 480.0 * width, 280.0 / 480.0 * width);
+            assert!(
+                (bar_left as f32) >= authored_left - 2.0
+                    && (bar_right as f32) <= authored_right + 2.0,
+                "{label}: the marquee spans {bar_left}..{bar_right}, not the authored {authored_left}..{authored_right}"
+            );
+        }
+    }
+    std::fs::remove_dir_all(&scratch).ok();
+}
