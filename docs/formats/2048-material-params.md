@@ -91,8 +91,8 @@ and probes. Its 6,349 submeshes:
   fragment program ends with) writes alpha 0. **The pixel is `fogColour`**:
   no texture, no light, no fog lerp. Method: the operand fields of those words
   were matched by eye against a few hundred labelled words from two Vita3K
-  shader logs (an emulator's own disassembly was read for behaviour on the
-  maintainer's 2026-10-19 allowance; nothing of its text or tables is copied
+  shader logs (an emulator's own disassembly was read for behaviour under the
+  2026-10-19 allowance; nothing of its text or tables is copied
   here, and the instruction set is still not named). Confidence 70 on the
   arithmetic: no frame of Altima's Zone was captured (the HD campaign's Zone
   event on Vineta K runs DLC `zone_N` circuits and never this program; 2048's

@@ -66,7 +66,7 @@ the tables it reads).
 
 ## The Rust port, measured 2026-11-28
 
-The maintainer asked for `atrac3p-decoder` linked unmodified. It was measured
+The request was `atrac3p-decoder` linked unmodified. It was measured
 and not wired.
 
 **0.1.2 does not link.** It depends on `rodio` 0.11, so `cpal` 0.11 and

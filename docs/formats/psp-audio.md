@@ -276,7 +276,7 @@ drift.
 
 **Pulse has no second ladder at all** (`zone_class_announcer` is `None` for it, and
 its `speech_zone.bnk` names no speed class), so nothing shares its voice on the
-same tick and the cut lines the maintainer heard on Pulse were not a stolen
+same tick and the cut lines heard on Pulse were not a stolen
 voice: they were the sequence being sampled, below.
 
 **The two ladders can overlap on HD, and nothing arbitrates it.** `ZONE_STAGES`
@@ -327,7 +327,7 @@ the file.** Corrected here rather than left to be re-discovered wrong a second
 time.
 
 **Whether HD processes the class voice at runtime is not settled.** The
-maintainer remembered the Zone speed-class announcer as a distorted voice, and
+Zone speed-class announcer was remembered from play as a distorted voice, and
 on 2026-11-16 judged by ear that this port's unprocessed playback of the
 `speech_zone.bnk` `MR_*` timeline (two voices on one tick) sounds distorted the
 way the original does, so it is kept. That is a listening judgement, not a
@@ -340,7 +340,7 @@ and compare it with the raw waveform.
 
 ### A cue can be a sequence, and `zone_N` is one
 
-**2026-09-29. The maintainer's report from play**: in a Pulse Zone race,
+**2026-09-29. A report from play**: in a Pulse Zone race,
 reaching zone 5 announces just "clear", where the original says something like
 "zone 5, clear"; other milestones lose a different piece ("zone" alone, or just
 the number). Every claim below was read off the bank, not assumed.

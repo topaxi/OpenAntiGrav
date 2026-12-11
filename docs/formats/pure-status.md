@@ -1722,7 +1722,7 @@ directional): [`psp-pure-usa/hull-shine.md`](../ghidra/functions/psp-pure-usa/hu
 
 ## Pure's circuits glow: the bloom is Pulse's chain (2026-10-26)
 
-The maintainer's report: Modesto Heights' neon signs glow with a soft halo in the original and read crisp
+The report: Modesto Heights' neon signs glow with a soft halo in the original and read crisp
 in ours. A GE list of the compare pair's own state, replayed with one PRIM changed, puts the halo in the bloom's
 composite: Pure runs Pulse's four-pass bloom (bright pass, 1,320-vertex blur pair with the same 11 weights,
 `FIXA 0xaf` composite) over Pulse's per-batch stencil stamps (ref `4` on ordinary batches, the texture's glow

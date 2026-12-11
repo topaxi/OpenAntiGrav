@@ -599,7 +599,7 @@ Two smaller ones, both the same shape of mistake:
 
 ## HD's speed bar fill is a `<CurveBar>`, and it draws
 
-**2026-10-16.** A maintainer playing HD saw the speed bar's frame and its km/h
+**2026-10-16.** Play of HD showed the speed bar's frame and its km/h
 label and no fill. The fill was authored all along: `HUD_speed_bars.xml` (in the
 arcade, time trial and speed lap layouts) has `SpeedBarBG`, `ThrustBarBG` and
 `SpeedBarOverlay` as `<Image>`s and **`SpeedBar` and `ThrustBar` as
@@ -677,8 +677,8 @@ other two:
    and `ZonePlusLight0`-`ZonePlusLight10` were named in
    [`oag_hd::hud::ALWAYS_ON`](../../crates/hd/src/hud.rs)'s "deliberately left
    out" list, because the frame that set was read off is a **speed lap** and
-   authors none of them. The maintainer supplied a Zone frame
-   (a maintainer capture, not kept in the repository) and all thirteen are up
+   authors none of them. A Zone frame was supplied
+   (a capture from play, not kept in the repository) and all thirteen are up
    in it. They cost the other seventeen layouts nothing: only the three Zone
    roots author any of them, asserted by
    `every_zone_ladder_widget_is_authored_by_the_zone_layouts_alone`.
@@ -735,7 +735,7 @@ so the HUD is drawing those strings. That table is
 [`oag_hd::race::ZONE_STAGES`](../../crates/hd/src/race.rs) and the evidence is
 [zone-speed-class-table](../ghidra/functions/ps3-hdfury-eu/zone-speed-class-table.md).
 Bands `0`-`1`, `2`, `3`-`4`, `5`-`6`, `7`-`11`, widening to fifteen at the top -
-which is what the maintainer's play describes ("not every zone is a bump",
+which is what play describes ("not every zone is a bump",
 "zone 2 should already be Venom, kind of the exception") and what got a first
 reading of one-rung-per-zone corrected.
 
@@ -755,7 +755,7 @@ row's own number - which is this dialect's runtime placeholder, the same idiom
 the lock-on reticle uses at `(-960, 540)`. The reference frame shows the bar a
 row lower and its name clear to the right of that row's digit.
 
-**The rule is the maintainer's**: an upcoming class is named beside the zone
+**The rule**: an upcoming class is named beside the zone
 number it starts at. So the bar sits on that zone's ladder row and slides down
 as the bands widen.
 

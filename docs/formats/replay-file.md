@@ -492,10 +492,10 @@ builds on every target the replay crate does, is **chosen, not measured**.
 6. **zstd 19 through the C crate** saves 15 to 21 percent (2 to 5 points more than deflate) and
    is native-only like `oag-mod`. It is the option to revisit if the materialized replay (this
    thread) roughly doubles the stored size and a native-only container is acceptable. The
-   dependency choice is the maintainer's.
+   dependency choice is open.
 
 A five-minute race is 250 to 540 KB uncompressed, so the best of these saves 30 to 95 KB a file.
-Whether that justifies a format bump is the maintainer's call; the measurement does not make the
+Whether that justifies a format bump is an open call; the measurement does not make the
 case on its own.
 
 ## Open

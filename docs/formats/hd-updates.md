@@ -7,7 +7,7 @@ Asserted by `crates/hd/tests/hd_update_chain_ground_truth.rs` and, through `open
 `crates/source/tests/hd_update_source_ground_truth.rs`. Package hashes:
 [source-images.md](../reverse-engineering/source-images.md#hd-update-packages).
 
-**Every title loads as base game plus patches** (maintainer, 2026-11-05). With no update present
+**Every title loads as base game plus patches** (2026-11-05). With no update present
 HD opens exactly as it did.
 
 ## What a package holds
