@@ -7690,9 +7690,17 @@ The slower rows and their causes:
       located point is 89 units from the craft.
     - The sibling sample nearest the craft keeps both tests green but makes
       the same jump on subway.
-  - Neither is wired. Which point the original's sibling search starts from
-    has to be read at `0x0887d4d4` first. A height term in `fit` would be a
-    condition of ours. Open.
+  - Neither is wired. `0x0887d4d4` was read on 2026-12-11. The search starts from
+    the craft's lap-progress cursor's control point (`craft+0xad8`, located from
+    the body and honouring the excluded path). It returns the 3D-nearest point on
+    the sibling, among the three nearest paths
+    ([the branch choice page](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-sibling-locate-where-the-search-starts-2026-12-11)).
+  - Ported alone, anchored at the own-line sample nearest the craft, it takes
+    subway to 0 contacts. It regresses park (Omega and 2048), 2048 cathedral and
+    altima, and Pulse `05_Track` field: a craft committed to the wrong side is no
+    longer moved back, because ours lacks the original's path-level lap cursor
+    and state 2's reset off it. Not wired; numbers on the same page. A height
+    term in `fit` would be a condition of ours. Open.
 - **2048 arena FLASH**, +1.1 % under the gap condition alone at four
   perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
   in bins 200-250, where the two plans' targets differ.

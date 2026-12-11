@@ -193,32 +193,80 @@ scores best, not the point nearest the craft, and not the point nearest the
 driver's progress index. The score (`fit`) has no height term; the search that
 picks the point does.
 
-**Wipeout 2048: checked, applies** (decompile only, 80). `FUN_81214808`, called
-from `Ai_ChooseBranch` (`0x8119ae90`) with a copy of `craft+0x898..+0x8a4` (2048's
-lap cursor), is the same function: the same topology walk, then
+**Wipeout 2048: checked, applies, not wired** (decompile only, 80). `FUN_81214808`,
+called from `Ai_ChooseBranch` (`0x8119ae90`) with a copy of `craft+0x898..+0x8a4`
+(2048's lap cursor), is the same function: the same topology walk, then
 `FUN_81214150(cursor point's xyzw, 500.0, track, cursor, -1, sibling index, 0, 0, -1)`,
-returning `cursor point != 0`. **Omega: not checked.** `FUN_012c0480`'s
-state-2 callee has not been located. The next read is the call taking the
-cursor copy after the off-track test; Omega's executable is in the Ghidra
-project.
+returning `cursor point != 0`.
 
-**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`):
+**Omega: open.** The coin is in `FUN_012c0480` (above), but its four large callees
+(`0x0137fcd0`, `0x01380140`, `0x01381300`, `0x013819b0`) are path walks without the
+topology-then-`500.0` shape, so the sibling locate may be inlined. The next read is
+`FUN_012c0480`'s state-2 block after the off-track test: look for the
+entry-junction `+0x08`/`+0x0c` and exit-junction `+0x00`/`+0x04` loads beside a
+`500.0` constant.
 
-- The anchor is the sample of the craft's own line nearest the craft. That is
-  the analog of the lap-progress locate, over the whole own line (a route's
-  line leaves the bypassed ring out, as the excluded path does).
-- One candidate per sibling: the sample on its stretch nearest the anchor in
-  3D, which is then scored with `fit`.
-- Not ported, and ours:
-  - the three-nearest-paths gate and the over-100 rescan (our routes are sample
-    lines, not AiTrack paths);
-  - samples stand in for control points;
-  - the craft's own score is its best `fit` in the driver's window less
-    `RECOMMIT_MARGIN`, where the original uses the located record;
-  - the mouth rule;
-  - the re-commit runs every tick, where the original runs it on the one tick
-    in eight the racer's `+0x360` is set.
-- Measured effects are in [the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).
+**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`): it scores
+**every** sample on each sibling's stretch and takes the best-scoring one. The
+craft's own score is its best `fit` in the driver's window less `RECOMMIT_MARGIN`.
+A sibling sample within a track width of the driver's own sample is skipped (the
+mouth rule). It runs every tick, where the original runs it on the one tick in eight
+the racer's `+0x360` is set. All of that is ours.
+
+### Tried 2026-12-11, not wired: the sibling point nearest the located point
+
+Variant C, as an experiment:
+- **Anchor:** the own-line sample nearest the craft over the whole own line, our
+  analog of the lap-progress locate. A route's line leaves the bypassed ring out,
+  as the excluded path does.
+- **Candidate:** one per sibling, the sample nearest the anchor in 3D.
+- **Score:** `fit`, with the window, the margin and the mouth rule kept. Dropping
+  the mouth rule changed nothing on subway.
+
+Anchoring at the driver's index window instead failed the shove test
+(`ai_fork_split_ground_truth`): the anchor sat 76 units from the craft. So the
+whole-line anchor is ours, and the regressions below are not separated from that
+choice.
+
+| Row (Elite, fwd, null 0 unless noted) | Old contact ticks | C contact ticks | Respawns old/C | Mean lap old/C (s) |
+| --- | --- | --- | --- | --- |
+| Omega subway, lone VENOM | 260 | 0 | 0/0 | 70.38/68.43 |
+| Omega subway, field VENOM | 329 | 0 | 0/0 | 72.62/71.66 |
+| Omega park, lone VENOM | 52 | 1088 | 0/2 | 69.94/70.33 |
+| Omega park, lone FLASH | 117 | 1392 | 0/2 | 61.40/61.48 |
+| 2048 park, lone FLASH (2 nulls) | 158 | 1920 | 0/2 | 59.25/57.94 |
+| 2048 cathedral, lone VENOM | 224 | 1041 | 0/0 | 67.53/82.03 |
+| 2048 altima, field VENOM | 49 | 496 | 0/0 | 69.31/69.31 |
+| Pulse `05_Track`, field VENOM (3 nulls) | 726 | 5145 | 0/3 | 38.60/34.82 |
+
+The Zone `05_Track` deck test ends at shield 94.05 of 95 under C, against 95 under
+the old law (with no re-commit at all it ends at 10.9, on lap 1). C re-commits at
+tick 808 where the old law did at 797. Pulse Novice was bit-identical at all six
+nulls; Pulse Elite at three of six.
+
+**Park's mechanism (traced, Omega lone VENOM):**
+1. At tick 4890, near the fork mouth (own score 0.07), both laws move the craft
+   onto route 3. It stays on the ring side.
+2. At tick 4953 the old law moves it back: best ring sample 2.49 against its own
+   2.50.
+3. Under C, the ring sample nearest the route-3 anchor (49 units away, the craft
+   35.7 units from the anchor) scores 5.62. The craft stays committed to route 3
+   while it drives the ring, and from tick 4984 the contacts run on.
+
+Only park was traced; the other rows are inferred to be the same class.
+
+In the original, a craft committed to the wrong side would also leave through state
+2's first test: the lap cursor, which honours the excluded path, landing on a path
+that is neither `+0x5c` nor `+0x60` resets the fork (`0x08854aa4`-`0x08854ae0`).
+That is a hypothesis, not measured. Ours has no path-level lap cursor, so the
+sibling point alone ports half a mechanism. Wiring it needs, together:
+- a per-AiTrack-path locate of the craft that honours the excluded path;
+- state 2's reset off that locate;
+- the three-nearest-paths gate;
+- the one-in-eight cadence.
+
+The measured effects of the law on main are in
+[the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).
 
 ## Who honours the excluded path
 
