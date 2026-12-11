@@ -144,7 +144,7 @@ pub struct Context {
     pub present_mode: String,
     /// The frame limit the run was configured with (`unlimited`, `240`, `refresh_rate`).
     pub frame_limit: String,
-    /// Where the benchmark was started from: `cli`, `extras` or `graphics`.
+    /// Where the benchmark was started from: `cli` or `extras`.
     pub origin: &'static str,
     /// The flags that start the same benchmark again.
     pub command: Vec<String>,

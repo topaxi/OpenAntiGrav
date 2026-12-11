@@ -199,7 +199,7 @@ pub mod words {
     /// That row's second line.
     pub const CAMPAIGN_EDITOR_SUBTITLE: (&str, &str) = (
         "OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE",
-        "Place events on the hex grid and save them as a campaign",
+        "Build your own campaign",
     );
     /// The built-in mod's mark after its name.
     pub const BUILT_IN: (&str, &str) = ("OAG_MODS_BUILT_IN", "BUILT IN");

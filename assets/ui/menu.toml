@@ -99,7 +99,7 @@ kind = "submenu"
 label = "MULTIPLAYER"
 string_id = "OAG_MENU_MULTIPLAYER"
 target = "multiplayer"
-subtitle = "Race with other people, on this machine and later over a network"
+subtitle = "Split screen, LAN and online"
 subtitle_string_id = "OAG_MENU_MULTIPLAYER_SUBTITLE"
 
 # **Renamed from `RACE` to match the disc's own `FE_RACEBOX` naming for this
@@ -146,7 +146,7 @@ kind = "submenu"
 label = "EXTRAS"
 string_id = "OAG_MENU_EXTRAS"
 target = "extras"
-subtitle = "Extra tools and features"
+subtitle = "Tools and extras"
 subtitle_string_id = "OAG_MENU_EXTRAS_SUBTITLE"
 
 [[page]]
@@ -160,7 +160,7 @@ kind = "action"
 label = "BENCHMARK"
 string_id = "OAG_MENU_BENCHMARK"
 action = "benchmark"
-subtitle = "Fly one fixed race and read the frame rate, the lows and the frame times"
+subtitle = "Test performance"
 subtitle_string_id = "OAG_MENU_BENCHMARK_SUBTITLE"
 
 [[page.entry]]
@@ -169,7 +169,7 @@ kind = "submenu"
 label = "LICENCES"
 string_id = "OAG_MENU_LICENCES"
 target = "licences"
-subtitle = "The software and art this build carries, and their terms"
+subtitle = "Third-party licences"
 subtitle_string_id = "OAG_MENU_LICENCES_SUBTITLE"
 
 [[page.entry]]
@@ -202,7 +202,7 @@ kind = "back"
 label = "BACK"
 string_id = "OAG_MENU_BACK"
 
-# BENCHMARK and RUN BENCHMARK open this page before every run (`docs/tools/in-game-benchmark.md`).
+# BENCHMARK opens this page before every run (`docs/tools/in-game-benchmark.md`).
 # Its rows are this run's own: they start from the player's current settings, change nothing the
 # player has saved, and are forgotten when the page is left. The `benchmark.` keys are held by the
 # session (`Session::apply_setting`), not by `settings.toml`. MODS is left out of the page while no
@@ -287,7 +287,7 @@ kind = "action"
 label = "LOCAL MULTIPLAYER"
 string_id = "OAG_MP_LOCAL"
 action = "multiplayer_local"
-subtitle = "Up to eight people on this machine, on one screen or in several windows"
+subtitle = "Split screen, up to eight players"
 subtitle_string_id = "OAG_MP_LOCAL_SUBTITLE"
 
 [[page.entry]]
@@ -296,7 +296,7 @@ kind = "submenu"
 label = "LAN"
 string_id = "OAG_MP_LAN"
 target = "lan"
-subtitle = "Host a race on your network, or join one"
+subtitle = "Local network play"
 subtitle_string_id = "OAG_MP_LAN_SUBTITLE"
 
 [[page.entry]]
@@ -305,7 +305,7 @@ kind = "action"
 label = "ONLINE"
 string_id = "OAG_MP_ONLINE"
 action = "online_open"
-subtitle = "Race people over the internet on an online lobby"
+subtitle = "Join an online lobby"
 subtitle_string_id = "OAG_MP_ONLINE_SUBTITLE"
 
 [[page.entry]]
@@ -328,7 +328,7 @@ kind = "action"
 label = "HOST GAME"
 string_id = "OAG_LAN_HOST"
 action = "lan_host"
-subtitle = "Choose the race, then wait for the others to join"
+subtitle = "Create a race"
 subtitle_string_id = "OAG_LAN_HOST_SUBTITLE"
 
 [[page.entry]]
@@ -337,7 +337,7 @@ kind = "action"
 label = "JOIN GAME"
 string_id = "OAG_LAN_JOIN"
 action = "lan_join"
-subtitle = "Find a game on your network"
+subtitle = "Find a game"
 subtitle_string_id = "OAG_LAN_JOIN_SUBTITLE"
 
 [[page.entry]]
@@ -360,7 +360,7 @@ kind = "action"
 label = "CREATE GAME"
 string_id = "OAG_ONLINE_CREATE"
 action = "online_create"
-subtitle = "Choose the race, then wait for the others to join"
+subtitle = "Create a race"
 subtitle_string_id = "OAG_ONLINE_CREATE_SUBTITLE"
 
 # The same pages, but the race runs on this machine and the lobby lists the room as
@@ -371,7 +371,7 @@ kind = "action"
 label = "HOST GAME"
 string_id = "OAG_ONLINE_HOSTGAME"
 action = "online_host"
-subtitle = "Run the race on this machine: needs an open UDP port"
+subtitle = "Host the race yourself"
 subtitle_string_id = "OAG_ONLINE_HOSTGAME_SUBTITLE"
 
 [[page.entry]]
@@ -380,7 +380,7 @@ kind = "action"
 label = "JOIN GAME"
 string_id = "OAG_ONLINE_JOIN"
 action = "online_join"
-subtitle = "Pick a room on the lobby"
+subtitle = "Join a room"
 subtitle_string_id = "OAG_ONLINE_JOIN_SUBTITLE"
 
 [[page.entry]]
@@ -1400,18 +1400,6 @@ label = "CAMERA VIEW"
 string_id = "OAG_GRAPHICS_CAMERA_VIEW"
 setting = "graphics.camera_view"
 values = ["internal", "close", "far"]
-
-# RUN BENCHMARK flies the fixed benchmark race with these settings and comes back to this page
-# with the stats on screen first (`docs/tools/in-game-benchmark.md`). The same action as the
-# extras' BENCHMARK row; where it returns to is the page it was fired from. Chosen, not measured.
-[[page.entry]]
-id = "graphics_benchmark"
-kind = "action"
-label = "RUN BENCHMARK"
-string_id = "OAG_GRAPHICS_RUN_BENCHMARK"
-action = "benchmark"
-subtitle = "Fly one fixed race with these settings and read the frame rate"
-subtitle_string_id = "OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE"
 
 # Everything on this page that is not the original's picture or a performance
 # control: the rows that change how the game looks beyond what the disc drew, and

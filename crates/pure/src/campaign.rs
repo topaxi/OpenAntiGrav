@@ -27,7 +27,7 @@ pub const MAIN_ROW: oag_title::MainRow = oag_title::MainRow {
         text: "SINGLE PLAYER",
     },
     subtitle: oag_title::Wording {
-        id: "OAG_MENU_SINGLE_PLAYER_SUBTITLE",
+        id: "Text->Main Menu->Mode->Single Player",
         text: "Arcade, tournaments, time trials and Zone, class by class",
     },
 };
