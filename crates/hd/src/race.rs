@@ -355,6 +355,8 @@ pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     // `Environment_LoadStageTextures` ORs gamma nibble 7 into the strip's address word
     // (`0x003d6dc8`, confidence 75).
     glow_vis_srgb: true,
+    // `zone-shader.md`'s glow gain, `sat(N.y - 0.5)`.
+    glow_up_bias: 0.5,
 };
 
 /// HD/Fury's boost and damage zoom-streak ring, `FunkLayerZoom`.
