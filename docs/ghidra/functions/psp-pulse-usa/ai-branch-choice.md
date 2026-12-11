@@ -3,13 +3,16 @@
 **Binary:** `pulse-psp` `BOOT.BIN`, image base `0x08804000`.
 
 **Status:** read 2026-10-05 (ai-forks lane), decompile plus an
-instruction-level read of every load-bearing branch. **Not runtime-verified.**
+instruction-level read of every load-bearing branch. State 0's coin, the reset
+past the merge and the state-2 re-commit were seen live on `05_Track` on
+2026-12-11 ([below](#re-commits-on-05_track-measured-2026-12-11)); the rest is
+not runtime-verified.
 The same law was found, at the same structure, in three more binaries (Wipeout
 2048, Wipeout HD/Fury, Omega Collection) - see [other titles](#other-titles).
 
 | Address | Name | Confidence |
 | --- | --- | --- |
-| `0x08854920` | `Ai_ChooseBranch` | 84 |
+| `0x08854920` | `Ai_ChooseBranch` | 90 |
 | `0x0887d39c` | `AiTrack_SampleAhead` | 80 |
 | `0x08852318` | `Ai_Rand` | 90 |
 | `0x08852334` | `Ai_RandUnit` | 90 |
@@ -372,15 +375,139 @@ cadence: it runs one tick, which is not slot 1's turn, and passes with the caden
    What goes wrong is our driver after the decision: a re-commit at a mouth, and a
    craft pinned head-on. Main's wider search hides both.
 
-**What would settle it:** whether the original re-commits at fork mouths in normal
-racing. A PPSSPP watchpoint on `ai+0x60` over a field on `05_Track` for several laps,
-counting state 0's coin writes (`0x08854a4c`) apart from the re-commit's
-(`0x08854e10`-`0x08854e58`), decides it.
-- **Rare re-commits**: the difference is our lateral line at the mouths.
-- **Frequent ones**: it is our steering after a re-commit.
+**What would settle it** was whether the original re-commits at its forks in normal
+racing: rare would put the difference in our lateral line at the mouths, frequent
+in our steering after a re-commit. Measured below: **frequent**.
 
 The measured effects of the law on main are in
 [the AI page](../../../gameplay/ai.md#branch-choice-at-a-fork).
+
+### Re-commits on `05_Track`, measured (2026-12-11)
+
+Lane `fork-recommit-capture`. **The original re-commits on about six of every ten
+fork passages on `05_Track`, more often than ours (about five in ten), and in the
+same direction.** Almost every craft the coin sends to the primary side (path 0)
+is moved onto the alternate (path 1). The move does not happen at the fork mouth:
+it happens about 50 control points into the branch, while the craft is still
+falling onto path 1's deck. By this page's rule, the difference is therefore
+**our steering after a re-commit, not our lateral line at the mouths.** Ours also
+re-commits later: about 125 units further along the deck, after touchdown.
+
+**Scenario, the same on both sides.** Pulse PSP USA, Single Race, de Konstruct
+Black (`05_Track` forward), VENOM, weapons on, the player (Assegai) parked on the
+grid with no input, seven opponents.
+- The original's `g_skill_level` (`0x08b31044`) read `0` live on every capture
+  (AI DIFFICULTY EASY), with `g_weapons_enabled` `1`.
+- Ours ran the original driver at level `0` (`use_original_ai(None, 0)`,
+  `Difficulty::Novice`), seeds 1-4, 11,000 ticks.
+- The circuit was checked by the player's start: the back of the grid, at
+  (21.01, -17.44, -65.43) in the original and (20.78, -17.44, -65.57) in ours on
+  `05_Track` forward. Ours on the reversed layout puts the player at
+  (-40.23, -16.40, -193.26).
+
+**Topology, read live** from the lap cursor's track. `05_Track` has three paths:
+path 2 (490 control points) ends at a junction whose `next[0]` is path 0
+(254 points, primary, our ring) and `next[1]` is path 1 (258 points, alternate,
+our route 1). Both merge back into path 2. So each lap has one fork passage and
+one coin.
+
+**Instrument, the original.** PPSSPP v1.20.4, software renderer, debugger port
+47896. Recorded by `scripts/psp-fork-recommit.py capture`:
+- A halting execution breakpoint at `0x08854e10`. That is the first instruction
+  of the re-commit block, past the `c.le f20,f12; bc1t` skip, and the next store
+  is `0x08854e1c sw v0,0x60(s0)`. Each hit records the slot (from `s0`), the lap
+  cursor (`racer+0x248`: path and point), the body's position and velocity, and
+  the two scores: `f12` is the sibling's, `f20` the craft's own.
+- A snapshot of every racer's `ai+0x58/+0x5c/+0x60` every 4 s of wall clock. Each
+  entry into state 1 is one coin and opens one fork passage.
+- A second, independent counter: logging write memchecks on every `ai+0x60`. They
+  logged on one capture of five, and there they agreed exactly with the
+  breakpoint: 14 re-commit writes (`0x08854e1c`) against 14 breakpoint hits,
+  28 coins (`0x08854a4c`) and 28 resets (`0x08854ad8`), four of each per
+  opponent. No other PC wrote `ai+0x60`. Why the other four captures logged
+  nothing is not known.
+- A coin is first seen at path 2, points 4-57, right after the reset: on entry
+  to the pre-fork path, as read above.
+
+**Instrument, ours.** Two uncommitted `eprintln!`s, one at the coin in
+`RaceSim::step_branching` and one after `RaceSim::recommit` picks a sibling, plus
+`ai_contact_duration_board` filtered to `dekonstruct-black`. Two runs printed
+identical events.
+
+**Threshold, fixed before the original was captured.** Ours gave M = 0.45
+re-commits per passage over the whole run. Frequent is R >= M/2; rare is
+R <= M/5 over at least 40 passages.
+
+| Original capture | Boot | Race laps | Passages | Re-commits | Per passage | Primary coin: re-committed | Alternate coin: re-committed |
+| --- | ---: | --- | ---: | ---: | ---: | --- | --- |
+| 1 | 1 | 7-13 (armed mid-race) | 49 | 29 | 0.59 | 24 of 30 | 3 of 19 |
+| 2 | 1 | 1-10 | 70 | 46 | 0.66 | 41 of 41 | 5 of 29 |
+| 3 | 1 | 1-3 | 21 | 14 | 0.67 | 14 of 14 | 0 of 7 |
+| 4 | 1 | 1-8 | 52 | 34 | 0.65 | 23 of 24 | 6 of 28 |
+| 5 | 2 | 1-10 | 70 | 38 | 0.54 | 29 of 30 | 6 of 40 |
+| **All** | 2 | | **262** | **161** | **0.61** | **131 of 139 (94 %)** | **20 of 123 (16 %)** |
+| **Ours**, seeds 1-4 | | 1-4 | 106 | 48 | 0.45 | 44 of 51 (86 %) | 4 of 55 (7 %) |
+
+Per race lap, laps 1-3 (original captures 2-5, ours seeds 1-4; 28 passages each):
+
+| Race lap | Original re-commits | Ours re-commits |
+| ---: | ---: | ---: |
+| 1 | 20 | 12 |
+| 2 | 17 | 16 |
+| 3 | 15 | 14 |
+| **1-3** | **52 of 84 (0.62)** | **42 of 84 (0.50)** |
+
+A passage holds at most one re-commit, except twice in the original (capture 1).
+The primary and alternate coins split 139 to 123 over all five captures. Capture 1
+alone read 30 to 19, so a single capture's split says little.
+
+**Where, and when.** The world positions are from captures 3-5 and ours seeds 1-4:
+
+| Re-commit | Where | Vertical velocity |
+| --- | --- | --- |
+| Original, path 0 to path 1 (65) | cursor path 0, points 47-64; x -737 to -604 (median -658), y 25-42 | -63 to 0 u/s, all but one falling |
+| Ours, ring to route 1 (44) | ring samples 228-356 past the split (57-89 control points), one at 587; x -840 to -698 (median -783), y 26-40 | grounded (our airborne guard, `RaceSim::recommit`) |
+| Original, path 1 to path 0 (12) | cursor path 1, points 50-53; y 67-75 | -10 to 22 u/s |
+| Ours, route 1 to ring (4) | x -894 to -856, y 101-107 | grounded |
+| Original, path 0 to path 1 before the merge (9) | cursor path 0, points 215-220; x -736 to -705, z 177-206 | -11 to 7 u/s |
+| Ours, the same place | none | |
+
+The original's own score (`f20`) at a re-commit is 8 to 71 (median 37) against
+the sibling's 0.2 to 3.1. So a craft committed to path 0 is far off path 0's road
+and on path 1's when it is moved.
+- The original moves it on a one-in-eight tick while it is still falling onto the
+  deck.
+- Ours holds the move until touchdown (the guard against flipping over the jump),
+  and so moves it about 125 units later.
+- Ours never re-commits at the pre-merge spot (path 0, points 215-220).
+
+**What this settles, and what it does not.**
+- On `05_Track`, re-commits are frequent in the original (0.61 per passage, all
+  five captures 0.54-0.67). That is not below ours (0.45-0.50), so a mouth rule
+  that makes ours re-commit less would move ours away from the original. The gap
+  is in what ours does after a re-commit and in when it makes one.
+- Confidence **88** for the rate and the direction: a runtime trace on one binary,
+  five captures on two boots, and two independent counters that agree exactly on
+  the one capture where both logged. **85** for the location: positions from
+  three captures, and the sample-to-control-point scale assumed (four samples to
+  a point).
+- Not measured: Omega park and 2048 cathedral, where the regressions in "Tried
+  2026-12-11, not wired: the whole of state 2" live. Other classes, other
+  difficulties, and a driving player were not measured either. This is one
+  circuit with one fork.
+
+**Reproducing.**
+1. Boot your own PPSSPP: `scripts/ppsspp-start.sh <lane> <display> <port> <image>`.
+2. Walk to the race with `psp-drive.py menu --single-race --weapons-on --unlock
+   --track-down 9` from a fresh profile. That lands on De Konstruct Black; check
+   the player's start against the one above.
+3. Restart the race (`psp-drive.py restart`), then capture:
+   `scripts/psp-fork-recommit.py capture --port <port> --log <lane>/pp/ppsspp.log
+   --out <file> --wall 430`.
+4. Summarise with `scripts/psp-fork-recommit.py summary <files>`.
+5. For ours, add the two prints described above and run `OAG_SWEEP=1 OAG_SEEDS=4
+   OAG_CLASSES=venom OAG_TICKS=9000` on `ai_contact_duration_board`, filtered to
+   `dekonstruct-black`.
 
 ### Re-commit and the Autopilot
 
@@ -495,10 +622,10 @@ and the reverse; HD is checked because Omega's lineage runs through it.
 
 ## What would raise these
 
-- A PPSSPP watchpoint on `ai+0x60` for a craft approaching `05_Track`'s
-  junction 1, over a few dozen races: the split should sit near half and the
-  write should land on entry to the pre-fork path. That moves
-  `Ai_ChooseBranch` past 90.
+- Done 2026-12-11 ([measured](#re-commits-on-05_track-measured-2026-12-11)):
+  over 262 passages the coin split 139 primary to 123 alternate, and it was
+  written on entry to the pre-fork path, right after the reset. Moved to 90. The
+  rest of the way needs a second binary's live trace.
 - `FUN_08854e7c` (the lateral target that runs before this) is read but not
   named: it chooses one of nine lateral lanes from a smoothed score and is a
   separate question from which branch.
