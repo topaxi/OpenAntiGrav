@@ -62,7 +62,7 @@ The handler `weapon-fire.md` read as the Cannon plays the mine launch cue. Every
 ordering argument below only explains *why* the wrong answer was so easy to
 reach.
 
-**And a maintainer who has played Pulse says the same thing**, asked without
+**And a person who has played Pulse says the same thing**, asked without
 being shown any of this: the Mine drops *several* small ones, the Bomb drops *a
 single bigger one with a bigger explosion*. That is the burst-versus-single
 split exactly, and it is the second time on this subsystem that from-play
@@ -345,8 +345,7 @@ elsewhere records the Bomb keeps a separate pool cursor (`+0xc4`/cap 32,
 against the Mine's `+0x164`/`+0x64`), so `Weapon_FireBomb`'s teardown is very
 likely a distinct function from `FUN_08867370`, structurally similar but
 unread. Whether it calls this same `Mine_SpawnExplosion` (playing
-`WO_MINE_EXPLO` at a larger scale - which would match a maintainer's own
-description, "the bomb should be static, like the mines, just a single big
+`WO_MINE_EXPLO` at a larger scale - which would match a description from play, "the bomb should be static, like the mines, just a single big
 mine", extended from motion to the explosion too) or its own equivalent
 naming `WO_BOMB_SMOKERING` is open.
 
@@ -482,7 +481,7 @@ second page would be nine tenths this one.
   [contact-response.md](contact-response.md) could not resolve statically - two
   callers jump past its prologue. So the direction is recovered and any *speed*
   is not. **This engine lays it static**, which is the same conservative reading
-  the Mine takes and is what a maintainer who plays Pulse describes: "the bomb
+  the Mine takes and is what a player of Pulse describes: "the bomb
   should be static, like the mines, just a single big mine". A negated forward
   row is a unit vector, so read as a velocity it would be one unit a second
   anyway - indistinguishable from static at racing speed.
@@ -546,7 +545,7 @@ func_0x001352b0(0x3f800000, *(param_1 + 0x4c), _DAT_002bddf8, 0,
 
 Both calls are the same function, `func_0x001352b0` - one call, one emitter
 argument each, not two different play/loop functions. The two differ in that
-argument, and that argument is what a maintainer wiring this needs, not what
+argument, and that argument is what anyone wiring this needs, not what
 either call's own line has read.
 
 **`MINELAUNCH`'s emitter is `param_6`, and `param_6` traces back to the
@@ -1523,7 +1522,7 @@ against the original's 32, 38, 44, 51 with the brightness tail agreeing (123 aga
 `rapier_seed_1` and `rapier_seed_3` over theirs too; all 13 cells pass with slack 0). The seven AI Aces play with weapons on, so
 mine kills are the obvious suspect, but **whether the extra deaths are mine kills or the per-seed divergence the test's own
 notes call chaotic was not checked**. Those ceilings "may only fall" and are the AI lane's, so raising
-them is the maintainer's or the lead's call. The ready patch is `mine-drop-six-ticks.patch`
+them is not this lane's call. The ready patch is `mine-drop-six-ticks.patch`
 (commit `9dc9b01b8` on the lane's history, reverted in the next commit); whether the AI should lay or avoid
 mines the way the original does is the open question it carries.
 

@@ -269,7 +269,7 @@ left as a loose end rather than chased further.
 ## What the running bit does to the craft (2026-10-19, `autopilot-rail`)
 
 Read at instruction level in `PlayerStatus_Update` (`0x0883b3b8`, the local
-player's per-frame status), then measured live. The maintainer's question was
+player's per-frame status), then measured live. The question was
 whether the original's autopilot "snaps harder to the spline" than ours, since
 ours still touches walls. **It does not.** The rail is the opponents' rail with
 no player gain, and the original's autopilot touches walls too. What the running
@@ -407,7 +407,7 @@ contact ([ai-controls.md](ai-controls.md#the-players-own-driver-the-autopilot)).
 
 ## Absorb cancels it, fire does not, and no corner holds it (2026-10-26, `autopilot-re`)
 
-The maintainer, 2026-10-26: "autopilot powerup should be able to be cancelled (I
+Request, 2026-10-26: "autopilot powerup should be able to be cancelled (I
 think via the absorb button? unsure, needs recovery) and there's also some logic
 in the original that prevents it from automatically stopping at sharp turns."
 The first half is right. The second is not, on Pulse, and not on HD or Pure as
@@ -509,7 +509,7 @@ already at the Autopilot's speed and line.
 
 ### Expiry mid-corner, and the pasted "extended in a turn zone" claim (2026-10-26, `autopilot-expiry`)
 
-The maintainer pasted an unsourced claim: *the timer is extended while the craft is banked,
+An unsourced claim was pasted in: *the timer is extended while the craft is banked,
 pulling high g, or inside a predefined turn zone; it disengages only after the apex, on a
 straight, and then plays "Disengaging"*. Its example was Chenghou Project's hairpins.
 **Verdict on Pulse: refuted on every clause, measured live, confidence 92.** (None of the
@@ -588,7 +588,7 @@ inferred. The pad record was selected on the next frame, bits `0xd -> 0x1`. Conf
 **Wired 2026-10-26 (`autopilot-wire`).** Until then `Race::spend_pickup` returned on an
 empty slot before it reached its cancel, and its cancel sat on SQUARE. In the
 original's flow the slot is always empty under a running Autopilot, so in play ours
-cancelled on **neither** button, which is what the maintainer saw, and a pad granted
+cancelled on **neither** button, which is what was seen in play, and a pad granted
 mid-stint. Measured on that tree with a scratch test: armed through the pickup, then
 CIRCLE and SQUARE with the slot empty, `flown_for_the_player` stayed `true` after both.
 

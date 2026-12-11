@@ -1995,7 +1995,7 @@ that), and the contact is **one per pair**, matching `pair::overlap`'s shape.
 
 ## Live, 2026-09-10: the pair impulse is applied at the body's own position, not the contact point
 
-**Why this was looked at.** A maintainer who plays all of the originals reported
+**Why this was looked at.** A player of all of the originals reported
 craft-to-craft collision in this port as "too much spin on a hit" against Pulse
 PSP, HD/Fury and 2048 alike. The port's `oag_physics::pair` applied the pair
 impulse at the contact point with the full angular half, and a real eight-craft
@@ -2632,7 +2632,7 @@ keep the previous immediate velocity change, chosen.** The first attempt inherit
 Pulse's law everywhere, and `hd_eliminator_hud_ground_truth::a_novice_score_eliminator_reaches_its_target_at_about_the_originals_pace`
 (a pace measured against HD's own original) stopped reaching 200 in 1,000 s, and HD's
 Bomb-laying ground truth lost its craft: the stun is unmeasured on HD (its blast loop
-`FUN_00146470` and its collision-impulse consumer are unread). The maintainer's
+`FUN_00146470` and its collision-impulse consumer are unread). The
 "inherit Pulse's law where a title has none measured" rule and that measured test
 disagree; the axis keeps the test's evidence and lets a title flip by data once its
 consumer is read. Flipping HD is one line in `crates/hd/src/lib.rs` plus that test's

@@ -41,7 +41,7 @@ the authored `SpeedClass` slot, zone 50 draws no `speed class` caption).
 
 **Visibility at zone 0 is unread:** the disassembly writes `Zone`, `Score` and `SpeedClass` unconditionally, so at
 zone 0 the original's strings read `0` and `MSC_SVENOM`. Ours draws `Score` (`0`) from the first tick of a Zone run
-(2026-11-29, the maintainer's report; every title with a Zone HUD, `oag_hud`'s `zone_score::zone_run`), and leaves
+(2026-11-29, a report from play; every title with a Zone HUD, `oag_hud`'s `zone_score::zone_run`), and leaves
 `Zone` and `SpeedClass` blank until zone 1 while still drawing their captions, a choice from before this page.
 
 Wired as `oag_pulse::hud::ZONE_SPEED_CLASSES` (`rung_zones`, `caption_hidden_from_zone`), read by

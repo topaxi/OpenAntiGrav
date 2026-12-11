@@ -1493,7 +1493,7 @@ without that step. Prefer the script for a completeness claim.
   wave. A fourth, `Weapon_PostBlastImpulse`'s (`0x08867b14`, the Mine and Bomb
   blast), is **inherited from [mine.md](mine.md) and rests on the reading of
   `0x0885bff0` that the last bullet below reopens** - do not bank it as
-  independently established. The maintainer's own play report has mines slowing
+  independently established. A play report has mines slowing
   a craft, which is corroboration of a different kind and worth naming as such
   rather than folding into the disassembly. The remaining five were not chased,
   because the law does not depend on the roster.

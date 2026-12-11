@@ -590,7 +590,7 @@ order, such a glyph reads exactly its own opaque colour.
 
 ## Is ours stronger than the original? Yes, by the background term (2026-10-02)
 
-The maintainer, playing: "I had bloom active and it was VERY strong on Pulse."
+A report from play: bloom was very strong on Pulse.
 Measured against PPSSPP v1.20.4's **software** renderer, matched on circuit,
 craft and pose, on Pulse PSP's own bloom.
 
@@ -681,7 +681,7 @@ Scripts and frames: a scratch directory, not kept (a throwaway script, not kept,
 
 ## Is ours stronger than the original in Zone? No, about 0.9x racing (2026-10-02)
 
-The maintainer, playing Pulse PSP: bloom feels "quite obvious" in Zone races.
+From play of Pulse PSP: bloom feels "quite obvious" in Zone races.
 Measured against PPSSPP v1.20.4's **software** renderer on a **native** Zone
 race, matched on circuit (Talon's Junction White, `16_Track\zone_track.vex`),
 craft (Venom class, the profile's default hull) and pose.
@@ -772,8 +772,8 @@ filter or anisotropy flag, the default 1440 x 816) reads luma `177.3` and
 
 **No fix.** The racing numbers show no excess, and the one 1.2x (countdown
 grid) has no identified cause, so the PSP bloom/Zone path is untouched. The
-player's "obvious" is the original's look, seen at 0.9x. If the maintainer
-wants it quieter, that is a design decision against the title's own strength,
+player's "obvious" is the original's look, seen at 0.9x. If it is
+wanted quieter, that is a design decision against the title's own strength,
 which has no setting (ruling 2026-10-02).
 
 **Not done.** One circuit (Talon's Junction White) and one craft; zones 2, 3
@@ -793,7 +793,7 @@ Scripts and frames: a scratch directory, not kept (`zalt.sh`, `alta.py`,
 
 ## Racing strength against the original's own scratch buffers (2026-10-08)
 
-Lane `bloom-racing`, maintainer's brief: "bloom is in but still 1.2-1.6x the
+Lane `bloom-racing`, brief: "bloom is in but still 1.2-1.6x the
 original's strength at a matched racing pose". **Result: the 1.2-1.6x is not
 reproduced by a direct readout. No recovered term of the chain differs; two small
 arithmetic details and one mask law were fixed.**
@@ -1023,7 +1023,7 @@ rows as indicative, not clean:
    difference the bloom inherits, not a bloom term, **and it is real in play**:
    a player on the defaults never gets the wedge. `Shadows::Off`'s own doc
    comment says it stays the default "until `original` exists", and `original`
-   exists on Pulse now; whether the default should move is the maintainer's
+   exists on Pulse now; whether the default should move is an open
    call, not changed here.
 3. **The remainder (open, no confidence).** Ours' whole-scene luma is
    `+1.4-2.9 %` (`124.2` against `120.9` at tick 140, `101.3` against `98.4`

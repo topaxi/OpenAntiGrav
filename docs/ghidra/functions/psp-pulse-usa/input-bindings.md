@@ -762,7 +762,7 @@ The other side of the same `if` is the release event that
 `|craft+0x87c| > 0.5` test sits inside the "armed" test, and the landing clears
 both arm bits whether or not it paid. `+0x87c` itself is not reset there: it runs
 on to `+/-1.0` and stays until the next completed alternation writes `0.0`. The
-port had gated on the phase alone, so every later landing paid again (maintainer
+port had gated on the phase alone, so every later landing paid again (a
 report from play: on a wavy track, "insane boosts"); `ShipState::roll_armed` is
 now the arm-bit pair. The grounded-to-airborne clear is omitted because an armed
 roll cannot exist on the ground (the tap history is zeroed there), so it would
@@ -818,8 +818,8 @@ take this past 90; both were produced with `scripts/psp-relocate.py`
 with `get_xrefs_to`, which returns nothing on any PSP database here
 ([workflow.md](../../workflow.md)).
 
-**This project deviates from leg 2 deliberately.** On a maintainer's ruling of
-2026-09-06 - "AI may barrel roll, if they have enough shield energy" - the port
+**This project deviates from leg 2 deliberately.** By a ruling of
+2026-09-06 - AI may barrel roll if it has enough shield energy - the port
 leaves the gesture reachable by every craft rather than gating it on a pad. The
 grounded gate above is what makes that affordable, and it is a port; the AI's
 access to the gesture is not.
@@ -1175,7 +1175,7 @@ rollsign capture above: the sign, `vmmul.q`'s operand order and
   the one above, breaking inside `FUN_088455ec` instead of `FUN_088418e0`,
   would close it.
 - **One roll per flight on HD, 2048 and Omega** was not checked and none is planned: the
-  maintainer is confident the rule is the same there (2026-10-07, a statement, not a read).
+  rule is believed to be the same there (2026-10-07, a statement, not a read).
 - **Whether the roll reaches anything else** (a trail, an exhaust, a sound) is
   not established. Nothing was found, but only `+0x87c` and `+0x880` were swept.
 
