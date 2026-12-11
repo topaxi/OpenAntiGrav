@@ -973,11 +973,9 @@ impl RaceStage {
                     target_size,
                 );
             }
-            let art = self.resume_art.or(start_line);
-            self.count_shown = word
-                .or_else(|| (self.countdown.is_some() && art.is_some()).then(|| "art".to_string()));
+            self.count_shown = hud.count_drawn().map(str::to_string);
             if let Some(countdown) = &mut self.countdown
-                && let Some(seconds) = art
+                && let Some(seconds) = self.resume_art.or(start_line)
             {
                 for rect in rects {
                     countdown.draw(
@@ -990,6 +988,7 @@ impl RaceStage {
                         rect,
                         target_size,
                     );
+                    self.count_shown = Some("art".to_string());
                 }
             }
         }

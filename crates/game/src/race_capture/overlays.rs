@@ -26,7 +26,6 @@ pub(super) fn draw_over_hud(
     encoder: &mut wgpu::CommandEncoder,
     hud_view: &wgpu::TextureView,
     (race, scene, overlay): (&Race, &Scene, &crate::hud_overlay::Overlay),
-    hud: &oag_hud::Assets,
     medal_models: &[(oag_hud::ImageModel, oag_mesh::mesh::Model)],
     countdown_model: Option<&(oag_mesh::mesh::Model, oag_hud::Model)>,
     hud_viewport: (f32, f32, f32, f32),
@@ -51,28 +50,31 @@ pub(super) fn draw_over_hud(
         race.clock_seconds(),
         scene.draws_gantry(),
     );
-    log::debug!(
-        "start countdown at tick {}: art {}, text {:?}, gantry {}",
-        race.core.sim.world.tick,
-        seconds.is_some() && countdown_model.is_some(),
-        start_word(race, scene, hud),
-        scene.draws_gantry(),
-    );
+    let mut art = false;
     if let (Some((model, widget)), Some(seconds)) = (countdown_model, seconds) {
         match crate::hud_countdown::Countdown::new(device, queue, format, model.clone(), widget) {
-            Ok(mut countdown) => countdown.draw(
-                device,
-                queue,
-                encoder,
-                hud_view,
-                seconds,
-                None,
-                hud_viewport,
-                size,
-            ),
+            Ok(mut countdown) => {
+                countdown.draw(
+                    device,
+                    queue,
+                    encoder,
+                    hud_view,
+                    seconds,
+                    None,
+                    hud_viewport,
+                    size,
+                );
+                art = true;
+            }
             Err(why) => {
                 log::warn!("the countdown overlay did not build ({why}); capturing without one");
             }
         }
     }
+    log::debug!(
+        "start countdown at tick {}: art {art}, text {:?}, gantry {}",
+        race.core.sim.world.tick,
+        overlay.count_drawn(),
+        scene.draws_gantry(),
+    );
 }

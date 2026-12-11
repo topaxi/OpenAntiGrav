@@ -37,7 +37,13 @@ fn a_pure_race_from_the_menus_counts_down_in_text() {
         "boot; until stage=menu within 3000; select campaign; press cross; \
          until screen=pure-chain; ticks 20; press cross; ticks 20; press cross; ticks 20; \
          press cross; ticks 20; press cross; ticks 20; press cross; ticks 20; press cross;",
-        &[(150, "2"), (210, "1"), (300, "GO"), (420, "none")],
+        &[
+            (115, "3"),
+            (175, "2"),
+            (235, "1"),
+            (310, "GO"),
+            (420, "none"),
+        ],
     );
 }
 
