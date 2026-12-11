@@ -37,7 +37,6 @@ mod identity;
 mod names;
 #[cfg(feature = "extensions")]
 mod on;
-#[cfg(feature = "extensions")]
 mod rng;
 mod route;
 #[cfg(feature = "extensions")]
@@ -889,29 +888,6 @@ impl Extensions {
                 fired: Vec::new(),
             }
         }
-    }
-
-    /// Seeds each module's random stream from the race's `seed` and the module's id.
-    #[must_use]
-    pub fn seeded(self, seed: u64) -> Self {
-        #[cfg(feature = "extensions")]
-        {
-            Self {
-                on: self.on.with_seed(seed),
-                ..self
-            }
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = seed;
-            self
-        }
-    }
-
-    /// The stream a module of `mod_id` draws from in a race seeded `seed`.
-    #[cfg(all(test, feature = "extensions"))]
-    pub(crate) fn rng_stream_for_tests(seed: u64, mod_id: &str) -> oag_core::Rng {
-        rng::stream(seed, mod_id)
     }
 
     /// The modules as a replay names them, in module order.
