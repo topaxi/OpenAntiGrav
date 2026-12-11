@@ -552,6 +552,48 @@ different flags and is still unapplied - see [pickups](pickups.md).
 `IG_HUD_NEW_ZONE_RECORD` banners. Their writers were not found, and the
 zone-specific graphics were scoped out of this work.
 
+### What a Zone run records (2026-12-11)
+
+**No lap record.** Pulse's stored-lap getter, `Profile_GetStoredLapRecord`
+(`0x088090a0`, confidence 75,
+[hud-message-triggers.md](../ghidra/functions/psp-pulse-usa/hud-message-triggers.md)), has a slot
+for modes `3`, `4`, `14`-`16`, `5`, `17` and `10` and returns `0` for every other, Zone (`6`)
+among them, so `Profile_IsNewLapRecord` never fires in Zone. Pure, HD, 2048 and Omega inherit it
+(their own getters are unread; HD from Pulse, 2048 and Omega from HD).
+
+**The zone and the score, per circuit.** Pulse's `Zone Records` grid is keyed on the track alone
+(no class list), with columns zones, perfect zones and score
+([fe-menu-definitions.md](../formats/fe-menu-definitions.md), confidence 92); its track panel in
+Zone mode shows the best zone (label `zone`, `0x08a849dc`; the table keys it `Zone`) and
+`ER_ZONE_SCORE`, `--` before one is set
+([race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md), 85); the campaign
+cell words its record `<n> ZONES` ([race-campaign.md](../ghidra/functions/psp-pulse-usa/race-campaign.md));
+and Pure's Zone panel has `Best Zone` and `Best Score`.
+
+Ours: a `[[records]]` row of mode `zone` holds `best_zone`, `best_perfect_zones` and `best_score`
+and no lap or race time; a lap time a file holds on such a row is dropped on load. The three are
+independent bests across every class row (chosen, not measured: the original ranks whole runs into
+four places, with a name per row, which this store has no field for). Shown by the RECORDS page,
+the campaign cell's record line, Pulse's track panel and Pure's Zone panel. Tests:
+`oag_game::records::zone`, `lap_messages_ground_truth` (Pulse, 2048 and Omega),
+`selection_screens_ground_truth`, `pure_menu_art_ground_truth`.
+
+2048 and Omega: **ported** (one store and one rule for every title, each with its own disc test
+in `lap_messages_ground_truth`). HD, 2048 and Omega track screens show no record rows here, so nothing changes there.
+
+**Not wired:** `IG_HUD_NEW_ZONE_RECORD`/`IG_HUD_NEW_SCORE_RECORD`. A store census finds no writer
+of those bits in Pulse (`0x80`/`0x100` into `*(hud+0x3c)+0xe0`), Pure (`0x40`/`0x80` into `+0xdc`)
+or HD (`0x400`/`0x800` into `*(hud+0x40)+0xf4`), 75, so there is no trigger to port. 2048 and Omega
+have the bits in their drains and their writers are not searched. To read them: in 2048
+(`program=/2048/eboot-vita-2048-eu-v104.elf`) the drain is `Hud_UpdateMessages` (`0x81150730`,
+reads `*(*(hud+0x3c)+0xf4)`); in Omega (`program=/omega/eboot-ps4-omega-eu.bin`) it is inlined in
+the `Hud_Update` at `0x0125e9b0`. Run HD's census on each: every load of the flag word at `+0xf4`
+followed by an OR of `0x400` or `0x800` and a store back (ARM `ldr`/`orr`/`str`, x86-64
+`or dword ptr [reg+0xf4], imm` or the load/or/store triple).
+
+Eliminator, Head2Head and Free Play are also missing from the getter's slots; this build still
+keeps lap times for them.
+
 ## Single race
 
 **The mode weapons happen in, and the reason it exists.** The original clears

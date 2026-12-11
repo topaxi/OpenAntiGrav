@@ -320,7 +320,7 @@ pub fn cell_draw_list(
             // `CellSelection_PopulateDetail`'s own table at all.
             "Line5" => model
                 .selected_record()
-                .map(|centis| target_value(centis, &cell.mode)),
+                .map(|value| record_value(value, &cell.mode, strings)),
             "Line4" | "Line8" => None,
             "Line6" => Some(format!(
                 "{}/{}",
@@ -585,6 +585,16 @@ pub(super) fn laps_line(cell: &Cell, strings: &StringTable) -> String {
     match cell.laps {
         Some(laps) if laps >= 1 && cell.mode != Mode::Zone => laps.to_string(),
         _ => strings.get_or_id("RC_INF").to_string(),
+    }
+}
+
+/// A saved record's text: `"<n> ZONES"` for a Zone cell (`CellSelection_PopulateDetail`,
+/// `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`), [`target_value`] otherwise.
+pub(super) fn record_value(value: i64, mode: &Mode, strings: &StringTable) -> String {
+    if *mode == Mode::Zone {
+        format!("{value} {}", strings.get_or_id("IG_HUD_ZONES"))
+    } else {
+        target_value(value, mode)
     }
 }
 

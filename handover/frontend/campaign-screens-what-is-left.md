@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse, hd, omega]
-updated: 2026-11-09
-summary: "Campaign screens draw and launch; left: HD Results button glyph, Line8 and Zone/Elim records, Grid1 purpose, ticker speed, Cell Help scroll"
+updated: 2026-12-11
+summary: "Campaign screens draw and launch; left: HD Results button glyph, Line8 and the Elimination record, Grid1 purpose, ticker speed, Cell Help scroll"
 ---
 
 # The campaign screens: what is left
@@ -19,9 +19,9 @@ and confidence, is on `docs/ui/campaign-screens.md` (start at its "Open" section
   loads for the campaign footer. Evidence: `docs/formats/hd-endrace-screens.md` (the `ControlTextConfirmButton` row) and the
   comment in `crates/ui-screens/src/endrace/hd.rs`. Ready to wire: route the widget through
   `campaign::footer::face_role` and `Renderer::set_buttons_atlas`. Omega draws HD's end-of-race screens, so it follows.
-- **`Line8` and the `Zone`/`Elimination` saved records.** `Line8` authors the same `OffsetX="260" OffsetY="180"` as `Target0`
-  and nothing traced says what the original shows there. `oag_game::records::Record` keeps no raw zone or kill count, so
-  `Line5` answers `None` for those modes. `docs/ui/campaign-screens.md`, "The tip ticker, the Confirm/Back legend, `Cell Help` and a podium".
+- **`Line8` and the `Elimination` saved record.** `Line8` authors the same `OffsetX="260" OffsetY="180"` as `Target0`
+  and nothing traced says what the original shows there. `oag_game::records::Record` keeps no kill count, so
+  `Line5` answers `None` for Elimination. `docs/ui/campaign-screens.md`, "The tip ticker, the Confirm/Back legend, `Cell Help` and a podium".
 - **What `Grid1` is for** (the second, `startenabled="false"` `GridController` on `Grid Selection`). Confidence 50. Four bursts
   from 50 ms after a page turn show no crossfade, which leans to a pre-settled buffer swapped at once. Skipping it is safe
   (confidence 60). `docs/ui/campaign-screens.md`, "Two `GridController`s, and only one is drawn".

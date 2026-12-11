@@ -1029,3 +1029,11 @@ fn centiseconds_format_as_minutes_seconds_hundredths() {
     assert_eq!(format_centiseconds(6600), "1:06.00");
     assert_eq!(format_centiseconds(59), "0:00.59");
 }
+
+/// `Cell_SavedRecord` words a Zone cell's record as a count of zones, a timed mode's as a time.
+#[test]
+fn a_zone_record_is_a_count_of_zones() {
+    let strings = StringTable::default();
+    assert_eq!(record_value(26, &Mode::Zone, &strings), "26 IG_HUD_ZONES");
+    assert_eq!(record_value(6600, &Mode::SpeedLap, &strings), "1:06.00");
+}

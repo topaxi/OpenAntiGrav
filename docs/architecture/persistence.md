@@ -63,6 +63,9 @@ each only ever improving. The five `last_*` fields are the most recent race
 on that row, whatever it says - better or worse than the standing best,
 because "last" is a different question than "best".
 
+A `zone` row keeps no lap or race time and holds `best_zone`, `best_perfect_zones` and
+`best_score` instead ([race-modes.md](../gameplay/race-modes.md#what-a-zone-run-records-2026-12-11)).
+
 `best_medal`, `best_points` and `last_medal` are the campaign medal fields,
 added 2026-09-09 once `oag_tables::race_campaign::Cell::evaluate_medal`
 reimplemented `Cell_EvaluateMedal`'s law - see
