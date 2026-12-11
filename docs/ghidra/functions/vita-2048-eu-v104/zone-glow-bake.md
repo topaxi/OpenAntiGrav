@@ -2,7 +2,8 @@
 
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image base `0x81000000`.
 Read 2026-12-11 for the HD circuits 2048's DLC ports (DLC1 `Vineta_K`), whose Zone road the HD
-visualiser glow lights. Static reading, headless Ghidra; no live capture of the glow yet.
+visualiser glow lights. Static reading, headless Ghidra; the palette writer's input and output are
+also read live (below), the road program is not.
 
 ## What the road's Zone program computes
 
@@ -62,7 +63,7 @@ c15.y, 0)`, then `smp2d palette`. So **each target texel is `palette(art.a, 0)`*
 is the band index, its RGB is unused. Confidence 75: the draw, the program and the binding read
 consistently; not traced live.
 
-## `Zone_WriteVisualiserPalette` (`0x81026f52`), confidence 80
+## `Zone_WriteVisualiserPalette` (`0x81026f52`), confidence 94
 
 Writes one of three 256x32 palette textures (`0x815d2dc8`, `0x815d2e0c`, `0x815d2e50`, texture
 structs at `0x815d2d8c + i * 0x14`, rotated through `DAT_815d2d84`/`DAT_815d2d88`). The spectrum is
@@ -70,8 +71,20 @@ read through `FUN_8125f66c(&DAT_818c3d58, 0)`, 16 bands, times the stage's gain 
 levels at `0x8151c0a8` decay by `0.1` a frame, raw levels at `0x8151c0e8`. Per band `b`,
 `level = min(10, trunc(held * 11))` bar segments are written at texels `1 + 10b ..= 10 + 10b` in the
 bar tint, and texel `161 + b` takes the smooth tint times `held * 255`. This is HD's layout texel for
-texel (`docs/ghidra/functions/ps3-hdfury-eu/zone-visualiser.md`), which is why the score is above the
-reading alone; this engine's writer is `oag_mesh::mesh_render::zone::write_vis`.
+texel (`docs/ghidra/functions/ps3-hdfury-eu/zone-visualiser.md`); this engine's writer is
+`oag_mesh::mesh_render::zone::write_vis`.
+
+**Read live** (Vita3K, EU v1.04, HD Campaign Vineta K Zone, three boots, `vita-2048-zone-run.py`):
+
+- the texture records at `0x815d2d8c + i * 0x14` are 256x32 `U8U8U8U8` with swizzle ARGB, so a texel is
+  `B, G, R, A` in memory;
+- in 272 of 272 stops with non-zero levels, the palette at index `[0x815d2d84]` holds exactly
+  `min(10, trunc(held * 11))` lit bar segments per band;
+- its tints are the ones ours writes: stage 3 bars `(123, 154, 253)`, smooth `(251, 155, 16)`; stage 5 bars
+  `(179, 255, 17)`, smooth about `(197, 249, 246)` (ours `(201, 255, 251)`, the byte product of the tint and
+  the level); a stage change cross-fades them.
+
+So the strip's content is not what separates ours from the original.
 
 The art agrees: `data/Tex/zoneModeTrack4.gxt`'s alpha is 164 on 46,392 texels (band 3's smooth slot),
 169 on 9,106 (band 8's), 81..90 on band 8's bar, 1..10 on band 0's.
@@ -102,14 +115,14 @@ in the binary is the cube target [hull-colour.md](hull-colour.md) names, not the
 
 ## In this engine
 
-**Read, not wired (2026-12-11).** Wired as read (`glow_up_bias` 0.0 on a linear strip), a Vineta K
-Zone 8 run with real music (`--dump-audio`, 300 ticks) put the near road at grey 204.9 in box
-`(250,420,170,124)`, against the original's 68.6; HD's law on the same run gave 35.2. Either our band
-levels or this reading is off, and the original's held levels (16 `f32` at `0x8151c0a8`) decide
-which, so 2048 keeps HD's glow until they are captured.
+**Read, not wired.** 2048 keeps HD's glow. The original's levels are now read
+([2048-zone-frame.md](../../../rendering/2048-zone-frame.md), "The original's own levels do not settle the
+law"): neither HD's law nor this reading reproduces the near road frame by frame, because the road differs
+with no glow at all.
 
-The glow is drawn only where a band is lit. The compare pairs carry no music levels, so the law
-does not move them; see [2048-zone-frame.md](../../../rendering/2048-zone-frame.md).
+An earlier `--dump-audio` run gave 204.9 (this reading) and 35.2 (HD's) against 68.6 in box
+`(250,420,170,124)`. That frame sat on a loud tick of ours' music (band mean 0.81 against the original's
+mean 0.36), so it says nothing about either law.
 
 ## Omega
 
