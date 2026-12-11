@@ -286,9 +286,55 @@ def zone_hud_up(path):
     return sum(1 for v in crop_bytes(path, "300x80+330+15") if v >= 235) >= 120
 
 
+#: The Zone visualiser's own numbers in the EU v1.04 image (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`): the
+#: sixteen held levels `Zone_WriteVisualiserPalette` draws, the sixteen raw ones and the stage's gain.
+ZONE_BANDS_HELD = 0x8151C0A8
+ZONE_BANDS_RAW = 0x8151C0E8
+ZONE_BANDS_GAIN = 0x8151C064
+#: The pointer to the light probe object (`.../hull-colour.md`): `+0x1c` the loaded file's node count, `+0x20 + s` slot `s` in use,
+#: `+0xa8 + s * 0x30` its six-face `half4` cube, eight slots.
+LIGHT_PROBES = 0x8151C580
+#: The stage whose art the material binder takes as current and as previous (`FUN_813b53f8`, `.../zone-glow-bake.md`).
+ZONE_ART_STAGE = 0x8151C04C
+ZONE_ART_PREVIOUS = 0x8151C050
+#: The visualiser's three 256x32 palette textures (`.../zone-glow-bake.md`): `SceGxmTexture` records `0x14` apart, rotated through
+#: the index word.
+ZONE_PALETTES = 0x815D2D8C
+ZONE_PALETTE_INDEX = 0x815D2D84
+
+
+def read_zone_levels(pid):
+    """The visualiser levels, the first row of its three palette textures and the light probe object's state, read with the guest stopped by
+    the caller."""
+    import math
+    import struct
+    with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+        def raw(addr, n):
+            mem.seek(GUEST_BASE + addr)
+            return mem.read(n)
+        out = {"held": list(struct.unpack("<16f", raw(ZONE_BANDS_HELD, 64))), "raw": list(struct.unpack("<16f", raw(ZONE_BANDS_RAW, 64))),
+               "gain": struct.unpack("<f", raw(ZONE_BANDS_GAIN, 4))[0]}
+        out["art_stage"], out["art_previous"] = (struct.unpack("<i", raw(a, 4))[0] for a in (ZONE_ART_STAGE, ZONE_ART_PREVIOUS))
+        out["palette_index"] = struct.unpack("<I", raw(ZONE_PALETTE_INDEX, 4))[0]
+        out["palettes"] = []
+        for i in range(3):
+            words = struct.unpack("<4I", raw(ZONE_PALETTES + i * 0x14, 16))
+            data = words[2] & ~3
+            out["palettes"].append({"control": list(words), "row0": raw(data, 1024).hex() if data else None})
+        probes = struct.unpack("<I", raw(LIGHT_PROBES, 4))[0]
+        out["probes"] = {"object": probes}
+        if probes:
+            out["probes"]["nodes"] = struct.unpack("<I", raw(probes + 0x1C, 4))[0]
+            out["probes"]["in_use"] = list(raw(probes + 0x20, 8))
+            cubes = [[round(v, 4) if math.isfinite(v) else None for v in struct.unpack("<24e", raw(probes + 0xA8 + s * 0x30, 0x30))]
+                     for s in range(8)]
+            out["probes"]["slot_cubes"] = cubes
+    return out
+
+
 def zone_capture(s, pid, out, seconds, interval):
     """Frozen samples of a Zone race in flight: every `interval` seconds the guest is stopped (SIGSTOP), the window grabbed and the hull
-    matrices read in the same stop, then it is continued. Returns the sample records, one `zone-frames/NNN.png` + `NNN.json` each.
+    matrices and the visualiser levels (`read_zone_levels`) read in the same stop, then it is continued. Returns the sample records, one `zone-frames/NNN.png` + `NNN.json` each.
     A stop is a jump in the host clock the guest reads, so the game's own clock runs slower than the wall clock; the frames' zone numbers are
     read off the frames, never off the time."""
     import signal
@@ -303,11 +349,12 @@ def zone_capture(s, pid, out, seconds, interval):
         try:
             png = s.drive.screenshot(s.display, s.wid, frames / ("%03d.png" % i))
             hulls = scan_hull_matrices(pid)
+            levels = read_zone_levels(pid)
         finally:
             os.kill(pid, signal.SIGCONT)
         rec = {"index": i, "wall_s": round(t_stop - t0, 2), "frozen_s": round(time.monotonic() - t_stop, 2),
                "hulls": [{"count": n, "position": list(pos), "rows_left_up_forward_scaled": list(rows)} for n, pos, rows in hulls[:12]],
-               "hulls_found": len(hulls)}
+               "hulls_found": len(hulls), "levels": levels}
         (frames / ("%03d.json" % i)).write_text(json.dumps(rec, indent=1))
         print("zone sample %d at %.1f s: %d hull matrices, frozen %.1f s%s" % (
             i, rec["wall_s"], len(hulls), rec["frozen_s"], ", top at %s x%d" % (hulls[0][1], hulls[0][0]) if hulls else ""), file=sys.stderr)
@@ -1381,7 +1428,8 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     """The Zone pair: the original is walked into a Zone race and flown (it needs no input), sampled in flight (`zone_capture`), and ours is
     drawn at tick 0 on the original's hull matrix with `--hud-state ...,ZONE,SCORE,...` and `--zone-stage`, the way `rpcs3-hd-pair.py --zone`
     does. Two invocations: `--zone-capture SECONDS` (with `--walk`) leaves `zone-frames/`; the frame with the zone wanted is read by eye, and
-    `--zone ZONE,SCORE,STAGE --zone-frame N` (with `--zone-from DIR` to reuse a capture) builds the pair from it."""
+    `--zone ZONE,SCORE,STAGE --zone-frame N` (with `--zone-from DIR` to reuse a capture) builds the pair from it. A sample that
+    carries `levels` hands the original's visualiser levels to ours as `--zone-bands`/`--zone-bands-raw`."""
     if not args.track:
         sys.exit("a Zone pair needs --track (ours races the circuit the original's Zone event is on)")
     src = (args.zone_from or out).resolve()
@@ -1466,6 +1514,13 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     base = [args.oag_game, args.source, "--race"] + which + ["--ticks", 0] + ce.ours_flags(plat)
     hud = ["--hud-state", "1,1,0,0,0,%g,0,%d,%d,0" % (args.zone_shield, zone_n, zone_score)]
     hud += ["--zone-stage", stage]
+    levels = sample.get("levels")
+    if levels:
+        pair.rec["original"]["zone_levels"] = {**{k: levels[k] for k in ("held", "raw", "gain")},
+                                               "method": "16 f32 at %#x and %#x, the gain at %#x, in the grab's own stop; the picture may be a frame "
+                                                         "older than the levels (held decays 0.1 a frame)" % (ZONE_BANDS_HELD, ZONE_BANDS_RAW, ZONE_BANDS_GAIN)}
+        hud += ["--zone-bands", ",".join("%.6g" % max(0.0, v) for v in levels["held"]),
+                "--zone-bands-raw", ",".join("%.6g" % max(0.0, v) for v in levels["raw"])]
     if args.zone_camera == "rigid":
         import math
         import rpcs3_place
