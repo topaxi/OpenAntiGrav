@@ -55,7 +55,7 @@ table is a description. A texture is a reproduction.
 
 ## Fixed public keys
 
-**Decision (maintainer, 2026-10-07): the project may ship the fixed public
+**Decision (2026-10-07): the project may ship the fixed public
 package keys that other open-source projects already ship.** That is a
 narrow rule. It covers constants that are the same for every disc or package of
 a kind and are printed in published open-source code. It does **not** cover:
@@ -85,8 +85,8 @@ because nothing here needs one:
 | Vita PKG keys `pkg_vita_2`, `pkg_vita_3`, `pkg_vita_4`, and the PSP/PS3 package keys | `pkg2zip`, `pkg2zip.c`, public domain (Unlicense text in its `LICENSE`); Vita3K and `psvpfstools` carry the same family |
 | PS4 fake-package keys: the entry-key-3 and fake-package RSA-2048 private exponents and moduli (4 x 256 bytes), **shipped** in `crates/disc/src/ps4_pkg/keys.rs` | `LibOrbisPkg`, `LibOrbisPkg/Util/Keys.cs` (`RSAKeyset.FakeKeyset`, `RSAKeyset.PkgDerivedKey3Keyset`), checked against a local clone on 2026-10-07. **Licence: GNU LGPL-3.0** (its README and `LICENSE.txt`), *not* MIT as this table said until now. The values are numeric constants of a scheme any fake package opens with, transcribed by script; no `LibOrbisPkg` code is copied or translated, the reader being written from the layout in [ps4-package.md](../formats/ps4-package.md) |
 
-The PS4 row was re-confirmed by the maintainer on 2026-10-07 **after** being told the
-precedent's licence is LGPL-3.0, not MIT: the criterion was that other public
+The PS4 row was re-confirmed on 2026-10-07 **after** the precedent's licence was
+found to be LGPL-3.0, not MIT: the criterion is that other public
 projects ship these constants, which holds independently of their licence.
 
 A Vita PFS file key is **not** in that second table: it is derived by the
@@ -94,9 +94,9 @@ console, see [Vita packages](../formats/vita-package.md).
 
 ## What a contribution may not add
 
-**Decision (maintainer, 2026-12-11).** A pull request is refused if it adds any
-of the following, whoever wrote it and wherever they live: the maintainer
-publishes what is merged, so the maintainer's law applies to it.
+**Decision (2026-12-11).** A pull request is refused if it adds any of the
+following, whoever wrote it and wherever they live: the project publishes what
+is merged, so the law where it is published applies to it.
 
 - **Licence handling**: code that reads, converts or forges a per-game licence
   (a zRIF, `work.bin`, a `.rif`, a `.rap`, a klicensee) to unlock content.
@@ -109,7 +109,7 @@ publishes what is merged, so the maintainer's law applies to it.
   install of a third-party decryptor, in code, docs, messages or the launcher.
 - **Fixed package constants with no published open-source precedent.** A new
   constant joins the tables above only with its precedent checked against a
-  local copy, and only with the maintainer's OK.
+  local copy, and only once the project has approved it.
 
 Messages and docs tell a player how to dump a game **on their own console**
 (for example copying an installed Vita game off the console with VitaShell),
