@@ -671,6 +671,28 @@ title using one and another using the other. What blocks drawing the ring is
 not its shape but its envelope: see
 [`countdown-widgets.md`](../ghidra/functions/psp-pulse-usa/countdown-widgets.md#readygos-gate-not-a-digit-sync-problem-but-a-genuinely-unrecovered-one).
 
+## A start with no gantry (2026-12-11, `start-countdown-everywhere`)
+
+Where `Scene::draws_gantry` is false the HUD counts down instead (`oag_game::start_countdown`,
+asked by the window and by `--screenshot`). The HUD is the **craft's** title's, so is the count:
+
+| Case | What is drawn |
+| --- | --- |
+| Pulse craft on a Pure circuit (`oag.pure-campaign`), or on a track file | `Cockpit_321GO.vex`, read from the disc the HUD came from, while the start gate holds |
+| Pure craft | `3 2 1 GO` as text in Pure's HUD face (`HudArt::start_countdown_text`): `3` with the `ready` cue (tick 91), a second each, `GO` with `go` (tick 271) for 1.5 s. **Chosen, not measured**: `Ready_GO.vex` is the three ring loops above, not digits, and no capture of Pure's start screen exists |
+| A circuit with a gantry | nothing on the HUD |
+| HD, 2048 or Omega craft with no gantry | nothing, as before |
+
+A track file never stands the title's gantry ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)),
+so it always takes the HUD count; there is no author field.
+
+**Open: the art runs ahead of the release.** Ours plays `Cockpit_321GO.vex` on the race tick from 0,
+and it reads `GO` at tick 210 against a release at 272 and a gantry that reads `3` at tick 150 where
+the art reads `2`. When the original starts this widget's clock is unread.
+
+Ground truth: `start_countdown_ground_truth` (capture) and `drive_ground_truth::start_countdown`
+(window).
+
 ## Wipeout HD/Fury: four files, one mechanism concept, two encodings
 
 **Read on `hdfury-ps3-eu-dec.iso`.** HD is the interesting case the Pulse and

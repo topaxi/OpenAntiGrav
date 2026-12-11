@@ -267,6 +267,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     // `docs/architecture/asset-layers.md`); the names follow HD's and the layout
     // and art are this project's own fallback, `assets/fallback/`.
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
+    start_countdown_text: true,
     assist: Some(oag_title::hud::AssistIndicator {
         background: "AssistIndicatorBG",
         main: "AssistIndicatorMain",

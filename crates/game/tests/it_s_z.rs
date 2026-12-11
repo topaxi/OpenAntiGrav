@@ -31,6 +31,7 @@ mod split_head_to_head_ground_truth;
 mod split_hud_ground_truth;
 mod split_recording_ground_truth;
 mod split_screen_ground_truth;
+mod start_countdown_ground_truth;
 mod taller_window_ground_truth;
 mod texture_detail_ground_truth;
 mod texture_pack_frontend_ground_truth;

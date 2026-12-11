@@ -499,6 +499,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     // readout rule (3 s, 1.5 s, 4 Hz) is HD's and 2048's shared function. See
     // `docs/physics/pilot-assist.md`.
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
+    start_countdown_text: false,
     assist: Some(oag_title::hud::AssistIndicator {
         background: "AssistIndicatorBG",
         main: "AssistIndicatorMain",

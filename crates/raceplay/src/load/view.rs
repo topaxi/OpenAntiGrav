@@ -890,7 +890,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     );
 
     // The countdown's own `<Mode3D><Model>` mesh - see `load::countdown`.
-    let countdown_model = countdown::model(&hud, &mut archives, &mut report);
+    // Read from the same disc as the HUD that places it: the craft's.
+    let countdown_model = countdown::model(&hud, craft_of(&mut craft, &mut archives), &mut report);
     let medal_models = countdown::medal_models(&hud, &mut archives, &mut report);
     stages::reach(stages::Stage::CraftsBuilt)?;
     oag_assets::load_trace::phase("cockpit, intro and clouds");

@@ -108,6 +108,7 @@ pub mod settings;
 pub mod shot_meta;
 pub mod sound;
 pub mod split_screen;
+pub mod start_countdown;
 pub mod steam;
 pub mod team_hull;
 pub mod texture_cache;
