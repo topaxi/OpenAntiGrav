@@ -326,7 +326,7 @@ fn the_map_draws_its_ship_button_from_the_discs_art() {
     walk.idle(60);
     let list = walk.frontend.draw_list();
     for (art, rect) in [
-        ("Icon_Home_Canvas", [22.0, 22.0, 32.0, 32.0]),
+        ("Icon_Home_Canvas", [6.0, 22.0, 64.0, 32.0]),
         ("Icon_Team_Canvas", [70.0, 22.0, 32.0, 32.0]),
         ("Popup_New_Canvas", [86.0, 44.0, 32.0, 32.0]),
     ] {
