@@ -43,7 +43,7 @@ sweep over exactly once and setting off any laid Mine or Bomb in their path.
 | `0x0887e174` | `AiTrack_StepForward` | 85 |
 | `0x088765e4` | `Repulser_CursorPastHalfPath` | 80 |
 | `0x0887d37c` | `AiTrack_PathIndex` | 90 |
-| `0x0887d4d4` | `AiTrack_LocateOnSiblingPath` | 65 |
+| `0x0887d4d4` | `AiTrack_LocateOnSiblingPath` | 82, see [ai-branch-choice.md](ai-branch-choice.md#the-sibling-locate-where-the-search-starts-2026-12-11) |
 | `0x0887d970` | `AiTrack_PathListsNeighbour` | 60 |
 | `0x0887e2f0` | `AiTrack_StepBackward` | 80 |
 
@@ -461,9 +461,11 @@ from `AdvanceWave`'s `init != 0` branch when the slot is free. It runs once,
 from the firer's own cursor:
 
 1. `AiTrack_LocateOnSiblingPath` (`0x0887d4d4`) picks a sibling path. That is
-   the other successor of this path's exit junction, else one of its entry
-   junction's two predecessors. If one exists, it relocates the cursor with
-   `AiTrack_UpdateCursor(500.0, .., excluded = this path)`.
+   the other successor of this path's entry junction, else one of its exit
+   junction's two predecessors. If one exists, it relocates the cursor from its
+   own control point with `AiTrack_UpdateCursor(500.0, .., excluded = -1,
+   restrict to = the sibling)` (corrected 2026-12-11,
+   [ai-branch-choice.md](ai-branch-choice.md#the-sibling-locate-where-the-search-starts-2026-12-11)).
 2. If the relocated point is within **10 units** of the firer's (`dist^2 <
    100.0`), and `AiTrack_PathListsNeighbour` (`0x0887d970`) finds the new path
    in the old path's list (count at `track+0x0c+4i`, entries at
