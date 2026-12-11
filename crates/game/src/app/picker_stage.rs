@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use crate::preview::Preview;
 use anyhow::{Context, Result};
@@ -24,6 +25,18 @@ use crate::app::gpu::Gpu;
 
 mod craft;
 mod fly_by;
+mod read;
+
+pub(crate) use read::{Builder, OpeningRead, SharedPipelines};
+use read::{Pending, Read, ReadFacts, ReadJob, ShowRead};
+
+/// The longest the frame that opens a screen waits for its first read, half a 60 Hz frame:
+/// past it the picture arrives late. Chosen.
+const OPENING_WAIT: Duration = Duration::from_millis(8);
+
+/// How many ticks a craft's old picture stays up under a new selection while its own is read,
+/// so a read of a few milliseconds swaps without a blink. Chosen.
+const STALE_TICKS: u32 = 3;
 
 /// Where an entry's preview mesh is on the disc.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,258 +129,6 @@ impl PreviewSource {
     }
 }
 
-type Key = (usize, Option<String>);
-
-/// What decides a selection's read: two reads with equal facts on one title and language read
-/// the same bytes, which is what lets a screen adopt a read started before it opened.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ReadFacts {
-    key: Key,
-    kind: picker::Kind,
-    axis: LiveryAxis,
-    source: Option<PreviewSource>,
-    slideshow: bool,
-    mesh: bool,
-}
-
-impl ReadFacts {
-    /// The read of `key` on a screen of `model` and `layout`.
-    fn of(
-        key: Key,
-        model: &Picker,
-        layout: &picker::Layout,
-        axis: LiveryAxis,
-        sources: &[PreviewSource],
-        previews: &Previews,
-        entry_changed: bool,
-    ) -> Self {
-        let kind = model.kind();
-        let hull_only = kind == picker::Kind::Ship && previews.ship_hull.is_some();
-        let circuit_model = crate::preview::draws_circuit_model(previews.front_end, kind);
-        let source = sources.get(key.0).cloned();
-        Self {
-            key,
-            kind,
-            axis,
-            source,
-            slideshow: entry_changed && layout.hd_track.is_none(),
-            mesh: previews.meshes || hull_only || circuit_model,
-        }
-    }
-}
-
-/// What one selection's read needs, owned.
-struct ReadJob {
-    facts: ReadFacts,
-    previews: Previews,
-    archives: SharedArchives,
-    /// The sheet to extend with the entry's stills, when [`ReadFacts::slideshow`] asks for them.
-    base: Option<Sheet>,
-}
-
-enum ShowRead {
-    /// The entry did not change, or the title draws no stills.
-    Unchanged,
-    Loaded(Box<Slideshow>, Box<Sheet>),
-    Failed,
-}
-
-/// What a worker read for one selection.
-struct Read {
-    key: Key,
-    show: ShowRead,
-    preview: Option<Result<PreviewData>>,
-}
-
-impl ReadJob {
-    /// The disc half of a selection: its stills (on a sheet) and its mesh, parsed.
-    fn run(self) -> Read {
-        let ReadJob {
-            facts,
-            previews,
-            archives,
-            base,
-        } = self;
-        let ReadFacts {
-            key,
-            kind,
-            axis,
-            source,
-            mesh,
-            ..
-        } = facts;
-        let Some(source) = source else {
-            warn!("entry {} has no preview source", key.0);
-            return Read {
-                key,
-                show: ShowRead::Unchanged,
-                preview: None,
-            };
-        };
-        let Ok(mut archives) = oag_thread::lock(&archives) else {
-            warn!("the menu archives' lock is poisoned - the preview draws nothing");
-            return Read {
-                key,
-                show: ShowRead::Failed,
-                preview: None,
-            };
-        };
-        let show = match base {
-            Some(base) => read_slideshow(&mut archives, &previews, &source, &base),
-            None => ShowRead::Unchanged,
-        };
-        let preview = mesh.then(|| {
-            read_preview(
-                &mut archives,
-                &previews,
-                kind,
-                &source,
-                key.1.as_deref(),
-                axis,
-            )
-            .with_context(|| format!("entry {}", key.0))
-        });
-        Read { key, show, preview }
-    }
-}
-
-/// Reads the entry's stills and puts them on a sheet of the screen's own - see
-/// [`PickerStage::refresh_preview`].
-///
-/// **A craft entry as much as a circuit one**: Pure's craft preview is its team's own
-/// `screen.xml` chain, and Pulse's and HD's craft files author no stills, so asking costs
-/// an already-open archive read and returns an empty list there.
-fn read_slideshow(
-    archives: &mut oag_assets::Archives,
-    previews: &Previews,
-    source: &PreviewSource,
-    base: &Sheet,
-) -> ShowRead {
-    let (location, zone) = match source {
-        PreviewSource::Track { location, zone, .. } => (location.clone(), *zone),
-        PreviewSource::Ship { location, .. } => (location.clone(), false),
-    };
-    let mut report = Vec::new();
-    let globals: Vec<(&str, &str)> = previews
-        .globals
-        .iter()
-        .map(|(key, value)| (key.as_str(), value.as_str()))
-        .collect();
-    let loaded = crate::preview::slideshow(
-        archives,
-        &location,
-        zone,
-        &globals,
-        &previews.strings,
-        &mut report,
-    );
-    for line in report {
-        warn!("{line}");
-    }
-    match loaded {
-        Ok((show, blobs)) => {
-            let mut report = Vec::new();
-            let sheet = base.extended(&blobs, &mut report);
-            for line in report {
-                debug!("slideshow {line}");
-            }
-            debug!(
-                "slideshow {location}: {} state(s), {} still(s) on a {}x{} sheet",
-                show.states().len(),
-                blobs.len(),
-                sheet.width,
-                sheet.height
-            );
-            ShowRead::Loaded(Box::new(show), Box::new(sheet))
-        }
-        Err(error) => {
-            warn!("{error:#} - the hexagonal window draws nothing");
-            ShowRead::Failed
-        }
-    }
-}
-
-/// A selection's read, on a worker where there is one.
-enum Pending {
-    #[cfg(not(target_arch = "wasm32"))]
-    Task(oag_thread::Task<Read>),
-    #[cfg(target_arch = "wasm32")]
-    Done(Box<Read>),
-}
-
-impl Pending {
-    fn start(job: ReadJob) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            Self::Task(oag_thread::Task::spawn("preview-read", move || job.run()))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Self::Done(Box::new(job.run()))
-        }
-    }
-
-    fn finished(&self) -> bool {
-        match self {
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::Task(task) => task.is_finished(),
-            #[cfg(target_arch = "wasm32")]
-            Self::Done(_) => true,
-        }
-    }
-
-    fn join(self) -> Option<Read> {
-        match self {
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::Task(mut task) => task.join().and_then(Result::ok),
-            #[cfg(target_arch = "wasm32")]
-            Self::Done(read) => Some(*read),
-        }
-    }
-}
-
-/// A screen's opening read, started on a worker before the screen opens, so that the frame that
-/// opens the screen has nothing to wait for - see `session::opening_reads`. The screen adopts it
-/// when it asks for the same read ([`ReadFacts`]) and reads for itself otherwise.
-pub(crate) struct OpeningRead {
-    facts: ReadFacts,
-    archives: SharedArchives,
-    pending: Pending,
-}
-
-impl OpeningRead {
-    /// Starts the read of what a screen of `model` and `layout` opens on.
-    pub(crate) fn start(
-        model: &Picker,
-        layout: &picker::Layout,
-        axis: LiveryAxis,
-        sources: &[PreviewSource],
-        previews: &Previews,
-        archives: &SharedArchives,
-        base: &Sheet,
-    ) -> Self {
-        let key = (model.index(), model.variant().map(|(id, _)| id.clone()));
-        let facts = ReadFacts::of(key, model, layout, axis, sources, previews, true);
-        let job = ReadJob {
-            base: facts.slideshow.then(|| base.clone()),
-            facts: facts.clone(),
-            previews: previews.clone(),
-            archives: Arc::clone(archives),
-        };
-        Self {
-            facts,
-            archives: Arc::clone(archives),
-            pending: Pending::start(job),
-        }
-    }
-
-    /// Whether the worker has finished.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn landed(&self) -> bool {
-        self.pending.finished()
-    }
-}
-
 /// What a title's front end says about how its selection screens preview an
 /// entry - the two facts [`PickerStage`] cannot read off the entry itself.
 #[derive(Debug, Clone, Default)]
@@ -445,6 +206,10 @@ pub(crate) struct PickerStage {
     pending: Option<Pending>,
     /// A read started before this screen opened, for its first request to adopt.
     opening: Option<OpeningRead>,
+    /// Whether the first request has been made, which is the one a frame may wait for.
+    asked: bool,
+    /// Ticks since `requested` was last what `built_for` is.
+    stale: u32,
     /// The worker's measurements, on a track picker; `None` on a ship one.
     distances: Option<Distances>,
     anisotropy: Anisotropy,
@@ -524,6 +289,8 @@ impl PickerStage {
             requested: None,
             pending: None,
             opening,
+            asked: false,
+            stale: 0,
             distances,
             anisotropy,
             previews,
@@ -564,7 +331,8 @@ impl PickerStage {
     /// [`crate::preview::CARD_FADE_SECONDS`] - see that constant's own doc
     /// for why this reads it rather than an attribute of its own.
     pub(crate) fn slideshow_draws(&self) -> Vec<Draw> {
-        self.slideshow.as_ref().map_or_else(Vec::new, |show| {
+        let show = self.slideshow.as_ref().filter(|_| !self.outdated());
+        show.map_or_else(Vec::new, |show| {
             let seconds = self.model.since_selection();
             let alpha = (seconds / crate::preview::CARD_FADE_SECONDS).clamp(0.0, 1.0);
             show.draws_fading(
@@ -587,9 +355,8 @@ impl PickerStage {
     }
 
     /// Asks for the selected entry's stills and preview mesh, in the selected livery, if they
-    /// are not the ones already built or being read. The disc is read and parsed on a worker
-    /// ([`Self::poll_preview`] lands the result), and the previous entry's picture stays up
-    /// until then.
+    /// are not the ones already built or being read. A worker reads, parses and builds them
+    /// ([`Self::poll_preview`] lands the result).
     pub(crate) fn refresh_preview(&mut self, gpu: &Gpu) {
         let index = self.model.index();
         let livery = self.model.variant().map(|(id, _)| id.clone());
@@ -599,11 +366,9 @@ impl PickerStage {
         }
         self.requested = Some(key);
         self.poll_preview(gpu);
-        // The screen's first picture has no earlier one to stay up: a screen that opens on
-        // nothing where the original shows its stills is a hole, so the opening frame takes the
-        // first read whole. `session::opening_reads` has it landed by then; a read it did not
-        // foresee, or that is still running, is waited for here.
-        if self.built_for.is_none()
+        // The screen's first picture has no earlier one to stay up, so the opening frame
+        // waits a moment for it. `session::opening_reads` has it landed by then as a rule.
+        if !std::mem::replace(&mut self.asked, true)
             && let Some(pending) = self.pending.take()
         {
             if pending.finished() {
@@ -611,13 +376,38 @@ impl PickerStage {
             } else {
                 debug!("{:?} opens waiting for its read", self.model.kind());
             }
-            self.finish(gpu, pending);
+            if pending.finished_within(OPENING_WAIT) {
+                self.finish(pending);
+            } else {
+                self.pending = Some(pending);
+            }
         }
     }
 
-    fn finish(&mut self, gpu: &Gpu, pending: Pending) {
+    /// Ages the picture on screen: one call a tick.
+    pub(crate) fn age_preview(&mut self) {
+        self.stale = if self.built_for == self.requested {
+            0
+        } else {
+            self.stale.saturating_add(1)
+        };
+    }
+
+    /// Whether what is built is another selection's craft that has had its [`STALE_TICKS`]:
+    /// it is not drawn under this one's name. A circuit's picture stays until the next lands.
+    fn outdated(&self) -> bool {
+        self.model.kind() == picker::Kind::Ship
+            && self.built_for != self.requested
+            && self.stale > STALE_TICKS
+    }
+
+    fn finish(&mut self, pending: Pending) {
         match pending.join() {
-            Some(read) => self.land(gpu, read),
+            // A craft the cursor has left is not worth a picture: the next read starts.
+            Some(read)
+                if self.model.kind() == picker::Kind::Ship
+                    && Some(&read.key) != self.requested.as_ref() => {}
+            Some(read) => self.land(read),
             None => {
                 warn!("the preview worker panicked - the preview keeps its last picture");
                 self.built_for = self.requested.clone();
@@ -635,7 +425,7 @@ impl PickerStage {
             let Some(pending) = self.pending.take() else {
                 return;
             };
-            self.finish(gpu, pending);
+            self.finish(pending);
         }
         let Some(key) = self.requested.clone() else {
             return;
@@ -656,24 +446,26 @@ impl PickerStage {
             &self.previews,
             entry_changed,
         );
-        self.pending = Some(match self.opening.take() {
-            Some(opening)
-                if opening.facts == facts && Arc::ptr_eq(&opening.archives, &self.archives) =>
-            {
-                opening.pending
-            }
-            _ => Pending::start(ReadJob {
+        let builder = Builder::of(gpu, self.anisotropy);
+        let adopted = self
+            .opening
+            .take()
+            .and_then(|opening| opening.adopt(&facts, &self.archives, &builder));
+        self.pending = Some(adopted.unwrap_or_else(|| {
+            Pending::start(ReadJob {
                 base: facts.slideshow.then(|| self.base.clone()),
                 facts,
                 previews: self.previews.clone(),
                 archives: Arc::clone(&self.archives),
-            }),
-        });
+                builder,
+            })
+        }));
     }
 
-    fn land(&mut self, gpu: &Gpu, read: Read) {
+    fn land(&mut self, read: Read) {
         let Read { key, show, preview } = read;
         self.built_for = Some(key);
+        self.stale = 0;
         match show {
             ShowRead::Unchanged => {}
             ShowRead::Loaded(show, sheet) => {
@@ -689,21 +481,7 @@ impl PickerStage {
                 warn!("{error:#} - the preview draws nothing");
                 None
             }
-            Some(Ok(data)) => {
-                let target = PreviewTarget {
-                    device: &gpu.device,
-                    queue: &gpu.queue,
-                    format: gpu.output.config.format,
-                    anisotropy: self.anisotropy,
-                };
-                match finish_preview(data, &target, &mut gpu.preview_pipelines.borrow_mut()) {
-                    Ok(preview) => Some(preview),
-                    Err(error) => {
-                        warn!("{error:#} - the preview draws nothing");
-                        None
-                    }
-                }
-            }
+            Some(Ok(preview)) => Some(preview),
         };
     }
 
@@ -739,11 +517,11 @@ impl PickerStage {
     }
 
     /// The id of the entry whose preview mesh is drawn, `none` when none is: the one the last
-    /// landed read was for, which trails the focus while a read is out.
+    /// landed read was for, which a craft's trails by [`STALE_TICKS`] at most.
     pub(crate) fn drawn_preview(&self) -> String {
         self.built_for
             .as_ref()
-            .filter(|_| self.preview.is_some())
+            .filter(|_| self.preview.is_some() && !self.outdated())
             .and_then(|(index, _)| self.model.entries().get(*index))
             .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
     }
@@ -755,6 +533,7 @@ impl PickerStage {
             && self.previews.ship_hull.is_some()
             && self.model.kind() == picker::Kind::Ship
             && self.preview.is_some()
+            && !self.outdated()
     }
 
     /// Draws the preview mesh into `view`: over the finished frame, or into the Fury
@@ -814,7 +593,8 @@ impl PickerStage {
             .and_then(|front_end| front_end.circuit_turntable);
         let (circuit_pose, _) = crate::preview::track_model::selected_circuit(&self.model);
         let turntable = self.drawn_turntable(circuit_law.as_ref());
-        let Some(preview) = self.preview.as_mut() else {
+        let outdated = self.outdated();
+        let Some(preview) = self.preview.as_mut().filter(|_| !outdated) else {
             return;
         };
         if let Some(widget) = track_model {
@@ -942,37 +722,13 @@ impl PickerStage {
     }
 }
 
-/// Where [`build_preview`] builds: the device, the target the pass draws into, and the
+/// Where [`finish_preview`] builds: the device, the target the pass draws into, and the
 /// sampling the menus use.
 pub(crate) struct PreviewTarget<'a> {
     pub(crate) device: &'a wgpu::Device,
     pub(crate) queue: &'a wgpu::Queue,
     pub(crate) format: wgpu::TextureFormat,
     pub(crate) anisotropy: Anisotropy,
-}
-
-/// Reads `source`'s preview mesh in `livery` and builds it, with `pipelines` kept for the next.
-///
-/// The picker calls it on the frame thread for each selection; the menus' prefetch
-/// (`session::menu_source`) calls it on a worker for the entries a picker opens on, so the
-/// first one compiles nothing on the frame thread.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the screen's facts (archives, rules, kind), the entry's (source, livery, axis), \
-              and where it is built"
-)]
-pub(crate) fn build_preview(
-    archives: &mut oag_assets::Archives,
-    previews: &Previews,
-    kind: picker::Kind,
-    source: &PreviewSource,
-    livery: Option<&str>,
-    axis: LiveryAxis,
-    target: &PreviewTarget<'_>,
-    pipelines: &mut oag_mesh::mesh_render::KeptBuildCache,
-) -> Result<Preview> {
-    let data = read_preview(archives, previews, kind, source, livery, axis)?;
-    finish_preview(data, target, pipelines)
 }
 
 /// The livery folders a ship source paints its hull from: the selected variant's where it names
@@ -997,7 +753,7 @@ fn livery_of<'a>(
 }
 
 /// A preview mesh read and parsed off the disc, not yet on the GPU: everything
-/// [`build_preview`] does that is not the upload, so it can run on a worker.
+/// [`finish_preview`] needs, read before the pipelines are asked for.
 pub(crate) struct PreviewData {
     name: String,
     model: oag_mesh::mesh::Model,
@@ -1015,7 +771,7 @@ pub(crate) struct PreviewData {
     hull_steps: Option<oag_mesh::mesh_render::stepped::Steps>,
 }
 
-/// The disc half of [`build_preview`].
+/// The disc half of a preview.
 pub(crate) fn read_preview(
     archives: &mut oag_assets::Archives,
     previews: &Previews,
@@ -1139,7 +895,7 @@ pub(crate) fn read_preview(
     })
 }
 
-/// The GPU half of [`build_preview`], on the thread that owns `pipelines`.
+/// The GPU half of a preview, on whichever thread holds `pipelines`.
 pub(crate) fn finish_preview(
     data: PreviewData,
     target: &PreviewTarget<'_>,

@@ -1,7 +1,8 @@
 //! What Track Select and Ship Select would open on, read off the disc ahead of the tap.
 //!
 //! A selection screen's first picture has nothing earlier to stay up, so the frame that opens it
-//! takes the read whole; waited for there, it is a third of a slow menu frame on the Steam Deck.
+//! waits a moment for the read; waited for there, it is a third of a slow menu frame on the Steam
+//! Deck.
 //! So while a menu frame runs, a worker reads what each of the two screens would open on now, and
 //! the opening frame finds it landed. It costs one speculative read per change of pick, which
 //! the screen checks ([`crate::app::picker_stage::OpeningRead`]): a read that guessed wrong is dropped
@@ -15,7 +16,7 @@
 
 use oag_ui_screens::picker::Kind;
 
-use crate::app::picker_stage::{LiveryAxis, OpeningRead, PreviewSource, SharedArchives};
+use crate::app::picker_stage::{Builder, LiveryAxis, OpeningRead, PreviewSource, SharedArchives};
 
 use super::Session;
 use super::picker::{ShipScreen, TrackScreen};
@@ -174,8 +175,9 @@ impl Session {
     ) -> Option<OpeningRead> {
         let base = &self.shell.as_ref()?.sprites;
         let previews = self.picker_previews()?;
+        let builder = Builder::of(&self.gpu, self.anisotropy);
         Some(OpeningRead::start(
-            model, layout, axis, sources, &previews, archives, base,
+            model, layout, axis, sources, &previews, archives, base, builder,
         ))
     }
 }

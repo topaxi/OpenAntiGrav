@@ -323,7 +323,7 @@ pub(crate) struct Gpu {
     /// The menu previews' shader and pipelines, kept between one selection and the next so a
     /// step in a picker compiles nothing it compiled before - see
     /// `oag_mesh::mesh_render::KeptBuildCache`. Built for [`Self::device`] and gone with it.
-    pub(crate) preview_pipelines: std::cell::RefCell<oag_mesh::mesh_render::KeptBuildCache>,
+    pub(crate) preview_pipelines: crate::app::picker_stage::SharedPipelines,
     /// The race scenes' shader and pipelines, kept from one race to the next on this device
     /// (`crate::app::race_cache`). Gone with the device.
     pub(crate) race_pipelines: crate::app::race_cache::RacePipelines,
@@ -649,7 +649,7 @@ impl Gpu {
 
         Ok(Self {
             temporal,
-            preview_pipelines: std::cell::RefCell::default(),
+            preview_pipelines: Default::default(),
             race_pipelines: crate::app::race_cache::RacePipelines::default(),
             reaper: oag_gpu::reaper::Reaper::begin(&device),
             output: Output {
@@ -705,7 +705,7 @@ impl Gpu {
         } = Self::bring_up(&instance, None, size, renderer)?;
         let mut gpu = Self {
             temporal,
-            preview_pipelines: std::cell::RefCell::default(),
+            preview_pipelines: Default::default(),
             race_pipelines: crate::app::race_cache::RacePipelines::default(),
             reaper: oag_gpu::reaper::Reaper::begin(&device),
             output: Output {
