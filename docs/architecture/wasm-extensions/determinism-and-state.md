@@ -14,8 +14,8 @@ function, so they survive drift.
 A simulation mod is part of the simulation. Everything
 [determinism.md](../determinism.md) asks of `oag-physics` it asks of a guest:
 bit-identical results on Linux, Windows, macOS, Android, iOS and the browser, on
-x86-64 and AArch64, debug and release, and across the three engines the maintainer
-chose (2026-10-12): **wasmtime with Cranelift** on desktop and Android, **wasmtime's
+x86-64 and AArch64, debug and release, and across the three engines
+chosen (2026-10-12): **wasmtime with Cranelift** on desktop and Android, **wasmtime's
 Pulley interpreter** on iOS (no JIT allowed there), and **the browser's own
 `WebAssembly`** on the web build.
 
@@ -294,7 +294,7 @@ through a lobby is never auto-run").
 
 ## Web and iOS
 
-- **Web: the browser's own `WebAssembly`** (maintainer, 2026-10-29). The game itself
+- **Web: the browser's own `WebAssembly`** (2026-10-29). The game itself
   is a wasm32 module in the browser (`docs/tools/web.md`); it hands each guest to the
   browser's engine through `js-sys`, compiled asynchronously at race load, never per
   tick. The browser has neither NaN canonicalisation nor fuel, so both, and the call

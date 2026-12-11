@@ -508,7 +508,7 @@ Time Trial, Speed Lap, Head to Head, Detonator), on every title. The "in races w
 its manifest comment used to promise was never checked: with weapons off no pad hands the
 pickup out, so the module was merely idle, but it was ticked, held its state and marked the race
 modded, and in Eliminator, Tournament, Head to Head and Detonator (weapons on) it ran. The
-Tournament leg's inclusion is the maintainer's instruction.
+Tournament leg's inclusion is deliberate.
 Proof: `oag_raceplay`'s `tests::extension_admit` (a decliner is never loaded, hashes as a race
 with no mod, is not modded; an accepter and a guest with no check run as before; a check that
 traps or answers neither is left out by name; every field of the description reaches the
@@ -597,7 +597,7 @@ buffer is written, so a vanilla tick is unchanged and the hash gains nothing
 ([README section 4.5](README.md#45-with-no-mods-loaded-nothing-runs)). The test that
 proves it is part of the first build step below.
 
-## The maintainer's examples, mapped
+## The motivating examples, mapped
 
 The README walks each end to end; this is what each needs from the engine.
 
