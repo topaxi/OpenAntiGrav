@@ -1687,6 +1687,15 @@ texts = ["LICENSE#bfc11737e7"]
 targets = ["linux"]
 
 [[component]]
+name = "libz-rs-sys"
+version = "0.6.9"
+license = "Zlib"
+copyright = ["(C) 2024 Trifecta Tech Foundation"]
+source = "https://github.com/trifectatechfoundation/zlib-rs"
+texts = ["LICENSE#d77985056e"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
+
+[[component]]
 name = "linux-raw-sys"
 version = "0.12.1"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
