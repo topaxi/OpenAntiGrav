@@ -126,7 +126,7 @@ pub fn record_time(record: Option<&records::Record>, show_total: bool) -> Option
 /// than inferred from which rows are on screen, since the RACE page also
 /// carries `race.mode`/`race.track` rows and a value-based search would draw
 /// this table there too.
-const RECORDS_PAGE_ID: &str = "records";
+pub const RECORDS_PAGE_ID: &str = "records";
 
 /// Whether `mode` produces a *finished* time worth showing over a lap one.
 ///
