@@ -18,7 +18,7 @@ setBuild(GLUE);
 // The module's glue, imported here and not statically so that a fetch that
 // fails (offline, a deploy half way) is a message and not a picker that does
 // nothing.
-let init, mount, pick, inspect, start, addMod;
+let init, mount, pick, inspect, start, addMod, glueExports;
 // `?profile=1` or `?debug=1`: the same build with its function names kept
 // (oag_web_bg.named.wasm, scripts/build-web.sh), so a profiler's wasm frames and
 // a report's stack read as Rust names. Every worker gets this same module
@@ -28,6 +28,7 @@ const NAMED = ["profile", "debug"].some((key) => query.has(key) && query.get(key
 try {
   const glue = await import(GLUE);
   ({ mount, pick, inspect, start, add_mod: addMod } = glue);
+  glueExports = glue;
   init = () => glue.default(NAMED ? { module_or_path: new URL("oag_web_bg.named.wasm", GLUE) } : undefined);
   if (NAMED) console.log("module: oag_web_bg.named.wasm (function names kept)");
   // Only a module built with OAG_WEB_FAULT_TEST=1 has the hook that raises each
@@ -381,11 +382,93 @@ async function stage(images, key, already) {
     if (result.keyHex && !stored && result.serial && keyRemember.checked) {
       saveKey(result.serial, result.keyHex);
     }
+    if (!await prepareImage(name)) return;
     await boot(file, supplied);
   } catch (error) {
     say("");
     fail(error);
   }
+}
+
+// A compressed `.vpk` needs one pass over its archives before the game starts
+// (docs/tools/web.md, "Packages"): a seek index, built on a worker, which this
+// browser keeps so the next visit skips the pass. Resolves to false when the
+// player cancelled.
+const INDEX_DB = "oag-web-index", INDEX_STORE = "indexes";
+const cancelPrepare = document.getElementById("cancel-prepare");
+
+async function indexStore(mode, use) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open(INDEX_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(INDEX_STORE);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(INDEX_STORE, mode);
+    const request = use(transaction.objectStore(INDEX_STORE));
+    transaction.oncomplete = () => resolve(request?.result);
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+// Saved indexes only save time, so a browser that keeps none still plays.
+async function savedIndexes(keys) {
+  try {
+    for (const key of keys) {
+      const bytes = await indexStore("readonly", (store) => store.get(key));
+      if (bytes) glueExports.import_index(key, bytes);
+    }
+  } catch (error) {
+    console.warn("saved indexes unavailable:", error);
+  }
+}
+
+async function saveIndexes(keys) {
+  try {
+    for (const key of keys) {
+      const bytes = glueExports.export_index(key);
+      if (!bytes) continue;
+      // Indexes an earlier version of the same file left behind.
+      const folder = key.slice(0, key.lastIndexOf("/") + 1);
+      const stale = (await indexStore("readonly", (store) => store.getAllKeys()))
+        .filter((other) => other.startsWith(folder) && !keys.includes(other));
+      await indexStore("readwrite", (store) => {
+        for (const other of stale) store.delete(other);
+        return store.put(bytes, key);
+      });
+    }
+  } catch (error) {
+    console.warn("the index could not be saved; the next visit builds it again:", error);
+  }
+}
+
+async function prepareImage(name) {
+  const keys = glueExports.index_keys(name);
+  if (!keys.length) return true;
+  await savedIndexes(keys);
+  if (!glueExports.prepare(name)) return true;
+  let cancelled = false;
+  cancelPrepare.onclick = () => { cancelled = true; glueExports.prepare_cancel(); };
+  cancelPrepare.hidden = false;
+  try {
+    for (;;) {
+      const percent = glueExports.prepare_poll();
+      if (percent === undefined) break;
+      say(`Preparing this compressed package once: ${percent}%`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  } catch (error) {
+    if (!cancelled) throw error;
+    say("Cancelled. Choose the files again to restart.");
+    staged = null;
+    return false;
+  } finally {
+    cancelPrepare.hidden = true;
+  }
+  say("");
+  await saveIndexes(keys);
+  return true;
 }
 
 // The official mods (docs/tools/web.md, "Official mods"): one zip each beside the

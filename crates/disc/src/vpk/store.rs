@@ -78,6 +78,13 @@ pub(super) struct Slot {
     of: Of,
 }
 
+#[cfg(target_arch = "wasm32")]
+impl Slot {
+    fn size(&self) -> u64 {
+        self.of.size
+    }
+}
+
 pub(super) fn of(entry: &ZipEntry) -> Of {
     Of {
         size: entry.size,
@@ -313,7 +320,8 @@ fn write_index(
     span: u64,
     watch: Watch<'_>,
 ) -> Result<(), IndexError> {
-    let mut out = Vec::new();
+    // Held for good: sized once rather than doubled into.
+    let mut out = Vec::with_capacity(super::index_bytes(slot.size()) as usize);
     super::index::build(source, &mut out, slot.of, span, watch, |e| {
         IndexError::Io(e.to_string())
     })?;

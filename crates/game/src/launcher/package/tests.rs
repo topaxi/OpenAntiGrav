@@ -17,7 +17,7 @@ fn row(name: &str, state: State) -> Candidate {
 fn compressed(name: &str) -> Candidate {
     row(
         name,
-        State::NeedsUnpack {
+        State::NeedsIndex {
             bytes: 1_649_746_763,
             failed: None,
         },
@@ -82,14 +82,10 @@ fn every_refusal_says_two_lines_that_fit() {
             .into_iter()
             .map(|r| row("Wipeout-2048-USA-PCSA00015.vpk", State::Refused(r)))
             .collect();
-        for failed in [
-            None,
-            Some(UnpackFailure::NoSpace),
-            Some(UnpackFailure::Other),
-        ] {
+        for failed in [None, Some(IndexFailure::NoSpace), Some(IndexFailure::Other)] {
             rows.push(row(
                 "Wipeout-2048-USA-PCSA00015.vpk",
-                State::NeedsUnpack {
+                State::NeedsIndex {
                     bytes: 1_649_746_763,
                     failed,
                 },
@@ -97,7 +93,7 @@ fn every_refusal_says_two_lines_that_fit() {
         }
         for (index, candidate) in rows.iter().enumerate() {
             let lines = launcher.package_lines(candidate);
-            let what = REFUSALS.get(index).unwrap_or(&"unpack");
+            let what = REFUSALS.get(index).unwrap_or(&"index");
             assert_eq!(lines.len(), 2, "{language:?} {what}");
             for line in &lines {
                 assert!(!line.contains("OAG_"), "{language:?} {what}: {line}");
@@ -121,7 +117,7 @@ fn a_refused_row_is_never_picked() {
             None,
             "{refusal:?}"
         );
-        assert!(launcher.take_unpack_request().is_none());
+        assert!(launcher.take_index_request().is_none());
         let texts: Vec<String> = draw_list(&launcher)
             .into_iter()
             .filter_map(|d| match d {
@@ -137,25 +133,25 @@ fn a_refused_row_is_never_picked() {
 }
 
 #[test]
-fn confirming_a_compressed_row_starts_one_unpack_that_back_cancels() {
+fn confirming_a_compressed_row_starts_one_pass_that_back_cancels() {
     let mut launcher = Launcher::new(vec![compressed("a.vpk")]);
     let mut input = Input::new();
     press(&mut input, Button::Cross);
     assert_eq!(launcher.update(&mut input, Button::Circle), None);
     assert_eq!(
-        launcher.take_unpack_request().as_deref(),
+        launcher.take_index_request().as_deref(),
         Some("data/images/a.vpk")
     );
-    assert!(launcher.take_unpack_request().is_none());
-    launcher.set_unpack_percent(45);
+    assert!(launcher.take_index_request().is_none());
+    launcher.set_index_percent(45);
     assert!(launcher.package_lines(&launcher.rows()[0])[0].contains("45%"));
 
     let mut input = Input::new();
     press(&mut input, Button::Circle);
     launcher.update(&mut input, Button::Circle);
-    assert!(launcher.unpack_cancelled());
-    assert_eq!(launcher.finish_unpack(Err(UnpackError::Cancelled)), None);
-    assert!(launcher.unpacking().is_none());
+    assert!(launcher.index_cancelled());
+    assert_eq!(launcher.finish_index(Err(IndexError::Cancelled)), None);
+    assert!(launcher.indexing().is_none());
     assert!(launcher.rows()[0].is_selectable());
 }
 
@@ -170,9 +166,7 @@ fn the_cancel_target_takes_a_click_in_both_views() {
         let mut input = Input::new();
         press(&mut input, Button::Cross);
         launcher.update(&mut input, Button::Circle);
-        launcher
-            .take_unpack_request()
-            .expect("an unpack was asked for");
+        launcher.take_index_request().expect("a pass was asked for");
         let [x, y, w, h] = launcher.cancel_target().expect("a cancel target");
         assert!(!draw(&launcher, &oag_hud::sprite::Sheet::default()).is_empty());
         launcher.pointer(&Pointer {
@@ -180,33 +174,32 @@ fn the_cancel_target_takes_a_click_in_both_views() {
             clicked: true,
             ..Pointer::default()
         });
-        assert!(launcher.unpack_cancelled(), "cards: {cards}");
+        assert!(launcher.index_cancelled(), "cards: {cards}");
     }
 }
 
 #[test]
-fn how_an_unpack_ends_is_what_the_row_says() {
-    let ended = |error: UnpackError| {
+fn how_a_pass_ends_is_what_the_row_says() {
+    let ended = |error: IndexError| {
         let mut launcher = Launcher::new(vec![compressed("a.vpk")]);
         let mut input = Input::new();
         press(&mut input, Button::Cross);
         launcher.update(&mut input, Button::Circle);
-        launcher.take_unpack_request();
-        assert_eq!(launcher.finish_unpack(Err(error)), None);
+        launcher.take_index_request();
+        assert_eq!(launcher.finish_index(Err(error)), None);
         launcher.rows()[0].state.clone()
     };
     assert!(matches!(
-        ended(UnpackError::NoSpace {
+        ended(IndexError::NoSpace {
             dir: PathBuf::from("/c"),
-            needed: 1
         }),
-        State::NeedsUnpack {
-            failed: Some(UnpackFailure::NoSpace),
+        State::NeedsIndex {
+            failed: Some(IndexFailure::NoSpace),
             ..
         }
     ));
     assert!(matches!(
-        ended(UnpackError::Damaged("x".into())),
+        ended(IndexError::Damaged("x".into())),
         State::Refused(Refusal::Damaged)
     ));
 }
@@ -341,7 +334,7 @@ fn a_known_id_with_no_game_files_says_so() {
 }
 
 #[test]
-fn clicking_a_compressed_card_starts_its_unpack() {
+fn clicking_a_compressed_card_starts_its_pass() {
     let mut launcher = Launcher::new(vec![compressed("a.vpk")])
         .with_cards(crate::launcher::cards::Words::default(), Default::default());
     let [x, y, w, h] = crate::launcher::cards::layout(1, 2)[0];
@@ -350,5 +343,5 @@ fn clicking_a_compressed_card_starts_its_unpack() {
         clicked: true,
         ..Pointer::default()
     });
-    assert!(launcher.take_unpack_request().is_some());
+    assert!(launcher.take_index_request().is_some());
 }

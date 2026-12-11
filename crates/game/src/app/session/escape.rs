@@ -343,7 +343,7 @@ impl Session {
         // menu's modal prompt follows below: escape closes it and does not quit.
         // So does a running unpack, which escape stops.
         if let Stage::Launcher(stage) = self.stack.top_mut()
-            && (stage.launcher.cancel_entry() || stage.launcher.cancel_unpack())
+            && (stage.launcher.cancel_entry() || stage.launcher.cancel_index())
         {
             return;
         }

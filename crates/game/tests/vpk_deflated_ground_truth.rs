@@ -1,9 +1,9 @@
-//! A compressed `.vpk` set, the way common packers write one, unpacks once and
+//! A compressed `.vpk` set, the way common packers write one, is indexed once,
 //! races, and draws what the stored set draws.
 //!
 //! **`#[ignore]`d: needs `data/extracted/vita/PCSF00007` and the system `zip`.**
 //! The deflated set is built by `scripts/make-test-vpk.sh --deflate` into the
-//! test cache and kept there; the unpacked archives (2.3 GB) go with the test.
+//! test cache and kept there; the seek indexes go with the test.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -52,9 +52,22 @@ fn race(vpk: &Path, profile: &Path, png: &Path) -> (Vec<u8>, String) {
     (std::fs::read(png).expect("a frame"), log)
 }
 
+fn bytes_under(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| match entry.metadata() {
+            Ok(meta) if meta.is_dir() => bytes_under(&entry.path()),
+            Ok(meta) => meta.len(),
+            Err(_) => 0,
+        })
+        .sum()
+}
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn a_deflated_set_unpacks_once_and_races_like_the_stored_one() {
+fn a_deflated_set_is_indexed_once_and_races_like_the_stored_one() {
     let (Some(deflated), Some(stored)) = (
         deflated_set(),
         oag_testdata::exact("data/test-vpk/2048-PCSF00007.vpk"),
@@ -63,9 +76,13 @@ fn a_deflated_set_unpacks_once_and_races_like_the_stored_one() {
     };
     let profile = oag_testdata::scratch::dir("vpk-deflated-race");
     let (first, log) = race(&deflated, &profile, &profile.join("first.png"));
-    assert!(log.contains("unpacking 2.3 GB once"), "{log}");
+    assert!(log.contains("preparing it once"), "{log}");
     let (second, log) = race(&deflated, &profile, &profile.join("second.png"));
-    assert!(!log.contains("unpacking"), "unpacked again:\n{log}");
+    assert!(!log.contains("preparing it"), "indexed again:\n{log}");
     let (plain, _) = race(&stored, &profile, &profile.join("stored.png"));
     assert!(first == plain && second == plain, "the frames differ");
+    // The index is a small fraction of the 2.3 GB it covers, and nothing else
+    // of the archives is written out.
+    let written = bytes_under(&profile.join("XDG_CACHE_HOME"));
+    assert!(written < 80 << 20, "{written} bytes of cache");
 }

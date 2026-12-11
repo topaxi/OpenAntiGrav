@@ -88,6 +88,13 @@ pub const INDEX_OVER: u64 = 64 << 20;
 /// (`docs/formats/vita-package.md`, "Compressed sets are indexed once").
 pub const SPAN: u64 = 1 << 20;
 
+/// The disk or memory a seek index of `inflated` bytes takes at most: one 32 KiB
+/// window a span.
+#[must_use]
+pub fn index_bytes(inflated: u64) -> u64 {
+    inflated.div_ceil(SPAN) * (32 << 10)
+}
+
 /// How many bytes of inflated spans are kept.
 pub const SPAN_BUDGET: usize = 32 << 20;
 

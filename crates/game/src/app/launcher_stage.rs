@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
 use crate::steam::{self, Report};
-use oag_disc::vpk::UnpackError;
+use oag_disc::vpk::IndexError;
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
@@ -44,13 +44,13 @@ pub(crate) struct LauncherStage {
     upload: bool,
     /// The Steam change in flight, and the id it is for.
     steam: Option<(String, Task<Report>)>,
-    /// The `.vpk` unpack in flight.
-    unpack: Option<Unpack>,
+    /// The `.vpk` indexing in flight.
+    index: Option<Index>,
 }
 
-/// A worker writing a `.vpk`'s archive out, and what it is watched by.
-struct Unpack {
-    task: Task<Result<launcher::Candidate, UnpackError>>,
+/// A worker indexing a `.vpk`'s archives, and what it is watched by.
+struct Index {
+    task: Task<Result<launcher::Candidate, IndexError>>,
     done: Arc<AtomicU64>,
     cancel: Arc<AtomicBool>,
     total: u64,
@@ -58,8 +58,8 @@ struct Unpack {
 
 impl Drop for LauncherStage {
     fn drop(&mut self) {
-        if let Some(unpack) = &self.unpack {
-            unpack.cancel.store(true, Ordering::Relaxed);
+        if let Some(running) = &self.index {
+            running.cancel.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -80,13 +80,13 @@ impl LauncherStage {
             requested: Vec::new(),
             upload: false,
             steam: None,
-            unpack: None,
+            index: None,
         }
     }
 
     /// Whether a card's art is still being read.
     pub(crate) fn reading_art(&self) -> bool {
-        self.art.is_some() || self.wants_art() || self.steam.is_some() || self.unpack.is_some()
+        self.art.is_some() || self.wants_art() || self.steam.is_some() || self.index.is_some()
     }
 
     /// Takes a finished Steam change, and starts the one the player asked for.
@@ -130,29 +130,29 @@ impl LauncherStage {
                 .any(|source| !self.requested.iter().any(|seen| seen == source))
     }
 
-    /// Starts the unpack the player confirmed, reports how far it is, and
+    /// Starts the pass the player confirmed, reports how far it is, and
     /// boots the file once it is read again.
-    fn poll_unpack(&mut self) {
-        if let Some(unpack) = &mut self.unpack {
-            if self.launcher.unpack_cancelled() {
-                unpack.cancel.store(true, Ordering::Relaxed);
+    fn poll_index(&mut self) {
+        if let Some(running) = &mut self.index {
+            if self.launcher.index_cancelled() {
+                running.cancel.store(true, Ordering::Relaxed);
             }
-            let done = unpack.done.load(Ordering::Relaxed);
-            let percent = done.saturating_mul(100) / unpack.total.max(1);
-            self.launcher.set_unpack_percent(percent.min(100) as u8);
-            if unpack.task.is_finished() {
-                let outcome = match unpack.task.join() {
+            let done = running.done.load(Ordering::Relaxed);
+            let percent = done.saturating_mul(100) / running.total.max(1);
+            self.launcher.set_index_percent(percent.min(100) as u8);
+            if running.task.is_finished() {
+                let outcome = match running.task.join() {
                     Some(Ok(outcome)) => outcome,
-                    _ => Err(UnpackError::Io("the unpack worker stopped".into())),
+                    _ => Err(IndexError::Io("the indexing worker stopped".into())),
                 };
-                self.unpack = None;
-                if let Some(source) = self.launcher.finish_unpack(outcome) {
+                self.index = None;
+                if let Some(source) = self.launcher.finish_index(outcome) {
                     self.picked = Some(source);
                 }
             }
             return;
         }
-        let Some(source) = self.launcher.take_unpack_request() else {
+        let Some(source) = self.launcher.take_index_request() else {
             return;
         };
         let total = self
@@ -160,24 +160,24 @@ impl LauncherStage {
             .rows()
             .iter()
             .find_map(|row| match row.state {
-                launcher::State::NeedsUnpack { bytes, .. } if row.source == source => Some(bytes),
+                launcher::State::NeedsIndex { bytes, .. } if row.source == source => Some(bytes),
                 _ => None,
             })
             .unwrap_or(0);
         let done = Arc::new(AtomicU64::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
         let (worker_done, worker_cancel) = (done.clone(), cancel.clone());
-        let task = Task::spawn("vpk-unpack", move || {
+        let task = Task::spawn("vpk-index", move || {
             let path = std::path::PathBuf::from(&source);
             let watch = oag_disc::vpk::Watch {
                 done: &worker_done,
                 cancel: &worker_cancel,
             };
-            oag_disc::vpk::unpack_set(&path, watch)?;
+            oag_disc::vpk::index_set(&path, watch)?;
             // Read again here: identifying the title mounts the archives.
             Ok(launcher::survey(&[path]).remove(0))
         });
-        self.unpack = Some(Unpack {
+        self.index = Some(Index {
             task,
             done,
             cancel,
@@ -188,7 +188,7 @@ impl LauncherStage {
     /// Takes a finished read, and starts one for whatever has none.
     pub(crate) fn poll_art(&mut self) {
         self.poll_steam();
-        self.poll_unpack();
+        self.poll_index();
         if let Some(task) = &mut self.art
             && task.is_finished()
         {
