@@ -232,8 +232,7 @@ only means it is unpacked again. A `.vpk` made without compression
 **The files inside must be decrypted.** A `.vpk` made from the raw download
 (a folder that still has `sce_pfs` in it) cannot be read by anything but a Vita:
 the game says `THE GAME FILES INSIDE ARE STILL ENCRYPTED`. Copy the **installed**
-game off your own Vita with the files decrypted (VitaShell, with the NoNpDrm
-plugin), or use a tool that removes the PFS encryption.
+game off your own Vita with VitaShell.
 
 **A raw Vita `.pkg` file does not work yet.** Its files are locked with a key
 that only the Vita itself can make, and this project cannot carry that. If you
