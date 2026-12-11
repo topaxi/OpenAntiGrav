@@ -192,6 +192,7 @@ mod windowed;
 mod wreck_contact;
 mod wreck_finished;
 mod wreck_fx;
+mod wreck_place;
 mod wreck_voice;
 mod xp_edges;
 mod xp_feed;

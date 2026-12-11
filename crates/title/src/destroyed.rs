@@ -302,6 +302,15 @@ pub struct DestroyedCraft {
     /// `Pilot_TakeDamage` (`0x811c4a06`) and Omega's damage code (`0x0130a5e5`) carry it;
     /// Pulse's `Ship_Damage` destroys at zero only and Pure's executable names no such element.
     pub ai_kill_floor: bool,
+    /// Whether the HUD's place readout counts only the craft still in the race: the total
+    /// (`PositionOf`) is the live-craft count and the place is read among them, so a wrecked
+    /// opponent drops out (`8 / 8` becomes `7 / 7`). Pulse's `PlayerStatus_Update` writes
+    /// `PLAYER_HUD+0x18` from `Race_CountLiveCrafts`, which skips a craft whose destroyed bit
+    /// (state 5 on) is set, and `Race_UpdatePositions` sorts a wreck behind every live craft
+    /// (`docs/ghidra/functions/psp-pulse-usa/race-progress.md`, "The HUD's place and total").
+    /// Pure inherits it from Pulse; HD, 2048 and Omega draw their total another way and stay off
+    /// until their own readout is read.
+    pub place_among_live: bool,
 }
 
 impl DestroyedCraft {
@@ -322,6 +331,7 @@ impl DestroyedCraft {
         gaseous_flash: None,
         ship_debris: None,
         ai_kill_floor: false,
+        place_among_live: true,
     };
 
     /// Pure's `Ship_SetState` states 4 to 6 (`ship-destroy.md`): Pulse's timers and edges, the
@@ -358,6 +368,7 @@ impl DestroyedCraft {
         gaseous_flash: None,
         ship_debris: Some(ShipDebris::HD),
         ai_kill_floor: true,
+        place_among_live: false,
     };
 
     /// HD's sequence on a title whose destroy cues are not wired: it keeps `~BLOWUP`
