@@ -361,8 +361,11 @@ fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
 /// A craft committed to the ring that comes down onto route 1's deck under it is
 /// moved onto route 1 at touchdown, as the original moves it (at its first check,
 /// one tick in eight; `ai-branch-choice.md`, "Re-commits on `05_Track`, measured").
-/// The original's driver at level 0, as that capture ran, Novice, seed 1, until three
-/// re-commits. Scored along the tangent, each waited 78-137 ticks on the deck.
+/// The original's driver at level 0, as that capture ran, Elite, seed 3, over 1,500
+/// ticks: four craft land on the deck and every re-commit is one of them. Scored along
+/// the tangent each waited 188-213 ticks on the deck; scored at the best point over the
+/// sibling's stretch, a craft at the merge flipped between the two sides every tick
+/// from tick 1,238.
 #[test]
 #[ignore = "needs the Pulse disc in data/images/"]
 fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
@@ -375,9 +378,9 @@ fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown()
         source,
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
-        difficulty: oag_ai::Difficulty::Novice,
+        difficulty: oag_ai::Difficulty::Elite,
         track: Some(track),
-        seed: Some(1),
+        seed: Some(3),
         ..race::Options::default()
     })
     .expect("loading 05_Track");
@@ -392,7 +395,7 @@ fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown()
     let mut airborne = vec![false; count];
     let mut seen = vec![0u32; count];
     let mut delays = Vec::new();
-    for tick in 1..=6_000u64 {
+    for tick in 1..=1_500u64 {
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 0..count {
             let ship = &race.core.sim.world.ships[slot];
@@ -411,15 +414,8 @@ fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown()
                 ));
             }
         }
-        if delays.len() >= 3 {
-            break;
-        }
     }
-    assert_eq!(
-        delays.len(),
-        3,
-        "three re-commits in 6,000 ticks: {delays:?}"
-    );
+    assert!(delays.len() >= 4, "four landings on the deck: {delays:?}");
     for (slot, route, delay) in &delays {
         assert!(
             *route == 1 && delay.is_some_and(|d| d <= WITHIN),
