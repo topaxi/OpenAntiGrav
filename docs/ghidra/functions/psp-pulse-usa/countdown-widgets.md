@@ -144,13 +144,8 @@ read, itself confidence 50, and nothing here confirms what writes
 `0x08a7a1e8` is elsewhere in this thread.
 
 **Superseded for the gate and the drawing, see
-[Measured live](#measured-live-2026-12-11).** The static pass concluded:
-**`ReadyGo`'s gate is not recovered.** Drawing the mesh without
-its envelope would show a near-opaque shape for the model's entire visible
-window rather than the original's brief eased flash - the kind of
-plausible-looking stand-in this project's own rule against inventing a
-gate exists to prevent. The widget stays loaded and undrawn.
-`crates/game/src/hud_countdown.rs`'s module doc carries the same account.
+[Measured live](#measured-live-2026-12-11).** The gate and envelope are measured, and the widget is
+drawn with them (`crates/game/src/start_countdown.rs`).
 
 **No store to a screen-position field appears anywhere in this function.**
 Contrast `HudSight_Update` (`0x0881dbcc`, see `lock-sight.md`), which writes

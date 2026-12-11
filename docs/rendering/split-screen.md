@@ -1554,7 +1554,7 @@ frozen race has no ticks to count; nothing here is hashed). **Chosen, not measur
   start (`SimRace::raise_start_cue`; Pulse only).
 - **Where a title authors no countdown art, the count is text in its own `HUD` face**
   (2026-10-14, **chosen, not measured**; the original has no resume countdown at all).
-  Pure's HUD authors `Ready_GO.vex` and no `Cockpit321Go` widget, HD's `hud_ready_go.xml` is
+  Pure's HUD authors `Ready_GO.vex` (its start's rings) and no `Cockpit321Go` widget, HD's `hud_ready_go.xml` is
   disabled (`aMode3D`), and 2048's and Omega's HUD layouts carry no `Cockpit321Go` widget
   either (the loader finds none; 2048's `321Go_2048.vex` is not screen-space art this build
   places), so those four draw `3`, `2`, `1` a second
@@ -1575,14 +1575,13 @@ frozen race has no ticks to count; nothing here is hashed). **Chosen, not measur
   Omega share the path and the test: **ported** (both ran, 2048 also on screen; Omega on
   screen for the `3` only).
 - **Placement** (chosen): a view of a split shows the count `pause::SPLIT_ANCHOR_Y` (30%)
-  of the way down it, centred across it, because the authored place (171 of 272, 63%)
-  is over the craft in a short strip; a screen of one view keeps the authored 63%
-  (`pause::anchor_y`). Pulse's art takes the same anchor and, in a split, a single scale
-  on both axes, `pause::SPLIT_ART_SCALE` (2.2, chosen) times as authored, which is about
-  5% of a short strip's height otherwise: it used to be stretched over each view by the
-  480x272 grid, twice as wide as tall in a horizontal strip. The start-line countdown, which is drawn through the
-  same model, keeps the stretched authored placement, so single-player frames are
-  byte-identical (checked on all five titles, headless).
+  of the way down it, centred across it; a screen of one view keeps the title's own place
+  for text at 63% (`pause::anchor_y`). Pulse's art takes the split anchor in a split, at the
+  original's size fitted into the view with a single scale on both axes. On one view it is
+  drawn where its layout puts it, 37% down, at the original's size
+  ([start-gantry.md](start-gantry.md#wipeout-pulse-the-hud-countdown), 2026-12-11).
+- **Its size changed 2026-12-11**: the art is projected through the original's pass, about
+  3.6 times larger than before, so the split's earlier extra scale is gone.
 - **A click on a paused race is slot 0's Start**, through the same owner rule, so a mouse
   cannot lift player 2's pause inside their 30 s. The whole window is the target: there is
   no resume row, since the pause draws no menu.
