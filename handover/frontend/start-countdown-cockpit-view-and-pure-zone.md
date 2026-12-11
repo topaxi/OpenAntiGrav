@@ -16,7 +16,8 @@ The HUD countdown follows the original where no gantry stands:
 ## Open
 
 - Pulse PS2: `Data\HUD\Pulse_Ready_Go.vex` decodes to 120 vertices within 0.15 units (PSP: 285
-  within 16), so the dark ring is not seen. `Cockpit_321GO.vex` decodes alike on both.
+  within 16), so the dark ring is not seen. `Cockpit_321GO.vex` decodes alike on both. Cause not
+  separated: our decoder, or a differently authored mesh.
 - Pulse, cockpit view on a gantry circuit: the original draws the digits under the gantry, with the
   clock jumped to 3.2 s at the release. Ours draws nothing there. Not wired because gantry circuits
   were left as they are.
