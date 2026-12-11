@@ -168,6 +168,9 @@ pub struct Overlay {
     art: &'static oag_title::HudArt,
     /// The countdown word the last draw put in its frame.
     count_drawn: Option<String>,
+    /// The width of the start's typed word at scale 1, so its glyphs appear in
+    /// place.
+    typed_width: Option<f32>,
     hud_line_height: f32,
     small_line_height: f32,
     default_line_height: f32,
@@ -315,6 +318,13 @@ impl Overlay {
             sheet: assets.sheet.clone(),
             art: assets.art,
             count_drawn: None,
+            typed_width: match assets.art.start_countdown {
+                Some(oag_title::hud::StartCountdown::Rings(art)) => assets
+                    .strings
+                    .get(art.ready_string)
+                    .map(|word| oag_ui::font::measure(&assets.font, word)),
+                _ => None,
+            },
             strings: assets.strings.clone(),
             space: assets.space,
             layout,
@@ -461,11 +471,11 @@ impl Overlay {
         self.count_drawn.as_deref()
     }
 
-    /// Whether a start with no gantry counts down as text here. See
-    /// [`oag_title::HudArt::start_countdown_text`].
+    /// What a start with no gantry shows here. See
+    /// [`oag_title::HudArt::start_countdown`].
     #[must_use]
-    pub fn start_countdown_text(&self) -> bool {
-        self.art.start_countdown_text
+    pub fn start_countdown(&self) -> Option<oag_title::hud::StartCountdown> {
+        self.art.start_countdown
     }
 
     /// Keeps the vector icons at the pixel size the HUD is drawn at in `viewport`: when it
@@ -569,7 +579,7 @@ impl Overlay {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         readout: &Readout,
-        countdown: Option<&str>,
+        countdown: Option<crate::hud_views::HudCount<'_>>,
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         self.retarget(device, queue, viewport);
@@ -600,16 +610,17 @@ impl Overlay {
         } else {
             Frame::default()
         };
-        if let Some(text) = countdown {
+        if let Some(count) = countdown {
             frame.extend(crate::hud_views::countdown_frame(
                 &self.context(),
-                text,
+                count,
+                self.typed_width,
                 1,
                 oag_render::viewport::Cut::default(),
                 viewport,
                 self.space,
             ));
-            self.count_drawn = Some(text.to_string());
+            self.count_drawn = count.text(&self.strings);
         }
         if let Some(marquee) = readout
             .now_playing
@@ -667,7 +678,7 @@ impl Overlay {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         readouts: Vec<Readout>,
-        countdown: Option<&str>,
+        countdown: Option<crate::hud_views::HudCount<'_>>,
         cut: oag_render::viewport::Cut,
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
@@ -689,16 +700,17 @@ impl Overlay {
         } else {
             Frame::default()
         };
-        if let Some(text) = countdown.filter(|_| count > 0) {
+        if let Some(word) = countdown.filter(|_| count > 0) {
             frame.extend(crate::hud_views::countdown_frame(
                 &self.context(),
-                text,
+                word,
+                self.typed_width,
                 count,
                 cut,
                 viewport,
                 self.space,
             ));
-            self.count_drawn = Some(text.to_string());
+            self.count_drawn = word.text(&self.strings);
         }
         let glow = frame.glow.clone();
         oag_gpu::perfprobe::mark("hud-frame");

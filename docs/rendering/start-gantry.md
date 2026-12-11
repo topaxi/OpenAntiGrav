@@ -661,30 +661,52 @@ too, on the *other* `<Mode3D>` model in the same widget pair
 (`Data\HUD\Cockpit_321GO.vex`, four glyph nodes, see `ui/hud.md`) - so on
 Pulse the two mechanisms sit side by side in one HUD block rather than one
 title using one and another using the other. What blocks drawing the ring is
-not its shape but its envelope: see
+not its shape but its envelope, since measured: see
 [`countdown-widgets.md`](../ghidra/functions/psp-pulse-usa/countdown-widgets.md#measured-live-2026-12-11).
 
-## A start with no gantry (2026-12-11, `start-countdown-everywhere`)
+## A start with no gantry (2026-12-11)
 
 Where `Scene::draws_gantry` is false the HUD counts down instead (`oag_game::start_countdown`,
-asked by the window and by `--screenshot`). The HUD is the **craft's** title's, so is the count:
+asked by the window and by `--screenshot`). The HUD is the **craft's** title's, so is the count
+(`HudArt::start_countdown`):
 
 | Case | What is drawn |
 | --- | --- |
-| Pulse craft on a Pure circuit (`oag.pure-campaign`), or on a track file | `Cockpit_321GO.vex`, read from the disc the HUD came from, while the start gate holds |
-| Pure craft | `3 2 1 GO` as text in Pure's HUD face (`HudArt::start_countdown_text`): `3` with the `ready` cue (tick 91), a second each, `GO` with `go` (tick 271) for 1.5 s. **A stand-in the original contradicts**: Pure draws no digits ([measured below](#wipeout-pure-ready-three-rings-go-measured-2026-12-11)) |
+| Pulse craft on a Pure circuit (`oag.pure-campaign`), on a track file, or in Pulse's Zone | `Cockpit_321GO.vex` over `Pulse_Ready_Go.vex`, on the original's clock, pass and fade ([below](#wipeout-pulse-the-hud-countdown)) |
+| Pure craft | `Ready...`, the three blue rings, then green rings and `GO!` ([Hud_UpdateReadyGo](../ghidra/functions/psp-pure-usa/ready-go.md)) |
 | A circuit with a gantry | nothing on the HUD |
-| HD, 2048 or Omega craft with no gantry | nothing, as before |
+| HD, 2048 or Omega craft with no gantry | nothing |
 
 A track file never stands the title's gantry ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)),
 so it always takes the HUD count; there is no author field.
 
-Ours differs from the original in when, where, how large and which rings (next section): the art
-plays on the race tick from 0 (`GO` at 210 against a release at 272), is drawn about 3.6 times too
-small over the hull, and leaves `ReadyGo` undrawn.
+The models are drawn **under** the HUD's own text, their `<Mode3D>` block being `FirstPass="yes"`
+(Pure's frames show `READY...` white over the arcs). A split screen draws one picture and one word
+per view, at the layout's fraction of the view with one scale on both axes (**chosen**; neither
+original title has a split countdown).
 
-Ground truth: `start_countdown_ground_truth` (capture) and `drive_ground_truth::start_countdown`
-(window).
+**PS2 Pulse** takes PSP's clock, pass and place (**inherited from PSP**, unmeasured on PS2); the
+digits draw at the same screen position. Its `Pulse_Ready_Go.vex` decodes to 120 vertices within
+0.15 units against PSP's 285 within 16, so no ring is seen there. The cause is not separated (our
+PS2 decoder, or a differently authored mesh).
+
+**Where ours differs from the original**, on purpose or still open:
+
+- Ours counts in the chase view in every mode; the original shows the art only in Zone or the
+  cockpit view (2026-12-11, the project's choice).
+- On a gantry circuit ours draws nothing on the HUD, in the cockpit view too, where the original
+  draws the art under the gantry.
+- The digits never jump to 3.2 s at the release. The original's jump is inside
+  `if (manager->gantry)`
+  ([gantry-clock.md](../ghidra/functions/psp-pulse-usa/gantry-clock.md#3-the-writers)), and ours
+  draws only where no gantry is, so its Zone clock, `(tick - 91) / 60`, is every mode's here:
+  `GO` reads from tick 288.
+- The `ReadyGo` ring's loop plays on our race clock. Three of the original's Zone frames
+  (ticks 100, 132, 270) fit a loop zero 10 ticks later than ours (mod 0.983 s), a phase a player
+  does not see; its writer is unread.
+
+Ground truth: `start_countdown_ground_truth` (capture, and the models drawn alone against the
+original's ticks, boxes and radii) and `drive_ground_truth::start_countdown` (window).
 
 ## The start countdown on the original (2026-12-11, `start-countdown-capture`)
 
@@ -771,10 +793,9 @@ fading. The `TEXOFFSET` V offset differs between the two dumps, so the file's sc
 36 px up to update 140 (tick 272), then 42 at tick 280, 49 at 288, 53 at 292, 58 at 296, 65 at 300,
 74 at 304, 81 at 308; the same on 2 boots. Dumps taken in the green phase read the shared translation
 at `z = -79.64` and `-52.97`, so the growth is that translation moving toward the camera; with the
-projection above the radius is about `3670 / |z|` px. Which frame each dump holds is not pinned (the
-game runs on between the request and the recording), and the variable was not found in RAM, so **the
-motion law is unread**: only the radius table is measured. The rings' animation zero was not
-read.
+projection above the radius is about `3670 / |z|` px. The motion code was read afterwards:
+[`Hud_UpdateReadyGo`](../ghidra/functions/psp-pure-usa/ready-go.md), `z = -70 - 10 t + 110 g`,
+which also has the rings receding (51 px down to 36) before the release.
 
 The disc authors the rest (`Data\XML\Arcade_HUD.xml`, `TimeTrial_HUD.xml`): `<Mode3D>` model
 `ReadyGo` = `Data\HUD\Ready_GO.vex` at `z=-70`, `ztest=0`; `<Text name="ReadyText">` and

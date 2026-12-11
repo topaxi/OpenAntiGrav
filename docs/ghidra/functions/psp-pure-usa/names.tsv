@@ -387,3 +387,4 @@
 0x08871e1c	function	Psys_Spawn	78	particle-spawn-census.md
 0x0893b6f8	function	ParticleManager_FindResource	72	particle-spawn-census.md
 0x08a8f604	data	Track_VrFxFlag	85	particle-spawn-census.md
+0x08821348	function	Hud_UpdateReadyGo	85	ready-go.md

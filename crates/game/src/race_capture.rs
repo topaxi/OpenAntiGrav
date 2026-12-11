@@ -472,7 +472,7 @@ pub fn capture(
         bomb_blast_models,
         leach_ball_model,
         shield_cockpit,
-        countdown_model,
+        start_art,
         medal_models,
         fog_volumes,
         light,
@@ -1367,30 +1367,21 @@ pub fn capture(
                     })
                 }) {
                 Ok(Some(mut overlay)) => {
-                    // No campaign cell on this path, so no ladder: `RECORD`.
-                    crate::hud_views::draw(
-                        &mut overlay,
-                        &device,
-                        &queue,
-                        &mut encoder,
-                        &hud_view,
-                        &race,
-                        &scene,
-                        window.unwrap_or(0),
-                        None,
-                        record_target.as_ref(),
-                        overlays::start_word(&race, &scene, &hud).as_deref(),
-                        hud_viewport,
-                    );
-                    overlays::draw_over_hud(
+                    overlays::draw_hud(
                         (&device, &queue, format),
                         &mut encoder,
-                        &hud_view,
-                        (&race, &scene, &overlay),
-                        &medal_models,
-                        countdown_model.as_ref(),
-                        hud_viewport,
-                        (width, height),
+                        &mut overlay,
+                        &overlays::Shot {
+                            view: &hud_view,
+                            race: &race,
+                            scene: &scene,
+                            window: window.unwrap_or(0),
+                            record_target: record_target.as_ref(),
+                            medal_models: &medal_models,
+                            start_art: &start_art,
+                            viewport: hud_viewport,
+                            size: (width, height),
+                        },
                     );
                 }
                 Ok(None) => warn!("no HUD layout: capturing without one"),
