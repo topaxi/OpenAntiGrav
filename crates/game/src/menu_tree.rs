@@ -147,6 +147,9 @@ pub fn finish_definition(
     // And the MULTIPLAYER row where the title's own is worded differently (Pulse's
     // `MULTIPLAYER & SHARING`) - see `menu::Definition::rename_multiplayer_row`.
     definition.rename_multiplayer_row(title, strings);
+    // And each row's help line as the disc words it (Pulse's `FE_HELP_RC`, `FE_HELP_RB`,
+    // `FE_HELP_OPT`) - see `menu::Definition::help_from_disc`.
+    definition.help_from_disc(title, strings);
     // A pinned row's word as the disc has it (SPEED CLASS's `Zone`).
     definition.relabel_pins(strings);
     // `auto` in the player's language; the other values are the setting's own

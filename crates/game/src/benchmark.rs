@@ -142,8 +142,6 @@ pub enum Origin {
     Cli,
     /// The menus' BENCHMARK row: BACK reopens the menus.
     Extras,
-    /// The graphics page's RUN BENCHMARK row: BACK reopens that page.
-    Graphics,
 }
 
 impl Origin {
@@ -153,7 +151,6 @@ impl Origin {
         match self {
             Self::Cli => "cli",
             Self::Extras => "extras",
-            Self::Graphics => "graphics",
         }
     }
 }

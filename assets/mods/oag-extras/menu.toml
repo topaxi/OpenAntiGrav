@@ -45,7 +45,7 @@ kind = "submenu"
 label = "MULTIPLAYER"
 string_id = "OAG_MENU_MULTIPLAYER"
 target = "multiplayer"
-subtitle = "Race with other people, on this machine and later over a network"
+subtitle = "Split screen, LAN and online"
 subtitle_string_id = "OAG_MENU_MULTIPLAYER_SUBTITLE"
 
 # REPLAYS lists the races the game recorded and plays them back (ADR-0087). It hangs off RACEBOX,
@@ -60,7 +60,7 @@ kind = "submenu"
 label = "REPLAYS"
 string_id = "OAG_MENU_REPLAYS"
 target = "replays"
-subtitle = "Watch, keep or delete the races you have recorded"
+subtitle = "Watch and manage replays"
 subtitle_string_id = "OAG_MENU_REPLAYS_SUBTITLE"
 
 [[entry]]
@@ -95,7 +95,7 @@ kind = "submenu"
 label = "MODS"
 string_id = "OAG_MENU_MODS"
 target = "mods"
-subtitle = "Turn each mod on or off; who made it, its licence and what it adds"
+subtitle = "Manage your mods"
 subtitle_string_id = "OAG_MENU_MODS_SUBTITLE"
 
 # PHOTO MODE is a row of the pause menu: `Menu::offer` leaves it off the page unless a race with
@@ -108,12 +108,11 @@ kind = "action"
 label = "PHOTO MODE"
 string_id = "OAG_MENU_PHOTO_MODE"
 action = "photo_mode"
-subtitle = "Fly the camera round the race and save a picture"
+subtitle = "Free camera and screenshots"
 subtitle_string_id = "OAG_MENU_PHOTO_MODE_SUBTITLE"
 
 # BENCHMARK flies one fixed race per title and reads the frame rate back (`docs/tools/in-game-benchmark.md`).
-# The graphics page has a RUN BENCHMARK row too, so settings can be changed and measured without
-# leaving it. A title that shows an EXTRAS row (Wipeout Pulse, whose disc has `FE_EXTRAS`, and Wipeout
+# A title that shows an EXTRAS row (Wipeout Pulse, whose disc has `FE_EXTRAS`, and Wipeout
 # Pure, which adds it) keeps the vanilla EXTRAS page (`assets/ui/menu.toml`), which holds a row of
 # this id, so this row is skipped there (`only_if_missing`); HD, Omega and 2048 show it after OPTIONS.
 # Chosen, not measured.
@@ -125,7 +124,7 @@ kind = "action"
 label = "BENCHMARK"
 string_id = "OAG_MENU_BENCHMARK"
 action = "benchmark"
-subtitle = "Fly one fixed race and read the frame rate, the lows and the frame times"
+subtitle = "Test performance"
 subtitle_string_id = "OAG_MENU_BENCHMARK_SUBTITLE"
 
 # LICENCES is what the build links or carries and under which terms
@@ -139,7 +138,7 @@ kind = "submenu"
 label = "LICENCES"
 string_id = "OAG_MENU_LICENCES"
 target = "licences"
-subtitle = "The software and art this build carries, and their terms"
+subtitle = "Third-party licences"
 subtitle_string_id = "OAG_MENU_LICENCES_SUBTITLE"
 
 [[entry]]

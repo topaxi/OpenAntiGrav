@@ -25,20 +25,19 @@ OAG_MENU_RACE_CAMPAIGN_SUBTITLE = { text = "Der Story-Modus: Arbeite dich im Tur
 OAG_MENU_RACEBOX = { text = "RENNBOX", human = false }
 OAG_MENU_RACEBOX_SUBTITLE = { text = "Stelle dein eigenes Rennen zusammen", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MEHRSPIELER", human = true }
-OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Fahre mit anderen Spielern, an diesem Gerät und später über ein Netzwerk", human = false }
+OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Splitscreen, LAN und online", human = false }
 OAG_MENU_MULTIPLAYER_SHARING = { text = "MEHRSPIELER UND TEILEN", human = false }
-OAG_MENU_MULTIPLAYER_SHARING_HELP = { text = "Online oder über Ad Hoc fahren und Daten teilen", human = false }
 OAG_MP_PAGE_TITLE = { text = "MEHRSPIELER", human = true }
 OAG_MP_LOCAL = { text = "LOKALER MEHRSPIELER", human = false }
-OAG_MP_LOCAL_SUBTITLE = { text = "Bis zu acht Spieler an diesem Gerät, auf einem Bildschirm oder in mehreren Fenstern", human = true }
+OAG_MP_LOCAL_SUBTITLE = { text = "Splitscreen, bis zu acht Spieler", human = false }
 OAG_MP_LAN = { text = "LAN", human = true }
 OAG_MP_ONLINE = { text = "ONLINE", human = true }
-OAG_MP_ONLINE_SUBTITLE = { text = "Online-Rennen über eine Lobby im Internet", human = false }
+OAG_MP_ONLINE_SUBTITLE = { text = "Einer Online-Lobby beitreten", human = false }
 OAG_ONLINE_PAGE_TITLE = { text = "ONLINE", human = true }
 OAG_ONLINE_CREATE = { text = "SPIEL ERSTELLEN", human = true }
-OAG_ONLINE_CREATE_SUBTITLE = { text = "Das Rennen wählen und auf die anderen warten", human = false }
+OAG_ONLINE_CREATE_SUBTITLE = { text = "Ein Rennen erstellen", human = false }
 OAG_ONLINE_JOIN = { text = "SPIEL BEITRETEN", human = true }
-OAG_ONLINE_JOIN_SUBTITLE = { text = "Einen Raum der Lobby wählen", human = true }
+OAG_ONLINE_JOIN_SUBTITLE = { text = "Einem Raum beitreten", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "LOBBY-ADRESSE", human = true }
 OAG_ONLINE_ADDRESS_HINT = { text = "DIE ADRESSE DES SERVERS, z. B. race.example.org", human = true }
 OAG_ONLINE_HASH_TITLE = { text = "LOBBY-ZERTIFIKAT", human = false }
@@ -77,15 +76,15 @@ OAG_ONLINE_KICK_HINT = { text = "BESTÄTIGEN, UM DIESEN SPIELER AUS DEM SPIEL ZU
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "DER GASTGEBER MÖCHTE NOCH EINMAL FAHREN", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Head to Head ist für zwei Personen", human = false }
 OAG_ONLINE_HOSTGAME = { text = "SPIEL HOSTEN", human = false }
-OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Rennen auf diesem Rechner: offener UDP-Port nötig", human = false }
+OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Das Rennen selbst ausrichten", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "VON SPIELER GEHOSTET", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "SPIELER-HOST: VON EINEM SPIELER, NICHT DEM SERVER - INOFFIZIELL", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "PRÜFE, OB DIE LOBBY DIESEN RECHNER ERREICHT...", human = false }
-OAG_MP_LAN_SUBTITLE = { text = "Ein Rennen im Netzwerk ausrichten oder beitreten", human = false }
+OAG_MP_LAN_SUBTITLE = { text = "Spiel im lokalen Netzwerk", human = false }
 OAG_LAN_HOST = { text = "SPIEL AUSRICHTEN", human = false }
-OAG_LAN_HOST_SUBTITLE = { text = "Das Rennen wählen und auf die anderen warten", human = false }
+OAG_LAN_HOST_SUBTITLE = { text = "Ein Rennen erstellen", human = false }
 OAG_LAN_JOIN = { text = "SPIEL BEITRETEN", human = false }
-OAG_LAN_JOIN_SUBTITLE = { text = "Ein Spiel im Netzwerk finden", human = false }
+OAG_LAN_JOIN_SUBTITLE = { text = "Ein Spiel finden", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "LAN-LOBBY", human = false }
 OAG_LAN_LOBBY_HINT = { text = "DIE ANDEREN TRETEN ÜBER SPIEL BEITRETEN BEI, DANN STARTEST DU", human = false }
 OAG_LAN_WAITING = { text = "WARTE AUF SPIELER", human = false }
@@ -314,12 +313,11 @@ OAG_CAMPAIGN_TRACK_UNAVAILABLE = { text = "DIE STRECKE DIESES EVENTS IST NICHT A
 OAG_CAMPAIGN_EVENT_UNAVAILABLE = { text = "DIESES EVENT KANN MIT DEM, WAS HIER VORHANDEN IST, NICHT GEFAHREN WERDEN", human = false }
 OAG_MENU_CAMPAIGN_PICKER = { text = "KAMPAGNEN", human = false }
 OAG_MENU_SINGLE_PLAYER = { text = "EINZELSPIELER", human = false }
-OAG_MENU_SINGLE_PLAYER_SUBTITLE = { text = "Arcade, Turniere, Zeitfahren und Zone, Klasse für Klasse", human = false }
 OAG_MEDAL_GOLD = { text = "GOLD", human = false }
 OAG_MEDAL_SILVER = { text = "SILBER", human = false }
 OAG_MEDAL_BRONZE = { text = "BRONZE", human = false }
 OAG_MENU_MODS = { text = "MODS", human = false }
-OAG_MENU_MODS_SUBTITLE = { text = "Jeden Mod an- oder ausschalten; Urheber, Lizenz und was er hinzufügt", human = false }
+OAG_MENU_MODS_SUBTITLE = { text = "Mods verwalten", human = false }
 OAG_MODS_PAGE_TITLE = { text = "MODS", human = false }
 OAG_MODS_DETAIL_PAGE_TITLE = { text = "MOD", human = false }
 OAG_MODS_TOGGLE = { text = "EIN/AUS", human = false }
@@ -360,7 +358,7 @@ OAG_COUNTDOWN_GO = { text = "LOS", human = false }
 
 # Photo mode: the pause menu's row and the screen over the picture.
 OAG_MENU_PHOTO_MODE = { text = "FOTOMODUS", human = false }
-OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Die Kamera um das Rennen fliegen lassen und ein Bild speichern", human = false }
+OAG_MENU_PHOTO_MODE_SUBTITLE = { text = "Freie Kamera und Screenshots", human = false }
 OAG_PHOTO_CAMERA = { text = "KAMERA", human = false }
 OAG_PHOTO_INTERNAL = { text = "INNEN", human = false }
 OAG_PHOTO_CLOSE = { text = "NAH", human = false }
@@ -412,7 +410,7 @@ OAG_PHOTO_MOVE = { text = "BEWEGEN", human = false }
 
 OAG_MENU_RESET_TO_DEFAULT = { text = "AUF STANDARD ZURÜCKSETZEN", human = false }
 OAG_MENU_LICENCES = { text = "LIZENZEN", human = false }
-OAG_MENU_LICENCES_SUBTITLE = { text = "Die Software und Grafiken dieses Programms und ihre Bedingungen", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Lizenzen von Drittanbietern", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LIZENZEN", human = false }
 OAG_LICENCES_ROW = { text = "KOMPONENTE", human = false }
 OAG_LICENCES_LICENCE = { text = "LIZENZ:", human = false }
@@ -557,8 +555,6 @@ ids = [
     "OAG_MENU_EXTRAS_SUBTITLE",
     "OAG_MENU_BENCHMARK",
     "OAG_MENU_BENCHMARK_SUBTITLE",
-    "OAG_GRAPHICS_RUN_BENCHMARK",
-    "OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE",
     "OAG_BENCH_OPTIONS_TITLE",
     "OAG_BENCH_MODS",
     "OAG_BENCH_MODS_SUBTITLE",

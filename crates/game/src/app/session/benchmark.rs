@@ -193,20 +193,8 @@ impl Session {
     /// START BENCHMARK, or the menu without the options page: starts the benchmark the page's
     /// rows ask for, and remembers the page it came from for the stats screen's BACK.
     pub(crate) fn start_benchmark_from_menu(&mut self) {
-        let origin = match self.stack.top() {
-            Stage::Menu(stage)
-                if stage
-                    .menu
-                    .trail()
-                    .iter()
-                    .any(|spot| spot.page == "graphics") =>
-            {
-                Origin::Graphics
-            }
-            _ => Origin::Extras,
-        };
         let request = std::mem::take(&mut self.benchmark.page);
-        self.launch_benchmark(origin, request, None);
+        self.launch_benchmark(Origin::Extras, request, None);
     }
 
     /// Whether any mod of the player's is on, so MODS has something to choose.
