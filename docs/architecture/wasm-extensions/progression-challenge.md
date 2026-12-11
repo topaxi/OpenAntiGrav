@@ -347,7 +347,7 @@ later work, outside ADR-0093 (decision 9; progression.md section 5.1, question 4
 ### 12. A pickup `count` replaces an authored value, and on Pulse and HD it can only go down
 
 **Evidence.** `CraftArmament::default()` is 3 rockets and 5 mines, which are
-`MAX_ROCKETS` and `MAX_MINES` (`crates/weapons/src/counts.rs`). Pulse and HD author
+`MAX_ROCKETS` and `MAX_MINES` (`crates/weapons/src/armament.rs`). Pulse and HD author
 none (the draft's own section 10), so on two of the three titles with custom
 campaigns the range 1 to 3 and 1 to 5 can only take away. On Omega and 2048 the
 count is authored per craft, and `set-pickup-count{count}` writes an absolute value
