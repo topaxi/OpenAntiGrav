@@ -7938,12 +7938,17 @@ every tick. Ours follows the title's driver laws (`every_tick`,
 `round_robin_pre_increment`): Pulse one in eight, HD and Omega one in eight a tick
 later, 2048 every tick. Omega: inherited from its measured `every_tick` (false); the gate
 in Omega's `FUN_012c0480` is not read.
-Ours ran every tick with three guards of its own. Each was taken out alone and
-measured (`recommit_board`, VENOM, release; walls summed over the field; shield is the
-field mean, per-lap at each lap's end and end-of-run). Result: the round robin is
-wired, the mouth rule is removed, the margin and the airborne guard stay as ours.
+Ours ran every tick with three guards of its own, and scored the craft's own side at
+its nearest spline sample and each sibling at a sample too. Each guard was taken out
+alone and measured (`recommit_board`, VENOM, release; walls summed over the field;
+shield is the field mean, per-lap at each lap's end and end-of-run), first under that
+sample score, then under the original's own scoring (the projected lap-cursor record
+against the sibling's control point,
+[read here](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-re-commit-scores-a-projected-record-against-a-control-point-2026-12-11)).
+Result: the original's scoring and its turn gate are wired, the mouth rule is removed,
+the margin and the airborne guard stay as ours, each standing in for a named cause.
 
-**Each guard removed alone.** Pulse `05_Track` with the original's driver at level 0
+**Each guard removed alone, sample score.** Pulse `05_Track` with the original's driver at level 0
 (the measured capture's setup), Novice, seeds 1-4; 2048 `cathedral`, our driver, field
 Elite, 16 seeds; Omega `park`, our driver, field Elite, seeds 1-4. Omega `subway` is
 identical in every row.
@@ -7956,42 +7961,59 @@ identical in every row.
 | mouth rule off | 0.58 | 0 / 4 | 136 | 16,886 (2) | 80 (57.0 / 37.7) |
 | all three off | 0.87 | 73 / 3 | 40 | 15,539 (0; 13,410 flips) | 131 (65.7 / 45.5) |
 | all three off, one tick in eight | 0.89 | 72 / 3 | 41 | 27,544 (0; 3,174 flips) | 96 (56.0 / 45.9) |
-| **wired: margin and airborne guard, the title's turn gate** | **0.57** | **0 / 3** | **61** | **16,886 (2)** | **78 (52.2 / 37.4)** |
+| margin and airborne guard, the title's turn gate | 0.57 | 0 / 3 | 61 | 16,886 (2) | 78 (52.2 / 37.4) |
+
+**Under the original's scoring and turn gate.** The same rows; cathedral at 8 seeds
+(the sample-score start is 9,353 there), with 16 seeds where it decides.
+
+| Guards left | 05 re-commits per craft-lap | 05 in the air / pre-merge | 05 walls | cathedral walls, 8 seeds (flips) | park walls (per-lap / end shield) |
+| --- | --- | --- | --- | --- | --- |
+| margin, airborne, mouth | 0.54 | 0 / 0 | 60 | 6,531 (4); 16 seeds 9,092 | 78 (52.2 / 37.4) |
+| airborne, mouth (margin off) | 0.54 | 0 / 0 | 60 | 7,706 (12) | 213 (61.7 / 49.6) |
+| **margin, airborne (mouth off): wired** | **0.57** | **0 / 3** | **61** | **8,909 (5); 16 seeds 11,472** | **78 (52.2 / 37.4)** |
+| airborne only (margin and mouth off) | 0.57 | 0 / 3 | 61 | 15,899 (22,058) | 248 (58.4 / 41.2) |
+| none | 0.88 | 71 / 3 | 34 | 15,970 (22,024) | 81 (58.9 / 55.3) |
+
+On `05_Track` the scoring alone moves nothing (the wired 05 rows are the sample
+score's wired row to the digit); on cathedral it takes the wired set from
+16,886 to 11,472 walls over 16 seeds, under the 13,337 the sample score started from.
 
 The original on `05_Track`: 0.61 per passage, 9 pre-merge re-commits in 262 passages,
 every re-commit onto the deck at 1-5 above it with the deck scoring 0.2-3.1
 ([the capture](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#re-commits-on-05_track-measured-2026-12-11)).
 05 per-lap / end shield, Novice: 130.6 / 128.9 before, 130.8 / 129.3 wired. Elite (the
 original's driver): rate 0.57 both, walls 132 -> 160, respawns 7 -> 6, end shield 71.8
--> 75.4. Cathedral, wired (every tick, so the mouth-off row): 16 seeds per-lap / end
-shield 105.9 -> 106.4 / 109.8 -> 107.2; 8 seeds walls 9,353 -> 11,162, per-lap / end
-shield 109.7 / 114.6 -> 108.3 / 112.7.
+-> 75.4. Cathedral, before -> wired: 8 seeds walls 9,353 -> 8,909, per-lap / end shield
+109.7 / 114.6 -> 110.5 / 122.8; 16 seeds walls 13,337 -> 11,472, per-lap / end shield
+105.9 / 109.8 -> 106.8 / 112.7. Park, before -> wired: walls 90 -> 78, per-lap / end
+51.5 / 36.0 -> 52.2 / 37.4.
 
 - **The mouth rule hid the original's pre-merge re-commits, and is removed.** Without it
   ours re-commits ring to route at x -721 to -704, z 180-213, inside the original's spot,
-  4 in 84 craft-laps against the original's 9 in 262 passages. On cathedral it adds
-  27 % wall contact (16 seeds; 3 seeds rise, one falls, the median seed is unchanged), and
-  all of it is the pre-existing fork-nose pin: binning every wall episode by place, the
-  nose (x 3946, z -5) goes 7,188 -> 10,914 ticks and everywhere else together 6,149 ->
-  5,972. The pin is our steering (open on the fork-choice thread).
+  3 in 84 craft-laps against the original's 9 in 262 passages. On cathedral, under the
+  original's scoring, it adds 26 % wall contact over 16 seeds (9,092 -> 11,472), and all of
+  it is the pre-existing fork-nose pin: binning every wall episode by place, the nose
+  (x 3946, z -5) goes 3,133 -> 5,581 ticks and everywhere else together 5,947 -> 5,877.
+  The pin is our steering (open on the fork-choice thread).
   Pinned by `ai_fork_split_ground_truth::a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`.
 - **The airborne guard stays, ours.** Without it ours re-commits over 05's deck at
-  45-50 high (the deck is at 26-43), scoring the deck 6.3-18.6 (median 11). The original
-  never re-committed there, though its state 2 has no airborne test, so something
-  outside state 2 holds it back. The round robin is not it: with it, 72 in-air
-  re-commits remain. Not found; the lap cursor (`racer+0x260`) not following a craft
-  in the air is the first thing to read. Pinned by the touchdown test
+  45-50 high (the deck is at 26-43), scoring the deck 6.3-18.6 (median 11); under the
+  original's scoring the deck scores 1.8-21.6 (median 11) at 71 in-air re-commits, still
+  not the original's 0.2-3.1. The original never re-committed there, though its state 2
+  has no airborne test, so something outside state 2 holds it back. Neither the round
+  robin nor the projected record is it. Not found; whether `Craft_UpdateLapProgress`
+  moves the lap cursor (`racer+0x260`) while a craft is in the air is the first thing to
+  read. Pinned by the touchdown test
   (`a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown`).
-- **The margin stays, ours.** Off, cathedral improves 34 % but park's walls go 90 -> 707:
-  at park's fork mouth (x about 795) a craft taking the split tight is 4 % of a width
-  outside the ring (own 0.98) and route 3 scores 0.91, so the strict `<` moves it onto
-  route 3 while it drives the ring, and our driver steers for route 3 for about 50 ticks.
-  With the mouth rule also off, a craft pinned on cathedral's fork nose (x 3946, z -5) is
-  moved between the sides every tick (13,410 times over 16 seeds) and is never rescued.
-  There the ring scores 0.92 at the craft's own record (the nearest ring sample, 18 units
-  off) and 0.41 at the ring sample nearest route 1's record (another sample, 25 units
-  from the first). So the margin masks our discrete own record, against the original's
-  lap cursor projected onto the curve, and our steering into the nose. Pinned by
+- **The margin stays, ours, for two causes in our driver.** Under the original's scoring,
+  margin off: park's walls go 78 -> 213-248. At park's fork mouth (x about 800) our
+  craft runs just over the ring's edge, so the ring's record scores it 1.08-1.23 (the
+  on-track test passes only inside the width) and route 3's control point 0.91-1.11; the
+  strict `<` moves it onto route 3 while it drives the ring. With the mouth rule also off,
+  a craft pinned on cathedral's fork nose (x 3946, z -5) is moved between the sides every
+  tick (22,058 times over 8 seeds). So the margin stands in for our driver's line at
+  park's mouth and our steering into cathedral's nose; with the original's scoring, our
+  discrete record is no longer among the causes. Pinned by
   `a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring`.
 - **The round robin** is the original's. Every re-commit of a field falls on one residue
   of `tick - slot` modulo eight (the touchdown test). The original's own field reads its
