@@ -334,9 +334,9 @@ fn hex16(name: Option<&std::ffi::OsStr>) -> bool {
         .is_some_and(|n| n.len() == 16 && n.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// Deletes the whole-entry copies (`<key>.bin`, `.ok`, `.part-*`) an earlier
-/// build unpacked, from every `.vpk`'s folder in `cache`: gigabytes nothing reads.
-/// Only names this cache wrote are touched.
+/// Deletes `<key>.bin`, `.ok` and `.part-*` files (whole inflated entries,
+/// gigabytes nothing reads) from every `.vpk`'s folder in `cache`. Only names in
+/// this cache's own shape are touched.
 pub(super) fn sweep_unpacked(cache: &Path) {
     let Ok(homes) = std::fs::read_dir(cache) else {
         return;

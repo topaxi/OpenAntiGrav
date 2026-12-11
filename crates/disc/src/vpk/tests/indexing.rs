@@ -303,6 +303,18 @@ fn only_entries_past_the_threshold_are_indexed() {
     assert_eq!(set.read(2, 100, 50).unwrap(), small[100..150]);
 }
 
+/// A set whose deflated entries all fit in memory plays without a pass.
+#[test]
+fn a_set_with_nothing_past_the_limit_owes_no_pass() {
+    let dir = scratch("fits");
+    let (path, mut options) = set_of(&dir, &big());
+    options.limit = INFLATE_LIMIT;
+    assert_eq!(owed(&path, &options), 0);
+    build(&path, &options).unwrap();
+    assert_eq!(files(&options.cache), Vec::<PathBuf>::new());
+    assert_eq!(read_at(&path, &options, 0, 1 << 30).unwrap(), big());
+}
+
 #[test]
 fn what_an_earlier_build_unpacked_is_deleted_and_nothing_else() {
     let dir = scratch("sweep");

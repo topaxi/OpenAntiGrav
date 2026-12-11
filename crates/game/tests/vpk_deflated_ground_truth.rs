@@ -81,8 +81,9 @@ fn a_deflated_set_is_indexed_once_and_races_like_the_stored_one() {
     assert!(!log.contains("preparing it"), "indexed again:\n{log}");
     let (plain, _) = race(&stored, &profile, &profile.join("stored.png"));
     assert!(first == plain && second == plain, "the frames differ");
-    // The index is a small fraction of the 2.3 GB it covers, and nothing else
-    // of the archives is written out.
-    let written = bytes_under(&profile.join("XDG_CACHE_HOME"));
-    assert!(written < 80 << 20, "{written} bytes of cache");
+    // The indexes are a small fraction of the 2.3 GB they cover, and nothing
+    // else of the archives is written out: one window a MiB, 52 MB for the base
+    // alone and 74 MB for all four files at most.
+    let written = bytes_under(&profile.join("XDG_CACHE_HOME").join("oag").join("vpk"));
+    assert!((50 << 20..80 << 20).contains(&written), "{written} bytes");
 }

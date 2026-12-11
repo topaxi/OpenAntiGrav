@@ -13,11 +13,12 @@
 //!
 //! - **Stored** entries are read at random, which is what a multi-gigabyte
 //!   `data.psarc` needs.
-//! - **Deflated** entries past [`INDEX_OVER`] (2048's archives, when a packer
-//!   compressed them) are read through a seek index [`index_set`] builds once:
-//!   a read inflates the span it falls in, not the entry. Without an index one up
-//!   to [`INFLATE_LIMIT`] is inflated whole into memory, and a larger one is
-//!   refused by name ([`Problem::NeedsIndex`]). Nothing here indexes on a read.
+//! - **Deflated** entries up to [`INFLATE_LIMIT`] are inflated whole into memory
+//!   and kept. A set holding one past it (2048's `data.psarc`, when a packer
+//!   compressed it) is read through seek indexes [`index_set`] builds once, for
+//!   every deflated entry past [`INDEX_OVER`]: a read inflates the span it falls
+//!   in, not the entry. Without them the oversize entry is refused by name
+//!   ([`Problem::NeedsIndex`]). Nothing here indexes on a read.
 //! - Encrypted entries and other compression methods are refused by name
 //!   ([`Problem`]); [`check`] says which before anything is mounted.
 //!
@@ -79,9 +80,9 @@ pub const MAGIC: &[u8; 4] = b"PK\x03\x04";
 /// The largest deflated entry this reads without a seek index, inflated whole.
 pub const INFLATE_LIMIT: u64 = 1 << 30;
 
-/// The size past which a deflated entry gets a seek index. A patch or DLC
-/// archive is hundreds of megabytes and several do not fit [`CACHE_BUDGET`]
-/// together.
+/// The size past which a deflated entry gets a seek index, once a set needs one
+/// at all. A patch or DLC archive is hundreds of megabytes and several do not
+/// fit [`CACHE_BUDGET`] together.
 pub const INDEX_OVER: u64 = 64 << 20;
 
 /// How many inflated bytes lie between two checkpoints of a seek index
@@ -486,16 +487,20 @@ impl VpkSet {
         Ok(out)
     }
 
-    /// The deflated entries [`index_set`] indexes, as `(member, entry)`.
+    /// The deflated entries [`index_set`] indexes, as `(member, entry)`: none
+    /// unless one is past the in-memory limit, then every one past the
+    /// threshold.
     fn indexable(&self) -> Vec<(usize, usize)> {
-        self.at
-            .iter()
-            .copied()
-            .filter(|&(m, e)| {
+        let deflated_past = |size: u64| {
+            self.at.iter().copied().filter(move |&(m, e)| {
                 let entry = &self.members[m].entries[e];
-                entry.method == 8 && entry.size > self.options.threshold
+                entry.method == 8 && entry.size > size
             })
-            .collect()
+        };
+        if deflated_past(self.options.limit).next().is_none() {
+            return Vec::new();
+        }
+        deflated_past(self.options.threshold.min(self.options.limit)).collect()
     }
 
     /// The first `len` bytes of an entry, inflating no more than that.
@@ -580,8 +585,8 @@ pub fn check_with(path: &Path, options: Options) -> std::result::Result<Checked,
     Ok(Checked { title_id, index })
 }
 
-/// Indexes every large deflated entry of `path`'s set that has no seek index
-/// yet, checking each entry's size and CRC32 on the way, then drops what an
+/// Indexes the deflated entries of `path`'s set that need a seek index and have
+/// none yet, checking each entry's size and CRC32 on the way, then drops what an
 /// earlier version of those files left.
 ///
 /// # Errors
