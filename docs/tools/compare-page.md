@@ -1741,6 +1741,11 @@ with a gap.** `vita-2048-pair.py --zone-capture SECONDS` (with `--walk`) flies a
 - **Traps found.** A `vita3k-drive.py`/`vita3k-mem.py` display left over from an earlier run presents black frames (the guest runs, every shot is 0 grey): `vita3k-drive.py
   stop` and boot again. A Vita3K left running by an earlier run makes the next `--walk` attach to it ("already running", hull shake not patched): stop it first.
   `oag-game` takes a negative `--camera-pose` or `--pose` only as `--flag=VALUE`; `--camera-pose` composes with `--pose-from` (its camera replaces the trace row's).
+- **Corrected 2026-12-11 (`2048-zone-visuals`): the missing score, class and zone number were this script's, not ours.** It rendered ours without
+  `--add-on-campaign HD`, so ours read the native Zone HUD where the original's DLC cell reads `Zone_HUD_HD.xml`. `vita-2048-pair.py` now passes the add-on
+  for `--game-mode hd`/`fury`. The two stored pairs need the flag added to `ours.flags` on a re-render: Altima rmse 0.292 to 0.282 (edge 0.07 to
+  0.15), Vineta K 0.313 to 0.308. A white stage (zone 7 on) failed the "SCORE caption" check; it now reads the `ZONE` label over the road.
+  Seven pairs at zones 2 to 12 and what they show: [2048-zone-frame.md](../rendering/2048-zone-frame.md).
 
 ## Zone pairs: Wipeout Pure (PSP, 2026-11-17, `zone-pair-pure`)
 
