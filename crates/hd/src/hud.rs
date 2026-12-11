@@ -712,6 +712,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
     ],
     rung_zones: None,
     caption_hidden_from_zone: None,
+    names_zone_zero: false,
 };
 
 /// The eighteen root layouts, by mode and skin.

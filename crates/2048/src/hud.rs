@@ -68,7 +68,9 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
 /// This is not [`crate::race::ZONE_STAGES`], the seventeen-record `*_CLASS` ladder that grades
 /// the circuit. See `docs/ghidra/functions/vita-2048-eu-v104/zone-speed-class-text.md`.
 ///
-/// Rung `n` begins at `rung_zones[n]`. No caption blanks: `FUN_811538c2` writes none.
+/// Rung `n` begins at `rung_zones[n]`. No caption blanks: `FUN_811538c2` writes none. It has no
+/// zone gate either, and the original's start line reads `SUB-VENOM` and `0`
+/// (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpeedClasses {
     ids: &[
         Some("MSC_SVENOM"),
@@ -88,6 +90,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
     ],
     rung_zones: Some(&[0, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75]),
     caption_hidden_from_zone: None,
+    names_zone_zero: true,
 };
 
 /// The layouts the HD and Fury Campaigns' events read ([`oag_title::AddOn::hud`]): the
