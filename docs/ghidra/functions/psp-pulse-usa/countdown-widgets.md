@@ -143,7 +143,9 @@ read, itself confidence 50, and nothing here confirms what writes
 "probably a different object," not a confirmed dead end** the way
 `0x08a7a1e8` is elsewhere in this thread.
 
-**Net result: `ReadyGo`'s gate is not recovered.** Drawing the mesh without
+**Superseded for the gate and the drawing, see
+[Measured live](#measured-live-2026-12-11).** The static pass concluded:
+**`ReadyGo`'s gate is not recovered.** Drawing the mesh without
 its envelope would show a near-opaque shape for the model's entire visible
 window rather than the original's brief eased flash - the kind of
 plausible-looking stand-in this project's own rule against inventing a
@@ -272,3 +274,29 @@ the gantry's pre-lap window (`RaceManager_Update`, `n == 0` branch only). So
 free after it. Recorded, not rewired: the overlay draws only where a circuit has no
 gantry, and it still runs off `world.tick / 60`. Evidence:
 [gantry-clock.md](gantry-clock.md#5-the-cockpit-countdown-widget-rides-the-same-writes).
+
+## Measured live (2026-12-11)
+
+PPSSPP v1.20.4, `pulse-psp-usa.chd`, `Hud_UpdateCountdownFade` disassembled through the debugger and
+the fields read once per `Ship_UpdateCraft` entry through a countdown (ticks as in
+[start-gantry.md](../../../rendering/start-gantry.md#the-start-countdown-on-the-original-2026-12-11-start-countdown-capture)).
+
+The function, instruction by instruction:
+
+1. `view = *(hud+0x3c)`. If `view+0x59 == 0` and `view+0x58 == 0`: hide both widgets, `hud+0x16c = 0`.
+2. Else `hud+0x16c` accumulates `dt` while `+0x59` is set and is `0` otherwise. If it is `<= 1.0`,
+   show both: `ReadyGo` colour `(alpha << 24) | 0x050517`, `alpha = clamp((1 - (2t)^3) * 255, 0, 255)`;
+   `Cockpit321Go` colour `0xffffffff`. Past `1.0`, hide both.
+3. Then, with `craft = *(*0x08b317b4 + 0x2c0)` (the player): if `craft+0x6f == 0` **and**
+   `hud+0x284 != 6`, hide both.
+
+Read live (Time Trial 2 runs, Zone 2 runs): `+0x58` is set on tick 92 and cleared on 271, when `+0x59`
+sets and the timer starts; the `ReadyGo` colour word is `0xff050517` from before tick 100, `0xf5050517`
+at 280 and `0x00050517` at 300, the cubic above; the widgets are hidden from tick 331. `craft+0x6f`
+reads `1` in the cockpit view and `0` in both chase views (cycled with SELECT); `hud+0x284` reads `5`
+in Time Trial and `6` in Zone. So **the countdown is drawn in Zone, and in the cockpit view of any
+other mode**. Confidence 90.
+
+`ReadyGo`'s envelope is therefore fully known: it draws from tick 92 at full alpha and fades over the
+half second after `go`. `view` is not identified further.
+
