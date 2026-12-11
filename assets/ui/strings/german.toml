@@ -449,9 +449,9 @@ OAG_VPK_PASSWORD = { text = "das ZIP ist passwortgeschützt.", human = false }
 OAG_VPK_PASSWORD_FIX = { text = "Die .vpk ohne Passwort erstellen.", human = false }
 OAG_VPK_METHOD = { text = "nutzt eine ZIP-Kompression, die nicht lesbar ist.", human = false }
 OAG_VPK_METHOD_FIX = { text = "Mit normaler Kompression (Deflate) oder ohne neu packen.", human = false }
-OAG_VPK_UNKNOWN = { text = "dieses Vita-Spiel ({id}) ist uns nicht bekannt.", human = false }
+OAG_VPK_UNKNOWN = { text = "das Vita-Spiel ({id}) ist uns unbekannt.", human = false }
 OAG_VPK_UNKNOWN_FIX = { text = "Nur .vpk-Dateien von Wipeout 2048 werden gespielt.", human = false }
-OAG_VPK_NO_FILES = { text = "keine Wipeout-2048-Spieldateien darin ({id}).", human = false }
+OAG_VPK_NO_FILES = { text = "keine Dateien von Wipeout 2048 darin ({id}).", human = false }
 OAG_VPK_NO_FILES_FIX = { text = "Die .vpk des Basisspiels mit Ordner PSP2 verwenden.", human = false }
 OAG_VPK_NO_SPACE = { text = "zu wenig Speicherplatz zum Entpacken.", human = false }
 OAG_VPK_NO_SPACE_FIX = { text = "{size} freigeben, dann erneut X drücken.", human = false }
