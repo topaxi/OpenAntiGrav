@@ -58,6 +58,7 @@ fn omegas_ship_select_never_draws_another_crafts_hull() {
     let runs: Vec<&[(u64, &str, &str)]> = shown.chunk_by(|a, b| a.1 == b.1).collect();
     assert_eq!(runs.len(), 6, "five taps: {shown:?}");
     let mut left_empty = 0;
+    let mut longest = 0;
     for (index, states) in runs.iter().enumerate() {
         let (from, focus, _) = states[0];
         let settled = states
@@ -67,6 +68,7 @@ fn omegas_ship_select_never_draws_another_crafts_hull() {
             Some(at) => states[at].0,
             None => runs.get(index + 1).map_or(u64::MAX, |next| next[0].0),
         };
+        longest = longest.max(until.saturating_sub(from).min(1000));
         assert!(
             until - from <= TRAIL,
             "another craft stayed up under {focus} from tick {from} to {until}: {shown:?}"
