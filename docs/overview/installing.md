@@ -217,14 +217,31 @@ part: [Wipeout HD from the PSN download](#wipeout-hd-from-the-psn-download).
 Put a **`.vpk` file** in the folder. A `.vpk` is a zip of the game's installed
 folder. A patch `.vpk` or add-on (DLC) `.vpk` of the same game next to it is
 added automatically and is not listed as a game of its own. You can also use
-the unpacked folder instead (see "For the curious").
+the unpacked folder instead (see "For the curious"). Both the European
+(`PCSF00007`) and American (`PCSA00015`) games work.
+
+**Compressed `.vpk` files work, after one unpacking step.** Most packing tools
+compress the files. The game then shows `NEEDS UNPACKING`: select it and press
+Enter or X. It unpacks the big archives once (about **2.3 GB** of disk space with
+patch and both add-ons, about 5 seconds on a fast SSD, longer on a Steam Deck
+card; you can cancel) and starts the game. Later starts skip this. The unpacked
+copy is in the cache folder (`oag/vpk`, see "Where things are kept"); deleting it
+only means it is unpacked again. A `.vpk` made without compression
+(`zip -0`) needs none of this.
+
+**The files inside must be decrypted.** A `.vpk` made from the raw download
+(a folder that still has `sce_pfs` in it) cannot be read by anything but a Vita:
+the game says `THE GAME FILES INSIDE ARE STILL ENCRYPTED`. Copy the **installed**
+game off your own Vita with the files decrypted (VitaShell, with the NoNpDrm
+plugin), or use a tool that removes the PFS encryption.
 
 **A raw Vita `.pkg` file does not work yet.** Its files are locked with a key
 that only the Vita itself can make, and this project cannot carry that. If you
 give the game one by name on the command line it says so; dropped in a folder it is simply not listed. What works today: a `.vpk` made from the
 game installed on **your own** Vita (the tool for that is a Vita-side homebrew
-plugin called NoNpDrm; this guide does not cover it, and no real NoNpDrm
-`.vpk` was available to test, only a stand-in zip made from unpacked files).
+plugin called NoNpDrm; this guide does not cover it, and no real decrypted
+NoNpDrm `.vpk` was available to test, only stand-in zips made from unpacked
+files).
 Unpacking a `.pkg` on a PC is possible with several tools and your game's
 licence code, and the steps are written down for the curious in
 [data/README.md](../../data/README.md) and
@@ -313,6 +330,15 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | --- | --- |
 | `NO DISC IMAGE FOUND` | Put the file in the folder the screen names (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
 | The game list has your file dim, `NEEDS DISC KEY` | An encrypted PS3 disc. Give it the key (section 3). |
+| `NEEDS UNPACKING` on a `.vpk` | Not an error: press Enter or X once. |
+| `THE GAME FILES INSIDE ARE STILL ENCRYPTED` | The `.vpk` was made from files the Vita never decrypted. Make it again from the installed game (section 3). |
+| `THE FILE IS DAMAGED OR INCOMPLETE` | Copy the `.vpk` again; a download or copy that stopped early looks like this. |
+| `THE ZIP IS PASSWORD PROTECTED` | Make the `.vpk` without a password. |
+| `IT USES A ZIP COMPRESSION THIS GAME CANNOT READ` | Pack it again with the normal ("deflate") compression or none; some tools pick "deflate64", "LZMA" or "zstd". |
+| `THIS VITA GAME (...) IS NOT ONE WE KNOW` | Only Wipeout 2048 plays from a `.vpk`. |
+| `NO WIPEOUT 2048 GAME FILES INSIDE (...)` | The `.vpk` is not the base game (a `PSP2/data.psarc` is missing). |
+| `NOT ENOUGH DISK SPACE TO UNPACK IT` | Free the space it names, then press Enter or X again. |
+| `IT COULD NOT BE STARTED` | The log file says why. Report it with the log. |
 | Your Omega `.pkg` is not listed | The base `.pkg` must be there; the update alone is never listed. |
 | `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega update `.pkg` without its base `.pkg`. Neither is ever listed. |
 | No music / no intro | A decode failed; the log has an `error` line naming what. Report it. The game still plays. |
