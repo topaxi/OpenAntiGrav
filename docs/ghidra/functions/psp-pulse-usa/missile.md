@@ -596,7 +596,7 @@ per projectile - `age`, `position` and `velocity` are all it takes. Ported as
 [`oag_raceplay::weapons::missile_flare_anchors`](../../../../crates/raceplay/src/weapons.rs),
 which `RaceView::advance_projectile_flares` rides both instances off.
 
-**Independently consistent with a maintainer's own description from play**,
+**Independently consistent with a description from play**,
 asked before any of this was decompiled: "the missile rotates with two
 trails." That the two independent readings - instruction-level and from-play
 - describe the same "rotating pair" rather than "two static points" or "a

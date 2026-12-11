@@ -158,7 +158,7 @@ lands is `(row3.x, -10.0, row3.z, row3.w)`, not `(0, 0, 0, 1)` - **the
 constructed object's translation is not the origin, and the matrix this
 function writes is not fully identity; call it "identity rotation, non-zero
 translation.y" rather than "identity."** This does not reopen the placement
-question in the maintainer's favour: `-10.0f` is a fixed constant, the same
+question in the report's favour: `-10.0f` is a fixed constant, the same
 on every call regardless of `num`, `location` or which circuit is loading,
 so it cannot by itself carry a given circuit's own start-line coordinates.
 Read as a **local** offset - lowering the model's pivot 10 units on whatever

@@ -144,7 +144,7 @@ onto the round before playing a fire cue. Confidence **80** - direct decompile.
 ### What actually fires it: the fire button, held, driving a reload countdown
 
 > **RESOLVED 2026-09-07, and the banner that stood here is gone with it.** The
-> maintainer's play report - the Cannon shoots **either by holding the fire
+> play report - the Cannon shoots **either by holding the fire
 > button or by tapping it repeatedly** - is correct, and the hypothesis raised
 > against it is confirmed. `ship+0x94+0x78` is the craft's **live control
 > record**, `+0x16` is the **fire button held** boolean, and the countdown
@@ -215,7 +215,7 @@ on hitting a craft or wall are both read too, as of 2026-09-09 - see
 **Read 2026-09-07 with the Ghidra bridge on `psp-pulse-usa`. Confidence 90.**
 This section replaces the "self-firing" conclusion an earlier revision drew
 from reading `ship+0x94+0x78` as a *track weapon-pad* flag. It was the input
-pad all along, and the maintainer's play report is what sent anyone looking.
+pad all along, and the play report is what sent anyone looking.
 
 At instruction level, `0x0883f424`-`0x0883f448`:
 
@@ -324,7 +324,7 @@ the missing read.
 ### The AI's fire-held byte is never written by anything, and its object is not zero-filled
 
 **Read 2026-09-08, and it replaces a section that said "only a human can fire a
-Cannon, and that is measured".** The maintainer reports from play that **AI
+Cannon, and that is measured".** A report from play says that **AI
 craft do fire the Cannon, at the player and at each other**, so that conclusion
 was wrong. Its evidence was not wrong; the *search* was blind by construction,
 and this section is what the corrected search found.
@@ -940,7 +940,7 @@ further call, `func_0x000ec0c0` (`0x088f00c0`, analyzed, unnamed), passes one
 edge point and the literal `4` to an unidentified handler - possibly a
 camera-shake or screen-effect trigger; not chased this pass.
 
-**What this answers for the maintainer's play observation:** the wave is
+**What this answers for the observation from play:** the wave is
 neither raw vertex displacement of the track mesh nor a shader-side
 displacement - it is the disc's own `WO_QUAKE` particle effect plus a
 travelling positional sound, both re-positioned (to the midpoint of the two
@@ -2168,7 +2168,7 @@ PPSSPP, so the live check is still open. Not wired.
 - ~~**The LeachBeam ribbon's own texture is still unlocated**~~ - found
   2026-09-17, see the LeachBeam section below.
 - **`WO_QUAKE.POB` itself was not inspected.** The trigger and its transform
-  are recovered; whether the effect it draws looks like the maintainer's
+  are recovered; whether the effect it draws looks like the reported
   "concrete wave" description is a separate, unchecked question. If it parses
   and plays visually wrong for this reading, that is evidence against the
   reconciliation above, not against the trigger recovery itself.
@@ -3550,7 +3550,7 @@ complete field sweep, not a live read of the chase eye).
   remembers the craft reacting physically may be remembering HD's rumble and camera.
   Since read and wired (2026-12-01): HD lifts every camera and the drawn hull, and gates the hit,
   on a law of its own, [quake.md](../ps3-hdfury-eu/quake.md#the-lifts-law-2026-12-01).
-- **Pure: checked, differs (chosen, 2026-10-26, lane `pure-no-quake-lift`).** The maintainer: "in
+- **Pure: checked, differs (chosen, 2026-10-26, lane `pure-no-quake-lift`).** From play: "in
   Pure this does not exist" ([psp-pure-usa/quake.md](../psp-pure-usa/quake.md) has no road lift,
   so a camera lift there would have nothing to follow). Pure's own camera path is **unread**, so
   the level eye is a **chosen** label with no confidence score, not a measurement: Pure's
@@ -3577,7 +3577,7 @@ is no longer read by the hit path.
 
 ## 2026-10-26: why a Quake hit feels stronger on the original (quake-feel-capture lane)
 
-The maintainer, after the lift landed: "the impact just feels stronger on the original, hard to
+A report from play after the lift landed: "the impact just feels stronger on the original, hard to
 explain". Treated as a reliable oracle: an opponent's Quake reaching the player was measured side
 by side, per frame, from 0.5 s before the hit to 3 s after, on both sides. **The result: the
 camera shake, the screen flash, the sparks, the damage and the picture at the hit already match; two
@@ -3609,7 +3609,7 @@ the flash alpha, the cues and the pictures were read on one.
 2. **The save state has the Autopilot running** (`record+0x1b8 & 0x800`, `record+0x148` = `1e9`):
    the player's steering (`stick_steer` swinging 2 to 100, the right airbrake at 100), airbrakes
    and so its speed are the Autopilot's. **Every speed, slip and hover number below is therefore
-   not a physics reference** (maintainer, 2026-10-20); the rows that do not depend on the craft's
+   not a physics reference** (2026-10-20); the rows that do not depend on the craft's
    motion (the shake, the overlay, the cues, the damage) are unaffected. With the bit cleared the
    craft flies straight at 119 units/s on the pad's input and meets a wall 5 frames after the hit
    (`vf` -15), so this straight offers no clean 1.3 s window.
@@ -3861,7 +3861,7 @@ armed is unread on every title (the original probably fires from an empty slot);
 
 ## 2026-11-11: the Cannon checked on a bank: the flight is exact, the speed is not, and the cage ends a round (weapon-bank-follow)
 
-Asked for by the maintainer during the lane ("also double check the cannon"). One round fired
+A check of the cannon was added during the lane. One round fired
 through bit `0x4000` from the original's Autopilot-flown craft on Moa Therma White's banked helix
 (spline sample 1416, roll 85 degrees, craft at 139.11 units/s), every `Cannon_UpdateRound` logged
 with its sweep by `scripts/psp-projectile-sweeps.py`; 25 updates. The lane's account is on
