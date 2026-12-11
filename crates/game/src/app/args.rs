@@ -519,7 +519,9 @@ pub(crate) fn autopilot_pilot(name: Option<&str>) -> Result<Option<oag_ai::Pilot
 
 /// The campaign cell `--campaign-cell` names, found on whichever grid carries it
 /// in `title`'s own archives, with the rung the race is judged at (`Medium`,
-/// the one `Cell::evaluate_medal` always used). `None` when the flag is absent.
+/// the one `Cell::evaluate_medal` always used). A title with no grids of its own
+/// reads the `--add-on-campaign`'s, at that campaign's own default difficulty.
+/// `None` when the flag is absent.
 pub(crate) fn campaign_cell(
     options: &oag_raceplay::Options,
     title: &oag_title::Title,
@@ -533,19 +535,28 @@ pub(crate) fn campaign_cell(
     let Some(name) = name else {
         return Ok(None);
     };
-    let Some(entry) = title.campaign.definition_entry else {
-        anyhow::bail!(
-            "--campaign-cell reads Pulse's and HD's grids; {} has none",
+    let add_on = options.add_on_campaign.as_deref().and_then(|campaign| {
+        let add_ons = title.archives.add_ons.iter();
+        add_ons
+            .into_iter()
+            .find(|add_on| add_on.campaign == campaign)
+    });
+    let (entry, rung) = match (title.campaign.definition_entry, add_on) {
+        (Some(entry), _) => (entry, oag_tables::race_campaign::Difficulty::Medium),
+        (None, Some(add_on)) => (add_on.grids, add_on.default_difficulty),
+        (None, None) => anyhow::bail!(
+            "--campaign-cell reads a title's grids or an --add-on-campaign's; {} has neither",
             title.name
-        );
+        ),
     };
     let mut opened = oag_source::title::open_source(&options.source, Vec::new(), Vec::new())?;
     let grids =
         crate::campaign::read_grids(&mut opened.archives, entry, title.campaign.grid_archive)?;
     let cell = grids
         .into_iter()
+        .filter(|grid| add_on.is_none_or(|a| grid.campaign.as_deref() == Some(a.campaign)))
         .flat_map(|grid| grid.cells)
         .find(|cell| cell.name.eq_ignore_ascii_case(name))
         .ok_or_else(|| anyhow::anyhow!("no campaign cell named {name:?}"))?;
-    Ok(Some((cell, oag_tables::race_campaign::Difficulty::Medium)))
+    Ok(Some((cell, rung)))
 }

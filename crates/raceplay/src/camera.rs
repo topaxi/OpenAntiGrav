@@ -383,11 +383,17 @@ impl Race {
         super::detonator_hud::medal(score, self.view.medal_targets)
     }
 
-    /// Gives the race the campaign cell's medal targets (at the rung it was launched at), so a
-    /// Detonator HUD can show the medal the score has reached. `None`, a race with no cell,
-    /// shows none. View state: nothing here reaches the simulation or its hash.
-    pub fn set_medal_targets(&mut self, targets: Option<oag_tables::race_campaign::MedalTargets>) {
+    /// Gives the race the campaign cell's medal targets at the difficulty it is raced at, so a
+    /// Detonator HUD can show the medal the score has reached and a Zone HUD its badge. `None`,
+    /// a race with no cell, shows none. View state: nothing here reaches the simulation or its
+    /// hash.
+    pub fn set_medal_targets(
+        &mut self,
+        targets: Option<oag_tables::race_campaign::MedalTargets>,
+        rung: oag_tables::race_campaign::Difficulty,
+    ) {
         self.view.medal_targets = targets;
+        self.view.medal_rung = rung;
     }
 }
 

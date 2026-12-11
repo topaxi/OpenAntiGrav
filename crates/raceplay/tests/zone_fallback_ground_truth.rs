@@ -126,6 +126,71 @@ fn a_native_2048_circuit_keeps_its_own_zone_table_and_draws_no_surface() {
     assert_eq!(grade.stage_art_counts().0, 0);
 }
 
+/// A native circuit's Zone race takes the stage's flat sky and its Track fog on the road:
+/// `fc01_dummy` is black under it, and the circuit's sun flare is gone with its sky.
+/// `"Zone 2 Flash.Fog.Track Fog Colour"` is `0.003922 0.941176 1.000000 0.010000`.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
+    let Some(source) = vita() else { return };
+    // The game races the `trackZone` model, whose road is `fc01_dummy`.
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        track: Some(ALTIMA.to_string()),
+        mode: oag_race::Mode::Zone,
+        seed: Some(1),
+        zone_model: true,
+        ..race::Options::default()
+    })
+    .expect("the race loads");
+    let says = |text: &str| loaded.report.iter().any(|l| l.contains(text));
+    assert!(says("Zone stage's gradient dome"), "{:#?}", loaded.report);
+    assert!(
+        says("black under the Zone stage's Track"),
+        "{:#?}",
+        loaded.report
+    );
+    assert!(loaded.view.scenery_fx.sun_flare.is_none());
+    let mut grade = loaded.zone_grade.expect("its own ZoneMode2048 table");
+    assert!(grade.draws_stage_sky());
+    grade.pin_stage(2);
+    assert!(grade.fogs_placeholder());
+    let fog = grade.track_fog();
+    assert_eq!(fog.colour, [0.003_922, 0.941_176, 1.0]);
+    assert_eq!(fog.density, 0.01);
+
+    let ported = load(&source, VINETA_K, oag_race::Mode::Zone);
+    assert!(
+        !ported.report.iter().any(|l| l.contains("gradient dome")),
+        "{:#?}",
+        ported.report
+    );
+    assert!(!ported.zone_grade.expect("HD's table").draws_stage_sky());
+}
+
+/// 2048 takes HD's Zone frame and stage sweep in a Zone race (inherited), and neither in
+/// Detonator, which is unmeasured there.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_zone_race_inherits_hds_frame_and_sweep_and_detonator_does_not() {
+    let Some(source) = vita() else { return };
+    let mut zone = load(&source, VINETA_K, oag_race::Mode::Zone)
+        .zone_grade
+        .expect("HD's table");
+    assert_eq!(zone.track_fog().authored, 1.0, "the frame's Track fog");
+    zone.show_zone(2);
+    zone.follow(2, 0.0, 1.0 / 60.0, [0.0; 3]);
+    assert_eq!(zone.wavefront().frames, 0, "the sweep starts at the commit");
+    assert_eq!(zone.wavefront().previous, 1);
+
+    let mut detonator = load(&source, VINETA_K, oag_race::Mode::Detonator)
+        .zone_grade
+        .expect("HD/Fury's Detonator table");
+    assert_eq!(detonator.track_fog().authored, 0.0);
+    detonator.follow_laps(2, 0, [0.0; 3]);
+    assert_eq!(detonator.wavefront().frames, u32::MAX, "no sweep");
+}
+
 /// Detonator's per-stage `.gxt` sets ride the fallback alone
 /// (`Detonator::fallback_stage_textures`, `Environment_LoadHDFuryContent`): a native circuit's
 /// Detonator race loads its own table and no stage art, and a ported one loads both sets.

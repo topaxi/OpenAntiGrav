@@ -122,6 +122,7 @@ const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     absorb_glow: None,
     // `Score` is authored right-aligned here and the original leaves it where it is.
     zone_score: oag_title::ZoneScore::Authored,
+    zone_medal_badge: None,
     ..*ART
 };
 
@@ -178,6 +179,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     assist: None,
     // Unread for the 2048-lineage layout: drawn as authored.
     zone_score: oag_title::ZoneScore::Authored,
+    zone_medal_badge: None,
     ..*ART
 };
 
@@ -366,6 +368,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
     ],
     rung_zones: Some(&[0, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75]),
     caption_hidden_from_zone: None,
+    names_zone_zero: false,
 };
 
 /// How Omega's HUD sprites reach the screen, [`oag_title::Title::hud_art`].
@@ -429,6 +432,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     shield_drain_widget: None,
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),
     zone_score: oag_title::ZoneScore::CentredOnThrees,
+    zone_medal_badge: None,
     shield_percent: false,
     sub_weapon_line: true,
     speed_full_kmh: 700,

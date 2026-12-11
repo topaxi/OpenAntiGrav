@@ -1698,8 +1698,9 @@ A Zone frame is a mid-run state, so `psp-pulse-pair.py --zone` renders ours at t
 ## Zone pairs: Wipeout 2048 (Vita, 2026-11-17, `zone-pair-2048`)
 
 **Claim: the page carries two 2048 Zone pairs at zone 5, one on a native circuit and one on an HD DLC circuit inside 2048, against Vita3K. True, both
-with a gap.** `vita-2048-pair.py --zone-capture SECONDS` (with `--walk`) flies a Zone race and samples it; `--zone ZONE,SCORE[,STAGE] --zone-frame N
-[--zone-from DIR]` builds the pair from one sample. Pair kind `zone`, `--autopilot off` (a 2048 Zone race is flown by the game, no pickup is armed).
+with a gap.** `vita-2048-pair.py --zone-capture SECONDS` (with `--walk`) flies a Zone race and samples it; `--zone ZONE,SCORE,STAGE --zone-frame N
+[--zone-from DIR]` builds the pair from one sample. STAGE is required: ours renders at tick 0, where an unpinned
+stage is the commit frame of the sweep 2048 inherits from HD, a white-out ([2048-zone-frame.md](../rendering/2048-zone-frame.md)). Pair kind `zone`, `--autopilot off` (a 2048 Zone race is flown by the game, no pickup is armed).
 
 - **The state.** The HD Campaign's Uplift grid carries a Zone event on Vineta K that is open on a fresh save (`(600, 395)` on the map; a first-visit "NEW RANK"
   tutorial box can swallow the first tap, so the walk dismisses it, `popup_up`). It needs no input: the craft flies itself and enters zone 5 about 30 s

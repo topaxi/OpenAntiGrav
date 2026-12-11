@@ -1381,7 +1381,7 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     """The Zone pair: the original is walked into a Zone race and flown (it needs no input), sampled in flight (`zone_capture`), and ours is
     drawn at tick 0 on the original's hull matrix with `--hud-state ...,ZONE,SCORE,...` and `--zone-stage`, the way `rpcs3-hd-pair.py --zone`
     does. Two invocations: `--zone-capture SECONDS` (with `--walk`) leaves `zone-frames/`; the frame with the zone wanted is read by eye, and
-    `--zone ZONE,SCORE[,STAGE] --zone-frame N` (with `--zone-from DIR` to reuse a capture) builds the pair from it."""
+    `--zone ZONE,SCORE,STAGE --zone-frame N` (with `--zone-from DIR` to reuse a capture) builds the pair from it."""
     if not args.track:
         sys.exit("a Zone pair needs --track (ours races the circuit the original's Zone event is on)")
     src = (args.zone_from or out).resolve()
@@ -1395,7 +1395,7 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
         meta_path = out / "zone-capture.json"
         meta_path.write_text(json.dumps({"hull_shake": args.hull_shake, "track_rename": args.track_rename, "samples": len(samples), "game_mode": args.game_mode, "node": list(args.node),
                                          "emulator": dict(plat["emulator"])}, indent=1))
-        print("wrote %d samples under %s; read them, then rerun with --zone ZONE,SCORE --zone-frame N --zone-from %s" % (
+        print("wrote %d samples under %s; read them, then rerun with --zone ZONE,SCORE,STAGE --zone-frame N --zone-from %s" % (
             len(samples), out / "zone-frames", out), file=sys.stderr)
         if not args.zone:
             return
@@ -1405,7 +1405,9 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     cap = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     zbits = args.zone.split(",")
     zone_n, zone_score = int(zbits[0]), int(zbits[1])
-    stage = zbits[2] if len(zbits) > 2 else None
+    if len(zbits) < 3:
+        sys.exit("--zone wants ZONE,SCORE,STAGE: at tick 0 an unpinned stage is the sweep's commit frame (a white-out)")
+    stage = zbits[2]
     sample = json.loads((src / "zone-frames" / ("%03d.json" % args.zone_frame)).read_text())
     if not sample["hulls"]:
         sys.exit("sample %03d has no hull matrix: pick another" % args.zone_frame)
@@ -1463,8 +1465,7 @@ def zone_main(args, out, pair, plat, profile_dir, which, env):
     pair.rec["ours"]["binary"] = ce.binary_record(args.oag_game)
     base = [args.oag_game, args.source, "--race"] + which + ["--ticks", 0] + ce.ours_flags(plat)
     hud = ["--hud-state", "1,1,0,0,0,%g,0,%d,%d,0" % (args.zone_shield, zone_n, zone_score)]
-    if stage is not None:
-        hud += ["--zone-stage", stage]
+    hud += ["--zone-stage", stage]
     if args.zone_camera == "rigid":
         import math
         import rpcs3_place
@@ -1562,9 +1563,10 @@ def main():
                          "no open cell races. A pair made so is a substituted event, not an authored one (recorded as `original.track_rename`)")
     ap.add_argument("--skip-craft-offset", action="store_true",
                     help="do not measure the hull offset (a craft with no yellow livery and no --nose-original): recorded as not measured")
-    ap.add_argument("--zone", metavar="ZONE,SCORE[,STAGE]",
+    ap.add_argument("--zone", metavar="ZONE,SCORE,STAGE",
                     help="a Zone pair: ours renders at tick 0 on the original's hull matrix with this zone number and score read off the grabbed "
-                         "frame's HUD, and with STAGE the colour-grade stage pinned (`--zone-stage`); needs --zone-frame (and --track)")
+                         "frame's HUD and the colour-grade stage pinned (`--zone-stage`, unpinned a tick-0 frame is the sweep's commit); needs --zone-frame "
+                         "(and --track)")
     ap.add_argument("--zone-capture", type=float, default=0.0, metavar="SECONDS",
                     help="with --walk and a Zone event: sample the race in flight for this long into `zone-frames/` (frame, hull matrices)")
     ap.add_argument("--zone-interval", type=float, default=5.0, help="seconds between two samples (the guest runs between them)")
