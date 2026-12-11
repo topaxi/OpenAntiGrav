@@ -1427,16 +1427,21 @@ pub fn run(
             .and_then(|front_end| front_end.touch)
             .and_then(|touch| touch.team_model_origin),
     ) {
-        crate::team_hull::TeamHull::new(
+        let target = crate::team_hull::Target {
+            device: &device,
+            queue: &queue,
+            format,
+        };
+        let mut hull = crate::team_hull::TeamHull::new(
             race.source.clone(),
             race.dlc.clone(),
             title.race.ship_dir,
             origin,
-        )
-        .draw(
-            &device,
-            &queue,
-            format,
+        );
+        hull.warm(target, craft);
+        hull.wait();
+        hull.draw(
+            target,
             &mut encoder,
             drawn,
             drawn_into,
