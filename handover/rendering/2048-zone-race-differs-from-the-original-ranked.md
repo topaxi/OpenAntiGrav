@@ -23,7 +23,8 @@ sits higher at speed than ours' posed rest rig.
 | # | Difference | Share (whole) | Cause, and what is known | Lead |
 | --- | --- | --- | --- | --- |
 | 2 | Native circuits: the near and mid road is flat dark red or purple; the original's is a lit stage-coloured gradient | deck 20-23 | the surface under the craft is a `Zone_ColourN` one, not `fc01_dummy`; `Track Paint` has no consumer | read (xrefs of the `Track Paint` schema strings in `/2048/eboot-vita-2048-eu-v104.elf` to the uniform upload) |
-| 4 | Hull: ours is dark and follows the stage light; the original stays white at every stage, with lit cyan side cells | hull 8-11 HD-port, 6 native | cells: `damage_lights` binds only from an RSX material variant, 2048's `DG_zonelights1` is `.gxp`. Body light unread | read the `.gxp` of `DG_zonelights1` and the hull paint |
+| 4 | Hull: ours is dark and follows the stage light; the original stays white at every stage, with lit cyan side cells | hull 8-11 HD-port, 6 native | body: the livery art is white and `ZoneShip01` #12 is the plain ship IBL law, so the frame's `ibl`/`probeOffsetAndDiffuse` (`0x6b`) in Zone is the term; HD's hull probe tint moves 0 pixels (`2048-zone-frame.md`, "The Zone hull"). Cells: `DG_zonelights1` `.gxp` unread | scan the binders `FUN_813b53f8`/`FUN_813b289c` for `0x6b` and the `ibl` block, or read the six `ibl` vectors live on the hull draw in Vita3K |
+| 11 | HD-port circuits: the near road is dark (z8 box `(250,420,170,124)` grey 12 against 69) | deck | the glow law is wired (2048's `max(N.y, 0)`, linear strip: `zone-glow-bake.md`), but the pairs carry no music levels, so the glow is zero on them | add a 16-`f32` read at `0x8151c0a8` (raw `0x8151c0e8`) to `vita-2048-pair.py`'s `zone_capture`, pass them as `--zone-bands`/`--zone-bands-raw`, recapture Vineta K z8/z6/dlc z5 |
 | 1 | HD-port circuits: the road is still darker and flatter than the original's, and z2 and dlc z5 wash out their scenery | z2 upper 56.6 to 70.4 | HD's `lit_by_stage_alone`, inherited, is the term; 2048's own Zone frame arm and the DLC road's `.gxp` Zone variant (`zoneEffectInner`) are unread | read |
 | 6 | Native circuits: no outline on edges (hull panel lines included) | thin, but defines the look | stage `Edge Colour` has no consumer; the pass is unread | read (the `Edge Colour` key to its shader), then a post pass |
 | 3 | Native circuit stage 5: the original sky reads green-grey `(22, 39, 38)`, the stage's keys are dark violet | upper | may be fogged scenery, one reading | a second run at stage 5 |
@@ -53,5 +54,7 @@ Also open:
 
 ## Next Steps
 
-1. One `oag-re` lane for rows 2 (near), 4, 6 and 1 (2048's own Zone frame arm).
-2. Re-rank the pairs after it.
+1. Row 11: the band recapture (an `oag-capture` lane), then re-rank the HD-port pairs.
+2. Row 4: the hull's Zone `ibl` writer (an `oag-re` lane).
+3. Row 6: the outline is eboot gxp #39 (`wo_composite_zone`, `zoneEdgeColour`): a post pass, its own lane.
+4. Rows 2 (native near road), 8 and 1.
