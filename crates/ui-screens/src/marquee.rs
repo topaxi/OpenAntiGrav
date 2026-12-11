@@ -80,10 +80,10 @@ pub fn focus(menu: &Menu) -> Option<(String, usize, String)> {
     Some((page.id.clone(), row, entry.value()?.to_string()))
 }
 
-/// Focus key for a settings-layout page, where labels as well as values can
-/// marquee when they overflow their column.
+/// The clock's key for the selected row of any page: unlike [`focus`] it names a row with
+/// nothing adjustable too, because a label scrolls whatever the row is.
 #[must_use]
-pub fn settings_focus(menu: &Menu) -> Option<(String, usize, String)> {
+pub fn row_key(menu: &Menu) -> Option<(String, usize, String)> {
     let page = menu.page();
     let row = menu.selected();
     let entry = page.entries.get(row)?;
@@ -94,10 +94,10 @@ pub fn settings_focus(menu: &Menu) -> Option<(String, usize, String)> {
     ))
 }
 
-/// Fixes up every overflowing value on the page, and says where to clip the
-/// one that is also scrolling - `(y, left, right)`, for `Renderer::render`.
+/// Fixes up every overflowing value, and the selected row's overflowing label, and says where
+/// to clip each one that is scrolling - `(draw index, left, right)`, for `Renderer::render`.
 ///
-/// **Every overflowing row is fixed, not only the selected one.** The bug
+/// **Every overflowing value is fixed, not only the selected one.** The bug
 /// this module exists for - a long adapter name burying its own label - is
 /// there whether or not the cursor happens to be on that row; a marquee that
 /// only ever touched the focused row would leave every *other* row exactly
@@ -106,6 +106,15 @@ pub fn settings_focus(menu: &Menu) -> Option<(String, usize, String)> {
 /// motion: its tail, clipped to [`MAX_WIDTH`] the same way the scrolling row
 /// eventually reads at rest, just never animated - nothing here should catch
 /// a player's eye that they are not currently adjusting.
+///
+/// **A label is different: only the selected row's moves.** An unselected
+/// label that is too wide is left as drawn, so a page whose labels fit
+/// (every row `menu.toml` declares) and every row that is not selected look
+/// exactly as `menu::draw_list` drew them. The selected label slides inside
+/// the room between the margin and the row's value ([`LABEL_GAP`] short of
+/// it), or the value column's edge on a row with no value, and is clipped
+/// to that room. Only the bare-text idiom has such a label: a title whose
+/// skin carries row blocks (Wipeout HD's list) is left alone.
 ///
 /// Every row whose value already fits is left exactly as `menu::draw_list`
 /// drew it - `Align::Right` against the same edge it always drew against -
@@ -122,11 +131,17 @@ pub fn apply(
     skin: &Skin,
     measure: &dyn Fn(&str) -> f32,
     elapsed: f32,
-) -> (Vec<Draw>, Option<(usize, f32, f32)>) {
-    let focused_y = focus(menu).map(|_| {
-        skin.first_row_y() + menu.selected().saturating_sub(menu.scroll()) as f32 * skin.row_pitch()
-    });
-    let mut clip = None;
+) -> (Vec<Draw>, Vec<(usize, f32, f32)>) {
+    let selected_in_window = (menu.scroll()..menu.scroll() + menu.visible_rows())
+        .contains(&menu.selected())
+        .then(|| {
+            skin.first_row_y()
+                + menu.selected().saturating_sub(menu.scroll()) as f32 * skin.row_pitch()
+        });
+    let focused_y = focus(menu).and(selected_in_window);
+    let label_y = selected_in_window.filter(|_| skin.blocks().is_none());
+    let mut value_left: Vec<(f32, f32)> = Vec::new();
+    let mut clips = Vec::new();
     for (index, draw) in list.iter_mut().enumerate() {
         let Draw::Text {
             x,
@@ -142,12 +157,15 @@ pub fn apply(
         if *align != Align::Right {
             continue;
         }
-        let overflow = measure(text) * *scale - MAX_WIDTH;
+        let width = measure(text) * *scale;
+        let overflow = width - MAX_WIDTH;
         if overflow <= 0.0 {
+            value_left.push((*y, *x - width));
             continue;
         }
         let right = *x;
         let left = right - MAX_WIDTH;
+        value_left.push((*y, left));
         if focused_y == Some(*y) {
             // A continuous pixel offset, not a character count: the clip in
             // `Renderer::push_text` trims a glyph's own quad at the box
@@ -161,12 +179,71 @@ pub fn apply(
             // not just crowded. `menu_stage.rs` hands this `Vec` straight to
             // `Renderer::render` with nothing in between that would reorder
             // it, so the index still names this same entry there.
-            clip = Some((index, left, right));
+            clips.push((index, left, right));
         } else {
             *text = fit_right(text, measure, MAX_WIDTH / *scale).to_string();
         }
     }
-    (list, clip)
+    if let Some(row_y) = label_y {
+        scroll_label(
+            &mut list,
+            (row_y, &value_left),
+            skin,
+            measure,
+            elapsed,
+            &mut clips,
+        );
+    }
+    (list, clips)
+}
+
+/// How far a selected label stops short of its row's value, in the units the rows are laid
+/// out in: half a row, so the two never touch.
+fn label_gap(skin: &Skin) -> f32 {
+    skin.row_pitch() * 0.5
+}
+
+/// Slides the label drawn at `row_y` along its room when it is wider than it. `values` holds
+/// where each row's value now starts, by row `y`.
+fn scroll_label(
+    list: &mut [Draw],
+    (row_y, values): (f32, &[(f32, f32)]),
+    skin: &Skin,
+    measure: &dyn Fn(&str) -> f32,
+    elapsed: f32,
+    clips: &mut Vec<(usize, f32, f32)>,
+) {
+    let left = skin.menu_x();
+    let right = values
+        .iter()
+        .find(|(y, _)| *y == row_y)
+        .map_or(skin.value_right(), |(_, start)| *start - label_gap(skin));
+    if right <= left {
+        return;
+    }
+    for (index, draw) in list.iter_mut().enumerate() {
+        let Draw::Text {
+            x,
+            y,
+            scale,
+            align: Align::Left,
+            text,
+            ..
+        } = draw
+        else {
+            continue;
+        };
+        if *y != row_y || (*x - left).abs() >= 0.5 {
+            continue;
+        }
+        let overflow = measure(text) * *scale - (right - left);
+        if overflow <= 0.0 {
+            continue;
+        }
+        *x = left - oag_ui::anim::marquee_offset(elapsed, overflow);
+        clips.push((index, left, right));
+        return;
+    }
 }
 
 /// Clips every overflowing label and value on a settings-layout page to its

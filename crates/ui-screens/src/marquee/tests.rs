@@ -84,7 +84,10 @@ fn a_row_that_fits_is_left_exactly_as_drawn() {
     .flatten();
     let (after, clip) = apply(before.clone(), &menu, &skin(), &measure, 5.0);
     assert_eq!(before, after);
-    assert_eq!(clip, None, "nothing to scroll, so nothing to clip either");
+    assert!(
+        clip.is_empty(),
+        "nothing to scroll, so nothing to clip either"
+    );
 }
 
 /// The row this test names is exactly the one the machine's own real
@@ -107,7 +110,7 @@ fn an_overflowing_row_slides_and_reports_where_to_clip() {
     .flatten();
     let (after, clip) = apply(before.clone(), &menu, &skin(), &measure, 5.0);
     assert_ne!(before, after, "an overflowing value has to move");
-    let Some((_, left, right)) = clip else {
+    let Some(&(_, left, right)) = clip.first() else {
         panic!("an overflowing value needs a clip window");
     };
     assert!((right - left - MAX_WIDTH).abs() < f32::EPSILON);
@@ -157,7 +160,7 @@ fn a_framed_page_still_clips_the_value_and_not_the_frame() {
     )
     .flatten();
     let (after, clip) = apply(before, &menu, &skin(), &measure, 5.0);
-    let Some((index, _, _)) = clip else {
+    let Some(&(index, _, _)) = clip.first() else {
         panic!("an overflowing value needs a clip window");
     };
     assert!(
@@ -191,8 +194,8 @@ fn an_unfocused_overflowing_row_is_still_clipped_though_not_scrolled() {
         before, after,
         "RENDERER's value still has to stop overflowing"
     );
-    assert_eq!(
-        clip, None,
+    assert!(
+        clip.is_empty(),
         "nothing is scrolling, so there is nothing to clip in the renderer"
     );
     let width: f32 = after
@@ -335,4 +338,138 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
         .unwrap();
     assert!(focused_x < 50.0, "focused overflowing label scrolls left");
     assert_eq!(unfocused_x, 50.0, "unfocused overflowing label stays still");
+}
+
+fn labelled(rows: &[(&str, &str)]) -> Menu {
+    let entries: String = rows
+        .iter()
+        .map(|(label, value)| {
+            format!(
+                r#"
+        [[page.entry]]
+        kind = "choice"
+        label = "{label}"
+        setting = "graphics.renderer"
+        values = ["{value}"]
+        "#
+            )
+        })
+        .collect();
+    let definition = oag_ui::menu::Definition::parse(
+        &format!(
+            r#"
+        toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }}
+        root = "main"
+        [[page]]
+        id = "main"
+        {entries}
+        "#
+        ),
+        &oag_ui::language::StringTable::default(),
+    )
+    .expect("parse");
+    Menu::new(definition)
+}
+
+fn drawn(menu: &Menu, skin: &Skin) -> Vec<Draw> {
+    oag_ui::menu::draw_list(
+        menu,
+        skin,
+        &|_| Vec::new(),
+        &measure,
+        None,
+        &oag_ui::menu::Frame::default(),
+        false,
+    )
+    .flatten()
+}
+
+fn label_of<'a>(list: &'a [Draw], text: &str) -> (usize, &'a Draw) {
+    list.iter()
+        .enumerate()
+        .find(
+            |(_, draw)| matches!(draw, Draw::Text { text: t, align: Align::Left, .. } if t == text),
+        )
+        .expect("the label is drawn")
+}
+
+const LONG_LABEL: &str = "AN EXTREMELY LONG COMMUNITY MOD NAME THAT CANNOT POSSIBLY FIT";
+
+/// The selected row's label, too wide for the room between the margin and its value, slides
+/// left as time passes and is clipped to that room; at time zero it rests at the margin.
+#[test]
+fn a_selected_label_too_wide_for_its_room_scrolls_inside_a_clip() {
+    let menu = labelled(&[(LONG_LABEL, "ON")]);
+    let skin = skin();
+    let before = drawn(&menu, &skin);
+    let (_, Draw::Text { x: margin, .. }) = label_of(&before, LONG_LABEL) else {
+        panic!("a text")
+    };
+    let (rest, rest_clips) = apply(before.clone(), &menu, &skin, &measure, 0.0);
+    let (moved, clips) = apply(before.clone(), &menu, &skin, &measure, 2.0);
+    let (at, Draw::Text { x: rest_x, .. }) = label_of(&rest, LONG_LABEL) else {
+        panic!("a text")
+    };
+    let (_, Draw::Text { x: moved_x, .. }) = label_of(&moved, LONG_LABEL) else {
+        panic!("a text")
+    };
+    assert_eq!(rest_x, margin, "at rest the label starts at the margin");
+    assert!(moved_x < margin, "two seconds in, the label has slid left");
+    let &(clip_at, left, right) = clips.first().expect("a scrolling label is clipped");
+    assert_eq!(clip_at, at, "the clip names the label's own draw");
+    assert_eq!(rest_clips.first().map(|c| c.0), Some(at));
+    assert_eq!(left, *margin);
+    assert!(
+        right < skin.value_right(),
+        "the room ends before the value ({right} against {})",
+        skin.value_right()
+    );
+}
+
+/// A label the room holds, and every label on a row the cursor is not on, is drawn as
+/// `menu::draw_list` drew it.
+#[test]
+fn a_label_that_fits_and_an_unselected_one_are_left_exactly_as_drawn() {
+    let skin = skin();
+    let menu = labelled(&[("RENDERER", "ON")]);
+    let before = drawn(&menu, &skin);
+    let (after, clips) = apply(before.clone(), &menu, &skin, &measure, 5.0);
+    assert_eq!(before, after);
+    assert!(clips.is_empty());
+
+    let menu = labelled(&[("SHORT", "ON"), (LONG_LABEL, "ON")]);
+    assert_eq!(menu.selected(), 0);
+    let before = drawn(&menu, &skin);
+    let (after, clips) = apply(before.clone(), &menu, &skin, &measure, 5.0);
+    assert_eq!(before, after, "a long label nobody selected does not move");
+    assert!(clips.is_empty());
+}
+
+/// The label's room stops short of its own value: a longer value leaves less of it, and a
+/// row with no value gets the whole column.
+#[test]
+fn a_label_stops_short_of_its_value() {
+    let skin = skin();
+    let room = |value: &str| {
+        let menu = labelled(&[(LONG_LABEL, value)]);
+        let (_, clips) = apply(drawn(&menu, &skin), &menu, &skin, &measure, 2.0);
+        clips.first().expect("clipped").2
+    };
+    assert!(room("ALWAYS ON") < room("ON"));
+}
+
+/// Wipeout HD's rows are boxes drawn another way: a label there is never slid by this
+/// module, whatever its width.
+#[test]
+fn a_skin_with_row_blocks_keeps_its_labels() {
+    let skin = Skin::new(
+        oag_hd::frontend::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    assert!(skin.blocks().is_some(), "HD's skin carries row blocks");
+    let menu = labelled(&[(LONG_LABEL, "ON")]);
+    let before = drawn(&menu, &skin);
+    let (after, _) = apply(before.clone(), &menu, &skin, &measure, 5.0);
+    assert_eq!(before, after);
 }

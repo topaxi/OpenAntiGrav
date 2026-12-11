@@ -394,16 +394,7 @@ impl MenuStage {
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
         {
-            let focus = if self
-                .frame
-                .settings
-                .as_ref()
-                .is_some_and(|layout| layout.draws(&self.menu.page().id))
-            {
-                marquee::settings_focus(&self.menu)
-            } else {
-                marquee::focus(&self.menu)
-            };
+            let focus = marquee::row_key(&self.menu);
             self.marquee.tick(dt as f32, focus);
             self.ticker_elapsed += dt as f32;
         }
@@ -1186,14 +1177,14 @@ impl MenuStage {
                     (list, None, clips)
                 }
                 None => {
-                    let (list, clip) = marquee::apply(
+                    let (list, clips) = marquee::apply(
                         arriving.flatten(),
                         &self.menu,
                         &self.skin,
                         &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
                         self.marquee.elapsed(),
                     );
-                    (list, clip, Vec::new())
+                    (list, None, clips)
                 }
             },
         };
