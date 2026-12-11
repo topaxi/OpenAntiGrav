@@ -1211,6 +1211,9 @@ pub struct ZoneSpeedClasses {
     ///
     /// Pulse's top rung writes an empty string over it. `None` never blanks.
     pub caption_hidden_from_zone: Option<u32>,
+    /// Whether zone `0` already reads its counter and its class: a title whose walker has no
+    /// zone gate. Otherwise both wait for the first zone.
+    pub names_zone_zero: bool,
 }
 
 impl ZoneSpeedClasses {
@@ -1246,6 +1249,7 @@ mod tests {
         ids: &[None, Some("A"), Some("B")],
         rung_zones: None,
         caption_hidden_from_zone: None,
+        names_zone_zero: false,
     };
 
     /// The shared slider offers HD's range and step, lowest first, and snaps a value into it.
@@ -1283,6 +1287,7 @@ mod tests {
             ids: &[],
             rung_zones: None,
             caption_hidden_from_zone: None,
+            names_zone_zero: false,
         };
         assert_eq!(empty.id_for(0), None);
         assert_eq!(empty.id_for(7), None);

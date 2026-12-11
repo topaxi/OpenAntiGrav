@@ -366,6 +366,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
     ],
     rung_zones: Some(&[0, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75]),
     caption_hidden_from_zone: None,
+    names_zone_zero: false,
 };
 
 /// How Omega's HUD sprites reach the screen, [`oag_title::Title::hud_art`].

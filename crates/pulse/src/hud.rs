@@ -384,6 +384,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
     ],
     rung_zones: Some(&[0, 2, 3, 5, 7, 12, 14, 20, 22, 35]),
     caption_hidden_from_zone: Some(35),
+    names_zone_zero: false,
 };
 
 /// The five shipped layouts, by race mode.
