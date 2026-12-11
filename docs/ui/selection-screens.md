@@ -428,7 +428,7 @@ read-out with no pointer behaviour. A title with no loyalty counter
 
 ### The craft's glass and gloss (2026-12-02, `ship-select`)
 
-**The maintainer's report, "the cockpit glass does not seem to render" on Pulse's Ship
+**The report, "the cockpit glass does not seem to render" on Pulse's Ship
 Select, came out false for the glass batch and true for the gloss over it.** Evidence, PSP
 (PPSSPP v1.20.4 software renderer, 480x272, Assegai, the pair `pulse-psp/menu-team` of
 2026-11-19, ours re-rendered at the pair's own flags, confidence 85):
@@ -702,7 +702,7 @@ scroll through):
 - Only a touch produces `Pointer::drag` (`oag_game::main::pointer`); a mouse
   drag does not, so a mouse still clicks cells and uses the wheel.
 
-Calmer on a phone (2026-10-10, maintainer: dragging was too fast to land on
+Calmer on a phone (2026-10-10: dragging was too fast to land on
 a specific ship or track). Both were at fault: the grid is authored on a
 1280-unit canvas, so on a phone a 72.2-unit column is about 8 mm of finger at
 a 1:1 drag, and a light flick (6 columns/s) coasted 3 more columns at the
@@ -865,7 +865,7 @@ module, `oag_ui_screens::picker::split`):
   each half keeps its own row apart from the single-player pick
   ([below](#what-a-seat-opens-on)).
 - **Pulse's PSP pressings, exactly two seats: the PS2's page, borrowed (2026-10-13).** The
-  PSP authors no `Team SelectionSplit`; the maintainer's rule is that anything for Pulse is
+  PSP authors no `Team SelectionSplit`; the rule is that anything for Pulse is
   the same on both pressings, so `oag_ui_screens::picker::borrow` builds the page from the
   PS2's numbers (`PS2_SETS`: each player's arrows, counter and stat block, the shape of one
   set written once) rescaled into the PSP's 480x272 grid, with the PSP's own sprites, and
@@ -1085,7 +1085,7 @@ counter 32 against 27. Pinned by
 Confidence **75** (screenshots, one boot). The state used for these loads, two ports connected on the split
 page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s`.
 
-**What this build does (maintainer's rule, 2026-12-01): the button Back is on decides**, the player's
+**What this build does (rule 2026-12-01): the button Back is on decides**, the player's
 `controls.menu_back` resolved against the title and pressing (`oag_title::Title::menu_buttons`):
 
 | Press | Back on the triangle (the table above) | Back on the circle (derived from [HD and Omega](#hds-and-omegas-split-ship-select-measured-2026-12-01)) |
@@ -1095,7 +1095,7 @@ page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s
 | second seat's Back | nothing | takes a hold back, whoever's it is; with none, nothing |
 
 `original` resolves to the triangle on Pulse PS2 and to the **circle on the PSP's borrowed page**, so the PSP takes the circle column under
-`original` (**maintainer's decision, 2026-12-01**). The circle
+`original` (**decision, 2026-12-01**). The circle
 column is **derived, not measured on a shared page**: no original has a circle-back shared page. A hold maps to
 HD's "Player 1 has confirmed and Player 2's screen is up". Nothing here plays a sound for a press that does
 nothing, and Start does not take a hold back (**chosen**). The pointer's secondary button on the shared page is
@@ -1177,7 +1177,7 @@ Detonator box
 fit"), so drawing the race's hull is confidence 70.
 `oag_title::ZoneTeamStep` is the per-title answer: Pure's own chain has no team
 step in Zone and keeps skipping it. HD/Fury, 2048 and Omega were not read in Zone; they take Pulse's
-rule without the ratings (maintainer, 2026-10-26: "the team matters for loyalty"). Back from Track Select is the RACE
+rule without the ratings (2026-10-26: the team matters for loyalty). Back from Track Select is the RACE
 page; back from Ship Select is Track Select. A title that authors neither
 screen (`oag_title::FrontEnd::race_box` is `None` - Pure, HD, 2048 today)
 keeps all three rows and launches from `START` as before.

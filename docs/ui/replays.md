@@ -378,7 +378,7 @@ cross; ticks 100; press cross; until endrace_option=ER_RETURN_MENU within 600; p
 
 ## A screenshot opens the viewer
 
-Maintainer's request, 2026-11-16: a screenshot of ours (`docs/formats/shot-png.md`) opens replay
+Request, 2026-11-16: a screenshot of ours (`docs/formats/shot-png.md`) opens replay
 mode on its race, positioned at the point of the shot. The `oaGs` chunk is a replay file cut at the
 shot's tick, so it goes through the viewer above and nothing new draws the race
 (`session::shot_open`, `replays::open_viewer`; `oag_raceplay::viewer::Viewer::starting_at`).
@@ -397,7 +397,7 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   (another title, a header that cannot be rebuilt, modules by name, a file that will not read).
   The REPLAYS page stays the way to browse the files in `replays/`. Checked in
   `a_dropped_screenshot_opens_the_viewer_on_its_tick_...` (a `.oagr` cut from the shot's stream).
-- **A photo (a shot with a `[camera]` that is not the race's own) opens photo mode there** (maintainer's request, 2026-11-30):
+- **A photo (a shot with a `[camera]` that is not the race's own) opens photo mode there** (2026-11-30):
   the viewer goes on to [photo mode](photo-mode.md) the first time it stands on
   the shot's tick. The free lens is seeded from the shot's eye, look, roll, field and shear (Pure's chase
   view included), about the live craft nearest `[craft]`'s position; the HUD row is `[shot] hud` (off,

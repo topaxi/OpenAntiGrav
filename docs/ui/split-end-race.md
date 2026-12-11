@@ -116,7 +116,7 @@ second window were not walked live (the built-in table was).
 
 ## The two-person screens: the PS2 plays its file, the PSP borrows its design (2026-10-13)
 
-**Decided by the maintainer (2026-10-13):** where only the PS2 pressing authors a split
+**Decision (2026-10-13):** where only the PS2 pressing authors a split
 screen, the PSP pressing borrows the PS2's design, built from the PSP's own assets and
 labelled "borrowed from the PS2 pressing". So `EndRace Results Split` and `EndRace Rewards
 Split` are wired for **Pulse on both pressings** from one definition

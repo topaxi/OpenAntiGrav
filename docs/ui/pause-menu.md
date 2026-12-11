@@ -68,7 +68,7 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   race. START no longer freezes the race with no menu on a title that has one. A split-screen race,
   a LAN or online race and a title with no `pause_menu` keep what they did (START freezes, the
   split's ownership rule and the countdown stand; ESCAPE opens the main page). Online pause is
-  the maintainer's open decision (the pause-in-multiplayer note) and is untouched.
+  an open decision (the pause-in-multiplayer note) and is untouched.
 - **CONTINUE, START** resume the race where it stood. **GAME OPTIONS** opens this build's OPTIONS
   page (the disc's `InGame Settings` is a save-or-cancel page of the same settings); BACK from it
   returns to the pause screen. **PHOTO MODE** is the disc's own `EXT_PHOTO` row, on the Pulse
@@ -220,7 +220,7 @@ is cut. `Scream_TickHandlers` skips a handler with `+0x16 & 2` set and `Scream_S
 takes no hit in the pause (`photo-mode.md`, "What entering stops"), which is the same fact from
 the code. Run twice (pause at frame 94.2 and 97.2 of `ready`), the second logging `SetKeyOff`.
 
-**Ours is the same** (maintainer's choice): `Mixer::hold_unstarted` holds the voices whose start
+**Ours is the same** (a choice): `Mixer::hold_unstarted` holds the voices whose start
 delay has not run out and leaves the sounding word. `pause_menu_ground_truth::a_pause_during_the_countdown_holds_its_voice_until_the_resume`
 (Pulse), `hd_pauses_its_countdown_voice_too` and the oag-sound `park` tests (a later word does not
 start in the pause, starts the remaining delay after the resume, the sounding word is not cut) pin it.
@@ -491,7 +491,7 @@ widget in page order, the one with the cursor at full ink, and each is a pointer
 (`oag_ui_screens::pause::regions`). The scrim is transparent and `hud_under_scrim` is on. Pad, pointer, START, CIRCLE
 doing nothing and the rows' actions are the menu's (`Definition::open_on_pause_screen`), as on the other titles.
 
-- **The rows in play are Pulse's** (2026-11-30, the maintainer's request): CONTINUE, **OPTIONS**, PHOTO MODE,
+- **The rows in play are Pulse's** (2026-11-30): CONTINUE, **OPTIONS**, PHOTO MODE,
   RESTART, QUIT, and a Tournament no RESTART (Pure's own rule, as Pulse's Tournament). The disc authors CONTINUE,
   RESTART and QUIT alone; OPTIONS is a row of this project's (`PauseRow::added` in `oag_pure::pause_menu`, worded by
   the disc's own `Options`) and PHOTO MODE is `PauseMenu::offers_photo`. A **compare shot** (`--original-menu`) draws
