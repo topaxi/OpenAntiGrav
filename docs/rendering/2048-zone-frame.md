@@ -78,18 +78,56 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
 On DLC1's Vineta K the road's Zone program scales the glow by `max(N.y, 0)`, not HD's
 `saturate(N.y - 0.5)` (confidence 72), and reads a baked 256x256 target that no stage of the path
 gamma-decodes (confidence 80): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
-Not wired yet: with real music the read law put the near road at grey 204.9 against the original's
-68.6 (HD's law: 35.2), so 2048 keeps HD's glow until the original's band levels are captured
-([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "In this engine").
+Not wired: 2048 keeps HD's glow ([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md),
+"In this engine").
 
-**The pairs do not show it.** The glow is drawn only where a band is lit, and the 2048 compare pairs carry
-no music levels, so `zone-vineta-k-z8`, `-z6` and `zone-dlc-vineta-k-z5` render identically before and after.
-The dark near road on those pairs (mean grey about 12 against the original's about 65 in box
-`(250,420,170,124)` on z8) is the missing glow input, not a missing surface term: z8 rendered with sixteen
-synthetic levels of 0.5 (`--zone-bands`) lights the road (grey 20 under HD's law, 91 under 2048's). Synthetic
-levels are not the original's, so neither number is a measurement. To measure it, the capture has to read
-the held levels the palette writer uses (16 `f32` at `0x8151c0a8`, raw at `0x8151c0e8`) at each stop and
-pass them as `--zone-bands`/`--zone-bands-raw`, the way the HD pairs do.
+## The original's own levels do not settle the law (2026-12-11, `zone-band-capture`)
+
+`scripts/vita-2048-zone-run.py` now reads, in the same stop as each frame, the sixteen held levels
+(`0x8151c0a8`), the raw ones (`0x8151c0e8`), the gain (`0x8151c064`, 1.0 throughout), the palette textures
+and the art stage (`0x8151c04c`); `vita-2048-pair.py --zone-from` hands the sample's levels to ours as
+`--zone-bands`/`--zone-bands-raw`. Vita3K, HD Campaign Vineta K Zone, four boots that reached the race.
+Metric: mean of the three channels in box `(250,420,170,124)`, alpha off. "main" is HD's law
+(`saturate(N.y - 0.5)`, sRGB strip), "read" is `max(N.y, 0)` on a linear strip (commit `526c2675e`).
+Ours is posed on the original's hull matrix with its own chase camera at tick 0.
+
+The stored compare pairs carry no levels, so they draw no glow and do not move with the law.
+
+**The stored z8 pair pose (original 68.6)** with the 16 stage-5 level sets captured, two boots:
+
+| Law | min | median | mean | max | within 10 of 68.6 |
+| --- | --- | --- | --- | --- | --- |
+| main | 11.6 | 14.6 | 16.1 | 26.8 | 0 of 16 |
+| read | 12.7 | 52.3 | 59.9 | 139.5 | 0 of 16 |
+
+**Each frame with its own levels** (stages 4 and 5, 20 frames, two boots):
+
+| Law | mean signed error | mean absolute error | within 10 grey |
+| --- | --- | --- | --- |
+| main | -26.2 | 27.3 | 4 of 20 |
+| read | +9.7 | 31.4 | 5 of 20 |
+
+**The control says why neither can be chosen.** In one boot the held levels fell to zero and stayed
+there. On seven such frames (stages 4 and 5, palettes all zero, so no glow in either engine) the
+original's box averages 33 and ours 10: signed error -22.9, none within 10. The median and a road-only box
+(`x 250..360`, clear of the hull and the speed streaks) give the same gap. The read law's smaller signed
+error is that missing term being made up by the glow, not support for it.
+
+**By eye, the glow lands in the wrong place.** At stage 5 ours lights yellow-green bar cells on the near
+road under both laws; the original's road shows none (yellow-green pixels in rows 272 down: 0 to 618 over
+20 frames, ours up to 30,000), only grey and white cells. The original does draw the yellow-green bars, on
+scenery overhead (one frame, zone 9). The strip and its tints are the same as ours
+([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "Read live"), and the art
+stage follows the shown stage (`0x8151c04c` = 3, 4, 5, previous one below), so neither is the cause. Not
+read: the depth factor `|1 - d|`, `zoneEffect.w`, and the program's non-glow term
+`(zoneTex * zoneEffect + rim) * constantAmbientColour`.
+
+**Level size.** The original's held levels over all non-zero stops: mean 0.36, median 0.36, p90 0.61,
+max 1.0. Ours' analyser over 3,000 ticks of `--dump-audio` (a different song): mean 0.26, median 0.18,
+p90 0.70, pinned at 1.0 on 2.5 % of the band values after the music starts. The sizes are alike; the shape differs.
+
+**Open:** the held levels went to exactly zero and stayed there in two of the four boots (from about 131 s
+and 35 s into the sampling). The cause is not read.
 
 ## The Zone hull is white in the original and dark in ours: cause unread (2026-12-11, `2048-zone-re`)
 
@@ -106,6 +144,14 @@ known:
   and `liveLighting0*` in a Zone race, not from the material.
 - **HD's hull probe tint is not it.** Rendering z8 with `hull_probe_tint_scale: None` on 2048 moves no pixel
   (mean grey 48.54 either way).
+
+**This event loads the circuit's ordinary probes (2026-12-11, `zone-band-capture`, four boots).** On the
+HD Campaign's Vineta K Zone, `g_light_probes` (`0x8151c580`) exists, `+0x1c` is 750, the node count of
+DLC1's `Vineta_K/track.probes` (834,016 bytes, `16 + 750 * 1112`), slot 0 alone is in use, and its cube
+holds light (RGB mean 0.31 over every stop; one stop at `(606, -119, 467)`: `+X .122,.249,.290`,
+`-X .076,.157,.197`, `ibl2 .055,.097,.114`, `-Y .132,.278,.331`, `+Z .098,.195,.227`, `-Z .092,.205,.237`).
+So the loader's stray-`k` `trackZonek%s.probes` path is not what this event takes. Whether a native Zone
+race takes it is still unread. Which `ibl` the hull draw binds was not read.
 
 Next step: find the writer of the `ibl` block and of `0x6b` for the craft's draw (the binder `FUN_813b53f8` is
 where ids `0x34`..`0x39` are bound; scan it and its twin `FUN_813b289c` for `0x6b`), then whether Zone mode
@@ -140,6 +186,8 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
 96x96 centred on `(900, 55)` (`data/xml/2048_hud/HUD_medals_HD.xml`, included by `Zone_HUD_HD.xml`).
 
 ## Omega
+
+- The live levels, palette and probe reads above: **not checkable**, shadPS4 gives no memory readout.
 
 - `ZoneMode2048.effectSettings` and `trackZone.rcsmodel` under `Data/environments2048/` (the stage sky, the
   Track fog, the road namespaces): **checked, applies, not wired** (`zone_palette: None`, and the `trackZone`
