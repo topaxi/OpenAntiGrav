@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-11
-summary: "Sebenco Climb: Pulse handling fixed by the steering feed-forward; Pure handling's slow section 300-335, Blue Ridge and Karbonis remain"
+summary: "Sebenco Climb: the hull yaw feed-forward fixes Pulse handling but is parked on branch ai-planar-steering by 06_Track PHANTOM's plan floor at a drop"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -16,9 +16,15 @@ another reason: the climb pulls the craft wide".
 
 ## Open
 
-- Under Pulse handling Sebenco Climb is in band since the steering feed-forward
-  (`docs/gameplay/ai.md`, "The steering feeds the wanted rate forward through
-  the hull's steady yaw").
+- The steering feed-forward puts Sebenco Climb (Pulse handling) in band, but
+  it is parked on branch `ai-planar-steering`. With it, `06_Track` PHANTOM's
+  adapted plan floors the run-up to the drop at sample 1200, and
+  `ai_clean_lap_gate::track_06_phantom` fails. Gating it on ground contact
+  does not close that (`docs/gameplay/ai.md`, "Parked: `06_Track` PHANTOM's
+  hull plan floors the run-up to a drop").
+- With the feed-forward, two disc fixtures also need new witnesses: the
+  `05_Track` pit fall in `arena_beneath_ground_truth`, and the seat 1 tag in
+  `split_screen_ground_truth`.
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
   unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
 - Blue Ridge under Pulse handling, FLASH Elite: not looked into.
@@ -29,7 +35,10 @@ another reason: the climb pulls the craft wide".
 
 ## Next Steps
 
-1. Locate Pure handling's 300-335 loss on Sebenco with
+1. Read PHANTOM's adaptation on `06_Track` around the takeoff at about sample
+   1195: the feed-forward's command on the approach and why landing at 1230
+   touches the wall. Then re-run the gate and the matrix rows.
+2. Locate Pure handling's 300-335 loss on Sebenco with
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
-2. Blue Ridge and Karbonis: profile against the class band the same way.
+3. Blue Ridge and Karbonis: profile against the class band the same way.

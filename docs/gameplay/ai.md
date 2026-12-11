@@ -7505,6 +7505,56 @@ The lone Pulse board stays twelve of twelve clean. The two largest moves are
 Coverage gaps: no Omega Novice, and Omega was run with three perturbations per
 law.
 
+#### Parked: `06_Track` PHANTOM's hull plan floors the run-up to a drop (2026-12-11)
+
+The feed-forward is not on main. `ai_clean_lap_gate::track_06_phantom` (Ace,
+lone) fails with it: the median clean lap is 1602 ticks against a baseline of
+1463 plus 90 tolerance. Its five perturbed runs read 1678, 1438, 1649, 1599
+and 1602. Without the feed-forward the gate passes. Two other disc tests also
+move with it:
+- `arena_beneath_ground_truth`'s `05_Track` pit fall happens 0 times against 1.
+- `split_screen_ground_truth`'s tag over seat 1 has nothing behind it at the
+  capture tick.
+
+**Where the loss is.** All 3.6 s per lap sits in bins where PHANTOM's own
+plan differs between the two laws.
+- The reference plan, learned on the reference hull, is the same under both:
+  348 u/s at sample 1150.
+- PHANTOM's adapted copy (`hull_ring_for`, `SpeedPlan::adapt`) floors samples
+  1170-1190 at 16 to 43 u/s, with `hold` set.
+- Without the feed-forward the same copy holds 316 to 348 there.
+- The section is the run-up to an unflagged drop: the line falls from y 14 to
+  y -5 at sample 1200, `unsupported` true, `takeoff` false. The craft is
+  airborne from about 1196 to past 1236.
+
+**The adaptation report.**
+- Without the feed-forward: 1 pass, 585 lowerings, nothing unresolved,
+  verification lap 1497 ticks.
+- With it: 2 passes, 1696 lowerings, `unresolved: [(1230, Wall)]`,
+  verification lap 1707 ticks.
+
+So a wall touch on landing at 1230 could not be bought off by lowering upstream,
+and the learner lowered the run-up to its floor.
+
+**Flown on the reference plan, both laws clear the drop** at about 210 u/s
+with no contact. In flight the feed-forward commands up to -0.87 where the
+loop alone commands -0.53.
+
+**Gating the feed-forward on ground contact does not close it.** The gate was
+the control groundedness the driver already reads for `steer_y`
+(`ShipState::grounded`), and then also the previous frame's
+(`grounded_prev`).
+- The unresolved wall goes, and the plan verifies at 1622 and 1623 ticks.
+- The gate still fails, at medians of 1583 and 1594 ticks.
+- The adapted plan still floors sample 1195 at 37 u/s against 301 without the
+  feed-forward.
+- Smaller dips remain at 899-931, 1383-1388 and 2460-2474.
+
+So the airborne command is part of the cause, but not all of it. The approach
+itself (the command up to the takeoff at about 1195, 21 down to -28 against
+5 down to -20) is the next thing to read. Not wired; the matrix above stands
+as a measurement of the parked law.
+
 ## Branch choice at a fork
 
 **Recovered 2026-10-05**, `Ai_ChooseBranch` (`0x08854920`), evidence on
