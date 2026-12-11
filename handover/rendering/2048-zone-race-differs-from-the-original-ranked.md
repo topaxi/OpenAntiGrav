@@ -11,7 +11,8 @@ difficulty: medium (45)
 
 Maintainer request 2026-12-10: improve 2048's Zone effects and visuals. Measurements, method and the
 Omega answers: [2048-zone-frame.md](../../docs/rendering/2048-zone-frame.md). Pairs (ids
-`2048-vita-zone-vineta-k-z{2,3,6,8,12}`, `2048-vita-zone-altima-z{2,7}`).
+`2048-vita-zone-vineta-k-z{2,3,6,8,12}`, `2048-vita-zone-altima-z{0,2,7}`; z0 is the race start,
+share 38 whole, and shows rows 2, 3, 6 and 10).
 
 "Share" is a region's part of the whole-frame mean absolute difference (0-255), `area x error`. Regions on
 the 960x544 frame: **upper** rows 0-200 (sky and buildings, 33 %), **deck** rows 200-544 less the hull box
@@ -31,6 +32,15 @@ the original's sprung eye sits higher at speed than ours' posed rest rig.
 | 7 | No medal badge top right from zone 8 | 1-2 | cell targets and widget are known (`RaceMedalImage`) | wire (also named in the 2048 HUD thread, `RaceMedal`) |
 | 8 | Speed pad on an HD-port circuit: plate near white with dull tiles; original mid grey with saturated glowing cyan | under 1 | ours' Zone-plain pad is HD's inherited rule; 2048's differs by eye | read the pad's `.gxp` |
 | 9 | Small white lamp glyphs along the walls and beside the hull (they show in a Time Trial too) | under 0.5 | not Zone specific; the original's Zone frame shows none | census the chunk at the z6 pose |
+| 10 | Zone 0: ours draws neither class name nor `0`; the original writes `SUB-VENOM` and `0` | under 1 | the executable has no zone gate (`zone-speed-class-text.md`) | wire (also the 2048 HUD thread's zone 0) |
+
+Traps for the wire lanes:
+
+- **Row 5**: with `ZONE_TRANSITION` set, a posed still is the commit frame and shows the previous stage
+  or a white-out (z2 mean grey 56 to 117, z12 49 to 141). The pair render must draw with the sweep settled,
+  or every 2048 Zone pair regresses the moment it is wired.
+- **Row 1**: the A/B ran on Vineta K only, but `zone_frame` is title-wide, so native circuits change too.
+  Re-render the Altima pairs before and after, and judge each pair from its images, not the mean.
 
 Not findings (the posed still cannot show them): the exhaust jet, white speed streaks and contact sparks,
 the HUD's fade at a zone-up. Their live state in ours is unchecked.
@@ -39,11 +49,11 @@ Also open:
 
 - A native 2048 Zone **event** (base campaign, rank gated): its ladder, HUD and look are unmeasured; every
   Altima frame here is a substituted HD cell.
-- The second Altima boot (the Vita3K intro hang, four of four): rows 2, 3 and 6 are seen once.
+- Vineta K was booted once: rows 1, 4, 5 and 8 are seen once there.
 - Folded from other threads: Zone livery on 2048-native craft, HD pads' Track fog.
 
 ## Next Steps
 
-1. Wire rows 2 (far half), 3 and 7: data and keys are known.
+1. Wire rows 2 (far half), 3, 7 and 10: data and keys are known.
 2. Wire rows 1 and 5 as inherited from HD, with the pairs re-rendered before and after.
 3. One `oag-re` lane for rows 2 (near), 4 and 6.
