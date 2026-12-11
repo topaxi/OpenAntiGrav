@@ -680,6 +680,15 @@ asked by the window and by `--screenshot`). The HUD is the **craft's** title's, 
 A track file never stands the title's gantry ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)),
 so it always takes the HUD count; there is no author field.
 
+The models are drawn **under** the HUD's own text, their `<Mode3D>` block being `FirstPass="yes"`
+(Pure's frames show `READY...` white over the arcs). A split screen draws one picture and one word
+per view, at the layout's fraction of the view with one scale on both axes (**chosen**; neither
+original title has a split countdown).
+
+**PS2 Pulse** takes PSP's clock, pass and place (**inherited from PSP**, unmeasured on PS2); the
+digits draw at the same screen position. Its `Pulse_Ready_Go.vex` decodes to 120 vertices within
+0.15 units against PSP's 285 within 16, so no ring is seen there: a PS2 mesh decode gap.
+
 **Where ours differs from the original**, on purpose or still open:
 
 - Ours counts in the chase view in every mode; the original shows the art only in Zone or the
