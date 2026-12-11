@@ -591,8 +591,21 @@ the `Hud_Update` at `0x0125e9b0`. Run HD's census on each: every load of the fla
 followed by an OR of `0x400` or `0x800` and a store back (ARM `ldr`/`orr`/`str`, x86-64
 `or dword ptr [reg+0xf4], imm` or the load/or/store triple).
 
-Eliminator, Head2Head and Free Play are also missing from the getter's slots; this build still
-keeps lap times for them.
+### What Eliminator, Head to Head and Free Play record (2026-12-11)
+
+**No lap or race time, no record line.** The getter's slots are Arcade (Single Race, `3`),
+Tournament (`4`), Time Trial (`5`), Speed Lap (`10`) and the multiplayer modes `14`-`17`
+([state-machine.md](../ghidra/functions/psp-pulse-usa/state-machine.md) has the numbering);
+Eliminator (`8`), Head2Head (`9`) and Free Play (`7`) have none, so `Profile_IsNewLapRecord` never
+fires and the profile keeps no time for them (confidence 75, as Zone above). Ours:
+`oag_race::Mode::keeps_times` is the one rule (false for Zone, Eliminator and Head2Head);
+`oag_game::records::keeps_times` adds Pure's Free Play, which runs as a Single Race and files
+under its own `free_play` row mode (`Key::filed_for_cell`), so it neither writes Single Race's best
+nor chases it (the lap watch forgets the stored best, the `RECORD` readout is off). A save that
+holds times for such a row loses them on load, as for Zone. Detonator is HD's own mode with no
+Pulse slot, and keeps its times. Pure, HD, 2048 and Omega inherit the rule by lineage (their own
+getters are unread; HD from Pulse, 2048 and Omega from HD): **checked, applies, not read**.
+Tests: `oag_game::records::times`, `oag_raceplay::lap_messages`.
 
 ## Single race
 
