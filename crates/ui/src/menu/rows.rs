@@ -48,11 +48,12 @@ pub(super) fn draw(
     menu: &Menu,
     skin: &Skin,
     bindings: &dyn Fn(Button) -> Vec<&'static str>,
+    measure: &dyn Fn(&str) -> f32,
     frame: &super::Frame,
 ) -> Vec<Draw> {
     match (skin.blocks(), skin.list(), frame.blocks) {
         (Some(blocks), Some(list), Some(art)) => {
-            draw_list_rows(menu, skin, bindings, frame, blocks, list, art)
+            draw_list_rows(menu, skin, bindings, measure, frame, (blocks, list, art))
         }
         _ => draw_text_rows(menu, skin, bindings, frame),
     }
@@ -76,10 +77,13 @@ fn draw_list_rows(
     menu: &Menu,
     skin: &Skin,
     bindings: &dyn Fn(Button) -> Vec<&'static str>,
+    measure: &dyn Fn(&str) -> f32,
     frame: &super::Frame,
-    blocks: oag_title::MenuBlocks,
-    list: super::skin::List,
-    art: super::block::BlockArt,
+    (blocks, list, art): (
+        oag_title::MenuBlocks,
+        super::skin::List,
+        super::block::BlockArt,
+    ),
 ) -> Vec<Draw> {
     let page = menu.page();
     let (sx, sy) = skin.theirs_scale();
@@ -194,11 +198,21 @@ fn draw_list_rows(
                     &mut out,
                 );
             }
-            // The value's inset is the capture's - see `VALUE_TEXT_INSET`.
+            // The value's inset is the capture's - see `VALUE_TEXT_INSET`. A value wider than
+            // its resting box is scaled down to fit it (ours: the original's lists only hold
+            // short values); the resting width, so the text does not change size as the
+            // focused box eases.
+            let room = (numbers.value_width - 2.0 * VALUE_TEXT_INSET) * sx;
+            let wide = measure(&text) * row_scale;
+            let value_scale = if wide > room && wide > 0.0 {
+                row_scale * room / wide
+            } else {
+                row_scale
+            };
             out.push(Draw::Text {
                 x: value_x + VALUE_TEXT_INSET * sx,
                 y: y + geometry.lift + tab_top_pad,
-                scale: row_scale,
+                scale: value_scale,
                 color: if inert { DIMMED } else { skin.normal() },
                 border: None,
                 align: Align::Left,

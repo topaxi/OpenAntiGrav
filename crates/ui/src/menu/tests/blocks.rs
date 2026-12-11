@@ -580,3 +580,38 @@ fn the_list_is_budgeted_by_its_own_pitch_when_the_art_decoded() {
         list.pitch
     );
 }
+
+/// A value wider than its resting 280-wide block is scaled down until it fits
+/// inside the block's insets; a value that fits keeps the row's scale.
+#[test]
+fn a_value_wider_than_its_block_is_scaled_to_fit_and_a_short_one_is_not() {
+    let mut menu = Menu::new(built_in());
+    assert!(menu.open("display"));
+    let skin = hd_skin();
+    let value_scales = |measure: &dyn Fn(&str) -> f32| -> Vec<f32> {
+        draw_list(
+            &menu,
+            &skin,
+            &no_bindings,
+            measure,
+            None,
+            &frame(true),
+            false,
+        )
+        .flatten()
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { x, scale, .. } if (*x - 703.0).abs() < 0.001 => Some(*scale),
+            _ => None,
+        })
+        .collect()
+    };
+    let short = value_scales(&|_| 10.0);
+    assert!(!short.is_empty());
+    assert!(short.iter().all(|scale| (*scale - short[0]).abs() < 1e-6));
+    let long = value_scales(&|_| 1000.0);
+    let room = 280.0 - 2.0 * 13.0;
+    for scale in &long {
+        assert!((scale * 1000.0 - room).abs() < 0.01, "{scale}");
+    }
+}
