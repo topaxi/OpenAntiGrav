@@ -5124,6 +5124,14 @@ campaign, a case rule), and `GridNum`'s `font="Title"` draws in the title face. 
 - The root authors `<MiniText idstring="FE_SCREEN_TITLE">` at (160, 48): the string
   itself, `SCREEN TITLE`, a placeholder the shipped game draws on every page.
   `NavigationLegend` carries it and draws it through `picker::hd::draw_labels`.
+  **Omega draws it too** (2026-12-11): the `wipeout_pc` native port's Track Select and Racebox
+  frames (`data/reference/compare-page/omega/menu-track-select`, `gap-racebox`, `theirs.png`) show
+  the same small `SCREEN TITLE` caption over the page title, so it stays on Omega.
+- A list row's value wider than its resting 280-unit box (the long circuit names on the RECORDS
+  page: `SEBENCO CLIMB REVERSE`, `THE AMPHISEUM REVERSE`) is scaled down to fit inside the box's
+  insets, HD and Omega alike (ours: the original's racebox lists hold no value that long, and
+  its Track Select is a hex grid). A `--menu-page` still labels TRACK with the circuit's own
+  name through `catalogue::label`, as the live menus do.
 - `ControlTextNavigationButton` (the four d-pad glyphs) and `ControlTextNavigation`
   (`FE_NAVIGATION`, x 260) are siblings of the footer's controller, outside the
   prompts the legend read; they are now a `PromptKind::Navigation` in the legend.
