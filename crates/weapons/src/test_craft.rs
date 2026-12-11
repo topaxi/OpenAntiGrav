@@ -24,6 +24,7 @@ pub(crate) struct Ship {
     pub disruption: Disruption,
     pub muzzle: Option<Vec3>,
     pub track_up: Option<Vec3>,
+    pub heavy_cannon: bool,
     pub active: bool,
 }
 
@@ -39,6 +40,7 @@ impl Default for Ship {
             disruption: Disruption::default(),
             muzzle: None,
             track_up: None,
+            heavy_cannon: false,
             active: false,
         }
     }
@@ -47,6 +49,9 @@ impl Default for Ship {
 impl Craft for Ship {
     fn active(&self) -> bool {
         self.active
+    }
+    fn heavy_cannon(&self) -> bool {
+        self.heavy_cannon
     }
     fn physics(&self) -> &ShipState {
         &self.physics

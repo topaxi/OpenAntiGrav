@@ -606,3 +606,13 @@
 0x81028226	function	Zone_BakeVisualiserTargets	75	zone-glow-bake.md
 0x81026f52	function	Zone_WriteVisualiserPalette	80	zone-glow-bake.md
 0x8102865c	function	Zone_BlendStageWipe	72	zone-glow-bake.md
+
+||||||| 34c9cf975
+
+0x811abe80	function	Handling_ReadWeapons	85	gift-cannon.md
+0x81010502	function	WeaponStats_ParseGiftCannon	85	gift-cannon.md
+0x812cfec2	function	Craft_UpdateCannonReload	80	gift-cannon.md
+0x811e0e1c	function	WeaponPickup_ArmCannon	80	gift-cannon.md
+0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
+0x811963c6	function	Hud_RefusePickup	85	weapon-pad-sets.md
+

@@ -21,6 +21,7 @@ fn layout() -> Layout {
         xml += &image(&format!("ZoneLight{i}"), 400.0 + i as f32, 1.0);
     }
     xml += &image("ManualShield", 500.0, 20.0);
+    xml += &image("DenyPickup", 600.0, 85.0);
     xml += "</Screen>";
     Layout::from_xml(&xml)
 }
@@ -242,4 +243,22 @@ fn the_2048_icon_collapses_in_height_after_release_with_its_frame_up() {
     assert_eq!(half[1][3], full[1][3] * 0.5, "and loses half its height");
     assert_eq!(sprites(oag_2048::hud::ART, 0.0)[1][3], 0.0, "flat at zero");
     assert!(sprites(oag_pulse::hud::ART, 0.5).is_empty());
+}
+
+#[test]
+fn the_refused_pad_flash_takes_its_class_rect_and_blinks_in_eighths() {
+    let layout = layout();
+    let at = |offensive: bool, left: f32| {
+        let readout = Readout {
+            pad_refused: Some(PadRefused { offensive, left }),
+            ..Readout::blank()
+        };
+        let sprite = dialect_2048::refused_pad(&layout, oag_2048::hud::ART, &readout)
+            .expect("2048 draws its flash");
+        (sprite.uv, sprite.color[3])
+    };
+    assert_eq!(at(true, 1.0), ([399.0, 301.0, 85.0, 86.0], 1.0));
+    assert_eq!(at(false, 1.0).0, [886.0, 201.0, 85.0, 86.0]);
+    assert_eq!(at(true, 0.9).1, 100.0 / 255.0);
+    assert!(dialect_2048::refused_pad(&layout, oag_2048::hud::ART, &Readout::blank()).is_none());
 }

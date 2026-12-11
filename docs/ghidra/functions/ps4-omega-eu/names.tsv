@@ -296,3 +296,5 @@
 # 2026-12-09 2048-pad-classes: the twins of 2048's pad-set law (../vita-2048-eu-v104/weapon-pad-sets.md)
 0x0172ded0	function	WeaponPad_ClassifyByName	84	../vita-2048-eu-v104/weapon-pad-sets.md
 0x01397bf0	function	WeaponPads_ArmSets	84	../vita-2048-eu-v104/weapon-pad-sets.md
+0x0176b880	function	Craft_UpdateCannonReload	80	../vita-2048-eu-v104/gift-cannon.md
+0x0176bbe0	function	Craft_AbsorbHeldWeapon	70	../vita-2048-eu-v104/gift-cannon.md

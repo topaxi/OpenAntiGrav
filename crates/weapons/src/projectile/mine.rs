@@ -103,7 +103,7 @@ impl Drop {
     pub fn for_weapon(
         weapon: Weapon,
         weapons: &oag_tables::weapons::WeaponStats,
-        counts: crate::counts::WeaponCounts,
+        counts: crate::armament::CraftArmament,
     ) -> Option<Self> {
         match weapon {
             Weapon::Mine => weapons
@@ -150,7 +150,7 @@ pub const DROP_INTERVAL: f32 = 0.1;
 /// `<Stats>` authors no count; it is a code literal like [`DROP_INTERVAL`].
 ///
 /// Simulation state: in the determinism reference, so changing it is a hash move.
-pub const CLUSTER: u8 = crate::counts::MAX_MINES;
+pub const CLUSTER: u8 = crate::armament::MAX_MINES;
 
 /// The craft's own position, which a drop is measured from.
 ///

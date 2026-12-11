@@ -23,8 +23,7 @@ Confidence 90 for the two clamps (read off the decompilation, both arms).
 
 ## The default
 
-A craft that authors neither attribute (2048 and Omega's Fighter, and the Prototype of Auricom and Qirex, which author only
-`gift_cannon_time`) keeps what its record was constructed with. `FUN_01485b60` (`0x01485b60`, reached through a vtable data
+A craft that authors neither attribute (2048 and Omega's Fighter, and the Prototype of Auricom and Qirex) keeps what its record was constructed with. `FUN_01485b60` (`0x01485b60`, reached through a vtable data
 xref, not a call) writes, in one run of stores,
 `[R15+0x704]=1.0f`, `[R15+0x708]=1.0f`, **`[R15+0x70c]=3`**, **`[R15+0x710]=5`**, `[R15+0x714]=0x1fff` (`0x01485e14`-`0x01485e40`):
 **three rockets and five mines**. The engine-wide `HandlingStats.xml` authors no `<Weapons>` line, so nothing overlays the
@@ -48,12 +47,12 @@ engine, tilt) was not walked.
   [`2048-status.md`](../../../formats/2048-status.md)).
 - **Pulse, Pure, PS2 Pulse, HD**: **checked, differs**: neither string is in the executable (`BOOT.BIN`, `SCES_547.48`,
   `EBOOT.elf`), and no team file of Pure, HD or Pulse's default team authors the element
-  (`two_title_2048_sources_ground_truth::the_other_titles_author_no_weapon_counts`). Their fixed three rockets and five mines
+  (`two_title_2048_sources_ground_truth::the_other_titles_author_no_weapon_counts_or_set`). Their fixed three rockets and five mines
   are the same numbers as this default.
 - **Omega patch 1.07**: the string moved to `0x01876b62` / `0x01876b74` with the rest of the patch; not re-read.
 
 ## What the data says
 
-Read by `oag_weapons::counts::WeaponCounts::from_stats` over all twenty native craft on both sources
+Read by `oag_weapons::armament::CraftArmament::from_stats` over all twenty native craft on both sources
 (`two_title_2048_sources_ground_truth::rocket_and_mine_counts_per_craft`): Fighter 3 / 5 (default), Agility 2 / 4, Speed 1 / 3 on all
 five teams; Prototype AG Systems 2 / 4, Feisar and Piranha 1 / 3, Auricom and Qirex the default 3 / 5. Omega's equal 2048's.

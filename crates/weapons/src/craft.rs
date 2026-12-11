@@ -68,6 +68,11 @@ pub trait Craft {
         self.track_up().unwrap_or_else(|| self.physics().body.up())
     }
 
+    /// Whether the craft's Cannon rounds are the heavy ones of the `GiftCannon` block.
+    fn heavy_cannon(&self) -> bool {
+        false
+    }
+
     /// How far round the circuit the craft is, as the standings last computed
     /// it, or `None` before it has been located.
     fn progress(&self) -> Option<f32>;

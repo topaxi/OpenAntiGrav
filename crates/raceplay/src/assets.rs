@@ -920,7 +920,7 @@ pub(super) fn load_weapons(
     let patches = table.map_or_else(Vec::new, |table| {
         layering.weapon_patches(title, archives.layout.platform, table)
     });
-    let stats = match patched_weapons(&blob, entry, &patches, report) {
+    let mut stats = match patched_weapons(&blob, entry, &patches, report) {
         Ok(stats) => stats,
         Err(e) => {
             report.push(format!("{entry}: {e}"));
@@ -936,6 +936,18 @@ pub(super) fn load_weapons(
     // Reported per weapon, because "the disc has no Bomb" and "this build
     // cannot read this disc's Bomb" are different statements and only one of
     // them is about the disc.
+    if let Some(second) = title.weapons.gift_cannon_table
+        && stats.gift_cannon().is_none()
+    {
+        match archives
+            .read_name(second)
+            .map_err(|e| e.to_string())
+            .and_then(|blob| patched_weapons(&blob, second, &[], report).map_err(|e| e.to_string()))
+        {
+            Ok(other) => stats.adopt_gift_cannon(&other),
+            Err(error) => report.push(format!("{second}: {error} - no gift Cannon")),
+        }
+    }
     for (weapon, attribute) in &stats.skipped {
         report.push(format!(
             "{entry}: {weapon:?} authors no {attribute}; this build cannot \

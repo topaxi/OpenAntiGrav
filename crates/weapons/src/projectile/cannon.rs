@@ -149,7 +149,14 @@ pub fn apply_impact<S: Craft>(
     let Some(struck) = impact.struck else {
         return;
     };
-    let Some(cannon) = weapons.and_then(oag_tables::weapons::WeaponStats::cannon) else {
+    let Some(weapons) = weapons else {
+        return;
+    };
+    let heavy = ships
+        .get(impact.owner as usize)
+        .is_some_and(Craft::heavy_cannon);
+    let gift = heavy.then(|| weapons.gift_cannon()).flatten();
+    let Some(cannon) = gift.map(|gift| gift.cannon).or_else(|| weapons.cannon()) else {
         return;
     };
     direct_hit(ships, struck as usize, &cannon, rules, hits);

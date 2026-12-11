@@ -291,6 +291,7 @@ mod original_ai;
 mod original_tables;
 mod outcome;
 mod pack;
+mod pad_refusal;
 mod pads;
 #[cfg(feature = "view")]
 mod perfect_start;
