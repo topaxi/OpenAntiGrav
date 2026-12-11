@@ -7660,9 +7660,11 @@ The slower rows and their causes:
     against 68.9 s without it.
   - But its laps touch the wall: 167-260 contact ticks per run under the law,
     151-160 ungated, and 0, 121 and 0 in base. At 25-sample bins the contacts
-    are at 1500-1525, 1825-1875 and 5325, all where the plan is unlimited.
-  - No sample there is a gap condition the law acts on, so this is the
-    feed-forward's steering. Not traced further; open.
+    are at 1500-1525, 1825-1875 and 5325, all where the reference plan's
+    targets are unlimited.
+  - Over 1480-1900 no line sample is unsupported and the craft never leaves
+    the ground (first wall tick at 1495), so neither condition of this law acts:
+    this is the feed-forward's steering. Not traced further; open.
 - **2048 arena FLASH**, +1.1 % under the gap condition alone at four
   perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
   in bins 200-250, where the two plans' targets differ.
@@ -7671,7 +7673,8 @@ The slower rows and their causes:
   - In the field, the law's runs touch the wall more: 330 contact ticks over 42
     craft-runs, against 134 in base and 158 with the feed-forward ungated.
   - At 25-sample bins, the seven crafts lose 4.0 s a lap between them. Of that,
-    0.9 s is in 375-475 with no contact, and the contacts are in 2850.
+    0.9 s is in 375-475 with no contact, and the contacts are in 2850; the
+    reference plan's targets are unlimited in both stretches.
   - Trace of perturbation -1e-4, samples 2780-2900: no sample there is
     unsupported and no craft leaves the ground, so the law steers exactly as
     the ungated feed-forward does.
@@ -7681,8 +7684,7 @@ The slower rows and their causes:
 - **2048 bridge, Novice lone VENOM, +2.0 %: bimodal.** Its runs come in at
   about 103.5 or about 106.5 s: base slow in 0 of 6, ungated 2 of 6, the law 4
   of 6. In a slow run (no perturbation) the law's best lap is 101.9 s against
-  base's 103.1, and the targets it follows over 7340-7800 are within 1 u/s of
-  base's. The slow mean is one slower lap. Not located further.
+  base's 103.1, so the slow mean is one slower lap. Not located further.
 - **2048 cathedral, Novice lone VENOM, +19.0 %: a different plan, not the
   steering.** Its runs come in at 80-84 or 103-107 s: base slow in 0 of 6,
   ungated 1 of 6, the law 4 of 6.
@@ -7692,6 +7694,22 @@ The slower rows and their causes:
   - The curvature, hull and yaw ceiling there are the same in both runs.
   - Which learning failure set that floor is not traced. It is the class of the
     `13_Track` adaptation floor above.
+
+**Shield** over the same runs, sol excepted (the sweep's two labelled columns:
+pool lost per completed lap, and the pool when the run stops; base, then law):
+
+| title, level | per lap, base | per lap, law | end of run, base | end of run, law |
+|---|---|---|---|---|
+| Pulse Elite | 7.51 | 6.59 | 80.8 | 83.4 |
+| Pulse Novice | 3.54 | 2.15 | 132.8 | 137.2 |
+| Pure, Pure handling, Elite | 7.42 | 7.23 | 78.5 | 78.4 |
+| Pure, Pulse handling, Elite | 6.07 | 6.24 | 86.5 | 85.5 |
+| HD Elite | 3.50 | 3.50 | 89.0 | 89.1 |
+| 2048 Elite | 4.85 | 4.96 | 131.9 | 131.6 |
+| Omega Elite | 5.55 | 6.32 | 85.0 | 85.2 |
+
+At Novice every title loses less per lap under the law (Pulse 3.54 to 2.15,
+HD 1.77 to 0.99, 2048 2.24 to 1.42).
 
 **Respawns.** Total respawns over the same runs (base, ungated, law), sol
 excepted:

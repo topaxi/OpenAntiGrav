@@ -27,13 +27,13 @@ another reason: the climb pulls the craft wide".
   114-122, so the craft brakes on a straight. Which learning failure floors it
   is not traced (`docs/gameplay/ai.md`, "The matrix on the committed law").
 - 2048 bridge, Novice lone VENOM: +2.0 %, bimodal (4 of 6, ungated 2, base
-  0); the followed targets match base's within 1 u/s, the slow mean is one
-  slow lap. Not located.
+  0); the law's best lap is faster (101.9 against 103.1 s), the slow mean is
+  one slow lap. Not located.
 - Omega subway, Elite lone VENOM: +1.1 % with the feed-forward (ungated +0.9 %),
   best lap 67.5 against 68.9 s, but 151-260 wall contact ticks per run against
-  0-121 without it, at samples 1500-1525, 1825-1875 and 5325 where the plan is
-  unlimited. This is the feed-forward's steering, not the gap or ground
-  condition; not traced.
+  0-121 without it, at samples 1500-1525, 1825-1875 and 5325. No sample there
+  is unsupported and the craft stays grounded, so this is the feed-forward's
+  steering, not the gap or ground condition; not traced.
 - HD Elite respawns 25 (base), 36 (ungated feed-forward), 45 (law) over the
   matrix; laps not slower. `04_Track` lone FLASH takes one put-back per run
   with the feed-forward. Not traced.
