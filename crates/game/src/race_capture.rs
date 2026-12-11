@@ -42,10 +42,6 @@ fn window_path(path: &std::path::Path, window: Option<usize>) -> std::path::Path
     path.with_file_name(name)
 }
 
-/// The format a capture's scene is drawn into: gamma-space values, never encoded again
-/// ([ADR-0020](../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md)).
-pub(crate) const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-
 /// What a headless capture should do before it draws.
 #[derive(Debug, Clone)]
 pub struct CaptureOptions {
@@ -706,13 +702,7 @@ pub fn capture(
     } = options.open_gpu()?;
     // Asked here because this path builds its own adapter; see `upscale::Temporal`.
     let temporal_supported = oag_post::fsr3::supported(&adapter);
-    // **`Rgba8Unorm` on both paths now**, because every shader in this pipeline
-    // writes gamma-space values and nothing may encode them again - see
-    // [ADR-0020](../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md).
-    // `--presented` used to be `Rgba8UnormSrgb`; the window stopped encoding in
-    // the same change, which made two captures of one frame differ by up to
-    // 73/255. The non-sRGB twin keeps FSR 1 working (`remove_srgb_suffix`).
-    let format = CAPTURE_FORMAT;
+    let format = gpu::CAPTURE_FORMAT;
     // The scene's own size, which presented is the aspect rectangle scaled and
     // otherwise is the whole capture.
     let presented = options.presented.map(|state| PresentedState {

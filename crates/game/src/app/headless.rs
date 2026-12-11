@@ -661,7 +661,7 @@ fn capture_scene_target(
         .unwrap_or_default();
     cli.apply_render_overrides(&mut profile, None);
     race::SceneTarget {
-        format: crate::race_capture::CAPTURE_FORMAT,
+        format: crate::race_capture::gpu::CAPTURE_FORMAT,
         msaa: profile.msaa,
         anisotropy,
         scenery_sort: profile.scenery_sort,
