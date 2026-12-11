@@ -7822,6 +7822,19 @@ honour, so a craft on either side reads progress on one scale. Nothing else -
 position, class, difficulty, pilot, corridor - enters the choice in Pulse. A
 craft knocked onto the other side off the track takes that side instead.
 
+**That re-commit is routine, measured 2026-12-11** on a Pulse `05_Track` field
+(VENOM, Novice, weapons on; five captures of the original on two boots). The
+original re-commits on 0.61 of fork passages (161 of 262) and ours on 0.45
+(48 of 106). Both mostly move a craft the coin sent to the primary side onto
+the alternate: 94 % of those passages in the original, 86 % in ours.
+- The original does it about 50 control points into the branch, while the
+  craft is still falling onto the alternate's deck.
+- Ours does it about 125 units later, after touchdown.
+
+So on that circuit, re-commits at the mouth are not where ours parts from the
+original. Evidence and tables:
+[ai-branch-choice.md](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#re-commits-on-05_track-measured-2026-12-11).
+
 2048 (`0x8119ae90`), HD (`FUN_000fe818`) and Omega (`FUN_012c0480`) flip the
 same coin. 2048 adds an authored per-circuit override after it (circuit record
 `+0x150`/`+0x154`/`+0x158`, source not found) and a different re-commit; neither
