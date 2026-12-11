@@ -7587,10 +7587,14 @@ feed-forward's, not this law's:
 - `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
   goes under the line, so the witness is now FLASH, where slot 1 runs wide onto
   the road under the line at sample 470 on lap 4.
-- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`
-  is still open. Seat 1 starts behind seat 2 on the grid. Under this law seat 2
-  stays ahead at every tick sampled from 60 to 6000, so seat 2's view never
-  frames seat 1 and its tag.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`:
+  on the default seed under this law seat 2's view never frames seat 1, so its
+  tag never shows (sampled every 50 to 300 ticks from 60 to 6000). The test now
+  pins `--seed 25`, where seat 1's craft is straight ahead of seat 2's camera at
+  tick 600 and its tag (bounding box 441,461 to 496,474) sits whole inside the
+  bottom region; 0.041 of the region moves against the 0.01 bound. Of seeds 1 to
+  40, seeds 8, 25, 29, 36 and 37 frame the tag. Regions and bounds are unchanged,
+  and dropping the name in `split_screen::name_first_seat` reads 0.0000.
 
 **Why the craft must be on the ground too: 2048 `sol` Novice.** With the gap
 condition alone, `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_novice`
