@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega, 2048]
-updated: 2026-11-19
+updated: 2026-12-11
 summary: "Grid craft box leftovers: Omega HD-mode proximity arc (gate undecoded); radar dots wired, unchecked against an opponent-behind capture"
 difficulty: medium (50)
 categories: [frontend]
@@ -19,15 +19,14 @@ categories: [frontend]
   the original with an opponent behind the player, so the sign of `x` (right of the player draws
   left of the origin) is read, not seen; and a craft's state word (`!= 1` hides its dot) is not
   mapped, so a wrecked or finished craft still draws its dot.
-- **Omega HD-mode proximity arc.** Omega's HD-mode grids (`omega/the-amphiseum`, `omega/modesto-heights`)
-  draw `ProximityBar` (`Data\XML\hud_proximity.xml`); HD's own grids do not. Bound at `hud+0xc30` by 1.07
-  `FUN_0127c860`, hidden there, shown in a widget group by `FUN_0126b030` (`0x01278fb6`, `0x012792cb`)
-  under a state test on `DAT_01a78e98[0x3364]` and `+0x17861` that is not decoded. The `Prox0`-`4`
-  segments' law (red lights) is also unread (`hud+0x968..0x990`, read near `FUN_0126b030` lines on
-  `+0x970`/`+0x990`). Do not wire on HD.
+- **Omega HD-mode proximity arc.** Wired 2026-12-11 with HD's law (inherited from HD:
+  `docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`, "The proximity indicator"). Still open: Omega's own
+  update (`FUN_0126b030`, `0x01278fb6`, `0x012792cb`) gates the group under a state test on
+  `DAT_01a78e98[0x3364]` and `+0x17861` that is not decoded, and its `Prox0`-`4` law is not read on the
+  Omega executable.
 
 ## Next Steps
 
 1. Radar dots: capture a 2048 or Omega frame with an opponent behind (Vita3K) to check the sign of
    `x`, and read the state word the loop tests (`ship+0x6a10 == 1`) to hide wrecked craft.
-2. HD-mode arc: decode the group's state test in `FUN_0126b030` before drawing anything.
+2. HD-mode arc: decode the group's state test in `FUN_0126b030` and check the lit law against it.
