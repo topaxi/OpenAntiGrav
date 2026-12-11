@@ -15,7 +15,17 @@ pub(super) fn grid(extensions: crate::extensions::Prepared) -> Race {
 
 /// [`grid`] set up with `view`.
 pub(super) fn grid_seen(extensions: crate::extensions::Prepared, view: crate::ViewSetup) -> Race {
+    grid_seeded(extensions, view, SEED)
+}
+
+/// [`grid_seen`] with the race seeded `seed`.
+pub(super) fn grid_seeded(
+    extensions: crate::extensions::Prepared,
+    view: crate::ViewSetup,
+    seed: u64,
+) -> Race {
     let mut setup = setup(hulled_handling());
+    setup.seed = seed;
     setup.mode = Mode::SingleRace;
     setup.start_position = Some(oag_vex::track::StartPosition {
         position: [0.0, 0.0, 0.0],

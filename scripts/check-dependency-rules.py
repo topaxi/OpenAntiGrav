@@ -164,7 +164,7 @@ GENERIC_READERS = {
     "oag-unity": {"oag-bytes"},
     # The extension host knows no game and no title: wasmtime, and of ours only the
     # ABI's one definition, which the guest SDK compiles against too.
-    "oag-modhost": {"oag-ext-abi"},
+    "oag-modhost": {"oag-core", "oag-ext-abi"},
     # The ABI's one definition: no dependencies, so host and guest reach nothing
     # either could not.
     "oag-ext-abi": set(),

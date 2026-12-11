@@ -34,7 +34,11 @@ pub use admit::{admit, sources_for_race};
 mod channel;
 mod identity;
 #[cfg(feature = "extensions")]
+mod names;
+#[cfg(feature = "extensions")]
 mod on;
+#[cfg(feature = "extensions")]
+mod rng;
 mod route;
 #[cfg(feature = "extensions")]
 mod shield;
@@ -363,7 +367,7 @@ pub struct Prepared {
     /// The keys of each module's mod's `[icons]`, `[shaders]`, `[effects]` and `[sounds]`,
     /// in module order.
     #[cfg(feature = "extensions")]
-    names: Vec<on::Names>,
+    names: Vec<names::Names>,
     /// Each module whose mod declares `[[pickup.odds]]` (the weapon pads draw its pickup
     /// with them), in module order, with its rows and the race's title.
     #[cfg(feature = "extensions")]
@@ -534,7 +538,7 @@ pub fn prepare(
                     drives_ai.push(source.drives_ai_pickup);
                     publishes.push(channel::publishes(&source.channels));
                     options.push(source.options);
-                    names.push(on::Names::of(source));
+                    names.push(names::Names::of(source));
                 }
                 Err(e) => push(report, format!("{label} left out: {e}")),
             }
@@ -885,6 +889,24 @@ impl Extensions {
                 fired: Vec::new(),
             }
         }
+    }
+
+    /// Seeds each module's random stream from the race's `seed` and the module's id.
+    #[must_use]
+    pub fn seeded(mut self, seed: u64) -> Self {
+        #[cfg(feature = "extensions")]
+        {
+            self.on = self.on.with_seed(seed);
+        }
+        #[cfg(not(feature = "extensions"))]
+        let _ = seed;
+        self
+    }
+
+    /// The stream a module of `mod_id` draws from in a race seeded `seed`.
+    #[cfg(all(test, feature = "extensions"))]
+    pub(crate) fn rng_stream_for_tests(seed: u64, mod_id: &str) -> oag_core::Rng {
+        rng::stream(seed, mod_id)
     }
 
     /// The modules as a replay names them, in module order.
