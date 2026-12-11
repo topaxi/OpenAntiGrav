@@ -7428,6 +7428,367 @@ that shares its defect; the slow section there is 300-335, where the craft runs
 21 to 31 units right of the line at 31 to 47 u/s with the aim point under 10
 per cent vertical, so it is not the same cause.
 
+#### The steering feeds the wanted rate forward through the hull's steady yaw
+
+`Driver::steering` commands `wanted / yaw_ceiling + rate_gain * (wanted -
+actual)`, clamped to ±1. `yaw_ceiling` is `pace::hull_yaw_ceiling`, the hull's
+steady yaw at full lock, which the race already hands the driver
+(`Context::yaw_ceiling`); without a hull there is no feed-forward. Nothing is
+fitted and no gain moved. The proportional term now closes only what the hull
+model misses.
+
+**What it does to the rate loop.** Here is the median standing shortfall on
+held turns, lone Elite VENOM, before and after:
+
+| circuit | before | after |
+|---|---|---|
+| Pulse `05_Track` | 0.142 | 0.005 |
+| HD `07_Track` | 0.108 | 0.000 |
+| 2048 Zone 2 | 0.177 | 0.033 |
+| 2048 arena | 0.182 | 0.090 |
+
+On 2048 the steady yaw per unit of command, measured under the feed-forward,
+is 0.80 to 0.89 rad/s against a ceiling of 0.867. So the ceiling holds there,
+and the remainder on 2048 is turns that saturate the command. Overshoot past
+115 % of the wanted rate stays under 3 per cent of turning ticks, and command
+reversals do not increase. Confidence 75.
+
+**Sebenco Climb** (Pure, Pulse handling, Elite):
+- Lone VENOM: 1.085 to 1.008 of reference, which is 0.991 of the class median (was 1.032).
+- Field VENOM: 1.119 to 1.019, which is 0.981 of the class median (was 1.044).
+- The mean offset over samples 1000-1090: 6.67 to 4.48 units. Across the null perturbations it ranged 6.12 to 6.69 before and 4.47 to 5.03 after.
+
+`pure_race_ground_truth::a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend`
+holds it under 5.5.
+
+**On the null-perturbation floor.** Faster, slower and unmoved rows per title:
+
+| title | faster | slower | unmoved |
+|---|---|---|---|
+| Pulse | 101 | 2 | 17 |
+| Pure (Pulse handling) | 80 | 2 | 14 |
+| Pure (Pure handling) | 77 | 0 | 19 |
+| HD | 91 | 0 | 53 |
+| 2048 | 69 | 9 | 118 |
+| Omega, Elite only, three perturbations | 49 | 3 | 47 |
+
+The sixteen slower rows are 1.0 to 2.6 per cent. None loses time to the
+steering. Each falls into one of two kinds.
+
+- **A speed pad grazed.** The rows are Pulse `05_Track`, 2048 Zone 1 and Zone 2
+  (VENOM and FLASH), 2048 tower, and Omega `25_Track` and `26_Track` (the Zone
+  circuits re-shipped).
+  - A craft that held a turn wide clipped pads authored beside the line, which
+    pays a boost. On a flying lap, base against feed-forward, it took 2
+    against 1 pads on Zone 1, 8 against 6 on Zone 2, and 15 against 13 on tower.
+  - On `05_Track` the line crosses a pad's edge at 2.0 units, and the
+    feed-forward craft passes at 1.9.
+  - The loss sits in bins where the plan is the same for both, with boost-shaped
+    speeds (169 against a flat 133 u/s on Zone 1).
+- **A different plan.** The rows are Pure Vineta K Novice, Omega `03_Track`,
+  2048 Moa Therma Novice, Vineta K reversed Novice, cathedral FLASH, and arena.
+  - The plan learned with the feed-forward limits a section that the plan
+    learned without it left faster. On `03_Track`, samples 200-265 were
+    unlimited before, and the craft ran there up to five units outside the
+    corridor at 112 to 124 u/s. Now they are limited from 120 down to 91, and
+    the craft stays inside.
+  - Moa Therma and Vineta K reversed lose 0.97 of 1.04 s and all of 0.68 s per
+    lap in bins whose own plan differs between the laws.
+  - On 2048 arena only 0.31 of 1.11 s sits in such bins. The rest is braking
+    to the plan's approach into the 67 u/s corner at sample 3400, where the
+    craft without the feed-forward ran past its target.
+
+The lone Pulse board stays twelve of twelve clean. The two largest moves are
+`07_Track` 49.1 to 44.0 s and `13_Track` 37.0 to 35.2 s per lap.
+
+Coverage gaps: no Omega Novice, and Omega was run with three perturbations per
+law.
+
+#### A turn past a gap is not fed forward (2026-12-11)
+
+**The law.** The feed-forward is withheld while any line sample from the craft's
+to its aim point has no road under it (`Line::unsupported_between`), and while
+the craft is off the ground (`ShipState::is_grounded`); the rate loop alone
+steers there, as it does with no hull. The hull's steady yaw at full
+lock is a rate held with grip, and a turn whose far end lies past a gap is not
+one the craft holds on the ground. Nothing is fitted: the look distance, the
+ceiling and the gain are the ones already in use. Confidence 70.
+
+**What it fixes: `06_Track` PHANTOM (Ace, lone).** With the feed-forward on
+everywhere, `ai_clean_lap_gate::track_06_phantom` failed: median 1602 ticks
+against 1463 plus 90, runs 1678, 1438, 1649, 1599 and 1602. The trace, first of
+the five adaptations of PHANTOM's hull plan, learning pass 1, second lap:
+
+| sample | without feed-forward | with it |
+|---|---|---|
+| 1158-1167 | command 0.70, yaw rate 0.91-0.93 | command saturated at +1.0, yaw rate 0.92-0.98 |
+| 1177-1195 | yaw rate within 0.08 rad/s of the wanted rate | yaw rate **leads** the wanted rate by 0.15-0.35 rad/s, command -1.0 (at 1186 wanted 0.456, actual 0.748) |
+| lip, 1195 | aim offset 5.2, lateral -1.3, 213.5 u/s | aim offset 1.6, lateral -1.0, 213.8 u/s |
+| 1255 (landing) | lateral -1.08 | lateral +0.56 |
+| 1275 | lateral 3.73, no contact | lateral 4.73, **wall** |
+
+After the landing the line runs along the right-hand edge, so a unit wider is a
+wall. The fed-forward turn reached the lip at full lock that the loop alone had
+already unwound, and the craft left the lip rotated against the landing. Then
+the plan learner did the rest:
+- the wall at 1275 (160 u/s) is `TooFast`, and its lowering window, which skips
+  airborne ticks, reaches back over the flight into the run-up (1125-1275);
+- five more walls at 1267-1229 take the run-up down to 27 u/s, where the craft
+  falls into the gap (`Stalled`, `ShortOfTheLip`, 2.6 s in the air) and the run-up
+  is held;
+- every landing wall after that is `LandedLong`, which walks the held ceilings
+  from 120 down to 69 (unresolved at 1230), then to 16 u/s in pass 2.
+
+Without the feed-forward no failure fires anywhere in 1100-1300 on either lap.
+Gating on ground contact alone (`ShipState::grounded`) could not close it,
+because the overshoot happens on the ground, before the lip.
+
+**With the law**, over the gate's five runs: the yaw rate leads the wanted rate
+by at most 0.07 rad/s over 1177-1195, and the aim offset at the lip is 4.5-5.8.
+The five adaptations make 450-720 lowerings (without the feed-forward 585-720,
+with it ungated 450-1696), nothing is unresolved, and the verification laps run
+1470-1476 ticks (without it 1495-1497). The gate's median is 1447.
+
+**The gate, every row** (`ai_clean_lap_gate`'s nine-offset medians, same tree):
+- against no feed-forward, 44 rows faster, 4 slower;
+- against the ungated feed-forward, the law moves `06_Track` PHANTOM 1616 to
+  1447 and `01_Track` PHANTOM 1286 to 1344 (no feed-forward 1507).
+
+The slower rows are just as slow with the feed-forward ungated, so they are the
+feed-forward's, not this law's:
+- `01_Track` VENOM, +54. The best lap without the feed-forward carries a boost
+  over 2100-2224, 245-290 u/s at full throttle in a class that runs 127 there.
+  The feed-forward's laps run 126-127.
+- `03_Track` FLASH, +35. Bins 380-410 and 1480-1510 run 144-149 u/s against
+  175-195, in bins whose plan is unlimited in both: also a boost difference.
+- `13_Track` PHANTOM, +44, bimodal (1716-1735 or 1884-1888, against 1838-1844).
+  In a slow run the plan floors sample 1145 at 16 u/s. A learning lap met the
+  wall there head-on and the contact tick read 4 u/s, the speed the wall left.
+  `Lowering::Window`, which `SpeedPlan::adapt` uses, includes the failing tick, so
+  the sample went to the floor. This is the trap `Lowering::FromTrough` exists
+  for; adaptation does not use it.
+
+**The null-perturbation matrix under the gap condition alone** (before the
+ground term; the setup above, six perturbations, 2048 Elite four):
+
+| title | faster | slower | unmoved |
+|---|---|---|---|
+| Pulse | 100 | 1 | 19 |
+| 2048 Elite | 25 | 6 | 67 |
+
+- Pulse's slower row is `05_Track` Elite lone VENOM, +1.2 %: the speed pad
+  grazed at 2.0 against 1.9 units, explained above.
+- 2048's six are rows the ungated feed-forward already had (pads grazed on
+  Zone 1, Zone 2 and arena; cathedral's plan floor), plus arena FLASH at +1.1 %,
+  inside the ungated feed-forward's noise.
+
+**Two disc tests moved with the law.**
+- `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
+  goes under the line, so the witness is now FLASH, where slot 1 runs wide onto
+  the road under the line at sample 470 on lap 4.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`:
+  on the default seed under this law seat 2's view never frames seat 1, so its
+  tag never shows (sampled every 50 to 300 ticks from 60 to 6000). The test now
+  pins `--seed 25`, where seat 1's craft is straight ahead of seat 2's camera at
+  tick 600 and its tag (bounding box 441,461 to 496,474) sits whole inside the
+  bottom region; 0.041 of the region moves against the 0.01 bound. Of seeds 1 to
+  40, seeds 8, 25, 29, 36 and 37 frame the tag. Regions and bounds are unchanged,
+  and dropping the name in `split_screen::name_first_seat` reads 0.0000.
+
+**Why the craft must be on the ground too: 2048 `sol` Novice.** With the gap
+condition alone, `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_novice`
+failed: slot 6 was put back at sample 3269-3274 ten times and never flew a lap
+(respawns per craft 2, 0, 0, 3, 1, 10, 0). The jump is at 4390-4510 and the
+landing at about 4512, after a speed pad at 4359. Once the aim cleared the gap
+(aim sample 4508) the feed came back with the craft still in the air (feed
+0.189), and the craft flew on past the landing at 179-186 u/s. The run after a
+put-back is the same to the bit each time, so one miss from there repeats until
+the craft is eliminated.
+- The jump is marginal under every law. Without the feed-forward slot 6 misses
+  it once from a normal lap (respawns 1, 0, 0, 1, 0, 1, 0), and the ungated
+  feed-forward misses it twice. Both pass, because their put-back run lands.
+- Two other laws were tried and dropped:
+  - feeding the turn toward the line continued straight off the lip passed `sol`
+    but brought `06_Track` PHANTOM back to a 1625-tick median;
+  - feeding only a turn the craft is not already exceeding failed both.
+- With the craft on the ground as well, `sol` Novice passes (respawns 3, 1, 0,
+  8, 1, 2, 0: slot 4 still misses the jump six times before it lands one),
+  `ai_clean_lap_gate` is 49/49, the Sebenco test reads 4.90 and the lone board
+  stays twelve clean.
+- While airborne the rate loop swings between full lock both ways under every
+  law: the aim point slides across as the craft flies (offset -4.5 to +10 without
+  the feed-forward). That is older than the feed-forward and still open.
+
+**The matrix on the committed law** (gap and ground conditions). Base is the
+same tree with the feed-forward off, which is the steering without it to the
+bit. Six null perturbations per cell, Omega Elite three and Novice two; the slices and the 30,000
+ticks are the ones above. A row moved when `|Δ| > 2 SE` and over one per cent.
+
+| title, handling | level | faster | slower | unmoved |
+|---|---|---|---|---|
+| Pulse | Elite | 38 | 2 | 20 |
+| Pulse | Novice | 60 | 0 | 0 |
+| Pure, Pure handling | Elite | 39 | 0 | 9 |
+| Pure, Pure handling | Novice | 34 | 0 | 14 |
+| Pure, Pulse handling | Elite | 32 | 0 | 16 |
+| Pure, Pulse handling | Novice | 40 | 2 | 6 |
+| HD | Elite | 43 | 0 | 29 |
+| HD | Novice | 50 | 0 | 22 |
+| 2048 | Elite | 32 | 5 | 59 |
+| 2048 | Novice | 43 | 3 | 50 |
+| Omega | Elite | 50 | 4 | 45 |
+| Omega | Novice | 63 | 0 | 36 |
+
+2048 `sol`, lone VENOM and FLASH at both levels, flies no lap under any law
+(hundreds of put-backs per run, the known loop above).
+
+The slower rows and their causes:
+- **The feed-forward's own rows, same size with it ungated.** These have the
+  causes given above:
+  - Pulse `05_Track` Elite lone VENOM, +1.1 %;
+  - Pure Vineta K Novice under Pulse handling, lone +2.5 % and field +1.6 %;
+  - 2048 Zone 1 VENOM +1.1 %, Zone 2 VENOM +1.1 % and FLASH +1.2 %;
+  - 2048 cathedral FLASH +1.1 %, arena VENOM +1.8 % and Moa Therma Novice +1.1 %.
+  - On arena VENOM, at 25-sample bins, the loss sits in 2675-3350, the
+    approach to the corner at 3400.
+- Omega `03_Track` lone VENOM +1.8 % (a different plan), and `25_Track` +1.8 %
+  and `26_Track` +2.1 % (pads grazed), the same size ungated.
+- **Omega subway, Elite lone VENOM, +1.1 %: a fork re-commit onto the wrong
+  deck, not the steering.** Ungated it reads +0.9 %, inside its noise.
+  - Its best lap is faster: 67.5 s with the feed-forward, ungated or gated,
+    against 68.9 s without it.
+  - But its laps touch the wall: 167-260 contact ticks per run under the law,
+    151-160 ungated, and 0, 121 and 0 in base. At 25-sample bins the contacts
+    are at 1500-1525, 1825-1875 and 5325.
+  - Traced (no perturbation, lap 3, the race's own `LAT` and steering lines):
+    both laws leave the corridor's right edge on the bend at 4840-4915, the
+    law at most 24.9 units right of the line, base 24.2, against an edge at
+    14.7. Both are on the ground and at full lock with the feed-forward
+    saturated, so the command is the same.
+  - At tick 9604 the fork re-commit (`RaceSim::recommit`,
+    `Ai_ChooseBranch`'s state 2, [the branch choice page](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md))
+    moves the law's driver from ring sample 4915 to a sibling's sample 1450.
+    There the craft is 22.5 units left of that line, outside its corridor's
+    -15.1, and 23 units below it. Base, 0.7 units less wide, scores its own
+    line better and is not moved.
+  - From then on the driver aims at a deck it is not on. The contacts at
+    1495-1525 and 1825-1875 are the craft held against the wall steering for
+    that line. It is pinned at 31.8 units off from about sample 1880 until it
+    is put back at 5334.
+  - The re-commit's score (`fit`) is the original's: across the width and
+    along the tangent, no height. So a deck stacked above or below scores as
+    if under the craft.
+  - Two readings of `AiTrack_LocateOnSiblingPath` were tried, one candidate
+    per sibling instead of the best-scoring sample:
+    - The sibling sample nearest the driver's own located point (the
+      reading of [the collision cage page](../ghidra/functions/psp-pulse-usa/collision-cage.md)'s
+      step 2) removes every subway contact: lap 68.43 s at three
+      perturbations, 0 contact ticks. But it fails both re-commit tests,
+      `ai_fork_split_ground_truth::a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side`
+      and `zone_ground_truth::a_zone_craft_that_falls_short_of_05_tracks_first_jump_follows_the_deck_it_lands_on`.
+      When the driver's index is still on the route it was shoved off, its
+      located point is 89 units from the craft.
+    - The sibling sample nearest the craft keeps both tests green but makes
+      the same jump on subway.
+  - Neither is wired. Which point the original's sibling search starts from
+    has to be read at `0x0887d4d4` first. A height term in `fit` would be a
+    condition of ours. Open.
+- **2048 arena FLASH**, +1.1 % under the gap condition alone at four
+  perturbations, is unmoved at six. The 0.5 s a lap it still gives sits mostly
+  in bins 200-250, where the two plans' targets differ.
+- **Pulse `21_Track` reversed, field VENOM, +1.5 %: weapon hits.** Lone, the
+  same circuit is unmoved (+0.4 %) and touches no wall under any law.
+  - In the field, the law's runs touch the wall more: 330 contact ticks over 42
+    craft-runs, against 134 in base and 158 with the feed-forward ungated.
+  - At 25-sample bins, the seven crafts lose 4.0 s a lap between them. Of that,
+    0.9 s is in 375-475 with no contact, and the contacts are in 2850; the
+    reference plan's targets are unlimited in both stretches.
+  - Trace of perturbation -1e-4, samples 2780-2900: no sample there is
+    unsupported and no craft leaves the ground, so the law steers exactly as
+    the ungated feed-forward does.
+  - Slot 6 is hit at 2800 on lap 3 (slowdown timer 1.23 s, 123 down to 33
+    u/s) and touches the wall at 2857-2864 while slowed. Base has no hit in
+    that window.
+- **2048 bridge, Novice lone VENOM, +2.0 %: bimodal.** Its runs come in at
+  about 103.5 or about 106.5 s: base slow in 0 of 6, ungated 2 of 6, the law 4
+  of 6. In a slow run (no perturbation) the law's best lap is 101.9 s against
+  base's 103.1, so the slow mean is one slower lap. Not located further.
+- **2048 cathedral, Novice lone VENOM, +19.0 %: the VENOM hull's adapted
+  plan fails, and the race falls back to the reference.** Its runs come in at
+  80-84 or 103-107 s: base slow in 0 of 6, ungated 1 of 6, the law 4 of 6.
+  - In a slow run, the craft is held to 59-61 u/s over samples 3240-3400,
+    where base's plan asks 114-122. It brakes on a straight it otherwise takes
+    at full throttle.
+  - That is not a ceiling. The reference plan is learned on slot 0's hull, and
+    its targets there are unlimited. The craft follows it at
+    `SpeedPlan::share_for`, the ratio of the two hulls' yaw ceilings (0.578),
+    times the Novice's pace share (0.88) of the plan's pace (120):
+    120 × 0.88 × 0.578 = 61.
+  - It follows the reference because `SpeedPlan::adapt` on the VENOM hull
+    (turn 1.040) does not verify: 12 wall ticks at ring samples 1100-1104
+    remain after its two passes. Base's adapts clean.
+  - The fallback's shares (1 down to 0.85) all verify the same: lap 3,515
+    ticks, 59 wall ticks. Share times an unlimited target is still unlimited,
+    so the reference is kept at its yaw ratio.
+  - **The learning failure.** On adapt's second lap, both laws take the
+    left-hander at 941-1030 at 129 u/s, at full lock (wanted -1.8, actual
+    -0.83), and run 25-27 units right of the line against a corridor edge at
+    8.8. The steering is saturated in both, the feed-forward changes nothing.
+    - Base's first lap of the same adapt touched the wall inside the bend
+      (1031-1065), lowered there, and leaves the bend at 75-79 u/s.
+    - The law's first lap first touched it at 1099, after the bend. Its plan
+      stays fast through 1040-1060 (86-93 u/s). It swings from 13 units right
+      to 11.5 left across the right-hander at 1061, against a corridor of ±4.
+    - The learner lowers at the contact (`Lowering::Window`) and resumes 8
+      samples before the earliest changed target. So it restarts at 1096 with
+      the craft already 11 units left, at 9 u/s, and touches the wall at any
+      ceiling. 14 tries take 1104 and then 1100 to the 16 u/s floor, and both
+      are noted unresolved.
+  - `Cause::LeftTheRoad` would lower back to where the craft left the road,
+    but it applies only to a craft airborne or over a road beneath. A
+    grounded slide out of the corridor has no cause of its own.
+  - Not wired: a new cause would be a new condition, not a law read from the
+    data. Open.
+**Shield** over the same runs, sol excepted (the sweep's two labelled columns:
+pool lost per completed lap, and the pool when the run stops; base, then law):
+
+| title, level | per lap, base | per lap, law | end of run, base | end of run, law |
+|---|---|---|---|---|
+| Pulse Elite | 7.51 | 6.59 | 80.8 | 83.4 |
+| Pulse Novice | 3.54 | 2.15 | 132.8 | 137.2 |
+| Pure, Pure handling, Elite | 7.42 | 7.23 | 78.5 | 78.4 |
+| Pure, Pulse handling, Elite | 6.07 | 6.24 | 86.5 | 85.5 |
+| HD Elite | 3.50 | 3.50 | 89.0 | 89.1 |
+| 2048 Elite | 4.85 | 4.96 | 131.9 | 131.6 |
+| Omega Elite | 5.55 | 6.32 | 85.0 | 85.2 |
+
+At Novice every title loses less per lap under the law (Pulse 3.54 to 2.15,
+HD 1.77 to 0.99, 2048 2.24 to 1.42).
+
+**Respawns.** Total respawns over the same runs (base, ungated, law), sol
+excepted:
+
+| title, level | base | ungated | law |
+|---|---|---|---|
+| Pulse Elite | 22 | 26 | 11 |
+| Pulse Novice | 6 | 3 | 0 |
+| Pure, Pure handling, Elite | 30 | 21 | 18 |
+| HD Elite | 25 | 36 | 45 |
+| HD Novice | 12 | 16 | 14 |
+| 2048 Elite | 30 | 15 | 21 |
+| 2048 Novice | 20 | 12 | 9 |
+
+HD Elite's rise comes from the feed-forward, not this law: lone FLASH on
+`04_Track` takes one put-back per run both ungated and under the law (0 in
+base), and the field's rise is on `04_Track`, `12_Track` reversed and
+`24_Track` reversed. Its laps are not slower. Not traced further.
+
+**Also seen, not caused by the law.**
+- `05_Track` PHANTOM, seed 1, the measured field: slot 4 is put back by the
+  cage at sample 96 thirteen times and eliminated.
+- The cage loop at 96 is older than the law: without the feed-forward, seeds 2
+  and 4 put a craft back there four times each.
+
 ## Branch choice at a fork
 
 **Recovered 2026-10-05**, `Ai_ChooseBranch` (`0x08854920`), evidence on
