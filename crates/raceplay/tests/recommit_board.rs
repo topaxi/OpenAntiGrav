@@ -94,7 +94,6 @@ struct Row {
     /// Shield at each completed lap's end, summed and counted per lap number.
     lap_shield: Vec<(f32, u32)>,
     end_shield: f32,
-    craft: u32,
     recommits: u32,
     events: Vec<Event>,
 }
@@ -125,10 +124,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     } else {
         (0..count).filter(|s| *s != player).collect()
     };
-    let mut row = Row {
-        craft: measured.len() as u32,
-        ..Row::default()
-    };
+    let mut row = Row::default();
     let mut lap = vec![0u32; count];
     let mut lap_started = vec![0u64; count];
     let mut touchdown = vec![None::<u64>; count];
