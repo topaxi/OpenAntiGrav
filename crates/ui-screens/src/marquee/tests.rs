@@ -426,10 +426,10 @@ fn a_selected_label_too_wide_for_its_room_scrolls_inside_a_clip() {
     );
 }
 
-/// A label the room holds, and every label on a row the cursor is not on, is drawn as
-/// `menu::draw_list` drew it.
+/// A label the room holds is drawn as `menu::draw_list` drew it; a too-wide label on a row
+/// the cursor is not on stays where it was drawn but is clipped short of its value.
 #[test]
-fn a_label_that_fits_and_an_unselected_one_are_left_exactly_as_drawn() {
+fn a_label_that_fits_is_left_and_an_unselected_long_one_is_clipped_still() {
     let skin = skin();
     let menu = labelled(&[("RENDERER", "ON")]);
     let before = drawn(&menu, &skin);
@@ -442,7 +442,12 @@ fn a_label_that_fits_and_an_unselected_one_are_left_exactly_as_drawn() {
     let before = drawn(&menu, &skin);
     let (after, clips) = apply(before.clone(), &menu, &skin, &measure, 5.0);
     assert_eq!(before, after, "a long label nobody selected does not move");
-    assert!(clips.is_empty());
+    let (at, Draw::Text { x: margin, .. }) = label_of(&after, LONG_LABEL) else {
+        panic!("a text")
+    };
+    let &(clip_at, left, right) = clips.first().expect("the long label is clipped");
+    assert_eq!((clip_at, left), (at, *margin));
+    assert!(right < skin.value_right(), "it stops before its value");
 }
 
 /// The label's room stops short of its own value: a longer value leaves less of it, and a
