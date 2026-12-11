@@ -166,7 +166,10 @@ fn the_enabled_row_follows_the_mod_row() {
     let built = build(&load(&dir, &off(&["test.garage"])));
     let strings = StringTable::default();
     let mut model = Menu::new(built.definition.clone());
-    model.supply(ValueSource::Mods, &mods::choices(&built.listing, &strings));
+    model.supply(
+        ValueSource::Mods,
+        &mods::choices(&built.listing, &strings, Some(24)),
+    );
     assert!(model.open(mods::DETAIL));
     let enabled = |model: &Menu| -> Vec<String> {
         let entry = model
@@ -426,7 +429,10 @@ fn the_settings_row_opens_the_selected_mods_own_page_and_only_while_it_has_one()
     let built = build(&load(&dir, &off(&[])));
     let strings = StringTable::default();
     let mut model = Menu::new(built.definition.clone());
-    model.supply(ValueSource::Mods, &mods::choices(&built.listing, &strings));
+    model.supply(
+        ValueSource::Mods,
+        &mods::choices(&built.listing, &strings, Some(24)),
+    );
     assert!(model.open(mods::DETAIL));
     assert!(offers_settings(&mut model, &built, "test.tuner"));
     assert_eq!(
@@ -443,7 +449,10 @@ fn the_settings_row_opens_the_selected_mods_own_page_and_only_while_it_has_one()
 
     let built = build(&load(&dir, &off(&["test.tuner"])));
     let mut model = Menu::new(built.definition.clone());
-    model.supply(ValueSource::Mods, &mods::choices(&built.listing, &strings));
+    model.supply(
+        ValueSource::Mods,
+        &mods::choices(&built.listing, &strings, Some(24)),
+    );
     assert!(model.open(mods::DETAIL));
     assert!(
         !offers_settings(&mut model, &built, "test.tuner"),

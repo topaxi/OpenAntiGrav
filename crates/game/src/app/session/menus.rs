@@ -1205,7 +1205,12 @@ impl Session {
     pub(crate) fn menu_model(&mut self, shell: &super::Shell, skin: &menu::Skin) -> menu::Menu {
         let mut definition = shell.definition.clone();
         crate::music_pool::expand(&mut definition, self.music_discs.pool(), &shell.strings);
-        crate::mods::expand(&mut definition, &shell.mods, &shell.strings);
+        crate::mods::expand(
+            &mut definition,
+            &shell.mods,
+            &shell.strings,
+            crate::mods::name_room(skin),
+        );
         oag_ui_screens::licences::expand(&mut definition);
         let paused = self.add_pause_screen(&mut definition);
         let mut model = menu::Menu::new(definition);
@@ -1385,7 +1390,7 @@ impl Session {
         self.supply_pilot_menu(&mut model);
         model.supply(
             menu::ValueSource::Mods,
-            &crate::mods::choices(&shell.mods, &shell.strings),
+            &crate::mods::choices(&shell.mods, &shell.strings, crate::mods::name_room(skin)),
         );
         crate::mods::resupply_switch(&mut model, &shell.mods, &shell.strings);
         // The files are read each time the menus open, so a race that ended a moment ago is on
