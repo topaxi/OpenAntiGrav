@@ -311,8 +311,9 @@ fn the_map_draws_its_two_mode_icons_from_the_discs_art() {
     }
 }
 
-/// The map's ship button draws the disc's `Icon_Team_Canvas` glyph on its square and the count
-/// in `Popup_New_Canvas`'s circle beside the home button. Fails if the boot stops loading them.
+/// The map's header draws the disc's `Icon_Home_Canvas` and `Icon_Team_Canvas` glyphs at their own
+/// size on their squares and the count in `Popup_New_Canvas`'s circle. Fails if the boot stops
+/// loading them or a glyph is stretched to its square.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_map_draws_its_ship_button_from_the_discs_art() {
@@ -325,7 +326,8 @@ fn the_map_draws_its_ship_button_from_the_discs_art() {
     walk.idle(60);
     let list = walk.frontend.draw_list();
     for (art, rect) in [
-        ("Icon_Team_Canvas", [64.0, 16.0, 44.0, 44.0]),
+        ("Icon_Home_Canvas", [22.0, 22.0, 32.0, 32.0]),
+        ("Icon_Team_Canvas", [70.0, 22.0, 32.0, 32.0]),
         ("Popup_New_Canvas", [86.0, 44.0, 32.0, 32.0]),
     ] {
         assert!(

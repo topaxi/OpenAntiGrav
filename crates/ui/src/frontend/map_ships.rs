@@ -9,6 +9,7 @@
 //! frame; this front end takes the Vita's 60 a second.
 
 use super::callout::Plate;
+use super::campaign_map::header_glyph;
 use super::*;
 
 /// The button's glyph and the count's circle, which no screen names.
@@ -88,7 +89,7 @@ impl Frontend {
         });
         if let Some(glyph) = self.placed(GLYPH) {
             out.push(Self::sprite_at(
-                on_screen(BUTTON),
+                header_glyph(on_screen(BUTTON), glyph, scale),
                 glyph,
                 fade(self.global_colour("Blue2048")),
             ));
