@@ -211,8 +211,8 @@ red in `oag-gameplay`, `oag-net` and `oag-raceplay` (1,701 tests) was the new te
 below, and `oag-game`'s `pad_join_end_to_end` (12 tests) stayed green, so no
 existing test pins the exemption. It stays because it changes nothing for a
 running race and the fallback slot is documented as stepped whatever its flags
-say; guarding it is a one-line change if the maintainer prefers the stricter
-answer for a pre-grid world. The doc comment now says the exemption covers the
+say; guarding it is a one-line change if the stricter
+answer is preferred for a pre-grid world. The doc comment now says the exemption covers the
 primary slot whether marked human or fallback, and
 `world::tests::a_human_slot_with_no_craft_is_flown_only_where_it_is_primary`
 pins both branches.

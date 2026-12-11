@@ -1,7 +1,7 @@
 # Wipeout Pure's craft laws, measured against Pure PSP (2026-10-20)
 
-Lane `pure-physics`. The maintainer: "Pure's physics feel quite different from the other
-titles and should be measured specifically on Pure PSP." Until this page every Pure law was
+Lane `pure-physics`. The premise: Pure's physics feel quite different from the other
+titles and should be measured specifically on Pure PSP. Until this page every Pure law was
 Pulse's, inherited. This page diffs Pure's craft update against Pulse's instruction by
 instruction, then measures each difference live in PPSSPP.
 
@@ -160,8 +160,8 @@ arms the flare's boost at `0.8` and plays `TURBO`.
 ## What is on and what is held
 
 **On (2026-10-20, lane `pure-laws-on`): the speed pair, the launch, the sideshift and the pitch
-with its grid damping. The bank-to-yaw gain was held at Pulse's `30` until 2026-10-21**, when the
-maintainer decided the original's law is always the default and our AI adapts to it
+with its grid damping. The bank-to-yaw gain was held at Pulse's `30` until 2026-10-21**, when it
+was decided that the original's law is always the default and our AI adapts to it
 ([below](#bank-to-yaw-on-2026-10-21-deviations-to-original)).
 
 ### The noise bar
@@ -248,7 +248,7 @@ Gates at every landing:
 
 ### Bank-to-yaw on (2026-10-21, `deviations-to-original`)
 
-The maintainer (2026-10-20): "Original shall always be the default." So the gain is `50`, the
+The rule (2026-10-20): original is always the default. So the gain is `50`, the
 measured value, and the Ace walls the noise bar found are this engine's driver's to fix. Unperturbed,
 eight seeds, `opponent_autopilot_sweep::races_others` (Autopilot off is the field alone; on, the
 player's slot is flown by the race's Autopilot too):
