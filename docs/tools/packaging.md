@@ -466,7 +466,7 @@ Within a directory, the seven normalised names from
 [`data/README.md`](../../data/README.md) are tried first, in this order:
 `pulse-psp-eu.chd`, `pulse-psp-usa.chd`, `pulse-ps2-eu.chd`, `pure-psp-eu.chd`,
 `pure-psp-usa.chd`, then `hdfury-ps3-eu-dec.iso` and `hdfury-ps3-eu.iso`.
-Europe comes before the USA pressing wherever a title has both (maintainer
+Europe comes before the USA pressing wherever a title has both (project
 policy, 2026-10-07). Pulse's own names come first because that is the
 platform the implementation follows; the others are recognised so a directory
 holding only one of them is found by name rather than by alphabetical luck.
@@ -682,7 +682,7 @@ gamescope; the window line logs both, `inner 3840x2160 (winit reports 23040x1296
 Deck: `inner 3840x2160`, no clamp warning, `surface=3840x2160` in every frame-log line.
 Seat windows (`session/windows.rs`) take the same `effective_scale` for their placement.
 
-**Windowed is borderless under gamescope (maintainer decision, 2026-10-14).** A window frame
+**Windowed is borderless under gamescope (decision 2026-10-14).** A window frame
 means nothing there, so `window::effective_mode` opens a `windowed` setting as `borderless` at
 the output's size, for the main window, the seat windows and a change from the settings menu
 (`Session::apply_window`). It is a runtime mapping: the saved `window_mode` and `window_size` are
@@ -749,7 +749,7 @@ folded into one window holding every seat, cut up like a split screen
 (`window::one_window_under_gamescope`, chosen, not measured; `--windows 2` logs
 `multi-window: 1 window(s) holding slot 0 + slot 1`), and one `info` line at start says why.
 
-**Menus under gamescope (2026-10-14, maintainer's decision, chosen, not measured).** gamescope
+**Menus under gamescope (2026-10-14, chosen, not measured).** gamescope
 shows one window on one output, so what it cannot display is greyed, never blocked by GPU class:
 the WINDOW LAYOUT screen offers one window (WINDOWS locked at 1 with the reason in place of its
 hint, mode locked, no per-window MONITOR row; CUT and SEATS still work), and the DISPLAY page's
