@@ -406,6 +406,9 @@ fn launch(mut cli: Cli) -> Result<Launch> {
          Run it on its own, or name an image directly."
     );
 
+    // Before anything opens a source: where a compressed `.vpk` was unpacked to.
+    oag_disc::vpk::set_cache_dir(oag_source::cache::default_vpk_cache_dir());
+
     // Resolved beside the source below, but it cannot fail: no DLC is the
     // ordinary state of a copy of the game.
     let dlc = source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc);
@@ -587,6 +590,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // first one's frame through the ordinary race capture. See `docs/ui/attract-demo.md`.
     if cli.demo.mode().is_some() && (cli.diagnostics.dry_run || cli.screenshot.is_some()) {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+        launcher::package::ensure_unpacked(&source)?;
         let music_discs = pending.music_discs(&source);
         let mut options = pending.race_options(&source, Vec::new());
         let catalogue = crate::title_lists::catalogue(&source)?;
@@ -659,6 +663,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             warn!("--loading-screen has no effect with --race; run it without --race.");
         }
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+        launcher::package::ensure_unpacked(&source)?;
         let music_discs = pending.music_discs(&source);
         // Joined before the load: the race to load is the server's.
         #[cfg(not(target_arch = "wasm32"))]
@@ -726,6 +731,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // window earns the machinery below that defers one.
     if cli.diagnostics.dry_run || cli.screenshot.is_some() {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+        launcher::package::ensure_unpacked(&source)?;
         let music_discs = pending.music_discs(&source);
         // A `--demo` capture's race is the demo's, so the title's demo screen is read for it; the
         // windowed session's own options never are (a demo's `Session::demo_options` says so).
@@ -750,10 +756,16 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // is not a choice, and a screen that has to be dismissed before every boot
     // would be a step added to the common case for nothing.
     let chosen = source::explicit(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+    // A `--drive` run has no chooser to walk unless it asked for one.
+    let scripted = cli.dev.drive()?.is_some() && !cli.boot.launcher;
+    if scripted && let Some(source) = &chosen {
+        launcher::package::ensure_unpacked(source)?;
+    }
     let launcher = match &chosen {
-        // A stated source that is an encrypted image with no key is the one
-        // stated source that still gets the screen: the prompt is the fix.
-        Some(source) if !cli.boot.launcher && !launcher::needs_key(source) => None,
+        // A stated source that would not boot (an encrypted image with no key, a
+        // refused or compressed `.vpk`) still gets the screen, which says why
+        // and holds the fix.
+        Some(source) if !cli.boot.launcher && (scripted || !launcher::needs_screen(source)) => None,
         Some(source) if !cli.boot.launcher => {
             let rows = launcher::survey(&[std::path::PathBuf::from(source)]);
             Some(launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE))
@@ -783,16 +795,14 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                     println!("    {advice}");
                 }
             }
-            // One image is no choice - unless it is locked, when the screen is
-            // how its key is asked for. **None at all is never a chooser**, not
+            // One image is no choice - unless it cannot be booted as it stands,
+            // when the screen is how it is unlocked, unpacked or explained.
+            // **None at all is never a chooser**, not
             // even under `--launcher`: an empty list offers nothing but escape.
             // It is the not-found screen below instead (a double-click never shows the
             // terminal message from `resolve`), and the same message still goes to the
             // log.
-            let locked = rows
-                .iter()
-                .any(|row| matches!(row.state, launcher::State::NeedsKey));
-            if rows.len() > 1 || (cli.boot.launcher && !rows.is_empty()) || locked {
+            if launcher::shows_chooser(&rows, cli.boot.launcher) {
                 Some(launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE))
             } else if rows.is_empty() && cfg!(target_os = "android") {
                 // A phone has no terminal for `resolve`'s message and its
@@ -840,17 +850,19 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // Cards unless the list was asked for. The not-found screen and the disc-key
     // prompt look the same either way.
     let cards = launcher::wants_cards(cli.boot.launcher_list, settings.launcher.style);
-    let launcher = launcher.map(|chooser| {
+    let dress = |chooser: launcher::Launcher| {
+        let table = oag_ui::strings::project_table(settings.language.as_deref());
+        let chooser = chooser.with_strings(table.clone());
         if !cards {
             return chooser;
         }
-        let table = oag_ui::strings::project_table(settings.language.as_deref());
         let chooser = chooser.with_cards(
             launcher::cards::Words::from_table(&table),
             settings.launcher.pictures.clone(),
         );
         with_steam_action(chooser, &table)
-    });
+    };
+    let mut launcher = launcher.map(dress);
 
     // With no chooser there is exactly one source and it is loaded before the
     // window, as it always was. With one, everything below waits for the pick -
@@ -862,7 +874,21 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 Some(source) => source,
                 None => source::resolve(None, None)?,
             };
-            Some(pending.windowed(&source)?)
+            match pending.windowed(&source) {
+                Ok(prepared) => Some(prepared),
+                // A `.vpk` that passed the checks and still would not boot: the
+                // chooser says so rather than the process ending unseen.
+                Err(e) if !scripted && oag_source::title::is_vpk(&source) => {
+                    log::error!("cannot boot {source}: {e:#}");
+                    let rows = launcher::survey(&[std::path::PathBuf::from(&source)]);
+                    let mut chooser =
+                        launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE);
+                    chooser.mark_failed(&source);
+                    launcher = Some(dress(chooser));
+                    None
+                }
+                Err(e) => return Err(e),
+            }
         }
     };
 

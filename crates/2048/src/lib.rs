@@ -88,6 +88,7 @@ pub const TITLE: &Title = &Title {
     // ships a `PSP2/data.psarc` for these names to collide with. A directory
     // source never reaches the serial check at all - it is read off a disc's
     // `UMD_DATA.BIN`/`SYSTEM.CNF`, and this source is neither.
+    other_serials: &["PCSF-00110", "PCSA-00043", "PCSC-90003"],
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
     // evidence rather than a gap.
