@@ -291,11 +291,12 @@ one). `x=0, y=0` is where a symmetric perspective camera along `-z` always
 projects the optical axis, for any FOV and any `z != 0` - so it reads as
 screen-centre in this dialect, not a placeholder. `oag_hud::Layout::collect`
 now parses `mode` and `OriginX`/`OriginY` per `<Mode3D>` block (`super::Model::orthographic`/`::origin`),
-and [`countdown.rs`](../../crates/game/src/hud_countdown.rs)'s own module doc
-has the full derivation, including why no projection matrix needs to be built
-for the `(0, 0)` case every shipped layout actually authors, and why a future
-widget authored at a nonzero `x`/`y` in this dialect is a documented gap
-rather than a guess.
+and [`hud_countdown.rs`](../../crates/game/src/hud_countdown.rs) draws the
+countdown block through its own perspective pass, with `OriginY` measured as **up**
+from the screen's centre
+([start-gantry.md](../rendering/start-gantry.md#wipeout-pulse-the-hud-countdown)).
+A widget authored at a nonzero `x`/`y` in this dialect is refused rather than
+guessed.
 
 #### A `<Mode3D><Model>` quad carries its own blend, and two titles disagree about it
 

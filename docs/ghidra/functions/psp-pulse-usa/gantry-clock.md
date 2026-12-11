@@ -237,16 +237,12 @@ gantry at `ready`, to 3.0 on the release, and to 3.2 in the `n == 0` window
 only, so the overlay's `Cockpit_321GO.vex` clock is the gantry's own until the
 first crossing and then runs free. 75: the widget pointer is read, the `+0x94`
 child is not identified. This answers the overlay's open timing question; the
-overlay is drawn only where a circuit has no gantry. **Not rewired** (2026-10-12, `pulse-race-start`): the overlay's clock is
-`world.tick / 60`, where the original's widget runs from `0.0` at the `ready`
-tick (92) and is pinned to `3.0` from the release, so ours shows the widget's
-`GO` moment (3.0 s of its asset) 92 ticks early. A rewire (`(tick - 92) / 60`)
-was built and reverted: the overlay is drawn only while `thrust_gated` (tick < 272),
-which would put 3.0 s on the first undrawn tick and drop `GO` altogether. What
-blocks it is when the original stops drawing the widget after the release:
-`Hud_UpdateCountdownFade` (`0x0881f624`)'s visibility clear, unread. Unmeasured
-on the widget itself (75). The overlay's clock is drawn between ticks since 2026-12-02
-(`Race::clock_seconds`, `docs/rendering/between-ticks.md`, "The race-start clocks"); its axis is unchanged.
+overlay is drawn only where a circuit has no gantry, so the `n == 0` write never
+applies to it (it sits inside `if (manager->gantry)`) and its clock is
+`(tick - 91) / 60` to tick 331
+([start-gantry.md](../../../rendering/start-gantry.md#a-start-with-no-gantry-2026-12-11)).
+The overlay's clock is drawn between ticks since 2026-12-02 (`Race::clock_seconds`,
+`docs/rendering/between-ticks.md`, "The race-start clocks").
 
 ## The free Turbo: granted on the line crossing, not on the release
 
