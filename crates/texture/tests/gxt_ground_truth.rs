@@ -641,71 +641,60 @@ fn the_pvrtc_textures_decode_to_something_a_human_can_check() {
     );
 }
 
-/// `Argb8888`'s picture check: 2048's Zone/Detonator "Track" speed-class art, the
-/// corpus `docs/formats/gxt.md` left the tiling and channel order open on.
-///
-/// Raw bytes showed `data/Tex/zoneModeTrack{0..14}.gxt` changing shape across the
-/// stage ladder while `data/Tex/zoneMode{0..14}.gxt` (the "general" set, swept
-/// below) is a flat, identical blank, so a correct decode has a real prediction
-/// to check against.
-///
-/// Two invariants a wrong tiling or channel order would not both survive:
-///
-/// - **Opaque fraction is `2048 / 65536` texels on all three stages** (measured
-///   2026-08-28): the stencil mask's *area* is constant, only its *shape*
-///   changes. A wrong tiling scrambles which texels are opaque, not how many,
-///   so this is a sanity check the shape assertion does not cover.
-/// - **No two stages decode to the same texel multiset.** `zoneMode0.gxt`'s
-///   ground truth below is the control: a flat set decodes to one solid colour.
+/// `Argb8888`'s channel order against two independent oracles. 2048's Zone "Track"
+/// art is the same authored texture as HD's `zonemodetrack<n>.gtf` (`DXT45`): read
+/// blue first, every texel agrees on all four channels. And `teamgrid/lock.gtf`, whose
+/// disc is orange on the original's screen (`docs/formats/gxt.md`), decodes orange.
 #[test]
-#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn the_zone_track_art_decodes_to_a_shape_that_escalates_across_stages() {
-    let Some(path) = package() else {
-        return;
-    };
+#[ignore = "needs the decrypted Vita package and the decrypted PS3 disc"]
+fn the_u8888_decode_matches_hd_s_zone_track_art_and_the_orange_padlock() {
+    let Some(path) = package() else { return };
+    let Some(disc) = hd_disc() else { return };
     let mut archive = oag_assets::psarc::Archive::open(&path.display().to_string())
         .unwrap_or_else(|e| panic!("opening {}: {e}", path.display()));
 
-    let mut stages = Vec::new();
-    for stage in [0, 7, 14] {
-        let rgba = render_checkerboard(
-            &mut archive,
-            &format!("data/tex/zonemodetrack{stage}.gxt"),
-            &format!("2048_zone_track_stage{stage}.png"),
-        );
-        assert_eq!(rgba.len(), 256 * 256, "zoneModeTrack{stage}: 256x256");
-        let opaque = rgba.iter().filter(|t| t[3] == 255).count();
-        assert_eq!(
-            opaque, 2048,
-            "zoneModeTrack{stage}: opaque texel count, measured 2026-08-28"
-        );
-        stages.push(rgba);
-    }
-    for a in 0..stages.len() {
-        for b in (a + 1)..stages.len() {
-            assert_ne!(
-                stages[a], stages[b],
-                "two sampled stages decoded identically - the escalation this set is named for is missing"
-            );
+    let blob = archive
+        .read_path("data/FE/NewImages/teamgrid/lock.gxt")
+        .expect("lock.gxt");
+    let parsed = Gxt::parse(&blob).expect("parses");
+    let lock = parsed.only().expect("one").to_rgba(&blob).expect("decodes");
+    let orange = lock
+        .iter()
+        .filter(|t| **t == [0xe0, 0x68, 0x00, 0xff])
+        .count();
+    assert!(orange > 100, "the padlock's disc: {orange} orange texels");
+
+    let mut truth = BTreeMap::new();
+    for name in HD_ARCHIVES {
+        let spec = format!("{}:{name}", disc.display());
+        let Ok(mut open) = oag_assets::psarc::Archive::open(&spec) else {
+            continue;
+        };
+        for stage in [0, 7] {
+            let wanted = format!("/data/tex/zonemodetrack{stage}.gtf");
+            let Some(entry) = open
+                .paths()
+                .iter()
+                .find(|p| p.to_ascii_lowercase() == wanted)
+            else {
+                continue;
+            };
+            let entry = entry.clone();
+            let blob = open.read_path(&entry).expect("reading the HD art");
+            let gtf = oag_texture::gtf::Gtf::parse(&blob).expect("a .gtf");
+            truth.insert(stage, gtf.textures[0].to_rgba(&blob).expect("decodes"));
         }
     }
-
-    // The control: the "general" set is the flat placeholder `docs/formats/gxt.md`
-    // found by byte pattern (fifteen identical files, one solid colour), checked
-    // here by decoding.
-    let blank = archive
-        .read_path("data/tex/zonemode0.gxt")
-        .expect("zoneMode0.gxt");
-    let parsed = Gxt::parse(&blank).expect("parses");
-    let texture = parsed.only().expect("one texture");
-    let rgba = texture.to_rgba(&blank).expect("decodes");
-    let distinct: std::collections::BTreeSet<[u8; 4]> = rgba.iter().copied().collect();
-    assert_eq!(
-        distinct.len(),
-        1,
-        "zoneMode0.gxt (the 'general' set): expected one flat colour, got {} distinct texels",
-        distinct.len()
-    );
+    assert_eq!(truth.len(), 2, "HD ships both stages");
+    for (stage, hd) in truth {
+        let blob = archive
+            .read_path(&format!("data/Tex/zoneModeTrack{stage}.gxt"))
+            .expect("zoneModeTrack");
+        let parsed = Gxt::parse(&blob).expect("parses");
+        let ours = parsed.only().expect("one").to_rgba(&blob).expect("decodes");
+        assert_eq!(ours.len(), hd.len(), "stage {stage}");
+        assert!(ours == hd, "stage {stage}: not HD's picture");
+    }
 }
 
 /// Wipeout HD's `.gtf` decode is ground truth for 2048's `PVRTII4BPP` one,

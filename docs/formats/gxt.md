@@ -3,10 +3,8 @@
 **Status: understood - all six format bytes the corpus carries decode.**
 370 + 8,430 + 99 + 505 + 493 + 13 = 9,910 textures, one per file (every
 `.gxt` this corpus ships carries exactly one), so that is also 9,910 of
-9,910 files. `UBC2` at confidence 85, `PVRTII4BPP` at 92, `U8U8U8U8` at 80,
-`UBC1`/`UBC3` at 88, `U8U8U8` at 70 for its tiling and packing - its channel
-order is **chosen, not measured** (no score; see its own section below for
-why the corpus cannot settle it). `oag_texture::gxt` for the container,
+9,910 files. `UBC2` at confidence 85, `PVRTII4BPP` at 92, `U8U8U8U8` at 95,
+`UBC1`/`UBC3` at 88, `U8U8U8` at 70 for its tiling and packing. `oag_texture::gxt` for the container,
 `oag_texture::pvrtc` for the PowerVR codec ([pvrtc.md](pvrtc.md)),
 `oag_texture::bcn` for the shared BC1-3 block math. Measured on
 `data/extracted/vita/PCSF00007` (Wipeout 2048, EU, patch v1.04), 2026-08-26, 2026-08-27, 2026-08-28 and
@@ -56,8 +54,8 @@ independently re-derived from the bytes: on
 
 ## The format byte names a `SceGxmTextureBaseFormat`
 
-The low three bytes of `format` carry swizzle/channel-order bits this module
-does not act on; only the top byte is read. Swept across all 9,910 `.gxt`
+The top byte of `format` names the base format; the low bytes of the two
+uncompressed formats carry the swizzle. Swept across all 9,910 `.gxt`
 files the base package ships:
 
 | Format byte (top byte of `format`) | `SceGxmTextureBaseFormat` | Raw `format` seen | Count | Decoded |
@@ -76,11 +74,8 @@ either console's container defines. `PVRTII4BPP` decodes through
 `oag_texture::pvrtc` ([pvrtc.md](pvrtc.md)), first added 2026-08-27; the section
 below is the evidence from the disc.
 `UBC1`/`UBC3` decode through `bcn::dxt1`/`dxt45`, added 2026-09-16 - see
-"`UBC1`/`UBC3` decode too" below. **The last two rows' raw `format` carries
-non-zero low bits** (`0x001000`) where every `UBC2`/`PVRTC` row's is clean -
-this module reads only the top byte, so what that low-bit pattern means (a
-swizzle/channel-order variant) is unread rather than folded into the format
-name, except where `U8U8U8U8`'s own decode below reads it directly.
+"`UBC1`/`UBC3` decode too" below. **The last two rows' raw `format` carries non-zero low bits** (`0x001000`), the swizzle
+below; every compressed row's is clean.
 
 **`0x0c` was mislabeled `U4U4U4U4` until 2026-08-28.** Corroborated against
 the public `vitasdk` headers (`psp2/gxm.h`, `SceGxmTextureBaseFormat`) two
@@ -91,11 +86,37 @@ these files carry, `0x0c001000`, decomposing exactly as
 `0x0c000000 | 0x00001000`. The low three bytes are not noise, then: they are
 `SceGxmTextureSwizzle4Mode`, and this title's whole corpus at this format byte
 carries the *same* swizzle (`ARGB`, `0x001000`), not a mix. **Decoded as of
-2026-08-28** - see the section below.
+2026-08-28** - see the sections below.
+
+## The swizzle names the word from its top
+
+**Confidence 95** for `U8U8U8U8`. A `SceGxmTextureSwizzle4Mode` name lists the channels of the
+packed 32-bit word from its most significant byte down, and the Vita is little-endian, so the
+file's bytes run the other way: `SWIZZLE4_ARGB` (`0x1000`) is `B, G, R, A` in the file and
+`SWIZZLE4_ABGR` (`0`) is `R, G, B, A`; `SWIZZLE3_RGB`/`BGR` likewise for `U8U8U8`. Four checks agree:
+
+- `teamgrid/lock.gtf`'s disc texels are `00 68 E0 FF`, orange as the original draws it.
+- Wipeout HD ships the same Zone track art as `.gtf` (`DXT45`): `data/Tex/zoneModeTrack0` and `7`
+  read this way equal HD's decode on **every texel of all four channels** (mean difference 0.00;
+  the old `A, R, G, B` reading differed by 73 and 165 in blue and alpha).
+- Vita3K maps `SCE_GXM_TEXTURE_SWIZZLE4_ARGB` for `U8U8U8U8` to a BGRA component mapping
+  (`vita3k/renderer/src/vulkan/gxm_to_vulkan.cpp`, `translate_swizzle4`).
+- vitasdk's `A8B8G8R8` (`SWIZZLE4_ABGR`) is the layout whose pixels are written `0xAABBGGRR`.
+
+**`oag_texture::gxt` reads the field** (`Order`) and refuses a swizzle no shipped file uses.
+Tests: `gxt_ground_truth::the_u8888_decode_matches_hd_s_zone_track_art_and_the_orange_padlock` and
+`gxt::tests`.
+
+**What the order changed** (census, 2026-12-11, all five EU packages: 141 `U8U8U8U8` textures:
+99 base, 30 patch, 4 DLC 1, 8 DLC 2): the padlock and two front-end pictures (`TinyCallout`,
+`Parade_button_Icon`; no screen of ours loads either), the Anulpha Pass sky cube (its sky showed
+blue-purple through the roof gap; now dark as on the original, pair RMSE 0.102 to 0.096), the Zone
+and Detonator "Track" stage art, and the DLC `skyParaboloid`/`zoneSky` files. The native circuits'
+`skyParaboloid` and every `zoneMode<n>`/`detonatorMode<n>` file are uniform white, so unchanged.
 
 ## `U8U8U8U8`: no block structure, twiddled at texel granularity
 
-**Confidence 80.** `oag_texture::gxt::Format::Argb8888`, `unit_len` 4 bytes,
+**Confidence 95.** `oag_texture::gxt::Format::Argb8888`, `unit_len` 4 bytes,
 one texel. Unlike the two compressed formats, `U8U8U8U8` has no block
 structure to quantise a mip level's storage to - `Texture::level_len` reads
 each level as the plain `width * height * 4`, with no `MIN_LEVEL_LEN` floor,
@@ -109,33 +130,10 @@ rather than block granularity.** `type` at descriptor `+0x10` is `0` on every
 `0x0c` texture measured, the same uninformative value the `UBC2` reticle
 texture carried before that question was settled by decoding both ways and
 looking at the picture. Raster order on `data/Tex/zoneModeTrack{0,7,14}.gxt`
-(256x256, the "Track" half of 2048's Zone/Detonator speed-class art) decodes
-to horizontal-banded noise, the same signature as `UBC2`'s wrong-order
-control. Reading the same bytes through
-[`twiddle`]'s general grid algorithm applied directly to texel coordinates
-`(x, y)` - there being no 4x4 block to twiddle over - decodes cleanly: every
-texel's `A`, `R` and `G` bytes agree exactly (0 mismatches across all 65,536
-texels checked), a binary stencil mask opaque on exactly 2,048 of them on
-every one of the three sampled stages, while `B` alone carries a smooth
-multi-valued gradient. Composited over a checkerboard the mask reads as a
-thin horizontal band whose *shape* escalates across the stage ladder (solid
-at stage 0, increasingly dashed by 7 and 14) while its *area* does not - see
-`the_zone_track_art_decodes_to_a_shape_that_escalates_across_stages` in
-`crates/texture/tests/gxt_ground_truth.rs`, whose renders this rests on, and
-the renders at stages 0, 7 and 14 (not kept in the repository).
-
-**Why 80 and not higher**: the escalating-shape check is real evidence but a
-weaker oracle than a font atlas or an HD-decoded ground truth - unlike
-`PVRTII4BPP`, no independently-decoded copy of this exact art exists to
-compare against (HD's own `.gtf` version of the same "Track" texture set is a
-different container and a different codec, read long before this decoder
-existed, and confirms only that a varying-versus-flat pair exists in the same
-role, not the exact picture). The channel-order finding is strong on its own
-terms (a lockstep three-channel binary mask alongside one continuous channel
-is not something a wrong bit layout would produce by accident), which is
-what earns this a confidence score at all where `U8U8U8`'s own channel order
-gets none - see that format's own section below for why its corpus cannot
-check it the same way.
+(256x256) decodes to horizontal-banded noise, the same signature as `UBC2`'s
+wrong-order control. Reading the same bytes through [`twiddle`]'s general grid
+algorithm applied directly to texel coordinates `(x, y)` - there being no 4x4
+block to twiddle over - decodes to HD's own picture (above).
 
 ## `PVRTII4BPP`: PowerVR texture compression, and not the PVRTC-I lookalike
 
@@ -375,12 +373,9 @@ for it; `UBC1`'s test checks colour diversity and full opacity instead.
 
 **Why 88 and not the 92 `PVRTII4BPP` holds**: no cross-title numeric oracle
 exists for either format (unlike `PVRTII4BPP`'s 2,284 HD-paired textures), so
-this rests on the same class of evidence `U8U8U8U8`'s 80 does - a picture
-check plus a roughness metric - but scores higher than `U8U8U8U8`'s 80
-because the picture check here is *legible running text at multiple sizes*
-on two independent files with two independent block sizes, not one
-escalating-mask art asset, and the length arithmetic had a real edge case
-(the 8-byte-block floor) to fail on and didn't.
+this rests on a picture check plus a roughness metric: the picture check is *legible running
+text at multiple sizes* on two independent files with two independent block sizes, and the length
+arithmetic had a real edge case (the 8-byte-block floor) to fail on and didn't.
 
 ## `U8U8U8`: the last format byte, two measured claims and one chosen, not measured
 
@@ -404,29 +399,9 @@ other format on this page: raster order decodes to noise; twiddled order
 "Sony Computer Entertainment presents" crisply, right way up, on every one
 of the 13 files sampled (`crates/game/examples/vita_gxt_u8u8u8_picture_check.rs`).
 
-**Chosen, not measured: the channel order.** The corpus itself cannot settle
-it, and this is not a gap this reading glossed over. Measured directly
-across all 13 files: **every texel has `max(byte) - min(byte) == 0`** - the
-art is pure grayscale line work, so `R,G,B`, `B,G,R`, and every other
-permutation of the three bytes decode to the bit-identical picture.
-`Rgb888`'s decode reads `R, G, B` in file order, for consistency with
-`Argb8888`'s own byte-order convention rather than because a colour sample
-confirmed it - none exists in this corpus to check against, so this reading
-is picked, not verified, and carries no confidence number of its own. This
-is not the same situation `U8U8U8U8` was
-in: that format's ARGB swizzle was corroborated against the public `vitasdk`
-enum *and* against which channel of an actual varying-colour texture carried
-continuous art versus a flat mask - both readings agreeing is what earned
-`U8U8U8U8` its 80. `0x98`'s own identification as a 3-channel 8-bit
-`SceGxmTextureBaseFormat` was already checked against the same public header
-when `0x0c` was corrected on 2026-08-28 ("`0x98` (`U8U8U8`) was checked too
-and is correct as already documented" - that commit's own message) and is
-not in question here; what is missing is the second corroboration. No `0x98`
-texture on this disc has a second channel to disagree with the first, so the
-swizzle/channel-order bits cannot be read the way `0x0c`'s were. A future
-`0x98` file with real colour, if one ever ships in a DLC pack this project
-has not swept, is the only thing that could turn the channel-order pick into
-a scored, checked claim rather than a documented choice.
+**The channel order is inferred from the swizzle rule above, not seen.** Every texel of all 13 files
+has `max(byte) - min(byte) == 0`: the art is grey line work, so no picture here can tell one order
+from another. The decoder reads `SWIZZLE3_RGB` as `B, G, R`.
 
 **The decode is kept anyway, not withheld pending that corroboration** -
 worth stating outright, since a chosen-not-measured field is exactly the

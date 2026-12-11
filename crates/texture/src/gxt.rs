@@ -36,9 +36,11 @@
 //!
 //! # `format` names a Sony `SceGxmTextureBaseFormat`, and this title uses six
 //!
-//! The low three bytes carry swizzle/channel-order bits this module does not
-//! act on; only the top byte ([`Format::from_byte`]) is read. All six decode,
-//! across the whole corpus sweep (all 9,910 `.gxt` files):
+//! The top byte ([`Format::from_byte`]) names the format; the low bytes of the two
+//! uncompressed formats carry `SceGxmTextureSwizzle4Mode`/`3Mode`, which name a
+//! texel's channels from the packed word's most significant byte down, so
+//! [`Order`] reads a little-endian texel from the last name to the first. All six
+//! decode, across the whole corpus sweep (all 9,910 `.gxt` files):
 //!
 //! | Format byte | `SceGxmTextureBaseFormat` | Where |
 //! | --- | --- | --- |
@@ -46,7 +48,7 @@
 //! | `0x83` | `PVRTII4BPP` | the bare-root HUD skin, and every front-end atlas measured (`data/FE/NewImages/canvasTexture*.gxt`) |
 //! | `0x85` | `UBC1` (BC1/`DXT1`) | |
 //! | `0x87` | `UBC3` (BC3/`DXT5`) | |
-//! | `0x0c` | `ARGB8888` | |
+//! | `0x0c` | `U8U8U8U8` | the front end's few pictures, the Zone stage art |
 //! | `0x98` | `U8U8U8` | |
 //!
 //! `UBC2` decodes through [`crate::bcn::dxt23`], the same BC2 block math
@@ -219,11 +221,11 @@ pub enum Format {
     /// `0x83`, PVRTC-II at 4 bits per texel: 8 bytes per 4x4 **word**, not a
     /// block codec - see `crate::pvrtc`.
     Pvrtii4bpp,
-    /// `0x0c`, `SceGxmTextureSwizzle4Mode::ARGB`: four raw bytes a texel - see
-    /// [`argb8888`].
+    /// `0x0c`, `U8U8U8U8`: four raw bytes a texel in the swizzle's [`Order`] - see
+    /// [`argb8888`]. Every shipped file is `SWIZZLE4_ARGB`.
     Argb8888,
-    /// `0x98`, `U8U8U8`: three raw bytes a texel, tightly packed; channel order
-    /// is chosen, see [`rgb888`].
+    /// `0x98`, `U8U8U8`: three raw bytes a texel, tightly packed, in the swizzle's
+    /// [`Order`] - see [`rgb888`].
     Rgb888,
 }
 
@@ -383,8 +385,16 @@ impl Texture {
             // Not a block walk: the word grid's Morton order is applied inside
             // the codec. See [`crate::pvrtc`].
             Format::Pvrtii4bpp => pvrtc::decode_ii_4bpp(texels, width, height),
-            Format::Argb8888 => argb8888(texels, width, height),
-            Format::Rgb888 => rgb888(texels, width, height),
+            Format::Argb8888 | Format::Rgb888 => {
+                let order = Order::of(self.format_byte).ok_or(Error::Unsupported {
+                    format: self.format_byte,
+                })?;
+                if format == Format::Argb8888 {
+                    argb8888(texels, width, height, order)
+                } else {
+                    rgb888(texels, width, height, order)
+                }
+            }
         };
         decoded.ok_or(Error::DataOutOfBounds {
             offset: range.start as u32,
@@ -447,9 +457,37 @@ fn blocks(
     Some(out)
 }
 
+/// Which byte of an uncompressed texel is red, from the swizzle bits of `format`
+/// (`docs/formats/gxt.md`, "The swizzle names the word from its top").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Order {
+    /// `SWIZZLE4_ABGR` / `SWIZZLE3_BGR`: red is the first byte.
+    RedFirst,
+    /// `SWIZZLE4_ARGB` / `SWIZZLE3_RGB`: blue is the first byte.
+    BlueFirst,
+}
+
+impl Order {
+    /// `None` for a swizzle no shipped file uses and this module does not read.
+    fn of(format: u32) -> Option<Self> {
+        match format & 0x00ff_ffff {
+            0x0000_0000 => Some(Self::RedFirst),
+            0x0000_1000 => Some(Self::BlueFirst),
+            _ => None,
+        }
+    }
+
+    /// The red, green and blue of three bytes read in this order.
+    fn rgb(self, [first, green, last]: [u8; 3]) -> [u8; 3] {
+        match self {
+            Self::RedFirst => [first, green, last],
+            Self::BlueFirst => [last, green, first],
+        }
+    }
+}
+
 /// Walks the **texel** grid in twiddled order and reads each texel's four raw
-/// bytes as `A, R, G, B` (`SceGxmTextureSwizzle4Mode::ARGB`, from `format`'s low
-/// three bytes).
+/// bytes: colour in `order`, alpha last.
 ///
 /// [`twiddle`] runs over texel coordinates `(x, y)` here, not the block
 /// coordinates [`blocks`] uses.
@@ -457,56 +495,48 @@ fn blocks(
 /// # Measured on 2048's Zone/Detonator speed-class art
 ///
 /// `data/Tex/zoneModeTrack{0,7,14}.gxt` (256x256, `0x0c001000`): raster order is
-/// banded noise, twiddled order decodes cleanly. Every texel's `A`, `R` and `G`
-/// agree (65,536 texels, zero mismatches), a stencil mask opaque on exactly 2,048
-/// texels on all three stages, while `B` carries a smooth gradient. The mask's
-/// *shape* escalates (solid at stage 0, increasingly dashed by 7 and 14): see
-/// `the_zone_track_art_decodes_to_a_shape_that_escalates_across_stages` in
-/// `gxt_ground_truth.rs` and [docs/formats/gxt.md](../../../docs/formats/gxt.md),
-/// which also covers the ARGB channel order and the HD `.gtf` copy of the art.
-fn argb8888(texels: &[u8], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
+/// banded noise, twiddled order decodes cleanly. Read blue first, stages 0 and 7
+/// equal HD's `.gtf` copy of the art on every texel and channel
+/// (`gxt_ground_truth.rs`, [docs/formats/gxt.md](../../../docs/formats/gxt.md)).
+fn argb8888(texels: &[u8], width: u32, height: u32, order: Order) -> Option<Vec<[u8; 4]>> {
     let pixels = (width as usize).checked_mul(height as usize)?;
     let mut out = vec![[0u8; 4]; pixels];
-    let order = Twiddle::new(width, height);
+    let walk = Twiddle::new(width, height);
     for y in 0..height {
         for x in 0..width {
-            let index = order.index(x as usize, y as usize);
+            let index = walk.index(x as usize, y as usize);
             let at = index.checked_mul(4)?;
             let texel = texels.get(at..at + 4)?;
-            let (a, r, g, b) = (texel[0], texel[1], texel[2], texel[3]);
-            out[y as usize * width as usize + x as usize] = [r, g, b, a];
+            let [r, g, b] = order.rgb([texel[0], texel[1], texel[2]]);
+            out[y as usize * width as usize + x as usize] = [r, g, b, texel[3]];
         }
     }
     Some(out)
 }
 
 /// Walks the texel grid in twiddled order and reads each texel's three raw
-/// bytes as `R, G, B`, opaque.
+/// bytes in `order`, opaque.
 ///
 /// `0x98`, `U8U8U8`. `width * height * 3` matches the declared texel length on
 /// all 13 shipped textures, so this is 3 tightly packed bytes a texel.
 ///
-/// **The tiling order is measured (confidence 70); the channel order is
-/// chosen, not measured, and carries no score.** All 13 files are
+/// **The tiling order is measured (confidence 70).** All 13 files are
 /// `Data\FE\NewImages\scepresents\scee_presents_<language>.gxt` (512x64);
 /// raster order decodes to noise and twiddled order to a legible "Sony
-/// Computer Entertainment presents". But **every texel in all 13 files has
-/// `max(byte) - min(byte) == 0`**: the art is pure grayscale, so any byte
-/// permutation decodes to the same picture and nothing can prefer one reading.
-/// `R, G, B` in file order follows [`argb8888`]'s convention (and the vertex
-/// formats in `docs/formats/2048-rcsmodel.md`). A `0x98` texture with real
-/// colour would be the only thing to check it; none ships in the base package
-/// or either DLC pack.
-fn rgb888(texels: &[u8], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
+/// Computer Entertainment presents". Every texel in all 13 is grey
+/// (`max(byte) - min(byte) == 0`), so no picture checks the colour order here:
+/// it follows the swizzle rule `U8U8U8U8` proves.
+fn rgb888(texels: &[u8], width: u32, height: u32, order: Order) -> Option<Vec<[u8; 4]>> {
     let pixels = (width as usize).checked_mul(height as usize)?;
     let mut out = vec![[0u8; 4]; pixels];
-    let order = Twiddle::new(width, height);
+    let walk = Twiddle::new(width, height);
     for y in 0..height {
         for x in 0..width {
-            let index = order.index(x as usize, y as usize);
+            let index = walk.index(x as usize, y as usize);
             let at = index.checked_mul(3)?;
             let texel = texels.get(at..at + 3)?;
-            out[y as usize * width as usize + x as usize] = [texel[0], texel[1], texel[2], 255];
+            let [r, g, b] = order.rgb([texel[0], texel[1], texel[2]]);
+            out[y as usize * width as usize + x as usize] = [r, g, b, 255];
         }
     }
     Some(out)
