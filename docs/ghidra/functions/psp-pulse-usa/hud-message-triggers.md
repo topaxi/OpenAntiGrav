@@ -102,8 +102,8 @@ is the likely reading and not settled to 70. HD: `Ship_ApplyDamage_q`
 
 ## The lap-line time gap (`Hud_UpdateTimeDiff`), confidence 85
 
-In play it was seen as "a periodic gap to the racer behind, green when you
-lead, or in front, red". It is `TimeDiffText` plus `TimeDiffIcon`, **not** an
+In play it was seen as a periodic gap to the racer behind, green when you
+lead, or in front, red. It is `TimeDiffText` plus `TimeDiffIcon`, **not** an
 `Info` line, and it is once per lap.
 
 The table: `g_race_manager + crossings * 0x18 + 0xc0` holds, per crossing
@@ -160,5 +160,5 @@ Each is now read in its own executable and wired as data
   Their drains read as HD's: ported, with the gap routine (Omega read, 2048 unread)
   and the split table (both unread) chosen from HD at one split a lap.
 
-What play described as a gap "to the racer directly ahead or behind" is,
+What play described as a gap to the racer directly ahead or behind is,
 on every title read, the gap to the **first craft over that split**.

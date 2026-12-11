@@ -735,8 +735,8 @@ so the HUD is drawing those strings. That table is
 [`oag_hd::race::ZONE_STAGES`](../../crates/hd/src/race.rs) and the evidence is
 [zone-speed-class-table](../ghidra/functions/ps3-hdfury-eu/zone-speed-class-table.md).
 Bands `0`-`1`, `2`, `3`-`4`, `5`-`6`, `7`-`11`, widening to fifteen at the top -
-which is what play describes ("not every zone is a bump",
-"zone 2 should already be Venom, kind of the exception") and what got a first
+which is what play describes (not every zone is a bump,
+zone 2 should already be Venom, something of an exception) and what got a first
 reading of one-rung-per-zone corrected.
 
 **And the same function closed a different question.** Its last act is

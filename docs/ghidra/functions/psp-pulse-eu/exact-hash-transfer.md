@@ -10,8 +10,8 @@ applied hashes garbage.
 ## Method
 
 **Exact match on a normalized opcode hash, not a fuzzy score.** Per the
-instruction for this pass: "exact body-hash matches only,
-unless you can defend something looser" - `bulk_fuzzy_match` was not used at
+instruction for this pass: exact body-hash matches only,
+unless something looser can be defended - `bulk_fuzzy_match` was not used at
 all here, on purpose. Four steps, every one of them a mechanical check rather
 than a judgement call:
 

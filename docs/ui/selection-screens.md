@@ -428,7 +428,7 @@ read-out with no pointer behaviour. A title with no loyalty counter
 
 ### The craft's glass and gloss (2026-12-02, `ship-select`)
 
-**The report, "the cockpit glass does not seem to render" on Pulse's Ship
+**The report that the cockpit glass does not seem to render on Pulse's Ship
 Select, came out false for the glass batch and true for the gloss over it.** Evidence, PSP
 (PPSSPP v1.20.4 software renderer, 480x272, Assegai, the pair `pulse-psp/menu-team` of
 2026-11-19, ours re-rendered at the pair's own flags, confidence 85):

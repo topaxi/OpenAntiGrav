@@ -1192,7 +1192,7 @@ keyed on it misses every airborne frame. Results:
 > RPCS3 setting. A cold boot to the same race draws clean glass. The "runtime paraboloid probe" reading below rests on garbage pixels
 > and is withdrawn.**
 
-The HD reference frames were read as carrying texture artifacts ("greenish noisy windows" on Moa Therma). Measured on
+The HD reference frames were read as carrying texture artifacts (greenish noisy windows on Moa Therma). Measured on
 `hd-timetrial-moa-therma-harimau-classic-start`, restored and `Restart Race`d under the compare profile, one setting changed per
 boot with `scripts/rpcs3-hd-variant.sh <lane> moa-therma <out> 'Video:Key=value;...'` (overrides through `OAG_RPCS3_EXTRA_EDITS`,
 written into the private config and the game's custom config; read the effective value back from `RPCS3.log`).

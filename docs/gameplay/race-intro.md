@@ -301,8 +301,8 @@ overlay draws them for HD yet.
 
 ## The opening shot's window panes stipple on Platinum Rush (measured 2026-11-07, lane `pulse-flyby-flicker`)
 
-A report from play on PSP Pulse: "a flickering texture at the beginning of the flyby on
-the left half of the screen" (Platinum Rush White). **Reproduced in ours, not in the original.**
+A report from play on PSP Pulse: a flickering texture at the beginning of the flyby on
+the left half of the screen (Platinum Rush White). **Reproduced in ours, not in the original.**
 
 **The surface.** The glass panes of the left dome of the start building, `13_Track`'s first shot
 (the camera holds `(55.3, 64.8, 363.4)` for about 28 ticks, then pans slowly). In ours they draw as

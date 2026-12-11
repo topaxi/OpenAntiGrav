@@ -845,8 +845,8 @@ port).**
 ### The autopilot flies the original's player driver (2026-10-19)
 
 The request was for the autopilot to fly the original AI whatever the
-opponents fly, and whether the original gives it a speed-up ("it feels like
-autopilot can easily overtake AI opponents"). The read is on
+opponents fly, and whether the original gives it a speed-up (it seems that the
+autopilot can easily overtake AI opponents). The read is on
 [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md#the-players-own-driver-the-autopilot):
 
 - **Who drives:** the original's own opponent driver, on the player's own

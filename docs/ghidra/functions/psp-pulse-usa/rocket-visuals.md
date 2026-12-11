@@ -1173,8 +1173,8 @@ inherits PSP's law and has no pair (**not checkable** without a PCSX2 dump).
 
 ## 2026-11-11: code `4` is the collision cage, and what a bank does to every flyer (weapon-bank-follow)
 
-Report from play: "on tilted track our weapons (plasma and others) fall off the track along gravity,
-instead of following the track as in the originals." **True, and it is one missing law**: the second
+Report from play: on tilted track our weapons (plasma and others) fall off the track along gravity,
+instead of following the track as in the originals. **True, and it is one missing law**: the second
 query inside `Collision_SweepSegment`, the one this page and [missile.md](missile.md) read as a craft
 test, is the **collision cage** ([collision-cage.md](collision-cage.md)). In the original a projectile
 whose probe or travel segment ends outside the cage is destroyed (or, for a Missile's and a Shuriken's
@@ -1668,7 +1668,7 @@ History: `Collision_SweepSegment` 85 (2026-09-13, mesh path read, second query i
 ## 2026-11-25: Pulse on the steepest bank (psp-floor-law)
 
 Question: do Pure, Pulse and HD differ in how Rockets and Plasma bolts follow the
-floor, "double check on Pulse as well, to be sure". This section is Pulse's part; Pure's is
+floor? Pulse is double-checked here too. This section is Pulse's part; Pure's is
 [`psp-pure-usa/floor-follow.md`](../psp-pure-usa/floor-follow.md), HD's
 [`ps3-hdfury-eu/plasma.md`](../ps3-hdfury-eu/plasma.md).
 

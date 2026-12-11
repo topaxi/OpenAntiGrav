@@ -1385,8 +1385,8 @@ alignment and whole-pixel pens.
 A race on Pulse under the FURY rule set (`docs/gameplay/race-modes.md`, "Pulse's FURY rule set") shows
 HD's race line on its end, down the left of the HUD: a thin bar, one chevron per craft at its place round the
 lap with the lap's end at the top (a craft just past the line is at the bottom), the player's larger and red, a craft facing back turned over. **Ours, not
-HD's art or placement:** it was requested ("a HUD element on the left hand side, vertically, that shows
-the player/racer field, like Fury has on the bottom horizontally"), and the layout is the fallback layer's
+HD's art or placement:** it was requested (a HUD element on the left hand side, vertically, that shows
+the player/racer field, like Fury has on the bottom horizontally), and the layout is the fallback layer's
 (`assets/fallback/Data/XML/HUD_field_strip.xml`, art `FieldStrip.pix` from `scripts/gen-fallback-strip-art.py`,
 authored in the PSP's 480x272 grid, scaled onto the PS2's). It carries HD's widget names (`EliminatorPositions`,
 `ShipLinePos0`-`7`), so `oag_hud::race_line` draws it: a bar taller than it is wide stands the placement on its end

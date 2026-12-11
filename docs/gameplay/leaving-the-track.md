@@ -2,7 +2,7 @@
 
 2026-09-29. Started from a report from play, made by feel and unmeasured:
 **it is easier to fall off the track here than in the original (Pulse PSP)**,
-no specific circuit, with "flying too high?" and "collision less forgiving?" as
+no specific circuit, with flying too high and a less forgiving collision as
 the guesses. This page is the measurement pass. **Nothing was tuned.** The one
 divergence it found, a craft sunk into the floor, was read out of the binary
 afterwards and, with the original's own rescue for a beached craft measured

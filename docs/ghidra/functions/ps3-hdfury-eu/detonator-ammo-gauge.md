@@ -7,8 +7,8 @@ microcode is `scripts/ps3-microcode.py fp-file|vp-file` over `DATA00.PSARC`'s
 `/data/materials/ships/detonator_bulletgaugesegments.rcsmaterial`; parameter hashes are
 `scripts/ps3-sho.py hash <name>`. Static reading and a live RPCS3 run, 2026-11-25 (`det-ammo-gauge`).
 
-This page answers a report from play: "The detonator craft shows the current ammo on
-the back, ours does not." It replaces the 55 hypothesis on [detonator-hud.md](detonator-hud.md)
+This page answers a report from play: the Detonator craft shows the current ammo on
+the back, ours does not. It replaces the 55 hypothesis on [detonator-hud.md](detonator-hud.md)
 ("PulseBullets").
 
 ## The answer

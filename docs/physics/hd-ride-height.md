@@ -1,7 +1,7 @@
 # HD ride height against RPCS3: the grid and the straight match, the flyby does not
 
 2026-10-08, lane `hd-ride-height`. The report: in HD's pre-race fly-by the ship
-"felt like it is further above the floor" than on the original. Measured, not tuned toward.
+felt like it is further above the floor than on the original. Measured, not tuned toward.
 Tool: `scripts/rpcs3-height.py` (a companion of `rpcs3-trace.py`; one boot samples the player's
 body, craft entry and ship before the cross tap, on the grid and down a straight).
 

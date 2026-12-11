@@ -7,8 +7,8 @@ pass found the writer and left the value untraced at confidence 74. It is
 audio, and the layout it writes is a bank of **sixteen ten-segment bar
 meters**.
 
-A play report - "in a Zone race the floor textures and the
-billboards carry an audio-spectrum animation driven by the music"
+A play report - in a Zone race the floor textures and the
+billboards carry an audio-spectrum animation driven by the music
 ([effectsettings.md](../../../formats/effectsettings.md)) - is now met by a
 decompiled dispatch rather than by inference from key names.
 

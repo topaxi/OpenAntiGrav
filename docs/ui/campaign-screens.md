@@ -2082,7 +2082,7 @@ the seeded value. This pass's own render
 
 ## Wipeout HD/Fury: the TARGET block reads `DATA06` too, 2026-09-27
 
-The "medals render off/wrong" report had a second cause
+The report that medals render wrong had a second cause
 flagged but not chased by the pass above: `Cell Selection`'s `Target0/1/2
 Image` drew a plain grey `Subtitle_Arrow_HD.gtf` bullet on every
 `TimeTrial`/`Zone`/`Elimination`/`SpeedLap` cell, needing no earned medal to
@@ -2994,8 +2994,8 @@ one binary), **60** for the field meanings above, **40** for Head2Head.
 rule (progress persists with no save slots), so it stays: the trade-off is that a player who wants the original's fresh
 `Grid 1` on boot gets the grid they left instead. It throws no player state away, which a reset would.
 
-**Ours, not the original's** (request, 2026-10-29: "store the selected grid and cell in campaigns, so when
-navigating through it, we end up quickly where we left off"): the same slot **and** the grid `Grid Selection` was last
+**Ours, not the original's** (request, 2026-10-29: store the selected grid and cell in campaigns, so
+navigating through it returns quickly to where the player left off): the same slot **and** the grid `Grid Selection` was last
 on persist per campaign in `records.toml`, so the rule holds after a relaunch too.
 
 - One `[[campaign_cursor]]` row per campaign (`oag_game::records::CampaignCursorRecord`), filed under

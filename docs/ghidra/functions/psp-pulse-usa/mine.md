@@ -345,8 +345,8 @@ elsewhere records the Bomb keeps a separate pool cursor (`+0xc4`/cap 32,
 against the Mine's `+0x164`/`+0x64`), so `Weapon_FireBomb`'s teardown is very
 likely a distinct function from `FUN_08867370`, structurally similar but
 unread. Whether it calls this same `Mine_SpawnExplosion` (playing
-`WO_MINE_EXPLO` at a larger scale - which would match a description from play, "the bomb should be static, like the mines, just a single big
-mine", extended from motion to the explosion too) or its own equivalent
+`WO_MINE_EXPLO` at a larger scale - which would match a description from play, the bomb should be static, like the mines, just a single big
+mine, extended from motion to the explosion too) or its own equivalent
 naming `WO_BOMB_SMOKERING` is open.
 
 ## The fire handler drops a cluster, one every 0.1 s
@@ -481,8 +481,8 @@ second page would be nine tenths this one.
   [contact-response.md](contact-response.md) could not resolve statically - two
   callers jump past its prologue. So the direction is recovered and any *speed*
   is not. **This engine lays it static**, which is the same conservative reading
-  the Mine takes and is what a player of Pulse describes: "the bomb
-  should be static, like the mines, just a single big mine". A negated forward
+  the Mine takes and is what a player of Pulse describes: the bomb
+  should be static, like the mines, just a single big mine. A negated forward
   row is a unit vector, so read as a velocity it would be one unit a second
   anyway - indistinguishable from static at racing speed.
 - **What arms the bomb's fuse.** `Weapon_FireBomb` writes nothing to the

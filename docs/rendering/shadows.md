@@ -1546,8 +1546,8 @@ and so takes the new sizes, but neither title's own mechanism is built
 
 ## The shadow blinked, 2026-10-05: a flat polygon on a road that is not flat
 
-The report from play: shadows "flickering a bit, especially pronounced on Pulse
-Zone races". The maintainer's Pulse (PSP) profile runs `original`, so the
+The report from play: shadows flickering a bit, especially pronounced on Pulse
+Zone races. The maintainer's Pulse (PSP) profile runs `original`, so the
 shadow in question is the projected occluder hull
 ([`hull_triangles`](../../crates/render/src/shadow.rs)).
 

@@ -584,8 +584,8 @@ its `pair.json` has no failed check.
 
 ## The world clock and random craft motion, per title (census 2026-11-18, `compare-clock`)
 
-Request, 2026-11-17: "properly match world clocks in all titles for comparison shots, as well as removing random wiggle/tilts of
-the crafts, as we already do in HD". Two questions per pair script: does the original's scenery clock go into `pair.json`
+Request, 2026-11-17: properly match world clocks in all titles for comparison shots, as well as removing random wiggle/tilts of
+the crafts, as we already do in HD. Two questions per pair script: does the original's scenery clock go into `pair.json`
 (`original.world_clock_offset_s`) and into ours (`--world-clock-offset`), and is every random motion that is applied **after the
 body** (drawn hull, camera rig) off on both sides. A motion that lives in the body is already carried by a pair that poses ours
 from the original's body (`--pose`, the field file, `--read-pose`); only post-body motion needs a patch and a flag.
@@ -3040,7 +3040,7 @@ render is deterministic. The endrace pairs do not move. A Zone race cannot be sh
 
 ### The hull's frame pose in a Detonator pair (2026-11-23, `det-camera`)
 
-**Report (from the pairs):** "ours' shots use the wrong camera setting/distance, the original is 'close', ours is 'far'."
+**Report (from the pairs):** ours' shots use the wrong camera setting/distance, the original is 'close', ours is 'far'.
 **True; the camera was not the cause.** `--camera-pose` and `--camera-fov` are honoured (the original's eye is 11.7 units from its RAM
 body, the close view; ours' craft attitude is within 1 degree of the original's). Two things made ours' hull small and high:
 

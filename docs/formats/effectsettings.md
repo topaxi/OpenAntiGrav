@@ -306,7 +306,7 @@ circuit's `sky.gtf` at all. It draws `Data/Tex/ZoneSky.gtf` - a 64x64 cubemap
 where `01_vineta_k`'s is 2048x2048 - swapped in by the same gate byte, through the
 same loader call and into the same handle. See
 [zone-sky.md](../ghidra/functions/ps3-hdfury-eu/zone-sky.md). That is what the
-"solid colours or gradients" report is measuring, and it is what
+solid colours or gradients report is measuring, and it is what
 `oag_hd::race::ZONE_SKY` now loads.
 
 **And nothing moves the stage.** A Zone race rests on stage `0` - which is
