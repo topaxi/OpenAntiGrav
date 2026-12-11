@@ -163,9 +163,8 @@ Omega's `WeaponPads_TestCraft` (`0x01304c50`) has the same craft gate, with the 
 **The craft gate before the grant.** `WeaponPads_TestCraft` grants a class-0 pad only when
 `Craft_HasOffensiveWeapon` (handling bits `0 1 2 5 7`) and a class-1 pad only when
 `Craft_HasDefensiveWeapon` (bits `3 4 6 8 9`, Leach Beam left out); otherwise the hit is
-dropped, the loop over the pads ends and the pad is not stamped. For a person's craft the
-refusal also calls `0x812b4306` -> `0x811963c6`: the `NGP_DenyWeapon` cue and a one-second HUD
-flash, one for each class (not wired). `+0x4a8` is the craft handling file's `<WeaponSet>`.
+dropped, the loop over the pads ends and the pad is not stamped. `+0x4a8` is the craft handling
+file's `<WeaponSet>`.
 
 **The set.** The handling record is constructed with `0x1fff`, every bit on (2048
 `0x811ab7e0`; Omega `0x01485b60`, `[R15+0x714]`). `Handling_ReadWeaponSet` then sets (`"true"`)
@@ -173,6 +172,26 @@ or clears (any other value) the bit of each attribute the file writes: `rocket`,
 `quake`, `turbo`, `shield`, `cannon`, `autopilot`, `plasma`, `bomb`, `mine`, `leechbeam` are
 bits `0..10`. An attribute left out keeps its bit, so most native files, which omit `shield`,
 still hold the Shield. Confidence 85.
+
+### The refusal
+
+For a person's craft (`craft+0x58dc == 0`) the dropped hit calls `0x812b4306` ->
+`Hud_RefusePickup` (`0x811963c6`), with `1` for a class-0 pad and `0` for a class-1 one.
+Confidence 85. Only while the flash timer `hud+0x6e4` is below zero it:
+
+- plays `NGP_DenyWeapon` once, dry, at full volume;
+- shows the layout's `DenyPickup` widget with the sheet position `(399, 301)` for a class-0 pad
+  (`DAT_81489160`) or `(886, 201)` for a class-1 one (`DAT_81489150`);
+- sets the timer to `1.0`.
+
+`Hud_UpdatePickupIcon` then counts it down, drawing the widget white and alpha `0x64` on the odd
+eighths of the time left, and sets it to `-1.0` while a weapon is held, so the flash gives way to
+the icon.
+
+**Ours.** `oag_raceplay`'s `pad_refusal`, `oag_title::SoundBanks::pad_refused` (2048:
+`Weapons_NGP.bnk` by name hash) and `oag_title::HudArt::pad_refused_uv`. **Omega: the cue is
+ported** (`NGP_DenyWeapon__Weapons_NGP`; its `0x01304c50` posts it); **the flash is checked,
+applies, not wired**: Omega's two sheet positions are unread.
 
 ### The census
 

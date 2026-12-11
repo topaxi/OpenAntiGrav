@@ -418,7 +418,8 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
 /// - `PickupBgFrame`: the arc round the held pickup, right of the shield.
 ///   Absent on the grid and in every no-pickup frame; up the whole time a
 ///   Missile or Rocket is held. State-gated, with the pickup.
-/// - `PickupIcon` and `DenyPickup`: the icon. Seen once at the authored
+/// - `DenyPickup`: drawn only while a weapon pad's refusal flashes ([`PAD_REFUSED_UV`]).
+/// - `PickupIcon`: the icon. Seen once at the authored
 ///   top-centre rect with the `PickupText` caption `MISSILE` (the grant
 ///   announcement) and then inside `PickupBgFrame` at the bottom left for as
 ///   long as it is held - so the runtime moves the one widget, which the

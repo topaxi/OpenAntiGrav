@@ -608,3 +608,4 @@
 0x812cfec2	function	Craft_UpdateCannonReload	80	gift-cannon.md
 0x811e0e1c	function	WeaponPickup_ArmCannon	80	gift-cannon.md
 0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
+0x811963c6	function	Hud_RefusePickup	85	weapon-pad-sets.md
