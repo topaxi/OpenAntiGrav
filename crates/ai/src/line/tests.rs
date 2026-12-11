@@ -438,3 +438,16 @@ fn a_run_up_down_a_gentler_descent_is_only_a_takeoff() {
     assert!(!flat.is_diving_takeoff(10));
     assert!(!flat.is_diving_approach(10));
 }
+
+/// Inclusive at both ends, and wrapping past the last sample.
+#[test]
+fn unsupported_between_walks_forward_and_wraps() {
+    let line = drop_line(true);
+    assert!(line.unsupported_between(10, 20));
+    assert!(line.unsupported_between(29, 29));
+    assert!(!line.unsupported_between(30, 59));
+    assert!(!line.unsupported_between(0, 19));
+    assert!(line.unsupported_between(50, 25));
+    assert!(!line.unsupported_between(30, 5));
+    assert!(!drop_line(false).unsupported_between(0, 59));
+}
