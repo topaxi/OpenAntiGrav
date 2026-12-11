@@ -452,6 +452,13 @@ impl Overlay {
         self.art.resume_countdown
     }
 
+    /// Whether a start with no gantry counts down as text here. See
+    /// [`oag_title::HudArt::start_countdown_text`].
+    #[must_use]
+    pub fn start_countdown_text(&self) -> bool {
+        self.art.start_countdown_text
+    }
+
     /// Keeps the vector icons at the pixel size the HUD is drawn at in `viewport`: when it
     /// differs from the size they were rasterised at, they are rasterised again on another
     /// thread and the sheet swapped in the frame the work finishes. Until then the icon is

@@ -48,9 +48,9 @@ pub(crate) struct RaceStage {
     /// over the gantry's circuits too, since a gantry stands at the start line and
     /// a resume happens wherever the race was paused. See `session::pause`.
     pub(crate) resume_art: Option<f32>,
-    /// The language's `GO`, while [`Self::resume_art`] is up on a title that draws the
-    /// count as text; set by the session when a countdown begins, empty otherwise.
-    pub(crate) resume_go: String,
+    /// The language's `GO` for a count drawn as text, a resume's or a start's; set
+    /// by the session while one may show, empty otherwise.
+    pub(crate) count_go: String,
     /// The track-description panel over the pre-race flyby, or `None` off Pulse's PSP disc and
     /// when any part of it would not read - see `crate::track_panel`.
     pub(crate) track_panel: Option<Box<crate::track_panel::Overlay>>,
@@ -875,17 +875,23 @@ impl RaceStage {
             && let Some(scene) = self.scene.as_deref()
             && self.race.hud_shown()
         {
-            // A title with no countdown art says the count in its own HUD face
-            // (`oag_title::hud::ResumeCountdown::Text`), inside the HUD's own
+            // A title with no countdown art says a resume's count in its own HUD
+            // face (`oag_title::hud::ResumeCountdown::Text`), and a start's where
+            // no gantry shows it (`crate::start_countdown`), inside the HUD's own
             // frame so it is not overwritten by it.
             let word = self
                 .resume_art
                 .filter(|_| hud.resume_countdown() == oag_title::hud::ResumeCountdown::Text)
-                .map(|seconds| {
-                    crate::pause::Count::at(seconds)
-                        .text(&self.resume_go)
-                        .to_string()
-                });
+                .map(|seconds| crate::pause::Count::at(seconds).text(&self.count_go))
+                .or_else(|| {
+                    crate::start_countdown::word(
+                        self.race.core.sim.world.tick,
+                        scene.draws_gantry(),
+                        hud.start_countdown_text(),
+                        &self.count_go,
+                    )
+                })
+                .map(str::to_string);
             crate::hud_views::draw(
                 hud,
                 gpu.device(),
@@ -917,9 +923,11 @@ impl RaceStage {
             //
             // **A resume countdown draws the same art on its own clock,
             // wherever on the track the race was paused.**
-            let start_line = (!scene.draws_gantry()
-                && oag_race::RaceState::thrust_gated(self.race.core.sim.world.tick))
-            .then(|| self.race.clock_seconds());
+            let start_line = crate::start_countdown::art_seconds(
+                self.race.core.sim.world.tick,
+                self.race.clock_seconds(),
+                scene.draws_gantry(),
+            );
             // The start's is one picture over the whole screen; a resume's is
             // one per view of a split, each centred as it would be alone
             // (chosen: a split's seam is no place for a digit). **In a multi-window

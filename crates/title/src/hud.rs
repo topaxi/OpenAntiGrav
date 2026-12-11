@@ -712,6 +712,12 @@ pub struct HudArt {
     /// How the 3 s `3`, `2`, `1`, `GO` countdown a split race runs on resume is
     /// drawn. See [`ResumeCountdown`].
     pub resume_countdown: ResumeCountdown,
+    /// Whether a **race start** with no gantry counts down as that same text in
+    /// the HUD face. For a title whose HUD authors no countdown digits; a title
+    /// with [`ResumeCountdown::Authored`] plays its art instead.
+    /// **Chosen, not measured**: Pure's start count has no capture
+    /// (`docs/rendering/start-gantry.md`, "A start with no gantry").
+    pub start_countdown_text: bool,
 }
 
 /// How a resume countdown reaches the screen on a title.
@@ -721,7 +727,8 @@ pub struct HudArt {
 /// one. Pulse's layouts author a `Cockpit321Go` widget and
 /// `Cockpit_321GO.vex`; Pure, HD, 2048 and Omega have none in a layout this
 /// build reads (Pure authors `Ready_GO.vex`, HD's `hud_ready_go.xml` is
-/// disabled), so they draw the count as text in the title's `HUD` face.
+/// disabled), so they draw the count as text in the title's `HUD` face. Whether a
+/// race start does the same is [`HudArt::start_countdown_text`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResumeCountdown {
     /// Play the title's authored overlay (`oag_game::hud_countdown`). If it did

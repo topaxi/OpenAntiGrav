@@ -3,17 +3,30 @@
 
 use oag_raceplay::{Race, Scene};
 
+/// The count a start says as text, in the HUD's own frame. A capture says it in
+/// English: it carries no language.
+pub(super) fn start_word(race: &Race, scene: &Scene, hud: &oag_hud::Assets) -> Option<String> {
+    let go = oag_ui::strings::project_table(None);
+    crate::start_countdown::word(
+        race.core.sim.world.tick,
+        scene.draws_gantry(),
+        hud.art.start_countdown_text,
+        go.get(crate::pause::strings::GO).unwrap_or("GO"),
+    )
+    .map(str::to_string)
+}
+
 /// The medal and the countdown, on the same terms `RaceStage::draw_window_hud` draws them on.
 ///
-/// The countdown follows `oag_hud::countdown`, `oag_race::RaceState::thrust_gated` and
-/// `Scene::draws_gantry`, which stands this overlay down where the circuit's own gantry is
-/// already showing the count.
+/// The countdown follows `crate::start_countdown`, which stands it down where the circuit's
+/// own gantry is already showing the count.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_over_hud(
     (device, queue, format): (&wgpu::Device, &wgpu::Queue, wgpu::TextureFormat),
     encoder: &mut wgpu::CommandEncoder,
     hud_view: &wgpu::TextureView,
     (race, scene, overlay): (&Race, &Scene, &crate::hud_overlay::Overlay),
+    hud: &oag_hud::Assets,
     medal_models: &[(oag_hud::ImageModel, oag_mesh::mesh::Model)],
     countdown_model: Option<&(oag_mesh::mesh::Model, oag_hud::Model)>,
     hud_viewport: (f32, f32, f32, f32),
@@ -33,17 +46,26 @@ pub(super) fn draw_over_hud(
             size,
         );
     }
-    if let (Some((model, widget)), true) = (
-        countdown_model,
-        oag_race::RaceState::thrust_gated(race.core.sim.world.tick) && !scene.draws_gantry(),
-    ) {
+    let seconds = crate::start_countdown::art_seconds(
+        race.core.sim.world.tick,
+        race.clock_seconds(),
+        scene.draws_gantry(),
+    );
+    log::debug!(
+        "start countdown at tick {}: art {}, text {:?}, gantry {}",
+        race.core.sim.world.tick,
+        seconds.is_some() && countdown_model.is_some(),
+        start_word(race, scene, hud),
+        scene.draws_gantry(),
+    );
+    if let (Some((model, widget)), Some(seconds)) = (countdown_model, seconds) {
         match crate::hud_countdown::Countdown::new(device, queue, format, model.clone(), widget) {
             Ok(mut countdown) => countdown.draw(
                 device,
                 queue,
                 encoder,
                 hud_view,
-                race.clock_seconds(),
+                seconds,
                 None,
                 hud_viewport,
                 size,

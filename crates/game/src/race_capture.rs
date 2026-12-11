@@ -1367,8 +1367,7 @@ pub fn capture(
                     })
                 }) {
                 Ok(Some(mut overlay)) => {
-                    // No campaign cell on this path (`campaign_medal: None` above):
-                    // no ladder, so `RECORD`.
+                    // No campaign cell on this path, so no ladder: `RECORD`.
                     crate::hud_views::draw(
                         &mut overlay,
                         &device,
@@ -1380,7 +1379,7 @@ pub fn capture(
                         window.unwrap_or(0),
                         None,
                         record_target.as_ref(),
-                        None,
+                        overlays::start_word(&race, &scene, &hud).as_deref(),
                         hud_viewport,
                     );
                     overlays::draw_over_hud(
@@ -1388,6 +1387,7 @@ pub fn capture(
                         &mut encoder,
                         &hud_view,
                         (&race, &scene, &overlay),
+                        &hud,
                         &medal_models,
                         countdown_model.as_ref(),
                         hud_viewport,
