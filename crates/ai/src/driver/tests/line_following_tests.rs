@@ -607,3 +607,45 @@ fn a_grounded_craft_holds_the_nose_up_on_a_diving_run_up_and_nowhere_else() {
     // A gentler run-up is driven level.
     assert_eq!(pitch_at(&descent(0.4), 590, true), 0.0);
 }
+
+/// The steering command into `right_hand_corner(1000)` (samples 20 units apart)
+/// from sample 0, aiming 100 units ahead, with `gap`
+/// marking those samples as having no road under them and the hull's steady yaw
+/// `yaw_ceiling` supplied.
+fn command_into_the_corner(gap: std::ops::Range<usize>, yaw_ceiling: Option<f32>) -> f32 {
+    let corner = right_hand_corner(1000.0);
+    let unsupported = (0..corner.len()).map(|at| gap.contains(&at)).collect();
+    let line = corner.with_unsupported(unsupported);
+    let tuning = Tuning::default();
+    let ctx = Context {
+        yaw_ceiling,
+        ..Context::new(&line, &tuning)
+    };
+    Driver::default()
+        .steering(
+            &craft(line.point(0), 60.0),
+            &ctx,
+            100.0,
+            60.0,
+            &Personality::NEUTRAL,
+        )
+        .command
+}
+
+/// The hull's steady yaw is a turn held with grip: where a gap lies between
+/// the craft and its aim point the command is the rate loop's alone, as it is
+/// with no hull. `06_Track` PHANTOM left its drop rotated against the landing
+/// with the feed-forward on (`docs/gameplay/ai.md`, "A turn past a gap is not
+/// fed forward").
+#[test]
+fn a_turn_whose_aim_lies_past_a_gap_is_not_fed_forward() {
+    let loop_alone = command_into_the_corner(0..0, None);
+    let fed = command_into_the_corner(0..0, Some(1.2));
+    assert!(
+        fed > loop_alone && fed < 1.0,
+        "fed {fed} against {loop_alone}"
+    );
+    assert_eq!(command_into_the_corner(2..4, Some(1.2)), loop_alone);
+    // A gap beyond the aim point does not withhold it.
+    assert_eq!(command_into_the_corner(40..44, Some(1.2)), fed);
+}

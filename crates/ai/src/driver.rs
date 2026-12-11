@@ -601,6 +601,14 @@ impl Driver {
     /// craft a steady six units wide up Sebenco Climb's bend (`docs/gameplay/ai.md`,
     /// "The 3D distance is the law, and the rate loop's standing error is the
     /// cause"). No feed-forward without a hull (`Context::yaw_ceiling` `None`).
+    ///
+    /// **Nor where the line from the craft to its aim point crosses a sample
+    /// with no road under it** ([`Line::unsupported_between`]): the hull's
+    /// steady yaw is a rate held with grip, and a turn whose far end lies past
+    /// a gap is not one the craft holds on the ground. Fed forward there, it
+    /// carried a turn onto the lip that the loop alone had already unwound, and
+    /// the craft left `06_Track`'s drop at sample 1196 rotated against the
+    /// landing (`docs/gameplay/ai.md`, "A turn past a gap is not fed forward").
     fn steering(
         &self,
         state: &ShipState,
@@ -612,6 +620,7 @@ impl Driver {
         let (line, tuning) = (ctx.line, ctx.tuning);
         let body = &state.body;
         let aim = line.aim(self.index as usize, look);
+        let road_to_aim = !line.unsupported_between(self.index as usize, aim.index);
         // The drift moves the aim point, not the command: noise on a rate loop
         // with gain five is unfiltered, noise on the aim is a different line.
         let aim = aim.point + self.drift(&aim, look, ctx, personality, Some(body));
@@ -635,7 +644,7 @@ impl Driver {
         let rate_error = wanted - actual;
         let feed = ctx
             .yaw_ceiling
-            .filter(|&ceiling| ceiling > 0.0)
+            .filter(|&ceiling| ceiling > 0.0 && road_to_aim)
             .map_or(0.0, |ceiling| wanted / ceiling);
         Steer {
             command: (feed + tuning.rate_gain * rate_error).clamp(-1.0, 1.0),
