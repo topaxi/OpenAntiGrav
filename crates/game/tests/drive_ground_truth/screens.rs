@@ -489,12 +489,12 @@ fn each_half_draws_its_own_hull(image: &str) {
             "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
              press cross; until screen=picker; ticks 30; press cross; \
              until screen.id=ship-select; ticks 10; press down@1; \
-             until screen.preview=Assegai screen.partner_preview=Qirex within 100000; ticks 30; \
-             screenshot {}; press down@1; ticks 10; press down@1; \
+             until screen.preview=Assegai screen.partner_preview=Qirex within 100000; wait 1000; \
+             ticks 30; screenshot {}; press down@1; ticks 10; press down@1; \
              until screen.preview=Assegai screen.partner_preview=AG_Systems within 100000; \
-             ticks 30; screenshot {}; press down; \
+             wait 1000; ticks 30; screenshot {}; press down; \
              until screen.preview=Qirex screen.partner_preview=AG_Systems within 100000; \
-             ticks 30; screenshot {}",
+             wait 1000; ticks 30; screenshot {}",
             open.display(),
             stepped.display(),
             first.display(),
