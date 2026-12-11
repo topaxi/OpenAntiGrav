@@ -124,6 +124,7 @@ fn full_grid_fuel(module: &Module, ticks: u64) -> Vec<u64> {
 fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
     for dir in [
         "wall-penalty",
+        "gusts",
         "energy-turbo",
         "hillside",
         "checkpoint-circuit",
@@ -136,6 +137,57 @@ fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
         eprintln!("{dir}: fuel per tick on a full grid {fuel:?}");
         assert!(fuel.iter().all(|f| *f < oag_modhost::FUEL_PER_TICK));
     }
+}
+
+/// The commands of `ticks` ticks of the committed Gusts module with `seed`'s stream: it draws
+/// through `oag.rng_next`, so the stream alone decides them.
+fn gusts(module: &Module, seed: u64, ticks: u64) -> Vec<Vec<oag_ext_abi::Command>> {
+    let crafts: Vec<Craft> = (0..8)
+        .map(|_| Craft {
+            racing: true,
+            shield: 100.0,
+            shield_max: 100.0,
+            ..Craft::default()
+        })
+        .collect();
+    let mut state = vec![0; module.limits().state_bytes as usize];
+    let mut rng = oag_core::Rng::new(seed);
+    (0..ticks)
+        .map(|tick| {
+            let observation = Observation {
+                tick,
+                active: 0xff,
+                events: &[],
+                crafts: &crafts,
+                course: Default::default(),
+                track: &[],
+                speed_pads: 0,
+                routes: 0,
+            };
+            let mut commands = Vec::new();
+            module
+                .tick(&observation, &mut state, &mut rng, &mut commands)
+                .unwrap_or_else(|(fault, _)| panic!("tick {tick}: {fault}"));
+            commands
+        })
+        .collect()
+}
+
+#[test]
+fn the_committed_gusts_module_draws_from_the_stream_the_host_hands_it() {
+    let Some(module) = example("gusts") else {
+        eprintln!("gusts: the mod-examples submodule is not checked out; skipped");
+        return;
+    };
+    assert!(module.draws(), "it imports oag.rng_next");
+    let run = gusts(&module, 1, 1_200);
+    assert!(run.iter().any(|commands| !commands.is_empty()), "some gust");
+    assert_eq!(
+        run,
+        gusts(&module, 1, 1_200),
+        "one stream, one set of gusts"
+    );
+    assert_ne!(run, gusts(&module, 2, 1_200), "another stream, other gusts");
 }
 
 /// The wall time of a full-grid tick of each example on the engine this build runs
