@@ -255,24 +255,69 @@ fn lit_segments(runtime: &RuntimeHud, readout: &Readout) -> Vec<String> {
     names
 }
 
-/// The rear-proximity arc and its marker, idle: the marker raised, no segment lit.
-pub(super) fn proximity_sprites(cx: &Context<'_>) -> Vec<Draw> {
+/// The rear-proximity arc, its marker and the lit segments.
+///
+/// With no craft on the watched side the marker sits raised and no segment shows. With one, the
+/// marker drops to its authored place and the `lit` segments nearest the craft show; marker and
+/// segments all turn about the arc's pivot by [`proximity::turn`], towards the craft's side.
+pub(super) fn proximity_sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
     let Some(proximity) = cx.art.runtime.and_then(|runtime| runtime.proximity) else {
         return Vec::new();
     };
     let Some(bar) = cx.layout.sprite(proximity.bar) else {
         return Vec::new();
     };
+    let near = super::proximity::nearest(
+        &proximity.rule,
+        readout.proximity_craft.iter().flatten().copied(),
+        readout.wrong_way,
+    );
+    let lit = super::proximity::lit(&proximity.rule, near);
+    let turn = near.map_or(0.0, |near| super::proximity::turn(&proximity.rule, near));
     let marker = cx.layout.sprite(proximity.background).map(|sprite| {
-        let mut raised = sprite.clone();
-        raised.rect[1] -= f32::from(proximity.lift);
-        raised
+        if lit == 0 {
+            let mut raised = sprite.clone();
+            raised.rect[1] -= f32::from(proximity.lift);
+            raised
+        } else {
+            turned_about_pivot(sprite, turn)
+        }
+    });
+    let segments = (0..lit).filter_map(|k| {
+        let name = format!("{}{k}", proximity.rule.segment_prefix);
+        cx.layout
+            .sprite(&name)
+            .map(|sprite| turned_about_pivot(sprite, turn))
     });
     [Some(bar.clone()), marker]
-        .iter()
+        .into_iter()
         .flatten()
-        .filter_map(|sprite| sprite_draw(sprite, cx.sheet))
+        .chain(segments)
+        .filter_map(|sprite| sprite_draw(&sprite, cx.sheet))
         .collect()
+}
+
+/// `sprite` swung about its authored pivot (its centre moved by `RotationCentreOffsetY`) so that
+/// a positive `turn` moves it towards the right of the screen. A [`Draw::RotatedSprite`] turns
+/// clockwise about its own centre, so the sprite's centre is carried round the pivot and the
+/// sprite turned by the same angle the other way.
+fn turned_about_pivot(sprite: &Sprite, turn: f32) -> Sprite {
+    let mut out = sprite.clone();
+    if turn == 0.0 {
+        return out;
+    }
+    let angle = -turn;
+    let (sin, cos) = angle.sin_cos();
+    let pivot = [
+        sprite.rect[0] + sprite.rect[2] * 0.5,
+        sprite.rect[1] + sprite.rect[3] * 0.5 + sprite.rotation_pivot_y,
+    ];
+    let arm = -sprite.rotation_pivot_y;
+    let centre = [pivot[0] - arm * sin, pivot[1] + arm * cos];
+    out.rect[0] = centre[0] - sprite.rect[2] * 0.5;
+    out.rect[1] = centre[1] - sprite.rect[3] * 0.5;
+    out.rotation += angle;
+    out
 }
 
 /// `<prefix>k` for every `k` in the arc that `up` accepts.

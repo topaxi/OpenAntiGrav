@@ -1010,6 +1010,7 @@ fn a_sprite_is_offset_by_its_own_texture() {
         src: src.to_string(),
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred: false,
     };
 
@@ -1199,6 +1200,7 @@ fn a_bar_cropped_without_its_strings_draws_the_same() {
         color: [0.5, 0.75, 1.0, 0.8],
         rotation: 0.0,
         gradient: None,
+        rotation_pivot_y: 0.0,
         centred: false,
     };
     let graded = Sprite {
