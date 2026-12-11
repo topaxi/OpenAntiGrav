@@ -292,7 +292,12 @@ pub(super) fn menu_page(
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     crate::music_pool::expand(&mut definition, music_discs.pool(), strings);
-    crate::mods::expand(&mut definition, &mods, strings);
+    crate::mods::expand(
+        &mut definition,
+        &mods,
+        strings,
+        crate::mods::name_room(skin),
+    );
     oag_ui_screens::licences::expand(&mut definition);
     let mut model = oag_ui::menu::Menu::new(definition);
     let track_choices = track_choices(tracks, circuit_names, strings);
@@ -317,7 +322,7 @@ pub(super) fn menu_page(
     );
     model.supply(
         oag_ui::menu::ValueSource::Mods,
-        &crate::mods::choices(&mods, strings),
+        &crate::mods::choices(&mods, strings, crate::mods::name_room(skin)),
     );
     model.supply(
         oag_ui::menu::ValueSource::Languages,

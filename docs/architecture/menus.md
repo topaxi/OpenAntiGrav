@@ -69,6 +69,20 @@ is a *background*, not chrome, which is what
 to say. Wipeout Pure names the same screen; Wipeout HD's is the `FE Screen`
 described above.
 
+### A selected label too wide for its room scrolls (2026-12-11)
+
+On the bare-text rows (Pulse, Pure and the PS2 front end; any skin with no row blocks) the
+selected row's label scrolls, clipped to the room between the margin and the row's value
+(half a row short of it; the value column's edge when the row has none), with the same timer
+and `oag_ui::anim::marquee_offset` that scroll a value (`oag_ui_screens::marquee::apply`,
+which now returns every clip a row needs, label and value). Rows that fit and rows the cursor
+is not on are drawn as `menu::draw_list` drew them. Wipeout HD and Omega's list rows are fixed
+boxes and are left alone; their long values still scale to fit. The MODS page therefore no
+longer cuts a mod's name with `...` on a bare-text front end (`mods::name_room` is `None`
+there and 24 letters on a block skin), in the list's label and in the detail page's MOD value.
+The detail page's lines under the rows (ID, VERSION, AUTHORS, LICENSE, ADDS) are not rows and
+are still cut at 22 letters, as the REPLAYS page's values are.
+
 ## What still comes off the disc
 
 **Two whole screens do, since 2026-09-09: the race box's Track Select and
