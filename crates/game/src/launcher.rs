@@ -55,6 +55,7 @@ pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
 pub mod key_entry;
+pub mod package;
 pub mod steam;
 use key_entry::KeyEntry;
 
@@ -86,6 +87,16 @@ pub enum State {
     /// It did not open. The string is for the player, and names the fix when
     /// there is one to name.
     Unavailable(String),
+    /// A `.vpk` whose compressed game archive has to be written out once.
+    /// Selecting the row unpacks it ([`package`]).
+    NeedsUnpack {
+        /// Bytes to write.
+        bytes: u64,
+        /// Why the last try stopped.
+        failed: Option<package::UnpackFailure>,
+    },
+    /// A `.vpk` that cannot be played, said in the launcher's own words.
+    Refused(package::Refusal),
 }
 
 impl Candidate {
@@ -100,7 +111,10 @@ impl Candidate {
     pub fn playable(&self) -> Option<&'static Title> {
         match &self.state {
             State::Playable(title) => Some(title),
-            State::Unavailable(_) | State::NeedsKey => None,
+            State::Unavailable(_)
+            | State::NeedsKey
+            | State::NeedsUnpack { .. }
+            | State::Refused(_) => None,
         }
     }
 
@@ -108,7 +122,10 @@ impl Candidate {
     /// unlocked from here.
     #[must_use]
     pub fn is_selectable(&self) -> bool {
-        matches!(self.state, State::Playable(_) | State::NeedsKey)
+        matches!(
+            self.state,
+            State::Playable(_) | State::NeedsKey | State::NeedsUnpack { .. }
+        )
     }
 
     /// The title's name, or the reason it has none.
@@ -117,7 +134,8 @@ impl Candidate {
         match &self.state {
             State::Playable(title) => title.name,
             State::NeedsKey => NEEDS_KEY,
-            State::Unavailable(_) => UNAVAILABLE,
+            State::Unavailable(_) | State::Refused(_) => UNAVAILABLE,
+            State::NeedsUnpack { .. } => NEEDS_UNPACK,
         }
     }
 
@@ -133,6 +151,9 @@ impl Candidate {
 
 /// What a row that will not open is headed instead of a title.
 const UNAVAILABLE: &str = "WILL NOT OPEN";
+
+/// What a compressed `.vpk` row is headed in the console's report.
+const NEEDS_UNPACK: &str = "NEEDS UNPACKING";
 
 /// What an encrypted PS3 row is headed instead of a title.
 const NEEDS_KEY: &str = "NEEDS DISC KEY";
@@ -212,6 +233,26 @@ pub fn wingtip_contrails(on: bool) -> oag_raceplay::WingtipContrails {
     wingtip_contrails_from(on, &survey(&oag_source::source::candidates()))
 }
 
+/// Whether a stated source gets the chooser instead of a boot that would fail
+/// or stall: a `.vpk` that is refused or still has to be unpacked, or a disc
+/// [`needs_key`] names.
+#[must_use]
+pub fn needs_screen(source: &str) -> bool {
+    if oag_source::title::is_vpk(source) {
+        return !examine(Path::new(source)).is_playable();
+    }
+    needs_key(source)
+}
+
+/// Whether a run that named no source shows the chooser over these rows: with a
+/// choice to make, when asked to (`forced`), and **always** when the one row
+/// there is cannot be booted, since booting it would end the run before any
+/// window. No rows is not a chooser; the not-found screen says that.
+#[must_use]
+pub fn shows_chooser(rows: &[Candidate], forced: bool) -> bool {
+    rows.len() > 1 || (forced && !rows.is_empty()) || rows.iter().any(|row| !row.is_playable())
+}
+
 /// Whether `source` is an encrypted PS3 image no key opens, which a stated
 /// source gets the chooser's key prompt for instead of a bare error.
 ///
@@ -229,6 +270,10 @@ fn examine(path: &Path) -> Candidate {
         || source.clone(),
         |name| name.to_string_lossy().into_owned(),
     );
+
+    if oag_source::title::is_vpk(&source) {
+        return package::examine(source, name);
+    }
 
     // Deliberately tolerant: an image whose identity block will not read is
     // still worth listing under its file name, because the title open below is
@@ -294,8 +339,13 @@ fn why_not(platform: Platform) -> String {
 /// half that fits in 480 units.
 #[must_use]
 pub fn advice(row: &Candidate) -> Option<String> {
-    let State::Unavailable(why) = &row.state else {
-        return None;
+    let why = match &row.state {
+        State::Unavailable(why) => why.clone(),
+        // The file's own reason was logged as it was read; this is the row's line.
+        State::Refused(_) | State::NeedsUnpack { .. } => {
+            return Some(Launcher::new(Vec::new()).package_lines(row).join(" "));
+        }
+        State::Playable(_) | State::NeedsKey => return None,
     };
     let mut line = format!("{} will not open: {why}", row.name);
     if row.platform == Platform::Ps3 {
@@ -322,6 +372,8 @@ pub struct Launcher {
     hovering: bool,
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
+    /// The `.vpk` unpack and its words.
+    unpacks: package::Unpacks,
     /// The Steam action, `None` where there is no Steam.
     steam: Option<steam::SteamUi>,
 }
@@ -346,6 +398,7 @@ impl Launcher {
             hovering: false,
             cards: None,
             steam: None,
+            unpacks: package::Unpacks::default(),
         }
     }
 
@@ -374,6 +427,7 @@ impl Launcher {
             hovering: false,
             cards: None,
             steam: None,
+            unpacks: package::Unpacks::default(),
         }
     }
 
@@ -530,7 +584,9 @@ impl Launcher {
             self.follow_row(at, true);
             return Some(source);
         }
-        self.open_entry();
+        if !self.request_unpack() {
+            self.open_entry();
+        }
         None
     }
 
@@ -620,6 +676,13 @@ impl Launcher {
             self.settle(outcome);
             return None;
         }
+        if self.unpacking().is_some() {
+            // Nothing else moves while the archive is written out.
+            if input.take(back) {
+                self.cancel_unpack();
+            }
+            return None;
+        }
         if self.is_cards() {
             return self.update_cards(input);
         }
@@ -632,7 +695,7 @@ impl Launcher {
 
         let confirmed = input.take(Button::Cross) | input.take(Button::Start);
         if confirmed {
-            if self.open_entry() {
+            if self.open_entry() || self.request_unpack() {
                 return None;
             }
             self.pick()
@@ -660,6 +723,15 @@ impl Launcher {
         if pointer.is_idle() {
             return None;
         }
+        if let Some([x, y, w, h]) = self.cancel_target() {
+            let hit = pointer
+                .at
+                .is_some_and(|(px, py)| px >= x && px < x + w && py >= y && py < y + h);
+            if pointer.clicked && hit {
+                self.cancel_unpack();
+            }
+            return None;
+        }
         if self.is_cards() {
             return self.pointer_cards(pointer);
         }
@@ -679,7 +751,7 @@ impl Launcher {
             && let Some(row) = row
         {
             self.cursor = row;
-            if self.open_entry() {
+            if self.open_entry() || self.request_unpack() {
                 return None;
             }
             return self.pick();
@@ -787,7 +859,9 @@ pub fn not_found_notice_desktop(folder: &str) -> Vec<String> {
 /// own default is the PSP's.
 #[must_use]
 pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
-    with_drop_note(launcher, list_draw(launcher), SCREEN.1 - 34.0)
+    let mut out = list_draw(launcher);
+    launcher.draw_cancel(&mut out);
+    with_drop_note(launcher, out, SCREEN.1 - 34.0)
 }
 
 /// Whether a run's chooser draws cards: `--launcher-list` asks for the list for
@@ -804,7 +878,9 @@ pub fn wants_cards(list_flag: bool, style: crate::settings::launcher::LauncherSt
 pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
     if launcher.is_cards() && launcher.entry().is_none() && launcher.notice().is_none() {
         // Under the heading: the foot of the screen is the captions'.
-        return with_drop_note(launcher, launcher.draw_cards(sheet), 24.0);
+        let mut out = launcher.draw_cards(sheet);
+        launcher.draw_cancel(&mut out);
+        return with_drop_note(launcher, out, 24.0);
     }
     draw_list(launcher)
 }
@@ -876,7 +952,7 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
             });
         }
 
-        out.push(text(MARGIN, y, 1.0, colour, row.title()));
+        out.push(text(MARGIN, y, 1.0, colour, &launcher.row_title(row)));
         out.push(text(TITLE_COLUMN, y, 1.0, colour, &row.provenance()));
         out.push(text(NAME_COLUMN, y, 1.0, colour, &row.name));
     }
@@ -891,6 +967,13 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
             State::Unavailable(why) => why.as_str(),
             State::NeedsKey => "ENCRYPTED - PRESS X TO ENTER THE DISC KEY",
             State::Playable(_) => continue,
+            State::NeedsUnpack { .. } | State::Refused(_) => {
+                for line in launcher.package_lines(row) {
+                    out.push(text(MARGIN, note, 1.0, UNAVAILABLE_COLOUR, &line));
+                    note += ROW;
+                }
+                continue;
+            }
         };
         out.push(text(
             MARGIN,

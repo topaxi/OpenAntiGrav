@@ -137,6 +137,18 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
     // deny-list to catch and the question is simply whether this source carries
     // a `.PSARC`. Asking that first costs a Pulse open on an HD disc and keeps
     // the Pulse/Pure pair exactly as it was.
+    // A `.vpk` is a Vita package, so only the Vita title may claim it: trying the
+    // others would answer a refused one with a list of PSP archive names.
+    if is_vpk(source) {
+        return match oag_2048::open(source) {
+            Ok(archives) => Ok(Opened {
+                archives,
+                title: oag_2048::TITLE,
+            }),
+            Err(error) => Err(vpk_refusal(source, &error)),
+        };
+    }
+
     // **Tried before HD, on the same rule and for the same reason.** Wipeout
     // 2048 shares no archive name with any of the other three - its bulk is
     // `PSP2/data.psarc` and nothing else in the lineage ships that - so the
@@ -206,6 +218,41 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
             }),
             None => Err(error),
         },
+    }
+}
+
+/// Whether `source` is a Vita `.vpk` file.
+#[must_use]
+pub fn is_vpk(source: &str) -> bool {
+    let path = std::path::Path::new(source);
+    path.extension()
+        .is_some_and(|x| x.eq_ignore_ascii_case("vpk"))
+        && path.is_file()
+}
+
+/// Why the `.vpk` `source`, which did not open (`error`), did not.
+fn vpk_refusal(source: &str, error: &Error) -> Error {
+    let reason = match oag_disc::vpk::check(std::path::Path::new(source)) {
+        Err(problem) => problem.to_string(),
+        Ok(checked) if checked.unpack > 0 => format!(
+            "its game archive is compressed and has to be unpacked once ({} bytes): start \
+             the file in the game, or re-pack it stored",
+            checked.unpack
+        ),
+        Ok(checked) => {
+            let id = checked.title_id.as_deref().unwrap_or("no title ID");
+            match by_serial(id) {
+                Some(title) => format!(
+                    "this {} package ({id}) holds no game files this engine can read: {error}",
+                    title.name
+                ),
+                None => format!("this Vita game ({id}) is not one we know"),
+            }
+        }
+    };
+    Error::UnreadableVpk {
+        path: source.to_string(),
+        reason,
     }
 }
 

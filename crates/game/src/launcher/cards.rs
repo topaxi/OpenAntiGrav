@@ -228,7 +228,7 @@ impl Launcher {
             .cards
             .as_ref()
             .map_or("", |c| c.words.encrypted.as_str());
-        notes(&self.rows, encrypted)
+        notes(self, encrypted)
     }
 
     fn selectable_card(&self, card: &Card) -> bool {
@@ -297,7 +297,7 @@ impl Launcher {
 
     /// Confirms the focused card: boots it, or opens the key prompt.
     fn confirm_card(&mut self) -> Option<String> {
-        if self.open_entry() {
+        if self.open_entry() || self.request_unpack() {
             return None;
         }
         self.pick()
@@ -493,7 +493,7 @@ impl Launcher {
                     color: colour,
                     border: None,
                     align: Align::Centre,
-                    text: row.title().to_string(),
+                    text: self.row_title(row),
                     wrap_width: Some(w - 8.0),
                 });
             }
@@ -579,6 +579,9 @@ impl Launcher {
     /// The footer: what moves, boots, switches and quits. The switch entry is
     /// there only when the focused card has somewhere to switch to.
     fn card_hints(&self, cards: &Cards) -> Vec<Entry> {
+        if self.unpacking().is_some() {
+            return vec![Entry::new(Some(Press::Escape), &self.cancel_word())];
+        }
         let mut entries = vec![
             Entry::new(None, &cards.words.r#move),
             Entry::button(Button::Cross, &cards.words.start).after("   "),
@@ -650,18 +653,27 @@ fn released(row: &Candidate) -> (u16, u8) {
     })
 }
 
-/// Why each row that will not open will not, for the line under the cards.
-fn notes(rows: &[Candidate], encrypted: &str) -> Vec<String> {
-    rows.iter()
-        .filter_map(|row| match &row.state {
-            State::Unavailable(why) => Some(format!("{}: {why}", row.name)),
+/// Why each row that will not open will not, for the lines under the cards.
+fn notes(launcher: &Launcher, encrypted: &str) -> Vec<String> {
+    let rows = &launcher.rows;
+    let mut out = Vec::new();
+    for row in rows {
+        match &row.state {
+            State::Unavailable(why) => out.push(format!("{}: {why}", row.name)),
             State::NeedsKey if !has_playable_copy(rows, row) => {
-                Some(format!("{}: {encrypted}", row.name))
+                out.push(format!("{}: {encrypted}", row.name));
             }
-            State::NeedsKey | State::Playable(_) => None,
-        })
-        .take(MAX_NOTES)
-        .collect()
+            State::NeedsUnpack { .. } | State::Refused(_) => {
+                out.extend(launcher.package_lines(row));
+            }
+            State::NeedsKey | State::Playable(_) => {}
+        }
+        if out.len() >= MAX_NOTES {
+            break;
+        }
+    }
+    out.truncate(MAX_NOTES);
+    out
 }
 
 /// Whether a row with the same serial already plays.
@@ -853,7 +865,7 @@ const AREA_BOTTOM: f32 = 244.0;
 const AREA_SIDE: f32 = 12.0;
 const NOTES_BOTTOM: f32 = AREA_BOTTOM;
 const NOTE: f32 = 11.0;
-const MAX_NOTES: usize = 2;
+const MAX_NOTES: usize = 4;
 const GAP: f32 = 8.0;
 const CAPTION: f32 = 12.0;
 const ASPECT: f32 = 16.0 / 9.0;

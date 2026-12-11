@@ -54,6 +54,15 @@ pub fn default_pipeline_cache_dir() -> std::path::PathBuf {
     cache_dir_named("pipelines")
 }
 
+/// The default unpacked-`.vpk` directory: `data/cache/vpk` in a repository
+/// checkout, and `<cache dir>/oag/vpk` anywhere else. Holds the game archive of a
+/// compressed `.vpk`, gigabytes of it (`oag_disc::vpk`); deleting it only costs
+/// the next start the unpack again.
+#[must_use]
+pub fn default_vpk_cache_dir() -> std::path::PathBuf {
+    cache_dir_named("vpk")
+}
+
 /// `data/cache/<what>` in a checkout, `<cache dir>/oag/<what>` anywhere else.
 ///
 /// A checkout is a folder with a `justfile` and a `data/` directory, or one
