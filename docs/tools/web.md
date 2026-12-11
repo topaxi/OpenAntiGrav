@@ -489,8 +489,8 @@ The seek index is held in the module's memory (73 MB for the four test files)
 and saved in IndexedDB (`oag-web-index`), so the next visit skips the pass; a
 browser that will not keep it only pays the pass again. Checked in headless
 Chromium on the deflated test set (2026-12-11, `dist` build): the base alone
-(1.66 GB, `data.psarc` deflated) was indexed in 29.0 s at a load average near 30
-and reached the title screen; after a reload the saved index was used and no
+(1.66 GB, `data.psarc` deflated) was indexed in 6.7 s at a load average near 12
+(29.0 s near 30) and reached the title screen; after a reload the saved index was used and no
 pass ran; with all four files, Cancel left the picker, picking again finished
 the pass and reached the title screen. Not tried in Firefox.
 
