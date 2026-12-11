@@ -420,7 +420,27 @@ fn whole_race(race: &mut oag_raceplay::Race, on: bool) -> Field {
     // `OAG_SWEEP_WRECK_TRACE=1`: the last 400 ticks of a craft that wrecks.
     let wreck_trace = std::env::var_os("OAG_SWEEP_WRECK_TRACE").is_some();
     let mut history: Vec<std::collections::VecDeque<String>> = vec![Default::default(); 8];
+    // `OAG_SWEEP_FORCE_AUTOPILOT=N`: on the switch-on side, every opponent not
+    // holding one is handed an Autopilot every `N` ticks, so a race exercises
+    // far more stints than its natural pickups give.
+    let force = std::env::var("OAG_SWEEP_FORCE_AUTOPILOT")
+        .ok()
+        .and_then(|n| n.parse::<u64>().ok())
+        .filter(|n| on && *n > 0);
     for tick in 1..=16_000u64 {
+        if let Some(every) = force
+            && tick.is_multiple_of(every)
+        {
+            for slot in 1..count {
+                let ship = &race.core.sim.world.ships[slot];
+                if ship.autopilot_timer <= 0.0
+                    && ship.physics.craft_state == oag_physics::CraftState::Racing
+                    && !ship.standing.finished()
+                {
+                    race.core.sim.engage_opponent_autopilot(slot);
+                }
+            }
+        }
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 1..count {
             let ship = &race.core.sim.world.ships[slot];
@@ -535,7 +555,8 @@ fn races(image: &str, tracks: &[Option<&str>]) {
                 let a = whole_race(&mut off, false);
                 let b = whole_race(&mut on, true);
                 println!(
-                    "RACE {image} {track:?} {difficulty} seed {seed} | off lap {:.1}s finish {:.1}s ({}) wall {} resp {} wrecked {} shield/lap {:.1?} end {:.1} | on lap {:.1}s finish {:.1}s ({}) wall {} resp {} wrecked {} shield/lap {:.1?} end {:.1} stints {}",
+                    "RACE {image} {track:?} routes {} {difficulty} seed {seed} | off lap {:.1}s finish {:.1}s ({}) wall {} resp {} wrecked {} shield/lap {:.1?} end {:.1} | on lap {:.1}s finish {:.1}s ({}) wall {} resp {} wrecked {} shield/lap {:.1?} end {:.1} stints {}",
+                    on.core.sim.route_count(),
                     a.lap / 60.0,
                     a.finish / 60.0,
                     a.finished,

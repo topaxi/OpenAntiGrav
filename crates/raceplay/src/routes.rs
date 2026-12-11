@@ -331,18 +331,48 @@ impl RaceSim {
     /// the ring once past the merge. `Ai_ChooseBranch`'s states 0-2.
     ///
     /// `original` is whether the original's driver flies the craft this tick
-    /// (the player's Autopilot): it reads no speed plan, so [`Self::recommit`]
+    /// (an Autopilot): it reads no speed plan, so [`Self::recommit`]
     /// follows it onto any route, planned or not.
     pub(super) fn steer_branching(&mut self, slot: usize, original: bool) {
+        if self.step_branching(slot) {
+            self.recommit(slot, original);
+        }
+    }
+
+    /// [`Self::steer_branching`] for an opponent: the one steer of its tick,
+    /// and whether the original's autopilot flies it
+    /// ([`Self::opponent_autopilot_flies`]; never unless `free`, racing and
+    /// not under the original's own field). The re-commit runs once, after
+    /// that is known, with the sibling rule of the driver that flies.
+    ///
+    /// The coin and the moves onto and off a route do not depend on which
+    /// driver flies, so they run first; the run-up test reads the route they
+    /// leave (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
+    /// "Re-commit and the Autopilot").
+    pub(super) fn steer_opponent(&mut self, slot: usize, free: bool) -> bool {
+        let recommit = self.step_branching(slot);
+        let original = free && self.opponent_autopilot_flies(slot);
+        if recommit {
+            self.recommit(slot, original);
+        }
+        original
+    }
+
+    /// [`Self::steer_branching`]'s states 0-2, without the re-commit; whether
+    /// the re-commit is due. Counted in [`Self::branching_steps`].
+    fn step_branching(&mut self, slot: usize) -> bool {
+        if let Some(steps) = self.branching_steps.get_mut(slot) {
+            *steps += 1;
+        }
         if self.routes.is_empty() {
-            return;
+            return false;
         }
         let Some(course) = self.course.as_deref() else {
-            return;
+            return false;
         };
         let n = course.len();
         if n == 0 {
-            return;
+            return false;
         }
         let routes = &self.routes;
         let preferred = self.extensions.preferred_route(slot);
@@ -352,7 +382,7 @@ impl RaceSim {
         match branching.route.checked_sub(1).map(usize::from) {
             None => {
                 let Some(path) = course.path_of(index % n) else {
-                    return;
+                    return false;
                 };
                 // A mod's `prefer-route` (`crate::extensions`): a route leaving this
                 // fork that the coin could have drawn. Ours.
@@ -401,7 +431,7 @@ impl RaceSim {
                 let Some(r) = routes.get(k) else {
                     branching = branching.on_ring();
                     driver.branching = branching;
-                    return;
+                    return false;
                 };
                 if index >= r.kept {
                     // State 2: on the route's own samples.
@@ -414,7 +444,7 @@ impl RaceSim {
             }
         }
         driver.branching = branching;
-        self.recommit(slot, original);
+        true
     }
 
     /// The nearest point of any route's own samples (past its ring stretch)
