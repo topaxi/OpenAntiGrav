@@ -43,7 +43,9 @@ mod track;
 pub use blob::Blob;
 pub use line::Line;
 pub use look::{colour, icon};
+#[doc(inline)]
 pub use oag_ext_abi::track::{Kind, TRACK_LEN, prop_key};
+#[doc(inline)]
 pub use oag_ext_abi::{
     ABI_WORD, Aim, Anchor, Colour, Command, Cue, Distance, Effect, Event, HudElement, HudPlace,
     IO_LEN, Icon, MAX_CRAFTS, MAX_EMITS_PER_TICK, MAX_HUD_EXTRA, MAX_HUD_ITEMS, MAX_HUD_SHAKE,
