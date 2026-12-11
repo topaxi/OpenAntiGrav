@@ -51,6 +51,7 @@ struct Point {
 #[derive(Debug)]
 pub(super) enum Backing {
     /// A file in the cache.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     File(Mutex<std::fs::File>),
     /// Held in memory: the browser has nowhere else.
     #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
