@@ -646,17 +646,10 @@ ships:
   not Pulse's four discrete per-glyph cells. Rendered, the three nodes are
   nested ring/loop shapes, not digit outlines.
 
-**What this does and does not settle.** It settles that the UV-cell-against-a-
-palette mechanism does **not** generalise to whatever Pure's on-screen widget
-is doing - a scrolling alpha gradient along ribbon geometry is a different
-technique entirely. It does **not** settle what actually draws Pure's `3`,
-`2`, `1` and `GO` glyphs, since none of the three ring shapes reads as a digit
-outline; that is unresolved and left for whoever picks this up next, along
-with everything else this page already keeps separate: which of the two is
-even the physical countdown Pure's players see is itself unmeasured, since
-`Ready_GO.vex` is `ui/hud.md`'s subject, not this page's, and the two must not
-be conflated the way this project's own notes once did for one session before
-catching it (see `ui/hud.md`'s own warning).
+**What the file settles.** The UV-cell-against-a-palette mechanism does **not**
+generalise to Pure's on-screen widget: a scrolling alpha gradient along ribbon
+geometry is a different technique. Pure draws no `3`, `2`, `1` at all; see
+[Pure's start on the original](#wipeout-pure-ready-three-rings-go-measured-2026-12-11).
 
 **Pulse's own on-screen `ReadyGo` widget, measured 2026-09-06, is the same
 shape family, not a digit display either.** `Data\HUD\Pulse_Ready_Go.vex`'s
@@ -669,7 +662,7 @@ too, on the *other* `<Mode3D>` model in the same widget pair
 Pulse the two mechanisms sit side by side in one HUD block rather than one
 title using one and another using the other. What blocks drawing the ring is
 not its shape but its envelope: see
-[`countdown-widgets.md`](../ghidra/functions/psp-pulse-usa/countdown-widgets.md#readygos-gate-not-a-digit-sync-problem-but-a-genuinely-unrecovered-one).
+[`countdown-widgets.md`](../ghidra/functions/psp-pulse-usa/countdown-widgets.md#measured-live-2026-12-11).
 
 ## A start with no gantry (2026-12-11, `start-countdown-everywhere`)
 
@@ -679,19 +672,117 @@ asked by the window and by `--screenshot`). The HUD is the **craft's** title's, 
 | Case | What is drawn |
 | --- | --- |
 | Pulse craft on a Pure circuit (`oag.pure-campaign`), or on a track file | `Cockpit_321GO.vex`, read from the disc the HUD came from, while the start gate holds |
-| Pure craft | `3 2 1 GO` as text in Pure's HUD face (`HudArt::start_countdown_text`): `3` with the `ready` cue (tick 91), a second each, `GO` with `go` (tick 271) for 1.5 s. **Chosen, not measured**: `Ready_GO.vex` is the three ring loops above, not digits, and no capture of Pure's start screen exists |
+| Pure craft | `3 2 1 GO` as text in Pure's HUD face (`HudArt::start_countdown_text`): `3` with the `ready` cue (tick 91), a second each, `GO` with `go` (tick 271) for 1.5 s. **A stand-in the original contradicts**: Pure draws no digits ([measured below](#wipeout-pure-ready-three-rings-go-measured-2026-12-11)) |
 | A circuit with a gantry | nothing on the HUD |
 | HD, 2048 or Omega craft with no gantry | nothing, as before |
 
 A track file never stands the title's gantry ([track-file.md](../formats/track-file.md#zone-mode-on-a-track-file)),
 so it always takes the HUD count; there is no author field.
 
-**Open: the art runs ahead of the release.** Ours plays `Cockpit_321GO.vex` on the race tick from 0,
-and it reads `GO` at tick 210 against a release at 272 and a gantry that reads `3` at tick 150 where
-the art reads `2`. When the original starts this widget's clock is unread.
+Ours differs from the original in when, where, how large and which rings (next section): the art
+plays on the race tick from 0 (`GO` at 210 against a release at 272), is drawn about 3.6 times too
+small over the hull, and leaves `ReadyGo` undrawn.
 
 Ground truth: `start_countdown_ground_truth` (capture) and `drive_ground_truth::start_countdown`
 (window).
+
+## The start countdown on the original (2026-12-11, `start-countdown-capture`)
+
+PPSSPP v1.20.4, software renderer, muted. Frames kept in `data/reference/start-countdown/`.
+
+**Axis.** Pulse (`pulse-psp-usa.chd`): tick 0 is the first `Ship_UpdateCraft` (`0x08849618`) entry
+past the track description screen, one screenshot per entry; the release (`craft+0x2b8` non-zero) is
+**tick 272** on every run, Zone included. On the Time Trial runs the gantry turns green on tick 273,
+as in the 2026-09-29 series. The presented frame is within about 2 ticks of its row.
+
+### Wipeout Pulse: the HUD countdown
+
+Talon's Junction, Time Trial (gantry) and Zone (no gantry). The brief for this capture named
+`26_Track`; `--mode zone --track 26_Track` is refused by ours (`zone_26_Track` is in no archive), and
+`26_Track` is Arc Prime Black's catalogue id ([track.md](../formats/track.md)), so Zone on Talon's
+Junction, the circuit ours' own Zone check uses, was captured instead.
+
+**When it is shown.** Read from `Hud_UpdateCountdownFade` and checked live, see
+[countdown-widgets.md](../ghidra/functions/psp-pulse-usa/countdown-widgets.md#measured-live-2026-12-11):
+in **Zone** in any camera view, and in every other mode **only in the cockpit view**, gantry or not.
+Seen: Time Trial chase view, 2 runs, nothing on the HUD; Time Trial cockpit view, 2 runs, the art
+under the gantry; Zone chase 2 runs (frames) and Zone cockpit 2 runs, the art. Confidence 90 for the
+rule. Modes other than Time Trial and Zone were not captured; the instruction gives them the Time
+Trial behaviour.
+
+**Ticks.** "First" and "last" for the digits are the ticks where more than 150 pixels of the glyph box
+are near white against the art-free frame (Time Trial cockpit, 3 runs over 2 boots, agreeing to
+1 tick). Zone digits read by eye match within about 4 ticks (bright background); Zone's `GO` differs.
+
+| Element | First | Last | What it is |
+| --- | ---: | ---: | --- |
+| dark rings (`ReadyGo`) | 94 | ~296 | `Pulse_Ready_Go.vex`, tint `(R 23, G 5, B 5)`, full alpha until 271, then the cubic fade (alpha 0 at 301) |
+| `3` | 130 (faint 126) | 156 | `Cockpit_321GO.vex` |
+| `2` | 175 | 201 | |
+| `1` | 220 | 245 | |
+| `GO`, Time Trial | 279 | 322 (fading), widget hidden at 331 | |
+| `GO`, Zone | 288 | 330, widget hidden at 331 | |
+
+**The clock.** The glyph nodes' animation time reads `0` at tick 91 and advances `1/60` a tick
+(per-tick RAM read), so art time is `(tick - 91) / 60`, one tick before the gantry's frame 0 (92) and
+on the `ready` cue's tick. In Time Trial (2 runs) the time is **set to 3.2 s on the release tick**
+(271 reads 3.000, 272 reads 3.200); in Zone (1 run, 272 reads 3.017) it runs on. That jump is why
+`GO` is 9 ticks earlier in Time Trial: both appear at art frame ~198. Whether the jump keys on the
+mode or on the circuit having a gantry is not separated (Time Trial had both). Confidence 85 for the
+zero, 80 for the jump.
+
+Ours' own rendering of the same asset shows `3` faint at its tick 35 and solid by 41, the original's
+126 and 131: the 91-tick shift reproduces it.
+
+**Where.** The widgets have their own pass, read from one GE list dump (`scripts/psp-ge-dump.py`, tick
+~138, cockpit): identity view, perspective with **vertical fov 1.0 rad** (`P00 = 1.0373`,
+`P11 = 1.8305`), aspect 480:272, near 20, far 100, the models at `z = -70` (glyph nodes at -69), and a
+viewport of 480 x 272 centred on **(240, 101)** (`OFFSETX 1808`, `OFFSETY 1947`). That predicts the
+glyph `3` (vertex half extents 12.4 x 6.1) at x 195..285, y 79..123; the pixels measure x 196..283,
+y 79..122, and `GO` x 151..328, y 80..121. Ours draws the same asset about **3.6 times smaller** and
+lower (`3` x 228..252, y 164..177). Confidence 90 (one dump, agreeing with the pixels).
+
+### Wipeout Pure: `READY...`, three rings, `GO!` (measured 2026-12-11)
+
+`pure-psp-usa.chd`, Time Trial, Vineta K, Feisar, from the pause menu's RESTART, 4 runs over 2
+boots with the same edges and growth (the rings' turning phase differs between boots). Pure updates at 30 Hz, so one screenshot per
+`Ship_UpdateEngine` (`0x0892f1f0`) entry, 2 ticks apart; the first update with throttle is set to tick
+272 (it follows `go` by 2 to 4 frames, [countdown-voice.md](../ghidra/functions/psp-pure-usa/countdown-voice.md)).
+Ticks are +/- 2. **There are no digits at any tick.** Confidence 90 for what is drawn.
+
+| Element | First | Last | Detail |
+| --- | ---: | ---: | --- |
+| `READY...` | 94 (`R`) | ~184 | typed in one glyph an update, whole word by 102, dots by ~110, fades from ~144 |
+| three rings, blue | 96 (fading in) | 270 | `Ready_GO.vex`; all three arcs show together and turn, none lights alone; `(0, 114, 206)` |
+| three rings, green | 272 | 312 | the same, `(0, 240, 96)`, from the release |
+| `GO!` | 272 | ~310 | whole at once, fades with the rings; gone at 314 |
+
+**The rings' pass** (GE dumps): identity view, perspective with vertical fov 65 degrees
+(`P00 = 0.8895`, `P11 = 1.5697`), near 20, far 100, the same viewport centred on (240, 101).
+`loftedSurfaceShape1` (outer, half extent 17.9 units), `loftedSurfaceShape2` (middle, 12.7) and
+`loftedSurfaceShape3` (inner, 8.8) share one translation, `z = -93.69` while blue (the authored
+`z=-70` is not what is drawn).
+
+**Colour** is the GE's global ambient (`0x5C`, alpha `0x5D`) over a white material with lighting on:
+`0xce7200` (BGR) alpha `0xff` while blue, `0x60f000` alpha `0xd8` in a green frame that is already
+fading. The `TEXOFFSET` V offset differs between the two dumps, so the file's scroll is playing.
+
+**Growth.** After the release the rings grow. Outer radius from the pixels (top edge, centre y 101):
+36 px up to update 140 (tick 272), then 42 at tick 280, 49 at 288, 53 at 292, 58 at 296, 65 at 300,
+74 at 304, 81 at 308; the same on 2 boots. Dumps taken in the green phase read the shared translation
+at `z = -79.64` and `-52.97`, so the growth is that translation moving toward the camera; with the
+projection above the radius is about `3670 / |z|` px. Which frame each dump holds is not pinned (the
+game runs on between the request and the recording), and the variable was not found in RAM, so **the
+motion law is unread**: only the radius table is measured. The rings' animation zero was not
+read.
+
+The disc authors the rest (`Data\XML\Arcade_HUD.xml`, `TimeTrial_HUD.xml`): `<Mode3D>` model
+`ReadyGo` = `Data\HUD\Ready_GO.vex` at `z=-70`, `ztest=0`; `<Text name="ReadyText">` and
+`<Text name="GoText">`, `font="HUD"`, `Scale="1.5"`, centred at `x=240 y=100`,
+`BorderColor=0x40000000`. The strings are `HUD_Ready...` ("Ready...") and `HUD_GO!` ("GO!") in
+`Data\Plugins\PI000\Definition.xml`.
+
+Not captured: Pure Zone, other modes, the EU pressing.
 
 ## Wipeout HD/Fury: four files, one mechanism concept, two encodings
 
