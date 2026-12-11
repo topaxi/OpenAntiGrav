@@ -304,18 +304,31 @@ pub(crate) struct OpeningRead {
     pending: Pending,
 }
 
+/// What [`OpeningRead::start`] reads: a screen as it would open, and where to read and build it.
+pub(crate) struct Opening<'a> {
+    pub(crate) model: &'a Picker,
+    pub(crate) layout: &'a picker::Layout,
+    pub(crate) axis: LiveryAxis,
+    pub(crate) sources: &'a [PreviewSource],
+    pub(crate) previews: &'a Previews,
+    pub(crate) archives: &'a SharedArchives,
+    pub(crate) base: &'a Arc<Sheet>,
+    pub(crate) builder: Builder,
+}
+
 impl OpeningRead {
-    /// Starts the read of what a screen of `model` and `layout` opens on.
-    pub(crate) fn start(
-        model: &Picker,
-        layout: &picker::Layout,
-        axis: LiveryAxis,
-        sources: &[PreviewSource],
-        previews: &Previews,
-        archives: &SharedArchives,
-        base: &Arc<Sheet>,
-        builder: Builder,
-    ) -> Self {
+    /// Starts the read of what the screen opens on.
+    pub(crate) fn start(opening: Opening<'_>) -> Self {
+        let Opening {
+            model,
+            layout,
+            axis,
+            sources,
+            previews,
+            archives,
+            base,
+            builder,
+        } = opening;
         let key = (model.index(), model.variant().map(|(id, _)| id.clone()));
         let facts = ReadFacts::of(key, model, layout, axis, sources, previews, true);
         let job = ReadJob {

@@ -16,7 +16,9 @@
 
 use oag_ui_screens::picker::Kind;
 
-use crate::app::picker_stage::{Builder, LiveryAxis, OpeningRead, PreviewSource, SharedArchives};
+use crate::app::picker_stage::{
+    Builder, LiveryAxis, Opening, OpeningRead, PreviewSource, SharedArchives,
+};
 
 use super::Session;
 use super::picker::{ShipScreen, TrackScreen};
@@ -176,8 +178,15 @@ impl Session {
         let base = &self.shell.as_ref()?.sprites;
         let previews = self.picker_previews()?;
         let builder = Builder::of(&self.gpu, self.anisotropy);
-        Some(OpeningRead::start(
-            model, layout, axis, sources, &previews, archives, base, builder,
-        ))
+        Some(OpeningRead::start(Opening {
+            model,
+            layout,
+            axis,
+            sources,
+            previews: &previews,
+            archives,
+            base,
+            builder,
+        }))
     }
 }
