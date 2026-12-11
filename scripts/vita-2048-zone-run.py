@@ -120,6 +120,16 @@ def main():
         session.tap(pair.RETRY_YES)
         time.sleep(1.0)
     guest = Guest(pid)
+    # The walk's HUD check also passes the white event card, where a lost Play tap leaves the guest on a loaded machine: tap on until a
+    # craft is alive.
+    for _ in range(20):
+        if guest.state().get("health", 0.0) > 0.0:
+            break
+        session.tap(pair.CONFIRM)
+        time.sleep(5.0)
+        print("no live craft yet, tapped again", flush=True)
+    else:
+        sys.exit("STALLED: no craft is alive after the walk")
     done = threading.Event()
 
     def hold():

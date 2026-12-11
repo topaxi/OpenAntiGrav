@@ -294,10 +294,18 @@ ZONE_BANDS_GAIN = 0x8151C064
 #: The pointer to the light probe object (`.../hull-colour.md`): `+0x1c` the loaded file's node count, `+0x20 + s` slot `s` in use,
 #: `+0xa8 + s * 0x30` its six-face `half4` cube, eight slots.
 LIGHT_PROBES = 0x8151C580
+#: The stage whose art the material binder takes as current and as previous (`FUN_813b53f8`, `.../zone-glow-bake.md`).
+ZONE_ART_STAGE = 0x8151C04C
+ZONE_ART_PREVIOUS = 0x8151C050
+#: The visualiser's three 256x32 palette textures (`.../zone-glow-bake.md`): `SceGxmTexture` records `0x14` apart, rotated through
+#: the index word.
+ZONE_PALETTES = 0x815D2D8C
+ZONE_PALETTE_INDEX = 0x815D2D84
 
 
 def read_zone_levels(pid):
-    """The visualiser levels and the light probe object's state, read with the guest stopped by the caller."""
+    """The visualiser levels, the first row of its three palette textures and the light probe object's state, read with the guest stopped by
+    the caller."""
     import math
     import struct
     with open("/proc/%d/mem" % pid, "rb", 0) as mem:
@@ -306,6 +314,13 @@ def read_zone_levels(pid):
             return mem.read(n)
         out = {"held": list(struct.unpack("<16f", raw(ZONE_BANDS_HELD, 64))), "raw": list(struct.unpack("<16f", raw(ZONE_BANDS_RAW, 64))),
                "gain": struct.unpack("<f", raw(ZONE_BANDS_GAIN, 4))[0]}
+        out["art_stage"], out["art_previous"] = (struct.unpack("<i", raw(a, 4))[0] for a in (ZONE_ART_STAGE, ZONE_ART_PREVIOUS))
+        out["palette_index"] = struct.unpack("<I", raw(ZONE_PALETTE_INDEX, 4))[0]
+        out["palettes"] = []
+        for i in range(3):
+            words = struct.unpack("<4I", raw(ZONE_PALETTES + i * 0x14, 16))
+            data = words[2] & ~3
+            out["palettes"].append({"control": list(words), "row0": raw(data, 1024).hex() if data else None})
         probes = struct.unpack("<I", raw(LIGHT_PROBES, 4))[0]
         out["probes"] = {"object": probes}
         if probes:
