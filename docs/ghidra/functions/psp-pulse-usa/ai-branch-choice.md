@@ -118,6 +118,30 @@ current one and `+0x5c` the sibling (`0x08854e10`-`0x08854e58`). So a craft
 shoved across the divider follows the side it is on rather than fighting its
 way back.
 
+### The re-commit runs one tick in eight (2026-12-11)
+
+Read from the PSP USA `BOOT.BIN` (objdump, `.text` at `0x08804000`), confidence 90.
+`Ai_ChooseBranch`'s only early-out ahead of its states is `racer+0x360`:
+`0x08854930 lbu a0,0x360(a1)`, `bnezl` on, else `b 0x08854e5c` (return). That is the
+round-robin byte `AiManager_Update` sets on one racer a tick, counting `0..7`
+([ai-controls.md](ai-controls.md#the-round-robin-0x360-tick)). Its caller
+`0x08853d28 jal 0x08854920` is unconditional. So states 0-2, the re-commit included, run
+one tick in eight per racer, phased by its index in the racer table. **2048:
+checked, differs**: its `Ai_ChooseBranch` (`0x8119ae90`) gates on the turn flag
+`racer+0x988` (`0x8119ae9e ldrb.w r1,[r0,#0x988]`, `beq` to the return), which 2048 sets
+every tick, so its re-commit runs every tick (ported, `wipeout_2048s_re_commit_runs_every_tick`).
+**Omega: not read**: its `FUN_012c0480`'s entry gate is not read; ours follows Omega's
+measured `every_tick` (false).
+
+State 2's exits to `0x08854e5c` are the reset (`0x08854adc`), on-track-or-slow
+(`0x08854c90 bnez`), no sibling point (`0x08854ce4 beqz`) and the compare
+(`0x08854e00 c.le.s f20,f12; bc1t`). The own score is `|across| * 10`
+(`0x08854ca8 mul.s`) plus `height` (`0x08854cbc add.s f20,f20,f22`), with nothing added
+before the compare: **no margin**. No load in the block reads a grounded flag: **no
+airborne test**. Nothing compares the sibling point with the own point's position:
+**no mouth test**. Ours: `RaceSim::racer_tick`; the three guards it kept or dropped are
+measured on [the AI page](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).
+
 A third branch (`0x08854bec`-`0x08854c30`) applies only to the player's own
 record (`ai+0xa8`, set by `Ai_Update` for `DAT_08b34418`'s craft) with `ai+0x21`
 clear: if the player is on the excluded path, `+0x5c` and `+0x60` swap. That is
@@ -320,10 +344,12 @@ the original driver's field never finished (pinned by
 `vita_2048_original_ai_ground_truth::the_field_finishes_mall`). Omega: checked, applies,
 not separately tested: Omega ships the same `environments2048/mall` and runs the same
 code, but no test races its field there. Ours,
-kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict);
-a sibling sample within a track width of the driver's own sample is skipped (the
-mouth rule); no re-commit in the air; it runs every tick, where the original runs
-it on the one tick in eight the racer's `+0x360` is set. Before, ours scored
+kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict) and
+no re-commit runs in the air, each for a measured reason
+([the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11)).
+Since 2026-12-11 it runs on the one tick in eight the racer's `+0x360` is set, and the
+mouth rule (a sibling sample within a track width of the driver's own sample skipped)
+is gone. Before, ours scored
 along the tangent and took the best sample over the driver's window and over each
 sibling's whole stretch.
 
@@ -610,7 +636,7 @@ and on path 1's when it is moved.
   cause: every one of these re-commits came after touchdown. Measured with a
   per-tick print of each ring-committed craft's airborne state from the split
   to the deck (seeds 1-4, the same run).
-- Ours never re-commits at the pre-merge spot (path 0, points 215-220).
+- Ours never re-commits at the pre-merge spot (path 0, points 215-220). (Since 2026-12-11 it does, 4 in 84 craft-laps at level 0: our mouth rule had hidden them, [the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).)
 
 **What this settles, and what it does not.**
 - On `05_Track`, re-commits are frequent in the original (0.61 per passage, all

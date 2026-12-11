@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse, 2048]
 updated: 2026-12-11
-summary: "2048's +0x150 override writer unread, 2048's re-commit, no pre-merge re-commit, cathedral nose pin, route pad seeking"
+summary: "2048's +0x150 override writer unread, 2048's re-commit, the airborne guard and margin kept as ours, cathedral nose pin, route pad seeking"
 ---
 
 # AI fork choice: what is left after the coin
@@ -30,17 +30,28 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
-- **Three re-commit guards of ours rest on flips measured under the tangent score** (2026-12-11): the
-  margin `RECOMMIT_MARGIN` (1.0; the original's `<` is strict), the airborne guard and the mouth rule
-  (`crates/raceplay/src/routes.rs`). Each was justified by flips the misread score made (328 in one run on
-  05). Remove each alone and run `recommit_board` on 05 with `OAG_AI=original OAG_EVENTS=1` (count
-  pre-merge re-commits and flips), 2048 cathedral Elite at 8 seeds, and Omega park. A guard whose removal
-  changes nothing is a compensation to drop; it may also be why the pre-merge re-commits are missing.
+- **Two re-commit guards of ours stay, each masking something not found** (2026-12-11, lane
+  `recommit-guards`; `docs/gameplay/ai.md`, "The re-commit's guards"). The round robin is wired
+  and the mouth rule is gone.
+  - *Airborne guard:* the original never re-commits over 05's deck in flight (captured deck
+    scores 0.2-3.1), though state 2 reads no grounded flag. Read what keeps it from doing so:
+    first whether `Craft_UpdateLapProgress` stops moving the lap cursor (`racer+0x260`) while
+    airborne. If it does, port that and drop the guard.
+  - *Margin:* masks our own record being the nearest discrete sample rather than the
+    original's projected lap cursor (at cathedral's nose the two ring scores are 0.92 and
+    0.41 at one position), park's mouth near-tie (0.98 against 0.91), and the nose pin
+    below. A projected own record is the next try; re-run `recommit_board` with the margin
+    at 0 on park, cathedral (16 seeds) and 05.
+  - *Omega's turn gate:* ours runs Omega's re-commit one tick in eight from its measured
+    `every_tick` (false); the gate in Omega's `FUN_012c0480` (2048's is `racer+0x988` at
+    `0x8119ae9e`) is not read. Read it and say whether it is the turn flag.
+  - *Round-robin cost on our driver:* `05_Track` field, 8 seeds, Elite respawns 4 -> 7
+    (three `Cage`, each 9-12 ticks after a deck re-commit that came 3-6 ticks after
+    touchdown), Novice 1 -> 3. Why our driver meets the cage there in those few ticks is not
+    traced.
 - **Omega `mall` has no field test for the re-commit's stretch-end rule** (2026-12-11). 2048's
   `the_field_finishes_mall` pins it; Omega ships the same circuit and code. A `the_field_finishes_mall`
   row in `omega_original_ai_ground_truth.rs` would close it.
-- **No re-commit at `05_Track`'s pre-merge spot.** The original makes 9 in 262 passages there (path 0,
-  points 215-220, x -736 to -705); ours makes none, before or after the height law.
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
   re-committed onto route 1, then held against the divider at route index 4649-4650 until a `Stalled`
   respawn. Both the tangent law and the height law make that re-commit (8 seeds, Elite field: 10 and 9);
