@@ -738,10 +738,22 @@ impl Session {
         // Not on the web: the load runs on a Web Worker there, and wgpu's web
         // types belong to the page's thread (docs/tools/web.md, "Threads").
         #[cfg(not(target_arch = "wasm32"))]
-        let sink = Some(race::TextureSink {
-            device: self.gpu.device.clone(),
-            queue: self.gpu.queue.clone(),
-        });
+        let sink = {
+            let render_profile = self.render_profile();
+            Some(race::TextureSink {
+                device: self.gpu.device.clone(),
+                queue: self.gpu.queue.clone(),
+                // What `advance_race_build` will build the scene with, so the load can ask for its
+                // pipelines (`oag_raceplay::SceneTarget`).
+                scene: Some(race::SceneTarget {
+                    format: self.gpu.output.config.format,
+                    msaa: render_profile.msaa,
+                    anisotropy: self.anisotropy,
+                    scenery_sort: render_profile.scenery_sort,
+                    kept: Some(self.gpu.race_pipelines.clone()),
+                }),
+            })
+        };
         #[cfg(target_arch = "wasm32")]
         let sink = None;
         // A campaign event the front end asked for, or the menus' own race.

@@ -7,6 +7,14 @@
 
 use anyhow::{Context, Result};
 
+/// The format a capture's scene is drawn into, `Rgba8Unorm` on both paths, because every shader
+/// in this pipeline writes gamma-space values and nothing may encode them again
+/// ([ADR-0020](../../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md)).
+/// `--presented` used to be `Rgba8UnormSrgb`; the window stopped encoding in the same change,
+/// which made two captures of one frame differ by up to 73/255. The non-sRGB twin keeps FSR 1
+/// working (`remove_srgb_suffix`).
+pub(crate) const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 /// The adapter a capture chose and the device opened on it.
 #[derive(Debug, Clone)]
 pub struct CaptureGpu {
@@ -44,12 +52,14 @@ impl CaptureGpu {
         })
     }
 
-    /// The sink a load opens to upload through this device.
+    /// The sink a load opens to upload through this device, asking for the pipelines of a
+    /// scene built with `scene` where it is given.
     #[must_use]
-    pub fn texture_sink(&self) -> super::TextureSink {
+    pub fn texture_sink(&self, scene: Option<oag_raceplay::SceneTarget>) -> super::TextureSink {
         super::TextureSink {
             device: self.device.clone(),
             queue: self.queue.clone(),
+            scene,
         }
     }
 }

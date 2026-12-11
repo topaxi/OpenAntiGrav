@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-03
+updated: 2026-12-11
 summary: "Open: persisted pipeline cache unmeasured on Deck, S24 and Windows, Deck worker count, +23 % duplicate driver work, inline post pipelines"
 ---
 
@@ -79,6 +79,21 @@ nothing left in the profile is a loop it would pay for.
   `perf stat -e instructions:u` of the cold census route, base against the change.
 - **`scene attachments` runs slower right after the workers** (Pulse 407 to 471 ms inline against 821 to
   824 ms after six workers, load 50): probably the driver's cache writes; measure at a quiet load.
+- **The load asks for HD's craft pipelines early; Pulse's and the circuit's are not**
+  (`load-time.md`, "Sixteenth round"). The craft pass (hulls, shells, weapon bodies from the
+  staging on) runs where no later load step rewrites those models, so not on Pulse PSP or PS2
+  (glow stamp, hull lights), and only while the persisted pipeline cache began cold. Measured:
+  -0.47 s workstation, -0.8 to -1.3 s Deck, -0.68 s S21 first launch (HD cold); 2048 and Omega
+  -0.24 and -0.33 s of compile stage. Open: (1) on the S21 a second launch in the `on` arm
+  measured +0.16 to +0.57 s after a first launch of the same arm even with the pass skipped, and
+  about +0.1 s (noise) alternated: no core-count gate is needed, but the order effect is
+  unexplained; (2) Pulse PSP: moving `pulse_psp::finish`'s glow stamp and hull lights ahead of
+  the request would let the pass run there, ceiling 50 to 100 ms on the workstation and, scaled by
+  HD's Deck/workstation ratio, near 0.09 to 0.28 s on the Deck; unmeasured; (3) the
+  track, sky and pads are final only at the load's end, where an end pass measured nothing; (4) a
+  load left or failed after the pass started keeps none of the kept cache's pipelines for the next
+  race (the pass holds them); (5) Omega's cold peak is +400 MiB with the pass on;
+  `early_pipelines_ground_truth` covers HD and Pulse PSP only.
 - **Still inline**: the 38 to 48 pipelines of `oag-post`, `oag-fx` and `oag-render` per race (1 to 2 % of
   the driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse, 0.25 s cold: the
   ghost and the mist). Moving `scene attachments` inside the scope is the next 0.25 s.

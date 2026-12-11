@@ -207,7 +207,11 @@ fn hds_clock_is_found_on_the_loader_path_a_race_really_takes() {
             ..race::Options::default()
         },
         None,
-        Some(TextureSink { device, queue }),
+        Some(TextureSink {
+            device,
+            queue,
+            scene: None,
+        }),
         false,
     )
     .join()

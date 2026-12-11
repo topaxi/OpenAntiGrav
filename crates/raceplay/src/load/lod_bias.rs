@@ -15,14 +15,18 @@ use oag_mesh::mesh::Model;
 /// Sets `bias` (in levels, [`oag_title::Looks::material_lod_levels`]) on the
 /// models the filter word was read on. A title that leaves the rule unread passes
 /// 0 and nothing changes.
-pub(super) fn finish(loaded: &mut Loaded, bias: f32) {
+/// Set as soon as those models are read, so the load's early pipeline requests ask for them
+/// biased (`crate::scene::early`).
+pub(super) fn models<'a>(
+    liveries: &'a mut [oag_livery::Livery],
+    weapons: impl IntoIterator<Item = &'a mut Option<Model>>,
+    bias: f32,
+) {
     if bias == 0.0 {
         return;
     }
-    let hulls = loaded.liveries.iter_mut().map(|livery| &mut livery.hull);
-    let others = [&mut loaded.mine_model, &mut loaded.bomb_model]
-        .into_iter()
-        .flatten();
+    let hulls = liveries.iter_mut().map(|livery| &mut livery.hull);
+    let others = weapons.into_iter().flatten();
     apply(hulls.chain(others), bias);
 }
 

@@ -150,7 +150,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     seams.mark(Seam::Liveries, &report);
     let roster::Grid {
         hd_trail_red,
-        liveries,
+        mut liveries,
     } = roster::grid(
         craft_of(&mut craft, &mut archives),
         craft_title,
@@ -195,8 +195,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     };
     let (
         rocket_model,
-        mine_model,
-        bomb_model,
+        mut mine_model,
+        mut bomb_model,
         cannon_model,
         plasma_blast_models,
         mut bomb_blast_models,
@@ -269,6 +269,83 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         };
     drop(geometry_read);
     stages::checkpoint()?;
+    // The circuit's staging, all four readers at once: its light rig, its
+    // distance fog, its bloom block and the Zone stage grade laid over the
+    // first two. Every one of them reports what it found and substitutes
+    // nothing for what it did not - see `environment::staging`. Read ahead of
+    // the track model, which it does not need, so the craft's pipelines start
+    // compiling from here (`crate::scene::early`); its report lines go where
+    // they always went, after the track model's.
+    oag_assets::load_trace::phase("circuit staging");
+    let mut staging_report = Vec::new();
+    let environment::Staging {
+        light,
+        authored_fog,
+        hd_bloom,
+        omega_tonemap,
+        wo_composite,
+        zone_grade,
+        ship_shadow_axis,
+    } = environment::staging(
+        &mut archives,
+        &track,
+        environment::GeometryKind::of(ps3_geometry.as_deref()),
+        title,
+        options.mode,
+        options.zone_stage,
+        &mut staging_report,
+    );
+    // A comparison's held exposure over the circuit's adapting one.
+    let wo_composite = wo_composite.map(|params| oag_post::wo_composite::Params {
+        exposure: options.exposure_hold.map_or(
+            oag_post::wo_composite::Exposure::Adapting,
+            oag_post::wo_composite::Exposure::Held,
+        ),
+        ..params
+    });
+    let hd_bloom = hd_bloom.map(|p| p.with_eight_bit(options.scene_precision.is_eight_bit()));
+    lod_bias::models(
+        &mut liveries,
+        [&mut mine_model, &mut bomb_model],
+        title.looks.material_lod_levels(),
+    );
+    let platform = archives.layout.platform;
+    let craft_pipelines = (!title.looks.hull_lights.applies(platform)
+        && !title.looks.psp_glow_mask.applies(platform)
+        && !pulse_ps2::is_pulse_ps2(title, &archives))
+    .then(|| {
+        crate::scene::early::start_craft(
+            &crate::scene::early::Staged {
+                light,
+                circuit_lighting: options.circuit_lighting,
+                disc_lod_bias: title.looks.every_texture_lod_levels(),
+                zone_grade: zone_grade.clone(),
+                hd_bloom,
+                omega_tonemap,
+                wo: wo_composite.is_some(),
+            },
+            || crate::scene::early::CraftModels {
+                hulls: liveries.iter().map(|l| l.hull.clone()).collect(),
+                shields: liveries.iter().filter_map(|l| l.shield.clone()).collect(),
+                absorb_shells: liveries
+                    .iter()
+                    .filter_map(|l| l.absorb_shell.clone())
+                    .collect(),
+                weapons: [
+                    &rocket_model,
+                    &mine_model,
+                    &bomb_model,
+                    &cannon_model,
+                    &leach_ball_model,
+                ]
+                .into_iter()
+                .flatten()
+                .cloned()
+                .collect(),
+            },
+        )
+    })
+    .flatten();
     // **Built here rather than below, because whether it built decides the
     // fallback.** A `.rcsmodel` that will not decode is the same outcome for a
     // race as none at all - the derived ribbon - and Wipeout 2048 made the
@@ -405,36 +482,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // `graphics.boost_zoom`, honoured only where the title offers it. Chosen, not
     // measured - see `crate::zoom`.
     let borrowed_zoom = options.boost_zoom.filter(|_| title.race.borrows_zoom_ring);
-    oag_assets::load_trace::phase("circuit staging");
-    // The circuit's staging, all four readers at once: its light rig, its
-    // distance fog, its bloom block and the Zone stage grade laid over the
-    // first two. Every one of them reports what it found and substitutes
-    // nothing for what it did not - see `environment::staging`.
-    let environment::Staging {
-        light,
-        authored_fog,
-        hd_bloom,
-        omega_tonemap,
-        wo_composite,
-        zone_grade,
-        ship_shadow_axis,
-    } = environment::staging(
-        &mut archives,
-        &track,
-        environment::GeometryKind::of(ps3_geometry.as_deref()),
-        title,
-        options.mode,
-        options.zone_stage,
-        &mut report,
-    );
-    // A comparison's held exposure over the circuit's adapting one.
-    let wo_composite = wo_composite.map(|params| oag_post::wo_composite::Params {
-        exposure: options.exposure_hold.map_or(
-            oag_post::wo_composite::Exposure::Adapting,
-            oag_post::wo_composite::Exposure::Held,
-        ),
-        ..params
-    });
+    report.append(&mut staging_report);
     let probes =
         environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report);
     let scene_lights = probes
@@ -1155,7 +1203,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         circuit_lighting: options.circuit_lighting,
         probes,
         authored_fog,
-        hd_bloom: hd_bloom.map(|p| p.with_eight_bit(options.scene_precision.is_eight_bit())),
+        hd_bloom,
+        early_pipelines: Default::default(),
         omega_tonemap,
         wo_composite,
         zone_grade,
@@ -1252,12 +1301,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .push("hull lights: the track file's ambient and sun, the host's GE rig".into());
         }
     }
-    lod_bias::finish(&mut loaded, title.looks.material_lod_levels());
     lod_bias::finish_effects(&mut loaded, title.looks.every_texture_lod_levels());
     pulse_ps2::finish(
         &mut loaded,
         vex_geometry && pulse_ps2::is_pulse_ps2(title, &archives),
     );
+    loaded.early_pipelines = crate::scene::early::finish(craft_pipelines);
     loaded.report = super::seams::weave(sim_report, &sim_seams, loaded.report, &seams);
     closing_report::finish(&mut loaded.report, &mut archives, craft.as_mut());
     Ok(loaded)

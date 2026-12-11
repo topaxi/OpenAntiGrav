@@ -186,6 +186,29 @@ impl std::fmt::Debug for Drawable {
 }
 
 impl Drawable {
+    /// Asks the open `BuildCacheScope` for the pipelines [`Self::new`] would build `model`
+    /// with under `options`, and builds nothing else (`mesh_render::request_pipelines`).
+    pub(super) fn request_pipelines(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        model: &Model,
+        options: mesh_render::BuildOptions<'_>,
+    ) -> Result<()> {
+        mesh_render::request_pipelines(device, queue, model, Self::options(device, options))
+    }
+
+    /// What [`Self::new`] hands `mesh_render::build` for `options`.
+    fn options<'a>(
+        device: &wgpu::Device,
+        options: mesh_render::BuildOptions<'a>,
+    ) -> mesh_render::BuildOptions<'a> {
+        mesh_render::BuildOptions {
+            defer_uploads: true,
+            bindless: options.bindless && mesh_render::bindless::wanted(device),
+            ..options
+        }
+    }
+
     /// Builds the pipelines and geometry for `model`. Every drawable defers its uploads;
     /// `options.bindless` is a request that the device's features and `OAG_BINDLESS` may
     /// still decline, and `options.velocity` is `Attached` for a model that rides a craft
@@ -196,11 +219,7 @@ impl Drawable {
         model: Model,
         options: mesh_render::BuildOptions<'_>,
     ) -> Result<Self> {
-        let mesh_render::BuildOptions {
-            texcoords,
-            bindless,
-            ..
-        } = options;
+        let mesh_render::BuildOptions { texcoords, .. } = options;
         let mesh_render::Built {
             pipeline,
             prepass,
@@ -233,16 +252,7 @@ impl Drawable {
             emissive_buffer,
             uniform_layout,
             anim_layout,
-        } = mesh_render::build(
-            device,
-            queue,
-            &model,
-            mesh_render::BuildOptions {
-                defer_uploads: true,
-                bindless: bindless && mesh_render::bindless::wanted(device),
-                ..options
-            },
-        )?;
+        } = mesh_render::build(device, queue, &model, Self::options(device, options))?;
         let reversed_indices = prepass.is_some().then(|| {
             let reversed: Vec<u32> = model
                 .indices

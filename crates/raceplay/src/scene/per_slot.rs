@@ -77,30 +77,91 @@ impl Build<'_> {
                 let Some(model) = pick(livery).filter(|model| !model.indices.is_empty()) else {
                     return Ok(None);
                 };
-                let (glow, receiver) = mask_and_shadow(&model, receiver);
-                Drawable::new(
-                    self.device,
-                    self.queue,
-                    model,
-                    mesh_render::BuildOptions {
-                        store: self.store,
-                        anisotropy: self.anisotropy,
-                        sample_count: self.sample_count,
-                        depth,
-                        blend,
-                        glow,
-                        zone: self.zone_art,
-                        shadow_maps: self.shadow_maps,
-                        receives_shadow: receiver,
-                        velocity: mesh_render::Velocity::Attached,
-                        bindless: true,
-                        ..mesh_render::BuildOptions::new(self.format)
-                    },
-                )
-                .map(Some)
+                let options = self.options(&model, blend, depth, receiver);
+                Drawable::new(self.device, self.queue, model, options).map(Some)
             })
             .collect()
     }
+
+    /// What [`Self::drawables`] builds a slot's `model` with.
+    fn options(
+        &self,
+        model: &Model,
+        blend: wgpu::BlendState,
+        depth: mesh_render::Depth,
+        receiver: mesh_render::ShadowReceiver,
+    ) -> mesh_render::BuildOptions<'_> {
+        let targets = early::Targets {
+            format: self.format,
+            store: self.store,
+            anisotropy: self.anisotropy,
+            sample_count: self.sample_count,
+        };
+        slot_options(
+            &targets,
+            (self.zone_art, self.shadow_maps),
+            model,
+            (blend, depth, receiver),
+        )
+    }
+}
+
+/// A slot's drawable's options, as [`Build::drawables`] builds `model`.
+fn slot_options<'a>(
+    targets: &early::Targets,
+    (zone, shadow_maps): (&'a mesh_render::zone::StageArt, mesh_render::ShadowMaps<'a>),
+    model: &Model,
+    (blend, depth, receiver): (
+        wgpu::BlendState,
+        mesh_render::Depth,
+        mesh_render::ShadowReceiver,
+    ),
+) -> mesh_render::BuildOptions<'a> {
+    let (glow, receiver) = mask_and_shadow(model, receiver);
+    mesh_render::BuildOptions {
+        store: targets.store,
+        anisotropy: targets.anisotropy,
+        sample_count: targets.sample_count,
+        depth,
+        blend,
+        glow,
+        zone,
+        shadow_maps,
+        receives_shadow: receiver,
+        velocity: mesh_render::Velocity::Attached,
+        bindless: true,
+        ..mesh_render::BuildOptions::new(targets.format)
+    }
+}
+
+/// The options [`Build::drawables`] gives a slot's `kind` drawable `model`, for a load asking for
+/// its pipelines early (`super::early`).
+pub(super) fn requested<'a>(
+    targets: &early::Targets,
+    maps: (&'a mesh_render::zone::StageArt, mesh_render::ShadowMaps<'a>),
+    model: &Model,
+    kind: Kind,
+) -> mesh_render::BuildOptions<'a> {
+    let receiver = match kind {
+        Kind::Shield => mesh_render::ShadowReceiver::Mapped,
+        Kind::AbsorbShell => mesh_render::ShadowReceiver::Never,
+    };
+    slot_options(
+        targets,
+        maps,
+        model,
+        (exhaust::BLEND, mesh_render::Depth::Scene, receiver),
+    )
+}
+
+/// The per-slot drawables a load asks for early ([`Build::request`]), each as `Scene::new` builds
+/// it: through the plume's additive blend into the scene's depth.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Kind {
+    /// The shield shell, shadowed by the mapped tier.
+    Shield,
+    /// The absorb shell, unshadowed.
+    AbsorbShell,
 }
 
 /// A per-slot model's glow mask and shadow receiver: written and `receiver`, except for a lit
