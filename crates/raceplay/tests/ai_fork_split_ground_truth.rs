@@ -540,3 +540,33 @@ fn a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring() {
         "re-committed onto route 3 at the mouth: {at_mouth:?}"
     );
 }
+
+/// 2048 sets every opponent's turn flag every tick (`racer+0x988`, measured 308 of 308
+/// on Vita3K; `docs/ghidra/functions/vita-2048-eu-v104/ai-controls.md`), and its
+/// `Ai_ChooseBranch` gates on that flag (`0x8119ae9e`), so its re-commit is not held
+/// to a round robin: a field's re-commits fall on more than one residue of
+/// `tick - slot` modulo eight.
+#[test]
+#[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
+fn wipeout_2048s_re_commit_runs_every_tick() {
+    let Some(vita) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let events = recommits(
+        vita.display().to_string(),
+        r"Data\art\published\environments\cathedral\track.vex".to_string(),
+        oag_ai::Difficulty::Elite,
+        3,
+        2_300,
+        false,
+    );
+    let phases: std::collections::BTreeSet<u64> = events
+        .iter()
+        .map(|e| (e.tick + 8 - (e.slot as u64 % 8)) % 8)
+        .collect();
+    assert!(
+        events.len() >= 3 && phases.len() >= 2,
+        "re-commits held to one round-robin phase: {:?}",
+        events.iter().map(|e| (e.slot, e.tick)).collect::<Vec<_>>()
+    );
+}
