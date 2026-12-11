@@ -30,7 +30,6 @@ fn geometry(length: u32) -> Geometry {
                 height: Some(25.0),
                 color: 0x2fff_ffff,
                 gradient: None,
-                rotation_pivot_y: 0.0,
                 own_offset: (0.0, 0.0),
                 real_glow: 0,
                 reveal: Vec::new(),
