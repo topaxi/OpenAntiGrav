@@ -91,44 +91,67 @@ impl Build<'_> {
         depth: mesh_render::Depth,
         receiver: mesh_render::ShadowReceiver,
     ) -> mesh_render::BuildOptions<'_> {
-        let (glow, receiver) = mask_and_shadow(model, receiver);
-        mesh_render::BuildOptions {
+        let targets = early::Targets {
+            format: self.format,
             store: self.store,
             anisotropy: self.anisotropy,
             sample_count: self.sample_count,
-            depth,
-            blend,
-            glow,
-            zone: self.zone_art,
-            shadow_maps: self.shadow_maps,
-            receives_shadow: receiver,
-            velocity: mesh_render::Velocity::Attached,
-            bindless: true,
-            ..mesh_render::BuildOptions::new(self.format)
-        }
-    }
-
-    /// Asks for the pipelines of `kind`'s drawables, as `Scene::new` builds them, and builds
-    /// nothing else (`super::early`).
-    pub(super) fn request(&self, kind: Kind) {
-        let (pick, receiver): (fn(&oag_livery::Livery) -> Option<&Model>, _) = match kind {
-            Kind::Shield => (|l| l.shield.as_ref(), mesh_render::ShadowReceiver::Mapped),
-            Kind::AbsorbShell => (
-                |l| l.absorb_shell.as_ref(),
-                mesh_render::ShadowReceiver::Never,
-            ),
         };
-        for slot in 0..GRID_SLOTS as usize {
-            let livery = &self.liveries[slot.min(self.liveries.len().saturating_sub(1))];
-            let Some(model) = pick(livery).filter(|model| !model.indices.is_empty()) else {
-                continue;
-            };
-            let options = self.options(model, exhaust::BLEND, mesh_render::Depth::Scene, receiver);
-            if let Err(e) = Drawable::request_pipelines(self.device, self.queue, model, options) {
-                log::debug!("scene pipeline requests: {}: {e:#}", model.label);
-            }
-        }
+        slot_options(
+            &targets,
+            (self.zone_art, self.shadow_maps),
+            model,
+            (blend, depth, receiver),
+        )
     }
+}
+
+/// A slot's drawable's options, as [`Build::drawables`] builds `model`.
+fn slot_options<'a>(
+    targets: &early::Targets,
+    (zone, shadow_maps): (&'a mesh_render::zone::StageArt, mesh_render::ShadowMaps<'a>),
+    model: &Model,
+    (blend, depth, receiver): (
+        wgpu::BlendState,
+        mesh_render::Depth,
+        mesh_render::ShadowReceiver,
+    ),
+) -> mesh_render::BuildOptions<'a> {
+    let (glow, receiver) = mask_and_shadow(model, receiver);
+    mesh_render::BuildOptions {
+        store: targets.store,
+        anisotropy: targets.anisotropy,
+        sample_count: targets.sample_count,
+        depth,
+        blend,
+        glow,
+        zone,
+        shadow_maps,
+        receives_shadow: receiver,
+        velocity: mesh_render::Velocity::Attached,
+        bindless: true,
+        ..mesh_render::BuildOptions::new(targets.format)
+    }
+}
+
+/// The options [`Build::drawables`] gives a slot's `kind` drawable `model`, for a load asking for
+/// its pipelines early (`super::early`).
+pub(super) fn requested<'a>(
+    targets: &early::Targets,
+    maps: (&'a mesh_render::zone::StageArt, mesh_render::ShadowMaps<'a>),
+    model: &Model,
+    kind: Kind,
+) -> mesh_render::BuildOptions<'a> {
+    let receiver = match kind {
+        Kind::Shield => mesh_render::ShadowReceiver::Mapped,
+        Kind::AbsorbShell => mesh_render::ShadowReceiver::Never,
+    };
+    slot_options(
+        targets,
+        maps,
+        model,
+        (exhaust::BLEND, mesh_render::Depth::Scene, receiver),
+    )
 }
 
 /// The per-slot drawables a load asks for early ([`Build::request`]), each as `Scene::new` builds

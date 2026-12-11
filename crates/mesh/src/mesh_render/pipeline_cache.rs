@@ -65,6 +65,7 @@ struct Key {
 
 impl Key {
     /// Everything but the shader module (a scope's own), for comparing two scopes' sets.
+    #[cfg(test)]
     fn described(&self) -> String {
         format!(
             "{} {:?} {} {:?} {:?} {:?} {:?} {:?}",
@@ -246,7 +247,9 @@ impl Scope {
             cache.pipelines.extend(pipelines);
             cache.pool = pool;
             cache.early_counts = (built.len() as u32, 0);
-            cache.early = built.into_iter().collect();
+            cache.early = built.iter().cloned().collect();
+            // A scope that detaches again hands on the earlier pass's keys with its own.
+            cache.built_keys = built;
         });
         scope
     }
@@ -273,19 +276,7 @@ impl Scope {
     /// difference is compiles no drawable of this scope asked for.
     #[must_use]
     pub fn early_counts(&self) -> (u32, u32) {
-        with_open_cache(|cache| {
-            if std::env::var("OAG_EARLY_DEBUG").is_ok() {
-                for key in &cache.early {
-                    eprintln!("EARLYMISS {}", key.described());
-                }
-                for key in cache.pipelines.keys() {
-                    if !cache.early.contains(key) {
-                        eprintln!("SCENEKEY {}", key.described());
-                    }
-                }
-            }
-            cache.early_counts
-        })
+        with_open_cache(|cache| cache.early_counts)
     }
 
     /// Every pipeline built in this scope draws under `light`'s title rig, so
