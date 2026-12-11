@@ -5149,8 +5149,8 @@ across the run the way a Zone race's speed does:
 Step magnitudes per burst, min / mean / max: 0.281 / 0.407 / 0.551, then
 0.842 / 1.118 / 1.510, then 1.037 / 1.785 / 1.996 units a frame. So the
 sphere the twenty-fourth pass described is re-centred on the local craft
-every frame, which is what the reported "wavefront that travels with
-the driving direction" needed and what a fixed world-space origin could
+every frame, which is what the reported wavefront that travels with
+the driving direction needed and what a fixed world-space origin could
 never produce. `burst-1.png` in the artefacts is the frame at radius 799:
 the near track in the new stage's teal, the far walls still the old
 yellow, the boundary a few hundred units ahead of the nozzle. **Confidence

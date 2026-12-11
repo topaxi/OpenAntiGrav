@@ -763,7 +763,7 @@ The other side of the same `if` is the release event that
 both arm bits whether or not it paid. `+0x87c` itself is not reset there: it runs
 on to `+/-1.0` and stays until the next completed alternation writes `0.0`. The
 port had gated on the phase alone, so every later landing paid again (a
-report from play: on a wavy track, "insane boosts"); `ShipState::roll_armed` is
+report from play: on a wavy track, insane boosts); `ShipState::roll_armed` is
 now the arm-bit pair. The grounded-to-airborne clear is omitted because an armed
 roll cannot exist on the ground (the tap history is zeroed there), so it would
 clear nothing. Static read, confidence 85; no live leg.

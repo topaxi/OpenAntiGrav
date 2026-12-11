@@ -1996,7 +1996,7 @@ that), and the contact is **one per pair**, matching `pair::overlap`'s shape.
 ## Live, 2026-09-10: the pair impulse is applied at the body's own position, not the contact point
 
 **Why this was looked at.** A player of all of the originals reported
-craft-to-craft collision in this port as "too much spin on a hit" against Pulse
+craft-to-craft collision in this port as too much spin on a hit against Pulse
 PSP, HD/Fury and 2048 alike. The port's `oag_physics::pair` applied the pair
 impulse at the contact point with the full angular half, and a real eight-craft
 race had logged two first contacts at `vn = -146` and `-157` units/s producing

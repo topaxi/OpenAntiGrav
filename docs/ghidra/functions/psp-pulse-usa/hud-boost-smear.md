@@ -83,8 +83,8 @@ SpeedBar.+0xf4 = n >= 2 ? trunc(n / 10 * 255) : 0
 - The bloom (`bloom.md`) runs after every HUD widget, so its bright pass multiplies the bar's colour by the
   stamp: at the peak (`n = 10`) the mask is `255`, a bar of `(125, 239, 192)` bright-passes to `(125, 239, 192)`
   and the blurs and composite add `+40 .. +65` over it. The bar saturates to white with a halo past its tip,
-  which is what was seen in play ("the bar is too far out on the right for it to be the boost bloom
-  alone": the copies spread right and down, and the blur's reach is five texels of 240).
+  which is what was seen in play (the bar is too far out on the right for it to be the boost bloom
+  alone: the copies spread right and down, and the blur's reach is five texels of 240).
 
 ## Ours
 

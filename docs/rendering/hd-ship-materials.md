@@ -750,8 +750,8 @@ and its absorb-shell rule is off. **Not moved: the wreck.** The PS3/Vita livery 
 directory was not measured for it. **Open:** what the original does with the HD Zone wreck is unread.
 Hull brightness: a headless Zone frame (Assegai, VENOM, `--camera-view far`) over the hull's bounding box went 75.1 to 73.6
 mean (tick 300) and 87.6 to 87.1 (tick 900): slightly darker, about 1-2 % (not isolated per piece; plausibly the Zone light's `Distance` 1.3 placing the
-light 1.3 behind the flare node where the team's 0.0 sat on it). It does not lighten the hull, so it is not the reported
-"too dark" cause; that was the stage table's file (see "Zone hull brightness" above). 2048: **not checkable** (PFS-encrypted).
+light 1.3 behind the flare node where the team's 0.0 sat on it). It does not lighten the hull, so it is not the cause of the reported
+darkness; that was the stage table's file (see "Zone hull brightness" above). 2048: **not checkable** (PFS-encrypted).
 
 ## Hull normal maps (2026-10-20, `hd-hull-normals`)
 

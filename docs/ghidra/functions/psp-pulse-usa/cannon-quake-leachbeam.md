@@ -2169,7 +2169,7 @@ PPSSPP, so the live check is still open. Not wired.
   2026-09-17, see the LeachBeam section below.
 - **`WO_QUAKE.POB` itself was not inspected.** The trigger and its transform
   are recovered; whether the effect it draws looks like the reported
-  "concrete wave" description is a separate, unchecked question. If it parses
+  concrete wave description is a separate, unchecked question. If it parses
   and plays visually wrong for this reading, that is evidence against the
   reconciliation above, not against the trigger recovery itself.
 - **`WO_QUAKE_DETONATOR_TRAILS`** (`docs/formats/pob.md:576`) **is a second,
@@ -3550,8 +3550,8 @@ complete field sweep, not a live read of the chase eye).
   remembers the craft reacting physically may be remembering HD's rumble and camera.
   Since read and wired (2026-12-01): HD lifts every camera and the drawn hull, and gates the hit,
   on a law of its own, [quake.md](../ps3-hdfury-eu/quake.md#the-lifts-law-2026-12-01).
-- **Pure: checked, differs (chosen, 2026-10-26, lane `pure-no-quake-lift`).** From play: "in
-  Pure this does not exist" ([psp-pure-usa/quake.md](../psp-pure-usa/quake.md) has no road lift,
+- **Pure: checked, differs (chosen, 2026-10-26, lane `pure-no-quake-lift`).** From play: in
+  Pure this does not exist ([psp-pure-usa/quake.md](../psp-pure-usa/quake.md) has no road lift,
   so a camera lift there would have nothing to follow). Pure's own camera path is **unread**, so
   the level eye is a **chosen** label with no confidence score, not a measurement: Pure's
   `Weapons::quake_hit` is `QuakeHit::WaveHeightEyeLevel`, the same smoothed-height gate (the
@@ -3577,8 +3577,8 @@ is no longer read by the hit path.
 
 ## 2026-10-26: why a Quake hit feels stronger on the original (quake-feel-capture lane)
 
-A report from play after the lift landed: "the impact just feels stronger on the original, hard to
-explain". Treated as a reliable oracle: an opponent's Quake reaching the player was measured side
+A report from play after the lift landed: the impact just feels stronger on the original, for no
+reason that could be named. Treated as a reliable oracle: an opponent's Quake reaching the player was measured side
 by side, per frame, from 0.5 s before the hit to 3 s after, on both sides. **The result: the
 camera shake, the screen flash, the sparks, the damage and the picture at the hit already match; two
 channels the original has are absent from ours, and the slowdown's depth is open.**

@@ -597,8 +597,8 @@ per projectile - `age`, `position` and `velocity` are all it takes. Ported as
 which `RaceView::advance_projectile_flares` rides both instances off.
 
 **Independently consistent with a description from play**,
-asked before any of this was decompiled: "the missile rotates with two
-trails." That the two independent readings - instruction-level and from-play
+asked before any of this was decompiled: the missile rotates with two
+trails. That the two independent readings - instruction-level and from-play
 - describe the same "rotating pair" rather than "two static points" or "a
 flicker" is why this is at 80 rather than lower despite the residual gaps
 below.

@@ -80,8 +80,8 @@ recovers, the same gain the local reimports show.
 
 ### What did diverge, and why it argues against syncing comments
 
-One account of the mechanism is that "apart from `names.tsv`,
-anything else in ghidra will have been invisible between workstations". That is
+One account of the mechanism is that apart from `names.tsv`,
+anything else in ghidra will have been invisible between workstations. That is
 correct, and the traffic it failed to carry can now be counted: comparing all
 six shared programs, **0 structs, 0 prototypes, 0 variable names and 0 names
 diverged. 34 plate comments did** - one present only on the other machine, 33

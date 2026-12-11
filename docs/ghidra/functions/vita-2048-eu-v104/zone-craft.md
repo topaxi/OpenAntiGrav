@@ -3,7 +3,7 @@
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image
 base `0x81000000`, Ghidra program `/2048/eboot-vita-2048-eu-v104.elf`. Recovered
 2026-10-06 (`zone-craft` lane) against a report that Omega's Zone
-"does not pick the appropriate ship". The Omega half is
+does not pick the appropriate ship. The Omega half is
 [`ps4-omega-eu/zone-craft.md`](../ps4-omega-eu/zone-craft.md); one source tree
 compiled twice, so the two read as **one call site, not two independent ones**.
 

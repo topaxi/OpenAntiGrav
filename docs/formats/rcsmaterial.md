@@ -3205,7 +3205,7 @@ engine-bound slot like `0x8365b1f3` cannot be asked.
 
 ## Vineta K's ceiling: the tunnel glass reads the screen, and the arch lights lost their glow (2026-10-07, `hd-vineta-ceiling`)
 
-**The report**: meshes on Vineta K's ceiling "that should not be there". **Reference:** RPCS3
+**The report**: meshes on Vineta K's ceiling that should not be there. **Reference:** RPCS3
 `data/reference/hd-capture/vineta-teleport/pair-00.png` and `vineta-floor/03.png` (matched pose rendered with
 `--camera-pose`, untracked). In the original the tunnel's hex windows are teal glass with the sea behind them and
 the arch pillars carry smooth yellow-orange light blocks. Ours drew the hex frames over **black** panels and the
@@ -4670,7 +4670,7 @@ binds no normal map at all, so its packing is not checkable.
 ## Two surfaces the maintainer saw wrong: Modesto Heights reversed's banner band and Metropia's lattice floor (2026-11-12, `hd-modesto-textures`)
 
 **Report (from play):** Modesto Heights reversed at `[741.7, 61.9, -120.9]` (tick 1020, spline 14.71) and Metropia
-at `[-311.2, 101.1, -13.8]` (tick 900, spline 8.28) "probably wrong textures", Metropia's "floor". **Claim:** the two
+at `[-311.2, 101.1, -13.8]` (tick 900, spline 8.28) probably show wrong textures, Metropia's on the floor. **Claim:** the two
 surfaces are named (slot, material, pictures) and each is measured against the original on a pair. **Came out true for
 both; neither is a fidelity match. Metropia needs no new reverse-engineering step; Modesto needs the distortion and overlay
 values pinned (below).**

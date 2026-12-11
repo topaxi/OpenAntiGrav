@@ -375,7 +375,7 @@ which stays a separate, open question.
   same day, prompted by a play-testing observation of a
   shield element flashing on a hit - traced to the pickup bubble's mechanism,
   not the HUD bar the observation may also have meant. Later the same day, a
-  memory of playing PSP/Pure ("this happens there too") sent the
+  memory of playing PSP/Pure (this happens there too) sent the
   search back to `contact-response.md`, which corrected its own "camera
   shake... retracted" conclusion in place once its unread second call turned
   out to be the PSP's own `Camera_ArmShake` - the platform-difference framing

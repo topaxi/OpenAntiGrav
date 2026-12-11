@@ -270,7 +270,7 @@ left as a loose end rather than chased further.
 
 Read at instruction level in `PlayerStatus_Update` (`0x0883b3b8`, the local
 player's per-frame status), then measured live. The question was
-whether the original's autopilot "snaps harder to the spline" than ours, since
+whether the original's autopilot snaps harder to the spline than ours, since
 ours still touches walls. **It does not.** The rail is the opponents' rail with
 no player gain, and the original's autopilot touches walls too. What the running
 bit adds is pace, and pace stiffens the rail through its speed gate.
@@ -407,9 +407,9 @@ contact ([ai-controls.md](ai-controls.md#the-players-own-driver-the-autopilot)).
 
 ## Absorb cancels it, fire does not, and no corner holds it (2026-10-26, `autopilot-re`)
 
-Request, 2026-10-26: "autopilot powerup should be able to be cancelled (I
+Request, 2026-10-26: the autopilot powerup should be able to be cancelled (probably
 think via the absorb button? unsure, needs recovery) and there's also some logic
-in the original that prevents it from automatically stopping at sharp turns."
+in the original that prevents it from automatically stopping at sharp turns.
 The first half is right. The second is not, on Pulse, and not on HD or Pure as
 read.
 

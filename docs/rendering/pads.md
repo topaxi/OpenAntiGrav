@@ -523,7 +523,7 @@ literals a Blinn-Phong log/exp trick needs, and the placeholder zero
 constants sun colour/direction and ambient patch at draw time - none of
 which is a colour that could read as red.
 
-**So, asset-side, nothing measured explains "light up red" for the light
+**So, asset-side, nothing measured explains the reported red light-up of the light
 bars specifically.** The `_ne` file's own colour channels are a normal map,
 not paint; no tint - baked or parameter-driven - exists anywhere in either
 pad's own shader; and the disc's declared default for this accumulate shape
@@ -543,7 +543,7 @@ texels) - nothing like the tight ~7%, bars-only mask `_ne`'s alpha carries.
 **If that generic mechanism is what actually runs for a pad material, wiring
 it would spread a normal-map-coloured glow across nearly the whole plate**,
 gated by the diffuse's own opacity, not confined to the light bars at all -
-which would contradict the "only the light bars" report even
+which would contradict the report that only the light bars do even
 more directly than the tint question above, and would mean `_ne`'s own
 alpha (established to cover exactly the bars) is never even sampled by this
 path. **Which of the two actually governs a pad material is unresolved by
@@ -601,7 +601,7 @@ only the fallback tint value and each file's own alpha coverage.
 >
 > Everything else in this section stands, including the finding that matters
 > most: the accumulate is gated by the `_ne`'s own ~7% bars-only alpha, which
-> the same play report independently corroborates ("only the light bars").
+> the same play report independently corroborates (only the light bars).
 
 The open question above is answered by tracing register writes with their
 own swizzle and write mask (the trace was
@@ -732,8 +732,8 @@ its authored value.
 `_ne`'s own alpha - not the diffuse's - is the one genuinely wired into an
 additive term in the pad's own shader, on both pad classes, at the identical
 structural position. That is consistent with (though it does not explain
-the colour of) the "only the light bars" report, since `_ne`'s
-alpha is exactly that mask. It does **not** reopen "light up red": the
+the colour of) the light-bars-only report, since `_ne`'s
+alpha is exactly that mask. It does **not** reopen the red light-up: the
 colour this channel actually gates is measured, authored blue, and shared
 between two otherwise-independent material files, which is a second,
 independent reason (beyond the already-closed "no tint anywhere in either

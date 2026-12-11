@@ -144,8 +144,8 @@ Two observations of the original pin it, and they pin different rows:
 
 - **A Zone frame supplied from play** (not kept in the repository)
   reads `SUB-VENOM` beside zone `1`. Record 13's band is `[0, 2)`. ✓
-- **Play**: "not every single zone is a speedclass bump",
-  and then "zone 2 should already be venom though (kindof the exception)".
+- **Play**: not every single zone is a speedclass bump,
+  and zone 2 should already be Venom (something of an exception).
   Record 12's threshold is `2` and its band is exactly the single zone `2`. ✓
 - **A second frame, at zone 8** (not kept in the repository),
   reads `8  SUB-RAPIER` on the current row and `RAPIER` on row `12`. Record 9's

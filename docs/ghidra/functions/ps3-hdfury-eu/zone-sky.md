@@ -4,9 +4,9 @@
 throughout, so every score here is capped at 84 per the
 [confidence rubric](../../../reverse-engineering/confidence-rubric.md).
 
-**The question this page answers.** From play of HD/Fury: *"the
+**The question this page answers.** From play of HD/Fury: *the
 skybox looks visibly different in zone races, almost like solid colours or
-gradients."* Two mechanisms were candidates - a gradient built from the
+gradients.* Two mechanisms were candidates - a gradient built from the
 `Sky horizon colour` / `Sky zenith colour` keys the Zone stage table
 cross-fades, or a different cubemap - and
 [zone-effectsettings-loader.md](zone-effectsettings-loader.md)'s own next step

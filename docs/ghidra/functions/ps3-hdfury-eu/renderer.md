@@ -3175,7 +3175,7 @@ session but not yet changed.
 
 **The answer from play, asked directly**: whether Amphiseum reads
 brighter or darker than the original, and whether the complaint is
-brightness or colour - **"Both, and it varies by area."** That single
+brightness or colour - **Both, and it varies by area.** That single
 sentence is the reason the whole-frame numbers in the section above were
 never going to settle anything: a frame mean is an average, and an average
 over a gap that changes sign by area is not a stable number at all - it

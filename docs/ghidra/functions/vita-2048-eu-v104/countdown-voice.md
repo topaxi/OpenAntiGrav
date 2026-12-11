@@ -134,7 +134,7 @@ now plays both events (`oag_omega::race::COUNTDOWN_VOICE`, [wwise-sound.md](../p
 the Wwise stub the `SBlk` reader refuses ("unsupported bank version 1145588546"), so the load report reads
 `sfx: ready not loaded` and the start is **silent**. The field stays (chosen, not measured) because the `Go` cue
 event times the song's start (`now_playing_ground_truth::omega_inherits_hds_start_and_holds_the_song_for_go`;
-setting it `None` fails that test). A report of "wrong cues" on Omega is therefore not from our start
+setting it `None` fails that test). A report of wrong cues on Omega is therefore not from our start
 voice (we play none there). A 360-tick Omega race in ours raises exactly two cues, `Ready` at tick 91 and `Go` at
 tick 271, and neither has a loaded voice; no other cue is raised in the first six seconds, so what
 is heard in play is the song (held for `Go`) or the original's own Wwise voice remembered. **Measure result:** the

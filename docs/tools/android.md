@@ -491,9 +491,9 @@ GO widens only in Standard with the zones on; Easy and the zones-off layout keep
 Each wing draws an outward arrow over its letter, and the lit patch widens from the outer edge. The
 paragraph below is the corner design this replaced.
 
-**GO's size (2026-10-26, touch-go-size lane, chosen, not measured; the request: "reduce the width
-of the GO button by maybe 25%-33% and the height by 10% - 20%", then "the brake zones should not keep the
-proportions, only the height should be reduced there").** GO's core went from a 0.36 square to
+**GO's size (2026-10-26, touch-go-size lane, chosen, not measured; the request: reduce the width
+of the GO button by maybe 25%-33% and the height by 10% - 20%, then the brake zones should not keep the
+proportions, only the height should be reduced there).** GO's core went from a 0.36 square to
 `GO_CORE_W` 0.25 wide (-31%) by `GO_CORE_H` 0.305 tall (-15%), about 17 by 20 mm on a 6.2 in phone;
 the former `GO_CORE` is split in two because the core is no longer square. The brake wings keep
 their 0.14 (`GO_WING`, unchanged), so with the zones on GO is 0.53 wide against 0.64 and `GO_ZONE_SIDE`,

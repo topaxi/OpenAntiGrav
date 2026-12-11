@@ -2839,7 +2839,7 @@ Open, in rough order of visible cost:
 
 **The "white-to-red vertex ramp is universal" reading was wrong, and it was never
 measured on a classic craft.** The play report - an HD trail that
-should be cyan throughout, ours cyan "with a gradient to red" - is right on the
+should be cyan throughout, ours cyan with a gradient to red - is right on the
 mechanism. Every dump before this session was a Fury `concept1` grid (the open
 item above said so), and a classic ramp was inferred from the Fury one.
 
@@ -2894,8 +2894,8 @@ has no PS4 equivalent we can read; not checkable on a capture path.
 
 ## Motion blur smeared the engine glow, 2026-10-10
 
-HD's original has no motion blur; the reported "the glow ghosts a little on tight
-airbrake turns" is therefore ours. The exhaust pass wrote no velocity (write-masked
+HD's original has no motion blur; the reported slight ghosting of the glow on tight
+airbrake turns is therefore ours. The exhaust pass wrote no velocity (write-masked
 empty, so a pixel kept the surface behind it), and on a hard turn under a chase camera
 the track's screen motion is large, so the blur dragged the plume and trail along with
 the floor. Frames at tick 300 of `verification/scenarios/hd-airbrake-left.inputs`

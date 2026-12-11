@@ -681,7 +681,7 @@ Scripts and frames: a scratch directory, not kept (a throwaway script, not kept,
 
 ## Is ours stronger than the original in Zone? No, about 0.9x racing (2026-10-02)
 
-From play of Pulse PSP: bloom feels "quite obvious" in Zone races.
+From play of Pulse PSP: bloom feels quite obvious in Zone races.
 Measured against PPSSPP v1.20.4's **software** renderer on a **native** Zone
 race, matched on circuit (Talon's Junction White, `16_Track\zone_track.vex`),
 craft (Venom class, the profile's default hull) and pose.
@@ -772,7 +772,7 @@ filter or anisotropy flag, the default 1440 x 816) reads luma `177.3` and
 
 **No fix.** The racing numbers show no excess, and the one 1.2x (countdown
 grid) has no identified cause, so the PSP bloom/Zone path is untouched. The
-player's "obvious" is the original's look, seen at 0.9x. If it is
+look the report calls obvious is the original's, seen at 0.9x. If it is
 wanted quieter, that is a design decision against the title's own strength,
 which has no setting (ruling 2026-10-02).
 
@@ -793,8 +793,8 @@ Scripts and frames: a scratch directory, not kept (`zalt.sh`, `alta.py`,
 
 ## Racing strength against the original's own scratch buffers (2026-10-08)
 
-Lane `bloom-racing`, brief: "bloom is in but still 1.2-1.6x the
-original's strength at a matched racing pose". **Result: the 1.2-1.6x is not
+Lane `bloom-racing`, brief: bloom is in but still 1.2-1.6x the
+original's strength at a matched racing pose. **Result: the 1.2-1.6x is not
 reproduced by a direct readout. No recovered term of the chain differs; two small
 arithmetic details and one mask law were fixed.**
 
