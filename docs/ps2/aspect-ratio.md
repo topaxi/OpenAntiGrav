@@ -289,7 +289,7 @@ them was scaled, and both are the disc's own doing rather than a decision here:
 - **The race camera's aspect is `10/7` at `4:3`, read live.** The matrix the race
   renders with has `m11 / m00 = 1.42857` and a vertical field of the authored
   60 degrees; see [camera.md](../ghidra/functions/ps2-pulse-eu/camera.md), "The
-  projection the race renders with". A fit of a PS2 source's field to that shape was built and reverted the same day: the maintainer keeps the PS2 widescreen-only presentation with the PSP-shape fit. The anamorphic part is **not** reproduced: the original's frame is
+  projection the race renders with". A fit of a PS2 source's field to that shape was built and reverted the same day: the project keeps the PS2 widescreen-only presentation with the PSP-shape fit. The anamorphic part is **not** reproduced: the original's frame is
   `640/448` shown at whatever the display is (the 2D art assumes ~16:9), so at the
   `4:3` option a 16:9 display stretches the world 1.24x wide, and ours presents
   the projection at the viewport's own shape instead.
@@ -339,7 +339,7 @@ px, the 640x448 frame at 16:9).
   default (anti-blur on, 2.000 rows); which is the better model of a real television is not hardware-verified (no confidence).
   `pcrtc_offsets = false` changes nothing here and `pcrtc_overscan = true` ignores `DY` (the picture starts at frame row 0), so
   neither is a way to get the unshifted frame; the display register is honoured by default. **Play does not apply it** (the port
-  stays centred, maintainer ruling 2026-10-29; a PS2 race would need the 3D view shifted the same way). **The PS2 compare pairs
+  stays centred, ruling of 2026-10-29; a PS2 race would need the 3D view shifted the same way). **The PS2 compare pairs
   do**: `compare_env.DISPLAY_OFFSETS` shifts ours down 2.0 frame rows (3.21 px at 720p) after rendering, recorded as
   `ours.display_offset`, and `compare-rerender-ours.py` reads the table, not the stored record.
 - **What is left of 2.3 is not display.** Rendering ours at 796x448, 1592x896, 2389x1344, 3185x1792 (PCSX2 upscale 1 to 4, the replay

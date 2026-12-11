@@ -218,7 +218,7 @@ program between language ids, so switching meant a fresh reimport under the
 new one. That was safe by this project's own rule (`just apply-names`
 reproduces the recovered names onto a fresh import, per
 [ADR-0005](../architecture/adr/0005-ghidra-conventions.md)), and the
-maintainer made the deliberate choice to do it: `ps3-hdfury-eu`'s `EBOOT.elf`
+deliberate choice was made to do it: `ps3-hdfury-eu`'s `EBOOT.elf`
 now reads `PowerPC:BE:64:A2ALT-32addr-PS3`, still 26,100 functions, all 114
 `names.tsv` rows re-applied clean. There is no `.opinion` file for it, and
 there cannot be one: traced through Ghidra's own `ElfLoader.java`

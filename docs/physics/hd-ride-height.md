@@ -1,13 +1,13 @@
 # HD ride height against RPCS3: the grid and the straight match, the flyby does not
 
-2026-10-08, lane `hd-ride-height`. The maintainer's request: in HD's pre-race fly-by the ship
+2026-10-08, lane `hd-ride-height`. The report: in HD's pre-race fly-by the ship
 "felt like it is further above the floor" than on the original. Measured, not tuned toward.
 Tool: `scripts/rpcs3-height.py` (a companion of `rpcs3-trace.py`; one boot samples the player's
 body, craft entry and ship before the cross tap, on the grid and down a straight).
 
 **Verdict.** No ride-height difference in the race: on the grid and down the straight we ride
 where the original rides. **In the flyby the original's craft sits 1.84 units lower than ours**
-(2.16 above the floor against 4.00), so the maintainer's impression reproduces, and it is a
+(2.16 above the floor against 4.00), so the impression from play reproduces, and it is a
 flyby-only difference: the original's hover target is lowered while the fly-over plays, and ours
 draws the craft at its settled placement pose.
 
