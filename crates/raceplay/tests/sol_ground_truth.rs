@@ -286,14 +286,15 @@ sol_fields! {
     a_field_of_seven_laps_omega_sol_at_elite => "omega", Elite;
 }
 
-/// **An open defect, not a gate.** Craft 6 is reset 20 times in the window and never
-/// laps. At ring sample 5185 the re-commit moves it from the ring onto Sol's route 1, which
-/// it is driving (the ring scores it 20, the route 1.5), and that route is one this engine's
-/// craft cannot drive (`docs/gameplay/ai.md`, "Where each undriven route fails its
-/// verification"). Four other craft are re-committed there and get round. Runs with
-/// `OAG_REVIEW_FINDINGS=1`; the route's fix removes both the guard and the `#[ignore]`.
+/// **An open defect, not a gate.** Slot 6 makes no re-commit, but from tick 6,177 it
+/// falls into the reset zone at line index 3,272, in the gap after the descent's speed
+/// pad, every 293 ticks, 20 times, and never laps (`docs/gameplay/ai.md`, "A lip on a
+/// descent is taken nose up"). The re-commit moves other craft onto Sol's route 1 at
+/// ring sample 5,185, where they drive its road, and that race history is what reaches
+/// slot 6. Runs with `OAG_REVIEW_FINDINGS=1`; clearing the gap from where a reset puts
+/// a craft removes both the guard and the `#[ignore]`.
 #[test]
-#[ignore = "open defect: Sol's undriven route traps craft 6; set OAG_REVIEW_FINDINGS=1"]
+#[ignore = "open defect: slot 6 is reset at Sol's gap in a loop; set OAG_REVIEW_FINDINGS=1"]
 fn a_field_of_seven_laps_2048_sol_at_skilled() {
     if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
         return;
