@@ -64,7 +64,7 @@ class = "venom"
 unlock = { open = true }
 "#;
 
-fn mods(fixture: &Path) -> PathBuf {
+pub(super) fn mods(fixture: &Path) -> PathBuf {
     let mods = fixture.join("mods");
     let campaigns = mods.join("cross/campaigns");
     std::fs::create_dir_all(&campaigns).expect("a directory");

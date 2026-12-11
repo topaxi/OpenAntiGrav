@@ -53,3 +53,33 @@ fn a_pulse_race_on_a_gantry_circuit_draws_no_hud_count() {
         &[(150, "none")],
     );
 }
+
+#[test]
+#[ignore = "needs the Pulse and Pure images in data/images/"]
+fn a_mod_campaign_on_a_pure_circuit_counts_down_in_pulses_art() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    if oag_testdata::image("pure-psp-eu.chd").is_none() {
+        return;
+    }
+    let fixture = oag_testdata::scratch::dir("drive-count-campaign-fixture");
+    let mods = cross_disc_campaign::mods(&fixture);
+    let shot = fixture.join("start.png");
+    let script = format!(
+        "boot; select campaign; press cross; until page=campaigns; \
+         select campaign-custom:test.cross/psp; press cross; until screen=campaign; ticks 60; \
+         press cross; until screen.id=ship-select within 600; ticks 60; press cross; \
+         until stage=race within 6000; ticks 150; screenshot {}; expect count=art",
+        shot.display()
+    );
+    let mods = mods.to_string_lossy().into_owned();
+    let run = drive_with(
+        &image,
+        "count-campaign",
+        &script,
+        None,
+        &[("OAG_MODS", &mods)],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+}
