@@ -127,6 +127,15 @@ pub enum Error {
         reason: String,
     },
 
+    /// A `.vpk` refused for a reason the player can act on.
+    #[error("{path}: {problem}")]
+    Vpk {
+        /// The file that was opened.
+        path: PathBuf,
+        /// Which kind of refusal.
+        problem: crate::vpk::Problem,
+    },
+
     /// A Vita `.pkg`, whose files are PFS-encrypted: refused by name, and its
     /// own variant so a caller can say where to get a readable copy.
     #[error(

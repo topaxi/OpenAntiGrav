@@ -26,9 +26,9 @@ The reader (`crates/disc/src/vpk.rs`):
 - **Central directory**, ZIP64 included (a 64-bit entry count, size or offset
   is read from the `0x0001` extra field in its documented order).
 - **Stored** entries are read at random offsets (a 1.6 GB `data.psarc` needs
-  that). **Deflated** entries are inflated whole and kept in a process-wide 512 MiB LRU; one
-  past 1 GiB is refused by name and the message says to re-pack it stored.
-  Encrypted entries and any other ZIP method are refused by name.
+  that). **Deflated** entries up to 1 GiB are inflated whole and kept in a
+  process-wide 512 MiB LRU. A larger one is read from a copy written to disk once
+  (below). Encrypted entries and any other ZIP method are refused by name.
 - **A set**: a patch and DLC ship as `.vpk` files of their own with the same
   `TITLE_ID` in `sce_sys/param.sfo`. `VpkSet::open` unions every `.vpk` beside
   the one named with that `TITLE_ID`, each file's paths prefixed by its stem
@@ -42,11 +42,67 @@ The reader (`crates/disc/src/vpk.rs`):
   calls a disc answers (an `Entry`'s `lba` is the file index), so `oag-assets`
   mounts `<vpk>:<path>` specs with no other change.
 
+### Compressed sets are unpacked once
+
+Common packers deflate every file, which puts the base game's 1.6 GB
+`data.psarc` past the in-memory limit. A deflate stream has no random access
+without a seek index (zlib's `zran` needs `inflatePrime`, which the pure-Rust
+inflater does not offer), so `vpk::unpack_set` writes the entry out whole,
+checks size and CRC32 against the central directory, and renames it into
+`<cache>/vpk/<path hash>/<key>.bin` with a `.ok` stamp. The key is the `.vpk`'s
+size and modification time and the entry's offset, size and CRC. A copy is read
+only while the stamp matches its size and modification time; anything else is
+unpacked again. A flipped bit under an unchanged modification time is not
+caught (re-hashing gigabytes every start was the price). Nothing unpacks on a
+read: the chooser starts it on a worker with progress and cancel, and a
+windowless run (`--race`, `--screenshot`, `--dry-run`, and `--drive` with the
+file named) does it before opening, with log lines.
+
+A set that has to be unpacked at all also writes out its other deflated entries
+over 64 MiB. Without that, the patch and two DLC archives (700 MB together) did
+not fit the 512 MiB cache and each reader inflated them again.
+
+| Measured, `PCSF00007` base, patch, DLC 1 and 2 deflated (`scripts/make-test-vpk.sh --deflate 6`), release build, NVMe, load average 10-25, race load to one frame | |
+| --- | --- |
+| Disk used by the copy | 2,349,142,236 bytes (1.65 GB base, 311 MB, 278 MB, 110 MB) |
+| First start | 7.86 s, of which 4.9 s unpacking |
+| Later starts | 1.70-1.71 s, peak 0.64 GB resident |
+| The stored set, same machine | 2.46 s, peak 1.4 GB |
+| Before the extra entries were written out | 11.8 s (2.8 s with a 2 GiB cache) |
+
+The race frame is byte-identical to the stored set's.
+
+### Refusals
+
+`vpk::check` reads the central directories, `param.sfo` and the first four bytes
+of every `.psarc` before anything is mounted, and the chooser says each kind in
+two lines (what, and what to do) without ever ending the run: damaged, password
+protected, unsupported method, **PFS-encrypted** (an archive that does not start
+`PSAR` while `sce_pfs/` is present), an unknown Vita `TITLE_ID`, a known one with
+no game files, and a failed or disk-full unpack. A `.vpk` is offered to the Vita
+title only; it no longer falls through to Pulse's and reports missing PSP `.wad`
+names. A region nobody measured plays if its layout resolves. Known serials, from
+`Title` data: `PCSF-00007` (EU), `PCSA-00015` (USA), demos `PCSF-00110`,
+`PCSA-00043`, `PCSC-90003`. No Japanese retail ID is recorded anywhere here.
+
+**The PFS case is real**, seen on a `PCSA00015` (USA) dump (2026-12-11):
+`sce_sys/param.sfo` is plain, `PSP2/data.psarc` is stored in the ZIP and starts
+`4b 1b e9 dd`, with `sce_pfs/files.db` and `sce_sys/package/work.bin` beside it.
+Before this, a run with only that file exited before any window.
+
+Omega: *checked, differs*: a PS4 package's PFS sectors are inflated one at a
+time (`ps4_pkg`), so nothing there needs unpacking. The chooser's "one row that
+cannot be booted shows the chooser" rule is title-agnostic and covers a refused
+`.pkg` too. The browser build uses the same check; it cannot unpack (no file
+system) and was not tried in a browser.
+
 ### Proof
 
 | Check | Result |
 | --- | --- |
-| Hand-built ZIPs (stored, deflate, siblings by `TITLE_ID`, bzip2 refused, junk refused) | 3 unit tests in `crates/disc/src/vpk/tests.rs` |
+| Hand-built ZIPs (stored, deflate, siblings by `TITLE_ID`, each refusal kind, unpack, damaged or stale copy, full disk, cancel) | unit tests in `crates/disc/src/vpk/tests.rs` and `vpk/tests/unpacking.rs` |
+| Chooser: refusal words in four languages, a refused row never picked, a lone one shows the chooser, the `PCSA00015` encrypted shape | `crates/game/src/launcher/package/tests.rs` |
+| A deflated set unpacks once and races | `crates/game/tests/vpk_deflated_ground_truth.rs` |
 | `a_vpk_opens_as_2048_...` | the set mounts `data2, data1, data, dlc1, dlc2`, in the folder's order, with the same entry count as the folder |
 | `every_archive_of_the_set_reads_byte_identical_...` | 525,861 bytes read from every mounted archive, identical to the folder source |
 | Chooser row | `Wipeout 2048`, `Vita`, `PCSF-00007` |

@@ -345,6 +345,32 @@ OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "CHIFFRÉ - SAISISSEZ SA CLÉ DE DISQUE", human = false }
 
+# The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
+OAG_VPK_NEEDS_UNPACK = { text = "À DÉCOMPRESSER", human = false }
+OAG_VPK_COMPRESSED = { text = "le jeu qu'il contient est compressé.", human = false }
+OAG_VPK_UNPACK_FIX = { text = "X pour le décompresser une fois ({size} d'espace disque).", human = false }
+OAG_VPK_UNPACKING = { text = "DÉCOMPRESSION {percent}%", human = false }
+OAG_VPK_UNPACKING_FIX = { text = "Une seule fois. Retour ou ANNULER pour arrêter.", human = false }
+OAG_VPK_CANCEL = { text = "ANNULER", human = false }
+OAG_VPK_LOCKED = { text = "les fichiers du jeu sont encore chiffrés.", human = false }
+OAG_VPK_LOCKED_FIX = { text = "Copiez le jeu installé depuis votre Vita avec VitaShell.", human = false }
+OAG_VPK_DAMAGED = { text = "le fichier est endommagé ou incomplet.", human = false }
+OAG_VPK_DAMAGED_FIX = { text = "Recopiez ou recréez le .vpk.", human = false }
+OAG_VPK_PASSWORD = { text = "le zip est protégé par un mot de passe.", human = false }
+OAG_VPK_PASSWORD_FIX = { text = "Créez le .vpk sans mot de passe.", human = false }
+OAG_VPK_METHOD = { text = "compression zip que ce jeu ne sait pas lire.", human = false }
+OAG_VPK_METHOD_FIX = { text = "Recompressez en deflate normal, ou sans compression.", human = false }
+OAG_VPK_UNKNOWN = { text = "ce jeu Vita ({id}) nous est inconnu.", human = false }
+OAG_VPK_UNKNOWN_FIX = { text = "Seuls les .vpk de Wipeout 2048 sont joués.", human = false }
+OAG_VPK_NO_FILES = { text = "aucun fichier de jeu Wipeout 2048 ({id}).", human = false }
+OAG_VPK_NO_FILES_FIX = { text = "Utilisez le .vpk du jeu de base, avec son dossier PSP2.", human = false }
+OAG_VPK_NO_SPACE = { text = "espace disque insuffisant pour décompresser.", human = false }
+OAG_VPK_NO_SPACE_FIX = { text = "Libérez {size}, puis appuyez de nouveau sur X.", human = false }
+OAG_VPK_FAILED = { text = "la décompression a échoué.", human = false }
+OAG_VPK_FAILED_FIX = { text = "Le journal dit pourquoi. X pour réessayer.", human = false }
+OAG_VPK_BOOT = { text = "il n'a pas pu être lancé.", human = false }
+OAG_VPK_BOOT_FIX = { text = "Le journal dit pourquoi.", human = false }
+
 # The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
 OAG_STEAM_ADD = { text = "V OU TRIANGLE AJOUTER À STEAM", human = false }
 OAG_STEAM_REMOVE = { text = "V OU TRIANGLE RETIRER DE STEAM", human = false }

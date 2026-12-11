@@ -226,10 +226,7 @@ pub(crate) fn apply_two_source(
     let variant_title = if craft_source.is_some() {
         craft_backing.and_then(Candidate::playable)
     } else {
-        match &track_candidate.state {
-            crate::launcher::State::Playable(title) => Some(*title),
-            crate::launcher::State::Unavailable(_) | crate::launcher::State::NeedsKey => None,
-        }
+        track_candidate.playable()
     };
     let craft_catalogue_source = craft_source.unwrap_or(track_candidate.source);
     match title_lists::catalogue(&craft_catalogue_source) {

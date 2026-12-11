@@ -104,6 +104,7 @@ BASELINE_SUBTITLES: set[tuple[str, str]] = set()
 # either file gains its own generated manifest.
 STRING_CONSUMERS = [
     "crates/game/src/launcher/cards.rs",
+    "crates/game/src/launcher/package.rs",
     "crates/raceplay/src/now_playing.rs",
     "crates/game/src/app/session/pacing.rs",
     "crates/game/src/app/session/pilot_editor.rs",

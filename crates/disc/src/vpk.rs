@@ -13,10 +13,12 @@
 //!
 //! - **Stored** entries are read at random, which is what a multi-gigabyte
 //!   `data.psarc` needs.
-//! - **Deflated** entries are inflated whole into memory and the last one kept,
-//!   up to [`INFLATE_LIMIT`]. A deflated entry past the limit is refused by
-//!   name, never read wrong. Re-pack it stored (`zip -0`) to read it.
-//! - Encrypted entries and other compression methods are refused by name.
+//! - **Deflated** entries up to [`INFLATE_LIMIT`] are inflated whole into memory
+//!   and kept. One past it (2048's `data.psarc`, when a packer compressed it) is
+//!   read from a copy [`unpack`] wrote to disk once; without one it is refused
+//!   by name ([`Problem::NeedsUnpack`]). Nothing here unpacks on a read.
+//! - Encrypted entries and other compression methods are refused by name
+//!   ([`Problem`]); [`check`] says which before anything is mounted.
 //!
 //! # One title, several `.vpk` files
 //!
@@ -35,11 +37,44 @@ use crate::error::{Error, Result};
 use crate::mount::{self, ImageFile};
 use crate::package::{PackageFile, PackageSource};
 
+mod problem;
+mod unpack;
+pub use problem::Problem;
+pub use unpack::{UnpackError, Watch, cache_dir, set_cache_dir};
+
+/// Where a set reads its unpacked entries from, and the size past which a
+/// deflated entry needs one.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// The unpack cache.
+    pub cache: PathBuf,
+    /// [`INFLATE_LIMIT`] outside a test.
+    pub limit: u64,
+    /// [`SPILL_LIMIT`] outside a test.
+    pub spill: u64,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            cache: cache_dir(),
+            limit: INFLATE_LIMIT,
+            spill: SPILL_LIMIT,
+        }
+    }
+}
+
 /// The ZIP local-file magic every `.vpk` begins with.
 pub const MAGIC: &[u8; 4] = b"PK\x03\x04";
 
 /// The largest deflated entry this reads, inflated in memory.
 pub const INFLATE_LIMIT: u64 = 1 << 30;
+
+/// The size past which a deflated entry is written out with the rest, once a
+/// set has to be unpacked at all. The DLC and patch archives of such a set are
+/// hundreds of megabytes each and do not fit [`CACHE_BUDGET`] together, so
+/// every reader of the set inflated them again.
+pub const SPILL_LIMIT: u64 = 64 << 20;
 
 /// How many inflated bytes are kept across entries. A race reads a patch's
 /// `data1` and `data2` interleaved with the base, so a one-entry cache would
@@ -59,6 +94,7 @@ struct ZipEntry {
     packed: u64,
     size: u64,
     local: u64,
+    crc: u32,
 }
 
 #[derive(Debug)]
@@ -74,6 +110,10 @@ pub struct VpkSet {
     members: Vec<Member>,
     files: Vec<PackageFile>,
     at: Vec<(usize, usize)>,
+    options: Options,
+    /// The unpacked copy of a deflated entry past [`Options::spill`], by
+    /// `(member, entry)`, `None` once it was looked for and is not there.
+    unpacked: std::collections::HashMap<(usize, usize), Option<std::fs::File>>,
 }
 
 /// Inflated deflate entries, least recently used first, keyed by archive path
@@ -90,6 +130,13 @@ fn bad(path: &Path, reason: impl Into<String>) -> Error {
     Error::Package {
         path: path.to_path_buf(),
         reason: reason.into(),
+    }
+}
+
+fn refused(path: &Path, problem: Problem) -> Error {
+    Error::Vpk {
+        path: path.to_path_buf(),
+        problem,
     }
 }
 
@@ -185,6 +232,7 @@ fn read_central_directory(file: &mut ImageFile, len: u64, path: &Path) -> Result
         }
         let flags = le16(&dir, at + 8).unwrap_or(0);
         let method = le16(&dir, at + 10).unwrap_or(0);
+        let crc = le32(&dir, at + 16).unwrap_or(0);
         let mut packed = u64::from(le32(&dir, at + 20).unwrap_or(0));
         let mut usize_ = u64::from(le32(&dir, at + 24).unwrap_or(0));
         let (n, x, c) = (
@@ -232,7 +280,7 @@ fn read_central_directory(file: &mut ImageFile, len: u64, path: &Path) -> Result
             continue;
         }
         if flags & 1 != 0 {
-            return Err(bad(path, format!("{name} is encrypted; a .vpk is plain")));
+            return Err(refused(path, Problem::Encrypted { entry: name }));
         }
         entries.push(ZipEntry {
             name,
@@ -240,6 +288,7 @@ fn read_central_directory(file: &mut ImageFile, len: u64, path: &Path) -> Result
             packed,
             size: usize_,
             local,
+            crc,
         });
     }
     Ok(entries)
@@ -265,6 +314,11 @@ pub fn category(path: &Path) -> Option<String> {
 impl VpkSet {
     /// Opens `path` and every `.vpk` beside it with the same `TITLE_ID`.
     pub fn open(path: &Path) -> Result<Self> {
+        Self::open_with(path, Options::default())
+    }
+
+    /// As [`Self::open`], with a stated unpack cache and limit.
+    pub fn open_with(path: &Path, options: Options) -> Result<Self> {
         let mut first = Member::open(path)?;
         let title = title_of(&mut first);
         let mut members = vec![first];
@@ -300,7 +354,170 @@ impl VpkSet {
                 at.push((m, e));
             }
         }
-        Ok(Self { members, files, at })
+        Ok(Self {
+            members,
+            files,
+            at,
+            options,
+            unpacked: std::collections::HashMap::new(),
+        })
+    }
+
+    /// The unpacked copy of a deflated entry, if there is a valid one.
+    fn unpacked_copy(&mut self, m: usize, e: usize) -> Result<Option<&mut std::fs::File>> {
+        let held = match self.unpacked.entry((m, e)) {
+            std::collections::hash_map::Entry::Occupied(held) => held.into_mut(),
+            std::collections::hash_map::Entry::Vacant(empty) => {
+                let member = &self.members[m];
+                let file = unpack::slot(&self.options.cache, &member.path, &member.entries[e])
+                    .filter(unpack::Slot::is_valid)
+                    .map(|slot| std::fs::File::open(&slot.bin).map_err(|x| Error::io(&slot.bin, x)))
+                    .transpose()?;
+                empty.insert(file)
+            }
+        };
+        Ok(held.as_mut())
+    }
+
+    /// The deflated entries [`unpack_set`] writes out, as `(member, entry)`:
+    /// none unless one is past the limit, then every one past the spill size.
+    fn oversize(&self) -> Vec<(usize, usize)> {
+        let deflated_past = |size: u64| {
+            self.at.iter().copied().filter(move |&(m, e)| {
+                let entry = &self.members[m].entries[e];
+                entry.method == 8 && entry.size > size
+            })
+        };
+        if deflated_past(self.options.limit).next().is_none() {
+            return Vec::new();
+        }
+        deflated_past(self.options.spill.min(self.options.limit)).collect()
+    }
+
+    /// The first `len` bytes of an entry, inflating no more than that.
+    fn prefix(&mut self, m: usize, e: usize, len: usize) -> Result<Vec<u8>> {
+        let entry = self.members[m].entries[e].clone();
+        let member = &mut self.members[m];
+        let len = len.min(entry.size as usize);
+        let start = member.data_start(&entry)?;
+        if entry.method == 0 {
+            return member.read_at(start, len);
+        }
+        let packed = member.read_at(start, entry.packed.min(64 << 10) as usize)?;
+        let mut out = vec![0u8; len];
+        flate2::read::DeflateDecoder::new(&packed[..])
+            .read_exact(&mut out)
+            .map_err(|x| bad(&member.path, format!("{}: inflate failed: {x}", entry.name)))?;
+        Ok(out)
+    }
+}
+
+/// What [`check`] found readable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    /// The `TITLE_ID` of the file asked about, normalised.
+    pub title_id: Option<String>,
+    /// Bytes [`unpack_set`] still has to write before the set can be read.
+    pub unpack: u64,
+}
+
+/// Reads enough of a `.vpk` set to say whether it can be mounted: the central
+/// directories, `param.sfo` and the first bytes of every `.psarc`.
+///
+/// # Errors
+///
+/// [`Problem`] by kind.
+pub fn check(path: &Path) -> std::result::Result<Checked, Problem> {
+    check_with(path, Options::default())
+}
+
+/// As [`check`], with a stated unpack cache and limit.
+///
+/// # Errors
+///
+/// As [`check`].
+pub fn check_with(path: &Path, options: Options) -> std::result::Result<Checked, Problem> {
+    let mut set = VpkSet::open_with(path, options).map_err(problem_of)?;
+    for (m, e) in set.at.clone() {
+        let entry = set.members[m].entries[e].clone();
+        if !matches!(entry.method, 0 | 8) {
+            return Err(Problem::Method {
+                entry: entry.name,
+                method: entry.method,
+            });
+        }
+        if entry.name.to_ascii_lowercase().ends_with(".psarc")
+            && entry.size >= 4
+            && set.prefix(m, e, 4).map_err(problem_of)? != b"PSAR"
+        {
+            let pfs = set.members[m]
+                .entries
+                .iter()
+                .any(|e| e.name.to_ascii_lowercase().starts_with("sce_pfs/"));
+            return Err(if pfs {
+                Problem::LockedFiles { entry: entry.name }
+            } else {
+                Problem::Damaged(format!("{} is not a game archive", entry.name))
+            });
+        }
+    }
+    let mut unpack = 0;
+    for (m, e) in set.oversize() {
+        let (member, entry) = (&set.members[m], &set.members[m].entries[e]);
+        if !unpack::slot(&set.options.cache, &member.path, entry)
+            .is_some_and(|slot| slot.is_valid())
+        {
+            unpack += entry.size;
+        }
+    }
+    let title_id = title_of(&mut set.members[0]);
+    Ok(Checked { title_id, unpack })
+}
+
+/// Writes every over-limit deflated entry of `path`'s set that has no valid copy
+/// yet, then drops copies of an earlier version of those files.
+///
+/// # Errors
+///
+/// [`UnpackError`]; a partial copy is removed.
+pub fn unpack_set(path: &Path, watch: Watch<'_>) -> std::result::Result<(), UnpackError> {
+    unpack_set_with(path, Options::default(), watch)
+}
+
+/// As [`unpack_set`], with a stated unpack cache and limit.
+///
+/// # Errors
+///
+/// As [`unpack_set`].
+pub fn unpack_set_with(
+    path: &Path,
+    options: Options,
+    watch: Watch<'_>,
+) -> std::result::Result<(), UnpackError> {
+    let mut set =
+        VpkSet::open_with(path, options).map_err(|e| UnpackError::Damaged(e.to_string()))?;
+    let mut by_member: Vec<(usize, Vec<unpack::Slot>)> = Vec::new();
+    for (m, e) in set.oversize() {
+        let entry = set.members[m].entries[e].clone();
+        let cache = set.options.cache.clone();
+        unpack::unpack_entry(&mut set.members[m], &entry, &cache, watch)?;
+        if let Some(slot) = unpack::slot(&cache, &set.members[m].path, &entry) {
+            match by_member.iter_mut().find(|(at, _)| *at == m) {
+                Some((_, slots)) => slots.push(slot),
+                None => by_member.push((m, vec![slot])),
+            }
+        }
+    }
+    for (_, slots) in by_member {
+        unpack::forget_stale(&slots);
+    }
+    Ok(())
+}
+
+fn problem_of(error: Error) -> Problem {
+    match error {
+        Error::Vpk { problem, .. } => problem,
+        other => Problem::Damaged(other.to_string()),
     }
 }
 
@@ -327,23 +544,23 @@ fn read_entry(member: &mut Member, entry: &ZipEntry, offset: u64, len: u64) -> R
         }
         8 => {
             if entry.size > INFLATE_LIMIT {
-                return Err(bad(
+                return Err(refused(
                     &member.path,
-                    format!(
-                        "{} is deflated and {} bytes: too large to inflate in memory (limit {INFLATE_LIMIT}); re-pack it stored",
-                        entry.name, entry.size
-                    ),
+                    Problem::NeedsUnpack {
+                        entry: entry.name.clone(),
+                        bytes: entry.size,
+                    },
                 ));
             }
             let all = inflate(member, entry)?;
             Ok(all[offset as usize..(offset + len) as usize].to_vec())
         }
-        m => Err(bad(
+        method => Err(refused(
             &member.path,
-            format!(
-                "{} uses ZIP method {m}; only stored and deflate are read",
-                entry.name
-            ),
+            Problem::Method {
+                entry: entry.name.clone(),
+                method,
+            },
         )),
     }
 }
@@ -386,7 +603,30 @@ impl PackageSource for VpkSet {
             path: format!("package file #{index}"),
         })?;
         let entry = self.members[m].entries[e].clone();
-        if entry.method == 8 && entry.size <= INFLATE_LIMIT {
+        if entry.method == 8 && entry.size > self.options.spill.min(self.options.limit) {
+            if offset >= entry.size {
+                return Ok(Vec::new());
+            }
+            let len = len.min(entry.size - offset);
+            let path = self.members[m].path.clone();
+            if let Some(file) = self.unpacked_copy(m, e)? {
+                let mut buf = vec![0u8; len as usize];
+                file.seek(SeekFrom::Start(offset))
+                    .and_then(|_| file.read_exact(&mut buf))
+                    .map_err(|x| Error::io(&path, x))?;
+                return Ok(buf);
+            }
+            if entry.size > self.options.limit {
+                return Err(refused(
+                    &path,
+                    Problem::NeedsUnpack {
+                        entry: entry.name.clone(),
+                        bytes: entry.size,
+                    },
+                ));
+            }
+        }
+        if entry.method == 8 {
             if offset >= entry.size {
                 return Ok(Vec::new());
             }
