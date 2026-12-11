@@ -183,6 +183,18 @@ A straight line of about 80 grey a second from full at about 6.7 s to gone at ab
 Classic hull"): pasting the original's pixels over ours in the bar's left part and the original's text box lowers the whole-frame mean absolute RGB-channel difference by 0.4 to
 0.7 on every Pure race pair whose original shows the text (the page's own Gray score reads about the same; not recomputed). **Wired 2026-11-25** (`pure-classic-vr-set`): `oag_title::now_playing::Show::Lines` names the two widgets and the hold (150 updates), `NowPlaying::ticks_per_update` is 2 on Pure (the original updates at 30 a second, the engine at 60), `oag_hud::now_playing::Display` fades the lines in by `fade_step`, holds and fades them out, and `NowPlaying_Pure.xml` is gone. The hull box (`188..300 x 172..272`) mean absolute grey difference, stored pair to re-rendered: Karbonis 11.24 -> 5.39, Mandrashee 8.44 -> 6.04, Manor Top 8.21 -> 5.52, Sagarmartha 25.40 -> 24.78; the pairs' mean grey 4.20 -> 3.74, 6.73 -> 6.48, 6.24 -> 5.89, 9.06 -> 9.18. The other Pure race pairs: Sinucit 14.71 -> 14.05, Citta Nuova 6.83 -> 6.51, Sebenco Climb 14.01 -> 13.72, Sol 2 9.23 -> 9.02, Blue Ridge 6.51 -> 6.57, Chenghou 6.43 -> 6.63; Modesto, Vineta (the original's text is gone by then) and the two Zone pairs are unchanged to the printed digit. The three that rose (Sagarmartha, Blue Ridge, Chenghou) are pairs whose original plays another song than ours' first soundtrack entry: the words differ, and two lines of wrong words cost more than the removed bar gained; Sinucit, whose original plays ours' song (`COLD STORAGE / ONYX`), gains most. Ours' song is not the original's: a pair needs the original's song pinned (`--hud-song`, which needs `--hud-state`), not done here. Whether Pulse's, HD's, 2048's or Omega's `InGame` screens carry the same three widgets beside their `InGameMusicDisplay` was not checked (the Pulse and HD pages above read the item, not the screen's other `Text` widgets).
 
+## Where the marquee sits at 16:10, checked (2026-12-11)
+
+Pulse's bar and text are the disc's own (`InGameMusicDisplay`: `x 130..280`, `y 247..267` of
+480x272, text clipped to that viewport), so a long title scrolls inside the bar and never leaves
+it; there is nothing of ours to move. On a Pulse PSP race at 1280x800 and at 1920x1080, in the
+PSP-shaped frame (`display.aspect = psp`, letterboxed) and the one that fills the window
+(`free`), the bar's first column stays right of the lap clock's last column at its widest
+reading (`11.28.8`), 309 against about 346 at 1280x800; A Pulse PS2 frame at 1280x800 read by eye shows the same
+clearance in its own smaller face (not measured by the test). Test: `hud_boost_glow_ground_truth::a_long_song_title_never_reaches_the_bottom_left_hud_at_1280x800_and_1080p`
+(moving the bar 60 units left turns it red: the bar starts at column 187). Pulse PS2 inherits
+this from PSP; Pure's two plain lines (`Show::Lines`) have no bar and were not part of this check.
+
 ## Lineage check, recorded
 
 2048 against Omega (and the reverse): Omega ships HD's item, 2048 ships none - **checked,
