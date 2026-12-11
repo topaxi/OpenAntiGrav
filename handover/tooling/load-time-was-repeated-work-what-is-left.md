@@ -82,13 +82,13 @@ nothing left in the profile is a loop it would pay for.
 - **The load asks for HD's craft pipelines early; Pulse's and the circuit's are not**
   (`load-time.md`, "Sixteenth round"). The craft pass (hulls, shells, weapon bodies from the
   staging on) runs where no later load step rewrites those models, so not on Pulse PSP or PS2
-  (glow stamp, hull lights). Measured: -0.47 s workstation, -1.1 to -1.3 s Deck (HD cold), a
-  wash on the S21; 2048 and Omega -0.24 and -0.33 s of compile stage. Open: (1) on the S21 the
-  pass's compile workers slow `race-load` (`pad models: read` 0.7 s off, 1.2 to 3.0 s on), cancelling the
-  gain: fewer or lower-priority workers for the pass on a phone, measured with the S21 method in
-  that section; (2) Pulse PSP: moving `pulse_psp::finish`'s glow stamp and hull lights ahead of
-  the request would let the pass run there, ceiling 50 to 100 ms on the workstation but plausibly
-  0.5 s or more on the Deck (its compile stage is 10.9 s cold), so measure on the Deck; (3) the
+  (glow stamp, hull lights). Measured: -0.47 s workstation, -0.8 to -1.3 s Deck (HD cold); on
+  the S21 a wash on a first launch and +0.16 to +0.42 s on every second launch; 2048 and Omega -0.24 and -0.33 s of compile stage. Open: (1) on the S21 the
+  pass slows `race-load` (`pad models: read` 0.7 s off, 1.2 to 3.0 s on; on a second launch,
+  where it saves nothing, by 0.15 to 0.25 s): gate it by core count or give it fewer or
+  lower-priority workers there, measured with the S21 method in that section; (2) Pulse PSP: moving `pulse_psp::finish`'s glow stamp and hull lights ahead of
+  the request would let the pass run there, ceiling 50 to 100 ms on the workstation and, scaled by
+  HD's Deck/workstation ratio, near 0.09 to 0.28 s on the Deck; unmeasured; (3) the
   track, sky and pads are final only at the load's end, where an end pass measured nothing; (4) a
   load left or failed after the pass started keeps none of the kept cache's pipelines for the next
   race (the pass holds them); (5) Omega's cold peak is +400 MiB with the pass on;
