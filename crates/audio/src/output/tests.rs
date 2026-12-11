@@ -293,6 +293,36 @@ fn the_published_bands_follow_the_music_with_its_fader_down() {
     assert!(!bands_light_up(Bus::Sfx));
 }
 
+/// A dump has no render-ahead thread, so its own render publishes the bands: the same noise
+/// lights them through `render_tick` on a kept mix, and a silent headless run (nothing
+/// rendered) publishes none.
+#[test]
+fn a_dump_publishes_the_bands_its_own_render_hears() {
+    fn lit(silent: bool) -> bool {
+        let noise = (0..8_192_i32)
+            .map(|i| ((i * i * 31) % 20_011) as i16)
+            .collect();
+        let sound = Arc::new(Sound::new(noise, 2, 48_000).expect("sound"));
+        let output = Output::headless(48_000, silent);
+        output.with_mixer(|mixer| {
+            mixer
+                .play(Play::looping(sound, Bus::Music))
+                .expect("a voice");
+        });
+        let mut samples = Vec::new();
+        for _ in 0..6 {
+            if silent {
+                output.advance_tick(60);
+            } else {
+                output.render_tick(60, &mut samples);
+            }
+        }
+        output.spectrum().levels().iter().any(|&level| level > 0.0)
+    }
+    assert!(lit(false), "a dump's render must publish the music's bands");
+    assert!(!lit(true), "a run that renders nothing publishes nothing");
+}
+
 /// The counters a loaded machine is diagnosed with. A null output has no
 /// callback, so this is the floor rather than the behaviour under contention.
 #[test]
