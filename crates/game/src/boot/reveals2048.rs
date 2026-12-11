@@ -91,7 +91,7 @@ fn refresh_ship_locks(
             .map(|text| (unlocks, oag_tables::mjolnir::parse(&text)))
     });
     let Some((unlocks, document)) = document else {
-        frontend.set_team_unlocks(Vec::new(), Vec::new());
+        frontend.set_team_unlocks(Vec::new(), Vec::new(), 0);
         return;
     };
     let unlock_all = crate::unlock::unlock_all();
@@ -102,12 +102,13 @@ fn refresh_ship_locks(
             .is_some_and(|row| row.best_medal.is_some())
     };
     let presentation = unlocks.presentation;
-    let (mut locks, mut unseen) = (Vec::new(), Vec::new());
+    let (mut locks, mut unseen, mut open_count) = (Vec::new(), Vec::new(), 0);
     for craft in oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document) {
         let Some((team, livery)) = cell_of(&unlocks, &craft) else {
             continue;
         };
         let open = craft.is_open(passed, rank);
+        open_count += usize::from(open);
         if !open && !unlock_all {
             locks.push(TeamLock {
                 team,
@@ -128,7 +129,7 @@ fn refresh_ship_locks(
             unseen.push((team, livery));
         }
     }
-    frontend.set_team_unlocks(locks, unseen);
+    frontend.set_team_unlocks(locks, unseen, open_count);
     let movies = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document)
         .iter()
         .filter_map(|craft| {

@@ -760,7 +760,7 @@ impl Frontend {
         if pointer.clicked
             && let Some(at) = pointer.at
             && contains(
-                HOME_RECT,
+                self.home_tap_rect(),
                 (
                     at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
                     at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
@@ -1264,6 +1264,7 @@ impl Frontend {
             }
         }
         self.draw_home_button(out);
+        self.draw_map_ships(scale, out);
         self.draw_mode_icons(out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {

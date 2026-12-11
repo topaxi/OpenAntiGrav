@@ -36,6 +36,7 @@ fn on_team() -> (Frontend, Input) {
             text: Some(("RANK_TEXT", 7)),
         }],
         vec![(FEISAR, SPEED)],
+        2,
     );
     frontend.set_team_ratings(vec![TeamRating {
         team: "Feisar2048",
@@ -95,6 +96,7 @@ fn the_new_badge_counts_on_home_fades_and_is_seen_on_leaving() {
     // `Home` shows the count of unseen craft before Select Team is opened.
     assert!(frontend.machine().is(w2048::HOME));
     assert!(texts(&frontend).iter().any(|text| text == "1"));
+    assert!(frontend.map_ship_callout(), "nothing looked at yet");
     enter(&mut frontend, &mut input);
     let labels = |frontend: &Frontend| {
         texts(frontend)
@@ -118,6 +120,8 @@ fn the_new_badge_counts_on_home_fades_and_is_seen_on_leaving() {
     press(&mut frontend, &mut input, Button::Circle);
     assert_eq!(frontend.take_team_seen(), vec![("Feisar2048", SPEED)]);
     assert_eq!(frontend.team_new_count(), 0);
+    assert_eq!(frontend.map_ship_count(), None, "the map's button goes");
+    assert!(!frontend.map_ship_callout());
 }
 
 #[test]
