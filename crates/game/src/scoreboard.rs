@@ -126,7 +126,7 @@ pub fn record_time(record: Option<&records::Record>, show_total: bool) -> Option
 /// than inferred from which rows are on screen, since the RACE page also
 /// carries `race.mode`/`race.track` rows and a value-based search would draw
 /// this table there too.
-pub const RECORDS_PAGE_ID: &str = "records";
+const RECORDS_PAGE_ID: &str = "records";
 
 /// Whether `mode` produces a *finished* time worth showing over a lap one.
 ///
@@ -225,6 +225,13 @@ fn held_text(model: &menu::Menu, setting: &str) -> Option<String> {
             menu::Value::Text(text) => Some(text),
             menu::Value::Flag(_) => None,
         })
+}
+
+/// Whether the lines drawn under a page's rows take a band: the REPLAYS and RECORDS pages',
+/// which Omega's light backdrop would otherwise hide.
+#[must_use]
+pub fn lines_are_banded(page: &str) -> bool {
+    page == RECORDS_PAGE_ID || page == crate::replays::page::PAGE
 }
 
 /// A Zone record's rows on the RECORDS page: the disc's `Zone Records` columns, one value each

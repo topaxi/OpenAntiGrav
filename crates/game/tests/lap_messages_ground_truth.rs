@@ -597,7 +597,7 @@ fn a_zone_run_keeps_zones_and_score_and_no_lap(loaded: &oag_raceplay::Loaded, ti
         race.core.player_standing().best_lap_ticks.is_some(),
         "{title}: no lap was completed, so nothing was tested"
     );
-    let observation = oag_game::race_capture::observation(&race);
+    let observation = oag_game::race_capture::describe::observation(&race);
     store.record(key.clone(), observation);
     let row = store.get(&key).expect("recorded");
     assert_eq!(row.best_lap_ticks, None, "{title}");
@@ -631,4 +631,21 @@ fn omegas_zone_run_keeps_zones_and_score_and_no_lap() {
     })
     .expect("loading Omega's Zone race");
     a_zone_run_keeps_zones_and_score_and_no_lap(&loaded, oag_omega::TITLE.name);
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita packages in data/extracted/vita/"]
+fn the_2048_zone_run_keeps_zones_and_score_and_no_lap() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::Zone,
+        seed: Some(1),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading 2048's Zone race");
+    a_zone_run_keeps_zones_and_score_and_no_lap(&loaded, oag_2048::TITLE.name);
 }

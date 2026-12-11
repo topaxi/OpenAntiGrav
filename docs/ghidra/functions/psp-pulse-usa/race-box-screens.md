@@ -96,6 +96,10 @@ and `ER_ZONE_SCORE` in `Info3`; **every other mode moves the distance to `Info2`
 and `Info3`**. Confidence 85 (decompiled; the modes are `GameMode_FromName` indices, not named
 here).
 
+The label at `0x08a849dc` is the string `zone` (read from `BOOT.BIN` of `pulse-psp-usa`, followed
+by `ER_ZONE_SCORE`); the language table keys the row `Zone`, so the lookup is not case sensitive
+(confidence 75: the string is read, the lookup's folding is inferred from the label resolving).
+
 **The label is `MSC_DISTANCE`, not the XML's `IG_HUD_DISTANCE`.** The class passes the id to the
 setter, so the authored `<Text name="Info1 Title" idstring="IG_HUD_DISTANCE">` is overwritten at
 run time; the English table's `MSC_DISTANCE` is `Distance(m)`. Confidence 90.
