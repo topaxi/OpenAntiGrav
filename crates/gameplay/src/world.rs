@@ -687,7 +687,9 @@ mod tests {
         // +8: `Wave::{forked, fork}`, the EMP wave's second front (a branch, a ring flag and an
         // entry), padded.
         // +64: `Handling::eliminator_flip_time`, the craft's authored flip time, 8 bytes per ship.
-        const LIMIT: usize = 23_440;
+        // +128: the craft's `<WeaponSet>` and gift time on `Ship::armament`, and `Ship::gift_timer`,
+        // 16 bytes per ship.
+        const LIMIT: usize = 23_568;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,
