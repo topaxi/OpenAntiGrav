@@ -338,6 +338,18 @@ impl Race {
         self.view.split_gap = Some(super::split_gap::SplitGap::new(lap_hud.gap));
     }
 
+    /// Stops the lap watch announcing a record: the race's mode keeps no stored best lap.
+    pub fn forget_stored_lap_best(&mut self) {
+        for watch in self
+            .view
+            .huds
+            .iter_mut()
+            .filter_map(|hud| hud.lap_watch.as_mut())
+        {
+            watch.forget_stored_best();
+        }
+    }
+
     /// The time, in ticks, of a lap that has just become the race's best, once:
     /// what HD's Speed Lap medal block tests (`Craft_UpdateLapProgress`,
     /// `0x000e553c`). `None` on a title with no lap watch.

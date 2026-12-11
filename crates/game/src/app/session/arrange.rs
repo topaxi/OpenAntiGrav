@@ -21,6 +21,7 @@ impl Session {
         // Moved here, not copied: where a launch's run and a stage that is about to become
         // live meet (`RaceStage::run`). It leaves `self.run` empty for whatever races next.
         race_stage.run = self.run.take().unwrap_or_default();
+        race_stage.file_free_play_apart();
         // The benchmark: its race, timed. Nothing it does is a result or a ghost.
         if let Some(live) = self.benchmark.take_launch() {
             race_stage.benchmark = Some(Box::new(live));
