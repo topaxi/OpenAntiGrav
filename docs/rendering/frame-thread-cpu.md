@@ -2677,3 +2677,52 @@ divided by the frames the `frame-log` lines count in that window.
   claimed.
 - **Not taken**: a `simpleperf` of the after build, which would attribute the saving to
   `Tube::extend_vertices` and `write_buffer` (the before record's 220 ms and 297 ms of 20 s).
+
+## 2048's Select Team hull (2026-12-11, `team-select-preload`)
+
+2048's Select Team is its own front-end screen, not the race box's picker, so the menu source
+worker above never covered it (it starts only on our menu stage). Its hull
+(`oag_game::team_hull`) opened the source, read and decoded `Ship_LOD.vex` and built the preview
+inside the first `FrontendStage::render` that showed the screen, and did the read and build again
+on every cursor move to another open craft.
+
+**What it waited on** (release, RX 7800 XT, load average 7 to 25, timers around each step, removed
+again), first opening: archive open 5 ms, mesh read and decode 20 to 25 ms, `Preview::new` 345 to
+372 ms on a cold driver cache and 45 to 55 ms on a warm one. A later craft's build with kept
+pipelines takes about 10 ms (texture and vertex upload), so some 330 ms cold and 40 ms warm of the
+first build is shader and pipeline creation.
+
+**Fix.** The read, decode, upload and pipeline build are one worker job
+(`TeamHull::warm`, `oag_thread::gpu_workers` registered), started while `GameModeChoice`,
+`newFEshell` or `Home` is up (`Frontend::team_hull_ahead`, the same cell `team_hull()` names on
+opening). The pipelines are kept between craft (`KeptBuildCache`). Until a new craft lands, the
+hull last shown stays up. A player faster than the first load (about 0.4 s cold) sees the screen
+without a hull until it lands, never a stall. The web build loads in place.
+
+**Frame times**, whole-frame phase total (`OAG_PHASE_SPIKE_MS=0 --frame-log`), headless
+`gamescope --backend headless -W 960 -H 544`, `--unlock-all`, vsync off, no limit, our pipeline
+cache off (`OAG_PIPELINE_CACHE=0`), a fresh `MESA_SHADER_CACHE_DIR` for cold and its own copy
+primed by that run for warm, before and after interleaved, three runs a cell:
+
+| Worst frame, ms | Before | After |
+| --- | --- | --- |
+| Screen opening, cold | 378, 380, 401 | 31, 2.2, 1.9 |
+| Screen opening, warm | 196, 88, 72 | 3.0, 0.8, 4.8 |
+| Cursor move to another craft, cold | 62 to 83 | 0.9 to 16 |
+| Cursor move, warm | 62 to 79 (223 to 467 in the one run at load 16 to 27) | 0.8 to 15 |
+
+The after figures above 5 ms came from runs whose steady `Home` frames already reached 9 to 13 ms
+at p99 (load average 30 to 46); at a quiet load the opening frame is within a few milliseconds of
+the menu's median (0.35 to 0.7 ms). The worker costs the menus nothing measurable: p99 of the
+frames from `GameModeChoice` to the screen was 2.7 to 3.1 ms before and 2.8 to 2.9 ms after in the
+quiet runs. The Select Team still (compare pair `2048/menu-team`) is byte-identical.
+
+The run is `oag-game data/extracted/vita/PCSF00007 --no-audio --unlock-all --frame-log --script
+"8:cross,12:start,16:cross,20:triangle,24:cross,30:right,33:down,36:right,39:quit"`; the opening
+frame is the worst between the `24:cross` tap and `-> team`.
+
+**Omega: checked, differs.** It authors no `Team_Definition.xml`
+(`oag_omega::frontend`, `team_model_origin: None`), so it draws no such hull; its ship screen is
+the race box's picker, whose previews the menu source worker builds ahead (a `--drive` walk of the
+package logs `menu source: ... 7 preview pipeline(s) built`).
+
