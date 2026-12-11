@@ -3,23 +3,24 @@
 //! Track Select and Ship Select each opened the source on the frame that opened them (88 ms on
 //! the Steam Deck, mostly the CHD's hunk map), Track Select a second time for its unlock gate,
 //! and the first preview mesh compiled its pipelines there (63 ms, 0.7 s on a cold driver
-//! cache). Here one worker, started on the first menu frame, opens the source once, reads the
-//! gate and builds the previews the two screens open on, so their pipelines are compiled before
-//! either screen is. The screens then share its archives. See
-//! `docs/rendering/frame-thread-cpu.md` ("The race box's selection screens").
+//! cache). Here one worker, started on the first menu frame, opens the source and reads the
+//! gate; the screens share its archives. A second worker then builds the previews the screens
+//! open on, so their pipelines are compiled ahead. Nothing waits for that one: it takes seconds
+//! on the biggest packages. See `docs/rendering/frame-thread-cpu.md` ("The race box's selection
+//! screens" and "The ship picker under quick taps").
 //!
 //! Natively only: wgpu's web types are not `Send`, so the web build opens on demand as before.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+#[cfg(not(target_arch = "wasm32"))]
 use log::{debug, warn};
-use oag_mesh::mesh_render::KeptBuildCache;
 use oag_ui_screens::picker::Kind;
 
-use crate::app::picker_stage::{
-    LiveryAxis, PreviewSource, PreviewTarget, Previews, SharedArchives,
-};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::app::picker_stage::{Builder, LiveryAxis};
+use crate::app::picker_stage::{PreviewSource, Previews, SharedArchives};
 
 use super::Session;
 
@@ -37,9 +38,6 @@ pub(crate) struct Opened {
     /// is no part of the mounted archives). `None` where the source has no such file.
     fedata: Option<Arc<Mutex<oag_assets::Archive>>>,
     gate: crate::unlock::Gate,
-    /// The previews' pipelines, built on `device`.
-    pipelines: KeptBuildCache,
-    device: wgpu::Device,
 }
 
 /// The owned archives a campaign screen takes.
@@ -75,10 +73,7 @@ struct Job {
     title: &'static oag_title::Title,
     previews: Previews,
     warm: Vec<Warm>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    format: wgpu::TextureFormat,
-    anisotropy: oag_mesh::mesh_render::Anisotropy,
+    builder: Builder,
 }
 
 /// Opens the key's source with its DLC packs.
@@ -106,36 +101,57 @@ impl Job {
         oag_assets::load_trace::phase("menu source: open archives");
         let mut archives = open_key(&self.key)?;
         let gate = crate::unlock::Gate::read(self.title, &mut archives);
-        // Before the previews' pipelines (0.8 s on a cold driver cache): the campaign screens
-        // take this one, and a player reaches them sooner than a preview.
         let spare =
             open_key(&self.key).map_or(Spare::None, |archives| Spare::Ready(Box::new(archives)));
         let fedata = oag_assets::Archive::open(&super::campaign::fedata_spec(&self.key.0))
             .ok()
             .map(|archive| Arc::new(Mutex::new(archive)));
-        let opened_in = started.elapsed();
+        debug!(
+            "menu source: opened in {:.0} ms",
+            started.elapsed().as_secs_f64() * 1e3
+        );
+        let key = self.key.clone();
+        self.spawn_warm();
+        Some(Opened {
+            key,
+            archives: Arc::new(Mutex::new(archives)),
+            spare,
+            fedata,
+            gate,
+        })
+    }
+
+    /// Starts the previews' pipelines on a worker of their own, over its own open archives, so
+    /// that nothing waits for them and the disc stays free for the selection in focus.
+    fn spawn_warm(self) {
+        let guard = oag_thread::gpu_workers::Guard::enter("menu-warm");
+        let _detached = oag_thread::Task::spawn("menu-warm", move || {
+            guard.hold_to_thread_end();
+            self.warm_pipelines();
+        });
+    }
+
+    fn warm_pipelines(self) {
+        let started = web_time::Instant::now();
+        let _watch = oag_assets::load_trace::watch();
         oag_assets::load_trace::phase("menu source: compile preview pipelines");
-        let mut pipelines = KeptBuildCache::default();
-        let target = PreviewTarget {
-            device: &self.device,
-            queue: &self.queue,
-            format: self.format,
-            anisotropy: self.anisotropy,
+        let Some(mut archives) = open_key(&self.key) else {
+            return;
         };
         for warm in &self.warm {
             if oag_thread::gpu_workers::stopping() {
-                return None;
+                return;
             }
-            if let Err(error) = crate::app::picker_stage::build_preview(
+            let built = crate::app::picker_stage::read_preview(
                 &mut archives,
                 &self.previews,
                 warm.kind,
                 &warm.source,
                 None,
                 LiveryAxis::Variant,
-                &target,
-                &mut pipelines,
-            ) {
+            )
+            .and_then(|data| self.builder.build(data));
+            if let Err(error) = built {
                 // The screen reports its own previews; this one only compiles ahead.
                 debug!(
                     "menu source: no {:?} preview to build ahead: {error:#}",
@@ -144,20 +160,9 @@ impl Job {
             }
         }
         debug!(
-            "menu source: opened in {:.0} ms, {} preview pipeline(s) built in {:.0} ms more",
-            opened_in.as_secs_f64() * 1e3,
-            pipelines.pipelines(),
-            (started.elapsed() - opened_in).as_secs_f64() * 1e3
+            "menu source: previews built ahead in {:.0} ms",
+            started.elapsed().as_secs_f64() * 1e3
         );
-        Some(Opened {
-            key: self.key,
-            archives: Arc::new(Mutex::new(archives)),
-            spare,
-            fedata,
-            gate,
-            pipelines,
-            device: self.device,
-        })
     }
 }
 
@@ -199,10 +204,7 @@ impl Session {
                 title: shell.title,
                 previews,
                 warm: self.warm_previews(),
-                device: self.gpu.device.clone(),
-                queue: self.gpu.queue.clone(),
-                format: self.gpu.output.config.format,
-                anisotropy: self.anisotropy,
+                builder: Builder::of(&self.gpu, self.anisotropy),
             };
             let guard = oag_thread::gpu_workers::Guard::enter("menu-source");
             let task = oag_thread::Task::spawn("menu-source", move || {
@@ -233,14 +235,13 @@ impl Session {
             let waited = web_time::Instant::now();
             let finished = task.is_finished();
             self.menu_source = match task.join() {
-                Some(Ok(Some(mut opened))) => {
+                Some(Ok(Some(opened))) => {
                     if !finished {
                         debug!(
                             "menu source: waited {:.0} ms for the worker",
                             waited.elapsed().as_secs_f64() * 1e3
                         );
                     }
-                    self.adopt_preview_pipelines(&mut opened);
                     MenuSource::Open(Box::new(opened))
                 }
                 Some(Err(_)) => {
@@ -326,15 +327,6 @@ impl Session {
         }
         let mut archives = self.open_title_archives(what)?;
         Some(read(&mut archives))
-    }
-
-    /// The worker's pipelines become the previews' own, where they were built for this device
-    /// and the frame thread has not built its own meanwhile.
-    fn adopt_preview_pipelines(&self, opened: &mut Opened) {
-        let mut kept = self.gpu.preview_pipelines.borrow_mut();
-        if opened.device == self.gpu.device && kept.pipelines() == 0 {
-            *kept = std::mem::take(&mut opened.pipelines);
-        }
     }
 
     /// The selection screens' preview rules, off the shell. `None` with no shell.

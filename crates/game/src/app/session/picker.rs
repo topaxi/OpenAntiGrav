@@ -600,7 +600,7 @@ impl Session {
         let base = self
             .shell
             .as_ref()
-            .map(|shell| shell.sprites.clone())
+            .map(|shell| Arc::clone(&shell.sprites))
             .unwrap_or_default();
         let Some(previews) = self.picker_previews() else {
             return false;
@@ -674,6 +674,7 @@ impl Session {
             .model
             .set_help_available(picker.layout.help.is_some());
         picker.refresh_info();
+        picker.age_preview();
         picker.poll_preview(&self.gpu);
         // The craft's own controls: the pad's right stick, zoom button and left stick, read
         // before the list does so a held zoom button keeps the left stick from stepping it.
@@ -693,6 +694,7 @@ impl Session {
         let mut partner_events = Vec::new();
         if let Some(partner) = open.partner.as_deref_mut() {
             partner.refresh_info();
+            partner.age_preview();
             partner.poll_preview(&self.gpu);
             partner.model.set_roles(roles);
             let seat = partner.seat.map_or(1, |(seat, _)| seat);

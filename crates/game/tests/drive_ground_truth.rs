@@ -34,6 +34,7 @@ mod race_box_rules;
 mod read_ahead;
 mod run;
 mod screens;
+mod ship_picker;
 mod split_ship;
 mod start_countdown;
 mod texture_pack_preview;
