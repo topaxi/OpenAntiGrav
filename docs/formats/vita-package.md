@@ -46,9 +46,12 @@ The reader (`crates/disc/src/vpk.rs`):
 
 Common packers deflate every file, which puts the base game's 1.6 GB
 `data.psarc` past what can be inflated into memory. A deflate stream has no
-random access of its own, so `vpk::index_set` passes over each deflated entry
-past 64 MiB once and writes a **seek index** (zlib's `zran` method); a read then
-inflates only the stretch it falls in. No unpacked copy is made.
+random access of its own, so a set holding a deflated entry past 1 GiB has a
+**seek index** (zlib's `zran` method) built once by `vpk::index_set` for every
+deflated entry past 64 MiB; a read then inflates only the stretch it falls in.
+No unpacked copy is made. A set whose deflated entries all fit (the default test
+set: base stored, patch and DLC 2 deflated) owes no pass and is read as before,
+each entry inflated whole into memory.
 
 **The inflater.** `libz-rs-sys` 0.6.9, the pure-Rust zlib already in the build
 (`flate2`'s `zlib-rs` backend) behind its C-shaped functions: `inflatePrime`,
@@ -74,25 +77,31 @@ and modification time and the entry's offset, sizes and CRC. The `.bin` and
 `.ok` files an earlier build unpacked there are deleted when any `.vpk` is next
 checked. Nothing indexes on a read: the chooser starts it on a worker with
 progress and cancel, and a windowless run (`--race`, `--screenshot`,
-`--dry-run`, and `--drive` with the file named) does it before opening. A
-deflated entry up to 1 GiB with no index (a tool reading a set the game never
-opened) is still inflated whole into memory.
+`--dry-run`, and `--drive` with the file named) does it before opening. An entry
+up to 1 GiB with no index (a tool reading a set the game never opened) is
+inflated whole into memory.
 
 **The span and cache sizes** come from what a race load of the stored set reads
 (`strace`, 600 ticks, 103 MB in 1,684 reads, 94 % from the base): with 1 MiB
 spans and a 32 MiB cache a replay of those reads inflates 210 MB; 512 KiB spans
 would inflate 159 MB and double the index past 64 MB for the base alone; 2 MiB
-spans 396 MB. No `.vpk` read happened after the race load ended, so race frames
-read nothing.
+spans 396 MB.
+
+**IO during a race** (deflated set, `strace -f -tt`, 600 ticks headless): once
+the race is set up the main thread reads nothing from a `.vpk` or an index; one
+worker reads the central directories again (32 reads within 5 ms) and nothing is
+read after that. So a race frame pays nothing for the index; no frame-time
+number was taken. The front end's reads go where they went before, and one that
+misses the span cache now also inflates a MiB there.
 
 | Measured, `PCSF00007` base, patch, DLC 1 and 2 deflated (`scripts/make-test-vpk.sh --deflate 6`), release build, NVMe, Ryzen desktop, load average 6-10, race load to the frame at tick 600, five runs | Unpacked copy (before) | Seek index |
 | --- | --- | --- |
-| Disk | 2,349,142,236 bytes | 72,799,961 bytes (base alone 51,168,211) |
-| First start | 6.55-6.66 s | 5.17-5.22 s (3.2-3.3 s of it indexing) |
-| Later starts | 1.69-1.74 s | 1.90-1.95 s |
-| Peak resident memory | 655-660 MiB | 710-724 MiB |
+| Disk | 2,349,142,236 bytes | 72,799,977 bytes (base alone 51,168,215) |
+| First start | 6.65-7.50 s | 5.13-5.22 s (3.2-3.3 s of it indexing) |
+| Later starts | 1.71-1.73 s | 1.91-1.94 s |
+| Peak resident memory | 651-660 MiB | 709-728 MiB |
 
-The stored set takes 1.63-1.67 s and 593-600 MiB. The race frame's pixels are
+The stored set takes 1.65-1.69 s and 592-601 MiB. The race frame's pixels are
 the stored set's. Not measured on a Steam Deck or SD card.
 
 **Deflating a `.vpk` is not worth it.** The archives inside are compressed
