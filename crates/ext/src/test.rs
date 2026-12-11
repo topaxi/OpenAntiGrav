@@ -7,6 +7,7 @@ use std::marker::PhantomData;
 use oag_ext_abi::{Command, Event, IO_LEN, MAX_CRAFTS, Slot};
 
 /// A craft record as the host writes it, to put on a test grid.
+#[doc(inline)]
 pub use oag_ext_abi::Craft as CraftRecord;
 
 use crate::{Blob, Extension};
