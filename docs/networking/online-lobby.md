@@ -4,7 +4,7 @@ Research for a first online lobby server (2026-10-16). Part 1 is read off Wipeou
 Omega Collection's own front end (PS4, patch v1.07). Part 2 maps it onto
 [`oag-net`](README.md). Part 3 is the shadPS4 attempt and the firmware question.
 Part 4 is the architecture plan, which is **chosen, not measured**; it has no
-confidence scores. Part 5 is what the first spike built, after the maintainer's decisions
+confidence scores. Part 5 is what the first spike built, after the decisions
 of 2026-10-16, which replace part 4's recommendations. Every other claim carries a score from the
 [rubric](../reverse-engineering/confidence-rubric.md).
 
@@ -261,12 +261,12 @@ fits that (an AMD device here), and not more: it does not say the NVIDIA bug is 
 
 ## 4. Plan: v1 architecture (chosen, not measured; superseded by part 5)
 
-**Superseded (2026-10-16):** the maintainer chose a WebTransport lobby, a forked race child
+**Superseded (2026-10-16):** the choice is a WebTransport lobby, a forked race child
 the clients reconnect to, name plus token identity, every title in one process and exactly
 one game slot. Part 5 is what was built; the options below stay as the reasoning that led
 to the question.
 
-**Goal (maintainer, 2026-10-16):** a first spike of a server for a remote host, following
+**Goal (2026-10-16):** a first spike of a server for a remote host, following
 Omega's lobby flow where possible; one binary; one concurrent game, everyone else waits.
 
 ### Constraints that decide it
@@ -294,12 +294,12 @@ Omega's lobby flow where possible; one binary; one concurrent game, everyone els
 2. **Fork or exec a race child that inherits the bound socket.** The parent stops
    reading UDP; the child builds its own endpoint over the inherited descriptor with the
    **same certificate** (passed in), so clients re-handshake and the hash is unchanged. It
-   gives the crash isolation the maintainer wants and is the shape of "spawn the game
+   gives the crash isolation wanted and is the shape of "spawn the game
    elsewhere" later. Cost: **the lobby is deaf while the race runs** (one socket, one
    reader), so queued players are dropped and must reconnect and re-queue (a token makes
    that cheap).
 3. **Lobby on TCP, race child owns UDP 60000.** Lobby as an HTTPS or WebSocket service
-   behind the maintainer's webserver; on START, it spawns `oag-server` for the race, which
+   behind the host's existing webserver; on START, it spawns `oag-server` for the race, which
    binds 60000 with a fresh certificate, and the lobby sends each client `address + cert
    hash` (what `README.md` already calls "the handoff"). Queue and room state survive any
    race failure; one slot fits the single open port exactly. Needs a TCP port on the host
@@ -329,14 +329,14 @@ isolate.
    `oag-game` front-end screens modelled on Omega's `OnlineMainMenu`, `Game List`,
    `MP Select` and `GameLobby` (with pointer support, per the project rule).
 
-### Open decisions for the maintainer (ranked)
+### Open decisions (ranked)
 
 1. **Is a TCP port available for the lobby on the host (for example behind the
    webserver)?** If yes, option 3 is the best v1 (the lobby survives a race crash, the queue is
    live, the race child owns UDP 60000). If no, option 1. Recommendation: ask; build option 1
    behind the runner seam either way, because it is the least code.
-2. **Fork versus thread for the race.** Option 1 is a thread, not the fork the maintainer
-   described: a fork cannot take the lobby's QUIC connections (above). Recommendation: thread
+2. **Fork versus thread for the race.** Option 1 is a thread, not the fork
+   originally described: a fork cannot take the lobby's QUIC connections (above). Recommendation: thread
    for v1; move to a child process when the host opens a second port.
 3. **Identity.** Omega has PSN accounts; we have none. Recommendation (chosen): a
    player-chosen name plus a per-session token, no accounts, no password rooms (Omega ships
@@ -350,7 +350,7 @@ isolate.
 Everything here is **chosen, not measured**: Omega's lobby is the model for the order of the
 screens and for the rules, the bytes and the numbers are ours.
 
-### The decisions it follows (maintainer, 2026-10-16)
+### The decisions it follows (2026-10-16)
 
 1. The lobby speaks **WebTransport**, the transport the race already uses: UDP, not TCP.
 2. The race is a **forked child** (`oag-server race`, exec of the same binary, not `fork()`:
