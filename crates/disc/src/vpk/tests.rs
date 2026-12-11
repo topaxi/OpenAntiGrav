@@ -162,4 +162,4 @@ fn what_cannot_be_read_is_refused_by_name() {
     assert!(VpkSet::open(&not_zip).is_err());
 }
 
-mod unpacking;
+mod indexing;
