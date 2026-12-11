@@ -559,7 +559,8 @@ HD's recolour: DLC1's fragment programs declare HD's Zone family (`zoneEffectInn
 container lacked was HD's per-chunk Scene/Track choice (the render-block bit above): without it every
 chunk took the `Scene` group, so the road drew `Scene.Texture Colour` flat, a pale sheet
 (`2048-vita/zone-dlc-vineta-k-z5` 86.04, the road boxes' mean grey 161 and 135 against the original's
-93 and 58).
+93 and 58). The visualiser glow on that container differs from HD's (unclamped up factor, linear
+strip): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
 
 The mesh object's `+0x0a` flags are `0x0101` or `0x0201` on the road and on everything else alike
 (DLC1 Vineta K, 1,822 mesh objects: no material correlates), so they are not the bit. **The shape name

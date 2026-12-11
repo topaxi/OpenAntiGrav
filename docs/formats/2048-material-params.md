@@ -213,8 +213,11 @@ table), and the `zonefc06` variants above are what the surfaces named here run.
 DLC1's fragment programs declare HD's Zone family (`zoneEffectInner`, `zoneTexInner`, `zoneOrigin`,
 `zoneColourTint`, `zoneAnisoLookupTex`: counts 2,600 / 1,228 / 1,889 / 4,717 / 2,672 over the
 package) and none of `zoneGrowing*`, so HD's recolour (`docs/rendering/hd-zone-recolour.md`) is the
-right law there, and what was missing was HD's per-chunk Scene/Track choice. See that page, "On 2048's
-container".
+right family there, and what was missing was HD's per-chunk Scene/Track choice. See that page, "On 2048's
+container". **The visualiser glow is not HD's law on 2048** (2026-12-11): DLC1's road program takes
+`max(N.y, 0)` where HD takes `saturate(N.y - 0.5)`, samples a baked 256x256 target as
+`zoneTexInnerNearest`, and decodes no gamma on it
+([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md)).
 
 **Omega, checked.** `Data/environments2048/altima/ZoneMode2048.effectSettings` is byte-identical to
 the Vita file (md5 `fe2e1314576fd8b94ab764581e2499cd`, 43,812 bytes), and the ten `trackZone` models

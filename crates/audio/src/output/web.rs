@@ -121,5 +121,6 @@ pub(super) fn open(buffer: Duration) -> Result<Output> {
         health: Arc::new(Health::default()),
         tap: None,
         spectrum,
+        dump_analyzer: None,
     })
 }

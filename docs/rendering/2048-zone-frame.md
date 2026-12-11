@@ -73,6 +73,45 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
   (`--campaign-cell` for a capture). **Zone 0** reads `SUB-VENOM` and `0`
   (`ZoneSpeedClasses::names_zone_zero`).
 
+## The HD circuits' visualiser glow is 2048's own (2026-12-11, `2048-zone-re`)
+
+On DLC1's Vineta K the road's Zone program scales the glow by `max(N.y, 0)`, not HD's
+`saturate(N.y - 0.5)` (confidence 72), and reads a baked 256x256 target that no stage of the path
+gamma-decodes (confidence 80): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
+Not wired yet: with real music the read law put the near road at grey 204.9 against the original's
+68.6 (HD's law: 35.2), so 2048 keeps HD's glow until the original's band levels are captured
+([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "In this engine").
+
+**The pairs do not show it.** The glow is drawn only where a band is lit, and the 2048 compare pairs carry
+no music levels, so `zone-vineta-k-z8`, `-z6` and `zone-dlc-vineta-k-z5` render identically before and after.
+The dark near road on those pairs (mean grey about 12 against the original's about 65 in box
+`(250,420,170,124)` on z8) is the missing glow input, not a missing surface term: z8 rendered with sixteen
+synthetic levels of 0.5 (`--zone-bands`) lights the road (grey 20 under HD's law, 91 under 2048's). Synthetic
+levels are not the original's, so neither number is a measurement. To measure it, the capture has to read
+the held levels the palette writer uses (16 `f32` at `0x8151c0a8`, raw at `0x8151c0e8`) at each stop and
+pass them as `--zone-bands`/`--zone-bands-raw`, the way the HD pairs do.
+
+## The Zone hull is white in the original and dark in ours: cause unread (2026-12-11, `2048-zone-re`)
+
+On `zone-vineta-k-z8` the hull box `(380,270,200,200)` is mean grey 123 in the original and 39 in ours. What is
+known:
+
+- **The art is white.** The Feisar Zone livery (`hdships/Zone/Zoneship_Faisar/`, which ours' livery rewrite
+  binds: `zoneship_faisar replaces zoneship_zone on 5 texture request(s)`) has `Zone_TP_1024.gxt` mean RGB
+  `(87, 87, 82)` over the whole sheet, its body panels near white, and `Team.gxt` `(217, 217, 218)`.
+- **The body program is the ordinary ship law.** `ZoneShip01.rcsmaterial` (patch `data2.psarc`) program #12,
+  disassembled with `scripts/vita-usse.py`, is the diffuse times the six-axis `ibl` ambient scaled by
+  `probeOffsetAndDiffuse`, plus the sun `N.L`, plus a paraboloid reflection by `Refbrightness`: no Zone
+  parameter. So the white comes from what the frame binds to `ibl`, `probeOffsetAndDiffuse` (param id `0x6b`)
+  and `liveLighting0*` in a Zone race, not from the material.
+- **HD's hull probe tint is not it.** Rendering z8 with `hull_probe_tint_scale: None` on 2048 moves no pixel
+  (mean grey 48.54 either way).
+
+Next step: find the writer of the `ibl` block and of `0x6b` for the craft's draw (the binder `FUN_813b53f8` is
+where ids `0x34`..`0x39` are bound; scan it and its twin `FUN_813b289c` for `0x6b`), then whether Zone mode
+replaces the circuit's probe. A live read of the six `ibl` vectors on the hull draw in Vita3K settles it
+without the static trace.
+
 ## A native circuit's colours are the stage table's (`altima/ZoneMode2048.effectSettings`)
 
 | Seen | Stage, zone | Original | Authored key |
