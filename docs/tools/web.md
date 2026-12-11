@@ -74,7 +74,7 @@ makes no request after loading itself.
   (`crate-type = ["cdylib"]`, `required-features = ["web"]`): the same arrangement as
   the Android library ([android.md](android.md)). It holds the `#[wasm_bindgen]`
   exports `mount`, `pick`, `inspect`, `start`, `add_mod` and (with `fault-test`)
-  `fault_test`, each one call into `oag_game::app::web`
+  `fault_test` and the `prepare` ones ("Packages"), each one call into `oag_game::app::web`
   (`crates/game/src/app/web.rs`, built for wasm32 with the `web` feature), where the
   windowed `App` and the rest of `oag_game::app` are. For the files a player picked the
   page calls `mount(name, image)` for each, `pick(names)` for the one to open
@@ -481,6 +481,19 @@ Two refusals have messages of their own ("Troubleshooting"):
   ([your own images](your-own-images.md#wipeout-2048-vita), which the message
   links).
 
+**A compressed `.vpk` is prepared before the game starts**
+([Vita packages](../formats/vita-package.md#compressed-sets-are-indexed-once)):
+the page starts the one pass on a Web Worker (`prepare`, `prepare_poll`,
+`app/web/prepare.rs`), shows the percentage and a Cancel button, and then boots.
+The seek index is held in the module's memory (73 MB for the four test files)
+and saved in IndexedDB (`oag-web-index`), so the next visit skips the pass; a
+browser that will not keep it only pays the pass again. Checked in headless
+Chromium on the deflated test set (2026-12-11, `dist` build): the base alone
+(1.66 GB, `data.psarc` deflated) was indexed in 29.0 s at a load average near 30
+and reached the title screen; after a reload the saved index was used and no
+pass ran; with all four files, Cancel left the picker, picking again finished
+the pass and reached the title screen. Not tried in Firefox.
+
 Nothing is extracted or held whole: each read is a slice of a file. Measured in
 headless Chromium (2026-11-28) from the pick to the shot, in two parts that do
 not overlap: the page's thread (a `File.prototype.slice` counter, which sees the
@@ -494,8 +507,9 @@ reads made before the game starts too) and the Web Workers (the sum of the
 | Omega base (23.9 GB) and patch (3.4 GB) `.pkg` | the 2048 campaign grid, 91 s | base 31.1 + 2.0, patch 20.4 + 25.0 MiB |
 | Omega base alone (2026-11-30) | main menu, campaign grid, then a Time Trial on Anulpha Pass Reverse through RACEBOX, no fault | not measured |
 
-The test `.vpk` patch is deflated, so its large entries are inflated whole into
-the module's memory (the reader's rule, not the web's): 135 MiB of a 144 MB file.
+The test `.vpk` patch is deflated, and these runs predate the seek index: its
+large entries were then inflated whole into the module's memory, 135 MiB of a
+144 MB file.
 A real console dump has not been tried, here or on the desktop.
 
 **A race load that traps** (headless Chromium, 2026-11-30): the 2048 campaign's first event
