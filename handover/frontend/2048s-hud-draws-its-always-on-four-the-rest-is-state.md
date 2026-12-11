@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-07
-summary: "2048 HUD: layouts, class name, grant, pop-in, release collapse, Zone score centred, XP wired; zone 0 and Omega class table open"
+updated: 2026-12-11
+summary: "2048 HUD: layouts, class name, grant, pop-in, release collapse, Zone score centred, XP wired; Omega class table open"
 difficulty: easy (30)
 ---
 
@@ -33,8 +33,7 @@ PSP's grid, twice the size, right-hand column off screen.
   `--add-on-campaign`. **The class name above `ZONE` is wired 2026-11-16 (`2048-hud-left`)**: `FUN_811538c2` walks HD's
   fourteen-record table (`oag_2048::hud::ZONE_SPEED_CLASSES`,
   [zone-speed-class-text.md](../../docs/ghidra/functions/vita-2048-eu-v104/zone-speed-class-text.md)); zone 5 reads `FLASH`
-  as `68-zone-5.png`. Open from it: zone 0 (the original has no gate and would write SUB-VENOM; ours is blank like `Zone`,
-  and no zone 0 or 1 frame is on disk, `67-zone-grid.png` and `68-zone-5.png` are not on disk either; left blank), and Omega's
+  as `68-zone-5.png`. Zone 0 reads `SUB-VENOM` and `0` since 2026-12-11. Open from it: Omega's
   `zone_speed_classes` (same table at `0x0197b8a0`; **checked, differs in layout**: Omega's `zone_hud.xml` authors the next-class
   row visibly on an arc and `FUN_0126b030` places it, unread - `zone-speed-class-text.md`). **The next-class row is closed as
   inert on 2048 (2026-11-17, `hud-2048`)**: `Zone_HUD_HD.xml` authors `NextSpeedClass`/`NextSpeedClassBG` and `ZonePlus1`-`10` with
@@ -108,7 +107,7 @@ PSP's grid, twice the size, right-hand column off screen.
   Elimination, Speed Lap, the pickup absorb, a raised Shield (the
   `ManualShield` drain is wired from a static read, no frame of the original
   has judged it), `GiftCannon`,
-  `RaceMedal`, `GloryMoment`, `ObjectivePoint`.
+  `RaceMedal` (the native layout's; the HD campaigns' `RaceMedalImage` is drawn), `GloryMoment`, `ObjectivePoint`.
 - **`scripts/vita3k-drive.py`'s `race` menu walk is save-state dependent and
   not proven unattended-reliable even on a fresh save** - see its own
   `FIRST_EVENT_TAPS` doc comment and

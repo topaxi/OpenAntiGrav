@@ -46,6 +46,33 @@ and the old one ahead, gone within about two seconds. On Altima the two frames e
 `zone_transition: None` for 2048. `Zone_UpdateStage` fires the cue `ZONE_Wave` on a change
 (`FUN_81263db8`).
 
+## What ours draws (2026-12-11, `2048-zone-wire`)
+
+Measured on the pairs above against Vita3K, whole-frame mean absolute difference (0-255) before and after
+all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.8, z12 56.0 to 53.0, z2 50.7 to
+52.1 (worse), dlc z5 58.3 to 59.4 (worse); Altima z0 38.2 to 37.4, z2 64.9 to 59.5, z5 51.3 to 48.8, z7 41.4 to 35.6.
+
+- **The frame and the sweep are inherited from HD** (`oag_2048::race::ZONE_FRAME`,
+  `oag_hd::race::ZONE_TRANSITION`; no 2048 writer read). Only the frame's `lit_by_stage_alone` moves 2048's
+  picture (switching it off alone gives the "before" numbers on all six Vineta K pairs); the bloom values
+  never reach it, since 2048 ends in its own `wo_*` chain. That one term is what helps z3, z6, z8 and what
+  washes out the scenery on z2 and dlc z5, where 2048's own light is unread. Detonator takes neither
+  (unmeasured; `ZoneFrame::detonator_arm` off).
+- **The sweep live** (ours, `--ticks`, Vineta K into zone 2): a white front with the new palette behind it,
+  gone within about 70 ticks. The original's is gone within about two seconds.
+- **A native circuit's sky** is HD's gradient dome in the stage's `Sky.Horizon/Zenith Colour`, in place of
+  `skycube.rcsmodel` and the sun flare (Zone race only).
+- **The road and the scenery take two fogs** (confidence 60: two stages by pixel). `fc01_dummy` is drawn
+  as `fogColour * (1 - visibility)`, black under the fog. Altima's hills read red at stage 5, that stage's
+  `Environment Fog` `(87, 0, 0)`, while the road reads its `Track Fog` yellow. On a `trackZone` model only
+  the `tracksurface:` and `zone_tracksurface:` shape namespaces are road (`trackpart*:` is scenery: checked on
+  altima, bridge, sol, subway and tower). Which uniform the original binds per draw is unread.
+- **The large flat surface under the craft on Altima is a `Zone_ColourN` surface**, not `fc01_dummy`, so the
+  near road's paint is still open.
+- **The badge** is `RaceMedalImage` with `callout/HD_{medal}_{difficulty}`, from the campaign cell's targets
+  (`--campaign-cell` for a capture). **Zone 0** reads `SUB-VENOM` and `0`
+  (`ZoneSpeedClasses::names_zone_zero`).
+
 ## A native circuit's colours are the stage table's (`altima/ZoneMode2048.effectSettings`)
 
 | Seen | Stage, zone | Original | Authored key |
@@ -58,9 +85,7 @@ and the old one ahead, gone within about two seconds. On Altima the two frames e
 | sky | 2, zone 2 | `(188, 189, 187)`, flat | `Sky.Horizon Colour` = `(174, 192, 194)` |
 
 - **The far road is the stage's Track fog** (confidence 70: two stages by pixel, stage 2's cyan again
-  on the second boot; no shader or binding read). Ours binds the circuit's own fog colour to `fc01_dummy` once at load
-  ([2048-material-params.md](../formats/2048-material-params.md), "The Zone surface"), and parses no
-  2048 `Fog.Track Fog Colour` (`TRACK_FOG_COLOUR_2048` is declared and unused).
+  on the second boot; no shader or binding read). Ours draws it so (above).
 - **The near and mid road is not that fog**: it is yellow-green at stage 2, where `fc01_dummy` alone
   would give black near. What paints it is unread.
 - **Edges are outlined in the stage's `Edge Colour`**, panel lines and decals on the hull included
@@ -77,12 +102,17 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
 
 ## Omega
 
-- `ZoneMode2048.effectSettings` and `trackZone.rcsmodel` under `Data/environments2048/`: **checked,
-  applies, not wired** (`zone_palette: None`).
-- `HUD_medals.xml` (2048 HUD) and `zone_hud.xml`'s `ZoneGoldMedal`/`Silver`/`Bronze`: **checked,
-  applies, not wired**.
+- `ZoneMode2048.effectSettings` and `trackZone.rcsmodel` under `Data/environments2048/` (the stage sky, the
+  Track fog, the road namespaces): **checked, applies, not wired** (`zone_palette: None`, and the `trackZone`
+  model is passed over).
+- The frame and the sweep: **checked, differs**. Omega's HD-lineage circuits take HD's table, so the same
+  `Title` data would reach them, but on the one original frame held (Vineta K zone 5, the `wipeout_pc` port,
+  stage pinned) setting both moves ours away: whole-frame RMSE 0.360 to 0.388. That road is dark where the
+  stage light brightens ours. Not wired.
+- The badge: **checked, differs** (`zone_hud.xml` authors `ZoneGoldMedal`/`Silver`/`Bronze` widgets, not
+  `RaceMedalImage`; `HUD_medals.xml` is the 2048 HUD's). Not wired.
+- Zone 0's class and counter: **checked, applies, not wired**: same class table, the walker's zone gate
+  (`FUN_0126b030`) unread.
 - `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
-- The sweep and an HD-style Zone frame: **checked, applies, not wired** (`zone_transition`,
-  `zone_frame` are `None`); which program Omega runs is unread.
 - The edge outline: **checked, applies, not wired** (confidence 55: one stored original frame of Capital
   Reach in Zone shows pink edges round the windows); the pass is unread.
