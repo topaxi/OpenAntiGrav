@@ -121,7 +121,10 @@ impl Frontend {
         )]
         let frame = (self.on_screen_for.max(0.0) * FRAMES_A_SECOND) as u64;
         let angle = (frame % BOB_STEPS) as f32 * 3.0;
-        let tip = [TIP[0], TIP[1] + angle.to_radians().sin() * BOB];
+        let tip = [
+            TIP[0],
+            TIP[1] + oag_core::math::sin(angle.to_radians()) * BOB,
+        ];
         let text = self.strings.get_or_id(CALLOUT_LABEL).to_string();
         self.draw_callout(tip, Plate::Below, text, scale, out);
     }
