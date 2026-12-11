@@ -518,7 +518,7 @@ impl Drop for Scope {
 }
 
 /// What a [`Scope`] compiled, taken off its thread by [`Scope::detach`] for a later
-/// [`Scope::open_with`]. Dropping it waits for its compiles.
+/// [`Scope::open_with`]. Dropping it leaves its workers to finish on their own.
 pub struct Early {
     shader: [Option<wgpu::ShaderModule>; 2],
     pipelines: HashMap<Key, (Pipeline, u64)>,

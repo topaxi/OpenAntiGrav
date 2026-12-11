@@ -182,13 +182,14 @@ pub struct SceneTarget {
     pub msaa: oag_display::display::Msaa,
     pub anisotropy: Anisotropy,
     pub scenery_sort: oag_display::display::ScenerySort,
-    /// The pipelines kept across races, which the scene build opens inside: the early pass
+    /// The pipelines kept across races, which the scene build opens inside: the craft pass
     /// opens inside it too, so a pipeline the last race compiled is not compiled again.
     pub kept: Option<std::sync::Arc<std::sync::Mutex<mesh_render::KeptBuildCache>>>,
 }
 
 /// The pipelines a load asked for, compiling, for the scene build to open its scope on
-/// ([`mesh_render::BuildCacheScope::open_with`]). Dropping it waits for the compiles.
+/// ([`mesh_render::BuildCacheScope::open_with`]). Dropping it leaves the compiles to finish on
+/// their own.
 #[derive(Debug, Default)]
 pub struct EarlyPipelines {
     #[cfg(not(target_arch = "wasm32"))]
