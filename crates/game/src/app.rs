@@ -406,7 +406,9 @@ fn launch(mut cli: Cli) -> Result<Launch> {
          Run it on its own, or name an image directly."
     );
 
-    // Before anything opens a source: where a compressed `.vpk` was unpacked to.
+    // Before anything opens a source: where a compressed `.vpk` is indexed. A
+    // browser holds its indexes in memory under the default's names.
+    #[cfg(not(target_arch = "wasm32"))]
     oag_disc::vpk::set_cache_dir(oag_source::cache::default_vpk_cache_dir());
 
     // Resolved beside the source below, but it cannot fail: no DLC is the
@@ -590,7 +592,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // first one's frame through the ordinary race capture. See `docs/ui/attract-demo.md`.
     if cli.demo.mode().is_some() && (cli.diagnostics.dry_run || cli.screenshot.is_some()) {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_unpacked(&source)?;
+        launcher::package::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         let mut options = pending.race_options(&source, Vec::new());
         let catalogue = crate::title_lists::catalogue(&source)?;
@@ -663,7 +665,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             warn!("--loading-screen has no effect with --race; run it without --race.");
         }
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_unpacked(&source)?;
+        launcher::package::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         // Joined before the load: the race to load is the server's.
         #[cfg(not(target_arch = "wasm32"))]
@@ -731,7 +733,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // window earns the machinery below that defers one.
     if cli.diagnostics.dry_run || cli.screenshot.is_some() {
         let source = source::resolve(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
-        launcher::package::ensure_unpacked(&source)?;
+        launcher::package::ensure_indexed(&source)?;
         let music_discs = pending.music_discs(&source);
         // A `--demo` capture's race is the demo's, so the title's demo screen is read for it; the
         // windowed session's own options never are (a demo's `Session::demo_options` says so).
@@ -759,7 +761,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // A `--drive` run has no chooser to walk unless it asked for one.
     let scripted = cli.dev.drive()?.is_some() && !cli.boot.launcher;
     if scripted && let Some(source) = &chosen {
-        launcher::package::ensure_unpacked(source)?;
+        launcher::package::ensure_indexed(source)?;
     }
     let launcher = match &chosen {
         // A stated source that would not boot (an encrypted image with no key, a
@@ -796,7 +798,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 }
             }
             // One image is no choice - unless it cannot be booted as it stands,
-            // when the screen is how it is unlocked, unpacked or explained.
+            // when the screen is how it is unlocked, prepared or explained.
             // **None at all is never a chooser**, not
             // even under `--launcher`: an empty list offers nothing but escape.
             // It is the not-found screen below instead (a double-click never shows the
