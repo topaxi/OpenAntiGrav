@@ -2,7 +2,9 @@
 
 2026-12-10. Ghidra `/2048/eboot-vita-2048-eu-v104.elf` (headless decompile and disassembly),
 `SP.xml`, `Unlocks_Definition.xml` and `Team_Definition.xml` off the v1.04 package. **Static
-reading only**: no original run reached these screens, so nothing here scores above the rubric's 84.
+reading unless a section says it was seen**: Select Team, the locked panel, the movie, the map's ship
+button, its callout and its clearing were seen on Vita3K (2026-12-10 and 2026-12-11); the post-race
+cards were not reached, and nothing read only statically scores above the rubric's 84.
 The unlock *laws* are [campaign-unlocks.md](campaign-unlocks.md); this page is what a player sees
 of them. Addresses not in [names.tsv](names.tsv) are left as `FUN_`.
 
@@ -142,7 +144,7 @@ at `(x + 10, y + 22)`, wrapped at 300 in 20-unit lines, `White2048` on `Orange20
 button's centre, `(88, 60 + 10 sin a)`, `a` stepping 3 degrees a frame and snapping back to 0 past 90.
 Shape 4 (the count on `Home`'s Team tile) is the same plate above its anchor.
 
-**Tap (85).** There is no separate hit region: the home square's region widens from 44 to 92 while the
+**Tap (80, static only: not tapped on the original).** There is no separate hit region: the home square's region widens from 44 to 92 while the
 ship square stands (padded 10 each side), and both fire the widget's `Redirect` (`+0xa8`, `Home`).
 
 **Seen on the original (Vita3K, a rank 1 save, 2026-12-10).** The button with count 1 and the
