@@ -30,6 +30,12 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
 - **2048's own re-commit** (the player-proximity switch with the `ai+0x160`
   timer) and its construction coin `ai+0xc8 = rand() % 2` (reader unknown).
+- **Three re-commit guards of ours rest on flips measured under the tangent score** (2026-12-11): the
+  margin `RECOMMIT_MARGIN` (1.0; the original's `<` is strict), the airborne guard and the mouth rule
+  (`crates/raceplay/src/routes.rs`). Each was justified by flips the misread score made (328 in one run on
+  05). Remove each alone and run `recommit_board` on 05 with `OAG_AI=original OAG_EVENTS=1` (count
+  pre-merge re-commits and flips), 2048 cathedral Elite at 8 seeds, and Omega park. A guard whose removal
+  changes nothing is a compensation to drop; it may also be why the pre-merge re-commits are missing.
 - **No re-commit at `05_Track`'s pre-merge spot.** The original makes 9 in 262 passages there (path 0,
   points 215-220, x -736 to -705); ours makes none, before or after the height law.
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
