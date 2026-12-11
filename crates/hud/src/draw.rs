@@ -349,9 +349,10 @@ pub(super) fn text_for(
         //
         // The number is drawn from zone 1 onward: the counter is zero for the
         // first ten seconds of a run, and a HUD reading `ZONE 0` would be
-        // reporting a zone the player is not in yet. The score is up from the
-        // run's first tick, as the original writes it (`zone-speed-class.md`).
-        "Zone" => (readout.zone > 0).then(|| readout.zone.to_string()),
+        // reporting a zone the player is not in yet, unless the title writes it
+        // ([`counts_zone`]). The score is up from the run's first tick, as the
+        // original writes it (`zone-speed-class.md`).
+        "Zone" => counts_zone(readout, classes).then(|| readout.zone.to_string()),
         "Score" => super::zone_score::zone_run(readout).then(|| readout.score.to_string()),
         // 2048's pickup grant announcement: the weapon's name over the icon while it is up.
         super::dialect_2048::PICKUP_TEXT_2048 => readout
@@ -374,7 +375,7 @@ pub(super) fn text_for(
             .and_then(|classes| {
                 // Pulse names the class off the zone and, like `Zone`, not before
                 // the first one; HD's rung is the grade's own stage.
-                if classes.rung_zones.is_some() && readout.zone == 0 {
+                if classes.rung_zones.is_some() && !counts_zone(readout, Some(classes)) {
                     return None;
                 }
                 classes.id_for(classes.rung(readout.zone_stage, readout.zone))
@@ -441,11 +442,20 @@ pub(super) fn text_for(
             // Gated on the **current** row alone, not the ladder - see [`zone_plus`].
             zone_plus(name)
                 .map(|ahead| {
-                    (ahead > 0 || readout.zone > 0).then(|| (readout.zone + ahead).to_string())
+                    (ahead > 0 || counts_zone(readout, classes))
+                        .then(|| (readout.zone + ahead).to_string())
                 })
                 .unwrap_or_else(|| caption(label, strings))
         }),
     }
+}
+
+/// Whether the current zone is written: past zone 0, or from it on a title whose
+/// [`oag_title::ZoneSpeedClasses::names_zone_zero`] says so.
+fn counts_zone(readout: &Readout, classes: Option<&oag_title::ZoneSpeedClasses>) -> bool {
+    readout.zone > 0
+        || (readout.mode == oag_race::Mode::Zone
+            && classes.is_some_and(|classes| classes.names_zone_zero))
 }
 
 /// The bar behind the **next** speed class's name, and the label on it.
@@ -1146,6 +1156,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
 
     frame.sprites.extend(lap_split_sprites(cx, readout));
     frame.sprites.extend(super::detonator::sprites(cx, readout));
+    frame.sprites.extend(super::zone_medal::sprite(cx, readout));
 
     // The time gap's icon, tinted as its text is. Up only with a line.
     if let Some(line) = &readout.time_gap

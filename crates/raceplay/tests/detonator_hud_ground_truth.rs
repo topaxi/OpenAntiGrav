@@ -336,7 +336,7 @@ fn the_medal_follows_the_score(image: &str) {
         assert_eq!(widget.rect, [1440.0, 80.0, 208.0, 150.0], "{}", widget.name);
     }
     let mut race = racing(&loaded);
-    race.set_medal_targets(Some(TARGETS));
+    race.set_medal_targets(Some(TARGETS), oag_tables::race_campaign::Difficulty::Easy);
     let shown = |race: &mut race::Race, score: i32| {
         race.core.sim.world.detonator.cannon.score = score;
         race.tick(&PlayerInputs::none());
@@ -359,7 +359,7 @@ fn the_medal_follows_the_score(image: &str) {
             .map(|(_, name)| *name);
         assert_eq!(shown(&mut race, score).as_deref(), name, "score {score}");
     }
-    race.set_medal_targets(None);
+    race.set_medal_targets(None, oag_tables::race_campaign::Difficulty::Easy);
     assert_eq!(
         shown(&mut race, 40_000),
         None,

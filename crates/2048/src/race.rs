@@ -106,9 +106,10 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // The only recovered zone-number-to-stage ladder on any title. See
     // `ZONE_STAGES`.
     zone_stages: Some(ZONE_STAGES),
-    // Unread on this title - see `oag_title::ZoneTransition`.
-    zone_transition: None,
-    zone_frame: None,
+    // Inherited from Wipeout HD: the front seen at a stage change and the lit frame
+    // (`docs/rendering/2048-zone-frame.md`); 2048's own writers are unread.
+    zone_transition: Some(oag_hd::race::ZONE_TRANSITION),
+    zone_frame: Some(ZONE_FRAME),
     zoom_ring: None,
     borrows_zoom_ring: false,
     game_options: oag_title::race::GameOptions::NONE,
@@ -142,6 +143,13 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         names: oag_title::SpeedClasses::WIPEOUT_2048_LADDER,
         union_only: &[oag_title::SpeedClasses::SUPER_PHANTOM],
     }),
+};
+
+/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]). 2048's
+/// Detonator is unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
+pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
+    detonator_arm: false,
+    ..*oag_hd::race::ZONE_FRAME
 };
 
 /// Wipeout 2048's zone-number to speed-class ladder, read out of the

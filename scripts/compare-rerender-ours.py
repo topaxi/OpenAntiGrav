@@ -89,6 +89,16 @@ def settled_2048_menu_flags(rec, flags):
     return flags
 
 
+def zone_stage_flags(rec, flags):
+    """`flags` with `--zone-stage` for a 2048 Zone pair recorded without it: at tick 0 an unpinned stage is the commit frame of
+    the stage sweep, a white-out. `None` when the record names no stage either (`original.zone.stage_pinned`)."""
+    zone = (rec.get("original") or {}).get("zone")
+    if rec.get("profile") != "2048" or not zone or "--zone-stage" in flags:
+        return flags
+    stage = zone.get("stage_pinned")
+    return None if stage is None else flags + ["--zone-stage", str(stage)]
+
+
 def rerender(pj, binary):
     rec = json.loads(pj.read_text())
     pair_dir = pj.parent
@@ -153,6 +163,9 @@ def rerender(pj, binary):
         flags[flags.index("--gantry-seconds") + 1] = "%.6f" % ce.gantry_pin(orig["gantry_seconds"], lag)
     flags = hd_flame_clock_flags(rec, flags)
     flags = settled_2048_menu_flags(rec, flags)
+    flags = zone_stage_flags(rec, flags)
+    if flags is None:
+        return "skipped: a 2048 Zone pair with no recorded stage draws the stage sweep's commit frame"
     flags = ce.recorded_mine_volume_flags(rec, flags)
     flags = ce.hud_text_phase_flags(rec, pair_dir, flags)
     flags = ce.countdown_flags(rec, flags, ce.go_tick())

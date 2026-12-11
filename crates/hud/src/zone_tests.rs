@@ -220,7 +220,11 @@ fn the_2048_zone_hud_names_the_class_off_the_zone_on_hds_thresholds() {
         )
     };
     let class = |zone| text(zone, 1);
-    assert_eq!(class(0), None, "not before the first zone, like `Zone`");
+    assert_eq!(
+        class(0),
+        None,
+        "a readout outside a Zone run writes no class"
+    );
     assert_eq!(class(1).as_deref(), Some("MSC_SVENOM"));
     assert_eq!(class(2).as_deref(), Some("Venom"));
     assert_eq!(class(4).as_deref(), Some("MSC_SFLASH"));
@@ -322,4 +326,40 @@ fn the_next_class_row_names_the_rung_above_the_one_the_hud_names() {
         Some("MSC_SRAPIER"),
         "HD keys the rung on the stage"
     );
+}
+
+/// 2048's walker has no zone gate: a Zone run's start line reads `SUB-VENOM` and `0`
+/// (`altima-race-start.png`), where Pulse's waits for zone 1.
+///
+/// Fails if `oag_2048`'s `names_zone_zero` is dropped, or if either gate goes back to `zone > 0`.
+#[test]
+fn a_2048_zone_run_writes_its_class_and_counter_at_zone_zero() {
+    let layout = Layout::from_xml(
+        r#"<Screen>
+             <Text name="Zone"><Values font="HUD" x="0" y="0"/></Text>
+             <Text name="SpeedClass"><Values font="HUD" x="0" y="0"/></Text>
+           </Screen>"#,
+    );
+    let strings = oag_ui::language::StringTable::default();
+    let text = |art: &oag_title::HudArt, widget: usize| {
+        text_for(
+            &layout.labels[widget],
+            &Readout {
+                mode: oag_race::Mode::Zone,
+                zone: 0,
+                ..Readout::blank()
+            },
+            &strings,
+            TextRules {
+                speed_unit: true,
+                classes: art.zone_speed_classes,
+                shield_percent: true,
+                ..TextRules::default()
+            },
+        )
+    };
+    assert_eq!(text(oag_2048::hud::ART, 0).as_deref(), Some("0"));
+    assert_eq!(text(oag_2048::hud::ART, 1).as_deref(), Some("MSC_SVENOM"));
+    assert_eq!(text(oag_pulse::hud::ART, 0), None);
+    assert_eq!(text(oag_pulse::hud::ART, 1), None);
 }

@@ -364,3 +364,33 @@ fn hd_speed_lap_raises_the_medal_and_its_voice_on_every_new_best_lap() {
         "bronze_med_shrt sounds after the lap: {added}"
     );
 }
+
+/// A Zone campaign cell's targets reach the race through the shared watch, at its difficulty,
+/// so the HUD can raise the medal badge. Fails if `medal_watch::arm` stops arming Zone.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_zone_cells_targets_reach_the_readout() {
+    let Some(image) = oag_testdata::image("pulse-psp-usa.chd") else {
+        return;
+    };
+    let grid = oag_tables::race_campaign::parse(
+        r#"<PI_Grid name="g"><Values RequiredPoints="0" Locked="false"></Values>
+<PI_Cell name="g_0_0"><Values track="16_Track" mode="Zone" class="Venom" Weapons="off" damage="on" AICount="0" skillMedium="1.0" ship="None" ShipChoice="Yes"></Values>
+<EasyGold Target="10"></EasyGold><EasySilver Target="9"></EasySilver><EasyBronze Target="8"></EasyBronze>
+<MediumGold Target="20"></MediumGold><MediumSilver Target="19"></MediumSilver><MediumBronze Target="18"></MediumBronze>
+<HardGold Target="30"></HardGold><HardSilver Target="29"></HardSilver><HardBronze Target="28"></HardBronze>
+</PI_Cell></PI_Grid>"#,
+    )
+    .expect("parses");
+    let loaded = load(&image, oag_race::Mode::Zone);
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    assert_eq!(race.readout().cell_medals, None);
+    let easy = oag_tables::race_campaign::Difficulty::Easy;
+    oag_game::medal_watch::arm(&grid.cells[0], easy, &mut race);
+    let (targets, rung) = race.readout().cell_medals.expect("the cell's targets");
+    assert_eq!((targets.gold, targets.bronze, rung), (10, 8, easy));
+}

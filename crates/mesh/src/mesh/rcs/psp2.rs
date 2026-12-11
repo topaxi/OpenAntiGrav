@@ -67,6 +67,7 @@ mod quake_lift;
 pub mod refraction;
 pub mod refraction_only;
 mod report;
+mod road;
 mod shield_lightning;
 mod sky_reflection;
 mod snow;
@@ -88,6 +89,7 @@ pub use twin_blend::INHERITED_RATE as TWIN_BLEND_RATE;
 
 pub use placement::Animation;
 pub use report::Report;
+pub use road::is_track_shape;
 
 /// The vertex colour of a `fc01_dummy` submesh before the loader knows the
 /// fog: negative components no authored colour has. `oag_raceplay` replaces it
@@ -99,22 +101,6 @@ pub const FOG_FLAT: [f32; 4] = [-1.0, -1.0, -1.0, 1.0];
 /// colour for slot `k` from `Zone::stage_colours` and keeps the vertex's own
 /// rgb, the material's authored colour, where the stage table gives none.
 pub const ZONE_COLOUR_ALPHA: f32 = 1.0;
-
-/// Whether a mesh object's Maya shape name says it is track surface: `wohdtrackShape`,
-/// `TRACK_0Shape`, `TRACK_Shape`, any shape with `track` in its name.
-///
-/// **Chosen, not measured.** HD authors "this chunk is track surface" as a bit of
-/// the chunk's render-block record (`oag_rcs::rcsmodel::Mesh::is_track`), which a
-/// Zone race reads to publish the `Track` colour group and `zoneModeTrack<n>`
-/// instead of the `Scene` ones. 2048's and Omega's container has no such record
-/// that has been read (the mesh object's `+0x0a` flags are `0x0101`/`0x0201` on
-/// the road and on everything else alike), so the shape name stands in for it
-/// where an HD-lineage circuit borrows HD's Zone recolour
-/// (`docs/rendering/hd-zone-recolour.md`, "On 2048's container").
-#[must_use]
-pub fn is_track_shape(name: &str) -> bool {
-    name.to_ascii_lowercase().contains("track")
-}
 
 /// Whether a blob is 2048's container rather than Wipeout HD's.
 ///
@@ -352,6 +338,7 @@ fn build_scanned(
     // Omega's crowd-entity shapes are replaced by rig instances (`psp2::crowd_rigs`).
     let rig_chunks = crowd_rigs::instance(&mut decoded, ps4, &mut *textures, &mut report);
     let decoded = decoded;
+    let zone_model = decoded.materials.iter().any(|m| m.is_placeholder());
     report.panel.sky_reflection = model.sky_reflection.is_some();
     // Each material's own scroll, resolved before any vertex is written; the
     // glow layer's emissive texture is decoded here too, so a layer exists
@@ -594,7 +581,7 @@ fn build_scanned(
             role
         };
         let shape = submesh.mesh.and_then(|m| decoded.scene.meshes.get(m));
-        let on_track = shape.is_some_and(|m| is_track_shape(&m.name));
+        let on_track = shape.is_some_and(|m| road::is_road(&m.name, zone_model));
         report.track_shape_submeshes += usize::from(on_track && !place.hidden);
         let role = if on_track {
             role | crate::mesh::slots::ZONE_TRACK

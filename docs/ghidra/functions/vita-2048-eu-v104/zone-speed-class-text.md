@@ -57,9 +57,9 @@ Called once, from `FUN_8115c2d8` (`0x8115c982`). Per frame, with `param_1` the H
   string into `SpeedClass` with `FUN_810e34ce(widget, nameId, 0, 1)`; hides `hud+0x564`/`+0x568`, and, past record 0,
   places the next-class row beside the `ZonePlus` row `record[i-1].threshold - counter` below the current one
   (`+32.0` x, `-2.0` y, next record's name into `hud+0x568`). It stores `14 - i` into `hud+0x634` and returns.
-- **No zone gate.** Counter 0 matches the last record (`MSC_SVENOM`), so the original writes SUB-VENOM at zone 0 as
-  far as this reading goes; ours stays blank at zone 0 (the same gate the `Zone` number uses; `Score` is drawn). **Open**: no frame at
-  zone 0 or 1 is on disk (`67-zone-grid.png` is named by two docs and is not in `data/reference/2048-hud/`).
+- **No zone gate.** Counter 0 matches the last record (`MSC_SVENOM`), and the original's start line reads
+  SUB-VENOM and `0` ([2048-zone-frame.md](../../../rendering/2048-zone-frame.md)). Ours does the same
+  (`ZoneSpeedClasses::names_zone_zero`).
 
 Not the grade ladder: `hud+0x634` here is a field of the HUD instance, a different object from the per-craft `+0x634`
 `Zone_UpdateStage` clamps ([zone-environment-fallback.md](zone-environment-fallback.md), fourth pass).

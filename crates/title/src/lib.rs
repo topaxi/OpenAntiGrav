@@ -97,7 +97,8 @@ pub use effects::{
 };
 pub use endrace::{EndRaceDialect, EndRaceStyle};
 pub use hud::{
-    BarModels, HudArt, HudLayouts, HudSkin, ResumeCountdown, ZoneScore, ZoneSpeedClasses,
+    BarModels, HudArt, HudLayouts, HudSkin, ResumeCountdown, ZoneMedalBadge, ZoneScore,
+    ZoneSpeedClasses,
 };
 pub use language::LanguageManifest;
 pub use loading::Loading;

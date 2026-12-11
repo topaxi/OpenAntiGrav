@@ -269,6 +269,8 @@ pub struct RaceView {
     /// The campaign cell's gold, silver and bronze targets, for the Detonator HUD's medal
     /// widgets ([`crate::Race::set_medal_targets`]). `None` outside a campaign cell.
     pub(super) medal_targets: Option<oag_tables::race_campaign::MedalTargets>,
+    /// The difficulty [`Self::medal_targets`] are for.
+    pub(super) medal_rung: oag_tables::race_campaign::Difficulty,
     /// Who is inside whose trail, one bit per intruder; level, not edge.
     pub(super) trail_inside: [u8; MAX_SHIPS],
     /// Per owner, the intruders whose mod burst sits out this tick: see

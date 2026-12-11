@@ -88,6 +88,7 @@ pub mod time_gap;
 mod time_trial_pace;
 mod widget;
 pub mod xp_popup;
+pub mod zone_medal;
 mod zone_score;
 
 pub use assets::{Assets, SplitAssets, split_family};
@@ -715,6 +716,12 @@ pub struct Readout {
     pub sub_weapon: Option<SubWeapon>,
     /// What a Detonator race's HUD shows; `None` in every other mode ([`detonator`]).
     pub detonator: Option<Detonator>,
+    /// The campaign cell's medal targets and the difficulty it is raced at, for the Zone
+    /// medal badge; `None` in a race with no cell.
+    pub cell_medals: Option<(
+        oag_tables::race_campaign::MedalTargets,
+        oag_tables::race_campaign::Difficulty,
+    )>,
     /// The floating `+N` scores, by `ScoreFeedBack` widget ([`score_popup`]).
     pub score_popups: [Option<ScorePopup>; SCORE_POPUPS],
     /// Whether the race is an event of the title's own single-player campaign (2048's
