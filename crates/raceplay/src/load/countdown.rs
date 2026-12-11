@@ -9,7 +9,7 @@ use super::*;
 
 /// See `oag_hud::countdown` for why this one is drawn through the mesh
 /// pipeline rather than `oag_hud::draw::model_draw`'s baked-quad shortcut
-/// every other `<Mode3D>` widget uses. Placed by this mode's own layout,
+/// every other `<Mode3D>` widget uses. `archives` is the one `hud` came out of. Placed by this mode's own layout,
 /// found by name rather than assumed present: Pure's HUD authors
 /// `Ready_GO.vex` and no `Cockpit321Go` widget at all, so a title or mode
 /// with no such widget has nothing to place this model by and gets none, the
@@ -19,6 +19,13 @@ pub(super) fn model(
     archives: &mut oag_assets::Archives,
     report: &mut Vec<String>,
 ) -> Option<(Model, oag_hud::Model)> {
+    if hud.art.start_countdown_text {
+        report.push(
+            "the countdown: this HUD authors no digits (Ready_GO.vex is three ring loops, not \
+             drawn), so a start with no gantry counts in the HUD face"
+                .into(),
+        );
+    }
     hud.layout
         .as_ref()
         .and_then(|layout| {

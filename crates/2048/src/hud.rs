@@ -323,6 +323,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     )),
     dynamic_hud: None,
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
+    start_countdown_text: false,
     assist: None,
 };
 

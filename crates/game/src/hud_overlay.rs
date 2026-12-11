@@ -166,6 +166,8 @@ pub struct Overlay {
     /// [`Assets::sheet`].
     sheet: oag_hud::sprite::Sheet,
     art: &'static oag_title::HudArt,
+    /// The countdown word the last draw put in its frame.
+    count_drawn: Option<String>,
     hud_line_height: f32,
     small_line_height: f32,
     default_line_height: f32,
@@ -312,6 +314,7 @@ impl Overlay {
             template_digit: oag_hud::TemplateDigit::of(&assets.font),
             sheet: assets.sheet.clone(),
             art: assets.art,
+            count_drawn: None,
             strings: assets.strings.clone(),
             space: assets.space,
             layout,
@@ -452,6 +455,19 @@ impl Overlay {
         self.art.resume_countdown
     }
 
+    /// The countdown word the last draw put on screen.
+    #[must_use]
+    pub fn count_drawn(&self) -> Option<&str> {
+        self.count_drawn.as_deref()
+    }
+
+    /// Whether a start with no gantry counts down as text here. See
+    /// [`oag_title::HudArt::start_countdown_text`].
+    #[must_use]
+    pub fn start_countdown_text(&self) -> bool {
+        self.art.start_countdown_text
+    }
+
     /// Keeps the vector icons at the pixel size the HUD is drawn at in `viewport`: when it
     /// differs from the size they were rasterised at, they are rasterised again on another
     /// thread and the sheet swapped in the frame the work finishes. Until then the icon is
@@ -557,6 +573,7 @@ impl Overlay {
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         self.retarget(device, queue, viewport);
+        self.count_drawn = None;
         oag_gpu::perfprobe::mark("hud-readout");
         let mut flat = Vec::new();
         let mut frame = if self.hud_shown {
@@ -592,6 +609,7 @@ impl Overlay {
                 viewport,
                 self.space,
             ));
+            self.count_drawn = Some(text.to_string());
         }
         if let Some(marquee) = readout
             .now_playing
@@ -656,6 +674,7 @@ impl Overlay {
         oag_gpu::perfprobe::mark("hud-readout");
         let count = readouts.len();
         self.retarget(device, queue, viewport);
+        self.count_drawn = None;
         let mut frame = if self.hud_shown {
             views_frame(&crate::hud_views::view_draws(
                 self.context(),
@@ -679,6 +698,7 @@ impl Overlay {
                 viewport,
                 self.space,
             ));
+            self.count_drawn = Some(text.to_string());
         }
         let glow = frame.glow.clone();
         oag_gpu::perfprobe::mark("hud-frame");

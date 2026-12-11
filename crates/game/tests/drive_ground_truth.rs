@@ -35,6 +35,7 @@ mod read_ahead;
 mod run;
 mod screens;
 mod split_ship;
+mod start_countdown;
 mod texture_pack_preview;
 mod tournament;
 

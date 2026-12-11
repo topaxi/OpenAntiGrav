@@ -18,10 +18,9 @@
 //! `oag_raceplay::gantry` stands `321Go_StartFinish.vex` on it, so twelve of
 //! Pulse's circuits show the `3`, `2`, `1`, `GO` on the object over the start
 //! line, which is where the project owner's own account of the original puts
-//! it. So this widget is drawn **only where no gantry is** -
-//! `race::Scene::draws_gantry` gates both of its call sites
-//! (`main::race_stage` and `crate::race_capture::capture`) - rather than as a second
-//! countdown beside one. It is not deleted: a circuit that authors no mount,
+//! it. So this widget is drawn **only where no gantry is**
+//! (`crate::start_countdown`, off `race::Scene::draws_gantry`), rather than as a
+//! second countdown beside one. It is not deleted: a circuit that authors no mount,
 //! and every title whose gantry has not been placed, still needs it.
 //!
 //! # What is drawn, and what is not

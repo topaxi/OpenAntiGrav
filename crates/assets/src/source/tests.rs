@@ -292,6 +292,7 @@ const TITLE: &Title = &Title {
         safe_area: None,
         dynamic_hud: None,
         resume_countdown: oag_title::hud::ResumeCountdown::Text,
+        start_countdown_text: false,
         assist: None,
     },
     // Unread here for the fourth and fifth time, and the same reason both
