@@ -250,8 +250,12 @@ impl EffectSettings {
             fog_density: self
                 .stage_scalar(stage, key::FOG_DENSITY)
                 .or_else(|| self.stage_fourth(stage, key::ENVIRONMENT_FOG_COLOUR_2048)),
-            track_fog_colour: self.stage_rgb(stage, key::TRACK_FOG_COLOUR),
-            track_fog_density: self.stage_scalar(stage, key::TRACK_FOG_DENSITY),
+            track_fog_colour: self
+                .stage_rgb(stage, key::TRACK_FOG_COLOUR)
+                .or_else(|| self.stage_rgb(stage, key::TRACK_FOG_COLOUR_2048)),
+            track_fog_density: self
+                .stage_scalar(stage, key::TRACK_FOG_DENSITY)
+                .or_else(|| self.stage_fourth(stage, key::TRACK_FOG_COLOUR_2048)),
             sun_colour: self.stage_rgb(stage, key::SUN_COLOUR),
             ambient_colour: self.stage_rgb(stage, key::AMBIENT_COLOUR),
             prelit_scale: self.stage_rgb(stage, key::PRELIT_SCALE),
@@ -516,9 +520,8 @@ pub mod key {
     /// lane is the density. **Confidence 74**: missing key, odd arity,
     /// magnitude; no traced consumer in 2048's executable.
     pub const ENVIRONMENT_FOG_COLOUR_2048: &str = "Fog.Environment Fog Colour";
-    /// 2048's second fog block, on the same four-number terms. **Read, not
-    /// drawn**: what selects environment or track is unrecovered, so the primary
-    /// pair is used, as `.envsettings`' reader does.
+    /// 2048's second fog block, on the same four-number terms: the fog a Zone
+    /// race's road takes (`docs/rendering/2048-zone-frame.md`).
     pub const TRACK_FOG_COLOUR_2048: &str = "Fog.Track Fog Colour";
     /// `Colour <k>.Colour`, `k` in `1..=8`, on 2048: the showing stage's value of
     /// the `Zone_Colour<k>` parameter of the `zonefc06_colour_emissive_scalar_0<k>`

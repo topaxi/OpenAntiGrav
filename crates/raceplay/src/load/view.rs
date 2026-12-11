@@ -447,6 +447,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut track_model,
         authored_fog,
         light.output_scale,
+        zone_grade
+            .as_ref()
+            .is_some_and(crate::zone_grade::ZoneGrade::fogs_placeholder),
         &mut report,
     );
     let spu_vertex_lights = engine_light::spu_vertex_lights_enabled(
@@ -481,8 +484,19 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The ribbon build draws an invented surface rather than the disc's art, so
     // it gets no sky either: the two belong to the same "show what shipped" mode.
     let sky_scene = (title, options.mode, store);
+    let stage_sky = options.mode == oag_race::Mode::Zone
+        && zone_grade
+            .as_ref()
+            .is_some_and(crate::zone_grade::ZoneGrade::draws_stage_sky);
     let mut sky_model = if let Some(geometry) = &ps3_geometry {
-        environment::ps3_sky_model(&mut archives, &track, geometry, sky_scene, &mut report)
+        environment::ps3_sky_model(
+            &mut archives,
+            &track,
+            geometry,
+            sky_scene,
+            stage_sky,
+            &mut report,
+        )
     } else if let Some(sky) = foreign_art.own_sky.take() {
         Some(sky)
     } else if let Some(entry) = &foreign_art.sky {
@@ -1210,7 +1224,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         loaded.view.scenery_fx.lens_flare =
             lens_flare::read(&track_blob, &mut loaded.report).map(Box::new);
     }
-    if let Some(flare) = title.sun_flare {
+    if let Some(flare) = title.sun_flare.filter(|_| !stage_sky) {
         loaded.view.scenery_fx.sun_flare =
             sun_flare::read(&mut archives, &track, flare, &mut loaded.report).map(Box::new);
     }

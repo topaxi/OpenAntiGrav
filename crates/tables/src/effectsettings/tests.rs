@@ -339,3 +339,17 @@ fn a_zero_authored_alpha_is_harmless_and_a_missing_key_is_none() {
     assert_eq!(e.detonator_colours(0), None);
     assert_eq!(e.detonator_colours(99), None);
 }
+
+/// 2048 spells its second fog as one four-number key, the fourth lane the density.
+#[test]
+fn a_2048_stage_reads_its_track_fog() {
+    let e = EffectSettings::parse(concat!(
+        "\"Zone 0 Start.Fog.Environment Fog Colour\"=0.5 0.0 0.9 0.0018\n",
+        "\"Zone 0 Start.Fog.Track Fog Colour\"=0.0 0.9 1.0 0.01\n",
+    ))
+    .expect("it parses");
+    let palette = e.stage_palette(0).expect("stage 0");
+    assert_eq!(palette.fog_colour, Some([0.5, 0.0, 0.9]));
+    assert_eq!(palette.track_fog_colour, Some([0.0, 0.9, 1.0]));
+    assert_eq!(palette.track_fog_density, Some(0.01));
+}
