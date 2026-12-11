@@ -7508,8 +7508,9 @@ law.
 #### A turn past a gap is not fed forward (2026-12-11)
 
 **The law.** The feed-forward is withheld while any line sample from the craft's
-to its aim point has no road under it (`Line::unsupported_between`); the rate
-loop alone steers there, as it does with no hull. The hull's steady yaw at full
+to its aim point has no road under it (`Line::unsupported_between`), and while
+the craft is off the ground (`ShipState::is_grounded`); the rate loop alone
+steers there, as it does with no hull. The hull's steady yaw at full
 lock is a rate held with grip, and a turn whose far end lies past a gap is not
 one the craft holds on the ground. Nothing is fitted: the look distance, the
 ceiling and the gain are the ones already in use. Confidence 70.
@@ -7584,12 +7585,36 @@ feed-forward's, not this law's:
 
 **Two disc tests moved with the law.**
 - `arena_beneath_ground_truth`'s `05_Track` witness: the VENOM field no longer
-  goes under the line, so the witness is now FLASH, where slot 5 runs wide onto
-  the road under the line at sample 299 on lap 2.
+  goes under the line, so the witness is now FLASH, where slot 1 runs wide onto
+  the road under the line at sample 470 on lap 4.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`
   is still open. Seat 1 starts behind seat 2 on the grid. Under this law seat 2
   stays ahead at every tick sampled from 60 to 6000, so seat 2's view never
   frames seat 1 and its tag.
+
+**Why the craft must be on the ground too: 2048 `sol` Novice.** With the gap
+condition alone, `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_novice`
+failed: slot 6 was put back at sample 3269-3274 ten times and never flew a lap
+(respawns per craft 2, 0, 0, 3, 1, 10, 0). The jump is at 4390-4510 and the
+landing at about 4512, after a speed pad at 4359. Once the aim cleared the gap
+(aim sample 4508) the feed came back with the craft still in the air (feed
+0.189), and the craft flew on past the landing at 179-186 u/s. The run after a
+put-back is the same to the bit each time, so one miss from there repeats until
+the craft is eliminated.
+- The jump is marginal under every law. Without the feed-forward slot 6 misses
+  it once from a normal lap (respawns 1, 0, 0, 1, 0, 1, 0), and the ungated
+  feed-forward misses it twice. Both pass, because their put-back run lands.
+- Two other laws were tried and dropped:
+  - feeding the turn toward the line continued straight off the lip passed `sol`
+    but brought `06_Track` PHANTOM back to a 1625-tick median;
+  - feeding only a turn the craft is not already exceeding failed both.
+- With the craft on the ground as well, `sol` Novice passes (respawns 3, 1, 0,
+  8, 1, 2, 0: slot 4 still misses the jump six times before it lands one),
+  `ai_clean_lap_gate` is 49/49, the Sebenco test reads 4.90 and the lone board
+  stays twelve clean.
+- While airborne the rate loop swings between full lock both ways under every
+  law: the aim point slides across as the craft flies (offset -4.5 to +10 without
+  the feed-forward). That is older than the feed-forward and still open.
 
 **Also seen, not caused by the law.**
 - `05_Track` PHANTOM, seed 1, the measured field: slot 4 is put back by the
