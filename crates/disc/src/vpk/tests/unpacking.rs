@@ -20,6 +20,7 @@ fn set_of(dir: &Path, data: &[u8]) -> (PathBuf, Options) {
     let options = Options {
         cache: dir.join("cache"),
         limit: 1024,
+        spill: 256,
     };
     (path, options)
 }
@@ -154,6 +155,44 @@ fn a_stream_that_does_not_match_the_zip_is_refused_and_leaves_nothing() {
     assert_eq!(left, 0, "a partial copy was kept");
 }
 
+/// A set that must be unpacked anyway writes its other large archives out too;
+/// a set that need not be keeps inflating them in memory.
+#[test]
+fn only_a_set_that_must_be_unpacked_spills_its_other_archives() {
+    let dir = scratch("spill");
+    let data = big();
+    let patch = data[..2000].to_vec();
+    let param = sfo("PCSF00007");
+    let path = put(
+        &dir,
+        "base.vpk",
+        &zip(&[
+            ("sce_sys/param.sfo", 0, &param, param.clone()),
+            ("PSP2/data.psarc", 8, &data, deflate(&data)),
+            ("PSP2/data1.psarc", 8, &patch, deflate(&patch)),
+        ]),
+    );
+    let options = |limit| Options {
+        cache: dir.join("cache"),
+        limit,
+        spill: 1000,
+    };
+    let owed = check_with(&path, options(10_000)).unwrap().unpack;
+    assert_eq!(owed, (data.len() + patch.len()) as u64);
+    assert_eq!(check_with(&path, options(1 << 30)).unwrap().unpack, 0);
+
+    unpack(&path, &options(10_000)).unwrap();
+    let copies = std::fs::read_dir(dir.join("cache"))
+        .unwrap()
+        .flatten()
+        .flat_map(|home| std::fs::read_dir(home.path()).unwrap().flatten())
+        .filter(|e| e.path().extension().is_some_and(|x| x == "bin"))
+        .count();
+    assert_eq!(copies, 2);
+    let mut set = VpkSet::open_with(&path, options(10_000)).unwrap();
+    assert_eq!(set.read(2, 100, 50).unwrap(), patch[100..150]);
+}
+
 struct Full;
 
 impl std::io::Write for Full {
@@ -222,6 +261,7 @@ fn every_refusal_has_its_kind() {
     let options = || Options {
         cache: dir.join("cache"),
         limit: INFLATE_LIMIT,
+        spill: SPILL_LIMIT,
     };
     let locked = vec![0x4b, 0x1b, 0xe9, 0xdd, 0xa5, 0x43, 0xc7, 0x14];
     let kind = |name: &str, entries: &[(&str, u16, &[u8], Vec<u8>)]| {
