@@ -1,8 +1,8 @@
 # HD/Fury: the Zone hull wears the picked team's livery
 
 Function in `EBOOT.elf` (WipEout HD Fury, PS3, EU, `BCES00664`), Ghidra program
-`/hdfury/EBOOT-ps3-hdfury-eu.elf`. Recovered 2026-11-16 (`zone-brand` lane), prompted by the
-maintainer's report that our HD Zone ship read "blank" on its side while the original's
+`/hdfury/EBOOT-ps3-hdfury-eu.elf`. Recovered 2026-11-16 (`zone-brand` lane), prompted by a
+report that our HD Zone ship read "blank" on its side while the original's
 carries the branding of the team the player picked. The 2048 and Omega halves of the same
 loader are [`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md) and
 [`ps4-omega-eu/zone-craft.md`](../ps4-omega-eu/zone-craft.md).

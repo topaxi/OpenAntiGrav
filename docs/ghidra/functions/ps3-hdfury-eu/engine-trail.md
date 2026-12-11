@@ -841,7 +841,7 @@ so that means the interpreter and a breakpoint stop.
 
 **Verdict: ours does not match.** Its burst is a cloud of soft blobs 50 to 150 px across,
 spread up to 300 px behind and beside the hull. The original shows a compact white glow on
-the nose, with thin rays when fresh. The maintainer's report holds on this pair, and the
+the nose, with thin rays when fresh. The report holds on this pair, and the
 cause is narrowed to one unread law: emitter 0's class-6 draw.
 
 **Omega: not checked.** The warm-up change is title-generic: any race with HD trails
@@ -1186,7 +1186,7 @@ both before the sprite listing; not re-shot after it.
 
 ## The red variant's colour is in its sprites (2026-11-25, `trail-hit-colour`)
 
-Maintainer report: a Fury craft's trail is red, its trail hits were white. The cause was ours:
+Report from play: a Fury craft's trail is red, its trail hits were white. The cause was ours:
 `oag_title::Effects::sprites` listed `WO_TRAIL_HITSHIP` and not `_RED`, so the red variant drew
 with the procedural white profile.
 
@@ -1227,7 +1227,7 @@ spawn and its per-frame caller, which tests a trail slot's hit bit `+0x6d0 & 4`.
 replaced HD's `Trails` SPU job with a CPU port that never sets that bit. Evidence:
 [ps4-omega-eu/trail-hits.md](../ps4-omega-eu/trail-hits.md) and
 [vita-2048-eu-v104/trail-hits.md](../vita-2048-eu-v104/trail-hits.md). Players report never
-seeing it on Omega (maintainer, 2026-11-09), which agrees. `oag_title::Effects::trail_hits_never_fired`
+seeing it on Omega (2026-11-09), which agrees. `oag_title::Effects::trail_hits_never_fired`
 marks both, and `load::trail_hits::gate` drops their own handles. A mod's takeover is applied
 after that gate, so a third-party mod can still play on either trigger; the official
 `oag.trail-hits` covers Pulse and Pure alone
@@ -2838,7 +2838,7 @@ Open, in rough order of visible cost:
 ## The vertex colour ramp is per skin, 2026-10-10 (`hd-trail-colour-flare-ghost`)
 
 **The "white-to-red vertex ramp is universal" reading was wrong, and it was never
-measured on a classic craft.** The maintainer's play report - an HD trail that
+measured on a classic craft.** The play report - an HD trail that
 should be cyan throughout, ours cyan "with a gradient to red" - is right on the
 mechanism. Every dump before this session was a Fury `concept1` grid (the open
 item above said so), and a classic ramp was inferred from the Fury one.
@@ -2894,7 +2894,7 @@ has no PS4 equivalent we can read; not checkable on a capture path.
 
 ## Motion blur smeared the engine glow, 2026-10-10
 
-HD's original has no motion blur; the maintainer's "the glow ghosts a little on tight
+HD's original has no motion blur; the reported "the glow ghosts a little on tight
 airbrake turns" is therefore ours. The exhaust pass wrote no velocity (write-masked
 empty, so a pixel kept the surface behind it), and on a hard turn under a chase camera
 the track's screen motion is large, so the blur dragged the plume and trail along with

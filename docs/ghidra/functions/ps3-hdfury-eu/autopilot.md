@@ -234,7 +234,7 @@ and runs Pulse's gate, inherited. Pulse's live run and the full reading are in
 
 ## Expiry mid-corner (2026-10-26, `autopilot-expiry`)
 
-The maintainer pasted an unsourced claim: *the timer is extended while the craft is banked,
+An unsourced claim was pasted in: *the timer is extended while the craft is banked,
 pulling high g, or inside a predefined turn zone; it disengages only after the apex, on a
 straight, and then plays "Disengaging"*, naming Chenghou Project's hairpins. **Verdict on HD:
 refuted, read statically and measured live on Chenghou Project, confidence 90.** The same
@@ -332,7 +332,7 @@ HD's `Autopilot_Update` has no seat test, and the play helper's flags are unread
 which seat hears a dry line is **chosen, not measured**. The port's rule is one seat per
 speaker set: `oag_raceplay::SimRace::heard_here` admits the seat a network client names
 (`set_seat`) and, with no seat, every person flown on this machine (split screen, one window
-per seat: every local person hears every call, confirmed by the maintainer 2026-10-21).
+per seat: every local person hears every call, confirmed 2026-10-21).
 Three things follow the listening seat (`SimRace::player_slot`) and not slot 0:
 
 - `Cue::Message` is raised only for a board whose slot `heard_here`, once per tick, carrying the listening seat's slot.

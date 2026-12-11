@@ -3115,7 +3115,7 @@ or (if it turns out to be a real, separate defect once bloom's own
 possible overshoot is checked) whatever residual luma gap remains once
 that is accounted for.
 
-**Why hue, not only luma, this session.** The maintainer's own from-play
+**Why hue, not only luma, this session.** The from-play
 report named "lighting/illumination/**colors**", and this thread's own
 "New 2026-09-13" entry already described the (now-fixed) grid-start wall
 panel's residual as reading "flatter/greyer than the reference's cyan-
@@ -3173,7 +3173,7 @@ session but not yet changed.
 
 ### Amphiseum's gap is vertical, not a single sign: the ceiling reads brighter, the floor reads darker, and the whole-frame number is an unstable average of the two (2026-09-17, `lane-hd-amphiseum-hue`)
 
-**The maintainer's own answer, asked directly**: whether Amphiseum reads
+**The answer from play, asked directly**: whether Amphiseum reads
 brighter or darker than the original, and whether the complaint is
 brightness or colour - **"Both, and it varies by area."** That single
 sentence is the reason the whole-frame numbers in the section above were
@@ -3296,7 +3296,7 @@ straight off the disc (`scripts/psarc.py cat`) and decoding them -
 `and_metaldark.gtf` (512x512, DXT1, `cf_diff_spec`'s), `dc_cement_base_edges.gtf`
 (512x512, DXT1, `base_diffusespecular`'s) - shows **all three are neutral
 grey-to-dark-grey by eye and by number**, no blue, violet or gold cast in
-any of them. So this session's own version of the maintainer's brief lead
+any of them. So this session's own version of the brief's lead
 1 (channel order / `.gtf` decode) is a **clean negative** for the DXT1
 albedo textures actually driving the ceiling's colour - whatever bends
 these materials' output toward blue-violet is downstream of the texture
@@ -4508,7 +4508,7 @@ void _opd_FUN_004664e8(int param_1,undefined8 param_2) {
 
 ### SPU disassembly is now unblocked, tooling-wise - `spu-objdump` validated against both of this project's own known SPU jobs, but this thread's own target job has no static file offset to feed it (2026-09-18, later still)
 
-**The tooling half of the barrier is resolved.** `spu-elf` is a real, official upstream binutils target (the same cross-toolchain the Cell SDK itself ships), packaged for this machine as `ps3-spu-binutils` (installed by the maintainer this session, at `/opt/ps3dev/spu/bin/spu-objdump`) - trustworthy in a way a from-scratch or unfinished SLEIGH module is not. The one existing Ghidra SPU extension found, `aerosoul94/GhidraSPU`, was checked directly against its own source and models SPU's 128-bit registers as 64-bit with `shufb` (used in nearly every SPU scalar access) stubbed as an unmodeled `pcodeop` - the same "decompiler produces readable fiction" failure `docs/psp/allegrex-vfpu.md` already warns about, so it is not used here without first fixing that.
+**The tooling half of the barrier is resolved.** `spu-elf` is a real, official upstream binutils target (the same cross-toolchain the Cell SDK itself ships), packaged for this machine as `ps3-spu-binutils` (installed this session, at `/opt/ps3dev/spu/bin/spu-objdump`) - trustworthy in a way a from-scratch or unfinished SLEIGH module is not. The one existing Ghidra SPU extension found, `aerosoul94/GhidraSPU`, was checked directly against its own source and models SPU's 128-bit registers as 64-bit with `shufb` (used in nearly every SPU scalar access) stubbed as an unmodeled `pcodeop` - the same "decompiler produces readable fiction" failure `docs/psp/allegrex-vfpu.md` already warns about, so it is not used here without first fixing that.
 
 **Committed**: `scripts/ps3-spu-disasm.py` - maps a virtual address to `EBOOT.elf`'s own file offset (the part `objdump -b binary` cannot do, via the same `Image` class shape `scripts/ps3-toc.py` already uses) and runs `spu-objdump` on the extracted bytes. **Validated against both of this project's own known, named SPU jobs** (`docs/rendering/trail-ribbon.md`'s `Trails` at `0x00811680`/`0x4d40` bytes and `WakeTrail` at `0x00816400`/`0x1240` bytes): both decode as coherent SPU code, not garbage - a standard prologue (`stqd $80..$82,$126,$0,$1` register spills, `ai $1,$1,-96` stack allocation, `rdch $ch8` a DMA-completion channel read) starting at byte `0x30` of each blob, preceded by a `0x30`-byte header of four `ila`-shaped words then four size/offset-shaped words neither job's own code branches into. **The two jobs' instruction bytes are identical through at least their first `0x80` bytes**, differing only in embedded literal constants - independent, byte-level corroboration of `engine-trail.md`'s own "`WakeTrail` is structurally the engine trail's twin" finding, arrived at from the opposite direction (disassembly agreement, not decompiled-function-shape agreement).
 
@@ -7996,7 +7996,7 @@ at steady state). The stock-config artefact: measured on one pose, three boots, 
 
 ## The adaptation is the encoded linear mean, and ours read a biased one (2026-10-09, `hd-bloom-adapt`)
 
-**Superseded in ours 2026-10-27 (maintainer's choice):** ours now averages the *encoded* texels, as RPCS3's readback of the original
+**Superseded in ours 2026-10-27 (decision):** ours now averages the *encoded* texels, as RPCS3's readback of the original
 shows (`docs/rendering/hd-track-tone.md`, "Decide the adaptation law" and "The deficit is the fade, not a gate constant"). This
 section's static read is unchanged and still says the console takes the linear mean; which one a real PS3 does is open. The test
 it names is now `the_adaptation_is_the_encoded_mean`.

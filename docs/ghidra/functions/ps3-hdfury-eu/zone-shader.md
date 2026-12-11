@@ -143,7 +143,7 @@ The arithmetic closes: alpha `i` becomes texture coordinate `i/255`, which on a
 alpha values, 256 entries, index-preserving - a coincidence in a colour-ramp
 design, and not one in a lookup-table design. Confidence **84** that the alpha
 is a discrete region index; **80** that this is the audio-spectrum mechanism
-the maintainer observes in play (see
+observed in play (see
 [effectsettings.md](../../../formats/effectsettings.md)).
 
 It also re-confirms the placeholder finding from the *file* side:
@@ -216,7 +216,7 @@ far ring fogs like the surface under it.
 Confidence **80**: three instructions, one register, both constants inline.
 No original frame shows the band yet: the RPCS3 `burst-1` frame (radius
 `799`) has no visible white edge, its boundary being past most of the visible
-road. What supports it is the maintainer's report of a white terminator on a
+road. What supports it is the report from play of a white terminator on a
 stage change and this engine's headless sweep.
 
 ### The rim is two-sided
@@ -246,7 +246,7 @@ see the retraction at the top of this page. Confidence 78 on the mechanism
 where it occurs; the scope was the error, not the reading.
 
 **The visualiser glow is gated to up-facing surfaces**: `saturate(N.y - 0.5)`.
-That is the microcode independently producing the maintainer's own play
+That is the microcode independently producing the play
 observation - *the floor* displays the equaliser - from a direction this
 session did not go looking for it.
 
@@ -281,7 +281,7 @@ pairing with a `DP3` of a vector against itself, twice in the same block
 (56), `nr_crowd_bustle` (212), `ns_adbanner` (16), `scanlinebillboard` (28)
 and every other `*billboard*`, `*crowd*`, `*banner*`, `*screen*` and
 `*scanline*` material on the disc compiles the same up-gate as the track
-surface does. The maintainer's play observation names the floors **and** the
+surface does. The play observation names the floors **and** the
 billboards, and the hypothesis that the billboard half must be a second
 fragment block with a different gate is refuted here.
 

@@ -136,7 +136,7 @@ law, and its centre chase on HD keeps the Missile's unscaled step in ours. Open.
 
 ### Open, and checked against 2048 and Omega
 
-- ~~**A moving pursuit never locks in ours on HD, and does on Pulse: the reproduction of the maintainer's "not as in Pulse".**~~
+- ~~**A moving pursuit never locks in ours on HD, and does on Pulse: the reproduction of the reported "not as in Pulse".**~~
   **Resolved 2026-11-07, "Moving pursuit" above**: the reading below took `hud+0xe0/0xe4` for the sight's centre and missed the
   `4.0` at `0x0008ac3c`. Kept for its evidence. The original text:
   The first lane's reading, kept for its evidence (its centre was the target's projection, and the `4.0` was missed):
@@ -147,7 +147,7 @@ law, and its centre chase on HD keeps the Missile's unscaled step in ours. Open.
 - The distance dependence of the seeking size; the `Middle` growth before it hides; the sound, if any, at the lock; the
   alpha ramp of `Outer` and `Middle` before they are full (ours multiplies the law's own alpha).
 - **2048 and Omega**: same widget names (`Sights::Concentric` rows), checked, applies, **inherited from HD
-  (2026-11-25, maintainer: "inherit by lineage")**: both now run `oag_hd::hud::LIVE_SIGHT` (gain `4.0`, HD's extent units),
+  (2026-11-25: inherit by lineage)**: both now run `oag_hd::hud::LIVE_SIGHT` (gain `4.0`, HD's extent units),
   unmeasured on either. Before that they had `live: None` and a chase gain of `1.0`, and Omega was reported not to show
   a Missile lock. On 2048 the inheritance is the weaker one: its HUD grid is not HD's, so the extent units may draw
   the rings at the wrong size. Their updates are not located: the bind functions are `FUN_81158d88` (2048 v1.04) and

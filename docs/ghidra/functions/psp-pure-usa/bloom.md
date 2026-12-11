@@ -1,7 +1,7 @@
 # Pure's bloom: Pulse's four-pass chain over Pulse's stencil mask
 
 **Binary:** `psp-pure-usa` `BOOT.BIN`, image base `0x08804000`, Ghidra
-`/pure/BOOT-psp-pure-usa.BIN`. Lane `pure-sign-glow`, 2026-10-26: the maintainer's report that
+`/pure/BOOT-psp-pure-usa.BIN`. Lane `pure-sign-glow`, 2026-10-26: a report that
 Modesto Heights' neon signs glow in the original and read crisp in ours. Evidence: a recorded GE
 list of the compare pair's own state on PPSSPP's software renderer (`scripts/psp-ge-dump.py`),
 replays of it with PRIMs removed, EDRAM readouts of the replayed frame, and the static read below.

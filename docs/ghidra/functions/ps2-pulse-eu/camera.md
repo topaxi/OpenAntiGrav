@@ -229,7 +229,7 @@ lane's report is not reproduced: this matched-pose pair gives 25.5 % against
 20.5 % of the frame width before the fix** (`0.81`), and `25.5 %` against
 `25.5 %` after, in a 640x448 window with the viewport set to `free`.
 
-**Reverted the same day by maintainer decision**: this project presents the PS2 widescreen only and keeps the PSP-shape fit it had before 2026-10-01, so the fix below is not in the code. The measurement stands; reinstating it is reverting the revert.
+**Reverted the same day by decision**: this project presents the PS2 widescreen only and keeps the PSP-shape fit it had before 2026-10-01, so the fix below is not in the code. The measurement stands; reinstating it is reverting the revert.
 
 What was built and reverted, 2026-10-01, for the PS2 source only: `oag_display::space::camera_authored_aspect`
 returns `640/448` for the PS2 and the PSP's `480/272` for everything else, and
@@ -314,7 +314,7 @@ the old pair was the camera and the 4:3 frame, not the craft's scale: with the o
 the original's size to within the `7.1 %` horizontal term.** Confidence **85** (one circuit and one resting
 craft; the squeezed score is a ceiling for the HUD, which is squeezed with the scene).
 
-This is **not fixed here**, by maintainer decision (this project presents the PS2 widescreen only and keeps the
+This is **not fixed here**, by decision (this project presents the PS2 widescreen only and keeps the
 PSP-shape fit; never a 640/448 fit or an anamorphic mode): the number is the cost of that decision on a pixel
 comparison, `edge_ncc` `0.11` against `0.59`, and the compare page's PS2 scores carry it.
 

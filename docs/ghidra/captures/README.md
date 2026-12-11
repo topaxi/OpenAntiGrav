@@ -49,7 +49,7 @@ claim:
   identical in an untouched reimport of the same executable) or
   vita-loader-redux's NID plates (`--- IMPORTED FUNCTION ---`).
 
-So the format question the maintainer asked - how to track structs, prototypes
+So the format question that was asked - how to track structs, prototypes
 and local variable names - has no backlog to rescue. It is a question about
 work not yet done, not about work at risk.
 
@@ -80,7 +80,7 @@ recovers, the same gain the local reimports show.
 
 ### What did diverge, and why it argues against syncing comments
 
-The maintainer's own account of the mechanism is that "apart from `names.tsv`,
+One account of the mechanism is that "apart from `names.tsv`,
 anything else in ghidra will have been invisible between workstations". That is
 correct, and the traffic it failed to carry can now be counted: comparing all
 six shared programs, **0 structs, 0 prototypes, 0 variable names and 0 names

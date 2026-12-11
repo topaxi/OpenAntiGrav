@@ -285,13 +285,13 @@ placed (`record+0x1f4 & 0x200` copied to `ship+0x264 & 0x20`, the shape of Pulse
 **Chosen, not measured**: `Finished Nth` on every finish; column by event kind. The profile total is one number shared with
 Omega.
 
-**Shared XP across 2048 and Omega (maintainer rule, 2026-11-12).** One XP total per player
+**Shared XP across 2048 and Omega (rule 2026-11-12).** One XP total per player
 profile: a race in either title adds to it and either title's map reads it for the hidden-event
 gate. It is stored as the top-level `xp` key of the profile-wide `records.toml` (`Store::xp`), not
 in a title-keyed row, so no cross-title store needed building. Awards come from 2048's
 `XPAwards.xml`, which Omega ships byte-identical. The rank tables are **not** identical: Omega's
 `XPRanks.xml` has half the thresholds, so each title ranks the shared total by its own table (the
-same total is a higher Omega rank). Decided (maintainer, 2026-11-12): each title ranks by its own table.
+same total is a higher Omega rank). Decided (2026-11-12): each title ranks by its own table.
 
 ## When a hidden event is promoted (2026-11-13, lane `w2048-xp-unlock-re`)
 

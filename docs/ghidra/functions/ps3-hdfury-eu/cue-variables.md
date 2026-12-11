@@ -1,8 +1,8 @@
 # HD's cue variables, the rest of the grain opcodes, and the race-cue audit
 
 2026-11-15, lane `hd-sound-audit`. Wipeout HD/Fury EU (`BCES-00664`, `hdfury-ps3-eu-dec.iso`),
-Ghidra program `/hdfury/EBOOT-ps3-hdfury-eu.elf`, RPCS3 for the live half. The question was the
-maintainer's: HD's sound "is wrong in places" where Pure and Pulse sound right, `SPEEDUPPAD`
+Ghidra program `/hdfury/EBOOT-ps3-hdfury-eu.elf`, RPCS3 for the live half. The question
+was: HD's sound "is wrong in places" where Pure and Pulse sound right, `SPEEDUPPAD`
 first. The dispatch table, the pitch chain and the tick are on [sound.md](sound.md); this page
 adds what a cue's command list **reads** while it runs.
 

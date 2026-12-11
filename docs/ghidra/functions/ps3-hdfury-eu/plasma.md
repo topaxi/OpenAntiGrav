@@ -994,7 +994,7 @@ In the order a player notices them; each with what is known of its cause.
 
 ## 2026-11-25: On Moa Therma's bank
 
-Lane `floor-followers`. The maintainer saw our HD Plasma "fall off the Moa Therma (horizontal)
+Lane `floor-followers`. Play showed our HD Plasma "fall off the Moa Therma (horizontal)
 looping, into the water". The "loop" is HD Moa Therma's (`/data/environments/03_track`) long
 banked helix. In spline samples 533 to 1565 the track's up is below `y = 0.5`, and it reaches
 `y = 0.031` (88 degrees) at sample 928. No sample is inverted.
@@ -1056,7 +1056,7 @@ a 26 degree kick toward the normal, and the bolt then slid left across the bank:
 
 - From the pose above, it was at lateral -14.9 by sample 543. It crossed the left edge
   (lateral -43.8 against a 25 half-width) at sample 587, where there is no wall, and fell for
-  300 ticks to `y = -600`: the maintainer's "into the water".
+  300 ticks to `y = -600`: the reported "into the water".
 - The rockets hit the bank's lower wall by sample 558.
 - Fired along the craft's own flight on the autopilot, 92 of 97 bolts ended on the bank's
   lower wall.
