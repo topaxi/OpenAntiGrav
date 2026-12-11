@@ -298,10 +298,12 @@ fn pulse_05_track() -> Option<(String, String)> {
 /// The re-commit's placement score reproduces the original's own two scores at five
 /// captured re-commits on `05_Track` (`scripts/psp-fork-recommit.py` captures 3-5;
 /// `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The score is height,
-/// not distance along"): `f20`, the craft against its lap cursor's control point on
-/// path 0, and `f12`, the craft against path 1's control point nearest that one. The
-/// craft is on path 1's deck, under path 0, so `f20` is its height below path 0's
-/// lifted surface; scored along the tangent it reads under 3.
+/// not distance along" and "The re-commit scores a projected record against a control
+/// point"): `f20`, the craft against its lap cursor's record on path 0, projected onto
+/// the curve, and `f12`, the craft against path 1's control point nearest that record's
+/// control point. The craft is on path 1's deck, under path 0, so `f20` is its height
+/// below path 0's lifted surface; scored along the tangent it reads under 3. Scored at
+/// the nearest spline samples instead, `f20` is up to 0.044 out and `f12` 0.105.
 #[test]
 #[ignore = "needs the Pulse disc in data/images/"]
 fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
@@ -345,22 +347,21 @@ fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
     ];
     for (point, position, f20, f12) in hits {
         let position = Vec3::from(position);
-        let cursor = spline.sample(primary[point]).expect("in range");
-        let own = race::fork_placement_score(cursor, position);
-        let anchor = Vec3::from_array(cursor.pos);
-        let sibling = alternate
-            .iter()
-            .map(|&i| spline.sample(i).expect("in range"))
+        let (own, cursor) =
+            race::fork_own_score(spline, primary[point], position).expect("a record on path 0");
+        let query = Vec3::from_array(spline.control(0, cursor).expect("in range").lifted_pos());
+        let sibling = (0..alternate.len())
+            .filter_map(|k| spline.control(1, k))
             .min_by(|a, b| {
-                let da = Vec3::from_array(a.pos).distance_squared(anchor);
-                let db = Vec3::from_array(b.pos).distance_squared(anchor);
+                let da = Vec3::from_array(a.lifted_pos()).distance_squared(query);
+                let db = Vec3::from_array(b.lifted_pos()).distance_squared(query);
                 da.total_cmp(&db)
             })
             .expect("path 1 has points");
-        let there = race::fork_placement_score(sibling, position);
+        let there = race::fork_point_score(sibling, position);
         assert!(
-            (own - f20).abs() < 0.1 && (there - f12).abs() < 0.15,
-            "cursor point {point}: own {own:.3} against the original's {f20}, \
+            cursor == point && (own - f20).abs() < 0.01 && (there - f12).abs() < 0.01,
+            "cursor point {point} (ours {cursor}): own {own:.3} against the original's {f20}, \
              sibling {there:.3} against {f12}"
         );
     }
