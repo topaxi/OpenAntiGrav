@@ -897,6 +897,27 @@ impl RaceStage {
                     )
                 })
                 .or_else(|| start.word.map(crate::hud_views::HudCount::Start));
+            // The start's models go **under** the HUD: their `<Mode3D>` block is
+            // `FirstPass`, drawn before the HUD's own text.
+            let rects = crate::hud_countdown::view_rects(&self.race, window, viewport);
+            let mut start_drawn = false;
+            if self.resume_art.is_none()
+                && let Some(models) = &mut self.countdown
+            {
+                for &rect in &rects {
+                    start_drawn |= models.draw(
+                        (gpu.device(), gpu.queue()),
+                        encoder,
+                        crate::hud_countdown::Surface {
+                            view,
+                            viewport: rect,
+                            target_size,
+                        },
+                        &start,
+                        rects.len() > 1,
+                    );
+                }
+            }
             crate::hud_views::draw(
                 hud,
                 gpu.device(),
@@ -912,31 +933,16 @@ impl RaceStage {
                 viewport,
             );
             // **A resume countdown draws the same art on its own clock,
-            // wherever on the track the race was paused.**
-            // The start's is one picture over the whole screen; a resume's is
-            // one per view of a split, each centred as it would be alone
-            // (chosen: a split's seam is no place for a digit). **In a multi-window
-            // race a window's views are its own**: one picture per view the window
-            // cuts, so a window of one seat draws one over the whole of it.
-            let (views, cut) = if self.race.windowed() {
-                (
-                    self.race.window_drawn(window).len().max(1),
-                    self.race.window_cut(window),
-                )
-            } else {
-                (self.race.view_state().viewport_count(), self.race.cut())
-            };
-            let rects = if self.resume_art.is_some() {
-                oag_render::viewport::layout(views, viewport, cut)
-            } else {
-                vec![viewport]
-            };
-            // Only a resume is placed here; the start's is the authored one.
-            let anchor =
-                (self.resume_art.is_some() && views > 1).then(|| crate::hud_countdown::Anchor {
+            // wherever on the track the race was paused**, over the HUD, one picture
+            // per view of a split, centred as it would be alone (chosen: a split's
+            // seam is no place for a digit). In a multi-window race a window's views
+            // are its own, so a window of one seat draws one over the whole of it.
+            let anchor = (self.resume_art.is_some() && rects.len() > 1).then(|| {
+                crate::hud_countdown::Anchor {
                     across: 0.5,
-                    down: crate::pause::anchor_y(views),
-                });
+                    down: crate::pause::anchor_y(rects.len()),
+                }
+            });
             // Detonator's medal: the best the score has reached, in its widget's rectangle, where
             // the HUD's safe area puts it. One view only: a split screen has no Detonator.
             if let Some(medals) = &mut self.medals {
@@ -955,42 +961,31 @@ impl RaceStage {
                     target_size,
                 );
             }
-            self.count_shown = hud.count_drawn().map(str::to_string);
-            if let Some(models) = &mut self.countdown {
-                let gpu_handles = (gpu.device(), gpu.queue());
-                if let Some(seconds) = self.resume_art {
-                    // A resume draws the digits alone, one picture a view.
-                    if let Some(digits) = &mut models.digits {
-                        for rect in rects {
-                            digits.draw(
-                                gpu_handles,
-                                encoder,
-                                crate::hud_countdown::Surface {
-                                    view,
-                                    viewport: rect,
-                                    target_size,
-                                },
-                                crate::hud_countdown::Pose {
-                                    seconds,
-                                    tint: None,
-                                    advance: 0.0,
-                                    anchor,
-                                },
-                            );
-                            self.count_shown = Some("art".to_string());
-                        }
-                    }
-                } else if models.draw(
-                    gpu_handles,
-                    encoder,
-                    crate::hud_countdown::Surface {
-                        view,
-                        viewport,
-                        target_size,
-                    },
-                    &start,
-                ) && start.word.is_none()
-                {
+            self.count_shown = hud
+                .count_drawn()
+                .map(str::to_string)
+                .or_else(|| start_drawn.then(|| "art".to_string()));
+            // A resume draws the digits alone.
+            if let Some(seconds) = self.resume_art
+                && let Some(models) = &mut self.countdown
+                && let Some(digits) = &mut models.digits
+            {
+                for rect in rects {
+                    digits.draw(
+                        (gpu.device(), gpu.queue()),
+                        encoder,
+                        crate::hud_countdown::Surface {
+                            view,
+                            viewport: rect,
+                            target_size,
+                        },
+                        crate::hud_countdown::Pose {
+                            seconds,
+                            tint: None,
+                            advance: 0.0,
+                            anchor,
+                        },
+                    );
                     self.count_shown = Some("art".to_string());
                 }
             }

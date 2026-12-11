@@ -1,90 +1,115 @@
-//! What a capture draws over the HUD: Detonator's medal and the start-line countdown, split out
-//! of `race_capture.rs` under the size ratchet.
+//! The HUD of a capture: the start countdown under it, the HUD itself and Detonator's medal
+//! over it, on the same terms `RaceStage::draw_window_hud` draws them on. Split out of
+//! `race_capture.rs` under the size ratchet.
 
 use oag_raceplay::{Race, Scene};
 
-/// What the start shows at this tick, on the same terms the window draws it on.
-fn start_shown(
-    race: &Race,
-    scene: &Scene,
-    art: Option<oag_title::hud::StartCountdown>,
-) -> crate::start_countdown::Shown {
-    crate::start_countdown::shown(
-        art,
-        race.core.sim.world.tick,
-        race.clock_seconds(),
-        scene.draws_gantry(),
-    )
-    .unwrap_or_default()
+/// What a capture's HUD is drawn from.
+pub(super) struct Shot<'a> {
+    pub view: &'a wgpu::TextureView,
+    pub race: &'a Race,
+    pub scene: &'a Scene,
+    pub window: usize,
+    pub record_target: Option<&'a oag_hud::RecordTarget>,
+    pub medal_models: &'a [(oag_hud::ImageModel, oag_mesh::mesh::Model)],
+    pub start_art: &'a oag_raceplay::StartArt,
+    pub viewport: (f32, f32, f32, f32),
+    pub size: (u32, u32),
 }
 
-/// The start's word for the HUD's own frame.
-pub(super) fn start_word<'a>(
-    race: &Race,
-    scene: &Scene,
-    hud: &oag_hud::Assets,
-) -> Option<crate::hud_views::HudCount<'a>> {
-    start_shown(race, scene, hud.art.start_countdown)
-        .word
-        .map(crate::hud_views::HudCount::Start)
-}
-
-/// The medal and the countdown, on the same terms `RaceStage::draw_window_hud` draws them on.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn draw_over_hud(
-    (device, queue, format): (&wgpu::Device, &wgpu::Queue, wgpu::TextureFormat),
+pub(super) fn draw_hud(
+    gpu: (&wgpu::Device, &wgpu::Queue, wgpu::TextureFormat),
     encoder: &mut wgpu::CommandEncoder,
-    hud_view: &wgpu::TextureView,
-    (race, scene, overlay): (&Race, &Scene, &crate::hud_overlay::Overlay),
-    medal_models: &[(oag_hud::ImageModel, oag_mesh::mesh::Model)],
-    start_art: &oag_raceplay::StartArt,
-    hud_viewport: (f32, f32, f32, f32),
-    size: (u32, u32),
+    overlay: &mut crate::hud_overlay::Overlay,
+    shot: &Shot<'_>,
 ) {
-    if !medal_models.is_empty() {
-        crate::hud_medal::Medals::new(device, queue, format, medal_models.to_vec()).draw(
+    let (device, queue, format) = gpu;
+    let shown = crate::start_countdown::shown(
+        overlay.start_countdown(),
+        shot.race.core.sim.world.tick,
+        shot.race.clock_seconds(),
+        shot.scene.draws_gantry(),
+    )
+    .unwrap_or_default();
+    // Under the HUD: the models' `<Mode3D>` block is `FirstPass`.
+    let drew = draw_start_art(gpu, encoder, overlay, shot, &shown);
+    // No campaign cell on this path, so no ladder: `RECORD`.
+    crate::hud_views::draw(
+        overlay,
+        device,
+        queue,
+        encoder,
+        shot.view,
+        shot.race,
+        shot.scene,
+        shot.window,
+        None,
+        shot.record_target,
+        shown.word.map(crate::hud_views::HudCount::Start),
+        shot.viewport,
+    );
+    if !shot.medal_models.is_empty() {
+        crate::hud_medal::Medals::new(device, queue, format, shot.medal_models.to_vec()).draw(
             device,
             queue,
             encoder,
-            hud_view,
-            race.detonator_medal(),
-            race.clock_seconds(),
+            shot.view,
+            shot.race.detonator_medal(),
+            shot.race.clock_seconds(),
             overlay.space(),
             &|rect| overlay.place_rect(rect),
-            hud_viewport,
-            size,
+            shot.viewport,
+            shot.size,
         );
     }
-    let art = overlay.start_countdown();
-    let shown = start_shown(race, scene, art);
-    let mut drew = false;
-    if let Some(art) = art {
-        let pass = art.pass();
-        let models = start_art.clone();
-        match crate::hud_countdown::StartModels::new((device, queue, format), models, pass) {
-            Ok(mut models) => {
-                drew = models.draw(
-                    (device, queue),
-                    encoder,
-                    crate::hud_countdown::Surface {
-                        view: hud_view,
-                        viewport: hud_viewport,
-                        target_size: size,
-                    },
-                    &shown,
-                );
-            }
-            Err(why) => {
-                log::warn!("the countdown overlay did not build ({why}); capturing without one");
-            }
-        }
-    }
+    // `start_countdown_ground_truth` reads this line.
     log::debug!(
         "start countdown at tick {}: digits {}, ring {}, drawn {drew}, text {:?}, gantry {}",
-        race.core.sim.world.tick,
+        shot.race.core.sim.world.tick,
         shown.digits.is_some(),
         shown.ring.is_some(),
         overlay.count_drawn(),
-        scene.draws_gantry(),
+        shot.scene.draws_gantry(),
     );
+}
+
+/// The start's models, one picture a view; `true` if anything drew.
+fn draw_start_art(
+    (device, queue, format): (&wgpu::Device, &wgpu::Queue, wgpu::TextureFormat),
+    encoder: &mut wgpu::CommandEncoder,
+    overlay: &crate::hud_overlay::Overlay,
+    shot: &Shot<'_>,
+    shown: &crate::start_countdown::Shown,
+) -> bool {
+    let Some(art) = overlay.start_countdown() else {
+        return false;
+    };
+    let built = crate::hud_countdown::StartModels::new(
+        (device, queue, format),
+        shot.start_art.clone(),
+        art.pass(),
+    );
+    let mut models = match built {
+        Ok(models) => models,
+        Err(why) => {
+            log::warn!("the countdown overlay did not build ({why}); capturing without one");
+            return false;
+        }
+    };
+    let rects = crate::hud_countdown::view_rects(shot.race, shot.window, shot.viewport);
+    let mut drew = false;
+    for &rect in &rects {
+        drew |= models.draw(
+            (device, queue),
+            encoder,
+            crate::hud_countdown::Surface {
+                view: shot.view,
+                viewport: rect,
+                target_size: shot.size,
+            },
+            shown,
+            rects.len() > 1,
+        );
+    }
+    drew
 }
