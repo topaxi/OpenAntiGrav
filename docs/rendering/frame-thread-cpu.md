@@ -2704,16 +2704,17 @@ without a hull until it lands, never a stall. The web build loads in place.
 cache off (`OAG_PIPELINE_CACHE=0`), a fresh `MESA_SHADER_CACHE_DIR` for cold and its own copy
 primed by that run for warm, before and after interleaved, three runs a cell:
 
-| Worst frame, ms | Before | After |
+| Worst frame, ms (load average) | Before | After |
 | --- | --- | --- |
-| Screen opening, cold | 378, 380, 401 | 31, 2.2, 1.9 |
-| Screen opening, warm | 196, 88, 72 | 3.0, 0.8, 4.8 |
-| Cursor move to another craft, cold | 62 to 83 | 0.9 to 16 |
-| Cursor move, warm | 62 to 79 (223 to 467 in the one run at load 16 to 27) | 0.8 to 15 |
+| Screen opening, cold | 378 (25), 380 (41), 401 (7) | 31 (30), 2.2 (13), 1.9 (3) |
+| Screen opening, warm | 196 (16), 88 (24), 72 (5) | 3.0 (46), 0.8 (8), 4.8 (9) |
+| Cursor move to another craft, cold | 62 to 83 (7 to 41) | 0.9 to 16 (3 to 30) |
+| Cursor move, warm | 62 to 79 (5 to 24), 223 to 467 (16) | 0.8 to 15 (8 to 46) |
 
-The after figures above 5 ms came from runs whose steady `Home` frames already reached 9 to 13 ms
-at p99 (load average 30 to 46); at a quiet load the opening frame is within a few milliseconds of
-the menu's median (0.35 to 0.7 ms). The worker costs the menus nothing measurable: p99 of the
+The menu's median frame is 0.35 to 0.7 ms in the quiet runs and 2 to 5 ms in the loaded ones. In
+the two quietest after runs per cache the opening frame is 0.8 to 2.2 ms, within 1.5 ms of the
+median; what the remainder is was not attributed. The 31 ms is a run whose `Home` p99 was already
+11 ms. The worker costs the menus nothing measurable: p99 of the
 frames from `GameModeChoice` to the screen was 2.7 to 3.1 ms before and 2.8 to 2.9 ms after in the
 quiet runs. The Select Team still (compare pair `2048/menu-team`) is byte-identical.
 
