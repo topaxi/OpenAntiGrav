@@ -7,12 +7,12 @@
 
 Walks to the HD Campaign's Uplift Zone cell (Vineta K; `--rename CIRCUIT` writes another circuit's name into the cell record) with
 `vita-2048-pair.py`'s own walk, then every `--every` seconds stops the guest, grabs the window and reads the words of
-`docs/rendering/2048-zone-frame.md`, "Guest words"; every `--hull-every` seconds the same stop also scans the drawn-hull matrices.
+`docs/rendering/2048-zone-frame.md`, "Guest words", and the visualiser levels and light probe state (`read_zone_levels`); every `--hull-every` seconds the same stop also scans the drawn-hull matrices.
 `--hold-shield` writes the player craft's health (`craft+0x5634`) to 100 every 0.2 s: the craft flies itself and otherwise crashes
 near zone 7. That is a memory write, so a pair built from such a run records it (`--ram-write`).
 
 Writes `zone-frames/NNNN.png`, `samples.jsonl` and `zone-capture.json`. For a pair, copy the wanted sample to a directory as
-`zone-frames/NNN.png` plus `NNN.json` (`hulls`, `hulls_found`, `wall_s`, `frozen_s`) and pass it to `vita-2048-pair.py --zone-from`.
+`zone-frames/NNN.png` plus `NNN.json` (`hulls`, `hulls_found`, `wall_s`, `frozen_s`, `levels`) and pass it to `vita-2048-pair.py --zone-from`.
 `--retry` pauses and Retries first: the walk's own HUD check sees the race only once zone 1 has passed.
 Leaves Vita3K running; stop it with `vita3k-drive.py --display N stop`, by pid if it ignores that.
 """
@@ -84,12 +84,13 @@ def main():
     ap.add_argument("--hull-every", type=float, default=6.0)
     ap.add_argument("--rename", help="a circuit folder name written over Vineta_K in the cell records (a substituted event)")
     ap.add_argument("--hold-shield", action="store_true")
+    ap.add_argument("--load-wait", type=float, default=25.0, help="seconds to wait out the load (a loaded machine needs more)")
     ap.add_argument("--retry", action="store_true", help="pause and Retry once the HUD is up, so the samples start at the race start")
     ap.add_argument("--display", type=int, required=True)
     ap.add_argument("--socket", required=True)
     args = ap.parse_args()
     pair = load_pair()
-    walk = SimpleNamespace(display=args.display, socket=args.socket, boot_timeout=150.0, load_timeout=150.0, load_wait=25.0,
+    walk = SimpleNamespace(display=args.display, socket=args.socket, boot_timeout=150.0, load_timeout=150.0, load_wait=args.load_wait,
                            game_mode="hd", node=[600, 395], node_recentred=[527, 297], node_template=None, hop=[], node_pick=0,
                            patch_hull_shake=True, rename_track=("Vineta_K", args.rename) if args.rename else None,
                            dismiss_popup=False, zone_capture=args.seconds, vita_pid=None, hull_shake=None, track_rename=None)
@@ -141,13 +142,14 @@ def main():
                     now = time.monotonic() - start
                     session.drive.screenshot(session.display, session.wid, frames / ("%04d.png" % index))
                     state = guest.state()
+                    levels = pair.read_zone_levels(pid)
                     hulls = None
                     if now - scanned >= args.hull_every:
                         hulls = pair.scan_hull_matrices(pid)[:12]
                         scanned = now
                 finally:
                     os.kill(pid, signal.SIGCONT)
-                record = {"index": index, "wall_s": round(now, 2), "state": state}
+                record = {"index": index, "wall_s": round(now, 2), "state": state, "levels": levels}
                 if hulls is not None:
                     record["hulls"] = [{"count": n, "position": list(p), "rows_left_up_forward_scaled": list(r)} for n, p, r in hulls]
                 log.write(json.dumps(record) + "\n")
