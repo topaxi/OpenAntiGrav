@@ -113,21 +113,30 @@ original's box averages 33 and ours 10: signed error -22.9, none within 10. The 
 (`x 250..360`, clear of the hull and the speed streaks) give the same gap. The read law's smaller signed
 error is that missing term being made up by the glow, not support for it.
 
-**By eye, the glow lands in the wrong place.** At stage 5 ours lights yellow-green bar cells on the near
-road under both laws; the original's road shows none (yellow-green pixels in rows 272 down: 0 to 618 over
-20 frames, ours up to 30,000), only grey and white cells. The original does draw the yellow-green bars, on
-scenery overhead (one frame, zone 9). The strip and its tints are the same as ours
-([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "Read live"), and the art
-stage follows the shown stage (`0x8151c04c` = 3, 4, 5, previous one below), so neither is the cause. Not
-read: the depth factor `|1 - d|`, `zoneEffect.w`, and the program's non-glow term
-`(zoneTex * zoneEffect + rim) * constantAmbientColour`.
+**The glow lands in the wrong place.** At stage 5 ours lights yellow-green bar cells on the near road
+under both laws; the original's road shows none (yellow-green pixels in rows 272 down, 16 stage-5 frames, two
+boots: original 0 to 618, ours up to 30,000), only grey and white cells (confidence 85). The original does
+draw yellow-green bars, on scenery overhead (one frame, zone 9).
+
+- The strip's RGB is ours' ([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md),
+  "Read live").
+- The original's art stage word `0x8151c04c` follows the shown stage (3, 4, 5, the previous one below;
+  confidence 90, one boot), and ours binds `zoneModeTrack<stage>`. `zoneModeTrack5`'s alpha is 73 % smooth
+  slots (bands 3 and 8) and 23 % bar addresses spread over all sixteen bands, so a road that samples it
+  does reach the bar tint.
+- **Not checked:** which of the two fifteen-entry arrays the bake reads. The material binder takes
+  `0x815d2d0c[stage]`, `Zone_BakeVisualiserTargets` takes `0x815d2d48[stage]`, and which files fill the
+  second is unread. The general set `zoneMode3..5.gxt` is alpha 255 throughout, so a bake over it would
+  light nothing.
+- Also not read: the UV that reaches the lookup, the depth factor `|1 - d|`, `zoneEffect.w`, and the
+  program's non-glow term `(zoneTex * zoneEffect + rim) * constantAmbientColour`.
 
 **Level size.** The original's held levels over all non-zero stops: mean 0.36, median 0.36, p90 0.61,
 max 1.0. Ours' analyser over 3,000 ticks of `--dump-audio` (a different song): mean 0.26, median 0.18,
 p90 0.70, pinned at 1.0 on 2.5 % of the band values after the music starts. The sizes are alike; the shape differs.
 
 **Open:** the held levels went to exactly zero and stayed there in two of the four boots (from about 131 s
-and 35 s into the sampling). The cause is not read.
+and 35 s into the sampling; observed, confidence 85). The cause is not read.
 
 ## The Zone hull is white in the original and dark in ours: cause unread (2026-12-11, `2048-zone-re`)
 
@@ -148,10 +157,10 @@ known:
 **This event loads the circuit's ordinary probes (2026-12-11, `zone-band-capture`, four boots).** On the
 HD Campaign's Vineta K Zone, `g_light_probes` (`0x8151c580`) exists, `+0x1c` is 750, the node count of
 DLC1's `Vineta_K/track.probes` (834,016 bytes, `16 + 750 * 1112`), slot 0 alone is in use, and its cube
-holds light (RGB mean 0.31 over every stop; one stop at `(606, -119, 467)`: `+X .122,.249,.290`,
+holds light (confidence 92; RGB mean 0.31 over every stop; one stop at `(606, -119, 467)`: `+X .122,.249,.290`,
 `-X .076,.157,.197`, `ibl2 .055,.097,.114`, `-Y .132,.278,.331`, `+Z .098,.195,.227`, `-Z .092,.205,.237`).
-So the loader's stray-`k` `trackZonek%s.probes` path is not what this event takes. Whether a native Zone
-race takes it is still unread. Which `ibl` the hull draw binds was not read.
+That fits `FUN_8100188e`'s gate: the loader's stray-`k` `trackZonek%s.probes` path is for other
+races, and what a native Zone race loads is neither confirmed nor refuted. Which `ibl` the hull draw binds was not read.
 
 Next step: find the writer of the `ibl` block and of `0x6b` for the craft's draw (the binder `FUN_813b53f8` is
 where ids `0x34`..`0x39` are bound; scan it and its twin `FUN_813b289c` for `0x6b`), then whether Zone mode

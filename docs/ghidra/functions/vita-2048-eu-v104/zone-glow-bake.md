@@ -63,7 +63,7 @@ c15.y, 0)`, then `smp2d palette`. So **each target texel is `palette(art.a, 0)`*
 is the band index, its RGB is unused. Confidence 75: the draw, the program and the binding read
 consistently; not traced live.
 
-## `Zone_WriteVisualiserPalette` (`0x81026f52`), confidence 94
+## `Zone_WriteVisualiserPalette` (`0x81026f52`), confidence 90
 
 Writes one of three 256x32 palette textures (`0x815d2dc8`, `0x815d2e0c`, `0x815d2e50`, texture
 structs at `0x815d2d8c + i * 0x14`, rotated through `DAT_815d2d84`/`DAT_815d2d88`). The spectrum is
@@ -80,11 +80,17 @@ texel (`docs/ghidra/functions/ps3-hdfury-eu/zone-visualiser.md`); this engine's 
   `B, G, R, A` in memory;
 - in 272 of 272 stops with non-zero levels, the palette at index `[0x815d2d84]` holds exactly
   `min(10, trunc(held * 11))` lit bar segments per band;
-- its tints are the ones ours writes: stage 3 bars `(123, 154, 253)`, smooth `(251, 155, 16)`; stage 5 bars
+- its RGB tints are the ones ours writes: stage 3 bars `(123, 154, 253)`, smooth `(251, 155, 16)`; stage 5 bars
   `(179, 255, 17)`, smooth about `(197, 249, 246)` (ours `(201, 255, 251)`, the byte product of the tint and
   the level); a stage change cross-fades them.
 
-So the strip's content is not what separates ours from the original.
+- the smooth slots' alpha follows the level too (HD's writer multiplies all four components,
+  [zone-visualiser.md](../ps3-hdfury-eu/zone-visualiser.md)); ours writes 255 there. Ours' shader reads
+  `.rgb` only; whether the original's `.w` shows anywhere is not read.
+
+Not exercised: the gain read 1.0 at every stop, and the 0.1 decay was not timed.
+
+So the strip's colour is not what separates ours from the original.
 
 The art agrees: `data/Tex/zoneModeTrack4.gxt`'s alpha is 164 on 46,392 texels (band 3's smooth slot),
 169 on 9,106 (band 8's), 81..90 on band 8's bar, 1..10 on band 0's.
