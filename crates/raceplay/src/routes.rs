@@ -583,12 +583,21 @@ impl RaceSim {
                 let distance = Vec3::from_array(sample.pos).distance_squared(anchor);
                 // Strictly nearer, so a tie keeps the earlier sample.
                 if nearest.is_none_or(|(_, _, b)| distance < b) {
-                    nearest = Some((i % order.len(), sample, distance));
+                    nearest = Some((i, sample, distance));
                 }
             }
-            let Some((at, sample, _)) = nearest else {
+            let Some((i, sample, _)) = nearest else {
                 return;
             };
+            // Nearest at either end of the stretch: the craft is not alongside
+            // it but before or past it, where the stretch joins the ring. On
+            // 2048 `mall` a route sharing the fork merges behind the craft, and
+            // re-committing onto its last sample put the driver back at that
+            // merge every tick.
+            if i == from || i + 1 == to {
+                return;
+            }
+            let at = i % order.len();
             if (Vec3::from_array(sample.pos) - own).length() <= mouth {
                 return;
             }
