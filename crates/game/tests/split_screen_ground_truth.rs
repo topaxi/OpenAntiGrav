@@ -58,15 +58,15 @@ fn frame(
     )
 }
 
-/// [`frame`] with `scale` in place of a full-size render: the render scale and what resolves
-/// the frame.
+/// [`frame`] with `extra` in place of a full-size render: the render scale and what resolves
+/// the frame, or a pinned seed.
 fn frame_with(
     image: &Path,
     scratch: &Path,
     name: &str,
     players: Option<u8>,
     msaa: &str,
-    scale: &[&str],
+    extra: &[&str],
 ) -> Vec<[u8; 4]> {
     let out = scratch.join(format!("{name}.png"));
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
@@ -82,7 +82,7 @@ fn frame_with(
             "--autopilot",
         ])
         .args(["--size", &format!("{}x{}", SIZE.0, SIZE.1)])
-        .args(scale)
+        .args(extra)
         .args(["--msaa", msaa])
         .args(["--screen-filter", "off", "--anisotropy", "off"])
         .args(["--motion-blur", "off", "--ticks", "600"])
@@ -198,6 +198,11 @@ fn players_draws_distinct_cameras_into_distinct_rectangles() {
 /// and that tag is the only thing that moves; the top view tags seat 2, who has no stored name,
 /// and is the same frame to the byte. With the name dropped on the way to the race the two
 /// bottom regions would be equal.
+///
+/// The witness needs seat 1's craft framed ahead of seat 2's camera at the capture tick, which is
+/// how the field drives, so the seed is pinned to one where it is: at tick 600 of seed 25 the tag
+/// sits whole inside the bottom region. A steering change can move the field off it; the test then
+/// fails on the bottom assertion, and the fix is a seed where seat 1 is ahead again.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
 fn the_stored_name_is_the_tag_over_the_first_seats_craft() {
@@ -205,12 +210,13 @@ fn the_stored_name_is_the_tag_over_the_first_seats_craft() {
         return;
     };
     let scratch = oag_testdata::scratch::dir("split-name");
-    let plain = frame(&image, &scratch, "plain", Some(2), "off");
+    let seeded = ["--render-scale", "100", "--seed", "25"];
+    let plain = frame_with(&image, &scratch, "plain", Some(2), "off", &seeded);
     let settings = scratch.join("config").join("oag");
     std::fs::create_dir_all(&settings).expect("creating the settings directory");
     std::fs::write(settings.join("settings.toml"), "[player]\nname = \"Ada\"\n")
         .expect("writing the settings");
-    let named = frame(&image, &scratch, "named", Some(2), "off");
+    let named = frame_with(&image, &scratch, "named", Some(2), "off", &seeded);
     std::fs::remove_dir_all(&scratch).ok();
 
     let (top_tag, bottom_tag): (Rect, Rect) = ((420, 105, 140, 40), (420, 455, 140, 40));
