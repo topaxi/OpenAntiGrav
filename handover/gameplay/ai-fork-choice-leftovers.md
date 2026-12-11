@@ -25,11 +25,13 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   cannot drive it: it slows near sample 1289, falls into a reset zone near 1350, is put back at
   sample 941 before the same fork, and repeats, 28 resets in 12,000 ticks. It holds a Cannon and is
   never hit. Deterministic; `OAG_PERTURB` does not reach this test. **2026-12-11
-  (`recommit-guards`):** `a_field_of_seven_laps_2048_sol_at_skilled` joins it behind the same
-  guard. With the mouth rule gone, craft 6 is re-committed from the ring onto that route at ring
-  sample 5185, where it is driving the route's road (ring 20, route 1.5, the original's law), and
-  is reset 20 times without a lap; four other craft are re-committed there and get round. The
-  route's fix removes both guards.
+  (`recommit-guards`):** `a_field_of_seven_laps_2048_sol_at_skilled` is parked behind the same
+  guard. With the mouth rule gone, other craft are re-committed onto that route at ring sample
+  5185 (ring 20, route 1.5, the original's law) and get round; slot 6 makes no re-commit, but in
+  the changed race it falls into the reset zone at line index 3272 (the gap after the descent's
+  speed pad, ai.md "A lip on a descent is taken nose up") every 293 ticks from tick 6177, 20
+  times, and never laps. Why a reset there does not clear the gap is the next read
+  (`OAG_SWEEP_CAUSES=1 OAG_REVIEW_FINDINGS=1`).
 - **2048's per-circuit override.** `Ai_ChooseBranch` (`0x8119ae90`) can force a
   side after the coin from the circuit record's `+0x150`/`+0x154`/`+0x158`
   and a per-craft table at `+0x2b2c4`. What fills them is not found.
