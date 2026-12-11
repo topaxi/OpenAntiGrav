@@ -605,11 +605,11 @@ OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "CRIPTOGRAFADO - DIGITE A CHAVE DO DISCO", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
-OAG_VPK_NEEDS_UNPACK = { text = "PRECISA DESCOMPACTAR", human = false }
+OAG_VPK_NEEDS_INDEX = { text = "PRECISA PREPARAR", human = false }
 OAG_VPK_COMPRESSED = { text = "o jogo dentro está compactado.", human = false }
-OAG_VPK_UNPACK_FIX = { text = "X para descompactar uma vez. Usa {size} de espaço em disco.", human = false }
-OAG_VPK_UNPACKING = { text = "DESCOMPACTANDO {percent}%", human = false }
-OAG_VPK_UNPACKING_FIX = { text = "Só uma vez. Voltar ou CANCELAR para parar.", human = false }
+OAG_VPK_INDEX_FIX = { text = "X para preparar uma vez. Usa {size} de espaço em disco.", human = false }
+OAG_VPK_INDEXING = { text = "PREPARANDO {percent}%", human = false }
+OAG_VPK_INDEXING_FIX = { text = "Só uma vez. Voltar ou CANCELAR para parar.", human = false }
 OAG_VPK_CANCEL = { text = "CANCELAR", human = false }
 OAG_VPK_LOCKED = { text = "os arquivos do jogo ainda estão criptografados.", human = false }
 OAG_VPK_LOCKED_FIX = { text = "Copie o jogo instalado da sua Vita com o VitaShell.", human = false }
@@ -623,9 +623,9 @@ OAG_VPK_UNKNOWN = { text = "este jogo da Vita ({id}) não é conhecido.", human 
 OAG_VPK_UNKNOWN_FIX = { text = "Só arquivos .vpk de Wipeout 2048 são jogados.", human = false }
 OAG_VPK_NO_FILES = { text = "sem arquivos de Wipeout 2048 dentro ({id}).", human = false }
 OAG_VPK_NO_FILES_FIX = { text = "Use o .vpk do jogo base, com a pasta PSP2.", human = false }
-OAG_VPK_NO_SPACE = { text = "espaço em disco insuficiente para descompactar.", human = false }
+OAG_VPK_NO_SPACE = { text = "espaço em disco insuficiente para preparar.", human = false }
 OAG_VPK_NO_SPACE_FIX = { text = "Libere {size} e aperte X de novo.", human = false }
-OAG_VPK_FAILED = { text = "a descompactação falhou.", human = false }
+OAG_VPK_FAILED = { text = "a preparação falhou.", human = false }
 OAG_VPK_FAILED_FIX = { text = "O log explica. Aperte X para tentar de novo.", human = false }
 OAG_VPK_BOOT = { text = "não foi possível iniciar.", human = false }
 OAG_VPK_BOOT_FIX = { text = "O log explica o motivo.", human = false }
