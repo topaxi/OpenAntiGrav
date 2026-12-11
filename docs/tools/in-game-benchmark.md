@@ -11,12 +11,11 @@ the player's present mode, and the same figures come out of a desktop, a Steam D
 | From | How | BACK on the stats screen |
 | --- | --- | --- |
 | The command line | `oag-game --benchmark [title] [--preset NAME] [--benchmark-mods on\|off] [--benchmark-vsync MODE] [--benchmark-frame-limit LIMIT]` | quits |
-| The menus (both rows open BENCHMARK OPTIONS first) | Pulse and Pure: EXTRAS (Pulse's disc has the `FE_EXTRAS` row, last in the disc's order; Pure's disc has none and its title adds the row, `oag_title::MainMenu::added_rows`) opens an EXTRAS page of ours holding BENCHMARK. HD, Omega and 2048: BENCHMARK, the row the built-in `oag-extras` mod adds after OPTIONS (`assets/mods/oag-extras/menu.toml`; on a flat main menu it draws inline after OPTIONS) | the page it was fired from |
-| The graphics page | RUN BENCHMARK, before ADVANCED (`assets/ui/menu.toml`): change a setting, run, change it again | the graphics page |
+| The menus (the row opens BENCHMARK OPTIONS first) | Pulse and Pure: EXTRAS (Pulse's disc has the `FE_EXTRAS` row, last in the disc's order; Pure's disc has none and its title adds the row, `oag_title::MainMenu::added_rows`) opens an EXTRAS page of ours holding BENCHMARK. HD, Omega and 2048: BENCHMARK, the row the built-in `oag-extras` mod adds after OPTIONS (`assets/mods/oag-extras/menu.toml`; on a flat main menu it draws inline after OPTIONS) | the page it was fired from |
 
 ## Benchmark options
 
-BENCHMARK and RUN BENCHMARK open a BENCHMARK OPTIONS page (`assets/ui/menu.toml`, page
+BENCHMARK opens a BENCHMARK OPTIONS page (`assets/ui/menu.toml`, page
 `benchmark_options`; pad, pointer and touch like every page) before the run, with START BENCHMARK
 and BACK. Its rows are **this run's own**: they start from the player's current settings every
 time the page opens, are held by the session (`Session::apply_setting`'s `benchmark.` keys) and are
@@ -70,8 +69,8 @@ Android system Back all end it the same way. The player's settings come back, **
 written**, and a menu launch returns to the page it was started from; a run started on the command
 line has nothing behind it and ends the game. A benchmark's race is never held, finished or not:
 it is not parked behind the menus (`Session::open_menus`) and they are not built as a pause menu
-over it (`Session::pausing_race`), with no PHOTO MODE row (`Session::photo_available`). RUN BENCHMARK is not offered over a race parked
-behind the menus: it would replace that race.
+over it (`Session::pausing_race`), with no PHOTO MODE row (`Session::photo_available`). BENCHMARK is not offered over a race parked
+behind the menus: it would replace that race. The graphics page has no benchmark row (2026-12-11 copy review: EXTRAS has the benchmark).
 
 ## Input
 

@@ -72,6 +72,8 @@ paired with a `helptext`*N* widget - only the selected row's is drawn, per
 | 6 | `FE_OPT_PLUS` | OPTIONS | `FE_HELP_OPT` | Change settings, controls, and the music playlist |
 | 7 | `FE_EXTRAS` | Extras | `FE_HELP_EXT` | Software manual, staff credits and more |
 
+The help ids are read from the disc's string table at boot (`oag_title::OriginalRow::help`, `Definition::help_from_disc`, 2026-12-11): RACE CAMPAIGN, RACEBOX and OPTIONS show `FE_HELP_RC`, `FE_HELP_RB` and `FE_HELP_OPT` on Pulse (pinned by `crates/game/tests/menu_disc_help.rs`); MULTIPLAYER & SHARING shows `FE_HELP_MP` (the PS2 disc's reads `Not Used`, so the PSP's English stands in). PROFILE's `FE_HELP_PRO` is not used: nothing is built behind `FE_PROFILE`, and our RECORDS row is a page of times and scores, not stats and profile management. EXTRAS keeps ours. Pure's SINGLE PLAYER reads `Text->Main Menu->Mode->Single Player` from its own disc. HD, Omega and 2048 carry no help id and show our lines.
+
 Row 1 (`FE_RACE_CAM`) is the default cursor - confirmed independently by
 `docs/ui/campaign-screens.md`'s own capture. This project's tree has no row
 for `FE_MP`, `FE_WIPEOUT_DOT_COM`, `FE_PROFILE` or `FE_EXTRAS` - there is nothing behind

@@ -2,7 +2,7 @@
 
 use oag_title::{
     Attached, MainMenu, MainRow, Origin, Wording,
-    main_menu::{MULTIPLAYER, original},
+    main_menu::{MULTIPLAYER, original, original_with_help},
 };
 
 /// `Data\Plugins\PI001\GUI\MainMenu_Definition.xml`'s `Main Menu`, seven entries,
@@ -15,12 +15,12 @@ use oag_title::{
 /// against the disc.
 pub const MAIN_MENU: &MainMenu = &MainMenu {
     rows: &[
-        original("FE_RACE_CAM", Some("campaign")),
-        original("FE_RACEBOX", Some("racebox")),
+        original_with_help("FE_RACE_CAM", Some("campaign"), "FE_HELP_RC"),
+        original_with_help("FE_RACEBOX", Some("racebox"), "FE_HELP_RB"),
         original("FE_MP", Some(MULTIPLAYER)),
         original("FE_WIPEOUT_DOT_COM", None),
         original("FE_PROFILE", None),
-        original("FE_OPT_PLUS", Some("options")),
+        original_with_help("FE_OPT_PLUS", Some("options"), "FE_HELP_OPT"),
         original("FE_EXTRAS", Some("extras")),
     ],
     multiplayer: Some(MainRow {
@@ -29,7 +29,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
             text: "MULTIPLAYER & SHARING",
         },
         subtitle: Wording {
-            id: "OAG_MENU_MULTIPLAYER_SHARING_HELP",
+            id: "FE_HELP_MP",
             text: "Race online or over Ad Hoc, and share data",
         },
     }),

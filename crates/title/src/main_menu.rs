@@ -30,6 +30,10 @@ pub struct OriginalRow {
     /// The `id` of the `menu.toml` main-page row this opens, or `None` where
     /// this build has nothing behind it.
     pub builds: Option<&'static str>,
+    /// The `idstring` of the help line the disc pairs with this row (`FE_HELP_RC`), shown under
+    /// the row it builds in place of this project's own subtitle; `None` keeps ours. Read from
+    /// the disc's string table by id, never copied.
+    pub help: Option<&'static str>,
 }
 
 /// The `menu.toml` main-page id of the MULTIPLAYER row, which every title shows.
@@ -104,5 +108,23 @@ impl MainMenu {
 /// An [`OriginalRow`], for a title package's table.
 #[must_use]
 pub const fn original(disc_id: &'static str, builds: Option<&'static str>) -> OriginalRow {
-    OriginalRow { disc_id, builds }
+    OriginalRow {
+        disc_id,
+        builds,
+        help: None,
+    }
+}
+
+/// An [`OriginalRow`] whose help line the disc authors under `help`.
+#[must_use]
+pub const fn original_with_help(
+    disc_id: &'static str,
+    builds: Option<&'static str>,
+    help: &'static str,
+) -> OriginalRow {
+    OriginalRow {
+        disc_id,
+        builds,
+        help: Some(help),
+    }
 }

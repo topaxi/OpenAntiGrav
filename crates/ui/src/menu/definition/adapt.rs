@@ -558,9 +558,31 @@ impl Definition {
                     && *target == page
                 {
                     *label = say(row.label);
-                    *line = Some(say(row.subtitle));
+                    *line = Some(
+                        disc_line(strings, row.subtitle.id)
+                            .unwrap_or(row.subtitle.text)
+                            .to_string(),
+                    );
                 }
             }
+        }
+    }
+
+    /// Words each main-page row the title's disc pairs with a help line
+    /// ([`oag_title::OriginalRow::help`]) with that line as `strings` has it; a row whose id the
+    /// table lacks (another pressing, another language gap) keeps the subtitle the tree gave it.
+    pub fn help_from_disc(&mut self, title: &oag_title::Title, strings: &StringTable) {
+        let root = self.root;
+        let page = &mut self.pages[root];
+        for original in title.main_menu.rows {
+            let (Some(built), Some(help)) = (original.builds, original.help) else {
+                continue;
+            };
+            let (Some(row), Some(line)) = (page.row_with_id(built), disc_line(strings, help))
+            else {
+                continue;
+            };
+            page.subtitles[row] = Some(line.to_string());
         }
     }
 
@@ -655,4 +677,10 @@ impl Definition {
             });
         }
     }
+}
+
+/// The words of the disc's own line `id`, unless the disc marks it unused: Pulse PS2's
+/// `FE_HELP_MP` reads `Not Used` because that pressing authors no multiplayer row.
+fn disc_line<'a>(strings: &'a StringTable, id: &str) -> Option<&'a str> {
+    strings.get(id).filter(|line| *line != "Not Used")
 }
