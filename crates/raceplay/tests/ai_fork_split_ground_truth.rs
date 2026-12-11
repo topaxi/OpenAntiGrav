@@ -262,7 +262,15 @@ fn a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side() {
         ship.physics.body.position = position;
         ship.physics.body.linear_velocity = tangent * 50.0;
     }
-    race.tick_sim_only(&PlayerInputs::none());
+    // Placed at the ring's centre line, the craft drops onto its hover height
+    // first, and no re-commit runs in the air; then it waits for its
+    // round-robin tick, one in eight.
+    for _ in 0..60 {
+        race.tick_sim_only(&PlayerInputs::none());
+        if race.core.sim.world.ships[1].driver.branching.route != 1 {
+            break;
+        }
+    }
     let branching = race.core.sim.world.ships[1].driver.branching;
     assert_eq!(
         branching.route, 0,
@@ -366,36 +374,54 @@ fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
 /// the tangent each waited 188-213 ticks on the deck; scored at the best point over the
 /// sibling's stretch, a craft at the merge flipped between the two sides every tick
 /// from tick 1,238.
-#[test]
-#[ignore = "needs the Pulse disc in data/images/"]
-fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
-    /// The original runs `Ai_ChooseBranch` one tick in eight, ours every tick.
-    const WITHIN: u64 = 8;
-    let Some((source, track)) = pulse_05_track() else {
-        return;
-    };
+/// One re-commit a run saw: the craft, the tick, the routes it moved between,
+/// whether it was in the air, how long since it last touched down, and where.
+#[derive(Debug)]
+struct Recommit {
+    slot: usize,
+    tick: u64,
+    from: u16,
+    to: u16,
+    airborne: bool,
+    after_touchdown: Option<u64>,
+    position: [f32; 3],
+}
+
+/// The field's re-commits over `ticks` of a Single Race at VENOM, the player
+/// parked; `original` flies the original's driver at level 0.
+fn recommits(
+    source: String,
+    track: String,
+    difficulty: oag_ai::Difficulty,
+    seed: u64,
+    ticks: u64,
+    original: bool,
+) -> Vec<Recommit> {
     let loaded = race::load_sim(&race::Options {
         source,
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
-        difficulty: oag_ai::Difficulty::Elite,
+        difficulty,
         track: Some(track),
-        seed: Some(3),
+        seed: Some(seed),
         ..race::Options::default()
     })
-    .expect("loading 05_Track");
+    .expect("loading the circuit");
     let mut race = race::Race::start(
         loaded.setup,
         oag_raceplay::ViewSetup::headless(),
         loaded.modules,
     );
-    assert!(race.core.sim.use_original_ai(None, 0));
+    if original {
+        assert!(race.core.sim.use_original_ai(None, 0));
+    }
     let count = race.core.sim.ship_count() as usize;
     let mut touchdown = vec![None::<u64>; count];
     let mut airborne = vec![false; count];
     let mut seen = vec![0u32; count];
-    let mut delays = Vec::new();
-    for tick in 1..=1_500u64 {
+    let mut route = vec![0u16; count];
+    let mut events = Vec::new();
+    for tick in 1..=ticks {
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 0..count {
             let ship = &race.core.sim.world.ships[slot];
@@ -407,19 +433,110 @@ fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown()
             let now = race.core.sim.recommits_of(slot);
             if now > seen[slot] {
                 seen[slot] = now;
-                delays.push((
+                events.push(Recommit {
                     slot,
-                    ship.driver.branching.route,
-                    touchdown[slot].map(|t| tick - t),
-                ));
+                    tick,
+                    from: route[slot],
+                    to: ship.driver.branching.route,
+                    airborne: up,
+                    after_touchdown: touchdown[slot].map(|t| tick - t),
+                    position: ship.physics.body.position.to_array(),
+                });
             }
+            route[slot] = ship.driver.branching.route;
         }
     }
-    assert!(delays.len() >= 4, "four landings on the deck: {delays:?}");
-    for (slot, route, delay) in &delays {
+    events
+}
+
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
+    /// The original runs `Ai_ChooseBranch` one tick in eight, so a re-commit
+    /// comes at most seven ticks after the touchdown it follows.
+    const WITHIN: u64 = 8;
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let events = recommits(source, track, oag_ai::Difficulty::Elite, 3, 1_500, true);
+    assert!(events.len() >= 4, "four landings on the deck: {events:?}");
+    for e in &events {
         assert!(
-            *route == 1 && delay.is_some_and(|d| d <= WITHIN),
-            "slot {slot} re-committed onto route {route} {delay:?} ticks after touchdown: {delays:?}"
+            e.to == 1 && e.after_touchdown.is_some_and(|d| d <= WITHIN),
+            "slot {} re-committed onto route {} {:?} ticks after touchdown: {events:?}",
+            e.slot,
+            e.to,
+            e.after_touchdown
+        );
+        // **Not in the air** (ours, `RaceSim::recommit`): the original's
+        // captured re-commits all came within 5 of the deck.
+        assert!(
+            !e.airborne,
+            "slot {} re-committed in the air: {e:?}",
+            e.slot
         );
     }
+    // **One tick in eight, phased by the racer's index** (`racer+0x360`,
+    // `0x08854930`): every craft's re-commit falls on `tick - slot` of one
+    // residue modulo eight.
+    let phase = |e: &Recommit| (e.tick + 8 - (e.slot as u64 % 8)) % 8;
+    assert!(
+        events.iter().all(|e| phase(e) == phase(&events[0])),
+        "re-commits off the round robin: {:?}",
+        events.iter().map(|e| (e.slot, e.tick)).collect::<Vec<_>>()
+    );
+}
+
+/// The original re-commits a ring craft onto route 1 just short of `05_Track`'s
+/// merge, 9 times in 262 passages, at x -736 to -705, z 177-206
+/// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "Re-commits on
+/// `05_Track`"). There the two lines run within a track width of each other, so a
+/// rule skipping a sibling that close (ours, removed) made none.
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does() {
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let events = recommits(source, track, oag_ai::Difficulty::Elite, 2, 1_400, true);
+    let pre_merge: Vec<&Recommit> = events
+        .iter()
+        .filter(|e| {
+            let [x, _, z] = e.position;
+            (-740.0..=-690.0).contains(&x) && (170.0..=220.0).contains(&z)
+        })
+        .collect();
+    assert!(
+        !pre_merge.is_empty() && pre_merge.iter().all(|e| e.from == 0 && e.to == 1),
+        "no ring-to-route re-commit short of the merge: {events:?}"
+    );
+}
+
+/// At Omega `park`'s fork mouth a craft taking the split tight is a few hundredths
+/// of a width outside the ring and scores route 3 a hair better (0.98 against
+/// 0.91). A strict compare moves it onto route 3 while it drives the ring, and our
+/// driver then steers for route 3 for about 50 ticks. `RECOMMIT_MARGIN` (ours)
+/// holds it on the ring (`docs/gameplay/ai.md`, "The re-commit's guards").
+#[test]
+#[ignore = "needs the Omega package in data/images/"]
+fn a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring() {
+    let Some(image) = oag_testdata::exact("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    let events = recommits(
+        image.display().to_string(),
+        r"Data\Environments2048\park\track.vex".to_string(),
+        oag_ai::Difficulty::Elite,
+        1,
+        1_000,
+        false,
+    );
+    let at_mouth: Vec<&Recommit> = events
+        .iter()
+        .filter(|e| e.from == 0 && e.to == 3 && e.position[0] < 850.0)
+        .collect();
+    assert!(
+        at_mouth.is_empty(),
+        "re-committed onto route 3 at the mouth: {at_mouth:?}"
+    );
 }
