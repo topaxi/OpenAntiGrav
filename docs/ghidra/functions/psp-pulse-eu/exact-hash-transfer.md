@@ -10,7 +10,7 @@ applied hashes garbage.
 ## Method
 
 **Exact match on a normalized opcode hash, not a fuzzy score.** Per the
-maintainer's own instruction for this pass: "exact body-hash matches only,
+instruction for this pass: "exact body-hash matches only,
 unless you can defend something looser" - `bulk_fuzzy_match` was not used at
 all here, on purpose. Four steps, every one of them a mechanical check rather
 than a judgement call:
@@ -195,7 +195,7 @@ rather than left un-renamed).
 ## What this does not close
 
 This pass only ever attempted an exact hash match - it is one technique out of
-several the maintainer laid out. Counted on **functions only** (this method
+several that were laid out. Counted on **functions only** (this method
 cannot touch a `data`-kind row at all): `psp-pulse-usa/names.tsv` named 581
 functions and `psp-pulse-eu/names.tsv` named 284 of them before this pass, a
 297-function gap. This page closes 115 of those, leaving **182**. Of the

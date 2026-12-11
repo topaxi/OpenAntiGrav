@@ -308,7 +308,7 @@ step, lifetime and colour below, plus four frames).
 
 ### The code is the Repulser's wave, the data is the Quake's
 
-The maintainer asked whether the EMP shares code or data with Eliminator's Repulsor.
+The question was whether the EMP shares code or data with Eliminator's Repulsor.
 **Shared code by copy, not by call; no shared data.**
 
 - **Code.** `EMP_SweepSections` (`0x0013b930`) is a clone of HD's Repulser wave stepper

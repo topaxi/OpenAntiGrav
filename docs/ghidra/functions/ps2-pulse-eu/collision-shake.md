@@ -372,10 +372,10 @@ which stays a separate, open question.
 
 - 2026-09-03: first pass, from reading `Camera_SubmitScene` in full while writing up
   [camera.md](camera.md)'s `Aspect Ratio` section. `ShipShield_Hit` added the
-  same day, prompted by a maintainer's own play-testing observation of a
+  same day, prompted by a play-testing observation of a
   shield element flashing on a hit - traced to the pickup bubble's mechanism,
   not the HUD bar the observation may also have meant. Later the same day, a
-  maintainer's memory of playing PSP/Pure ("this happens there too") sent the
+  memory of playing PSP/Pure ("this happens there too") sent the
   search back to `contact-response.md`, which corrected its own "camera
   shake... retracted" conclusion in place once its unread second call turned
   out to be the PSP's own `Camera_ArmShake` - the platform-difference framing

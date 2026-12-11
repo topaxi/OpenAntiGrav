@@ -688,7 +688,7 @@ no depth test, as the static read said (settled, confidence 85).
 
 **Omega: not checkable for this readout.** Its hull samples the depth map `CircuitAndSelf` draws, not a colour atlas
 (`track-shadow.md`), so there is no atlas to read; RenderDoc on shadPS4 was not tried (it would show the depth map's pass,
-not this mask, and a shadPS4 race frame is untrusted: the maintainer's ruling on Omega race shots). The Omega **checked,
+not this mask, and a shadPS4 race frame is untrusted: the ruling on Omega race shots). The Omega **checked,
 differs** above stands.
 
 ### Wired (2026-12-08, `hull-occl-wire`)

@@ -5,7 +5,7 @@
 every TOC-relative load resolved against the function's own OPD entry
 ([memory.md](memory.md), "Every function has its own TOC").
 
-**The question.** The maintainer, playing: "on HD in zone races, the craft is too dark".
+**The question.** From play: "on HD in zone races, the craft is too dark".
 The Zone hull's live `directionalLight0Colour` is `(1.144, 1.091, 1.906)`, read off the
 hull's fragment program in two RPCS3 draw dumps of a `zone_1` Zone race at `Sub Flash`
 ([hd-ship-materials.md](../../../rendering/hd-ship-materials.md), "The Zone-mode hull").

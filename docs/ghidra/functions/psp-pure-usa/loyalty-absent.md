@@ -10,7 +10,7 @@ negative finding, confidence **85** for "the original has none".
 - The Unlock record in the executable has no `Loyalty` field where Pulse's does
   (`campaign.md`, "Confirmed shape"): 17 shipped rows gate on class, team, track, medal,
   none on a total.
-- Conclusion: **Pure has no loyalty system.** Per the maintainer rule this project pays
+- Conclusion: **Pure has no loyalty system.** Per the project's rule this project pays
   Pure's races Pulse's law into the shared total, labelled inherited
   (`Origin::InheritedFrom("Wipeout Pulse")`); nothing in Pure reads it back, so it only
   feeds the Pulse/HD-gated unlocks and skins that read the shared total.

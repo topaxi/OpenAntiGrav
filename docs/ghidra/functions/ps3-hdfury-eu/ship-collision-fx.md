@@ -480,7 +480,7 @@ lineage: not a weapon change.
 
 ## The spark's look against ours (2026-12-02)
 
-Lane `hd-sparks`. The maintainer's report: HD's contact sparks draw white and their shape and
+Lane `hd-sparks`. The report: HD's contact sparks draw white and their shape and
 texture look wrong. RPCS3 0.0.44-20683, Talon's Junction, the Fury Feisar, one wall scrape and one
 craft-to-craft contact filmed with `scripts/rpcs3-hd-contact-film.py` (the command ring of every
 frame, the textures its particle draws bind, the pushbuffer camera).

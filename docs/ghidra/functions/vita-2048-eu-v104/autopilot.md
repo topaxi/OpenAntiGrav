@@ -7,7 +7,7 @@ running bit, and hands the controls back, read statically in Ghidra
 [ps3-hdfury-eu/autopilot.md](../ps3-hdfury-eu/autopilot.md#expiry-mid-corner-2026-10-26-autopilot-expiry).
 **Not run live**: no Vita3K session was up and none was started (see "Not done").
 
-The maintainer's question was whether the timer is held while the craft banks, pulls g or
+The question was whether the timer is held while the craft banks, pulls g or
 crosses a turn zone, and whether the hand-back is eased. Answer for 2048, **no to both,
 static, confidence 80**: the update has no condition on the craft or the track, and the one
 reader of the controls' blend only tests it against zero.
@@ -85,4 +85,4 @@ the image (`0x8101268e`, `0x8107e046`, ...) are other structures; not read one b
   state that is not in `data/saves/`; building one is a lane of its own.
 - 2048's absorb cancel, its pad grant under a running stint, and Omega's own update and
   cancel stay unread; both run HD's law, `Origin::InheritedFrom`.
-- Omega: out of scope for this pass (maintainer's ruling), neither read nor run.
+- Omega: out of scope for this pass (ruling), neither read nor run.

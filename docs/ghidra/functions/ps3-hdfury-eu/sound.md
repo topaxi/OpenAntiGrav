@@ -716,7 +716,7 @@ that actually consumes the `ZONEBAR_TRANS` string is not itself resolved,
 and that unknown is what the score is capped on. This closes the *static*
 half of the open question - a call site exists, which the page this
 addendum answers had marked absent - without yet closing the semantic one.
-Corroboration: the maintainer's own play observation (recorded in the
+Corroboration: an observation from play (recorded in the
 zone-ladder thread) is that a Zone class change is "a spoken class name and
 a non-verbal tone at once, not one or the other" - independent evidence
 that a second, non-verbal trigger exists to be found, matching this site's
@@ -786,7 +786,7 @@ matches "generic cue player."
 
 **This settles the open question: `ZONEBAR_TRANS` is played through exactly
 this primitive, so it is a real, second SCREAM cue trigger - not a
-UI/telemetry notification.** The maintainer's own play observation ("a
+UI/telemetry notification.** The observation from play ("a
 spoken class name and a non-verbal tone at once") now has a confirmed
 mechanism on both sides: `FUN_00310bd8` (unrenamed, but read as a control
 this pass - an eight-slot priority-ranked voice allocator taking `(bank,
@@ -875,7 +875,7 @@ simultaneous spoken lines a race can play, which is exactly why it needs
 priority arbitration and `Sound_PlayNamedCue` does not. `ZONEBAR_TRANS`
 going through the latter is therefore consistent with it being a tone or
 effect layered under the spoken line rather than competing with it for a
-voice slot - matching the maintainer's own "a spoken class name and a
+voice slot - matching the reported "a spoken class name and a
 non-verbal tone at once" observation exactly, on the mechanism this time
 rather than only on the pairing.
 

@@ -84,7 +84,7 @@ touch) is exactly how a wrong reading survives review.
 1. Re-run `scripts/import-ps3-eboot.sh` (which now includes
    `AssignPs3R2FromOpd.java` per `memory.md`) to fix TOC assignment across
    the whole database - a whole-project action, not something to do
-   speculatively mid-investigation without the maintainer's say-so, since it
+   speculatively mid-investigation without an explicit go-ahead, since it
    touches every function's applied names.
 2. Manually verify every one of `FUN_003d6dc8`'s TOC-relative loads by hand,
    the way the two loads above were - realistic for one or two instructions,
@@ -132,7 +132,7 @@ searches for the same underlying reason.
 
 ## 2026-08-28: the TOC defect is fixed project-wide; `FUN_003d6dc8` redecompiled
 
-The maintainer re-ran `scripts/import-ps3-eboot.sh --ps3-cspec`, closing the
+`scripts/import-ps3-eboot.sh --ps3-cspec` was re-run, closing the
 whole-project blocker option 1 above named. Verified directly through the
 live bridge rather than trusted from the script's own output: the program
 now reports language `PowerPC:BE:64:A2ALT-32addr-PS3` (not the old
@@ -322,7 +322,7 @@ for a name search in this program.
 
 ## 2026-08-28, a fifth pass: the live project had reverted, and once restored, the file's own content turns out to be parsed after all
 
-**Found before any decompile could be trusted again**: the live `EBOOT.elf` program had silently lost both the TOC fix and every rename this page documents - `get_current_program_info` reported the plain `PowerPC:BE:64:A2ALT-32addr` language, not `-32addr-PS3`, and `0x003d6dc8`/`0x005de2d0` read back as `.opd.FUN_003d6dc8`/`.opd.FUN_005de2d0`, not `Environment_LoadStageTextures`/`Texture_LoadWithFallback`. Whether this was a Ghidra restart that reopened an older save, or the fix session's own `save_program` never landing, was not tracked down - not worth chasing once the fix itself needed redoing anyway. The maintainer rebuilt and reinstalled the Ps3GhidraScripts extension (`just build-ps3-scripts`), reimported under `--ps3-cspec` (fresh creation timestamp confirms it, language now correctly `-PS3`), and `scripts/apply-ghidra-names.py docs/ghidra/functions/ps3-hdfury-eu/names.tsv --program /hdfury/EBOOT-ps3-hdfury-eu.elf` reapplied all 118 rows clean (0 skipped, 0 failed) and saved. `just check-names` passes project-wide (1182 rows, 7 binaries) afterward. Recorded here as a trap for the next session: **a live Ghidra project's applied state is not assumed durable between sessions any more** - verify a known rename and the language string before trusting a decompile, the same way `program` itself already needed verifying per the tooling note below.
+**Found before any decompile could be trusted again**: the live `EBOOT.elf` program had silently lost both the TOC fix and every rename this page documents - `get_current_program_info` reported the plain `PowerPC:BE:64:A2ALT-32addr` language, not `-32addr-PS3`, and `0x003d6dc8`/`0x005de2d0` read back as `.opd.FUN_003d6dc8`/`.opd.FUN_005de2d0`, not `Environment_LoadStageTextures`/`Texture_LoadWithFallback`. Whether this was a Ghidra restart that reopened an older save, or the fix session's own `save_program` never landing, was not tracked down - not worth chasing once the fix itself needed redoing anyway. The Ps3GhidraScripts extension was rebuilt and reinstalled (`just build-ps3-scripts`), the program reimported under `--ps3-cspec` (fresh creation timestamp confirms it, language now correctly `-PS3`), and `scripts/apply-ghidra-names.py docs/ghidra/functions/ps3-hdfury-eu/names.tsv --program /hdfury/EBOOT-ps3-hdfury-eu.elf` reapplied all 118 rows clean (0 skipped, 0 failed) and saved. `just check-names` passes project-wide (1182 rows, 7 binaries) afterward. Recorded here as a trap for the next session: **a live Ghidra project's applied state is not assumed durable between sessions any more** - verify a known rename and the language string before trusting a decompile, the same way `program` itself already needed verifying per the tooling note below.
 
 **With the state trustworthy again, `Environment_LoadStageTextures`'s full decompile settles the open question this page's own "Does not settle" bullet raised**: does HD's executable parse `ZoneMode.effectSettings`'s own key/value text, or only use its path as an opaque cache token? The first read of this pass, from the call shape alone (`param_1` handed to two calls with no obvious file I/O), guessed the latter - **wrong**, corrected by tracing both calls to their real bodies:
 
@@ -4122,7 +4122,7 @@ table:
    whose alpha is `255` everywhere, so a surface drawn through block 1 can
    display no band pattern at all; `zoneModeTrack*` carries fifteen genuinely
    distinct images.
-3. **Play.** The maintainer's observation, recorded on
+3. **Play.** The observation, recorded on
    [effectsettings.md](../../../formats/effectsettings.md), is that the *floor*
    shows the equaliser - which is also what
    [zone-shader.md](zone-shader.md)'s `saturate(N.y - 0.5)` gate on the glow
@@ -5149,7 +5149,7 @@ across the run the way a Zone race's speed does:
 Step magnitudes per burst, min / mean / max: 0.281 / 0.407 / 0.551, then
 0.842 / 1.118 / 1.510, then 1.037 / 1.785 / 1.996 units a frame. So the
 sphere the twenty-fourth pass described is re-centred on the local craft
-every frame, which is what the maintainer's "wavefront that travels with
+every frame, which is what the reported "wavefront that travels with
 the driving direction" needed and what a fixed world-space origin could
 never produce. `burst-1.png` in the artefacts is the frame at radius 799:
 the near track in the new stage's teal, the far walls still the old

@@ -175,7 +175,7 @@ Our frames (`--race --force-wreck 40:7 --opponents`, Altima on 2048, Modesto Hei
 wreck lying inside it, so the HD black-ball picture is not seen here. On 2048 the tick-60 blast has a hard vertical
 edge on its right (a clipped sprite), not looked into.
 
-**Unconfirmed by play or a frame of the original:** rows 1 and 12 (the wreck appears at the blast and stays to the race's end) are the code reading only; the maintainer does not remember it either.
+**Unconfirmed by play or a frame of the original:** rows 1 and 12 (the wreck appears at the blast and stays to the race's end) are the code reading only; play does not recall it either.
 
 Ours' frames (`--race --force-wreck 60:7`, Talon's Junction grid, 1280x720): the hull is charred
 the tick state 4 begins, a white flash covers it for about 0.1 s, a black smoke ball with sparks
