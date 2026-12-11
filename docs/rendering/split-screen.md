@@ -1141,7 +1141,7 @@ evidence here.
    the floor, redone every rendered frame though the craft moves once per 60 Hz tick. Caching
    it per tick, or per craft, is a view-independent win that also helps one view; it needs a
    check that the picture at an interpolated draw alpha does not move.
-2. **The Deck number decides the next lever, and it is the maintainer's to take.** The
+2. **The Deck number decides the next lever, and it is still to be taken.** The
    workstation's discrete card is CPU-bound and the Raphael iGPU is GPU-bound at one and two
    views (and Pure at every count) and CPU-bound at eight on Pulse; the Deck pairs a stronger GPU than Raphael's with a weaker CPU,
    so it can land on either side.

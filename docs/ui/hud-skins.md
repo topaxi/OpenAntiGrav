@@ -353,7 +353,7 @@ four modes at each size):
 | 3840x2160 | 7.94 | 8 (100.7 %, small readouts 4 of 4.8: 84 %) | same |
 | 1280x800 (Deck) | 2.67 | 2 (**75 %**, small readouts 1 of 1.6: **63 %**) | integer is visibly smaller and the small readouts shrink to 1 px strokes; sharp-bilinear stays full size and crisp |
 
-**This departs from the original hint**, which guessed integer (nearest)
+**This departs from the earlier hint**, which guessed integer (nearest)
 as the default: integer is the same picture at 1080p and 2160p and a smaller
 one on the Deck, so the default is the mode that is never worse. One line
 flips it: `hud_scale = "integer"` under `[graphics]` (or change

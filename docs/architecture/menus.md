@@ -1280,7 +1280,7 @@ disc's own touch grids and campaign map, walked by `oag_ui::frontend`
 and its `SINGLE PLAYER CAMPAIGN` starts a race without ever opening a page
 here. What it has no counterpart for is the race box and the pages mods hang
 under it - the disc ships none, and every other title reaches them from this
-tree's root. So, at the user's request, tiles that **are this build's own and
+tree's root. So, by request, tiles that **are this build's own and
 not on the disc** sit on 2048's `GameModeChoice` after the four the file
 authors: `RACEBOX`, each submenu row a mod attaches under it (REMIX, with the
 official `oag.remix` on), and `MULTIPLAYER`, labelled as the built tree's rows are

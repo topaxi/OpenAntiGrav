@@ -1072,7 +1072,7 @@ named in the test and any other one fails.
 
 Not changed, with why, is in the open thread for the next pass:
 `replay_ground_truth`, the `rcsmodel_*` repeats and the `ai_roll` grids are
-the maintainer's call.
+an open call.
 
 ## Dependency graph clean-up (2026-10-05)
 

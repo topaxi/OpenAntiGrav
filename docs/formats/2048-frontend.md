@@ -845,7 +845,7 @@ including screen. Every `.gtf` the XML names is respelled `.gxt` once the
 name as written fails, which is every one of them on this package. The
 `--dry-run` report names each include and each image.
 
-**Two tiles the disc does not author.** At the user's request, `RACEBOX`
+**Two tiles the disc does not author.** By request, `RACEBOX`
 and `REMIX` sit on `GameModeChoice` after the four authored tiles and the
 tick - **this build's own, not on the disc**. 2048 ships no race box and
 no `CellMode_Definition.xml` (base, patch and both DLC packages checked);

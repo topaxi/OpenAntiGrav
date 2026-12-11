@@ -216,7 +216,7 @@ out-of-memory at that call. #10920 (RADV, binding-array `arrayLength`) and #1111
 | `winit` | 0.30.13 | 0.31.0-beta.4 | beta (2026-10-24); no stable 0.31 on crates.io; the migration is a thread item |
 | `rustls` | 0.23.46 | 0.24.0-dev.2 | a development pre-release |
 | `toml-schema` (git) | rev `fa97c07e` | trunk is newer | pinned at the newest tagged release, `rust-v1.0.0-rc.2` (2026-08-20), by ADR-0064; trunk past it is untagged ("Git pins" above) |
-| Rust toolchain | 1.99.0 | 1.99.1 | `rust-toolchain.toml` pins deliberately ("bump deliberately, not as a side effect"); a patch bump is the maintainer's call, not this lane's |
+| Rust toolchain | 1.99.0 | 1.99.1 | `rust-toolchain.toml` pins deliberately ("bump deliberately, not as a side effect"); a patch bump is a separate decision, not this lane's |
 | GitHub Actions | `checkout` 7, `upload-artifact` 7, `download-artifact` 8, `setup-python` 7, `rust-cache` 2, `wrangler-action` 4, `setup-chrome` 2 | the same majors | already at each action's newest major; `dependabot.yml` keeps them. Not verified by running CI (CI is never pushed to from a lane) |
 
 ## Direct dependencies already at their newest release
