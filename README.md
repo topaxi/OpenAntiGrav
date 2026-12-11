@@ -119,6 +119,11 @@ Most of the code is written by AI coding agents (Claude), working under a human 
 [`docs/overview/developing.md`](docs/overview/developing.md): the tools, a first
 session, the crate map and how work in flight is tracked.
 
+Contributions that handle game licences, console-derived keys or links to
+decryption tools are refused, whoever writes them: see
+[`docs/overview/legal.md`](docs/overview/legal.md), "What a contribution may
+not add".
+
 ## Documentation
 
 Every discovery is written down with its evidence and a confidence score, so the

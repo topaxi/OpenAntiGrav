@@ -92,6 +92,32 @@ projects ship these constants, which holds independently of their licence.
 A Vita PFS file key is **not** in that second table: it is derived by the
 console, see [Vita packages](../formats/vita-package.md).
 
+## What a contribution may not add
+
+**Decision (maintainer, 2026-12-11).** A pull request is refused if it adds any
+of the following, whoever wrote it and wherever they live: the maintainer
+publishes what is merged, so the maintainer's law applies to it.
+
+- **Licence handling**: code that reads, converts or forges a per-game licence
+  (a zRIF, `work.bin`, a `.rif`, a `.rap`, a klicensee) to unlock content.
+- **Console-derived keys**: any value a console's secure processor derives
+  (Vita F00D results, PS3 or PS4 per-console keys), whether as a constant, a
+  cache, a download or a file the engine fetches.
+- **Per-game or per-disc keys** in the repository, tests or fixtures. The player
+  supplies those, and the engine never prints them ("Fixed public keys" above).
+- **Pointers to circumvention tools**: links, download steps or a required
+  install of a third-party decryptor, in code, docs, messages or the launcher.
+- **Fixed package constants with no published open-source precedent.** A new
+  constant joins the tables above only with its precedent checked against a
+  local copy, and only with the maintainer's OK.
+
+Messages and docs tell a player how to dump a game **on their own console**
+(for example copying an installed Vita game off the console with VitaShell),
+never how to decrypt one elsewhere.
+
+If such content is merged by mistake, a revert is not enough for key material:
+the history is rewritten and GitHub is asked to purge the cached commits.
+
 ## Test fixtures
 
 Tests must not depend on game content. Where a test needs a structure to parse,
