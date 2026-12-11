@@ -23,8 +23,7 @@ Confidence 90 for the two clamps (read off the decompilation, both arms).
 
 ## The default
 
-A craft that authors neither attribute (2048 and Omega's Fighter, and the Prototype of Auricom and Qirex, which author only
-`gift_cannon_time`) keeps what its record was constructed with. `FUN_01485b60` (`0x01485b60`, reached through a vtable data
+A craft that authors neither attribute (2048 and Omega's Fighter, and the Prototype of Auricom and Qirex) keeps what its record was constructed with. `FUN_01485b60` (`0x01485b60`, reached through a vtable data
 xref, not a call) writes, in one run of stores,
 `[R15+0x704]=1.0f`, `[R15+0x708]=1.0f`, **`[R15+0x70c]=3`**, **`[R15+0x710]=5`**, `[R15+0x714]=0x1fff` (`0x01485e14`-`0x01485e40`):
 **three rockets and five mines**. The engine-wide `HandlingStats.xml` authors no `<Weapons>` line, so nothing overlays the

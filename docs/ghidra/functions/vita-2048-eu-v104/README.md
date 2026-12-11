@@ -112,6 +112,10 @@ full comparison.
   a runtime consumer: settles `M_WEAPONAVAILABLEBITS` bit 4 as `Shield` and
   splits the prior joint `Mine`+`Bomb` pair into `Bomb`=8, `Mine`=9.
 
+- [gift-cannon.md](gift-cannon.md) - the Qirex prototype's heavy Cannon on a timer
+  (`gift_cannon_time`, `<Weapon type="GiftCannon">`), and the five prototypes' weapon
+  attributes.
+
 Add a row to [`names.tsv`](names.tsv) and the page it cites in the same
 change: `scripts/apply-ghidra-names.py` refuses a row whose address and name
 do not both still appear on the page named in its last column.

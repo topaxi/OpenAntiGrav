@@ -237,9 +237,14 @@ pads charge the EMP and the original replaces them). Tests: `tests::pad_classes`
 class), `pad_class_census_ground_truth.rs` (armed sets per mode and event, 2048 and Omega),
 `psp2_circuit_pads_ground_truth.rs` (the drawn half), `the_weapon_pad_masks_per_event_kind_are_pinned`.
 
-**Open.** The original also gates a grant on the craft handling file's `<WeaponSet>`
-(`Craft_HasOffensiveWeapon`/`Craft_HasDefensiveWeapon` before the stamp, the same bits in the
-draw); ours reads no `<WeaponSet>`, so every craft holds every weapon there.
+**The craft's `<WeaponSet>`** gates the same pads. A classed pad does not answer a craft that
+holds no weapon of its class (the Leach Beam does not count for a green pad), and is left
+unstamped; every draw leaves out what the craft clears; an opponent does not steer for a pad
+that would not answer it. Only 2048's and Omega's own twenty craft author one
+([the census](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md#the-census)). The Qirex
+prototype clears everything and is armed by a
+[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md) on a timer instead. The
+original also plays a refusal cue and flash for a person's craft; ours does not.
 
 ### The free Turbo, and how the second record was found
 

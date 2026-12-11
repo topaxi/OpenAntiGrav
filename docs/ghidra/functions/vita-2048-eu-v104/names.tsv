@@ -603,3 +603,8 @@
 0x810fb68c	function	TouchHomeButton_Update	84	unlock-presentation.md
 0x812d2530	function	ShipModelData_CountOpenAndUnseen	88	unlock-presentation.md
 0x8105d52a	function	Callout_Draw	88	unlock-presentation.md
+0x811abe80	function	Handling_ReadWeapons	85	gift-cannon.md
+0x81010502	function	WeaponStats_ParseGiftCannon	85	gift-cannon.md
+0x812cfec2	function	Craft_UpdateCannonReload	80	gift-cannon.md
+0x811e0e1c	function	WeaponPickup_ArmCannon	80	gift-cannon.md
+0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
