@@ -29,6 +29,13 @@ sits higher at speed than ours' posed rest rig.
 | 3 | Native circuit stage 5: the original sky reads green-grey `(22, 39, 38)`, the stage's keys are dark violet | upper | may be fogged scenery, one reading | a second run at stage 5 |
 | 8 | Speed pad on an HD-port circuit: plate near white with dull tiles; original mid grey with saturated glowing cyan | under 1 | ours' Zone-plain pad is HD's inherited rule; 2048's differs by eye | read the pad's `.gxp` |
 | 9 | Small white lamp glyphs along the walls and beside the hull (they show in a Time Trial too) | under 0.5 | not Zone specific; the original's Zone frame shows none | census the chunk at the z6 pose |
+| 5 | The sweep is shorter: ours is gone in about 70 ticks, the original's in about 2 s | not measurable on a still | HD's `ZONE_TRANSITION`, inherited; 2048's rate unread | read |
+| ~~1~~ | ~~HD-port frame dark~~ | | wired 2026-12-11: HD's `ZONE_FRAME` inherited; the residue is row 1 above | |
+| ~~2~~ | ~~Native far road~~ | | wired 2026-12-11: the stage's `Track Fog` on the road, `Environment Fog` on the rest | |
+| ~~3~~ | ~~Native day sky, clouds, sun, flare~~ | | wired 2026-12-11: the stage's gradient dome | |
+| ~~5~~ | ~~No sweep at a stage change~~ | | wired 2026-12-11: HD's `ZONE_TRANSITION` inherited | |
+| ~~7~~ | ~~No medal badge from zone 8~~ | | wired 2026-12-11: `RaceMedalImage` | |
+| ~~10~~ | ~~Zone 0 draws no class name or `0`~~ | | wired 2026-12-11 | |
 
 Not findings (the posed still cannot show them): the exhaust jet, white speed streaks and contact sparks,
 the HUD's fade at a zone-up.
@@ -39,8 +46,9 @@ Also open:
   Altima frame here is a substituted HD cell. Its HUD's `RaceMedal` (`HUD_medals.xml`, `Post_Race_Medals`
   cells) is not drawn.
 - Vineta K was booted once: rows 1, 4 and 8 are seen once there.
-- Omega: Zone 0's class and counter (`FUN_0126b030`'s gate unread); its 2048-lineage circuits' `trackZone`
-  is passed over.
+- Omega: the inherited frame and sweep (they reach its HD-lineage circuits; its Vineta K z5 palette is wrong
+  first), its three `ZoneGoldMedal`-style widgets, Zone 0's class and counter (`FUN_0126b030`'s gate unread);
+  its 2048-lineage circuits' `trackZone` is passed over.
 - Folded from other threads: Zone livery on 2048-native craft, HD pads' Track fog.
 
 ## Next Steps

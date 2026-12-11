@@ -105,12 +105,12 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
 - `ZoneMode2048.effectSettings` and `trackZone.rcsmodel` under `Data/environments2048/` (the stage sky, the
   Track fog, the road namespaces): **checked, applies, not wired** (`zone_palette: None`, and the `trackZone`
   model is passed over).
-- The frame and the sweep: **checked, differs**. Omega's HD-lineage circuits take HD's table, so the same
-  `Title` data would reach them, but on the one original frame held (Vineta K zone 5, the `wipeout_pc` port,
-  stage pinned) setting both moves ours away: whole-frame RMSE 0.360 to 0.388. That road is dark where the
-  stage light brightens ours. Not wired.
-- The badge: **checked, differs** (`zone_hud.xml` authors `ZoneGoldMedal`/`Silver`/`Bronze` widgets, not
-  `RaceMedalImage`; `HUD_medals.xml` is the 2048 HUD's). Not wired.
+- The frame and the sweep: **checked, applies, not wired**. Omega's HD-lineage circuits take HD's table,
+  so the same `Title` data would reach them. On the one original frame held (Vineta K zone 5, the
+  `wipeout_pc` port, stage pinned) setting both moves ours away, whole-frame RMSE 0.360 to 0.388; that frame
+  cannot settle it, since ours' palette is already wrong there (purple road against green).
+- The badge: **checked, applies, not wired** (`zone_hud.xml` authors one widget per medal,
+  `ZoneGoldMedal`/`Silver`/`Bronze`, which `ZoneMedalBadge`'s one `<Image>` does not describe).
 - Zone 0's class and counter: **checked, applies, not wired**: same class table, the walker's zone gate
   (`FUN_0126b030`) unread.
 - `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
