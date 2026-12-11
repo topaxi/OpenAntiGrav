@@ -235,6 +235,7 @@ impl RaceStage {
             medals: self.medals.take(),
             resume_art: None,
             count_go: String::new(),
+            count_shown: None,
             // The pre-race flyby is a race's, which a watch does not fly.
             track_panel: if again { self.track_panel.take() } else { None },
             demo_overlay: None,
