@@ -44,6 +44,38 @@ pub fn start(name: String, log: Option<String>, key: Option<Vec<u8>>) -> js_sys:
     oag_game::app::web::start(name, log, key)
 }
 
+/// The names a compressed `.vpk`'s seek indexes are kept under. See
+/// `oag_game::app::web::prepare`, as for the five below.
+#[wasm_bindgen]
+pub fn index_keys(name: String) -> Vec<String> {
+    oag_game::app::web::prepare::index_keys(&name)
+}
+
+#[wasm_bindgen]
+pub fn import_index(key: String, bytes: Vec<u8>) {
+    oag_game::app::web::prepare::import_index(&key, bytes);
+}
+
+#[wasm_bindgen]
+pub fn export_index(key: String) -> Option<Vec<u8>> {
+    oag_game::app::web::prepare::export_index(&key)
+}
+
+#[wasm_bindgen]
+pub fn prepare(name: String) -> bool {
+    oag_game::app::web::prepare::prepare(&name)
+}
+
+#[wasm_bindgen]
+pub fn prepare_poll() -> Result<Option<u32>, wasm_bindgen::JsValue> {
+    oag_game::app::web::prepare::poll()
+}
+
+#[wasm_bindgen]
+pub fn prepare_cancel() {
+    oag_game::app::web::prepare::cancel();
+}
+
 /// Raises one failure the page reports, on demand. See
 /// `oag_game::app::web::fault_test`.
 #[cfg(feature = "fault-test")]

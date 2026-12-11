@@ -235,10 +235,10 @@ pub fn is_vpk(source: &str) -> bool {
 fn vpk_refusal(source: &str, error: &Error) -> Error {
     let reason = match oag_disc::vpk::check(std::path::Path::new(source)) {
         Err(problem) => problem.to_string(),
-        Ok(checked) if checked.unpack > 0 => format!(
-            "its game archive is compressed and has to be unpacked once ({} bytes): start \
+        Ok(checked) if checked.index > 0 => format!(
+            "its game archive is compressed and has to be indexed once ({} bytes): start \
              the file in the game, or re-pack it stored",
-            checked.unpack
+            checked.index
         ),
         Ok(checked) => {
             let id = checked.title_id.as_deref().unwrap_or("no title ID");

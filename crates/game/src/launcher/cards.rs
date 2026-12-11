@@ -297,7 +297,7 @@ impl Launcher {
 
     /// Confirms the focused card: boots it, or opens the key prompt.
     fn confirm_card(&mut self) -> Option<String> {
-        if self.open_entry() || self.request_unpack() {
+        if self.open_entry() || self.request_index() {
             return None;
         }
         self.pick()
@@ -579,7 +579,7 @@ impl Launcher {
     /// The footer: what moves, boots, switches and quits. The switch entry is
     /// there only when the focused card has somewhere to switch to.
     fn card_hints(&self, cards: &Cards) -> Vec<Entry> {
-        if self.unpacking().is_some() {
+        if self.indexing().is_some() {
             return vec![Entry::new(Some(Press::Escape), self.cancel_word())];
         }
         let mut entries = vec![
@@ -663,7 +663,7 @@ fn notes(launcher: &Launcher, encrypted: &str) -> Vec<String> {
             State::NeedsKey if !has_playable_copy(rows, row) => {
                 out.push(format!("{}: {encrypted}", row.name));
             }
-            State::NeedsUnpack { .. } | State::Refused(_) => {
+            State::NeedsIndex { .. } | State::Refused(_) => {
                 out.extend(launcher.package_lines(row));
             }
             State::NeedsKey | State::Playable(_) => {}

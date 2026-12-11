@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [2048]
-updated: 2026-10-07
+updated: 2026-12-11
 summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a NoNpDrm .vpk of 2048 to test against"
 ---
 
@@ -26,9 +26,11 @@ and a Vita `.vpk` read in place with its patch and DLC
   built from the extracted folders with the system `zip`. A real dump may carry a
   layout the stand-ins do not (a different top folder, `work.bin`, a vpk of an
   already patched game with the patch merged into the base).
-- **Deflated `.vpk` entries are inflated whole**, 512 MiB LRU, 1 GiB per entry. A
-  deflated multi-gigabyte `data.psarc` is refused by name. A checkpointed
-  (zran-style) index would lift it; not needed if real dumps store it.
+- ~~A deflated multi-gigabyte `data.psarc` is refused.~~ **Landed (`vpk-seek-index`)**:
+  read through a seek index ([vita-package.md](../../docs/formats/vita-package.md)).
+  Left: later starts of a compressed set are 0.2 s slower than a stored one's (spans
+  are inflated one after another; `oag_thread::par_map` over a large read is the
+  idea), and no Deck or SD card was measured.
 - ~~The PS4 Omega `.pkg` is not read in place.~~ **Landed 2026-10-07 (`ps4-pkg`)**:
   `oag_disc::ps4_pkg`, [ps4-package.md](../../docs/formats/ps4-package.md). Every byte of
   all 25 files equals the `LibOrbisPkg` extract; a race frame is identical. Still open

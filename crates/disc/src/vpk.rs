@@ -14,9 +14,11 @@
 //! - **Stored** entries are read at random, which is what a multi-gigabyte
 //!   `data.psarc` needs.
 //! - **Deflated** entries up to [`INFLATE_LIMIT`] are inflated whole into memory
-//!   and kept. One past it (2048's `data.psarc`, when a packer compressed it) is
-//!   read from a copy [`unpack`] wrote to disk once; without one it is refused
-//!   by name ([`Problem::NeedsUnpack`]). Nothing here unpacks on a read.
+//!   and kept. A set holding one past it (2048's `data.psarc`, when a packer
+//!   compressed it) is read through seek indexes [`index_set`] builds once, for
+//!   every deflated entry past [`INDEX_OVER`]: a read inflates the span it falls
+//!   in, not the entry. Without them the oversize entry is refused by name
+//!   ([`Problem::NeedsIndex`]). Nothing here indexes on a read.
 //! - Encrypted entries and other compression methods are refused by name
 //!   ([`Problem`]); [`check`] says which before anything is mounted.
 //!
@@ -30,36 +32,44 @@
 //! base, patch and DLC - resolve by suffix the way they do in an extracted
 //! folder.
 
+use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use crate::error::{Error, Result};
 use crate::mount::{self, ImageFile};
 use crate::package::{PackageFile, PackageSource};
 
+mod index;
 mod problem;
-mod unpack;
+mod store;
+mod zran;
 pub use problem::Problem;
-pub use unpack::{UnpackError, Watch, cache_dir, set_cache_dir};
+pub use store::{IndexError, Watch, cache_dir, set_cache_dir};
+#[cfg(target_arch = "wasm32")]
+pub use store::{export_index, import_index};
 
-/// Where a set reads its unpacked entries from, and the size past which a
-/// deflated entry needs one.
+/// Where a set keeps its seek indexes, and the sizes that decide what gets one.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// The unpack cache.
+    /// The index cache.
     pub cache: PathBuf,
+    /// [`INDEX_OVER`] outside a test.
+    pub threshold: u64,
+    /// [`SPAN`] outside a test.
+    pub span: u64,
     /// [`INFLATE_LIMIT`] outside a test.
     pub limit: u64,
-    /// [`SPILL_LIMIT`] outside a test.
-    pub spill: u64,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
             cache: cache_dir(),
+            threshold: INDEX_OVER,
+            span: SPAN,
             limit: INFLATE_LIMIT,
-            spill: SPILL_LIMIT,
         }
     }
 }
@@ -67,14 +77,27 @@ impl Default for Options {
 /// The ZIP local-file magic every `.vpk` begins with.
 pub const MAGIC: &[u8; 4] = b"PK\x03\x04";
 
-/// The largest deflated entry this reads, inflated in memory.
+/// The largest deflated entry this reads without a seek index, inflated whole.
 pub const INFLATE_LIMIT: u64 = 1 << 30;
 
-/// The size past which a deflated entry is written out with the rest, once a
-/// set has to be unpacked at all. The DLC and patch archives of such a set are
-/// hundreds of megabytes each and do not fit [`CACHE_BUDGET`] together, so
-/// every reader of the set inflated them again.
-pub const SPILL_LIMIT: u64 = 64 << 20;
+/// The size past which a deflated entry gets a seek index, once a set needs one
+/// at all. A patch or DLC archive is hundreds of megabytes and several do not
+/// fit [`CACHE_BUDGET`] together.
+pub const INDEX_OVER: u64 = 64 << 20;
+
+/// How many inflated bytes lie between two checkpoints of a seek index
+/// (`docs/formats/vita-package.md`, "Compressed sets are indexed once").
+pub const SPAN: u64 = 1 << 20;
+
+/// The disk or memory a seek index of `inflated` bytes takes at most: one 32 KiB
+/// window a span.
+#[must_use]
+pub fn index_bytes(inflated: u64) -> u64 {
+    inflated.div_ceil(SPAN) * (32 << 10)
+}
+
+/// How many bytes of inflated spans are kept.
+pub const SPAN_BUDGET: usize = 32 << 20;
 
 /// How many inflated bytes are kept across entries. A race reads a patch's
 /// `data1` and `data2` interleaved with the base, so a one-entry cache would
@@ -111,9 +134,17 @@ pub struct VpkSet {
     files: Vec<PackageFile>,
     at: Vec<(usize, usize)>,
     options: Options,
-    /// The unpacked copy of a deflated entry past [`Options::spill`], by
+    /// The seek index of a deflated entry past [`Options::threshold`], by
     /// `(member, entry)`, `None` once it was looked for and is not there.
-    unpacked: std::collections::HashMap<(usize, usize), Option<std::fs::File>>,
+    indexes: HashMap<(usize, usize), Option<Indexed>>,
+}
+
+#[derive(Debug, Clone)]
+struct Indexed {
+    slot: store::Slot,
+    index: Arc<index::Index>,
+    /// Where the entry's compressed bytes start in the `.vpk`.
+    start: u64,
 }
 
 /// Inflated deflate entries, least recently used first, keyed by archive path
@@ -123,8 +154,30 @@ pub struct VpkSet {
 /// **Process-wide, not per set**: a race opens the same `.vpk` through several
 /// readers (the archives, the sound banks, the boot movies), and a per-set cache
 /// inflated a hundred-megabyte patch archive once for each of them.
-type InflateCache = Vec<((PathBuf, u64), std::sync::Arc<Vec<u8>>)>;
-static INFLATED: std::sync::Mutex<InflateCache> = std::sync::Mutex::new(Vec::new());
+type InflateCache = Vec<((PathBuf, u64), Arc<Vec<u8>>)>;
+static INFLATED: Mutex<InflateCache> = Mutex::new(Vec::new());
+
+/// Inflated spans of indexed entries, least recently used first, within
+/// [`SPAN_BUDGET`] bytes. Keyed by the index's path and the span's offset, and
+/// process-wide for the same reason as [`INFLATED`].
+static SPANS: Mutex<InflateCache> = Mutex::new(Vec::new());
+
+fn cached(cache: &Mutex<InflateCache>, key: &(PathBuf, u64)) -> Option<Arc<Vec<u8>>> {
+    let mut cache = oag_thread::lock(cache).expect("the inflate cache lock");
+    let at = cache.iter().position(|(k, _)| k == key)?;
+    let hit = cache.remove(at);
+    let data = Arc::clone(&hit.1);
+    cache.push(hit);
+    Some(data)
+}
+
+fn remember(cache: &Mutex<InflateCache>, key: (PathBuf, u64), data: &Arc<Vec<u8>>, budget: usize) {
+    let mut cache = oag_thread::lock(cache).expect("the inflate cache lock");
+    cache.push((key, Arc::clone(data)));
+    while cache.len() > 1 && cache.iter().map(|(_, d)| d.len()).sum::<usize>() > budget {
+        cache.remove(0);
+    }
+}
 
 fn bad(path: &Path, reason: impl Into<String>) -> Error {
     Error::Package {
@@ -169,6 +222,13 @@ impl Member {
             .and_then(|_| self.file.read_exact(&mut buf))
             .map_err(|e| Error::io(&self.path, e))?;
         Ok(buf)
+    }
+
+    /// A reader of its own over `len` bytes from `start`, for a long pass.
+    fn stream(&self, start: u64, len: u64) -> std::io::Result<impl Read + use<>> {
+        let mut file = mount::open(&self.path)?;
+        file.seek(SeekFrom::Start(start))?;
+        Ok(file.take(len))
     }
 
     /// Where an entry's bytes start: past its local header, whose name and extra
@@ -359,29 +419,78 @@ impl VpkSet {
             files,
             at,
             options,
-            unpacked: std::collections::HashMap::new(),
+            indexes: HashMap::new(),
         })
     }
 
-    /// The unpacked copy of a deflated entry, if there is a valid one.
-    fn unpacked_copy(&mut self, m: usize, e: usize) -> Result<Option<&mut std::fs::File>> {
-        let held = match self.unpacked.entry((m, e)) {
-            std::collections::hash_map::Entry::Occupied(held) => held.into_mut(),
-            std::collections::hash_map::Entry::Vacant(empty) => {
-                let member = &self.members[m];
-                let file = unpack::slot(&self.options.cache, &member.path, &member.entries[e])
-                    .filter(unpack::Slot::is_valid)
-                    .map(|slot| std::fs::File::open(&slot.bin).map_err(|x| Error::io(&slot.bin, x)))
-                    .transpose()?;
-                empty.insert(file)
-            }
+    /// The seek index of an entry, if there is a whole one.
+    fn indexed(&mut self, m: usize, e: usize) -> Result<Option<Indexed>> {
+        if let Some(held) = self.indexes.get(&(m, e)) {
+            return Ok(held.clone());
+        }
+        let entry = self.members[m].entries[e].clone();
+        let found = store::slot(&self.options.cache, &self.members[m].path, &entry)
+            .and_then(|slot| slot.open().map(|index| (slot, index)));
+        let held = match found {
+            Some((slot, index)) => Some(Indexed {
+                slot,
+                index,
+                start: self.members[m].data_start(&entry)?,
+            }),
+            None => None,
         };
-        Ok(held.as_mut())
+        self.indexes.insert((m, e), held.clone());
+        Ok(held)
     }
 
-    /// The deflated entries [`unpack_set`] writes out, as `(member, entry)`:
-    /// none unless one is past the limit, then every one past the spill size.
-    fn oversize(&self) -> Vec<(usize, usize)> {
+    /// Reads through a seek index, span by span.
+    fn read_indexed(
+        &mut self,
+        (m, e): (usize, usize),
+        held: &Indexed,
+        offset: u64,
+        len: u64,
+    ) -> Result<Vec<u8>> {
+        let mut out = Vec::with_capacity(len as usize);
+        let end = offset + len;
+        let mut at = offset;
+        while at < end {
+            let span = held.index.span(held.index.span_at(at));
+            let key = (held.slot.path.clone(), span.out);
+            let data = match cached(&SPANS, &key) {
+                Some(data) => data,
+                None => {
+                    let member = &mut self.members[m];
+                    let packed = member.read_at(held.start + span.from, span.packed)?;
+                    let data = match held.index.inflate(span, &packed) {
+                        Ok(data) => Arc::new(data),
+                        Err(why) => {
+                            // Built again at the next start.
+                            held.slot.forget();
+                            self.indexes.remove(&(m, e));
+                            let member = &self.members[m];
+                            return Err(bad(
+                                &member.path,
+                                format!("{}: {why}", member.entries[e].name),
+                            ));
+                        }
+                    };
+                    remember(&SPANS, key, &data, SPAN_BUDGET);
+                    data
+                }
+            };
+            let from = (at - span.out) as usize;
+            let to = data.len().min((end - span.out) as usize);
+            out.extend_from_slice(&data[from..to]);
+            at = span.out + to as u64;
+        }
+        Ok(out)
+    }
+
+    /// The deflated entries [`index_set`] indexes, as `(member, entry)`: none
+    /// unless one is past the in-memory limit, then every one past the
+    /// threshold.
+    fn indexable(&self) -> Vec<(usize, usize)> {
         let deflated_past = |size: u64| {
             self.at.iter().copied().filter(move |&(m, e)| {
                 let entry = &self.members[m].entries[e];
@@ -391,7 +500,7 @@ impl VpkSet {
         if deflated_past(self.options.limit).next().is_none() {
             return Vec::new();
         }
-        deflated_past(self.options.spill.min(self.options.limit)).collect()
+        deflated_past(self.options.threshold.min(self.options.limit)).collect()
     }
 
     /// The first `len` bytes of an entry, inflating no more than that.
@@ -417,8 +526,9 @@ impl VpkSet {
 pub struct Checked {
     /// The `TITLE_ID` of the file asked about, normalised.
     pub title_id: Option<String>,
-    /// Bytes [`unpack_set`] still has to write before the set can be read.
-    pub unpack: u64,
+    /// Inflated bytes [`index_set`] still has to pass over before the set is
+    /// read at random.
+    pub index: u64,
 }
 
 /// Reads enough of a `.vpk` set to say whether it can be mounted: the central
@@ -431,7 +541,7 @@ pub fn check(path: &Path) -> std::result::Result<Checked, Problem> {
     check_with(path, Options::default())
 }
 
-/// As [`check`], with a stated unpack cache and limit.
+/// As [`check`], with a stated index cache and sizes.
 ///
 /// # Errors
 ///
@@ -461,57 +571,75 @@ pub fn check_with(path: &Path, options: Options) -> std::result::Result<Checked,
             });
         }
     }
-    let mut unpack = 0;
-    for (m, e) in set.oversize() {
+    store::sweep_unpacked(&set.options.cache);
+    let mut index = 0;
+    for (m, e) in set.indexable() {
         let (member, entry) = (&set.members[m], &set.members[m].entries[e]);
-        if !unpack::slot(&set.options.cache, &member.path, entry)
-            .is_some_and(|slot| slot.is_valid())
+        if store::slot(&set.options.cache, &member.path, entry)
+            .is_none_or(|slot| slot.open().is_none())
         {
-            unpack += entry.size;
+            index += entry.size;
         }
     }
     let title_id = title_of(&mut set.members[0]);
-    Ok(Checked { title_id, unpack })
+    Ok(Checked { title_id, index })
 }
 
-/// Writes every over-limit deflated entry of `path`'s set that has no valid copy
-/// yet, then drops copies of an earlier version of those files.
+/// Indexes the deflated entries of `path`'s set that need a seek index and have
+/// none yet, checking each entry's size and CRC32 on the way, then drops what an
+/// earlier version of those files left.
 ///
 /// # Errors
 ///
-/// [`UnpackError`]; a partial copy is removed.
-pub fn unpack_set(path: &Path, watch: Watch<'_>) -> std::result::Result<(), UnpackError> {
-    unpack_set_with(path, Options::default(), watch)
+/// [`IndexError`]; a partial index is removed.
+pub fn index_set(path: &Path, watch: Watch<'_>) -> std::result::Result<(), IndexError> {
+    index_set_with(path, Options::default(), watch)
 }
 
-/// As [`unpack_set`], with a stated unpack cache and limit.
+/// As [`index_set`], with a stated index cache and sizes.
 ///
 /// # Errors
 ///
-/// As [`unpack_set`].
-pub fn unpack_set_with(
+/// As [`index_set`].
+pub fn index_set_with(
     path: &Path,
     options: Options,
     watch: Watch<'_>,
-) -> std::result::Result<(), UnpackError> {
+) -> std::result::Result<(), IndexError> {
     let mut set =
-        VpkSet::open_with(path, options).map_err(|e| UnpackError::Damaged(e.to_string()))?;
-    let mut by_member: Vec<(usize, Vec<unpack::Slot>)> = Vec::new();
-    for (m, e) in set.oversize() {
+        VpkSet::open_with(path, options).map_err(|e| IndexError::Damaged(e.to_string()))?;
+    store::sweep_unpacked(&set.options.cache);
+    let mut by_member: HashMap<usize, Vec<store::Slot>> = HashMap::new();
+    for (m, e) in set.indexable() {
         let entry = set.members[m].entries[e].clone();
-        let cache = set.options.cache.clone();
-        unpack::unpack_entry(&mut set.members[m], &entry, &cache, watch)?;
-        if let Some(slot) = unpack::slot(&cache, &set.members[m].path, &entry) {
-            match by_member.iter_mut().find(|(at, _)| *at == m) {
-                Some((_, slots)) => slots.push(slot),
-                None => by_member.push((m, vec![slot])),
-            }
-        }
+        let (cache, span) = (set.options.cache.clone(), set.options.span);
+        let slot = store::slot(&cache, &set.members[m].path, &entry).ok_or_else(|| {
+            IndexError::Io(format!("{} cannot be read", set.members[m].path.display()))
+        })?;
+        store::index_entry(&mut set.members[m], &entry, &slot, span, watch)?;
+        by_member.entry(m).or_default().push(slot);
     }
-    for (_, slots) in by_member {
-        unpack::forget_stale(&slots);
+    for slots in by_member.values() {
+        store::forget_stale(slots);
     }
     Ok(())
+}
+
+/// The names `path`'s set keeps its seek indexes under, whether built or not:
+/// what a browser's page saves them as.
+#[must_use]
+pub fn index_keys(path: &Path) -> Vec<String> {
+    let Ok(set) = VpkSet::open(path) else {
+        return Vec::new();
+    };
+    set.indexable()
+        .into_iter()
+        .filter_map(|(m, e)| {
+            let member = &set.members[m];
+            store::slot(&set.options.cache, &member.path, &member.entries[e])
+        })
+        .map(|slot| slot.path.to_string_lossy().into_owned())
+        .collect()
 }
 
 fn problem_of(error: Error) -> Problem {
@@ -546,7 +674,7 @@ fn read_entry(member: &mut Member, entry: &ZipEntry, offset: u64, len: u64) -> R
             if entry.size > INFLATE_LIMIT {
                 return Err(refused(
                     &member.path,
-                    Problem::NeedsUnpack {
+                    Problem::NeedsIndex {
                         entry: entry.name.clone(),
                         bytes: entry.size,
                     },
@@ -603,60 +731,37 @@ impl PackageSource for VpkSet {
             path: format!("package file #{index}"),
         })?;
         let entry = self.members[m].entries[e].clone();
-        if entry.method == 8 && entry.size > self.options.spill.min(self.options.limit) {
-            if offset >= entry.size {
-                return Ok(Vec::new());
-            }
-            let len = len.min(entry.size - offset);
-            let path = self.members[m].path.clone();
-            if let Some(file) = self.unpacked_copy(m, e)? {
-                let mut buf = vec![0u8; len as usize];
-                file.seek(SeekFrom::Start(offset))
-                    .and_then(|_| file.read_exact(&mut buf))
-                    .map_err(|x| Error::io(&path, x))?;
-                return Ok(buf);
-            }
-            if entry.size > self.options.limit {
-                return Err(refused(
-                    &path,
-                    Problem::NeedsUnpack {
-                        entry: entry.name.clone(),
-                        bytes: entry.size,
-                    },
-                ));
-            }
-        }
         if entry.method == 8 {
             if offset >= entry.size {
                 return Ok(Vec::new());
             }
+            let len = len.min(entry.size - offset);
+            if entry.size > self.options.threshold {
+                if let Some(held) = self.indexed(m, e)? {
+                    return self.read_indexed((m, e), &held, offset, len);
+                }
+                if entry.size > self.options.limit {
+                    return Err(refused(
+                        &self.members[m].path,
+                        Problem::NeedsIndex {
+                            entry: entry.name.clone(),
+                            bytes: entry.size,
+                        },
+                    ));
+                }
+            }
             let key = (self.members[m].path.clone(), entry.local);
-            let cached = {
-                let mut cache = oag_thread::lock(&INFLATED).expect("the inflate cache lock");
-                cache.iter().position(|(k, _)| *k == key).map(|at| {
-                    let hit = cache.remove(at);
-                    cache.push(hit);
-                    std::sync::Arc::clone(&cache.last().expect("just pushed").1)
-                })
-            };
-            let data = match cached {
+            let data = match cached(&INFLATED, &key) {
                 Some(data) => data,
                 None => {
                     // Inflated outside the lock: another reader of a different
                     // entry is not made to wait for this one.
-                    let all = std::sync::Arc::new(inflate(&mut self.members[m], &entry)?);
-                    let mut cache = oag_thread::lock(&INFLATED).expect("the inflate cache lock");
-                    cache.push((key, std::sync::Arc::clone(&all)));
-                    while cache.len() > 1
-                        && cache.iter().map(|(_, d)| d.len()).sum::<usize>() > CACHE_BUDGET
-                    {
-                        cache.remove(0);
-                    }
+                    let all = Arc::new(inflate(&mut self.members[m], &entry)?);
+                    remember(&INFLATED, key, &all, CACHE_BUDGET);
                     all
                 }
             };
-            let end = (offset + len).min(entry.size);
-            return Ok(data[offset as usize..end as usize].to_vec());
+            return Ok(data[offset as usize..(offset + len) as usize].to_vec());
         }
         read_entry(&mut self.members[m], &entry, offset, len)
     }

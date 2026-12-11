@@ -42,35 +42,74 @@ The reader (`crates/disc/src/vpk.rs`):
   calls a disc answers (an `Entry`'s `lba` is the file index), so `oag-assets`
   mounts `<vpk>:<path>` specs with no other change.
 
-### Compressed sets are unpacked once
+### Compressed sets are indexed once
 
 Common packers deflate every file, which puts the base game's 1.6 GB
-`data.psarc` past the in-memory limit. A deflate stream has no random access
-without a seek index (zlib's `zran` needs `inflatePrime`, which the pure-Rust
-inflater does not offer), so `vpk::unpack_set` writes the entry out whole,
-checks size and CRC32 against the central directory, and renames it into
-`<cache>/vpk/<path hash>/<key>.bin` with a `.ok` stamp. The key is the `.vpk`'s
-size and modification time and the entry's offset, size and CRC. A copy is read
-only while the stamp matches its size and modification time; anything else is
-unpacked again. A flipped bit under an unchanged modification time is not
-caught (re-hashing gigabytes every start was the price). Nothing unpacks on a
-read: the chooser starts it on a worker with progress and cancel, and a
-windowless run (`--race`, `--screenshot`, `--dry-run`, and `--drive` with the
-file named) does it before opening, with log lines.
+`data.psarc` past what can be inflated into memory. A deflate stream has no
+random access of its own, so a set holding a deflated entry past 1 GiB has a
+**seek index** (zlib's `zran` method) built once by `vpk::index_set` for every
+deflated entry past 64 MiB; a read then inflates only the stretch it falls in.
+No unpacked copy is made. A set whose deflated entries all fit (the default test
+set: base stored, patch and DLC 2 deflated) owes no pass and is read as before,
+each entry inflated whole into memory.
 
-A set that has to be unpacked at all also writes out its other deflated entries
-over 64 MiB. Without that, the patch and two DLC archives (700 MB together) did
-not fit the 512 MiB cache and each reader inflated them again.
+**The inflater.** `libz-rs-sys` 0.6.9, the pure-Rust zlib already in the build
+(`flate2`'s `zlib-rs` backend) behind its C-shaped functions: `inflatePrime`,
+`inflateSetDictionary`, `Z_BLOCK` and `data_type`. Neither `flate2` nor the
+stable `zlib_rs::Inflate` API offers resuming mid-byte
+([zlib-rs PR 650](https://github.com/trifectatechfoundation/zlib-rs/pull/650),
+open on 2026-12-11, adds `data_type` there; nothing found adds `prime`). The
+calls are the one `unsafe` module of `oag-disc` (`vpk/zran.rs`). No C is
+compiled and no symbol is exported.
 
-| Measured, `PCSF00007` base, patch, DLC 1 and 2 deflated (`scripts/make-test-vpk.sh --deflate 6`), release build, NVMe, load average 10-25, race load to one frame | |
-| --- | --- |
-| Disk used by the copy | 2,349,142,236 bytes (1.65 GB base, 311 MB, 278 MB, 110 MB) |
-| First start | 7.86 s, of which 4.9 s unpacking |
-| Later starts | 1.70-1.71 s, peak 0.64 GB resident |
-| The stored set, same machine | 2.46 s, peak 1.4 GB |
-| Before the extra entries were written out | 11.8 s (2.8 s with a 2 GiB cache) |
+**The index** (`vpk/index.rs`): a checkpoint at the first deflate block boundary
+past every 1 MiB of output, holding the output offset, the compressed byte and
+bit, the 32 KiB window before it (deflated where that is smaller) and the CRC32
+of the output up to the next checkpoint. The pass checks the whole entry's size
+and CRC32 against the central directory. A read inflates whole stretches, checks
+each against its CRC32, and keeps 32 MiB of them (process-wide, least recently
+used dropped). A stretch that does not match deletes the index, which is built
+again at the next start, so a wrong window, a damaged index and a byte flipped
+in the `.vpk` under an unchanged modification time are all refused, not read.
 
-The race frame is byte-identical to the stored set's.
+It is kept at `<cache>/vpk/<path hash>/<key>.idx`, the key being the `.vpk`'s size
+and modification time and the entry's offset, sizes and CRC. The `.bin` and
+`.ok` files an earlier build unpacked there are deleted when any `.vpk` is next
+checked. Nothing indexes on a read: the chooser starts it on a worker with
+progress and cancel, and a windowless run (`--race`, `--screenshot`,
+`--dry-run`, and `--drive` with the file named) does it before opening. An entry
+up to 1 GiB with no index (a tool reading a set the game never opened) is
+inflated whole into memory.
+
+**The span and cache sizes** come from what a race load of the stored set reads
+(`strace`, 600 ticks, 103 MB in 1,684 reads, 94 % from the base): with 1 MiB
+spans and a 32 MiB cache a replay of those reads inflates 210 MB; 512 KiB spans
+would inflate 159 MB and double the index past 64 MB for the base alone; 2 MiB
+spans 396 MB.
+
+**IO during a race** (deflated set, `strace -f -tt`, 600 ticks headless): once
+the race is set up the main thread reads nothing from a `.vpk` or an index; one
+worker reads the central directories again (32 reads within 5 ms) and nothing is
+read after that. So a race frame pays nothing for the index; no frame-time
+number was taken. The front end's reads go where they went before, and one that
+misses the span cache now also inflates a MiB there.
+
+| Measured, `PCSF00007` base, patch, DLC 1 and 2 deflated (`scripts/make-test-vpk.sh --deflate 6`), release build, NVMe, Ryzen desktop, load average 6-10, race load to the frame at tick 600, five runs | Unpacked copy (before) | Seek index |
+| --- | --- | --- |
+| Disk | 2,349,142,236 bytes | 72,799,977 bytes (base alone 51,168,215) |
+| First start | 6.65-7.50 s | 5.13-5.22 s (3.2-3.3 s of it indexing) |
+| Later starts | 1.71-1.73 s | 1.91-1.94 s |
+| Peak resident memory | 651-660 MiB | 709-728 MiB |
+
+The stored set takes 1.65-1.69 s and 592-601 MiB. The race frame's pixels are
+the stored set's. Not measured on a Steam Deck or SD card.
+
+**Deflating a `.vpk` is not worth it.** The archives inside are compressed
+already: the four test files are 2.417 GB stored and 2.393 GB deflated, 24 MB
+less, and the index for them takes 73 MB.
+
+**In a browser** the same index is held in the module's memory and saved in
+IndexedDB ([the web build](../tools/web.md#packages)).
 
 ### Refusals
 
@@ -79,7 +118,7 @@ of every `.psarc` before anything is mounted, and the chooser says each kind in
 two lines (what, and what to do) without ever ending the run: damaged, password
 protected, unsupported method, **PFS-encrypted** (an archive that does not start
 `PSAR` while `sce_pfs/` is present), an unknown Vita `TITLE_ID`, a known one with
-no game files, and a failed or disk-full unpack. A `.vpk` is offered to the Vita
+no game files, and a failed or disk-full indexing pass. A `.vpk` is offered to the Vita
 title only; it no longer falls through to Pulse's and reports missing PSP `.wad`
 names. A region nobody measured plays if its layout resolves. Known serials, from
 `Title` data: `PCSF-00007` (EU), `PCSA-00015` (USA), demos `PCSF-00110`,
@@ -93,16 +132,16 @@ Before this, a run with only that file exited before any window.
 Omega: *checked, differs*: a PS4 package's PFS sectors are inflated one at a
 time (`ps4_pkg`), so nothing there needs unpacking. The chooser's "one row that
 cannot be booted shows the chooser" rule is title-agnostic and covers a refused
-`.pkg` too. The browser build uses the same check; it cannot unpack (no file
-system) and was not tried in a browser.
+`.pkg` too. The browser build uses the same check and indexes a compressed set
+before it starts (above).
 
 ### Proof
 
 | Check | Result |
 | --- | --- |
-| Hand-built ZIPs (stored, deflate, siblings by `TITLE_ID`, each refusal kind, unpack, damaged or stale copy, full disk, cancel) | unit tests in `crates/disc/src/vpk/tests.rs` and `vpk/tests/unpacking.rs` |
+| Hand-built ZIPs (stored, deflate, siblings by `TITLE_ID`, each refusal kind) and the index (every checkpoint resumes, mid-byte ones included; a wrong window, a damaged or stale index, a flipped byte, full disk, cancel, the old copies swept) | unit tests in `crates/disc/src/vpk/tests.rs` and `vpk/tests/indexing.rs` |
 | Chooser: refusal words in four languages, a refused row never picked, a lone one shows the chooser, the `PCSA00015` encrypted shape | `crates/game/src/launcher/package/tests.rs` |
-| A deflated set unpacks once and races | `crates/game/tests/vpk_deflated_ground_truth.rs` |
+| A deflated set is indexed once, races, draws the stored set's frame, and writes under 80 MB of cache | `crates/game/tests/vpk_deflated_ground_truth.rs` |
 | `a_vpk_opens_as_2048_...` | the set mounts `data2, data1, data, dlc1, dlc2`, in the folder's order, with the same entry count as the folder |
 | `every_archive_of_the_set_reads_byte_identical_...` | 525,861 bytes read from every mounted archive, identical to the folder source |
 | Chooser row | `Wipeout 2048`, `Vita`, `PCSF-00007` |
