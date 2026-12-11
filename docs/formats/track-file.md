@@ -167,6 +167,10 @@ render layer, the per-batch alpha-test reference and every `DirectionalLight` an
 travel (since 2026-10-29); the sun casts nothing on a disc export, whose shadows follow the host
 title's own axis. The pad plates travel too (since 2026-10-29, `oag_pad`).
 
+A race on a track file therefore has no start gantry and counts down on the HUD
+([start-gantry.md](../rendering/start-gantry.md#a-start-with-no-gantry-2026-12-11-start-countdown-everywhere));
+there is no field for it.
+
 ## Census and round trip (2026-10-11)
 
 | Check | Result |
