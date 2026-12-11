@@ -8,17 +8,16 @@
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game early_pipelines_ground_truth:: --run-ignored all
 //! ```
 //!
-//! The load asks for the scene's pipelines before the scene is built, from models and a light
-//! it reads before the load is done (`docs/architecture/load-time.md`, "Sixteenth round"). A
-//! pipeline asked for from a model a later load step still rewrites (Pulse's glow stamp, a
-//! material LOD bias set late) is a compile the scene never uses: the scene build's debug line
-//! counts both, and these tests hold them equal.
+//! The load asks for HD's craft and weapon pipelines from the circuit's staging on, before the
+//! scene is built (`docs/architecture/load-time.md`, "Sixteenth round"). A pipeline asked for
+//! from a model a later load step still rewrites (Pulse's glow stamp and hull lights, a material
+//! LOD bias set late) is a compile the scene never uses: the scene build's debug line counts
+//! both, and these tests hold them equal.
 
 use std::path::Path;
 
-/// `(asked for by the load, of them used by the scene)` off a headless race's log, with
-/// `OAG_EARLY_PIPELINES` set to `passes`.
-fn early_counts(image: &Path, passes: &str, label: &str) -> (u32, u32) {
+/// `(asked for by the load, of them used by the scene)` off a headless race's log.
+fn early_counts(image: &Path, label: &str) -> (u32, u32) {
     let scratch = oag_testdata::scratch::dir(label);
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
@@ -32,7 +31,6 @@ fn early_counts(image: &Path, passes: &str, label: &str) -> (u32, u32) {
         .args(["--ticks", "1", "--seed", "7"])
         .arg("--screenshot")
         .arg(scratch.join("frame.png"))
-        .env("OAG_EARLY_PIPELINES", passes)
         .env("OAG_PIPELINE_CACHE", "0")
         .env("RUST_LOG", "warn,oag_raceplay=debug")
         .env("XDG_CONFIG_HOME", scratch.join("config"))
@@ -61,48 +59,42 @@ fn early_counts(image: &Path, passes: &str, label: &str) -> (u32, u32) {
     (number(words[at - 1]), number(words[at + 5]))
 }
 
-fn every_request_is_used(image: &str, passes: &str, label: &str) {
+/// Every pipeline the load asked for is one the scene used; `asks` says whether the load asks
+/// for any on this title.
+fn every_request_is_used(image: &str, asks: bool, label: &str) {
     let Some(image) = oag_testdata::image(image) else {
         return;
     };
-    let (asked, used) = early_counts(&image, passes, label);
-    assert!(asked > 0, "the load asked for no pipeline ({passes})");
+    let (asked, used) = early_counts(&image, label);
+    assert_eq!(asked > 0, asks, "the load asked for {asked} pipelines");
     assert_eq!(
         used,
         asked,
-        "{} of the {asked} pipelines the load asked for ({passes}) went unused: a model or a \
-         scope setting changed after the request",
+        "{} of the {asked} pipelines the load asked for went unused: a model or a scope setting \
+         changed after the request",
         asked - used
     );
 }
 
-#[test]
-#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
-fn pulse_psp_scene_uses_every_pipeline_the_load_asked_for() {
-    every_request_is_used(
-        "data/images/pulse-psp-eu.chd",
-        "all",
-        "early-pipelines-pulse",
-    );
-}
-
+/// HD's hulls, shells and weapon bodies are final once read, so the load asks for them.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn hd_fury_scene_uses_every_pipeline_the_load_asked_for() {
     every_request_is_used(
         "data/images/hdfury-ps3-eu-dec.iso",
-        "all",
+        true,
         "early-pipelines-hd",
     );
 }
 
-/// The craft pass alone, which asks from the circuit's staging on, long before the load ends.
+/// Pulse on the PSP stamps its hulls into the glow mask and lights them after the load reads
+/// them, so the load asks for nothing; asking anyway would be compiles the scene never uses.
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
-fn hd_fury_craft_pass_asks_for_what_the_scene_uses() {
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn pulse_psp_load_asks_for_no_pipeline_its_scene_would_not_use() {
     every_request_is_used(
-        "data/images/hdfury-ps3-eu-dec.iso",
-        "craft",
-        "early-pipelines-hd-craft",
+        "data/images/pulse-psp-eu.chd",
+        false,
+        "early-pipelines-pulse",
     );
 }

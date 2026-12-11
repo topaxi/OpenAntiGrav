@@ -1306,9 +1306,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut loaded,
         vex_geometry && pulse_ps2::is_pulse_ps2(title, &archives),
     );
-    // Every model the scene is built from is final, so its pipelines start compiling now, while
-    // the race build is started (`crate::scene::early`).
-    loaded.early_pipelines = crate::scene::early::request(&loaded, craft_pipelines);
+    loaded.early_pipelines = crate::scene::early::finish(craft_pipelines);
     loaded.report = super::seams::weave(sim_report, &sim_seams, loaded.report, &seams);
     closing_report::finish(&mut loaded.report, &mut archives, craft.as_mut());
     Ok(loaded)

@@ -236,7 +236,6 @@ impl Scope {
                 return;
             };
             let shader = std::mem::take(&mut early.shader);
-            let pipelines = std::mem::take(&mut early.pipelines);
             let pool = early.pool.take();
             let built = std::mem::take(&mut early.built);
             for (at, module) in shader.into_iter().enumerate() {
@@ -244,12 +243,10 @@ impl Scope {
                     cache.shader[at] = module;
                 }
             }
-            cache.pipelines.extend(pipelines);
+            cache.pipelines.extend(std::mem::take(&mut early.pipelines));
             cache.pool = pool;
             cache.early_counts = (built.len() as u32, 0);
-            cache.early = built.iter().cloned().collect();
-            // A scope that detaches again hands on the earlier pass's keys with its own.
-            cache.built_keys = built;
+            cache.early = built.into_iter().collect();
         });
         scope
     }
