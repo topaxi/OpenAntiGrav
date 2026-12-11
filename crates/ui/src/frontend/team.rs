@@ -228,6 +228,21 @@ impl Frontend {
         if !self.machine.is(w2048::TEAM) {
             return None;
         }
+        self.team_hull_shown()
+    }
+
+    /// The craft [`Self::team_hull`] will name on opening, while a menu that leads to Select
+    /// Team is up: what the composition root loads ahead.
+    #[must_use]
+    pub fn team_hull_ahead(&self) -> Option<(&'static str, &'static str)> {
+        [w2048::GAME_MODE_CHOICE, w2048::NEW_FE_SHELL, w2048::HOME]
+            .iter()
+            .any(|state| self.machine.is(state))
+            .then(|| self.team_hull_shown())
+            .flatten()
+    }
+
+    fn team_hull_shown(&self) -> Option<(&'static str, &'static str)> {
         let (team, craft) = self.team_shown();
         // A locked craft shows its locked picture and no hull.
         if self.team_cell_locked(team, craft) {

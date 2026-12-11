@@ -165,7 +165,7 @@ menu mesh uses (HD and Omega Ship Select go through the same `Preview`).
 (700, 132) of 960 x 544, which is where the original frame puts the hull's
 centre. **Read off `0x8113a3b0`**: the file is `"%s/ship_lod.vex"` of the
 craft's `modellocation` (`Data\art\published\Ships\<team>\<n>\Ship_LOD.vex`, 5,000
-to 10,000 triangles, 80 ms to build on this machine); the rotation fields
+to 10,000 triangles; read and built on a worker, [frame-thread-cpu.md](../../../rendering/frame-thread-cpu.md), "2048's Select Team hull"); the rotation fields
 (`+0xb4`, `+0xb8`) start at 1.57 and -1.57 and ease at 1/6 a tick toward
 `0.546` and `-0.932` (plus a touch-gyro term), so those are the rest pose
 (confidence 75); `+0xd8` is set to `40.0`, **read as the field of view in
