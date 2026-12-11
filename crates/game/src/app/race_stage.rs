@@ -444,6 +444,24 @@ impl RaceStage {
         }
     }
 
+    /// Files a Pure Free Play race apart from Single Race, which it runs as
+    /// ([`crate::records::Key::filed_for_cell`]), and makes its lap watch forget the Single Race
+    /// best it was armed with at load. Called where the launch's run is handed to the stage, the
+    /// first place the cell is known.
+    pub(crate) fn file_free_play_apart(&mut self) {
+        let cell = self
+            .run
+            .campaign_cell
+            .as_ref()
+            .map(|cell| cell.name.as_str());
+        let key = self.result_key.clone().filed_for_cell(cell);
+        if key != self.result_key {
+            self.result_key = key;
+            self.record_target = None;
+            self.race.forget_stored_lap_best();
+        }
+    }
+
     /// Reads the player's own outcome so far, straight off [`race::Race`]'s
     /// already-public state - never from inside a tick.
     ///

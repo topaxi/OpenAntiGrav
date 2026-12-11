@@ -466,3 +466,20 @@ mod zone_lap_wiring {
         );
     }
 }
+
+#[test]
+fn a_watch_that_forgot_its_stored_best_announces_no_record() {
+    let mut armed = pulse(Some(3700));
+    assert!(
+        armed
+            .observe(false, false, lap(2, 3600, 3600))
+            .contains(&"IG_HUD_NEWLAP_REC")
+    );
+    let mut forgotten = pulse(Some(3700));
+    forgotten.forget_stored_best();
+    assert!(
+        !forgotten
+            .observe(false, false, lap(2, 3600, 3600))
+            .contains(&"IG_HUD_NEWLAP_REC")
+    );
+}

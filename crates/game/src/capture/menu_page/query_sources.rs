@@ -14,7 +14,7 @@ use crate::custom_tracks::{CUSTOM, Scan};
 pub(super) fn supply(
     model: &mut Menu,
     title: &'static oag_title::Title,
-    tracks: &[oag_raceplay::catalogue::Track],
+    track_choices: &[Choice],
     teams: &[oag_raceplay::catalogue::Team],
     settings: &crate::settings::Settings,
     strings: &oag_ui::language::StringTable,
@@ -52,12 +52,7 @@ pub(super) fn supply(
             Some(scan.choices(strings))
         }
         _ if args.title != title.name => None,
-        Query::TracksOf => Some(
-            tracks
-                .iter()
-                .map(|track| Choice::labelled(&track.id, strings.get_or_id(&track.id)))
-                .collect(),
-        ),
+        Query::TracksOf => Some(track_choices.to_vec()),
         Query::TeamsOf => Some(team_choices.clone()),
         Query::VariantsOf => {
             let team = args

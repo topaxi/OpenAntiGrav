@@ -1333,6 +1333,7 @@ pub fn capture(
                     // person was in): no personal-best lines, as the window draws none.
                     let personal_best = (race.view_state().viewport_count() <= 1).then(|| {
                         crate::records::PersonalBest::compare(
+                            race.core.sim.world.mode().name(),
                             options.previous_best.as_ref(),
                             &observation,
                         )

@@ -1420,7 +1420,7 @@ pub fn draw_list(
     // every page on both PSP titles and all but the root on Wipeout HD.
     layers.body = match skin.strip().filter(|_| strip::suits(page)) {
         Some(strip) => strip::draw(menu, skin, strip, measure, frame),
-        None => rows::draw(menu, skin, bindings, frame),
+        None => rows::draw(menu, skin, bindings, measure, frame),
     };
     if let Some(art) = &frame.music_list {
         music_list::draw(menu, skin, frame, art, &mut layers.body);
