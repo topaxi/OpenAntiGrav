@@ -2952,7 +2952,11 @@ earlier than the end needs the models final earlier: the track's glow stamp, cau
 behind-glass groups, and Pulse's hull glow stamp and hull lights, all run after the circuit's
 geometry. That move is the open item.
 
-**Frame time**: FRAME_TIME
+**Frame time.** `just bench-render pulse hd --binary <base> --tag epc-before`, then the same with
+the change's binary as `epc-after`: the race pass's GPU time p50 194.1 against 193.9 us (Pulse)
+and 710.2 against 712.3 us (HD), the same draw counts (291 and 620 at p50). The CPU columns moved
+3 % the other way, but the before run sat at load 60 to 70 and the after at 11, so they say
+nothing; the drawables, their pipelines and the per-frame code are the same ones.
 
 **Not measured: the Steam Deck** (not reachable over ssh). Two dist AppImages (`just
 appimage-portable` of `872c27896` and of the change; `data/appimage` a real directory), per title
