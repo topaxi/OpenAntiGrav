@@ -80,6 +80,7 @@ mod shield_bar;
 mod sight_draw;
 pub mod split_hud;
 pub mod sprite;
+pub mod start_word;
 mod sub_weapon;
 pub mod svg;
 mod sway;

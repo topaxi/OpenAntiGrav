@@ -338,43 +338,89 @@ pub fn panel_viewport(
 /// the view. **Chosen**, to read at a glance across a short view.
 const COUNTDOWN_HEIGHT: f32 = 0.3;
 
-/// The resume countdown's word as text in the title's `HUD` face, one per view,
-/// each centred across its view and `crate::pause::anchor_y(count)` of the way down
-/// it, clipped to it. **Chosen, not measured**: where a title authors no countdown
-/// art (`oag_title::hud::ResumeCountdown::Text`).
-///
-/// Sized from the whole-screen HUD fitted into the view ([`place_into`]'s scale), so
-/// a view shows the same-sized digit whatever its shape; placed from the view itself,
-/// so a tall narrow view's digit is not pushed off its fit region's letterbox. A
-/// [`Frame`] to be [`Frame::extend`]ed onto the HUD's own, never painted alone.
+/// The word a countdown puts over the HUD.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum HudCount<'a> {
+    /// A resume's, said in the HUD's value face by a title with no art for it.
+    Resume(&'a str),
+    /// A start's, in the layout's own widget.
+    Start(crate::start_countdown::Word),
+}
+
+impl HudCount<'_> {
+    /// The glyphs shown, `None` where the disc has no such string.
+    #[must_use]
+    pub fn text<'a>(&'a self, strings: &'a oag_ui::language::StringTable) -> Option<String> {
+        match self {
+            Self::Resume(text) => Some((*text).to_string()),
+            Self::Start(word) => strings.get(word.string).map(|full| {
+                full.chars()
+                    .take(word.typed.unwrap_or(usize::MAX))
+                    .collect()
+            }),
+        }
+    }
+}
+
+/// Where a countdown word goes: one per view of `viewport`'s `count`-way cut. A
+/// resume's is centred across its view and `crate::pause::anchor_y(count)` of the
+/// way down it (**chosen**); a start's is where its widget puts it in a screen
+/// stretched over the view. `typed_width` is the whole word's width at scale 1.
+/// `None` for the text draws nothing.
 #[must_use]
 pub fn countdown_frame(
     cx: &Context<'_>,
-    text: &str,
-    count: usize,
+    count: HudCount<'_>,
+    typed_width: Option<f32>,
+    views: usize,
     cut: oag_render::viewport::Cut,
     viewport: (f32, f32, f32, f32),
     space: oag_display::space::Space,
 ) -> oag_hud::Frame {
     let whole = [0.0, 0.0, space.size.0, space.size.1];
     let mut frame = oag_hud::Frame::default();
-    for view in oag_render::viewport::layout(count, viewport, cut) {
+    let Some(text) = count.text(cx.strings) else {
+        return frame;
+    };
+    for view in oag_render::viewport::layout(views, viewport, cut) {
         let fit = place_into(view, whole, viewport, space).scale;
-        let scale = fit * COUNTDOWN_HEIGHT * space.size.1 / cx.hud_line_height;
         let [x, y, width, height] = grid_rect(view, viewport, space);
-        frame.hud_text.push(oag_ui::frontend::Draw::Text {
-            x: x + width * 0.5,
-            y: y + height * crate::pause::anchor_y(count) - cx.hud_line_height * scale * 0.5,
-            scale,
-            color: [1.0, 1.0, 1.0, 1.0],
-            border: Some(cx.default_border),
-            align: oag_ui::frontend::Align::Centre,
-            text: text.to_string(),
-            wrap_width: None,
-        });
+        let start = [frame.sprites.len(), frame.hud_text.len(), 0, 0, 0];
+        match count {
+            HudCount::Resume(_) => {
+                let scale = fit * COUNTDOWN_HEIGHT * space.size.1 / cx.hud_line_height;
+                frame.hud_text.push(oag_ui::frontend::Draw::Text {
+                    x: x + width * 0.5,
+                    y: y + height * crate::pause::anchor_y(views)
+                        - cx.hud_line_height * scale * 0.5,
+                    scale,
+                    color: [1.0, 1.0, 1.0, 1.0],
+                    border: Some(cx.default_border),
+                    align: oag_ui::frontend::Align::Centre,
+                    text: text.clone(),
+                    wrap_width: None,
+                });
+            }
+            HudCount::Start(word) => oag_hud::start_word::append(
+                &mut frame,
+                cx,
+                &oag_hud::start_word::StartWord {
+                    widget: word.widget,
+                    text: &text,
+                    typed_width: word.typed.and(typed_width),
+                    alpha: word.alpha,
+                    scale: word.scale,
+                },
+                |label| oag_hud::start_word::WordPlace {
+                    x: x + label.x / space.size.0 * width,
+                    y: y + label.y / space.size.1 * height,
+                    fit,
+                },
+            ),
+        }
         frame.spans.push(Span {
             clip: [x, y, width, height],
-            start: [frame.sprites.len(), frame.hud_text.len() - 1, 0, 0, 0],
+            start,
         });
     }
     frame
@@ -401,7 +447,7 @@ pub fn draw(
     window: usize,
     campaign: Option<&oag_tables::race_campaign::Cell>,
     record_target: Option<&oag_hud::RecordTarget>,
-    countdown: Option<&str>,
+    countdown: Option<HudCount<'_>>,
     viewport: (f32, f32, f32, f32),
 ) {
     oag_gpu::perfprobe::mark("hud-begin");

@@ -472,7 +472,7 @@ pub fn capture(
         bomb_blast_models,
         leach_ball_model,
         shield_cockpit,
-        countdown_model,
+        start_art,
         medal_models,
         fog_volumes,
         light,
@@ -1379,7 +1379,7 @@ pub fn capture(
                         window.unwrap_or(0),
                         None,
                         record_target.as_ref(),
-                        overlays::start_word(&race, &scene, &hud).as_deref(),
+                        overlays::start_word(&race, &scene, &hud),
                         hud_viewport,
                     );
                     overlays::draw_over_hud(
@@ -1388,7 +1388,7 @@ pub fn capture(
                         &hud_view,
                         (&race, &scene, &overlay),
                         &medal_models,
-                        countdown_model.as_ref(),
+                        &start_art,
                         hud_viewport,
                         (width, height),
                     );
