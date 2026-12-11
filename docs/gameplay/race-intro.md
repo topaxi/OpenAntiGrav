@@ -7,7 +7,7 @@ over it, with its measured fade (below), the circuit's voice-over plays under it
 starts the screen wash. The world settling under it and the SFX fade-in are not (see
 [Open](#open)).
 
-The maintainer's play report: before a race the original flies the circuit and ours went
+A report from play: before a race the original flies the circuit and ours went
 straight to the grid. The discriminating question was whether the camera starts on the grid
 view (flyby falsified for Pulse) or flies something. It **did not fall**, and the answer was
 not either candidate in the thread: it is neither the circuit's `Camera` nodes (the destroy
@@ -185,7 +185,7 @@ Wired as `PreRace::by_mode`, tested by `hd_flyby_ground_truth`. One Time Trial f
 on RPCS3 (Talon's Junction, mode 5 in the TTY log): its first ten seconds match ours on `_ta`, but
 those shots frame no grid slot, so they do not tell `_ta` from the plain file.
 
-**Head to Head flies `_ta`, chosen, not measured** (maintainer, 2026-11-07). It is game mode 9 in
+**Head to Head flies `_ta`, chosen, not measured** (2026-11-07). It is game mode 9 in
 the campaign code, so the executable's rule gives it the plain file, whose shots mostly frame empty
 slots; the original never offered the mode (`head2head.md`). `_ta` frames its two slots, 1 and 2,
 on Talon's Junction. Tested by `hd_flyby_ground_truth::a_head_to_head_flies_the_ta_file`.
@@ -301,7 +301,7 @@ overlay draws them for HD yet.
 
 ## The opening shot's window panes stipple on Platinum Rush (measured 2026-11-07, lane `pulse-flyby-flicker`)
 
-The maintainer's play report on PSP Pulse: "a flickering texture at the beginning of the flyby on
+A report from play on PSP Pulse: "a flickering texture at the beginning of the flyby on
 the left half of the screen" (Platinum Rush White). **Reproduced in ours, not in the original.**
 
 **The surface.** The glass panes of the left dome of the start building, `13_Track`'s first shot

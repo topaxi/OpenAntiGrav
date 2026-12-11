@@ -6,7 +6,7 @@ the running world and the spectator camera (all six views a single-player finish
 and `Race End Photo`'s d-pad) are ported, the `Race End Photo` state for line finishes, and
 since 2026-10-04 the finished player's thrust law (see [Open](#open)).
 
-The maintainer's play report said it first: once a race is over the race keeps playing in
+A report from play said it first: once a race is over the race keeps playing in
 the background with the player's craft driven by AI, and nobody knew what the camera does
 there. The discriminating question was whether the craft keeps moving with no input and
 whether its control word is the AI's. It was **falsifiable** (a craft that stops or coasts to
@@ -120,9 +120,9 @@ the previous lane quoted is that second number, one sample of a geometry-depende
 clears `cam+0x26c`, the flag `Camera_PickRandomMode` tests**, so every cut after a wreck is a node camera of view width 35
 ([camera.md](../ghidra/functions/psp-pulse-usa/camera.md#after-a-player-wreck-the-camera-stays-in-mode-5-for-good-confidence-92)).
 
-### What ours does for a wreck (maintainer decision)
+### What ours does for a wreck
 
-The maintainer decided on 2026-10-02: **"hold, then results"** - after a player wreck in a Single Race the race keeps running in spectator view with
+Decided on 2026-10-02: **hold, then results** - after a player wreck in a Single Race the race keeps running in spectator view with
 the HUD hidden, as the original does, then the same `Race End Photo` legend and X/pointer continue lead to `EndRace Results`. Two parts are
 **chosen, not measured**: the clean-view delay before the legend (the line finish's measured `F+61` and 42-tick fade, reused) and that a wreck shows
 the legend at all. Built: the world runs on (`SimRace::runs_on_after_the_wreck`), the director takes over from the destroy camera 240 ticks after the wreck call, 210 after the race ended (the wreck's state-6 timer, measured
@@ -136,7 +136,7 @@ Eliminator are not part of the decision and keep their old endings. Seen in a wi
 - The finished player's thrust **when the clamp lets go** (more than about 195 units behind its target): it needs the
   opponents' `spread` values (`FUN_08852ef4`), which this port does not model.
 - **What ends a wrecked player's race in the original** ([above](#a-player-wreck-never-reaches-race-end-photo)): unread; ours leaves by the legend
-  and the panels as the maintainer decided. The Eliminator and Zone endings were not looked at; ours puts the panels up at once for both.
+  and the panels as decided. The Eliminator and Zone endings were not looked at; ours puts the panels up at once for both.
 - **Photo mode** (`SELECT` on `Race End Photo`): not built; `Race End Photo Redirect`'s `forward="select"` goes to `InGame Photo`.
   Both the redirect and `PhotoMessage` carry `GSDisable="1"` (off under Game Share, which this port has no equivalent of).
 - Why the legend fades over 0.7 s: the screen authors no `Transition`. Whether the original reads a press before `F+61`
