@@ -316,7 +316,10 @@ point at either end of its stretch is no candidate: the craft is not alongside t
 stretch but before or past where it joins the ring. Ours, forced by 2048 `mall`,
 where a route sharing the fork merges behind a craft on the ring. Re-committed onto
 that route's last sample, the driver ran off its end back to the merge every tick, and
-the original driver's field never finished. Ours,
+the original driver's field never finished (pinned by
+`vita_2048_original_ai_ground_truth::the_field_finishes_mall`). Omega: checked, applies,
+not separately tested: Omega ships the same `environments2048/mall` and runs the same
+code, but no test races its field there. Ours,
 kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict);
 a sibling sample within a track width of the driver's own sample is skipped (the
 mouth rule); no re-commit in the air; it runs every tick, where the original runs

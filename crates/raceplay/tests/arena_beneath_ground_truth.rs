@@ -578,7 +578,10 @@ fn beneath_rescue_table_original_driver() {
 /// 43 units under the ring's line and on route 1's road. The original's
 /// re-commit scores height off the road, so a craft there is moved onto the
 /// deck it is on, not rescued (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
-/// "The score is height, not distance along"). The rescue itself is pinned by
+/// "The score is height, not distance along"). The witness's scores pin that;
+/// the field's zero rescues hold with the re-commit off too, since the race's
+/// history then sends no craft there, so the re-commit itself is pinned by
+/// `ai_fork_split_ground_truth`'s touchdown test. The rescue is pinned by
 /// `tests::respawn::an_opponent_on_the_ground_well_below_its_line_is_lost_after_the_dwell`.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]

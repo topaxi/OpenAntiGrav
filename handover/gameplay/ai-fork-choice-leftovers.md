@@ -36,6 +36,9 @@ route. Evidence: `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
   05). Remove each alone and run `recommit_board` on 05 with `OAG_AI=original OAG_EVENTS=1` (count
   pre-merge re-commits and flips), 2048 cathedral Elite at 8 seeds, and Omega park. A guard whose removal
   changes nothing is a compensation to drop; it may also be why the pre-merge re-commits are missing.
+- **Omega `mall` has no field test for the re-commit's stretch-end rule** (2026-12-11). 2048's
+  `the_field_finishes_mall` pins it; Omega ships the same circuit and code. A `the_field_finishes_mall`
+  row in `omega_original_ai_ground_truth.rs` would close it.
 - **No re-commit at `05_Track`'s pre-merge spot.** The original makes 9 in 262 passages there (path 0,
   points 215-220, x -736 to -705); ours makes none, before or after the height law.
 - **2048 cathedral's fork-nose pin.** A craft scraping the second fork's nose (x 3948, z -5) is
