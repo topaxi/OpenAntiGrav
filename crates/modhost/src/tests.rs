@@ -753,6 +753,8 @@ fn the_view_commands_for_a_craft_land_and_for_an_empty_slot_or_out_of_range_are_
 
 mod engines;
 
+mod log;
+
 mod race;
 
 /// A guest that draws twice and stores both draws in the blob's first two words.
@@ -815,7 +817,7 @@ fn a_module_that_imports_no_draw_is_not_marked_as_drawing() {
 #[test]
 fn only_the_named_imports_with_their_signature_load() {
     let nope = module(
-        r#"(module (import "oag" "log" (func (param i32)))
+        r#"(module (import "oag" "nope" (func (param i32)))
             (memory (export "memory") 1)
             (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
             (func (export "oag_io") (result i32) i32.const 0)
@@ -823,7 +825,7 @@ fn only_the_named_imports_with_their_signature_load() {
     );
     assert_eq!(
         Module::compile(&nope, Limits::default()).unwrap_err(),
-        LoadError::Import("`oag.log`".to_string())
+        LoadError::Import("`oag.nope`".to_string())
     );
     let wrong = module(
         r#"(module (import "oag" "rng_next" (func (param i32) (result i32)))

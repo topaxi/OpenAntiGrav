@@ -72,6 +72,7 @@ mod extension_names;
 mod extension_odds;
 #[cfg(feature = "extensions")]
 mod extension_replay;
+mod extension_log;
 mod extension_rng;
 mod foliage_gate;
 mod gift_cannon;

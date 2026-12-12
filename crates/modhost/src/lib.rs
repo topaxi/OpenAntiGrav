@@ -215,14 +215,69 @@ struct HostData {
     /// The module's stream for this call, taken out of the caller's slot: `None` where a
     /// draw has no stream to take from (the race check).
     rng: Option<Rng>,
+    /// The lines the guest wrote this call, and how many it wrote past the caps or with an
+    /// unreadable range, level or text. Filled whatever the caller does with them.
+    log: Log,
 }
 
-/// The host functions of the `oag` namespace, each an import a guest may declare. Any
-/// import outside this table, or with another signature, is refused at load by name.
-const IMPORTS: &[&str] = &[RNG_NEXT];
+/// The host functions of the `oag` namespace, each an import a guest may declare, with its
+/// `i32` parameter count and whether it returns an `i32`. Any import outside this table, or
+/// with another signature, is refused at load by name.
+const IMPORTS: &[(&str, usize, bool)] = &[(RNG_NEXT, 0, true), (LOG, 3, false)];
 
 /// `oag.rng_next`: `() -> i32`, the next `u32` of the module's own stream.
 pub const RNG_NEXT: &str = "rng_next";
+
+/// `oag.log`: `(level, ptr, len)`, no result, so a guest cannot tell whether its line went
+/// anywhere. Levels are the `log` crate's: 1 error, 2 warn, 3 info, 4 debug, 5 trace.
+pub const LOG: &str = "log";
+
+/// Lines one call may write; the rest are counted, not kept.
+pub const MAX_LOG_LINES: usize = 8;
+
+/// Bytes of one line kept; a longer one is cut at a character boundary.
+pub const MAX_LOG_BYTES: usize = 256;
+
+/// One line a guest wrote through `oag.log`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogLine {
+    /// 1 error, 2 warn, 3 info, 4 debug, 5 trace.
+    pub level: u8,
+    /// The text, at most [`MAX_LOG_BYTES`] long.
+    pub text: String,
+}
+
+/// What a call's `oag.log` calls produced: an output, never simulation state.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Log {
+    /// The kept lines, in call order.
+    pub lines: Vec<LogLine>,
+    /// Calls that kept nothing: past [`MAX_LOG_LINES`], a bad level, a range outside memory
+    /// or text that is not UTF-8.
+    pub dropped: u32,
+}
+
+impl Log {
+    fn write(&mut self, level: i32, text: Option<&[u8]>) {
+        let kept = u8::try_from(level)
+            .ok()
+            .filter(|level| (1..=5).contains(level))
+            .zip(text.and_then(|bytes| std::str::from_utf8(bytes).ok()));
+        match kept {
+            Some((level, text)) if self.lines.len() < MAX_LOG_LINES => {
+                let mut end = text.len().min(MAX_LOG_BYTES);
+                while !text.is_char_boundary(end) {
+                    end -= 1;
+                }
+                self.lines.push(LogLine {
+                    level,
+                    text: text[..end].to_string(),
+                });
+            }
+            _ => self.dropped = self.dropped.saturating_add(1),
+        }
+    }
+}
 
 /// The namespace every import lives in.
 const NAMESPACE: &str = "oag";
@@ -307,6 +362,7 @@ struct Left {
     rng: Option<Rng>,
     fuel: Option<u64>,
     memory_bytes: u64,
+    log: Log,
 }
 
 /// Refuses an export that is not `() -> i32`, the shape of every function the ABI names,
@@ -351,16 +407,21 @@ impl Module {
             .map_err(|e| LoadError::Compile(format!("{e:#}")))?;
         let mut draws = false;
         for import in module.imports() {
-            let known = import.module() == NAMESPACE && IMPORTS.contains(&import.name());
-            let signature = match import.ty() {
-                ExternType::Func(func) => {
-                    func.params().len() == 0
-                        && func.results().len() == 1
-                        && matches!(func.results().next(), Some(wasmtime::ValType::I32))
+            let entry = IMPORTS
+                .iter()
+                .find(|(name, ..)| import.module() == NAMESPACE && *name == import.name());
+            let signature = match (import.ty(), entry) {
+                (ExternType::Func(func), Some(&(_, params, returns))) => {
+                    func.params().len() == params
+                        && func.params().all(|p| matches!(p, wasmtime::ValType::I32))
+                        && func.results().len() == usize::from(returns)
+                        && func
+                            .results()
+                            .all(|r| matches!(r, wasmtime::ValType::I32))
                 }
                 _ => false,
             };
-            if !known {
+            if entry.is_none() {
                 return Err(LoadError::Import(format!(
                     "`{}.{}`",
                     import.module(),
@@ -369,7 +430,7 @@ impl Module {
             }
             if !signature {
                 return Err(LoadError::Import(format!(
-                    "`{}.{}` must be `() -> i32`, it has another signature",
+                    "`{}.{}` has another signature than the host's",
                     import.module(),
                     import.name()
                 )));
@@ -401,6 +462,23 @@ impl Module {
                     None => Err(wasmtime::Error::msg(
                         "`oag.rng_next` has no stream in this call",
                     )),
+                },
+            )
+            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+        linker
+            .func_wrap(
+                NAMESPACE,
+                LOG,
+                |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
+                    let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
+                    let bytes = caller
+                        .get_export("memory")
+                        .and_then(wasmtime::Extern::into_memory)
+                        .zip(range)
+                        .and_then(|(memory, end)| {
+                            memory.data(&caller).get(ptr as u32 as usize..end).map(<[u8]>::to_vec)
+                        });
+                    caller.data_mut().log.write(level, bytes.as_deref());
                 },
             )
             .map_err(|e| LoadError::Start(format!("{e:#}")))?;
@@ -501,7 +579,11 @@ impl Module {
             .memories(1)
             .tables(1)
             .build();
-        let mut store = Store::new(self.pre.module().engine(), HostData { limits, rng });
+        let mut store = Store::new(self.pre.module().engine(), HostData {
+                limits,
+                rng,
+                log: Log::default(),
+            });
         store.limiter(|data| &mut data.limits);
         store.set_fuel(self.limits.fuel)?;
         let instance = self.pre.instantiate(&mut store)?;
@@ -566,8 +648,26 @@ impl Module {
         rng: &mut Rng,
         commands: &mut Vec<Command>,
     ) -> Result<Cost, (Fault, Cost)> {
+        self.tick_logged(observation, state, rng, commands, &mut Log::default())
+    }
+
+    /// [`Module::tick`], and `log` replaced by what the guest wrote through `oag.log`
+    /// (whether the call succeeded or not: a faulting guest's last lines are the useful ones).
+    ///
+    /// # Errors
+    ///
+    /// A [`Fault`], with what the call cost up to it.
+    pub fn tick_logged(
+        &self,
+        observation: &Observation<'_>,
+        state: &mut [u8],
+        rng: &mut Rng,
+        commands: &mut Vec<Command>,
+        log: &mut Log,
+    ) -> Result<Cost, (Fault, Cost)> {
         let mut left = Left::default();
         let result = self.run(observation, state, rng.clone(), &mut left);
+        *log = std::mem::take(&mut left.log);
         let cost = Cost {
             fuel_used: self.limits.fuel - left.fuel.unwrap_or(0),
             fuel_budget: self.limits.fuel,
@@ -647,6 +747,7 @@ impl Module {
         })();
         left.fuel = store.get_fuel().ok();
         left.rng = store.data_mut().rng.take();
+        left.log = std::mem::take(&mut store.data_mut().log);
         left.memory_bytes = instance
             .get_memory(&mut store, "memory")
             .map_or(0, |memory| memory.data_size(&store) as u64);
