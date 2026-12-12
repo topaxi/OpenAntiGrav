@@ -404,7 +404,7 @@ fn the_strip_tiles_are_selectable_by_pad_and_hit_by_pointer_on_every_page() {
     let passed = finished_event(&race_options, "2048 - Event 1", 30_000, 0, None)
         .expect("the event races")
         .facts;
-    let mut missed = passed.clone();
+    let mut missed = passed;
     missed.tier = None;
     for facts in [&passed, &missed] {
         let model = summary(facts, &opened.shell.strings, None);
