@@ -468,6 +468,13 @@ pub struct Weapons {
     /// `gift_cannon_time`: seconds between the heavy Cannon rounds a craft is handed with no
     /// pad (2048 and Omega's Qirex prototype alone).
     pub gift_cannon_time: Option<f32>,
+    /// `can_absorb`: `false` for a craft whose absorb pays nothing (2048 and Omega's Auricom
+    /// prototype). The executable reads it as a string compare against `"true"`, so any other
+    /// written value is `false`; an attribute left out is `None` and the craft absorbs.
+    pub can_absorb: Option<bool>,
+    /// `weapon_damage_multiplier`: scales the damage this craft's weapons do to another craft
+    /// (0.8 to 0.95 on four of 2048's prototypes); left out, `1`.
+    pub weapon_damage_multiplier: Option<f32>,
 }
 
 impl Weapons {
@@ -481,6 +488,8 @@ impl Weapons {
             number_of_rockets: optional_number(node, e, "number_of_rockets")?,
             number_of_mines: optional_number(node, e, "number_of_mines")?,
             gift_cannon_time: optional_number(node, e, "gift_cannon_time")?,
+            can_absorb: node.value("can_absorb").map(|v| v.trim() == "true"),
+            weapon_damage_multiplier: optional_number(node, e, "weapon_damage_multiplier")?,
         })
     }
 }
@@ -853,6 +862,9 @@ pub struct Stats {
     /// takes, seconds. `None` where the file authors none, which leaves the title's default
     /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Per title").
     pub eliminator_flip_time: Option<f32>,
+    /// `<BespokeStats><Misc regenerate_health>`: shield per second a craft regains while racing,
+    /// `None` where the file authors none (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
+    pub regenerate_health: Option<f32>,
     /// The `<Class>` blocks, in ladder order, slowest first.
     ///
     /// Look one up with [`Self::class`], which matches on name; indexing by
@@ -994,6 +1006,13 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
         {
             Some(node) => optional_number(node, Misc::ELEMENT, "eliminator_flip_time")?,
+            None => None,
+        },
+        regenerate_health: match stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(Misc::ELEMENT).next())
+        {
+            Some(node) => optional_number(node, Misc::ELEMENT, "regenerate_health")?,
             None => None,
         },
         classes: match classless {

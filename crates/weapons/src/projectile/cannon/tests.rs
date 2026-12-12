@@ -200,3 +200,55 @@ fn a_round_hurts_by_the_firers_block() {
     assert_eq!(cost(true, false), 6.0 * cost(false, false));
     assert_eq!(cost(false, true), cost(false, false));
 }
+
+/// The firer's `weapon_damage_multiplier` scales what its round costs the victim, and the
+/// victim's own does not.
+#[test]
+fn a_round_hurts_by_the_firers_damage_multiplier() {
+    let table = oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Cannon"><Stats absorb="1" rounds="30" rate="20" damage_per_bullet="10" slowdown_time="0"/></Weapon>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture table must parse");
+    let cost = |firer_multiplier: f32, victim_multiplier: f32| {
+        let mut firer = Ship {
+            active: true,
+            damage_multiplier: firer_multiplier,
+            ..Ship::default()
+        };
+        let mut victim = Ship {
+            active: true,
+            damage_multiplier: victim_multiplier,
+            ..Ship::default()
+        };
+        firer.handling.dimensions.shield = 100.0;
+        victim.handling.dimensions.shield = 100.0;
+        victim.physics.shield = 100.0;
+        let mut ships = [firer, victim];
+        apply_impact(
+            &mut ships,
+            Some(&table),
+            &crate::projectile::Impact {
+                point: Vec3::ZERO,
+                kind: Weapon::Cannon,
+                owner: 0,
+                struck: Some(1),
+                effect: None,
+                blast: true,
+            },
+            oag_physics::DamageRules::default(),
+            &mut [],
+        );
+        100.0 - ships[1].physics.shield
+    };
+    let control = cost(1.0, 1.0);
+    assert!(control > 0.0, "the control did no damage");
+    assert_eq!(cost(0.5, 1.0), 0.5 * control);
+    assert_eq!(
+        cost(1.0, 0.5),
+        control,
+        "the victim's own multiplier is not read"
+    );
+}

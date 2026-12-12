@@ -57,6 +57,39 @@ fn both() -> Option<(Vec<Craft>, Vec<Craft>)> {
     Some((vita_craft, omega_craft))
 }
 
+/// What each craft authors beyond its weapon set: `weapon_damage_multiplier` on every one of
+/// the twenty (a team's four rows, Fighter to Prototype), and `can_absorb="false"` and
+/// `regenerate_health` on Auricom's prototype alone
+/// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
+fn check_prototype_attributes(source: &str, craft: &[Craft]) {
+    use oag_weapons::armament::CraftArmament;
+    const MULTIPLIERS: [(&str, [f32; 4]); 5] = [
+        ("ag_systems2048", [0.85, 0.8, 0.8, 0.8]),
+        ("auricom2048", [0.95, 0.9, 0.85, 0.95]),
+        ("feisar2048", [0.9, 0.85, 0.8, 0.8]),
+        ("piranha2048", [0.95, 0.9, 0.85, 0.85]),
+        ("qirex2048", [1.0, 0.95, 0.9, 1.0]),
+    ];
+    for craft in craft {
+        let id = craft.id.to_ascii_lowercase();
+        let armament = CraftArmament::from_stats(&craft.stats);
+        let (team, class) = id.split_once('\\').expect("team\\folder");
+        let class: usize = class.parse().expect("a class folder");
+        let (_, row) = MULTIPLIERS
+            .iter()
+            .find(|(named, _)| *named == team)
+            .unwrap_or_else(|| panic!("{source}: unexpected team {team}"));
+        assert_eq!(armament.damage_multiplier, row[class - 1], "{source} {id}");
+        let auricom_prototype = id == "auricom2048\\4";
+        assert_eq!(armament.can_absorb, !auricom_prototype, "{source} {id}");
+        assert_eq!(
+            armament.regenerate,
+            if auricom_prototype { 1.0 } else { 0.0 },
+            "{source} {id}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the Vita 2048 and Omega extractions"]
 fn census_of_the_two_2048_sources() {
@@ -134,6 +167,7 @@ fn rocket_and_mine_counts_per_craft() {
     for (source, craft) in [("2048", &vita), ("Omega", &omega)] {
         assert_eq!(craft.len(), 20);
         check_weapon_sets(source, craft);
+        check_prototype_attributes(source, craft);
         let mut prototypes = Vec::new();
         for (i, craft) in craft.iter().enumerate() {
             let got = counts(craft);
