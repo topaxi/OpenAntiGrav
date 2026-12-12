@@ -23,7 +23,8 @@
 //! `OAG_TRACE_PAIR=a,b,from,to` prints the pair's gap, offset, speeds and
 //! throttles per tick; `OAG_REPORT=1` prints the loader report. `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
-//! episode of 30 ticks or more and every respawn with its cause.
+//! episode of 30 ticks or more and every respawn with its cause and the ticks
+//! since that craft's last craft contact.
 //!
 //! ```sh
 //! OAG_SWEEP=1 OAG_REQUIRE_GAME_DATA=1 cargo nextest run --release -p oag-raceplay \
@@ -495,9 +496,11 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                 let now = sim.respawns_of(slot);
                 if now > respawns[slot] {
                     println!(
-                        "RESPAWN {} {difficulty} seed {seed} slot {slot} tick {tick} cause {:?} route {} pos {:?}",
+                        "RESPAWN {} {difficulty} seed {seed} slot {slot} tick {tick} cause {:?} \
+                         since craft contact {:?} route {} pos {:?}",
                         circuit.label,
                         sim.last_respawn_cause_of(slot),
+                        touched_at[slot].map(|at| tick - at),
                         ship.driver.branching.route,
                         ship.physics.body.position
                     );
