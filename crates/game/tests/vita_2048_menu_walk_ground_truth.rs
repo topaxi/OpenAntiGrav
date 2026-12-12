@@ -231,8 +231,7 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
             }
             let dead = notes
                 .iter()
-                .any(|note| DEAD.iter().any(|dead| note.contains(dead)))
-                && !notes.iter().any(|note| note.contains("FE_ADHOC"));
+                .any(|note| DEAD.iter().any(|dead| note.contains(dead)));
             if dead || !landed {
                 problems.push(format!(
                     "{} #{index}: {after} {notes:?} back {landed}",
