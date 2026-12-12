@@ -145,7 +145,24 @@ another reason: the climb pulls the craft wide".
    lane units a slot squared, cap `0.015`; `ai-controls.md`, "Ai_PlanLane" and the
    ring) instead of moving the aim at once, then rerun `recommit_board`
    `OAG_CONTACTS=1` (Pulse 01, 05, Sebenco, 16 seeds) and judge the wall column
-   (`wall after contact`) against the committed push. About 3 h.
+   (`wall after contact`) against the committed push. About 3 h, opus.
+   - What the ring does: `Ai_PlanLane` adds the push to the lane *target*; the
+     path the driver steers along is filled slot by slot behind it, so a target
+     change reaches the craft over many slots, never at once. Ours adds the push to
+     `Driver::drift`'s lateral sum the same tick (`crates/ai/src/driver.rs`,
+     `contact_push`). The ring already exists for the original driver
+     (`crates/ai/src/original/lane.rs`, `Planner::plan`, `fill`); reuse it rather
+     than a second one.
+   - Docs: `docs/ghidra/functions/psp-pulse-usa/ai-controls.md` ("Contact push" and
+     the lane ring), `docs/gameplay/ai.md` ("The two rules" and "This project's
+     driver does not push a craft nose to tail").
+   - Wall ticks per race to beat (main, then committed push; `recommit_board`,
+     `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1`, 16 seeds, field):
+     `01_Track` PHANTOM Elite 135 to 146, Novice 664 to 748; RAPIER Elite 50 to 91,
+     Novice 428 to 479. `05_Track` PHANTOM 75 to 95, 105 to 137; RAPIER 47 to 57,
+     149 to 180. Sebenco PHANTOM 30 to 34, 310 to 361; RAPIER 38 to 35, 281 to 371.
+     Omega `park` Elite field (4 seeds, weapons on) 20 to 26. Keep contact loss
+     within the committed push's (2 to 6 per craft) and the regression gate clean.
 
 ## Head-to-head board
 
