@@ -182,6 +182,11 @@ struct Fly {
     field_lap: f32,
     laps: usize,
     end_shield: f32,
+    /// Opponents' shield at the start, mean.
+    start_shield: f32,
+    /// Shield lost over each opponent's lap, start line to finish line: the mean over every
+    /// opponent lap, and the worst one.
+    lap_loss: (f32, f32),
     /// With the ghost in the player's slot: its finish minus the first opponent's, seconds
     /// (positive: the field won), and its place among all.
     ghost_behind: Option<(f32, usize)>,
@@ -231,6 +236,11 @@ fn fly(
     let mut per: Vec<Vec<u64>> = vec![Vec::new(); count];
     let mut done = vec![None::<u64>; count];
     let mut ghost_lap = race.core.sim.world.ships[player].standing.lap;
+    let shield_of = |race: &race::Race, s: usize| race.core.sim.world.ships[s].physics.shield;
+    let start_shield =
+        opponents.iter().map(|&s| shield_of(&race, s)).sum::<f32>() / opponents.len() as f32;
+    let mut at_line: Vec<f32> = (0..count).map(|s| shield_of(&race, s)).collect();
+    let mut lap_losses: Vec<f32> = Vec::new();
     for tick in 1..=CAP_TICKS {
         race.tick_sim_only(&parked);
         if racing {
@@ -243,9 +253,12 @@ fn fly(
         for &slot in &opponents {
             let now = race.core.sim.world.ships[slot].standing.lap;
             if now != lap[slot] {
+                let shield = shield_of(&race, slot);
                 if lap[slot] > 0 {
                     per[slot].push(tick - started[slot]);
+                    lap_losses.push(at_line[slot] - shield);
                 }
+                at_line[slot] = shield;
                 lap[slot] = now;
                 started[slot] = tick;
                 if now > LAPS && done[slot].is_none() {
@@ -281,6 +294,11 @@ fn fly(
         best_lap: means.iter().copied().fold(f32::MAX, f32::min),
         field_lap: means.iter().sum::<f32>() / means.len().max(1) as f32,
         laps: per.iter().map(Vec::len).sum(),
+        start_shield,
+        lap_loss: (
+            lap_losses.iter().sum::<f32>() / lap_losses.len().max(1) as f32,
+            lap_losses.iter().copied().fold(0.0, f32::max),
+        ),
         end_shield: opponents
             .iter()
             .map(|&s| race.core.sim.world.ships[s].physics.shield / n)
@@ -529,8 +547,16 @@ fn board() {
                         println!(
                             "RUN {} {class} rung {r} {label} skill {skill:.2} seed {seed}: \
                              best lap {:.2} s, field lap {:.2} s, gap {gap:+.1} %, {} laps, \
-                             end-of-run shield {:.1}",
-                            circuit.label, run.best_lap, run.field_lap, run.laps, run.end_shield
+                             start shield {:.1}, end-of-run shield {:.1}, \
+                             per-lap shield loss mean {:.2} worst {:.2}",
+                            circuit.label,
+                            run.best_lap,
+                            run.field_lap,
+                            run.laps,
+                            run.start_shield,
+                            run.end_shield,
+                            run.lap_loss.0,
+                            run.lap_loss.1
                         );
                         if let Some((behind, place)) = run.ghost_behind {
                             println!(
