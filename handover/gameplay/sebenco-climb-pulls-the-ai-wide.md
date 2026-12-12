@@ -117,14 +117,11 @@ another reason: the climb pulls the craft wide".
       PHANTOM Elite, weaponless, original driver, 4 seeds x 7 craft: a mean
       drop of 60.8 per craft is walls 3.4 + craft 3.9 + weapons 0.0 +
       **rolls 53.6** (9.3 rolls a race at 8 percent of the pool each), nothing
-      unexplained. The original's driver never rolls (it reads only a human's
-      pad block), but ours feeds its stick into the roll gesture, so a steer
-      across +-0.7 in the air twice in a row arms a roll. Pulse craft on the
-      same circuit lose 1.7 to rolls per craft. With the gesture off for
-      original-driver slots the drop is 4.6 and rolls 0.0 (scratch edit of
-      `field.rs`, reverted). Not fixed: it moves every title's original-AI
-      races, so it needs a decision (board:
-      `crates/raceplay/tests/shield_drain_board.rs`).
+      unexplained. **Fixed**: the original driver's slots arm no roll
+      from their stick on every title (`docs/gameplay/ai.md`, "The original's
+      opponents never roll"); drop 59.2 to 6.9 over 8 seeds. HD, 2048 and
+      Omega inherit by lineage, not read.
+      Board: `crates/raceplay/tests/shield_drain_board.rs`).
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
