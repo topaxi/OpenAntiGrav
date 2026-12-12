@@ -64,7 +64,7 @@ pub(super) struct Viewpoints {
     /// `i` shows the seats of `windows[i]`, cut up inside it like a split screen. Empty
     /// is one window (the split of [`Self::cut`], or no split). A presentation choice
     /// beside [`Self::cut`], not a second count: the cameras are still [`Self::count`]'s.
-    windows: Vec<WindowViews>,
+    pub(super) windows: Vec<WindowViews>,
     /// The extra slot the scene is being drawn for right now, `None` for the
     /// player's own view. Set by the draw through `&Race`, so a [`Cell`].
     drawing: Cell<Option<u8>>,
@@ -519,7 +519,8 @@ impl RaceView {
     /// extra slot.
     #[must_use]
     pub fn viewed_slot(&self, core: &SimRace) -> usize {
-        self.extra_viewpoint().unwrap_or_else(|| core.player_slot())
+        self.extra_viewpoint()
+            .unwrap_or_else(|| self.chase_slot(core))
     }
 
     /// The craft the picture being drawn frames: photo mode's subject while the mode is open,
