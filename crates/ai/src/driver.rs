@@ -328,7 +328,7 @@ impl Driver {
     /// within `half_width` across it (the collision box's,
     /// `oag_physics::pair::half_extents`), so the rival sits in line ahead
     /// within the two boxes' width. The same record the original's planner reads
-    /// for its contact push (`docs/gameplay/ai.md`, "Contact"); what this driver
+    /// for its contact push (`docs/gameplay/ai.md`, "The two rules (what keeps the original's craft apart)"); what this driver
     /// does with it is its own.
     pub fn feel_craft_contact(&mut self, body: &oag_physics::Body, half_width: f32, point: Vec3) {
         let to = point - body.position;
