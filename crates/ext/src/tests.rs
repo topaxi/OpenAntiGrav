@@ -150,6 +150,7 @@ fn the_observation_lists_active_crafts_and_skips_unknown_events() {
         &events,
         &crafts,
         &oag_ext_abi::Course {
+            pose: &[],
             length: 4000.0,
             tracking: &[
                 oag_ext_abi::Tracking {
@@ -938,6 +939,52 @@ fn a_guest_reads_where_another_craft_sits_in_its_own_frame() {
         (60.0, 4.0),
         "quantised to 2 units"
     );
+}
+
+crate::blob! {
+    struct Posed {
+        position: [f32; 3],
+        forward: [f32; 3],
+        up: [f32; 3],
+        velocity: [f32; 3],
+        other_x: f32,
+    }
+}
+
+struct Poser;
+
+impl Extension for Poser {
+    type State = Posed;
+
+    fn tick(obs: &Observation<'_>, state: &mut Posed, _reply: &mut Reply<'_>) {
+        let Some(me) = obs.craft(slot(1)) else { return };
+        state.position = me.position();
+        state.forward = me.forward();
+        state.up = me.up();
+        state.velocity = me.velocity();
+        state.other_x = obs.craft(slot(0)).map_or(-1.0, |c| c.position()[0]);
+    }
+}
+
+#[test]
+fn a_guest_reads_a_crafts_body_from_the_pose_section() {
+    let pose = Pose {
+        position: [1.0, 2.0, 3.0],
+        forward: [0.0, 0.0, 1.0],
+        up: [0.0, 1.0, 0.0],
+        velocity: [4.0, 5.0, 6.0],
+    };
+    let mut race = Race::<Poser>::new()
+        .with_craft(slot(0), racer(1.0))
+        .with_craft(slot(1), racer(1.0))
+        .with_pose(slot(1), pose);
+    race.tick();
+    let state = race.state();
+    assert_eq!(state.position, pose.position);
+    assert_eq!(state.forward, pose.forward);
+    assert_eq!(state.up, pose.up);
+    assert_eq!(state.velocity, pose.velocity);
+    assert_eq!(state.other_x, 0.0, "a slot's pose is its own");
 }
 
 #[test]

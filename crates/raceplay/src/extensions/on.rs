@@ -721,6 +721,27 @@ fn crafts(sim: &RaceSim, inputs: &oag_gameplay::PlayerInputs) -> Vec<oag_ext_abi
         .collect()
 }
 
+/// Each slot's body as the world holds it now: position, forward, up and velocity. A slot with
+/// no craft is zero.
+fn pose(sim: &RaceSim) -> Vec<oag_ext_abi::Pose> {
+    sim.world
+        .ships
+        .iter()
+        .map(|ship| {
+            if !ship.active {
+                return oag_ext_abi::Pose::default();
+            }
+            let body = &ship.physics.body;
+            oag_ext_abi::Pose {
+                position: body.position.to_array(),
+                forward: body.forward().to_array(),
+                up: body.up().to_array(),
+                velocity: body.linear_velocity.to_array(),
+            }
+        })
+        .collect()
+}
+
 /// Where each craft sits in each other craft's own frame: the dot of the offset between
 /// their bodies with the observer's forward, right and up axes, in `f32`. A slot with no craft
 /// has no row and no column.
@@ -1009,6 +1030,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
     let crafts = crafts(sim, inputs);
     let tracking = tracking(sim);
     let aiming = aiming(sim);
+    let pose = pose(sim);
     let tick = sim.world.tick;
     let active = sim
         .world
@@ -1113,6 +1135,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
                 tracking: &tracking,
                 title,
                 aiming: Some(&aiming),
+                pose: &pose,
                 options,
             },
             track: &region.bytes,
