@@ -17,6 +17,8 @@ use oag_ui::screen::argb_to_rgba;
 use super::Layout;
 use super::draw::font_line_height;
 
+pub mod reveal;
+
 /// The screen that frames every page: a tinted panel with a rule above and below.
 pub const BOX_AREA: &str = "EndRace BoxArea";
 
