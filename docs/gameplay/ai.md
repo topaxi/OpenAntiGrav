@@ -7755,8 +7755,9 @@ are not touched.
 1. **The contact push, ported from the original** ([The two rules](#the-two-rules-what-keeps-the-originals-craft-apart),
    rule 1; `Ai_PlanLane`, confidence 92): each contact adds `0.2` away from the point
    (`dot(left, point - position) >= 0` pushes right), clamped to `[-2, 2]`, times `0.95` every
-   drive. Ours adds it to the lateral sum `Driver::drift` steers by, in the same fraction-of-the-room
-   units as the social lean (`Driver::contact_push`).
+   drive. It reaches the lateral sum `Driver::drift` steers by, in the same fraction-of-the-room
+   units as the social lean (`Driver::contact_push`), through the original's lane ring
+   ([below](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12)).
 2. **A nose in a craft is a full lift (ours).** A contact whose point lies in front of the
    craft's centre and within its collision half-width across (`pair::half_extents`) sets
    `Driver::nose_contact`; the next drive's `caution` returns `0`, whatever the personality and
@@ -7806,8 +7807,8 @@ example `01_Track` RAPIER Elite 21 to 61); on Sebenco Climb's Novice rows they d
 laps there got faster). The likely reason: ours moves the aim point at once, where the
 original's push moves the lane target, which reaches the path only through the lane ring
 (slots of 1/4000 of the lap, appended 80 slots ahead, rate-limited at `0.001` lane units a
-slot squared; [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)). Porting
-that delivery is **open**. Removing `CONTACT_FLOOR` (the chosen floor this push makes
+slot squared; [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)). That
+delivery is ported in [the next section](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12). Removing `CONTACT_FLOOR` (the chosen floor this push makes
 redundant in principle) moved nothing outside seed spread, and it stays.
 
 **Matrix** (`recommit_board`, VENOM, weapons as raced, Elite and Novice, field and lone):
@@ -7840,17 +7841,102 @@ craft contact ticks, then contact shield lost per craft):
 | 2048 `cathedral` | VENOM | 2795 to 1159 | 16.3 to 8.8 | 3 to 2 | 3 to 1 | 17.3 to 16.6 |
 
 Our driver's contact column now sits at or under the original's on the same board (`01_Track`
-VENOM, the original: 1283 ticks, 11.0 lost). **Open:** `05_Track` PHANTOM respawns 20 to 38
-(the weaponless board's `05_Track` rows: PHANTOM Elite 22 to 29, RAPIER Elite 107 to 111),
-not split by cause.
+VENOM, the original: 1283 ticks, 11.0 lost). `05_Track` PHANTOM respawns 20 to 38 (the
+weaponless board's `05_Track` rows: PHANTOM Elite 22 to 29, RAPIER Elite 107 to 111) are split
+by cause in [the next section](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12).
 
 **Pinned** by `ai_nose_to_tail_ground_truth` (`oag-raceplay`, Pulse PSP Single
 Race at VENOM Novice, seed 3, weapons off: a follower forced onto a leader's tail feels the contact at its nose, the two
-pushes part, and in a second the follower is 3.0 units off its line against the same
-placement with the contact forgotten) and `oag-ai`'s `driver::tests::contact_tests`.
+pushes part, and in a second the follower is 1.2 units off its line against the same
+placement with the contact forgotten, the push arriving through the lane ring)
+and `oag-ai`'s `driver::tests::contact_tests`.
 
 **2048 and Omega: checked, applies.** The rules read only the resolved pair, which every
 title's race runs; same-title 2048 and Omega rows above.
+
+### The push reaches the aim through the original's lane ring (2026-12-12)
+
+**The law** (`Ai_PlanLane` and the ring, [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md#ai_planlane-0x08854e7c-which-lane),
+confidence 80): the original adds the contact push to the lane *target*; the lane it steers
+along is a ring of 80 slots of `1/4000` lap ahead of the craft, appended toward the target at a
+rate-limited lateral velocity (`0.0009` to speed up, `0.001` to brake, `0.0011` to reverse, a cap
+of `0.015` lane units a slot), and read at the lookahead sample's progress. So a push shows first
+at the ring's far end and reaches the aim only as the craft travels toward those slots.
+
+**Ours now does the same** (`oag_ai::ContactLane`, in `Driver::contact_lane`): the ring and its
+fill are the original driver's own (`oag_ai::original::Ring`, `Ring::fill_toward`, which
+`Planner::fill` now calls), at Pulse's `RING_RATE` on every title. The target is the push alone,
+clamped to `[-1, 1]` (this driver picks its line by its own terms). Each drive advances the ring
+to the craft's lap fraction on its current line and fills it; `drift` reads it at the aim's lap
+fraction where it used to add the push at once. The ring stays idle (delivers nothing, is not
+hashed) until the first push, starts as a ring that has planned the line its whole length, is
+re-keyed when the driver changes line (a route line's progress is not the ring line's) and is
+cleared by a respawn and by `attend`. At two slots a tick (a 33 s lap) a push felt with the aim 40
+slots ahead first reaches it about 20 ticks later, by which time the push has decayed to about a
+third. `World` grows 352 bytes a ship.
+
+**Before and after** (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1
+OAG_NO_LONE=1`, seeds 1-48, field only, the player parked). Each cell reads main before the
+push / the push applied at once / the push through the ring; wall ticks carry the standard
+error. `wall after contact` is wall ticks within 60 ticks of the same craft's last craft contact.
+Shield per lap (the last lap's end) and at the end of the run are kept apart:
+
+| circuit | class | difficulty | wall ticks per race | wall after contact | contact loss per craft | mean lap (s) | shield per lap (last lap) | shield end of run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 135 ± 7 / 153 / 150 ± 8 | 30 / 40 / 33 | 9.9 / 2.7 / 3.6 | 24.00 / 24.02 / 24.04 | 87.8 / 94.5 / 93.8 | 87.1 / 94.0 / 93.2 |
+| pulse/01_Track | PHANTOM | novice | 656 ± 18 / 730 / 684 ± 20 | 89 / 80 / 62 | 16.0 / 4.9 / 6.1 | 29.59 / 29.65 / 29.66 | 115.2 / 124.4 / 124.0 | 112.0 / 121.9 / 121.4 |
+| pulse/01_Track | RAPIER | elite | 45 ± 4 / 76 / 47 ± 3 | 15 / 32 / 13 | 7.1 / 2.0 / 2.8 | 26.64 / 26.67 / 26.68 | 87.0 / 91.2 / 90.8 | 86.8 / 91.2 / 90.7 |
+| pulse/01_Track | RAPIER | novice | 454 ± 16 / 487 / 476 ± 15 | 62 / 67 / 57 | 10.3 / 3.9 / 4.9 | 31.89 / 31.93 / 31.98 | 125.1 / 130.6 / 129.8 | 123.0 / 128.8 / 128.0 |
+| pulse/05_Track | PHANTOM | elite | 83 ± 6 / 90 / 67 ± 5 | 12 / 16 / 8 | 4.8 / 2.3 / 2.3 | 24.64 / 24.66 / 24.60 | 88.9 / 90.7 / 92.1 | 87.7 / 89.8 / 91.1 |
+| pulse/05_Track | PHANTOM | novice | 119 ± 11 / 133 / 122 ± 10 | 10 / 10 / 7 | 6.7 / 2.7 / 3.1 | 28.81 / 28.85 / 28.83 | 133.2 / 137.0 / 136.6 | 133.0 / 136.7 / 136.4 |
+| pulse/05_Track | RAPIER | elite | 64 ± 11 / 54 / 45 ± 5 | 7 / 5 / 3 | 3.2 / 1.5 / 1.8 | 28.28 / 28.34 / 28.23 | 88.9 / 90.9 / 91.6 | 87.0 / 89.9 / 90.7 |
+| pulse/05_Track | RAPIER | novice | 150 ± 10 / 156 / 141 ± 10 | 22 / 25 / 13 | 7.3 / 3.0 / 3.3 | 31.52 / 31.55 / 31.54 | 132.7 / 136.6 / 136.6 | 132.6 / 136.6 / 136.5 |
+| pure/sebenco | PHANTOM | elite | 34 ± 3 / 41 / 42 ± 3 | 5 / 6 / 5 | 33.7 / 4.9 / 6.4 | 41.63 / 41.32 / 41.38 | 66.8 / 89.1 / 87.5 | 60.3 / 86.9 / 85.4 |
+| pure/sebenco | PHANTOM | novice | 311 ± 21 / 359 / 361 ± 23 | 5 / 5 / 6 | 26.8 / 5.4 / 6.8 | 56.52 / 56.20 / 56.30 | 112.4 / 130.0 / 128.3 | 112.5 / 133.7 / 132.2 |
+| pure/sebenco | RAPIER | elite | 29 ± 4 / 33 / 36 ± 3 | 7 / 4 / 6 | 23.7 / 4.7 / 5.2 | 41.32 / 41.18 / 41.20 | 75.4 / 92.3 / 91.6 | 73.1 / 91.2 / 90.3 |
+| pure/sebenco | RAPIER | novice | 296 ± 20 / 366 / 370 ± 22 | 14 / 12 / 10 | 28.5 / 5.0 / 6.4 | 55.22 / 54.92 / 55.09 | 114.5 / 135.0 / 133.7 | 111.2 / 134.4 / 132.9 |
+
+**What it settles.**
+- **The walls that follow a contact are back to the pre-push level in every cell** (the `wall
+  after contact` column), and contact loss keeps 82 to 100 % of the push's reduction.
+- **Total wall ticks** come back within a standard error of the pre-push level on `05_Track`
+  (all four cells, each below it) and `01_Track` RAPIER Elite (75.6 to 46.7, pre-push 45.2).
+  `01_Track` Novice comes most of the way back (PHANTOM 730 to 684, RAPIER 487 to 476, 1.4-1.5
+  standard errors over pre-push). `01_Track` PHANTOM Elite and all four Sebenco Climb cells do
+  not move against the push applied at once.
+- **The excess that remains does not follow contacts.** On Sebenco Climb Novice (48 seeds) the
+  lift alone leaves walls at 313 (PHANTOM) and 316 (RAPIER), the push alone at 325 and 334, and
+  both together at 359-370, with or without the ring; pre-push reads 311 and 296. Contact loss
+  falls 27 to 13 with either rule and to 5-7 with both. So the walls rise as contact falls, not
+  where a push lands: craft that no longer bump each other take the climb faster (laps 0.2-0.3 s
+  quicker) and meet the climb's own wall problem
+  ([below](#sebenco-climb-is-slow-for-another-reason-the-climb-pulls-the-craft-wide-2026-12-10)).
+  Retuning the push to hide that would be a fitted term; it is left.
+
+**Respawns on `05_Track`.** By cause, with how many came within 180 ticks of that craft's last
+craft contact (`recommit_board`'s and `ai_head_to_head_board`'s `RESPAWN`/`RESPAWNS` lines):
+- Head to head, PHANTOM, 16 seeds, weapons on: 20 before the push (19 `ResetZone`, 1 `Cage`;
+  4 after a contact), 38 with it at once (29 and 9; 6), 28 through the ring (25 and 3; 5).
+- The weaponless board, PHANTOM Elite: on seeds 1-16, 22 before (17 `ResetZone`, 5 `Cage`; 6
+  after a contact), 29 with the push at once (23 and 6; 1), 23 through the ring (19 and 4; 4).
+  On seeds 1-48 the rise is gone: 127, 114 and 102 (`Cage` 41, 32 and 36), so 22 to 29 was seed
+  spread.
+- So neither rise follows contacts: the head-to-head push at once added `Cage` rescues (1 to 9),
+  which the ring takes back to 3, and `ResetZone` moves within seed spread.
+
+**Matrix.** The original driver's rows (`OAG_AI=original`, weapons as raced; Pulse `05_Track`
+and `01_Track` 4 seeds, `cathedral` 8, `park` 4) are bit for bit unchanged, so is the
+regression gate (`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`,
+all twelve clean). Ours, weapons as raced: 2048 `cathedral` Elite field wall ticks 658 to 527,
+Novice 40 to 41; Omega `park` (16 seeds) Elite 40.8 ± 8.7 to 38.6 ± 8.4, Novice 8.2 to 8.6.
+
+**Pinned** by `oag-ai`'s `driver::tests::contact_tests::a_contact_push_reaches_the_aim_over_many_slots_never_in_one_tick`
+(a push felt does not move the aim on that tick, first moves it about 18 ticks later, and never
+by more than the ring's cap per slot travelled; reading the push at once in `drift` turns it
+red) and `ai_nose_to_tail_ground_truth`.
+
+**2048 and Omega: checked, applies.** The ring reads only the driver's own line and the
+resolved pair, which every title's race runs; the `cathedral` and `park` rows above.
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
