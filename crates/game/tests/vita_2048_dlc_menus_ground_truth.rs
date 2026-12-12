@@ -211,7 +211,7 @@ fn the_usa_package_ships_the_hd_pack_alone_so_only_its_tile_opens() {
     // third stop is ADHOC: the greyed multiplayer tile is stepped over (`FUN_811241c2`).
     let (mut frontend, mut input) = on_the_grid(&usa);
     choose(&mut frontend, &mut input, 2);
-    assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
+    assert!(frontend.machine().is(w2048::COMMUNITY_ADHOC_CHECK));
     assert_eq!(frontend.campaign_tile(), None);
     assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
 }
@@ -289,7 +289,7 @@ fn without_either_package_the_tiles_are_hidden_and_no_map_opens() {
     assert!(!frontend.has_campaign_tier("FE_RC_HD"));
     assert!(!frontend.has_campaign_tier("FE_RC_FURY"));
     choose(&mut frontend, &mut input, 1);
-    assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
+    assert!(frontend.machine().is(w2048::COMMUNITY_ADHOC_CHECK));
     assert_eq!(frontend.campaign_tile(), None);
     assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
 }
