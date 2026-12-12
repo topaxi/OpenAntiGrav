@@ -35,6 +35,8 @@ mod channel;
 mod identity;
 mod lifecycle;
 #[cfg(feature = "extensions")]
+mod mod_log;
+#[cfg(feature = "extensions")]
 mod names;
 #[cfg(feature = "extensions")]
 mod on;

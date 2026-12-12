@@ -18,6 +18,22 @@ thread_local! {
     static STREAM: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+thread_local! {
+    /// The lines the running extension wrote through `oag_ext::log`.
+    static LOGGED: std::cell::RefCell<Vec<(u8, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn record_log(level: u8, text: &str) {
+    LOGGED.with(|lines| lines.borrow_mut().push((level, text.to_string())));
+}
+
+/// Takes the lines the extension has written through [`crate::log`] on this thread so far,
+/// as `(level, text)` with the level numbered as the host's (1 error ... 5 trace).
+#[must_use]
+pub fn take_logged() -> Vec<(u8, String)> {
+    LOGGED.with(|lines| std::mem::take(&mut *lines.borrow_mut()))
+}
+
 /// The next number of the stand-in stream (SplitMix64): what `oag_ext::random` reads under
 /// a test. A test's numbers are its own, **not** the host's.
 pub(crate) fn draw() -> u32 {
