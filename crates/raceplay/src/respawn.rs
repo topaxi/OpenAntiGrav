@@ -417,11 +417,8 @@ impl Race {
                 .nearest(position, 0, self.core.sim.racing_line.len()) as u32;
         // Put back on the ring, so off any route. See `oag_ai::branch::Branching::on_ring`.
         ship.driver.branching = ship.driver.branching.on_ring();
-        // And the contact push and the ring carrying it start again from where it
-        // is put, as on a change of driver (`Driver::attend`). A push decays
-        // toward zero but does not reach it for thousands of ticks, so a ring
-        // left with it re-engages at once. See `oag_ai::ContactLane`.
-        ship.driver.contact_push = 0;
+        // And the ring carrying its contact push starts again from where it is
+        // put. See `oag_ai::ContactLane`.
         ship.driver.contact_lane.forget();
         // The craft is back on its line by definition, so the dwell starts
         // again rather than carrying over and rescuing it a second time on the

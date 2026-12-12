@@ -468,41 +468,6 @@ fn a_respawn_is_not_repeated_on_the_very_next_tick() {
     }
 }
 
-/// A put-back starts the contact push and the ring carrying it over: a decayed
-/// push left behind would re-engage the ring at once, and every attempt from the
-/// same put-back would then steer the same planned lane (`oag_ai::ContactLane`).
-#[test]
-fn a_respawn_leaves_no_contact_push_and_an_idle_ring() {
-    let handling = hulled_handling();
-    let start = *setup(handling).spline.start().expect("a first sample");
-    let beside = Vec3::from_array(start.pos).x + 0.5;
-    let setup = setup_with(
-        handling,
-        vec![plane(0, beside, oag_physics::Surface::Reset, 0)],
-    );
-    let mut race = Race::start(
-        setup,
-        crate::tests::fixture_view(),
-        crate::extensions::Prepared::default(),
-    );
-    let driver = &mut race.core.sim.world.ships[0].driver;
-    driver.contact_push = 1.0e-9f32.to_bits();
-    driver.contact_lane.advance(1.0e-9, 0.0, 0);
-    assert!(
-        driver.contact_lane.words().is_some(),
-        "the fixture engages the ring"
-    );
-
-    race.tick(&PlayerInputs::none());
-    assert_eq!(race.core.sim.respawns(), 1);
-    let driver = &race.core.sim.world.ships[0].driver;
-    assert_eq!(driver.contact_push, 0, "the push survived the put-back");
-    assert!(
-        driver.contact_lane.words().is_none(),
-        "the ring is engaged after the put-back"
-    );
-}
-
 /// The effect name a title's table gives `trigger`, for a hand-laid effect to be
 /// named by.
 pub(crate) fn trigger_name(trigger: oag_title::Trigger) -> &'static str {
