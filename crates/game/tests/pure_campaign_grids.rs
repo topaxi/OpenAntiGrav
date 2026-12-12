@@ -107,6 +107,11 @@ fn every_pure_campaign_grid_opens_at_one_cell_and_reaches_every_other() {
             grid.id
         );
         let slots: BTreeSet<_> = grid.events.iter().map(slot).collect();
-        assert_eq!(slots.len(), grid.events.len(), "{}: one event a slot", grid.id);
+        assert_eq!(
+            slots.len(),
+            grid.events.len(),
+            "{}: one event a slot",
+            grid.id
+        );
     }
 }
