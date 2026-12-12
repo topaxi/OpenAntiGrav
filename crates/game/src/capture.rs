@@ -24,6 +24,7 @@ mod offscreen;
 mod presented;
 mod preview_pass;
 mod pure_chain_page;
+mod pure_unlocks_page;
 mod seat_assign_page;
 mod video;
 mod window_layout_page;
@@ -1052,6 +1053,17 @@ pub fn run(
                     footer,
                 );
                 ticker_clip = clip;
+                (backdrop, video_format, list, space)
+            } else if let Some(number) = pure_unlocks_page::request(page) {
+                // Wipeout Pure's `Show Unlocks` reveal - see
+                // `crate::app::session::endrace::pure` for the live flow.
+                let list = pure_unlocks_page::capture(
+                    number,
+                    (options.race.as_ref(), title, &strings),
+                    (&font, menu_font.as_ref(), menu_skin),
+                    (space, &frontend.screens().globals),
+                    &sprites,
+                )?;
                 (backdrop, video_format, list, space)
             } else if let Some(request) = pure_chain_page::request(page) {
                 // Wipeout Pure's SINGLE PLAYER screens and its `Main Menu` - see

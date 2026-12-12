@@ -506,6 +506,15 @@ impl Session {
     ///
     /// No disc is open yet, or a network race's own options do not build.
     pub(crate) fn plan_launch(&mut self) -> Result<Planned> {
+        // Pure's reveal after the race is the difference from the profile as the race was set
+        // up (`Unlocks_SnapshotBeforeRace`), taken for every launch and relaunch.
+        if self
+            .shell
+            .as_ref()
+            .is_some_and(|shell| shell.title.campaign.list_entry.is_some())
+        {
+            self.unlock_before = Some(Box::new(self.records.clone()));
+        }
         // The run's own options on a relaunch, a demo or a benchmark; else the menus' options,
         // snapshotted into the run as the launch saw them (ADR-0099).
         let run = self.run.get_or_insert_default();

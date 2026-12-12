@@ -5,6 +5,7 @@
 use anyhow::{Context, Result};
 use oag_ui::language::StringTable;
 use oag_ui_screens::endrace::Layout;
+use oag_ui_screens::endrace::pure::reveal;
 use oag_ui_screens::endrace::pure::{BOX_AREA, Page};
 use oag_ui_screens::picker::FaceScales;
 
@@ -70,6 +71,29 @@ pub fn load(
         pages,
         trophies,
     })
+}
+
+/// `Show Unlocks Root`, the screen a race is left through, off the front end's own `Skin.xml`
+/// (`root`, the title's [`oag_title::FrontEnd::root`]).
+///
+/// # Errors
+///
+/// A missing or unreadable file, or one without the screen.
+pub fn load_reveal(
+    archives: &mut oag_assets::Archives,
+    root: &str,
+    strings: &StringTable,
+    faces: FaceScales,
+    grid: [f32; 2],
+    fallback_globals: &[(&str, &str)],
+) -> Result<Layout> {
+    let blob = archives
+        .read_name(root)
+        .with_context(|| format!("reading {root}"))?;
+    let xml = oag_tables::fexml::text(&blob).context("expanding the front end's screens")?;
+    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
+    Layout::read(&screens, reveal::SCREEN, strings, faces, grid)
+        .with_context(|| format!("{} is not on this screen", reveal::SCREEN))
 }
 
 /// What a finished race hands [`model`].
