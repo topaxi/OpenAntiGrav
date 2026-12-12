@@ -51,9 +51,9 @@ pub use oag_ext_abi::{
     ABI_WORD, Aim, Anchor, Colour, Command, Cue, Distance, Effect, Event, HudElement, HudPlace,
     IO_LEN, Icon, MAX_CRAFTS, MAX_EMITS_PER_TICK, MAX_HUD_EXTRA, MAX_HUD_ITEMS, MAX_HUD_SHAKE,
     MAX_HUD_TEXT, MAX_PROBE_RADIUS, MAX_SPEED_FACTOR, MAX_STATE_BYTES, MAX_THRUST_FACTOR,
-    MAX_TRANSIT_TICKS, ModName, Pickup, RaceInfo, RaceMode, Rgba, SPEED_TO_KMH, Slot, SoundMode,
-    TICKS_PER_SECOND, TRACK_SENDER, ViewUpdate, Warning, WarningIcon, WarningSide, Weapon,
-    WeatherKind, channel_key,
+    MAX_TRANSIT_TICKS, ModName, Pickup, Pose, RaceInfo, RaceMode, Rgba, SPEED_TO_KMH, Slot,
+    SoundMode, TICKS_PER_SECOND, TRACK_SENDER, ViewUpdate, Warning, WarningIcon, WarningSide,
+    Weapon, WeatherKind, channel_key,
 };
 pub use random::{chance, random, random_below, random_unit};
 pub use reply::{Refused, Reply};
@@ -207,6 +207,34 @@ impl Craft<'_> {
     #[must_use]
     pub fn aim_at(&self, target: Slot) -> Aim {
         oag_ext_abi::read_aim(self.records, self.slot.index(), target.index())
+    }
+
+    fn pose(&self) -> Option<oag_ext_abi::Pose> {
+        Sections::pose_record(self.records, self.slot).map(oag_ext_abi::Pose::decode)
+    }
+
+    /// Its world position, as the simulation holds it at the end of the tick the call follows.
+    #[must_use]
+    pub fn position(&self) -> [f32; 3] {
+        self.pose().unwrap_or_default().position
+    }
+
+    /// Its heading: the unit vector along its forward axis.
+    #[must_use]
+    pub fn forward(&self) -> [f32; 3] {
+        self.pose().unwrap_or_default().forward
+    }
+
+    /// Its up axis: a unit vector.
+    #[must_use]
+    pub fn up(&self) -> [f32; 3] {
+        self.pose().unwrap_or_default().up
+    }
+
+    /// Its linear velocity, units a second. Its length over [`Self::speed`]'s is 1.
+    #[must_use]
+    pub fn velocity(&self) -> [f32; 3] {
+        self.pose().unwrap_or_default().velocity
     }
 
     /// What it holds.

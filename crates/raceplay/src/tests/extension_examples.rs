@@ -129,6 +129,7 @@ fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
         "hillside",
         "checkpoint-circuit",
         "milestones",
+        "rival-cue",
     ] {
         let Some(module) = example(dir) else {
             eprintln!("{dir}: the mod-examples submodule is not checked out; skipped");
@@ -287,4 +288,67 @@ fn per_tick_wall_time_of_the_examples_on_this_engine() {
             fuel[TICKS as usize - 1]
         );
     }
+}
+
+#[test]
+fn the_committed_rival_cue_module_reads_the_pose_section_the_host_writes() {
+    use oag_ext_abi::{Course, Pose};
+    let Some(module) = example("rival-cue") else {
+        eprintln!("rival-cue: the mod-examples submodule is not checked out; skipped");
+        return;
+    };
+    let crafts: Vec<Craft> = (0..2)
+        .map(|i| Craft {
+            racing: true,
+            person: i == 0,
+            ..Craft::default()
+        })
+        .collect();
+    let pose = |z: f32, v: f32| Pose {
+        position: [0.0, 0.0, z],
+        forward: [0.0, 0.0, 1.0],
+        up: [0.0, 1.0, 0.0],
+        velocity: [0.0, 0.0, v],
+    };
+    // The words the mod shows after its debounce, for a rival 50 units in front of the person.
+    let shown = |rival_speed: f32, forward: [f32; 3]| {
+        let mut mine = pose(0.0, 100.0);
+        mine.forward = forward;
+        let poses = [mine, pose(50.0, rival_speed)];
+        let mut state = vec![0; module.limits().state_bytes as usize];
+        let mut rng = oag_core::Rng::new(1);
+        let mut last = Vec::new();
+        for tick in 0..8 {
+            let observation = Observation {
+                tick,
+                active: 0b11,
+                events: &[],
+                crafts: &crafts,
+                course: Course {
+                    pose: &poses,
+                    ..Course::default()
+                },
+                track: &[],
+                speed_pads: 0,
+                routes: 0,
+            };
+            last.clear();
+            module
+                .tick(&observation, &mut state, &mut rng, &mut last)
+                .unwrap_or_else(|(fault, _)| panic!("{fault}"));
+        }
+        last.iter()
+            .filter_map(|command| match command {
+                oag_ext_abi::Command::HudText { text, .. } => Some(text.as_str().to_owned()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(80.0, [0.0, 0.0, 1.0]), ["GAINING".to_owned()]);
+    assert_eq!(shown(120.0, [0.0, 0.0, 1.0]), ["FALLING BACK".to_owned()]);
+    assert_eq!(
+        shown(80.0, [0.0, 0.0, -1.0]),
+        ["ON YOUR TAIL".to_owned()],
+        "the heading decides which side the rival is on"
+    );
 }

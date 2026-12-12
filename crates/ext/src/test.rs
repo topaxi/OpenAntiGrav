@@ -97,6 +97,7 @@ pub struct Race<E: Extension> {
     title: u32,
     options: [u8; oag_ext_abi::OPTIONS_LEN],
     aiming: oag_ext_abi::Aiming,
+    pose: [oag_ext_abi::Pose; MAX_CRAFTS],
     events: Vec<Event>,
     state: Vec<u8>,
     track: Vec<u8>,
@@ -122,6 +123,7 @@ impl<E: Extension> Race<E> {
             title: 0,
             options: [0; oag_ext_abi::OPTIONS_LEN],
             aiming: oag_ext_abi::Aiming::default(),
+            pose: [oag_ext_abi::Pose::default(); MAX_CRAFTS],
             events: Vec::new(),
             state: vec![0; E::State::BYTES],
             track: Vec::new(),
@@ -173,6 +175,14 @@ impl<E: Extension> Race<E> {
             target.index(),
             oag_ext_abi::Aim::from_offset(forward, right, up),
         );
+        self
+    }
+
+    /// Sets `slot`'s body: what [`Craft::position`](crate::Craft::position), `forward`, `up` and
+    /// `velocity` read.
+    #[must_use]
+    pub fn with_pose(mut self, slot: Slot, pose: oag_ext_abi::Pose) -> Self {
+        self.pose[slot.index()] = pose;
         self
     }
 
@@ -270,6 +280,7 @@ impl<E: Extension> Race<E> {
                 tracking: &self.tracking,
                 title: self.title,
                 aiming: Some(&self.aiming),
+                pose: &self.pose,
                 options: self.options,
             },
             &self.state,

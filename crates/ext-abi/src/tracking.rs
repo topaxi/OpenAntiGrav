@@ -54,6 +54,8 @@ pub struct Course<'a> {
     pub title: u32,
     /// Where each craft sits in each other's frame; zero when the host does not say.
     pub aiming: Option<&'a crate::Aiming>,
+    /// Each grid slot's body, in slot order ([`crate::POSE_AT`]).
+    pub pose: &'a [crate::Pose],
     /// The module's options ([`OPTIONS_AT`]).
     pub options: [u8; OPTIONS_LEN],
 }

@@ -30,6 +30,7 @@
 //! | [`TITLE_AT`] | 4 | the title's key: `channel_key` of its lowercased hyphenated name (0: none) |
 //! | [`OPTIONS_AT`] | [`OPTIONS_LEN`] | the module's options, one byte each: the index of the player's pick on the mod's own choice rows |
 //! | [`AIM_AT`] | [`AIM_TOTAL`] | [`AIM_SLOTS`] observers x [`AIM_SLOTS`] targets ([`Aim`]): where the target sits ahead of, right of and above the observer, three `i8` in [`AIM_STEP`] units |
+//! | [`POSE_AT`] | [`POSE_LEN`] x [`MAX_CRAFTS`] | one record per grid slot ([`Pose`]): world position, forward, up and velocity, three `f32` each |
 //!
 //! The track region is a second buffer, written by the host before each call when the
 //! guest exports `oag_track() -> u32`: [`track`] lays it out.
@@ -65,6 +66,7 @@ pub use malformed::Malformed;
 pub use motion::{Distance, MAX_PROBE_RADIUS, MAX_SPEED_FACTOR, MAX_TRANSIT_TICKS};
 pub use name::ModName;
 pub use pickup::{Colour, Icon, Pickup};
+pub use pose::{POSE_AT, POSE_FORWARD, POSE_LEN, POSE_POSITION, POSE_UP, POSE_VELOCITY, Pose};
 pub use race::{
     RACE_ABI_AT, RACE_CAMPAIGN, RACE_CLASS_AT, RACE_CRAFTS_AT, RACE_FLAGS_AT, RACE_LEN,
     RACE_MODE_AT, RACE_OPTIONS_AT, RACE_PEOPLE_AT, RACE_TITLE_AT, RACE_WEAPONS, RUN, RaceInfo,
@@ -85,7 +87,7 @@ pub use warning::{Warning, WarningSide};
 pub const ABI: u32 = 1;
 /// The layout revision within [`ABI`]: bumped by hand on any edit to the layout. A
 /// module built before revisions existed returns the bare major and is revision 0.
-pub const REVISION: u32 = 7;
+pub const REVISION: u32 = 8;
 const _: () = assert!(REVISION > 0 && REVISION < 256);
 const _: () = assert!(CRAFTS_AT + CRAFT_LEN * MAX_CRAFTS <= IO_LEN);
 const _: () = assert!(MAX_CRAFTS <= MAX_SLOTS as usize);
@@ -104,7 +106,7 @@ pub const fn split_abi_word(word: u32) -> (u32, Option<u32>) {
 }
 
 /// The buffer's length. A guest's buffer must be at least this long.
-pub const IO_LEN: usize = 4096;
+pub const IO_LEN: usize = 8192;
 /// Grid slots the active mask can name.
 pub const MAX_SLOTS: u32 = 32;
 /// Events per call. Past it the later are dropped by the caller, which counts and logs
@@ -1304,6 +1306,10 @@ pub fn write_observation(
         let at = TRACKING_AT + i * TRACKING_LEN;
         io[at..at + TRACKING_LEN].copy_from_slice(&tracking.encode());
     }
+    for (i, pose) in course.pose.iter().take(MAX_CRAFTS).enumerate() {
+        let at = POSE_AT + i * POSE_LEN;
+        io[at..at + POSE_LEN].copy_from_slice(&pose.encode());
+    }
     put_u32(io, TITLE_AT, course.title);
     if let Some(aiming) = course.aiming {
         aiming.write(io);
@@ -1423,6 +1429,13 @@ impl<'a> Sections<'a> {
         get_u32(crafts, TITLE_AT - CRAFTS_AT)
     }
 
+    /// The slot's pose record.
+    #[must_use]
+    pub fn pose_record(crafts: &[u8], slot: Slot) -> Option<&[u8; POSE_LEN]> {
+        let at = (POSE_AT - CRAFTS_AT) + slot.index() * POSE_LEN;
+        crafts.get(at..at + POSE_LEN)?.try_into().ok()
+    }
+
     /// The slot's craft record.
     #[must_use]
     pub fn craft_record(crafts: &[u8], slot: Slot) -> Option<&[u8; CRAFT_LEN]> {
@@ -1467,6 +1480,7 @@ mod malformed;
 pub mod motion;
 mod name;
 mod pickup;
+mod pose;
 pub mod race;
 mod scene;
 mod sound;
