@@ -716,10 +716,12 @@ impl Session {
             });
         // A mod event flown by the original driver races the load's ambient skill when its cell
         // resolves none (it authors no `skill`, or its circuit is on another disc), and that
-        // reads `race_options.difficulty`: the event's rung, not `[ai] difficulty`
+        // reads `race_options.difficulty`: the event's rung, not `[ai] difficulty`. A cell that
+        // resolves its skill keeps the launch untouched
         // (`docs/gameplay/ai.md`, "A mod campaign's rung reaches the original driver's skill").
         if let Some(rung) = custom
             .as_ref()
+            .filter(|_| ai_skill_scale.is_none())
             .and_then(|(_, _, _, event)| super::load::mod_event_difficulty(event, difficulty))
         {
             race_options.difficulty = rung;
