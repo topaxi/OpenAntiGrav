@@ -8034,6 +8034,13 @@ reversals do not increase. Confidence 75.
 - Lone VENOM: 1.085 to 1.008 of reference, which is 0.991 of the class median (was 1.032).
 - Field VENOM: 1.119 to 1.019, which is 0.981 of the class median (was 1.044).
 - The mean offset over samples 1000-1090: 6.67 to 4.48 units. Across the null perturbations it ranged 6.12 to 6.69 before and 4.47 to 5.03 after.
+  Those figures were flown with Pure's craft laws under the Pulse handling. With Pulse craft
+  flying Pulse's own laws on a Pure circuit
+  ([ADR-0113](../architecture/adr/0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md),
+  2026-12-12) the six perturbations read 6.59 to 7.24 with the feed-forward and 7.57 to 8.78
+  without, so `a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend` bounds it at 7.4.
+  Switching the laws back one at a time (grounded drag, engine doubling, bank-to-yaw) moves
+  the unperturbed 6.96 to 4.15, 5.73 and 6.45; all three give 4.70.
 
 `pure_race_ground_truth::a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend`
 holds it under 5.5.

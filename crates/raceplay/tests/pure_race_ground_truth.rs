@@ -951,9 +951,9 @@ fn an_elite_opponent_clears_manor_tops_short_gap() {
 /// against walls the hull's plan then slowed it for. The steering's feed-forward from the
 /// hull's steady yaw per unit of input (`oag_ai::hull_yaw_ceiling`) removes the shortfall
 /// (`docs/gameplay/ai.md`, "The 3D distance is the law, and the rate loop's standing error
-/// is the cause"). Its flying laps: the mean offset over the bend stays under 5.5 units.
+/// is the cause"). Its flying laps: the mean offset over the bend stays under 7.4 units.
 /// Over six null perturbations of the steering curvature (that page, "A circuit's noise is
-/// not its seed spread") it read 6.12 to 6.69 without the feed-forward and 4.47 to 5.03
+/// not its seed spread") it reads 7.57 to 8.78 without the feed-forward and 6.59 to 7.24
 /// with it.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
@@ -1011,7 +1011,7 @@ fn a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend() {
         "{label}: the bend was flown for {count} ticks only"
     );
     assert!(
-        mean < 5.5,
+        mean < 7.4,
         "{label}: the craft held {mean:.2} units off the line up the bend"
     );
 }
