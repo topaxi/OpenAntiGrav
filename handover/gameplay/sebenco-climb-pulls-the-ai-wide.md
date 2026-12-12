@@ -121,8 +121,7 @@ another reason: the climb pulls the craft wide".
       further.
       Settle (2026-12-12, `recommit_board` `OAG_AI=original OAG_WEAPONS=off`, PHANTOM,
       64 seeds, Pulse craft): 188 ± 7 of 542 ± 8 wall ticks per race (35 %) fall within
-      60 ticks of a craft contact at Elite, 132 of 445 (30 %) at Novice. Most of Pulse's
-      wall loss there follows crest flights, not contacts.
+      60 ticks of the same craft's last craft contact at Elite, 132 of 445 (30 %) at Novice.
     - **Pure's own craft on Chenghou: the drain is barrel rolls (2026-12-12).**
       PHANTOM Elite, weaponless, original driver, 4 seeds x 7 craft: a mean
       drop of 60.8 per craft is walls 3.4 + craft 3.9 + weapons 0.0 +
@@ -172,9 +171,10 @@ another reason: the climb pulls the craft wide".
    original's lane ring. Walls within 60 ticks of a contact are back to the pre-push level in
    every cell, and contact loss keeps 82-100 % of the push's reduction. Total walls are back
    within 1 standard error on `05_Track` and `01_Track` RAPIER Elite.
-   - **Open**: walls far from any contact still rise as contact falls. That is
-     `01_Track` PHANTOM Elite (+2.0 se against main before the push) and every Sebenco cell
-     (+1.9 to +3.7 se). On Sebenco Novice (48 seeds) each rule alone leaves walls at pre-push
+   - **Open**: walls far from any contact still rise as contact falls in every Sebenco
+     cell (+1.9 to +3.7 se against main before the push). `01_Track` PHANTOM Elite (+2.0 se)
+     is partly the ring's own delivery: walls within 180 ticks of a contact read 43 before the
+     push, 60 at once and 55 through the ring. On Sebenco Novice (48 seeds) each rule alone leaves walls at pre-push
      level, and both together raise them with or without the ring. Craft that stop bumping
      each other take the climb faster and meet item 1's wall problem.
    - Next: rerun the Sebenco Novice wall bins (`recommit_board` `OAG_EVENTS=1`, `WALL` lines
