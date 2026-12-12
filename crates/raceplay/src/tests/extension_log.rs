@@ -58,10 +58,17 @@ fn a_modules_lines_arrive_tagged_with_its_id_and_never_at_info() {
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0].mod_id, "test.log");
     assert_eq!(lines[0].text, "hello");
-    assert_eq!(lines[0].level, log::Level::Debug, "info is written down to debug");
+    assert_eq!(
+        lines[0].level,
+        log::Level::Debug,
+        "info is written down to debug"
+    );
     let mut race = self::race(&[module("test.log", 2, 1, "careful")], true);
     tick(&mut race);
-    assert_eq!(race.core.sim.extensions.emitted_log()[0].level, log::Level::Warn);
+    assert_eq!(
+        race.core.sim.extensions.emitted_log()[0].level,
+        log::Level::Warn
+    );
 }
 
 #[test]

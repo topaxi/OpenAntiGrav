@@ -1164,7 +1164,13 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
             &mut commands,
             &mut written,
         );
-        super::mod_log::collect(&mut slot.sent, &slot.mod_id, logging, &written, &mut on.emitted);
+        super::mod_log::collect(
+            &mut slot.sent,
+            &slot.mod_id,
+            logging,
+            &written,
+            &mut on.emitted,
+        );
         slot.call_us = started.elapsed().as_secs_f32() * 1.0e6;
         let cost = match outcome {
             Ok(cost) => {

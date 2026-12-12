@@ -415,9 +415,7 @@ impl Module {
                     func.params().len() == params
                         && func.params().all(|p| matches!(p, wasmtime::ValType::I32))
                         && func.results().len() == usize::from(returns)
-                        && func
-                            .results()
-                            .all(|r| matches!(r, wasmtime::ValType::I32))
+                        && func.results().all(|r| matches!(r, wasmtime::ValType::I32))
                 }
                 _ => false,
             };
@@ -476,7 +474,10 @@ impl Module {
                         .and_then(wasmtime::Extern::into_memory)
                         .zip(range)
                         .and_then(|(memory, end)| {
-                            memory.data(&caller).get(ptr as u32 as usize..end).map(<[u8]>::to_vec)
+                            memory
+                                .data(&caller)
+                                .get(ptr as u32 as usize..end)
+                                .map(<[u8]>::to_vec)
                         });
                     caller.data_mut().log.write(level, bytes.as_deref());
                 },
@@ -579,11 +580,14 @@ impl Module {
             .memories(1)
             .tables(1)
             .build();
-        let mut store = Store::new(self.pre.module().engine(), HostData {
+        let mut store = Store::new(
+            self.pre.module().engine(),
+            HostData {
                 limits,
                 rng,
                 log: Log::default(),
-            });
+            },
+        );
         store.limiter(|data| &mut data.limits);
         store.set_fuel(self.limits.fuel)?;
         let instance = self.pre.instantiate(&mut store)?;
