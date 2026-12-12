@@ -325,3 +325,66 @@ fn an_omega_craft_takes_the_same_two_spike_laws() {
         }
     }
 }
+
+/// Omega's craft files author the same `EF_Boost` group as 2048's and HD's: every flare file
+/// hangs one, and the shapes under it are the ones the title data names
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The boost sheets").
+#[test]
+#[ignore = "needs the Omega PS4 packages extracted under data/extracted/ps4"]
+fn every_omega_flare_hangs_ef_boost_with_the_named_shapes() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let mut archives = oag_omega::open(&source.display().to_string()).expect("open omega");
+    let oag_title::flare::Flare::PerTeam(authored) = oag_omega::TITLE.flare else {
+        panic!("Omega's flare is authored per team");
+    };
+    let mut census: Vec<(String, Vec<String>)> = Vec::new();
+    let mut without_boost: Vec<String> = Vec::new();
+    for team in TEAMS {
+        for dir in [team.to_string(), format!("{team}_c1"), format!("{team}_n1")] {
+            let name =
+                oag_title::race::entry_name_in(oag_omega::race::SHIP_DIR, &dir, "engineflare");
+            let Ok(blob) = archives.read_name(&name) else {
+                continue;
+            };
+            let nodes = oag_vex::vex::nodes(&blob).expect("the flare parses");
+            let Some(boost) = nodes.iter().position(|n| {
+                n.name
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(authored.boost))
+            }) else {
+                without_boost.push(dir);
+                continue;
+            };
+            let under = |mut at: Option<usize>| {
+                while let Some(i) = at {
+                    if i == boost {
+                        return true;
+                    }
+                    at = nodes[i].parent;
+                }
+                false
+            };
+            let shapes: Vec<String> = nodes
+                .iter()
+                .filter(|n| under(n.parent))
+                .filter_map(|n| n.name.clone())
+                .filter(|name| name.to_ascii_lowercase().ends_with("shape"))
+                .collect();
+            census.push((dir, shapes));
+        }
+    }
+    assert!(!census.is_empty(), "no Omega flare file was found");
+    for (dir, shapes) in &census {
+        eprintln!("{dir}: {shapes:?}");
+    }
+    for (dir, shapes) in &census {
+        assert!(!shapes.is_empty(), "{dir}: EF_Boost hangs no shape");
+    }
+    // Harimau authors no `EF_Boost` on 2048 either (`docs/formats/2048-status.md`).
+    assert!(
+        without_boost.iter().all(|dir| dir.starts_with("harimau")),
+        "flares without an EF_Boost: {without_boost:?}"
+    );
+}
