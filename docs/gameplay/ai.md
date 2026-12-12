@@ -3124,6 +3124,13 @@ walls fall (5, 1, 14, 10, 19, 28, 0, 6 to 1, 1, 3, 2, 3, 12, 0, 2 ticks);
 Pulse 05_Track, 2048 cathedral and Omega park are bit-identical (no roll was
 armed there).
 
+Omega's reversed Amphiseum has a 140-unit drop. An opponent that fires its
+Turbo at the lip (the original's Turbo has no track gate) reaches 358 u/s in the
+fall and lands in a reset volume near (-517, 24, 227), line index 541-805, with
+or without rolls (same tick, same craft). The Omega gate had excused that
+respawn only because a roll's shield cost looked like a weapon hit; it now names
+a running Turbo as a cause too (`omega_original_ai_ground_truth`).
+
 ### Our AI barrel-rolls on purpose, and the original's never did
 
 **A deliberate, authorized deviation, not a fidelity gap.** The original reads
