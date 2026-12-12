@@ -28,10 +28,10 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   - `weapon_slow_down_multiplier` (`+0x498`) and `weapon_blast_force_multiplier` (`+0x49c`):
     consumer unread. Next address: the craft vtable (`0x81516618`) slot `+0x30` implementation
     behind `Pilot_ApplyPendingHit` (`0x811bd214`); `0x812c5979` is a thunk to `0x812ccb82`.
-  - `+0x494`: authored by neither reader the handover named; subtracts shield per second in
-    `Craft_Update`'s other arm (`0x812cbde8`). Attribute unknown.
-  - The Eliminator's absorb arm in ours does not honour `can_absorb`; the damage-off recovery
-    is 4 a second on both titles where 2048's law is 10 a second to a floor of 20.
+  - `+0x494` is `airbrakes_drain_energy_amount` (a drain, not the prototypes' regeneration);
+    unrelated to this thread.
+  - The damage-off recovery is 4 a second on both titles where 2048's law is 10 a second to a
+    floor of 20.
 - An ungifted Cannon's absorb pays the share of the magazine left on 2048 and Omega
   (`Craft_AbsorbHeldWeapon`, `+0xac * rounds / +0xa8`); ours pays the whole figure.
 

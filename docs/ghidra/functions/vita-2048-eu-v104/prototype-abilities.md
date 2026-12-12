@@ -37,8 +37,8 @@ constructor `Handling_InitDefaults` (`0x811ab7e0`) fixes what an absent attribut
 **The handover named `+0x494` as a consumer to read; it is not authored by these two readers.**
 `+0x494` (default `0`) is read by the same `Craft_Update` in a different arm and subtracts
 `value * dt` from the shield (disassembly `0x812cbde8`, `vmls`), gated on two floats of an object
-at `craft[0x1590] + 0x44`. Its authored attribute was not found; it is not `regenerate_health`.
-Open.
+at `craft[0x1590] + 0x44`. It is `airbrakes_drain_energy_amount` (`<Class>` reader `0x811ad9d6`, store at `+0x494`,
+confidence 75), so that arm is the airbrake's shield drain, a different law from the prototypes'.
 
 ## `can_absorb` (confidence 85)
 
@@ -63,9 +63,11 @@ for `ldr r,[r,#0x48]; blx` over the whole executable: fifteen hits, of which thi
 
 Ours: `CraftArmament::can_absorb`; `Race::spend_pickup` and `RaceSim::absorb_opponent_pickup`
 take the weapon and skip the pool and the feedback. The HUD's Absorb pill still prints the
-figure (not read in the original either way). **Not covered:** the Eliminator's absorb arm, which
-in ours is a separate path (`Race::eliminator_absorb`); the original's case table is shared, so
-the refusal very probably applies there too, unread.
+figure (not read in the original either way). `Craft_AbsorbHeldWeapon` has no Eliminator arm (its only mode tests are
+`FUN_81001982` and the hull's `+0x8c -> +0x1f` byte), so a refusal pays nothing in every mode, and
+ours' `Race::eliminator_absorb` (a Pulse-measured law that arms a one-second Shield instead of paying
+energy; 2048's own Eliminator absorb is the shared table) takes the weapon and arms nothing for a
+refused craft.
 
 ## `weapon_damage_multiplier` (confidence 85)
 
@@ -116,12 +118,15 @@ if (game_state_0x1a == 0) {                    // DAT_8153fc5a, the race's Damag
 }
 ```
 
+(Caveat: that `DAT_8153fc5a` is the Damage option is inferred from the shape of the law, the
+10 a second floor-20 recovery matching Pulse's damage-off law, and was not traced to the menu.)
 `DAT_8153fc5a` is the byte at `0x8153fc40 + 0x1a`, written by `0x810b7f5c` from the race launch
 record's byte `+0xe8` through the session object at `0x818bbf88`: the race's **Damage** option.
 The disc's `<Misc>` shield is a pool where more is better (`Craft_AddShield` is what an absorb
 calls), so `regenerate_health="1.0"` on Auricom's prototype is **one shield point a second** with
 Damage on. The damage-off arm is a separate law (10 a second to a floor of 20 here, 4 a second on
-Pulse's measured figure); ours keeps one law for both titles there (not mine).
+Pulse's measured figure); ours uses 4 a second on both titles, and 2048's 10 a second to a floor of
+20 is not wired.
 
 Ours: `RaceSim::tick_regeneration`, clamped by `oag_physics::damage::add`, only with Damage on,
 only for a craft in `Racing`, not in Zone or Detonator. **Chosen, not measured:** the craft-state
@@ -146,7 +151,7 @@ implementation of the craft class at `0x81516618` (`0x812c5979` is a thunk to `0
 - `weapon_damage_multiplier`: **ported.** The Plasma hit multiplies the firer's `+0x4c4`
   ([plasma.md](../ps4-omega-eu/plasma.md)) and the Cannon and gift paths read the same offsets as
   2048's (`0x0176b880`); the table values are byte-identical.
-- `regenerate_health`: **checked, differs in multiplayer.** Omega's craft update reads `+0x47c`
-  in the same arm, but in modes `0x10..0x16` takes the base figure from a per-player table
-  (`DAT_01f9acd0`) instead of the handling's. Ours is the single-player law on both titles.
+- `regenerate_health`: **ported, with a networked shield source.** Omega's craft update reads `+0x47c`
+  in the same arm and adds `+0x47c * dt`; in modes `0x10..0x16` the shield it adds to is read
+  from a per-player table (`DAT_01f9acd0`, `+0x650c` otherwise). Ours reads the craft's own pool.
 - `+0x498`, `+0x49c`: not checked beyond the same scan (unread on both).
