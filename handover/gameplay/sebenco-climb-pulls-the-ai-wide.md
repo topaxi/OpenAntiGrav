@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-12
-summary: "Open: our AI nose to tail; Citta Nuova contact (Pulse craft); Pure craft drain on Chenghou; fork re-commit, cathedral slide, sol loop, HD respawns"
+summary: "Open: our AI nose to tail; Pure craft drain on Chenghou; fork re-commit, cathedral slide, sol loop, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -109,10 +109,16 @@ another reason: the climb pulls the craft wide".
       it is samples 100-400, where the authored AI corridor pinches under
       one hull on a 41-71-unit road (widening it does not help); the rest is
       spread. More episodes, same cost each.
-    - **Citta Nuova V with Pulse craft** (PHANTOM Elite, weaponless, 16
-      seeds): contact 13.6 and wall 16.5 per craft, lap 37.7 s, 0
-      eliminations; Pure's own craft there 7.3 / 11.0. Now the worst Pure
-      circuit for the original driver; not looked into.
+    - ~~**Citta Nuova V with Pulse craft**~~ (lane `citta-nuova-contact`,
+      2026-12-12): not the two Sebenco factors multiplied. It is the climbing
+      slalom (samples 500-1500), where Pulse's schedule thrust carries Pulse
+      craft over three crests 20-25 % faster than Pure's; 56 long flights
+      against 1, 58 put-backs in 64 races against 0. Outside it walls are equal
+      and contact is the usual 1.66 driver factor (`docs/gameplay/ai.md`,
+      "Citta Nuova V: Pulse's craft fly its climbing slalom too fast"). No fix:
+      the original has no crest law, a cap would be fitted. Left open: the
+      slalom's cost to Pure's own driver (8.0 wall per craft) is not located
+      further.
     - Pure's own craft on Chenghou (PHANTOM Elite) end the run at shield
       42, though walls and contact cost only 3.0 and 4.2 per craft; Vineta K
       ends at 63. Something else drains them; not looked into.
