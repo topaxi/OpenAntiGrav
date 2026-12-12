@@ -56,6 +56,20 @@ impl Race {
             director.reseed(self.core.sim.race_seed);
             self.view.spectates_from_start = true;
         }
+        #[cfg(feature = "view")]
+        if demo.camera.value == oag_title::demo::Camera::Spectator
+            && !self
+                .view
+                .finish_camera
+                .as_ref()
+                .is_some_and(|d| d.has_nodes())
+        {
+            self.view.demo_follow = Some(crate::demo_follow::DemoFollow::new(
+                demo.chase_cycle_ticks(),
+                self.core.player_slot(),
+                self.core.sim.race_seed,
+            ));
+        }
     }
 }
 

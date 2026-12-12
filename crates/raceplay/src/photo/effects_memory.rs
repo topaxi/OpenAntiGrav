@@ -66,7 +66,7 @@ sort_fields! {
         lap_voices_on,
         player_tags_on, track_sections, camera_override, fov_override, capture_hud,
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
-        hd_trail_active, spectates_from_start, photo, picture, restores, chase_params, chase_far, chase_close,
+        hd_trail_active, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, pulse_laid_pose,
         laid_pose_scaled, craft_blast_carry, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,

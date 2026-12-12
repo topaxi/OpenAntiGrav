@@ -689,7 +689,7 @@ impl RaceView {
     /// slot 0. A craft in a transit is followed onto its seat and on from there
     /// ([`crate::transit_camera`]).
     pub(super) fn camera_target(&self, core: &SimRace) -> Target {
-        self.followed(core, core.player_slot())
+        self.followed(core, self.chase_slot(core))
     }
 
     /// Where the camera is and what it is aimed at, as a view matrix.
