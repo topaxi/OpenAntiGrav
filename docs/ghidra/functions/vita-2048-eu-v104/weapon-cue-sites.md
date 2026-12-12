@@ -32,12 +32,7 @@ Bank writes (`0x8121bce2`, `data/audio/sound/weapons.bnk` at `0x8121c3d2`, `0x81
 (two sites, `0x811fca44` and `0x811fd212`, agree, and the Plasma, Missile, Cannon and Plasma-hit-ship
 sites share it), 85 for the hash law.
 
-**Not read: which bank a named-mode race loads.** `GameMode_Current` is null only when no event object
-was selected; whether the race box sets one was not read live (`zone-audio.md` assumes every menu pick
-does). So a named mode loads either `weapons.bnk` with legacy names (`GameMode_Current` null) or
-`Weapons_NGP.bnk` with legacy names (it is set). `Weapons_NGP.bnk` spells the legacy names too (cues 13 to
-46 below), so both resolve; they are different waveforms. Settling it takes one Vita3K break on the
-bank write or a read of `0x81965b58` in a race-box race (a measurement, not a read).
+**Which races reach the named-mode path: none the original's UI starts (confidence 75).** 2048 ships no race box and no `CellMode_Definition.xml` ([2048-frontend.md](../../../formats/2048-frontend.md), "Two tiles the disc does not author"); its campaign and multiplayer events carry CRC ids ([ships-effects.md](ships-effects.md), live `0x8153fd24 = 0x026886dc`). The legacy path (`weapons.bnk` when `GameMode_Current` is null, otherwise `Weapons_NGP.bnk` with legacy names, both resolve) is HD-lineage code reached by a mode id the front end never sets. The race box of this build is our own tile, so there is nothing to measure against: it inherits the event path. Not read live: that no shipped screen sets a named id (`FUN_810a1e50`, `FUN_810a4ae2`, `FUN_810f041e`, `FUN_81077462` write named ids and their callers are unwalked).
 
 ## The six cues
 
@@ -84,15 +79,9 @@ way is not excluded. `0x811f981a` (no decompile; its three posts were read as `m
 `NGP_MissileFire`/`~NGP_MissileTravel` or `~MISSILETVL`): on an event it hashes to nothing in
 `Weapons_NGP.bnk` (`0x4cf43168`), on a named mode it is `weapons.bnk` cue 21.
 
-## What this changes in the merged table
+## What this means for the merged table
 
-`oag_2048::race::ngp_cues::WEAPON_CUES` reads **the event path** for every named-mode race too, and
-`SOUND_BANKS.weapons` there is `Weapons_NGP.bnk`. The original's event path is what the table spells (its
-rows are bank cues and event-site literals, checked here per site for Plasma, Missile and Cannon), so
-campaign and multiplayer events are right. A race-box race posts the legacy spelling instead
-(`PLASMA` cue 13 of `Weapons_NGP.bnk`, or `weapons.bnk` cue 26): which bank is the open measurement
-above; either way `PLASMAHITWALL` and `MISSILEEXPWALL` play there and are silent in the table, and
-`MISSILE` plays its own cue as well as `NGP_MissileFire`.
+`oag_2048::race::ngp_cues::WEAPON_CUES` is the event path and `SOUND_BANKS.weapons` is `Weapons_NGP.bnk`: exact for every race the original starts. The named-mode rows (`PLASMAHITWALL` cue 29 and `MISSILEEXPWALL` cue 25 of `weapons.bnk` play; `MISSILE` plays its own cue) are recorded here and not wired.
 
 ## Omega check (2026-12-12)
 
