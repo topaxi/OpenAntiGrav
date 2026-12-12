@@ -1,0 +1,152 @@
+# The prototypes' authored weapon attributes: what the executable does with them
+
+2026-12-12 (`2048-prototype-abilities`). WipEout 2048 EU v1.04 `eboot.elf` (image base
+`0x81000000`) and, for the check, Omega's base `eboot.bin`, static, headless Ghidra. No frame or
+memory of either original was read live. Implemented by `oag_tables::handling::Weapons`,
+`oag_weapons::armament::CraftArmament` and `oag_raceplay`'s `weapons::regeneration`.
+
+`<BespokeStats><Weapons>` and `<BespokeStats><Misc>` are read by `Handling_ReadWeapons`
+(`0x811abe80`) and `Handling_ReadBespokeMisc` (`0x811ab9aa`) into the handling record, whose
+constructor `Handling_InitDefaults` (`0x811ab7e0`) fixes what an absent attribute means.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x811ab7e0` | `Handling_InitDefaults` | 70 |
+| `0x811ab9aa` | `Handling_ReadBespokeMisc` | 75 |
+| `0x813ebca0` | `Craft_CanAbsorb` | 80 |
+| `0x811bd074` | `Craft_GetShield` | 75 |
+| `0x811bd0c2` | `Craft_AddShield` | 80 |
+| `0x812cb4da` | `Craft_Update` | 65 |
+
+## The handling offsets
+
+`Handling_ReadWeapons` stores, and the constructor defaults:
+
+| Attribute | Offset | Default | Consumer |
+| --- | --- | --- | --- |
+| `lockon_speed_multiplier` | `+0x480` | read, unwired | `0x81271e94` (HUD), `0x8127ebde` |
+| `can_absorb` | `+0x484` (byte) | `1` | `Craft_CanAbsorb`, below |
+| `cant_be_locked_on` | `+0x48c` (byte) | `0` | not read here |
+| `absorb_boost_amount` | `+0x490` | `0` | `Craft_AbsorbHeldWeapon`, not authored by any craft read |
+| `weapon_slow_down_multiplier` | `+0x498` | `1.0` | unread (below) |
+| `weapon_blast_force_multiplier` | `+0x49c` | `1.0` | unread (below) |
+| `gift_cannon_time` | `+0x4c0` | `0` | [gift-cannon.md](gift-cannon.md) |
+| `weapon_damage_multiplier` | `+0x4c4` | `1.0` | the eleven hit sites, below |
+| `<Misc regenerate_health>` | `+0x47c` | `0` | `Craft_Update`, below |
+
+**The handover named `+0x494` as a consumer to read; it is not authored by these two readers.**
+`+0x494` (default `0`) is read by the same `Craft_Update` in a different arm and subtracts
+`value * dt` from the shield (disassembly `0x812cbde8`, `vmls`), gated on two floats of an object
+at `craft[0x1590] + 0x44`. Its authored attribute was not found; it is not `regenerate_health`.
+Open.
+
+## `can_absorb` (confidence 85)
+
+`Craft_CanAbsorb` (`0x813ebca0`, vtable slot `+0x48` of the craft class at `0x81516618`, five
+data references at `0x81516660`, `0x81516774`, `0x81516854`, `0x8151696c`, `0x81516a4c`):
+
+```c
+bool Craft_CanAbsorb(craft) { return craft->mode_allows_absorb /* +0x7540 */ && handling->can_absorb /* +0x484 */; }
+```
+
+`+0x7540` is copied from the game-mode object's byte `+0x440` by the craft constructors
+(`0x812c5628`, `0x812c5658`) and zeroed in the subclass at `0x812c7678`. The only caller of the
+slot is `Craft_AbsorbHeldWeapon` (`0x812d0000`, `(**(craft->vtable + 0x48))(craft)`, found by a scan
+for `ldr r,[r,#0x48]; blx` over the whole executable: fifteen hits, of which this function is the one in the craft code; the others are UI and allocator classes). When it answers
+`0`, with a weapon held:
+
+- the held weapon is still **spent** (`FUN_8120f7ee`), a held Turbo or Autopilot is still cut
+  (`FUN_8120fb02`, `FUN_8120fb2c`), a Cannon's rounds are zeroed and the counter drops;
+- **every `Craft_AddShield` (`0x811bd0c2`) of the figure table is skipped** (each case guards
+  `!refused`), so the pool gains nothing;
+- the absorb feedback (`FUN_81252f2e`) is skipped too.
+
+Ours: `CraftArmament::can_absorb`; `Race::spend_pickup` and `RaceSim::absorb_opponent_pickup`
+take the weapon and skip the pool and the feedback. The HUD's Absorb pill still prints the
+figure (not read in the original either way). **Not covered:** the Eliminator's absorb arm, which
+in ours is a separate path (`Race::eliminator_absorb`); the original's case table is shared, so
+the refusal very probably applies there too, unread.
+
+## `weapon_damage_multiplier` (confidence 85)
+
+Read at eleven hit sites, always the **firer's** handling (`firer craft + 0x5640 -> +0x80 -> +0x4c4`)
+multiplied into the victim's damage accumulator `victim + 0xf4`, with the weapon's kind in
+`victim + 0x128` (`0` Rocket, `1` Missile, `2` Plasma, `3` Cannon, `4` Mine, `5` Quake, `6` Bomb,
+`7` LeachBeam, the order of [xp-award.md](xp-award.md)):
+
+| Kind | Site |
+| --- | --- |
+| Rocket `0` | `0x81206a9e` |
+| Missile `1` | `0x811f9492`, `0x811fa084` |
+| Plasma `2` | `0x811fe9b8`, `0x811ff308` |
+| Cannon `3` | `0x811e062c`, `0x811e126a` (gifted or not: `+0xb4` / `+0xdc`, both scaled) |
+| Mine `4` | `0x811f43a2` |
+| Quake `5` | `0x812cb0c4` (passed as the call's argument) |
+| Bomb `6` | `0x811db7f6` |
+| LeachBeam `7` | `0x811edc8e`, `0x811ee7ba` (the victim's drain only) |
+
+**Every one of the twenty crafts authors it**, not only the prototypes the earlier table listed:
+per team, Fighter / Agility / Speed / Prototype: AG Systems `0.85 0.8 0.8 0.8`, Auricom
+`0.95 0.9 0.85 0.95`, Feisar `0.9 0.85 0.8 0.8`, Piranha `0.95 0.9 0.85 0.85`, Qirex
+`1 0.95 0.9 1`. Omega's files are the same byte for byte
+(`two_title_2048_sources_ground_truth::rocket_and_mine_counts_per_craft`, disc-backed).
+Slowdown (`victim + 0x120`) is **not** scaled.
+
+Ours: `oag_weapons::Craft::damage_multiplier`, read from the owner in
+`projectile::blast::apply_impacts` (Rocket, Missile, Plasma, Shuriken, Mine and Bomb blasts, direct
+hits included), `cannon::apply_impact`, `Quake::apply_hits` and the LeachBeam drain. **Not scaled:**
+the Detonator's track mines and bombs (no craft fires them), the Repulser (not a 2048 weapon).
+Slowdown and the blast push are not scaled either, as in the original.
+
+## `regenerate_health` (confidence 75)
+
+`Handling_ReadBespokeMisc` stores it at `+0x47c`, **and stores `0` instead when
+`GameMode_IsZoneFamily` (`0x810018d4`, modes Zone, Nitro Battle, Detonator and their
+multiplayer twins `0x15`) holds**; for any other mode it also consults session flags (the
+`FUN_812b5890` pack tests) that were not read.
+
+`Craft_Update` (`0x812cb4da`), for controller kinds `0` and `2` (a person's and a local AI's craft;
+`craft + 0x58dc`), each tick:
+
+```c
+if (game_state_0x1a == 0) {                    // DAT_8153fc5a, the race's Damage option off
+    shield = max(shield + 10.0 * dt, 20.0);    // the damage-off recovery (vmla at 0x812cb5f2)
+} else if (handling->regen /* +0x47c */ > 0) {
+    shield = min(shield + regen * dt, max_shield);   // Craft_GetShield, then Ship_SetShield 0x811bb524
+}
+```
+
+`DAT_8153fc5a` is the byte at `0x8153fc40 + 0x1a`, written by `0x810b7f5c` from the race launch
+record's byte `+0xe8` through the session object at `0x818bbf88`: the race's **Damage** option.
+The disc's `<Misc>` shield is a pool where more is better (`Craft_AddShield` is what an absorb
+calls), so `regenerate_health="1.0"` on Auricom's prototype is **one shield point a second** with
+Damage on. The damage-off arm is a separate law (10 a second to a floor of 20 here, 4 a second on
+Pulse's measured figure); ours keeps one law for both titles there (not mine).
+
+Ours: `RaceSim::tick_regeneration`, clamped by `oag_physics::damage::add`, only with Damage on,
+only for a craft in `Racing`, not in Zone or Detonator. **Chosen, not measured:** the craft-state
+gate (the original's arm sits before its craft-state switch; a destroyed craft's pool is not
+raised in ours) and the omission of the session-flag tests above.
+
+## Zero weapon slowdown and blast push (stretch, not wired)
+
+`weapon_slow_down_multiplier` (`+0x498`) and `weapon_blast_force_multiplier` (`+0x49c`) have
+scan hits only in other structs; no handling read of either offset was found in the hit sites
+above (the `0x811f9492` family writes `victim + 0x120` from the stats alone, unscaled). The
+consumer, if there is one, is in the victim-side pending-damage code
+(`Pilot_ApplyPendingHit`, `0x811bd214`, which dispatches through the craft's vtable slot `+0x30`)
+and needs the victim's handling read there: the next address to try is the slot `+0x30`
+implementation of the craft class at `0x81516618` (`0x812c5979` is a thunk to `0x812ccb82`).
+
+## Omega
+
+- `can_absorb`: **ported, structure checked, getter body unread.** `Craft_AbsorbHeldWeapon`
+  (`0x0176bbe0`) calls a vtable slot `+0xe0` before its weapon switch and branches into the
+  same "spend, do not pay" shape; Omega's slot was not decompiled (confidence 70).
+- `weapon_damage_multiplier`: **ported.** The Plasma hit multiplies the firer's `+0x4c4`
+  ([plasma.md](../ps4-omega-eu/plasma.md)) and the Cannon and gift paths read the same offsets as
+  2048's (`0x0176b880`); the table values are byte-identical.
+- `regenerate_health`: **checked, differs in multiplayer.** Omega's craft update reads `+0x47c`
+  in the same arm, but in modes `0x10..0x16` takes the base figure from a per-player table
+  (`DAT_01f9acd0`) instead of the handling's. Ours is the single-player law on both titles.
+- `+0x498`, `+0x49c`: not checked beyond the same scan (unread on both).
