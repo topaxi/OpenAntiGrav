@@ -985,6 +985,7 @@ impl RaceView {
             .wrapping_add(photo)
             .wrapping_add(self.restores)
             .wrapping_add(self.look_back_cuts[core.player_slot()])
+            .wrapping_add(self.demo_follow_cuts())
     }
 }
 

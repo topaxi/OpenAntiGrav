@@ -200,6 +200,8 @@ mod cues;
 mod damage_fx;
 mod demo;
 #[cfg(feature = "view")]
+mod demo_follow;
+#[cfg(feature = "view")]
 pub mod demo_overlay;
 #[cfg(feature = "view")]
 mod destroy_camera;

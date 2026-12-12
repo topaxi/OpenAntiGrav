@@ -118,6 +118,8 @@ pub struct RaceView {
     /// Whether the director runs from the race's first tick, not after the player's finish: an
     /// attract demo's camera ([`super::Race::fly_as_demo`]).
     pub(super) spectates_from_start: bool,
+    /// An attract demo's chase camera moving between craft ([`super::demo_follow`]).
+    pub(super) demo_follow: Option<super::demo_follow::DemoFollow>,
     /// Photo mode's camera while it is open. See [`super::photo`].
     pub(super) photo: Option<super::photo::Photo>,
     /// The picture controls of a saved shot drawn again, with photo mode closed.

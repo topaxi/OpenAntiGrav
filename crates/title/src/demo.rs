@@ -135,6 +135,8 @@ pub enum Camera {
     Chase,
     /// The spectator director that runs after the player's finish: a subject craft, trackside
     /// stations and cuts between them (`oag_raceplay::finish_camera`). Pulse PSP, measured.
+    /// Where the circuit authors no stations the chase camera takes its subject law instead
+    /// ([`Demo::chase_cycle_seconds`]).
     Spectator,
 }
 
@@ -162,6 +164,12 @@ pub struct Demo {
     pub screen: Option<Sourced<Screen>>,
     /// Which camera the race is watched through.
     pub camera: Sourced<Camera>,
+    /// Seconds between cuts of the chase camera to another craft, when [`Self::camera`] is
+    /// [`Camera::Spectator`] and the circuit authors no stations for it to sit on: the demo
+    /// then follows a craft in the spectator director's own subject law (the player's, unless it
+    /// was the last one, else a random live craft) at this period, which is the director's
+    /// 10 s (`oag_raceplay::finish_camera::SUBJECT_PERIOD_TICKS`).
+    pub chase_cycle_seconds: Sourced<u32>,
 }
 
 impl Demo {
@@ -180,6 +188,7 @@ impl Demo {
             state: "Demo InGame",
         })),
         camera: Sourced::measured(Camera::Spectator),
+        chase_cycle_seconds: Sourced::chosen(10),
     };
 
     /// A title that takes the two durations from `from` (Pulse's, by way of HD where `from` is
@@ -196,6 +205,7 @@ impl Demo {
             rules: Rules::inherited(from),
             screen: None,
             camera: Sourced::inherited(Camera::Spectator, from),
+            chase_cycle_seconds: Sourced::chosen(10),
         }
     }
 
@@ -203,6 +213,12 @@ impl Demo {
     #[must_use]
     pub const fn idle_ticks(&self) -> u32 {
         self.idle_seconds.value * TICKS_PER_SECOND
+    }
+
+    /// Fixed-timestep ticks (60 Hz) between the chase camera's cuts ([`Self::chase_cycle_seconds`]).
+    #[must_use]
+    pub const fn chase_cycle_ticks(&self) -> u32 {
+        self.chase_cycle_seconds.value * TICKS_PER_SECOND
     }
 
     /// Fixed-timestep ticks (60 Hz) a demo runs.

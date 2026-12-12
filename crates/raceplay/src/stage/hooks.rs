@@ -95,12 +95,13 @@ impl RaceView {
     /// split-screen views, the finish director, the screen flash and the cockpit hit.
     pub(crate) fn advance_chase_camera(&mut self, core: &SimRace) {
         self.advance_transit_seats(core);
+        self.advance_demo_follow(core);
         let target = self.camera_target(core);
         // A craft put further round (`Race::move_to`) takes its camera with it, settled:
         // the spring would sweep the eye across the gap.
-        let jumps = core.sim.jumps[core.player_slot()];
+        let jumps = core.sim.jumps[self.chase_slot(core)];
         if std::mem::replace(&mut self.camera_jumps, jumps) == jumps {
-            let step = self.camera_step(core, core.player_slot());
+            let step = self.camera_step(core, self.chase_slot(core));
             self.camera.advance(target, &self.chase_params, step);
         } else {
             self.camera = Chase::snapped(target, &self.chase_params);
@@ -136,7 +137,10 @@ impl RaceView {
         // is a `max` that other things may one day also arm and this must follow
         // the pad specifically.
         if self.boost_fov_kick != oag_display::display::BoostFovKick::OFF {
-            let boosting = core.sim.world.ships[core.player_slot()].physics.pad_timer > 0.0
+            let boosting = core.sim.world.ships[self.chase_slot(core)]
+                .physics
+                .pad_timer
+                > 0.0
                 && self.on_a_craft_camera();
             self.boost_kick = crate::step_boost_kick(self.boost_kick, boosting, core.sim.dt);
         }
