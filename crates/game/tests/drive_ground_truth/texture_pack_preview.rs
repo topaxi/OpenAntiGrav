@@ -12,7 +12,7 @@ const ID: &str = "ppsspp.wipeout-pulse-upscale-version";
 const CRAFT: [f32; 4] = [0.10, 0.24, 0.48, 0.58];
 
 const OPEN: &str = "select racebox; press cross; until page=race; select launch_race; \
-                    press cross; until screen.id=track-select; ticks 30; press cross; \
+                    press cross; until screen.id=track-select; until opening_reads=landed; ticks 30; press cross; \
                     until screen.id=ship-select; ticks 400";
 const LEAVE: &str = "press circle; until screen.id=track-select; press circle; \
                      until page=race; press circle; until page=main; ticks 200";
