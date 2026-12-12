@@ -51,17 +51,18 @@ fn a_guests_line_comes_back_with_its_level_and_text() {
 
 #[test]
 fn lines_past_the_per_call_cap_are_counted_not_kept() {
-    let (outcome, log) = run(&writer(4, "x", MAX_LOG_LINES + 5));
+    // The numbers are the documented contract (8 a call), not the constant.
+    let (outcome, log) = run(&writer(4, "x", 13));
     assert!(outcome.is_ok());
-    assert_eq!(log.lines.len(), MAX_LOG_LINES);
+    assert_eq!(log.lines.len(), 8);
     assert_eq!(log.dropped, 5);
 }
 
 #[test]
 fn a_long_line_is_cut_and_an_unreadable_one_is_dropped_without_a_fault() {
-    let (outcome, log) = run(&writer(4, &"a".repeat(MAX_LOG_BYTES + 40), 1));
+    let (outcome, log) = run(&writer(4, &"a".repeat(256 + 40), 1));
     assert!(outcome.is_ok());
-    assert_eq!(log.lines[0].text.len(), MAX_LOG_BYTES);
+    assert_eq!(log.lines[0].text.len(), 256);
     // A level outside 1..=5 and a range past memory cost the guest nothing and keep nothing.
     for wasm in [
         writer(0, "x", 1),
