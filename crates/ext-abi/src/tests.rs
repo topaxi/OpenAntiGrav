@@ -362,12 +362,6 @@ fn layout_fold() -> u64 {
         CRAFT_SHIELD as u32,
         CRAFT_SHIELD_MAX as u32,
         CRAFT_SPEED as u32,
-        POSE_AT as u32,
-        POSE_LEN as u32,
-        POSE_POSITION as u32,
-        POSE_FORWARD as u32,
-        POSE_UP as u32,
-        POSE_VELOCITY as u32,
         COURSE_LENGTH_AT as u32,
         TRACKING_AT as u32,
         TRACKING_LEN as u32,
@@ -453,26 +447,30 @@ fn layout_fold() -> u64 {
     let events = every_event().into_iter().flat_map(Event::encode);
     let craft = a_craft().encode();
     let tracking = a_tracking().encode();
-    let pose = a_pose().encode();
+    let pose = crate::pose::sample().encode();
     let aim = Aim::from_offset(61.0, -3.0, 0.4).encode();
     let mut race_io = [0; IO_LEN];
     a_race().write(&mut race_io);
     let race = race_io[..RACE_LEN].to_vec();
-    fnv(consts.into_iter().chain(codes).chain(
-        commands
-            .chain(events)
-            .chain(craft)
-            .chain(tracking)
-            .chain(pose)
-            .chain(aim)
-            .chain(race)
-            .map(u32::from),
-    ))
+    fnv(consts
+        .into_iter()
+        .chain(crate::pose::layout_words())
+        .chain(codes)
+        .chain(
+            commands
+                .chain(events)
+                .chain(craft)
+                .chain(tracking)
+                .chain(pose)
+                .chain(aim)
+                .chain(race)
+                .map(u32::from),
+        ))
 }
 
 /// The revision and the layout it names. The ABI changes in place before release (no
 /// revision bump); the fold is recorded again with each layout edit.
-const REVISION_AND_FOLD: (u32, u64) = (8, 0x42c6_fc8e_fc49_21ea);
+const REVISION_AND_FOLD: (u32, u64) = (8, 0xe6a4_6d44_a60f_92c2);
 
 #[test]
 fn the_layout_is_the_revision_it_says() {
@@ -504,7 +502,6 @@ fn every_record_decodes_to_what_was_encoded() {
         assert_eq!(Event::decode(&event.encode()), Some(event));
     }
     assert_eq!(Craft::decode(&a_craft().encode()), a_craft());
-    assert_eq!(Pose::decode(&a_pose().encode()), a_pose());
     for pickup in [Pickup::None, Pickup::Ours]
         .into_iter()
         .chain(Weapon::ALL.iter().copied().map(Pickup::Weapon))
@@ -643,15 +640,6 @@ fn a_record_breaking_its_own_rules_is_malformed() {
     assert_eq!(Command::decode(&unknown), Err(Malformed::Kind(200)));
 }
 
-fn a_pose() -> Pose {
-    Pose {
-        position: [120.5, -3.25, 4096.0],
-        forward: [0.0, 0.5, -0.75],
-        up: [0.25, 1.0, 0.0],
-        velocity: [-310.0, 2.5, 88.125],
-    }
-}
-
 fn a_tracking() -> Tracking {
     Tracking {
         progress: Some(-12.5),
@@ -693,7 +681,7 @@ fn the_observation_reads_back_through_the_guest_sections() {
             tracking: &[Tracking::default(), a_tracking()],
             title: channel_key("wipeout-hd"),
             aiming: None,
-            pose: &[Pose::default(), a_pose()],
+            pose: &[Pose::default(), crate::pose::sample()],
             options: [3, 2, 1, 0],
         },
         &[9, 8, 7],
@@ -716,7 +704,7 @@ fn the_observation_reads_back_through_the_guest_sections() {
         [3, 2, 1, 0, 0]
     );
     let pose = |s| Sections::pose_record(sections.crafts, slot(s)).map(Pose::decode);
-    assert_eq!(pose(1), Some(a_pose()));
+    assert_eq!(pose(1), Some(crate::pose::sample()));
     assert_eq!(pose(0), Some(Pose::default()));
     let tracking = |s| Sections::tracking_record(sections.crafts, slot(s)).map(Tracking::decode);
     assert_eq!(tracking(1), Some(a_tracking()));
