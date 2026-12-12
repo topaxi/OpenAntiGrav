@@ -3103,6 +3103,27 @@ across all fifteen earlier axes rather than one pilot across seven - because
 draws eight to sixteen had nothing pinning them, and those are exactly the ones
 a mid-order insert would move.
 
+### The original's opponents never roll (2026-12-12)
+
+An opponent flown by the original driver (`RaceSim::use_original_ai`) arms no
+roll. Our `advance_gesture` reads the craft's own stick as the second tap
+source, and the original driver's stick swings across +-0.7 in the air, so
+before this it completed right-left-right and paid `roll_cost`. Measured on
+Chenghou with Pure's craft (PHANTOM Elite, weaponless, 8 seeds x 7 craft): a
+mean drop of 59.2 per craft was walls 3.4, craft contact 4.2, **rolls 51.6**;
+afterwards the drop is 6.9 and rolls 0.0. Pulse craft there lost 1.7 to rolls.
+The environment's `barrel_rolls` is off for those slots (`field.rs`,
+`original_driven`); our own driver's slots keep `roll_request` and the gesture.
+
+Per title, the original opponent cannot roll: Pulse and Pure (the roll reads
+only the human's pad block, `input-bindings.md`, confidence 85; Pure inherits
+it, its roll code is the same engine); HD, 2048 and Omega are not read for
+this and inherit by lineage (Pulse to HD, HD to 2048 and Omega). No title
+differs, so there is no `Title` field. Board effect: Pulse 01_Track (8 seeds)
+walls fall (5, 1, 14, 10, 19, 28, 0, 6 to 1, 1, 3, 2, 3, 12, 0, 2 ticks);
+Pulse 05_Track, 2048 cathedral and Omega park are bit-identical (no roll was
+armed there).
+
 ### Our AI barrel-rolls on purpose, and the original's never did
 
 **A deliberate, authorized deviation, not a fidelity gap.** The original reads
