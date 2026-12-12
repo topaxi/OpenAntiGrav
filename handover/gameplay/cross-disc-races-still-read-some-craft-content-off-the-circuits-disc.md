@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure]
 updated: 2026-12-12
-summary: "Cross-disc races: the countdown, medals and mod modules now follow the craft (landed); what is left is catalogue reads on the render thread and a Pulse pickup icon"
+summary: "Cross-disc races: countdown, medals and mod modules follow the craft; left: render-thread catalogue reads, a Pulse pickup icon"
 size: S (60)
 difficulty: easy (60)
 ---
