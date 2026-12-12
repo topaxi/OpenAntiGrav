@@ -15,6 +15,11 @@ name: Pages (Cloudflare)
 # module's shared memory needs, and long cache lifetimes. GitHub Pages cannot
 # send headers and is not deployed to. No coi-serviceworker is shipped.
 #
+# The three .wasm modules pass Pages' 25 MiB per-file cap, so they are served
+# from the R2 bucket `oag-play-assets` (https://assets.oag.topaxi.com/), under
+# the same pkg/<hash>/ path; deploy-cloudflare uploads them, then Pages gets the
+# rest.
+#
 # Triggers: a pushed `v*` tag, a manual run from the Actions tab, or nightly.yml
 # calling it as a job on a night that builds a new commit (`workflow_call`; the
 # caller passes `secrets: inherit`, which the Cloudflare token needs).
@@ -27,6 +32,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # The bucket the .wasm modules live in and the origin it is served at
+  # (a custom domain on the bucket).
+  ASSET_BUCKET: oag-play-assets
+  ASSET_ORIGIN: https://assets.oag.topaxi.com
 
 permissions:
   contents: read
@@ -76,6 +85,8 @@ jobs:
           "$bin/wasm-bindgen" --version
           "$bin/wasm-opt" --version
       - run: scripts/build-web.sh
+        env:
+          OAG_WEB_ASSET_ORIGIN: ${{ env.ASSET_ORIGIN }}
       - uses: actions/upload-artifact@v7
         with:
           name: web-dist
@@ -96,24 +107,30 @@ jobs:
       name: cloudflare-pages
       url: https://play.oag.topaxi.com/
     steps:
+      # First: a checkout into a workspace that already holds files clears it.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
       - uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: dist
-      # Pages refuses a file over 25 MiB. The named module (`?profile=1`,
-      # `?debug=1`) passed that, so it stays in the `web-dist` artifact and a
-      # local build only; the page falls back to the stripped module without it
-      # (docs/tools/web.md, "Troubleshooting"). Any other file over the cap
-      # fails here by name, before the upload.
-      - name: leave the named module off Pages, and check the size cap
-        run: |
-          find dist -name oag_web_bg.named.wasm -print -delete
-          over=$(find dist -type f -size +26214400c)
-          if [ -n "$over" ]; then
-            echo "::error::over Cloudflare Pages' 25 MiB file cap:"
-            ls -l $over
-            exit 1
-          fi
+      # Pages refuses a file over 25 MiB, which the modules pass, so they are
+      # served from the R2 bucket `oag-play-assets` at
+      # https://assets.oag.topaxi.com/ under the same pkg/<hash>/ key: the page
+      # names that origin (OAG_WEB_ASSET_ORIGIN in the build), and the hash
+      # means an upload never changes an object a live page uses. They go up
+      # before the page does, so a page is never live without its modules; the
+      # script then fetches each back and checks its type, CORS and cache, and
+      # takes it out of the folder Pages gets. Any other file over the cap
+      # fails there by name. The token needs "Workers R2 Storage: Edit" on top
+      # of "Cloudflare Pages: Edit" (docs/tools/web.md, "Hosting").
+      - name: upload the wasm modules to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          OAG_WRANGLER: npx --yes wrangler@4
+        run: scripts/upload-web-modules.sh dist "$ASSET_BUCKET" "$ASSET_ORIGIN"
       - uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
