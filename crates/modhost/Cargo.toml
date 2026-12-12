@@ -13,6 +13,7 @@ publish = false
 # model, no threads, no cache, no parallel compilation.
 [dependencies]
 # The layout, defined once for the host and the guest SDK.
+oag-core.workspace = true
 oag-ext-abi.workspace = true
 wasmtime = { version = "=51.0.0", default-features = false, features = ["runtime", "cranelift", "std", "pooling-allocator"] }
 
