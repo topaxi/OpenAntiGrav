@@ -526,6 +526,17 @@ Calling `+0x20` "up" and then subtracting along it would push the racing line
 Confidence **92** for the frame semantics and the lift, from the decompilation
 plus the geometric agreement above.
 
+**One circuit's control points are not on its road.** Measured 2026-12-12 by
+casting down each control point's own up onto the collision floor, on every
+layout of Pulse, Pure, HD, 2048 and Omega: the disc point sits on the road (the
+lifted line's median first road 3.00 to 3.05 under it; Pure's Modesto Heights
+2.73), except Wipeout Pure's Blue Ridge, whose points sit a median 4.51 above
+its road (p05 4.28, p95 4.70; `|down|` 1.000 on every sample). The original's
+load pass lifts them all the same; what a reader of the line assumes about the
+road under it has to be measured, not taken from the lift
+([ai.md](../gameplay/ai.md#blue-ridges-line-sits-above-its-road-2026-12-12)).
+Confidence 90.
+
 The same pass clamps the racing line into the track width and forces the
 corridor bounds to straddle it by at least 0.1. **The shipped data already
 satisfies both**, on all 34,261 points, so the clamps are defensive rather than

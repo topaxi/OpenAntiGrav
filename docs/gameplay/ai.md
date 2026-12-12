@@ -7334,6 +7334,87 @@ Pinned by `oag-ai`'s `an_elite_takes_the_plan_whole_into_a_gap_too_short_to_be_a
 and, on the disc, `pure_race_ground_truth::an_elite_opponent_clears_manor_tops_short_gap`
 (4 respawns on the first laps without the rule, 0 with).
 
+### Blue Ridge's line sits above its road (2026-12-12)
+
+**Law (ours):** the cast that marks a line sample unsupported (`spline::racing_line`)
+reaches the craft's probe reach above and below the lifted line point, plus the
+line's **seat**: the median, over the line's samples, of the first road within
+`BENEATH_LINE` (15 units) under the point, less `HOVER_LIFT`, never below zero
+(`spline::line_seat`). Nothing is fitted: the window is the distance the rescue
+law already treats as "not this line's road", and the median is the circuit's
+own data.
+
+**Evidence (Wipeout Pure, Blue Ridge; measured in this engine, confidence 90).**
+The disc's control points sit on the road on every layout of the five titles
+(`docs/formats/track.md`): the lifted line's median first road is 3.00 to 3.05
+units under it, Modesto Heights 2.73. Blue Ridge's sits 7.53 under it (p05 7.34,
+p95 7.88): its control points are authored 4.5 units above its road (raw point
+to road, median 4.51; every other Pure circuit -0.33 to 0.00; `|down|` is 1.000
+on all). The support cast reached one probe reach (the hull's `ride_height`,
+5.5) under the lifted point, so it found no road under any of Blue Ridge's 3,220
+samples, under Pulse's handling and Pure's alike. A driver drives an
+unsupported sample as a gap: no feed-forward into a turn past it, the plan's
+target taken whole on the approach, no rescue beneath it. On Blue Ridge that
+held every class to the same lap: lone Elite, weaponless, 46.8 (VENOM), 45.9
+(FLASH), 46.9 (RAPIER) and 46.8 s (PHANTOM). A PHANTOM traced at the line's
+start braked with both airbrakes full at 128 u/s against a target of 153.
+
+**Seat census** (every layout of Pulse, Pure, HD, 2048 and Omega, every main
+and route line built): Blue Ridge 4.46; every other line 0.00 to 0.05. The
+unsupported masks of the main lines are unchanged on every layout but Blue
+Ridge (3,220 to 47 samples) and four whose seat is 0.02: 2048 and Omega bridge
+232 to 230, altima 150 to 147.
+
+**Before and after** (Pure under Pulse's craft and handling, as the Pure
+campaign in Pulse races it; `recommit_board` with `OAG_WEAPONS`, seeds 1-4, the
+player parked; `ai_speed_plan_sweep` with `OAG_SWEEP_TITLE=pure
+OAG_SWEEP_CRAFT=pulse`, seeds 1-2, flying laps):
+
+| Blue Ridge, Pulse handling | before | after |
+| --- | --- | --- |
+| lone Elite lap, VENOM / FLASH / RAPIER / PHANTOM (s) | 46.8 / 45.9 / 46.9 / 46.8 | 43.4 / 39.3 / 39.2 / 38.1 |
+| lone Novice lap (s) | 58.8 / 63.0 / 64.4 / 66.1 | 51.5 / 49.2 / 51.7 / 52.1 |
+| field Elite, weaponless: contact loss per craft, FLASH / RAPIER / PHANTOM | 30.6 / 34.8 / 36.6 | 15.3 / 24.3 / 22.0 |
+| weaponless field eliminations, 32 races | 7 | 2 |
+| cells outside the class band (lap over gold, 1.08 of the class median), of 16 | 16 | 1 |
+
+The band is each class's median over the Pure circuits of mean flying lap over
+the campaign's time-trial gold per lap; Blue Ridge has no VENOM gold, so twelve
+of its cells are judged. The cell left outside is Novice PHANTOM in a field,
+1.625 against a median of 1.487. Under Pure's own handling Blue Ridge's lone
+Elite RAPIER went 56.7 to 44.0 s and PHANTOM 48.5 to 42.3 s.
+
+**Sinucit is a different story.** Its line was never unsupported (34 of 4,056
+samples under Pulse handling), so the fix leaves it bit for bit. Weaponless it
+loses no craft in 32 field races; with weapons on, every craft it loses is
+weapon fire (55 to 107 shield of weapon damage at elimination), and its weapon
+loss per craft (32 to 46, Elite field) sits inside the other Pure circuits'
+range (10 to 52). Its laps are inside the band in every cell.
+
+**Still open.** Blue Ridge's craft contact stays two to four times most Pure
+circuits' and is spread over the whole lap, not one section; with Sebenco
+Climb's (36 per craft, FLASH Elite) it is what eliminates a weaponless craft.
+Lowering the line itself onto its road instead moved it both ways (FLASH 15 to
+10, PHANTOM 22 to 39 per craft): inconclusive at four seeds.
+
+Pinned on the disc by `pure_race_ground_truth::every_pure_circuit_decodes_geometry_collision_and_a_spline`,
+which asserts every Pure circuit's line reads road under nine tenths of it
+(Blue Ridge 3,220 of 3,220 over a gap without the seat, 47 with).
+
+**The matrix** (`recommit_board`, VENOM, weapons on, Elite and Novice, field
+and lone, before and after on the same seeds): 2048 cathedral (8 seeds), Omega
+park and subway, Pulse `05_Track` and `01_Track` (4 seeds) print the same rows
+bit for bit, as does every Sinucit row; the lone Pulse board
+(`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`)
+prints the same twelve lines. 2048 bridge, whose mask moved by two samples,
+re-rolls both ways: Elite field wall ticks 164, 314, 342, 177 to 54, 137, 286,
+53; Novice field 104, 28, 75, 11 to 136, 161, 980 (one respawn), 1; laps
+within 2 per cent. Omega altima and bridge were not run.
+
+**2048 and Omega: checked, applies.** The rule is title-agnostic and reads
+only the line and the collision; their lines' seats are 0.00 to 0.05, so only
+the bridge and altima masks above move.
+
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
 Not fixed. Under Pulse handling an Elite craft laps Pure's Sebenco Climb at
