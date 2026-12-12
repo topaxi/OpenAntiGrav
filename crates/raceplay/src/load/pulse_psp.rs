@@ -29,6 +29,7 @@ pub(super) fn is_pulse_psp(title: &oag_title::Title, archives: &oag_assets::Arch
 pub(super) fn finish(
     loaded: &mut Loaded,
     (circuit_fx, circuit_weather, road_ripple, hull_lights): (bool, bool, bool, bool),
+    shine_lit: bool,
     psp_glow_mask: bool,
     track_shine: bool,
     track_blob: &[u8],
@@ -56,7 +57,6 @@ pub(super) fn finish(
     }
     // A foreign track has no blob; its file's own light is `foreign::art`'s.
     if hull_lights && !track_blob.is_empty() {
-        let shine_lit = title.looks.hull_shine_lit.applies(archives.layout.platform);
         light_hulls(loaded, track_blob, &nodes, shine_lit);
     }
     if track_shine {

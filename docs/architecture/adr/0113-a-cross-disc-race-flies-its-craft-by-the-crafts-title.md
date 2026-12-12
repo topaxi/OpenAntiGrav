@@ -27,7 +27,8 @@ and its disc:
   opponents' Autopilot use;
 - from `<Global>`: speed pad strength, `<GravityMul>`, `<Special>`, `<StartBoost>`, the
   `<Zone>` speed ramp, the global half of Pilot Assist and `<Collision shipWallCofR>`;
-- the chase camera and the drawn hull's mode scale.
+- the chase camera and the drawn hull's mode scale;
+- the hull shine's light colour, the blast screen flash and the "now playing" display.
 
 The **track's** title keeps what ADR-0112 lists, and of the above: from its `<Global>` the
 weapon-pad refresh and the AI kill floor; and the collision cage's header flag, the reset

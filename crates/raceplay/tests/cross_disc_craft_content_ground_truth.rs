@@ -109,6 +109,43 @@ fn flight_of(loaded: &Loaded) -> Vec<(&'static str, String)> {
     ]
 }
 
+/// What the craft's title decides about how a loaded race's craft look and are reported.
+fn look_of(loaded: &Loaded) -> Vec<(&'static str, String)> {
+    let view = &loaded.view;
+    // The layout alone: the view also holds the string table, a map whose `Debug` order differs
+    // from load to load.
+    let now_playing = format!("{:?}", view.now_playing);
+    let layout = now_playing.split(", font:").next().unwrap_or_default();
+    vec![
+        ("screen flash", format!("{:?}", view.screen_flash)),
+        (
+            "hull shine colour",
+            format!("{}", view.hull_points.pass.is_some()),
+        ),
+        ("now playing", layout.to_string()),
+    ]
+}
+
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn pulse_craft_on_a_pure_circuit_look_as_pulses_do() {
+    let (Some(pure), Some(pulse)) = (oag_testdata::image(PURE), oag_testdata::image(PULSE)) else {
+        return;
+    };
+    let (pure, pulse) = (pure.display().to_string(), pulse.display().to_string());
+    let split = look_of(&race(&pure, Some(&pulse)));
+    let own = look_of(&race(&pulse, None));
+    let other = look_of(&race(&pure, None));
+    for ((name, split), ((_, own), (_, other))) in split.into_iter().zip(own.into_iter().zip(other))
+    {
+        assert_ne!(
+            own, other,
+            "{name}: the two discs agree, so this proves nothing"
+        );
+        assert_eq!(split, own, "{name}: not the craft's");
+    }
+}
+
 /// `circuit`'s race flown in `craft`'s craft flies as `craft`'s own race does. `must_differ`
 /// names the parts the two discs must disagree on for the check to prove anything.
 fn the_split_race_flies_as_the_craft_discs_does(circuit: &str, craft: &str, must_differ: &[&str]) {
