@@ -558,12 +558,14 @@ fn wipeout_2048s_re_commit_runs_every_tick() {
     let Some(vita) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
+    // Long enough for three re-commits: a field that no longer shoves its craft off their
+    // routes re-commits rarely (2 by tick 2,300 on seed 3, 3 by 3,000).
     let events = recommits(
         vita.display().to_string(),
         r"Data\art\published\environments\cathedral\track.vex".to_string(),
         oag_ai::Difficulty::Elite,
         3,
-        2_300,
+        3_000,
         false,
     );
     let phases: std::collections::BTreeSet<u64> = events
