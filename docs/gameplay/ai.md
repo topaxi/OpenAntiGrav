@@ -2092,26 +2092,80 @@ The driver's skill follows the same source as its tables, the craft's title
 (`crates/raceplay/src/load/sim.rs`, `Title::race::ambient_skill_from_circuit`). Pulse's
 `AI_ResolveSkillScale` takes it from the circuit's `stats.xml` `SkillLevels` block; a file
 without the block leaves `TrackStats_ParseElement`'s pre-parse default, `1.0`, `2.0`, `3.0` for
-Easy, Medium, Hard (confidence 85, `docs/formats/race-setup.md`). Before this, the reading was
-keyed on the **circuit's** title, so Pulse craft on a Pure circuit (whose `stats.xml` authors
-no curve) got the absent-table value `2.0` at every difficulty: Novice and Elite fields lapped
-Sebenco Climb identically. Pulse's own curves are per circuit and per class and swing widely
-(a census of the 12 circuits read: the first class row's Easy value runs from `-1.8` on
-`07_Track` to `1.2` on `03_Track`, its Hard value from `1.8` to `4.3`), so no Pulse circuit is a defensible stand-in
-for a circuit that authors none; the file's own default is the one the original would use.
+Easy, Medium, Hard (confidence 85, `docs/formats/race-setup.md`). Pure's circuits author none,
+and the original never raced Pulse craft on them, so the curve there is this project's.
 
-Measured (Venom, 4 seeds, 2 laps, weaponless, parked player, `use_original_ai(None, 1)` for
-both fields so the pack-shuffle level does not differ):
+**Pulse craft on a circuit that authors no curve race the craft title's own median curve**
+(chosen, 2026-12-12): each class's median `SkillScaleValue` at each rung over every race circuit
+the craft's title declares, read off its disc at load (`oag_tables::track_stats::median_skill_curves`,
+`load::track_stats::own_median_curves`; 24 files on Pulse PSP, forward and reversed). Pulse's
+curves are per circuit and per class and swing widely, so no one circuit stands in; the flat
+`1/2/3` default ignored the class, and Pulse's Phantom curves sit far below its Venom ones:
 
-| Sebenco Climb, Pulse craft | Novice mean lap | Elite mean lap | Gap | Seed spread |
+| Class | Pulse's own circuits, Easy | Medium | Hard | Median raced on Pure's circuits |
 | --- | --- | --- | --- | --- |
-| before (skill `2.0` both) | 46.64 s | 46.64 s | 0.00 s | 2.07 s |
-| after (skill `1.0` / `3.0`) | 48.49 s | 44.93 s | 3.56 s | 1.44 s |
+| Venom | -1.8 .. 1.2 | 0.2 .. 2.4 | 1.8 .. 4.3 | 0.50 / 1.95 / 3.00 |
+| Phantom | -7.4 .. -1.4 | -5.0 .. 2.8 | -3.5 .. 3.3 | -3.35 / -0.50 / 2.00 |
 
-Pulse `05_Track` (reference, unchanged bit for bit by this change): Novice 50.08 s, Elite
-46.24 s, gap 3.85 s, seed spread 8.87 s (the grid, not the skill, moves a Pulse race by
-seed). HD, 2048 and Omega craft keep `2.0`: their own skill was measured without the file.
-`crates/raceplay/tests/pure_novice_skill_ground_truth.rs`.
+Pulse's own campaign races its cells inside the same bands: the cell positions (`skillEasy`,
+`skill`, `skillHard`) resolved on each cell's circuit give medians of Venom 0.96 / 1.81 / 2.72 and
+Phantom -2.10 / -0.39 / 1.59 over its race, tournament and head-to-head cells. A circuit that
+authors its curve, every Pulse one, is untouched: state hashes after 3,000 ticks on `05_Track`
+and `01_Track`, Venom and Phantom, Novice and Ace, are bit-identical to the tree before.
+HD, 2048 and Omega craft keep `2.0`: their own skill was measured without the file.
+`crates/raceplay/tests/pure_novice_skill_ground_truth.rs` holds each rung on Sebenco Climb inside
+Pulse's band for Venom and Phantom (the flat default put Phantom Easy at `1.0`, above every Pulse
+circuit's).
+
+### A mod campaign's rung reaches the original driver's skill (2026-12-12)
+
+**Before, the Cell Selection rung never reached the original driver's skill on a mod campaign
+event** whose cell resolves no skill: every event of the Pure campaign in Pulse (cross-disc, so
+`resolve_campaign_ai_skill_scale` is skipped, and its cells author no `skill`). The driver then
+read the load's ambient skill at the player's `[ai] difficulty`, Elite by default, so skill `3.0`
+on a Pure circuit at every rung; the rung moved only the pack shuffle's level and the shield pools.
+Now such an event races at its own rung, else the screen's
+(`oag_game::app::session::load::mod_event_difficulty`): Easy is Novice, Medium Skilled, Hard Ace,
+read back as the ambient skill at Easy, Medium, Hard.
+
+**Measured (2026-12-12, `crates/raceplay/tests/pure_campaign_difficulty_board.rs`, 3 seeds, 2
+laps, weaponless).** The reference is a ghost: one Pulse craft flown by this project's driver at
+Ace, alone (the lone craft `race_ground_truth` benchmarks). On Pulse's circuits its lap sits on
+the circuit's `RECORD` time-trial lap (`<RaceTimes>` over the time-trial laps): ratio 0.998-1.019
+for Venom on `01`, `05`, `16`, `03`, 0.90-1.08 for Phantom. Pure's own gold time is not a
+reference for Pulse craft (Pure craft, and Pure's time-trial lap count is unmeasured). In the
+**racing** board the ghost flies the player's slot, so the rubber band sees a moving player; the
+row is the ghost's finish behind the first opponent and its place:
+
+| Circuit, class | Pulse craft, Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Pulse `01`/`05`/`16`/`03`, Venom (cell skill) | -5.8 .. -7.5 s, P1 | -4.3 .. -6.4 s, P1 | -3.2 .. -4.8 s, P1 |
+| Pulse `01`/`05`/`16`/`03`, Phantom (cell skill) | -3.9 .. -7.2 s, P1 | -2.7 .. -5.4 s, P1 | -1.5 .. -4.0 s, P1 |
+| Sebenco Climb Venom, before / after | +4.9 s, P6-P8 / +0.7 s, P2-P3 | +4.5 s, P7 / +3.4 s, P6-P7 | +4.9 s, P6-P8 / same |
+| Sebenco Climb Phantom, before / after | +6.7 s, P8 / +2.4 s, P4-P7 | +6.3 s, P8 / +4.3 s, P8 | +6.0 s, P8 / +5.5 s, P8 |
+| Chenghou Project Venom, before / after | -3.3 s, P1 / -6.8 s, P1 | -3.0 s, P1 / -4.8 s, P1 | -2.5 s, P1 / same |
+| Chenghou Project Phantom, before / after | +0.9 s, P3-P5 / -4.4 s, P1 | 0.0 s, P1-P3 / -1.6 s, P1 | +0.8 s, P1-P5 / +0.3 s, P1-P4 |
+| Blue Ridge Venom, before / after | +1.1 s, P1-P3 / -2.2 s, P1 | +1.1 s, P1-P2 / +0.6 s, P1-P2 | +0.9 s, P2-P3 / same |
+| Blue Ridge Phantom, before / after | +5.2 s, P8 / -0.7 s, P1 | +5.3 s, P8 / +2.2 s, P5-P6 | +5.5 s, P8 / +4.8 s, P8 |
+| Citta Nuova V Venom, before / after | +5.6 s, P7-P8 / +0.9 s, P1-P4 | +3.2 s, P4-P8 / +2.9 s, P4-P8 | +4.9 s, P7 / same |
+| Citta Nuova V Phantom, before / after | +7.5 s, P7-P8 / +1.6 s, P4-P5 | +6.7 s, P8 / +5.1 s, P8 | +7.4 s, P8 / +6.4 s, P8 |
+
+"Before" is skill `3.0` at every rung (the default `[ai] difficulty`); "after" is the rung's
+ambient skill on the median curve. Every rung now orders on every circuit, and Phantom Easy came
+down most. **Still open**: Sebenco Climb and Citta Nuova V stay harder than any Pulse circuit at
+every rung, Easy included (on Easy the ghost places 1st to 7th there, where it wins every Pulse
+circuit's Easy by 3.9 s or more), and skill moves a Pure circuit's gap 3-5 points where the family offset is 12-15. Whether
+the original driver flies those two circuits relatively fast or this project's ghost flies them
+relatively slow is not settled: the Pure-craft ghost there is 5 % (Sebenco) and 15 % (Citta
+Nuova) off Pure's gold, and Pulse Phantom on Pure geometry laps slower than Pure's own Phantom
+under this project's driver. A curve fitted to close the gap would need skills below anything
+Pulse authors, so none is.
+
+**The parked-player share.** With the player parked, every opponent leads it, so the rubber band
+subtracts its most (`WhenBehind`) and the formation reads a player in eighth: on `05_Track` Venom
+the parked field's best lap is +30 to +35 % off the ghost's lap, the racing field's +6 to +12 %;
+on Sebenco Climb +0.5 to +8.5 % parked against -2 to -5 % racing. A parked-player board therefore
+over-states the family offset (about 30 points against 12-15 racing).
 
 ### An original opponent never fired, and now does (2026-10-19)
 
