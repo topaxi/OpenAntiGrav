@@ -26,6 +26,9 @@ pub(super) struct GlobalTunables {
     /// absent rather than zero: a zero would leave a grounded craft weightless,
     /// which is a broken race and not a degraded one.
     pub(super) class_gravity_scale: f32,
+    /// `<StartBoost/>`, or `None` where the file authors none (Pure) or cannot
+    /// be read: no launch boost, rather than one on invented numbers.
+    pub(super) start_boost: Option<oag_physics::launch::StartBoost>,
     /// `<Zone/>`, on Zone mode only.
     pub(super) zone: Option<handling::Zone>,
     /// `<GlobalClass><WeaponPad refresh_time/></GlobalClass>`.
@@ -41,34 +44,19 @@ pub(super) struct GlobalTunables {
     pub(super) ai_kill_floor: Option<handling::AiShipKill>,
 }
 
-/// Reads the file and resolves the rung `options.class` names.
+/// Reads one disc's `<Global>` block, reporting why it cannot.
 ///
-/// # The per-class lookup is by name
-///
-/// `Global::class_named` answers out of the four arrays for Pulse's rungs and
-/// out of `Global::extra` for anything else, so Wipeout Pure's fifth
-/// `<GlobalClass name="VECTOR">` is reachable and no title that authors four
-/// grows a fifth entry. A rung this file does not author comes back `None` and
-/// is **reported** - never filled in from a neighbouring rung, which would be
-/// racing on borrowed numbers.
-///
-/// Every measured disc authors a `VECTOR` block here, Pulse's included, so the
-/// presence of one says nothing about whether a title offers the rung. That is
-/// decided by the per-team files, via `oag_title::SpeedClasses`.
-pub(super) fn resolve(
+/// Three distinct failures, reported as three distinct lines. The decoder was
+/// deliberately tightened so an incomplete `<Global>` names the element,
+/// attribute or class that is missing rather than returning a zero, and
+/// collapsing that into one "unreadable" would throw the whole point away -
+/// especially now that `<Zone>` and `<SpeedupPads>` share one result, so a
+/// malformed pad block would otherwise be reported as a missing Zone law.
+pub(super) fn read(
     archives: &mut oag_assets::Archives,
-    options: &Options,
-    stats: &handling::Stats,
-    title: &oag_title::Title,
     report: &mut Vec<String>,
-) -> GlobalTunables {
-    // Three distinct failures, reported as three distinct lines. The decoder was
-    // deliberately tightened so an incomplete `<Global>` names the element,
-    // attribute or class that is missing rather than returning a zero, and
-    // collapsing that into one "unreadable" would throw the whole point away -
-    // especially now that `<Zone>` and `<SpeedupPads>` share one result, so a
-    // malformed pad block would otherwise be reported as a missing Zone law.
-    let global = match archives.read_name(handling::GLOBAL_ENTRY) {
+) -> Option<handling::Global> {
+    match archives.read_name(handling::GLOBAL_ENTRY) {
         Err(e) => {
             report.push(format!("{}: {e}", handling::GLOBAL_ENTRY));
             None
@@ -87,11 +75,36 @@ pub(super) fn resolve(
             }
             Ok(some) => some,
         },
-    };
+    }
+}
 
-    let class = global
-        .as_ref()
-        .and_then(|global| global.class_named(&options.class));
+/// Resolves the rung `options.class` names, out of `global` (the craft's disc)
+/// and `circuit` (the track's). On a single-disc race they are one block.
+///
+/// The craft's decides how it flies. The circuit's decides only what its pads
+/// and damage code do: the weapon-pad refresh and the AI kill floor (ADR-0113).
+///
+/// # The per-class lookup is by name
+///
+/// `Global::class_named` answers out of the four arrays for Pulse's rungs and
+/// out of `Global::extra` for anything else, so Wipeout Pure's fifth
+/// `<GlobalClass name="VECTOR">` is reachable and no title that authors four
+/// grows a fifth entry. A rung this file does not author comes back `None` and
+/// is **reported** - never filled in from a neighbouring rung, which would be
+/// racing on borrowed numbers.
+///
+/// Every measured disc authors a `VECTOR` block here, Pulse's included, so the
+/// presence of one says nothing about whether a title offers the rung. That is
+/// decided by the per-team files, via `oag_title::SpeedClasses`.
+pub(super) fn resolve(
+    global: Option<&handling::Global>,
+    circuit: Option<&handling::Global>,
+    options: &Options,
+    stats: &handling::Stats,
+    title: &oag_title::Title,
+    report: &mut Vec<String>,
+) -> GlobalTunables {
+    let class = global.and_then(|global| global.class_named(&options.class));
     if global.is_some() && class.is_none() {
         report.push(format!(
             "{}: no <GlobalClass name=\"{}\">, so no speed pads, unscaled gravity \
@@ -118,10 +131,7 @@ pub(super) fn resolve(
     // tunables are: a tilt that silently reads zero is indistinguishable from a
     // tilt that is not implemented, and this is the only place the number's
     // journey off the disc is observable.
-    let special = global
-        .as_ref()
-        .map(|global| global.special)
-        .unwrap_or_default();
+    let special = global.map(|global| global.special).unwrap_or_default();
     report.push(format!(
         "<Special speedpad_jump>: {} - the boost tilts {:.2} degrees toward the \
          hull's up while the pitch axis is held up",
@@ -149,14 +159,14 @@ pub(super) fn resolve(
     // Every mode on the Zone mask runs the auto-speed branch: Detonator with its stage as the
     // count (`docs/ghidra/functions/ps3-hdfury-eu/detonator-speed.md`).
     let zone = if options.mode.on_zone_mask() {
-        match global.as_ref() {
+        match global {
             Some(global) => report.push(format!(
                 "<Zone>: start {}, increment {} per zone, recharge {}",
                 global.zone.start, global.zone.increment, global.zone.recharge
             )),
             None => report.push("this run has no auto-speed".to_string()),
         }
-        global.as_ref().map(|g| g.zone)
+        global.map(|g| g.zone)
     } else {
         None
     };
@@ -174,23 +184,46 @@ pub(super) fn resolve(
     // is zero. A title with no second figure (Pure, which has no Eliminator) falls
     // back to the ordinary one.
     let pads_stamp_in_eliminator = title.weapons.pads_stamp_in_eliminator.value;
-    let weapon_pad_refresh = match class {
-        Some((_, _, _)) if options.mode == Mode::Eliminator && !pads_stamp_in_eliminator => {
+    let circuit_pad = circuit
+        .and_then(|global| global.class_named(&options.class))
+        .map(|(_, _, pad)| pad);
+    let weapon_pad_refresh = match circuit_pad {
+        Some(_) if options.mode == Mode::Eliminator && !pads_stamp_in_eliminator => {
             report.push(
                 "<WeaponPad>: this title never stamps a pad in Eliminator, so a pad stays armed"
                     .to_string(),
             );
             0.0
         }
-        Some((_, _, pad)) if options.mode == Mode::Eliminator => {
+        Some(pad) if options.mode == Mode::Eliminator => {
             pad.elimination_refresh_time.unwrap_or(pad.refresh_time)
         }
-        Some((_, _, pad)) => pad.refresh_time,
+        Some(pad) => pad.refresh_time,
         None => 0.0,
     };
 
+    let start_boost =
+        global
+            .and_then(|global| global.start_boost)
+            .map(|b| oag_physics::launch::StartBoost {
+                window_start: b.window_start,
+                window_end: b.window_end,
+                stall_end: b.stall_end,
+                overall_duration: b.overall_duration,
+                stall_mul: b.stall_mul,
+                normal_mul: b.normal_mul,
+                boost_mul: b.boost_mul,
+                graded: options.mode.grades_launch(),
+            });
+    report.push(match start_boost {
+        Some(b) => format!(
+            "<StartBoost>: a launch boost for {} s after GO, graded by when thrust first lands",
+            b.overall_duration
+        ),
+        None => "<StartBoost>: absent, so no launch boost this run".to_string(),
+    });
+
     let wall_restitution = global
-        .as_ref()
         .and_then(|global| global.collision)
         .map(|collision| collision.ship_wall_cof_r);
     report.push(match wall_restitution {
@@ -201,16 +234,17 @@ pub(super) fn resolve(
         ),
     });
 
-    let ai_kill_floor = ai_kill_floor(global.as_ref(), title, &options.class, report);
+    let ai_kill_floor = ai_kill_floor(circuit, title, &options.class, report);
 
     let ship = stats.class_named(&options.class);
-    let pilot_assist = pilot_assist::resolve(global.as_ref(), ship, &options.class, report);
+    let pilot_assist = pilot_assist::resolve(global, ship, &options.class, report);
 
     GlobalTunables {
         pilot_assist,
         pad_tunables,
         special,
         class_gravity_scale,
+        start_boost,
         zone,
         weapon_pad_refresh,
         wall_restitution,
@@ -241,37 +275,4 @@ fn ai_kill_floor(
         ),
     });
     rule
-}
-
-/// `<StartBoost/>` out of `craft`'s disc: the launch is the craft's own law, on any circuit.
-/// `None` where the file authors none (Pure) or cannot be read: no launch boost, rather than
-/// one on invented numbers.
-pub(super) fn start_boost(
-    craft: &mut oag_assets::Archives,
-    mode: Mode,
-    report: &mut Vec<String>,
-) -> Option<oag_physics::launch::StartBoost> {
-    let boost = craft
-        .read_name(handling::GLOBAL_ENTRY)
-        .ok()
-        .and_then(|blob| handling::global_from_blob(&blob).ok().flatten())
-        .and_then(|global| global.start_boost)
-        .map(|b| oag_physics::launch::StartBoost {
-            window_start: b.window_start,
-            window_end: b.window_end,
-            stall_end: b.stall_end,
-            overall_duration: b.overall_duration,
-            stall_mul: b.stall_mul,
-            normal_mul: b.normal_mul,
-            boost_mul: b.boost_mul,
-            graded: mode.grades_launch(),
-        });
-    report.push(match boost {
-        Some(b) => format!(
-            "<StartBoost>: a launch boost for {} s after GO, graded by when thrust first lands",
-            b.overall_duration
-        ),
-        None => "<StartBoost>: absent, so no launch boost this run".to_string(),
-    });
-    boost
 }

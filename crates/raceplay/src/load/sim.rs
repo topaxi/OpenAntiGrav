@@ -320,17 +320,32 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // only Zone: the speed-pad tunables live here too and every mode has pads.
     // The engine-wide `<Global>` block and the four numbers this race's rung
     // takes out of it. Resolved by **name**, so a title whose ladder is not
-    // Pulse's reaches its own block - see `global::resolve`.
+    // Pulse's reaches its own block - see `global::resolve`. The craft's disc
+    // says how it flies; a second read of the circuit's only where it differs.
+    let craft_global = global::read(craft_of(&mut craft, &mut archives), &mut report);
+    let circuit_global = craft
+        .is_some()
+        .then(|| global::read(&mut archives, &mut report));
     let global::GlobalTunables {
         pad_tunables,
         special,
         class_gravity_scale,
+        start_boost,
         zone,
         weapon_pad_refresh,
         pilot_assist,
         wall_restitution,
         ai_kill_floor,
-    } = global::resolve(&mut archives, options, &stats, title, &mut report);
+    } = global::resolve(
+        craft_global.as_ref(),
+        circuit_global
+            .as_ref()
+            .map_or(craft_global.as_ref(), Option::as_ref),
+        options,
+        &stats,
+        title,
+        &mut report,
+    );
     // Nothing is scaled here: the four pre-scaled fields are converted exactly once and this
     // is not the place it happens, and neither `<SpeedupPads>` nor `<Special>` is one of them.
     // `None` where this team's file does not author the requested rung: a race
@@ -399,7 +414,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .is_some_and(|laws| laws.chase_view_sheared.value);
         ChaseParams {
             view_sheared: sheared,
-            ..crate::camera::chase_params_for(stats.external_camera_far, title, options.mode)
+            ..crate::camera::chase_params_for(stats.external_camera_far, craft_title, options.mode)
         }
     };
 
@@ -479,11 +494,9 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let extents = pulse_psp::is_pulse_psp(title, &archives);
     // The authored `<StartBoost>` is flown where the craft's title carries the rule, and the
     // report names whose law it is.
-    let craft_disc = craft_of(&mut craft, &mut archives);
     let start_boost_origin = craft_title
         .looks
-        .start_boost_origin(craft_disc.layout.platform);
-    let start_boost = global::start_boost(craft_disc, options.mode, &mut report);
+        .start_boost_origin(craft_of(&mut craft, &mut archives).layout.platform);
     let start_boost = start_boost.filter(|_| start_boost_origin.is_some());
     start_boost_report::say(start_boost_origin, start_boost.is_some(), &mut report);
     // A title that compiles its launch in (Pure) flies its own, measured on its own disc.
@@ -508,11 +521,6 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         );
     }
     let start_boost = start_boost.or(code_start_boost);
-    let start_boost_player_only = craft_title
-        .race
-        .craft_laws
-        .and_then(|laws| laws.code_start_boost)
-        .is_some_and(|boost| boost.value.player_only);
     seams.mark(Seam::Effects, &report);
 
     // The ring the lap counter runs on. Reported either way: "this track has no
@@ -690,18 +698,18 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .countdown_voice
             .is_some_and(|voice| voice.beat.is_some()),
         // A title whose grid hover skips Zone (HD's `Craft_Update`, modes 6, 13, 14) races Zone from the grid.
-        launch_hover: title
+        launch_hover: craft_title
             .race
             .launch_hover
             .filter(|hover| !options.mode.on_zone_mask() || hover.in_zone.value),
         // Zone flies the title's Zone hover where it has one (Pulse's `Ship_HoverFourCorner`).
-        hover_rig: match title.race.zone_hover_rig {
+        hover_rig: match craft_title.race.zone_hover_rig {
             Some(zone) if options.mode.on_zone_mask() => Some(zone),
-            _ => title.race.hover_rig,
+            _ => craft_title.race.hover_rig,
         },
-        craft_laws: title.race.craft_laws,
-        autopilot_engine: title.race.autopilot_engine,
-        opponent_autopilot: title
+        craft_laws: craft_title.race.craft_laws,
+        autopilot_engine: craft_title.race.autopilot_engine,
+        opponent_autopilot: craft_title
             .race
             .opponent_autopilot
             .flies(&options.class, options.difficulty.name()),
@@ -752,7 +760,6 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         class_gravity_scale,
         start_boost,
-        start_boost_player_only,
         pilot_assist,
         wall_restitution,
         ai_kill_floor,

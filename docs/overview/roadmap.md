@@ -1737,7 +1737,9 @@ craft's
 ([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md)),
 and so are the countdown's models, the Detonator medal models and the mod modules, assets and
 sounds (`cross_disc_craft_content_ground_truth.rs`: countdown and modules, both directions;
-no Pulse or Pure disc races Detonator, so the medals have no disc test there).
+no Pulse or Pure disc races Detonator, so the medals have no disc test there). How the craft
+fly and are followed is the craft's too
+([ADR-0113](../architecture/adr/0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md)).
 
 A `RACE REMIX` entry under RACEBOX, carried by the official mod `oag.remix`
 ([mods](../tools/mods.md#official-mods-assetsmodsofficial), ADR-0083; with the mod off

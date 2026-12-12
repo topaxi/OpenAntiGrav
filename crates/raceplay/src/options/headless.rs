@@ -73,7 +73,6 @@ impl SimSetup {
             opponent_armament: Vec::new(),
             class_gravity_scale: 1.0,
             start_boost: None,
-            start_boost_player_only: false,
             pilot_assist: Default::default(),
             wall_restitution: None,
             ai_kill_floor: None,

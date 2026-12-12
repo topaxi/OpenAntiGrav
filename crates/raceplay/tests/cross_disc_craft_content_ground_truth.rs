@@ -1,5 +1,5 @@
-//! A cross-disc race reads the countdown's models, the launch boost and the mod modules by the
-//! craft's title, not the circuit's disc (ADR-0112). Detonator's medal models follow the same way, but no Pulse or
+//! A cross-disc race reads the countdown's models, how its craft fly and the mod modules by the
+//! craft's title, not the circuit's disc (ADR-0112, ADR-0113). Detonator's medal models follow the same way, but no Pulse or
 //! Pure disc can race Detonator (Pulse's data is a mod's, Pure has none), so no test here
 //! reaches them.
 //!
@@ -15,6 +15,7 @@ use oag_raceplay::{Loaded, Options, load};
 
 const PULSE: &str = "data/images/pulse-psp-eu.chd";
 const PURE: &str = "data/images/pure-psp-eu.chd";
+const HD: &str = "data/images/hdfury-ps3-eu-dec.iso";
 
 fn race(source: &str, craft_source: Option<&str>) -> Loaded {
     load(&Options {
@@ -88,37 +89,81 @@ fn pure_craft_on_a_pulse_circuit_draws_pures_countdown() {
     the_split_race_draws_the_craft_discs_countdown(PULSE, PURE, &["countdown digits"]);
 }
 
-/// `circuit`'s race flown in `craft`'s craft launches with `craft`'s boost.
-fn the_split_race_launches_with_the_craft_discs_boost(circuit: &str, craft: &str) {
+/// What the craft's title and disc decide about how a loaded race's craft fly (ADR-0113).
+fn flight_of(loaded: &Loaded) -> Vec<(&'static str, String)> {
+    let setup = &loaded.setup;
+    vec![
+        ("craft laws", format!("{:?}", setup.craft_laws)),
+        ("launch hover", format!("{:?}", setup.launch_hover)),
+        ("hover rig", format!("{:?}", setup.hover_rig)),
+        ("autopilot engine", format!("{:?}", setup.autopilot_engine)),
+        (
+            "opponent autopilot",
+            format!("{:?}", setup.opponent_autopilot),
+        ),
+        ("class gravity", format!("{:?}", setup.class_gravity_scale)),
+        ("launch boost", format!("{:?}", setup.start_boost)),
+        ("pilot assist", format!("{:?}", setup.pilot_assist)),
+        ("wall restitution", format!("{:?}", setup.wall_restitution)),
+        ("chase camera", format!("{:?}", setup.chase)),
+    ]
+}
+
+/// `circuit`'s race flown in `craft`'s craft flies as `craft`'s own race does. `must_differ`
+/// names the parts the two discs must disagree on for the check to prove anything.
+fn the_split_race_flies_as_the_craft_discs_does(circuit: &str, craft: &str, must_differ: &[&str]) {
     let (Some(circuit), Some(craft)) = (oag_testdata::image(circuit), oag_testdata::image(craft))
     else {
         return;
     };
     let (circuit, craft) = (circuit.display().to_string(), craft.display().to_string());
-    let boost = |loaded: Loaded| {
-        (
-            loaded.setup.start_boost,
-            loaded.setup.start_boost_player_only,
-        )
-    };
-    let split = boost(race(&circuit, Some(&craft)));
-    let own = boost(race(&craft, None));
-    let other = boost(race(&circuit, None));
-    assert_ne!(own, other, "the two discs agree, so this proves nothing");
-    assert!(own.0.is_some(), "the craft's own race has no launch boost");
-    assert_eq!(split, own, "not the craft's launch boost");
+    let split = flight_of(&race(&circuit, Some(&craft)));
+    let own = flight_of(&race(&craft, None));
+    let other = flight_of(&race(&circuit, None));
+    let mut left_behind = Vec::new();
+    for ((name, split), ((_, own), (_, other))) in split.into_iter().zip(own.into_iter().zip(other))
+    {
+        if must_differ.contains(&name) {
+            assert_ne!(
+                own, other,
+                "{name}: the two discs agree, so this proves nothing"
+            );
+        }
+        if split != own {
+            left_behind.push(name);
+        }
+    }
+    assert!(
+        left_behind.is_empty(),
+        "not the craft disc's: {left_behind:?}"
+    );
 }
 
 #[test]
 #[ignore = "needs disc images in data/images/"]
-fn pulse_craft_on_a_pure_circuit_launches_with_pulses_boost() {
-    the_split_race_launches_with_the_craft_discs_boost(PURE, PULSE);
+fn pulse_craft_on_a_pure_circuit_fly_as_pulses_do() {
+    the_split_race_flies_as_the_craft_discs_does(PURE, PULSE, &["craft laws", "launch boost"]);
 }
 
 #[test]
 #[ignore = "needs disc images in data/images/"]
-fn pure_craft_on_a_pulse_circuit_launches_with_pures_boost() {
-    the_split_race_launches_with_the_craft_discs_boost(PULSE, PURE);
+fn pure_craft_on_a_pulse_circuit_fly_as_pures_do() {
+    the_split_race_flies_as_the_craft_discs_does(PULSE, PURE, &["craft laws", "launch boost"]);
+}
+
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn hd_craft_on_a_pulse_circuit_fly_as_hds_do() {
+    the_split_race_flies_as_the_craft_discs_does(
+        PULSE,
+        HD,
+        &[
+            "craft laws",
+            "hover rig",
+            "pilot assist",
+            "wall restitution",
+        ],
+    );
 }
 
 #[cfg(feature = "extensions")]
