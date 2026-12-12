@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-11
+updated: 2026-12-12
 summary: "Feed-forward gated; open: fork re-commit timing (ours' own score), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
 size: M (55)
 difficulty: medium (50)
@@ -75,7 +75,12 @@ another reason: the climb pulls the craft wide".
   it, seeds 2 and 4 put a craft back there four times.
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
   unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
-- Blue Ridge under Pulse handling, FLASH Elite: not looked into.
+- Blue Ridge: the slow laps were its line reading as one long gap (fixed,
+  `docs/gameplay/ai.md`, "Blue Ridge's line sits above its road"). Left: its
+  field's craft contact is two to four times most Pure circuits', spread over
+  the whole lap, and with Sebenco's it is what eliminates a weaponless craft
+  (2 Blue Ridge and 3 Sebenco eliminations in 32 field races each, 4 seeds).
+  Novice PHANTOM field is 1.09 of the class median, just outside the band.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
@@ -110,4 +115,7 @@ another reason: the climb pulls the craft wide".
 4. Locate Pure handling's 300-335 loss on Sebenco with
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
-5. Blue Ridge and Karbonis: profile against the class band the same way.
+5. Karbonis: profile against the class band the same way. Then the craft
+   contact on Blue Ridge and Sebenco Climb: why a field there touches two to
+   four times as often as on Vineta K or Modesto (corridor width, speed
+   spread), judged on contact per craft per lap over 16 seeds.
