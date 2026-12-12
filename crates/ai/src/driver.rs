@@ -198,6 +198,14 @@ pub struct Driver {
     /// [`Self::drive`] (a full lift, see `caution`) and cleared by
     /// [`Self::attend`].
     pub nose_contact: bool,
+    /// The contact push, as `f32::to_bits`: how far across the corridor craft
+    /// contacts have pushed this driver's aim, in the fraction-of-the-room units
+    /// of `drift`, positive to the right. The original's `Ai_PlanLane` law
+    /// (`driver+0x3b8`, `docs/ghidra/functions/psp-pulse-usa/ai-controls.md`,
+    /// "Contact push"): [`CONTACT_PUSH`] away from the contact point per craft
+    /// contact ([`Self::feel_craft_contact`]), clamped to
+    /// [`CONTACT_PUSH_MAX`], times [`CONTACT_PUSH_DECAY`] every drive.
+    pub contact_push: u32,
 }
 
 /// How much of the line either side of the last index a driver looks at.
@@ -324,9 +332,20 @@ impl Driver {
     /// does with it is its own.
     pub fn feel_craft_contact(&mut self, body: &oag_physics::Body, half_width: f32, point: Vec3) {
         let to = point - body.position;
-        if to.dot(body.forward()) > 0.0 && to.dot(body.right()).abs() < half_width {
+        let across = to.dot(body.right());
+        if to.dot(body.forward()) > 0.0 && across.abs() < half_width {
             self.nose_contact = true;
         }
+        // Away from the point: a point on the left (`dot(left, to) >= 0`)
+        // pushes right.
+        let away = if -across >= 0.0 {
+            CONTACT_PUSH
+        } else {
+            -CONTACT_PUSH
+        };
+        let push =
+            (f32::from_bits(self.contact_push) + away).clamp(-CONTACT_PUSH_MAX, CONTACT_PUSH_MAX);
+        self.contact_push = push.to_bits();
     }
 
     /// Whether a takeoff lies within the run-up this driver flies its own way
@@ -347,6 +366,7 @@ impl Driver {
     /// `docs/gameplay/ai.md`). Call it once a tick, after [`Self::locate`].
     pub fn attend(&mut self, ctx: &Context<'_>) {
         self.nose_contact = false;
+        self.contact_push = 0;
         if ctx.line.is_empty() {
             return;
         }
@@ -407,6 +427,7 @@ impl Driver {
             (tuning.look_min + tuning.look_speed * speed).min(tuning.look_max) * personality.look;
 
         let steer = self.steering(state, ctx, look, speed, &personality);
+        self.contact_push = (f32::from_bits(self.contact_push) * CONTACT_PUSH_DECAY).to_bits();
         let window = look * tuning.brake_lookahead * personality.patience;
         let step = curvature_span(tuning, look);
         let curvature =
@@ -908,11 +929,12 @@ impl Driver {
         // line; avoidance has the largest budget and still has to win. See
         // [`Driver::avoidance`].
         let avoidance = self.avoidance(ctx.field.hazard);
+        let push = f32::from_bits(self.contact_push);
         // On a plan the bias, wander and inside line arrive already spent
         // (`Personality::spent`). Avoidance and the social terms are about other
         // craft and are never scaled.
         let wanted =
-            (personality.line_bias + wobbled + inside + social + avoidance).clamp(-1.0, 1.0);
+            (personality.line_bias + wobbled + inside + social + avoidance + push).clamp(-1.0, 1.0);
         // Fractions of the room are clamped once here; the pad pull is in units,
         // and the corridor clamp backstops both.
         let mut offset = wanted * frame.room(wanted) * ctx.tuning.corridor_use * personality.width;
@@ -1001,6 +1023,18 @@ const SOCIAL_MIN_GAP: f32 = 14.0;
 /// Small on purpose: a floor, not a policy. Scaled by [`YIELD_MAX`], pressure
 /// and the corner gate, so it fades out mid-corner.
 const CONTACT_FLOOR: f32 = 0.25;
+
+/// What one craft contact adds to [`Driver::contact_push`]: the original's
+/// `0.2` per kind-`1` record (`Ai_PlanLane`, `0x08855224..0x088552b8`,
+/// confidence 92). One per pair a tick, as the race counts them for the
+/// original's own driver (`docs/gameplay/ai.md`, "The two rules").
+const CONTACT_PUSH: f32 = 0.2;
+
+/// The bound on [`Driver::contact_push`], the original's clamp `[-2, 2]`.
+const CONTACT_PUSH_MAX: f32 = 2.0;
+
+/// What is left of [`Driver::contact_push`] after a tick, the original's `0.95`.
+const CONTACT_PUSH_DECAY: f32 = 0.95;
 
 /// How close a craft ahead has to be before a driver lifts for it, in units
 /// along the track. Shorter than [`AWARENESS_RANGE`].
