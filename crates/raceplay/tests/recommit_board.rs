@@ -15,8 +15,13 @@
 //! (an `ELIM` line each, with that craft's loss by source). Pure's race circuits
 //! are flown with Pulse's craft, as the Pure campaign in Pulse races them.
 //! `OAG_WEAPONS=off` (or `on`) overrides the weapons switch. `OAG_AI=original`
-//! flies the original's driver at level 0 (`ai_contact_duration_board`'s
-//! setup, the one the measured page compares against). `OAG_ONLY` narrows to
+//! flies the original's driver at the level the game flies the difficulty at
+//! (`OAG_LEVEL` overrides; `0` is `ai_contact_duration_board`'s setup).
+//! `OAG_CONTACTS=1` adds a `CONTACTS` line per run (craft-to-craft contact
+//! episodes by length, by how they began and by corridor width, with what
+//! each cost) and `OAG_CONTACT_LINES=1` a `CONTACT` line per episode;
+//! `OAG_TRACE_PAIR=a,b,from,to` prints the pair's gap, offset, speeds and
+//! throttles per tick; `OAG_REPORT=1` prints the loader report. `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
 //! episode of 30 ticks or more and every respawn with its cause.
 //!
@@ -217,9 +222,6 @@ fn note_contacts(
         let total = sim.pair_shield_lost_of(slot);
         lost[slot] = total - seen[slot];
         seen[slot] = total;
-        if std::env::var_os("OAG_CONTACT_DEBUG").is_some() && lost[slot] > 0.0 {
-            println!("DBG tick {tick} now {now} slot {slot} lost {} last {:?}", lost[slot], sim.last_contact_of(slot).map(|c| (c.tick, c.craft)));
-        }
     }
     for (i, (a, ca)) in touching.iter().enumerate() {
         for (b, cb) in &touching[i + 1..] {
@@ -331,7 +333,9 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     }
     let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
     if std::env::var("OAG_AI").as_deref() == Ok("original") {
-        assert!(race.core.sim.use_original_ai(None, 0));
+        // The level the game flies a race box at (`oag_game::ai_choice`); `OAG_LEVEL` overrides.
+        let level = env_or("OAG_LEVEL", difficulty.level());
+        assert!(race.core.sim.use_original_ai(None, level));
     }
     let count = race.core.sim.ship_count() as usize;
     let player = race.core.sim.world.human_slots().next().unwrap_or(0);
@@ -365,10 +369,11 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let events = std::env::var_os("OAG_EVENTS").is_some();
     let contacts = std::env::var_os("OAG_CONTACTS").is_some();
     // `OAG_TRACE_PAIR=a,b,from,to`: per tick, the pair's gap, offset, speeds and throttles.
-    let trace_pair: Option<(usize, usize, u64, u64)> = std::env::var("OAG_TRACE_PAIR").ok().and_then(|v| {
-        let n: Vec<u64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
-        (n.len() == 4).then(|| (n[0] as usize, n[1] as usize, n[2], n[3]))
-    });
+    let trace_pair: Option<(usize, usize, u64, u64)> =
+        std::env::var("OAG_TRACE_PAIR").ok().and_then(|v| {
+            let n: Vec<u64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            (n.len() == 4).then(|| (n[0] as usize, n[1] as usize, n[2], n[3]))
+        });
     let mut pair_seen = vec![0.0f32; count];
     let mut open: std::collections::BTreeMap<(usize, usize), Episode> =
         std::collections::BTreeMap::new();
@@ -381,7 +386,9 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         {
             let (sa, sb) = (&sim.world.ships[a], &sim.world.ships[b]);
             let fwd = sa.physics.body.forward();
-            let touch = sim.last_contact_of(a).is_some_and(|c| c.craft && c.tick + 1 == sim.world.tick);
+            let touch = sim
+                .last_contact_of(a)
+                .is_some_and(|c| c.craft && c.tick + 1 == sim.world.tick);
             println!(
                 "TRACE {tick} gap {:.2} offset {:.2} va {:.1} vb {:.1} thrust {:.0}/{:.0} brake {:.0}/{:.0} idx {} touch {touch} len {:.2}/{:.2} wid {:.2}",
                 sb.standing.distance(course) - sa.standing.distance(course),
@@ -399,7 +406,15 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
             );
         }
         if contacts {
-            note_contacts(sim, circuit.label, tick, player, &mut pair_seen, &mut open, &mut row);
+            note_contacts(
+                sim,
+                circuit.label,
+                tick,
+                player,
+                &mut pair_seen,
+                &mut open,
+                &mut row,
+            );
         }
         for &slot in &measured {
             let ship = &sim.world.ships[slot];
@@ -602,7 +617,12 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
 /// each share cost.
 fn print_contacts(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row: &Row) {
     let ai: Vec<&Episode> = row.episodes.iter().filter(|e| !e.player).collect();
-    let player_lost: f32 = row.episodes.iter().filter(|e| e.player).map(|e| e.lost).sum();
+    let player_lost: f32 = row
+        .episodes
+        .iter()
+        .filter(|e| e.player)
+        .map(|e| e.lost)
+        .sum();
     let total: f32 = ai.iter().map(|e| e.lost).sum();
     let mut lengths: Vec<u64> = ai.iter().map(|e| e.ticks as u64).collect();
     let med = median(&mut lengths);
