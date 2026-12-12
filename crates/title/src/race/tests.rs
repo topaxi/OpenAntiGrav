@@ -354,6 +354,7 @@ const SOUNDS: SoundBanks = SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    hashed_cues: None,
     leach_attach: crate::LeachAttachEmitter::BeamMidpoint,
 };
 

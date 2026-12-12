@@ -158,6 +158,11 @@ pub const ROWS: &[Row] = &[
     own(Trigger::Cue(Cue::Rocket), "rockets_fired_rumble", Set::Ps3),
     own(Trigger::Cue(Cue::Missile), "missile_fired_rumble", Set::Ps3),
     own(Trigger::Cue(Cue::Cannon), "cannon_fired_rumble", Set::Ps3),
+    own(
+        Trigger::Cue(Cue::CannonHeavy),
+        "cannon_fired_rumble",
+        Set::Ps3,
+    ),
     own(Trigger::Cue(Cue::Plasma), "plasma_fired_rumble", Set::Ps3),
     own(Trigger::Cue(Cue::MineLaunch), "mine_fired_rumble", Set::Ps3),
     own(

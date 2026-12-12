@@ -18,6 +18,7 @@
 mod perturb;
 
 mod scenery_fx_ground_truth;
+mod sfx_2048_weapon_cues_ground_truth;
 mod sfx_repeating_ground_truth;
 mod sfx_timeline_ground_truth;
 mod sfx_xfade_2048_ground_truth;

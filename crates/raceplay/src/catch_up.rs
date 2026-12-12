@@ -101,6 +101,7 @@ fn is_weapon_cue(cue: Cue) -> bool {
             | Cue::MissileHitShip
             | Cue::MissileExpire
             | Cue::Cannon
+            | Cue::CannonHeavy
             | Cue::CannonHitWall
             | Cue::CannonHitShip
             | Cue::QuakeLaunch

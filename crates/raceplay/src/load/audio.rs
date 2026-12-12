@@ -219,14 +219,10 @@ pub(super) fn banks_and_announcers(
             mode.name(),
         );
     }
+    if let Some(table) = race.sounds.hashed_cues {
+        sounds.load_hashed_cues(archives, table, tick);
+    }
     match race.sounds.pad_refused {
-        Some(oag_title::PadRefusedCue::Hashed { bank, name }) => sounds.load_named_as(
-            archives,
-            bank,
-            tick,
-            true,
-            &[(oag_gameplay::cue::Cue::PadRefused, name)],
-        ),
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
             let mut rng = oag_core::rng::Rng::new(0);
             sounds.load_wwise_event(

@@ -688,26 +688,25 @@ pub const DEFAULT_TRACK: &str = r"Data\art\published\environments\altima\track.v
 /// the speed craft - see [`SHIP_TYPES`] for how the numbering was recovered.
 pub const DEFAULT_TEAM: &str = r"feisar2048\3";
 
+mod ngp_cues;
+
 /// Where each race cue lives.
 ///
-/// **Measured off the manifest rather than inherited**, the way
-/// [`oag_hd::race::SOUND_BANKS`] was: the archive holds 29 distinct `.bnk`
-/// names and, like HD, **no `hud.bnk`** - so `SPEEDUPPAD` is looked for in
-/// `weapons.bnk` here too. The ship bank is `shipHD.bnk`, HD's spelling
-/// exactly, and there is a `Ship_NGP.bnk` and a `Ship_NGP_Zone.bnk` beside it
-/// that are presumably 2048's own ("NGP" being the Vita's development name).
+/// The weapon cues are 2048's own: `Weapons_NGP.bnk`, by the names `ngp_cues::WEAPON_CUES`
+/// lists (`docs/formats/2048-audio.md`, "Weapon cues"); a weapon cue that table does not list
+/// is silent, never read from HD's `weapons.bnk`. `hud` is that bank too (`Pad_General` and the
+/// lock-on are in it; there is no `hud.bnk`).
 ///
-/// **Which of the two pairs the original loads is unread**, and this points at
-/// HD's, because HD's is the one whose cue strings this build has actually
-/// decoded. That is a choice made for a reason, not a measurement; a race
-/// reports every cue it cannot find.
+/// The ship bank is still `shipHD.bnk`, HD's spelling, chosen: a `Ship_NGP.bnk` and a
+/// `Ship_NGP_Zone.bnk` sit beside it and parse, but which cue a collision plays is unread, so
+/// the move is not mechanical. A race reports every cue it cannot find.
 ///
 /// [`oag_hd::race::SOUND_BANKS`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/hd/src/race.rs
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
-    hud: r"Data\audio\sound\weapons.bnk",
+    hud: r"Data\audio\sound\Weapons_NGP.bnk",
     ship: r"Data\audio\sound\shipHD.bnk",
     ship_zone: r"Data\audio\sound\shipHD.bnk",
-    weapons: r"Data\audio\sound\weapons.bnk",
+    weapons: r"Data\audio\sound\Weapons_NGP.bnk",
     speech: r"Data\audio\sound\speech.bnk",
     frontend: None,
     // Measured by an archive census, not the executable's loader (the
@@ -736,10 +735,8 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     }),
     wwise: None,
     vr: None,
-    pad_refused: Some(oag_title::PadRefusedCue::Hashed {
-        bank: r"Data\audio\sound\Weapons_NGP.bnk",
-        name: "NGP_DenyWeapon",
-    }),
+    hashed_cues: Some(ngp_cues::WEAPON_CUES),
+    pad_refused: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 
