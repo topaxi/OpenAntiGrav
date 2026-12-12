@@ -99,7 +99,7 @@ fn a_tick_past_the_per_call_cap_says_once_that_it_dropped_lines() {
             }
         }
     }
-    assert_eq!(kept, 3 * oag_modhost::MAX_LOG_LINES);
+    assert_eq!(kept, 3 * 8);
     assert_eq!(notices, 1);
 }
 
