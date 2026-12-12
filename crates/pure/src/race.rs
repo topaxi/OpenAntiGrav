@@ -373,6 +373,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         origin: oag_title::Origin::Measured,
     }),
     pad_refused: None,
+    hashed_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 

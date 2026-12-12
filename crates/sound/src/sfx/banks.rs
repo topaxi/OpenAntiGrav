@@ -123,6 +123,7 @@ impl Banks {
         tick: oag_title::SequenceTick,
     ) -> Self {
         let mut cues = Cue::ALL.to_vec();
+        cues.retain(|&cue| !Self::hashed_covers(banks.hashed_cues, cue));
         if tick.walks_cue_variables() {
             cues.extend(Cue::HD_CONTACT);
             cues.extend(Cue::DETONATOR);

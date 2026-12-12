@@ -190,8 +190,8 @@ pub use announcer::{
 pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::CircuitLineage;
 pub use sound::{
-    CircuitBanks, Crossfade, LeachAttachEmitter, PadRefusedCue, SoundBanks, TrackBanks, VrBanks,
-    WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
+    CircuitBanks, Crossfade, HashedCue, HashedCues, LeachAttachEmitter, PadRefusedCue, SoundBanks,
+    TrackBanks, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
 };
 pub use transition::ZoneTransition;
 pub use variants::{
