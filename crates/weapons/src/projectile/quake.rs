@@ -373,6 +373,7 @@ impl Wave {
         dt: f32,
         hits: &mut [super::WeaponHit],
     ) {
+        let scale = super::blast::owner_multiplier(&ships[..], self.owner);
         for (slot, ship) in ships.iter_mut().enumerate().take(ship_count as usize) {
             if slot as u8 == self.owner {
                 self.hit[slot] = false;
@@ -390,7 +391,7 @@ impl Wave {
                     let report = oag_physics::damage::apply_weapon(
                         ship.physics_mut(),
                         &dimensions,
-                        self.damage,
+                        self.damage * scale,
                         rules,
                     );
                     super::hit::record(hits, slot, oag_tables::weapons::Weapon::Quake, &report);

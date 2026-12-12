@@ -299,3 +299,47 @@ fn an_immediate_blast_moves_the_velocity_at_once_and_posts_nothing() {
     assert!((pushed.z - 10.0).abs() < 1e-3, "pushed {pushed:?}");
     assert_eq!(grid[0].physics.pending_impulse, Vec3::ZERO);
 }
+
+/// A blast hurts by the firer's `weapon_damage_multiplier`: the craft that fired it, and not the
+/// one that is hit, names the scale.
+#[test]
+fn a_blast_hurts_by_the_firers_damage_multiplier() {
+    let table = oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Rocket"><Stats absorb="1" blastforce="0" blastradius="10" damage="30" slowdown_time="0" venomspeed="1" flashspeed="1" rapierspeed="1" phantomspeed="1" launchSpeed="1" spread="0"/></Weapon>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture table must parse");
+    let cost = |firer_multiplier: f32, victim_multiplier: f32| {
+        let mut grid = ships(&[(true, Vec3::new(0.0, 0.0, 40.0)), (true, Vec3::ZERO)]);
+        grid[0].damage_multiplier = firer_multiplier;
+        grid[1].damage_multiplier = victim_multiplier;
+        grid[1].handling.dimensions.shield = 100.0;
+        grid[1].physics.shield = 100.0;
+        let impact = super::super::Impact {
+            point: Vec3::ZERO,
+            kind: oag_tables::weapons::Weapon::Rocket,
+            owner: 0,
+            struck: None,
+            effect: None,
+            blast: true,
+        };
+        apply_impacts(
+            &mut grid,
+            Some(&table),
+            &[Some(impact)],
+            BlastPush::Posted,
+            oag_physics::DamageRules::default(),
+            &mut [],
+        );
+        100.0 - grid[1].physics.shield
+    };
+    assert_eq!(cost(1.0, 1.0), 30.0);
+    assert_eq!(cost(0.5, 1.0), 15.0);
+    assert_eq!(
+        cost(1.0, 0.5),
+        30.0,
+        "the victim's own multiplier is not read"
+    );
+}
