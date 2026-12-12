@@ -76,11 +76,31 @@ another reason: the climb pulls the craft wide".
 - Pure handling's slow section on Sebenco (300-335) is a different cause,
   unlocated: the craft runs 21-31 units right of the line at 31-47 u/s.
 - Blue Ridge: the slow laps were its line reading as one long gap (fixed,
-  `docs/gameplay/ai.md`, "Blue Ridge's line sits above its road"). Left: its
-  field's craft contact is two to four times most Pure circuits', spread over
-  the whole lap, and with Sebenco's it is what eliminates a weaponless craft
-  (2 Blue Ridge and 3 Sebenco eliminations in 32 field races each, 4 seeds).
-  Novice PHANTOM field is 1.09 of the class median, just outside the band.
+  `docs/gameplay/ai.md`, "Blue Ridge's line sits above its road"). Novice
+  PHANTOM field is 1.09 of the class median, just outside the band (this
+  project's driver; the original now flies these races).
+- ~~Weaponless contact eliminations on Pure's circuits with Pulse craft~~
+  (lane `pure-contact-eliminations`, 2026-12-12): a load fallback flew this
+  project's driver there; the original now flies them, 0 eliminations in 64
+  races per circuit (`docs/gameplay/ai.md`, "Pulse's craft on Pure's circuits
+  fly Pulse's driver"). Left from it:
+  - **This project's driver rides nose to tail.** A rival 9-10 units dead
+    ahead is filed `alongside` (`field_for`: 16 along, 12 across), so
+    `caution` never lifts and the follower holds full thrust into a braking
+    leader for seconds; `social`'s contact floor is zero dead astern on a
+    straight. 49-71 % of its contact loss on Pulse's circuits, 83-89 % on
+    Sebenco, Chenghou and Blue Ridge. Fix as a law (bucket by hull overlap
+    from `Dimensions`, or port the original's contact push), not by retuning
+    16 or 12. Judge with `recommit_board` `OAG_CONTACTS=1`.
+  - **A Pulse field on a Pure circuit flies at skill 2.0 at every
+    difficulty**: Pure's `stats.xml` has no skill curve, so Novice laps
+    Sebenco in 33.6 s against Elite's 33.8. Which skill it should fly is not
+    recovered.
+  - Pure's craft on a Pulse circuit still fall back to this project's driver:
+    the legacy block reads its tweak from the circuit's `stats.xml`.
+  - Sebenco Climb's original-driver contact loss (8.6 per craft PHANTOM
+    Elite) is the top of the Pure range, above the two Pulse references
+    (4.2-6.1); per lap it is 1.4 times `01_Track`'s. Not located.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
@@ -115,7 +135,7 @@ another reason: the climb pulls the craft wide".
 4. Locate Pure handling's 300-335 loss on Sebenco with
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
-5. Karbonis: profile against the class band the same way. Then the craft
-   contact on Blue Ridge and Sebenco Climb: why a field there touches two to
-   four times as often as on Vineta K or Modesto (corridor width, speed
-   spread), judged on contact per craft per lap over 16 seeds.
+5. Karbonis: profile against the class band the same way.
+6. This project's driver and a craft dead ahead (Open, above): a law for the
+   nose-to-tail case, judged on `recommit_board` `OAG_CONTACTS=1` episodes of
+   60 ticks or more, Pulse and Pure circuits, 16 seeds. About 3 h.
