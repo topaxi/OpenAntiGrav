@@ -8,11 +8,11 @@ fn demo_race() -> Race {
         crate::ViewSetup::headless(),
         crate::extensions::Prepared::default(),
     );
-    let lead = race.core.sim.world.ships[0].handling.clone();
+    let lead = race.core.sim.world.ships[0].handling;
     race.core.sim.world.ship_count = 8;
-    for slot in 1..8 {
-        race.core.sim.world.ships[slot].active = true;
-        race.core.sim.world.ships[slot].handling = lead.clone();
+    for ship in &mut race.core.sim.world.ships[1..8] {
+        ship.active = true;
+        ship.handling = lead;
     }
     race.fly_as_demo(&oag_title::demo::Demo::PULSE);
     race

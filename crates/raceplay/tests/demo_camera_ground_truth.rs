@@ -53,7 +53,7 @@ fn followed(
 #[test]
 #[ignore = "needs a disc image under data/images/"]
 fn pulse_psps_demo_camera_cuts_between_at_least_three_craft() {
-    let Some(seen) = followed("data/images/pulse-psp-usa.chd", &oag_pulse::TITLE, 3, true) else {
+    let Some(seen) = followed("data/images/pulse-psp-usa.chd", oag_pulse::TITLE, 3, true) else {
         return;
     };
     assert!(
@@ -65,7 +65,7 @@ fn pulse_psps_demo_camera_cuts_between_at_least_three_craft() {
 #[test]
 #[ignore = "needs a disc image under data/images/"]
 fn hds_demo_camera_cycles_the_chase_camera_through_at_least_three_craft() {
-    let Some(seen) = followed("data/images/hdfury-ps3-eu.iso", &oag_hd::TITLE, 3, false) else {
+    let Some(seen) = followed("data/images/hdfury-ps3-eu.iso", oag_hd::TITLE, 3, false) else {
         return;
     };
     assert!(seen.len() >= 3, "the chase camera followed only {seen:?}");
