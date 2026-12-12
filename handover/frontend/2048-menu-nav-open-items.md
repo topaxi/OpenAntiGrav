@@ -1,10 +1,10 @@
 ---
-status: ready-to-wire
+status: needs-re
 titles: [2048]
-updated: 2026-12-09
-summary: "2048 menu walk closed three dead ends; left: FE_ADHOC, the mode tap's fade-in gate, end-page strip walk"
+updated: 2026-12-12
+summary: "2048 menu walk: FE_ADHOC and the end-page strip landed; left: the map mode tap's fade-in gate (needs the +0x170 rate read)"
 size: S (20)
-difficulty: easy (25)
+difficulty: easy (30)
 ---
 
 # 2048 menu walk: what is left
@@ -14,17 +14,9 @@ Walk and fixes: `docs/formats/2048-frontend.md`, "Menu walk". Test:
 
 ## Open
 
-- `FE_ADHOC` on the mode grid is the measured enabled blue and still refused by note. The capture shows
-  an ad-hoc game list behind it (`10-adhoc-game-list.png`); wiring a "no ad-hoc session" page would
-  need a decision on the look.
-- The map's bottom-right mode tap is wired (`docs/formats/2048-frontend.md`, "The map's mode tap");
-  its two icons are drawn from the disc's `mini_spcampaign`/`mini_mpcampaign` art (pixel-matched to
-  the original's frame); not wired: the fade-in gate, the multiplayer redirect and the badge strip's
-  `ProfileRedirect`.
+- The map's mode tap fade-in gate: live once `item+0x170` of `TouchHomeButton` reaches 3.0
+  (`0x810fb68c`). Read the per-frame increment in that function with Ghidra (needs the GUI bridge or
+  `analyzeHeadless`; neither was up), then gate `MODE_RECT` and the home square on
+  `on_screen_for * rate >= 3.0` in `campaign_map.rs`. Not wired: the multiplayer redirect and the
+  badge strip's `ProfileRedirect`.
 - A screen entered by Back starts on its first tile: unmeasurable (the original has no pad focus).
-- The end-race strip's buttons (`RaceSummary`, `ObjectiveSummary`) were not walked one by one: the
-  exit and Escape are covered by `campaign_return_2048_ground_truth`.
-
-## Next Steps
-
-1. Extend `no_tile_the_pad_reaches_is_a_dead_end` to the end pages once a cheap route to them exists.
