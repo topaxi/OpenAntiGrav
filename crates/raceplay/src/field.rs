@@ -751,6 +751,10 @@ impl Race {
             } else {
                 None
             };
+            // The original's opponent reads no pad block, and the roll gesture reads
+            // nothing else, so its stick never arms a roll
+            // (`docs/gameplay/ai.md`, "The original's opponents never roll").
+            let original_driven = flown.is_none() && was_racing && lane_slot.is_some();
             let ship = &mut self.core.sim.world.ships[slot];
             let mut controls = if let Some((controls, flown_rail)) = flown {
                 // Kept warm for the handover and for the weapon rolls, as
@@ -904,7 +908,7 @@ impl Race {
                 start_boost: self.core.sim.field_start_boost,
                 damage_rules,
                 destroy_sequence: self.core.sim.destroy_sequence(),
-                barrel_rolls: self.core.sim.barrel_rolls,
+                barrel_rolls: self.core.sim.barrel_rolls && !original_driven,
                 ..Environment::default()
             };
             // `Ai_SnapToLane`'s body write: inside the AI update, one of which
