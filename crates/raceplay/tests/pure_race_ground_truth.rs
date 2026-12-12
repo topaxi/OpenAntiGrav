@@ -272,12 +272,11 @@ fn every_pure_circuit_decodes_geometry_collision_and_a_spline() {
 /// The AI's racing line reads road under nearly all of it: a sample it marks
 /// unsupported is driven as a gap (no feed-forward into a turn past it, the plan
 /// taken whole on the approach, no rescue beneath it). Blue Ridge authors its
-/// control points 4.5 units above its road, and with the support cast reaching
-/// only a probe reach under the lifted line every one of its 3,220 samples read
-/// as a gap: its Elite field lapped at the same 46 s in every class and ran
-/// nose to tail. On every other layout of the five titles at most 6 per cent of
-/// the line is over a gap (`docs/gameplay/ai.md`, "Blue Ridge's line sits above
-/// its road").
+/// control points 4.5 units above its road, so a cast reaching one probe reach
+/// under the lifted line finds no road anywhere on it; the cast reaches down
+/// from the circuit's own road height instead. On every other layout of the five
+/// titles at most 7 per cent of the line is over a gap (`docs/gameplay/ai.md`,
+/// "Blue Ridge's line sits above its road").
 fn the_ai_line_has_road_under_it(label: &str, circuit: &str, race: &race::Race) {
     let line = race.core.sim.racing_line();
     let gaps = (0..line.len()).filter(|&i| line.is_unsupported(i)).count();

@@ -142,10 +142,10 @@ pub(super) fn racing_line(
 /// The disc's control points sit on the road (`docs/formats/track.md`), so the
 /// lifted line rides `HOVER_LIFT` above it and this is zero, give or take a few
 /// hundredths, on every layout of the five titles but one: Wipeout Pure's Blue
-/// Ridge authors its points 4.5 units above its road, so with the cast reaching
-/// only the craft's probe reach under the line, every sample of its line read
-/// as a gap. The median is the circuit's own height, so a real gap (a few
-/// hundred samples at most) does not move it. See `docs/gameplay/ai.md`,
+/// Ridge authors its points 4.5 units above its road, where a cast reaching only
+/// the craft's probe reach under the line finds no road under any sample. The
+/// median is the circuit's own height, so a real gap (a few hundred samples at
+/// most) does not move it. See `docs/gameplay/ai.md`,
 /// "Blue Ridge's line sits above its road".
 fn line_seat(points: &[Vec3], ups: &[Vec3], collision: &oag_physics::CollisionWorld) -> f32 {
     let window = oag_race::recovery::BENEATH_LINE;
