@@ -447,24 +447,30 @@ fn layout_fold() -> u64 {
     let events = every_event().into_iter().flat_map(Event::encode);
     let craft = a_craft().encode();
     let tracking = a_tracking().encode();
+    let pose = crate::pose::sample().encode();
     let aim = Aim::from_offset(61.0, -3.0, 0.4).encode();
     let mut race_io = [0; IO_LEN];
     a_race().write(&mut race_io);
     let race = race_io[..RACE_LEN].to_vec();
-    fnv(consts.into_iter().chain(codes).chain(
-        commands
-            .chain(events)
-            .chain(craft)
-            .chain(tracking)
-            .chain(aim)
-            .chain(race)
-            .map(u32::from),
-    ))
+    fnv(consts
+        .into_iter()
+        .chain(crate::pose::layout_words())
+        .chain(codes)
+        .chain(
+            commands
+                .chain(events)
+                .chain(craft)
+                .chain(tracking)
+                .chain(pose)
+                .chain(aim)
+                .chain(race)
+                .map(u32::from),
+        ))
 }
 
 /// The revision and the layout it names. The ABI changes in place before release (no
 /// revision bump); the fold is recorded again with each layout edit.
-const REVISION_AND_FOLD: (u32, u64) = (7, 0x0fa3_a27d_15db_6caa);
+const REVISION_AND_FOLD: (u32, u64) = (8, 0xe6a4_6d44_a60f_92c2);
 
 #[test]
 fn the_layout_is_the_revision_it_says() {
@@ -480,7 +486,7 @@ fn the_layout_is_the_revision_it_says() {
 fn the_abi_word_carries_major_and_revision_and_a_bare_major_has_none() {
     assert_eq!(split_abi_word(ABI_WORD), (ABI, Some(REVISION)));
     assert_eq!(split_abi_word(1), (1, None));
-    assert_eq!(split_abi_word((1 << 8) | 7), (1, Some(7)));
+    assert_eq!(split_abi_word((1 << 8) | 8), (1, Some(8)));
 }
 
 #[test]
@@ -675,6 +681,7 @@ fn the_observation_reads_back_through_the_guest_sections() {
             tracking: &[Tracking::default(), a_tracking()],
             title: channel_key("wipeout-hd"),
             aiming: None,
+            pose: &[Pose::default(), crate::pose::sample()],
             options: [3, 2, 1, 0],
         },
         &[9, 8, 7],
@@ -696,6 +703,9 @@ fn the_observation_reads_back_through_the_guest_sections() {
         [0, 1, 2, 3, 4].map(|n| Sections::option(sections.crafts, n)),
         [3, 2, 1, 0, 0]
     );
+    let pose = |s| Sections::pose_record(sections.crafts, slot(s)).map(Pose::decode);
+    assert_eq!(pose(1), Some(crate::pose::sample()));
+    assert_eq!(pose(0), Some(Pose::default()));
     let tracking = |s| Sections::tracking_record(sections.crafts, slot(s)).map(Tracking::decode);
     assert_eq!(tracking(1), Some(a_tracking()));
     assert_eq!(tracking(0), Some(Tracking::default()), "no fix, no place");

@@ -675,3 +675,24 @@ Each is its own merge, each with a proof that a vanilla race's hashes do not mov
 5. Rules as data in `oag-race`; `set-finished`, `set-standing-key`.
 6. Engine changes: track volumes; the velocity write for `impulse`; a gravity
    direction; a custom weapon arm; authored spawn points.
+
+### Craft pose: position, heading and velocity (built, 2026-12-12, ABI 1 revision 8)
+
+Each craft's body in the observation, beside its record: `POSE_LEN` (48) bytes per grid slot at
+`POSE_AT` (after the options), three `f32` each for the world position, the forward axis, the up
+axis and the linear velocity (units a second; the craft record's `speed_kmh` is its length times
+3.6). An empty slot is zero (the active mask says which slots hold a craft). `IO_LEN` grew from
+4096 to 8192 bytes to hold the 768-byte section. SDK: `Craft::position()`, `forward()`, `up()`,
+`velocity()`, each `[f32; 3]`; `test::Race::with_pose`.
+
+The values are copied from `RaceSim::world.ships[i].physics.body` in `extensions/on.rs`
+(`pose`), at the start of the call, so they are what the world held at the end of the tick
+before: the same one-tick latency as `progress`. Observation only: nothing is hashed or
+stored, so a replay or a rollback that restores the world hands the same bytes. Read-only; no
+command writes a pose.
+
+Ground truth: `crates/raceplay/tests/craft_pose_ground_truth.rs` (a Pulse grid on 16_Track:
+after each of 900 ticks the module's copy of the section equals the world's bodies read after
+the tick before, bit for bit, every slot, with a craft thrown under the circuit mid-run; then a
+rollback to tick 600 hands the same bytes). The example is `oag.rival-cue`
+(`assets/mods/examples/rival-cue`).
