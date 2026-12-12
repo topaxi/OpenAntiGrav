@@ -826,8 +826,8 @@ name strings together; nothing at thrust or boost was captured.
   not read, and no 2048 frame of a bound craft was captured. Before this change ours drew the HD roster's main spikes on
   2048 and Omega static at the hull's scale (the empty tree read every slot as unbound); they now grow 1.3 to 1.7 times
   at rest and flicker.
-- **Unread, seen in passing:** the original also draws the three `EF_Boost` shapes at rest with z scaled to 0
-  (events 4619-4627, flat sheets); ours does not draw them until the boost blend rises.
+- **The three `EF_Boost` shapes at rest:** drawn flat (z scaled to 0) and measured to add nothing to the intakes; see
+  "The boost sheets add no pixel to the intakes" below.
 - **Omega: ported.** Its `eboot.bin` holds the same bound names, its files spell the same two ways and read through the
   same loader branch, so it had the same two faults; `an_omega_craft_takes_the_same_two_spike_laws`
   (`hd_flare_spike_names_ground_truth.rs`) covers both laws. No Omega draw was read.
@@ -840,6 +840,47 @@ name strings together; nothing at thrust or boost was captured.
 
   Omega, unbound spelling: ported (`feisar_c1` in the test). Omega, bound spelling: ported (`Qirex` in the test),
   inherited from HD.
+
+### The boost sheets add no pixel to the intakes (2026-12-12, `2048-boost-sheets`)
+
+**Claim tested:** the three `EF_Boost` shapes, drawn at rest as flat sheets, carry a measurable share of the red at the
+intakes, so ours (which draws them only once the boost blend rises) misses part of the red. **False: zero pixels, confidence
+85** (two captures of one boot, one pose each; the mechanism is depth, below).
+
+Method. Two fresh RenderDoc captures of Vita3K (`renderdoccmd capture -w`, the recipe of `docs/reverse-engineering/vita3k-capture.md`,
+"The intake draw under RenderDoc"), Empire Climb, the player's craft at rest, one boot: the settled grid (frame 6410) and the
+race a few seconds later (frame 8849, a different camera and craft pose). In each the craft's flare group is eight draws in
+this order: three `EF_Boost` shapes (240, 864, 240 indices), three spikes (180 each), the `EF_Main` body (384, 768). The
+sheets are the first three. In `qrenderdoc --ui-python` `PixelHistory` on the 960 x 544 `R16G16B16A16_FLOAT` scene target
+lists every draw that touched a pixel with its pass/fail flags. Falsifier written before the capture: the sheets count as
+non-zero if any pixel of the intake box has a sheet write that passes and survives later draws above 1/255 in R.
+
+| Capture | Intake box (960 x 544) | Sheet footprint overlapping it | Pixels read | Sheet writes that passed |
+| --- | --- | --- | --- | --- |
+| frame 6410 (grid) | 413-455 x 431-465 | x 448-465, y 447-465 (events 4631, 4635) | 360 (full res, x 440-457, y 446-465) | 0 of 223 (139 depth-test failed, 84 back-face culled) |
+| frame 8849 (race) | 406-448 x 418-451 | x 442-459, y 433-452 (events 2294, 2298) | 242 (full res, x 440-450, y 432-453) | 0 of 186 (116 depth-test failed, 70 back-face culled) |
+
+Each box is the earlier lane's 42 x 33 intake box (400-442 x 435-468) moved with the craft: the sheet's left edge sits 6 px
+inside the box's right edge in the lane's own capture, and the boxes above keep that offset (13 and -6 px in x against the
+old frame; the camera is not at the old frame's settle point). The third sheet (4639 / 2302, x 518-542) lies right of the
+craft's centre line and outside both boxes; a 72-pixel read of it (frame 8849, x 518-535, step 2) also found every write
+depth-test failed. In the same reads other draws pass (event 4617 / 801, an earlier draw that is not one of the flare group's eight, probably the hull; the spikes; the `EF_Main` body), so
+the instrument sees a pass when there is one.
+
+Why (a reading of the flags, not a separate measurement): the sheets fail the depth test against what was drawn before them (event 4617 / 801 passes at the same pixels), so they never reach the scene target there; the sheets that face the other way are culled. The upper bound from the
+sheets' screen footprint alone (the earlier capture's post-vertex-shader positions, convex hull of the vertices) was 50 of
+1,386 box pixels, at most about 4 of the 21 R of the intake gap, and the pixel history shows the real value is 0.
+
+Consequence: nothing is wired. The intake red gap (Empire Climb 115,89,68 against 136,94,72; Mall 89,63,51 against
+105,70,58) is not closed by drawing the `EF_Boost` sheets at rest, and ours drawing them at zero blend is the same picture as
+the original's in the intake box. The remaining red is not a flare shape on 2048's grid.
+
+**Omega: checked, applies, not wired (nothing to wire).** Every Omega `engineflare.vex` under `hdships` hangs an `EF_Boost`
+group except `Harimau` (as on 2048), with `ef_BoostLeftShape`, `ef_BoostRightShape` and `ef_DiamondsShape` (some also
+`ef_SpikesLeftShape`/`ef_SpikesRightShape`); `Zone` carries `ef_DiamondsShape` alone; `ag_systems` and `mirage` carry no
+Diamonds; census test `every_omega_flare_hangs_ef_boost_with_the_named_shapes`
+(`crates/raceplay/tests/hd_flare_spike_names_ground_truth.rs`). Omega re-cooks the models, but the tree is the same. No
+Omega draw was read, so whether Omega's own draws are occluded the same way is unmeasured.
 
 ### The probes on Omega, and the names
 
