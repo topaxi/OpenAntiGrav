@@ -128,6 +128,7 @@ fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
         "energy-turbo",
         "hillside",
         "checkpoint-circuit",
+        "milestones",
     ] {
         let Some(module) = example(dir) else {
             eprintln!("{dir}: the mod-examples submodule is not checked out; skipped");
@@ -188,6 +189,74 @@ fn the_committed_gusts_module_draws_from_the_stream_the_host_hands_it() {
         "one stream, one set of gusts"
     );
     assert_ne!(run, gusts(&module, 2, 1_200), "another stream, other gusts");
+}
+
+#[test]
+fn the_committed_milestones_module_banners_each_lifecycle_event_on_a_person_only() {
+    use oag_ext_abi::{Event, Slot};
+    let Some(module) = example("milestones") else {
+        eprintln!("milestones: the mod-examples submodule is not checked out; skipped");
+        return;
+    };
+    let slot = |i| Slot::new(i).unwrap();
+    let crafts: Vec<Craft> = (0..2)
+        .map(|i| Craft {
+            racing: true,
+            person: i == 0,
+            ..Craft::default()
+        })
+        .collect();
+    let banners = |event: Event| {
+        let mut state = vec![0; module.limits().state_bytes as usize];
+        let observation = Observation {
+            tick: 0,
+            active: 0b11,
+            events: &[event],
+            crafts: &crafts,
+            course: Default::default(),
+            track: &[],
+            speed_pads: 0,
+            routes: 0,
+        };
+        let mut commands = Vec::new();
+        module
+            .tick(
+                &observation,
+                &mut state,
+                &mut oag_core::Rng::new(1),
+                &mut commands,
+            )
+            .unwrap_or_else(|(fault, _)| panic!("{fault}"));
+        commands
+            .iter()
+            .filter(|command| matches!(command, oag_ext_abi::Command::HudText { .. }))
+            .count()
+    };
+    for event in [
+        Event::RaceStart { slot: slot(0) },
+        Event::LapComplete {
+            slot: slot(0),
+            lap: 1,
+        },
+        Event::Finish {
+            slot: slot(0),
+            place: 1,
+        },
+        Event::Destroyed { slot: slot(0) },
+        Event::PutBack { slot: slot(0) },
+    ] {
+        assert_eq!(banners(event), 1, "{event:?}");
+    }
+    assert_eq!(
+        banners(Event::PutBack { slot: slot(1) }),
+        0,
+        "an AI craft's banner is not drawn"
+    );
+    assert_eq!(
+        banners(Event::WallContact { slot: slot(0) }),
+        0,
+        "no banner for a wall"
+    );
 }
 
 /// The wall time of a full-grid tick of each example on the engine this build runs
