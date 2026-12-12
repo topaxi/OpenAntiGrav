@@ -2160,6 +2160,11 @@ relatively slow is not settled: the Pure-craft ghost there is 5 % (Sebenco) and 
 Nuova) off Pure's gold, and Pulse Phantom on Pure geometry laps slower than Pure's own Phantom
 under this project's driver. A curve fitted to close the gap would need skills below anything
 Pulse authors, so none is.
+`pure_novice_skill_ground_truth::a_pure_circuit_at_novice_leaves_the_reference_ghost_the_margin_pulses_own_circuits_do`
+holds Chenghou Project, Phantom, at Novice: the ghost's margin over the field lies inside the
+margins it holds on `01`, `05`, `16` and `03` at Novice (-8.35 to -4.37 s), widened by one
+circuit's widest seed spread (0.85 s); it finishes 4.4 to 4.5 s clear, and 0.4 s clear on the
+flat `1/2/3` default.
 
 **The parked-player share.** With the player parked, every opponent leads it, so the rubber band
 subtracts its most (`WhenBehind`) and the formation reads a player in eighth: on `05_Track` Venom
