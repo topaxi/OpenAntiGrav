@@ -103,6 +103,7 @@ impl Race {
             class,
             class_gravity_scale,
             start_boost,
+            start_boost_player_only,
             pilot_assist,
             wall_restitution,
             ai_kill_floor,
@@ -234,12 +235,7 @@ impl Race {
         if let Some(restitution) = wall_restitution {
             physics_laws.wall_restitution = restitution;
         }
-        // A title whose engine reads the launch multiplier for the player's craft alone (Pure)
-        // launches its field unboosted.
-        let field_start_boost = if craft_laws
-            .and_then(|laws| laws.code_start_boost)
-            .is_some_and(|boost| boost.value.player_only)
-        {
+        let field_start_boost = if start_boost_player_only {
             None
         } else {
             start_boost

@@ -662,6 +662,9 @@ pub struct SimSetup {
     /// The disc's `<StartBoost>`, `None` where it authors none: the launch boost.
     /// Presence is the only gate. See `oag_physics::launch`.
     pub start_boost: Option<oag_physics::launch::StartBoost>,
+    /// Whether the craft's title boosts the player's craft alone, so the AI field launches
+    /// unboosted (`oag_title::craft_laws::CodeStartBoost::player_only`).
+    pub start_boost_player_only: bool,
     /// The laws of the player's two Pilot Assist levels: the disc's where it authors
     /// them, a labelled stand-in where it does not (`load::pilot_assist`).
     pub pilot_assist: oag_physics::pilot_assist::Laws,

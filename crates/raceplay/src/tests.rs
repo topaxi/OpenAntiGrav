@@ -456,6 +456,7 @@ fn setup(handling: Handling) -> SimSetup {
         // engine-wide file is unreadable.
         class_gravity_scale: 1.0,
         start_boost: None,
+        start_boost_player_only: false,
         pilot_assist: Default::default(),
         capture_zone: None,
     }

@@ -325,7 +325,6 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         pad_tunables,
         special,
         class_gravity_scale,
-        start_boost,
         zone,
         weapon_pad_refresh,
         pilot_assist,
@@ -480,9 +479,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let extents = pulse_psp::is_pulse_psp(title, &archives);
     // The authored `<StartBoost>` is flown where the craft's title carries the rule, and the
     // report names whose law it is.
+    let craft_disc = craft_of(&mut craft, &mut archives);
     let start_boost_origin = craft_title
         .looks
-        .start_boost_origin(archives.layout.platform);
+        .start_boost_origin(craft_disc.layout.platform);
+    let start_boost = global::start_boost(craft_disc, options.mode, &mut report);
     let start_boost = start_boost.filter(|_| start_boost_origin.is_some());
     start_boost_report::say(start_boost_origin, start_boost.is_some(), &mut report);
     // A title that compiles its launch in (Pure) flies its own, measured on its own disc.
@@ -507,6 +508,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         );
     }
     let start_boost = start_boost.or(code_start_boost);
+    let start_boost_player_only = craft_title
+        .race
+        .craft_laws
+        .and_then(|laws| laws.code_start_boost)
+        .is_some_and(|boost| boost.value.player_only);
     seams.mark(Seam::Effects, &report);
 
     // The ring the lap counter runs on. Reported either way: "this track has no
@@ -746,6 +752,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_pad_refresh,
         class_gravity_scale,
         start_boost,
+        start_boost_player_only,
         pilot_assist,
         wall_restitution,
         ai_kill_floor,

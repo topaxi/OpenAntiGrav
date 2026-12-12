@@ -30,9 +30,6 @@ pub(super) struct GlobalTunables {
     pub(super) zone: Option<handling::Zone>,
     /// `<GlobalClass><WeaponPad refresh_time/></GlobalClass>`.
     pub(super) weapon_pad_refresh: f32,
-    /// `<StartBoost/>`, or `None` where the file authors none (Pure) or cannot
-    /// be read: no launch boost, rather than one on invented numbers.
-    pub(super) start_boost: Option<oag_physics::launch::StartBoost>,
     /// Both Pilot Assist levels' laws for the player's craft, with their sources
     /// ([`pilot_assist`]).
     pub(super) pilot_assist: oag_physics::pilot_assist::Laws,
@@ -192,27 +189,6 @@ pub(super) fn resolve(
         None => 0.0,
     };
 
-    let start_boost = global
-        .as_ref()
-        .and_then(|global| global.start_boost)
-        .map(|b| oag_physics::launch::StartBoost {
-            window_start: b.window_start,
-            window_end: b.window_end,
-            stall_end: b.stall_end,
-            overall_duration: b.overall_duration,
-            stall_mul: b.stall_mul,
-            normal_mul: b.normal_mul,
-            boost_mul: b.boost_mul,
-            graded: options.mode.grades_launch(),
-        });
-    report.push(match start_boost {
-        Some(b) => format!(
-            "<StartBoost>: a launch boost for {} s after GO, graded by when thrust first lands",
-            b.overall_duration
-        ),
-        None => "<StartBoost>: absent, so no launch boost this run".to_string(),
-    });
-
     let wall_restitution = global
         .as_ref()
         .and_then(|global| global.collision)
@@ -235,7 +211,6 @@ pub(super) fn resolve(
         pad_tunables,
         special,
         class_gravity_scale,
-        start_boost,
         zone,
         weapon_pad_refresh,
         wall_restitution,
@@ -266,4 +241,37 @@ fn ai_kill_floor(
         ),
     });
     rule
+}
+
+/// `<StartBoost/>` out of `craft`'s disc: the launch is the craft's own law, on any circuit.
+/// `None` where the file authors none (Pure) or cannot be read: no launch boost, rather than
+/// one on invented numbers.
+pub(super) fn start_boost(
+    craft: &mut oag_assets::Archives,
+    mode: Mode,
+    report: &mut Vec<String>,
+) -> Option<oag_physics::launch::StartBoost> {
+    let boost = craft
+        .read_name(handling::GLOBAL_ENTRY)
+        .ok()
+        .and_then(|blob| handling::global_from_blob(&blob).ok().flatten())
+        .and_then(|global| global.start_boost)
+        .map(|b| oag_physics::launch::StartBoost {
+            window_start: b.window_start,
+            window_end: b.window_end,
+            stall_end: b.stall_end,
+            overall_duration: b.overall_duration,
+            stall_mul: b.stall_mul,
+            normal_mul: b.normal_mul,
+            boost_mul: b.boost_mul,
+            graded: mode.grades_launch(),
+        });
+    report.push(match boost {
+        Some(b) => format!(
+            "<StartBoost>: a launch boost for {} s after GO, graded by when thrust first lands",
+            b.overall_duration
+        ),
+        None => "<StartBoost>: absent, so no launch boost this run".to_string(),
+    });
+    boost
 }

@@ -1,5 +1,5 @@
-//! A cross-disc race reads the countdown's models and the mod modules by the craft's title, not
-//! the circuit's disc (ADR-0112). Detonator's medal models follow the same way, but no Pulse or
+//! A cross-disc race reads the countdown's models, the launch boost and the mod modules by the
+//! craft's title, not the circuit's disc (ADR-0112). Detonator's medal models follow the same way, but no Pulse or
 //! Pure disc can race Detonator (Pulse's data is a mod's, Pure has none), so no test here
 //! reaches them.
 //!
@@ -86,6 +86,39 @@ fn pulse_craft_on_a_pure_circuit_draws_pulses_countdown() {
 #[ignore = "needs disc images in data/images/"]
 fn pure_craft_on_a_pulse_circuit_draws_pures_countdown() {
     the_split_race_draws_the_craft_discs_countdown(PULSE, PURE, &["countdown digits"]);
+}
+
+/// `circuit`'s race flown in `craft`'s craft launches with `craft`'s boost.
+fn the_split_race_launches_with_the_craft_discs_boost(circuit: &str, craft: &str) {
+    let (Some(circuit), Some(craft)) = (oag_testdata::image(circuit), oag_testdata::image(craft))
+    else {
+        return;
+    };
+    let (circuit, craft) = (circuit.display().to_string(), craft.display().to_string());
+    let boost = |loaded: Loaded| {
+        (
+            loaded.setup.start_boost,
+            loaded.setup.start_boost_player_only,
+        )
+    };
+    let split = boost(race(&circuit, Some(&craft)));
+    let own = boost(race(&craft, None));
+    let other = boost(race(&circuit, None));
+    assert_ne!(own, other, "the two discs agree, so this proves nothing");
+    assert!(own.0.is_some(), "the craft's own race has no launch boost");
+    assert_eq!(split, own, "not the craft's launch boost");
+}
+
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn pulse_craft_on_a_pure_circuit_launches_with_pulses_boost() {
+    the_split_race_launches_with_the_craft_discs_boost(PURE, PULSE);
+}
+
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn pure_craft_on_a_pulse_circuit_launches_with_pures_boost() {
+    the_split_race_launches_with_the_craft_discs_boost(PULSE, PURE);
 }
 
 #[cfg(feature = "extensions")]
