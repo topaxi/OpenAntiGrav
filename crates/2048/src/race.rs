@@ -95,6 +95,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // mode 3); race box and a two-title race keep this project's driver.
     original_opponent: true,
     original_driver: Some(&ORIGINAL_DRIVER),
+    ambient_skill_from_circuit: oag_title::Rule::UNREAD,
     // Unread on this title: `data.psarc` is not extracted in this tree, so
     // its own speed-class bank (if it has one) has not been listed.
     zone_class_announcer: None,

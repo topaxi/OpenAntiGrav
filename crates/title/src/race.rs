@@ -333,6 +333,11 @@ pub struct RaceDefaults {
     /// Where this title's original driver differs from Pulse's:
     /// [`crate::original_driver::OriginalDriver`]. `None` flies Pulse's.
     pub original_driver: Option<&'static crate::original_driver::OriginalDriver>,
+    /// Where the original driver's ambient skill reads the circuit's own `SkillLevels` curve
+    /// (`AI_ResolveSkillScale`, `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`); the
+    /// craft's title decides it, as it does the driver's tables. [`crate::effects::Rule::UNREAD`]
+    /// where the title's own skill was measured without the file (`2.0`).
+    pub ambient_skill_from_circuit: crate::effects::Rule,
     /// The Zone-mode **speed-class** announcer this title ships, when read off the
     /// disc. See [`ZoneClassAnnouncer`].
     ///
