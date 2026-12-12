@@ -279,7 +279,9 @@ fn the_ad_hoc_tile_opens_the_no_ad_hoc_session_page() {
                 })
                 .collect();
             assert!(
-                texts.iter().any(|t| t.contains("Ad-Hoc") || t.contains("Community")),
+                texts
+                    .iter()
+                    .any(|t| t.contains("Ad-Hoc") || t.contains("Community")),
                 "the disc's text draws: {texts:?}"
             );
             walk.press(Cross);
@@ -287,7 +289,11 @@ fn the_ad_hoc_tile_opens_the_no_ad_hoc_session_page() {
             opened.push(rights);
         }
     }
-    assert_eq!(opened.len(), 1, "exactly the ad-hoc tile opens it: {opened:?}");
+    assert_eq!(
+        opened.len(),
+        1,
+        "exactly the ad-hoc tile opens it: {opened:?}"
+    );
 }
 
 /// A pointer-only player reaches the mode grid from the map: a tap in the bottom-right region
