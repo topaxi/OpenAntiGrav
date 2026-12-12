@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-12
-summary: "Open: our AI nose to tail; Pure craft drain on Chenghou; fork re-commit, cathedral slide, sol loop, HD respawns"
+summary: "Open: contact push raises walls (ring delivery); Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide, sol loop"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -84,14 +84,16 @@ another reason: the climb pulls the craft wide".
   project's driver there; the original now flies them, 0 eliminations in 64
   races per circuit (`docs/gameplay/ai.md`, "Pulse's craft on Pure's circuits
   fly Pulse's driver"). Left from it:
-  - **This project's driver rides nose to tail.** A rival 9-10 units dead
-    ahead is filed `alongside` (`field_for`: 16 along, 12 across), so
-    `caution` never lifts and the follower holds full thrust into a braking
-    leader for seconds; `social`'s contact floor is zero dead astern on a
-    straight. 49-71 % of its contact loss on Pulse's circuits, 83-89 % on
-    Sebenco, Chenghou and Blue Ridge. Fix as a law (bucket by hull overlap
-    from `Dimensions`, or port the original's contact push), not by retuning
-    16 or 12. Judge with `recommit_board` `OAG_CONTACTS=1`.
+  - ~~**This project's driver rides nose to tail.**~~ (lane `ours-nose-to-tail`,
+    2026-12-12): the original's contact push is ported to our driver and a nose in a
+    craft is a full lift (`docs/gameplay/ai.md`, "This project's driver does not push a
+    craft nose to tail"). Contact loss per craft falls 52 to 86 % on Pulse 01, 05 and
+    Sebenco (Sebenco eliminations 21 to 0), laps flat or faster. Left from it:
+    - **Wall ticks rise** in 11 of 12 board cells (0.7 to 2.5 se each; `01_Track`
+      RAPIER Elite 50 to 91), and Omega park Elite field 20 to 26 (4 seeds). On Pulse
+      the extra ticks follow a craft contact within 3 s. Likely cause: ours moves the
+      aim at once, the original's push goes through its lane ring (appended 80 slots
+      ahead, rate-limited). Port that delivery; see Next Steps item 6.
   - **A Pulse field on a Pure circuit flies at skill 2.0 at every
     difficulty**: Pure's `stats.xml` has no skill curve, so Novice laps
     Sebenco in 33.6 s against Elite's 33.8. Which skill it should fly is not
@@ -163,9 +165,29 @@ another reason: the climb pulls the craft wide".
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
 5. Karbonis: profile against the class band the same way.
-6. This project's driver and a craft dead ahead (Open, above): a law for the
-   nose-to-tail case, judged on `recommit_board` `OAG_CONTACTS=1` episodes of
-   60 ticks or more, Pulse and Pure circuits, 16 seeds. About 3 h.
+6. Deliver our driver's contact push the original's way: through a lane ring
+   (slots of 1/4000 of the lap, a target change appended 80 slots ahead, `0.001`
+   lane units a slot squared, cap `0.015`; `ai-controls.md`, "Ai_PlanLane" and the
+   ring) instead of moving the aim at once, then rerun `recommit_board`
+   `OAG_CONTACTS=1` (Pulse 01, 05, Sebenco, 16 seeds) and judge the wall column
+   (`wall after contact`) against the committed push. About 3 h, opus.
+   - What the ring does: `Ai_PlanLane` adds the push to the lane *target*; the
+     path the driver steers along is filled slot by slot behind it, so a target
+     change reaches the craft over many slots, never at once. Ours adds the push to
+     `Driver::drift`'s lateral sum the same tick (`crates/ai/src/driver.rs`,
+     `contact_push`). The ring already exists for the original driver
+     (`crates/ai/src/original/lane.rs`, `Planner::plan`, `fill`); reuse it rather
+     than a second one.
+   - Docs: `docs/ghidra/functions/psp-pulse-usa/ai-controls.md` ("Contact push" and
+     the lane ring), `docs/gameplay/ai.md` ("The two rules" and "This project's
+     driver does not push a craft nose to tail").
+   - Wall ticks per race to beat (main, then committed push; `recommit_board`,
+     `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1`, 16 seeds, field):
+     `01_Track` PHANTOM Elite 135 to 146, Novice 664 to 748; RAPIER Elite 50 to 91,
+     Novice 428 to 479. `05_Track` PHANTOM 75 to 95, 105 to 137; RAPIER 47 to 57,
+     149 to 180. Sebenco PHANTOM 30 to 34, 310 to 361; RAPIER 38 to 35, 281 to 371.
+     Omega `park` Elite field (4 seeds, weapons on) 20 to 26. Keep contact loss
+     within the committed push's (2 to 6 per craft) and the regression gate clean.
 
 ## Head-to-head board
 

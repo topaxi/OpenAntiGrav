@@ -1378,6 +1378,24 @@ impl Race {
                     for slot in [a, b] {
                         self.core.sim.original_ai_pair_contact(slot, contact.point);
                     }
+                    // And this project's driver feels where on its hull it was
+                    // touched (`oag_ai::Driver::feel_craft_contact`).
+                    if !self.core.sim.original_ai_active() {
+                        for slot in [a, b] {
+                            // A person's craft: the original's player driver
+                            // zeroes the push too.
+                            if self.core.sim.world.person_flown(slot) {
+                                continue;
+                            }
+                            let ship = &mut self.core.sim.world.ships[slot];
+                            let half = oag_physics::pair::half_extents(&ship.handling.dimensions);
+                            ship.driver.feel_craft_contact(
+                                &ship.physics.body,
+                                half.x,
+                                contact.point,
+                            );
+                        }
+                    }
                     self.core.sim.report_pair_contact([a, b], &contact);
                     for slot in [a, b] {
                         let ship = &mut self.core.sim.world.ships[slot];
