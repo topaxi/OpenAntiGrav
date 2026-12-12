@@ -119,9 +119,15 @@ another reason: the climb pulls the craft wide".
       the original has no crest law, a cap would be fitted. Left open: the
       slalom's cost to Pure's own driver (8.0 wall per craft) is not located
       further.
-    - Pure's own craft on Chenghou (PHANTOM Elite) end the run at shield
-      42, though walls and contact cost only 3.0 and 4.2 per craft; Vineta K
-      ends at 63. Something else drains them; not looked into.
+    - **Pure's own craft on Chenghou: the drain is barrel rolls (2026-12-12).**
+      PHANTOM Elite, weaponless, original driver, 4 seeds x 7 craft: a mean
+      drop of 60.8 per craft is walls 3.4 + craft 3.9 + weapons 0.0 +
+      **rolls 53.6** (9.3 rolls a race at 8 percent of the pool each), nothing
+      unexplained. **Fixed**: the original driver's slots arm no roll
+      from their stick on every title (`docs/gameplay/ai.md`, "The original's
+      opponents never roll"); drop 59.2 to 6.9 over 8 seeds. HD, 2048 and
+      Omega inherit by lineage, not read.
+      Board: `crates/raceplay/tests/shield_drain_board.rs`).
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.

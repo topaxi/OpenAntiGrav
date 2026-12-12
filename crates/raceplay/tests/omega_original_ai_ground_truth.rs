@@ -189,8 +189,13 @@ fn seconds(race: &oag_raceplay::Race) -> f32 {
 /// read as a weapon hit, for [`fly`]'s respawn allowance.
 const HIT: f32 = 5.0;
 
-/// A respawn counts as weapon-caused when a hit came at most this many ticks
-/// before it.
+/// A respawn counts as weapon-caused when a hit came, or a Turbo was running, at
+/// most this many ticks before it. A Turbo fired at the Amphiseum cliff's lip
+/// carries the craft past its landing into a reset volume: the original's
+/// Turbo has no track gate (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`,
+/// "The Turbo has no gate in the original"). The hit test (a pool loss of
+/// [`HIT`] with no new wall contact) also reads a roll's cost as a hit, which
+/// excused this respawn while opponents rolled.
 const HIT_WINDOW: u64 = 60;
 
 /// The race with the player parked: every opponent finishes inside 300 s
@@ -235,6 +240,7 @@ fn fly_at(
     let mut shield = [0.0f32; 8];
     let mut walls = [0u32; 8];
     let mut last_hit = [None::<u64>; 8];
+    let mut last_turbo = [None::<u64>; 8];
     let mut respawned = [0u32; 8];
     while seconds(&race) <= 300.0
         && !(1..8).all(|s| race.core.sim.world.ships[s].standing.finished())
@@ -247,15 +253,22 @@ fn fly_at(
             if shield[slot] - ship.physics.shield >= HIT && now_walls == walls[slot] {
                 last_hit[slot] = Some(tick);
             }
+            if ship.physics.turbo_timer > 0.0 {
+                last_turbo[slot] = Some(tick);
+            }
             shield[slot] = ship.physics.shield;
             walls[slot] = now_walls;
             if race.core.sim.respawns_of(slot) > respawned[slot] {
                 respawned[slot] = race.core.sim.respawns_of(slot);
                 assert!(
                     field_respawns > 0
-                        && last_hit[slot].is_some_and(|hit| tick - hit <= hit_window),
-                    "{track}: slot {slot} respawned at tick {tick}, last weapon hit {:?}",
-                    last_hit[slot]
+                        && last_hit[slot]
+                            .into_iter()
+                            .chain(last_turbo[slot])
+                            .any(|cause| tick - cause <= hit_window),
+                    "{track}: slot {slot} respawned at tick {tick}, last weapon hit {:?}, last turbo {:?}",
+                    last_hit[slot],
+                    last_turbo[slot]
                 );
             }
             if ship.standing.lap != lap[slot] {

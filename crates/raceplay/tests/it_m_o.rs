@@ -43,6 +43,7 @@ mod opponent_autopilot_sweep;
 mod opponent_fire_ground_truth;
 mod opponent_weapon_use_sweep;
 mod opponent_weapons_ground_truth;
+mod original_driver_no_roll_ground_truth;
 mod own_shield_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
