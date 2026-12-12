@@ -109,3 +109,81 @@ pub fn draw_list(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::picker::FaceScales;
+    use oag_ui::language::StringTable;
+    use oag_ui::screen::Screens;
+
+    const SKIN: &str = r#"<Screen><Screen name="Show Unlocks Root">
+<Image><Values x="0" y="0" width="480" height="272" Color="0xFFFFFFFF"></Values></Image>
+<Text><Values string="Congratulations!" x="24" y="12" scale="1.2" color="0xFF11ACD0"></Values></Text>
+<Text name="Text"><Values string="" x="24" y="119" scale="1.6" color="0xFFED4796"></Values></Text>
+</Screen></Screen>"#;
+
+    fn layout() -> Layout {
+        let screens = Screens::from_xml(SKIN);
+        Layout::read(
+            &screens,
+            SCREEN,
+            &StringTable::default(),
+            FaceScales::default(),
+            [480.0, 272.0],
+        )
+        .expect("the screen reads")
+    }
+
+    fn pages(names: &[&str]) -> Reveal {
+        Reveal::new(names.iter().map(ToString::to_string).collect()).expect("pages")
+    }
+
+    #[test]
+    fn nothing_to_show_is_no_reveal() {
+        assert!(Reveal::new(Vec::new()).is_none());
+    }
+
+    #[test]
+    fn each_confirm_turns_a_page_and_the_last_one_leaves() {
+        let mut reveal = pages(&["Classic League", "Karbonis Track"]);
+        assert_eq!(reveal.page(), "Classic League");
+        assert!(!reveal.confirm());
+        assert_eq!(reveal.page(), "Karbonis Track");
+        assert!(reveal.confirm(), "past the last page the reveal is over");
+    }
+
+    #[test]
+    fn a_click_confirms_and_a_hover_does_not() {
+        let mut reveal = pages(&["Flash Class", "New Ship Liveries"]);
+        let hover = oag_ui::pointer::Pointer {
+            moved: true,
+            at: Some((10.0, 10.0)),
+            ..oag_ui::pointer::Pointer::default()
+        };
+        assert!(!reveal.click(&hover));
+        assert_eq!(reveal.page(), "Flash Class");
+        let click = oag_ui::pointer::Pointer {
+            clicked: true,
+            ..hover
+        };
+        assert!(!reveal.click(&click));
+        assert_eq!(reveal.page(), "New Ship Liveries");
+        assert!(reveal.click(&click));
+    }
+
+    #[test]
+    fn the_entry_on_show_is_written_into_the_screens_text_widget() {
+        let mut reveal = pages(&["Classic League", "Flash Class"]);
+        let words = |reveal: &Reveal| {
+            let list = draw_list(reveal, &layout(), &|_| None);
+            crate::endrace::pure::words(&list)
+                .into_iter()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(words(&reveal), ["Congratulations!", "Classic League"]);
+        reveal.confirm();
+        assert_eq!(words(&reveal), ["Congratulations!", "Flash Class"]);
+    }
+}

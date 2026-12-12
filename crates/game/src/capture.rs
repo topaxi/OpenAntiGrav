@@ -24,6 +24,7 @@ mod offscreen;
 mod presented;
 mod preview_pass;
 mod pure_chain_page;
+mod pure_unlocks_page;
 mod seat_assign_page;
 mod video;
 mod window_layout_page;
@@ -1052,6 +1053,35 @@ pub fn run(
                     footer,
                 );
                 ticker_clip = clip;
+                (backdrop, video_format, list, space)
+            } else if let Some(number) = pure_unlocks_page::request(page) {
+                // Wipeout Pure's `Show Unlocks` reveal - see
+                // `crate::app::session::endrace::pure` for the live flow.
+                let globals: Vec<(&str, &str)> = frontend
+                    .screens()
+                    .globals
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value.as_str()))
+                    .collect();
+                let list = pure_unlocks_page::capture(
+                    number,
+                    options.race.as_ref(),
+                    title,
+                    &strings,
+                    (
+                        oag_ui_screens::picker::FaceScales {
+                            default: oag_ui_screens::picker::FaceScales::default_ratio(
+                                font.line_height,
+                                menu_font.as_ref().map(|menu| menu.line_height),
+                                menu_skin.default_face_is_row_face,
+                            ),
+                            ..oag_ui_screens::picker::FaceScales::default()
+                        },
+                        [space.size.0, space.size.1],
+                    ),
+                    &globals,
+                    &sprites,
+                )?;
                 (backdrop, video_format, list, space)
             } else if let Some(request) = pure_chain_page::request(page) {
                 // Wipeout Pure's SINGLE PLAYER screens and its `Main Menu` - see

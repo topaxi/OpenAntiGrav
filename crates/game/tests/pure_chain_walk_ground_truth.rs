@@ -633,4 +633,23 @@ fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
         flash,
         [(Kind::Class(PureClass::Flash), "Flash Class".to_string())]
     );
+
+    let mut archives = oag_pure::open(&source).expect("open as Pure");
+    let layout = oag_game::endrace::pure::load_reveal(
+        &mut archives,
+        oag_pure::FRONT_END.root,
+        &words.strings,
+        oag_ui_screens::picker::FaceScales::default(),
+        [480.0, 272.0],
+        &[],
+    )
+    .expect("the disc's Show Unlocks Root reads");
+    let page =
+        oag_ui_screens::endrace::pure::reveal::Reveal::new(vec!["Classic League".to_string()])
+            .expect("one page");
+    let list = oag_ui_screens::endrace::pure::reveal::draw_list(&page, &layout, &|_| None);
+    let said = oag_ui_screens::endrace::pure::words(&list);
+    for expected in ["Congratulations!", "You Have Unlocked:", "Classic League"] {
+        assert!(said.contains(&expected), "{expected:?} not in {said:?}");
+    }
 }
