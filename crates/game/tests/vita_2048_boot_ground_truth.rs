@@ -700,10 +700,10 @@ fn the_title_and_game_mode_pages_draw_the_baked_canvas_lattice() {
     assert_eq!(lattice(&frontend), 1, "one lattice on the game mode page");
 }
 
-/// A network mode cannot be confirmed here, and says so.
+/// The ad-hoc tile leaves the grid for the disc's no-ad-hoc page; the grid's other network modes stay greyed.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
-fn a_network_mode_stays_on_the_grid_with_a_note() {
+fn the_ad_hoc_tile_leaves_the_grid_for_its_page() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
@@ -729,12 +729,10 @@ fn a_network_mode_stays_on_the_grid_with_a_note() {
     }
     step(&mut frontend, &mut input, Button::Cross);
     assert_eq!(frontend.chosen_mode(), Some("FE_ADHOC"));
-    assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
+    assert!(frontend.machine().is(w2048::COMMUNITY_ADHOC_CHECK));
     let notes = frontend.take_notes();
     assert!(
-        notes
-            .iter()
-            .any(|note| note.contains("network session this build does not have")),
+        notes.iter().any(|note| note.contains("FE_ADHOC tapped")),
         "{notes:#?}"
     );
 }
