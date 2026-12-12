@@ -103,7 +103,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     seams.mark(Seam::Cameras, &report);
     oag_assets::load_trace::phase("cameras");
     let (chase, chase_close, internal, backward) = cameras::resolve(
-        title,
+        craft_title,
         &stats,
         &stats_name,
         options,
@@ -1162,7 +1162,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .contains(&options.mode.name()),
         look_back_hides_hud: title.race.look_back_hides_hud.value,
         hull_shake: title.race.hull_shake.map(|shake| shake.value),
-        hull_draw_factor: crate::camera::hull_draw_factor(title, options.mode),
+        hull_draw_factor: crate::camera::hull_draw_factor(craft_title, options.mode),
         now_playing,
         world_clock_offset: options.world_clock_offset,
         gantry_seconds: options.gantry_seconds,
