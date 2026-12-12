@@ -29,8 +29,13 @@ try {
   const glue = await import(GLUE);
   ({ mount, pick, inspect, start, add_mod: addMod } = glue);
   glueExports = glue;
-  init = () => glue.default(NAMED ? { module_or_path: new URL("oag_web_bg.named.wasm", GLUE) } : undefined);
-  if (NAMED) console.log("module: oag_web_bg.named.wasm (function names kept)");
+  // The hosted page does not carry the named module (over Pages' 25 MiB file
+  // cap, .github/workflows/pages.yml): without it the stripped one loads.
+  const named = new URL("oag_web_bg.named.wasm", GLUE);
+  const namedHere = NAMED && (await fetch(named, { method: "HEAD" }).then((r) => r.ok, () => false));
+  init = () => glue.default(namedHere ? { module_or_path: named } : undefined);
+  if (namedHere) console.log("module: oag_web_bg.named.wasm (function names kept)");
+  else if (NAMED) console.log("module: oag_web_bg.wasm (this host has no named module; a local build or the web-dist artifact has it)");
   // Only a module built with OAG_WEB_FAULT_TEST=1 has the hook that raises each
   // failure on demand (scripts/build-web.sh).
   window.oagFaultTest = glue.fault_test;
