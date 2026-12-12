@@ -119,3 +119,12 @@ another reason: the climb pulls the craft wide".
    contact on Blue Ridge and Sebenco Climb: why a field there touches two to
    four times as often as on Vineta K or Modesto (corridor width, speed
    spread), judged on contact per craft per lap over 16 seeds.
+
+## Head-to-head board
+
+`docs/gameplay/ai.md`, "Ours against the original, head to head", and
+`crates/raceplay/tests/ai_head_to_head_board.rs` put both drivers on the same
+circuits, classes and seeds. Pure's original driver is refused (no tables), so a
+Pure comparison against the original is not available; the Pure rows (Blue Ridge,
+Sebenco Climb) are ours alone, and the 16-seed `craft ticks` there (3,960 to
+10,547 per race) can be read beside Pulse's (1,746 to 5,543).
