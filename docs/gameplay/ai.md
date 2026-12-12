@@ -1975,6 +1975,10 @@ Junction with no respawn and no wall contact. Omega flies the same laws in its
 HD-lineage modes plus a search coin of its own,
 [below](#omega-hds-laws-and-a-coin-of-its-own-2026-10-12).
 
+### The driver's tables follow the craft's title (2026-12-12)
+
+The loader reads the original driver's tables (`AIRaceStats*`, `AIControlStats`, the laws' `PI_Track` lookup) from the **craft's** archive under the **craft's** title, as weapon sources follow the craft (ADR-0112); the racing line it flies stays the circuit's. A Pure circuit raced with Pulse craft (the Pure campaign in Pulse, any foreign-circuit race) so reads Pulse's per-class files and flies the original driver. Before, it asked Pulse's archive for Pure's single `AIRaceStats.xml`, missed, and kept this project's driver. The reverse (Pure craft on a Pulse circuit) is read from the code, not run: Pure's legacy block wants the circuit directory's `stats.xml` from the craft's archive, which Pure's disc does not hold for a Pulse circuit, so it would report `did not read` and keep ours. Pulse craft, weapons off, 8 seeds, Elite, seven opponents (`recommit_board`, mean per run, original/ours): Sebenco Climb wall ticks 5.5/10.0, lap 45.3/47.7 s, craft-contact shield lost 4.4/12.4; Chenghou 1.0/8.6, 50.7/44.4 s, 5.4/5.9; Blue Ridge 60.5/160.4, 44.8/43.6 s, 4.6/7.1. No eliminations and no respawns either way.
+
 ### Pure: a sibling driver (2026-10-12)
 
 Pure's opponent is the earlier design Pulse grew out of, not Pulse's with branches
