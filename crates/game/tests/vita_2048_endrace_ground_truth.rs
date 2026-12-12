@@ -383,3 +383,72 @@ fn a_finished_event_shows_what_it_paid_and_the_rank_bar() {
     );
     assert!(texts(&early).contains(&"0"), "{:?}", texts(&early));
 }
+
+/// The strip under every page is walkable on the disc's own layout: for a pass and a fail, on
+/// both pages, each tile the pad can select is filled `Orange2048` while the other stays blue,
+/// and a tap in the middle of each tile's rectangle is that tile's hit - no tile is drawn
+/// that a pointer cannot press, none is pressable that the pad cannot select.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn the_strip_tiles_are_selectable_by_pad_and_hit_by_pointer_on_every_page() {
+    let Some(source) = source() else { return };
+    let opened = open(&source);
+    let layouts = &opened.screens.layouts;
+    let sprites = &opened.screens.sprites;
+    let orange = oag_ui::screen::argb_to_rgba(layouts.orange);
+    let blue = oag_ui::screen::argb_to_rgba(layouts.blue);
+    let race_options = oag_raceplay::Options {
+        source: source.display().to_string(),
+        ..oag_raceplay::Options::default()
+    };
+    let passed = finished_event(&race_options, "2048 - Event 1", 30_000, 0, None)
+        .expect("the event races")
+        .facts;
+    let mut missed = passed.clone();
+    missed.tier = None;
+    for facts in [&passed, &missed] {
+        let model = summary(facts, &opened.shell.strings, None);
+        for page in [Page::Summary, Page::Objectives] {
+            let mut rects = Vec::new();
+            for tile in [Button::Restart, Button::Exit] {
+                let list = touch::draw_list(
+                    &model,
+                    page,
+                    0,
+                    tile,
+                    layouts,
+                    &|src| sprites.get(src),
+                    &opened.shell.face_scales,
+                    opened.shell.font.line_height,
+                );
+                let fills: Vec<[f32; 4]> = list
+                    .iter()
+                    .filter_map(|draw| match draw {
+                        Draw::Fill { rect, color } if *color == orange => Some(*rect),
+                        _ => None,
+                    })
+                    .filter(|rect| rect[1] > 400.0)
+                    .collect();
+                assert_eq!(fills.len(), 1, "{tile:?} on {page:?}: one selected tile");
+                let rect = fills[0];
+                let tap = oag_ui::pointer::Pointer {
+                    at: Some((rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5)),
+                    clicked: true,
+                    ..Default::default()
+                };
+                assert_eq!(
+                    touch::pointer_hit(layouts, &model, &tap),
+                    Some(touch::Hit::Tile(tile)),
+                    "{tile:?} on {page:?}: a tap on the tile it is drawn at"
+                );
+                let others = list
+                    .iter()
+                    .filter(|draw| matches!(draw, Draw::Fill { rect, color } if *color == blue && rect[1] > 400.0))
+                    .count();
+                assert_eq!(others, 1, "{tile:?} on {page:?}: the other tile stays blue");
+                rects.push(rect);
+            }
+            assert_ne!(rects[0], rects[1], "the two tiles are two places");
+        }
+    }
+}
