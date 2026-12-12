@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure]
-updated: 2026-12-10
-summary: "ADR-0112 moved the weapons; the countdown and medal models, and mod modules, still follow the circuit's disc on a cross-disc race"
+updated: 2026-12-12
+summary: "Cross-disc races: the countdown, medals and mod modules now follow the craft (landed); what is left is catalogue reads on the render thread and a Pulse pickup icon"
 size: S (60)
 difficulty: easy (60)
 ---
@@ -14,12 +14,6 @@ moved the weapons, their effects and the cue banks to the craft's title.
 
 ## Open
 
-- `load::countdown::{model, medal_models}` read the craft's HUD layout's models out of the
-  circuit's archives. A Pulse craft on a Pure circuit reports `Data\HUD\Cockpit_321GO.vex:
-  absent - the countdown draws nothing this race`.
-- A mod's simulation module (`extensions::sources_for_race`), `[effects]` and `[sounds]` match
-  `titles` against the circuit's title, so a module that adds a pickup for `wipeout-pulse` is
-  off on a Pure circuit flown in Pulse craft. Whether it should follow the craft is a ruling.
 - Disc reads still on the render thread: `tracks_of`, `teams_of` and `variants_of` read a
   title's catalogue (`title_lists::catalogue`) on each re-list (`app/session/queries.rs`). The
   `modes_of` memo (`app/session/mode_data.rs`) is the shape to follow.
@@ -28,7 +22,4 @@ moved the weapons, their effects and the cue banks to the craft's title.
 
 ## Next Steps
 
-1. Hand `countdown::{model, medal_models}` `craft_of(&mut craft, &mut archives)` in
-   `load/view.rs`, with a check in `cross_disc_weapons_ground_truth.rs` or its own test.
-2. Ask the maintainer about mod modules.
-3. Capture a Pulse pickup by driving over a pad, to tell a `--give` artefact from a HUD gap.
+1. Capture a Pulse pickup by driving over a pad, to tell a `--give` artefact from a HUD gap.
