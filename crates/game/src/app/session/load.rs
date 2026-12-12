@@ -1148,6 +1148,24 @@ pub(super) fn campaign_level(
     custom.unwrap_or_else(|| rung.map_or(1, rung_level))
 }
 
+/// The AI difficulty a mod campaign event flown by the original driver races at: its own rung,
+/// else the screen's (`rung`), on the ladder `docs/formats/custom-campaign.md` maps (`easy` is
+/// `novice`, `medium` `skilled`, `hard` `ace`), which the load's ambient skill reads back as
+/// Easy, Medium, Hard. `None` for an event this project's driver flies (it takes its own
+/// `difficulty`).
+pub(super) fn mod_event_difficulty(
+    event: &crate::campaign::custom::Event,
+    rung: Option<oag_tables::race_campaign::Difficulty>,
+) -> Option<oag_ai::Difficulty> {
+    (event.ai == crate::campaign::custom::Ai::Original).then(|| {
+        match campaign_level(event.level, rung) {
+            0 => oag_ai::Difficulty::Novice,
+            1 => oag_ai::Difficulty::Skilled,
+            _ => oag_ai::Difficulty::Ace,
+        }
+    })
+}
+
 /// The rung a launch names for the shield pools: a campaign cell's, `None` for any other
 /// launch (which takes `[ai] difficulty`).
 pub(super) fn campaign_skill_level(
@@ -1172,5 +1190,49 @@ fn rung_level(rung: oag_tables::race_campaign::Difficulty) -> usize {
         oag_tables::race_campaign::Difficulty::Easy => 0,
         oag_tables::race_campaign::Difficulty::Medium => 1,
         oag_tables::race_campaign::Difficulty::Hard => 2,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::campaign::custom::{Ai, Event};
+    use oag_tables::race_campaign::Difficulty;
+
+    fn event(ai: Ai, level: Option<usize>) -> Event {
+        Event {
+            ai,
+            level,
+            ..Event::default()
+        }
+    }
+
+    #[test]
+    fn a_mod_event_on_the_original_driver_races_the_screens_rung() {
+        let flat = event(Ai::Original, None);
+        assert_eq!(
+            mod_event_difficulty(&flat, Some(Difficulty::Easy)),
+            Some(oag_ai::Difficulty::Novice)
+        );
+        assert_eq!(
+            mod_event_difficulty(&flat, Some(Difficulty::Medium)),
+            Some(oag_ai::Difficulty::Skilled)
+        );
+        assert_eq!(
+            mod_event_difficulty(&flat, Some(Difficulty::Hard)),
+            Some(oag_ai::Difficulty::Ace)
+        );
+    }
+
+    #[test]
+    fn a_mod_events_own_rung_wins_and_ours_keeps_its_difficulty() {
+        assert_eq!(
+            mod_event_difficulty(&event(Ai::Original, Some(0)), Some(Difficulty::Hard)),
+            Some(oag_ai::Difficulty::Novice)
+        );
+        assert_eq!(
+            mod_event_difficulty(&event(Ai::Ours, None), Some(Difficulty::Easy)),
+            None
+        );
     }
 }

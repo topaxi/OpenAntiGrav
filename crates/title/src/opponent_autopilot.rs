@@ -14,9 +14,8 @@
 //! `skilled`, `elite`, `ace`), the same four levels on every title: the race
 //! box's `AI DIFFICULTY` row (`assets/ui/menu.toml`, `ai.difficulty`) offers
 //! all four by these names. A title's own `Easy`/`Medium`/`Hard` exist only
-//! as campaign rungs and reach only the original's pack shuffle
-//! (`oag_ai::Difficulty::level`); the original-AI field (the campaign)
-//! keeps absorbing the pickup.
+//! as campaign rungs, which the original driver reads (`oag_ai::Difficulty::level`);
+//! the original-AI field (the campaign) keeps absorbing the pickup.
 //! Data, not a comparison on a title's, class's or level's name (ADR-0058).
 
 use crate::pre_race::Sourced;
