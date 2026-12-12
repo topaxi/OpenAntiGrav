@@ -594,7 +594,8 @@ that falls back to this project's driver falls back to its fire law too.
 
 **The fallback is unchanged.** `RaceSim::use_original_ai` keeps this project's
 driver, with the reason logged, when the title and class have no tables that
-read or the track has no closed lap. The tables are read for every race of the
+read or the track has no closed lap. In a two-title race the tables and laws are the
+craft's title's ([Pulse's craft on Pure's circuits](#pulses-craft-on-pures-circuits-fly-pulses-driver-2026-12-12)). The tables are read for every race of the
 five titles (their `original_opponent` flag), whatever the mode.
 
 **Measured when it became the default (2026-10-13): a parked player made the
@@ -7400,6 +7401,9 @@ circuits' and is spread over the whole lap, not one section; with Sebenco
 Climb's (36 per craft, FLASH Elite) it is what eliminates a weaponless craft.
 Lowering the line itself onto its road instead moved it both ways (FLASH 15 to
 10, PHANTOM 22 to 39 per craft): inconclusive at four seeds.
+**Settled 2026-12-12:** those races flew this project's driver by a load fallback, and the
+original driver that flies them now loses no weaponless craft on Blue Ridge or Sebenco Climb
+([below](#pulses-craft-on-pures-circuits-fly-pulses-driver-2026-12-12)).
 
 Pinned on the disc by `pure_race_ground_truth::every_pure_circuit_decodes_geometry_collision_and_a_spline`,
 which asserts every Pure circuit's line reads road under nine tenths of it
@@ -7418,6 +7422,93 @@ within 2 per cent. Omega altima and bridge were not run.
 **2048 and Omega: checked, applies.** The rule is title-agnostic and reads
 only the line and the collision; their lines' seats are 0.00 to 0.05, so only
 the bridge and altima masks above move.
+
+### Pulse's craft on Pure's circuits fly Pulse's driver (2026-12-12)
+
+**Law (ours, from the load's own structure):** a two-title race reads the original opponent's
+tables and laws as the **craft's** title's, off the craft's disc
+(`load::sim`, `original_tables::read` and `original_laws::resolve` take `craft_title`). The
+driver is the craft's engine's, like the handling, the physics and the finished-thrust table
+the same load already read off the craft's disc. Nothing is fitted.
+
+**What it fixed.** The load read the tables in the **circuit's** title's shape off the
+**craft's** disc: Pulse's craft on a Pure circuit looked for Pure's one legacy block
+(`Data\XML\AIRaceStats.xml`) on Pulse's disc, which ships per-class files instead, never found
+it, and `RaceSim::use_original_ai` fell back to this project's driver ("AI: this project's
+driver flies (no original tables for this title and class...)" in the race-start log, on every
+race of a mod campaign booted on Pulse that races Pure's circuits). Every weaponless contact
+elimination reported on those races was that fallback.
+
+**Mechanism of the fallback's losses (this project's driver, measured in this engine,
+confidence 85).** `recommit_board` with `OAG_CONTACTS` splits each run's craft contact into
+episodes (a pair touching with gaps under 30 ticks). On Sebenco Climb, Chenghou and Blue
+Ridge, 85 to 90 % of the contact loss is in episodes of 60 ticks or more, and 83 to 89 % in
+episodes that begin nose to tail: the follower 6 to 7 line samples (9 to 10 units, against a
+hull 13 long) behind the leader, laterally within 2 units, at the leader's speed. Traced (Sebenco,
+PHANTOM, seed 1, slots 1 and 4, ticks 2200 to 2500): the leader brakes at 100 for its speed
+target while the follower holds full thrust and no brake, pushing it for 627 contact ticks.
+`field_for` files a rival within 16 units along and 12 across as `alongside`, exclusively, so
+the follower's `caution` (which reads only `ahead`) never lifts, and `social`'s contact floor
+returns zero for a rival dead astern on a straight. Pulse's own circuits show the same shape at
+a lower rate (49 to 71 % of their loss). This driver's handling of a craft dead ahead is
+**open**; it no longer flies these races.
+
+**Before and after** (`recommit_board`, `OAG_WEAPONS=off OAG_CONTACTS=1`, PHANTOM and RAPIER,
+Elite and Novice, seeds 1-16, field only, the player parked: 64 field races per circuit; before
+is what flew, this project's driver; after is the original at the level the game flies each
+difficulty at). Contact loss and eliminations are per craft per race; shield is the mean pool
+of the Elite rows, at lap 4's end (per lap) and when the run stops (end of run):
+
+| circuit | contact loss per craft | contact eliminations | wall ticks per race | mean lap (s) | shield, lap 4 | shield, end of run |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pure Sebenco Climb | 32.1 to 7.7 | 21 to 0 | 165 to 61 | 48.7 to 35.7 | 71.1 to 90.9 | 62.7 to 90.5 |
+| Pure Chenghou Project | 24.3 to 5.8 | 7 to 0 | 631 to 17 | 44.4 to 39.5 | 68.2 to 94.7 | 62.1 to 94.5 |
+| Pure Blue Ridge | 27.8 to 5.4 | 5 to 0 | 286 to 51 | 45.7 to 35.6 | 71.2 to 95.5 | 68.3 to 95.4 |
+| Pure Modesto Heights | 15.0 to 5.6 | 0 to 0 | 84 to 16 | 34.4 to 33.7 | 77.7 to 95.5 | 75.3 to 95.3 |
+| Pure Vineta K | 7.3 to 4.5 | 0 to 0 | 118 to 7 | 27.2 to 31.7 | 93.1 to 97.7 | 92.3 to 97.0 |
+| Pulse `01_Track` (reference) | 11.5 to 4.8 | 0 to 0 | 319 to 25 | 28.0 to 36.0 | 87.1 to 93.8 | 86.1 to 93.4 |
+| Pulse `05_Track` (reference) | 6.2 to 4.2 | 1 to 0 | 94 to 90 | 28.4 to 37.3 | 89.2 to 94.4 | 86.8 to 93.9 |
+
+The Pulse rows are the two drivers side by side, not a change: a Pulse race already flies the
+original, and its rows are bit for bit the same before and after the fix. Per cell, the
+original's contact loss on Pure's circuits is 3.5 to 8.6 per craft against 3.6 to 6.1 on the
+two Pulse circuits; Sebenco Climb is the top of it (8.6 PHANTOM Elite, 7.4 RAPIER Elite)
+over laps 1.2 times `01_Track`'s. Pure's own craft and driver on Sebenco Climb (same board, `OAG_CRAFT` the
+Pure disc, Elite, 16 seeds) lose 6.1 (PHANTOM) and 3.6 (RAPIER), inside the Pulse band, so
+the excess is Pulse's driver on that circuit, not the circuit alone; not located. The mean laps rise on Vineta K and the Pulse rows because
+the original flies a Novice field slower than this project's driver does on a Pulse circuit
+(skill -4.5 against Elite's 2.4 on `01_Track`).
+
+**A Novice field flies at skill 2.0 on Pure's circuits.** The original's ambient skill scale is
+read off the circuit's `stats.xml` skill curve (`track_stats::ambient_skill_scale`); Pure's
+`stats.xml` has none, so every difficulty takes the absent-table value 2.0, and a Novice
+field laps Sebenco Climb in 33.6 s against Elite's 33.8 (this project's driver: 56 and 42).
+**Open**: which skill a Pulse field should fly a Pure circuit at is not recovered.
+
+**Other two-title pairs** (`recommit_board` with `OAG_CRAFT`, VENOM, weapons on, seeds 1-4,
+Elite and Novice, field and lone): Pure's circuits with HD's craft fly the original now (was
+this project's driver): Sebenco Climb field wall ticks 243 and 134 to 64 and 15, no
+eliminations either side. 2048 `cathedral` with HD's or Pulse's craft and Pulse's
+`05_Track` with HD's craft already flew the original; they now fly the craft's title's laws
+rather than the circuit's. Wall ticks fell on all but `05_Track` Elite field (110 to 340, the
+same five respawns), laps within 2 %; weapon eliminations moved within seed spread
+(cathedral HD Elite 7 to 5, Novice 0 to 2; Pulse craft Elite 10 to 8, Novice 0 to 1; the
+three new Novice eliminations each lost 90 to 110 shield to weapons and under 8 to contact).
+The `05_Track` rise is one 280-tick wall episode of one craft (seed 4, slot 4, line index
+2143). Pure's
+craft on a Pulse circuit still fall back: Pure's legacy block reads its tweak from the
+circuit's `stats.xml`, which a Pulse circuit does not author.
+
+**Pinned** by `two_title_field_ground_truth::pulse_craft_on_a_pure_circuit_fly_pulses_original_driver`
+(Sebenco Climb, Chenghou and Blue Ridge load with no "did not read" line and
+`use_original_ai` true) and `drive_ground_truth::cross_disc_campaign::a_mod_campaign_races_another_discs_classic_circuit`
+(the game's race-start line says the original flies). Reverting the load turns both red.
+Same-title races are bit for bit unchanged: Pulse `05_Track` and `01_Track`, 2048
+`cathedral` (8 seeds) and Omega `park`, both drivers, and the lone Pulse board.
+
+**2048 and Omega: checked, applies.** The rule reads only which title the craft are from; a
+2048 or Omega race with its own craft is unchanged (above), and 2048 with HD's or Pulse's
+craft now flies the craft's laws.
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
