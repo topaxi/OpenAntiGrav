@@ -896,7 +896,6 @@ impl Race {
         {
             return;
         }
-        #[cfg(feature = "view")]
         let gift = self.core.sim.gift_cannon_of(slot);
         let cannon = &self.core.sim.cannon_stats_of(slot, cannon);
         // Saturating: a disc that ever authored more than 255 rounds
