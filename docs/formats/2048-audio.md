@@ -179,10 +179,15 @@ a bank that hashed lookups never reach); now 29 do and 6 are named silent, measu
 
 **Evidence level.** Each name is a cue of the bank and a string of the 2048 executable's pool, in the
 weapon's own block (`Backend/Weapons/Plasma.cpp` is followed by `~PLASMATVL`, `PLASMAHITWALL`, `PLASMA`,
-`~NGP_Plasmatvl`, `NGP_PlasmaHitWall `, `NGP_Plasma`). Which name each call site posts is
-**inherited from Omega's executable**, read per launcher in
-[wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md); 2048's own call sites are unread (no
-Ghidra instance in this lane), confidence 60. Held cues play one waveform: the Vita tick has no
+`~NGP_Plasmatvl`, `NGP_PlasmaHitWall `, `NGP_Plasma`). 2048's own call sites are now read
+([weapon-cue-sites.md](../ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md), 2026-12-12, 80-85):
+every weapon site posts the `NGP_` spelling for a CRC-id event (the race's bank `Weapons_NGP.bnk`) and the
+legacy spelling for a named mode (mode id below `0x17`), and the names are hashed raw. So for an event the
+six silences are right: the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
+has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, `SHURIKENEXPL`,
+`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (the race box) posts the legacy
+names instead, which this table does not model**: there `PLASMAHITWALL` and `MISSILEEXPWALL` play, from
+`weapons.bnk` or `Weapons_NGP.bnk` (which bank is unmeasured), so the table is exact for events only. Held cues play one waveform: the Vita tick has no
 program runner. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
