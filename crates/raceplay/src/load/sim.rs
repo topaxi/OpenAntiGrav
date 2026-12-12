@@ -548,7 +548,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         &mut report,
     );
     // The ambient skill follows the same source as the tables: the craft's title reads the
-    // circuit's curve, a circuit that authors none (Pure's) giving the original's default one.
+    // circuit's curve.
     let craft_platform = craft_of(&mut craft, &mut archives).layout.platform;
     let skill_from_circuit = vex_geometry
         && craft_title

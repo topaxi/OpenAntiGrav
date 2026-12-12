@@ -109,14 +109,23 @@ fn census() {
         if matches!(cell.mode, Mode::TimeTrial | Mode::SpeedLap) {
             println!(
                 "TT {} {:?} {:?} {} laps {:?}: gold {} silver {} bronze {}",
-                cell.name, cell.mode, cell.track, cell.class, cell.laps, cell.gold, cell.silver,
+                cell.name,
+                cell.mode,
+                cell.track,
+                cell.class,
+                cell.laps,
+                cell.gold,
+                cell.silver,
                 cell.bronze
             );
         }
         if !matches!(cell.mode, Mode::Race | Mode::Tournament | Mode::Head2Head) {
             continue;
         }
-        let Some(track) = cell.track.clone().or_else(|| cell.tournament_tracks.first().cloned())
+        let Some(track) = cell
+            .track
+            .clone()
+            .or_else(|| cell.tournament_tracks.first().cloned())
         else {
             continue;
         };
@@ -185,7 +194,7 @@ fn fly(
     craft: Option<&str>,
     track: &str,
     class: &str,
-    skill: f32,
+    skill: Option<f32>,
     level: usize,
     seed: u64,
 ) -> Fly {
@@ -195,13 +204,18 @@ fn fly(
         class: class.to_string(),
         track: Some(track.to_string()),
         seed: Some(seed),
+        difficulty: [
+            oag_ai::Difficulty::Novice,
+            oag_ai::Difficulty::Skilled,
+            oag_ai::Difficulty::Ace,
+        ][level],
         mode: oag_race::Mode::SingleRace,
         weapons_override: Some(false),
         ..race::Options::default()
     })
     .expect("the race loads");
     let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
-    assert!(race.core.sim.use_original_ai(Some(skill), level));
+    assert!(race.core.sim.use_original_ai(skill, level));
     let racing = std::env::var_os("OAG_BOARD_RACING").is_some();
     if racing {
         let ace = oag_ai::Difficulty::Ace.tune(&race.core.sim.ai_measured());
@@ -250,8 +264,15 @@ fn fly(
         .collect();
     let n = opponents.len() as f32;
     let ghost_behind = done[player].map(|g| {
-        let first = opponents.iter().filter_map(|&s| done[s]).min().unwrap_or(u64::MAX);
-        let place = 1 + opponents.iter().filter(|&&s| done[s].is_some_and(|d| d < g)).count();
+        let first = opponents
+            .iter()
+            .filter_map(|&s| done[s])
+            .min()
+            .unwrap_or(u64::MAX);
+        let place = 1 + opponents
+            .iter()
+            .filter(|&&s| done[s].is_some_and(|d| d < g))
+            .count();
         ((g as f32 - first as f32) / 60.0, place)
     });
     Fly {
@@ -491,6 +512,7 @@ fn board() {
             for (r, _) in RUNGS.into_iter().enumerate() {
                 for (label, value) in board_skills() {
                     let skill = match (value, label.as_str()) {
+                        (_, "ambient") => f32::NAN,
                         (Some(v), _) => v,
                         (None, l) if l.starts_with("median") => median_curve(&pulse, speed)[r],
                         (None, l) if l.starts_with("cell") => {
@@ -501,7 +523,8 @@ fn board() {
                     let mut gaps = Vec::new();
                     let mut fields = Vec::new();
                     for seed in SEEDS {
-                        let run = fly(source, craft, circuit.entry, class, skill, r, seed);
+                        let asked = (!skill.is_nan()).then_some(skill);
+                        let run = fly(source, craft, circuit.entry, class, asked, r, seed);
                         let gap = 100.0 * (run.best_lap / reference - 1.0);
                         println!(
                             "RUN {} {class} rung {r} {label} skill {skill:.2} seed {seed}: \
@@ -562,6 +585,46 @@ fn ghost_on_pure_craft() {
                 circuit.label,
                 gold / 3.0
             );
+        }
+    }
+}
+
+/// The state hash of a Pulse race on its own circuit, ambient skill, after 3,000 ticks, per
+/// difficulty: run on two trees to show a change leaves Pulse's own circuits bit-identical.
+#[test]
+#[ignore = "a sweep that prints; needs the Pulse disc"]
+fn pulse_bit_identity() {
+    if !sweep() {
+        return;
+    }
+    let Some(pulse) = pulse() else {
+        return;
+    };
+    for dir in ["05_Track", "01_Track"] {
+        for class in ["VENOM", "PHANTOM"] {
+            for difficulty in [oag_ai::Difficulty::Novice, oag_ai::Difficulty::Ace] {
+                let loaded = race::load_sim(&race::Options {
+                    source: pulse.clone(),
+                    class: class.to_string(),
+                    track: Some(format!(r"Data\Environments\{dir}\track.vex")),
+                    difficulty,
+                    seed: Some(1),
+                    mode: oag_race::Mode::SingleRace,
+                    ..race::Options::default()
+                })
+                .expect("the race loads");
+                let mut race =
+                    race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
+                assert!(race.core.sim.use_original_ai(None, difficulty.level()));
+                let parked = PlayerInputs::single(InputSnapshot::new());
+                for _ in 0..3_000 {
+                    race.tick_sim_only(&parked);
+                }
+                println!(
+                    "HASH {dir} {class} {difficulty:?}: {:016x}",
+                    race.core.sim.state_hash()
+                );
+            }
         }
     }
 }
