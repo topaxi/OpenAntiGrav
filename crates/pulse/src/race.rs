@@ -55,6 +55,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     opponent_autopilot: oag_title::opponent_autopilot::BY_CLASS_AND_DIFFICULTY,
     original_opponent: true,
     original_driver: None,
+    // `AI_ResolveSkillScale` reads the circuit's `SkillLevels` curve on the PSP
+    // (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`); the PS2 disc ships the same file.
+    ambient_skill_from_circuit: oag_title::Rule {
+        on: oag_title::Platforms::Any,
+        origin: oag_title::Origin::Measured,
+    },
     // Pulse's own `speech_zone.bnk` was listed alongside Pure's and HD's -
     // see `docs/formats/psp-audio.md`'s bank table - and names no `MR_*`-shaped
     // speed-class cues at all, only the numbered ladder.

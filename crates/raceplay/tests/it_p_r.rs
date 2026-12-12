@@ -40,6 +40,7 @@ mod psp2_sky_fog_ground_truth;
 mod psys_inventory_ground_truth;
 mod pulse_gantry_circuits_ground_truth;
 mod pulse_variant_titles_ground_truth;
+mod pure_novice_skill_ground_truth;
 mod pure_race_ground_truth;
 mod pure_time_ladder_ground_truth;
 mod pure_weather_ground_truth;

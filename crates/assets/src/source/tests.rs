@@ -114,6 +114,7 @@ const TITLE: &Title = &Title {
         opponent_autopilot: oag_title::opponent_autopilot::ABSORBED,
         original_opponent: false,
         original_driver: None,
+        ambient_skill_from_circuit: oag_title::Rule::UNREAD,
         zone_class_announcer: None,
         // Unread on the same terms: resolving archives has nothing to do with
         // the colour grade a Zone race climbs.

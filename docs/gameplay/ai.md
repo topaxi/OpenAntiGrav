@@ -2086,6 +2086,33 @@ player parked and no respawn, and a cell's skill comes off its circuit's
 `stats.xml` as HD's does. PS4 `rand()`'s width is chosen (HD's 30 bits), not
 measured.
 
+### The original driver's skill off a circuit that authors none (2026-12-12)
+
+The driver's skill follows the same source as its tables, the craft's title
+(`crates/raceplay/src/load/sim.rs`, `Title::race::ambient_skill_from_circuit`). Pulse's
+`AI_ResolveSkillScale` takes it from the circuit's `stats.xml` `SkillLevels` block; a file
+without the block leaves `TrackStats_ParseElement`'s pre-parse default, `1.0`, `2.0`, `3.0` for
+Easy, Medium, Hard (confidence 85, `docs/formats/race-setup.md`). Before this, the reading was
+keyed on the **circuit's** title, so Pulse craft on a Pure circuit (whose `stats.xml` authors
+no curve) got the absent-table value `2.0` at every difficulty: Novice and Elite fields lapped
+Sebenco Climb identically. Pulse's own curves are per circuit and per class and swing widely
+(a census of the 12 circuits read: the first class row's Easy value runs from `-1.8` on
+`07_Track` to `1.2` on `03_Track`, its Hard value from `1.8` to `4.3`), so no Pulse circuit is a defensible stand-in
+for a circuit that authors none; the file's own default is the one the original would use.
+
+Measured (Venom, 4 seeds, 2 laps, weaponless, parked player, `use_original_ai(None, 1)` for
+both fields so the pack-shuffle level does not differ):
+
+| Sebenco Climb, Pulse craft | Novice mean lap | Elite mean lap | Gap | Seed spread |
+| --- | --- | --- | --- | --- |
+| before (skill `2.0` both) | 46.64 s | 46.64 s | 0.00 s | 2.07 s |
+| after (skill `1.0` / `3.0`) | 48.49 s | 44.93 s | 3.56 s | 1.44 s |
+
+Pulse `05_Track` (reference, unchanged bit for bit by this change): Novice 50.08 s, Elite
+46.24 s, gap 3.85 s, seed spread 8.87 s (the grid, not the skill, moves a Pulse race by
+seed). HD, 2048 and Omega craft keep `2.0`: their own skill was measured without the file.
+`crates/raceplay/tests/pure_novice_skill_ground_truth.rs`.
+
 ### An original opponent never fired, and now does (2026-10-19)
 
 **Measured, all five titles: an opponent flown by the original driver picked up

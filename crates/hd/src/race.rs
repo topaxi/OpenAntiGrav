@@ -88,6 +88,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // live samples, `docs/ghidra/functions/ps3-hdfury-eu/ai-controls.md`.
     original_opponent: true,
     original_driver: Some(&ORIGINAL_DRIVER),
+    ambient_skill_from_circuit: oag_title::Rule::UNREAD,
     zone_class_announcer: Some(ZONE_CLASS_ANNOUNCER),
     // One title-wide table over an ordinary circuit, the DLC3 table on the
     // four Zone circuits: `Environment_LoadRaceScene`'s own split. See
