@@ -153,7 +153,7 @@ one differ, up to the mix's full peak; the mix clips 0 samples with or without t
 ## Weapon cues: `Weapons_NGP.bnk`, by its own names
 
 The race's weapon cues play from `data/audio/sound/Weapons_NGP.bnk` (`SBlk` version 5, 100 cues, every
-name spelled in the bank and found by hash), not from HD's `weapons.bnk`, which this archive also
+name spelled in the bank and found by hash), not from HD's `weapons.bnk` (which the original loads only for a named mode, a path its own front end never starts), which this archive also
 carries and which earlier builds of this port read as a stand-in. The table is
 `oag_2048::race::SOUND_BANKS.hashed_cues` (`oag_title::HashedCues`, one row per cue of this port: the
 bank's name, or a named silence); a weapon cue the table does not list is silent, never read from
@@ -185,9 +185,7 @@ every weapon site posts the `NGP_` spelling for a CRC-id event (the race's bank 
 legacy spelling for a named mode (mode id below `0x17`), and the names are hashed raw. So for an event the
 six silences are right: the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
 has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, `SHURIKENEXPL`,
-`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (the race box) posts the legacy
-names instead, which this table does not model**: there `PLASMAHITWALL` and `MISSILEEXPWALL` play, from
-`weapons.bnk` or `Weapons_NGP.bnk` (which bank is unmeasured), so the table is exact for events only. Held cues play one waveform: the Vita tick has no
+`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). Held cues play one waveform: the Vita tick has no
 program runner. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 

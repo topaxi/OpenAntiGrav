@@ -1,15 +1,16 @@
 //! The weapon cues 2048 plays out of `Weapons_NGP.bnk`, by the names that bank spells.
 //!
 //! Each row's name is a cue of the bank (`SBlk` version 5, found by hash) and a string of the
-//! executable's own pool; which call site posts it is read on Omega's executable
-//! (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`) and **inherited from there** for the
-//! 2048 rows: this build's call sites are unread (`docs/formats/2048-audio.md`, "Weapon cues").
+//! executable's own pool. The call sites are read on 2048's executable
+//! (`docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`): a campaign or multiplayer
+//! event posts these `NGP_` names raw-hashed; the legacy names a named mode posts are not
+//! modelled, as no race 2048's own front end starts is a named mode.
 
 use oag_title::HashedCue::{Plays, Unplayed};
 use oag_title::{HashedCue, HashedCues};
 
 const OMEGA_NEVER_POSTS: HashedCue = Unplayed {
-    why: "Omega's executable never posts it and this build's call sites are unread",
+    why: "no call site of 2048's executable posts it",
 };
 
 /// Where each of this port's weapon cues is in `Weapons_NGP.bnk`, or why it is silent.
@@ -26,7 +27,7 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
         (
             "PLASMAHITWALL",
             Unplayed {
-                why: "the executable's literal is `NGP_PlasmaHitWall ` with a trailing space, which hashes to no cue of the bank; the call site is unread",
+                why: "the executable's literal is `NGP_PlasmaHitWall ` with a trailing space, which is hashed raw and so reaches no cue of the bank: the original plays nothing",
             },
         ),
         ("PLASMAHITSHIP", Plays("NGP_PlasmaHitShip")),
@@ -40,13 +41,13 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
         (
             "MISSILEEXPWALL",
             Unplayed {
-                why: "the executable names it but the bank holds no such cue",
+                why: "the executable posts it (`Missile_Update`) but `Weapons_NGP.bnk` holds no such cue",
             },
         ),
         (
             "MISSILEEXPSHIP",
             Unplayed {
-                why: "neither the executable nor the bank holds it",
+                why: "no call site of the executable posts it",
             },
         ),
         ("SHURIKENEXPL", OMEGA_NEVER_POSTS),
