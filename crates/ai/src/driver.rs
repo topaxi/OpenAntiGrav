@@ -192,6 +192,12 @@ pub struct Driver {
     pub roll_decided: bool,
     /// Which line it is on and what it decided at the last fork: [`crate::branch`].
     pub branching: crate::branch::Branching,
+    /// Whether a craft-to-craft contact the race resolved on this craft since
+    /// its last drive was at its own nose ([`Self::feel_craft_contact`]): the
+    /// craft is pushing a rival in line ahead. Read and cleared by the next
+    /// [`Self::drive`] (a full lift, see `caution`) and cleared by
+    /// [`Self::attend`].
+    pub nose_contact: bool,
 }
 
 /// How much of the line either side of the last index a driver looks at.
@@ -308,6 +314,21 @@ impl Driver {
         }
     }
 
+    /// Notes a craft-to-craft contact the race resolved on this craft, at
+    /// `point`, the pair's midpoint (`oag_physics::pair::PairContact::point`):
+    /// [`Self::nose_contact`] when it lies in front of the hull's centre and
+    /// within `half_width` across it (the collision box's,
+    /// `oag_physics::pair::half_extents`), so the rival sits in line ahead
+    /// within the two boxes' width. The same record the original's planner reads
+    /// for its contact push (`docs/gameplay/ai.md`, "Contact"); what this driver
+    /// does with it is its own.
+    pub fn feel_craft_contact(&mut self, body: &oag_physics::Body, half_width: f32, point: Vec3) {
+        let to = point - body.position;
+        if to.dot(body.forward()) > 0.0 && to.dot(body.right()).abs() < half_width {
+            self.nose_contact = true;
+        }
+    }
+
     /// Whether a takeoff lies within the run-up this driver flies its own way
     /// (no lift, the plan's clearing speed) from where it last located itself.
     #[must_use]
@@ -325,6 +346,7 @@ impl Driver {
     /// never spent the weapon it picked up (measured on all five titles,
     /// `docs/gameplay/ai.md`). Call it once a tick, after [`Self::locate`].
     pub fn attend(&mut self, ctx: &Context<'_>) {
+        self.nose_contact = false;
         if ctx.line.is_empty() {
             return;
         }
@@ -351,6 +373,7 @@ impl Driver {
             return ShipControls::default();
         }
 
+        let pushing = std::mem::take(&mut self.nose_contact);
         // What this driver has noticed, not what the caller measured. Advanced
         // before it is read so a wait that runs out this tick is acted on now.
         self.reflex.advance(ctx.field, tuning.reaction_ticks);
@@ -433,7 +456,7 @@ impl Driver {
         let thrust = if line.is_takeoff(index) || line.is_diving_approach(index) {
             thrust
         } else {
-            thrust * self.caution(ctx, &personality)
+            thrust * self.caution(ctx, &personality, pushing)
         };
         // Too slow to clear a gap whose run-up carries its climb: lift, and fall
         // short under the far side rather than into its face. See
@@ -725,7 +748,21 @@ impl Driver {
     /// it. The speed target still owns braking. Exists because [`Self::social`]
     /// and [`Personality::inside`] sometimes move craft toward each other and
     /// nothing else reacts to a closing gap.
-    fn caution(&self, ctx: &Context<'_>, personality: &Personality) -> f32 {
+    ///
+    /// # A craft pushing another nose to tail lifts fully, whoever drives it
+    ///
+    /// `pushing` is [`Driver::nose_contact`]: last tick this craft's nose was
+    /// in a craft contact with a rival in line ahead. Then the whole lift,
+    /// whatever the personality and the closing speed. Such a rival is filed
+    /// [`Field::alongside`], and while the hulls touch the pair resolver holds
+    /// the closing speed near zero, so the closing-gated lift below never saw
+    /// it: the follower held full thrust into a leader braking for its own
+    /// target for up to 627 ticks (`docs/gameplay/ai.md`, "This project's
+    /// driver does not push a craft nose to tail").
+    fn caution(&self, ctx: &Context<'_>, personality: &Personality, pushing: bool) -> f32 {
+        if pushing {
+            return 0.0;
+        }
         if personality.caution <= 0.0 {
             return 1.0;
         }
