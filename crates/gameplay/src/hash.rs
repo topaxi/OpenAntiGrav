@@ -439,6 +439,7 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
         roll_decided,
         branching,
         nose_contact,
+        contact_push,
     } = driver;
 
     // **Hashed, unlike `handling`.** A driver's place on the racing line is the
@@ -524,6 +525,12 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
     // `oag_ai::Driver::nose_contact`.
     if *nose_contact {
         hasher.write_u8(1);
+    }
+    // **And how far contacts have pushed its aim**, which decides next tick's
+    // line. Written only when non-zero, for `nose_contact`'s reason. See
+    // `oag_ai::Driver::contact_push`.
+    if *contact_push != 0 {
+        hasher.write_u32(*contact_push);
     }
 }
 
