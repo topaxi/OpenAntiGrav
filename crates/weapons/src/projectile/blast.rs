@@ -340,6 +340,12 @@ pub(super) fn apply_impacts<S: Craft>(
         let Some(stats) = blast_stats(weapons, impact.kind) else {
             continue;
         };
+        // The firer's `weapon_damage_multiplier` scales what every craft the blast reaches
+        // takes.
+        let stats = BlastStats {
+            damage: stats.damage * owner_multiplier(ships, impact.owner),
+            ..stats
+        };
         // A tripped mine spends itself on the tripper alone:
         // `Mine_SweepCraftTrigger` (`0x08867b50`, read 2026-09-16) calls
         // `Weapon_PostBlastImpulse` for that craft only, and only inside
@@ -371,6 +377,14 @@ pub(super) fn apply_impacts<S: Craft>(
         }
         blast(ships, impact.point, &stats, how, rules, hits);
     }
+}
+
+/// The `weapon_damage_multiplier` of the craft in slot `owner`; `1` for an owner that is not a
+/// craft.
+pub(super) fn owner_multiplier<S: Craft>(ships: &[S], owner: u8) -> f32 {
+    ships
+        .get(usize::from(owner))
+        .map_or(1.0, Craft::damage_multiplier)
 }
 
 #[cfg(test)]

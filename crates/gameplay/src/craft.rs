@@ -17,6 +17,10 @@ impl Craft for Ship {
         self.armament.gift_cannon_time.is_some()
     }
 
+    fn damage_multiplier(&self) -> f32 {
+        self.armament.damage_multiplier
+    }
+
     fn active(&self) -> bool {
         // A craft in a transit is out of the world: nothing hits, drains or locks it.
         self.in_world()

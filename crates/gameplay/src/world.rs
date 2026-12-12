@@ -689,7 +689,8 @@ mod tests {
         // +64: `Handling::eliminator_flip_time`, the craft's authored flip time, 8 bytes per ship.
         // +128: the craft's `<WeaponSet>` and gift time on `Ship::armament`, and `Ship::gift_timer`,
         // 16 bytes per ship.
-        const LIMIT: usize = 23_568;
+        // +64: `CraftArmament::{can_absorb, damage_multiplier, regenerate}`, 8 bytes per ship.
+        const LIMIT: usize = 23_632;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

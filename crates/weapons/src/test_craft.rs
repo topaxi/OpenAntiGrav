@@ -25,6 +25,7 @@ pub(crate) struct Ship {
     pub muzzle: Option<Vec3>,
     pub track_up: Option<Vec3>,
     pub heavy_cannon: bool,
+    pub damage_multiplier: f32,
     pub active: bool,
 }
 
@@ -41,6 +42,7 @@ impl Default for Ship {
             muzzle: None,
             track_up: None,
             heavy_cannon: false,
+            damage_multiplier: 1.0,
             active: false,
         }
     }
@@ -52,6 +54,9 @@ impl Craft for Ship {
     }
     fn heavy_cannon(&self) -> bool {
         self.heavy_cannon
+    }
+    fn damage_multiplier(&self) -> f32 {
+        self.damage_multiplier
     }
     fn physics(&self) -> &ShipState {
         &self.physics

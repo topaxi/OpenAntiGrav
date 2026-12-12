@@ -464,3 +464,35 @@ fn the_rise_s_hit_gate_reads_the_height_after_the_tick_s_fall() {
     assert!(RISE.gate_height(0.55, DT) < LIFT_HIT_THRESHOLD);
     assert_eq!(LiftLaw::Smoothed.gate_height(0.55, DT), 0.55);
 }
+
+/// The firer's `weapon_damage_multiplier` scales the wave's damage; the victim's own is not read.
+#[test]
+fn the_hit_costs_the_firers_damage_multiplier() {
+    let loss = |firer: f32, victim: f32| {
+        let mut wave = wave_aged(0.3);
+        let mut ships = [Ship::default(); crate::MAX_SHIPS];
+        ships[0] = Ship {
+            active: true,
+            damage_multiplier: firer,
+            ..Ship::default()
+        };
+        ships[1] = ship_at(115.0);
+        ships[1].damage_multiplier = victim;
+        ships[1].handling.dimensions.shield = 100.0;
+        ships[1].physics.shield = 50.0;
+        let mut absorbed = hits();
+        Wave::update_lift(Some(&wave), &mut ships, 2, RING, LiftLaw::Smoothed, DT);
+        wave.apply_hits(
+            &mut ships,
+            2,
+            DamageRules::default(),
+            LiftLaw::Smoothed,
+            DT,
+            &mut absorbed,
+        );
+        50.0 - ships[1].physics.shield
+    };
+    assert_eq!(loss(1.0, 1.0), 5.0);
+    assert_eq!(loss(0.5, 1.0), 2.5);
+    assert_eq!(loss(1.0, 0.5), 5.0);
+}

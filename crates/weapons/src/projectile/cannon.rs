@@ -159,6 +159,11 @@ pub fn apply_impact<S: Craft>(
     let Some(cannon) = gift.map(|gift| gift.cannon).or_else(|| weapons.cannon()) else {
         return;
     };
+    let scale = super::blast::owner_multiplier(ships, impact.owner);
+    let cannon = CannonStats {
+        damage_per_bullet: cannon.damage_per_bullet * scale,
+        ..cannon
+    };
     direct_hit(ships, struck as usize, &cannon, rules, hits);
 }
 
