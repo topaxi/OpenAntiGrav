@@ -150,6 +150,56 @@ the real mixer, once with its emitters and once with them dropped
 the ten before it are byte-identical in both, and 1,506 of the 1,539 ticks near
 one differ, up to the mix's full peak; the mix clips 0 samples with or without the emitters.
 
+## Weapon cues: `Weapons_NGP.bnk`, by its own names
+
+The race's weapon cues play from `data/audio/sound/Weapons_NGP.bnk` (`SBlk` version 5, 100 cues, every
+name spelled in the bank and found by hash), not from HD's `weapons.bnk`, which this archive also
+carries and which earlier builds of this port read as a stand-in. The table is
+`oag_2048::race::SOUND_BANKS.hashed_cues` (`oag_title::HashedCues`, one row per cue of this port: the
+bank's name, or a named silence); a weapon cue the table does not list is silent, never read from
+another bank.
+
+| Cue (Pulse's spelling) | 2048's name in the bank |
+| --- | --- |
+| `PLASMA`, `~PLASMATVL`, `PLASMAHITSHIP` | `NGP_Plasma`, `~NGP_Plasmatvl`, `NGP_PlasmaHitShip` |
+| `MISSILE`, `~MISSILETVL`, `~ROCKLOCK` | `NGP_MissileFire`, `~NGP_MissileTravel`, `~NGP_MissileLock` |
+| `CANNON`, the gift Cannon | `NGP_Cannonfire`, `NGP_CannonHeavy` |
+| `LEACH`, `LEACHFAIL`, `~LEACHATTACH`, `LEACHENERGY` | `NGP_LEACH`, `NGP_LEACHFAIL`, `~NGP_LEACHATTACH`, `NGP_LEACHENERGY` |
+| `ABSORB`, `TURBO`, `NGP_DenyWeapon` | `NGP_Absorb`, `NGP_Turbo`, `NGP_DenyWeapon` |
+| `ROCKET`, `~ROCKETTVL`, `ROCKEXPLWALL`, `ROCKEXPLSHIP`, `CANNONEXPLWALL`, `CANNONEXPLSHIP`, `QUAKE*`, `SHURIKEN`, `~SHURIKENTRAVEL`, `REPULSOR`, `MINELAUNCH`, `~SHIELD` | the same spelling, kept in the NGP bank |
+
+Silent, each with its reason in the load report (`sfx: <cue> not played: ...`): `PLASMAHITWALL` (the
+executable's literal is `NGP_PlasmaHitWall ` **with a trailing space**, which hashes to no cue of the
+bank; whether its call site is reached is unread, so the wall hit is silent rather than spelled right
+for the original), `MISSILEEXPWALL` (the executable names it, the bank has no such cue),
+`MISSILEEXPSHIP` (in neither), `SHURIKENEXPL`, `SHURIKENHIT`, `REPULSORHIT` (Omega's executable never
+posts them). Before this change none of the weapon cues loaded on 2048 (each read spelled names from
+a bank that hashed lookups never reach); now 29 do and 6 are named silent, measured by
+`sfx_2048_weapon_cues_ground_truth.rs`.
+
+**Evidence level.** Each name is a cue of the bank and a string of the 2048 executable's pool, in the
+weapon's own block (`Backend/Weapons/Plasma.cpp` is followed by `~PLASMATVL`, `PLASMAHITWALL`, `PLASMA`,
+`~NGP_Plasmatvl`, `NGP_PlasmaHitWall `, `NGP_Plasma`). Which name each call site posts is
+**inherited from Omega's executable**, read per launcher in
+[wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md); 2048's own call sites are unread (no
+Ghidra instance in this lane), confidence 60. Held cues play one waveform: the Vita tick has no
+program runner. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
+gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
+
+Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` parses, but which cue a collision plays is
+unread), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
+`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the craft-death, mine and bomb explosions stay
+unwired (their triggers are unread).
+
+**Checked against Omega: ported for the names, differs in three rows.** Omega posts the same strings
+(`NGP_Plasma`, `NGP_MissileFire`, `NGP_Cannonfire`, `NGP_LEACH*`, `NGP_Absorb`, `NGP_Turbo`, `ROCKET`,
+`ROCKEXPL*`, `QUAKE*`, `REPULSOR`, `SHURIKEN`) and this table is its table with the bank's own names.
+It differs for `NGP_PlasmaHitWall` (Omega's literal is clean; 2048's has the space), for
+`MISSILEEXPWALL` (Omega posts it as an event; 2048's bank has no such cue) and for `~BLOWUP` (Omega
+posts `_NGP_ShipDeath`, which the 2048 bank lacks). `NGP_CannonHeavy` is **checked, applies, not
+wired** on Omega: its executable posts it, its loader does not read the row, so a gifted Omega craft
+plays the plain Cannon sound.
+
 ## Checked against Omega
 
 **Checked, differs (format), agrees (directory).** Omega's `.bnk` are Wwise
