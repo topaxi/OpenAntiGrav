@@ -135,6 +135,9 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
         let mut was_airborne = false;
         let mut reattach_ripple = 0_u32;
         let mut hidden = false;
+        // A shot fired by a craft in the air (off `03_Track`'s (-505, 24, 372) crest) is born
+        // at the craft's height, 5.2 to 5.4 above the road, and rides from its second update.
+        let fired_airborne = race.core.sim.world.ships[0].physics.grounded == 0.0;
         for k in 0..span {
             let bits = if k == 0 {
                 Button::Cross.bit() | Button::Square.bit()
@@ -246,7 +249,8 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
             }
             let rippling = reattach_ripple > 0;
             reattach_ripple = reattach_ripple.saturating_sub(1);
-            if !reattaching && !settling && !rippling {
+            let launching = fired_airborne && flown == 1;
+            if !reattaching && !settling && !rippling && !launching {
                 out.worst_height_error = out
                     .worst_height_error
                     .max((floor.distance - ride_height).abs());
