@@ -467,7 +467,11 @@ fn any_hull(pixel: [u8; 3]) -> bool {
 }
 
 /// A hull's colour fills a half with thousands of pixels at 1440x816, and stray decals with tens.
-const HULL: usize = 1500;
+/// The craft turns on the screen's turntable (`preview::orbit_for`, 12 s a turn), so a hull's
+/// count follows the shot's phase: 1360 to 7700 over a turn at its smallest and largest, the
+/// lower half's Assegai-sized craft near 1400 edge-on. `HULL` sits under the smallest, well over
+/// the 0 a missing or wrong-team hull leaves.
+const HULL: usize = 900;
 const STRAY: usize = 300;
 
 /// The shared Ship Select draws each seat's own team's hull in its own half, clear of the first
@@ -489,12 +493,12 @@ fn each_half_draws_its_own_hull(image: &str) {
             "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
              press cross; until screen=picker; ticks 30; press cross; \
              until screen.id=ship-select; ticks 10; press down@1; \
-             until screen.preview=Assegai screen.partner_preview=Qirex within 100000; wait 1000; \
+             until screen.preview=Assegai screen.partner_preview=Qirex within 100000; \
              ticks 30; screenshot {}; press down@1; ticks 10; press down@1; \
              until screen.preview=Assegai screen.partner_preview=AG_Systems within 100000; \
-             wait 1000; ticks 30; screenshot {}; press down; \
+             ticks 30; screenshot {}; press down; \
              until screen.preview=Qirex screen.partner_preview=AG_Systems within 100000; \
-             wait 1000; ticks 30; screenshot {}",
+             ticks 30; screenshot {}",
             open.display(),
             stepped.display(),
             first.display(),
