@@ -9,7 +9,8 @@ use crate::extension_effects::ModEffects;
 use crate::extension_shaders::ModShaders;
 use crate::extensions::Source;
 
-/// The mods a race runs, and the title and options their assets are looked up under.
+/// The mods a race runs, and the craft title and options their assets are looked up under
+/// (ADR-0112).
 pub(super) struct ModAssets<'a> {
     sources: &'a [Source],
     title: String,
