@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-12
-summary: "The gift Cannon's sound and ammo bar, Omega's refused-pad flash, and the prototypes' other authored abilities are read but not wired"
+summary: "The gift Cannon's ammo bar, Omega's refused-pad flash, and the prototypes' slowdown and blast-push attributes are not wired; can_absorb, regenerate_health and weapon_damage_multiplier are"
 size: M (50)
 difficulty: medium (45)
 ---
