@@ -66,6 +66,7 @@ mod extension_examples;
 mod extension_faults;
 #[cfg(feature = "extensions")]
 mod extension_lifecycle;
+mod extension_log;
 #[cfg(feature = "extensions")]
 mod extension_names;
 #[cfg(feature = "extensions")]
