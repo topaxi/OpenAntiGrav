@@ -24,6 +24,7 @@ pub mod medal_art;
 pub mod pure_art;
 pub mod pure_chain;
 pub mod pure_list;
+pub mod pure_unlocks;
 
 /// `Data\Plugins\PI001\GUI\CellMode_Definition.xml` - the file Pulse's own
 /// `Grid Selection` and `Cell Selection` are authored in. See
