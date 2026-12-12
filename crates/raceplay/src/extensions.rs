@@ -33,6 +33,7 @@ mod admit;
 pub use admit::{admit, sources_for_race};
 mod channel;
 mod identity;
+mod lifecycle;
 #[cfg(feature = "extensions")]
 mod names;
 #[cfg(feature = "extensions")]

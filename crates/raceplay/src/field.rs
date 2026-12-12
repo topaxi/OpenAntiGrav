@@ -1107,9 +1107,21 @@ impl RaceSim {
             advance_standings(&mut self.world, course);
         }
         for (slot, &before) in laps_before.iter().enumerate() {
-            if self.world.ships[slot].standing.lap > before {
+            let lap = self.world.ships[slot].standing.lap;
+            if lap > before {
                 self.credit_lap_points(slot);
+                self.extensions.lap_completed(slot, lap - 1);
             }
+        }
+        let finished = (0..self.world.ship_count as usize).fold(0_u32, |mask, slot| {
+            let ship = &self.world.ships[slot];
+            let done = ship.active && (ship.standing.finished() || self.world.race[slot].finished);
+            mask | u32::from(done) << slot
+        });
+        let told = self.extensions.finished_sweep(finished);
+        if told != 0 {
+            let places = self.places();
+            self.extensions.finish_places(told, places);
         }
         // The tick a person crosses the line for the last time is the tick
         // their craft is handed to the driver, which has never run for them:
