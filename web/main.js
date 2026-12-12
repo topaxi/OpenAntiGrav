@@ -10,6 +10,13 @@ import "./movie.js";
 // FFmpeg's decoders the browser lacks, loaded on first use (avcodec.js).
 import "./avcodec.js";
 
+// Where the `.wasm` modules are fetched from: "" is beside this script (a local
+// build, `just web`); a hosted build names the R2 bucket's origin there
+// (scripts/build-web.sh, OAG_WEB_ASSET_ORIGIN), under the same pkg/<hash>/ path.
+// docs/tools/web.md, "Hosting".
+const ASSET_ORIGIN = "";
+const MODULE_DIR = new URL(new URL("./", import.meta.url).pathname, ASSET_ORIGIN || location.origin).href;
+
 // The same glue again, for the workers `oagSpawnWorker` starts. build-web.sh
 // rewrites both names to the content-hashed directory.
 const GLUE = new URL("./pkg/oag_web.js", import.meta.url).href;
@@ -29,13 +36,14 @@ try {
   const glue = await import(GLUE);
   ({ mount, pick, inspect, start, add_mod: addMod } = glue);
   glueExports = glue;
-  // The hosted page does not carry the named module (over Pages' 25 MiB file
-  // cap, .github/workflows/pages.yml): without it the stripped one loads.
-  const named = new URL("oag_web_bg.named.wasm", GLUE);
+  // Both modules sit at MODULE_DIR. A host without the named module (a build
+  // that stripped it) answers the probe with an error and the stripped one loads.
+  const named = new URL("oag_web_bg.named.wasm", MODULE_DIR);
+  const stripped = new URL("oag_web_bg.wasm", MODULE_DIR);
   const namedHere = NAMED && (await fetch(named, { method: "HEAD" }).then((r) => r.ok, () => false));
-  init = () => glue.default(namedHere ? { module_or_path: named } : undefined);
+  init = () => glue.default({ module_or_path: namedHere ? named : stripped });
   if (namedHere) console.log("module: oag_web_bg.named.wasm (function names kept)");
-  else if (NAMED) console.log("module: oag_web_bg.wasm (this host has no named module; a local build or the web-dist artifact has it)");
+  else if (NAMED) console.log("module: oag_web_bg.wasm (this host has no named module)");
   // Only a module built with OAG_WEB_FAULT_TEST=1 has the hook that raises each
   // failure on demand (scripts/build-web.sh).
   window.oagFaultTest = glue.fault_test;

@@ -7,8 +7,14 @@
 // first open, never before, and kept. See docs/tools/web.md, "Codecs", and
 // ADR-0107.
 
-// scripts/build-web.sh rewrites this to the content-hashed path.
-const MODULE_URL = new URL("./pkg/oag_av.wasm", import.meta.url).href;
+// scripts/build-web.sh rewrites the path to the content-hashed one and, for a
+// hosted build, ASSET_ORIGIN to the bucket the modules are served from
+// (docs/tools/web.md, "Hosting"); "" is this script's own origin.
+const ASSET_ORIGIN = "";
+const MODULE_URL = new URL(
+  new URL("./pkg/oag_av.wasm", import.meta.url).pathname,
+  ASSET_ORIGIN || self.location.origin,
+).href;
 
 let instance = null;
 let refused = null;
