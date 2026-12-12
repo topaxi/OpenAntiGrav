@@ -170,3 +170,98 @@ fn a_pulse_circuit_novice_field_is_slower_than_an_elite_one() {
         "Novice mean lap is slower than Elite's by {gap:.2} s (seed spread {noise:.2} s)"
     );
 }
+
+/// Each class's `SkillScaleValue` at `rung` on every circuit Pulse's `FEData.wad` carries a
+/// `stats.xml` with a curve for, read here apart from the loader.
+fn pulse_band(pulse: &str, class: oag_tables::handling::SpeedClass, rung: usize) -> (f32, f32) {
+    let spec = oag_assets::source::archive_spec(pulse, oag_pulse::archives::FEDATA);
+    let mut archive = oag_assets::Archive::open(&spec).expect("FEData.wad");
+    let mut values = Vec::new();
+    for n in 1..=24 {
+        for name in ["stats.xml", "stats_reversed.xml"] {
+            let entry = format!(r"Data\Environments\{n:02}_Track\{name}");
+            let Ok(blob) = archive.read_name(&entry) else {
+                continue;
+            };
+            let stats = oag_tables::track_stats::from_blob(&blob).expect("stats.xml parses");
+            if stats.authors_skill_levels {
+                values.push(stats.skill_curve(class)[rung]);
+            }
+        }
+    }
+    assert!(values.len() >= 12, "Pulse's circuits author their curves");
+    (
+        values.iter().copied().fold(f32::MAX, f32::min),
+        values.iter().copied().fold(f32::MIN, f32::max),
+    )
+}
+
+/// The ambient skill a race on `track` resolves for `class` at `difficulty`.
+fn ambient_skill(
+    source: &str,
+    craft: &str,
+    track: &str,
+    class: &str,
+    difficulty: oag_ai::Difficulty,
+) -> f32 {
+    race::load_sim(&race::Options {
+        source: source.to_string(),
+        craft_source: Some(craft.to_string()),
+        class: class.to_string(),
+        track: Some(track.to_string()),
+        difficulty,
+        mode: oag_race::Mode::SingleRace,
+        weapons_override: Some(false),
+        ..race::Options::default()
+    })
+    .expect("the race loads")
+    .setup
+    .finished_thrust
+    .expect("Pulse's AIRaceStats read")
+    .skill
+}
+
+/// Pulse craft on a Pure circuit, which authors no `SkillLevels`, race each rung inside the band
+/// Pulse's own circuits author for that class, not the parser's flat `1`, `2`, `3`: Pulse's
+/// Phantom Easy runs from `-7.4` to `-1.4`, so a field at `1.0` there outran every Pulse
+/// circuit's Easy (`docs/gameplay/ai.md`, "The original driver's skill off a circuit that authors
+/// none").
+#[test]
+#[ignore = "needs the Pure and Pulse discs"]
+fn a_pure_circuit_in_pulse_craft_races_inside_pulses_own_skill_band() {
+    let Some(pure) =
+        oag_testdata::image("pure-psp-eu.chd").or_else(|| oag_testdata::image("pure-psp-usa.chd"))
+    else {
+        return;
+    };
+    let Some(pulse) = oag_testdata::image("pulse-psp-usa.chd") else {
+        return;
+    };
+    let (pure, pulse) = (pure.display().to_string(), pulse.display().to_string());
+    let track = r"Data\Environments\10_Sebenco_Climb\track.vex";
+    for (class, speed) in [
+        ("PHANTOM", oag_tables::handling::SpeedClass::PHANTOM),
+        ("VENOM", oag_tables::handling::SpeedClass::VENOM),
+    ] {
+        let mut previous = f32::MIN;
+        for (rung, difficulty) in [
+            oag_ai::Difficulty::Novice,
+            oag_ai::Difficulty::Skilled,
+            oag_ai::Difficulty::Ace,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let skill = ambient_skill(&pure, &pulse, track, class, difficulty);
+            let (lo, hi) = pulse_band(&pulse, speed, rung);
+            println!("{class} {difficulty:?}: skill {skill:.2}, Pulse's band [{lo:.2}, {hi:.2}]");
+            assert!(
+                (lo..=hi).contains(&skill),
+                "{class} {difficulty:?} races skill {skill:.2} on Sebenco Climb, outside the \
+                 [{lo:.2}, {hi:.2}] Pulse's own circuits author"
+            );
+            assert!(skill > previous, "{class}: each rung races a higher skill");
+            previous = skill;
+        }
+    }
+}

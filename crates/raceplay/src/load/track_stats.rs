@@ -40,14 +40,7 @@ pub(super) fn read(
     in_fedata: bool,
     report: &mut Vec<String>,
 ) -> Option<TrackStats> {
-    let track = track.replace('/', "\\");
-    let (directory, file) = track.trim_start_matches('\\').rsplit_once('\\')?;
-    let name = if file.to_ascii_lowercase().contains("reversed") {
-        "stats_reversed.xml"
-    } else {
-        "stats.xml"
-    };
-    let entry = format!(r"{directory}\{name}");
+    let entry = entry_for(track)?;
     let blob = if in_fedata {
         let spec = oag_assets::source::archive_spec(source, oag_pulse::archives::FEDATA);
         oag_assets::Archive::open(&spec).and_then(|mut archive| archive.read_name(&entry))
@@ -69,4 +62,73 @@ pub(super) fn read(
             None
         }
     }
+}
+
+/// The `stats.xml` entry beside `track` (a `.vex` entry name): `stats_reversed.xml` for a
+/// reversed circuit, as `TrackStats_Load` opens it.
+fn entry_for(track: &str) -> Option<String> {
+    let track = track.replace('/', "\\");
+    let (directory, file) = track.trim_start_matches('\\').rsplit_once('\\')?;
+    let name = if file.to_ascii_lowercase().contains("reversed") {
+        "stats_reversed.xml"
+    } else {
+        "stats.xml"
+    };
+    Some(format!(r"{directory}\{name}"))
+}
+
+/// The curve a craft's title races on a circuit whose `stats.xml` authors none: each class's
+/// median over every race circuit the title declares ([`track_stats::median_skill_curves`]),
+/// read off the craft's own `source` and `archives` (`in_fedata` as for [`read`]). `None`, said
+/// in `report`, when none of them reads with a curve. See `docs/gameplay/ai.md`, "The original
+/// driver's skill off a circuit that authors none".
+pub(super) fn own_median_curves(
+    source: &str,
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    in_fedata: bool,
+    report: &mut Vec<String>,
+) -> Option<[[f32; 3]; 4]> {
+    let names: Vec<&str> = std::iter::once(title.plugin_definition)
+        .chain(title.track_plugin_definition)
+        .collect();
+    let documents = crate::catalogue::documents(archives, &names);
+    let entries: Vec<String> = crate::catalogue::all_tracks(&documents)
+        .iter()
+        .filter_map(|track| entry_for(&track.entry_name()))
+        .collect();
+    let mut fedata = in_fedata
+        .then(|| {
+            let spec = oag_assets::source::archive_spec(source, oag_pulse::archives::FEDATA);
+            oag_assets::Archive::open(&spec).ok()
+        })
+        .flatten();
+    let files: Vec<TrackStats> = entries
+        .iter()
+        .filter_map(|entry| match fedata.as_mut() {
+            Some(archive) => archive.read_name(entry).ok(),
+            None => archives.read_name(entry).ok(),
+        })
+        .filter_map(|blob| track_stats::from_blob(&blob).ok())
+        .collect();
+    let curves = track_stats::median_skill_curves(&files);
+    match curves {
+        Some(curves) => report.push(format!(
+            "track stats: the circuit authors no skill curve; {}'s median over {} of its {} \
+             circuits, Venom..Phantom {curves:?}",
+            title.name,
+            files
+                .iter()
+                .filter(|stats| stats.authors_skill_levels)
+                .count(),
+            entries.len()
+        )),
+        None => report.push(format!(
+            "track stats: the circuit authors no skill curve and none of {}'s {} circuits read \
+             with one; the parser's default curve stands",
+            title.name,
+            entries.len()
+        )),
+    }
+    curves
 }
