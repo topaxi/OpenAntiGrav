@@ -102,11 +102,12 @@ pub(super) struct RaceTerms<'a> {
 /// `AI_ComputeOpponentThrust` (`0x000fdf00`) gives a finished craft a spread
 /// of `75` rather than `50` and a wander offset of `8 - place`, which the
 /// lower-stop formula does not read and which no HD capture has tested. With no
-/// `stats.xml` read (anything but Pulse on a PSP disc: PS2 Pulse keeps its
-/// track table where this project does not read it) the skill scale is
-/// `2.0`, the value the original substitutes only when its own table is
-/// absent - for PS2 a **chosen, not measured** stand-in, which caps the
-/// finished craft at about 64 % at every tier.
+/// `stats.xml` read (any title whose own skill was measured without it) the skill scale is
+/// `2.0`, the value the original substitutes only when its own table is absent. A craft whose
+/// title reads the circuit's curve (Pulse, PSP and PS2) reads it off whichever circuit is
+/// raced: one that authors no `SkillLevels` (Pure's) leaves the parser's own default curve,
+/// `1.0`, `2.0`, `3.0` (`docs/gameplay/ai.md`, "The original driver's skill off a circuit that
+/// authors none").
 pub(super) fn read(
     archives: &mut oag_assets::Archives,
     terms: &RaceTerms,
