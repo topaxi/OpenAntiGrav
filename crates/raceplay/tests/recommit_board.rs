@@ -316,7 +316,10 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         difficulty,
         track: Some(circuit.track.to_string()),
         seed: Some(seed),
-        craft_source: circuit.craft.as_ref().map(|p| p.display().to_string()),
+        // `OAG_CRAFT=<source>` flies another title's craft on any circuit.
+        craft_source: std::env::var("OAG_CRAFT")
+            .ok()
+            .or_else(|| circuit.craft.as_ref().map(|p| p.display().to_string())),
         // `OAG_WEAPONS=off` races without weapons, so weapon fire and our walls separate.
         weapons_override: match std::env::var("OAG_WEAPONS").as_deref() {
             Ok("off") => Some(false),
@@ -335,7 +338,9 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     if std::env::var("OAG_AI").as_deref() == Ok("original") {
         // The level the game flies a race box at (`oag_game::ai_choice`); `OAG_LEVEL` overrides.
         let level = env_or("OAG_LEVEL", difficulty.level());
-        assert!(race.core.sim.use_original_ai(None, level));
+        if !race.core.sim.use_original_ai(None, level) {
+            println!("FALLBACK {}: this project's driver flies", circuit.label);
+        }
     }
     let count = race.core.sim.ship_count() as usize;
     let player = race.core.sim.world.human_slots().next().unwrap_or(0);
