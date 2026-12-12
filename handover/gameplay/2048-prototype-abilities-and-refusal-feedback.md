@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-12
-summary: "The gift Cannon's ammo bar, Omega's refused-pad flash, and the prototypes' slowdown and blast-push attributes are not wired; can_absorb, regenerate_health and weapon_damage_multiplier are"
+summary: "2048 prototypes: slowdown and blast-push multipliers, the gift Cannon bar and Omega's refused-pad flash are not wired"
 size: M (50)
 difficulty: medium (45)
 ---
