@@ -1,5 +1,5 @@
 ---
-status: needs-re
+status: re-first
 titles: [2048]
 updated: 2026-12-12
 summary: "2048 menu walk: FE_ADHOC and the end-page strip landed; left: the map mode tap's fade-in gate (needs the +0x170 rate read)"
