@@ -363,22 +363,12 @@ impl FinishCamera {
 
     /// `Camera_PickSubject`.
     fn pick_subject(&mut self, live: &[Subject], player: usize) {
-        let mut subject = player;
         if let Some(previous) = self.previous
             && live.iter().all(|s| s.slot != previous)
         {
             self.previous = Some(player);
         }
-        let count = u32::try_from(live.len()).unwrap_or(0);
-        // A wrecked player is not a candidate: start from some craft that is still racing.
-        // (The original's player is always live; this is the port's own wreck case.)
-        if live.iter().all(|s| s.slot != player) && count > 0 {
-            subject = live[self.rng.below(count) as usize].slot;
-        }
-        while Some(subject) == self.previous && count > 1 {
-            let at = self.rng.below(count) as usize;
-            subject = live[at].slot;
-        }
+        let subject = draw_subject(&mut self.rng, live, player, self.previous);
         self.subject = subject;
     }
 
@@ -506,6 +496,29 @@ impl FinishCamera {
             .find(|s| s.slot == slot)
             .map_or(Vec3::ZERO, |s| s.position)
     }
+}
+
+/// `Camera_PickSubject`'s draw: the player, unless that is `previous` (or no longer live), else a
+/// random live craft that is not `previous`. Shared with the attract demo's chase camera
+/// ([`crate::demo_follow`]).
+pub(super) fn draw_subject(
+    rng: &mut Rng,
+    live: &[Subject],
+    player: usize,
+    previous: Option<usize>,
+) -> usize {
+    let mut subject = player;
+    let count = u32::try_from(live.len()).unwrap_or(0);
+    // A wrecked player is not a candidate: start from some craft that is still racing.
+    // (The original's player is always live; this is the port's own wreck case.)
+    if live.iter().all(|s| s.slot != player) && count > 0 {
+        subject = live[rng.below(count) as usize].slot;
+    }
+    while Some(subject) == previous && count > 1 {
+        let at = rng.below(count) as usize;
+        subject = live[at].slot;
+    }
+    subject
 }
 
 fn position_of(live: &[Subject], slot: usize) -> Vec3 {

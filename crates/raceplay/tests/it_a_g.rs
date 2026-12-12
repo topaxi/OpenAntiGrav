@@ -65,6 +65,7 @@ mod countdown_voice_hd_ground_truth;
 mod craft_sticking_ground_truth;
 mod cross_disc_weapons_ground_truth;
 mod damage_fx_ground_truth;
+mod demo_camera_ground_truth;
 mod destroy_camera_ground_truth;
 mod detonator_ground_truth;
 mod detonator_hud_ground_truth;
