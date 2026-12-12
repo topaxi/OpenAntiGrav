@@ -7897,21 +7897,33 @@ Shield per lap (the last lap's end) and at the end of the run are kept apart:
 | pure/sebenco | RAPIER | novice | 296 ± 20 / 366 / 370 ± 22 | 14 / 12 / 10 | 28.5 / 5.0 / 6.4 | 55.22 / 54.92 / 55.09 | 114.5 / 135.0 / 133.7 | 111.2 / 134.4 / 132.9 |
 
 **What it settles.**
-- **The walls that follow a contact are back to the pre-push level in every cell** (the `wall
-  after contact` column), and contact loss keeps 82 to 100 % of the push's reduction.
+- **The walls within 60 ticks of a contact are back to the pre-push level in every cell** (the
+  `wall after contact` column), and contact loss keeps 82 to 100 % of the push's reduction.
+  The ring delivers 20 to 40 ticks after the contact, so the same count over 180 ticks
+  (`OAG_WALL_AFTER=180`, 48 seeds) is the fairer one. Read pre-push / push at once / ring, it
+  gives: `01_Track` PHANTOM Elite 43 / 60 / 55, so part of that cell's residue still follows a
+  contact, landing later. `01_Track` PHANTOM Novice reads 127 / 146 / 121. Sebenco Novice reads
+  21 / 22 / 27 (PHANTOM) and 35 / 34 / 33 (RAPIER), a small share of walls in the 300s, so that
+  residue is not contact-following.
 - **Total wall ticks** come back within a standard error of the pre-push level on `05_Track`
-  (all four cells, each below it) and `01_Track` RAPIER Elite (75.6 to 46.7, pre-push 45.2).
-  `01_Track` Novice comes most of the way back (PHANTOM 730 to 684, RAPIER 487 to 476, 1.4-1.5
-  standard errors over pre-push). `01_Track` PHANTOM Elite and all four Sebenco Climb cells do
-  not move against the push applied at once.
-- **The excess that remains does not follow contacts.** On Sebenco Climb Novice (48 seeds) the
-  lift alone leaves walls at 313 (PHANTOM) and 316 (RAPIER), the push alone at 325 and 334, and
-  both together at 359-370, with or without the ring; pre-push reads 311 and 296. Contact loss
-  falls 27 to 13 with either rule and to 5-7 with both. So the walls rise as contact falls, not
-  where a push lands: craft that no longer bump each other take the climb faster (laps 0.2-0.3 s
-  quicker) and meet the climb's own wall problem
+  (all four cells; three below it, PHANTOM Novice 122 against 119 ± 11) and `01_Track` RAPIER
+  Elite (75.6 to 46.7, pre-push 45.2). On `01_Track` Novice PHANTOM gives back 46 of the push's
+  74 extra ticks and RAPIER 11 of 33 (1.5 and 1.4 standard errors over pre-push).
+  `01_Track` PHANTOM Elite and all four Sebenco Climb cells do not move against the push
+  applied at once.
+- **On Sebenco Climb the excess that remains does not follow contacts.** On Novice (48 seeds) the
+  lift alone leaves walls at 313 (PHANTOM) and 316 (RAPIER), the push alone (through the ring)
+  at 325 and 334, and both together at 359-370, with or without the ring; pre-push reads 311 and
+  296. Contact loss falls 27 to 13 with either rule and to 5-7 with both. So the walls rise as
+  contact falls, not where a push lands: craft that no longer bump each other take the climb
+  faster (laps 0.22 and 0.13 s quicker than pre-push) and meet the climb's own wall problem
   ([below](#sebenco-climb-is-slow-for-another-reason-the-climb-pulls-the-craft-wide-2026-12-10)).
   Retuning the push to hide that would be a fitted term; it is left.
+- **No fitted term on the push's path.** The original's: `0.2` a contact, the `[-2, 2]` clamp,
+  `0.95` a tick, the `[-1, 1]` target clamp, the 80 slots of `1/4000` lap and the fill's
+  `0.001` rate. Ours and older than this change: the lane unit in world units (the room on that
+  side times `Tuning::corridor_use` times `Personality::width`, which every term of `drift`
+  shares), reading at the aim's lookahead (`look`), and the nose lift, which has no number.
 
 **Respawns on `05_Track`.** By cause, with how many came within 180 ticks of that craft's last
 craft contact (`recommit_board`'s and `ai_head_to_head_board`'s `RESPAWN`/`RESPAWNS` lines):
