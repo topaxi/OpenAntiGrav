@@ -65,3 +65,33 @@ impl Pose {
         }
     }
 }
+
+/// A pose with every field distinct, for the layout fold and the round trip.
+#[cfg(test)]
+pub(crate) fn sample() -> Pose {
+    Pose {
+        position: [120.5, -3.25, 4096.0],
+        forward: [0.0, 0.5, -0.75],
+        up: [0.25, 1.0, 0.0],
+        velocity: [-310.0, 2.5, 88.125],
+    }
+}
+
+/// The section's offsets, for the layout fold.
+#[cfg(test)]
+pub(crate) fn layout_words() -> [u32; 6] {
+    [
+        POSE_AT,
+        POSE_LEN,
+        POSE_POSITION,
+        POSE_FORWARD,
+        POSE_UP,
+        POSE_VELOCITY,
+    ]
+    .map(|at| at as u32)
+}
+
+#[test]
+fn a_pose_decodes_to_what_was_encoded() {
+    assert_eq!(Pose::decode(&sample().encode()), sample());
+}
