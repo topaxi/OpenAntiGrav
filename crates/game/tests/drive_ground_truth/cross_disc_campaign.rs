@@ -128,6 +128,14 @@ fn a_mod_campaign_races_another_discs_classic_circuit() {
         "{last}"
     );
     assert_booted_discs_screens(&run);
+    // The craft's title's original driver flies the field: its tables are read off the craft's
+    // disc in the craft's title's shape (`docs/gameplay/ai.md`, "Pulse's craft on Pure's
+    // circuits fly Pulse's driver").
+    let stderr = run.stderr();
+    assert!(
+        stderr.contains("AI: the original driver flies the opponents"),
+        "the field fell back to this project's driver:\n{stderr}"
+    );
 }
 
 /// A `Zone` circuit, likewise.

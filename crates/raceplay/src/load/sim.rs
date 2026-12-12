@@ -540,8 +540,15 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         pulse_psp,
         &mut report,
     );
-    let original_laws =
-        original_laws::resolve(&mut archives, title, &track, &options.class, &mut report);
+    // The driver's tables follow the craft's title, as the weapon sources do; the racing
+    // line it flies stays the circuit's.
+    let original_laws = original_laws::resolve(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &track,
+        &options.class,
+        &mut report,
+    );
     let finished_thrust = super::finished_thrust::read(
         craft_of(&mut craft, &mut archives),
         &super::finished_thrust::RaceTerms {
@@ -558,7 +565,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     );
     let original_tables = super::original_tables::read(
         craft_of(&mut craft, &mut archives),
-        title,
+        craft_title,
         &options.class,
         &track,
         original_laws,

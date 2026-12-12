@@ -33,6 +33,7 @@ mod ai_dekonstruct_black_ground_truth;
 mod ai_dekonstruct_ramp_ground_truth;
 mod ai_dekonstruct_symptoms_ground_truth;
 mod ai_fork_split_ground_truth;
+mod ai_head_to_head_board;
 mod ai_look_sweep;
 mod ai_loss_attribution_board;
 mod ai_pair_contact_push_ground_truth;

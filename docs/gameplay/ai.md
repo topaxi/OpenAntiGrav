@@ -594,7 +594,8 @@ that falls back to this project's driver falls back to its fire law too.
 
 **The fallback is unchanged.** `RaceSim::use_original_ai` keeps this project's
 driver, with the reason logged, when the title and class have no tables that
-read or the track has no closed lap. The tables are read for every race of the
+read or the track has no closed lap. In a two-title race the tables and laws are the
+craft's title's ([Pulse's craft on Pure's circuits](#pulses-craft-on-pures-circuits-fly-pulses-driver-2026-12-12)). The tables are read for every race of the
 five titles (their `original_opponent` flag), whatever the mode.
 
 **Measured when it became the default (2026-10-13): a parked player made the
@@ -1974,6 +1975,10 @@ Easy) and `104.58` (the upper stop at Hard), and the field laps Talon's
 Junction with no respawn and no wall contact. Omega flies the same laws in its
 HD-lineage modes plus a search coin of its own,
 [below](#omega-hds-laws-and-a-coin-of-its-own-2026-10-12).
+
+### The driver's tables follow the craft's title (2026-12-12)
+
+The loader reads the original driver's tables (`AIRaceStats*`, `AIControlStats`, the laws' `PI_Track` lookup) from the **craft's** archive under the **craft's** title, as weapon sources follow the craft (ADR-0112); the racing line it flies stays the circuit's. A Pure circuit raced with Pulse craft (the Pure campaign in Pulse, any foreign-circuit race) so reads Pulse's per-class files and flies the original driver. Before, it asked Pulse's archive for Pure's single `AIRaceStats.xml`, missed, and kept this project's driver. The reverse (Pure craft on a Pulse circuit) is read from the code, not run: Pure's legacy block wants the circuit directory's `stats.xml` from the craft's archive, which Pure's disc does not hold for a Pulse circuit, so it would report `did not read` and keep ours. Pulse craft, weapons off, 8 seeds, Elite, seven opponents (`recommit_board`, mean per run, original/ours): Sebenco Climb wall ticks 5.5/10.0, lap 45.3/47.7 s, craft-contact shield lost 4.4/12.4; Chenghou 1.0/8.6, 50.7/44.4 s, 5.4/5.9; Blue Ridge 60.5/160.4, 44.8/43.6 s, 4.6/7.1. No eliminations and no respawns either way. The 16-seed before/after board and the other two-title pairs: [Pulse's craft on Pure's circuits](#pulses-craft-on-pures-circuits-fly-pulses-driver-2026-12-12).
 
 ### Pure: a sibling driver (2026-10-12)
 
@@ -6363,7 +6368,7 @@ other three touch 1, 6 and 21 ticks (`17_Track` VENOM, `09_Track` PHANTOM,
 `25_Track` PHANTOM). `ai_clean_lap_gate` went `Eliminated` 11 -> 1 and
 contact 8,828 -> 1,243 over its 48 rows; `10_Track` FLASH is the one row that
 laps slower, 34.2 -> 36.0 s, trading 66 contact ticks for none. The
-parked-player Eliminator finishes 24 of 24 seeds (`examples/eliminator_seed_sweep.rs`)
+parked-player Eliminator finishes 24 of 24 seeds (that example no longer exists; the head-to-head board below reruns it)
 (147 s before; 33-196 s, median 139.0 s, with the traffic rule below; the
 original's own is 85 s, and the gap is still the AI not cheating). No original lap times or AI lap times are documented anywhere in
 this tree to compare the solo laps against; the Eliminator's 85 s is the only
@@ -7396,6 +7401,9 @@ circuits' and is spread over the whole lap, not one section; with Sebenco
 Climb's (36 per craft, FLASH Elite) it is what eliminates a weaponless craft.
 Lowering the line itself onto its road instead moved it both ways (FLASH 15 to
 10, PHANTOM 22 to 39 per craft): inconclusive at four seeds.
+**Settled 2026-12-12:** those races flew this project's driver by a load fallback, and the
+original driver that flies them now loses no weaponless craft on Blue Ridge or Sebenco Climb
+([below](#pulses-craft-on-pures-circuits-fly-pulses-driver-2026-12-12)).
 
 Pinned on the disc by `pure_race_ground_truth::every_pure_circuit_decodes_geometry_collision_and_a_spline`,
 which asserts every Pure circuit's line reads road under nine tenths of it
@@ -7414,6 +7422,93 @@ within 2 per cent. Omega altima and bridge were not run.
 **2048 and Omega: checked, applies.** The rule is title-agnostic and reads
 only the line and the collision; their lines' seats are 0.00 to 0.05, so only
 the bridge and altima masks above move.
+
+### Pulse's craft on Pure's circuits fly Pulse's driver (2026-12-12)
+
+**Law (ours, from the load's own structure):** a two-title race reads the original opponent's
+tables and laws as the **craft's** title's, off the craft's disc
+(`load::sim`, `original_tables::read` and `original_laws::resolve` take `craft_title`). The
+driver is the craft's engine's, like the handling, the physics and the finished-thrust table
+the same load already read off the craft's disc. Nothing is fitted.
+
+**What it fixed.** The load read the tables in the **circuit's** title's shape off the
+**craft's** disc: Pulse's craft on a Pure circuit looked for Pure's one legacy block
+(`Data\XML\AIRaceStats.xml`) on Pulse's disc, which ships per-class files instead, never found
+it, and `RaceSim::use_original_ai` fell back to this project's driver ("AI: this project's
+driver flies (no original tables for this title and class...)" in the race-start log, on every
+race of a mod campaign booted on Pulse that races Pure's circuits). Every weaponless contact
+elimination reported on those races was that fallback.
+
+**Mechanism of the fallback's losses (this project's driver, measured in this engine,
+confidence 85).** `recommit_board` with `OAG_CONTACTS` splits each run's craft contact into
+episodes (a pair touching with gaps under 30 ticks). On Sebenco Climb, Chenghou and Blue
+Ridge, 85 to 90 % of the contact loss is in episodes of 60 ticks or more, and 83 to 89 % in
+episodes that begin nose to tail: the follower 6 to 7 line samples (9 to 10 units, against a
+hull 13 long) behind the leader, laterally within 2 units, at the leader's speed. Traced (Sebenco,
+PHANTOM, seed 1, slots 1 and 4, ticks 2200 to 2500): the leader brakes at 100 for its speed
+target while the follower holds full thrust and no brake, pushing it for 627 contact ticks.
+`field_for` files a rival within 16 units along and 12 across as `alongside`, exclusively, so
+the follower's `caution` (which reads only `ahead`) never lifts, and `social`'s contact floor
+returns zero for a rival dead astern on a straight. Pulse's own circuits show the same shape at
+a lower rate (49 to 71 % of their loss). This driver's handling of a craft dead ahead is
+**open**; it no longer flies these races.
+
+**Before and after** (`recommit_board`, `OAG_WEAPONS=off OAG_CONTACTS=1`, PHANTOM and RAPIER,
+Elite and Novice, seeds 1-16, field only, the player parked: 64 field races per circuit; before
+is what flew, this project's driver; after is the original at the level the game flies each
+difficulty at). Contact loss and eliminations are per craft per race; shield is the mean pool
+of the Elite rows, at lap 4's end (per lap) and when the run stops (end of run):
+
+| circuit | contact loss per craft | contact eliminations | wall ticks per race | mean lap (s) | shield, lap 4 | shield, end of run |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pure Sebenco Climb | 32.1 to 7.7 | 21 to 0 | 165 to 61 | 48.7 to 35.7 | 71.1 to 90.9 | 62.7 to 90.5 |
+| Pure Chenghou Project | 24.3 to 5.8 | 7 to 0 | 631 to 17 | 44.4 to 39.5 | 68.2 to 94.7 | 62.1 to 94.5 |
+| Pure Blue Ridge | 27.8 to 5.4 | 5 to 0 | 286 to 51 | 45.7 to 35.6 | 71.2 to 95.5 | 68.3 to 95.4 |
+| Pure Modesto Heights | 15.0 to 5.6 | 0 to 0 | 84 to 16 | 34.4 to 33.7 | 77.7 to 95.5 | 75.3 to 95.3 |
+| Pure Vineta K | 7.3 to 4.5 | 0 to 0 | 118 to 7 | 27.2 to 31.7 | 93.1 to 97.7 | 92.3 to 97.0 |
+| Pulse `01_Track` (reference) | 11.5 to 4.8 | 0 to 0 | 319 to 25 | 28.0 to 36.0 | 87.1 to 93.8 | 86.1 to 93.4 |
+| Pulse `05_Track` (reference) | 6.2 to 4.2 | 1 to 0 | 94 to 90 | 28.4 to 37.3 | 89.2 to 94.4 | 86.8 to 93.9 |
+
+The Pulse rows are the two drivers side by side, not a change: a Pulse race already flies the
+original, and its rows are bit for bit the same before and after the fix. Per cell, the
+original's contact loss on Pure's circuits is 3.5 to 8.6 per craft against 3.6 to 6.1 on the
+two Pulse circuits; Sebenco Climb is the top of it (8.6 PHANTOM Elite, 7.4 RAPIER Elite)
+over laps 1.2 times `01_Track`'s. Pure's own craft and driver on Sebenco Climb (same board, `OAG_CRAFT` the
+Pure disc, Elite, 16 seeds) lose 6.1 (PHANTOM) and 3.6 (RAPIER), inside the Pulse band, so
+the excess is Pulse's driver on that circuit, not the circuit alone; not located. The mean laps rise on Vineta K and the Pulse rows because
+the original flies a Novice field slower than this project's driver does on a Pulse circuit
+(skill -4.5 against Elite's 2.4 on `01_Track`).
+
+**A Novice field flies at skill 2.0 on Pure's circuits.** The original's ambient skill scale is
+read off the circuit's `stats.xml` skill curve (`track_stats::ambient_skill_scale`); Pure's
+`stats.xml` has none, so every difficulty takes the absent-table value 2.0, and a Novice
+field laps Sebenco Climb in 33.6 s against Elite's 33.8 (this project's driver: 56 and 42).
+**Open**: which skill a Pulse field should fly a Pure circuit at is not recovered.
+
+**Other two-title pairs** (`recommit_board` with `OAG_CRAFT`, VENOM, weapons on, seeds 1-4,
+Elite and Novice, field and lone): Pure's circuits with HD's craft fly the original now (was
+this project's driver): Sebenco Climb field wall ticks 243 and 134 to 64 and 15, no
+eliminations either side. 2048 `cathedral` with HD's or Pulse's craft and Pulse's
+`05_Track` with HD's craft already flew the original; they now fly the craft's title's laws
+rather than the circuit's. Wall ticks fell on all but `05_Track` Elite field (110 to 340, the
+same five respawns), laps within 2 %; weapon eliminations moved within seed spread
+(cathedral HD Elite 7 to 5, Novice 0 to 2; Pulse craft Elite 10 to 8, Novice 0 to 1; the
+three new Novice eliminations each lost 90 to 110 shield to weapons and under 8 to contact).
+The `05_Track` rise is one 280-tick wall episode of one craft (seed 4, slot 4, line index
+2143). Pure's
+craft on a Pulse circuit still fall back: Pure's legacy block reads its tweak from the
+circuit's `stats.xml`, which a Pulse circuit does not author.
+
+**Pinned** by `two_title_field_ground_truth::pulse_craft_on_a_pure_circuit_fly_pulses_original_driver`
+(Sebenco Climb, Chenghou and Blue Ridge load with no "did not read" line and
+`use_original_ai` true) and `drive_ground_truth::cross_disc_campaign::a_mod_campaign_races_another_discs_classic_circuit`
+(the game's race-start line says the original flies). Reverting the load turns both red.
+Same-title races are bit for bit unchanged: Pulse `05_Track` and `01_Track`, 2048
+`cathedral` (8 seeds) and Omega `park`, both drivers, and the lone Pulse board.
+
+**2048 and Omega: checked, applies.** The rule reads only which title the craft are from; a
+2048 or Omega race with its own craft is unchanged (above), and 2048 with HD's or Pulse's
+craft now flies the craft's laws.
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
@@ -9575,3 +9670,131 @@ differential becomes a plan.
 - **The route's mouth (2026-10-05, `fork_trace`):** on `05_Track` a Novice holding the far side of the route's corridor rode the ring's take-off ramp at route sample 112, flew a second, and met the divider at 161, every lap; an Ace field lost two craft there. `narrow_the_mouth` (`crates/raceplay/src/routes.rs`) answers it.
 - **Airborne craft are not scored against the routes (2026-10-05):** scoring a craft that is airborne between two routes flipped it between them every tick across `05_Track`'s first jump (328 switches in one five-minute run).
 - **A stall without a wall touch is neither failure nor respawn (2026-10-05):** `07_Track`'s centre ramp does this to our craft; a route that stalls clean without completing its verification lap gets no plan.
+
+## Ours against the original, head to head
+
+Measured 2026-12-12, release build, `main` ca50410d9, **measured against this
+engine's recovered original driver** (`oag_ai::original`, through
+`RaceSim::use_original_ai`), not against the game running in an emulator. Board:
+`crates/raceplay/tests/ai_head_to_head_board.rs` (`#[ignore]`d, `OAG_SWEEP`).
+No driver was changed.
+
+```sh
+OAG_SWEEP=1 OAG_SEEDS=16 OAG_ELIM_SEEDS=16 OAG_REQUIRE_GAME_DATA=1 \
+  cargo nextest run --release -p oag-raceplay --test it_a_g --run-ignored all \
+  --no-capture --test-threads 6 ai_head_to_head_board
+```
+
+About 8 minutes for the whole board (one test per circuit and class, 14; three
+`floor_*`; two `eliminator_*`). `OAG_NO_PLAYER=1` switches the parked player off,
+so the original's rubber band reads the pack's middle instead.
+
+**Setup.** Single Race, the default difficulty (`Difficulty::default()`, so the
+original flies its `level()` rung, `use_original_ai(None, level)` as
+`oag_game::ai_choice` does for a free race), the player parked on an empty
+input, the 7 opponents measured, 16 seeds per cell (a seed re-draws the roster
+and the field's rolls; both drivers fly the same seed). A race ends when every
+opponent has finished or is wrecked. Ours never calls `use_original_ai`. Every
+row prints `original=true/false`: a refused call is printed, never flown as ours
+twice. Pure's circuits are flown with Pulse's craft, as the Pure campaign in
+Pulse races them.
+
+**Columns.** *best lap*: the fastest lap of any opponent over the 16 seeds.
+*mean lap*: mean of every completed opponent lap (the `sd` is over the 16
+per-seed means). *finished*: opponents that crossed the line of 16 x 7.
+*wall ticks* and *craft ticks*: per race, ticks any opponent touched a wall /
+another craft, summed over the 7, mean over seeds. *elim*: opponents wrecked and
+not finished, summed over seeds (the Eliminator's is deaths). *resp*: respawns,
+summed. *lost*: shield taken per opponent per race by source: walls (charged),
+craft contact, weapons. *end shield*: shield pool at the run's end, mean per
+opponent; the board also prints the shield at each lap's end (`per-lap`) on
+every `ROW`, which is the same pool at three earlier instants and never
+comparable with the end value, because a craft that later takes a missile
+or is wrecked changes it. A 2048 pool is larger than Pulse's, so its numbers sit
+above 100.
+
+| cell | driver | best lap s | mean lap s (sd) | finished | wall | craft | elim | resp | lost wall / craft / weapon | end shield |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pulse 01 VENOM | original | 35.18 | 40.03 (0.71) | 111/112 | 29 | 1283 | 1 | 0 | 1.8 / 11.0 / 34.3 | 70.0 |
+| Pulse 01 VENOM | ours | 30.90 | 35.98 (0.30) | 106/112 | 110 | 2822 | 6 | 0 | 3.3 / 11.4 / 31.7 | 65.8 |
+| Pulse 01 PHANTOM | original | 25.15 | 29.39 (1.61) | 106/112 | 79 | 1110 | 6 | 0 | 4.4 / 16.7 / 39.0 | 61.7 |
+| Pulse 01 PHANTOM | ours | 21.17 | 24.42 (0.29) | 100/112 | 243 | 2893 | 12 | 0 | 10.3 / 21.6 / 28.8 | 70.9 |
+| Pulse 05 VENOM | original | 36.15 | 43.84 (2.71) | 112/112 | 52 | 1010 | 0 | 33 | 3.4 / 9.2 / 25.9 | 77.3 |
+| Pulse 05 VENOM | ours | 32.95 | 37.59 (0.34) | 111/112 | 50 | 2354 | 1 | 11 | 1.5 / 9.6 / 23.8 | 72.1 |
+| Pulse 05 PHANTOM | original | 23.93 | 31.15 (2.13) | 109/112 | 128 | 948 | 3 | 22 | 10.1 / 12.3 / 34.5 | 64.5 |
+| Pulse 05 PHANTOM | ours | 21.93 | 24.87 (0.27) | 108/112 | 133 | 1746 | 4 | 20 | 5.2 / 13.9 / 22.9 | 74.0 |
+| Pulse 13 VENOM | original | 37.15 | 46.41 (3.78) | 108/112 | 26 | 1802 | 4 | 129 | 4.4 / 13.3 / 38.8 | 68.4 |
+| Pulse 13 VENOM | ours | 34.58 | 40.01 (0.27) | 110/112 | 99 | 4121 | 2 | 2 | 3.3 / 17.4 / 28.6 | 60.8 |
+| Pulse 13 PHANTOM | original | 29.05 | 34.90 (2.93) | 100/112 | 99 | 1444 | 12 | 112 | 9.1 / 19.9 / 54.1 | 54.4 |
+| Pulse 13 PHANTOM | ours | 29.27 | 33.47 (0.26) | 95/112 | 132 | 5543 | 17 | 0 | 3.8 / 40.5 / 18.7 | 66.5 |
+| Pulse 16 VENOM | original | 41.40 | 47.25 (1.64) | 108/112 | 16 | 1738 | 4 | 0 | 0.4 / 13.5 / 42.2 | 67.7 |
+| Pulse 16 VENOM | ours | 38.00 | 42.83 (0.31) | 103/112 | 102 | 2895 | 9 | 0 | 2.5 / 11.3 / 41.4 | 63.6 |
+| Pulse 16 PHANTOM | original | 27.77 | 36.50 (2.09) | 96/112 | 51 | 2122 | 16 | 0 | 2.7 / 24.3 / 66.3 | 54.5 |
+| Pulse 16 PHANTOM | ours | 27.13 | 30.47 (0.23) | 96/112 | 294 | 4656 | 16 | 0 | 6.1 / 27.4 / 37.7 | 63.7 |
+| 2048 cathedral VENOM | original | 58.50 | 70.11 (4.76) | 96/112 | 150 | 1984 | 16 | 0 | 2.4 / 14.8 / 53.1 | 91.1 |
+| 2048 cathedral VENOM | ours | 52.17 | 65.12 (2.53) | 108/112 | 689 | 2795 | 3 | 3 | 17.3 / 16.3 / 25.6 | 112.8 |
+| 2048 cathedral PHANTOM | original | 43.25 | 53.03 (3.99) | 88/112 | 102 | 1625 | 17 | 0 | 3.7 / 19.3 / 52.8 | 84.8 |
+| 2048 cathedral PHANTOM | ours | 40.95 | 53.21 (1.50) | 100/112 | 487 | 2623 | 2 | 1 | 30.7 / 23.2 / 23.9 | 117.4 |
+| Pure Blue Ridge VENOM | original | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Pure Blue Ridge VENOM | ours | 38.32 | 44.03 (0.23) | 109/112 | 235 | 3960 | 3 | 0 | 7.5 / 16.2 / 27.4 | 60.0 |
+| Pure Blue Ridge PHANTOM | ours | 33.15 | 38.55 (0.29) | 94/112 | 130 | 8018 | 18 | 0 | 3.2 / 40.8 / 18.1 | 71.7 |
+| Pure Sebenco VENOM | ours | 42.67 | 48.57 (0.38) | 101/112 | 63 | 5843 | 11 | 0 | 2.1 / 23.9 / 34.0 | 61.7 |
+| Pure Sebenco PHANTOM | ours | 34.32 | 42.03 (0.45) | 99/112 | 80 | 10547 | 13 | 0 | 2.7 / 54.9 / 22.5 | 75.5 |
+
+Finish order is printed per seed on each `ROW` (slots in finish order); across
+seeds it is a roster effect, not a driver one, so it is not tabulated.
+
+**Floor.** `FLOOR` rows fly one seed (1) over `perturb::GATE` (five
+gravity perturbations of 1e-6 to 1e-3), per driver. Spread of the mean lap over
+those five runs: Pulse 01 VENOM original 0.18 s, ours 0.41 s; 2048 cathedral
+VENOM original 10.4 s, ours 4.4 s. The seed-to-seed `sd` is the better yardstick
+and is in the table: 0.23-0.45 s for ours on Pulse and Pure, 0.71-3.78 s for the
+original, 1.5-4.8 s on 2048. A gap is called real when it exceeds twice its
+standard error (`se = sqrt(sd_a^2/16 + sd_b^2/16)`). Wall and craft ticks swing
+by multiples under the same perturbation (Pulse 01 VENOM ours wall 19-129,
+craft 841-2443), so a contact column is only readable as a 16-seed mean and then
+only for gaps of that size.
+
+**What the board says** (mean lap, original minus ours, parked player; the same
+sweep with the player off, `OAG_NO_PLAYER=1`, so the rubber band reads the pack
+instead of a parked craft, keeps every sign and moves a gap by at most 2.0 s:
+Pulse 01 VENOM/PHANTOM 4.31/4.58 s, 05 6.97/6.21, 13 6.89/2.11, 16 4.52/4.68;
+2048 VENOM/PHANTOM 2.99/-1.17):
+- Pulse: the original driver's laps are **4.0 to 6.4 s slower** than ours on 7 of 8 cells
+  (se 0.2 to 0.95); 13 PHANTOM is 1.4 s (se 0.73, not distinguishable). Best laps:
+  0.2 s faster (13 PHANTOM) to 4.3 s slower.
+- 2048 cathedral: VENOM original 5.0 s slower (se 1.35); PHANTOM a tie (-0.18 s, se 1.07).
+- Craft contact: ours touches other craft 1.4 to 3.8 times as many ticks as the original on all 10 cells.
+  Wall contact: ours 3.1 to 6.4 times on Pulse 01, 16 and 13 VENOM and 4.6 to 4.8 times on 2048; a tie
+  on 05 (0.96, 1.04), 1.3 on 13 PHANTOM.
+- Respawns: the original respawns far more on `13_Track` (129 and 112 against 2 and 0) and
+  `05_Track` (33, 22 against 11, 20); it is wrecked more on the 2048 cathedral (16, 17 against 3, 2).
+- Shield: the original loses more to weapons on all 10 cells (1.0 to 2.9 times); ours
+  loses more to walls on 6 of 10 (Pulse 01, 16, both 2048); the end pool is lower for the original
+  on the 4 Pulse VENOM cells and higher on the other 6.
+
+**The Eliminator** (`16_Track`, VENOM, kill target 5, player parked, 16 seeds,
+every seed finished for both). Event time: original min 68.6 / median 103.2 /
+max 184.8 s; ours 31.8 / 104.2 / 157.9 s. Per race, mean: deaths 13.8 against
+15.0, wall ticks 26 against 187, craft ticks 3826 against 6724, shield lost
+walls 0.8 / craft 30.7 / weapon 244.2 against 4.7 / 26.4 / 253.8 per opponent.
+The only original timing known is the game's own 85 s on this circuit (one
+observation, single run); both drivers' medians sit 18 s above it and the
+original driver's min of 68.6 s is below it. This replaces the 139 s median
+quoted above for ours.
+
+**Not measured, and why.**
+- **Pure's original driver**: `use_original_ai` refuses it (no original tables
+  for Pure), so the Pure rows are ours alone, and the board prints
+  `original UNAVAILABLE` rather than flying ours twice.
+- Pulse 01/05/13/16 at two classes only (VENOM, PHANTOM) and one difficulty;
+  the original's level read from `Difficulty::default()`.
+- Omega: the 2048 circuit's original driver flies (`original=true`);
+  `recommit_board` already lists Omega's `park` and `subway`, but they are not on
+  this board. **2048/Omega check: not run for this board**; the harness is the same
+  code path (`use_original_ai` on the Omega source), a run is `cathedral_2048_*` with
+  an Omega `Cell`.
+- Nothing here is compared with the running original: the lap-time gap between
+  drivers is a gap between two reimplementations of the behaviour we recovered,
+  and the original's lap times are not documented (see "Evidence" above).
+

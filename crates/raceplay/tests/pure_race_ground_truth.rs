@@ -1015,3 +1015,63 @@ fn a_pulse_handled_elite_holds_its_line_up_sebenco_climbs_bend() {
         "{label}: the craft held {mean:.2} units off the line up the bend"
     );
 }
+
+/// A Pure circuit raced with Pulse craft flies the original driver on the craft's own
+/// title's tables (Pulse's `AIRaceStats_<class>.xml` and `AIControlStats.xml`), not this
+/// project's driver: the driver's tables follow the craft's title, as weapon sources do
+/// (ADR-0112), while the racing line stays the circuit's.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_craft_on_a_pure_circuit_fly_the_original_driver() {
+    let Some((label, image)) = images()
+        .into_iter()
+        .find(|(label, _)| *label == "pure-psp-usa")
+    else {
+        return;
+    };
+    let Some(pulse) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    for id in ["Sebenco Climb", "Blue Ridge"] {
+        let track = circuits(&image)
+            .into_iter()
+            .find(|track| track.id == id)
+            .unwrap_or_else(|| panic!("Pure declares {id}"));
+        let loaded = race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            track: Some(track.entry_name()),
+            craft_source: Some(pulse.display().to_string()),
+            weapons_override: Some(false),
+            ..race::Options::default()
+        })
+        .unwrap_or_else(|e| panic!("{label}: loading {id}: {e:#}"));
+        let line = loaded
+            .report
+            .iter()
+            .find(|line| line.starts_with("original AI:") && !line.contains("variant"))
+            .unwrap_or_else(|| panic!("{label}: {id}: no original AI line: {:#?}", loaded.report));
+        assert!(
+            line.starts_with("original AI: SteerMul"),
+            "{label}: {id}: {line}"
+        );
+        let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        assert!(
+            race.core.sim.use_original_ai(None, 1),
+            "{label}: {id}: the original driver would not take the field"
+        );
+        assert!(race.core.sim.original_ai_active());
+        let start = race.core.sim.world.ships[1].driver.index;
+        for _ in 0..600 {
+            race.tick(&PlayerInputs::none());
+        }
+        let ship = &race.core.sim.world.ships[1];
+        assert!(
+            race.core.sim.original_ai_active()
+                && race.core.sim.original_ai_field().is_some()
+                && ship.driver.index != start,
+            "{label}: {id}: the original-driven opponent did not advance"
+        );
+    }
+}
