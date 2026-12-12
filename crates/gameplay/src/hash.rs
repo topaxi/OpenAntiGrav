@@ -438,6 +438,7 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
         reflex,
         roll_decided,
         branching,
+        nose_contact,
     } = driver;
 
     // **Hashed, unlike `handling`.** A driver's place on the racing line is the
@@ -516,6 +517,14 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
     hasher.write_u8(u8::from(*entered));
     hasher.write_u32(*visits);
     hasher.write_u32(u32::from(*pending));
+    // **And whether it is pushing a craft nose to tail.** It decides next
+    // tick's lift. Written only when set: it is set only between a race's pair
+    // resolve and the next drive, which a world without that resolve never
+    // reaches, so such a world's hash is unchanged. See
+    // `oag_ai::Driver::nose_contact`.
+    if *nose_contact {
+        hasher.write_u8(1);
+    }
 }
 
 /// A craft's place in the race, which decides the finishing order and is
