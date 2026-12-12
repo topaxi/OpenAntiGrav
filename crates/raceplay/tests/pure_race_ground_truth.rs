@@ -258,6 +258,8 @@ fn every_pure_circuit_decodes_geometry_collision_and_a_spline() {
                  lap to time",
                 track.id
             );
+            let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+            the_ai_line_has_road_under_it(label, &track.id, &race);
         }
         assert!(
             checked > 0,
@@ -265,6 +267,29 @@ fn every_pure_circuit_decodes_geometry_collision_and_a_spline() {
         );
         println!("{label}: {checked} of {} circuits load", tracks.len());
     }
+}
+
+/// The AI's racing line reads road under nearly all of it: a sample it marks
+/// unsupported is driven as a gap (no feed-forward into a turn past it, the plan
+/// taken whole on the approach, no rescue beneath it). Blue Ridge authors its
+/// control points 4.5 units above its road, and with the support cast reaching
+/// only a probe reach under the lifted line every one of its 3,220 samples read
+/// as a gap: its Elite field lapped at the same 46 s in every class and ran
+/// nose to tail. On every other layout of the five titles at most 6 per cent of
+/// the line is over a gap (`docs/gameplay/ai.md`, "Blue Ridge's line sits above
+/// its road").
+fn the_ai_line_has_road_under_it(label: &str, circuit: &str, race: &race::Race) {
+    let line = race.core.sim.racing_line();
+    let gaps = (0..line.len()).filter(|&i| line.is_unsupported(i)).count();
+    println!(
+        "{label}: {circuit} line {gaps} of {} samples over a gap",
+        line.len()
+    );
+    assert!(
+        gaps * 10 < line.len(),
+        "{label}: {circuit}'s AI line reads {gaps} of {} samples as a gap",
+        line.len()
+    );
 }
 
 /// A craft under full throttle drives a Pure circuit, and a wall stops it.
