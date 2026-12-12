@@ -530,8 +530,6 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     }
     let pose_override = pose::resolve(options.pose, &spline, &mut report);
     let pulse_psp = vex_geometry && pulse_psp::is_pulse_psp(title, &archives);
-    let pulse_ps2_data =
-        vex_geometry && title.looks.ps2_glow_mask.applies(archives.layout.platform);
     oag_assets::load_trace::phase("track stats and laws");
     let track_stats = track_stats::read(
         &options.source,
@@ -549,6 +547,14 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         &options.class,
         &mut report,
     );
+    // The ambient skill follows the same source as the tables: the craft's title reads the
+    // circuit's curve, a circuit that authors none (Pure's) giving the original's default one.
+    let craft_platform = craft_of(&mut craft, &mut archives).layout.platform;
+    let skill_from_circuit = vex_geometry
+        && craft_title
+            .race
+            .ambient_skill_from_circuit
+            .applies(craft_platform);
     let finished_thrust = super::finished_thrust::read(
         craft_of(&mut craft, &mut archives),
         &super::finished_thrust::RaceTerms {
@@ -557,9 +563,10 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             mode: options.mode,
             weapons_on: options.weapons_on(),
             full_grid: options.opponents || options.mode.has_opponents(),
-            // The AI's ambient skill reads the file on Pulse only: HD's and Omega's own AI
-            // skill is measured without it, and the HUD's `RECORD` is the one other reader.
-            track_stats: track_stats.as_ref().filter(|_| pulse_psp || pulse_ps2_data),
+            // The AI's ambient skill reads the file where the craft's title does (Pulse): HD's
+            // and Omega's own AI skill is measured without it, and the HUD's `RECORD` is the
+            // one other reader.
+            track_stats: track_stats.as_ref().filter(|_| skill_from_circuit),
         },
         &mut report,
     );

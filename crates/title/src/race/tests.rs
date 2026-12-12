@@ -391,6 +391,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     opponent_autopilot: crate::opponent_autopilot::ABSORBED,
     original_opponent: false,
     original_driver: None,
+    ambient_skill_from_circuit: crate::effects::Rule::UNREAD,
     zone_class_announcer: None,
     zone_palette: None,
     zone_stages: None,
