@@ -16,7 +16,12 @@ const SECONDS: u64 = 120;
 
 /// Every craft the demo's picture followed, in order of first sight, over `SECONDS` of race time
 /// or until `want` are seen. A craft that was not racing when followed is reported at once.
-fn followed(image: &str, title: &oag_title::Title, want: usize) -> Option<Vec<usize>> {
+fn followed(
+    image: &str,
+    title: &oag_title::Title,
+    want: usize,
+    director: bool,
+) -> Option<Vec<usize>> {
     let image = oag_testdata::image(image)?;
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
@@ -30,6 +35,11 @@ fn followed(image: &str, title: &oag_title::Title, want: usize) -> Option<Vec<us
     let mut seen: Vec<usize> = Vec::new();
     while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + SECONDS * 60 && seen.len() < want {
         race.tick(&PlayerInputs::none());
+        assert_eq!(
+            race.spectator_mode().is_some(),
+            director,
+            "the spectator director's presence"
+        );
         let Some(slot) = race.demo_camera_craft() else {
             continue;
         };
@@ -43,7 +53,7 @@ fn followed(image: &str, title: &oag_title::Title, want: usize) -> Option<Vec<us
 #[test]
 #[ignore = "needs a disc image under data/images/"]
 fn pulse_psps_demo_camera_cuts_between_at_least_three_craft() {
-    let Some(seen) = followed("data/images/pulse-psp-usa.chd", &oag_pulse::TITLE, 3) else {
+    let Some(seen) = followed("data/images/pulse-psp-usa.chd", &oag_pulse::TITLE, 3, true) else {
         return;
     };
     assert!(
@@ -55,7 +65,7 @@ fn pulse_psps_demo_camera_cuts_between_at_least_three_craft() {
 #[test]
 #[ignore = "needs a disc image under data/images/"]
 fn hds_demo_camera_cycles_the_chase_camera_through_at_least_three_craft() {
-    let Some(seen) = followed("data/images/hdfury-ps3-eu.iso", &oag_hd::TITLE, 3) else {
+    let Some(seen) = followed("data/images/hdfury-ps3-eu.iso", &oag_hd::TITLE, 3, false) else {
         return;
     };
     assert!(seen.len() >= 3, "the chase camera followed only {seen:?}");
