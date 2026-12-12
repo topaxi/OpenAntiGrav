@@ -82,6 +82,13 @@ pub(super) fn racing_line(
         .iter()
         .map(|sample| (-Vec3::from_array(sample.down)).normalize_or_zero())
         .collect();
+    //
+    // The cast reaches down from the circuit's own road height, not from the
+    // lifted line: see [`line_seat`].
+    let seat = line_seat(&points, &ups, collision);
+    if seat > 0.0 {
+        log::debug!("ai line: sits {seat:.2} above its road beyond the lift");
+    }
     let unsupported_under = |points: &[Vec3]| -> Vec<bool> {
         points
             .iter()
@@ -89,7 +96,7 @@ pub(super) fn racing_line(
             .map(|(&point, &up)| {
                 oag_physics::Raycaster::raycast(
                     collision,
-                    oag_physics::Ray::new(point + up * reach, -up, reach * 2.0),
+                    oag_physics::Ray::new(point + up * reach, -up, reach * 2.0 + seat),
                     None,
                     false,
                 )
@@ -125,6 +132,41 @@ pub(super) fn racing_line(
         .with_unsupported(unsupported)
         .with_off_strip(if count > 0 { moved } else { Vec::new() })
         .with_strides(oag_ai::Tuning::default().curvature_span)
+}
+
+/// How far a circuit's lifted line sits above its road beyond
+/// [`oag_vex::track::HOVER_LIFT`]: the median, over every sample, of the first road
+/// within [`oag_race::recovery::BENEATH_LINE`] under the line point along the
+/// sample's own up, less the lift, and never below zero.
+///
+/// The disc's control points sit on the road (`docs/formats/track.md`), so the
+/// lifted line rides `HOVER_LIFT` above it and this is zero, give or take a few
+/// hundredths, on every layout of the five titles but one: Wipeout Pure's Blue
+/// Ridge authors its points 4.5 units above its road, so with the cast reaching
+/// only the craft's probe reach under the line, every sample of its line read
+/// as a gap. The median is the circuit's own height, so a real gap (a few
+/// hundred samples at most) does not move it. See `docs/gameplay/ai.md`,
+/// "Blue Ridge's line sits above its road".
+fn line_seat(points: &[Vec3], ups: &[Vec3], collision: &oag_physics::CollisionWorld) -> f32 {
+    let window = oag_race::recovery::BENEATH_LINE;
+    let mut depths: Vec<f32> = points
+        .iter()
+        .zip(ups)
+        .filter_map(|(&point, &up)| {
+            oag_physics::Raycaster::raycast(
+                collision,
+                oag_physics::Ray::new(point, -up, window),
+                None,
+                false,
+            )
+            .map(|hit| hit.distance)
+        })
+        .collect();
+    if depths.is_empty() {
+        return 0.0;
+    }
+    depths.sort_by(f32::total_cmp);
+    (depths[depths.len() / 2] - oag_vex::track::HOVER_LIFT).max(0.0)
 }
 
 /// Which spline samples the AI line is made of, in the order a lap drives them.
