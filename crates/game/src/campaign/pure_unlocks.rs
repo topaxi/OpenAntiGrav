@@ -10,6 +10,7 @@
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{self, Progress, Unlock};
 use oag_tables::race_campaign::Medal;
+use oag_ui::language::StringTable;
 
 use super::pure_list::PureCampaign;
 
@@ -135,6 +136,28 @@ pub fn opened_since(
         });
     }
     entries
+}
+
+impl Entry {
+    /// The string id the page is worded by (`Unlock League`, `Unlock Flash Class`).
+    #[must_use]
+    pub fn idstring(&self) -> String {
+        match self.kind {
+            Kind::League => "Unlock League".to_string(),
+            Kind::Team => "Unlock Team".to_string(),
+            Kind::Tournament => "Unlock Tournament".to_string(),
+            Kind::Track => "Unlock Track".to_string(),
+            Kind::Liveries => "Unlock Liveries".to_string(),
+            Kind::Class(class) => format!("Unlock {} Class", class.title()),
+        }
+    }
+
+    /// The page's words: the disc's own string, its `%s` the definition's name.
+    #[must_use]
+    pub fn words(&self, strings: &StringTable) -> String {
+        let name = strings.get_or_id(&self.name);
+        strings.get_or_id(&self.idstring()).replace("%s", name)
+    }
 }
 
 #[cfg(test)]
