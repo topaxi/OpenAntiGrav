@@ -423,3 +423,30 @@ fn nothing_drains_before_the_beam_is_held() {
     }
     assert_eq!(beam.trip, Some(0.0), "the ball's clock has not started");
 }
+
+/// The firer's `weapon_damage_multiplier` scales what the victim loses and not what the firer
+/// is repaid, and the victim's own is not read.
+#[test]
+fn the_firers_damage_multiplier_scales_the_drain_and_not_the_repair() {
+    let tick = |firer: f32, victim: f32| {
+        let mut ships = field(50.0);
+        ships[0].damage_multiplier = firer;
+        ships[1].damage_multiplier = victim;
+        let mut beam = Beam::locked(0, 1, &stats());
+        beam.advance(&mut ships, 2, rules(), COURSE, DT);
+        (
+            50.0 - ships[1].physics.shield,
+            ships[0].physics.shield - 50.0,
+        )
+    };
+    let (taken, given) = tick(1.0, 1.0);
+    assert!((taken - 5.0).abs() < 1e-4 && (given - 5.0).abs() < 1e-4);
+    let (taken, given) = tick(0.5, 1.0);
+    assert!((taken - 2.5).abs() < 1e-4, "took {taken}");
+    assert!((given - 5.0).abs() < 1e-4, "repaid {given}");
+    let (taken, _) = tick(1.0, 0.5);
+    assert!(
+        (taken - 5.0).abs() < 1e-4,
+        "the victim's multiplier was read"
+    );
+}

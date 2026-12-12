@@ -655,8 +655,10 @@ impl RaceSim {
         let Some(amount) = absorb else {
             return;
         };
-        let dimensions = self.world.ships[slot].handling.dimensions;
-        oag_physics::damage::add(&mut self.world.ships[slot].physics, &dimensions, amount);
+        if self.world.ships[slot].armament.can_absorb {
+            let dimensions = self.world.ships[slot].handling.dimensions;
+            oag_physics::damage::add(&mut self.world.ships[slot].physics, &dimensions, amount);
+        }
         self.world.ships[slot].pickup.take();
     }
 }

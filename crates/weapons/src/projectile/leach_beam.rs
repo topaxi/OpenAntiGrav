@@ -421,10 +421,12 @@ impl Beam {
         }
 
         let taken = take_once(&mut self.first_drain, self.damage, self.energy_multiplier);
+        // The firer's `weapon_damage_multiplier` scales what the victim loses, not what the
+        // firer is repaid.
+        let loss = taken * ships[owner_index].damage_multiplier();
         let target = &mut ships[target_index];
         let dimensions = target.dimensions();
-        let hit =
-            oag_physics::damage::apply_weapon(target.physics_mut(), &dimensions, taken, rules);
+        let hit = oag_physics::damage::apply_weapon(target.physics_mut(), &dimensions, loss, rules);
         // `Ship_ApplyPendingWeaponDamage`'s `kind == 7` arm: in the no-shield
         // branch, behind `pending > 0` and racing, the victim's `craft+0x31c`
         // takes `slowShipFactor`; see `Ship::pending_thrust_scale`.

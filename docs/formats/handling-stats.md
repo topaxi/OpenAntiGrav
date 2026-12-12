@@ -85,8 +85,10 @@ presentation only and need not agree with the physics.
 `<Stats><BespokeStats><Weapons number_of_rockets number_of_mines/></BespokeStats></Stats>` is
 authored only by 2048's and Omega's own five teams (`weapon_damage_multiplier`,
 `gift_cannon_time` on the same line arms the
-[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md); `weapon_damage_multiplier`
-and `lockon_speed_multiplier` are unread). Both titles'
+[gift Cannon](../ghidra/functions/vita-2048-eu-v104/gift-cannon.md); `can_absorb`,
+`weapon_damage_multiplier` and `<Misc regenerate_health>` are
+[read](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md); `lockon_speed_multiplier`
+is unread). Both titles'
 executables read the two counts, truncate and clamp them to `1..=3` and `1..=5`, and give a
 craft that omits one three rockets and five mines; Pulse, Pure and HD author and read none
 ([weapon-counts.md](../ghidra/functions/ps4-omega-eu/weapon-counts.md)). Parsed to

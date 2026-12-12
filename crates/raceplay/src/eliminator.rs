@@ -355,6 +355,11 @@ impl Race {
             .and_then(|weapons| weapons.simple(oag_tables::weapons::Weapon::Shield))
             .map(|shield| shield.time);
         self.core.sim.world.ships[slot].pickup.take();
+        // A craft that cannot absorb (`can_absorb="false"`) is paid nothing in any mode: the
+        // original's absorb handler has no Eliminator arm of its own.
+        if !self.core.sim.world.ships[slot].armament.can_absorb {
+            return;
+        }
         if let Some(time) = time
             && self.core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0
         {

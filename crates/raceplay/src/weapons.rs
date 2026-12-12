@@ -14,6 +14,7 @@ use oag_weapons::Craft as _;
 
 mod disruptor;
 mod gift_cannon;
+mod regeneration;
 mod repulser;
 mod reticle;
 mod single_instance;
@@ -673,20 +674,25 @@ impl Race {
             let Some(amount) = self.core.sim.absorb_figure(slot, weapon) else {
                 return;
             };
-            let handling = self.core.sim.world.ships[slot].handling;
-            oag_physics::damage::add(
-                &mut self.core.sim.world.ships[slot].physics,
-                &handling.dimensions,
-                amount,
-            );
-            // The absorb handler (`FUN_08844ec4`) ends on
-            // `Ship_PlayAbsorbFeedback` (`0x08840640`) unless the mode is an
-            // Eliminator, which returned above: the `ABSORB` cue, then the
-            // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
-            // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
-            #[cfg(feature = "view")]
-            self.core
-                .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, true));
+            // A craft that cannot absorb (Auricom's prototype) still spends the weapon, but the
+            // pool gains nothing and the feedback does not play
+            // (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
+            if self.core.sim.world.ships[slot].armament.can_absorb {
+                let handling = self.core.sim.world.ships[slot].handling;
+                oag_physics::damage::add(
+                    &mut self.core.sim.world.ships[slot].physics,
+                    &handling.dimensions,
+                    amount,
+                );
+                // The absorb handler (`FUN_08844ec4`) ends on
+                // `Ship_PlayAbsorbFeedback` (`0x08840640`) unless the mode is an
+                // Eliminator, which returned above: the `ABSORB` cue, then the
+                // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
+                // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
+                #[cfg(feature = "view")]
+                self.core
+                    .lending_cues(|_, cues| self.view.play_absorb_feedback(cues, slot, true));
+            }
         }
         // `Held::take` rather than a direct write - see its doc comment for
         // why an absorb mid-drop has to clear more than the visible weapon.

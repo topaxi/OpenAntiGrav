@@ -79,6 +79,7 @@ mod grid_flaps;
 mod hand_back;
 mod look_back;
 mod mine_branch;
+mod prototype_abilities;
 
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]

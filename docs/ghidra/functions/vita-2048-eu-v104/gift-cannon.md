@@ -99,7 +99,7 @@ prototype is not left unarmed.
 **Open on Omega.** The grant's mode test is on the game mode object's class; what that class
 holds in the HD-lineage races ours launches on Omega was not read.
 
-Not ported: `weapon_damage_multiplier` (unread for every craft; the Qirex authors `1`). Chosen:
+`weapon_damage_multiplier` is ported since 2026-12-12 ([prototype-abilities.md](prototype-abilities.md); the Qirex authors `1`, so its gifted rounds are unscaled). Chosen:
 the incoming-fire warning of a gifted Cannon announces once per clip, and a slot holding
 another weapon (only `--give` or a mod can put one there) is not topped up.
 
@@ -121,4 +121,8 @@ the evidence.
 | Piranha | Quake, Bomb | `weapon_damage_multiplier` 0.85 | set |
 | Qirex | everything | `gift_cannon_time` 3, `lockon_speed_multiplier` 2 | set, gift |
 
-The attributes outside the set and the gift are not read by this engine.
+Since 2026-12-12 `can_absorb`, `regenerate_health` and `weapon_damage_multiplier` are read and
+wired ([prototype-abilities.md](prototype-abilities.md)); `weapon_damage_multiplier` is authored
+by **all twenty** crafts, not only these five (the table above lists the prototypes' only).
+`weapon_slow_down_multiplier`, `weapon_blast_force_multiplier` and `lockon_speed_multiplier` are
+still not read by this engine.

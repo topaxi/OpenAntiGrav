@@ -604,3 +604,9 @@
 0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
 0x811963c6	function	Hud_RefusePickup	85	weapon-pad-sets.md
 0x812609a4	function	Sound_PostCue	80	weapon-cue-sites.md
+0x811ab7e0	function	Handling_InitDefaults	70	prototype-abilities.md
+0x811ab9aa	function	Handling_ReadBespokeMisc	75	prototype-abilities.md
+0x813ebca0	function	Craft_CanAbsorb	80	prototype-abilities.md
+0x811bd074	function	Craft_GetShield	75	prototype-abilities.md
+0x811bd0c2	function	Craft_AddShield	80	prototype-abilities.md
+0x812cb4da	function	Craft_Update	65	prototype-abilities.md
