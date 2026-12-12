@@ -78,6 +78,10 @@ pub struct SoundBanks {
     /// 32-byte stub banks, and its executable posts `<cue>[_PC]__<bank>`
     /// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`).
     pub wwise: Option<&'static WwiseCues>,
+    /// The race cues a title keeps in one `SBlk` version 5 bank under names of its own, or
+    /// [`None`] where the cues are spelled the way [`Self::weapons`] and the others read them.
+    /// 2048's: `Weapons_NGP.bnk` (`docs/formats/2048-audio.md`).
+    pub hashed_cues: Option<&'static HashedCues>,
     /// The ship and weapon banks a circuit that asks for the title's VR presentation set
     /// (`TrackStartup.xml`'s `<VrFx>`) loads in place of [`Self::ship`] and [`Self::weapons`], or
     /// [`None`] where the title has no such set. See [`VrBanks`] and [`Self::for_circuit`].
@@ -92,11 +96,6 @@ pub struct SoundBanks {
 /// Where a title keeps its refused-pad cue, `NGP_DenyWeapon`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PadRefusedCue {
-    /// A cue of an `SBlk` version 5 bank, found by its name's hash (2048).
-    Hashed {
-        bank: &'static str,
-        name: &'static str,
-    },
     /// A Wwise event out of the bank (Omega).
     Wwise {
         bank: &'static str,
@@ -177,6 +176,36 @@ pub struct WwiseCues {
     /// The archive directories (with their trailing separator) a media id the
     /// banks do not embed is read from as a loose `<id>.wem`, first match.
     pub media_dirs: &'static [&'static str],
+}
+
+/// The race cues a title plays out of one `SBlk` version 5 bank, found by their names' hashes:
+/// the bank, and what the title does with each of this port's cues. A cue the table does not
+/// list is not read from [`SoundBanks::weapons`] either: it is silent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HashedCues {
+    /// The archive entry holding every listed cue.
+    pub bank: &'static str,
+    /// This port's cue, by the name `oag_sound::sfx` gives it (Pulse's spelling, `ROCKET`,
+    /// `~ROCKETTVL`), to what the title does with it.
+    pub cues: &'static [(&'static str, HashedCue)],
+}
+
+/// What a title does with one of this port's race cues in a [`HashedCues`] bank.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HashedCue {
+    /// Played as the bank's cue of this name.
+    Plays(&'static str),
+    /// Not played here: what it is and why, for the load report.
+    Unplayed { why: &'static str },
+}
+
+impl HashedCues {
+    /// What the title does with the cue this port spells `name`, or [`None`] for a cue the
+    /// table does not list.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<HashedCue> {
+        self.cues.iter().find(|(n, _)| *n == name).map(|&(_, c)| c)
+    }
 }
 
 /// A Wwise switch or state group whose value a key picks: the posting ship's

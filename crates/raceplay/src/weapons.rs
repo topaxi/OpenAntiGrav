@@ -896,7 +896,6 @@ impl Race {
         {
             return;
         }
-        #[cfg(feature = "view")]
         let gift = self.core.sim.gift_cannon_of(slot);
         let cannon = &self.core.sim.cannon_stats_of(slot, cannon);
         // Saturating: a disc that ever authored more than 255 rounds
@@ -944,10 +943,15 @@ impl Race {
             ship.physics.body.up(),
             0.0,
         ) {
-            self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
-                oag_gameplay::cue::Cue::Cannon,
-                slot,
-            ));
+            let fired = if gift.is_some() {
+                oag_gameplay::cue::Cue::CannonHeavy
+            } else {
+                oag_gameplay::cue::Cue::Cannon
+            };
+            self.core
+                .sim
+                .cues
+                .push(oag_gameplay::cue::CueEvent::new(fired, slot));
             // The press that starts a burst announces once; the rounds that follow
             // while fire is held do not (`Weapon_RequestFire` runs on the press, the
             // rounds come from `Cannon_UpdateReload`), or the warning's 2.0 s timer

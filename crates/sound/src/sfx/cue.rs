@@ -203,7 +203,8 @@ impl CueTables for Cue {
             | Self::ShipOnFire
             | Self::ShipOnFireStop
             | Self::Turbo
-            | Self::PadRefused => BankName::Weapons,
+            | Self::PadRefused
+            | Self::CannonHeavy => BankName::Weapons,
             Self::ShipDestroy | Self::ShipExplosionSmall => BankName::Ship,
             Self::ShieldActive
             | Self::Engaging
@@ -264,6 +265,7 @@ impl CueTables for Cue {
             Self::Go => "go",
             Self::StartBeat => "HBEAT",
             Self::PadRefused => "NGP_DenyWeapon",
+            Self::CannonHeavy => "NGP_CannonHeavy",
             Self::ContElim => "cont_elim",
             Self::PerfectLap => "PERFECT_LAP",
             Self::NewLapRecord => "NEW_LAP_REC",
@@ -493,7 +495,7 @@ impl CueTables for Cue {
             // the dry path.
             Self::Rocket => Placement::Craft,
             // Chosen, not measured; see each variant's doc.
-            Self::Missile | Self::Cannon => Placement::Craft,
+            Self::Missile | Self::Cannon | Self::CannonHeavy => Placement::Craft,
             Self::MissileTravel
             | Self::MissileHitWall
             | Self::MissileHitShip
