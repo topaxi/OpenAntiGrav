@@ -126,7 +126,7 @@ Two more exhaustion cases:
 - **No clock, no files, no network, no environment.** The host gives the guest **no
   WASI at all**: the linker holds one import namespace, `oag`, and a module importing
   anything else fails to instantiate and is refused at load, naming the import. The
-  measured guest imports exactly `oag.rng_next`.
+  measured guest imports exactly `oag.rng_next`; the host also offers `oag.log`.
 - **Randomness comes from the host.** The guest has no generator of its own and no
   entropy. `oag.rng_next` returns the next value of a host `oag_core::Rng`
   (`crates/core/src/rng.rs:28`, xoshiro128**, 16 bytes of state). **One stream per
@@ -147,6 +147,20 @@ Two more exhaustion cases:
   buffer layout, and a host without it refuses the module by import name.
   Test: `crates/raceplay/src/tests/extension_rng.rs` (two runs, a rollback re-run, a second
   mod whose id sorts first, the view call, the hash); example: `oag.gusts`.
+- **Log lines.** `oag.log(level, ptr, len)` has **no result**, so a guest cannot tell whether
+  its line went anywhere. The host function does the same thing whatever the build or flag:
+  it reads the range, keeps at most 8 lines a call and 256 bytes a line, and counts what it
+  could not keep (a bad level, a range outside memory, text that is not UTF-8) without
+  trapping. `Module::tick_logged` hands the lines back, a faulting call's too. The race
+  (`crates/raceplay/src/extensions/mod_log.rs`) emits them only in a debug build or with
+  `OAG_MOD_LOG=1`, at most 256 a module a race, as `mod <id>: <text>` on target
+  `oag_raceplay::mod_log`, and says once, at `warn`, that it dropped lines. Levels are the
+  engine's (1 error ... 5 trace); `info` is written at `debug`, so a mod never adds an `info`
+  line (`docs/architecture/logging.md`, "Mod lines"). Lines are an output: not in the state
+  hash, not in the slot's blob, not fed back; a rollback re-run emits its ticks again (the
+  per-race count is restored with the slot). Tests: `crates/raceplay/src/tests/
+  extension_log.rs` (tagging, both caps, flag off, a logging module's hash and rollback equal
+  its silent twin's) and `crates/modhost/src/tests/log.rs`. `ABI` revision unchanged.
 
 ## Mod state is a fixed-size blob in the race state
 

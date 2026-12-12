@@ -35,6 +35,8 @@ pub(super) struct Slot {
     memory_bytes: u64,
     memory_peak: u64,
     call_us: f32,
+    /// Lines emitted so far: an output, not hashed.
+    sent: super::mod_log::Sent,
 }
 
 impl Slot {
@@ -53,6 +55,10 @@ impl Slot {
 #[derive(Debug, Clone, Default)]
 pub(super) struct On {
     pub(super) slots: Vec<Slot>,
+    /// Whether `oag.log` lines are emitted (`log.rs`).
+    pub(super) logging: bool,
+    /// The lines the last call emitted, in module order; cleared by the next call.
+    pub(super) emitted: Vec<super::mod_log::Record>,
     /// The lap, finish, destruction and put-back events pending for the next call.
     pub(super) life: super::lifecycle::Life,
     /// One bit per slot that touched a wall since the last call: the event buffer,
@@ -346,6 +352,8 @@ impl On {
             .collect();
         let modules_len = modules.len();
         Self {
+            logging: super::mod_log::default_on(),
+            emitted: Vec::new(),
             title: 0,
             module_kind,
             kind_module,
@@ -370,6 +378,7 @@ impl On {
                     memory_bytes: 0,
                     memory_peak: 0,
                     call_us: 0.0,
+                    sent: super::mod_log::Sent::default(),
                 })
                 .collect(),
             walls: 0,
@@ -1116,6 +1125,8 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
     // applied once all have run, so each saw the same observation.
     let mut applied = Vec::new();
     let mut faulted = Vec::new();
+    on.emitted.clear();
+    let logging = on.logging;
     for (index, slot) in on.slots.iter_mut().enumerate() {
         if slot.faulted.is_some() {
             slot.fuel_used = 0;
@@ -1145,9 +1156,21 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
         let observation = observe(slot.options.sim);
         // Timed for the overlay only; nothing simulated reads it.
         let started = web_time::Instant::now();
-        let outcome = slot
-            .module
-            .tick(&observation, &mut slot.blob, &mut slot.rng, &mut commands);
+        let mut written = oag_modhost::Log::default();
+        let outcome = slot.module.tick_logged(
+            &observation,
+            &mut slot.blob,
+            &mut slot.rng,
+            &mut commands,
+            &mut written,
+        );
+        super::mod_log::collect(
+            &mut slot.sent,
+            &slot.mod_id,
+            logging,
+            &written,
+            &mut on.emitted,
+        );
         slot.call_us = started.elapsed().as_secs_f32() * 1.0e6;
         let cost = match outcome {
             Ok(cost) => {
@@ -1188,6 +1211,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
         slot.memory_bytes = cost.memory_bytes;
         slot.memory_peak = slot.memory_peak.max(cost.memory_bytes);
     }
+    super::mod_log::write(&on.emitted);
     for index in faulted {
         release(sim, index);
     }

@@ -34,6 +34,7 @@
 mod blob;
 pub mod lap;
 mod line;
+pub mod log;
 mod look;
 mod random;
 mod reply;
