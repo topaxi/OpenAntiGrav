@@ -17,6 +17,7 @@
 //! `OAG_WEAPONS=off` (or `on`) overrides the weapons switch. `OAG_AI=original`
 //! flies the original's driver at the level the game flies the difficulty at
 //! (`OAG_LEVEL` overrides; `0` is `ai_contact_duration_board`'s setup).
+//! `OAG_WALL_AFTER` sets the `wall after contact` window (default 60 ticks).
 //! `OAG_CONTACTS=1` adds a `CONTACTS` line per run (craft-to-craft contact
 //! episodes by length, by how they began and by corridor width, with what
 //! each cost) and `OAG_CONTACT_LINES=1` a `CONTACT` line per episode;
@@ -170,13 +171,16 @@ struct Row {
     eliminated: u32,
     /// Closed contact episodes (`OAG_CONTACTS`).
     episodes: Vec<Episode>,
-    /// Of [`Self::wall`], the ticks within [`WALL_AFTER_CONTACT`] ticks of the
+    /// Of [`Self::wall`], the ticks within [`wall_after_contact`] ticks of the
     /// same craft's last craft-to-craft contact.
     wall_after_contact: u32,
 }
 
-/// How soon after a craft contact a wall tick counts as following it.
-const WALL_AFTER_CONTACT: u64 = 60;
+/// How soon after a craft contact a wall tick counts as following it: 60 ticks,
+/// or `OAG_WALL_AFTER`.
+fn wall_after_contact() -> u64 {
+    env_or("OAG_WALL_AFTER", 60)
+}
 
 /// One run of craft-to-craft contact between a pair, ended by [`EPISODE_GAP`]
 /// ticks without a touch.
@@ -380,6 +384,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut bins: std::collections::BTreeMap<usize, (u32, f32)> = std::collections::BTreeMap::new();
     let events = std::env::var_os("OAG_EVENTS").is_some();
     let contacts = std::env::var_os("OAG_CONTACTS").is_some();
+    let wall_after = wall_after_contact();
     // `OAG_TRACE_PAIR=a,b,from,to`: per tick, the pair's gap, offset, speeds and throttles.
     let trace_pair: Option<(usize, usize, u64, u64)> =
         std::env::var("OAG_TRACE_PAIR").ok().and_then(|v| {
@@ -441,7 +446,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                 touched_at[slot] = Some(tick);
             }
             let wall_now = sim.wall_contact_ticks_of(slot);
-            if touched_at[slot].is_some_and(|at| tick - at <= WALL_AFTER_CONTACT) {
+            if touched_at[slot].is_some_and(|at| tick - at <= wall_after) {
                 row.wall_after_contact += wall_now - wall_prev[slot];
             }
             wall_prev[slot] = wall_now;
