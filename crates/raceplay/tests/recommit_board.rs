@@ -23,7 +23,7 @@
 //! `OAG_TRACE_PAIR=a,b,from,to` prints the pair's gap, offset, speeds and
 //! throttles per tick; `OAG_REPORT=1` prints the loader report. `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
-//! episode of 30 ticks or more and every respawn with its cause and the ticks
+//! episode of 30 ticks or more and every respawn with its cause, each with the ticks
 //! since that craft's last craft contact.
 //!
 //! ```sh
@@ -488,8 +488,12 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                     && tick - from >= 30
                 {
                     println!(
-                        "WALL {} {difficulty} seed {seed} slot {slot} ticks {from}-{tick} index {index} route {} pos {:?}",
-                        circuit.label, ship.driver.branching.route, ship.physics.body.position
+                        "WALL {} {difficulty} seed {seed} slot {slot} ticks {from}-{tick} index {index} route {} \
+                         contact before {:?} pos {:?}",
+                        circuit.label,
+                        ship.driver.branching.route,
+                        touched_at[slot].map(|at| from.saturating_sub(at)),
+                        ship.physics.body.position
                     );
                 }
                 walls[slot] = wall;
