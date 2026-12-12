@@ -7618,6 +7618,104 @@ excess is spread round the lap: outside that stretch Pulse's driver loses 6.3 ag
 What remains, and is not located: why Sebenco Climb as a whole costs both drivers 1.5 times.
 More episodes per race (45 against about 35) at about the same cost each (1.3 shield).
 
+### Citta Nuova V: Pulse's craft fly its climbing slalom too fast (2026-12-12)
+
+**Finding (measured in this engine, confidence 70).** On Citta Nuova V, Pulse's original driver
+with Pulse craft loses 13.0 shield per craft per race to craft contact and 16.2 to walls
+(PHANTOM Elite, weaponless). That is the worst of Pure's circuits. Most of it is not the two
+factors that explain Sebenco Climb
+([above](#sebenco-climbs-craft-contact-is-the-circuits-2026-12-12)). It comes from one stretch:
+the climbing slalom at line samples 500 to 1500. Pulse's craft arrive there faster than Pure's,
+and the stretch's crests throw them off the road.
+
+**Located.** The same board as above, 64 seeds, with a scratch per-sample split of each craft's
+wall and contact loss (the board's `PAIRBIN` bins, plus the same for `wall_shield_charged_of`).
+Values are per craft per race, ± their standard error:
+
+| driver | wall, samples 500-1500 | wall, rest of lap | contact, 500-1500 | contact, rest of lap |
+| --- | --- | --- | --- | --- |
+| Pulse (Pulse craft) | 13.0 ± 0.2 | 3.2 ± 0.2 | 5.2 ± 0.3 | 7.8 ± 0.3 |
+| Pure (Pure craft) | 8.0 ± 0.1 | 3.1 ± 0.1 | 2.3 ± 0.1 | 4.7 ± 0.2 |
+
+- **Outside the slalom** the walls cost the two drivers the same, and the contact ratio is
+  1.66. That is the driver and craft factor every Pure circuit shows (1.50 to 1.61).
+- **Inside the slalom** Pulse's walls cost 5.0 more, and its contact ratio is 2.2. The
+  slalom costs Pure's own driver walls too (8.0 of its 11.1), so the stretch is hard for
+  both drivers. Pulse's craft make it worse.
+- **Shield, Pulse craft:** per lap (laps 1-5) 94.3, 88.0, 81.8, 75.6, 70.8; end of run
+  70.8.
+- **Shield, Pure craft:** per lap (laps 1-5) 93.7, 89.0, 84.8, 80.8, 76.9; end of run 76.8.
+  Pure's mean lap is 41.1 s against Pulse's 37.7 s.
+
+**The stretch.** Line samples 540 to 1250 are a chicane that climbs from about y -22 to +39
+over its first part. The racing line swings across a road about 40 units wide. At each
+apex (about samples 600, 900 and 1180) it runs 7 to 8 units off a wall, and the authored AI
+corridor closes to about 0.1 units there.
+
+**Mechanism.** Pulse's driver sets thrust by schedule: `AIThrust` at the player's place, plus
+the formation and the rubber band. Neither title's driver has a thrust term that eases off for a
+bend or a crest (only the airbrake on steer saturation acts there). Its only
+per-point speed term, the `+0x66` speed floor, raises thrust and never lowers it, and it does
+not fire in the slalom. Pulse's driver holds thrust 62 to 74 there. With the player parked,
+Pure's sits at its legacy floor of 35, so the gap is the board's setup as much as Pure's
+authored pace.
+
+- **Take-off speed.** The slalom has three crests, at about samples 650, 950 and 1250. Traced
+  (4 seeds, all seven opponents, whole race), Pulse's craft leave the ground there at 118,
+  135 and 130 u/s. Pure's leave at 98, 102 and 109.
+- **Long flights.** Pulse's craft flew more than 1 s 56 times. Pure's flew that long once.
+- **Respawns.** A long flight lands off the line or leaves the road. In 64 races, Pulse's
+  craft were put back 58 times: 30 times `Airborne`, 28 times `ResetZone`. Pure's craft were
+  put back 0 times.
+- **Traced example** (seed 8, slot 5, lap 1). The craft takes the crest at sample 681 at
+  126 u/s and flies 4 s, with 21 wall-contact ticks on the way down. It is put back at
+  sample 549.
+- **No other Pure circuit puts Pulse's craft back.** On the 16-seed boards, Citta Nuova had
+  11 respawns with Pulse's craft and every other Pure circuit 0. Pure's craft had 1, on
+  Chenghou Project.
+- **Speed against craft, at matched take-off speed** (8 seeds, all seven opponents, flights of
+  0.3 s or more off the three crests). Mean flight time is within 0.15 s between the two
+  crafts in every shared bucket. Pulse's share of flights over 1 s climbs with speed: at
+  the last crest, 0.09 at 105-120 u/s, 0.36 at 120-140 and 0.49 above 140. Pure's craft
+  rarely reach those speeds. A smaller craft-side share remains: at 105-120 u/s, Pulse's
+  long share is 0.09-0.13 on two crests against Pure's 0.00-0.01. It is not separated
+  further.
+
+  | crest | take-off u/s | Pulse: n, long share, mean flight s | Pure: n, long share, mean flight s |
+  | --- | --- | --- | --- |
+  | 650 | 90-105 | 47, 0.02, 0.75 | 118, 0.01, 0.66 |
+  | 650 | 105-120 | 84, 0.13, 0.87 | 13, 0.00, 0.81 |
+  | 650 | 120-140 | 81, 0.15, 0.92 | none |
+  | 950 | 90-105 | 11, 0.00, 0.48 | 210, 0.00, 0.50 |
+  | 950 | 105-120 | 35, 0.03, 0.64 | 37, 0.00, 0.59 |
+  | 1250 | 90-105 | 14, 0.00, 0.56 | 38, 0.00, 0.41 |
+  | 1250 | 105-120 | 56, 0.09, 0.67 | 85, 0.01, 0.63 |
+  | 1250 | 120-140 | 77, 0.36, 0.87 | 2, 0.00, 0.87 |
+  | 1250 | above 140 | 61, 0.49, 1.08 | none |
+
+**Speed is the lever.** A Novice field flies at skill 1.0 and laps 39.1 s against Elite's
+37.7 s. In the same 64 seeds it loses 11.1 to walls in the slalom (Elite 13.0) and 4.2 to
+contact there (Elite 5.2), with 45 respawns. Rest-of-lap contact is 6.3. Pure's craft have
+no difficulty in a Single Race, so their Novice rows equal their Elite rows.
+
+**Not the cause:**
+
+- **Reading Pure's per-point bytes with Pulse's meaning.** Pure's circuits author `+0x66` on
+  every point with values from 0 to 255. About 200 to 290 samples a circuit are below 35, and
+  on Sinucit 3,584 of 5,552. Every Pulse circuit except `06_Track` holds one value of 35 or more throughout ([track.md](../formats/track.md) census). But
+  Pure's own `Ai_Update` applies the same floor with the same quadratic
+  ([psp-pure-usa/ai-controls.md](../ghidra/functions/psp-pure-usa/ai-controls.md), step 11).
+  Pulse's driver therefore reads Pure's bytes as Pure's driver does. In the slalom, thrust
+  never reached 100 in any traced tick. The lane band bytes are the disabled
+  `0xff`/`0x00` on every Pure point.
+- **The circuit's speed tweak.** Pure's `stats.xml` PHANTOM tweak on Citta Nuova is 0.67.
+  Blue Ridge's is 0.63 and Modesto's 0.68, so Pure did not author Citta Nuova as a slower
+  circuit for its own driver.
+
+**Not fixed.** The two-title race exists only in this engine. Pulse's driver was never meant
+for Pure's circuits, and the original has no law that slows an opponent for a crest. Any cap
+here would be a fitted term, so none is added.
+
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
 Not fixed. Under Pulse handling an Elite craft laps Pure's Sebenco Climb at
