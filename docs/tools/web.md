@@ -61,8 +61,8 @@ SHA-256 of every file in that directory, and `build-web.sh` rewrites
 and a deploy never pairs a new page with an old script, module or mods.
 `scripts/check-web-page.py` fails the build, and `just check-web` with it, when
 `index.html` or a page script names a file outside that directory. A `--dev`
-module is 20 MB; Cloudflare Pages refuses any file over 25 MiB, so only the
-`dist` build is meant for publishing. `scripts/build-web.sh` ends by running
+module is 20 MB; Cloudflare Pages refuses any file over 25 MiB, so the hosted
+build serves its `.wasm` modules from an R2 bucket instead ("Hosting"). `scripts/build-web.sh` ends by running
 `scripts/check-leakage.py --dir` over it, the same audit every other release
 artifact gets. **It holds no game content.** The image the player picks is read
 by their own browser and is never uploaded: the page has no server side, and it
@@ -726,11 +726,12 @@ Rust paths instead of `wasm-function[N]`. In Firefox: `about:profiling`, preset
 upload the profile. Measured on a Pulse boot in Firefox 159: without the
 parameter 0 of 574 wasm frame names carry a Rust path; with it 260 of 572 do, on
 the page's thread and on the workers (the audio render loop, the menu music).
-The hosted page (`play.oag.topaxi.com`) does not carry the named module:
-Cloudflare Pages refuses a file over 25 MiB, and it measured 26.23 MB on
-2026-12-12 (the stripped module 24.3 MB). There the parameter logs that it fell
-back to `oag_web_bg.wasm`; profile a local build (`just web`) or the `web-dist`
-artifact of a `pages.yml` run instead.
+The hosted page loads it too: all three modules are served from the R2 bucket
+(`assets.oag.topaxi.com`, "Hosting"), where Pages' 25 MiB cap does not apply
+(the named module measured 26.23 MB on 2026-12-12, the stripped one 24.3 MB). A
+host whose folder has no named module (a build that stripped it) answers the
+page's `HEAD` probe with an error, and the page logs that it fell back to
+`oag_web_bg.wasm`.
 
 **Firefox: the page froze right after the `renderer:` line**, "a page is slowing
 down Firefox", while a Private Window boots: a saved screen filter
@@ -1014,12 +1015,55 @@ script=$(echo "$page" | grep -o 'pkg/[0-9a-f]*/main.js')
 curl -sI "https://play.oag.topaxi.com/$script" | grep -i '^cache-control'
 ```
 
+**The `.wasm` modules are not on Pages.** Pages refuses a file over 25 MiB, and
+the game's module (24.3 MB stripped, 26.23 MB named, 2026-12-12) is too close to
+the cap to count on. `oag_web_bg.wasm`, `oag_web_bg.named.wasm` and `oag_av.wasm`
+live in the R2 bucket `oag-play-assets`, which has the custom domain
+`https://assets.oag.topaxi.com/` (zone `topaxi.com`), under the same key they
+have in the folder: `pkg/<hash>/<name>.wasm`. The hash is the content hash, so
+an upload never changes an object a live page uses, a page of an older deploy
+keeps finding its own modules, and nothing is ever overwritten with different
+bytes. `scripts/build-web.sh` with `OAG_WEB_ASSET_ORIGIN=https://assets.oag.topaxi.com`
+(pages.yml sets it) writes that origin into `main.js` and `avcodec.js`
+(`ASSET_ORIGIN`); unset, as in `just web`, they load from beside the script. The
+glue, the worker script, the mods and the page stay on Pages: the glue and
+`worker.js` must be same-origin to start a worker, and the module reaches every
+worker as a compiled object, not a URL. What the bucket must send:
+
+- `Content-Type: application/wasm` (set on each object; a browser compiles while
+  it streams only for that type);
+- `Access-Control-Allow-Origin` for the page's origin (the bucket's CORS rule:
+  `https://play.oag.topaxi.com`, `https://oag-play.pages.dev`, and
+  `localhost`/`127.0.0.1` ports 8000 and 8798 for a local build; GET and HEAD).
+  The page is `require-corp`, and a CORS-mode fetch is what lets it use a
+  cross-origin module; `oag_av.wasm` is read with a synchronous XHR, which the
+  same rule covers;
+- `Cache-Control: public, max-age=31536000, immutable` (set on each object).
+
+`scripts/upload-web-modules.sh <dist> <bucket> <origin>` does the upload
+(`wrangler r2 object put --remote`), fetches every object back from the origin
+with an `Origin` header and checks status, type, CORS, cache and length, deletes
+the modules from the folder and fails on any file left over 25 MiB. A refused
+upload prints wrangler's message and names the permission: **the token in
+`CLOUDFLARE_API_TOKEN` needs "Workers R2 Storage: Edit"** (account scope) beside
+the Pages one. The job uploads before it deploys Pages, so a page never goes
+live without its modules. Bucket setup, once (`wrangler`, account of the
+`oag-play` project): `r2 bucket create oag-play-assets`, `r2 bucket domain add
+oag-play-assets --domain assets.oag.topaxi.com --zone-id <topaxi.com>`, `r2
+bucket cors set` with the origins above. A new host for the page needs its origin
+added to the CORS rule. Check an object:
+
+```sh
+curl -sI -H 'Origin: https://play.oag.topaxi.com' \
+  https://assets.oag.topaxi.com/pkg/<hash>/oag_web_bg.wasm
+```
+
 The workflow: `build` checks out with the submodules (the official mods) and
 runs `scripts/build-web.sh` on `ubuntu-latest` with the
 pinned nightly (`nightly-2026-10-08`, `rust-src`, the wasm32 target),
 `wasm-bindgen` at the `Cargo.lock` version and binaryen 130 from their release
 tarballs, then uploads `target/web/dist` as the `web-dist` artifact;
-`deploy-cloudflare` downloads it and runs `cloudflare/wrangler-action@v3` with
+`deploy-cloudflare` downloads it, uploads the modules (above) and runs `cloudflare/wrangler-action@v4` with
 `pages deploy dist --project-name oag-play --branch main`, the token from
 the repository secret `CLOUDFLARE_API_TOKEN` and the account from the
 repository variable `CLOUDFLARE_ACCOUNT_ID`. That job is skipped when the
