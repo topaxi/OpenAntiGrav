@@ -210,7 +210,9 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut last_event = vec![None::<(u64, u16)>; count];
     let mut out = vec![false; count];
     // `OAG_PAIR_BINS=<width>`: pair-contact ticks and shield lost to them by line-index bin.
-    let pair_bin: Option<usize> = std::env::var("OAG_PAIR_BINS").ok().and_then(|v| v.parse().ok());
+    let pair_bin: Option<usize> = std::env::var("OAG_PAIR_BINS")
+        .ok()
+        .and_then(|v| v.parse().ok());
     let mut pair_ticks = vec![0u32; count];
     let mut pair_lost = vec![0.0f32; count];
     let mut bins: std::collections::BTreeMap<usize, (u32, f32)> = std::collections::BTreeMap::new();
