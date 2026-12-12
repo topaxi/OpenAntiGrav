@@ -172,12 +172,12 @@ fn a_driver_lifts_for_a_craft_it_is_closing_on() {
         plan: None,
     };
     let driver = Driver::default();
-    assert_eq!(driver.caution(&context(&Field::EMPTY), &wary), 1.0);
-    let lifted = driver.caution(&context(&closing), &wary);
+    assert_eq!(driver.caution(&context(&Field::EMPTY), &wary, false), 1.0);
+    let lifted = driver.caution(&context(&closing), &wary, false);
     assert!(lifted < 0.5, "a wary driver should lift, got {lifted}");
     // And a driver with no caution at all keeps its foot in.
     assert_eq!(
-        driver.caution(&context(&closing), &Personality::NEUTRAL),
+        driver.caution(&context(&closing), &Personality::NEUTRAL, false),
         1.0
     );
 }

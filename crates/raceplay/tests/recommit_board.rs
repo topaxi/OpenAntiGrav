@@ -169,7 +169,13 @@ struct Row {
     eliminated: u32,
     /// Closed contact episodes (`OAG_CONTACTS`).
     episodes: Vec<Episode>,
+    /// Of [`Self::wall`], the ticks within [`WALL_AFTER_CONTACT`] ticks of the
+    /// same craft's last craft-to-craft contact.
+    wall_after_contact: u32,
 }
+
+/// How soon after a craft contact a wall tick counts as following it.
+const WALL_AFTER_CONTACT: u64 = 60;
 
 /// One run of craft-to-craft contact between a pair, ended by [`EPISODE_GAP`]
 /// ticks without a touch.
@@ -380,6 +386,8 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
             (n.len() == 4).then(|| (n[0] as usize, n[1] as usize, n[2], n[3]))
         });
     let mut pair_seen = vec![0.0f32; count];
+    let mut wall_prev = vec![0u32; count];
+    let mut touched_at: Vec<Option<u64>> = vec![None; count];
     let mut open: std::collections::BTreeMap<(usize, usize), Episode> =
         std::collections::BTreeMap::new();
     for tick in 1..=TICKS {
@@ -423,6 +431,19 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         }
         for &slot in &measured {
             let ship = &sim.world.ships[slot];
+            // A wall report the same tick overwrites a craft one, so this
+            // undercounts the craft contacts a little.
+            if sim
+                .last_contact_of(slot)
+                .is_some_and(|c| c.craft && c.tick + 1 == sim.world.tick)
+            {
+                touched_at[slot] = Some(tick);
+            }
+            let wall_now = sim.wall_contact_ticks_of(slot);
+            if touched_at[slot].is_some_and(|at| tick - at <= WALL_AFTER_CONTACT) {
+                row.wall_after_contact += wall_now - wall_prev[slot];
+            }
+            wall_prev[slot] = wall_now;
             let up = ship.physics.time_airborne > 0.0;
             if airborne[slot] && !up {
                 touchdown[slot] = Some(tick);
@@ -598,7 +619,8 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         "ROW {label} {class} {who} {difficulty} seed {seed} | wall {} resp {} lap {mean_lap:.2}s laps {} \
          | shield per-lap [{}] end {:.1} | recommits {} per craft-lap {:.2} (ring->route {onto}) \
          delay median {med:?} range {lo:?}-{hi:?} x median {:?} | flips {flips} in-air {in_air} \
-         pre-merge {pre_merge} | lost per craft wall {:.1} pair {:.1} weapon {:.1} | eliminated {}",
+         pre-merge {pre_merge} | lost per craft wall {:.1} pair {:.1} weapon {:.1} | eliminated {} \
+         | wall after contact {}",
         row.wall,
         row.respawns,
         row.laps.len(),
@@ -611,6 +633,7 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         row.pair_shield,
         row.weapon_shield,
         row.eliminated,
+        row.wall_after_contact,
     );
     if !row.episodes.is_empty() {
         print_contacts(label, who, difficulty, seed, row);

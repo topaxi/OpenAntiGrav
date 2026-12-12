@@ -36,6 +36,7 @@ mod ai_fork_split_ground_truth;
 mod ai_head_to_head_board;
 mod ai_look_sweep;
 mod ai_loss_attribution_board;
+mod ai_nose_to_tail_ground_truth;
 mod ai_pair_contact_push_ground_truth;
 mod ai_plan_probe;
 mod ai_roll_ground_truth;

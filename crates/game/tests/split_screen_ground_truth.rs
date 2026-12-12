@@ -200,7 +200,7 @@ fn players_draws_distinct_cameras_into_distinct_rectangles() {
 /// bottom regions would be equal.
 ///
 /// The witness needs seat 1's craft framed ahead of seat 2's camera at the capture tick, which is
-/// how the field drives, so the seed is pinned to one where it is: at tick 600 of seed 25 the tag
+/// how the field drives, so the seed is pinned to one where it is: at tick 600 of seed 40 the tag
 /// sits whole inside the bottom region. A steering change can move the field off it; the test then
 /// fails on the bottom assertion, and the fix is a seed where seat 1 is ahead again.
 #[test]
@@ -210,7 +210,7 @@ fn the_stored_name_is_the_tag_over_the_first_seats_craft() {
         return;
     };
     let scratch = oag_testdata::scratch::dir("split-name");
-    let seeded = ["--render-scale", "100", "--seed", "25"];
+    let seeded = ["--render-scale", "100", "--seed", "40"];
     let plain = frame_with(&image, &scratch, "plain", Some(2), "off", &seeded);
     let settings = scratch.join("config").join("oag");
     std::fs::create_dir_all(&settings).expect("creating the settings directory");
