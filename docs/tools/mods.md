@@ -352,7 +352,8 @@ time = 2.5
   never adds an attribute: one the block does not author (or a weapon the table does not hold) is
   not applied. Of two mods setting one attribute, the first in search order wins. The load report
   (`debug`) names every value set, with the disc's, and every one that was not applied.
-- **Where.** The titles the mod's `titles` admit (empty: every title), matched on a cross-disc
+- **Where.** (A simulation module's, `[effects]`, `[shaders]`, `[sounds]` and `[icons]` follow the
+  same rule: on a cross-disc race the craft's title is matched, not the circuit's.) The titles the mod's `titles` admit (empty: every title), matched on a cross-disc
   race against the **craft's** title, whose table is the one read
   ([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md)),
   in every race of that

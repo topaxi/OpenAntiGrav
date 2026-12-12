@@ -799,7 +799,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
-    let mods = mod_assets::ModAssets::new(&extension_sources, title, options);
+    let mods = mod_assets::ModAssets::new(&extension_sources, craft_title, options);
     let (mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
     let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
@@ -920,7 +920,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // `settings::Settings::language` before `load` ever runs.
     let mod_icons = crate::extensions::mod_icons(
         &extension_sources,
-        &title.slug(),
+        &craft_title.slug(),
         options.foreign_track.as_deref(),
         &mut report,
     );
@@ -937,10 +937,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut report,
     );
 
-    // The countdown's own `<Mode3D><Model>` mesh - see `load::countdown`.
-    // Read from the same disc as the HUD that places it: the craft's.
+    // The countdown's `<Mode3D><Model>` mesh and the medals' `<ImageModel>`s - see `load::countdown`.
+    // Read from the same disc as the HUD that places them: the craft's (ADR-0112).
     let start_art = countdown::models(&hud, craft_of(&mut craft, &mut archives), &mut report);
-    let medal_models = countdown::medal_models(&hud, &mut archives, &mut report);
+    let medal_models =
+        countdown::medal_models(&hud, craft_of(&mut craft, &mut archives), &mut report);
     stages::reach(stages::Stage::CraftsBuilt)?;
     oag_assets::load_trace::phase("cockpit, intro and clouds");
     let circuit_fx = vex_geometry

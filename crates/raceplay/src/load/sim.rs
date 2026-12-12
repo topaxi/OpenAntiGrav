@@ -476,7 +476,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // The mods' sources are found once, here, and read again by `prepare` below; their
     // own PNGs go into the HUD's sheet, so they are read and decoded first.
     let extension_sources =
-        crate::extensions::sources_for_race(options, &title.slug(), &mut report);
+        crate::extensions::sources_for_race(options, &craft_title.slug(), &mut report);
     let extents = pulse_psp::is_pulse_psp(title, &archives);
     // The authored `<StartBoost>` is flown where the craft's title carries the rule, and the
     // report names whose law it is.
@@ -601,7 +601,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     oag_assets::load_trace::phase("extension modules");
     let modules = crate::extensions::prepare(
         &extension_sources,
-        &title.slug(),
+        &craft_title.slug(),
         options.foreign_track.as_deref(),
         crate::extensions::Track {
             name: &track,
