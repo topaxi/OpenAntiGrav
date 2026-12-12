@@ -66,13 +66,13 @@ mod extension_examples;
 mod extension_faults;
 #[cfg(feature = "extensions")]
 mod extension_lifecycle;
+mod extension_log;
 #[cfg(feature = "extensions")]
 mod extension_names;
 #[cfg(feature = "extensions")]
 mod extension_odds;
 #[cfg(feature = "extensions")]
 mod extension_replay;
-mod extension_log;
 mod extension_rng;
 mod foliage_gate;
 mod gift_cannon;
