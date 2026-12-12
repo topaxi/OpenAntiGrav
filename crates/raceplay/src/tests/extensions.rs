@@ -64,8 +64,10 @@ fn fold(hashes: &[u64]) -> u64 {
 /// damping (`docs/physics/body-damping.md`), and with the corridor latch of the `Beneath` rescue
 /// taking a margin (`docs/gameplay/arena-beneath-census.md`): `beneath_wide` is hashed. Moved
 /// with this project's driver feeling craft contact (`docs/gameplay/ai.md`, "This project's
-/// driver does not push a craft nose to tail").
-const VANILLA_FOLD: u64 = 0x5d8c_817b_dcbf_4a1d;
+/// driver does not push a craft nose to tail"), and with that push reaching the aim through
+/// the lane ring (`docs/gameplay/ai.md`, "The push reaches the aim through the original's lane
+/// ring").
+const VANILLA_FOLD: u64 = 0xa69c_6d48_8c91_38ab;
 
 #[test]
 fn a_vanilla_race_hashes_the_same_with_the_feature_on_or_off_and_builds_no_engine() {
