@@ -18,9 +18,9 @@ difficulty: medium (45)
   `demo_definition.xml` (`demo_logo_HD.gtf`, `BOOT_PRESS_ANY`, two lines animating in) on its
   1920x1080 grid, which `oag_raceplay::demo_overlay` does not read yet (its `Frontend` space and a
   `.gtf` through `Archives::read_texture`). 2048 and Omega take HD's.
-- **The demo camera on Pure, HD, 2048 and Omega.** `Camera::Spectator` is inherited from Pulse, but
-  `finish_camera` needs the circuit's stations, read for Pulse's PSP disc only, so those titles
-  keep the chase camera.
+- **The demo camera on Pure, HD, 2048 and Omega** cycles its chase camera through the live craft
+  (`docs/ui/attract-demo.md`, "Camera"); reading their stations would swap that for the
+  director's trackside cuts.
 - **`Reset Demo`'s fade between demos** (we cut through the loading screen); HD authors it
   (0.4 s fade, 0.7 s hold).
 - **Why the original's demo never finishes on laps** (its finish path in mode 2) is unread; the
@@ -41,8 +41,6 @@ difficulty: medium (45)
   - **A desktop background on X11 (root window), Windows (WorkerW) and macOS (desktop-level
     window)**: not built; there `--wallpaper --windows N` gives N ordinary windows, a camera each (checked on X11
     under Xvfb).
-  - **A further output's chase camera stays on its craft once it is wrecked** (seen on sway: a
-    burnt `shipwreck.vex` hull filling a 1920x1080 output); moving it to a live craft is open.
   - Window 1's own camera is the spectator director, which can frame the craft a further output
     chases for a while; the further outputs never share a craft with each other.
 - **2048 and Omega read `DemoConfig.xml`'s circuit and timeouts but not its demo music
@@ -61,4 +59,4 @@ difficulty: medium (45)
 
 1. Read HD's `demo_definition.xml` screen (grid, `.gtf` logo) through `oag_raceplay::demo_overlay`.
 2. The maintainer runs the wallpaper on niri (command in Open).
-3. Read the spectator stations for the titles other than Pulse PSP, then their demos watch through them.
+3. Read the spectator stations for the titles other than Pulse PSP, then their demos watch through them instead of the cycling chase camera.
