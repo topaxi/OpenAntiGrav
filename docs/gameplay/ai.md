@@ -7451,7 +7451,7 @@ target while the follower holds full thrust and no brake, pushing it for 627 con
 the follower's `caution` (which reads only `ahead`) never lifts, and `social`'s contact floor
 returns zero for a rival dead astern on a straight. Pulse's own circuits show the same shape at
 a lower rate (49 to 71 % of their loss). This driver's handling of a craft dead ahead is
-**open**; it no longer flies these races.
+fixed since ([below](#this-projects-driver-does-not-push-a-craft-nose-to-tail-2026-12-12)); it no longer flies these races.
 
 **Before and after** (`recommit_board`, `OAG_WEAPONS=off OAG_CONTACTS=1`, PHANTOM and RAPIER,
 Elite and Novice, seeds 1-16, field only, the player parked: 64 field races per circuit; before
@@ -7509,6 +7509,114 @@ Same-title races are bit for bit unchanged: Pulse `05_Track` and `01_Track`, 204
 **2048 and Omega: checked, applies.** The rule reads only which title the craft are from; a
 2048 or Omega race with its own craft is unchanged (above), and 2048 with HD's or Pulse's
 craft now flies the craft's laws.
+
+### This project's driver does not push a craft nose to tail (2026-12-12)
+
+**Two rules, both read off the contact the race already resolves** (`Race::resolve_craft_pairs`
+calls `oag_ai::Driver::feel_craft_contact` on both craft of every resolved pair, with the
+pair's midpoint `oag_physics::pair::PairContact::point`, the point the original's kind-`1`
+record carries). Neither has a fitted number; the original driver and the player's craft
+are not touched.
+
+1. **The contact push, ported from the original** ([The two rules](#the-two-rules-what-keeps-the-originals-craft-apart),
+   rule 1; `Ai_PlanLane`, confidence 92): each contact adds `0.2` away from the point
+   (`dot(left, point - position) >= 0` pushes right), clamped to `[-2, 2]`, times `0.95` every
+   drive. Ours adds it to the lateral sum `Driver::drift` steers by, in the same fraction-of-the-room
+   units as the social lean (`Driver::contact_push`).
+2. **A nose in a craft is a full lift (ours).** A contact whose point lies in front of the
+   craft's centre and within its collision half-width across (`pair::half_extents`) sets
+   `Driver::nose_contact`; the next drive's `caution` returns `0`, whatever the personality and
+   the closing speed, and clears it. The original has no such rule.
+
+**Why the old reading missed it.** A rival 9 to 10.5 units dead ahead is filed `alongside`
+(16 along, 12 across), `caution` reads only `ahead` and gates on closing, and the pair resolver
+holds the closing speed near zero while the hulls touch; `social`'s contact floor has no side
+for a rival dead astern on a straight. A geometric test in `field_for` does not work either:
+`Race::step_opponents` steps each craft inside its slot loop, so a higher slot sees a lower
+slot already moved this tick (2.2 units at 133 u/s), and a touching pair reads 10.7 to 11.5
+units apart along the follower's nose against a box reach of 9.75. The contact record is the
+signal that holds whatever the slot order.
+
+**Before and after** (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1
+OAG_NO_LONE=1`, PHANTOM and RAPIER, seeds 1-16, field only, the player parked). Contact loss
+is per craft per race, eliminations summed over the 16 races; shield is the mean pool at the
+last lap's end (per lap) and when the run stops (end of run), kept apart:
+
+| circuit | class | difficulty | contact loss per craft | eliminations | wall ticks per race | mean lap (s) | shield per lap (last lap) | shield end of run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 10.8 to 2.6 | 0 to 0 | 135 to 146 | 24.01 to 24.01 | 87.2 to 94.5 | 86.5 to 94.2 |
+| pulse/01_Track | PHANTOM | novice | 16.8 to 4.7 | 0 to 0 | 664 to 748 | 29.57 to 29.67 | 114.0 to 124.3 | 111.0 to 121.7 |
+| pulse/01_Track | RAPIER | elite | 7.8 to 2.3 | 0 to 0 | 50 to 91 | 26.65 to 26.69 | 86.0 to 90.3 | 85.8 to 90.2 |
+| pulse/01_Track | RAPIER | novice | 10.8 to 4.1 | 0 to 0 | 428 to 479 | 31.87 to 31.90 | 124.7 to 130.5 | 122.9 to 128.9 |
+| pulse/05_Track | PHANTOM | elite | 5.2 to 2.5 | 0 to 0 | 75 to 95 | 24.62 to 24.69 | 88.8 to 90.9 | 88.0 to 89.9 |
+| pulse/05_Track | PHANTOM | novice | 7.6 to 3.0 | 0 to 0 | 105 to 137 | 28.95 to 28.98 | 132.6 to 136.6 | 132.4 to 136.4 |
+| pulse/05_Track | RAPIER | elite | 3.4 to 1.7 | 1 to 0 | 47 to 57 | 28.30 to 28.45 | 87.5 to 90.5 | 85.5 to 89.5 |
+| pulse/05_Track | RAPIER | novice | 8.7 to 3.0 | 0 to 0 | 149 to 180 | 31.53 to 31.59 | 131.2 to 136.4 | 131.2 to 136.3 |
+| pure/sebenco | PHANTOM | elite | 35.6 to 5.6 | 8 to 0 | 30 to 34 | 41.70 to 41.35 | 64.9 to 86.8 | 56.8 to 84.3 |
+| pure/sebenco | PHANTOM | novice | 26.5 to 5.7 | 2 to 0 | 310 to 361 | 56.54 to 56.16 | 111.2 to 128.8 | 112.9 to 133.4 |
+| pure/sebenco | RAPIER | elite | 27.5 to 4.4 | 4 to 0 | 38 to 35 | 41.34 to 41.16 | 72.6 to 92.3 | 68.6 to 91.1 |
+| pure/sebenco | RAPIER | novice | 38.6 to 5.3 | 7 to 0 | 281 to 371 | 55.37 to 54.91 | 108.8 to 134.8 | 101.1 to 134.0 |
+
+The share of contact loss in episodes of 60 ticks or more falls from 0.51-0.62 to 0.00-0.02 on
+the two Pulse circuits and from 0.85-0.89 to 0.31 on Sebenco Climb. Each rule alone (same
+board): the lift alone takes contact loss down 26 to 61 % with wall ticks unchanged, but laps on
+`01_Track` 2.5 to 3.6 standard errors slower and the follower still sits on the leader's tail
+(a Sebenco pair touched on and off for 2,800 ticks); the push alone takes it down 35 to 78 %,
+with more wall ticks than both together.
+
+**Cost: more wall ticks.** Up in 11 of 12 cells, each within 0.7 to 2.5 standard errors
+(`01_Track` RAPIER Elite 50 to 91); wall-charged shield rises 0.03 to 1.3 per craft against
+contact savings of 1.7 to 33. On the two Pulse circuits the extra ticks mostly fall within 180
+ticks after the same craft's last craft contact (`recommit_board`'s `wall after contact`, for
+example `01_Track` RAPIER Elite 21 to 61); on Sebenco Climb's Novice rows they do not (the
+laps there got faster). The likely reason: ours moves the aim point at once, where the
+original's push moves the lane target, which reaches the path only through the lane ring
+(slots of 1/4000 of the lap, appended 80 slots ahead, rate-limited at `0.001` lane units a
+slot squared; [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)). Porting
+that delivery is **open**. Removing `CONTACT_FLOOR` (the chosen floor this push makes
+redundant in principle) moved nothing outside seed spread, and it stays.
+
+**Matrix** (`recommit_board`, VENOM, weapons as raced, Elite and Novice, field and lone):
+- 2048 `cathedral` (8 seeds), ours: field wall ticks 943 to 658 (Elite), 53 to 40 (Novice);
+  contact loss 14.2 to 7.7 and 16.9 to 7.5.
+- Omega `park` (4 seeds), ours: Elite field wall ticks 20 to 26, wall-charged shield 0.8 to
+  1.1, eliminations 11 to 5; Novice unchanged within a tick.
+- Lone rows are bit for bit unchanged (no contact).
+- The original driver's rows (`OAG_AI=original`) are bit for bit unchanged on Pulse `01_Track`
+  and `05_Track`, `cathedral` and `park`.
+
+**Head to head** (`ai_head_to_head_board`, weapons on, 16 seeds, this project's driver;
+craft contact ticks, then contact shield lost per craft):
+
+| circuit | class | craft ticks | craft lost | eliminations | respawns | wall lost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pulse `01_Track` | PHANTOM | 2893 to 730 | 21.6 to 8.7 | 12 to 4 | 0 to 0 | 10.3 to 11.4 |
+| Pulse `01_Track` | VENOM | 2822 to 613 | 11.4 to 5.7 | 6 to 3 | 0 to 0 | 3.3 to 3.4 |
+| Pulse `05_Track` | PHANTOM | 1746 to 442 | 13.9 to 6.9 | 4 to 1 | 20 to 38 | 5.2 to 6.8 |
+| Pulse `05_Track` | VENOM | 2354 to 429 | 9.6 to 4.4 | 1 to 1 | 11 to 4 | 1.5 to 1.3 |
+| Pulse `13_Track` | PHANTOM | 5543 to 1361 | 40.4 to 10.8 | 17 to 1 | 0 to 1 | 3.8 to 4.8 |
+| Pulse `13_Track` | VENOM | 4121 to 761 | 17.4 to 6.5 | 2 to 0 | 2 to 2 | 3.3 to 3.0 |
+| Pulse `16_Track` | PHANTOM | 4656 to 1307 | 27.4 to 11.0 | 16 to 10 | 0 to 0 | 6.1 to 7.3 |
+| Pulse `16_Track` | VENOM | 2895 to 670 | 11.3 to 6.8 | 9 to 6 | 0 to 0 | 2.5 to 2.8 |
+| Pure Sebenco Climb | PHANTOM | 10547 to 2678 | 54.9 to 12.6 | 13 to 0 | 0 to 0 | 2.7 to 3.0 |
+| Pure Sebenco Climb | VENOM | 5255 to 2780 | 21.3 to 11.7 | 10 to 5 | 0 to 0 | 2.1 to 2.6 |
+| Pure Blue Ridge | PHANTOM | 8018 to 2622 | 40.8 to 12.4 | 18 to 2 | 0 to 0 | 3.2 to 3.6 |
+| Pure Blue Ridge | VENOM | 3902 to 1875 | 16.1 to 10.5 | 5 to 4 | 0 to 0 | 7.7 to 7.3 |
+| 2048 `cathedral` | PHANTOM | 2623 to 1169 | 23.2 to 11.0 | 2 to 2 | 1 to 1 | 30.7 to 29.8 |
+| 2048 `cathedral` | VENOM | 2795 to 1159 | 16.3 to 8.8 | 3 to 2 | 3 to 1 | 17.3 to 16.6 |
+
+Our driver's contact column now sits at or under the original's on the same board (`01_Track`
+VENOM, the original: 1283 ticks, 11.0 lost). **Open:** `05_Track` PHANTOM respawns 20 to 38
+(the weaponless board's `05_Track` rows: PHANTOM Elite 22 to 29, RAPIER Elite 107 to 111),
+not split by cause.
+
+**Pinned** by `ai_nose_to_tail_ground_truth` (`oag-raceplay`, Pulse PSP Single
+Race at VENOM Novice, seed 3, weapons off: a follower forced onto a leader's tail feels the contact at its nose, the two
+pushes part, and in a second the follower is 3.0 units off its line against the same
+placement with the contact forgotten) and `oag-ai`'s `driver::tests::contact_tests`.
+
+**2048 and Omega: checked, applies.** The rules read only the resolved pair, which every
+title's race runs; same-title 2048 and Omega rows above.
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 
