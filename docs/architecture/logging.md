@@ -96,6 +96,17 @@ Three things that are not obvious from the table:
   submitted`), and `wreck_ground_truth` parses it: leave such a line where it is
   and grep `crates/*/tests` and `scripts/` for its text before moving any.
 
+## Mod lines
+
+A wasm mod writes through `oag_ext::log` (`oag.log`). The race emits those lines only in a
+debug build or with `OAG_MOD_LOG=1`; a release build with the variable unset emits nothing.
+Each is `mod <id>: <text>` on target `oag_raceplay::mod_log`, at `debug` for `info` and
+`debug`, `trace` for `trace`, and `warn`/`error` as written, so a mod never adds an `info`
+line a player reads. At most 8 lines a tick, 256 bytes a line and 256 lines a module a race;
+the first line dropped adds one `warn` saying so. The simulation path itself logs nothing:
+the lines are collected in the host call and written after the tick's calls, and are not in
+the state hash (`docs/architecture/wasm-extensions/determinism-and-state.md`, "Log lines").
+
 ## Loader reports
 
 The loaders (`race::load`, `boot`, the sound banks, the preview cards) return
