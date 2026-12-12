@@ -443,11 +443,17 @@ mod guest {
                 c = REPLY + 4,
             ),
         );
-        let (vanilla, _) =
-            super::super::extensions::run(grid(crate::extensions::Prepared::default()), 600);
+        // Against the vanilla craft's top speed, not its last: unstopped, it catches the
+        // field and lifts while its nose is in another craft.
+        let mut vanilla = grid(crate::extensions::Prepared::default());
+        let mut v = 0.0_f32;
+        for _ in 0..600 {
+            vanilla.tick(&PlayerInputs::none());
+            v = v.max(speed(&vanilla, 1));
+        }
         let (stopped, _) = super::super::extensions::run(grid(prepared(&[stopper])), 600);
         assert_eq!(stopped.core.sim.extension_reports()[0].faulted, None);
-        let (v, s) = (speed(&vanilla, 1), speed(&stopped, 1));
+        let s = speed(&stopped, 1);
         assert!(v > 1.0 && s < v * 0.1, "{s} against {v}");
     }
 
