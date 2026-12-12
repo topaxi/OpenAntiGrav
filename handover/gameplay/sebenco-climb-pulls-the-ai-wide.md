@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-12
-summary: "Feed-forward gated; open: fork re-commit timing (ours' own score), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
+summary: "Feed-forward gated; open: our driver rides nose to tail, Pulse field on Pure circuits flies skill 2.0 at every rung, Pure craft on Pulse circuits fall back, fork re-commit timing (ours' own score), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -100,7 +100,9 @@ another reason: the climb pulls the craft wide".
     the legacy block reads its tweak from the circuit's `stats.xml`.
   - Sebenco Climb's original-driver contact loss (8.6 per craft PHANTOM
     Elite) is the top of the Pure range, above the two Pulse references
-    (4.2-6.1); per lap it is 1.4 times `01_Track`'s. Not located.
+    (4.2-6.1); per lap it is 1.4 times `01_Track`'s. Pure's own craft and
+    driver there lose 6.1 / 3.6 (PHANTOM / RAPIER Elite), so it is Pulse's
+    driver on that circuit. Not located.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.

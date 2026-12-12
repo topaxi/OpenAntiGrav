@@ -7469,7 +7469,9 @@ The Pulse rows are the two drivers side by side, not a change: a Pulse race alre
 original, and its rows are bit for bit the same before and after the fix. Per cell, the
 original's contact loss on Pure's circuits is 3.5 to 8.6 per craft against 3.6 to 6.1 on the
 two Pulse circuits; Sebenco Climb is the top of it (8.6 PHANTOM Elite, 7.4 RAPIER Elite)
-over laps 1.2 times `01_Track`'s. The mean laps rise on Vineta K and the Pulse rows because
+over laps 1.2 times `01_Track`'s. Pure's own craft and driver on Sebenco Climb (same board, `OAG_CRAFT` the
+Pure disc, Elite, 16 seeds) lose 6.1 (PHANTOM) and 3.6 (RAPIER), inside the Pulse band, so
+the excess is Pulse's driver on that circuit, not the circuit alone; not located. The mean laps rise on Vineta K and the Pulse rows because
 the original flies a Novice field slower than this project's driver does on a Pulse circuit
 (skill -4.5 against Elite's 2.4 on `01_Track`).
 
@@ -7486,7 +7488,10 @@ eliminations either side. 2048 `cathedral` with HD's or Pulse's craft and Pulse'
 `05_Track` with HD's craft already flew the original; they now fly the craft's title's laws
 rather than the circuit's. Wall ticks fell on all but `05_Track` Elite field (110 to 340, the
 same five respawns), laps within 2 %; weapon eliminations moved within seed spread
-(cathedral HD Elite 7 to 5, Novice 0 to 2; Pulse craft Elite 10 to 8, Novice 0 to 1). Pure's
+(cathedral HD Elite 7 to 5, Novice 0 to 2; Pulse craft Elite 10 to 8, Novice 0 to 1; the
+three new Novice eliminations each lost 90 to 110 shield to weapons and under 8 to contact).
+The `05_Track` rise is one 280-tick wall episode of one craft (seed 4, slot 4, line index
+2143). Pure's
 craft on a Pulse circuit still fall back: Pure's legacy block reads its tweak from the
 circuit's `stats.xml`, which a Pulse circuit does not author.
 
