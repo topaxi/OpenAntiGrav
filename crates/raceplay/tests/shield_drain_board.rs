@@ -29,9 +29,14 @@ fn shield_drain_by_source() {
     let craft_path = if craft == "pure" { &pure } else { &pulse };
     let mut sums = [0.0f32; 8];
     let mut n = 0.0f32;
+    let mut rolls = 0.0f32;
     for seed in 1..=seeds {
         let loaded = race::load_sim(&race::Options {
-            source: pure.display().to_string(),
+            source: if std::env::var("OAG_SOURCE").as_deref() == Ok("pulse") {
+                pulse.display().to_string()
+            } else {
+                pure.display().to_string()
+            },
             class: "PHANTOM".into(),
             mode: oag_race::Mode::SingleRace,
             difficulty: oag_ai::Difficulty::Elite,
@@ -43,7 +48,9 @@ fn shield_drain_by_source() {
         })
         .expect("load");
         let mut race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
-        assert!(race.core.sim.use_original_ai(None, 3), "original driver");
+        if std::env::var("OAG_AI").as_deref() != Ok("ours") {
+            assert!(race.core.sim.use_original_ai(None, 3), "original driver");
+        }
         let count = race.core.sim.ship_count() as usize;
         let player = race.core.sim.world.human_slots().next().unwrap_or(0);
         let measured: Vec<usize> = (0..count).filter(|s| *s != player).collect();
@@ -125,6 +132,7 @@ fn shield_drain_by_source() {
                 sums[k] += v;
             }
             sums[7] += start[i] - prev[i];
+            rolls += sim.rolls_armed_of(slot) as f32;
             n += 1.0;
         }
         for s in samples {
@@ -135,7 +143,8 @@ fn shield_drain_by_source() {
         }
     }
     println!(
-        "TOTAL per craft: wall {:.1} pair {:.1} weapon {:.1} roll {:.1} respawn {:.1} other {:.1} gain {:.1} | net drop {:.1}",
+        "TOTAL rolls armed per craft {:.2}; per craft: wall {:.1} pair {:.1} weapon {:.1} roll {:.1} respawn {:.1} other {:.1} gain {:.1} | net drop {:.1}",
+        rolls / n,
         sums[0] / n,
         sums[1] / n,
         sums[2] / n,
