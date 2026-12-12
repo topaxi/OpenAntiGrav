@@ -209,6 +209,11 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut respawns = vec![0u32; count];
     let mut last_event = vec![None::<(u64, u16)>; count];
     let mut out = vec![false; count];
+    // `OAG_PAIR_BINS=<width>`: pair-contact ticks and shield lost to them by line-index bin.
+    let pair_bin: Option<usize> = std::env::var("OAG_PAIR_BINS").ok().and_then(|v| v.parse().ok());
+    let mut pair_ticks = vec![0u32; count];
+    let mut pair_lost = vec![0.0f32; count];
+    let mut bins: std::collections::BTreeMap<usize, (u32, f32)> = std::collections::BTreeMap::new();
     let events = std::env::var_os("OAG_EVENTS").is_some();
     for tick in 1..=TICKS {
         race.tick_sim_only(&PlayerInputs::none());
@@ -291,6 +296,15 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                 );
             }
             out[slot] = gone;
+            if let Some(width) = pair_bin {
+                let ticks = sim.pair_contact_ticks_of(slot);
+                let lost = sim.pair_shield_lost_of(slot);
+                let entry = bins.entry(ship.driver.index as usize / width).or_default();
+                entry.0 += ticks - pair_ticks[slot];
+                entry.1 += lost - pair_lost[slot];
+                pair_ticks[slot] = ticks;
+                pair_lost[slot] = lost;
+            }
             route[slot] = ship.driver.branching.route;
             let now_lap = ship.standing.lap;
             if now_lap != lap[slot] {
@@ -312,6 +326,17 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
             ship.standing.finished() || ship.physics.craft_state != oag_physics::CraftState::Racing
         }) {
             break;
+        }
+    }
+    if let Some(width) = pair_bin {
+        for (bin, (ticks, lost)) in &bins {
+            if *ticks > 0 {
+                println!(
+                    "PAIRBIN {} {difficulty} seed {seed} from {} ticks {ticks} lost {lost:.1}",
+                    circuit.label,
+                    bin * width
+                );
+            }
         }
     }
     let sim = &race.core.sim;
