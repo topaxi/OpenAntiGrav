@@ -23,6 +23,7 @@ use oag_physics::{Body, Sideshift};
 mod aim_tests;
 mod avoidance_tests;
 mod boost_tests;
+mod contact_tests;
 mod line_following_tests;
 mod pack_band_tests;
 mod personality_tests;
