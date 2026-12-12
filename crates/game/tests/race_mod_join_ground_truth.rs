@@ -30,7 +30,10 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 const TITLE: &str = "Wipeout Pulse";
 const TRACK: &str = "Data\\Environments\\01_Track\\track.vex";
 const ID: &str = "oag.rebalance";
-const TICKS: u64 = 900;
+/// Long enough that a field uses a LeachBeam or a Shield, whose values the mod changes, inside
+/// the joiner's recording on any run: the first use lands near tick 720 and moves with the
+/// recording's start, which the network timing sets.
+const TICKS: u64 = 1_500;
 
 /// A mods folder that holds `oag.rebalance` and nothing else, `None` when the official-mods
 /// submodule is not checked out.
