@@ -33,9 +33,14 @@ pub(crate) const SWITCH_SAMPLES: usize = 320;
 /// when deciding a re-commit - the driver's own search window. Ours.
 const RECOMMIT_WINDOW: usize = 48;
 
-/// How much better a sibling must score than the craft's own line before a
-/// re-commit moves it. Ours: one tenth of a track width outside, or one unit
-/// along.
+/// How much better a sibling must score than the craft's own record before a
+/// re-commit moves it. Ours: the original's compare is a strict `<`
+/// (`0x08854e00`). With the original's own scoring it stands in for two things of
+/// our driver's: its steering pins a craft on 2048 cathedral's fork nose, which
+/// without the margin is moved between the sides every tick, and at Omega park's
+/// mouth it runs the craft just over the ring's edge, where route 3's control point
+/// ties with the ring's record (1.08 against 0.91) and the craft is moved onto
+/// route 3 (`docs/gameplay/ai.md`, "The re-commit's guards").
 const RECOMMIT_MARGIN: f32 = 1.0;
 
 /// One route's AI line and the bookkeeping that maps it onto the ring.
@@ -468,7 +473,8 @@ impl RaceSim {
     /// is on.
     ///
     /// `Ai_ChooseBranch`'s state 2 re-commit (`0x08854ae4`-`0x08854e58`): only
-    /// when the craft is **off the track and moving**, score it against its own
+    /// on the craft's round-robin tick, one in eight ([`RaceSim::racer_tick`]),
+    /// and only when the craft is **off the track and moving**, score it against its own
     /// side's located record and against one point on each sibling with
     /// [`fork_placement_score`], and take the sibling that scores lower.
     /// Siblings are the ring and every route leaving the same fork. The original
@@ -483,14 +489,19 @@ impl RaceSim {
     /// short of `05_Track`'s first jump onto route 1's deck kept steering at the
     /// ring 60 units above it and ground the wall until its shield was gone.
     fn recommit(&mut self, slot: usize, original: bool) {
+        if !self.racer_tick(slot) {
+            return;
+        }
         let Some(n) = self.course.as_deref().map(Course::len) else {
             return;
         };
         let ship = &self.world.ships[slot];
-        // **Not in the air, ours.** Over a jump both lines are under the craft
-        // at once, neither is "the track", and scoring them flipped a craft
-        // between them every tick across `05_Track`'s first jump (328 switches
-        // in one five-minute run).
+        // **Not in the air, ours.** State 2 reads no grounded flag, but the
+        // original never re-commits in flight: all 65 captured re-commits onto
+        // `05_Track`'s deck scored the deck 0.2-3.1, at 1-5 above it. Without this,
+        // ours re-commits 10-20 above the deck, scoring it 6-19. What holds the
+        // original back is not found (`docs/gameplay/ai.md`, "The re-commit's
+        // guards").
         if ship.physics.time_airborne > 0.0 {
             return;
         }
@@ -499,14 +510,14 @@ impl RaceSim {
         let branching = ship.driver.branching;
         let index = ship.driver.index as usize;
         let routes = &self.routes;
-        // Which fork's stretch the craft is in, and where it is now.
-        let (fork, current) = match branching.route.checked_sub(1).map(usize::from) {
+        // Which fork's stretch the craft is in.
+        let fork = match branching.route.checked_sub(1).map(usize::from) {
             Some(k) => {
                 let Some(r) = routes.get(k) else { return };
                 if !branching.entered || index < r.kept {
                     return;
                 }
-                (r.pre_fork, self.ai_sample_for(slot, index))
+                r.pre_fork
             }
             None => {
                 let ring = index % n;
@@ -516,92 +527,116 @@ impl RaceSim {
                 }) else {
                     return;
                 };
-                (r.pre_fork, self.ai_sample_for(slot, index))
+                r.pre_fork
             }
         };
-        let Some(current) = current else { return };
-        // The craft's own side is scored at one record, the original's lap
-        // cursor (`racer+0x260`): located in 3D on the side the craft is
-        // committed to (`Craft_UpdateLapProgress` honours the excluded path).
-        // Ours is the committed line's sample nearest the craft within the
-        // driver's own search window, which keeps the locate off an overpass
-        // and off a third path. The best score in the window is not the same
-        // thing: some sample's surface passes level with a craft on the other
-        // deck (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
-        // "The score is height, not distance along").
+        // The craft's own side is scored at the original's lap cursor record
+        // (`racer+0x260`, `craft+0xaf0`): `AiTrack_LocatePosition`'s projection of
+        // the craft onto the path it is committed to (`Craft_UpdateLapProgress`
+        // honours the excluded path). Ours seeds it from the committed line's sample
+        // nearest the craft within the driver's own search window, which keeps it
+        // off an overpass and off a third path, then walks to the nearest control
+        // point and projects (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`,
+        // "The re-commit scores a projected record against a control point").
         let order: &[u32] = match branching.route.checked_sub(1).map(usize::from) {
             Some(k) => &routes[k].order,
             None => &self.ai_order,
         };
-        let located = (index.saturating_sub(RECOMMIT_WINDOW)..index + RECOMMIT_WINDOW)
+        let seed = (index.saturating_sub(RECOMMIT_WINDOW)..index + RECOMMIT_WINDOW)
             .filter_map(|i| {
-                order
-                    .get(i % order.len().max(1))
-                    .and_then(|&s| self.spline.sample(s as usize))
+                let s = *order.get(i % order.len().max(1))? as usize;
+                Some((s, self.spline.sample(s)?))
             })
-            .fold(None::<(&Sample, f32)>, |best, sample| {
+            .fold(None::<(usize, f32)>, |best, (s, sample)| {
                 let distance = Vec3::from_array(sample.pos).distance_squared(position);
                 // Strictly nearer, so a tie keeps the earlier sample.
                 if best.is_none_or(|(_, b)| distance < b) {
-                    Some((sample, distance))
+                    Some((s, distance))
                 } else {
                     best
                 }
             });
-        let Some((located, _)) = located else { return };
-        if !moving || on_the_track(located, position) {
+        let Some((seed, _)) = seed else { return };
+        let Some((record, own_point)) = own_record(&self.spline, seed, position) else {
+            return;
+        };
+        if !moving || on_the_track(&record, position) {
             return;
         }
-        let own = fork_placement_score(located, position);
+        let own = placement_score(&record, position);
         // A sibling must beat the craft's own record by `RECOMMIT_MARGIN`; the
         // original's comparison is strict `<`. Ours.
         let here = own - RECOMMIT_MARGIN;
         if here <= 0.0 {
             return;
         }
-        // Each sibling is scored at one sample, as the original scores one
-        // control point (`AiTrack_LocateOnSiblingPath`): the sample of its own
-        // stretch (the ring's bypassed span, or a route's own samples) nearest
-        // the craft's located record in 3D. Not the best score over the
-        // stretch, for the reason the own record is not: scored that way, a
-        // craft between two converging roads flipped between them every tick.
+        // Each sibling is scored at one control point, as the original's
+        // `AiTrack_LocateOnSiblingPath` returns one (`0x0887d4d4`): the sibling's
+        // control point nearest, in 3D, the control point the craft's own cursor
+        // holds. Not interpolated, and not the best score over the stretch: scored
+        // that way, a craft between two converging roads flipped between them every
+        // tick.
+        let Some(query) = self
+            .spline
+            .control_of(seed)
+            .and_then(|(path, _)| self.spline.control(path, own_point))
+            .map(|p| Vec3::from_array(p.lifted_pos()))
+        else {
+            return;
+        };
+        // **The mouth rule, ours.** A sibling point within a track width of the driver's
+        // own line point is no candidate. The original has no such test; without it, on
+        // 2048 `sol` the re-commit moves craft onto route 1 where they drive its road,
+        // and in the race that makes a craft put back before the gap after the descent
+        // fails it in a loop. The rule does not guard the gap; it keeps the field in a
+        // race where that craft escapes (`docs/gameplay/ai.md`, "The re-commit's guards").
+        let mouth = record.half_width_left + record.half_width_right;
+        let own_line = self
+            .ai_sample_for(slot, index)
+            .map(|c| Vec3::from_array(c.pos))
+            .unwrap_or(position);
         let mut best: Option<(u16, usize, f32)> = None;
-        // **Hysteresis, ours**: near the fork mouth the two lines lie on top
-        // of each other, and a wall scrape there would otherwise score the
-        // sibling better and flip a craft between them. A sibling sample only
-        // counts once it is more than a track width from where the craft's own
-        // line is.
-        let mouth = current.half_width_left + current.half_width_right;
-        let own = Vec3::from_array(current.pos);
-        let anchor = Vec3::from_array(located.pos);
+        let spline = &self.spline;
         let mut consider = |route: u16, order: &[u32], from: usize, to: usize| {
-            let mut nearest: Option<(usize, &Sample, f32)> = None;
+            // The stretch's control points: its samples at `t = 0`.
+            let mut first = None;
+            let mut last = None;
+            let mut nearest: Option<(usize, &oag_vex::track::SplinePoint, f32)> = None;
             for i in from..to {
-                let Some(sample) = self.spline.sample(order[i % order.len()] as usize) else {
+                let s = order[i % order.len()] as usize;
+                let Some((path, point)) = spline.control_of(s) else {
                     continue;
                 };
-                let distance = Vec3::from_array(sample.pos).distance_squared(anchor);
-                // Strictly nearer, so a tie keeps the earlier sample.
+                if spline.sample_at_control(path, point) != Some(s) {
+                    continue;
+                }
+                let Some(control) = spline.control(path, point) else {
+                    continue;
+                };
+                first.get_or_insert(i);
+                last = Some(i);
+                let distance = Vec3::from_array(control.lifted_pos()).distance_squared(query);
+                // Strictly nearer, so a tie keeps the earlier point.
                 if nearest.is_none_or(|(_, _, b)| distance < b) {
-                    nearest = Some((i, sample, distance));
+                    nearest = Some((i, control, distance));
                 }
             }
-            let Some((i, sample, _)) = nearest else {
+            let Some((i, control, _)) = nearest else {
                 return;
             };
             // Nearest at either end of the stretch: the craft is not alongside
             // it but before or past it, where the stretch joins the ring. On
             // 2048 `mall` a route sharing the fork merges behind the craft, and
-            // re-committing onto its last sample put the driver back at that
+            // re-committing onto its last point put the driver back at that
             // merge every tick.
-            if i == from || i + 1 == to {
+            if Some(i) == first || Some(i) == last {
                 return;
             }
             let at = i % order.len();
-            if (Vec3::from_array(sample.pos) - own).length() <= mouth {
+            if (Vec3::from_array(control.pos) - own_line).length() <= mouth {
                 return;
             }
-            let score = fork_placement_score(sample, position);
+            let score = fork_point_score(control, position);
             if score < here && best.is_none_or(|(_, _, b)| score < b) {
                 best = Some((route, at, score));
             }
@@ -634,6 +669,50 @@ impl RaceSim {
     }
 }
 
+/// The fields of a track record the re-commit reads: the lifted centreline point,
+/// `down` (`+0x20`), `lateral` (`+0x30`) and the half-widths (`+0x44`/`+0x48`).
+#[derive(Debug, Clone, Copy)]
+struct Record {
+    lifted: Vec3,
+    down: Vec3,
+    lateral: Vec3,
+    half_width_left: f32,
+    half_width_right: f32,
+}
+
+impl Record {
+    fn sample(sample: &Sample) -> Self {
+        let down = Vec3::from_array(sample.down);
+        Self {
+            lifted: Vec3::from_array(sample.pos) - down * oag_vex::track::HOVER_LIFT,
+            down,
+            lateral: Vec3::from_array(sample.lateral),
+            half_width_left: sample.half_width_left,
+            half_width_right: sample.half_width_right,
+        }
+    }
+
+    fn located(located: &oag_gameplay::grid_walk::Located) -> Self {
+        Self {
+            lifted: located.position,
+            down: located.down,
+            lateral: located.lateral,
+            half_width_left: located.half_width_left,
+            half_width_right: located.half_width_right,
+        }
+    }
+
+    fn point(point: &oag_vex::track::SplinePoint) -> Self {
+        Self {
+            lifted: Vec3::from_array(point.lifted_pos()),
+            down: Vec3::from_array(point.down),
+            lateral: Vec3::from_array(point.lateral),
+            half_width_left: point.half_width_left,
+            half_width_right: point.half_width_right,
+        }
+    }
+}
+
 /// `Ai_ChooseBranch`'s placement score: how far outside the track's width
 /// `position` is, as a fraction of that width, times ten, plus how far it is
 /// off the road's surface.
@@ -646,26 +725,50 @@ impl RaceSim {
 /// score is height, not distance along").
 #[must_use]
 pub fn fork_placement_score(sample: &Sample, position: Vec3) -> f32 {
-    let (outside, height) = placement(sample, position);
+    placement_score(&Record::sample(sample), position)
+}
+
+/// The re-commit's score of the craft's own side: against `AiTrack_LocatePosition`'s
+/// record of `position` on the path of sample `seed` (`racer+0x260`), with the control
+/// point that record's cursor holds, the query for the sibling's point.
+#[must_use]
+pub fn fork_own_score(spline: &Spline, seed: usize, position: Vec3) -> Option<(f32, usize)> {
+    let (record, point) = own_record(spline, seed, position)?;
+    Some((placement_score(&record, position), point))
+}
+
+/// The re-commit's score of a sibling: against its control point itself, not an
+/// interpolated record (`AiTrack_LocateOnSiblingPath` returns a point, `0x08854cec`).
+#[must_use]
+pub fn fork_point_score(point: &oag_vex::track::SplinePoint, position: Vec3) -> f32 {
+    placement_score(&Record::point(point), position)
+}
+
+fn own_record(spline: &Spline, seed: usize, position: Vec3) -> Option<(Record, usize)> {
+    let (located, point) = spline.project(seed, position)?;
+    Some((Record::located(&located), point))
+}
+
+fn placement_score(record: &Record, position: Vec3) -> f32 {
+    let (outside, height) = placement(record, position);
     outside * 10.0 + height
 }
 
-/// Whether `position` is on the track at `sample`, the re-commit's first test
+/// Whether `position` is on the track at `record`, the re-commit's first test
 /// (`0x08854c34`-`0x08854c60`): inside its width and under 5 off its surface.
-fn on_the_track(sample: &Sample, position: Vec3) -> bool {
-    let (outside, height) = placement(sample, position);
+fn on_the_track(record: &Record, position: Vec3) -> bool {
+    let (outside, height) = placement(record, position);
     outside == 0.0 && height < 5.0
 }
 
 /// [`fork_placement_score`]'s two terms: the fraction of the track's width
 /// `position` is outside it, and its height off the lifted surface.
-fn placement(sample: &Sample, position: Vec3) -> (f32, f32) {
-    let down = Vec3::from_array(sample.down);
-    let offset = position - (Vec3::from_array(sample.pos) - down * oag_vex::track::HOVER_LIFT);
-    let height = offset.dot(down).abs();
-    let width = sample.half_width_left + sample.half_width_right;
+fn placement(record: &Record, position: Vec3) -> (f32, f32) {
+    let offset = position - record.lifted;
+    let height = offset.dot(record.down).abs();
+    let width = record.half_width_left + record.half_width_right;
     let across = if width > 0.0 {
-        (offset.dot(Vec3::from_array(sample.lateral)) + sample.half_width_left) / width
+        (offset.dot(record.lateral) + record.half_width_left) / width
     } else {
         0.0
     };

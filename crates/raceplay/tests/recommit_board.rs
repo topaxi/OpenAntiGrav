@@ -9,7 +9,9 @@
 //! field of opponents and one for a lone opponent (slot 1, every other slot off):
 //! wall-contact ticks, respawns, mean lap time, mean shield at each lap's end
 //! (per-lap) and at the end of the run (end), re-commits per craft per lap, and
-//! each re-commit's delay from the craft's last touchdown. `OAG_AI=original`
+//! each re-commit's delay from the craft's last touchdown, flips, re-commits in
+//! the air and at `05_Track`'s pre-merge spot, and each craft's shield loss by
+//! source (walls charged, craft contact, weapons). `OAG_AI=original`
 //! flies the original's driver at level 0 (`ai_contact_duration_board`'s
 //! setup, the one the measured page compares against). `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
@@ -85,7 +87,18 @@ struct Event {
     to: u16,
     after_touchdown: Option<u64>,
     x: f32,
+    /// Made while the craft was in the air.
+    airborne: bool,
+    /// Back onto the side the craft's previous re-commit left, within
+    /// [`FLIP_TICKS`] of it.
+    flip: bool,
+    /// At `05_Track`'s pre-merge spot, where the original re-commits 9 times in
+    /// 262 passages (`ai-branch-choice.md`, "Re-commits on `05_Track`").
+    pre_merge: bool,
 }
+
+/// A re-commit back within this many ticks of the last one is a flip.
+const FLIP_TICKS: u64 = 60;
 
 #[derive(Default)]
 struct Row {
@@ -97,6 +110,10 @@ struct Row {
     end_shield: f32,
     recommits: u32,
     events: Vec<Event>,
+    /// Shield lost per craft, by source: walls (charged), craft contact, weapons.
+    wall_shield: f32,
+    pair_shield: f32,
+    weapon_shield: f32,
 }
 
 fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool) -> Option<Row> {
@@ -135,6 +152,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut walls = vec![0u32; count];
     let mut episode = vec![None::<(u64, u32)>; count];
     let mut respawns = vec![0u32; count];
+    let mut last_event = vec![None::<(u64, u16)>; count];
     let events = std::env::var_os("OAG_EVENTS").is_some();
     for tick in 1..=TICKS {
         race.tick_sim_only(&PlayerInputs::none());
@@ -148,12 +166,21 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
             airborne[slot] = up;
             let now = sim.recommits_of(slot);
             if now > seen[slot] {
+                let to = ship.driver.branching.route;
+                let p = ship.physics.body.position;
                 let event = Event {
                     from: route[slot],
-                    to: ship.driver.branching.route,
+                    to,
                     after_touchdown: touchdown[slot].map(|t| tick - t),
-                    x: ship.physics.body.position.x,
+                    x: p.x,
+                    airborne: up,
+                    flip: last_event[slot]
+                        .is_some_and(|(at, from)| tick - at <= FLIP_TICKS && from == to),
+                    pre_merge: circuit.label == "pulse/05_Track"
+                        && (-760.0..=-680.0).contains(&p.x)
+                        && (160.0..=225.0).contains(&p.z),
                 };
+                last_event[slot] = Some((tick, event.from));
                 if events {
                     println!(
                         "EVENT {} {difficulty} seed {seed} slot {slot} tick {tick} route {} -> {} after touchdown {:?} pos {:?}",
@@ -221,6 +248,9 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         row.respawns += sim.respawns_of(slot);
         row.recommits += sim.recommits_of(slot);
         row.end_shield += sim.world.ships[slot].physics.shield / measured.len() as f32;
+        row.wall_shield += sim.wall_shield_charged_of(slot) / measured.len() as f32;
+        row.pair_shield += sim.pair_shield_lost_of(slot) / measured.len() as f32;
+        row.weapon_shield += sim.weapon_shield_lost_of(slot) / measured.len() as f32;
     }
     Some(row)
 }
@@ -250,12 +280,16 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         .iter()
         .filter(|e| e.from == 0 && e.to != 0)
         .count() as u32;
+    let flips = row.events.iter().filter(|e| e.flip).count();
+    let in_air = row.events.iter().filter(|e| e.airborne).count();
+    let pre_merge = row.events.iter().filter(|e| e.pre_merge).count();
     let mut xs: Vec<f32> = row.events.iter().map(|e| e.x).collect();
     xs.sort_by(f32::total_cmp);
     println!(
         "ROW {label} {who} {difficulty} seed {seed} | wall {} resp {} lap {mean_lap:.2}s laps {} \
          | shield per-lap [{}] end {:.1} | recommits {} per craft-lap {:.2} (ring->route {onto}) \
-         delay median {med:?} range {lo:?}-{hi:?} x median {:?}",
+         delay median {med:?} range {lo:?}-{hi:?} x median {:?} | flips {flips} in-air {in_air} \
+         pre-merge {pre_merge} | lost per craft wall {:.1} pair {:.1} weapon {:.1}",
         row.wall,
         row.respawns,
         row.laps.len(),
@@ -264,6 +298,9 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         row.recommits,
         row.recommits as f32 / laps.max(1.0),
         xs.get(xs.len() / 2),
+        row.wall_shield,
+        row.pair_shield,
+        row.weapon_shield,
     );
 }
 

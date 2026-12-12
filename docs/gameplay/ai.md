@@ -7888,13 +7888,15 @@ is ported. See [the 2048 page](../ghidra/functions/vita-2048-eu-v104/ai-branch-c
     corridor is held to 1 unit either side of its line: a Novice on the far
     side of path 1's corridor rode the ring's take-off ramp and met the divider
     every lap;
-  - the re-commit (below) never fires in the air and needs a margin of 1: as
-    first ported it flipped craft between lines every tick over 05's jump, 328
-    times in one run. Its own record is the committed line's sample nearest the
-    craft within the driver's search window, our analog of the lap cursor.
-- **The re-commit** is otherwise the original's Pulse rule: off the track and
-  moving, a craft scored better on a sibling (`|across| * 10 + height`, at the
-  sibling's sample nearest the craft's own record) switches to it.
+  - the re-commit (below) never fires in the air and needs a margin of 1, two
+    guards of ours with what each stands in for
+    ([the re-commit's guards](#the-re-commits-guards-2026-12-11)). Its own record
+    is the committed line's sample nearest the craft within the driver's search
+    window, our analog of the lap cursor.
+- **The re-commit** is otherwise the original's Pulse rule: on the craft's
+  round-robin tick (one in eight, `racer+0x360`), off the track and moving, a
+  craft scored better on a sibling (`|across| * 10 + height`, at the sibling's
+  sample nearest the craft's own record) switches to it.
 - **Lap progress** on a route is read off the ring span it replaces - see
   [lap counting](lap-counting.md#where-we-differ).
 
@@ -7920,6 +7922,144 @@ loss on the route (`ai_dekonstruct_black_ground_truth.rs`).
 **Not ported**: 2048's per-circuit override (circuit record `+0x150`), its
 per-craft construction coin and its own re-commit; pad-seeking while on a route
 (the pads sit on ring indices).
+
+### The re-commit's guards (2026-12-11)
+
+The original's state 2 (`0x08854920`-`0x08854e5c`, read instruction by instruction from
+the PSP USA `BOOT.BIN`) has **no margin** (`0x08854e00 c.le.s f20,f12`, the own score
+`|across| * 10 + height` with nothing added), **no airborne test** (no grounded flag is
+loaded) and **no mouth test** (nothing compares the sibling point with the own point).
+Its only gate ahead of the states is the round-robin byte `racer+0x360`
+(`0x08854930`), so it runs one tick in eight per racer, phased by the racer's index
+([the round robin](../ghidra/functions/psp-pulse-usa/ai-controls.md#the-round-robin-0x360-tick)).
+2048's gates on its turn flag `racer+0x988` (`0x8119ae9e`), which 2048 sets every tick
+([2048's AI](../ghidra/functions/vita-2048-eu-v104/ai-controls.md)), so there it runs
+every tick. Ours follows the title's driver laws (`every_tick`,
+`round_robin_pre_increment`): Pulse one in eight, HD and Omega one in eight a tick
+later, 2048 every tick. Omega: inherited from its measured `every_tick` (false); the gate
+in Omega's `FUN_012c0480` is not read.
+Ours ran every tick with three guards of its own, and scored the craft's own side at
+its nearest spline sample and each sibling at a sample too. Each guard was taken out
+alone and measured (`recommit_board`, VENOM, release; walls summed over the field;
+shield is the field mean, per-lap at each lap's end and end-of-run), first under that
+sample score, then under the original's own scoring (the projected lap-cursor record
+against the sibling's control point,
+[read here](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-re-commit-scores-a-projected-record-against-a-control-point-2026-12-11)).
+Result: the original's scoring and its turn gate are wired; the margin, the airborne
+guard and the mouth rule stay as ours, each standing in for a named cause.
+
+**Each guard removed alone, sample score.** Pulse `05_Track` with the original's driver at level 0
+(the measured capture's setup), Novice, seeds 1-4; 2048 `cathedral`, our driver, field
+Elite, 16 seeds; Omega `park`, our driver, field Elite, seeds 1-4. Omega `subway` is
+identical in every row.
+
+| Variant | 05 re-commits per craft-lap | 05 in the air / pre-merge | 05 walls | cathedral walls (resp) | park walls (per-lap / end shield) |
+| --- | --- | --- | --- | --- | --- |
+| all three guards, every tick (before) | 0.54 | 0 / 0 | 117 | 13,337 (4) | 90 (51.5 / 36.0) |
+| margin off | 0.54 | 0 / 0 | 117 | 8,743 (5) | 707 (61.4 / 41.0) |
+| airborne guard off | 0.52 | 40 / 0 | 60 | 13,337 (4) | 90 (51.5 / 36.0) |
+| mouth rule off | 0.58 | 0 / 4 | 136 | 16,886 (2) | 80 (57.0 / 37.7) |
+| all three off | 0.87 | 73 / 3 | 40 | 15,539 (0; 13,410 flips) | 131 (65.7 / 45.5) |
+| all three off, one tick in eight | 0.89 | 72 / 3 | 41 | 27,544 (0; 3,174 flips) | 96 (56.0 / 45.9) |
+| margin and airborne guard, the title's turn gate | 0.57 | 0 / 3 | 61 | 16,886 (2) | 78 (52.2 / 37.4) |
+
+**Under the original's scoring and turn gate.** The same rows; cathedral at 8 seeds
+(the sample-score start is 9,353 there), with 16 seeds where it decides.
+
+| Guards left | 05 re-commits per craft-lap | 05 in the air / pre-merge | 05 walls | cathedral walls, 8 seeds (flips) | park walls (per-lap / end shield) |
+| --- | --- | --- | --- | --- | --- |
+| **margin, airborne, mouth: wired** | **0.54** | **0 / 0** | **60** | **6,531 (4); 16 seeds 9,092** | **78 (52.2 / 37.4)** |
+| airborne, mouth (margin off) | 0.54 | 0 / 0 | 60 | 7,706 (12) | 213 (61.7 / 49.6) |
+| margin, airborne (mouth off) | 0.57 | 0 / 3 | 61 | 8,909 (5); 16 seeds 11,472 | 78 (52.2 / 37.4) |
+| airborne only (margin and mouth off) | 0.57 | 0 / 3 | 61 | 15,899 (22,058) | 248 (58.4 / 41.2) |
+| none | 0.88 | 71 / 3 | 34 | 15,970 (22,024) | 81 (58.9 / 55.3) |
+
+On `05_Track` the scoring alone moves nothing (the mouth-off 05 rows are the sample
+score's mouth-off row to the digit); on cathedral it takes the three-guard set from
+13,337 to 9,092 walls over 16 seeds.
+
+The original on `05_Track`: 0.61 per passage, 9 pre-merge re-commits in 262 passages,
+every re-commit onto the deck at 1-5 above it with the deck scoring 0.2-3.1
+([the capture](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#re-commits-on-05_track-measured-2026-12-11)).
+05 per-lap / end shield, Novice: 130.6 / 128.9 before, 130.8 / 129.3 wired. Elite (the
+original's driver): rate 0.57 both, walls 132 -> 160, respawns 7 -> 6, end shield 71.8
+-> 75.4 with the mouth rule off; wired (rule kept), Elite 0.51, walls 166, respawns 5,
+per-lap / end 79.6 / 71.8. Cathedral, before -> wired: 8 seeds walls 9,353 -> 6,531,
+per-lap / end shield 109.7 / 114.6 -> 113.7 / 123.6; 16 seeds walls 13,337 -> 9,092,
+per-lap / end shield 105.9 / 109.8 -> 109.1 / 113.5. Park, before -> wired: walls 90 ->
+78, per-lap / end 51.5 / 36.0 -> 52.2 / 37.4.
+
+- **The mouth rule stays, ours, for 2048 `sol`.** It hides the original's pre-merge
+  re-commits on `05_Track`: without it ours re-commits ring to route at x -721 to -704,
+  z 180-213, inside the original's spot, 3 in 84 craft-laps against the original's 9 in
+  262 passages, and the original's driver's rate rises 0.54 -> 0.57 toward its 0.61
+  (`a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does`, an open
+  defect behind `OAG_REVIEW_FINDINGS`). But on 2048 `sol` at Skilled, without it the
+  re-commit moves other craft onto route 1 at ring sample 5185, where they drive its road
+  (ring 20, route 1.5), and in that race slot 6 falls into the reset zone in the gap after
+  the descent's speed pad (line index 3272) every 293 ticks, 20 times, and never laps
+  (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_skilled`). It stands in for
+  route 1 and the gap being undrivable by our craft.
+
+  Slot 6 makes no re-commit in either run, so the rule reaches it only through the race.
+  The gap is ours in both: with the rule, slot 6 also falls into that reset zone (line
+  index 3274, tick 6135), gets through on the next approach and laps, and is reset there
+  twice more on lap 3. Without it, the first fall comes at tick 6177, and every reset puts
+  slot 6 back to repeat the same 293-tick approach, which fails 20 times. A reset there is a
+  loop our driver cannot break by itself, and the rule's effect is which state the field
+  is in when slot 6 meets it. The first divergence between the two runs is slot 7's
+  re-commit onto route 1 at tick 1600, which the rule skips; from there the other craft's
+  positions, contacts and weapon fire differ. So the rule is not a guard for the gap. It
+  keeps the field in a race where slot 6 escapes, and the real cause is the gap: a craft
+  put back before it cannot clear it. On cathedral it also takes 2,448
+  wall ticks off the fork-nose pin (16 seeds, nose 5,581 -> 3,133; elsewhere 5,877 ->
+  5,947).
+- **The airborne guard stays, ours.** Without it ours re-commits over 05's deck at
+  45-50 high (the deck is at 26-43), scoring the deck 6.3-18.6 (median 11); under the
+  original's scoring the deck scores 1.8-21.6 (median 11) at 71 in-air re-commits, still
+  not the original's 0.2-3.1. The original never re-committed there, though its state 2
+  has no airborne test, so something outside state 2 holds it back. Neither the round
+  robin nor the projected record is it. Not found; whether `Craft_UpdateLapProgress`
+  moves the lap cursor (`racer+0x260`) while a craft is in the air is the first thing to
+  read. Pinned by the touchdown test
+  (`a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown`).
+- **The margin stays, ours, for two causes in our driver.** Under the original's scoring,
+  margin off: park's walls go 78 -> 213-248. At park's fork mouth (x about 800) our
+  craft runs just over the ring's edge, so the ring's record scores it 1.08-1.23 (the
+  on-track test passes only inside the width) and route 3's control point 0.91-1.11; the
+  strict `<` moves it onto route 3 while it drives the ring. With the mouth rule also off,
+  a craft pinned on cathedral's fork nose (x 3946, z -5) is moved between the sides every
+  tick (22,058 times over 8 seeds). So the margin stands in for our driver's line at
+  park's mouth and our steering into cathedral's nose; with the original's scoring, our
+  discrete record is no longer among the causes. Pinned by
+  `a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring`.
+- **The round robin** is the original's. Every re-commit of a field falls on one residue
+  of `tick - slot` modulo eight (the touchdown test). The original's own field reads its
+  counter; with our driver the phase is `tick % 8`. Cost, our driver on `05_Track`, 8
+  seeds, wired set: Elite respawns 4 -> 5, Novice 1 -> 1 (mouth rule off: 4 -> 7). Traced,
+  the extra respawns are all one failure of ours that the round robin does not cause: a
+  craft leaves the ring's crest at x -545 rising at about 77 units/s, flies at y 60-63 for
+  about a second, stops dead at x -649 (ring index 207), falls onto route 1's deck and
+  crawls there until the cage rescue fires (put back at x -418 to -445, z -527). Every
+  tick, the same run meets it too (seed 2, slot 1, tick 3008). The round robin only moves
+  a deck re-commit a few ticks, which changes which craft reach that crest.
+
+**Where the field's shield went when the height score landed.** The height law
+(`fork_placement_score`) lowered the field's end-of-run shield on Omega `park` (47.4 ->
+36.0) and Pulse `05_Track` (77.4 -> 71.3), our driver, field Elite, seeds 1-4, while
+wall contact fell. Split per craft by source (walls charged; pair contact lost; weapons
+lost, the pool's fall across every weapon phase), tangent law -> height law:
+
+| Row | Walls | Craft contact | Weapons | Per-lap shield, laps 1-3 | End shield |
+| --- | --- | --- | --- | --- | --- |
+| park | 3.5 -> 0.8 | 6.7 -> 10.8 | 71.6 -> 81.3 | 54.7 / 68.2 / 60.4 -> 57.6 / 47.5 / 49.6 | 47.4 -> 36.0 |
+| 05 | 3.2 -> 1.3 | 5.7 -> 7.8 | 24.4 -> 25.7 | 84.9 / 80.8 / 78.1 -> 85.6 / 78.9 / 77.0 | 77.4 -> 71.3 |
+
+Weapons and craft contact rose; walls fell. On 05, seeds 1 and 4 are bit-identical and
+the whole drop is seed 3's race (weapons 14.7 -> 26.0, contact 2.9 -> 5.8). Inferred,
+not traced: craft that used to lose ground on the walls now stay in the pack and meet
+more of its weapons and bumps. Omega's pool is refilled during a race, so there the
+losses exceed the pool's fall.
 
 ### A route's plan learned on its driven stretch only: built, measured, not adopted (2026-10-31)
 

@@ -118,10 +118,73 @@ current one and `+0x5c` the sibling (`0x08854e10`-`0x08854e58`). So a craft
 shoved across the divider follows the side it is on rather than fighting its
 way back.
 
+### The re-commit runs one tick in eight (2026-12-11)
+
+Read from the PSP USA `BOOT.BIN` (objdump, `.text` at `0x08804000`), confidence 90.
+`Ai_ChooseBranch`'s only early-out ahead of its states is `racer+0x360`:
+`0x08854930 lbu a0,0x360(a1)`, `bnezl` on, else `b 0x08854e5c` (return). That is the
+round-robin byte `AiManager_Update` sets on one racer a tick, counting `0..7`
+([ai-controls.md](ai-controls.md#the-round-robin-0x360-tick)). Its caller
+`0x08853d28 jal 0x08854920` is unconditional. So states 0-2, the re-commit included, run
+one tick in eight per racer, phased by its index in the racer table. **2048:
+checked, differs**: its `Ai_ChooseBranch` (`0x8119ae90`) gates on the turn flag
+`racer+0x988` (`0x8119ae9e ldrb.w r1,[r0,#0x988]`, `beq` to the return), which 2048 sets
+every tick, so its re-commit runs every tick (ported, `wipeout_2048s_re_commit_runs_every_tick`).
+**Omega: not read**: its `FUN_012c0480`'s entry gate is not read; ours follows Omega's
+measured `every_tick` (false).
+
+State 2's exits to `0x08854e5c` are the reset (`0x08854adc`), on-track-or-slow
+(`0x08854c90 bnez`), no sibling point (`0x08854ce4 beqz`) and the compare
+(`0x08854e00 c.le.s f20,f12; bc1t`). The own score is `|across| * 10`
+(`0x08854ca8 mul.s`) plus `height` (`0x08854cbc add.s f20,f20,f22`), with nothing added
+before the compare: **no margin**. No load in the block reads a grounded flag: **no
+airborne test**. Nothing compares the sibling point with the own point's position:
+**no mouth test**. Ours: `RaceSim::racer_tick`; the three guards it kept or dropped are
+measured on [the AI page](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).
+
 A third branch (`0x08854bec`-`0x08854c30`) applies only to the player's own
 record (`ai+0xa8`, set by `Ai_Update` for `DAT_08b34418`'s craft) with `ai+0x21`
 clear: if the player is on the excluded path, `+0x5c` and `+0x60` swap. That is
 the autopilot following the player's own choice; it never runs for an opponent.
+
+### The re-commit scores a projected record against a control point (2026-12-11)
+
+Read from the PSP USA `BOOT.BIN` (objdump, `.text` at `0x08804000`) and checked against
+the five captured re-commits below, confidence 88.
+
+- **The craft's own side is a projected record.** State 2 loads `racer+0x260`
+  (`0x08854ae8 addiu a0,s2,0x260`) and reads its `+0x00` position, `+0x20` down, `+0x30`
+  lateral and `+0x44`/`+0x48` half-widths (`0x08854af0`-`0x08854ba4`). That record is
+  `craft+0xaf0`, which `Craft_UpdateLapProgress` has `AiTrack_LocatePosition` write
+  ([which cursor](#the-sibling-locate-where-the-search-starts-2026-12-11)): the craft's
+  position projected onto the curve of its own path. The projection is
+  [the grid walk's](../../../formats/track.md#locating-a-ship-on-the-track): the
+  nearest control point (the cursor walks to it, `AiTrack_DescendToNearestPoint`,
+  `0x0887d6c8`), the segment to its nearer neighbour, three Gauss-Newton steps from
+  `t = 0.5` (`Spline_ProjectOntoSegment`, `0x0887c340`), `t` clamped to `0..1`, and every
+  field blended there at `8190/8192` (`Spline_SampleSegment`, `0x0887c7e8`).
+- **The sibling is a control point, not blended.** After `AiTrack_LocateOnSiblingPath`
+  the block loads the cursor's point pointer (`0x08854cec lw a0,0x3c(sp)`) and reads the
+  same four fields off that point itself (`0x08854cf0`-`0x08854da4`), so no `t` and no
+  record scale.
+- **At a road's ends.** The descent clamps its seed to `count - 2`, and the projection's
+  window clamps onto the end point. The original's cursor also hops a junction at a
+  path's end; a cursor that has hopped to a path that is neither `+0x5c` nor `+0x60`
+  takes state 2's reset (`0x08854ad4`). Ours does not port the hop (as
+  `oag_gameplay::grid_walk::project`); its stretch-end rule covers the same place.
+
+**Measured.** At the five captured re-commits (`scripts/psp-fork-recommit.py`, captures
+3-5), ours projected onto path 0 from the captured cursor point lands on that same
+control point. It gives the original's own score `f20` to within 0.003, and path 1's
+nearest control point gives `f12` to within 0.007. Scored at the nearest spline sample
+instead, `f20` was up to 0.044 out and `f12` up to 0.105
+(`ai_fork_split_ground_truth::the_fork_score_is_the_originals_at_its_captured_re_commits`).
+
+**2048: checked, applies, ported.** `FUN_81214808` returns the sibling cursor's point the
+same way ([the sibling locate](#the-sibling-locate-where-the-search-starts-2026-12-11)), and
+ours runs one scoring for every title. **Omega: checked, applies for the own side;
+sibling not read.** Its state 2 scores the same record fields, but which point its
+sibling locate (`0x013819b0`) returns is not read.
 
 ### The score is height, not distance along (2026-12-11)
 
@@ -305,27 +368,26 @@ topology-then-`500.0` shape, so how it picks the point is not read. The next rea
 `0x013819b0`: look for the entry-junction `+0x08`/`+0x0c` and exit-junction
 `+0x00`/`+0x04` loads beside a `500.0` constant.
 
-**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`), since
-2026-12-11: the score is the original's, height and all
-(`oag_raceplay::fork_placement_score`). The craft's own record is the committed
-line's sample nearest it in 3D within the driver's search window (ours: our analog
-of the lap cursor, which honours the excluded path); on the track there, nothing
-happens. Each sibling is scored at one sample, its stretch's sample nearest that
-own record in 3D (the original's rule, without the three-nearest-paths gate). A
-point at either end of its stretch is no candidate: the craft is not alongside that
-stretch but before or past where it joins the ring. Ours, forced by 2048 `mall`,
-where a route sharing the fork merges behind a craft on the ring. Re-committed onto
-that route's last sample, the driver ran off its end back to the merge every tick, and
-the original driver's field never finished (pinned by
+**What ours does** (`RaceSim::recommit`, `crates/raceplay/src/routes.rs`): the
+original's two records
+([the re-commit scores a projected record against a control point](#the-re-commit-scores-a-projected-record-against-a-control-point-2026-12-11)),
+the craft's own record seeded from the committed line's sample nearest it within the
+driver's search window (ours: our analog of the lap cursor, which honours the excluded
+path). The sibling is searched among its stretch's control points only (the original's
+rule, without the three-nearest-paths gate). A point at either end of its stretch is no
+candidate: the craft is not alongside that stretch but before or past where it joins the
+ring. Ours, forced by 2048 `mall`, where a route sharing the fork merges behind a craft
+on the ring. Re-committed onto that route's last point, the driver ran off its end back
+to the merge every tick, and the original driver's field never finished (pinned by
 `vita_2048_original_ai_ground_truth::the_field_finishes_mall`). Omega: checked, applies,
 not separately tested: Omega ships the same `environments2048/mall` and runs the same
-code, but no test races its field there. Ours,
-kept: a sibling must win by `RECOMMIT_MARGIN` (1.0; the original's `<` is strict);
-a sibling sample within a track width of the driver's own sample is skipped (the
-mouth rule); no re-commit in the air; it runs every tick, where the original runs
-it on the one tick in eight the racer's `+0x360` is set. Before, ours scored
-along the tangent and took the best sample over the driver's window and over each
-sibling's whole stretch.
+code, but no test races its field there. Ours, kept: a sibling must win by
+`RECOMMIT_MARGIN` (1.0; the original's `<` is strict) and no re-commit runs in the air,
+each standing in for a named cause of ours
+([the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11)).
+It runs on the racer's turn tick (one in eight on Pulse). The mouth rule (a sibling
+point within a track width of the driver's own line point skipped) stays, ours, standing
+in for 2048 `sol`'s route 1 and gap being undrivable by our craft.
 
 Both experiments below scored along the tangent, before `+0x20` was read as
 `down` ([the score is height](#the-score-is-height-not-distance-along-2026-12-11)).
@@ -610,7 +672,7 @@ and on path 1's when it is moved.
   cause: every one of these re-commits came after touchdown. Measured with a
   per-tick print of each ring-committed craft's airborne state from the split
   to the deck (seeds 1-4, the same run).
-- Ours never re-commits at the pre-merge spot (path 0, points 215-220).
+- Ours never re-commits at the pre-merge spot (path 0, points 215-220). (Our mouth rule hides them; without it ours makes 3 in 84 craft-laps at level 0. The rule stays for 2048 `sol`: [the re-commit's guards](../../../gameplay/ai.md#the-re-commits-guards-2026-12-11).)
 
 **What this settles, and what it does not.**
 - On `05_Track`, re-commits are frequent in the original (0.61 per passage, all

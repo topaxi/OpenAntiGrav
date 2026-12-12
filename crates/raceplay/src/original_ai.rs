@@ -129,6 +129,30 @@ impl RaceSim {
         Some(ai.field.begin_tick(&list[..n]))
     }
 
+    /// Whether `slot`'s racer has its turn flag set this tick, the gate
+    /// `Ai_ChooseBranch` returns on (Pulse `racer+0x360` at `0x08854930`, 2048
+    /// `racer+0x988` at `0x8119ae9e`;
+    /// `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The re-commit runs one
+    /// tick in eight"). Every tick under the title's [`oag_ai::original::Laws::every_tick`];
+    /// otherwise the original field's own counter when it flies, else the same period of
+    /// eight phased by slot from tick 0 (one tick on under
+    /// [`oag_ai::original::Laws::round_robin_pre_increment`]).
+    pub(super) fn racer_tick(&self, slot: usize) -> bool {
+        let laws = self.original_tables.as_deref().map(|t| t.laws);
+        if laws.is_some_and(|l| l.every_tick) {
+            return true;
+        }
+        let period = oag_ai::original::SLOTS as u64;
+        let lane = match self.original_ai.as_deref() {
+            Some(ai) => ai.field.lane_slot(),
+            None => {
+                let pre = u64::from(laws.is_some_and(|l| l.round_robin_pre_increment));
+                ((self.world.tick + pre) % period) as usize
+            }
+        };
+        slot % oag_ai::original::SLOTS == lane
+    }
+
     /// Every active craft no person flies, in slot order, and how many.
     ///
     /// With one person in slot 0 this is slots `1..count`, the list the round

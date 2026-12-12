@@ -8,6 +8,7 @@
 
 use super::*;
 use crate::spline_table::Positions;
+use oag_vex::track::SplinePoint;
 
 /// The mask bit of an authored section, [`oag_vex::pvs::ALL_VISIBLE`] for one a mask cannot hold
 /// (an unnamed section included).
@@ -184,6 +185,10 @@ pub struct Spline {
     /// parallel to [`Self::samples`]: the original's driver reads them off the
     /// craft's current point. See [`PointAi`].
     point_ai: Vec<PointAi>,
+    /// The paths' control points, which [`Self::project`] blends a located record from.
+    controls: Vec<oag_vex::track::Path>,
+    /// The table index of each path's first sample.
+    starts: Vec<usize>,
     /// The collision cage over the same track, where the original runs one
     /// ([`crate::cage`]). `None` from [`Self::from_track`]; the loader sets it.
     cage: Option<oag_gameplay::cage::CageTrack>,
@@ -214,7 +219,9 @@ impl Spline {
         let mut samples = Vec::new();
         let mut paths = Vec::new();
         let mut point_ai = Vec::new();
+        let mut starts = Vec::with_capacity(ai.paths.len());
         for (index, path) in ai.paths.iter().enumerate() {
+            starts.push(samples.len());
             for (segment, point) in path.points.iter().enumerate() {
                 let ai = PointAi {
                     band: point.unk_0x5c.zip(point.unk_0x5d),
@@ -235,6 +242,8 @@ impl Spline {
             samples,
             paths,
             point_ai,
+            controls: ai.paths.clone(),
+            starts,
             cage: None,
         }
     }
@@ -424,6 +433,49 @@ impl Spline {
         self.point_ai.get(index).copied().unwrap_or_default()
     }
 
+    /// The path and control point the sample at `index` was evaluated from.
+    #[must_use]
+    pub fn control_of(&self, index: usize) -> Option<(u16, usize)> {
+        let path = *self.paths.get(index)?;
+        let start = *self.starts.get(usize::from(path))?;
+        Some((path, (index - start) / Self::STEPS_PER_SEGMENT))
+    }
+
+    /// Control point `point` of path `path`, as the running game holds it (its
+    /// position lifted by [`SplinePoint::lifted_pos`]).
+    #[must_use]
+    pub fn control(&self, path: u16, point: usize) -> Option<&SplinePoint> {
+        self.controls.get(usize::from(path))?.points.get(point)
+    }
+
+    /// The table index of the sample at control point `point` of path `path` (`t = 0`).
+    #[must_use]
+    pub fn sample_at_control(&self, path: u16, point: usize) -> Option<usize> {
+        let start = *self.starts.get(usize::from(path))?;
+        let index = start + point * Self::STEPS_PER_SEGMENT;
+        (self.paths.get(index) == Some(&path)).then_some(index)
+    }
+
+    /// `AiTrack_LocatePosition`'s record of `position` on the path of sample `index`,
+    /// and the control point its cursor holds: from the control point `index` was
+    /// evaluated from, the walk to the nearest one in 3D
+    /// (`AiTrack_DescendToNearestPoint`, `0x0887d6c8`), then the projection
+    /// ([`oag_gameplay::grid_walk::project`]).
+    #[must_use]
+    pub fn project(
+        &self,
+        index: usize,
+        position: Vec3,
+    ) -> Option<(oag_gameplay::grid_walk::Located, usize)> {
+        let (path, seed) = self.control_of(index)?;
+        let path = self.controls.get(usize::from(path))?;
+        let nearest = descend(&path.points, seed, position)?;
+        Some((
+            oag_gameplay::grid_walk::project(path, nearest, position),
+            nearest,
+        ))
+    }
+
     /// Which path the sample at `index` belongs to.
     #[must_use]
     pub fn path_of(&self, index: usize) -> Option<u16> {
@@ -480,4 +532,36 @@ pub fn circuit_length(blob: &[u8]) -> anyhow::Result<f32> {
     let course = oag_race::course::Course::from_track(&ai, None)
         .context("the authored paths do not close into a lap")?;
     Ok(course.length())
+}
+
+/// `AiTrack_DescendToNearestPoint` (`0x0887d6c8`): from `seed`, clamped to
+/// `count - 2`, step toward whichever neighbour is nearer in 3D squared distance
+/// (lifted positions) until neither is nearer.
+fn descend(points: &[SplinePoint], seed: usize, position: Vec3) -> Option<usize> {
+    let last = points.len().checked_sub(1)?;
+    let distance =
+        |i: usize| (Vec3::from_array(points[i].lifted_pos()) - position).length_squared();
+    let mut at = seed.min(last.saturating_sub(1));
+    let mut best = distance(at);
+    loop {
+        let previous = at.checked_sub(1).map(|i| (i, distance(i)));
+        let next = (at < last).then(|| (at + 1, distance(at + 1)));
+        let step = match (previous, next) {
+            (Some(p), Some(n)) => {
+                if n.1 < p.1 {
+                    n
+                } else {
+                    p
+                }
+            }
+            (Some(p), None) => p,
+            (None, Some(n)) => n,
+            (None, None) => return Some(at),
+        };
+        if step.1 < best {
+            (at, best) = step;
+        } else {
+            return Some(at);
+        }
+    }
 }

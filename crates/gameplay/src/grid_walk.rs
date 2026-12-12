@@ -211,8 +211,22 @@ fn choose_candidate(ai: &AiTrack, position: Vec3) -> Option<(usize, usize)> {
 #[must_use]
 pub fn locate(ai: &AiTrack, position: Vec3) -> Option<Located> {
     let (path_index, index) = choose_candidate(ai, position)?;
-    let path = &ai.paths[path_index];
-    let at = index as isize;
+    Some(project(&ai.paths[path_index], index, position))
+}
+
+/// The projection half of `AiTrack_LocatePosition` once it holds a path and the
+/// control point `nearest` to `position` on it: the segment between that point and
+/// its nearer neighbour, three Gauss-Newton steps from `t = 0.5`, `t` clamped to
+/// `0..=1`, and the record blended there (`docs/formats/track.md`, "Locating a ship
+/// on the track"). At a path's ends the window clamps onto the end point; the
+/// original's junction hop is not ported.
+///
+/// # Panics
+///
+/// When `path` has no control points.
+#[must_use]
+pub fn project(path: &Path, nearest: usize, position: Vec3) -> Located {
+    let at = nearest as isize;
 
     // The segment between the nearest control point and whichever neighbour is nearer.
     let previous = (lifted(control(path, at - 1)) - position).length_squared();
@@ -246,14 +260,14 @@ pub fn locate(ai: &AiTrack, position: Vec3) -> Option<Located> {
         }
         out
     };
-    Some(Located {
+    Located {
         position: blend(lifted),
         tangent: blend(|p| Vec3::from_array(p.tangent)),
         down: blend(|p| Vec3::from_array(p.down)),
         lateral: blend(|p| Vec3::from_array(p.lateral)),
         half_width_left: scalar(|p| p.half_width_left),
         half_width_right: scalar(|p| p.half_width_right),
-    })
+    }
 }
 
 /// `FUN_0882663c`: the heading at a located point.
