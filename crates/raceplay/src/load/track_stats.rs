@@ -42,8 +42,7 @@ pub(super) fn read(
 ) -> Option<TrackStats> {
     let entry = entry_for(track)?;
     let blob = if in_fedata {
-        let spec = oag_assets::source::archive_spec(source, oag_pulse::archives::FEDATA);
-        oag_assets::Archive::open(&spec).and_then(|mut archive| archive.read_name(&entry))
+        open_fedata(source).and_then(|mut archive| archive.read_name(&entry))
     } else {
         archives.read_name(&entry)
     }
@@ -62,6 +61,14 @@ pub(super) fn read(
             None
         }
     }
+}
+
+/// Pulse's PSP disc's `FEData.wad` on `source`, where its circuits' `stats.xml` sit.
+fn open_fedata(source: &str) -> oag_assets::Result<oag_assets::Archive> {
+    oag_assets::Archive::open(&oag_assets::source::archive_spec(
+        source,
+        oag_pulse::archives::FEDATA,
+    ))
 }
 
 /// The `stats.xml` entry beside `track` (a `.vex` entry name): `stats_reversed.xml` for a
@@ -97,12 +104,7 @@ pub(super) fn own_median_curves(
         .iter()
         .filter_map(|track| entry_for(&track.entry_name()))
         .collect();
-    let mut fedata = in_fedata
-        .then(|| {
-            let spec = oag_assets::source::archive_spec(source, oag_pulse::archives::FEDATA);
-            oag_assets::Archive::open(&spec).ok()
-        })
-        .flatten();
+    let mut fedata = in_fedata.then(|| open_fedata(source).ok()).flatten();
     let files: Vec<TrackStats> = entries
         .iter()
         .filter_map(|entry| match fedata.as_mut() {
