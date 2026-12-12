@@ -113,9 +113,18 @@ another reason: the climb pulls the craft wide".
       seeds): contact 13.6 and wall 16.5 per craft, lap 37.7 s, 0
       eliminations; Pure's own craft there 7.3 / 11.0. Now the worst Pure
       circuit for the original driver; not looked into.
-    - Pure's own craft on Chenghou (PHANTOM Elite) end the run at shield
-      42, though walls and contact cost only 3.0 and 4.2 per craft; Vineta K
-      ends at 63. Something else drains them; not looked into.
+    - **Pure's own craft on Chenghou: the drain is barrel rolls (2026-12-12).**
+      PHANTOM Elite, weaponless, original driver, 4 seeds x 7 craft: a mean
+      drop of 60.8 per craft is walls 3.4 + craft 3.9 + weapons 0.0 +
+      **rolls 53.6** (9.3 rolls a race at 8 percent of the pool each), nothing
+      unexplained. The original's driver never rolls (it reads only a human's
+      pad block), but ours feeds its stick into the roll gesture, so a steer
+      across +-0.7 in the air twice in a row arms a roll. Pulse craft on the
+      same circuit lose 1.7 to rolls per craft. With the gesture off for
+      original-driver slots the drop is 4.6 and rolls 0.0 (scratch edit of
+      `field.rs`, reverted). Not fixed: it moves every title's original-AI
+      races, so it needs a decision (board:
+      `crates/raceplay/tests/shield_drain_board.rs`).
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
