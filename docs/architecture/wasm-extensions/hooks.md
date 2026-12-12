@@ -186,6 +186,34 @@ Two sources, because a person and an AI craft count laps through two structs:
   completed. An AI craft's `RaceState` is deliberately not advanced (the comment at
   `field.rs:1274` to `:1278`), so for AI slots this is the source.
 
+### Lifecycle events: `race-start`, `lap-complete`, `finish`, `destroyed`, `put-back` (built, 2026-12-12, ABI 1 revision 7)
+
+Five events from the race's own decisions, delivered to every module, each with the craft's
+slot. Codes 13 to 17; `lap-complete` carries the lap it completed in the record's index (1 for
+the first), `finish` the craft's place (1 first). The pending ones live in `On::life`
+(`crates/raceplay/src/extensions/lifecycle.rs`), cloned with the snapshot and hashed with the
+module slots only when a module runs, so a vanilla race's hash is unchanged and a rollback
+delivers each again on the same tick.
+
+| Event | Raised at | In the call of |
+| --- | --- | --- |
+| `race-start{slot}` | nothing is raised: a function of the tick, `RaceState::thrust_gated(tick)` and not `thrust_gated(tick + 1)`, the tick whose step first releases the thrust (`Race::tick_body`'s `released`); one per active craft | that tick, `COUNTDOWN_TICKS - 1` |
+| `lap-complete{slot, lap}` | `RaceSim::update_standings` (`field.rs`), where a slot's `standing.lap` rose over the tick: every craft, AI included, the first crossing off the grid is not one | the next tick |
+| `finish{slot, place}` | the same sweep: `standing.finished()`, or a person's `RaceState::finished`; told once per slot (a latch in `life`); `place` from `RaceSim::places` | the next tick |
+| `destroyed{slot}` | `Race::tick_destroyed_craft`, the edge of a craft's `craft_state` leaving `Racing` (the explosion starts); once per destruction | the next tick |
+| `put-back{slot}` | `Race::put_back` (`respawn.rs`), the one funnel of `respawn`, `reset`, the rescues and the Eliminator's return; a `transit` ends in `transit-end` instead | the next tick |
+
+"The next tick" is the one-tick latency of every event raised after the call C (see above):
+the world's tick the call sees is the number the engine stamped the fact with (the lap
+counted in phase 8 after the clock moved, the wreck at phase 6 one before). **Eliminated and
+destroyed are one event**: a person's race ends through `RaceState::eliminate` only after the
+craft reached `Eliminated`, so `destroyed` already told it; a mod that wants the end of the
+race uses `finish` or `Craft::racing`.
+Ground truth: `crates/raceplay/tests/lifecycle_events_ground_truth.rs` (a Pulse race, the
+engine's facts read after every tick against what the call was handed) and
+`crates/raceplay/src/tests/extension_lifecycle.rs` (a tick late or a dropped push is red).
+The example is `oag.milestones` (`assets/mods/examples/milestones`).
+
 ### `respawned`, `reset`, `eliminated`
 
 - `respawned`: `Race::respawn` (`respawn.rs:280`); `reset`: `Race::reset`
