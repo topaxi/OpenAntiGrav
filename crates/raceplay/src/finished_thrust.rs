@@ -105,9 +105,9 @@ pub(super) struct RaceTerms<'a> {
 /// `stats.xml` read (any title whose own skill was measured without it) the skill scale is
 /// `2.0`, the value the original substitutes only when its own table is absent. A craft whose
 /// title reads the circuit's curve (Pulse, PSP and PS2) reads it off whichever circuit is
-/// raced: one that authors no `SkillLevels` (Pure's) leaves the parser's own default curve,
-/// `1.0`, `2.0`, `3.0` (`docs/gameplay/ai.md`, "The original driver's skill off a circuit that
-/// authors none").
+/// raced: one that authors no `SkillLevels` (Pure's) races the craft title's own per-class median
+/// curve, which the load substitutes (`docs/gameplay/ai.md`, "The original driver's skill off a
+/// circuit that authors none").
 pub(super) fn read(
     archives: &mut oag_assets::Archives,
     terms: &RaceTerms,

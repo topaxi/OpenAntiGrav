@@ -548,13 +548,33 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         &mut report,
     );
     // The ambient skill follows the same source as the tables: the craft's title reads the
-    // circuit's curve, a circuit that authors none (Pure's) giving the original's default one.
+    // circuit's curve.
     let craft_platform = craft_of(&mut craft, &mut archives).layout.platform;
     let skill_from_circuit = vex_geometry
         && craft_title
             .race
             .ambient_skill_from_circuit
             .applies(craft_platform);
+    // A circuit that authors no curve (Pure's, raced in Pulse craft) races the craft title's own
+    // median curve.
+    let track_stats = match track_stats {
+        Some(mut stats) if skill_from_circuit && !stats.authors_skill_levels => {
+            let craft_source = options.craft_source.as_deref().unwrap_or(&options.source);
+            let craft_archives = craft_of(&mut craft, &mut archives);
+            let in_fedata = pulse_psp::is_pulse_psp(craft_title, craft_archives);
+            if let Some(curves) = track_stats::own_median_curves(
+                craft_source,
+                craft_archives,
+                craft_title,
+                in_fedata,
+                &mut report,
+            ) {
+                stats.skill_scale = curves;
+            }
+            Some(stats)
+        }
+        other => other,
+    };
     let finished_thrust = super::finished_thrust::read(
         craft_of(&mut craft, &mut archives),
         &super::finished_thrust::RaceTerms {

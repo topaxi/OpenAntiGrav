@@ -207,6 +207,7 @@ fn the_target_reads_the_figure_and_the_best_that_belong_to_the_mode() {
         zone_target: None,
         length: None,
         skill_scale: [[1.0, 2.0, 3.0]; 4],
+        authors_skill_levels: false,
         mode_modifiers: Default::default(),
         pure_medals: None,
     };
