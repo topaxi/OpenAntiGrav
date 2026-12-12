@@ -204,8 +204,12 @@ pub struct Driver {
     /// (`driver+0x3b8`, `docs/ghidra/functions/psp-pulse-usa/ai-controls.md`,
     /// "Contact push"): [`CONTACT_PUSH`] away from the contact point per craft
     /// contact ([`Self::feel_craft_contact`]), clamped to
-    /// [`CONTACT_PUSH_MAX`], times [`CONTACT_PUSH_DECAY`] every drive.
+    /// [`CONTACT_PUSH_MAX`], times [`CONTACT_PUSH_DECAY`] every drive. It
+    /// reaches the aim through [`Self::contact_lane`], not at once.
     pub contact_push: u32,
+    /// The original's lane ring carrying [`Self::contact_push`] to the aim:
+    /// see [`ContactLane`].
+    pub contact_lane: ContactLane,
 }
 
 /// How much of the line either side of the last index a driver looks at.
@@ -367,6 +371,7 @@ impl Driver {
     pub fn attend(&mut self, ctx: &Context<'_>) {
         self.nose_contact = false;
         self.contact_push = 0;
+        self.contact_lane.forget();
         if ctx.line.is_empty() {
             return;
         }
@@ -416,6 +421,11 @@ impl Driver {
 
         let index = line.nearest(body.position, self.index as usize, SEARCH_WINDOW);
         self.index = index as u32;
+        self.contact_lane.advance(
+            f32::from_bits(self.contact_push),
+            lap_fraction(line, index),
+            self.branching.route,
+        );
         // Only ticks this driver actually drove. See [`Self::phase`].
         self.phase = self.phase.wrapping_add(1);
         self.stew(ctx, &personality);
@@ -929,7 +939,9 @@ impl Driver {
         // line; avoidance has the largest budget and still has to win. See
         // [`Driver::avoidance`].
         let avoidance = self.avoidance(ctx.field.hazard);
-        let push = f32::from_bits(self.contact_push);
+        // The ring is read where the aim is, as the original reads it at its
+        // lookahead sample (`AiLane_At(ahead.progress)`).
+        let push = self.contact_lane.at(lap_fraction(ctx.line, aim.index));
         // On a plan the bias, wander and inside line arrive already spent
         // (`Personality::spent`). Avoidance and the social terms are about other
         // craft and are never scaled.
@@ -1036,6 +1048,12 @@ const CONTACT_PUSH_MAX: f32 = 2.0;
 /// What is left of [`Driver::contact_push`] after a tick, the original's `0.95`.
 const CONTACT_PUSH_DECAY: f32 = 0.95;
 
+/// Where `index` is along `line`, as a fraction of its lap: the progress
+/// [`ContactLane`]'s slots are counted in.
+fn lap_fraction(line: &Line, index: usize) -> f32 {
+    index as f32 / line.len() as f32
+}
+
 /// How close a craft ahead has to be before a driver lifts for it, in units
 /// along the track. Shorter than [`AWARENESS_RANGE`].
 const CAUTION_RANGE: f32 = 45.0;
@@ -1063,6 +1081,8 @@ impl Steer {
 
 mod aim;
 mod avoidance;
+mod contact_lane;
+pub use contact_lane::ContactLane;
 mod lanes;
 mod pack;
 pub use pack::{PackBand, lead_over, pack_middle};
