@@ -91,6 +91,40 @@ pub enum Event {
         /// track has no course to probe along.
         ahead: f32,
     },
+    /// The race goes: the call of the tick whose step first releases the craft's thrust,
+    /// one per craft on the grid.
+    RaceStart {
+        /// The grid slot.
+        slot: Slot,
+    },
+    /// A craft completed a lap, raised by the tick's standings and delivered at the next
+    /// call.
+    LapComplete {
+        /// The grid slot.
+        slot: Slot,
+        /// The lap it completed (1 for the first), a `u16` on the wire.
+        lap: u16,
+    },
+    /// A craft finished the race (a person's Zone or Detonator ending included), once.
+    Finish {
+        /// The grid slot.
+        slot: Slot,
+        /// Its place when it finished, 1 first.
+        place: u16,
+    },
+    /// A craft's explosion began: it left the racing state, by weapons, the wall or a
+    /// Zone, once per destruction. An Eliminator or opponent wreck that is put back raises
+    /// [`Event::PutBack`] later.
+    Destroyed {
+        /// The grid slot.
+        slot: Slot,
+    },
+    /// A craft was put back on the circuit by a rescue, a reset zone or the Eliminator's
+    /// return (not a `transit`, which ends in [`Event::TransitEnd`]).
+    PutBack {
+        /// The grid slot.
+        slot: Slot,
+    },
 }
 
 impl Event {
@@ -108,7 +142,12 @@ impl Event {
             | Self::Hit { slot, .. }
             | Self::Mod { slot, .. }
             | Self::TransitEnd { slot }
-            | Self::Clearance { slot, .. } => slot,
+            | Self::Clearance { slot, .. }
+            | Self::RaceStart { slot }
+            | Self::LapComplete { slot, .. }
+            | Self::Finish { slot, .. }
+            | Self::Destroyed { slot }
+            | Self::PutBack { slot } => slot,
         }
     }
 
@@ -127,6 +166,11 @@ impl Event {
             Self::Mod { .. } => (EVENT_MOD, 0),
             Self::TransitEnd { .. } => (EVENT_TRANSIT_END, 0),
             Self::Clearance { fits, .. } => (EVENT_CLEARANCE, u16::from(fits)),
+            Self::RaceStart { .. } => (EVENT_RACE_START, 0),
+            Self::LapComplete { lap, .. } => (EVENT_LAP_COMPLETE, lap),
+            Self::Finish { place, .. } => (EVENT_FINISH, place),
+            Self::Destroyed { .. } => (EVENT_DESTROYED, 0),
+            Self::PutBack { .. } => (EVENT_PUT_BACK, 0),
         };
         let mut record = [0; EVENT_LEN];
         record[EVENT_KIND] = kind;
@@ -184,6 +228,11 @@ impl Event {
                 fits: index != 0,
                 ahead: f32::from_bits(get_u32(record, EVENT_VALUE)),
             },
+            EVENT_RACE_START => Self::RaceStart { slot },
+            EVENT_LAP_COMPLETE => Self::LapComplete { slot, lap: index },
+            EVENT_FINISH => Self::Finish { slot, place: index },
+            EVENT_DESTROYED => Self::Destroyed { slot },
+            EVENT_PUT_BACK => Self::PutBack { slot },
             EVENT_MOD => Self::Mod {
                 slot,
                 from: get_u32(record, EVENT_FROM),

@@ -201,7 +201,7 @@ fn every_command() -> [Command; 38] {
     ]
 }
 
-fn every_event() -> [Event; 11] {
+fn every_event() -> [Event; 16] {
     [
         Event::WallContact { slot: slot(0) },
         Event::PickupFire { slot: slot(1) },
@@ -239,6 +239,17 @@ fn every_event() -> [Event; 11] {
             fits: true,
             ahead: 250.0,
         },
+        Event::RaceStart { slot: slot(1) },
+        Event::LapComplete {
+            slot: slot(2),
+            lap: 3,
+        },
+        Event::Finish {
+            slot: slot(3),
+            place: 2,
+        },
+        Event::Destroyed { slot: slot(4) },
+        Event::PutBack { slot: slot(5) },
     ]
 }
 
@@ -453,7 +464,7 @@ fn layout_fold() -> u64 {
 
 /// The revision and the layout it names. The ABI changes in place before release (no
 /// revision bump); the fold is recorded again with each layout edit.
-const REVISION_AND_FOLD: (u32, u64) = (6, 0x2253_437d_baa3_23a7);
+const REVISION_AND_FOLD: (u32, u64) = (7, 0x0fa3_a27d_15db_6caa);
 
 #[test]
 fn the_layout_is_the_revision_it_says() {
@@ -673,10 +684,10 @@ fn the_observation_reads_back_through_the_guest_sections() {
     assert_eq!(Sections::active(sections.head), 0b11);
     assert_eq!(Sections::state_len(sections.head), 3);
     assert_eq!(&sections.state[..3], &[9, 8, 7]);
-    let events: [Option<Event>; 11] =
+    let events: [Option<Event>; 16] =
         core::array::from_fn(|i| Sections::event_record(sections.head, i).and_then(Event::decode));
     assert_eq!(events, every_event().map(Some));
-    assert_eq!(Sections::event_count(sections.head), 11);
+    assert_eq!(Sections::event_count(sections.head), 16);
     let craft = Sections::craft_record(sections.crafts, slot(1)).map(Craft::decode);
     assert_eq!(craft, Some(a_craft()));
     assert_eq!(Sections::course_length(sections.head), 5120.0);
@@ -1037,7 +1048,7 @@ const COMMAND_BYTES: [&str; 33] = [
 ];
 
 /// The bytes of one of every event, in `every_event`'s order, as hex.
-const EVENT_BYTES: [&str; 11] = [
+const EVENT_BYTES: [&str; 16] = [
     "01000000000000000000000000000000",
     "02010000000000000000000000000000",
     "03020000000000000000000000000000",
@@ -1049,6 +1060,11 @@ const EVENT_BYTES: [&str; 11] = [
     "0a0700000000884064a50f37ce86334d",
     "0b050000000000000000000000000000",
     "0c06010000007a430000000000000000",
+    "0d010000000000000000000000000000",
+    "0e020300000000000000000000000000",
+    "0f030200000000000000000000000000",
+    "10040000000000000000000000000000",
+    "11050000000000000000000000000000",
 ];
 
 fn hex(bytes: &[u8]) -> std::string::String {

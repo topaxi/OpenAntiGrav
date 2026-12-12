@@ -85,7 +85,7 @@ pub use warning::{Warning, WarningSide};
 pub const ABI: u32 = 1;
 /// The layout revision within [`ABI`]: bumped by hand on any edit to the layout. A
 /// module built before revisions existed returns the bare major and is revision 0.
-pub const REVISION: u32 = 6;
+pub const REVISION: u32 = 7;
 const _: () = assert!(REVISION > 0 && REVISION < 256);
 const _: () = assert!(CRAFTS_AT + CRAFT_LEN * MAX_CRAFTS <= IO_LEN);
 const _: () = assert!(MAX_CRAFTS <= MAX_SLOTS as usize);
@@ -197,6 +197,11 @@ const EVENT_HIT: u8 = 9;
 const EVENT_MOD: u8 = 10;
 const EVENT_TRANSIT_END: u8 = 11;
 const EVENT_CLEARANCE: u8 = 12;
+const EVENT_RACE_START: u8 = 13;
+const EVENT_LAP_COMPLETE: u8 = 14;
+const EVENT_FINISH: u8 = 15;
+const EVENT_DESTROYED: u8 = 16;
+const EVENT_PUT_BACK: u8 = 17;
 /// Bit 15 of a `hud-text`, `hud-icon`, `pickup-look`, `raise-warning` or `fire-effect`
 /// argument: the string, icon or effect is the sending mod's own, not the title's. The rest is the name's pool offset.
 const OWN_FLAG: u16 = 1 << 15;

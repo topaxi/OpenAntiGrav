@@ -53,6 +53,8 @@ impl Slot {
 #[derive(Debug, Clone, Default)]
 pub(super) struct On {
     pub(super) slots: Vec<Slot>,
+    /// The lap, finish, destruction and put-back events pending for the next call.
+    pub(super) life: super::lifecycle::Life,
     /// One bit per slot that touched a wall since the last call: the event buffer,
     /// at most one `wall-contact` per craft per tick, raised in slot order.
     walls: u32,
@@ -371,6 +373,7 @@ impl On {
                 })
                 .collect(),
             walls: 0,
+            life: super::lifecycle::Life::default(),
             mail: Vec::new(),
             hit_amount: [0.0; oag_gameplay::MAX_SHIPS],
             hit_weapon: [None; oag_gameplay::MAX_SHIPS],
@@ -571,6 +574,7 @@ impl On {
         }
         hasher.write_u32(self.slots.len() as u32);
         hasher.write_u32(self.walls);
+        self.life.hash_into(hasher);
         super::channel::hash_mail(&self.mail, hasher);
         for (amount, weapon) in self.hit_amount.iter().zip(&self.hit_weapon) {
             hasher.write_f32(*amount);
@@ -912,11 +916,12 @@ fn events(
     module: usize,
     mail: &[super::channel::Mail],
     kind: Option<oag_tables::weapons::ModKind>,
+    start: u32,
 ) -> (Vec<Event>, usize) {
     let mut all: Vec<Event> = mail
         .iter()
         .filter_map(|m| m.event())
-        .chain(engine_events(on, module, kind))
+        .chain(engine_events(on, module, kind, start))
         .collect();
     let dropped = all.len().saturating_sub(MAX_EVENTS);
     all.truncate(MAX_EVENTS);
@@ -927,6 +932,7 @@ fn engine_events(
     on: &On,
     module: usize,
     kind: Option<oag_tables::weapons::ModKind>,
+    start: u32,
 ) -> impl Iterator<Item = Event> + '_ {
     (0..oag_gameplay::MAX_SHIPS)
         .filter_map(oag_ext_abi::Slot::new)
@@ -936,6 +942,7 @@ fn engine_events(
             let (inside, before) = (on.inside[i], on.reported[i]);
             let triggers = |mask: u64| (0..64_u16).filter(move |t| mask & (1 << t) != 0);
             [
+                bit(start).then_some(Event::RaceStart { slot }),
                 bit(on.transit_ends).then_some(Event::TransitEnd { slot }),
                 on.clearance[module][i].map(|(fits, ahead)| Event::Clearance { slot, fits, ahead }),
                 bit(on.walls).then_some(Event::WallContact { slot }),
@@ -956,6 +963,7 @@ fn engine_events(
             ]
             .into_iter()
             .flatten()
+            .chain(on.life.events(slot))
             .chain(
                 triggers(before & !inside).map(move |trigger| Event::TriggerExit { slot, trigger }),
             )
@@ -1019,12 +1027,20 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
     // Each module's own view: the events of its own pickup kind alone, and the crafts
     // holding its kind as `Pickup::Ours`.
     let mut engine_dropped = 0;
+    // The tick whose step first releases the craft's thrust (`Race::tick_body`'s `released`).
+    let start = if oag_race::RaceState::thrust_gated(tick)
+        && !oag_race::RaceState::thrust_gated(tick + 1)
+    {
+        active
+    } else {
+        0
+    };
     let views: Vec<(Vec<Event>, Vec<oag_ext_abi::Craft>)> = on
         .module_kind
         .iter()
         .enumerate()
         .map(|(module, &kind)| {
-            let (events, dropped) = events(on, module, &mail, kind);
+            let (events, dropped) = events(on, module, &mail, kind, start);
             engine_dropped = engine_dropped.max(dropped);
             let own = kind.map(|kind| Pickup::Other(kind.index() as u8));
             let crafts = crafts
@@ -1045,6 +1061,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
     on.drops
         .note(tick, mods_dropped, track_dropped, engine_dropped);
     on.walls = 0;
+    on.life.clear();
     on.transit_ends = 0;
     on.clearance.fill([None; oag_gameplay::MAX_SHIPS]);
     on.hit_amount = [0.0; oag_gameplay::MAX_SHIPS];
