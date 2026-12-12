@@ -90,3 +90,27 @@ fn regeneration_is_clamped_at_the_pool_maximum() {
     race.tick(&PlayerInputs::none());
     assert_eq!(race.core.sim.world.ships[0].physics.shield, max);
 }
+
+#[test]
+fn an_eliminator_absorb_by_a_craft_that_cannot_absorb_arms_no_shield() {
+    let table = oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Cannon"><Stats absorb="20" rounds="30" rate="20" damage_per_bullet="1" slowdown_time="0"/></Weapon>
+             <Weapon type="Shield"><Stats absorb="1" time="1.0"/></Weapon>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture table must parse");
+    let arms_a_shield = |can_absorb: bool| {
+        let mut race = race_with_weapon_table(Mode::Eliminator, Vec::new(), 0.0, table.clone());
+        let ship = &mut race.core.sim.world.ships[0];
+        ship.pickup.weapon = Some(Weapon::Cannon);
+        ship.armament.can_absorb = can_absorb;
+        race.eliminator_absorb(0);
+        let ship = &race.core.sim.world.ships[0];
+        assert_eq!(ship.pickup.weapon, None, "the weapon is spent either way");
+        ship.physics.shield_pickup_timer > 0.0
+    };
+    assert!(arms_a_shield(true), "the control arms the Shield");
+    assert!(!arms_a_shield(false));
+}
