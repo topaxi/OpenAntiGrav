@@ -255,6 +255,41 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// The mode grid's ad-hoc tile opens the disc's own "no ad-hoc session" page (the one `Home`'s
+/// community tile reaches), drawing its text, and the page's tick leads back out.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_ad_hoc_tile_opens_the_no_ad_hoc_session_page() {
+    let Some(source) = source() else { return };
+    let mut opened = Vec::new();
+    for rights in 0..4 {
+        let mut walk = Walk::new(&source);
+        walk.reach_mode_grid();
+        for _ in 0..rights {
+            walk.press(Right);
+        }
+        walk.press(Cross);
+        if walk.state() == w2048::COMMUNITY_ADHOC_CHECK {
+            let list = walk.frontend.draw_list();
+            let texts: Vec<_> = list
+                .iter()
+                .filter_map(|draw| match draw {
+                    Draw::Text { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                texts.iter().any(|t| t.contains("Ad-Hoc") || t.contains("Community")),
+                "the disc's text draws: {texts:?}"
+            );
+            walk.press(Cross);
+            assert!(walk.home_again(), "the page's tick leads out");
+            opened.push(rights);
+        }
+    }
+    assert_eq!(opened.len(), 1, "exactly the ad-hoc tile opens it: {opened:?}");
+}
+
 /// A pointer-only player reaches the mode grid from the map: a tap in the bottom-right region
 /// the shell's `<TouchHomeButton>` reads for `moderedirect="GameModeChoice"`
 /// (`docs/formats/2048-frontend.md`, "The map's mode tap"). The home square's tap leads to
