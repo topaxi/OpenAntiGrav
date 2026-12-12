@@ -3,106 +3,13 @@ use oag_ext_abi::{Command, Event, MAX_EVENTS, Pickup};
 use crate::extension_effects::Fired;
 use oag_modhost::{Module, Observation};
 
+use super::names::{Names, Table, named};
 use super::{Drops, Report};
 use crate::extension_pickup::pickup;
 use crate::sim::RaceSim;
 
 // A guest's `Craft::speed` undoes the factor the host's own speed readouts use.
 const _: () = assert!(oag_ext_abi::SPEED_TO_KMH == oag_core::math::SPEED_TO_KMH);
-
-/// The keys of a mod's `[icons]`, `[shaders]`, `[effects]` and `[sounds]`, each in the
-/// manifest's name order, which is the place the loaders give the file. A command names a
-/// file by its key; [`Names::place`] is the only place that turns a key into a place.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Names {
-    icons: Vec<String>,
-    shaders: Vec<String>,
-    effects: Vec<String>,
-    sounds: Vec<String>,
-}
-
-/// One manifest table a command names a file of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Table {
-    Icons,
-    Shaders,
-    Effects,
-    Sounds,
-}
-
-impl Table {
-    fn heading(self) -> &'static str {
-        match self {
-            Self::Icons => "[icons]",
-            Self::Shaders => "[shaders]",
-            Self::Effects => "[effects]",
-            Self::Sounds => "[sounds]",
-        }
-    }
-}
-
-impl Names {
-    pub(super) fn of(source: &super::Source) -> Self {
-        let keys = |list: &[(String, String)]| list.iter().map(|(name, _)| name.clone()).collect();
-        Self {
-            icons: source.icons.iter().map(|icon| icon.name.clone()).collect(),
-            shaders: keys(&source.shaders),
-            effects: keys(&source.effects),
-            sounds: keys(&source.sounds),
-        }
-    }
-
-    fn table(&self, table: Table) -> &[String] {
-        match table {
-            Table::Icons => &self.icons,
-            Table::Shaders => &self.shaders,
-            Table::Effects => &self.effects,
-            Table::Sounds => &self.sounds,
-        }
-    }
-
-    /// The place of `name` in `table`, in the manifest's name order.
-    fn place(&self, table: Table, name: &str) -> Option<u16> {
-        let at = self.table(table).iter().position(|have| have == name)?;
-        u16::try_from(at).ok()
-    }
-
-    /// The place of the effect `name`; `None` for a key the manifest lacks, which
-    /// [`refusal`] faults before any command lands.
-    pub(super) fn effect(&self, name: &str) -> Option<u16> {
-        self.place(Table::Effects, name)
-    }
-
-    /// The place of the shader a draw names, if it names one.
-    fn shader(&self, name: Option<oag_ext_abi::ModName>) -> Option<u16> {
-        self.place(Table::Shaders, name?.as_str())
-    }
-}
-
-/// The file a command names in the sending mod's own tables.
-fn named(command: &Command) -> Option<(Table, &str)> {
-    use oag_ext_abi::Warning;
-    match command {
-        Command::RaiseWarning {
-            warning: Warning::Mod { icon, .. },
-            ..
-        } => Some((Table::Icons, icon.as_str())),
-        Command::ScreenFill {
-            shader: Some(shader),
-            ..
-        }
-        | Command::DrawBeam {
-            shader: Some(shader),
-            ..
-        }
-        | Command::SetShaderParam { shader, .. } => Some((Table::Shaders, shader.as_str())),
-        Command::FireModEffect { effect, .. }
-        | Command::FireModEffectAhead { effect, .. }
-        | Command::StopModEffect { effect, .. } => Some((Table::Effects, effect.as_str())),
-        Command::PlayModSound { sound, .. } => Some((Table::Sounds, sound.as_str())),
-        _ => None,
-    }
-}
 
 #[derive(Debug, Clone)]
 pub(super) struct Slot {
@@ -119,6 +26,9 @@ pub(super) struct Slot {
     pub(super) names: Names,
     module: Module,
     pub(super) blob: Vec<u8>,
+    /// What `oag.rng_next` draws from: per module, seeded from the race seed and the mod's
+    /// id, cloned and hashed with the rest of the slot.
+    rng: oag_core::Rng,
     faulted: Option<(u64, String)>,
     fuel_used: u64,
     fuel_peak: u64,
@@ -397,6 +307,14 @@ impl On {
         self
     }
 
+    /// Seeds every module's stream from the race's seed.
+    pub(super) fn with_seed(mut self, seed: u64) -> Self {
+        for slot in &mut self.slots {
+            slot.rng = super::rng::stream(seed, &slot.mod_id);
+        }
+        self
+    }
+
     /// The race's title key, for every observation.
     pub(super) fn with_title(mut self, title: u32) -> Self {
         self.title = title;
@@ -436,6 +354,7 @@ impl On {
                 .zip(drives_ai)
                 .map(|(((mod_id, module), publishes), drives_ai_pickup)| Slot {
                     blob: vec![0; module.limits().state_bytes as usize],
+                    rng: super::rng::stream(0, &mod_id),
                     sender: oag_ext_abi::channel_key(&mod_id),
                     publishes,
                     drives_ai_pickup,
@@ -703,6 +622,9 @@ impl On {
                 hasher.write_u8(pick);
             }
             hasher.write(&slot.blob);
+            if slot.module.draws() {
+                super::rng::hash_into(&slot.rng, hasher);
+            }
             match &slot.faulted {
                 None => hasher.write_u8(0),
                 Some((tick, _)) => {
@@ -1162,6 +1084,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
             continue;
         }
         let prior = slot.blob.clone();
+        let before = slot.rng.clone();
         let (events, crafts) = &views[index];
         let observe = |options: [u8; oag_ext_abi::OPTIONS_LEN]| Observation {
             tick,
@@ -1184,7 +1107,7 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
         let started = web_time::Instant::now();
         let outcome = slot
             .module
-            .tick(&observation, &mut slot.blob, &mut commands);
+            .tick(&observation, &mut slot.blob, &mut slot.rng, &mut commands);
         slot.call_us = started.elapsed().as_secs_f32() * 1.0e6;
         let cost = match outcome {
             Ok(cost) => {
@@ -1194,9 +1117,15 @@ pub(super) fn tick(sim: &mut RaceSim, inputs: &oag_gameplay::PlayerInputs, trans
                 // or a device's setting would decide whether the race still has the module.
                 let (acted, drawn) = if slot.options.differs() {
                     let mut scratch = prior.clone();
-                    let called =
-                        slot.module
-                            .tick(&observe(slot.options.view), &mut scratch, &mut commands);
+                    // The sim call's stream before it ran, dropped after: a device's
+                    // picks must not decide what the next tick draws.
+                    let mut scratch_rng = before.clone();
+                    let called = slot.module.tick(
+                        &observe(slot.options.view),
+                        &mut scratch,
+                        &mut scratch_rng,
+                        &mut commands,
+                    );
                     let drawn = called
                         .is_ok()
                         .then(|| super::view_pass::split(std::mem::take(&mut commands)).1);

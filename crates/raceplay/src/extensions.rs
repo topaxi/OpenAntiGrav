@@ -34,7 +34,10 @@ pub use admit::{admit, sources_for_race};
 mod channel;
 mod identity;
 #[cfg(feature = "extensions")]
+mod names;
+#[cfg(feature = "extensions")]
 mod on;
+mod rng;
 mod route;
 #[cfg(feature = "extensions")]
 mod shield;
@@ -363,7 +366,7 @@ pub struct Prepared {
     /// The keys of each module's mod's `[icons]`, `[shaders]`, `[effects]` and `[sounds]`,
     /// in module order.
     #[cfg(feature = "extensions")]
-    names: Vec<on::Names>,
+    names: Vec<names::Names>,
     /// Each module whose mod declares `[[pickup.odds]]` (the weapon pads draw its pickup
     /// with them), in module order, with its rows and the race's title.
     #[cfg(feature = "extensions")]
@@ -534,7 +537,7 @@ pub fn prepare(
                     drives_ai.push(source.drives_ai_pickup);
                     publishes.push(channel::publishes(&source.channels));
                     options.push(source.options);
-                    names.push(on::Names::of(source));
+                    names.push(names::Names::of(source));
                 }
                 Err(e) => push(report, format!("{label} left out: {e}")),
             }

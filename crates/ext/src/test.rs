@@ -12,6 +12,24 @@ pub use oag_ext_abi::Craft as CraftRecord;
 
 use crate::{Blob, Extension};
 
+thread_local! {
+    /// The stream the running extension's draws come from, put here for the length of a
+    /// [`Race::tick`].
+    static STREAM: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The next number of the stand-in stream (SplitMix64): what `oag_ext::random` reads under
+/// a test. A test's numbers are its own, **not** the host's.
+pub(crate) fn draw() -> u32 {
+    STREAM.with(|state| {
+        let mut z = state.get().wrapping_add(0x9E37_79B9_7F4A_7C15);
+        state.set(z);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) >> 32) as u32
+    })
+}
+
 /// A track as a test puts it under a race: each entity's `(prop_key, value)` pairs,
 /// every box the identity placement and empty. What the host writes for a track file
 /// with those properties.
@@ -82,6 +100,7 @@ pub struct Race<E: Extension> {
     events: Vec<Event>,
     state: Vec<u8>,
     track: Vec<u8>,
+    stream: u64,
     extension: PhantomData<E>,
 }
 
@@ -106,6 +125,7 @@ impl<E: Extension> Race<E> {
             events: Vec::new(),
             state: vec![0; E::State::BYTES],
             track: Vec::new(),
+            stream: 0,
             extension: PhantomData,
         }
     }
@@ -167,6 +187,15 @@ impl<E: Extension> Race<E> {
     #[must_use]
     pub fn with_title(mut self, title: u32) -> Self {
         self.title = title;
+        self
+    }
+
+    /// Seeds the stream `random()` and its helpers draw from. The same seed gives the same
+    /// numbers in a test; they are a stand-in for the host's per-module stream, not its
+    /// values.
+    #[must_use]
+    pub fn with_seed(mut self, seed: u64) -> Self {
+        self.stream = seed;
         self
     }
 
@@ -245,7 +274,9 @@ impl<E: Extension> Race<E> {
             },
             &self.state,
         );
+        STREAM.with(|state| state.set(self.stream));
         let status = crate::run::<E>(&mut io, &self.track);
+        self.stream = STREAM.with(std::cell::Cell::get);
         assert_eq!(status, 0, "the tick returned {status}");
         let at = oag_ext_abi::STATE_AT;
         let len = self.state.len();

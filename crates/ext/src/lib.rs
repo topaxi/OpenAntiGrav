@@ -35,6 +35,7 @@ mod blob;
 pub mod lap;
 mod line;
 mod look;
+mod random;
 mod reply;
 #[cfg(any(test, feature = "test"))]
 pub mod test;
@@ -54,6 +55,7 @@ pub use oag_ext_abi::{
     TICKS_PER_SECOND, TRACK_SENDER, ViewUpdate, Warning, WarningIcon, WarningSide, Weapon,
     WeatherKind, channel_key,
 };
+pub use random::{chance, random, random_below, random_unit};
 pub use reply::{Refused, Reply};
 pub use track::{Entity, Track};
 

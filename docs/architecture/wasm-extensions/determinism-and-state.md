@@ -133,8 +133,20 @@ Two more exhaustion cases:
   module** (README: a child stream seeded from the race seed and the module's mod
   id, so a stream survives another mod being added), stored beside the module's blob, so a mod drawing numbers never shifts the game's own stream
   (`World::rng`, `crates/gameplay/src/world.rs:309`), which AI and weapon rolls read.
-  (The toy shared one stream; that is enough to show the draws are
-  deterministic, not to show the separation.)
+  **Built** (`oag_modhost::Module::tick` takes the module's `Rng`;
+  `crates/raceplay/src/extensions/rng.rs` seeds it): the stream is `Rng::new(race_seed ^ DOMAIN
+  ^ channel_key(mod_id) * golden)`, in the module's slot beside the blob, so a snapshot, a
+  rollback and a replay carry it. It advances only when the call succeeds (a fault leaves it
+  where it was, like the blob). The `view` call of a tick (a device whose `view` picks differ)
+  draws from a copy and drops it. A draw inside `oag_wants_race` traps: that call has no
+  stream. The stream is hashed only for a module that imports `rng_next`, after its blob, so
+  a mod that never draws keeps the hash it had. The SDK's `random()`, `random_below(n)`
+  (rejection sampling), `random_unit()` (24 bits, never 1.0) and `chance(p)` (one draw
+  always) are on `oag-ext`; **call order is behaviour**, so changing when or how often a mod
+  draws is a new version of the mod. `ABI` revision unchanged: an import is not part of the
+  buffer layout, and a host without it refuses the module by import name.
+  Test: `crates/raceplay/src/tests/extension_rng.rs` (two runs, a rollback re-run, a second
+  mod whose id sorts first, the view call, the hash); example: `oag.gusts`.
 
 ## Mod state is a fixed-size blob in the race state
 

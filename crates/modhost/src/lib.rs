@@ -34,6 +34,7 @@ use wasmtime::{
     StoreLimitsBuilder, Trap,
 };
 
+use oag_core::Rng;
 use oag_ext_abi::track::TRACK_LEN;
 use oag_ext_abi::{
     ABI, ABI_WORD, Command, Craft, Event, IO_LEN, MAX_MEMORY_PAGES, MAX_STATE_BYTES, REVISION,
@@ -211,7 +212,20 @@ impl Default for Limits {
 
 struct HostData {
     limits: StoreLimits,
+    /// The module's stream for this call, taken out of the caller's slot: `None` where a
+    /// draw has no stream to take from (the race check).
+    rng: Option<Rng>,
 }
+
+/// The host functions of the `oag` namespace, each an import a guest may declare. Any
+/// import outside this table, or with another signature, is refused at load by name.
+const IMPORTS: &[&str] = &[RNG_NEXT];
+
+/// `oag.rng_next`: `() -> i32`, the next `u32` of the module's own stream.
+pub const RNG_NEXT: &str = "rng_next";
+
+/// The namespace every import lives in.
+const NAMESPACE: &str = "oag";
 
 /// A compiled, checked module, ready to run a tick. Cheap to clone.
 #[derive(Clone)]
@@ -220,6 +234,8 @@ pub struct Module {
     limits: Limits,
     /// The module exports `oag_wants_race`.
     checks_race: bool,
+    /// The module imports `oag.rng_next`.
+    draws: bool,
 }
 
 impl std::fmt::Debug for Module {
@@ -288,6 +304,7 @@ pub struct Cost {
 /// What a call leaves on the instance, read before the pooled instance is dropped.
 #[derive(Default)]
 struct Left {
+    rng: Option<Rng>,
     fuel: Option<u64>,
     memory_bytes: u64,
 }
@@ -332,14 +349,32 @@ impl Module {
     fn compile_on(engine: &Engine, wasm: &[u8], limits: Limits) -> Result<Self, LoadError> {
         let module = wasmtime::Module::new(engine, wasm)
             .map_err(|e| LoadError::Compile(format!("{e:#}")))?;
-        // The linker holds the `oag` namespace, which is empty in ABI 1: any import at
-        // all is refused by name.
-        if let Some(import) = module.imports().next() {
-            return Err(LoadError::Import(format!(
-                "`{}.{}`",
-                import.module(),
-                import.name()
-            )));
+        let mut draws = false;
+        for import in module.imports() {
+            let known = import.module() == NAMESPACE && IMPORTS.contains(&import.name());
+            let signature = match import.ty() {
+                ExternType::Func(func) => {
+                    func.params().len() == 0
+                        && func.results().len() == 1
+                        && matches!(func.results().next(), Some(wasmtime::ValType::I32))
+                }
+                _ => false,
+            };
+            if !known {
+                return Err(LoadError::Import(format!(
+                    "`{}.{}`",
+                    import.module(),
+                    import.name()
+                )));
+            }
+            if !signature {
+                return Err(LoadError::Import(format!(
+                    "`{}.{}` must be `() -> i32`, it has another signature",
+                    import.module(),
+                    import.name()
+                )));
+            }
+            draws |= import.name() == RNG_NEXT;
         }
         for (name, want_func) in [
             ("memory", false),
@@ -356,7 +391,19 @@ impl Module {
                 (None, _) => return Err(LoadError::Export(format!("`{name}` is missing"))),
             }
         }
-        let linker: Linker<HostData> = Linker::new(engine);
+        let mut linker: Linker<HostData> = Linker::new(engine);
+        linker
+            .func_wrap(
+                NAMESPACE,
+                RNG_NEXT,
+                |mut caller: wasmtime::Caller<'_, HostData>| match caller.data_mut().rng.as_mut() {
+                    Some(rng) => Ok(rng.next_u32() as i32),
+                    None => Err(wasmtime::Error::msg(
+                        "`oag.rng_next` has no stream in this call",
+                    )),
+                },
+            )
+            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
         let pre = linker
             .instantiate_pre(&module)
             .map_err(|e| LoadError::Start(format!("{e:#}")))?;
@@ -377,11 +424,12 @@ impl Module {
             pre,
             limits,
             checks_race,
+            draws,
         };
         // A first instance at load, so a module that cannot start (too much memory, a
         // trapping start function, the wrong ABI) is refused here and never mid-race.
         let (mut store, instance) = loaded
-            .instantiate()
+            .instantiate(None)
             .map_err(|e| LoadError::Start(format!("{e:#}")))?;
         let word = instance
             .get_typed_func::<(), u32>(&mut store, "oag_abi")
@@ -437,14 +485,23 @@ impl Module {
         self.limits
     }
 
-    fn instantiate(&self) -> wasmtime::Result<(Store<HostData>, wasmtime::Instance)> {
+    /// Whether the module imports `oag.rng_next`: only then is it handed a stream.
+    #[must_use]
+    pub fn draws(&self) -> bool {
+        self.draws
+    }
+
+    fn instantiate(
+        &self,
+        rng: Option<Rng>,
+    ) -> wasmtime::Result<(Store<HostData>, wasmtime::Instance)> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(self.limits.memory_pages as usize * PAGE)
             .instances(1)
             .memories(1)
             .tables(1)
             .build();
-        let mut store = Store::new(self.pre.module().engine(), HostData { limits });
+        let mut store = Store::new(self.pre.module().engine(), HostData { limits, rng });
         store.limiter(|data| &mut data.limits);
         store.set_fuel(self.limits.fuel)?;
         let instance = self.pre.instantiate(&mut store)?;
@@ -465,7 +522,7 @@ impl Module {
         if !self.checks_race {
             return Ok(true);
         }
-        let (mut store, instance) = self.instantiate().map_err(trap)?;
+        let (mut store, instance) = self.instantiate(None).map_err(trap)?;
         let memory: Memory = instance
             .get_memory(&mut store, "memory")
             .ok_or_else(|| Fault::Trap("no memory".to_string()))?;
@@ -495,7 +552,9 @@ impl Module {
 
     /// Runs one tick on a fresh instance. `state` is the module's blob
     /// ([`Limits::state_bytes`] long): read before the call and, on success, replaced by
-    /// the guest's. `commands` receives the checked reply. On a fault neither changes.
+    /// the guest's. `rng` is the module's own stream, which the guest's `oag.rng_next`
+    /// draws from and which advances only on success. `commands` receives the checked
+    /// reply. On a fault none of the three changes.
     ///
     /// # Errors
     ///
@@ -504,10 +563,11 @@ impl Module {
         &self,
         observation: &Observation<'_>,
         state: &mut [u8],
+        rng: &mut Rng,
         commands: &mut Vec<Command>,
     ) -> Result<Cost, (Fault, Cost)> {
         let mut left = Left::default();
-        let result = self.run(observation, state, &mut left);
+        let result = self.run(observation, state, rng.clone(), &mut left);
         let cost = Cost {
             fuel_used: self.limits.fuel - left.fuel.unwrap_or(0),
             fuel_budget: self.limits.fuel,
@@ -516,6 +576,9 @@ impl Module {
         match result {
             Ok((reply_state, reply)) => {
                 state.copy_from_slice(&reply_state[..state.len()]);
+                if let Some(drawn) = left.rng.take() {
+                    *rng = drawn;
+                }
                 commands.clear();
                 commands.extend(reply);
                 Ok(cost)
@@ -528,9 +591,10 @@ impl Module {
         &self,
         observation: &Observation<'_>,
         state: &[u8],
+        rng: Rng,
         left: &mut Left,
     ) -> Result<(Vec<u8>, Vec<Command>), Fault> {
-        let (mut store, instance) = self.instantiate().map_err(trap)?;
+        let (mut store, instance) = self.instantiate(Some(rng)).map_err(trap)?;
         let outcome = (|| {
             let memory: Memory = instance
                 .get_memory(&mut store, "memory")
@@ -582,6 +646,7 @@ impl Module {
             Ok((buffer[at..at + state.len()].to_vec(), commands))
         })();
         left.fuel = store.get_fuel().ok();
+        left.rng = store.data_mut().rng.take();
         left.memory_bytes = instance
             .get_memory(&mut store, "memory")
             .map_or(0, |memory| memory.data_size(&store) as u64);
