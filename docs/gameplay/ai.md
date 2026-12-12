@@ -7501,8 +7501,9 @@ original, and its rows are bit for bit the same before and after the fix. Per ce
 original's contact loss on Pure's circuits is 3.5 to 8.6 per craft against 3.6 to 6.1 on the
 two Pulse circuits; Sebenco Climb is the top of it (8.6 PHANTOM Elite, 7.4 RAPIER Elite)
 over laps 1.2 times `01_Track`'s. Pure's own craft and driver on Sebenco Climb (same board, `OAG_CRAFT` the
-Pure disc, Elite, 16 seeds) lose 6.1 (PHANTOM) and 3.6 (RAPIER), inside the Pulse band, so
-the excess is Pulse's driver on that circuit, not the circuit alone; not located. The mean laps rise on Vineta K and the Pulse rows because
+Pure disc, Elite, 16 seeds) lose 6.1 (PHANTOM) and 3.6 (RAPIER). Compared against each
+driver's own band on Pure's circuits, the excess is the circuit, not Pulse's driver there: see
+[Sebenco Climb's craft contact is the circuit's](#sebenco-climbs-craft-contact-is-the-circuits-2026-12-12). The mean laps rise on Vineta K and the Pulse rows because
 the original flies a Novice field slower than this project's driver does on a Pulse circuit
 (skill -4.5 against Elite's 2.4 on `01_Track`).
 
@@ -7536,6 +7537,86 @@ Same-title races are bit for bit unchanged: Pulse `05_Track` and `01_Track`, 204
 **2048 and Omega: checked, applies.** The rule reads only which title the craft are from; a
 2048 or Omega race with its own craft is unchanged (above), and 2048 with HD's or Pulse's
 craft now flies the craft's laws.
+
+### Sebenco Climb's craft contact is the circuit's (2026-12-12)
+
+**Finding (measured in this engine, confidence 80): Pulse's original driver does nothing on
+Sebenco Climb that it does not do on Pure's other circuits.** Its higher craft-contact loss
+there (9.3 per craft per race, PHANTOM Elite, weaponless) is two factors that multiply, and
+neither is specific to Pulse's driver on Sebenco:
+
+- **The circuit.** Sebenco Climb costs about 1.5 times the craft contact of Modesto Heights,
+  Chenghou Project and Blue Ridge for **both** drivers: Pulse's 1.47 times, Pure's own 1.51
+  times.
+- **The driver and craft.** Pulse's driver with Pulse craft loses about 1.5 to 1.6 times what
+  Pure's driver with Pure craft loses on **every** Pure circuit: 1.50 on Sebenco, 1.58 on
+  Modesto and Chenghou, 1.61 on Blue Ridge. This is confounded with pace: Pure's craft lap
+  these circuits 7 to 12 % slower under Pure's handling.
+
+The earlier reading ("Pure's own craft lose 6.1 on Sebenco, inside the Pulse band, so the
+excess is Pulse's driver") set one driver's Sebenco against the other driver's band. Each
+against its own band, the two drivers rise on Sebenco by the same factor.
+
+`recommit_board`, `OAG_AI=original OAG_WEAPONS=off OAG_NO_LONE=1 OAG_DIFFICULTY=elite
+OAG_CONTACTS=1 OAG_CONTACT_LINES=1 OAG_CLASS=PHANTOM OAG_SEEDS=64`, the parked player's
+episodes left out. Pure's driver is the same board with `OAG_CRAFT` set to the Pure disc. Each
+number is a mean per craft per race over 64 seeds, with its standard error. Contact is the
+`ROW` line's `pair` column. Shield is the mean pool at each lap's end (per lap) and when the
+run stops (end of run):
+
+| circuit | driver | lap (s) | wall loss | contact loss | shield per lap (laps 1-5) | shield, end of run |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sebenco Climb | Pulse | 33.1 | 3.8 | 9.3 ± 0.4 | 95.5, 93.2, 90.3, 87.8, 86.4 | 86.3 |
+| Modesto Heights | Pulse | 31.4 | 1.1 | 6.4 ± 0.3 | 98.7, 97.6, 96.0, 94.5, 94.2 | 94.2 |
+| Chenghou Project | Pulse | 36.3 | 1.4 | 6.3 ± 0.3 | 98.7, 97.0, 95.0, 93.8, 93.2 | 93.2 |
+| Blue Ridge | Pulse | 33.0 | 1.5 | 6.3 ± 0.3 | 99.6, 98.2, 96.1, 94.5, 94.3 | 94.3 |
+| Sebenco Climb | Pure | 37.2 | 12.1 | 6.1 ± 0.3 | 90.0, 83.5, 77.1, 70.8, 64.7 | 60.8 |
+| Modesto Heights | Pure | 33.6 | 1.5 | 3.9 ± 0.2 | 92.9, 90.0, 87.6, 85.5, 83.9 | 83.5 |
+| Chenghou Project | Pure | 38.4 | 3.0 | 4.2 ± 0.2 | 84.3, 74.1, 63.6, 53.7, 44.8 | 42.2 |
+| Blue Ridge | Pure | 36.8 | 2.4 | 3.9 ± 0.2 | 93.4, 90.1, 87.7, 85.0, 82.6 | 82.3 |
+
+At 16 seeds, RAPIER Elite gives the same shape. Pulse's driver loses 7.0 on Sebenco against
+4.9 to 5.6 on the other three. Pure's loses 3.6 against 1.6 to 2.7.
+
+**Where.** Both drivers' worst stretch of 300 line samples is the same one, about 100 to 400
+past the line. There the authored AI corridor pinches below one hull's width on a wide road:
+
+- The disc's own `ai_bound_left` and `ai_bound_right` close from 19 units apart at sample 100
+  to 0.1 to 3 at samples 200 to 260.
+- At 240 both bounds lie right of the racing line (0.26 and 0.91; Pure authors
+  `racing_line` 0 throughout).
+- The road between the walls is 41 to 71 units wide there (a lateral cast from the line). The
+  line runs 8 to 9 units off the left wall.
+
+The stretch costs Pulse's driver 2.48 per craft and Pure's 2.22, where the worst stretch of
+the other three circuits costs 1.4 to 2.0 and 0.9 to 1.3. Over half of it falls on laps 2 to
+5, so it is not a start pile-up. Traced (PHANTOM, seed 4, slots 3 and 4, lap 1): two craft
+enter side by side, 16.7 units apart across the line. By sample 151 they are 4.6 apart, less
+than the 5.5-unit hull, and they rub for 80 ticks at full thrust. The rest of Sebenco's
+excess is spread round the lap: outside that stretch Pulse's driver loses 6.3 against 3.8 to
+4.8 elsewhere.
+
+**Not the cause:**
+
+- **The corridor.** The scratch counterfactuals widened the original driver's corridor (the
+  bounds fed to `TrackPoint`) to at least 6 units either side of the line, on the pinch alone
+  and on the whole lap, and to 15 units on the open right side of the pinch. Sebenco's contact
+  read 10.2, 8.5 and 9.4 (16 seeds, ± about 0.7), against 9.0 unwidened, and its walls rose.
+  The pinch marks where the field funnels; opening it does not lower contact, and it would
+  override authored data in any case.
+- **A pile-up at one spot.** The worst stretch is about a third of the excess, spread over
+  every lap.
+- **The pair push.** Contacts that begin from behind (closing above 5 units a second) carry
+  41 to 47 % of the loss on Sebenco, as on the other circuits.
+- **Craft size against lane width.** Pulse's hull is wider than Pure's on every circuit, so it
+  cannot make Sebenco stand out.
+- **Per section, Pulse against Pure.** No section of Sebenco is Pulse's driver's alone. The
+  ratio per 200-sample bin runs from 0.9 to 2.9 about the total's 1.50, the largest gaps at
+  0 to 200 (+0.68 per craft, lap 1 off the grid) and 800 to 1000 (+0.55). The total is the
+  lowest of the four circuits.
+
+What remains, and is not located: why Sebenco Climb as a whole costs both drivers 1.5 times.
+More episodes per race (45 against about 35) at about the same cost each (1.3 shield).
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 

@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-12
-summary: "Open: our AI rides nose to tail; Pulse AI on Pure circuits at skill 2.0 every rung; fork re-commit timing, cathedral slide, sol loop, HD respawns"
+summary: "Open: our AI nose to tail; Citta Nuova contact (Pulse craft); Pure craft drain on Chenghou; fork re-commit, cathedral slide, sol loop, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -98,11 +98,24 @@ another reason: the climb pulls the craft wide".
     recovered.
   - Pure's craft on a Pulse circuit still fall back to this project's driver:
     the legacy block reads its tweak from the circuit's `stats.xml`.
-  - Sebenco Climb's original-driver contact loss (8.6 per craft PHANTOM
-    Elite) is the top of the Pure range, above the two Pulse references
-    (4.2-6.1); per lap it is 1.4 times `01_Track`'s. Pure's own craft and
-    driver there lose 6.1 / 3.6 (PHANTOM / RAPIER Elite), so it is Pulse's
-    driver on that circuit. Not located.
+  - ~~Sebenco Climb's original-driver contact loss above the Pulse band~~
+    (lane `sebenco-pulse-driver-contact`, 2026-12-12): not Pulse's driver.
+    Against each driver's own band on Pure circuits, Sebenco costs both
+    drivers about 1.5 times (Pulse 9.3 against 6.3-6.4, Pure 6.1 against
+    3.9-4.2, 64 seeds), and Pulse's driver costs about 1.5-1.6 times Pure's
+    on every Pure circuit (`docs/gameplay/ai.md`, "Sebenco Climb's craft
+    contact is the circuit's"). Left open from it:
+    - Why Sebenco as a whole costs both drivers 1.5 times: about a third of
+      it is samples 100-400, where the authored AI corridor pinches under
+      one hull on a 41-71-unit road (widening it does not help); the rest is
+      spread. More episodes, same cost each.
+    - **Citta Nuova V with Pulse craft** (PHANTOM Elite, weaponless, 16
+      seeds): contact 13.6 and wall 16.5 per craft, lap 37.7 s, 0
+      eliminations; Pure's own craft there 7.3 / 11.0. Now the worst Pure
+      circuit for the original driver; not looked into.
+    - Pure's own craft on Chenghou (PHANTOM Elite) end the run at shield
+      42, though walls and contact cost only 3.0 and 4.2 per craft; Vineta K
+      ends at 63. Something else drains them; not looked into.
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
