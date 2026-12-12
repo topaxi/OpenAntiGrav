@@ -262,7 +262,15 @@ fn a_craft_shoved_onto_the_other_side_of_a_fork_follows_that_side() {
         ship.physics.body.position = position;
         ship.physics.body.linear_velocity = tangent * 50.0;
     }
-    race.tick_sim_only(&PlayerInputs::none());
+    // Placed at the ring's centre line, the craft drops onto its hover height
+    // first, and no re-commit runs in the air; then it waits for its
+    // round-robin tick, one in eight.
+    for _ in 0..60 {
+        race.tick_sim_only(&PlayerInputs::none());
+        if race.core.sim.world.ships[1].driver.branching.route != 1 {
+            break;
+        }
+    }
     let branching = race.core.sim.world.ships[1].driver.branching;
     assert_eq!(
         branching.route, 0,
@@ -290,10 +298,12 @@ fn pulse_05_track() -> Option<(String, String)> {
 /// The re-commit's placement score reproduces the original's own two scores at five
 /// captured re-commits on `05_Track` (`scripts/psp-fork-recommit.py` captures 3-5;
 /// `docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "The score is height,
-/// not distance along"): `f20`, the craft against its lap cursor's control point on
-/// path 0, and `f12`, the craft against path 1's control point nearest that one. The
-/// craft is on path 1's deck, under path 0, so `f20` is its height below path 0's
-/// lifted surface; scored along the tangent it reads under 3.
+/// not distance along" and "The re-commit scores a projected record against a control
+/// point"): `f20`, the craft against its lap cursor's record on path 0, projected onto
+/// the curve, and `f12`, the craft against path 1's control point nearest that record's
+/// control point. The craft is on path 1's deck, under path 0, so `f20` is its height
+/// below path 0's lifted surface; scored along the tangent it reads under 3. Scored at
+/// the nearest spline samples instead, `f20` is up to 0.044 out and `f12` 0.105.
 #[test]
 #[ignore = "needs the Pulse disc in data/images/"]
 fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
@@ -337,22 +347,21 @@ fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
     ];
     for (point, position, f20, f12) in hits {
         let position = Vec3::from(position);
-        let cursor = spline.sample(primary[point]).expect("in range");
-        let own = race::fork_placement_score(cursor, position);
-        let anchor = Vec3::from_array(cursor.pos);
-        let sibling = alternate
-            .iter()
-            .map(|&i| spline.sample(i).expect("in range"))
+        let (own, cursor) =
+            race::fork_own_score(spline, primary[point], position).expect("a record on path 0");
+        let query = Vec3::from_array(spline.control(0, cursor).expect("in range").lifted_pos());
+        let sibling = (0..alternate.len())
+            .filter_map(|k| spline.control(1, k))
             .min_by(|a, b| {
-                let da = Vec3::from_array(a.pos).distance_squared(anchor);
-                let db = Vec3::from_array(b.pos).distance_squared(anchor);
+                let da = Vec3::from_array(a.lifted_pos()).distance_squared(query);
+                let db = Vec3::from_array(b.lifted_pos()).distance_squared(query);
                 da.total_cmp(&db)
             })
             .expect("path 1 has points");
-        let there = race::fork_placement_score(sibling, position);
+        let there = race::fork_point_score(sibling, position);
         assert!(
-            (own - f20).abs() < 0.1 && (there - f12).abs() < 0.15,
-            "cursor point {point}: own {own:.3} against the original's {f20}, \
+            cursor == point && (own - f20).abs() < 0.01 && (there - f12).abs() < 0.01,
+            "cursor point {point} (ours {cursor}): own {own:.3} against the original's {f20}, \
              sibling {there:.3} against {f12}"
         );
     }
@@ -366,36 +375,54 @@ fn the_fork_score_is_the_originals_at_its_captured_re_commits() {
 /// the tangent each waited 188-213 ticks on the deck; scored at the best point over the
 /// sibling's stretch, a craft at the merge flipped between the two sides every tick
 /// from tick 1,238.
-#[test]
-#[ignore = "needs the Pulse disc in data/images/"]
-fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
-    /// The original runs `Ai_ChooseBranch` one tick in eight, ours every tick.
-    const WITHIN: u64 = 8;
-    let Some((source, track)) = pulse_05_track() else {
-        return;
-    };
+/// One re-commit a run saw: the craft, the tick, the routes it moved between,
+/// whether it was in the air, how long since it last touched down, and where.
+#[derive(Debug)]
+struct Recommit {
+    slot: usize,
+    tick: u64,
+    from: u16,
+    to: u16,
+    airborne: bool,
+    after_touchdown: Option<u64>,
+    position: [f32; 3],
+}
+
+/// The field's re-commits over `ticks` of a Single Race at VENOM, the player
+/// parked; `original` flies the original's driver at level 0.
+fn recommits(
+    source: String,
+    track: String,
+    difficulty: oag_ai::Difficulty,
+    seed: u64,
+    ticks: u64,
+    original: bool,
+) -> Vec<Recommit> {
     let loaded = race::load_sim(&race::Options {
         source,
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
-        difficulty: oag_ai::Difficulty::Elite,
+        difficulty,
         track: Some(track),
-        seed: Some(3),
+        seed: Some(seed),
         ..race::Options::default()
     })
-    .expect("loading 05_Track");
+    .expect("loading the circuit");
     let mut race = race::Race::start(
         loaded.setup,
         oag_raceplay::ViewSetup::headless(),
         loaded.modules,
     );
-    assert!(race.core.sim.use_original_ai(None, 0));
+    if original {
+        assert!(race.core.sim.use_original_ai(None, 0));
+    }
     let count = race.core.sim.ship_count() as usize;
     let mut touchdown = vec![None::<u64>; count];
     let mut airborne = vec![false; count];
     let mut seen = vec![0u32; count];
-    let mut delays = Vec::new();
-    for tick in 1..=1_500u64 {
+    let mut route = vec![0u16; count];
+    let mut events = Vec::new();
+    for tick in 1..=ticks {
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 0..count {
             let ship = &race.core.sim.world.ships[slot];
@@ -407,19 +434,145 @@ fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown()
             let now = race.core.sim.recommits_of(slot);
             if now > seen[slot] {
                 seen[slot] = now;
-                delays.push((
+                events.push(Recommit {
                     slot,
-                    ship.driver.branching.route,
-                    touchdown[slot].map(|t| tick - t),
-                ));
+                    tick,
+                    from: route[slot],
+                    to: ship.driver.branching.route,
+                    airborne: up,
+                    after_touchdown: touchdown[slot].map(|t| tick - t),
+                    position: ship.physics.body.position.to_array(),
+                });
             }
+            route[slot] = ship.driver.branching.route;
         }
     }
-    assert!(delays.len() >= 4, "four landings on the deck: {delays:?}");
-    for (slot, route, delay) in &delays {
+    events
+}
+
+#[test]
+#[ignore = "needs the Pulse disc in data/images/"]
+fn a_craft_landing_on_the_other_side_of_05_tracks_fork_follows_it_at_touchdown() {
+    /// The original runs `Ai_ChooseBranch` one tick in eight, so a re-commit
+    /// comes at most seven ticks after the touchdown it follows.
+    const WITHIN: u64 = 8;
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let events = recommits(source, track, oag_ai::Difficulty::Elite, 3, 1_500, true);
+    assert!(events.len() >= 4, "four landings on the deck: {events:?}");
+    for e in &events {
         assert!(
-            *route == 1 && delay.is_some_and(|d| d <= WITHIN),
-            "slot {slot} re-committed onto route {route} {delay:?} ticks after touchdown: {delays:?}"
+            e.to == 1 && e.after_touchdown.is_some_and(|d| d <= WITHIN),
+            "slot {} re-committed onto route {} {:?} ticks after touchdown: {events:?}",
+            e.slot,
+            e.to,
+            e.after_touchdown
+        );
+        // **Not in the air** (ours, `RaceSim::recommit`): the original's
+        // captured re-commits all came within 5 of the deck.
+        assert!(
+            !e.airborne,
+            "slot {} re-committed in the air: {e:?}",
+            e.slot
         );
     }
+    // **One tick in eight, phased by the racer's index** (`racer+0x360`,
+    // `0x08854930`): every craft's re-commit falls on `tick - slot` of one
+    // residue modulo eight.
+    let phase = |e: &Recommit| (e.tick + 8 - (e.slot as u64 % 8)) % 8;
+    assert!(
+        events.iter().all(|e| phase(e) == phase(&events[0])),
+        "re-commits off the round robin: {:?}",
+        events.iter().map(|e| (e.slot, e.tick)).collect::<Vec<_>>()
+    );
+}
+
+/// The original re-commits a ring craft onto route 1 just short of `05_Track`'s
+/// merge, 9 times in 262 passages, at x -736 to -705, z 177-206
+/// (`docs/ghidra/functions/psp-pulse-usa/ai-branch-choice.md`, "Re-commits on
+/// `05_Track`"). **An open defect, not a gate:** there the two lines run within a
+/// track width of each other, and the mouth rule (ours, kept for 2048 `sol`) skips a
+/// sibling that close, so ours makes none. Runs with `OAG_REVIEW_FINDINGS=1`; dropping
+/// the mouth rule turns it green and 2048 sol at Skilled red.
+#[test]
+#[ignore = "open defect: the mouth rule skips 05's pre-merge re-commit; set OAG_REVIEW_FINDINGS=1"]
+fn a_craft_short_of_05_tracks_merge_is_re_committed_as_the_original_does() {
+    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
+        return;
+    }
+    let Some((source, track)) = pulse_05_track() else {
+        return;
+    };
+    let events = recommits(source, track, oag_ai::Difficulty::Elite, 2, 1_400, true);
+    let pre_merge: Vec<&Recommit> = events
+        .iter()
+        .filter(|e| {
+            let [x, _, z] = e.position;
+            (-740.0..=-690.0).contains(&x) && (170.0..=220.0).contains(&z)
+        })
+        .collect();
+    assert!(
+        !pre_merge.is_empty() && pre_merge.iter().all(|e| e.from == 0 && e.to == 1),
+        "no ring-to-route re-commit short of the merge: {events:?}"
+    );
+}
+
+/// At Omega `park`'s fork mouth our craft runs just over the ring's edge, so the
+/// ring's record scores it about 1.1 and route 3's control point a hair better (0.91).
+/// A strict compare moves it onto route 3 while it drives the ring, and our driver then
+/// steers for route 3 for about 50 ticks. `RECOMMIT_MARGIN` (ours) holds it on the ring
+/// (`docs/gameplay/ai.md`, "The re-commit's guards").
+#[test]
+#[ignore = "needs the Omega package in data/images/"]
+fn a_near_tie_at_omega_parks_fork_mouth_keeps_the_ring() {
+    let Some(image) = oag_testdata::exact("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    let events = recommits(
+        image.display().to_string(),
+        r"Data\Environments2048\park\track.vex".to_string(),
+        oag_ai::Difficulty::Elite,
+        1,
+        1_000,
+        false,
+    );
+    let at_mouth: Vec<&Recommit> = events
+        .iter()
+        .filter(|e| e.from == 0 && e.to == 3 && e.position[0] < 850.0)
+        .collect();
+    assert!(
+        at_mouth.is_empty(),
+        "re-committed onto route 3 at the mouth: {at_mouth:?}"
+    );
+}
+
+/// 2048 sets every opponent's turn flag every tick (`racer+0x988`, measured 308 of 308
+/// on Vita3K; `docs/ghidra/functions/vita-2048-eu-v104/ai-controls.md`), and its
+/// `Ai_ChooseBranch` gates on that flag (`0x8119ae9e`), so its re-commit is not held
+/// to a round robin: a field's re-commits fall on more than one residue of
+/// `tick - slot` modulo eight.
+#[test]
+#[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
+fn wipeout_2048s_re_commit_runs_every_tick() {
+    let Some(vita) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let events = recommits(
+        vita.display().to_string(),
+        r"Data\art\published\environments\cathedral\track.vex".to_string(),
+        oag_ai::Difficulty::Elite,
+        3,
+        2_300,
+        false,
+    );
+    let phases: std::collections::BTreeSet<u64> = events
+        .iter()
+        .map(|e| (e.tick + 8 - (e.slot as u64 % 8)) % 8)
+        .collect();
+    assert!(
+        events.len() >= 3 && phases.len() >= 2,
+        "re-commits held to one round-robin phase: {:?}",
+        events.iter().map(|e| (e.slot, e.tick)).collect::<Vec<_>>()
+    );
 }

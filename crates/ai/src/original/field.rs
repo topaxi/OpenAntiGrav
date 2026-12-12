@@ -277,6 +277,13 @@ impl Field {
         lane_slot
     }
 
+    /// The racer-table index [`Self::begin_tick`] last returned: the one racer whose
+    /// `+0x360` is set this tick.
+    #[must_use]
+    pub fn lane_slot(&self) -> usize {
+        (self.counter + SLOTS - 1) % SLOTS
+    }
+
     /// `Ai_Update` for the opponent in `slot`. `ahead` samples the track a
     /// distance further along the craft's own route and sets that sample's
     /// progress.

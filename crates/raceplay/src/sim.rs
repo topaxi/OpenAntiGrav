@@ -373,6 +373,11 @@ pub struct RaceSim {
     /// same reason. Counts only what landed: a shielded or wrecked hull adds
     /// nothing.
     pub(super) pair_damage: [f32; oag_gameplay::MAX_SHIPS],
+    /// What the projectile step took from each pool, in shield-pool units:
+    /// [`Self::pair_damage`]'s twin for weapon hits, so a board can split a
+    /// craft's shield loss into walls, craft contact and weapons. Outside
+    /// `state_hash` for the same reason.
+    pub(super) weapon_damage: [f32; oag_gameplay::MAX_SHIPS],
     /// Ticks each craft spent touching another craft (in at least one
     /// resolved pair), the counter `docs/gameplay/ai.md` compares against the
     /// original's contact ring. Outside `state_hash`, like [`Self::pair_damage`].

@@ -238,6 +238,7 @@ impl Race {
         let laws = self.core.sim.flight_laws();
         let own_craft = self.core.sim.own_craft_probe();
         let plasma_release = self.core.sim.plasma_release();
+        let shields = self.core.sim.shields();
         let impacts = oag_weapons::projectile::step(
             &mut self.core.sim.world.projectiles,
             &mut self.core.sim.world.ships[..self.core.sim.world.ship_count as usize],
@@ -263,6 +264,7 @@ impl Race {
             &mut hits,
         );
         self.core.sim.extensions.weapon_hits(&hits);
+        self.core.sim.charge_weapon_damage(&shields);
         for (slot, hit) in hits.iter().enumerate() {
             #[cfg(feature = "view")]
             if hit.absorbed {
@@ -577,7 +579,9 @@ impl Race {
         // **After the standings**, so the wave's own proximity test reads
         // every craft's freshest `Standing::progress` rather than last
         // tick's. See `Race::advance_quake`'s own doc comment.
+        let shields = self.core.sim.shields();
         self.advance_quake();
+        self.core.sim.charge_weapon_damage(&shields);
         #[cfg(feature = "view")]
         self.view.advance_quake_fx(&self.core);
         #[cfg(feature = "view")]
@@ -588,7 +592,9 @@ impl Race {
         // Beside the Quake and for the same reason: both are single-instance
         // weapons that read every craft's freshest state rather than last
         // tick's. See `Race::advance_leach_beam`.
+        let shields = self.core.sim.shields();
         self.advance_leach_beam();
+        self.core.sim.charge_weapon_damage(&shields);
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_leach_beam_visual(&self.core);
@@ -602,7 +608,9 @@ impl Race {
 
         // Beside them for the same reason: a Repulser's wave sweep reads every
         // craft's ring index from this tick. See `Race::advance_repulsers`.
+        let shields = self.core.sim.shields();
         self.advance_repulsers();
+        self.core.sim.charge_weapon_damage(&shields);
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_repulser_visual(&self.core);
