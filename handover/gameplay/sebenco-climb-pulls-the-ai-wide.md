@@ -134,6 +134,14 @@ another reason: the climb pulls the craft wide".
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
+- 2048 `sol` put-back loop (Next Step 1), seen 2026-12-12. With the push applied at once,
+  VENOM Skilled, `OAG_SWEEP` over 24,000 ticks: slot 5 goes back to index 3277 at least 16 times
+  in a row, about 294 ticks apart (respawns per craft 6, 4, 9, 10, 22, 0, 0). The lane ring
+  starts such a loop inside the test's 12,000-tick window. Ace before: slot 1 back to 3276
+  33 times. Skilled after: slot 4 back to 3269 18 times. So
+  `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_{ace,skilled}` fail on the ring.
+  Zeroing the push at a put-back clears Ace and fails Skilled. On Skilled the push is 0 and the
+  ring is idle on every attempt, so the loop is the put-back, not the push.
 
 ## Next Steps
 
