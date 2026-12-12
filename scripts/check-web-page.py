@@ -44,6 +44,17 @@ def problems(dist: Path) -> list[str]:
         for ref in SCRIPT_REF.findall(script.read_text()):
             if not (script.parent / ref).is_file():
                 found.append(f"{script.name} loads {ref}, which is not beside it")
+    # Both scripts that fetch a module name the one origin (build-web.sh,
+    # OAG_WEB_ASSET_ORIGIN), or one loads from the bucket and the other not.
+    origins = {
+        name: re.search(r'^const ASSET_ORIGIN = "([^"]*)";', (package / name).read_text(), re.M)
+        for name in ("main.js", "avcodec.js")
+    }
+    for name, hit in origins.items():
+        if hit is None:
+            found.append(f"{name} has no `const ASSET_ORIGIN = \"...\";` line")
+    if all(origins.values()) and len({hit.group(1) for hit in origins.values()}) != 1:
+        found.append("main.js and avcodec.js name different ASSET_ORIGINs")
     for stray in sorted([*dist.glob("*.js"), *dist.glob("*.css")]):
         found.append(f"{stray.name} sits at the root, where a host may keep an old copy")
     return found

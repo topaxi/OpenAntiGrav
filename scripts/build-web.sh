@@ -11,6 +11,11 @@
 #                                   # trial packing of the official mods, nothing
 #                                   # written to dist (`just check-web`)
 #
+# OAG_WEB_ASSET_ORIGIN=https://host (no path) makes the page fetch its .wasm
+# modules from that origin, under the same pkg/<hash>/ path, instead of from
+# beside the script: pages.yml sets it and uploads them there with
+# scripts/upload-web-modules.sh (docs/tools/web.md, "Hosting").
+#
 # The official mods (the assets/mods/official submodule, which a build needs
 # checked out) go beside the module, in pkg/<hash>/mods/.
 #
@@ -84,6 +89,14 @@ stage_page() {
   cp web/*.js web/*.css "$1/"
   sed -i 's#"\./pkg/oag_web\.js"#"./oag_web.js"#' "$1/main.js"
   sed -i 's#"\./pkg/oag_av\.wasm"#"./oag_av.wasm"#' "$1/avcodec.js"
+  # A hosted build serves the .wasm modules from another origin (a bucket,
+  # docs/tools/web.md, "Hosting"); unset, they load from beside the script.
+  if [[ -n ${OAG_WEB_ASSET_ORIGIN:-} ]]; then
+    for js in main.js avcodec.js; do
+      sed -i "s#^const ASSET_ORIGIN = \"\";#const ASSET_ORIGIN = \"${OAG_WEB_ASSET_ORIGIN%/}\";#" "$1/$js"
+      grep -q "^const ASSET_ORIGIN = \"${OAG_WEB_ASSET_ORIGIN%/}\";" "$1/$js" || { echo "$js: ASSET_ORIGIN not written" >&2; exit 1; }
+    done
+  fi
 }
 # index.html, the one page file that keeps its name, into `$1`, naming pkg/`$2`/;
 # `$3` is the build label under the picker.
