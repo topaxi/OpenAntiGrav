@@ -43,11 +43,20 @@ fn sample() -> Vec<Entry> {
 /// No source is open, the disc has no such screen, or `page` is past the last.
 pub(super) fn capture(
     page: usize,
-    race: Option<&oag_raceplay::Options>,
-    title: &oag_title::Title,
-    strings: &oag_ui::language::StringTable,
-    layout: (oag_ui_screens::picker::FaceScales, [f32; 2]),
-    globals: &[(&str, &str)],
+    (race, title, strings): (
+        Option<&oag_raceplay::Options>,
+        &oag_title::Title,
+        &oag_ui::language::StringTable,
+    ),
+    (font, menu_font, menu_skin): (
+        &oag_ui::font::Atlas,
+        Option<&oag_ui::font::Atlas>,
+        &oag_title::MenuSkin,
+    ),
+    (space, globals): (
+        oag_display::space::Space,
+        &std::collections::HashMap<String, String>,
+    ),
     sprites: &oag_hud::sprite::Sheet,
 ) -> Result<Vec<oag_ui::frontend::Draw>> {
     let race = race.context("--menu-page pure-unlocks needs a source open")?;
@@ -56,9 +65,21 @@ pub(super) fn capture(
         .front_end
         .map(|front_end| front_end.root)
         .context("this title names no front end")?;
-    let (faces, grid) = layout;
+    let faces = oag_ui_screens::picker::FaceScales {
+        default: oag_ui_screens::picker::FaceScales::default_ratio(
+            font.line_height,
+            menu_font.map(|menu| menu.line_height),
+            menu_skin.default_face_is_row_face,
+        ),
+        ..oag_ui_screens::picker::FaceScales::default()
+    };
+    let globals: Vec<(&str, &str)> = globals
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let grid = [space.size.0, space.size.1];
     let screen =
-        crate::endrace::pure::load_reveal(&mut archives, root, strings, faces, grid, globals)?;
+        crate::endrace::pure::load_reveal(&mut archives, root, strings, faces, grid, &globals)?;
     let pages: Vec<String> = sample().iter().map(|entry| entry.words(strings)).collect();
     let count = pages.len();
     let mut reveal = Reveal::new(pages).context("no entries")?;
