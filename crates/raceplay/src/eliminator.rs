@@ -153,6 +153,12 @@ impl Race {
     /// that respawns this tick is placed where it is *put*, not where the
     /// explosion left it.
     pub(super) fn tick_destroyed_craft(&mut self) {
+        let down = (0..self.core.sim.world.ship_count as usize).fold(0_u32, |mask, slot| {
+            let ship = &self.core.sim.world.ships[slot];
+            let down = ship.active && ship.physics.craft_state != oag_physics::CraftState::Racing;
+            mask | u32::from(down) << slot
+        });
+        self.core.sim.extensions.wreck_sweep(down);
         self.core.sim.tick_wreck_voice();
         self.core.sim.raise_destroyed_cues();
         let mode = self.core.sim.world.mode();
