@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-12
-summary: "Feed-forward gated; open: our driver rides nose to tail, Pulse field on Pure circuits flies skill 2.0 at every rung, Pure craft on Pulse circuits fall back, fork re-commit timing (ours' own score), cathedral adapt slide, sol jump loop, 13_Track floor, HD respawns"
+summary: "Open: our AI rides nose to tail; Pulse AI on Pure circuits at skill 2.0 every rung; fork re-commit timing, cathedral slide, sol loop, HD respawns"
 size: M (55)
 difficulty: medium (50)
 ---
