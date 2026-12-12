@@ -42,7 +42,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         extension_sources,
         track_stats,
         vex_geometry: sim_vex_geometry,
-        extents,
+        extents: _,
         active_mods,
         race_mods,
         mods_differ: _,
@@ -984,7 +984,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);
-    let mut now_playing = crate::now_playing::View::read(&mut archives, title, &hud, &mut report);
+    // Part of the HUD, so the craft's title's, out of its disc (ADR-0113).
+    let mut now_playing = crate::now_playing::View::read(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &hud,
+        &mut report,
+    );
     if let Some(song) = options.hud.as_ref().and_then(|hud| hud.song.as_ref()) {
         match now_playing.as_mut() {
             Some(view) => view.pin(song),
@@ -1089,7 +1095,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .filter(|_| options.mode == Mode::Detonator),
         pulse_laid_pose: craft_title.looks.laid_pose.applies_everywhere(),
         laid_pose_scaled: craft_title.looks.laid_pose_scaled.applies_everywhere(),
-        screen_flash: extents,
+        screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
         absorb_burst,
@@ -1256,9 +1262,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         title,
         vex_geometry && options.water != oag_display::display::Water::Off,
     );
+    // The circuit's lights colour the hull's extra pass where the craft's title does so.
+    let shine_lit = craft_title.looks.hull_shine_lit.applies(craft_platform);
     pulse_psp::finish(
         &mut loaded,
         (circuit_fx, circuit_weather, road_ripple, hull_lights),
+        shine_lit,
         psp_glow_mask,
         track_shine,
         &track_blob,
