@@ -603,3 +603,4 @@
 0x811e0e1c	function	WeaponPickup_ArmCannon	80	gift-cannon.md
 0x812d0000	function	Craft_AbsorbHeldWeapon	70	gift-cannon.md
 0x811963c6	function	Hud_RefusePickup	85	weapon-pad-sets.md
+0x812609a4	function	Sound_PostCue	80	weapon-cue-sites.md
