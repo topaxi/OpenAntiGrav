@@ -726,6 +726,11 @@ Rust paths instead of `wasm-function[N]`. In Firefox: `about:profiling`, preset
 upload the profile. Measured on a Pulse boot in Firefox 159: without the
 parameter 0 of 574 wasm frame names carry a Rust path; with it 260 of 572 do, on
 the page's thread and on the workers (the audio render loop, the menu music).
+The hosted page (`play.oag.topaxi.com`) does not carry the named module:
+Cloudflare Pages refuses a file over 25 MiB, and it measured 26.23 MB on
+2026-12-12 (the stripped module 24.3 MB). There the parameter logs that it fell
+back to `oag_web_bg.wasm`; profile a local build (`just web`) or the `web-dist`
+artifact of a `pages.yml` run instead.
 
 **Firefox: the page froze right after the `renderer:` line**, "a page is slowing
 down Firefox", while a Private Window boots: a saved screen filter

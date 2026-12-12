@@ -100,6 +100,20 @@ jobs:
         with:
           name: web-dist
           path: dist
+      # Pages refuses a file over 25 MiB. The named module (`?profile=1`,
+      # `?debug=1`) passed that, so it stays in the `web-dist` artifact and a
+      # local build only; the page falls back to the stripped module without it
+      # (docs/tools/web.md, "Troubleshooting"). Any other file over the cap
+      # fails here by name, before the upload.
+      - name: leave the named module off Pages, and check the size cap
+        run: |
+          find dist -name oag_web_bg.named.wasm -print -delete
+          over=$(find dist -type f -size +26214400c)
+          if [ -n "$over" ]; then
+            echo "::error::over Cloudflare Pages' 25 MiB file cap:"
+            ls -l $over
+            exit 1
+          fi
       - uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
