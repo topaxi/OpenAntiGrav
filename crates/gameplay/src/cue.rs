@@ -741,6 +741,12 @@ pub enum Cue {
     /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The refusal"). Not in
     /// [`Self::ALL`]: it loads only where `oag_title::SoundBanks::pad_refused` names it.
     PadRefused,
+    /// The gifted heavy Cannon's round leaving the barrel: 2048's and Omega's `NGP_CannonHeavy`
+    /// in place of `NGP_Cannonfire` (`docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md`,
+    /// "Presentation"). Not in [`Self::ALL`]: it loads only where a title's
+    /// `oag_title::HashedCues` or Wwise table names it, and plays [`Self::Cannon`]'s own
+    /// sound where it is not loaded.
+    CannonHeavy,
 }
 
 impl Cue {
