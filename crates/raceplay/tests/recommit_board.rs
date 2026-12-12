@@ -11,7 +11,10 @@
 //! (per-lap) and at the end of the run (end), re-commits per craft per lap, and
 //! each re-commit's delay from the craft's last touchdown, flips, re-commits in
 //! the air and at `05_Track`'s pre-merge spot, and each craft's shield loss by
-//! source (walls charged, craft contact, weapons). `OAG_AI=original`
+//! source (walls charged, craft contact, weapons) and how many were eliminated
+//! (an `ELIM` line each, with that craft's loss by source). Pure's race circuits
+//! are flown with Pulse's craft, as the Pure campaign in Pulse races them.
+//! `OAG_WEAPONS=off` (or `on`) overrides the weapons switch. `OAG_AI=original`
 //! flies the original's driver at level 0 (`ai_contact_duration_board`'s
 //! setup, the one the measured page compares against). `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
@@ -33,44 +36,87 @@ struct Circuit {
     label: &'static str,
     source: Option<std::path::PathBuf>,
     track: &'static str,
+    /// Another title's source the craft fly from (the two-title race), or `None`.
+    craft: Option<std::path::PathBuf>,
 }
 
 fn circuits() -> Vec<Circuit> {
     let pulse = oag_testdata::image("data/images/pulse-psp-usa.chd");
     let omega = oag_testdata::exact("data/images/omega-ps4-eu.pkg");
     let vita = oag_testdata::exact("data/extracted/vita/PCSF00007");
-    vec![
+    let pure = oag_testdata::image("data/images/pure-psp-usa.chd");
+    // Pure's circuits flown with Pulse's craft and handling, as the Pure campaign in Pulse
+    // races them.
+    let pure_on_pulse = |label, track| Circuit {
+        label,
+        source: pure.clone(),
+        track,
+        craft: pulse.clone(),
+    };
+    let mut circuits = vec![
+        pure_on_pulse(
+            "pure/blue-ridge",
+            r"Data\Environments\07_Blue_Ridge\track.vex",
+        ),
+        pure_on_pulse("pure/sinucit", r"Data\Environments\08_Sinucit\track.vex"),
+        pure_on_pulse("pure/vineta-k", r"Data\Environments\01_Vineta_K\track.vex"),
+        pure_on_pulse(
+            "pure/modesto",
+            r"Data\Environments\03_Modesto_Heights\track.vex",
+        ),
+        pure_on_pulse(
+            "pure/chenghou",
+            r"Data\Environments\04_Chenghou_Project\track.vex",
+        ),
+        pure_on_pulse(
+            "pure/citta-nuova",
+            r"Data\Environments\09_Citta_Nuova_V\track.vex",
+        ),
+        pure_on_pulse(
+            "pure/sebenco",
+            r"Data\Environments\10_Sebenco_Climb\track.vex",
+        ),
+        pure_on_pulse("pure/sol-2", r"Data\Environments\12_Sol_2\track.vex"),
+    ];
+    circuits.extend(vec![
         Circuit {
             label: "pulse/05_Track",
             source: pulse.clone(),
             track: r"Data\Environments\05_Track\track.vex",
+            craft: None,
         },
         Circuit {
             label: "pulse/01_Track",
             source: pulse,
             track: r"Data\Environments\01_Track\track.vex",
+            craft: None,
         },
         Circuit {
             label: "omega/park",
             source: omega.clone(),
             track: r"Data\Environments2048\park\track.vex",
+            craft: None,
         },
         Circuit {
             label: "omega/subway",
             source: omega,
             track: r"Data\Environments2048\subway\track.vex",
+            craft: None,
         },
         Circuit {
             label: "2048/cathedral",
             source: vita.clone(),
             track: r"Data\art\published\environments\cathedral\track.vex",
+            craft: None,
         },
         Circuit {
             label: "2048/bridge",
             source: vita,
             track: r"Data\art\published\environments\bridge\track.vex",
+            craft: None,
         },
-    ]
+    ]);
+    circuits
 }
 
 fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
@@ -114,6 +160,8 @@ struct Row {
     wall_shield: f32,
     pair_shield: f32,
     weapon_shield: f32,
+    /// Measured craft out of the race unfinished (destroyed).
+    eliminated: u32,
 }
 
 fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool) -> Option<Row> {
@@ -125,6 +173,13 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         difficulty,
         track: Some(circuit.track.to_string()),
         seed: Some(seed),
+        craft_source: circuit.craft.as_ref().map(|p| p.display().to_string()),
+        // `OAG_WEAPONS=off` races without weapons, so weapon fire and our walls separate.
+        weapons_override: match std::env::var("OAG_WEAPONS").as_deref() {
+            Ok("off") => Some(false),
+            Ok("on") => Some(true),
+            _ => None,
+        },
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("{}: {e:#}", circuit.label));
@@ -153,6 +208,14 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut episode = vec![None::<(u64, u32)>; count];
     let mut respawns = vec![0u32; count];
     let mut last_event = vec![None::<(u64, u16)>; count];
+    let mut out = vec![false; count];
+    // `OAG_PAIR_BINS=<width>`: pair-contact ticks and shield lost to them by line-index bin.
+    let pair_bin: Option<usize> = std::env::var("OAG_PAIR_BINS")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let mut pair_ticks = vec![0u32; count];
+    let mut pair_lost = vec![0.0f32; count];
+    let mut bins: std::collections::BTreeMap<usize, (u32, f32)> = std::collections::BTreeMap::new();
     let events = std::env::var_os("OAG_EVENTS").is_some();
     for tick in 1..=TICKS {
         race.tick_sim_only(&PlayerInputs::none());
@@ -219,6 +282,31 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                 }
                 respawns[slot] = now;
             }
+            let gone = !ship.standing.finished()
+                && ship.physics.craft_state != oag_physics::CraftState::Racing;
+            if gone && !out[slot] {
+                println!(
+                    "ELIM {} {difficulty} seed {seed} slot {slot} tick {tick} lap {} index {} \
+                     lost wall {:.1} pair {:.1} weapon {:.1} respawns {}",
+                    circuit.label,
+                    ship.standing.lap,
+                    ship.driver.index,
+                    sim.wall_shield_charged_of(slot),
+                    sim.pair_shield_lost_of(slot),
+                    sim.weapon_shield_lost_of(slot),
+                    sim.respawns_of(slot),
+                );
+            }
+            out[slot] = gone;
+            if let Some(width) = pair_bin {
+                let ticks = sim.pair_contact_ticks_of(slot);
+                let lost = sim.pair_shield_lost_of(slot);
+                let entry = bins.entry(ship.driver.index as usize / width).or_default();
+                entry.0 += ticks - pair_ticks[slot];
+                entry.1 += lost - pair_lost[slot];
+                pair_ticks[slot] = ticks;
+                pair_lost[slot] = lost;
+            }
             route[slot] = ship.driver.branching.route;
             let now_lap = ship.standing.lap;
             if now_lap != lap[slot] {
@@ -242,6 +330,17 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
             break;
         }
     }
+    if let Some(width) = pair_bin {
+        for (bin, (ticks, lost)) in &bins {
+            if *ticks > 0 {
+                println!(
+                    "PAIRBIN {} {difficulty} seed {seed} from {} ticks {ticks} lost {lost:.1}",
+                    circuit.label,
+                    bin * width
+                );
+            }
+        }
+    }
     let sim = &race.core.sim;
     for &slot in &measured {
         row.wall += sim.wall_contact_ticks_of(slot);
@@ -251,6 +350,11 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
         row.wall_shield += sim.wall_shield_charged_of(slot) / measured.len() as f32;
         row.pair_shield += sim.pair_shield_lost_of(slot) / measured.len() as f32;
         row.weapon_shield += sim.weapon_shield_lost_of(slot) / measured.len() as f32;
+        let ship = &sim.world.ships[slot];
+        row.eliminated += u32::from(
+            !ship.standing.finished()
+                && ship.physics.craft_state != oag_physics::CraftState::Racing,
+        );
     }
     Some(row)
 }
@@ -285,11 +389,12 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
     let pre_merge = row.events.iter().filter(|e| e.pre_merge).count();
     let mut xs: Vec<f32> = row.events.iter().map(|e| e.x).collect();
     xs.sort_by(f32::total_cmp);
+    let class = std::env::var("OAG_CLASS").unwrap_or_else(|_| "VENOM".into());
     println!(
-        "ROW {label} {who} {difficulty} seed {seed} | wall {} resp {} lap {mean_lap:.2}s laps {} \
+        "ROW {label} {class} {who} {difficulty} seed {seed} | wall {} resp {} lap {mean_lap:.2}s laps {} \
          | shield per-lap [{}] end {:.1} | recommits {} per craft-lap {:.2} (ring->route {onto}) \
          delay median {med:?} range {lo:?}-{hi:?} x median {:?} | flips {flips} in-air {in_air} \
-         pre-merge {pre_merge} | lost per craft wall {:.1} pair {:.1} weapon {:.1}",
+         pre-merge {pre_merge} | lost per craft wall {:.1} pair {:.1} weapon {:.1} | eliminated {}",
         row.wall,
         row.respawns,
         row.laps.len(),
@@ -301,6 +406,7 @@ fn print(label: &str, who: &str, difficulty: oag_ai::Difficulty, seed: u64, row:
         row.wall_shield,
         row.pair_shield,
         row.weapon_shield,
+        row.eliminated,
     );
 }
 
