@@ -643,6 +643,19 @@ impl Frontend {
                 Some(mode) if self.has_campaign_tier(mode) => {
                     self.show_campaign_map(Some(mode));
                 }
+                // The ad-hoc tile is the enabled blue the capture shows; its answer is the
+                // disc's own "no ad-hoc session" page, the one `Home`'s community tile reaches.
+                Some("FE_ADHOC") if self.machine.contains(w2048::COMMUNITY_ADHOC_CHECK) => {
+                    self.notes.push(format!(
+                        "{current}: FE_ADHOC tapped, firing {}",
+                        w2048::COMMUNITY_ADHOC_CHECK
+                    ));
+                    self.touch.history.push(current.to_string());
+                    self.reset_touch_cursor();
+                    self.on_screen_for = 0.0;
+                    self.machine.fire(w2048::COMMUNITY_ADHOC_CHECK);
+                    return;
+                }
                 Some(mode) => {
                     self.notes.push(format!(
                         "{current}: {mode} needs a network session this build does not have"
