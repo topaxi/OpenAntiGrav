@@ -62,3 +62,37 @@ fn a_tournament_leg_takes_single_races_rule_when_it_has_none_of_its_own() {
     ]);
     assert_eq!(own.for_mode(Mode::Tournament).unwrap().weapon_sets, Some(2));
 }
+
+#[test]
+fn a_plates_pad_index_round_trips_and_names_a_pad_the_file_lists() {
+    use oag_trackfile::art::PadPlate;
+    let plated = |pad: Option<PadPlate>, pad_index: u32| {
+        let mut art = crate::art::art();
+        art.meshes[1].pad = pad;
+        art.meshes[1].pad_index = Some(pad_index);
+        crate::art::with_art(art)
+    };
+    let track = plated(Some(PadPlate::Weapon), 0);
+    let parts = to_parts(&track, "t.glb").expect("writable");
+    let back = from_parts(&parts.manifest, &parts.glb).expect("reads");
+    assert_eq!(back.track, track);
+    // The oval lists one pad of each kind, and an index names a plate's pad.
+    for bad in [
+        plated(Some(PadPlate::Weapon), 1),
+        plated(Some(PadPlate::Speedup), 1),
+        plated(None, 0),
+    ] {
+        assert!(to_parts(&bad, "t.glb").is_err());
+    }
+    // The reader refuses what a hand-edited file says, too.
+    let glb = String::from_utf8_lossy(&parts.glb);
+    assert!(glb.contains("\"oag_pad_index\":0"), "the extra is written");
+    let at = parts
+        .glb
+        .windows(17)
+        .position(|w| w == b"\"oag_pad_index\":0")
+        .expect("written");
+    let mut edited = parts.glb.clone();
+    edited[at + 16] = b'7';
+    assert!(from_parts(&parts.manifest, &edited).is_err());
+}
