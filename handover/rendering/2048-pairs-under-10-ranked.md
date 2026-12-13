@@ -124,8 +124,8 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    (`diffuse_spec_constant`, `fc05_colour_lambert`), now bound
    ([rcsmaterial.md](../../docs/formats/rcsmaterial.md), "2048's constant diffuse families"). Mean grey
    `talons-junction` 15.75 to 10.85, `amphiseum` 22.64 to 20.79, `ubermall` 16.49 to 16.04; bars box 3.97 to 0.35 and
-   1.79 to 0.20. Left: (a) `diffuse_spec_constant`'s specular term; (b) Omega's 2048 circuits still draw
-   `fc05_Colour_lambert` white (GCN unread, `data04`/`data05`); (c) the other 2048 colour-only families
+   1.79 to 0.20 (Talons' 0.35 against a target of 0.3 is the hull above y 330, lane 4's). Left: (a) `diffuse_spec_constant`'s specular term; (b) Omega's 2048 circuits still draw
+   `fc05_Colour_lambert` white (same shape in GCN, instructions unread, `data04`/`data05`); (c) the other 2048 colour-only families
    (`fc05_simplecolouremissive`, `fc05_colour_phong`, `fc01_colour_emissive`, `cf_constantcolourglow`,
    `dc_metallic_noref`) are unread and still white, a likely part of lane 3 (amphiseum keeps 89 unbound draws, Moa
    Therma 146).

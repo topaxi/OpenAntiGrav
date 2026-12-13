@@ -4973,6 +4973,11 @@ ones end in `light * C`, `C` being the uniform `diffuse` (`0x515e298e`) or `Colo
 ones scale the live term), then the fog mix. `C` is used unsquared, so it is linear light in 2048's gamma-2 space.
 `diffuse_spec_constant` adds `spec * liveLighting0specular * max(0, R.L)^spec_power` to that.
 
+**The whole family, not just the two copies.** Each circuit ships its own file, so every `fc05_colour_lambert.rcsmaterial` and
+`diffuse_spec_constant.rcsmaterial` in `data.psarc`, `dlc1`, `dlc2`, `data1` and `data2` was listed (29 files, four distinct program sets):
+each declares the colour uniform in 9 fragment programs, and the only samplers beyond lightmap, occlusion and shadow are the Zone-mode
+`zoneGrowing*` pair. The base game's Altima copy (programs 3 and 14) ends in the same `light * ColourDiffuse`.
+
 **Wired:** `psp2::flat_constant::vita_diffuse` binds `C` as a one-texel picture holding `sqrt(C)`, which the scene's `decode` squares
 back. **Not wired: the specular term** of `diffuse_spec_constant`; on the Talons bar pixels ours reads 10.6 grey against the
 original's 17.9.
@@ -4982,9 +4987,11 @@ original's 17.9.
 y 175 to 340 (hud and rival boxes and the hull below y 330 excluded), as a share of the frame's mean grey: Talons 3.97 to 0.35 (what is left
 is the hull above y 330), Amphiseum 1.79 to 0.20. Unbound draws: amphiseum 223 to 89, Talons Junction 2 to 0, Ubermall 91 to 81,
 Metropia 85 to 67, Anulpha Pass 10 to 0, Sebenco Climb 6 to 0; base circuits altima 19 to 3, arena 9 to 0, bridge 30 to 18,
-cathedral 41 to 36, subway 25 to 6 (their `fc05_colour_lambert` accents now draw in their authored colour; not viewed in a frame).
+cathedral 41 to 36, subway 25 to 6 (their `fc05_colour_lambert` accents now draw in their authored colour; no base-circuit frame with them in view was found).
+On Ubermall the arch over the start gantry, black before, now draws the original's olive.
 `the_2048_dlc_and_patch_circuits_bind_every_texture_they_name` pins the two circuits' pictures.
 
 **Omega: checked, applies, not wired.** Its Talons Junction and Amphiseum `diffuse_spec_constant` were already bound (the section
 above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
-`fc05_Colour_lambert`, which its loader still leaves unbound: the GCN program is unread.
+`fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
+and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
