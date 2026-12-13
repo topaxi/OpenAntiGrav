@@ -713,7 +713,9 @@ pub(crate) struct Session {
     /// The 2048 map the running event was launched from (`session::hosted_map`).
     pub(crate) parked_map: Option<hosted_map::ParkedMap>,
     /// The profile as it stood before the first campaign event finished since the map was
-    /// last shown: what the unlock cards are the difference from.
+    /// last shown: what the unlock cards are the difference from. On Pure, the profile as the
+    /// last race was set up: what the `Show Unlocks` reveal is the difference from
+    /// (`Session::open_unlock_reveal`).
     pub(crate) unlock_before: Option<Box<crate::records::Store>>,
     /// The `--prefetch` worker, when this run started one.
     ///

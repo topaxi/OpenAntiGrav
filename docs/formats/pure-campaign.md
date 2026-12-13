@@ -209,6 +209,37 @@ name and its kind. The livery entry is decompiled only. A second reader agrees o
 (`0x08952504`) hides an entry unless `Championship` holds a medal at Flash (confidence 60, which entry was
 not read).
 
+### What this build shows (`Show Unlocks`)
+
+The profile as a race is set up is kept (`Session::unlock_before`, taken on every Pure launch and
+relaunch, the `Unlocks_SnapshotBeforeRace` moment). When the player leaves a finished race by
+`Return To Main Menu` or `Quit Tournament`, `oag_game::campaign::pure_unlocks::opened_since` compares
+that profile with the one now and the pages run before the main menu: one `Congratulations!` /
+`You Have Unlocked:` page per entry on the disc's own `Show Unlocks Root` (`Skin.xml`: the
+`unlocked_screen.mip` picture, the three texts, the `Confirm` legend), left by Confirm or a click.
+
+| Entry | Worded by the disc's string |
+| --- | --- |
+| league, team, tournament, track | `Unlock League`, `Team`, `Tournament`, `Track`: `%s League` with the definition's name |
+| `Unlock Liveries` | `New Ship Liveries` |
+| `Unlock Flash Class`, `Rapier`, `Phantom` | `Flash Class`, `Rapier Class`, `Phantom Class` |
+
+Order is the original's: definitions by kind (league, team, tournament, track) in the file's order,
+then the liveries, then the class. Ground truth: `pure_chain_walk_ground_truth`,
+`the_tenth_gold_reveals_the_classic_league_then_its_first_circuit` (the tenth gold lists `Classic
+League`, then `Karbonis Track`; nine do not; a silver does not; a Venom Championship medal lists `Flash
+Class`; the screen reads off the disc). `--menu-page pure-unlocks[:N]` stills page N of a sample reveal.
+
+What is not wired (confidence in the law is 92, the gaps are wiring): a billboard, music or skin entry
+(`Definition.xml` is read for leagues, teams, tournaments and tracks only; no definition of the
+others is modelled); the `PID` filter (the shipped `Definition.xml` carries no `PID` attribute, so every
+definition counts, which matches the league and the track seen live); the pause menu's Quit, which in
+the original passes through the reveal too (the pages here ride on the finished race's screens, which a
+quit never builds); `Race Again` and `Next Race`, which pass through no reveal (**chosen**, not walked).
+The `Title` face of the page's headline draws in the face the disc names, and the `Confirm` glyph is the
+disc's. **Pure's `Show Unlocks` on a USA-and-EU check**: the screen lives in `Skin.xml`, which both
+pressings carry; the still was drawn off the EU image.
+
 ### `MedalCount` counts golds
 
 The `MedalCount` rows (the Classic circuits, league and tournament, the `Medievil` team) compare against

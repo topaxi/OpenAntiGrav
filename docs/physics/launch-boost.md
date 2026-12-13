@@ -87,6 +87,10 @@ falsifier.
   player and the field alike. **AI crafts obey the player's law** (chosen, not
   measured): an AI that thrusts at GO is graded stall, as a human who held the
   button is.
+- **The boost follows the craft** (2026-12-12,
+  [ADR-0113](../architecture/adr/0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md)).
+  On a cross-disc race `<StartBoost>` is read off the craft's disc, not the circuit's: Pure
+  authors none (`cross_disc_craft_content_ground_truth`).
 - The original's **grade 3 is not ported.** `Race_UpdateLaunchGrade` writes grade 3
   to any craft whose player record is not the local human (`player+0x368 != 0`) on
   every frame of the perfect window, with no thrust edge needed, and the multiplier is

@@ -1368,7 +1368,7 @@ kind = "choice"
 label = "MSAA"
 string_id = "OAG_GRAPHICS_MSAA"
 setting = "graphics.msaa"
-values = ["off", "4x"]
+values_from = "msaa_levels"
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 disabled_by = { setting = "graphics.reconstruction", value = "fsr3" }
 

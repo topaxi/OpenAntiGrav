@@ -40,7 +40,7 @@ pub struct Temporal<'a> {
     pub depth: &'a wgpu::TextureView,
     /// The scene's velocity attachment.
     pub velocity: &'a wgpu::TextureView,
-    /// How many samples the two above carry - 1, or MSAA's 4.
+    /// How many samples the two above carry - 1, or the MSAA level's.
     ///
     /// **Travels with them rather than being read from the settings**, which is
     /// the distinction that matters: `[graphics] anti_aliasing` is what a

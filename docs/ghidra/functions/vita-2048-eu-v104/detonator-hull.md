@@ -64,8 +64,8 @@ craft flies Detonator's file, not Zone's.
   and swaps `zoneship_zone` -> the entry's livery name, the same as HD.
 - **Handling: ported** (`DETONATOR_HANDLING`, the same test; unauthored values inherited from HD). The file and the mode test are the same as HD's.
 - **Mine, bomb and pad models: ported** with a **chosen** directory (`oag_2048::race::DETONATOR_OBJECTS`:
-  `Data\Weapons\`, HD's names; `Data\Weapons2048\` ships the same names and the loaders' prefix is
-  unread; no `Data\art\published\Weapons` spelling resolves; the pad is `Data\New_Mode_Pads`,
+  `Data\Weapons\`, HD's names; `Data\Weapons2048\` ships the same names. The loaders' prefix was
+  read later, `Data\Weapons` for this mode ([weapon-models.md](weapon-models.md)); no `Data\art\published\Weapons` spelling resolves; the pad is `Data\New_Mode_Pads`,
   census in `the_detonator_hull_handling_and_livery_entries_resolve`). Bolt and flash: checked,
   applies, not wired (same entry names in the
   executable and on the disc). The loaders' bodies were not read here.

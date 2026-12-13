@@ -2158,6 +2158,7 @@ the evidence.
 | title, `Show Logo` / `Title Screen` | Pulse `--until "Show Logo" --press cross --press-until-reached --ticks 200` (the sequence draws the ray backdrop; `--screen "Show Logo"` leaves it out: 14.9 mean grey, 6.0 % against 4.7, 2.6 %), Pure `--screen "Intro Screen->Title Screen"` | pair | pair |
 | `Grid Selection`, `Cell Selection` (the Race Campaign) | `--menu-page grid-select`, `cell-select` (`CellMode_Definition.xml`, `grid_00.xml`) | pair, pair | none: Pure draws a list (`this source has no Race Campaign to show`) |
 | Pure's Single Player chain: `Single Player`, `Class Selection`, `League Selection`, `Tournament Selection`, `Track Selection` | `--menu-page pure-chain[:MODE[:ROW...]]` | none | pair x6 |
+| Pure's `Show Unlocks` reveal (a sample list, no original pair yet) | `--menu-page pure-unlocks[:N]` | none | none |
 | `Track Creation` (Track Select), `Team Selection` | `--menu-page track-select`, `ship-select` | pair, pair | `Team Selection` pair; Pure's circuit list is `Track Selection` above |
 | `Main Menu` | Pure: `--menu-page pure-main` (`Skin.xml`'s `Main Menu`, the chain's drawer; the live main page is `menu.toml`'s, ADR-0066). Pulse: `--menu-page pulse-main` (`MainMenu_Definition.xml`, the menu model) | pair | pair |
 | `Racebox`, `Single Player` (Racebox setup), `Additional` (Options+) | Pulse: `--menu-page pulse-racebox`, `pulse-single`, `pulse-options` (`RaceBox_Definition.xml`, `Additional_Definition.xml`) | pair x3 | none (Pure has no Racebox or Options row) |

@@ -362,6 +362,9 @@ pub struct Options {
     /// and draws, on a title with [`oag_title::Title::weapon_pad_sets`]; `None` takes the
     /// title's mode default. See [`oag_vex::pads::PadSet::armed`].
     pub active_weapon_pads: Option<u8>,
+    /// Whether the event leaves the circuit's speed pads on (`m_options` bit `0` clear), on a
+    /// title with [`oag_title::Title::weapon_pad_sets`]; `None` takes the title's mode default.
+    pub speed_pads: Option<bool>,
     /// Force the Zone colour grade to a stage, instead of resting where the
     /// title's own ladder leaves it.
     ///

@@ -133,6 +133,40 @@ fn a_free_2048_race_and_eliminator_arm_their_own_sets() {
     assert_eq!(armed_in(&source, ALTIMA_2048, Mode::TimeTrial), [0; 5]);
 }
 
+/// The speed pads a started race keeps.
+fn speed_pads(loaded: race::SimLoad) -> usize {
+    let race = race::Race::start(loaded.setup, race::ViewSetup::headless(), loaded.modules);
+    race.core.sim.speedup_pads().len()
+}
+
+/// The lobby's generated Eliminator switches the speed pads off, its race does not, and an event
+/// follows its own `m_options` bit `0`.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn speed_pads_are_off_in_a_free_2048_eliminator_and_in_the_events_that_say_so() {
+    let Some(source) = vita() else { return };
+    let load = |mode| race::load_sim(&options(&source, ALTIMA_2048, mode)).expect("loads");
+    assert!(speed_pads(load(Mode::SingleRace)) > 0);
+    assert_eq!(speed_pads(load(Mode::Eliminator)), 0);
+    let event = |name| {
+        let options = options(&source, ALTIMA_2048, Mode::SingleRace);
+        race::load_event_sim(&options, name).expect("loads").0
+    };
+    assert_eq!(speed_pads(event("2048 - Event 4-2")), 0);
+    assert!(speed_pads(event("2048 - Event 2")) > 0);
+}
+
+/// An HD-lineage circuit authors no elimination pad set, so its free Eliminator keeps every
+/// speed pad.
+#[test]
+#[ignore = "needs the extracted packages under data/extracted/vita/"]
+fn a_free_eliminator_on_a_2048_dlc_circuit_keeps_its_speed_pads() {
+    let Some(source) = vita() else { return };
+    let track = r"Data\art\published\DLC1\environments\vineta_k\track.vex";
+    let load = race::load_sim(&options(&source, track, Mode::Eliminator)).expect("loads");
+    assert!(speed_pads(load) > 0);
+}
+
 /// An Elimination event authoring `12` arms the elimination sets alone.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
@@ -161,6 +195,12 @@ fn omega_arms_the_race_sets_and_an_events_authored_sets() {
     };
     let track = r"Data\environments2048\altima\track.vex";
     assert_eq!(armed_in(&source, track, Mode::SingleRace), [15, 8, 0, 0, 0]);
+    // Omega's free Eliminator keeps the speed pads; its events follow their own bit.
+    let free = race::load_sim(&options(&source, track, Mode::Eliminator)).expect("loads");
+    assert!(speed_pads(free) > 0);
+    let options = options(&source, track, Mode::SingleRace);
+    let event = race::load_event_sim(&options, "2048 - Event 4-2").expect("loads");
+    assert_eq!(speed_pads(event.0), 0);
     // Omega launches `SP.xml`'s events through the same load, so the authored mask holds there.
     let armed = armed_for_event(&source, "2048 - Event 4-2");
     assert_eq!(armed[..2], [0, 0], "{armed:?}");

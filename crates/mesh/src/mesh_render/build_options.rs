@@ -19,7 +19,7 @@ pub struct BuildOptions<'a> {
     pub store: oag_gpu::formats::SceneStore,
     pub anisotropy: Anisotropy,
     /// Must match the render pass's colour and depth attachments - 1 outside a
-    /// race, or `[graphics] anti_aliasing`'s MSAA count inside one. See
+    /// race, or the MSAA row's count inside one. See
     /// `race::Scene::new`.
     pub sample_count: u32,
     pub depth: Depth,

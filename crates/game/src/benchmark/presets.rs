@@ -265,6 +265,15 @@ mod tests {
             toml::from_str(include_str!("../../../../assets/ui/menu.toml")).unwrap();
         let mut rows = Vec::new();
         offered(&menu, &mut rows);
+        // Supplied per device; a shipped preset may name only what every device offers.
+        let everywhere = oag_display::display::Msaa::offered(&[1, 4]);
+        rows.push((
+            "graphics.msaa".to_string(),
+            everywhere
+                .iter()
+                .map(|level| level.name().to_string())
+                .collect(),
+        ));
         for (title, text) in SHIPPED {
             let presets = Presets::parse(text).unwrap_or_else(|why| panic!("{title}: {why}"));
             assert_eq!(presets.names(), ["low", "medium", "high"], "{title}");

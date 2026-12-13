@@ -69,6 +69,7 @@ impl Default for Options {
             laps_override: None,
             weapons_override: None,
             active_weapon_pads: None,
+            speed_pads: None,
             no_driver_for_class: false,
             server_source: false,
             zone_stage: None,

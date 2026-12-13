@@ -25,6 +25,10 @@ pub enum HidePads {
     /// The weapon pads of a set the race's `m_activeWeaponPads` leaves off, read off the shape
     /// name as the trigger side reads the node's ([`oag_vex::pads::PadSet::armed`]).
     Unarmed(u8),
+    /// [`Self::Unarmed`], and every speed pad with it: an event whose `m_options` switches the
+    /// speed pads off (`docs/gameplay/pickups.md`, "2048's pad sets"). A mask of `0b1111`
+    /// hides the speed pads alone.
+    SpeedAndUnarmed(u8),
 }
 
 impl HidePads {
@@ -33,12 +37,18 @@ impl HidePads {
             Self::None => false,
             Self::Weapon => is_weapon_pad(decoded, submesh),
             Self::All => is_circuit_pad(decoded, submesh),
-            Self::Unarmed(mask) => {
-                is_weapon_pad(decoded, submesh)
-                    && !oag_vex::pads::PadSet::of_name(&shape_of(decoded, submesh)).armed(mask)
+            Self::Unarmed(mask) => is_unarmed(decoded, submesh, mask),
+            Self::SpeedAndUnarmed(mask) => {
+                is_unarmed(decoded, submesh, mask)
+                    || is_circuit_pad(decoded, submesh) && !is_weapon_pad(decoded, submesh)
             }
         }
     }
+}
+
+fn is_unarmed(decoded: &psp2::Model, submesh: &psp2::SubMesh, mask: u8) -> bool {
+    is_weapon_pad(decoded, submesh)
+        && !oag_vex::pads::PadSet::of_name(&shape_of(decoded, submesh)).armed(mask)
 }
 
 /// Which colour a weapon pad's light bars take. Both executables read it off the pad's node name,

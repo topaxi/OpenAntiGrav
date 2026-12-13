@@ -747,6 +747,9 @@ pub struct RaceTerms {
     /// The event's `m_activeWeaponPads`, [`callout::active_pads`]: which of the four weapon pad
     /// sets its race arms (`docs/gameplay/pickups.md`, "2048's pad sets").
     pub active_weapon_pads: u8,
+    /// Whether the race keeps the circuit's speed pads: `false` when `m_options` has
+    /// [`OPTION_NO_SPEED_PADS`] (`docs/gameplay/pickups.md`, "2048's pad sets").
+    pub speed_pads: bool,
 }
 
 /// `event`'s [`RaceTerms`], `None` for an event this engine has no mode for.
@@ -766,6 +769,7 @@ pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
     Some(RaceTerms {
         mode,
         active_weapon_pads: callout::active_pads(document, event),
+        speed_pads: options_of(document, event) & OPTION_NO_SPEED_PADS == 0,
         score_target,
         score_pass: pass.filter(|&pass| Some(pass) < score_target),
     })
@@ -901,16 +905,25 @@ pub const SPEED_LAP_SHAPES: [i64; 2] = [5, 6];
 /// progress is raised.
 pub const OPTION_LOCKED: i64 = 0x10;
 
+/// The `m_options` bit that switches every speed pad off: `GameModeBase_Apply` (`0x812b0d52`)
+/// stores its complement in the flag `WeaponPads_ArmSets` reads (Omega's `0x0159d360` the same).
+pub const OPTION_NO_SPEED_PADS: i64 = 0x1;
+
+/// `event`'s authored `m_options`, `0` (the constructor's value) when unauthored.
+fn options_of(document: &Document, event: &Event) -> i64 {
+    document
+        .instance(event.instance_id)
+        .and_then(|instance| instance.field("M_OPTIONS"))
+        .and_then(Field::int)
+        .unwrap_or(0)
+}
+
 /// Whether `event` authors [`OPTION_LOCKED`]: on the EU v1.04 package the 15 side
 /// challenges (five `"* P Ship Challenge"`, ten `"* - S Phantom Challenge"`), each
 /// of which also carries `M_RankRequired`.
 #[must_use]
 pub fn is_rank_gated(document: &Document, event: &Event) -> bool {
-    document
-        .instance(event.instance_id)
-        .and_then(|instance| instance.field("M_OPTIONS"))
-        .and_then(Field::int)
-        .is_some_and(|options| options & OPTION_LOCKED != 0)
+    options_of(document, event) & OPTION_LOCKED != 0
 }
 
 /// What every name of the walk's speed-lap table (`0x8151ea78`, 40 strings)

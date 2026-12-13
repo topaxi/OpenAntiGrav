@@ -561,3 +561,95 @@ fn every_event_plans_and_its_circuits_are_on_the_disc() {
         );
     }
 }
+
+/// What the tenth gold opens, read off the disc's own `Definition.xml` and string table:
+/// `Show Unlocks` named `CLASSIC LEAGUE`, then `KARBONIS TRACK` (live on PPSSPP, 2026-12-08), and
+/// a Championship medal at Venom names `Flash Class`. **Dropping the diff fails this**: with no
+/// `opened_since` the list is empty, and with the gate's old "any medal" count the ninth gold
+/// would already open the league.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
+    use oag_game::campaign::pure_unlocks::{Kind, opened_since};
+    use oag_tables::race_campaign::Medal;
+    let Some((source, campaign)) = campaign("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let words = endrace::open(&source);
+    let mut events: Vec<String> = PureClass::ALL
+        .into_iter()
+        .flat_map(|class| campaign.events(class))
+        .map(|event| event.name)
+        .collect();
+    events.dedup();
+    let golds = |count: usize, medal: Medal| {
+        let held: std::collections::BTreeMap<String, Medal> = events
+            .iter()
+            .filter(|name| !name.starts_with("tournament/Championship/"))
+            .take(count)
+            .map(|name| (name.clone(), medal))
+            .collect();
+        move |name: &str| held.get(name).copied()
+    };
+    let list =
+        |before: &dyn Fn(&str) -> Option<Medal>, after: &dyn Fn(&str) -> Option<Medal>, raced| {
+            opened_since(&campaign, before, after, raced, "Championship")
+                .into_iter()
+                .map(|entry| (entry.kind, entry.words(&words.strings)))
+                .collect::<Vec<_>>()
+        };
+    let nine = list(
+        &golds(0, Medal::Gold),
+        &golds(9, Medal::Gold),
+        PureClass::Vector,
+    );
+    assert!(
+        nine.iter().all(|(_, words)| !words.starts_with("Classic")),
+        "nine golds do not open the Classic league: {nine:?}"
+    );
+    assert_eq!(
+        list(
+            &golds(9, Medal::Gold),
+            &golds(10, Medal::Gold),
+            PureClass::Vector
+        ),
+        [
+            (Kind::League, "Classic League".to_string()),
+            (Kind::Track, "Karbonis Track".to_string()),
+        ]
+    );
+    assert!(
+        list(
+            &golds(9, Medal::Gold),
+            &golds(10, Medal::Silver),
+            PureClass::Vector
+        )
+        .is_empty(),
+        "a silver is not a gold"
+    );
+    let venom = |name: &str| (name == "tournament/Championship/Venom").then_some(Medal::Bronze);
+    let flash = list(&|_: &str| None, &venom, PureClass::Venom);
+    assert_eq!(
+        flash,
+        [(Kind::Class(PureClass::Flash), "Flash Class".to_string())]
+    );
+
+    let mut archives = oag_pure::open(&source).expect("open as Pure");
+    let layout = oag_game::endrace::pure::load_reveal(
+        &mut archives,
+        oag_pure::FRONT_END.root,
+        &words.strings,
+        oag_ui_screens::picker::FaceScales::default(),
+        [480.0, 272.0],
+        &[],
+    )
+    .expect("the disc's Show Unlocks Root reads");
+    let page =
+        oag_ui_screens::endrace::pure::reveal::Reveal::new(vec!["Classic League".to_string()])
+            .expect("one page");
+    let list = oag_ui_screens::endrace::pure::reveal::draw_list(&page, &layout, &|_| None);
+    let said = oag_ui_screens::endrace::pure::words(&list);
+    for expected in ["Congratulations!", "You Have Unlocked:", "Classic League"] {
+        assert!(said.contains(&expected), "{expected:?} not in {said:?}");
+    }
+}

@@ -45,9 +45,8 @@ class of opportunity to look for and where to look.
   Cap the list at 15. Split it into "worth a lane now" and "later".
 - **A measurement beats a reading.** You may run `just bench-render` or a
   headless `oag-game --screenshot` run to back a finding (it takes the gate
-  lock; waiting on the lock is not a hang). `oag-game` runs with
-  `--no-audio`, headless or on your own Xvfb display, never the maintainer's.
-  Most findings will be readings; label which is which.
+  lock; waiting on it is not a hang). Most findings will be readings; label which
+  is which.
 - **Before you report, call your `advisor` tool** on the draft list. Fold in
   or explicitly rebut each piece of advice, and say in the report which
   findings changed because of it. If no `advisor` tool is available to you,

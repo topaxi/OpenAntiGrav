@@ -86,6 +86,37 @@ fn a_missing_skill_levels_element_defaults_to_the_documented_curve() {
     for class in SpeedClass::ALL {
         assert_eq!(stats.skill_curve(class), [1.0, 2.0, 3.0]);
     }
+    assert!(!stats.authors_skill_levels);
+    assert!(parse(FIXTURE).expect("parses").authors_skill_levels);
+}
+
+#[test]
+fn the_median_curve_reads_only_files_that_author_one() {
+    let authored = |venom: [f32; 3]| {
+        let mut stats = parse(FIXTURE).expect("parses");
+        stats.skill_scale[SpeedClass::VENOM.index()] = venom;
+        stats
+    };
+    let mut silent = authored([9.0, 9.0, 9.0]);
+    silent.authors_skill_levels = false;
+    let files = [
+        authored([-1.0, 1.0, 3.0]),
+        silent,
+        authored([0.0, 2.0, 4.0]),
+        authored([2.0, 3.0, 5.0]),
+    ];
+    let curves = median_skill_curves(&files).expect("three authored");
+    assert_eq!(curves[SpeedClass::VENOM.index()], [0.0, 2.0, 4.0]);
+    assert_eq!(
+        median_skill_curves(&files[..2]).expect("one authored")[SpeedClass::VENOM.index()],
+        [-1.0, 1.0, 3.0]
+    );
+    assert_eq!(median_skill_curves(&files[1..2]), None);
+    let even = [authored([0.0, 2.0, 4.0]), authored([1.0, 3.0, 5.0])];
+    assert_eq!(
+        median_skill_curves(&even).unwrap()[SpeedClass::VENOM.index()],
+        [0.5, 2.5, 4.5]
+    );
 }
 
 /// A minimal `PI_Cell` with `class="Venom"` and the given skill attributes,

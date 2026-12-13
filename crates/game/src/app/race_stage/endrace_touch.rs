@@ -397,4 +397,26 @@ mod tests {
         flow.tap_panel();
         assert_eq!(flow.page(), Page::Objectives);
     }
+
+    /// Walking the strip by pad: from the first tile, Sideways reaches the second and comes
+    /// back, each tile answers its own action, and so on both pages. No tile does nothing.
+    #[test]
+    fn every_strip_tile_the_pad_reaches_acts_on_every_page() {
+        for page in [Press::Previous, Press::Next] {
+            let mut flow = flow();
+            flow.press(page);
+            let first = flow.selected();
+            let mut seen = Vec::new();
+            loop {
+                let action = flow.press(Press::Confirm);
+                assert!(action.is_some(), "{:?} does nothing", flow.selected());
+                seen.push(action);
+                flow.press(Press::Sideways);
+                if flow.selected() == first {
+                    break;
+                }
+            }
+            assert_eq!(seen, [Some(Action::Exit), Some(Action::Restart)]);
+        }
+    }
 }

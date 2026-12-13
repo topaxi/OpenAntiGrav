@@ -42,10 +42,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         extension_sources,
         track_stats,
         vex_geometry: sim_vex_geometry,
-        extents,
+        extents: _,
         active_mods,
         race_mods,
         mods_differ: _,
+        pads_armed,
     } = sim;
     let _pack = texture_pack;
     let mut report = Vec::new();
@@ -87,6 +88,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 track_art,
                 &setup.speedup_pads,
                 &setup.weapon_pads,
+                &pads_armed,
                 title,
                 &mut archives,
                 &mut report,
@@ -103,7 +105,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     seams.mark(Seam::Cameras, &report);
     oag_assets::load_trace::phase("cameras");
     let (chase, chase_close, internal, backward) = cameras::resolve(
-        title,
+        craft_title,
         &stats,
         &stats_name,
         options,
@@ -382,7 +384,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             geometry::hidden_pads(
                 hides_circuit_pads,
                 options.weapons_on(),
-                options.weapon_pad_mask(title),
+                // A circuit drawn from its own geometry is a disc one, with no table.
+                options.weapon_pad_mask(title, &oag_trackfile::PadRules::default()),
+                // The sim's answer; a circuit with no speed pads has none to hide.
+                !setup.speedup_pads.is_empty(),
             ),
             &mut report,
         )
@@ -799,7 +804,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
-    let mods = mod_assets::ModAssets::new(&extension_sources, title, options);
+    let mods = mod_assets::ModAssets::new(&extension_sources, craft_title, options);
     let (mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
     let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
@@ -920,7 +925,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // `settings::Settings::language` before `load` ever runs.
     let mod_icons = crate::extensions::mod_icons(
         &extension_sources,
-        &title.slug(),
+        &craft_title.slug(),
         options.foreign_track.as_deref(),
         &mut report,
     );
@@ -937,10 +942,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut report,
     );
 
-    // The countdown's own `<Mode3D><Model>` mesh - see `load::countdown`.
-    // Read from the same disc as the HUD that places it: the craft's.
+    // The countdown's `<Mode3D><Model>` mesh and the medals' `<ImageModel>`s - see `load::countdown`.
+    // Read from the same disc as the HUD that places them: the craft's (ADR-0112).
     let start_art = countdown::models(&hud, craft_of(&mut craft, &mut archives), &mut report);
-    let medal_models = countdown::medal_models(&hud, &mut archives, &mut report);
+    let medal_models =
+        countdown::medal_models(&hud, craft_of(&mut craft, &mut archives), &mut report);
     stages::reach(stages::Stage::CraftsBuilt)?;
     oag_assets::load_trace::phase("cockpit, intro and clouds");
     let circuit_fx = vex_geometry
@@ -983,7 +989,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);
-    let mut now_playing = crate::now_playing::View::read(&mut archives, title, &hud, &mut report);
+    // Part of the HUD, so the craft's title's, out of its disc (ADR-0113).
+    let mut now_playing = crate::now_playing::View::read(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &hud,
+        &mut report,
+    );
     if let Some(song) = options.hud.as_ref().and_then(|hud| hud.song.as_ref()) {
         match now_playing.as_mut() {
             Some(view) => view.pin(song),
@@ -1088,7 +1100,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .filter(|_| options.mode == Mode::Detonator),
         pulse_laid_pose: craft_title.looks.laid_pose.applies_everywhere(),
         laid_pose_scaled: craft_title.looks.laid_pose_scaled.applies_everywhere(),
-        screen_flash: extents,
+        screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
         absorb_burst,
@@ -1161,7 +1173,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .contains(&options.mode.name()),
         look_back_hides_hud: title.race.look_back_hides_hud.value,
         hull_shake: title.race.hull_shake.map(|shake| shake.value),
-        hull_draw_factor: crate::camera::hull_draw_factor(title, options.mode),
+        hull_draw_factor: crate::camera::hull_draw_factor(craft_title, options.mode),
         now_playing,
         world_clock_offset: options.world_clock_offset,
         gantry_seconds: options.gantry_seconds,
@@ -1255,9 +1267,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         title,
         vex_geometry && options.water != oag_display::display::Water::Off,
     );
+    // The circuit's lights colour the hull's extra pass where the craft's title does so.
+    let shine_lit = craft_title.looks.hull_shine_lit.applies(craft_platform);
     pulse_psp::finish(
         &mut loaded,
         (circuit_fx, circuit_weather, road_ripple, hull_lights),
+        shine_lit,
         psp_glow_mask,
         track_shine,
         &track_blob,
