@@ -53,6 +53,8 @@ def ratchets() -> list[tuple[str, str, int, str]]:
     add("check-file-size", "TEST_BASELINE", size.TEST_BASELINE, "lines")
     reach = load("check-title-reach")
     add("check-title-reach", "BASELINE", reach.BASELINE, "refs")
+    wgpu = load("check-wgpu-reach")
+    add("check-wgpu-reach", "BASELINE", wgpu.BASELINE, "refs")
     branching = load("check-title-branching")
     add("check-title-branching", "BASELINE", branching.BASELINE, "branches")
     strings = load("check-strings")

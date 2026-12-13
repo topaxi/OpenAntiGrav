@@ -208,6 +208,19 @@ Two rules, both enforceable:
    not breach this; the library exists purely so the boot sequence is reachable
    from tests.
 
+**wgpu coupling may only shrink** (decided 2026-12-13, ahead of an engine-owned
+render interface). `just check-wgpu-reach` (`scripts/check-wgpu-reach.py`) holds
+a frozen count per crate in `BASELINE`. Only the crates with a row (`oag-gpu`,
+`oag-render`, `oag-mesh`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
+`oag-game`, `oag-view`) may declare a wgpu or `wgpu-*` dependency, never renamed.
+Counted, in every `.rs` file of a crate (tests, examples and `build.rs`
+included) with comments and strings dropped: each `wgpu::` path, each name a
+`use` takes from wgpu, and each later bare mention of that name in the file. A
+crate over its row fails, one under it fails until the row is lowered, and a
+crate with no row may have none. Glob imports from wgpu, aliases of the crate
+and `pub use` of wgpu are refused. The count is a proxy: a method call on a wgpu
+value adds nothing.
+
 `oag-render` arrived early too, for the same kind of reason: the only 3D renderer
 in the repository was inside `oag-view`, and the game needs the same pipeline to
 draw a track and a ship. The mesh loader, the wgpu mesh pipeline and its shader,
