@@ -25,6 +25,8 @@ pub struct TouchScreens {
     /// The front end's sheet, extended with whatever the pages draw that it
     /// did not already hold.
     pub sprites: Sheet,
+    /// Every texture the pages name: all they draw from [`Self::sprites`].
+    pub drawn: Vec<String>,
 }
 
 /// Reads `entry` (the title's [`oag_title::FrontEnd::endrace_entry`]) off
@@ -54,7 +56,7 @@ pub fn load(
     let layouts = Layouts::read(&screens, strings, faces, grid)
         .context("the EndRace definition has no shell, first page or colour globals")?;
 
-    let mut srcs: Vec<&str> = Vec::new();
+    let mut drawn: Vec<&str> = Vec::new();
     for layout in [
         Some(&layouts.shell),
         Some(&layouts.summary),
@@ -66,13 +68,13 @@ pub fn load(
         let screen = &layout.screen;
         let icons = screen.touch_buttons.iter().filter_map(|b| b.src.as_deref());
         for src in screen.images.iter().map(|i| i.src.as_str()).chain(icons) {
-            if base.get(src).is_none() && !srcs.contains(&src) {
-                srcs.push(src);
+            if !drawn.contains(&src) {
+                drawn.push(src);
             }
         }
     }
     let mut blobs = Vec::new();
-    for src in srcs {
+    for &src in drawn.iter().filter(|src| base.get(src).is_none()) {
         match read_front_end_first(archives, src) {
             Ok(blob) => blobs.push((src.to_string(), blob)),
             Err(error) => log::warn!("{src}: {error:#} - the widget it is for draws nothing"),
@@ -81,7 +83,12 @@ pub fn load(
     let mut report = Vec::new();
     let sprites = base.extended(&blobs, &mut report);
     oag_raceplay::loader_log::lines(report.iter().map(|line| format!("endrace sprites {line}")));
-    Ok(TouchScreens { layouts, sprites })
+    let drawn = drawn.into_iter().map(str::to_string).collect();
+    Ok(TouchScreens {
+        layouts,
+        sprites,
+        drawn,
+    })
 }
 
 /// What the race came to, in the terms the pages say it.

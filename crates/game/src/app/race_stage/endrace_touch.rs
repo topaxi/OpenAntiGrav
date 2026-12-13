@@ -198,6 +198,15 @@ impl TouchPrep {
         scales: Vec<(String, f32)>,
     ) -> Result<Self> {
         let line = atlas.line_height;
+        // Only the pages' own textures: the front end's whole sheet is hundreds of MB to
+        // upload, and the race's frames waited on it.
+        let mut screens = screens;
+        screens.sprites = screens.sprites.subset(&screens.drawn);
+        log::debug!(
+            "endrace: the touch sheet is {}x{}",
+            screens.sprites.width,
+            screens.sprites.height
+        );
         let mut renderer = Renderer::new(device, queue, format, None, atlas, &screens.sprites)?;
         renderer.set_space(space);
         Ok(Self {
