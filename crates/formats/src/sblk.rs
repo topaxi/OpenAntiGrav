@@ -60,8 +60,9 @@
 //! eight values on 99.96% of the PSP disc's 530,916 blocks.
 //!
 //! [`NOT_ADPCM_FLAG`] declares the exception. No PSP or PS2 waveform sets it;
-//! about a third of Wipeout HD's do, and that third is [`decode_pcm16`]. A
-//! caller that ignores [`Sound::is_adpcm`] feeds the ADPCM decoder noise.
+//! about a third of Wipeout HD's do, and some of 2048's, and those are
+//! [`decode_pcm16`]. A caller that ignores [`Sound::is_adpcm`] feeds the ADPCM
+//! decoder noise.
 //!
 //! # From a bank to a sound
 //!
@@ -677,7 +678,7 @@ pub const NOT_ADPCM_FLAG: u16 = 0x80;
 
 impl Sound {
     /// Whether this waveform is PS-ADPCM, so whether [`decode_adpcm`] applies.
-    /// `false` only on Wipeout HD, whose other voice type is [`decode_pcm16`].
+    /// `false` only on the other voice type, [`decode_pcm16`] (HD, 2048).
     #[must_use]
     pub fn is_adpcm(&self) -> bool {
         self.mode & NOT_ADPCM_FLAG == 0
@@ -870,7 +871,7 @@ pub const PCM16_HEADER_LEN: usize = 16;
 /// - `~SHIELD`'s two non-ADPCM waveforms in `weapons.bnk` decode to stable
 ///   horizontal harmonic bands, a sustained hum rather than noise.
 /// - On the 315 spans with [`LOOP_FLAG`](Sound::is_looping), the header's
-///   second big-endian `u32` (bytes 4..8) equals the sample count:
+///   second `u32` (bytes 4..8, in the bank's order) equals the sample count:
 ///   `header_word * 2 + 16 == span length`. Without the loop flag it reads zero;
 ///   decoding does not depend on it.
 ///
@@ -880,13 +881,21 @@ pub const PCM16_HEADER_LEN: usize = 16;
 /// Confidence: 90. Two quantitative measurements, a primary-source string and a
 /// decompiled call site agree; not runtime-verified and no PSP or PS2 build
 /// corroborates, so capped below 95.
+///
+/// The samples are in the bank's own byte order: big-endian on HD's PS3 banks,
+/// little-endian on 2048's Vita ones, whose header word at bytes 4..8 reads as the
+/// sample count only little-endian (`docs/formats/2048-audio.md`, "16-bit PCM
+/// waveforms"). Read in the other order it is white noise.
 #[must_use]
-pub fn decode_pcm16(data: &[u8]) -> Vec<i16> {
+pub fn decode_pcm16(data: &[u8], order: ByteOrder) -> Vec<i16> {
     let body = data.get(PCM16_HEADER_LEN..).unwrap_or(&[]);
     body.as_chunks::<2>()
         .0
         .iter()
-        .map(|b| i16::from_be_bytes(*b))
+        .map(|b| match order {
+            ByteOrder::Big => i16::from_be_bytes(*b),
+            ByteOrder::Little => i16::from_le_bytes(*b),
+        })
         .collect()
 }
 

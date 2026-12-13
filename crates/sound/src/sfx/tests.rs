@@ -458,3 +458,24 @@ fn only_one_shot_ship_hud_and_weapon_cues_are_walked_with_variables() {
         assert!(!cue.walks_variables(), "{}", cue.name());
     }
 }
+
+#[test]
+fn a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice() {
+    use oag_race::sight::State;
+    let banks = banks(&[(Cue::LockOn, 2, true)]);
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let mut held = repeating::Held::default();
+    let mut rng = Rng::new(1);
+    // Three locks gained and lost, each with a seek, a lock and a slide back.
+    for _ in 0..3 {
+        for state in [State::Seeking, State::Locked, State::Seeking, State::Locked] {
+            held.drive_sight(state, &banks, &mut mixer, &mut rng);
+            assert_eq!(mixer.active_voices(), 1, "{state:?}");
+        }
+        held.drive_sight(State::Absent, &banks, &mut mixer, &mut rng);
+        assert_eq!(mixer.active_voices(), 0, "the target went");
+    }
+    held.drive_sight(State::Seeking, &banks, &mut mixer, &mut rng);
+    held.stop_all(&mut mixer);
+    assert_eq!(mixer.active_voices(), 0, "leaving the race");
+}

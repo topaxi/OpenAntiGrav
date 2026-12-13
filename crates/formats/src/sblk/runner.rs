@@ -50,6 +50,14 @@
 //! `Scream_SetCueParameter` writes (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`,
 //! "Held cues run as lists"). A game that stops the handle runs what lies after
 //! the list's first `0x2b` ([`Runner::release`]).
+//!
+//! # 2048's layout
+//!
+//! [`WalkModel::vita`] keeps Pulse's operand bytes and adds two opcodes, read on
+//! the Vita handlers (`docs/ghidra/functions/vita-2048-eu-v104/countdown-voice.md`,
+//! "The held lock tone"): `0x1c` sets the bend to the low operand byte and `0x29`
+//! keys off the handler's voices ([`Runner::take_key_off`]). Its guard also has
+//! a mode 3, skipping when the variable equals the immediate.
 
 mod lfo;
 
@@ -66,6 +74,8 @@ const END: u8 = 0x2b;
 const STOP: u8 = 0x18;
 const ALTERNATE: u8 = 0x19;
 const FIXED_BEND: u8 = 0x1c;
+/// 2048's `Scream_OpKeyOffVoices` (`0x813502fa`).
+const KEY_OFF: u8 = 0x29;
 const RANDOM_BEND: u8 = 0x1b;
 const SET_VARIABLE: u8 = 0x1e;
 const INCREMENT_VARIABLE: u8 = 0x20;
@@ -114,6 +124,10 @@ pub struct Runner {
     keyed: Vec<Option<Grain>>,
     /// Whether the list is read with HD's operand bytes and extra opcodes.
     hd: bool,
+    /// Whether 2048's handlers run it.
+    vita: bool,
+    /// A `0x29` ran since the last [`Self::take_key_off`].
+    key_off: bool,
     parameters: [i8; PARAMETERS],
     /// The handler's bend, the write of `0x1b` and `0x1c` (`Scream_SetVoiceBend`).
     bend: i16,
@@ -146,6 +160,7 @@ impl Bank<'_> {
     #[must_use]
     pub fn cue_runner_modelled(&self, cue: &Cue, model: WalkModel) -> Option<Runner> {
         let hd = model.cue_variables.is_some();
+        let vita = model.vita && !hd;
         let variables = model.cue_variables.unwrap_or_default();
         if !cue.plays() {
             return None;
@@ -190,7 +205,8 @@ impl Bank<'_> {
                     return None;
                 }
             } else if !(PASS_THROUGH.contains(&opcode)
-                || matches!(opcode, LOOP_BACK | RANDOM_DELAY | END))
+                || matches!(opcode, LOOP_BACK | RANDOM_DELAY | END)
+                || vita && matches!(opcode, FIXED_BEND | KEY_OFF))
             {
                 return None;
             }
@@ -209,6 +225,8 @@ impl Bank<'_> {
             commands,
             keyed,
             hd,
+            vita,
+            key_off: false,
             parameters: variables,
             bend: 0,
             modulators: lfo::Modulators::default(),
@@ -229,6 +247,12 @@ impl Runner {
     /// up front so a tick never has to.
     pub fn key_ons(&self) -> impl Iterator<Item = &Grain> {
         self.keyed.iter().flatten()
+    }
+
+    /// Whether a `0x29` has run since the last call: the caller keys off every
+    /// voice the handler holds, before it keys what this step returned.
+    pub fn take_key_off(&mut self) -> bool {
+        std::mem::take(&mut self.key_off)
     }
 
     /// Whether the list has run off its end (a list with a loop never does).
@@ -397,6 +421,12 @@ impl Runner {
                 self.bend = random_bend_word(draw, (command.operand >> 16) as u8 as i8);
             }
             FIXED_BEND if self.hd => self.bend = fixed_bend((command.operand >> 16) as u8 as i8),
+            FIXED_BEND if self.vita => self.bend = fixed_bend(command.operand as u8 as i8),
+            // Voices keyed earlier in this same step go with the rest.
+            KEY_OFF if self.vita => {
+                out.clear();
+                self.key_off = true;
+            }
             SET_VARIABLE | INCREMENT_VARIABLE if self.hd => {
                 let a = usize::from((command.operand >> 16) as u8) % PARAMETERS;
                 self.parameters[a] = if command.opcode == SET_VARIABLE {
@@ -524,6 +554,7 @@ impl Runner {
             0 => immediate <= variable,
             1 => variable != immediate,
             2 => variable <= immediate,
+            3 => self.vita && variable == immediate,
             _ => false,
         }
     }

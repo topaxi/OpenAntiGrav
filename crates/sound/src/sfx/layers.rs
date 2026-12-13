@@ -178,6 +178,9 @@ pub(super) struct Walking {
     pub zero_waits: bool,
     /// The four cue variables of an HD race-cue walk.
     pub cue_variables: Option<[i8; 4]>,
+    /// Walk a `0x22` guard on the handler's parameters, which are zero unless a
+    /// caller supplies them.
+    pub zero_parameters: bool,
 }
 
 /// Every alternate combination of `name` as a timeline, when it is worth one.
@@ -215,6 +218,7 @@ pub(super) fn timelines(
         hashed,
         zero_waits,
         cue_variables,
+        zero_parameters,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -230,7 +234,8 @@ pub(super) fn timelines(
     let model = WalkModel {
         goto_markers: tick.follows_gotos(),
         hd_alternates: front_end && tick.alternates_in_high_byte(),
-        globals: replace_with_child.then_some([0; oag_formats::sblk::timeline::GLOBAL_SLOTS]),
+        globals: (replace_with_child || zero_parameters)
+            .then_some([0; oag_formats::sblk::timeline::GLOBAL_SLOTS]),
         vita: tick.vita_handlers(),
         tail_waits: replace_with_child,
         zero_waits,
@@ -274,7 +279,7 @@ pub(super) fn timelines(
     // alone or a tick alone.
     let rear = if cue_variables.is_some() {
         RearPan::Fold
-    } else if replace_with_child {
+    } else if replace_with_child || zero_parameters {
         RearPan::Edge
     } else {
         RearPan::Front
@@ -455,10 +460,11 @@ pub(super) fn program(
     name: &str,
     tick: SequenceTick,
     variables: [i8; 4],
+    hashed: bool,
 ) -> anyhow::Result<Option<Program>> {
     // The runner's semantics are Pulse PSP's (PS2 lends its tick, as the
-    // timelines do) and HD's PS3 build's. A title on another tick keeps the
-    // one-shot path.
+    // timelines do), HD's PS3 build's and 2048's. A title on another tick keeps
+    // the one-shot path.
     let (model, rear) = match tick {
         SequenceTick::Psp => (WalkModel::default(), RearPan::Front),
         SequenceTick::Ps3 => (
@@ -468,15 +474,25 @@ pub(super) fn program(
             },
             RearPan::Fold,
         ),
-        SequenceTick::Vita | SequenceTick::Unknown => return Ok(None),
+        SequenceTick::Vita => (
+            WalkModel {
+                vita: true,
+                ..WalkModel::default()
+            },
+            // `~NGP_MissileLock` keys its pair at 150 and 210 degrees.
+            RearPan::Fold,
+        ),
+        SequenceTick::Unknown => return Ok(None),
     };
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
     };
-    let Some(runner) = bank
-        .cue_named(name)
-        .and_then(|cue| bank.cue_runner_modelled(&cue, model))
-    else {
+    let found = if hashed {
+        bank.cue_named_or_hashed(name)
+    } else {
+        bank.cue_named(name)
+    };
+    let Some(runner) = found.and_then(|cue| bank.cue_runner_modelled(&cue, model)) else {
         return Ok(None);
     };
     let mut decoder = Decoder {

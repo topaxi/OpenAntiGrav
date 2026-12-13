@@ -185,6 +185,9 @@ pub struct WwiseCues {
 pub struct HashedCues {
     /// The archive entry holding every listed cue.
     pub bank: &'static str,
+    /// The tick the bank's command lists count in, for the cues this port walks
+    /// as lists; the rest play one waveform.
+    pub list_tick: crate::SequenceTick,
     /// This port's cue, by the name `oag_sound::sfx` gives it (Pulse's spelling, `ROCKET`,
     /// `~ROCKETTVL`), to what the title does with it.
     pub cues: &'static [(&'static str, HashedCue)],
