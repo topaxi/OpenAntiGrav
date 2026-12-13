@@ -152,7 +152,8 @@ pub(crate) struct RenderArgs {
     #[arg(long, default_value_t = 1.0, requires_all = ["screenshot", "race"])]
     pub(crate) draw_alpha: f32,
 
-    /// How many samples the rasterizer takes: off or 4x.
+    /// How many samples the rasterizer takes: off, 2x, 4x, 8x or 16x. A level
+    /// the adapter lacks draws with the next one down.
     ///
     /// Overrides `[render_profiles.<title>] msaa` for *every* title, for this
     /// run only; the file on disk is not changed - see `--reconstruction`'s own

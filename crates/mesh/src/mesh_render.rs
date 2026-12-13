@@ -99,7 +99,7 @@ pub mod zone;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod astc;
 mod device;
-pub use device::{device_descriptor, optional_features, required_limits};
+pub use device::{device_descriptor, msaa_sample_counts, optional_features, required_limits};
 
 /// The pipelines that draw [`Model::draws`] and [`Model::alpha_tested_draws`]
 /// for one cull mode.

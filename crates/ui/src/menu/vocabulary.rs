@@ -292,6 +292,9 @@ pub enum ValueSource {
     /// is installed at all - see `crate::adapter`. `default` is always first,
     /// so there is a way back from an adapter that has since been uninstalled.
     Renderers,
+    /// The MSAA levels this machine's device can multisample with, so a level
+    /// the adapter lacks is not on the row.
+    MsaaLevels,
     /// Which release's soundtrack can be played, which is a property of what
     /// discs the *player owns* rather than of the one that booted.
     ///
@@ -482,6 +485,7 @@ impl ValueSource {
             Self::WindowSizes => "window_sizes",
             Self::FullscreenResolutions => "fullscreen_resolutions",
             Self::Renderers => "renderers",
+            Self::MsaaLevels => "msaa_levels",
             Self::RaceModes => "race_modes",
             Self::MusicSources => "music_sources",
             Self::FrontEndStyles => "front_end_styles",
@@ -522,6 +526,7 @@ impl ValueSource {
             "window_sizes" => Some(Self::WindowSizes),
             "fullscreen_resolutions" => Some(Self::FullscreenResolutions),
             "renderers" => Some(Self::Renderers),
+            "msaa_levels" => Some(Self::MsaaLevels),
             "race_modes" => Some(Self::RaceModes),
             "music_sources" => Some(Self::MusicSources),
             "front_end_styles" => Some(Self::FrontEndStyles),

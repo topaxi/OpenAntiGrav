@@ -129,7 +129,7 @@ impl Targets {
             format,
             store,
             anisotropy,
-            sample_count: msaa.samples(),
+            sample_count: msaa.within(&mesh_render::msaa_sample_counts()).samples(),
         }
     }
 }

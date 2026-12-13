@@ -732,6 +732,12 @@ impl Scene {
         // hundreds of units across, and a fixed guess would either clip it away or
         // waste the depth range on empty space.
         let far = track_model.radius * 4.0;
+        let supported = mesh_render::msaa_sample_counts();
+        let asked = msaa;
+        let msaa = asked.within(&supported);
+        if msaa != asked {
+            log::warn!("MSAA {asked} is not available on this device; drawing with {msaa}");
+        }
         let sample_count = msaa.samples();
         let scene_depth = mesh_render::Depth::Scene;
         // See `hd_chain::build`'s own doc comment for what this chain is and
