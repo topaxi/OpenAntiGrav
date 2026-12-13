@@ -9,6 +9,16 @@
 use super::seams::{Seam, Seams};
 use super::*;
 
+/// Which of a circuit's authored pads this race keeps, by authored position, for whatever
+/// draws a plate per pad.
+#[derive(Debug, Clone)]
+pub struct PadsArmed {
+    /// One answer per authored weapon pad.
+    pub weapon: Vec<bool>,
+    /// Whether the speed pads are on.
+    pub speed: bool,
+}
+
 /// The handling file a race flies in place of the team's, or `None` for the team's own.
 ///
 /// Detonator reads its own file, tested before the Zone mask (`Team_LoadHandlingStats`,
@@ -57,6 +67,8 @@ pub struct SimLoad {
     pub track_classes: oag_vex::vex::classes::Classes,
     /// The collision nodes the collision world was built from.
     pub nodes: Vec<oag_vex::collision::CollisionNode>,
+    /// Which authored pads the race keeps.
+    pub pads_armed: PadsArmed,
     /// A foreign track's art section, as the file has it.
     pub foreign_art: Option<oag_trackfile::art::Art>,
     /// The team's `stats.xml`, parsed, and its entry name.
@@ -227,31 +239,48 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         collision,
         speedup_pads,
         weapon_pads,
+        pad_rules,
         props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
     // Detonator charges from the pads it keeps, which this mask does not decide.
     let pad_mask = options
-        .weapon_pad_mask(title)
+        .weapon_pad_mask(title, &pad_rules)
         .filter(|_| options.mode != oag_race::Mode::Detonator);
-    // Only a circuit with elimination pad sets takes the free Eliminator's switch: the HD and
-    // Fury circuits and their campaign cells keep their speed pads.
-    let switches_pads =
-        options.speed_pads.is_some() || weapon_pads.iter().any(|pad| pad.set.elimination);
+    let speed_off = options.speed_pads_off(
+        title,
+        &pad_rules,
+        weapon_pads.iter().any(|pad| pad.set.elimination),
+    );
+    if let Some(rule) = pad_rules.for_mode(options.mode) {
+        report.push(format!(
+            "pads: the track file's table for {}: weapon sets {:?}, speed pads {:?}",
+            options.mode.name(),
+            rule.weapon_sets,
+            rule.speed
+        ));
+    }
+    let pads_armed = PadsArmed {
+        weapon: weapon_pads
+            .iter()
+            .map(|pad| pad_mask.is_none_or(|mask| pad.set.armed(mask)))
+            .collect(),
+        speed: !speed_off,
+    };
     let weapon_pads = arm_pad_sets(
         weapon_pads,
         &mut track_props.weapon_pads,
         pad_mask,
         &mut report,
     );
-    let speedup_pads = if options.speed_pads_on(title) || !switches_pads {
-        speedup_pads
-    } else {
+    let speedup_pads = if speed_off {
         report.push(format!(
             "speed pads: off for this race, {} pad(s) neither drawn nor triggered",
             speedup_pads.len()
         ));
         Vec::new()
+    } else {
+        speedup_pads
     };
     seams.mark(Seam::TrackArt, &report);
     oag_assets::load_trace::phase("craft handling");
@@ -807,6 +836,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         track_classes,
         nodes,
         foreign_art,
+        pads_armed,
         stats,
         stats_name,
         team,

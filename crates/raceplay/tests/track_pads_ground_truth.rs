@@ -5,13 +5,22 @@
 //!
 //! `docs/formats/track-file.md`, "Pads per race mode".
 
-use std::path::PathBuf;
-
+use oag_race::Mode;
 use oag_trackfile::fixture::oval;
 use oag_trackfile::props::Props;
+use oag_trackfile::{PadRule, PadRules};
 use oag_vex::pads::{PadClass, PadSet, PadVolume};
 
 const VITA: &str = "data/extracted/vita/PCSF00007";
+const PULSE: &str = "data/images/pulse-psp-eu.chd";
+
+/// One pad of each classed set, in this order.
+const FOUR: [(PadClass, bool); 4] = [
+    (PadClass::Offensive, false),
+    (PadClass::Defensive, false),
+    (PadClass::Offensive, true),
+    (PadClass::Defensive, true),
+];
 
 fn set(class: PadClass, elimination: bool) -> PadSet {
     PadSet { class, elimination }
@@ -37,6 +46,103 @@ fn written(track: &oag_trackfile::Track, label: &str) -> oag_testdata::scratch::
     let manifest = dir.child("t.track.toml");
     oag_trackfile::write(track, &manifest).expect("writable");
     manifest
+}
+
+fn rule(mode: Mode, weapon_sets: Option<u8>, speed: Option<bool>) -> (String, PadRule) {
+    (mode.name().to_string(), PadRule { weapon_sets, speed })
+}
+
+/// The oval with [`FOUR`] pads and `rules`.
+fn track(rules: Vec<(String, PadRule)>) -> oag_trackfile::Track {
+    let mut track = oval_with_pads(&FOUR.map(|(class, elimination)| set(class, elimination)));
+    track.pads = PadRules(rules.into_iter().collect());
+    track
+}
+
+/// What a race of `mode` on `manifest` arms: the armed pads' positions in [`FOUR`], and the
+/// count of speed pads.
+fn armed(source: &str, manifest: &std::path::Path, mode: Mode) -> (Vec<usize>, usize) {
+    armed_as(oag_raceplay::Options {
+        source: source.to_string(),
+        foreign_track: Some(manifest.to_path_buf()),
+        class: "VENOM".to_string(),
+        mode,
+        ..oag_raceplay::Options::default()
+    })
+}
+
+fn armed_as(options: oag_raceplay::Options) -> (Vec<usize>, usize) {
+    let sim = oag_raceplay::load_sim(&options).expect("loading the race");
+    let pads = sim
+        .setup
+        .weapon_pads
+        .iter()
+        .map(|pad| {
+            FOUR.iter()
+                .position(|&(class, elimination)| pad.set == set(class, elimination))
+                .expect("a pad of the fixture")
+        })
+        .collect();
+    (pads, sim.setup.speedup_pads.len())
+}
+
+/// Pulse arms every pad of its own, so only the track's table switches one off.
+#[test]
+#[ignore = "needs a Pulse disc image"]
+fn a_pulse_race_arms_what_the_track_says_of_its_mode() {
+    let Some(image) = oag_testdata::image(PULSE) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let bare = written(&track(Vec::new()), "pads-pulse-bare");
+    let ruled = written(
+        &track(vec![rule(Mode::Eliminator, Some(12), Some(false))]),
+        "pads-pulse-ruled",
+    );
+    for mode in [Mode::SingleRace, Mode::Eliminator] {
+        assert_eq!(
+            armed(&source, &bare, mode),
+            (vec![0, 1, 2, 3], 1),
+            "{mode:?}"
+        );
+    }
+    assert_eq!(armed(&source, &ruled, Mode::Eliminator), (vec![2, 3], 0));
+    assert_eq!(
+        armed(&source, &ruled, Mode::SingleRace),
+        (vec![0, 1, 2, 3], 1)
+    );
+    // A campaign event's own values win over the track's.
+    let event = oag_raceplay::Options {
+        source,
+        foreign_track: Some(ruled.to_path_buf()),
+        class: "VENOM".to_string(),
+        mode: Mode::Eliminator,
+        active_weapon_pads: Some(1),
+        speed_pads: Some(true),
+        ..oag_raceplay::Options::default()
+    };
+    assert_eq!(armed_as(event), (vec![0], 1));
+}
+
+/// 2048's own default masks, `3` for a race and `12` without speed pads for an Eliminator,
+/// stand where the track says nothing of a mode; once it has a table, the elimination pad sets
+/// no longer switch the speed pads off.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_2048_race_takes_the_tracks_table_over_the_title_defaults() {
+    let Some(source) = oag_testdata::exact(VITA) else {
+        return;
+    };
+    let source = source.display().to_string();
+    let bare = written(&track(Vec::new()), "pads-2048-bare");
+    assert_eq!(armed(&source, &bare, Mode::SingleRace), (vec![0, 1], 1));
+    assert_eq!(armed(&source, &bare, Mode::Eliminator), (vec![2, 3], 0));
+    let ruled = written(
+        &track(vec![rule(Mode::SingleRace, Some(1), Some(false))]),
+        "pads-2048-ruled",
+    );
+    assert_eq!(armed(&source, &ruled, Mode::SingleRace), (vec![0], 0));
+    assert_eq!(armed(&source, &ruled, Mode::Eliminator), (vec![2, 3], 1));
 }
 
 #[cfg(feature = "extensions")]
