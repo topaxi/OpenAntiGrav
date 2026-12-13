@@ -140,3 +140,82 @@ fn the_2048_layout_draws_the_refusal_flash() {
         oag_hud::draw_list(&context, &quiet).sprites.len() + 1
     );
 }
+
+/// The HUD a gifted craft gets on 2048's own layouts, drawn whole: the cluster's segments follow
+/// the rounds, it sits on the pickup slot, and no pickup icon or caption is drawn beside it.
+/// Fails if `Readout::gift_cannon` stops being filled or `GiftCannon` stops being drawn.
+fn check_gift_hud(source: &str, track: Option<&str>) {
+    let Some(source_path) = oag_testdata::exact(source) else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source_path.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(PROTOTYPE.to_string()),
+        track: track.map(str::to_string),
+        seed: Some(1),
+        mode: oag_race::Mode::SingleRace,
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let hud = loaded.hud;
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..oag_race::COUNTDOWN_TICKS + 60 * 7 {
+        race.tick(&PlayerInputs::none());
+    }
+    let readout = race.readout();
+    let gift = readout.gift_cannon.expect("the prototype's HUD");
+    assert_eq!((gift.rounds, gift.full), (20, 30), "{source}");
+    assert!(gift.held_for.is_some_and(|held| held > 1.0), "{source}");
+    assert!(!readout.pickup_announcing, "{source}: no grant caption");
+
+    let context = hud.context().expect("the race has a HUD");
+    let sprites = |readout: &oag_hud::Readout| oag_hud::draw_list(&context, readout).sprites;
+    let with_rounds = |rounds: u8| {
+        let mut with = readout.clone();
+        with.gift_cannon = Some(oag_hud::GiftBar { rounds, ..gift });
+        sprites(&with).len()
+    };
+    assert_eq!(with_rounds(30) - with_rounds(0), 15, "{source}");
+    assert_eq!(with_rounds(20) - with_rounds(0), 10, "{source}");
+
+    // The icon the slot would otherwise hold is not drawn beside the cluster.
+    let mut empty = readout.clone();
+    empty.pickup = None;
+    assert_eq!(sprites(&empty).len(), sprites(&readout).len(), "{source}");
+
+    let frame = context
+        .layout
+        .sprite("PickupBgFrame")
+        .expect("the frame")
+        .rect;
+    let widget = context
+        .layout
+        .sprite("GiftCannon")
+        .expect("the widget")
+        .rect;
+    let slot = [frame[0] + frame[2] * 0.5 + 2.0, frame[1] + frame[3] * 0.5];
+    let on_slot = sprites(&readout).iter().any(|draw| {
+        matches!(draw, oag_ui::frontend::Draw::Sprite { rect, .. }
+            if (rect[2] - widget[2]).abs() < 0.01
+                && (rect[0] + rect[2] * 0.5 - slot[0]).abs() < 0.01
+                && (rect[1] + rect[3] * 0.5 - slot[1]).abs() < 0.01)
+    });
+    assert!(on_slot, "{source}: GiftCannon is not on the pickup slot");
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package under data/extracted/vita/"]
+fn the_2048_hud_draws_the_gift_cannons_ammo_bar() {
+    check_gift_hud("data/extracted/vita/PCSF00007", None);
+}
+
+#[test]
+#[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
+fn the_omega_hud_draws_the_gift_cannons_ammo_bar_on_a_2048_circuit() {
+    check_gift_hud(
+        "data/extracted/ps4",
+        Some(r"Data\environments2048\altima\track.vex"),
+    );
+}

@@ -130,7 +130,14 @@ impl Banks {
             media_dirs: cues.media_dirs,
         };
         let (mut played, mut player) = (0, 0);
-        for cue in Cue::ALL {
+        // The gifted Cannon's shot is not in `Cue::ALL`: it loads where a row names it.
+        let heavy = cues
+            .cues
+            .iter()
+            .any(|(name, _)| *name == Cue::CannonHeavy.name())
+            .then_some(Cue::CannonHeavy);
+        let asked: Vec<Cue> = Cue::ALL.into_iter().chain(heavy).collect();
+        for &cue in &asked {
             let Some(&(_, row)) = cues.cues.iter().find(|(name, _)| *name == cue.name()) else {
                 self.report
                     .push(format!("sfx: {}: no Wwise cue read for it", cue.name()));
@@ -172,7 +179,7 @@ impl Banks {
         }
         let line = format!(
             "sfx: {played} of {} race cues play their Wwise event, {player} with a player version",
-            Cue::ALL.len()
+            asked.len()
         );
         debug!("{line}");
         self.report.push(line);
