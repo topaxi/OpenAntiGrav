@@ -524,7 +524,7 @@ For weapons, as of 2026-10-19:
   nobody has read on 2048.
 - **Models (2026-10-26, `omega-from-hd-wire`)**: ported to Omega (above), **checked,
   applies, not wired** on 2048. 2048's `data.psarc` ships the same HD-named body
-  set, but only under `Data/Weapons2048/`, and the bytes are its own: of 22 names
+  set, under both `Data/Weapons/` and `Data/Weapons2048/`, and the bytes are its own: of 22 names
   present in Omega's `Data/weapons`, Omega's `Data/weapons2048` and 2048's
   `Data/Weapons2048`, none is byte-equal between any two of the three sets (the
   rocket's `.rcsmodel` is 12,265 bytes in Omega's HD set, 5,033 in its `Weapons2048`

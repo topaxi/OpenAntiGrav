@@ -2382,8 +2382,8 @@ built by `FUN_01307560`), `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` (`FUN_016f0f20`) and
 of HD's seven effect triggers is wired.
 
 **2048 against Omega.** **Checked, applies, not wired** for the bodies:
-`data.psarc` ships the same names under `Data/Weapons2048/` only, with its own bytes,
-so 2048 needs its own paths read off its own executable. The leach strip's texture
+`data.psarc` ships the same names under `Data/Weapons/` and `Data/Weapons2048/`, with its
+own bytes, so 2048 needs its own table; which root a race reads follows the mode. The leach strip's texture
 names are **checked, differs** on both titles. See
 [`weapon-lineage.md`](../gameplay/weapon-lineage.md).
 
