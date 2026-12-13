@@ -8147,6 +8147,47 @@ both sides alike; per-lap shield is the last lap's end, end of run is the window
   ring's delay. The terms on the push path were audited in the 48-seed run (no fitted term);
   none was retuned.
 
+**Split with the push off (2026-12-13).** The same board with the contact push held at zero
+(a scratch build adding nothing in `Driver::feel_craft_contact`), on current main and on the
+ring branch: the two read the same to the bit in 14 of 16 cells, and `05_Track` Elite differs
+only by the put-back stagger, so with nothing to carry the ring changes nothing. Below, no push
+(current main) / main with its push applied at once / the ring at the branch head, which adds
+the finished field's live fix (it moves every cell by under half a standard error). "Ring
+keeps" is how much of the push's own contact reduction the ring keeps, given only where the
+push moves contact by a unit or more. Main moved only in weapon code between the push-on and
+push-off builds, and the board flies weapons off.
+
+| circuit | class | difficulty | contact loss per craft, no push / main / ring | ring keeps | wall ticks per race, no push / main / ring | shield per lap (last lap), no push / main / ring | shield end of run, no push / main / ring |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 8.0 / 2.6 / 3.8 | 79 % | 114 / 146 / 150 | 89.6 / 94.5 / 93.4 | 89.1 / 94.2 / 93.3 |
+| pulse/01_Track | PHANTOM | novice | 9.1 / 4.7 / 5.6 | 80 % | 645 / 748 / 696 | 121.3 / 124.3 / 124.3 | 118.8 / 121.7 / 121.8 |
+| pulse/01_Track | RAPIER | elite | 5.5 / 2.3 / 3.0 | 80 % | 50 / 91 / 48 | 87.5 / 90.3 / 90.3 | 87.4 / 90.2 / 90.3 |
+| pulse/01_Track | RAPIER | novice | 8.0 / 4.1 / 4.7 | 86 % | 430 / 479 / 457 | 127.8 / 130.5 / 129.9 | 126.1 / 128.9 / 128.3 |
+| pulse/05_Track | PHANTOM | elite | 3.0 / 2.5 / 2.3 | - | 69 / 95 / 61 | 90.4 / 90.9 / 92.0 | 89.1 / 89.9 / 91.5 |
+| pulse/05_Track | PHANTOM | novice | 3.6 / 3.0 / 3.6 | - | 99 / 137 / 109 | 136.5 / 136.6 / 136.3 | 136.3 / 136.4 / 136.1 |
+| pulse/05_Track | RAPIER | elite | 2.1 / 1.7 / 1.9 | - | 52 / 57 / 32 | 91.0 / 90.5 / 90.1 | 88.8 / 89.5 / 89.5 |
+| pulse/05_Track | RAPIER | novice | 4.4 / 3.0 / 3.3 | 79 % | 135 / 180 / 140 | 135.6 / 136.4 / 136.8 | 135.6 / 136.3 / 136.8 |
+| pure/sebenco | PHANTOM | elite | 49.8 / 9.2 / 13.2 | 90 % | 57 / 102 / 100 | 56.1 / 77.2 / 73.6 | 43.3 / 77.8 / 74.6 |
+| pure/sebenco | PHANTOM | novice | 32.1 / 8.5 / 11.3 | 88 % | 902 / 978 / 1053 | 111.1 / 120.0 / 117.3 | 101.3 / 124.3 / 120.8 |
+| pure/sebenco | RAPIER | elite | 25.0 / 6.1 / 7.0 | 95 % | 22 / 41 / 40 | 70.3 / 84.6 / 84.9 | 66.4 / 81.4 / 82.1 |
+| pure/sebenco | RAPIER | novice | 20.2 / 6.9 / 9.3 | 82 % | 699 / 709 / 707 | 118.9 / 129.9 / 127.8 | 115.9 / 129.2 / 126.9 |
+| omega/park | PHANTOM | elite | 2.7 / 2.4 / 2.5 | - | 405 / 381 / 366 | 67.0 / 68.1 / 68.5 | 66.4 / 67.7 / 67.8 |
+| omega/park | PHANTOM | novice | 3.4 / 2.6 / 2.6 | - | 335 / 357 / 339 | 127.2 / 127.1 / 128.1 | 126.8 / 126.7 / 127.7 |
+| omega/park | RAPIER | elite | 2.3 / 2.0 / 2.3 | - | 64 / 83 / 89 | 76.5 / 77.2 / 76.0 | 76.4 / 77.0 / 75.7 |
+| omega/park | RAPIER | novice | 3.1 / 2.6 / 2.5 | - | 68 / 81 / 70 | 133.9 / 133.8 / 134.1 | 133.2 / 133.4 / 133.8 |
+
+- **Sebenco's contact is the push's to give, and the ring keeps 82 to 95 % of it.** With no
+  push Sebenco loses 20 to 50 per craft to contact; main's push takes that to 6.1 to 9.2, the
+  ring's to 7.0 to 13.2. So the ring's own share of the regression is +0.9 to +4.0 per craft
+  (+1.2 to +4.2 se); the rest of Sebenco's distance above the 2 to 6 band is main's, already
+  there with its push applied at once (the 65-commit drift, bisected separately).
+- **The push raises walls; the ring gives much of that back.** No push is the lowest wall
+  count in 12 of 16 cells. The ring is below main in 13 of 16 (`01_Track` RAPIER Elite 50 /
+  91 / 48, `05_Track` RAPIER Elite 52 / 57 / 32); above it on `01_Track` PHANTOM Elite (+0.3
+  se), park RAPIER Elite (+0.3 se) and Sebenco PHANTOM Novice (902 / 978 / 1,053, +1.0 se).
+- **Shield**: on Sebenco the ring's end-of-run shield is 0.7 above to 3.5 below main's, and
+  11 to 31 above no push.
+
 **Pinned** by `oag-ai`'s `driver::tests::contact_tests::a_contact_push_reaches_the_aim_over_many_slots_never_in_one_tick`
 (a push felt does not move the aim on that tick, first moves it about 18 ticks later, and never
 by more than the ring's cap per slot travelled; reading the push at once in `drift` turns it
