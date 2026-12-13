@@ -881,7 +881,8 @@ re-cooked into 3 to 14 times the submeshes while the same few colour-only materi
 
 `diffuse_spec_constant` and `fc05_colour_lambert` have since been read and bound
 ([rcsmaterial.md](rcsmaterial.md), "2048's constant diffuse families"), which lowers the 2048 counts above
-(amphiseum 89, talons 0, Ubermall 81, Metropia 67, Anulpha Pass 0, Sebenco Climb 0).
+(amphiseum 89, talons 0, Ubermall 81, Metropia 67, Anulpha Pass 0, Sebenco Climb 0; base circuits: altima 3, arena 0,
+bridge 18, cathedral 36, subway 6).
 
 Open question, not this change's: the other colour-only materials draw the white texel although they
 author a colour parameter (`fc05_simplecolouremissive` carries one four-float parameter). A draw

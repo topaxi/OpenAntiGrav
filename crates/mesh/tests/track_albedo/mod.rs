@@ -163,7 +163,11 @@ pub fn faults(model: &Model, normal_maps: bool) -> Vec<(usize, Fault)> {
         let bad = match judged.iter().find(|(k, _)| *k == key) {
             Some(&(_, bad)) => bad,
             None => {
-                let bad = normal_maps && is_normal_map(texture).unwrap_or(false);
+                // An authored colour parameter bound as one texel is not a map,
+                // though a light blue one reads as a flat normal (2048 Altima's
+                // `ColourDiffuse` (0.22, 0.56, 1.0)).
+                let constant = texture.label.starts_with("constant diffuse ");
+                let bad = normal_maps && !constant && is_normal_map(texture).unwrap_or(false);
                 judged.push((key, bad));
                 bad
             }
