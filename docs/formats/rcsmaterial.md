@@ -4954,8 +4954,36 @@ wired on Omega). (3) The red banner under the HUD is the gantry board (pair cave
 without the glow mask.
 
 **Cross-title.** HD: **ported already** (`skin::DIFFUSE_PARAMETER` holds `metallic`, `dc_metallic`, `diffuse_spec_constant`; `hd/the-amphiseum` is
-4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: **checked,
-applies, not wired** for `diffuse_spec_constant`: `dlc2.psarc` ships it (Talons Junction, two materials, drawn as white start-grid
-bars because the draw is left unbound; the census that found no file read `data.psarc`, `dlc1`, `data1` and `data2` only, and
-`metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
+4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: `diffuse_spec_constant` is **ported**
+("2048's constant diffuse families" below: `dlc2.psarc` ships it; a first census read `data.psarc`, `dlc1`, `data1` and `data2`
+only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
 2048 program is unread and its store is gamma-2, so the encode would differ).
+
+## 2048's constant diffuse families: the white start-grid bars (2026-12-13)
+
+**Report:** ours drew bright white lines across the grid of `talons-junction` and `amphiseum`; the originals draw dark surface
+there. `OAG_ONLY_MATERIAL` named the draws and `OAG_SKIP_MATERIAL` removed them: `diffuse_spec_constant` on Talons Junction
+(`dlc2.psarc`, materials 138 and 292) and `fc05_colour_lambert` on Amphiseum. Neither names a colour texture, so both were left
+unbound and drew the white texel times light. They are not the start beam (`cf_startbeam_glow`): hiding that moves 2 pixels.
+
+**Reading (confidence 85).** `python3 scripts/vita-usse.py disasm <dlc2.psarc>:<material path> <n>`, fragment programs 3, 12, 14
+and 16 of `diffuse_spec_constant` and 14, 16 and 20 of `fc05_colour_lambert`. No program samples a colour texture. The lightmapped
+ones end in `light * C`, `C` being the uniform `diffuse` (`0x515e298e`) or `ColourDiffuse` (`0x7819cc87`), `light` being
+`lightmap.rgb * novaScaleBiasPower.x + novaScaleBiasPower.y + liveLighting0diffuse * max(0, N.L) * lightmap.a` (the shadowed
+ones scale the live term), then the fog mix. `C` is used unsquared, so it is linear light in 2048's gamma-2 space.
+`diffuse_spec_constant` adds `spec * liveLighting0specular * max(0, R.L)^spec_power` to that.
+
+**Wired:** `psp2::flat_constant::vita_diffuse` binds `C` as a one-texel picture holding `sqrt(C)`, which the scene's `decode` squares
+back. **Not wired: the specular term** of `diffuse_spec_constant`; on the Talons bar pixels ours reads 10.6 grey against the
+original's 17.9.
+
+**Result (the 2048 pair set, same flags).** Mean grey `talons-junction` 15.75 to 10.85, `amphiseum` 22.64 to 20.79, `ubermall` 16.49 to
+16.04, `sebenco-climb` 17.86 to 17.83, the other 23 pairs unchanged. Pixels ours draws 50 grey or more brighter than the original in
+y 175 to 340 (hud and rival boxes and the hull below y 330 excluded), as a share of the frame's mean grey: Talons 3.97 to 0.35 (what is left
+is the hull above y 330), Amphiseum 1.79 to 0.20. Unbound draws: amphiseum 223 to 89, Talons Junction 2 to 0, Ubermall 91 to 81,
+Metropia 85 to 67, Anulpha Pass 10 to 0, Sebenco Climb 6 to 0.
+`the_2048_dlc_and_patch_circuits_bind_every_texture_they_name` pins the two circuits' pictures.
+
+**Omega: checked, applies, not wired.** Its Talons Junction and Amphiseum `diffuse_spec_constant` were already bound (the section
+above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
+`fc05_Colour_lambert`, which its loader still leaves unbound: the GCN program is unread.
