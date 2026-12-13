@@ -385,5 +385,8 @@ fn the_victims_blast_force_multiplier_scales_the_push() {
         assert!(push(2).length() > 0.0, "{how:?}");
         assert!((push(1) - push(2) * 0.5).length() < 1e-4, "{how:?}");
         assert_eq!(grid[0].physics.shield, grid[2].physics.shield, "{how:?}");
+        // A push scaled to nothing arms no stun either.
+        oag_physics::wall::apply_pending_impulse(&mut grid[0].physics, false);
+        assert_eq!(grid[0].physics.stun_timer, 0.0, "{how:?}");
     }
 }

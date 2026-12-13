@@ -141,6 +141,23 @@ fn the_2048_layout_draws_the_refusal_flash() {
     );
 }
 
+/// A grant just landed in the slot and no caption names it: forcing the announcement onto the
+/// same readout draws one string more, so the layout has a caption the gate keeps off.
+fn check_no_caption(hud: &oag_hud::Assets, readout: &oag_hud::Readout, source: &str) {
+    let gift = readout.gift_cannon.expect("the prototype's HUD");
+    assert!(
+        gift.held_for.is_some_and(|held| held < 1.0),
+        "{source}: not inside the grant's second: {:?}",
+        gift.held_for
+    );
+    assert!(!readout.pickup_announcing, "{source}");
+    let context = hud.context().expect("the race has a HUD");
+    let strings = |readout: &oag_hud::Readout| oag_hud::draw_list(&context, readout).hud_text.len();
+    let mut forced = readout.clone();
+    forced.pickup_announcing = true;
+    assert_eq!(strings(&forced), strings(readout) + 1, "{source}");
+}
+
 /// The HUD a gifted craft gets on 2048's own layouts, drawn whole: the cluster's segments follow
 /// the rounds, it sits on the pickup slot, and no pickup icon or caption is drawn beside it.
 /// Fails if `Readout::gift_cannon` stops being filled or `GiftCannon` stops being drawn.
@@ -161,14 +178,19 @@ fn check_gift_hud(source: &str, track: Option<&str>) {
     .expect("loading the race");
     let hud = loaded.hud;
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
-    for _ in 0..oag_race::COUNTDOWN_TICKS + 60 * 7 {
+    // Inside the second after the first grant, where an ungifted craft announces its weapon.
+    let announcing = oag_race::COUNTDOWN_TICKS + 60 * 3 + 25;
+    for _ in 0..announcing {
+        race.tick(&PlayerInputs::none());
+    }
+    check_no_caption(&hud, &race.readout(), source);
+    for _ in announcing..oag_race::COUNTDOWN_TICKS + 60 * 7 {
         race.tick(&PlayerInputs::none());
     }
     let readout = race.readout();
     let gift = readout.gift_cannon.expect("the prototype's HUD");
     assert_eq!((gift.rounds, gift.full), (20, 30), "{source}");
     assert!(gift.held_for.is_some_and(|held| held > 1.0), "{source}");
-    assert!(!readout.pickup_announcing, "{source}: no grant caption");
 
     let context = hud.context().expect("the race has a HUD");
     let sprites = |readout: &oag_hud::Readout| oag_hud::draw_list(&context, readout).sprites;
