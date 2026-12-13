@@ -7468,6 +7468,26 @@ and a craft whose bias is far off the line (2048 Skilled slot 5, -0.72, 7 to 9 u
 misses the speed pad every pass and loops: 35 resets from tick 13,863. It does not touch a
 race's result. Not fixed (open item below).
 
+**A finished craft never fires a Turbo**, for the same reason: the Turbo gate's craft ahead
+reads gap 0. With the ring the default energy-turbo field deals its AI draws only after the
+finish (ticks 8,139 and 10,482 against finishes at 7,840 and 7,801), and the two holders are
+turned away by that gate on 2,914 ticks.
+
+**Re-baselined by the ring and the stagger, each with its measured cause:**
+- `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5 (seed 1:
+  1 to 5 with the stagger). Over seeds 1-16 the stagger moves the field's dead stops 46 to
+  58 and respawns 96 to 110: 10 seeds equal, 4 worse, 2 better, seed 13 alone 9 to 17. Every
+  stop is at the first jump's lip (samples 205-208), the short relaunch of "After a reset,
+  the relaunch falls short"; the stagger changes which repeat clears the lip, not the
+  relaunch speed. A cost of the rule, open.
+- `ai_fork_split_ground_truth::wipeout_2048s_re_commit_runs_every_tick`: 3,000 to 6,000
+  ticks. With the ring the cathedral Elite field re-commits twice by 4,000 ticks (both on one
+  phase) and the third time by 6,000. The claim, more than one phase, is kept.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`: seed 40
+  to 46, as its doc asks when steering moves the field (41-45 also miss the framing).
+- `energy_turbo_ground_truth`'s field witness: seed 2 pinned (the finished-craft gate above).
+  The mod is not balanced for; the fixture finds a mid-race draw.
+
 **2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
 the seven `sol` fields.
 
