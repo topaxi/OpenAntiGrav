@@ -153,9 +153,9 @@ another reason: the climb pulls the craft wide".
 
 ## Next Steps
 
-1. Steer in the air by heading, not by an aim point sliding across the gap,
-   and give a put-back run a way not to replay a known miss; check on 2048
-   `sol` Novice (slot 4) and `05_Track`'s cage at 96.
+1. Steer in the air by heading, not by an aim point sliding across the gap; check on 2048
+   `sol` Novice (slot 4) and `05_Track`'s cage at 96. ~~A put-back run's way not to replay a
+   known miss~~ landed 2026-12-13 (`breadcrumbs::stagger`, a repeat reset's tick phase).
 2. **Measured 2026-12-11** (`ai-branch-choice.md`, "Re-commits on `05_Track`,
    measured"): the original re-commits on 0.61 of `05_Track` fork passages,
    ours on 0.45. Both mostly move primary-coin craft onto the alternate about
@@ -197,8 +197,9 @@ another reason: the climb pulls the craft wide".
      with `contact before`) after items 1 and 3 land. Do not retune the push to hide it.
    - Re-measured against main 2026-12-13 (16 seeds, `docs/gameplay/ai.md`, "Re-measured
      against main"): walls at or below main in 12 of 16 cells; contact loss up in 13, and on
-     Sebenco 7.3-13.1 per craft against main's 6.1-9.2, above the push's 2-6 band. Open: how
-     much of Sebenco's push reduction the ring keeps on current main (needs a pre-push run).
+     Sebenco 7.3-13.1 per craft against main's 6.1-9.2 (+2.7 to +3.8 se in three cells,
+     end-of-run shield -2.7 to -3.5), above the push's 2-6 band. Open: how much of Sebenco's
+     push reduction the ring keeps on current main (needs a no-push run of current main).
 
 ## Head-to-head board
 
