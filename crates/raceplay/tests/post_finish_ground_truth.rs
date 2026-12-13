@@ -131,8 +131,21 @@ fn the_result_is_frozen_at_the_line_while_the_race_runs_on() {
     for _ in 0..90 * 60 {
         race.tick(&PlayerInputs::none());
     }
+    // Its fix (`progress`, `course_index`) follows the craft round; what it counted does not.
+    let counted = |s: &oag_race::Standing| {
+        (
+            s.lap,
+            s.gate,
+            s.reversed,
+            s.finish_tick,
+            s.lap_start_tick,
+            s.best_lap_ticks,
+            s.lap_splits,
+        )
+    };
     assert_eq!(
-        race.core.sim.world.ships[0].standing, standing,
+        counted(&race.core.sim.world.ships[0].standing),
+        counted(&standing),
         "the player's standing moved after the finish: its laps, splits and best lap are \
          frozen at the line (the original only records a lap in craft state 1)"
     );

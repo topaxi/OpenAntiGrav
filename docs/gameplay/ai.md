@@ -7472,8 +7472,18 @@ and counts nothing (lap, gate, clock and finish tick stay as the crossing left t
 `field_for` folds a gap with a finished craft in it to half a lap either way, as the fire law's
 gap is folded (`0x0883d3c0`). Over 24,000 ticks the `sol` fields then reset only before the
 finish (2048 Ace `[2, 0, 0, 0, 0, 0, 0]`, Skilled `[0, 2, 0, 0, 0, 4, 0]`; slot 5's 35 are
-gone), the regression gate is unchanged, and the energy-turbo field's AI boosts without a
-pinned seed (298 boost ticks). Pinned by `standing::tests::a_finished_craft_keeps_its_fix_and_counts_nothing`.
+gone), and the regression gate is unchanged. Pinned by
+`standing::tests::a_finished_craft_keeps_its_fix_and_counts_nothing`.
+
+**A finished craft fires nothing**, the original's law (`Ship_FireHeldWeapon` refuses unless
+the craft's race state is 1, which it leaves at its last crossing:
+[weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#a-finished-craft-does-not-fire-read-2026-12-14),
+confidence 85). Real gaps alone let finished craft shoot each other: `ai_dekonstruct_black_board`
+(seeds 1-8) went from 19 destroyed to 38, all of the rise after the finish (6 before it in
+both). With the gate it reads 8 (6 before, 2 after): finished craft had been firing at gap 0
+too. Pinned by `ai_dekonstruct_black_ground_truth::venom_seed_3` (4 destroyed without the
+gate, bound 1). The energy-turbo field's witness keeps seed 2: the default race deals its
+AI energy turbos after the finish, where nothing is fired.
 
 **Re-baselined by the ring and the stagger, each with its measured cause:**
 - `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5: seed 1's
@@ -7490,6 +7500,9 @@ pinned seed (298 boost ticks). Pinned by `standing::tests::a_finished_craft_keep
   phase) and the third time by 6,000. The claim, more than one phase, is kept.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`: seed 40
   to 46, as its doc asks when steering moves the field (41-45 also miss the framing).
+- `energy_turbo_ground_truth`'s field witness: seed 2 pinned. With the ring the default race
+  deals its AI energy turbos only after the finish (ticks 8,183 and 10,517), and a finished
+  craft fires nothing (above). The mod is not balanced for; the fixture finds a mid-race draw.
 
 **2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
 the seven `sol` fields.
