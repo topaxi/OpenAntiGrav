@@ -398,12 +398,34 @@ impl Race {
         let repeats = crumbs.repeats();
         let dt = self.core.sim.dt;
         match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
-            Some(relocation) => {
-                let relocation = crate::breadcrumbs::stagger(relocation, repeats, dt);
+            Some(placed) => {
+                let staggered = crate::breadcrumbs::stagger(placed, repeats, dt);
+                let relocation =
+                    if self.crosses_a_surface(placed.pose.position, staggered.pose.position) {
+                        placed
+                    } else {
+                        staggered
+                    };
                 self.put_back(slot, relocation.pose, relocation.velocity);
             }
             None => self.respawn(slot, sample_index),
         }
+    }
+
+    /// Whether the straight move `from` to `to` meets any track surface, `Reset` included: a
+    /// stagger may not carry a craft through what the pre-integration clip would have stopped
+    /// it at (`oag_physics::wall::pre_integration_clip`).
+    fn crosses_a_surface(&self, from: Vec3, to: Vec3) -> bool {
+        let shift = to - from;
+        let length = shift.length();
+        length > 0.0
+            && oag_physics::Raycaster::raycast(
+                self.core.sim.collision(),
+                oag_physics::Ray::new(from, shift / length, length),
+                None,
+                true,
+            )
+            .is_some()
     }
 
     /// What any move of a craft to somewhere else on the circuit shares, a way back
