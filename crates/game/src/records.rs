@@ -1318,9 +1318,10 @@ fn save_in_background_to(path: PathBuf, store: &Store) {
     }
 }
 
-/// Waits for the last [`save_in_background`] write; the process calls it
-/// before it exits.
+/// Waits for the last [`save_in_background`] write, and the ghost writer's
+/// ([`crate::ghosts::finish_background_saves`]); the process calls it before it exits.
 pub fn finish_background_saves() {
+    crate::ghosts::finish_background_saves();
     let task = WRITER.lock().ok().and_then(|mut writer| writer.take());
     if let Some(mut task) = task {
         let _joined = task.join();
