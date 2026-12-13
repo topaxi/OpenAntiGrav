@@ -73,14 +73,14 @@ So "below 10" leaves about 5 grey of renderer error. Each floor is one capture p
 Boxes: `hud` = x0-245 y0-122, x800-960 y0-100, x10-95 y358-525, x605-950 y476-540 (the boxes include the scenery behind
 the text; the text itself matches by eye). `rivals` = x30-240 y150-240, x300-370 and x590-660 y170-235. `gantry` =
 x370-590 y110-170. `banners` = vineta x0-300 y130-185 and x570-960 y95-180; mall x105-185 y0-110, x230-370 y0-130,
-x530-610 y0-70, x870-945 y0-100. `bars` = ours brighter by 50+ at y175-340 outside the hull (talons, amphiseum only).
+x530-610 y0-70, x870-945 y0-100. `bars` = ours brighter by 50+ at y175-340, outside the hull box below y330 (talons, amphiseum only).
 `flares` = theirs brighter by 50+ at x0-720 y140-245. `hull` = x300-665 y255-530. `black` = ours under 6 where theirs is
 over 14. `road` = trapezoid (x420-540 at y175 to x-100-1060 at y544) below y175. `upper` = y0-175. `sides` = the rest.
 Rivals and gantry boxes are used on the HD-lineage circuits only.
 
 | pair | hud | rivals | gantry | banners | bars | flares | hull | black | road | upper | sides |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| amphiseum | 3.49 | 1.39 | 0.57 | - | 1.24 | 0.28 | 3.89 | 0.82 | 4.12 | 4.88 | 1.97 |
+| amphiseum | 3.49 | 1.39 | 0.57 | - | 1.79 | 0.28 | 3.34 | 0.82 | 4.12 | 4.88 | 1.97 |
 | anulpha-pass | 1.60 | 1.02 | 0.28 | - | - | 0.28 | 3.56 | 0.50 | 2.05 | 1.27 | 3.05 |
 | chenghou-project | 2.40 | 0.94 | 0.49 | - | - | 0.23 | 2.29 | 0.03 | 0.78 | 1.74 | 1.05 |
 | dlc-vineta-k | 1.44 | 1.03 | 1.12 | 2.07 | - | 0.64 | 1.83 | 0.19 | 1.00 | 2.08 | 2.32 |
@@ -93,12 +93,12 @@ Rivals and gantry boxes are used on the HD-lineage circuits only.
 | modesto-heights | 2.85 | 0.87 | 0.28 | - | - | 0.24 | 3.72 | 0.01 | 3.17 | 3.98 | 1.93 |
 | sebenco-climb | 2.26 | 1.15 | 0.79 | - | - | 0.27 | 4.33 | 0.09 | 2.23 | 4.03 | 2.72 |
 | sol-2 | 2.41 | 2.05 | 0.44 | - | - | 0.25 | 3.28 | 0.07 | 2.98 | 1.37 | 3.41 |
-| talons-junction | 1.51 | 1.02 | 0.47 | - | 2.52 | 0.09 | 5.50 | 0.16 | 1.36 | 1.81 | 1.32 |
+| talons-junction | 1.51 | 1.02 | 0.47 | - | 3.97 | 0.09 | 4.05 | 0.16 | 1.36 | 1.81 | 1.32 |
 | tech-de-ra | 2.40 | 0.62 | 0.46 | - | - | 0.32 | 2.40 | 0.32 | 1.09 | 3.77 | 1.33 |
 | ubermall | 2.48 | 1.19 | 0.61 | - | - | 0.32 | 4.19 | 0.37 | 2.53 | 2.59 | 2.21 |
 
-Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 0.42, gantry 0.23, bars 0.05, flares
-0.06, hull 1.28, black 0.04, road 0.64, upper 0.38, sides 0.81 (total 4.53).
+Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 0.42, gantry 0.23, bars 0.11, flares
+0.06, hull 1.26, black 0.04, road 0.64, upper 0.38, sides 0.81 (total 4.57).
 
 ## Ranked causes
 
@@ -107,59 +107,72 @@ Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 
 | Rank | Cause | Net sum | Pairs | What is seen |
 | --- | --- | ---: | ---: | --- |
 | 1 | Scenery shading (road, upper, sides, and the scenery under the HUD boxes) | about 125 | 16 | No single frame term. Per-circuit sign: moa-therma darker (-12 to -18), amphiseum roof and road brighter (+20), sol-2 road and walls brighter. A robust per-pair `theirs = g * ours + c` fit of the scene (hull and HUD out) gives `g` 0.46 to 1.11 and removes under 1.2 grey on 11 of 16 pairs (amphiseum 6.9, mall pad 3.2, vineta pad 3.1, sol-2 2.4, moa 2.2). **No offset or gain fit is proposed.** |
-| 2 | Hull | 36 | 16 | Two crafts, both signs: Feisar HD brighter in ours (talons +20, amphiseum +11, ubermall +10, vineta -5, moa -3), bright chrome engine where theirs is dark; `feisar2048` (mall, empire) near 0 to +5 with a pose offset (Empire 5 px, about 1 grey). All 16 race pairs' load reports say `track.probes` loads and lights the hulls, so probe loading does not explain the sign. |
+| 2 | Hull | 35 | 16 | Two crafts, both signs: Feisar HD brighter in ours (talons +13, ubermall +10, amphiseum +8, vineta -5, moa -3; bar pixels excluded), bright chrome engine where theirs is dark; `feisar2048` (mall, empire) -2 and +5 with a pose offset (Empire 5 px, about 1 grey). All 16 race pairs' load reports say `track.probes` loads and lights the hulls, so probe loading does not explain the sign. |
 | 3 | Rivals (rival boxes and `flares`) | 9 (+5) | 16 | Original opponents carry a red engine glow at the grid; ours none. Liveries and poses differ too (substituted events), which is capture. |
 | 4 | Black where the original is lit | 8.5 | 16 | 5.0 of it is Vineta K speed pad's tunnel: the cyan hex glass is dark. Amphiseum's right wall is black (0.8). Elsewhere thin dark detail. |
-| 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8. |
-| 6 | Start-grid bars | 3.7 | 2 | Ours draws bright white bars and a centre line across the road on `talons-junction` and `amphiseum`; the originals (both captures) show none. Strongest single visible defect. |
+| 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8, so capture phase is not shown to be the cause. |
+| 6 | Start-grid bars | 5.5 | 2 | Ours draws bright white bars and a centre line across the road on `talons-junction` and `amphiseum`; the originals (both captures) show none. Strongest single visible defect. |
 | 7 | Missing banner art | 3.3 | 2 | Vineta K's red advert bands draw with no logos; Mall's hanging flag and Auricom/Feisar banners are absent. |
 
 ## Lanes
 
-Each lane re-renders the named pairs and reports the box before and after. A change that moves pairs both ways is read
-for a compensating term first. Every lane also checks Omega (named pair) and says which of the four outcomes.
+Each lane re-renders the named pairs and reports the box before and after. Ranks 1 and 2 change sign by circuit, so
+lanes 3 and 4 start by auditing the chosen and inherited terms on their path for a compensating one, and propose no new
+fit. Every lane also checks Omega (named pair) and says which of the four outcomes.
 
-1. **Start-grid bars (wire, sonnet first; size S (55)).** Claim: the bars are the draw of a material the original hides or
-   blends much weaker at the grid; the prime suspect is the start laser drawn `SRC_COLOUR`/`ONE` by equivalence with HD
-   ([rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The start-grid laser is inherited by equivalence"; also
-   `cf_laserrail`), which is inherited, not measured. Pairs `talons-junction`, `amphiseum` (check the rest). Box
-   x0-960 y175-340 less the hull. Target: `bars` below 0.3 on both (from 2.52 and 1.24). Falsifier: the material census
-   shows no laser draw under those pixels. Step 1: find the draw (`psp2_material_dump`, then hide it). Not checked: whether
-   HD's own grid shows the bars. Omega: `talons-junction`, `the-amphiseum`.
-2. **Banner and flag art (wire, sonnet for Vineta K; size M (35)).** Pairs `dlc-vineta-k` (box above, 2.07), `mall`
-   (1.22). Target: below 0.8 each. Mall's absent art is likely `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and
-   `fc06_lambert_simple_bonecount2` banners (skinned), not yet tied to those pixels; the flipbook needs a decoded program
-   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "What scrolls"), so it may be RE. Vineta K's
-   logo layer is unread: step 1 is the draw census at that box. Falsifier: the draws exist and already sample the logo
-   texture. Omega: `vineta-k`, `queens-mall-2048`.
-3. **Scenery shading, one circuit at a time (RE, opus; size L (40) per circuit).** Claim: the HD-lineage road and wall
-   programs have terms ours lacks. Start from Moa Therma, whose law is already read (normal-mapped `N`,
-   `s.w * max(0, R.L) * lm^2`, a specular lobe; `2048-vita-race-pairs-left-after-moa-therma-window-and-awning.md`) and
-   waits on the light writer (`2048-live-light-specular.md`). Pairs `moa-therma` first, then `sol-2`, `amphiseum`. Box
-   x0-960 y175-544 less the hull. Target: `road` + `sides` below 3 on Moa (from 7.5). Falsifier: wiring the three terms
-   moves the box by less than 1. Amphiseum's black wall and bright roof are unread: its 223 untextured draws are flat
-   colour materials, among them 85 `AA_Black` emissive submeshes on the stands; not tied to the pixels yet.
-   Omega: `moa-therma`, `sol-2`, `the-amphiseum`.
-4. **Feisar HD hull (RE, opus; size L (35)).** Read one Feisar HD hull program and its live uniforms on a circuit where
-   ours is brighter (`talons-junction`, +20) and one where it is darker (`dlc-vineta-k`, -5). Box x300-665 y255-530.
-   Target: `talons-junction` hull below 3 (from 5.5) with `dlc-vineta-k` not above 1.83. Falsifier: the two circuits'
-   uniforms agree with ours. Keep `feisar2048` separate
-   (`2048-grid-dark-bias-is-the-craft-not-a-frame-term.md`, which owns the intake red and dark spine). Omega:
-   `talons-junction`.
-5. **Vineta K tunnel glass (RE, opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49 by itself),
-   target below 5. The 2048 target is drawn but unmatched here; read what is left in
+1. **Start-grid bars (status re-first; sonnet with a static read; size S (55)).** Claim: the bars are
+   `cf_startbeam_glow`, HD's own start-beam material, which Talons Junction (12 triangles) and Amphiseum (8) bind with
+   `cf_startline.gxt`, and the original does not show it at the grid. Census: `psp2_material_dump` on both circuits lists
+   no other laser-like draw; Tech De Ra binds `fc01_effects_vscroll_emissive_alpha_glow` (the equivalence route of
+   [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The start-grid laser is inherited by equivalence") and shows no
+   bars. The draw is not yet tied to the pixels by hiding it (confidence 75). Unread: why the original shows nothing
+   (scroll phase of HD's `v + time` law, which ours may hold still; a visibility gate; a different blend). Pairs
+   `talons-junction`, `amphiseum`. Box x0-960 y175-340, hull box below y330 excluded. Target: `bars` below 0.3 (from
+   3.97 and 1.79). Falsifier: hiding the draw leaves the bars. Omega: **checked, differs** by picture: ours on
+   `talons-junction` and `the-amphiseum` draws no bars and neither does the original.
+2. **Banner and flag art (status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
+   `dlc-vineta-k` (box above, 2.07), `mall` (1.22). Target: below 0.8 each. Mall's absent art is likely
+   `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and `fc06_lambert_simple_bonecount2` banners (skinned), not
+   yet tied to those pixels; the flipbook needs a decoded program
+   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "What scrolls"). Vineta K's logo layer is
+   unread: step 1 is the draw census at that box. Falsifier: the draws exist and already sample the logo texture.
+   Omega: `vineta-k`, `queens-mall-2048`.
+3. **Scenery shading, one circuit at a time (status re-first; opus; size L (40) per circuit).** Claim: the HD-lineage
+   road and wall programs have terms ours lacks, or a chosen term of ours stands in for one. Step 1, audit: the fog
+   curve is HD's, not measured (`raceplay/src/load/environment.rs`, `envsettings_fog`); constant-colour products bind
+   with no sRGB step, chosen (`mesh/src/mesh/rcs/psp2/alpha_product.rs`); the sea's specular colour is the sun's diffuse,
+   chosen (`psp2/water.rs`); blend factors are inherited from HD by name. Then Moa Therma, whose law is already read
+   (normal-mapped `N`, `s.w * max(0, R.L) * lm^2`, a specular lobe;
+   `2048-vita-race-pairs-left-after-moa-therma-window-and-awning.md`) and waits on the light writer
+   (`2048-live-light-specular.md`). Pairs `moa-therma` first, then `sol-2`, `amphiseum`. Box x0-960 y175-544 less the
+   hull. Target: `road` + `sides` below 3 on Moa (from 7.5). Falsifier: wiring the three terms moves the box by less
+   than 1. Amphiseum's black wall and bright roof are unread: its 223 untextured draws are flat colour materials, among
+   them 85 `AA_Black` emissive submeshes on the stands, not tied to the pixels. Omega: `moa-therma`, `sol-2`,
+   `the-amphiseum`.
+4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
+   nearest probe node's reflection image where the original blends four
+   (`2048-grid-dark-bias-is-the-craft-not-a-frame-term.md`, which names the chosen exponent 60). Then read one Feisar HD
+   hull program and its live uniforms where ours is brighter (`talons-junction`, +13; `ubermall`, +10, no bars) and where
+   it is darker (`dlc-vineta-k`, -5). Box x300-665 y255-530. Target: `ubermall` hull below 3 (from 4.19) with
+   `dlc-vineta-k` not above 1.83. Falsifier: the circuits' uniforms agree with ours. Keep `feisar2048` separate (that
+   thread owns the intake red and dark spine). Omega: `talons-junction`, `ubermall`.
+5. **Vineta K tunnel glass (status re-first; opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49
+   by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
    `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.
-6. **Rival engine glow (read, sonnet; size S (40)).** Claim: the original draws an engine sprite on idle opponents at the
-   grid. Pairs: all HD-lineage grid pairs and `mall`; box x0-720 y140-245. Target: `flares` under 0.2. Falsifier: an original
-   captured after GO with idle opponents shows no glow, or the pixels come from a light and not a sprite.
-   Omega: `metropia`.
-7. **Capture fixes (capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap original against
-   ours at the start; score the pickup disc box only or recapture at the same state; (b) `mall`'s scene sits 9 px higher
-   in ours' alignment search (edge correlation 0.18 to 0.33), `mall-speed-pad` 5 px; (c) the countdown board's digit;
-   (d) substituted grids' rival roster; (e) the Zone pairs' camera (below).
+6. **Rival engine glow (status measure; sonnet; size S (40)).** Claim: the original draws an engine sprite on idle
+   opponents at the grid. Start from [2048-status.md](../../docs/formats/2048-status.md), "Engine trail and flare", and
+   the load report's "read and not drawn on HD" list. Pairs: the HD-lineage grid pairs and `mall`; box x0-720 y140-245.
+   Target: `flares` under 0.2. Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
+   come from a light and not a sprite.
+7. **Countdown board (status measure; sonnet; size S (40)).** Theirs a teal "3", ours a red "2" at the recorded tick.
+   Owner: `omega-and-2048-start-gantry-countdown-cards.md`. Target: `gantry` below 0.3 on the HD-lineage pairs.
+8. **Capture fixes (status measure; capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap
+   original against ours at the start; score the pickup disc box only or recapture at the same state; (b) `mall`'s scene
+   sits 9 px higher in ours' alignment search (edge correlation 0.18 to 0.33), `mall-speed-pad` 5 px; (c) substituted
+   grids' rival roster; (d) the Zone pairs' camera (below).
 
-**Cheap lanes alone do not reach the target.** Lanes 1, 2, 5 and 6 together remove about 17 of the summed net; no grid
-pair needing more than about 3 grey gets under 10 without lanes 3 and 4.
+**Cheap lanes alone do not reach the target.** Lanes 1, 2, 6 and 7 and the tunnel glass remove at most about 25 of the
+summed net, and no grid pair needing more than about 5 grey gets under 10 without lanes 3 and 4.
 
 ## Zone pairs
 
@@ -180,10 +193,11 @@ bias is -40 to -72.
 ## Open
 
 - Every number above is from one original capture per pair (the floor from two).
-- Not done: Omega re-render; HD's grid checked for the bars; a split of the HUD boxes into text and background.
+- Not done: an Omega re-render (its stored pairs were read for the bars only); whether HD's own grid shows the bars; a
+  split of the HUD boxes into text and background.
 
 ## Next Steps
 
-1. Spawn lanes 1 and 2 (cheap, visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
+1. Spawn lanes 1 and 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
 2. Re-render the pair set on main so the page stops printing `bba1cdb` scores:
    `python3 scripts/compare-rerender-ours.py --only 2048-vita`.
