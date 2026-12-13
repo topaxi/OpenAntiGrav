@@ -282,9 +282,11 @@ pub fn art_draws_as_the_circuit(
     art::host_pads(
         &mut host,
         None,
-        &track.speedup_pads,
-        &track.weapon_pads,
-        &Default::default(),
+        art::PadVolumes {
+            speedup: &track.speedup_pads,
+            weapon: &track.weapon_pads,
+            armed: &Default::default(),
+        },
         entry,
         archives,
         &mut report,

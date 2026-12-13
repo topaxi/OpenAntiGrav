@@ -709,6 +709,14 @@ struct PadKind {
     build: PlacedBuild,
 }
 
+/// The pad volumes a race keeps, and which of the authored pads those are.
+#[derive(Debug, Clone, Copy)]
+pub struct PadVolumes<'a> {
+    pub speedup: &'a [oag_vex::pads::PadVolume],
+    pub weapon: &'a [oag_vex::pads::PadVolume],
+    pub armed: &'a PadsArmed,
+}
+
 /// The host title's own pad art on the pads a track file declares, in place of
 /// plates that carry no picture and for pads with no plate at all.
 ///
@@ -730,13 +738,16 @@ struct PadKind {
 pub fn host_pads(
     extras: &mut Extras,
     art: Option<&Art>,
-    speedup: &[oag_vex::pads::PadVolume],
-    weapon: &[oag_vex::pads::PadVolume],
-    armed: &PadsArmed,
+    pads: PadVolumes<'_>,
     default_entry: &str,
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) {
+    let PadVolumes {
+        speedup,
+        weapon,
+        armed,
+    } = pads;
     let kinds = [
         (
             PadKind {
@@ -859,6 +870,32 @@ pub fn host_pads(
     }
 }
 
+/// What `art`'s plates come to under `armed`, for the load report.
+fn report_plates(art: &Art, armed: &PadsArmed, report: &mut Vec<String>) {
+    let plates = || {
+        art.meshes
+            .iter()
+            .filter_map(|m| Some((m.pad?, m.pad_index)))
+    };
+    let hidden = plates()
+        .filter(|&(kind, index)| !armed.shows(kind, index))
+        .count();
+    if hidden > 0 {
+        report.push(format!(
+            "art pad plates: {hidden} hidden, their pads are off in this race"
+        ));
+    }
+    let unlinked = plates()
+        .filter(|&(kind, index)| kind == PadPlate::Weapon && index.is_none())
+        .count();
+    if unlinked > 0 && armed.weapon.iter().any(|&on| !on) {
+        report.push(format!(
+            "art pad plates: {unlinked} weapon plate(s) name no pad (oag_pad_index) and stay \
+             drawn although this race leaves some weapon pads out"
+        ));
+    }
+}
+
 /// Everything of `art` beside the track model, reported part by part.
 #[must_use]
 pub fn extras(
@@ -920,7 +957,7 @@ pub fn extras(
         armed,
         report,
     );
-    armed.report_plates(art, report);
+    report_plates(art, armed, report);
     Extras {
         from_art: true,
         pads,
