@@ -28,6 +28,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[[spline.junction]]` | `prev`, `next`: two path indices each, `-1` none (primary, then alternate). |
 | `[counts]` | `collision_nodes`, `speedup_pads`, `weapon_pads`, checked against the glb; `art_meshes` only when the track has art; `triggers` only when it has triggers. |
 | `[props]` | Optional: the track's own properties for a simulation mod, name to number or bool ([below](#properties-and-triggers-for-simulation-mods)). Absent when there are none. |
+| `[pads.<mode>]` | Optional: which pads a race of that mode arms ([below](#pads-per-race-mode)). Absent leaves the host title's rules. |
 | `[channels]` | Optional: `publishes = ["<mod id>/<name>", ...]`, the event channels the track sends ([below](#channels-events-between-a-track-and-mods)). Absent when it sends none. |
 | `[loading]` | Optional ([ADR-0081](../architecture/adr/0081-screen-layouts-are-files-and-a-track-may-carry-its-loading-screen.md)): the track's own loading screen. All keys optional, each falling back on its own to the running title's: `layout` (a `screen = "loading"` [screen-layout file](screen-layout.md), relative to the manifest), `caption` (the circuit's name on the caption line), `feature_image` (a PNG, relative), `feature_title`, `feature_heading`, `feature_text`. A file must be inside the track's folder (no `..`, never absolute); naming any feature key makes the track the feature. Absent, the file is what it was. |
 | `[art]` | Optional (ADR-0076). Absent, the file is byte for byte what 1.0 wrote. `sky`: a host circuit's `.vex` entry whose `Skycube` is drawn (it pins the disc, so `track.host` is required). `ambient`: linear RGB, the hull rig's ambient. `draw_collision`: `true` draws the flat-shaded floor and walls under the art (decision 16); absent is `false`, the art alone. |
@@ -54,7 +55,7 @@ One scene, flat nodes, tightly packed little-endian accessors. Right-handed, Y u
 | `oag/triggers` | `POINTS`, one vertex per trigger | as a pad's, without `_OAG_DISABLED`; node extras `oag_names` (one string per trigger) and, when any trigger has properties, `oag_props` (one object per trigger) and, when any sends a channel, `oag_emits` (one string per trigger, `""` for none) |
 | `oag/collision/<n>` | `TRIANGLES`, u16 indices, one primitive per mesh | `POSITION`, `_OAG_SCALAR` (per-vertex scalar, `1.0` when absent); node extras `oag_kind` (`floor`, `wall`, `reset`, `mag_floor`, `cage`, `track_wall`), `oag_name`, `oag_version` |
 | `oag/sun` | no mesh; only a rest `rotation` | present exactly when an animation turns the sun (below) |
-| `oag/art/<n>` | `TRIANGLES`, one primitive per draw | `POSITION`, `NORMAL`, `TEXCOORD_0` (v down, as the disc's), `COLOR_0` (VEC4 float: the baked light, RGB **linear** as glTF reads it, alpha coverage); node extras `oag_name`, `oag_texture` (texture row, absent for untextured), `oag_blend` (`opaque`, `cutout`, `alpha`, `additive`, `unblended`), `oag_culled`, `oag_lit`, `oag_shadow` (`both`, `cast`, `receive`, `none`), `oag_alpha_ref` (`0..=255`, the alpha-test reference; absent is the renderer's default), `oag_layer` (unsigned integer render layer, absent is `0`), `oag_pad` (`speedup` or `weapon`: a pad plate, below; absent is track art) |
+| `oag/art/<n>` | `TRIANGLES`, one primitive per draw | `POSITION`, `NORMAL`, `TEXCOORD_0` (v down, as the disc's), `COLOR_0` (VEC4 float: the baked light, RGB **linear** as glTF reads it, alpha coverage); node extras `oag_name`, `oag_texture` (texture row, absent for untextured), `oag_blend` (`opaque`, `cutout`, `alpha`, `additive`, `unblended`), `oag_culled`, `oag_lit`, `oag_shadow` (`both`, `cast`, `receive`, `none`), `oag_alpha_ref` (`0..=255`, the alpha-test reference; absent is the renderer's default), `oag_layer` (unsigned integer render layer, absent is `0`), `oag_pad` (`speedup` or `weapon`: a pad plate, below; absent is track art), `oag_pad_index` (with `oag_pad` only: which pad of that kind the plate shows, its position in `oag/pads/*`; out of range refuses the file) |
 
 The cage bytes travel, but the `WO Track` header flag that turns the cage on
 (`oag_vex::track::cage_flag`) has no field here, so a race on a track file runs no
@@ -65,6 +66,40 @@ custom property qualifies whatever it is named), the rest by name. Mesh nodes wi
 are counted as unread, never dropped silently. A non-identity node transform on a record is
 refused (`Transformed`): bake it before export. The one exception is an art node an animation
 moves (below).
+
+### Pads per race mode
+
+Ours, not measured; the law it mirrors is 2048's pad sets
+([`pickups.md`](../gameplay/pickups.md#2048s-pad-sets)). A pad belongs to a set (`_OAG_PAD_SET`),
+and the race picks which sets are on:
+
+```toml
+[pads.eliminator]
+weapon_sets = 12   # bit 0 offensive, 1 defensive, 2 and 3 their elimination twins
+speed = false      # the speed pads
+```
+
+The key is the race mode's name: `time_trial`, `speed_lap`, `zone`, `single_race`, `eliminator`,
+`head_to_head`, `detonator`, `tournament`. A tournament leg with no `tournament` table takes
+`single_race`'s. Both keys are optional. An unknown mode name or a mask outside `0..=15` refuses
+the file; an unknown key inside a table is reported as unread.
+
+- **Order**: Detonator replaces its weapon pads first (`weapon_sets` does nothing there; `speed`
+  does), a mode without weapons hides them whatever the table says, then the table applies.
+- **What wins**, per value: the campaign event's own (2048's `m_activeWeaponPads` and speed
+  switch), then the track's, then the host title's mode default. It applies on **every** host
+  title, not only the two that have pad sets. On a title without them, a mode the table does not
+  name keeps every weapon pad.
+- **A pad of no class is always armed**, so a mask only switches off pads that have a class.
+- **A track with any `[pads]` table no longer takes speed pads from the `elim_` rule** (a 2048 or
+  Omega Eliminator switching speed pads off because the track has `elim_` sets): the speed pads
+  stay unless the event or the mode's `speed` says off, in every mode.
+- A disarmed pad is neither drawn nor triggered, and a mod's pad list and pad properties hold the
+  armed pads alone, each with its own properties.
+- A class also limits what a pad hands out, on titles with pad sets only (2048, Omega).
+
+The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
+ABI is unchanged.
 
 ### Properties and triggers (for simulation mods)
 
@@ -149,7 +184,7 @@ draws:
 | Part | How |
 | --- | --- |
 | Art meshes | One draw each, vertices in file order, in the draw list its blend class names, each list ordered by `oag_layer` and then file order (a stable sort, `Model::sort_by_layer`), as the Pulse/Pure track model (`oag_mesh::mesh::Model`) is built. `oag_alpha_ref` is the draw's own alpha-test reference (`DrawCall::alpha_test_ref`, per draw as on the disc). A mesh whose texture does not resolve is **not drawn**, and the report counts it; if no mesh draws (a Pulse export raced on a Pure host), the collision is drawn flat-shaded. The model sphere (far plane, framing) is never smaller than the collision's. With `[art] draw_collision = true` the flat-shaded collision is drawn too, merged under the art into one model (`foreign::art::under_collision`, `oag_mesh::mesh::merge`), and the report says so: for a track whose art does not cover the road. |
-| Pad plates | A mesh tagged `oag_pad` is drawn in the host's pad model of that kind (`Loaded::pad_model`, `weapon_pad_model`) instead of the track model, built the same way, so the disc's rule applies: a weapon plate is decoded in every mode and drawn only where the mode has weapons (`Scene::new`; the report says `drawing the track file's weapon pad plates` or `decoded but not drawing (weapons off in this mode)`). Visual only: what a pad does is `oag/pads/*`. A plate an animation moves is refused. A disc export writes each circuit's own plates (`mesh::build_pads`, `build_weapon_pads`) tagged, over the same texture rows. **The host's own pad art (2026-10-29, `foreign::art::host_pads`)**: a kind whose plates carry no texture (the add-on's `Place Pad Plates` with no material, which are coloured quads) or that has volumes and no plate at all takes the donor circuit's first pad of that kind (`mesh::build_pads_placed`, `build_weapon_pads_placed`) drawn once on each volume's frame, lifted 0.3 along its up (chosen, not measured: the add-on's default plate lift): the disc's texture, texture coordinates, blend, layer and texture animation, one `node_vertex_ranges` entry per volume so the weapon pads' colour cycle runs. The donor is the first circuit the art names (a host texture, then its sky), else the title's default circuit. A textured plate (a disc export's) stands untouched. A donor with more than one distinct pad payload of the kind (Pure's `01_Vineta_K` has 3 speed pads) draws its first node's and the report says so. A donor that authors none, will not read, or keeps its pads in a `.rcsmodel` draws nothing and the report names why. Pulse PSP and PS2 and Pure: **ported** (equal to the circuit's own first pad on every circuit of the image, `trackfile_ground_truth`); HD, 2048, Omega: **checked, applies, not wired** (their pads are baked in world space in the `.rcsmodel`, `mesh::rcs::pads`, so there is no pad-local template to place). |
+| Pad plates | A mesh tagged `oag_pad` is drawn in the host's pad model of that kind (`Loaded::pad_model`, `weapon_pad_model`) instead of the track model, built the same way, so the disc's rule applies: a weapon plate is decoded in every mode and drawn only where the mode has weapons (`Scene::new`; the report says `drawing the track file's weapon pad plates` or `decoded but not drawing (weapons off in this mode)`). Visual only: what a pad does is `oag/pads/*`. A plate an animation moves is refused. **Which pad a plate shows** is `oag_pad_index`: a weapon plate whose pad the race leaves out ([Pads per race mode](#pads-per-race-mode), or 2048's sets) is not drawn, and every speed plate is hidden when speed pads are off. A weapon plate with no index stays drawn and the report says so when a pad is off. A disc export writes no index (checked: a Pulse or Pure circuit's pads have no class, so none is ever disarmed). Host-placed pads sit on the armed volumes only. A disc export writes each circuit's own plates (`mesh::build_pads`, `build_weapon_pads`) tagged, over the same texture rows. **The host's own pad art (2026-10-29, `foreign::art::host_pads`)**: a kind whose plates carry no texture (the add-on's `Place Pad Plates` with no material, which are coloured quads) or that has volumes and no plate at all takes the donor circuit's first pad of that kind (`mesh::build_pads_placed`, `build_weapon_pads_placed`) drawn once on each volume's frame, lifted 0.3 along its up (chosen, not measured: the add-on's default plate lift): the disc's texture, texture coordinates, blend, layer and texture animation, one `node_vertex_ranges` entry per volume so the weapon pads' colour cycle runs. The donor is the first circuit the art names (a host texture, then its sky), else the title's default circuit. A textured plate (a disc export's) stands untouched. A donor with more than one distinct pad payload of the kind (Pure's `01_Vineta_K` has 3 speed pads) draws its first node's and the report says so. A donor that authors none, will not read, or keeps its pads in a `.rcsmodel` draws nothing and the report names why. Pulse PSP and PS2 and Pure: **ported** (equal to the circuit's own first pad on every circuit of the image, `trackfile_ground_truth`); HD, 2048, Omega: **checked, applies, not wired** (their pads are baked in world space in the `.rcsmodel`, `mesh::rcs::pads`, so there is no pad-local template to place). |
 | Textures | `image`: the PNG beside the manifest. `host`: the named node of that circuit, decoded as the race loader decodes it (the PS2's external texture set included). A miss is named by entry and name; nothing stands in. Rows no mesh or flare names are not resolved. |
 | Sky | The named circuit's `Skycube`, through the disc circuit's own sky path. |
 | Colours | `COLOR_0` is converted once, by sRGB's piecewise curve, to the gamma bytes the renderer draws (`byte / 255`), **rounded** to the nearest byte (chosen, not measured: the curve's last-bit error would drop an exact byte a step). Alpha is on no curve and is quantised the same way. A mesh with `oag_lit` set takes no byte grid: its colour is no PSP vertex colour (the `.vex` path gives such a vertex an invented grey no byte spells), so it is the curve's gamma float. All of it is `oag_raceplay::foreign::art::colour`, render-side: `oag-trackfile` stores the linear numbers untouched and does no `powf` (`check-determinism`). |
@@ -387,6 +422,8 @@ so a file gets nothing of them (drawn as nothing, as above).
 - With the autopilot on a track file, HD, Pure and Pulse's PS2 disc respawn the craft once at tick 44,
   Pulse's PSP discs do not (a time trial shows it too, so not Zone-specific; Omega and 2048 also show one
   respawn within 7,000 ticks, their tick not measured). Not investigated.
+- The Blender add-on writes none of `_OAG_PAD_SET`, `[pads]` or `oag_pad_index`, so a re-export
+  drops them.
 - Authoring: [the Blender add-on](../tools/blender.md) writes this form (2026-10-12). Blender 5.2.2's own
   glTF importer cannot open the file (it raises on the pad `_OAG_TO_WORLD` `MAT4`); the add-on has its
   own importer. Banking and per-point width are not authored yet.
