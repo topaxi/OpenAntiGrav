@@ -277,9 +277,11 @@ pub(super) fn timelines(
     // `pan_for` plays such a voice unpanned and centred: **chosen, not
     // measured**, and better than the flat pick, which would play the whoosh
     // alone or a tick alone.
-    let rear = if cue_variables.is_some() {
+    // A pair at 90 and 270 degrees turns with its emitter, so either voice can
+    // be carried into the rear half.
+    let rear = if cue_variables.is_some() || zero_parameters {
         RearPan::Fold
-    } else if replace_with_child || zero_parameters {
+    } else if replace_with_child {
         RearPan::Edge
     } else {
         RearPan::Front

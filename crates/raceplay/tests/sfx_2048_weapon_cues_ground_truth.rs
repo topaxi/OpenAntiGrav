@@ -175,6 +175,36 @@ fn a_missile_plays_both_voices_of_its_list_and_the_lock_tone_runs_as_one() {
         Some(2),
         "the travel loop holds both"
     );
+    // The pair is authored at 90 and 270 degrees and turns with its emitter: wherever that
+    // is, one voice mirrors the other.
+    let pair = sounds.voices(Cue::Missile, &mut rng).expect("loaded");
+    for emitter in [-0.3, 0.0, 0.3] {
+        let at = oag_sound::sfx::VoicePlace {
+            pan: Some(emitter),
+            ..oag_sound::sfx::VoicePlace::DRY
+        };
+        let ears = |voice: usize| {
+            let mut mixer = oag_audio::Mixer::new(48_000);
+            oag_sound::sfx::start_voices(&mut mixer, &pair[voice..=voice], oag_audio::Bus::Sfx, at);
+            let mut out = vec![0.0f32; 48_000];
+            mixer.render(&mut out);
+            let ear = |side: usize| {
+                out.iter()
+                    .skip(side)
+                    .step_by(2)
+                    .map(|s| s * s)
+                    .sum::<f32>()
+                    .sqrt()
+            };
+            (ear(0), ear(1))
+        };
+        let (first, second) = (ears(0), ears(1));
+        let share = |(left, right): (f32, f32)| left / (left + right);
+        assert!(
+            (share(first) + share(second) - 1.0).abs() < 0.01,
+            "emitter {emitter}: {first:?} against {second:?}"
+        );
+    }
     let program = sounds.program(Cue::LockOn).expect("the lock list runs");
     // Seek for two seconds, then lock for two: beeps of 30 ticks on the 240 Hz tick, 80
     // apart seeking and 45 apart locked, never more than the pair sounding.
