@@ -4955,6 +4955,7 @@ without the glow mask.
 
 **Cross-title.** HD: **ported already** (`skin::DIFFUSE_PARAMETER` holds `metallic`, `dc_metallic`, `diffuse_spec_constant`; `hd/the-amphiseum` is
 4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: **checked,
-differs** for the three diffuse families (no `metallic`, `dc_metallic` or `diffuse_spec_constant` file in `data.psarc`, `dlc1`, `data1`,
-`data2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
+applies, not wired** for `diffuse_spec_constant`: `dlc2.psarc` ships it (Talons Junction, two materials, drawn as white start-grid
+bars because the draw is left unbound; the census that found no file read `data.psarc`, `dlc1`, `data1` and `data2` only, and
+`metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
 2048 program is unread and its store is gamma-2, so the encode would differ).
