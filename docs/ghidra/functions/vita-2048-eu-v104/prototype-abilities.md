@@ -17,6 +17,8 @@ constructor `Handling_InitDefaults` (`0x811ab7e0`) fixes what an absent attribut
 | `0x811bd074` | `Craft_GetShield` | 75 |
 | `0x811bd0c2` | `Craft_AddShield` | 80 |
 | `0x812cb4da` | `Craft_Update` | 65 |
+| `0x811d134a` | `Craft_AddWeaponSlowdown` | 85 |
+| `0x811bced4` | `Craft_ApplyBlastPush` | 85 |
 
 ## The handling offsets
 
@@ -175,6 +177,10 @@ accumulated vector, which is the same product. Tests: `slowdown::tests`,
 - `regenerate_health`: **ported, with a networked shield source.** Omega's craft update reads `+0x47c`
   in the same arm and adds `+0x47c * dt`; in modes `0x10..0x16` the shield it adds to is read
   from a per-player table (`DAT_01f9acd0`, `+0x650c` otherwise). Ours reads the craft's own pool.
-- `+0x498`, `+0x49c`: **checked, applies, wired from the shared table.** Omega's handling XML
-  authors the same values byte for byte, and ours reads them through the same parser; Omega's
-  own consumers were not decompiled.
+- `+0x498`, `+0x49c`: **ported** (confidence 85). Omega's handling XML authors the same values
+  byte for byte, and both consumers read the victim's handling the same way. The craft update
+  (`0x01762e80`, `VMULSS` at `0x017649f3`; the same block in `0x012eaf20`, `0x012ec5f9`) adds the
+  pending record's `+0x130 * +0x498` to the timer `+0x648` of the `craft + 0x6518` object unless
+  the record's `+0x214 & 0x10` is set, and clamps it to the weapon table's ceiling. The push
+  (`0x012f2080`, `0x012f23aa`) runs only for `+0x49c > 0` with the same flag clear and multiplies
+  the pushed vector by it.

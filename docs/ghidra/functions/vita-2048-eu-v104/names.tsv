@@ -610,3 +610,5 @@
 0x811bd074	function	Craft_GetShield	75	prototype-abilities.md
 0x811bd0c2	function	Craft_AddShield	80	prototype-abilities.md
 0x812cb4da	function	Craft_Update	65	prototype-abilities.md
+0x811bced4	function	Craft_ApplyBlastPush	85	prototype-abilities.md
+0x811d134a	function	Craft_AddWeaponSlowdown	85	prototype-abilities.md
