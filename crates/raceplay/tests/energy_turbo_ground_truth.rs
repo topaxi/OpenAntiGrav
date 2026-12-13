@@ -90,10 +90,6 @@ fn race_on(
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: !field,
-        // The field's witness needs an AI to draw the energy turbo before it finishes: a
-        // finished craft reads every rival at gap 0 and the Turbo gate holds it (`docs/gameplay/ai.md`,
-        // "A put-back does not replay a miss"). Seed 2 deals one mid-race.
-        seed: field.then_some(2),
         extensions: module.into_iter().cloned().collect(),
         ..race::Options::default()
     })
