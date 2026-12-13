@@ -138,6 +138,28 @@ type = "integer"
 min = 0
 optional = true
 
+# Which pads each race mode arms. A key left out keeps what the running title
+# does. `weapon_sets` is a mask: bit 0 offensive, 1 defensive, 2 and 3 their
+# elimination twins (`_OAG_PAD_SET` in the glb).
+[types.pad-rule]
+type = "table"
+
+[types.pad-rule.weapon_sets]
+type = "integer"
+min = 0
+max = 15
+optional = true
+
+[types.pad-rule.speed]
+type = "boolean"
+optional = true
+
+# Keyed by the race mode's name.
+[types.pads]
+type = "collection"
+itemtype = "types.pad-rule"
+keypattern = "^(time_trial|speed_lap|zone|single_race|eliminator|tournament|head_to_head|detonator)$"
+
 # The art section (ADR-0076). Its numbers are render-side only, so they are
 # decimal here: nothing simulates them. A reader also takes `2` for `2.0`.
 [types.number]
@@ -346,6 +368,10 @@ optional = true
 
 [elements.channels]
 type = "types.channels"
+optional = true
+
+[elements.pads]
+type = "types.pads"
 optional = true
 
 [elements.art]

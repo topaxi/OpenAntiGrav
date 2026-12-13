@@ -54,6 +54,8 @@ pub struct Track {
     pub speedup_pads: Vec<PadVolume>,
     /// Weapon pads.
     pub weapon_pads: Vec<PadVolume>,
+    /// Which pads each race mode arms (`[pads.<mode>]`); empty leaves the host title's rules.
+    pub pads: crate::PadRules,
     /// The track's own properties, for a simulation mod (`crate::props`).
     pub props: Props,
     /// One property list per speed pad, or none at all.

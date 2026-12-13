@@ -42,10 +42,10 @@ fn written(track: &oag_trackfile::Track, label: &str) -> oag_testdata::scratch::
 #[cfg(feature = "extensions")]
 mod mods {
     use super::*;
+    use oag_ext_abi::STATE_AT;
     use oag_ext_abi::track::{
         ENTITIES_AT, ENTITY_FIRST_PROP, ENTITY_LEN, ENTITY_PROP_COUNT, PROP_LEN, PROPS_AT,
     };
-    use oag_ext_abi::STATE_AT;
     use std::sync::Arc;
 
     const IO: usize = 1024;
@@ -122,7 +122,11 @@ mod mods {
             ..oag_raceplay::Options::default()
         })
         .expect("loading the race");
-        assert_eq!(loaded.setup.weapon_pads.len(), 1, "the free race mask arms one");
+        assert_eq!(
+            loaded.setup.weapon_pads.len(),
+            1,
+            "the free race mask arms one"
+        );
         let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
         race.tick(&oag_gameplay::PlayerInputs::none());
         let state = race.core.sim.extension_state(0).expect("the module ran");
