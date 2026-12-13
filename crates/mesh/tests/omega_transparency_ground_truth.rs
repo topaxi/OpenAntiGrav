@@ -185,6 +185,7 @@ fn every_circuit_binds(
     let mut seas = Vec::new();
     let mut blends = Vec::new();
     let mut track_emissive = Vec::new();
+    let mut constants = Vec::new();
     for (i, path) in &tracks {
         let blob = archives[*i].read_path(path).expect("the model reads");
         let name = path.rsplit('/').nth(1).unwrap_or(path).to_string();
@@ -200,6 +201,7 @@ fn every_circuit_binds(
         seas.push((path.clone(), report.sea.clone()));
         blends.push((path.clone(), Blend::of(&blob, &model, &report)));
         track_emissive.push((path.clone(), TrackEmissive::of(&blob, &model)));
+        constants.push((path.clone(), constant_pictures(&model)));
         println!(
             "{path}: {} submesh(es), {} unresolved{}",
             report.submeshes,
@@ -220,7 +222,52 @@ fn every_circuit_binds(
         seas,
         blends,
         track_emissive,
+        constants,
     }
+}
+
+/// A model's one-texel constant pictures, as `(label, first texel)`.
+type Constants = Vec<(String, [u8; 3])>;
+
+/// The one-texel constant-colour pictures a model bound.
+fn constant_pictures(model: &Model) -> Constants {
+    model
+        .textures
+        .iter()
+        .flatten()
+        .filter(|t| t.label.starts_with("constant diffuse "))
+        .filter_map(|t| {
+            let texels = t.to_rgba()?;
+            Some((t.label.clone(), [texels[0], texels[1], texels[2]]))
+        })
+        .collect()
+}
+
+/// The untextured surfaces of two DLC2 circuits, which drew the white texel as bright start-grid
+/// bars: Talons Junction's `diffuse_spec_constant` (`diffuse`, dark blue-grey) and Amphiseum's
+/// `fc05_colour_lambert` (`ColourDiffuse`), bound as the square root in 2048's gamma-2 scene.
+fn the_2048_start_grid_surfaces_bind_their_constant(constants: &[(String, Constants)]) {
+    let of = |circuit: &str| {
+        &constants
+            .iter()
+            .find(|(path, _)| path.ends_with(&format!("{circuit}/track.rcsmodel")))
+            .unwrap_or_else(|| panic!("{circuit} was walked"))
+            .1
+    };
+    let dark = ("constant diffuse 515e298e".to_string(), [75, 89, 100]);
+    assert!(
+        of("talons_junction").contains(&dark),
+        "{:?}",
+        of("talons_junction")
+    );
+    let lambert: Vec<[u8; 3]> = of("amphiseum")
+        .iter()
+        .filter(|(label, _)| label == "constant diffuse 7819cc87")
+        .map(|(_, rgb)| *rgb)
+        .collect();
+    // 0.797 and 0.056 linear, square-rooted.
+    assert!(lambert.contains(&[228, 228, 228]), "{lambert:?}");
+    assert!(lambert.contains(&[60, 60, 60]), "{lambert:?}");
 }
 
 /// What one model's `fc16_phong_alphaspec_normal_emissive` materials built to: the
@@ -456,6 +503,8 @@ struct Walk {
     blends: Vec<(String, Blend)>,
     /// Each model's path and its track-surface emissive add (`psp2::emissive_add`).
     track_emissive: Vec<(String, TrackEmissive)>,
+    /// Each model's path and its one-texel constant pictures.
+    constants: Vec<(String, Constants)>,
 }
 
 /// Altima's road binds its `DiffuseMap`, not the first sampler listed.
@@ -888,6 +937,7 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
         circuits: n,
         unbound,
         seas,
+        constants,
         ..
     } = every_circuit_binds(&mut archives, 1, |p| {
         p.contains("/environments/") && p.ends_with("/track.rcsmodel")
@@ -895,6 +945,7 @@ fn the_2048_dlc_and_patch_circuits_bind_every_texture_they_name() {
     });
     assert!(n >= 4, "the DLC circuits were found: {n}");
     only_by_design("2048 DLC and patch", &unbound);
+    the_2048_start_grid_surfaces_bind_their_constant(&constants);
     // The DLC circuits' seas are HD's `reflectplane_dc_seawater` and `dc_seawater`, two taps
     // each: not 2048's one-tap law, so none is classified as it. The patch re-ships Park, whose
     // four `fc17` batches are the base circuit's.
