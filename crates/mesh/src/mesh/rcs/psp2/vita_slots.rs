@@ -172,11 +172,11 @@ pub(super) fn vita_emistint_slots(
         .collect()
 }
 
-/// Whether a Vita material is `sign_emissive_glow`, the start gantry's and the advert hoardings'
-/// quad. Every one of its programs that samples the picture is `texel * texel` under fog and reads
-/// no vertex colour, lightmap or light, while its meshes can carry a black `NOVAColor` or a
-/// near-black lightmap (`docs/formats/rcsmaterial.md`, "2048's `sign_emissive_glow`").
-pub(super) fn is_vita_sign_glow(material: &psp2::material::Material) -> bool {
+/// Whether a material is `sign_emissive_glow`, the start gantry's and the advert hoardings' quad,
+/// on 2048 and on Omega. Every program of either title that samples the picture draws it under fog
+/// and reads no vertex colour, lightmap or light, while the meshes can carry a black `NOVAColor` or
+/// a near-black lightmap (`docs/formats/rcsmaterial.md`, "2048's `sign_emissive_glow`").
+pub(super) fn is_sign_glow(material: &psp2::material::Material) -> bool {
     material
         .name
         .rsplit(['/', '\\'])
