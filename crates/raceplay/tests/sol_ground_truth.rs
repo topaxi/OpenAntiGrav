@@ -449,6 +449,22 @@ fn gap_run_up_trace() {
             body.up().y,
             body.position,
         );
+        if std::env::var_os("OAG_SOL_ALL").is_some() {
+            for (slot, other) in race
+                .core
+                .sim
+                .world
+                .ships
+                .iter()
+                .enumerate()
+                .take(race.core.sim.ship_count() as usize)
+            {
+                println!(
+                    "  SHIP {slot} active {} idx {} pos {:?} standing {:?}",
+                    other.active, other.driver.index, other.physics.body.position, other.standing
+                );
+            }
+        }
         if std::env::var_os("OAG_SOL_HIT").is_some() {
             let velocity = body.linear_velocity;
             let reach = velocity.length() / 60.0 + 10.0;
