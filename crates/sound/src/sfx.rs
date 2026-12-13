@@ -330,13 +330,11 @@ impl Audio {
             .is_some_and(|previous| !listener.jumped_from(&previous));
         self.output.with_mixer(|mixer| {
             for event in cues {
-                // A title that loads no heavy shot plays the Cannon's own.
-                let event = if event.cue == Cue::CannonHeavy && !banks.voices_available(Cue::CannonHeavy) {
-                    CueEvent { cue: Cue::Cannon, ..event }
-                } else {
-                    event
-                };
                 let slot = usize::from(event.slot);
+                let event = CueEvent {
+                    cue: banks.heard_shot(event.cue, event.point.is_none() && slot == player_slot),
+                    ..event
+                };
                 if voices.slot_held.handle(
                     event,
                     mixer,

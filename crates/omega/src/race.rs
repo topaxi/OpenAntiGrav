@@ -508,6 +508,7 @@ pub const WWISE_CUES: oag_title::WwiseCues = oag_title::WwiseCues {
         ("MISSILE", posts("NGP_MissileFire", WEAPONS)),
         ("MISSILEEXPWALL", posts("MISSILEEXPWALL", WEAPONS)),
         ("CANNON", posts("NGP_Cannonfire", WEAPONS)),
+        ("NGP_CannonHeavy", posts("NGP_CannonHeavy", WEAPONS)),
         ("CANNONEXPLWALL", posts("CANNONEXPLWALL", WEAPONS)),
         ("CANNONEXPLSHIP", posts("CANNONEXPLSHIP", WEAPONS)),
         ("QUAKELAUNCH", posts("QUAKELAUNCH", WEAPONS)),

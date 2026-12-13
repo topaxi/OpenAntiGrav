@@ -3,7 +3,7 @@
 //! Split out of [`super::draw`] under `scripts/check-file-size.py`'s 1,000-line
 //! ratchet; nothing about it changed.
 
-use super::draw::Context;
+use super::draw::{Context, sprite_draw};
 use super::pickup_fade::{Look, scale_word};
 use super::{Draw, Layout, Sprite, argb_to_rgba, colour};
 
@@ -28,6 +28,52 @@ pub(super) const PICKUP_BACKGROUND: &str = "PickupBackground";
 #[must_use]
 pub fn pickup_icon_name(weapon: oag_tables::weapons::Weapon) -> String {
     format!("{}Icon", weapon.as_type())
+}
+
+/// The pickup's draws, after the always-on sprites and before the text. Conditional rather than
+/// allow-listed, because *which* icon is live changes with what the craft is holding - see
+/// [`pickup_sprites`]. A gifted craft's ammo cluster ([`super::gift_cannon`]) takes their place.
+pub(super) fn draws(cx: &Context<'_>, readout: &super::Readout, out: &mut Vec<Draw>) {
+    if let Some(sprites) = super::gift_cannon::sprites(cx.layout, readout) {
+        out.extend(
+            sprites
+                .iter()
+                .filter_map(|sprite| sprite_draw(sprite, cx.sheet)),
+        );
+        return;
+    }
+    let look = look(cx.art, readout);
+    let releasing = super::dialect_2048::releasing_icon(cx.art, readout);
+    let Some(weapon) = look
+        .map(|look| look.weapon)
+        .or(readout.pickup)
+        .or(releasing)
+    else {
+        return;
+    };
+    let mut sprites = pickup_sprites(
+        cx.layout,
+        weapon,
+        &readout.ext,
+        cx.art,
+        readout.pickup_announcing,
+        releasing.map_or(readout.pickup_fly, |_| Some(f32::MAX)),
+        look,
+    );
+    if cx.art.pickup_icon_uv.is_some() {
+        super::dialect_2048::grant_look(&mut sprites, cx.layout, readout);
+    }
+    for sprite in sprites {
+        out.extend(sprite_draw(&sprite, cx.sheet).map(|draw| {
+            super::ext_draws::style(&readout.ext, super::ext_draws::Element::Pickup, false, draw)
+        }));
+    }
+    out.extend(pickup_model_draws(cx, weapon, &readout.ext));
+    out.extend(
+        shown(weapon, &readout.ext)
+            .mod_icon
+            .and_then(|src| mod_icon_draw(cx, src, look)),
+    );
 }
 
 /// What the held pickup draws, once a mod's own pickup (`Weapon::Extension`) is resolved

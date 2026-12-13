@@ -187,12 +187,12 @@ fn the_missile_launch_plays_one_child_of_each_random_layer() {
     );
 }
 
-/// The race cues Omega posts as Wwise events, out of [`oag_gameplay::cue::Cue::ALL`]'s 43: each
+/// The race cues Omega posts as Wwise events, out of [`oag_gameplay::cue::Cue::ALL`]'s 43 and the gifted Cannon's shot: each
 /// launcher, impact and pickup's cue string and bank slot, read in the 1.07 executable
 /// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`). The other 17 are the 12 held cues
 /// ([`HELD_WIRED`], [`HELD_REFUSED`] and the engine), legacy events the executable never posts, or
 /// the collision and missile ship-hit choices that are unread.
-const POSTED: [oag_gameplay::cue::Cue; 26] = {
+const POSTED: [oag_gameplay::cue::Cue; 27] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::SpeedupPad,
@@ -214,6 +214,7 @@ const POSTED: [oag_gameplay::cue::Cue; 26] = {
         Cue::Cannon,
         Cue::CannonHitWall,
         Cue::CannonHitShip,
+        Cue::CannonHeavy,
         Cue::QuakeLaunch,
         Cue::QuakeHit,
         Cue::Leach,
@@ -445,7 +446,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("sfx: 32 of 43 race cues play their Wwise event")),
+            .any(|l| l.starts_with("sfx: 32 of 44 race cues play their Wwise event")),
         "{report:#?}"
     );
     assert!(
@@ -453,7 +454,14 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
             .report
             .iter()
             .any(|l| l.contains("no Wwise cue read for it")),
-        "every cue of the 43 has a row: {report:#?}"
+        "every cue of the 44 has a row: {report:#?}"
+    );
+    // The gifted Cannon's shot starts a sound in the player's version alone.
+    assert!(
+        report
+            .iter()
+            .any(|l| l.starts_with("sfx: NGP_CannonHeavy_PC__Weapons_NGP -> ")),
+        "{report:#?}"
     );
     // The player's missile is its own event: a `SetState` beside the relay.
     assert!(

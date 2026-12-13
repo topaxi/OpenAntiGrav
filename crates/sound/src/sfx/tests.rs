@@ -406,6 +406,24 @@ fn the_player_hears_its_own_version_of_a_cue_or_nothing() {
     assert_eq!(sample(Cue::LeachEnergy, true), None);
 }
 
+/// The gifted Cannon's heavy shot stands where the title loads it, for the player alone where
+/// only its player version does, and is the Cannon's own shot otherwise.
+#[test]
+fn the_heavy_shot_falls_back_to_the_plain_one_only_where_it_did_not_load() {
+    let player_only = Banks {
+        player_timelines: [(Cue::CannonHeavy, marked(1))].into_iter().collect(),
+        ..Default::default()
+    };
+    assert_eq!(
+        player_only.heard_shot(Cue::CannonHeavy, true),
+        Cue::CannonHeavy
+    );
+    assert_eq!(player_only.heard_shot(Cue::CannonHeavy, false), Cue::Cannon);
+    let none = Banks::default();
+    assert_eq!(none.heard_shot(Cue::CannonHeavy, true), Cue::Cannon);
+    assert_eq!(none.heard_shot(Cue::Missile, true), Cue::Missile);
+}
+
 #[test]
 fn hd_s_cue_variables_carry_the_perspective_the_originals_caller_sets() {
     // Measured live (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`).

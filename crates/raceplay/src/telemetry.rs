@@ -185,6 +185,16 @@ impl Race {
         // and a standing line says so. See `Self::finished_view`.
         let finished = self.finished_view(slot);
         let held = self.core.sim.held_for_hud(slot);
+        // A gifted craft's HUD never runs the grant announcement: the ammo cluster stands in.
+        let gift = self
+            .core
+            .sim
+            .gift_cannon_of(slot)
+            .map(|gift| oag_hud::GiftBar {
+                rounds: ship.pickup.cannon_rounds,
+                full: gift.full(),
+                held_for: hud.held_for,
+            });
         let mut readout = oag_hud::Readout {
             speed_kmh: ship.physics.body.linear_velocity.length() * oag_fx::exhaust::SPEED_TO_KMH,
             // The ship's own pool, which wall contact spends and absorbing a
@@ -296,18 +306,19 @@ impl Race {
             shield_flashing_whole: hud.shield_flash_timer_whole > 0.0,
             shield_blink_phase_whole: hud.shield_blink_timer_whole,
             energy_bar_delay_fraction: hud.energy_bar_delay_fraction,
-            pickup_announcing: hud.pickup_announce_left > 0.0,
+            pickup_announcing: gift.is_none() && hud.pickup_announce_left > 0.0,
             pickup_fly: Some(hud.pickup_fly_travel),
             pickup_pop: Some([1.0 + hud.pickup_pop[0], hud.pickup_pop[1]]),
             pickup_releasing: hud
                 .pickup_last
-                .filter(|_| held.is_none() && hud.pickup_pop[1] > 0.0),
+                .filter(|_| gift.is_none() && held.is_none() && hud.pickup_pop[1] > 0.0),
             pad_refused: Some(self.core.sim.pad_refusals[slot])
                 .filter(|refusal| refusal.left > 0.0)
                 .map(|refusal| oag_hud::PadRefused {
                     offensive: refusal.offensive,
                     left: refusal.left,
                 }),
+            gift_cannon: gift,
             race_xp: self.core.sim.xp_tally().map(|tally| {
                 if primary {
                     hud.xp.value(tally)
