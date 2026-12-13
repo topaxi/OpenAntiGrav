@@ -85,8 +85,9 @@ fn fold(hashes: &[u64]) -> u64 {
 /// with this project's driver feeling craft contact (`docs/gameplay/ai.md`, "This project's
 /// driver does not push a craft nose to tail"), and with that push reaching the aim through
 /// the lane ring (`docs/gameplay/ai.md`, "The push reaches the aim through the original's lane
-/// ring").
-const VANILLA_FOLD: u64 = 0xa69c_6d48_8c91_38ab;
+/// ring"), and with a repeat reset staggered within the tick (`docs/gameplay/ai.md`, "A put-back
+/// does not replay a miss"): the fixture's craft are reset twice from one crumb.
+const VANILLA_FOLD: u64 = 0xb857_0c5c_57e8_5dfa;
 
 #[test]
 fn a_vanilla_race_hashes_the_same_with_the_feature_on_or_off_and_builds_no_engine() {
