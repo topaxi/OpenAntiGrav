@@ -8,6 +8,7 @@ use oag_vex::track::Junction;
 use serde::{Deserialize, Serialize};
 
 use crate::art::ArtTable;
+use crate::pads::PadTable;
 use crate::{Error, Track};
 
 /// The schema kind a manifest declares in its `[toml-schema]` header.
@@ -29,6 +30,9 @@ pub(crate) struct Manifest {
     pub props: BTreeMap<String, toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<ArtTable>,
+    /// Which pads each race mode arms; written only when the track says.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pads: BTreeMap<String, PadTable>,
     /// The event channels the track publishes; written only when it publishes any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channels: Option<ChannelsTable>,
@@ -172,6 +176,7 @@ pub(crate) struct Parsed {
     pub junctions: Vec<Junction>,
     pub counts: Counts,
     pub art: Option<ArtTable>,
+    pub pads: crate::PadRules,
     pub props: crate::props::Props,
     pub channels: Vec<String>,
     pub loading: Option<crate::Loading>,
@@ -223,6 +228,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
     }
     host_rule(track.host.as_deref(), track.art.as_ref(), &track.titles)
         .map_err(Error::Unwritable)?;
+    track.pads.check().map_err(Error::Unwritable)?;
     if let Some(loading) = &track.loading {
         loading
             .validate()
@@ -274,6 +280,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
         },
         props: crate::props::to_toml(&track.props),
         art: track.art.as_ref().map(ArtTable::of),
+        pads: crate::pads::to_tables(&track.pads),
         channels: (!track.channels.is_empty()).then(|| ChannelsTable {
             publishes: track.channels.clone(),
         }),
@@ -321,6 +328,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         }
         None => None,
     };
+    let pads = crate::pads::from_tables(m.pads, &mut unread)?;
     let n = m.spline.path.len();
     let range = |what: &str, v: i64, limit: usize| -> Result<Option<usize>, Error> {
         if v == -1 {
@@ -376,6 +384,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         junctions,
         counts: m.counts,
         art,
+        pads,
         props: crate::props::from_toml(m.props)?,
         channels: m.channels.map(|c| c.publishes).unwrap_or_default(),
         loading,

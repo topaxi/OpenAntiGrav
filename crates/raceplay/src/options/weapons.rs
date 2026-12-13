@@ -1,6 +1,7 @@
 //! Whether a race runs with weapons, and at which rung, asked of the options.
 
 use super::{Options, SimSetup};
+use oag_trackfile::{PadRule, PadRules};
 
 impl Options {
     /// Whether this race runs with weapons: the override when one is set,
@@ -34,11 +35,17 @@ impl SimSetup {
 }
 
 impl Options {
-    /// The weapon pad mask this race arms on `title`: the event's own when it authored one, else
-    /// the title's mode default; `None` on a title whose pads are all armed
-    /// ([`oag_title::Title::weapon_pad_sets`]).
+    /// The weapon pad mask this race arms: the event's own when it authored one, else the
+    /// track file's for the mode (`track`, `[pads.<mode>]`), else the title's mode default.
+    /// `None` arms every pad: a title with no pad sets ([`oag_title::Title::weapon_pad_sets`])
+    /// under a track with no table of its own (`docs/formats/track-file.md`, "Pads per race
+    /// mode").
     #[must_use]
-    pub fn weapon_pad_mask(&self, title: &oag_title::Title) -> Option<u8> {
+    pub fn weapon_pad_mask(&self, title: &oag_title::Title, track: &PadRules) -> Option<u8> {
+        let own = self.pad_rule(track);
+        if let Some(mask) = own.and_then(|own| self.active_weapon_pads.or(own.weapon_sets)) {
+            return Some(mask);
+        }
         let sets = title.weapon_pad_sets?;
         let free = if self.mode == oag_race::Mode::Eliminator {
             sets.value.eliminator_mask
@@ -48,11 +55,34 @@ impl Options {
         Some(self.active_weapon_pads.unwrap_or(free))
     }
 
-    /// Whether this race keeps the circuit's speed pads on `title`: the event's own answer when
-    /// it gave one, else the title's mode default. Every title with no event-level switch keeps
-    /// them.
+    /// Whether this race switches the circuit's speed pads off. Under a track file's table,
+    /// the event's answer, else the mode's `speed`, else they stay. With none, the title's
+    /// mode default, taken only by an event that says or a circuit that authors elimination
+    /// pad sets (`has_elimination_pads`): HD's and Fury's circuits and their campaign cells
+    /// keep theirs.
     #[must_use]
-    pub fn speed_pads_on(&self, title: &oag_title::Title) -> bool {
+    pub fn speed_pads_off(
+        &self,
+        title: &oag_title::Title,
+        track: &PadRules,
+        has_elimination_pads: bool,
+    ) -> bool {
+        if let Some(own) = self.pad_rule(track) {
+            return !self.speed_pads.or(own.speed).unwrap_or(true);
+        }
+        let switches = self.speed_pads.is_some() || has_elimination_pads;
+        switches && !self.speed_pads_on(title)
+    }
+
+    /// What a track file's table says of this race's mode: `None` for a track with no table,
+    /// a rule with no keys for a mode the table leaves out.
+    fn pad_rule(&self, track: &PadRules) -> Option<PadRule> {
+        (!track.is_empty()).then(|| track.for_mode(self.mode).unwrap_or_default())
+    }
+
+    /// Whether the title's mode default, or the event, keeps the speed pads. Every title with
+    /// no event-level switch keeps them.
+    fn speed_pads_on(&self, title: &oag_title::Title) -> bool {
         let Some(sets) = title.weapon_pad_sets else {
             return true;
         };

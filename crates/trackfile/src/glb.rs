@@ -398,6 +398,7 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
 
     let mut animations = Vec::new();
     if let Some(art) = &track.art {
+        art.check_pad_indices(track.speedup_pads.len(), track.weapon_pads.len())?;
         let art_nodes = art::write(&mut bin, art, &mut push)?;
         let sun_node = art.sun_rotation.map(|_| push(anim::SUN, Vec::new(), None));
         for (m, &at) in art.meshes.iter().zip(&art_nodes) {
@@ -687,6 +688,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         art.animations = animations;
         art.sun_rotation = sun.map(|(_, q)| q);
         art.validate()?;
+        art.check_pad_indices(speedup.len(), weapon.len())?;
         Some(art)
     } else {
         None
@@ -709,6 +711,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         nodes,
         speedup_pads: speedup,
         weapon_pads: weapon,
+        pads: m.pads,
         props: m.props,
         channels: m.channels,
         speedup_pad_props: speedup_props,

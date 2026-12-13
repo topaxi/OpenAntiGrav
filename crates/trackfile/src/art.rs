@@ -81,6 +81,10 @@ pub struct ArtMesh {
     /// A pad plate: drawn with the host's pad models instead of the track
     /// model, so a weapon plate hides where weapons are off. `oag_pad`.
     pub pad: Option<PadPlate>,
+    /// Which pad of that kind the plate shows, by its position in the file's pad
+    /// list: the plate is hidden when a race leaves the pad out. `oag_pad_index`,
+    /// only with [`Self::pad`].
+    pub pad_index: Option<u32>,
 }
 
 /// Which pad a plate mesh shows (`oag_pad`). Purely visual: what a pad does is
@@ -444,6 +448,30 @@ impl Art {
                 .any(|t| matches!(t, TextureSource::Host { .. }))
     }
 
+    /// Refuses a plate naming a pad the file does not list: `speedup` and `weapon`
+    /// are the lengths of its pad lists.
+    pub(crate) fn check_pad_indices(&self, speedup: usize, weapon: usize) -> Result<(), Error> {
+        for (n, m) in self.meshes.iter().enumerate() {
+            let (Some(pad), Some(index)) = (m.pad, m.pad_index) else {
+                continue;
+            };
+            let pads = match pad {
+                PadPlate::Speedup => speedup,
+                PadPlate::Weapon => weapon,
+            };
+            if usize::try_from(index).map_or(true, |i| i >= pads) {
+                return Err(range(
+                    &format!("art mesh {n} ({})", m.name),
+                    format!(
+                        "oag_pad_index {index}, the file lists {pads} {} pad(s)",
+                        pad.tag()
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks everything a reader or writer relies on: lengths agree, indices and
     /// texture references are in range, numbers are finite, a direction is a unit
     /// vector.
@@ -513,6 +541,9 @@ impl Art {
         }
         for (n, m) in self.meshes.iter().enumerate() {
             let what = format!("art mesh {n} ({})", m.name);
+            if m.pad_index.is_some() && m.pad.is_none() {
+                return Err(range(&what, "oag_pad_index without oag_pad".into()));
+            }
             let v = m.positions.len();
             for (field, len) in [
                 ("normals", m.normals.len()),
