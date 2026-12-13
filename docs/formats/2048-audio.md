@@ -199,9 +199,9 @@ unwired (their triggers are unread).
 `ROCKEXPL*`, `QUAKE*`, `REPULSOR`, `SHURIKEN`) and this table is its table with the bank's own names.
 It differs for `NGP_PlasmaHitWall` (Omega's literal is clean; 2048's has the space), for
 `MISSILEEXPWALL` (Omega posts it as an event; 2048's bank has no such cue) and for `~BLOWUP` (Omega
-posts `_NGP_ShipDeath`, which the 2048 bank lacks). `NGP_CannonHeavy` is **checked, applies, not
-wired** on Omega: its executable posts it, its loader does not read the row, so a gifted Omega craft
-plays the plain Cannon sound.
+posts `_NGP_ShipDeath`, which the 2048 bank lacks). `NGP_CannonHeavy` is **ported** on
+Omega: this loader reads no sound from its every-emitter event and does from the player's `_PC`
+event (`gift-cannon.md`, "The HUD", Omega paragraph).
 
 ## Checked against Omega
 

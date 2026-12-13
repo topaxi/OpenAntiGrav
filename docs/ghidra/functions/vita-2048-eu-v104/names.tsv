@@ -611,3 +611,6 @@
 0x811bd0c2	function	Craft_AddShield	80	prototype-abilities.md
 0x812cb4da	function	Craft_Update	65	prototype-abilities.md
 0x8120c3b4	function	Weapons_FormatModelPath	88	weapon-models.md
+0x811bced4	function	Craft_ApplyBlastPush	85	prototype-abilities.md
+0x811d134a	function	Craft_AddWeaponSlowdown	85	prototype-abilities.md
+

@@ -680,6 +680,20 @@ impl Banks {
         Some(variants[index].voices(rng))
     }
 
+    /// `cue` as an emitter hears it: the gifted Cannon's heavy shot, or the Cannon's own where
+    /// the title loads no heavy one for that emitter. Omega's heavy event starts a sound only in
+    /// its player version.
+    #[must_use]
+    pub(super) fn heard_shot(&self, cue: Cue, player: bool) -> Cue {
+        let loaded =
+            self.sounds.contains_key(&cue) || player && self.player_timelines.contains_key(&cue);
+        if cue == Cue::CannonHeavy && !loaded {
+            Cue::Cannon
+        } else {
+            cue
+        }
+    }
+
     /// [`Self::voices`], from the player's emitter when `player`: the cue's
     /// player version where the title authors one, nothing where that version
     /// is authored but did not load, else the same as anyone's.

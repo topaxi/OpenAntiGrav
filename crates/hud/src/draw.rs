@@ -14,7 +14,6 @@ use super::{
     Draw, Font, Label, Layout, Precision, Readout, Sprite, VertAlign, format_lap_time,
     is_screen_positioned,
     lap_splits::{lap_split_row_text, lap_split_sprites},
-    pickup::{pickup_model_draws, pickup_sprites},
     text_rules::TextRules,
 };
 
@@ -1102,49 +1101,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             .and_then(|sprite| sprite_draw(&sprite, cx.sheet)),
     );
 
-    // The pickup, after the always-on sprites and before the text. Conditional
-    // rather than allow-listed, because *which* icon is live changes with what
-    // the craft is holding - see `pickup_sprites`.
-    let look = super::pickup::look(cx.art, readout);
-    let releasing = super::dialect_2048::releasing_icon(cx.art, readout);
-    if let Some(weapon) = look
-        .map(|look| look.weapon)
-        .or(readout.pickup)
-        .or(releasing)
-    {
-        let mut sprites = pickup_sprites(
-            cx.layout,
-            weapon,
-            &readout.ext,
-            cx.art,
-            readout.pickup_announcing,
-            releasing.map_or(readout.pickup_fly, |_| Some(f32::MAX)),
-            look,
-        );
-        if cx.art.pickup_icon_uv.is_some() {
-            super::dialect_2048::grant_look(&mut sprites, cx.layout, readout);
-        }
-        for sprite in sprites {
-            frame
-                .sprites
-                .extend(sprite_draw(&sprite, cx.sheet).map(|draw| {
-                    super::ext_draws::style(
-                        &readout.ext,
-                        super::ext_draws::Element::Pickup,
-                        false,
-                        draw,
-                    )
-                }));
-        }
-        frame
-            .sprites
-            .extend(pickup_model_draws(cx, weapon, &readout.ext));
-        frame.sprites.extend(
-            super::pickup::shown(weapon, &readout.ext)
-                .mod_icon
-                .and_then(|src| super::pickup::mod_icon_draw(cx, src, look)),
-        );
-    }
+    super::pickup::draws(cx, readout, &mut frame.sprites);
 
     // Zone's next-class bar, which is conditional twice over and so cannot be
     // allow-listed: there has to *be* a next class, and it has to have a row on

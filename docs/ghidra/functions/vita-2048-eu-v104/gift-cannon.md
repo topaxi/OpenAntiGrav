@@ -69,10 +69,44 @@ Every reader tests the **firer's** `+0x4c0 > 0`.
   (`+0x4c4`). Confidence 80.
 - **Absorb.** `Craft_AbsorbHeldWeapon` pays `+0xd4 * rounds / +0xd0`; for an ungifted craft
   `+0xac * rounds / +0xa8`. Confidence 70.
-- **Presentation.** The firing sound is `NGP_CannonHeavy` instead of `NGP_Cannonfire`, the
-  ejected casing `WO_SUPER_CARTRIDGE` instead of `WO_SPENT_CARTRIDGE` (`0x811dda50`), and the
-  HUD shows the layout's `GiftCannon` widget with a 15-segment `GiftCannonBullet%d` bar
-  (`Hud_UpdatePickupIcon`). None of the three is wired.
+- **Presentation.** The firing sound is `NGP_CannonHeavy` instead of `NGP_Cannonfire` (wired),
+  the ejected casing `WO_SUPER_CARTRIDGE` instead of `WO_SPENT_CARTRIDGE` (`0x811dda50`; not
+  wired, ours ejects no casing), and the HUD draws the gift cluster below (wired).
+
+## The HUD
+
+`Hud_BindWidgets` (`0x81192cd0`) and `Hud_UpdatePickupIcon` (`0x81194f9c`), both read in full
+for this arm, confidence 85. Every reader tests the firer's `+0x4c0 > 0`.
+
+- **Bind.** `PickupParent` (the container of `PickupIcon`, `GiftCannon`, `PickupText` and
+  `SubWeapon` in `HUD_pickups.xml`, authored at (480, 60)) is moved to the pickup slot
+  (`PickupBgFrame`'s centre, 2 px right), `PickupIcon` is hidden and `PickupBgFrame` gets its
+  full width. An ungifted craft hides `GiftCannon` instead. `DenyPickup` is a sibling of
+  `PickupParent`, so it stays at the top centre.
+- **Update.** The gifted arm runs instead of the whole pickup arm: no grant announcement, no
+  icon, no fly, and the frame keeps its authored colour. With nothing held `GiftCannon`'s
+  alpha is `0x64` and its blink timer is zero; with a weapon held it is `0xff`, dropping to
+  `0x64` while `(t * 8)` truncated is odd for the first second (`t < 1`). Rgb is the authored
+  one. A top-up of a magazine already held does not blink again.
+- **Segments.** `GiftCannonBullet0`-`14` (children of `GiftCannon`, the first one lowest) are
+  shown while something is held and `i < rounds * 15 / magazine`, an unsigned divide
+  (`0x813b1320`) by the weapon stats' `+0xd0`. A 30-round magazine is two rounds a segment.
+
+Ours: `oag_hud`'s `gift_cannon` module, `Readout::gift_cannon` filled by `oag_raceplay`'s HUD
+telemetry, selected by the layout authoring `GiftCannon`. No original frame of the widget
+exists, so size and colour are the layout's and the law above, not a frame comparison.
+
+**Checked against Omega: ported** (read, confidence 85). Omega's binder (`0x012b8e90`) caches
+`GiftCannonBullet0`-`14` at `+0x178`, `GiftCannon` at `+0x1f0` and, gated on `+0x4c0`, moves
+the parent and hides the icon the same way; its update (`0x012bba20`) has the same alpha
+(`0x64`/`0xff`), blink timer and `rounds * 15 / +0xd0` segment test. Its `2048_hud\` set
+authors the same widgets (purple segments where the Vita's are white); Omega's HD-named
+layouts author none, so on an HD-lineage circuit the prototype draws the ordinary pickup
+display (chosen: the original's behaviour there is unread). Omega posts `NGP_CannonHeavy`
+(`0x01353df0`, beside `WO_SUPER_CARTRIDGE`); this loader reads no sound from its every-emitter
+event and two voices from the player's `_PC` event, so ours plays the player's heavy shot. Any
+other emitter plays the plain Cannon: **chosen**, the standing fallback for a title that loads
+no heavy shot, not a reading of what the original plays there.
 
 ## Omega
 
@@ -103,8 +137,9 @@ holds in the HD-lineage races ours launches on Omega was not read.
 the incoming-fire warning of a gifted Cannon announces once per clip, and a slot holding
 another weapon (only `--give` or a mod can put one there) is not topped up.
 
-Tests: `tests::gift_cannon`, `a_round_hurts_by_the_firers_block` (`oag-weapons`) and
-`gift_cannon_ground_truth.rs` (the prototype's own files on 2048 and Omega).
+Tests: `tests::gift_cannon`, `a_round_hurts_by_the_firers_block` (`oag-weapons`),
+`gift_cannon::tests` (`oag-hud`) and `gift_cannon_ground_truth.rs` (the prototype's own files
+on 2048 and Omega, the drawn HUD included).
 
 ## The five prototypes
 
@@ -124,5 +159,5 @@ the evidence.
 Since 2026-12-12 `can_absorb`, `regenerate_health` and `weapon_damage_multiplier` are read and
 wired ([prototype-abilities.md](prototype-abilities.md)); `weapon_damage_multiplier` is authored
 by **all twenty** crafts, not only these five (the table above lists the prototypes' only).
-`weapon_slow_down_multiplier`, `weapon_blast_force_multiplier` and `lockon_speed_multiplier` are
-still not read by this engine.
+`weapon_slow_down_multiplier` and `weapon_blast_force_multiplier` are wired since 2026-12-13
+(same page); `lockon_speed_multiplier` is still not read by this engine.
