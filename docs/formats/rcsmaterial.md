@@ -4995,3 +4995,36 @@ On Ubermall the arch over the start gantry, black before, now draws the original
 above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
 `fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
 and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
+
+## 2048's `sign_emissive_glow`: the gantry and hoarding quad reads its picture alone (2026-12-13)
+
+**Confidence 90** (read off every variant's GXP on Chenghou Project; other circuits share the inputs).
+
+Every 2048 circuit puts its `billboardN` quads on a per-circuit `sign_emissive_glow.rcsmaterial`
+(ten files). Each fragment program that samples `Texture1` is, in full,
+
+```text
+pa0.xyz = texel.xyz * texel.xyz
+pa0     = lerp(fogColour, pa0, fog)
+pa0.w   = c15.y
+```
+
+It reads no vertex colour, no lightmap and no light, including the variants whose vertex programs
+declare `NOVAColor` or `lightmapUV` (they emit only position, `Uv1` and fog). The one other
+fragment program, block #10, samples `lightmap` alone and belongs to the `lightmapUV` vertex
+program #9, a different permutation; which pass it serves is not read.
+
+The meshes carry data the program ignores, and applying it drew the boards black:
+
+| circuit | what the mesh carries | what ours drew |
+| --- | --- | --- |
+| Chenghou Project | `NOVAColor` (0, 0, 0) on the `billboard7`/`billboard8` quads | black gantry and side boards |
+| Tech Tower, Cathedral | a near-black lightmap bound to the `billboard8` quad | black gantry board |
+| Sol, Mall, Sol 2, Vineta K | baked colour or lightmap tint | dim or tinted card |
+
+The loader draws these quads as their picture (`oag_mesh`, `vita_slots::is_vita_sign_glow`:
+white colour, no scene light). Ground truth: `psp2_sign_glow_ground_truth`. Original: the Vita3K
+`chenghou-project` pair shows the `3` board and the two teal side boards.
+
+**Omega: checked, differs from unread.** Omega ships its own `sign_emissive_glow` as GCN; its
+loader path is not changed here (see "Omega" below).
