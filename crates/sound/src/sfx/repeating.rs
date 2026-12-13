@@ -382,6 +382,10 @@ impl Held {
     ) {
         use oag_race::sight::State;
         let bus = Cue::LockOn.bus();
+        let previous = std::mem::replace(&mut self.lock_state, state);
+        if state != previous {
+            log::trace!("sfx: lock tone {state:?}");
+        }
         if let Some(program) = banks.program(Cue::LockOn) {
             match state {
                 State::Absent => {
@@ -399,10 +403,9 @@ impl Held {
             }
             return;
         }
-        if state == self.lock_state {
+        if state == previous {
             return;
         }
-        let previous = std::mem::replace(&mut self.lock_state, state);
         let index = match state {
             State::Absent => {
                 if let Some(id) = self.lock_voice.take() {
