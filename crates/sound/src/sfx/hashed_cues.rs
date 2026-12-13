@@ -36,7 +36,16 @@ impl Banks {
                 ));
             }
         }
-        self.load_named_as(archives, table.bank, tick, true, &named);
+        // Only the Missile's cues are walked as lists; the others' lists are unchecked.
+        let (walked, flat): (Vec<_>, Vec<_>) = named
+            .into_iter()
+            .partition(|(cue, _)| matches!(cue, Cue::Missile | Cue::MissileTravel | Cue::LockOn));
+        self.load_named_as(archives, table.bank, table.list_tick, true, &walked);
+        self.load_named_as(archives, table.bank, tick, true, &flat);
+        // Held travel loops whose list keys several voices at once.
+        if table.list_tick.vita_handlers() && self.timelines.contains_key(&Cue::MissileTravel) {
+            self.layered_holds.insert(Cue::MissileTravel);
+        }
     }
 
     /// Whether `table` lists `cue`, one way or the other.

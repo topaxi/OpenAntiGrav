@@ -17,6 +17,7 @@ use oag_formats::wwise::name_hash;
 
 use super::CueTables;
 use super::layers::{self, CueVoice, Program, Timeline};
+use super::pcm_memo::Codec;
 use super::{BankName, Cue};
 
 /// One cue's decoded audio: every waveform its command run binds.
@@ -61,6 +62,9 @@ pub struct Banks {
     /// Cues that repeat while held and play as the list runs, in place of the
     /// flat pick or the one-shot timeline. See [`Cue::repeats`].
     pub(super) programs: BTreeMap<Cue, Program>,
+    /// Held cues whose timeline's voices all sound for as long as it is held,
+    /// in place of one picked waveform (2048's `~NGP_MissileTravel`).
+    pub(super) layered_holds: BTreeSet<Cue>,
     /// The list another craft's emitter runs for a cue every craft plays on its
     /// own, where [`Self::programs`] holds the player's: HD's `~SHIELD`, which
     /// branches on variable 2. See [`Self::others_program`].
@@ -737,8 +741,7 @@ impl Banks {
     /// not loaded from a Wwise event, which keeps its title's own held path.
     #[must_use]
     pub fn held_voices(&self, cue: Cue, rng: &mut Rng) -> Option<Vec<CueVoice>> {
-        self.wwise
-            .contains(&cue)
+        (self.wwise.contains(&cue) || self.layered_holds.contains(&cue))
             .then(|| self.voices(cue, rng))
             .flatten()
     }
@@ -1020,6 +1023,12 @@ fn contact_variants(
     Some(build())
 }
 
+/// 2048's cues whose list branches on a cue variable to key the voices that
+/// sound together (`docs/formats/2048-audio.md`, "The Missile's two voices").
+fn switches_on_parameters(cue: Cue) -> bool {
+    matches!(cue, Cue::Missile | Cue::MissileTravel)
+}
+
 /// Resolves one cue in one bank blob and decodes what it binds.
 fn load_cue(
     blob: &[u8],
@@ -1047,6 +1056,7 @@ fn load_cue(
                 front_end: cue.bank() == BankName::Frontend,
                 replace_with_child: Cue::COUNTDOWN.contains(&cue) || cue == Cue::StartBeat,
                 hashed,
+                zero_parameters: tick.vita_handlers() && switches_on_parameters(cue),
                 ..layers::Walking::default()
             },
         )
@@ -1058,12 +1068,12 @@ fn load_cue(
         })
     };
     let program = if cue.repeats() || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list()) {
-        layers::program(&bank, name, tick, cue.variables(true))
+        layers::program(&bank, name, tick, cue.variables(true), hashed)
     } else {
         Ok(None)
     };
     let others_program = if cue == Cue::Shield && tick == oag_title::SequenceTick::Ps3 {
-        layers::program(&bank, name, tick, cue.variables(false))
+        layers::program(&bank, name, tick, cue.variables(false), hashed)
     } else {
         Ok(None)
     };
@@ -1351,9 +1361,11 @@ pub(super) fn decode_waveform(
         // The span's run-out block is not played: the encoder appends one past
         // the flagged end block and the hardware stops at the flag, so decoding the
         // whole span would replay it each loop (`oag_formats::sblk::adpcm_played`).
-        super::pcm_memo::decoded(true, sblk::adpcm_played(data), sblk::decode_adpcm)
+        super::pcm_memo::decoded(Codec::Adpcm, sblk::adpcm_played(data), sblk::decode_adpcm)
     } else {
-        super::pcm_memo::decoded(false, data, sblk::decode_pcm16)
+        super::pcm_memo::decoded(Codec::Pcm16(sound.order), data, |data| {
+            sblk::decode_pcm16(data, sound.order)
+        })
     })
 }
 

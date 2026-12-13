@@ -251,7 +251,7 @@ fn decode_pcm16_produces_audio_not_noise() {
             let Some(data) = bank.waveform(&sound) else {
                 continue;
             };
-            let pcm = sblk::decode_pcm16(data);
+            let pcm = sblk::decode_pcm16(data, sound.order);
             if pcm.len() < 2 {
                 continue;
             }
