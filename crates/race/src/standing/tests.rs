@@ -476,3 +476,36 @@ fn a_craft_pushed_back_over_the_line_still_completes_the_lap_it_was_on() {
     assert_eq!(completed, 1, "the next full lap is counted");
     assert_eq!(standing.lap, 3);
 }
+
+/// A finished craft driven on round the ring keeps a live fix, so a rival measures it
+/// where it is, and nothing it counts moves: lap, finish tick and best lap stay as the
+/// crossing left them.
+#[test]
+fn a_finished_craft_keeps_its_fix_and_counts_nothing() {
+    let course = course();
+    let mut standing = Standing::default();
+    let mut tick = 0;
+    let mut finished_at = None;
+    for step in 0..2_000 {
+        tick += 1;
+        standing.update(&course, on_ring(step as f32 * 0.5), tick, Some(1));
+        if standing.finished() {
+            finished_at = Some(step);
+            break;
+        }
+    }
+    let finished_at = finished_at.expect("one lap finishes the race");
+    let (lap, finish_tick, best) = (standing.lap, standing.finish_tick, standing.best_lap_ticks);
+    let at_the_line = standing.progress.expect("located");
+    let mut moved = false;
+    for step in finished_at + 1..finished_at + 400 {
+        tick += 1;
+        assert!(!standing.update(&course, on_ring(step as f32 * 0.5), tick, Some(1)));
+        moved |= (standing.progress.expect("located") - at_the_line).abs() > 10.0;
+    }
+    assert!(moved, "the fix froze at the line");
+    assert_eq!(
+        (standing.lap, standing.finish_tick, standing.best_lap_ticks),
+        (lap, finish_tick, best)
+    );
+}

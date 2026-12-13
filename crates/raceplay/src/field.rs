@@ -1198,7 +1198,13 @@ impl RaceSim {
             if other == slot || !them.in_world() {
                 continue;
             }
-            let gap = them.standing.distance(course) - my_distance;
+            let mut gap = them.standing.distance(course) - my_distance;
+            // A finished craft's lap is frozen at the crossing while its fix runs on
+            // (`oag_race::Standing::update`), so a gap with one in it is taken the
+            // short way round the lap.
+            if mine.standing.finished() || them.standing.finished() {
+                gap = crate::field::fire_law::fold(gap, course.length());
+            }
             if gap.abs() >= self.ai_tuning.awareness_range {
                 continue;
             }
