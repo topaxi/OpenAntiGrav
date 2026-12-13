@@ -385,6 +385,9 @@ impl Race {
     /// at a quarter of its last grounded speed plus 50. See
     /// [`crate::breadcrumbs`], which holds the reading.
     ///
+    /// A reset from the crumb the last one took is staggered within the tick
+    /// ([`crate::breadcrumbs::stagger`]), so it does not replay that reset's miss.
+    ///
     /// Falls back to [`Self::respawn`] at `sample_index` on a track with no
     /// samples to locate on.
     pub(super) fn reset(&mut self, slot: usize, sample_index: Option<usize>) {
@@ -392,8 +395,13 @@ impl Race {
         let crumbs = &mut self.core.sim.breadcrumbs[slot];
         let speed = crumbs.launch_speed();
         let crumb = crumbs.take_oldest();
+        let repeats = crumbs.repeats();
+        let dt = self.core.sim.dt;
         match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
-            Some(relocation) => self.put_back(slot, relocation.pose, relocation.velocity),
+            Some(relocation) => {
+                let relocation = crate::breadcrumbs::stagger(relocation, repeats, dt);
+                self.put_back(slot, relocation.pose, relocation.velocity);
+            }
             None => self.respawn(slot, sample_index),
         }
     }

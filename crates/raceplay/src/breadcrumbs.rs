@@ -90,6 +90,10 @@ pub struct Breadcrumbs {
     head: u8,
     tail: u8,
     grounded_speed: f32,
+    /// The crumb the last reset took, and how many resets in a row before the latest took
+    /// it: [`stagger`]'s input.
+    last_taken: Option<Vec3>,
+    repeats: u32,
 }
 
 impl Breadcrumbs {
@@ -145,7 +149,20 @@ impl Breadcrumbs {
     pub fn take_oldest(&mut self) -> Vec3 {
         let crumb = self.positions[usize::from(self.tail)];
         self.head = Self::next(self.tail);
+        self.repeats = if self.last_taken == Some(crumb) {
+            self.repeats + 1
+        } else {
+            0
+        };
+        self.last_taken = Some(crumb);
         crumb
+    }
+
+    /// How many resets in a row before the latest took the crumb it took: `0` for a reset
+    /// from a crumb the last one did not use.
+    #[must_use]
+    pub fn repeats(&self) -> u32 {
+        self.repeats
     }
 
     /// `craft+0x78c * 0.25 + 50`, the speed a reset launches the craft at.
@@ -163,6 +180,10 @@ impl Breadcrumbs {
         hasher.write_u8(self.head);
         hasher.write_u8(self.tail);
         hasher.write_f32(self.grounded_speed);
+        hasher.write_u32(self.repeats);
+        if let Some(crumb) = self.last_taken {
+            hasher.write_vec3(crumb);
+        }
     }
 
     fn next(slot: u8) -> u8 {
@@ -185,6 +206,36 @@ pub struct Relocation {
 #[must_use]
 pub fn relocate(spline: &Spline, crumb: Vec3, speed: f32) -> Option<Relocation> {
     place(spline, crumb, speed, RESET_LIFT)
+}
+
+/// The golden-ratio step [`stagger`] advances the phase by on each repeat, so the phases of
+/// successive repeats spread over the tick rather than cycle.
+pub const STAGGER_STEP: f32 = 0.618_034;
+
+/// A reset that takes the crumb the last one took, carried a fraction of one tick further
+/// along its launch: the `repeats`-th repeat by `frac(repeats * STAGGER_STEP)` of a tick.
+/// The first reset from a crumb is left as [`relocate`] made it.
+///
+/// **Ours, a rule against a loop.** At this project's fixed tick
+/// ([ADR-0007](../../../docs/architecture/adr/0007-fixed-timestep-vs-original.md)) a reset
+/// from the same crumb at the same latched speed replays to the bit, so a jump that a craft
+/// clears or misses by the phase it meets the far edge at is missed every time after the
+/// first miss. The original's frame time varies, so its repeats do not replay. Pose and speed
+/// are the original's; only where within the tick the launch starts moves, by less than one
+/// tick of travel (`docs/gameplay/ai.md`, "A put-back does not replay a miss").
+#[must_use]
+pub fn stagger(relocation: Relocation, repeats: u32, dt: f32) -> Relocation {
+    if repeats == 0 {
+        return relocation;
+    }
+    let phase = (repeats as f32 * STAGGER_STEP).fract();
+    Relocation {
+        pose: Pose {
+            position: relocation.pose.position + relocation.velocity * (phase * dt),
+            ..relocation.pose
+        },
+        ..relocation
+    }
 }
 
 /// [`relocate`]'s placement at the height a craft flies at, without the reset's drop: what a
