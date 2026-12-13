@@ -23,7 +23,7 @@ out to be wrong.
 | [0010](0010-movie-decode-thread.md) | Decode movie frames on a worker thread, one per movie | Accepted |
 | [0011](0011-authored-pvs-before-frustum-culling.md) | Cull with the track's authored PVS, before the view frustum | Accepted; placement and padding rules superseded by [ADR-0014](0014-authored-section-placement.md) |
 | [0012](0012-wgsl-upscalers-not-native-fidelityfx.md) | Port the FSR upscalers to WGSL rather than driving the native SDK | Accepted |
-| [0013](0013-anti-aliasing-architecture.md) | Separate anti-aliasing by class, and gate spatial passes against the upscaler by render scale | Accepted; its row shape superseded by [ADR-0041](0041-one-row-for-what-resolves-the-frame.md) |
+| [0013](0013-anti-aliasing-architecture.md) | Separate anti-aliasing by class, and gate spatial passes against the upscaler by render scale | Accepted; its row shape superseded by [ADR-0041](0041-one-row-for-what-resolves-the-frame.md), its 4x-only MSAA by [ADR-0114](0114-msaa-levels-are-the-adapters.md) |
 | [0014](0014-authored-section-placement.md) | Place draw calls by their authored section group, and pad with bits, not masks | Accepted; union rule refined by [ADR-0015](0015-ordered-visible-set-union.md) |
 | [0015](0015-ordered-visible-set-union.md) | Order the visible-set union, and never rejoin authored alternatives | Accepted |
 | [0016](0016-platform-native-h264-decode.md) | Platform-native H.264 decode as an accelerated path, on Linux first | Superseded by [ADR-0017](0017-gstreamer-native-video.md) |
@@ -51,7 +51,7 @@ out to be wrong.
 | [0038](0038-a-stage-with-no-scene-draws-at-presentation-resolution.md) | A stage with no scene draws entirely at presentation resolution | Accepted; supersedes [ADR-0036](0036-ui-composites-at-presentation-resolution.md)'s seam item |
 | [0039](0039-camera-jitter-post-multiplies-onto-the-view-projection.md) | Camera jitter post-multiplies onto the view-projection, after the frustum and the motion snapshot | Accepted |
 | [0040](0040-the-dynamic-resolution-budget-is-a-share-of-a-frame.md) | The dynamic-resolution budget is a share of a frame, not a measured frame | Accepted; its budget formula superseded by [ADR-0042](0042-the-dynamic-resolution-budget-subtracts-what-it-can-measure.md) |
-| [0041](0041-one-row-for-what-resolves-the-frame.md) | One row for what resolves the frame, and MSAA on an axis of its own | Accepted; supersedes [ADR-0013](0013-anti-aliasing-architecture.md)'s row shape |
+| [0041](0041-one-row-for-what-resolves-the-frame.md) | One row for what resolves the frame, and MSAA on an axis of its own | Accepted; supersedes [ADR-0013](0013-anti-aliasing-architecture.md)'s row shape; its MSAA values superseded by [ADR-0114](0114-msaa-levels-are-the-adapters.md) |
 | [0042](0042-the-dynamic-resolution-budget-subtracts-what-it-can-measure.md) | The dynamic-resolution budget subtracts what it can measure | Accepted; supersedes [ADR-0040](0040-the-dynamic-resolution-budget-is-a-share-of-a-frame.md)'s budget formula |
 | [0043](0043-hd-bloom-joins-the-scalable-budget.md) | `hd_bloom` joins the scalable budget | Accepted; extends ADR-0042 |
 | [0044](0044-the-residual-is-a-learned-upper-bound.md) | The residual is a learned upper bound, not a constant | Accepted; extends ADR-0042 and ADR-0043 |
@@ -122,6 +122,7 @@ out to be wrong.
 | [0111](0111-the-original-driver-gets-the-originals-rescues.md) | The original driver gets the original's rescues | **Accepted** (2026-12-08); no `Beneath` rescue for a field the original driver flies |
 | [0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) | A cross-disc race takes its weapons from the craft's title | **Accepted** (2026-12-10); table, odds, code laws, models, effects and cue banks follow the craft; supersedes the weapon-tuning clause of [ADR-0034](0034-a-race-may-open-two-titles-at-once.md) |
 | [0113](0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md) | A cross-disc race flies its craft by the craft's title | **Accepted** (2026-12-12); craft laws, hover, `<Global>` handling values and chase camera follow the craft; extends [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) |
+| [0114](0114-msaa-levels-are-the-adapters.md) | The MSAA levels offered are the adapter's | **Accepted** (2026-12-13); 2x, 8x and 16x where supported; supersedes the 4x-only part of [ADR-0013](0013-anti-aliasing-architecture.md) |
 
 ## Format
 

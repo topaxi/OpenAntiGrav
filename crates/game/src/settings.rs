@@ -86,7 +86,7 @@ pub use race::Race;
 pub mod mod_settings;
 use music_profile::migrate_music_profiles;
 use quake_fx::migrate_quake_fx;
-pub use render_profile::{RenderProfile, SCREEN_FILTER_OFF, profile_key};
+pub use render_profile::{RenderProfile, SCREEN_FILTER_OFF, msaa_choices, profile_key};
 use render_profile::{
     ensure_known_titles, migrate_platform_split, migrate_reconstruction_keys,
     migrate_render_profiles, seed_render_scale_chosen, seed_shadow_defaults,
@@ -1191,7 +1191,7 @@ pub fn menu_seeds(
             "graphics.upscale_sharpness",
             text(&profile.upscale_sharpness.to_string()),
         ),
-        ("graphics.msaa", text(&profile.msaa.to_string())),
+        ("graphics.msaa", text(&profile.msaa_here().to_string())),
         (
             "graphics.motion_blur",
             text(&profile.motion_blur.to_string()),

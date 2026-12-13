@@ -21,21 +21,25 @@ use serde::{Deserialize, Serialize};
 /// frame temporally; the MSAA row is greyed there rather than warned about.
 /// See ADR-0041 for why greyed and not warned.
 ///
-/// There is no `X2`: sample count 2 is only available behind
-/// `wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES`, which nothing
-/// in this codebase requests, so a pipeline built at `sample_count: 2` fails
-/// device validation on every adapter this game runs on, not just some - see
-/// [ADR-0013](../../../../docs/architecture/adr/0013-anti-aliasing-architecture.md)'s
-/// Consequences.
+/// Which levels exist is the adapter's answer
+/// (`oag_mesh::mesh_render::msaa_sample_counts`): off and 4x everywhere, the
+/// others where every multisampled format takes them
+/// ([ADR-0114](../../../../docs/architecture/adr/0114-msaa-levels-are-the-adapters.md)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub enum Msaa {
     /// One sample per pixel: the rasterizer supersamples nothing.
     #[default]
     Off,
+    /// Two samples per pixel.
+    X2,
     /// Four samples per pixel, resolved to one before anything downstream
     /// sees it.
     X4,
+    /// Eight samples per pixel.
+    X8,
+    /// Sixteen samples per pixel.
+    X16,
 }
 
 impl Msaa {
@@ -44,12 +48,34 @@ impl Msaa {
     pub fn name(self) -> &'static str {
         match self {
             Self::Off => "off",
+            Self::X2 => "2x",
             Self::X4 => "4x",
+            Self::X8 => "8x",
+            Self::X16 => "16x",
         }
     }
 
     /// Every choice, for the menus and for error messages.
-    pub const ALL: [Self; 2] = [Self::Off, Self::X4];
+    pub const ALL: [Self; 5] = [Self::Off, Self::X2, Self::X4, Self::X8, Self::X16];
+
+    /// The levels whose sample count is in `supported`, lowest first.
+    #[must_use]
+    pub fn offered(supported: &[u32]) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|level| supported.contains(&level.samples()))
+            .collect()
+    }
+
+    /// This level, or the highest one in `supported` below it: what a device
+    /// that lacks the stored level draws with.
+    #[must_use]
+    pub fn within(self, supported: &[u32]) -> Self {
+        Self::offered(supported)
+            .into_iter()
+            .rfind(|level| level.samples() <= self.samples())
+            .unwrap_or(Self::Off)
+    }
 
     /// How many samples the rasterizer runs at.
     ///
@@ -60,7 +86,10 @@ impl Msaa {
     pub fn samples(self) -> u32 {
         match self {
             Self::Off => 1,
+            Self::X2 => 2,
             Self::X4 => 4,
+            Self::X8 => 8,
+            Self::X16 => 16,
         }
     }
 }
@@ -78,7 +107,7 @@ impl std::str::FromStr for Msaa {
         Self::ALL
             .into_iter()
             .find(|mode| mode.name().eq_ignore_ascii_case(text))
-            .ok_or_else(|| format!("{text:?} is not an MSAA level; try off or 4x"))
+            .ok_or_else(|| format!("{text:?} is not an MSAA level; try off, 2x, 4x, 8x or 16x"))
     }
 }
 

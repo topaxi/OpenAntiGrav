@@ -28,8 +28,8 @@
 /// supports, and those are the formats upstream holds the chain's intermediates in
 /// (`oag_post::fsr3::Formats::probe` asks the device whether it can). It only widens what
 /// validation accepts, so nothing that built before stops building; it also makes
-/// `sample_count: 2` valid on adapters that report it, which `display::Msaa` still does not
-/// offer (ADR-0013). Native only: WebGPU has no such feature, and the intersection drops it.
+/// sample counts 2, 8 and 16 valid on adapters that report them ([`msaa_sample_counts`]).
+/// Native only: WebGPU has no such feature, and the intersection drops it.
 ///
 /// `SHADER_F16` likewise, for the passes FSR 3.1 computes in halves where upstream does
 /// (`Formats::probe`); the shaders that use it say `enable f16;`.
@@ -93,6 +93,61 @@ fn probe_features() -> wgpu::Features {
     }
 }
 
+/// Every format a race scene multisamples: its colour target (a window's own
+/// format, or a post chain's), its velocity, its depth and the particle
+/// distortion offsets.
+const MULTISAMPLED_FORMATS: [wgpu::TextureFormat; 8] = [
+    wgpu::TextureFormat::Rgba8Unorm,
+    wgpu::TextureFormat::Rgba8UnormSrgb,
+    wgpu::TextureFormat::Bgra8Unorm,
+    wgpu::TextureFormat::Bgra8UnormSrgb,
+    wgpu::TextureFormat::Rgb10a2Unorm,
+    oag_gpu::formats::SCENE_FORMAT,
+    oag_gpu::formats::VELOCITY_FORMAT,
+    super::DEPTH_FORMAT,
+];
+
+/// The sample counts WebGPU guarantees, one bit per count.
+const GUARANTEED_SAMPLES: u32 = 1 | 4;
+
+/// The sample counts of the last adapter [`device_descriptor`] saw, one bit per count.
+/// Process-wide for the reason [`BASE_VERTEX_MISSING`] is.
+static SAMPLE_COUNTS: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(GUARANTEED_SAMPLES);
+
+/// The sample counts a device made by [`device_descriptor`] on `adapter` can multisample a
+/// race with: 1 and 4, and 2, 8 and 16 where the device gets
+/// `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` and every multisampled format takes them.
+fn sample_count_bits(adapter: &wgpu::Adapter) -> u32 {
+    if !optional_features(adapter)
+        .contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
+    {
+        return GUARANTEED_SAMPLES;
+    }
+    [2, 8, 16]
+        .into_iter()
+        .filter(|&count| {
+            MULTISAMPLED_FORMATS.iter().all(|&format| {
+                adapter
+                    .get_texture_format_features(format)
+                    .flags
+                    .sample_count_supported(count)
+            })
+        })
+        .fold(GUARANTEED_SAMPLES, |bits, count| bits | count)
+}
+
+/// The sample counts this process's device can multisample with, lowest first: 1 and 4
+/// until a [`device_descriptor`] has asked an adapter.
+#[must_use]
+pub fn msaa_sample_counts() -> Vec<u32> {
+    let bits = SAMPLE_COUNTS.load(std::sync::atomic::Ordering::Relaxed);
+    [1, 2, 4, 8, 16]
+        .into_iter()
+        .filter(|count| bits & count != 0)
+        .collect()
+}
+
 /// Set once a [`device_descriptor`] met an adapter without `DownlevelFlags::BASE_VERTEX`.
 ///
 /// Process-wide because a `wgpu::Device` carries no downlevel flags of its own; conservative when
@@ -136,6 +191,10 @@ pub fn device_descriptor<'a>(
             adapter.get_info().name
         );
     }
+    SAMPLE_COUNTS.store(
+        sample_count_bits(adapter),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     #[cfg(not(target_arch = "wasm32"))]
     super::astc::note_adapter(adapter.features());
     wgpu::DeviceDescriptor {
