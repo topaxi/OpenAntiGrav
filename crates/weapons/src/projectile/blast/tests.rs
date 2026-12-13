@@ -343,3 +343,47 @@ fn a_blast_hurts_by_the_firers_damage_multiplier() {
         "the victim's own multiplier is not read"
     );
 }
+
+/// The victim's `weapon_blast_force_multiplier` scales the push it takes, posted or applied at
+/// once, and leaves its damage alone: Auricom's prototype authors `0`.
+#[test]
+fn the_victims_blast_force_multiplier_scales_the_push() {
+    for how in [BlastPush::Posted, BlastPush::Immediate] {
+        let mut grid = ships(&[
+            (true, Vec3::new(0.0, 0.0, 5.0)),
+            (true, Vec3::new(0.0, 0.0, 5.0)),
+            (true, Vec3::new(0.0, 0.0, 5.0)),
+        ]);
+        for ship in &mut grid {
+            ship.handling.dimensions.shield = 100.0;
+            ship.physics.shield = 100.0;
+            ship.physics.body.mass = 1.0;
+        }
+        grid[0].blast_force_multiplier = 0.0;
+        grid[1].blast_force_multiplier = 0.5;
+
+        blast(
+            &mut grid,
+            Vec3::ZERO,
+            &BlastStats {
+                weapon: oag_tables::weapons::Weapon::Rocket,
+                radius: 10.0,
+                damage: 30.0,
+                force: 10.0,
+                slowdown_time: 0.0,
+            },
+            how,
+            oag_physics::DamageRules::default(),
+            &mut [],
+        );
+
+        let push = |i: usize| match how {
+            BlastPush::Posted => grid[i].physics.pending_impulse,
+            BlastPush::Immediate => grid[i].physics.body.linear_velocity,
+        };
+        assert_eq!(push(0), Vec3::ZERO, "{how:?}");
+        assert!(push(2).length() > 0.0, "{how:?}");
+        assert!((push(1) - push(2) * 0.5).length() < 1e-4, "{how:?}");
+        assert_eq!(grid[0].physics.shield, grid[2].physics.shield, "{how:?}");
+    }
+}

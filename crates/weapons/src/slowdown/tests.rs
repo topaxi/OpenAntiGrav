@@ -116,3 +116,20 @@ fn a_negative_residue_is_carried_into_the_next_hit() {
 
     assert_eq!(world.ships[0].physics.slowdown_timer, 1.0 - dt);
 }
+
+/// The victim's `weapon_slow_down_multiplier` scales what a hit owes it: Auricom's prototype
+/// authors `0` and takes none.
+#[test]
+fn the_victims_slow_down_multiplier_scales_the_credit() {
+    let mut world = world(2);
+    world.ships[0].slow_down_multiplier = 0.0;
+    world.ships[1].slow_down_multiplier = 0.5;
+    world.ships[0].pending_slowdown = 1.0;
+    world.ships[1].pending_slowdown = 1.0;
+
+    drain(&mut world.ships[..world.ship_count as usize], Some(2.0));
+
+    assert_eq!(world.ships[0].physics.slowdown_timer, 0.0);
+    assert_eq!(world.ships[0].pending_slowdown, 0.0);
+    assert_eq!(world.ships[1].physics.slowdown_timer, 0.5);
+}

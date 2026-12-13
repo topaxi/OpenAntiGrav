@@ -80,6 +80,19 @@ pub trait Craft {
         1.0
     }
 
+    /// The scale this craft puts on the slowdown weapon hits owe it: its authored
+    /// `weapon_slow_down_multiplier`, `1` for a craft that authors none
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
+    fn slow_down_multiplier(&self) -> f32 {
+        1.0
+    }
+
+    /// The scale this craft puts on the push a blast gives it: its authored
+    /// `weapon_blast_force_multiplier`, `1` for a craft that authors none (same page).
+    fn blast_force_multiplier(&self) -> f32 {
+        1.0
+    }
+
     /// How far round the circuit the craft is, as the standings last computed
     /// it, or `None` before it has been located.
     fn progress(&self) -> Option<f32>;

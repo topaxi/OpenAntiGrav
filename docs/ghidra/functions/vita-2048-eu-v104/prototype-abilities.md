@@ -28,8 +28,8 @@ constructor `Handling_InitDefaults` (`0x811ab7e0`) fixes what an absent attribut
 | `can_absorb` | `+0x484` (byte) | `1` | `Craft_CanAbsorb`, below |
 | `cant_be_locked_on` | `+0x48c` (byte) | `0` | not read here |
 | `absorb_boost_amount` | `+0x490` | `0` | `Craft_AbsorbHeldWeapon`, not authored by any craft read |
-| `weapon_slow_down_multiplier` | `+0x498` | `1.0` | unread (below) |
-| `weapon_blast_force_multiplier` | `+0x49c` | `1.0` | unread (below) |
+| `weapon_slow_down_multiplier` | `+0x498` | `1.0` | `0x811d134a`, below |
+| `weapon_blast_force_multiplier` | `+0x49c` | `1.0` | `0x811bced4`, below |
 | `gift_cannon_time` | `+0x4c0` | `0` | [gift-cannon.md](gift-cannon.md) |
 | `weapon_damage_multiplier` | `+0x4c4` | `1.0` | the eleven hit sites, below |
 | `<Misc regenerate_health>` | `+0x47c` | `0` | `Craft_Update`, below |
@@ -92,13 +92,13 @@ per team, Fighter / Agility / Speed / Prototype: AG Systems `0.85 0.8 0.8 0.8`, 
 `0.95 0.9 0.85 0.95`, Feisar `0.9 0.85 0.8 0.8`, Piranha `0.95 0.9 0.85 0.85`, Qirex
 `1 0.95 0.9 1`. Omega's files are the same byte for byte
 (`two_title_2048_sources_ground_truth::rocket_and_mine_counts_per_craft`, disc-backed).
-Slowdown (`victim + 0x120`) is **not** scaled.
+The hit sites do not scale the slowdown (`victim + 0x120`); the victim's own multiplier does, below.
 
 Ours: `oag_weapons::Craft::damage_multiplier`, read from the owner in
 `projectile::blast::apply_impacts` (Rocket, Missile, Plasma, Shuriken, Mine and Bomb blasts, direct
 hits included), `cannon::apply_impact`, `Quake::apply_hits` and the LeachBeam drain. **Not scaled:**
 the Detonator's track mines and bombs (no craft fires them), the Repulser (not a 2048 weapon).
-Slowdown and the blast push are not scaled either, as in the original.
+The firer's multiplier scales neither the slowdown nor the blast push, as in the original.
 
 ## `regenerate_health` (confidence 75)
 
@@ -133,15 +133,36 @@ only for a craft in `Racing`, not in Zone or Detonator. **Chosen, not measured:*
 gate (the original's arm sits before its craft-state switch; a destroyed craft's pool is not
 raised in ours) and the omission of the session-flag tests above.
 
-## Zero weapon slowdown and blast push (stretch, not wired)
+## `weapon_slow_down_multiplier` and `weapon_blast_force_multiplier` (confidence 85)
 
-`weapon_slow_down_multiplier` (`+0x498`) and `weapon_blast_force_multiplier` (`+0x49c`) have
-scan hits only in other structs; no handling read of either offset was found in the hit sites
-above (the `0x811f9492` family writes `victim + 0x120` from the stats alone, unscaled). The
-consumer, if there is one, is in the victim-side pending-damage code
-(`Pilot_ApplyPendingHit`, `0x811bd214`, which dispatches through the craft's vtable slot `+0x30`)
-and needs the victim's handling read there: the next address to try is the slot `+0x30`
-implementation of the craft class at `0x81516618` (`0x812c5979` is a thunk to `0x812ccb82`).
+Both are read from the **victim's** handling, on the way out of the pending-damage record
+(`craft + 0x557c`). Read with `llvm-objdump` where it matters; neither offset fits a `vldr`
+immediate (limit `1020`), so each is built with `movw` and an immediate-offset scan for a float
+load finds nothing.
+
+- **Slowdown.** The craft update (`0x812cb4da`) calls `0x812cb0c4` each tick; after the
+  Quake's own block, any `victim + 0x120 > 0` (every weapon's hit sites write it) goes to
+  `0x811d134a`, which adds `+0x120 * +0x498` (`vmla.f32`, `0x811d1370`) to the slowdown timer
+  `craft[0x1590] + 0x5a0` and clamps it to the weapon table's ceiling. The word is skipped when
+  the record's flag `+0x1f4 & 0x10` (the Shield) is set, and zeroed either way.
+- **Blast push.** `0x811bced4` (called by `0x811bd58a` right after `Pilot_ApplyPendingHit`,
+  `0x811bd214`) turns the record's push vector `+0x110` into an impulse on the hull body
+  (`0x811d3164`). It runs only when the multiplier is above zero (`vcgt.f32 d0,d20,#0`,
+  `0x811bcf42`) and the Shield flag is clear, and it multiplies the pushed vector by it
+  (`vmul.f32 q0,q0,d2[0]` at `0x811bd01a`, `d2` moved from `d20` the instruction before;
+  Ghidra's decompiler and listing print `d0[0]` and lose the multiply). The record's `+0x110`
+  is zeroed in every arm.
+
+`0x812ccb82` (vtable slot `+0x30`, the address an earlier read named) is the damage apply and
+reads neither.
+
+Ours: `CraftArmament::{slow_down_multiplier, blast_force_multiplier}`, `oag_weapons::Craft`,
+applied by `slowdown::drain` (the one place a hit's time reaches the timer) and at the three
+blast push sites (`blast::{post_impulse, immediate_impulse}`, the Detonator's two). Auricom's
+prototype authors `0` for both, so it takes neither; every other craft authors neither, `1`.
+The push sites scale what `oag_physics::wall::post_blast_impulse` posts rather than the
+accumulated vector, which is the same product. Tests: `slowdown::tests`,
+`blast::tests`, and the census in `two_title_2048_sources_ground_truth.rs`.
 
 ## Omega
 
@@ -154,4 +175,6 @@ implementation of the craft class at `0x81516618` (`0x812c5979` is a thunk to `0
 - `regenerate_health`: **ported, with a networked shield source.** Omega's craft update reads `+0x47c`
   in the same arm and adds `+0x47c * dt`; in modes `0x10..0x16` the shield it adds to is read
   from a per-player table (`DAT_01f9acd0`, `+0x650c` otherwise). Ours reads the craft's own pool.
-- `+0x498`, `+0x49c`: not checked beyond the same scan (unread on both).
+- `+0x498`, `+0x49c`: **checked, applies, wired from the shared table.** Omega's handling XML
+  authors the same values byte for byte, and ours reads them through the same parser; Omega's
+  own consumers were not decompiled.

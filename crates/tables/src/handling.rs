@@ -475,6 +475,12 @@ pub struct Weapons {
     /// `weapon_damage_multiplier`: scales the damage this craft's weapons do to another craft
     /// (0.8 to 0.95 on four of 2048's prototypes); left out, `1`.
     pub weapon_damage_multiplier: Option<f32>,
+    /// `weapon_slow_down_multiplier`: scales the slowdown this craft takes from weapon hits
+    /// (`0` on Auricom's prototype); left out, `1`.
+    pub weapon_slow_down_multiplier: Option<f32>,
+    /// `weapon_blast_force_multiplier`: scales the push this craft takes from a blast (`0` on
+    /// Auricom's prototype); left out, `1`.
+    pub weapon_blast_force_multiplier: Option<f32>,
 }
 
 impl Weapons {
@@ -490,6 +496,12 @@ impl Weapons {
             gift_cannon_time: optional_number(node, e, "gift_cannon_time")?,
             can_absorb: node.value("can_absorb").map(|v| v.trim() == "true"),
             weapon_damage_multiplier: optional_number(node, e, "weapon_damage_multiplier")?,
+            weapon_slow_down_multiplier: optional_number(node, e, "weapon_slow_down_multiplier")?,
+            weapon_blast_force_multiplier: optional_number(
+                node,
+                e,
+                "weapon_blast_force_multiplier",
+            )?,
         })
     }
 }
