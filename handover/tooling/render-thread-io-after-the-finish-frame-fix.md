@@ -25,6 +25,9 @@ difficulty: easy (70)
 4. **Language switch mid-race**: the prefetch uses the language live at race start.
 5. **One 41 ms finishing frame after the fix** (2048, load 42, `ticks` 26.8 ms, `prep` 2.9) was
    not attributed; the other runs did not repeat it. Same command, repeat under load.
+   Also unattributed: one `ghost::save` of 15.9 ms at a mid-race best lap (load 16, a timer
+   around the call, removed again). Only the write moved off the frame thread; the copy of the
+   lap (`take_new_best_ghost`) and the thread spawn are still on it.
 6. **The disc dialects' worker uploads the whole front-end sheet too** (`EndRacePrep::build`).
    On 2048 that upload cost the race's first frames 20 ms and more, so the pages now cut their
    sheet (`Sheet::subset`). Pulse measured no frame over budget; HD's race start was not measured.

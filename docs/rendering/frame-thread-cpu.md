@@ -2837,7 +2837,7 @@ unbounded on a slow or busy disk.
 
 **Fix.** The same worker as the disc dialects builds 2048's pages from the race's first frame
 (`EndRacePrepArgs::run_touch`, `TouchPrep`); the finishing frame words the result and takes them.
-The ghost write runs on a `ghost-save` thread (`ghosts::save_in_background`), joined before a
+The ghost write (the file, not the copy of the lap) runs on a `ghost-save` thread (`ghosts::save_in_background`), joined before a
 race reads its ghost and before the process exits (`records::finish_background_saves`).
 
 **The worker's upload reached the race's frames.** With the whole front-end sheet (5063x8029
@@ -2884,7 +2884,7 @@ Tests: `endrace_prefetch_2048_ground_truth` (the pages are built before `race fi
 the worker skips 2048), `the_touch_finishing_frame_reads_no_disc_and_builds_no_gpu_resource`,
 `a_background_save_returns_before_the_write_and_finishing_lands_it`.
 
-**HD: checked, already covered.** Its `Field` screens were already built on the worker; a wrecked
+**HD: ported.** Its `Field` screens were already built on the worker; a wrecked
 race through the menus (`--drive`, `OAG_PHASE_SPIKE_MS=20`, so no presentation) prints no frame
 over 20 ms after `race finished`. **Omega: checked, differs.** It names no EndRace definition, so
 the built-in results table stands; the worker's attempt to read Pulse's path fails during the race,
