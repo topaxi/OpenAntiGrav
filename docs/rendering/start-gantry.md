@@ -3207,3 +3207,14 @@ foliage-free `690,330 120x90` 4.81 to 2.63. A phase inside the 3.4 to 3.7 s fade
 records author only `uvOffset` and `uvScale`. Whether their logo fades by another route is not
 read. The gate (shader `cf_fx350`, a `Constant1` channel) matches nothing on either.
 
+
+## 2048's black gantry boards were the quad, not the card (2026-12-13)
+
+On Tower, Cathedral and Chenghou Project the card target held the right picture (`2`, `GO`, the
+adverts) and the board on screen was black: the loader multiplied the `billboard8` quad by
+Chenghou's black `NOVAColor` and by the other two's lightmaps. The quad's material,
+`sign_emissive_glow`, reads neither
+([rcsmaterial.md](../formats/rcsmaterial.md), "2048's `sign_emissive_glow`"). The same census:
+16 HD-lineage circuits and nine native ones show a board; Park authors no `billboard8` quad (its
+start-grid panel is a video screen, [2048-status.md](../formats/2048-status.md), "Video
+screens"). Omega's Tower board is on `fc06_lambert_emissive` and stays black, unread.

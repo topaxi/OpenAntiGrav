@@ -129,7 +129,9 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    (`fc05_simplecolouremissive`, `fc05_colour_phong`, `fc01_colour_emissive`, `cf_constantcolourglow`,
    `dc_metallic_noref`) are unread and still white, a likely part of lane 3 (amphiseum keeps 89 unbound draws, Moa
    Therma 146).
-2. **Banner and flag art (status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
+2. **Banner and flag art, still open (2026-12-13).** The black gantry and hoarding quads (`sign_emissive_glow`) were a
+   separate defect and are fixed; the banner boxes did not move (`mall` 2.135, `dlc-vineta-k` 2.54, non-exclusive boxes,
+   both before and after), and neither circuit's missing art is tied to a material yet. **(status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
    `dlc-vineta-k` (box above, 2.07), `mall` (1.22). Target: below 0.8 each. Mall's absent art is likely
    `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and `fc06_lambert_simple_bonecount2` banners (skinned), not
    yet tied to those pixels; the flipbook needs a decoded program
