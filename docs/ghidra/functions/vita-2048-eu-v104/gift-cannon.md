@@ -103,9 +103,10 @@ the parent and hides the icon the same way; its update (`0x012bba20`) has the sa
 authors the same widgets (purple segments where the Vita's are white); Omega's HD-named
 layouts author none, so on an HD-lineage circuit the prototype draws the ordinary pickup
 display (chosen: the original's behaviour there is unread). Omega posts `NGP_CannonHeavy`
-(`0x01353df0`, beside `WO_SUPER_CARTRIDGE`); its every-emitter event starts no sound in the
-shipped bank and the player's `_PC` event does, so ours plays the player's heavy shot and the
-plain Cannon for any other emitter.
+(`0x01353df0`, beside `WO_SUPER_CARTRIDGE`); this loader reads no sound from its every-emitter
+event and two voices from the player's `_PC` event, so ours plays the player's heavy shot. Any
+other emitter plays the plain Cannon: **chosen**, the standing fallback for a title that loads
+no heavy shot, not a reading of what the original plays there.
 
 ## Omega
 

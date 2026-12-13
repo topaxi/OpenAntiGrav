@@ -200,8 +200,8 @@ unwired (their triggers are unread).
 It differs for `NGP_PlasmaHitWall` (Omega's literal is clean; 2048's has the space), for
 `MISSILEEXPWALL` (Omega posts it as an event; 2048's bank has no such cue) and for `~BLOWUP` (Omega
 posts `_NGP_ShipDeath`, which the 2048 bank lacks). `NGP_CannonHeavy` is **ported** on
-Omega: its every-emitter event starts no sound in the shipped bank and the player's `_PC` event
-does (`gift-cannon.md`, "The HUD", Omega paragraph).
+Omega: this loader reads no sound from its every-emitter event and does from the player's `_PC`
+event (`gift-cannon.md`, "The HUD", Omega paragraph).
 
 ## Checked against Omega
 

@@ -25,7 +25,7 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
 - **Wired 2026-12-12** ([prototype-abilities.md](../../docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md)):
   `can_absorb`, `<Misc regenerate_health>` and `weapon_damage_multiplier`. Still open from that page:
   - `weapon_slow_down_multiplier` and `weapon_blast_force_multiplier` are wired since
-    2026-12-13; Omega's own consumers of them are not decompiled.
+    2026-12-13 on both titles.
   - `+0x494` is `airbrakes_drain_energy_amount` (a drain, not the prototypes' regeneration);
     unrelated to this thread.
   - The damage-off recovery is 4 a second on both titles where 2048's law is 10 a second to a
@@ -39,3 +39,5 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
    `0x012b8e90` (the twin of 2048's `0x811963c6`).
 2. Pay an ungifted Cannon's absorb as the share of the magazine left (the law is read, ours
    pays the whole figure).
+3. Eject the casings (`WO_SPENT_CARTRIDGE`, and `WO_SUPER_CARTRIDGE` for the gift Cannon,
+   `0x811dda50`); ours ejects none, so this needs the ejection itself, not only the heavy one.
