@@ -270,7 +270,7 @@ fn hd_s_milestones_are_the_whole_line_as_a_stereo_pair_and_a_silent_child() {
         let frames = if word.is_adpcm() {
             oag_formats::sblk::decode_adpcm(oag_formats::sblk::adpcm_played(data)).len()
         } else {
-            oag_formats::sblk::decode_pcm16(data).len()
+            oag_formats::sblk::decode_pcm16(data, word.order).len()
         };
         let expect = frames as f64 / f64::from(word.sample_rate()) + 5.0 / 240.0;
         assert!(

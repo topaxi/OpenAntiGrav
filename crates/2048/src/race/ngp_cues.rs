@@ -16,6 +16,8 @@ const OMEGA_NEVER_POSTS: HashedCue = Unplayed {
 /// Where each of this port's weapon cues is in `Weapons_NGP.bnk`, or why it is silent.
 pub const WEAPON_CUES: &HashedCues = &HashedCues {
     bank: r"Data\audio\sound\Weapons_NGP.bnk",
+    // 240 Hz, `Scream_RunMasterTicks` (`countdown-voice.md`).
+    list_tick: oag_title::SequenceTick::Vita,
     cues: &[
         ("NGP_DenyWeapon", Plays("NGP_DenyWeapon")),
         ("ABSORB", Plays("NGP_Absorb")),
