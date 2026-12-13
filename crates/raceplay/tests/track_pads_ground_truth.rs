@@ -1,7 +1,8 @@
 //! Which of a track file's pads a race arms, and what a simulation mod reads of them.
 //!
-//! **`#[ignore]`d and never run in CI.** It needs `data/images/pulse-psp-eu.chd` or the
-//! extracted Vita package under `data/extracted/vita/`.
+//! **`#[ignore]`d and never run in CI.** It needs `data/images/pulse-psp-eu.chd`, the
+//! extracted Vita package under `data/extracted/vita/` or the Omega one under
+//! `data/extracted/ps4/`.
 //!
 //! `docs/formats/track-file.md`, "Pads per race mode".
 
@@ -14,6 +15,7 @@ use oag_vex::pads::{PadClass, PadSet, PadVolume};
 
 const VITA: &str = "data/extracted/vita/PCSF00007";
 const PULSE: &str = "data/images/pulse-psp-eu.chd";
+const OMEGA: &str = "data/extracted/ps4";
 
 /// One pad of each classed set, in this order.
 const FOUR: [(PadClass, bool); 4] = [
@@ -250,6 +252,24 @@ fn host_placed_plates_follow_the_armed_pads() {
     );
     // One offensive pad of the four classed ones, the same shape on each.
     assert_eq!(plates_drawn(&source, &ruled), (0, weapon / 4));
+}
+
+/// Omega's masks are 2048's, but its free Eliminator keeps the speed pads, so only a track's
+/// `speed = false` takes them.
+#[test]
+#[ignore = "needs the Omega package extracted under data/extracted/ps4/"]
+fn an_omega_eliminator_keeps_its_speed_pads_until_the_track_says_otherwise() {
+    let Some(source) = oag_testdata::exact(OMEGA) else {
+        return;
+    };
+    let source = source.display().to_string();
+    let bare = written(&track(Vec::new()), "pads-omega-bare");
+    assert_eq!(armed(&source, &bare, Mode::Eliminator), (vec![2, 3], 1));
+    let ruled = written(
+        &track(vec![rule(Mode::Eliminator, None, Some(false))]),
+        "pads-omega-ruled",
+    );
+    assert_eq!(armed(&source, &ruled, Mode::Eliminator), (vec![2, 3], 0));
 }
 
 #[cfg(feature = "extensions")]

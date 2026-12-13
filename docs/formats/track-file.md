@@ -101,6 +101,10 @@ the file; an unknown key inside a table is reported as unread.
 The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
 ABI is unchanged.
 
+Cross-title, checked against Omega: **ported**. Omega takes the same table and the same masks as
+2048; its free Eliminator keeps the speed pads where 2048's drops them, so on an Omega host only
+a track's `speed = false` (or an event) takes them (`track_pads_ground_truth`).
+
 ### Properties and triggers (for simulation mods)
 
 A track file may carry **author-defined properties** for a [simulation
