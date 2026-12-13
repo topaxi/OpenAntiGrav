@@ -6,7 +6,7 @@ fn image(name: &str, x: f32, y: f32, w: f32, h: f32) -> String {
     format!(
         r#"<Image name="{name}"><Values x="{x}" y="{y}" width="{w}" height="{h}" U="0" V="0"
            TxtrWidth="{w}" TxtrHeight="{h}" Color="0xFFFFFFFF"
-           Src="Data\XML\2048_hud\Texture\proto_HUD.gxt"/></Image>"#
+           Src="Data\XML\2048_hud\Texture\hud_2048.gxt"/></Image>"#
     )
 }
 
