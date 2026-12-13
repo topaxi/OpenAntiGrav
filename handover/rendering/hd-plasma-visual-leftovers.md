@@ -32,7 +32,8 @@ In the order a player notices them (causes and addresses on plasma.md, "Open"):
    (`Plasma_Update` `0x0011fc88`, HD's floor arms unread).
 7. The Plasma's lights (wind-up two, release one, blast two) are unwired.
 8. Lineage: Omega and 2048 are "checked, applies, not wired" for the triggers; their blast
-   programs are recooked and not read.
+   programs are recooked and not read. On 2048 the `WO_PLASMA_LIGHTNING_EXPAND`/`_COLLAPSE` pair now
+   fires through HD's law, with the blast shells (`oag_2048::weapons`).
 
 ## Next Steps
 

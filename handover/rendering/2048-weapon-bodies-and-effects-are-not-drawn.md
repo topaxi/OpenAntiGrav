@@ -40,9 +40,7 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 4. **Small wiring** (S (60), easy (50)). HD's `WO_ROCKET_FIRE` launch bars (checked, applies, not
    wired). The comment on `oag_2048::race::DETONATOR_OBJECTS` calls its `Data\Weapons` chosen; it is
    read now (Detonator is mode `0xe`, `weapon-models.md`), so relabel it.
-5. **Seen while wiring** (S (60), easy (55)). The muzzle flash model blends alpha-over (chosen: the
-   Vita blend factors are unread, the plasma shells too) and reads dim brown-orange. On several
-   craft it sits under the wing, where their `cannon_flash` locators are; unchecked against the
+5. **Seen while wiring** (S (60), easy (55)). On several craft the muzzle flash sits under the wing, where their `cannon_flash` locators are; unchecked against the
    original. The race loads `Data\Weapons\vr_shield_cockpit` although a mode `>= 0x17` takes
    `Data\Weapons2048` ([shield.md](../../docs/ghidra/functions/vita-2048-eu-v104/shield.md)).
 

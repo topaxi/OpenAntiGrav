@@ -2938,6 +2938,12 @@ share material names.**
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
   The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque; why was not chased.
+- **2048's muzzle flash material is inherited by equivalence too.** `Data\Weapons2048\hd_muzzleflash.rcsmodel`
+  binds `wo2048_muzzleflash` where HD's and Omega's copies bind `hd_muzzleflash`; the picture is the same
+  `pulse_muzzleflash_glow`. Drawn alpha-over it read as a brown patch on the Cannon's muzzle;
+  `lineage_blend::EQUIVALENT` gives it `hd_muzzleflash`'s `SRC_ALPHA`/`ONE`, and
+  `hd_lineage_blend_ground_truth.rs` pins the census. **Inherited from HD by equivalence, not measured on
+  2048.** Omega: checked, differs (its copy carries HD's own name already).
 - **A third mode.** 16 2048 materials (`fc06_lambert_alpha`) carry low bits `3`, which `Material::mode`
   reads as none and draws opaque; on HD's register reading that is a blend and an alpha test together. Not wired.
 
