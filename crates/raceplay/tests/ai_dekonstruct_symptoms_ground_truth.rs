@@ -80,9 +80,9 @@ const FIELD: &[(&str, &str, u32)] = &[
     // (`docs/physics/airborne-ground-truth.md`, "Our AI against the air laws"): laws off
     // `2 1 1 2 1 1 1 6 2`, on `2 2 2 3 4 0 4 4 3`. Every stop follows a `ResetZone`
     // rescue at samples 88-103 by about 70 ticks, the short relaunch, in either frame.
-    // 4 -> 5 (samples 205-207): a repeat put-back's stagger (`docs/gameplay/ai.md`, "A put-back
-    // does not replay a miss"); over seeds 1-16 the field stops 46 -> 58 with it, 10 seeds
-    // equal, 4 worse, 2 better, at the same short relaunch.
+    // 4 -> 5 (samples 205-207): seed 1's draw under a repeat put-back's stagger
+    // (`docs/gameplay/ai.md`, "A put-back does not replay a miss"). Not a cost of the rule: over
+    // seeds 1-48 the field stops 161 without it and 167 with it (+0.12 +- 0.35 a seed).
     ("05_Track", "RAPIER", 5),
     // 2026-10-13, 1 -> 4 (samples 206-207): a
     // faithful reset relocation (FUN_0883ff6c port, `Ship_UpdateReset`) relaunches before 05_Track's first jump; our relaunch reaches ~110 at the lip vs ~120 needed. See docs/gameplay/ai.md, "After a reset, the relaunch falls short".

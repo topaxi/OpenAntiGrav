@@ -7476,12 +7476,15 @@ gone), the regression gate is unchanged, and the energy-turbo field's AI boosts 
 pinned seed (298 boost ticks). Pinned by `standing::tests::a_finished_craft_keeps_its_fix_and_counts_nothing`.
 
 **Re-baselined by the ring and the stagger, each with its measured cause:**
-- `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5 (seed 1:
-  1 to 5 with the stagger). Over seeds 1-16 the stagger moves the field's dead stops 46 to
-  58 and respawns 96 to 110: 10 seeds equal, 4 worse, 2 better, seed 13 alone 9 to 17. Every
-  stop is at the first jump's lip (samples 205-208), the short relaunch of "After a reset,
-  the relaunch falls short"; the stagger changes which repeat clears the lip, not the
-  relaunch speed. A cost of the rule, open.
+- `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5: seed 1's
+  draw (1 to 5 with the stagger). Not a cost of the rule. Paired over seeds 1-48, stagger off
+  against on: dead stops 161 against 167 (+0.12 a seed, standard error 0.35), respawns 309
+  against 314 (+0.10, 0.33); 31 seeds equal, 10 worse, 7 better. Seeds 1-16 alone read 46
+  against 58, seed 13 alone 9 against 17. Every stop is at the first jump's lip (samples
+  205-208), the short relaunch of "After a reset, the relaunch falls short"; the stagger only
+  moves where within a tick a repeat relaunch starts, so it changes which repeat clears the
+  lip, not the relaunch speed. With no systematic movement there is no compensating term to
+  remove (the mixed-results rule); the lip itself stays open under that section.
 - `ai_fork_split_ground_truth::wipeout_2048s_re_commit_runs_every_tick`: 3,000 to 6,000
   ticks. With the ring the cathedral Elite field re-commits twice by 4,000 ticks (both on one
   phase) and the third time by 6,000. The claim, more than one phase, is kept.
