@@ -111,7 +111,7 @@ Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 
 | 3 | Rivals (rival boxes and `flares`) | 9 (+5) | 16 | Original opponents carry a red engine glow at the grid; ours none. Liveries and poses differ too (substituted events), which is capture. |
 | 4 | Black where the original is lit | 8.5 | 16 | 5.0 of it is Vineta K speed pad's tunnel: the cyan hex glass is dark. Amphiseum's right wall is black (0.8). Elsewhere thin dark detail. |
 | 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8, so capture phase is not shown to be the cause. |
-| 6 | Start-grid bars (untextured constant materials drawn white, lane 1) | 5.5 | 2 | Ours draws bright white bars and a centre line across the road on `talons-junction` and `amphiseum`; the originals (both captures) show none. Strongest single visible defect. |
+| 6 | Start-grid bars (done, lane 1) | 0.3 left | 2 | Were untextured constant materials drawn white. |
 | 7 | Missing banner art | 3.3 | 2 | Vineta K's red advert bands draw with no logos; Mall's hanging flag and Auricom/Feisar banners are absent. |
 
 ## Lanes
@@ -120,18 +120,15 @@ Each lane re-renders the named pairs and reports the box before and after. Ranks
 lanes 3 and 4 start by auditing the chosen and inherited terms on their path for a compensating one, and propose no new
 fit. Every lane also checks Omega (named pair) and says which of the four outcomes.
 
-1. **Start-grid bars (status wire; the cause is found, size S (40)).** **Not `cf_startbeam_glow`** (hiding it moves
-   about 2 pixels and leaves the bars, 2026-12-13). The bars are untextured constant-colour materials that draw the
-   white texel: `diffuse_spec_constant` (materials 138 and 292) on `talons-junction` and `fc05_colour_lambert` on
-   `amphiseum`, found by `OAG_ONLY_MATERIAL` and proved by hiding both with `OAG_SKIP_MATERIAL` (DLC2
-   `track.rcsmodel`). Hidden: mean grey `talons-junction` 15.75 to 10.94, `amphiseum` 22.64 to 20.80; the bars box
-   (hull box only excluded) 4.45 to 0.56 and 2.05 to 0.31. Hiding is not the fix: the original draws a dark surface
-   there. Read next: what the two programs compute (`diffuse` `0x515e298e` is dark blue-grey on 138/292; the
-   lambert's colour parameter is `0x7819cc87`), then bind it as
-   [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "Omega's constant diffuse families", does for Omega
-   (`psp2::flat_constant`, gated to PS4; its 2048 store is gamma-2, so the encode differs). The same white-texel
-   exit is [2048-rcsmodel.md](../../docs/formats/2048-rcsmodel.md)'s open question (amphiseum 223 draws, Moa Therma
-   147, Ubermall 91), so it likely moves lane 3 too. Omega: its `diffuse_spec_constant` is already wired.
+1. **Start-grid bars: done (2026-12-13).** They were untextured constant materials drawn white
+   (`diffuse_spec_constant`, `fc05_colour_lambert`), now bound
+   ([rcsmaterial.md](../../docs/formats/rcsmaterial.md), "2048's constant diffuse families"). Mean grey
+   `talons-junction` 15.75 to 10.85, `amphiseum` 22.64 to 20.79, `ubermall` 16.49 to 16.04; bars box 3.97 to 0.35 and
+   1.79 to 0.20. Left: (a) `diffuse_spec_constant`'s specular term; (b) Omega's 2048 circuits still draw
+   `fc05_Colour_lambert` white (GCN unread, `data04`/`data05`); (c) the other 2048 colour-only families
+   (`fc05_simplecolouremissive`, `fc05_colour_phong`, `fc01_colour_emissive`, `cf_constantcolourglow`,
+   `dc_metallic_noref`) are unread and still white, a likely part of lane 3 (amphiseum keeps 89 unbound draws, Moa
+   Therma 146).
 2. **Banner and flag art (status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
    `dlc-vineta-k` (box above, 2.07), `mall` (1.22). Target: below 0.8 each. Mall's absent art is likely
    `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and `fc06_lambert_simple_bonecount2` banners (skinned), not
@@ -200,6 +197,6 @@ bias is -40 to -72.
 
 ## Next Steps
 
-1. Spawn lanes 1 and 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
+1. Spawn lane 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
 2. Re-render the pair set on main so the page stops printing `bba1cdb` scores:
    `python3 scripts/compare-rerender-ours.py --only 2048-vita`.
