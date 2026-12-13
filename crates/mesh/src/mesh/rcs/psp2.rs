@@ -1169,9 +1169,11 @@ fn bind_textures(
                         report.inherited_lighting_only +=
                             usize::from(rule.as_ref().is_some_and(|r| r.inherited));
                         (std::sync::Arc::new(colour), None)
-                    } else if let Some(colour) =
-                        ps4.then(|| flat_constant::diffuse(material)).flatten()
-                    {
+                    } else if let Some(colour) = if ps4 {
+                        flat_constant::diffuse(material)
+                    } else {
+                        flat_constant::vita_diffuse(material)
+                    } {
                         report.constant_diffuse_materials += 1;
                         (std::sync::Arc::new(colour), None)
                     } else {
