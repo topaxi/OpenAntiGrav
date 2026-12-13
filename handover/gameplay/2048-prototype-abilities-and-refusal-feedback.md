@@ -20,9 +20,8 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   unread, so ours may arm the prototype where the original does not.
 - **2048's other race cues are silent** in ours (`weapons.bnk` is version 5 and only the track,
   engine and refusal paths look names up by hash; `docs/formats/2048-audio.md`).
-- **Gift Cannon presentation.** `NGP_CannonHeavy` for the heavy rounds, the layout's
-  `GiftCannon` widget and 15 `GiftCannonBullet%d` ammo segments, and `WO_SUPER_CARTRIDGE`
-  (ours ejects no casing at all). 2048 has no `NGP_` weapon cue routing in ours.
+- **Gift Cannon casing.** `WO_SUPER_CARTRIDGE` (ours ejects no casing at all). The heavy
+  sound and the HUD bar are wired ([gift-cannon.md](../../docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md), "The HUD").
 - **Wired 2026-12-12** ([prototype-abilities.md](../../docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md)):
   `can_absorb`, `<Misc regenerate_health>` and `weapon_damage_multiplier`. Still open from that page:
   - `weapon_slow_down_multiplier` (`+0x498`) and `weapon_blast_force_multiplier` (`+0x49c`):
@@ -37,5 +36,4 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
 
 ## Next Steps
 
-1. Route `NGP_CannonHeavy` and draw the `GiftCannon` bar on 2048 and Omega (about 2 hours).
-2. Read the consumers of `+0x498` and `+0x49c` (above) and wire them (about 2 hours of reading).
+1. Read the consumers of `+0x498` and `+0x49c` (above) and wire them (about 2 hours of reading).
