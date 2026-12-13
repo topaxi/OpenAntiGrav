@@ -156,7 +156,8 @@ impl Bank<'_> {
 
     /// [`Self::cue_runner`] under `model`: with [`WalkModel::cue_variables`] the
     /// list is read as HD's handlers read it and the runner starts with those
-    /// four variables; the model's other switches are ignored.
+    /// four variables, and with [`WalkModel::vita`] as 2048's do; the model's
+    /// other switches are ignored.
     #[must_use]
     pub fn cue_runner_modelled(&self, cue: &Cue, model: WalkModel) -> Option<Runner> {
         let hd = model.cue_variables.is_some();

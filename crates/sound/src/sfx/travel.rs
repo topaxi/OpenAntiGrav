@@ -159,7 +159,9 @@ impl TravelVoices {
                             rear: voice.rear,
                         }));
                     }
-                    log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
+                    if !held.is_empty() {
+                        log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
+                    }
                 } else if let Some((sound, looping)) = banks.pick(cue, rng)
                     && looping
                 {
