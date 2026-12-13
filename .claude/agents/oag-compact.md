@@ -63,10 +63,11 @@ Go through every `.rs` file in your crate's `src/` (and `tests/`,
    into comment ranges). Before each commit, from your worktree root:
 
    ```sh
+   scratch=/home/topaxi/projects/OpenAntiGrav/data/scratch/<lane>   # never /tmp
    base=$(git merge-base main HEAD)
    for f in $(git --no-pager diff --no-ext-diff --name-only "$base" -- '*.rs'); do
-     git show "$base:$f" > /tmp/trim-a.rs 2>/dev/null || continue
-     python3 .claude/skills/oag-drive/strip_rs_comments.py /tmp/trim-a.rs "$f" \
+     git show "$base:$f" > "$scratch/trim-a.rs" 2>/dev/null || continue
+     python3 .claude/skills/oag-drive/strip_rs_comments.py "$scratch/trim-a.rs" "$f" \
        || echo "CODE CHANGED: $f"
    done
    ```
