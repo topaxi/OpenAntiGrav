@@ -37,7 +37,8 @@
 //! on `13_Track`: it fell straight back in, 389 times in 9,000
 //! ticks for the original driver's field with the player parked.
 //!
-//! Three departures, recorded rather than hidden: the locate is this
+//! Four departures, recorded rather than hidden: a repeat reset from the same crumb is
+//! staggered within the tick ([`stagger`]); the locate is this
 //! project's nearest spline sample rather than the original's B-spline
 //! projection; a crumb is laid after this tick's step from this tick's
 //! groundedness, where the original's order between `Ship_UpdateCraft` and

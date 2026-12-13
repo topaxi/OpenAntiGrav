@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-12
-summary: "Open: walls rise as contact falls on Sebenco; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide, sol loop"
+updated: 2026-12-13
+summary: "Open: Sebenco walls rise as contact falls; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide; finished field is traffic"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -134,14 +134,22 @@ another reason: the climb pulls the craft wide".
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
-- 2048 `sol` put-back loop (Next Step 1), seen 2026-12-12. With the push applied at once,
-  VENOM Skilled, `OAG_SWEEP` over 24,000 ticks: slot 5 goes back to index 3277 at least 16 times
-  in a row, about 294 ticks apart (respawns per craft 6, 4, 9, 10, 22, 0, 0). The lane ring
-  starts such a loop inside the test's 12,000-tick window. Ace before: slot 1 back to 3276
-  33 times. Skilled after: slot 4 back to 3269 18 times. So
-  `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_{ace,skilled}` fail on the ring.
-  Zeroing the push at a put-back clears Ace and fails Skilled. On Skilled the push is 0 and the
-  ring is idle on every attempt, so the loop is the put-back, not the push.
+- ~~2048 `sol` put-back loop~~ (lane `ai-lane-ring-delivery`, 2026-12-13): a pass that
+  meets the far deck of 3556-3622 at the tick phase that pins it (the pre-integration clip
+  holds the craft while its front hover probe starts under the deck's plane) is replayed to
+  the bit by every reset from the same crumb. A repeat reset is now staggered within the tick
+  (`docs/gameplay/ai.md`, "A put-back does not replay a miss"); all seven `sol` fields green.
+  Left from it:
+  - **A finished race's field is all traffic**: once craft finish, `RaceSim::field_for`
+    measures gaps between frozen `Standing`s, every rival reads within a unit, and drivers fly
+    their full character where a plan holds them to the line. On `sol` that is most resets
+    past tick 12,000 (2048 142, Omega 83 over 24,000 ticks; 2048 Skilled slot 5 misses the
+    pad 35 times in a row). After the finish only. Next: read the gap from the craft's lap
+    progress, or leave a finished craft's field empty; check a three-lap `sol` field over
+    24,000 ticks.
+  - **The pin itself**: hull `feisar2048\3` on the line lands on about half its passes. Not
+    a physics change for an AI lane; a live read of the original's clip against a hull over a
+    gap edge would settle whether the original pins too.
 
 ## Next Steps
 
@@ -187,6 +195,10 @@ another reason: the climb pulls the craft wide".
      each other take the climb faster and meet item 1's wall problem.
    - Next: rerun the Sebenco Novice wall bins (`recommit_board` `OAG_EVENTS=1`, `WALL` lines
      with `contact before`) after items 1 and 3 land. Do not retune the push to hide it.
+   - Re-measured against main 2026-12-13 (16 seeds, `docs/gameplay/ai.md`, "Re-measured
+     against main"): walls at or below main in 12 of 16 cells; contact loss up in 13, and on
+     Sebenco 7.3-13.1 per craft against main's 6.1-9.2, above the push's 2-6 band. Open: how
+     much of Sebenco's push reduction the ring keeps on current main (needs a pre-push run).
 
 ## Head-to-head board
 

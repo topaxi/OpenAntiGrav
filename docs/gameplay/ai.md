@@ -7389,6 +7389,79 @@ levels (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_*` and
   Skilled on both titles. Not looked into.
 - The claim's window is thin where a craft loops: 2048 Ace has 213 ticks to
   spare and Novice 905, Omega Novice 811.
+- **A finished race's field is all traffic** (2026-12-13): `RaceSim::field_for` measures gaps
+  between frozen `Standing`s once craft finish, so every rival reads within about a unit and a
+  driver flies its full character everywhere a plan would hold it to the line
+  ([above](#a-put-back-does-not-replay-a-miss-2026-12-13)). After the finish only.
+
+### A put-back does not replay a miss (2026-12-13)
+
+**Rule (ours):** a reset that takes the crumb the last reset took (`Breadcrumbs::repeats`) is
+carried a fraction of one tick further along its launch: the `k`-th repeat by
+`frac(k * 0.618034)` of a tick (`breadcrumbs::stagger`). The first reset from a crumb is the
+original's relocation untouched, and pose, heading and launch speed stay the original's on
+every reset; only where within the tick the launch starts moves, by less than one tick of
+travel. Chosen, not measured.
+
+**Why** (2048 `sol`, Ace, measured in this engine, confidence 85). With the push delivered
+through the lane ring, slot 1 (`feisar2048\3`) of the measured field missed the gap at
+3556-3622 once in traffic (12 to 16 units right of the line, off the speed pad) at tick 2023,
+and was then put back at line index 3276 33 times in a row, about 311 ticks apart, so it had
+no flying lap in the 12,000-tick window
+(`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`).
+
+- Every repeat flew the same approach: put back at 3276-3280 at 85-95 u/s, 123 u/s by
+  3529, the speed pad, 166 u/s at the lip, 1.5-2.7 units left of the line.
+- It met the far deck at index 3617-3619 about 2.5 units under the line. A lone craft of the
+  same hull on the same approach (`gap_run_up_trace`, `OAG_SOL_LONE`) reads the same to
+  0.1 unit and 0.5 u/s, and lands on one pass and is pinned on another: Ace 2 of 2 landed,
+  Skilled 1 of 2.
+- On a miss the craft stops dead at (-466.46, 2275.95, -87.6) for 25 ticks while its velocity
+  grows from 178 to 183 u/s. The pre-integration clip
+  ([`wall/clip.rs`](../../crates/physics/src/wall/clip.rs), the original's pass 1) meets
+  the far deck's top (a `Floor` triangle, normal (0.34, 0.82, -0.46)) about 3.1 units down the
+  velocity and backs the craft off every tick, without touching the velocity. The craft centre
+  is 1.0 unit above the deck's plane, but the front hover probe, 1.125 under and 4.5 ahead of
+  it on a hull pitched 6.5 degrees further nose down than the deck, starts about 0.6 units
+  below that plane, so no probe finds the deck. The craft is never grounded, and slips under
+  the edge when its velocity has turned far enough down.
+- Landing or being pinned is decided by where in the tick the craft reaches the edge. At this
+  project's fixed tick (ADR-0007) a reset from the same crumb at the same latched speed
+  replays that to the bit, so one pinned pass is every pass after it. The original's frame
+  time varies, so its repeats do not replay.
+
+Nothing the driver carries through a put-back explains it: the push is 0 and the ring idle on
+those passes, and a lone craft with no history makes the same two outcomes. The probe and the
+clip read as the original's as far as ported (`Ship_CastHoverProbes`, `0x0884a0b4`;
+`Body_StepWorld`'s pass 1, `0x0884f70c`), so the pin is left alone.
+
+**Before and after** (`OAG_SWEEP=1`, 12,000 ticks, respawns per craft, slots 1-7, the push
+through the lane ring):
+
+| field | without the rule | with it |
+| --- | --- | --- |
+| 2048 Ace | 33/0/0/0/0/0/0, slot 1 no flying lap | 2/0/0/0/0/1/0, 7 of 7 |
+| 2048 Skilled | 0/4/0/2/0/2/0 | 1/4/0/0/0/4/0 |
+| 2048 Elite, Novice; Omega Novice, Skilled, Elite | 7 of 7 | 7 of 7 (0-4 each) |
+
+Reverting the rule turns `a_field_of_seven_laps_2048_sol_at_ace` red again. The parked-field
+reset rows on `13_Track` (`novice_jump_ground_truth::the_parked_field_is_put_back_where_the_original_puts_it`)
+and the regression gate's twelve circuits are unchanged. On the weaponless `recommit_board`
+(16 seeds) the rule moves only `05_Track`, where resets repeat: RAPIER Elite respawns 5.2 to
+4.1 per race, walls 46 to 36; every Pulse 01, Sebenco and Omega park cell is bit for bit the
+same.
+
+**After the finish the field reads everyone as traffic.** Over 24,000 ticks the seven `sol`
+fields reset 25 times before tick 12,000 on 2048 and 6 on Omega, and 142 and 83 times after.
+The race is three laps: from about tick 12,000 every craft has `finish_tick`, its `Standing`
+freezes at the line, and `RaceSim::field_for` measures every rival within a unit or two of
+it. Every driver then reads traffic, takes its full character back on the diving approach,
+and a craft whose bias is far off the line (2048 Skilled slot 5, -0.72, 7 to 9 units left)
+misses the speed pad every pass and loops: 35 resets from tick 13,863. It does not touch a
+race's result. Not fixed (open item below).
+
+**2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
+the seven `sol` fields.
 
 ### A gap is approached at the plan's pace (2026-12-10)
 
@@ -8000,6 +8073,43 @@ and `01_Track` 4 seeds, `cathedral` 8, `park` 4) are bit for bit unchanged, so i
 regression gate (`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`,
 all twelve clean). Ours, weapons as raced: 2048 `cathedral` Elite field wall ticks 658 to 527,
 Novice 40 to 41; Omega `park` (16 seeds) Elite 40.8 ± 8.7 to 38.6 ± 8.4, Novice 8.2 to 8.6.
+
+**Re-measured against main on 2026-12-13** (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off
+OAG_CONTACTS=1 OAG_NO_LONE=1 OAG_SEEDS=16`, field only), after 65 commits of main, the ring
+with [the put-back stagger](#a-put-back-does-not-replay-a-miss-2026-12-13). Each cell reads
+main (the push applied at once) / the ring. Sebenco and `01_Track` Novice read far above the
+48-seed table: main moved, and these are the numbers to compare.
+
+| circuit | class | difficulty | wall ticks per race | wall after contact | contact loss per craft | mean lap (s) | shield per lap (last lap) | shield end of run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 146 ± 10 / 159 ± 12 (+0.8 se) | 33 / 39 | 2.6 / 3.9 | 24.01 / 24.07 | 94.5 / 93.4 | 94.2 / 93.0 |
+| pulse/01_Track | PHANTOM | novice | 748 ± 35 / 688 ± 27 (-1.4 se) | 81 / 44 | 4.7 / 5.9 | 29.67 / 29.69 | 124.3 / 124.3 | 121.7 / 121.7 |
+| pulse/01_Track | RAPIER | elite | 91 ± 15 / 49 ± 6 (-2.6 se) | 45 / 17 | 2.3 / 3.0 | 26.69 / 26.71 | 90.3 / 90.3 | 90.2 / 90.2 |
+| pulse/01_Track | RAPIER | novice | 479 ± 27 / 458 ± 28 (-0.5 se) | 70 / 56 | 4.1 / 4.7 | 31.90 / 31.94 | 130.5 / 129.9 | 128.9 / 128.2 |
+| pulse/05_Track | PHANTOM | elite | 95 ± 16 / 65 ± 9 (-1.7 se) | 18 / 6 | 2.5 / 2.4 | 24.69 / 24.65 | 90.9 / 92.0 | 89.9 / 91.2 |
+| pulse/05_Track | PHANTOM | novice | 137 ± 15 / 109 ± 14 (-1.4 se) | 12 / 6 | 3.0 / 3.7 | 28.98 / 28.96 | 136.6 / 136.3 | 136.4 / 136.1 |
+| pulse/05_Track | RAPIER | elite | 57 ± 10 / 36 ± 7 (-1.7 se) | 7 / 2 | 1.7 / 2.0 | 28.45 / 28.26 | 90.5 / 90.1 | 89.5 / 89.6 |
+| pulse/05_Track | RAPIER | novice | 180 ± 18 / 141 ± 18 (-1.5 se) | 27 / 7 | 3.0 / 3.3 | 31.59 / 31.56 | 136.4 / 136.8 | 136.3 / 136.7 |
+| pure/sebenco | PHANTOM | elite | 102 ± 15 / 105 ± 10 (+0.2 se) | 3 / 4 | 9.2 / 13.1 | 43.98 / 44.06 | 77.2 / 73.4 | 77.8 / 74.6 |
+| pure/sebenco | PHANTOM | novice | 978 ± 50 / 1047 ± 57 (+0.9 se) | 24 / 18 | 8.5 / 11.4 | 57.75 / 58.05 | 120.0 / 117.3 | 124.3 / 120.8 |
+| pure/sebenco | RAPIER | elite | 41 ± 8 / 39 ± 7 (-0.2 se) | 4 / 3 | 6.1 / 7.3 | 41.99 / 42.05 | 84.6 / 84.8 | 81.4 / 82.1 |
+| pure/sebenco | RAPIER | novice | 709 ± 63 / 707 ± 59 (-0.0 se) | 12 / 9 | 6.9 / 9.5 | 56.25 / 56.39 | 129.9 / 127.5 | 129.2 / 126.5 |
+| omega/park | PHANTOM | elite | 381 ± 29 / 360 ± 26 (-0.5 se) | 60 / 45 | 2.4 / 2.6 | 44.19 / 44.17 | 68.1 / 68.5 | 67.7 / 68.0 |
+| omega/park | PHANTOM | novice | 357 ± 42 / 336 ± 32 (-0.4 se) | 40 / 39 | 2.6 / 2.6 | 48.92 / 48.94 | 127.1 / 128.1 | 126.7 / 127.7 |
+| omega/park | RAPIER | elite | 83 ± 12 / 88 ± 16 (+0.3 se) | 12 / 5 | 2.0 / 2.3 | 51.82 / 51.85 | 77.2 / 76.0 | 77.0 / 75.8 |
+| omega/park | RAPIER | novice | 81 ± 10 / 70 ± 16 (-0.6 se) | 12 / 6 | 2.6 / 2.5 | 57.99 / 57.93 | 133.8 / 134.1 | 133.4 / 133.8 |
+
+- **Walls hold**: at or below main in 12 of 16 cells, by 1.4 to 2.6 standard errors on
+  `05_Track` and `01_Track` RAPIER Elite. The four above it are within a standard error
+  (`01_Track` PHANTOM Elite +0.8, Sebenco PHANTOM +0.2 and +0.9, park RAPIER Elite +0.3).
+  Walls within 60 ticks of a contact fall in 14 of 16 cells.
+- **Contact loss rises in 13 of 16 cells**: a delayed push separates craft later. On
+  Pulse and park it stays within 2.0 to 5.9 per craft. On Sebenco it reads 7.3 to 13.1
+  against main's 6.1 to 9.2 (+20 to +42 %), outside the 2 to 6 the push gave there on the
+  48-seed table, where main itself now reads above it.
+- So the rows move both ways only across measures, walls down and contact up, which is the
+  ring's delay. The terms on the push path were audited in the 48-seed run (no fitted term);
+  none was retuned.
 
 **Pinned** by `oag-ai`'s `driver::tests::contact_tests::a_contact_push_reaches_the_aim_over_many_slots_never_in_one_tick`
 (a push felt does not move the aim on that tick, first moves it about 18 ticks later, and never
