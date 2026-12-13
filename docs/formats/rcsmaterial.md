@@ -4981,7 +4981,8 @@ original's 17.9.
 16.04, `sebenco-climb` 17.86 to 17.83, the other 23 pairs unchanged. Pixels ours draws 50 grey or more brighter than the original in
 y 175 to 340 (hud and rival boxes and the hull below y 330 excluded), as a share of the frame's mean grey: Talons 3.97 to 0.35 (what is left
 is the hull above y 330), Amphiseum 1.79 to 0.20. Unbound draws: amphiseum 223 to 89, Talons Junction 2 to 0, Ubermall 91 to 81,
-Metropia 85 to 67, Anulpha Pass 10 to 0, Sebenco Climb 6 to 0.
+Metropia 85 to 67, Anulpha Pass 10 to 0, Sebenco Climb 6 to 0; base circuits altima 19 to 3, arena 9 to 0, bridge 30 to 18,
+cathedral 41 to 36, subway 25 to 6 (their `fc05_colour_lambert` accents now draw in their authored colour; not viewed in a frame).
 `the_2048_dlc_and_patch_circuits_bind_every_texture_they_name` pins the two circuits' pictures.
 
 **Omega: checked, applies, not wired.** Its Talons Junction and Amphiseum `diffuse_spec_constant` were already bound (the section
