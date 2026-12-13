@@ -619,9 +619,8 @@ fn build_scanned(
         }
         // HD's `nr_twinblend`: unlit, three coordinate pairs, one glow-table entry.
         let twin_here = twin.of(submesh.material);
-        let sign_glow = !ps4
-            && (submesh.material.and_then(|m| decoded.materials.get(m)))
-                .is_some_and(vita_slots::is_vita_sign_glow);
+        let sign_glow = (submesh.material.and_then(|m| decoded.materials.get(m)))
+            .is_some_and(vita_slots::is_sign_glow);
         let (colour, lit, role) = match zone {
             None if twin_here.is_some() => (
                 [1.0; 4],

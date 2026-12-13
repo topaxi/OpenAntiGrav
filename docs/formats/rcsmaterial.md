@@ -5026,5 +5026,9 @@ The loader draws these quads as their picture (`oag_mesh`, `vita_slots::is_vita_
 white colour, no scene light). Ground truth: `psp2_sign_glow_ground_truth`. Original: the Vita3K
 `chenghou-project` pair shows the `3` board and the two teal side boards.
 
-**Omega: checked, differs from unread.** Omega ships its own `sign_emissive_glow` as GCN; its
-loader path is not changed here (see "Omega" below).
+**Omega: ported.** Omega's GCN pixel programs for the material (Tower and Chenghou Project,
+`gcn_dump`) sample `Texture1Sampler`, fog it and read no vertex colour or lightmap, although
+vertex permutations declare `NOVAColor` and `lightmapUV`. The loader applies the rule on both
+(`omegas_chenghou_quads_draw_their_picture_alone`). **Omega's Tower gantry is still black**: its
+`billboard8` quad is on `shared/objectlibrary/materials/fc06_lambert_emissive.rcsmaterial`, not
+`sign_emissive_glow`, and that program is unread.
