@@ -7401,7 +7401,10 @@ carried a fraction of one tick further along its launch: the `k`-th repeat by
 `frac(k * 0.618034)` of a tick (`breadcrumbs::stagger`). The first reset from a crumb is the
 original's relocation untouched, and pose, heading and launch speed stay the original's on
 every reset; only where within the tick the launch starts moves, by less than one tick of
-travel. Chosen, not measured.
+travel. A stagger whose move would cross a track surface (`Reset` included) is dropped, so it
+never carries a craft through what the pre-integration clip holds it against
+(`tests::respawn::a_recovery_pose_inside_a_reset_volume_gives_up_instead_of_looping` caught a
+craft carried 0.5 units through a `Reset` plane). Chosen, not measured.
 
 **Why** (2048 `sol`, Ace, measured in this engine, confidence 85). With the push delivered
 through the lane ring, slot 1 (`feisar2048\3`) of the measured field missed the gap at
