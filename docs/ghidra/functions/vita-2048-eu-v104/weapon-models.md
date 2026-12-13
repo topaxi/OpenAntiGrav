@@ -47,7 +47,8 @@ them; the folder in front is the helper's.
 The Plasma's detonation effects are named in the same unit: `WO_PLASMA_LIGHTNING_EXPAND`
 (`0x814a5600`) and `WO_PLASMA_LIGHTNING_COLLAPSE` (`0x814a55e0`) are loaded by `0x8120ada0` and
 `0x8120af64`, beside the ring's constructor, and the executable holds no `WO_PLASMA_FLASH` string.
-Which call plays which and when is HD's, not read here (75).
+Which call plays which and when
+is not read here: inherited from HD.
 
 ## Wired
 
@@ -64,7 +65,7 @@ the same names from `Data\Weapons`, its own modes' root.
 
 ## Open
 
-- **Detonator** is mode `0xe`, below `0x17`, so its `detonator_cannonbolt`, mine and bomb load from
+- **Detonator** is mode `0xe` ([detonator-hull.md](detonator-hull.md), 75), below `0x17`, so its `detonator_cannonbolt`, mine and bomb load from
   `Data/Weapons`. That is the folder `oag_2048::race::DETONATOR_OBJECTS` names.
 - The race still loads `Data\Weapons\vr_shield_cockpit` on 2048, where the helper gives
   `Data/Weapons2048` to a mode of `0x17` or more.
