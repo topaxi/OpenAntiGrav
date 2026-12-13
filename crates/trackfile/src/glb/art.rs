@@ -56,6 +56,9 @@ pub(super) fn write(
         if let Some(pad) = m.pad {
             extras["oag_pad"] = json!(pad.tag());
         }
+        if let Some(index) = m.pad_index {
+            extras["oag_pad_index"] = json!(index);
+        }
         nodes.push(push(
             &format!("{PREFIX}{n}"),
             vec![json!({ "attributes": attrs, "indices": indices, "mode": TRIANGLES })],
@@ -152,6 +155,14 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
             })
         })
         .transpose()?;
+    let pad_index = extras
+        .get("oag_pad_index")
+        .map(|v| {
+            v.as_u64()
+                .and_then(|i| u32::try_from(i).ok())
+                .ok_or_else(|| Error::accessor(&record, "oag_pad_index", "not an index"))
+        })
+        .transpose()?;
     let texture = extras
         .get("oag_texture")
         .map(|v| {
@@ -197,5 +208,6 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
         layer,
         transform,
         pad,
+        pad_index,
     })
 }
