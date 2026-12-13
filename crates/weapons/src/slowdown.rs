@@ -52,7 +52,8 @@ pub fn drain<S: Craft>(ships: &mut [S], limit: Option<f32>) {
         if !ship.active() || ship.pending_slowdown() <= 0.0 {
             continue;
         }
-        let pending = ship.pending_slowdown();
+        // The victim's own scale, where the original adds a hit's time to its timer.
+        let pending = ship.pending_slowdown() * ship.slow_down_multiplier();
         // The gate is on the fired Shield pickup, not the energy pool: a craft
         // with a full shield bar still slows down.
         if ship.physics().shield_pickup_timer <= 0.0 {

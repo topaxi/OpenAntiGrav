@@ -158,5 +158,5 @@ the evidence.
 Since 2026-12-12 `can_absorb`, `regenerate_health` and `weapon_damage_multiplier` are read and
 wired ([prototype-abilities.md](prototype-abilities.md)); `weapon_damage_multiplier` is authored
 by **all twenty** crafts, not only these five (the table above lists the prototypes' only).
-`weapon_slow_down_multiplier`, `weapon_blast_force_multiplier` and `lockon_speed_multiplier` are
-still not read by this engine.
+`weapon_slow_down_multiplier` and `weapon_blast_force_multiplier` are wired since 2026-12-13
+(same page); `lockon_speed_multiplier` is still not read by this engine.

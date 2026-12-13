@@ -21,6 +21,14 @@ impl Craft for Ship {
         self.armament.damage_multiplier
     }
 
+    fn slow_down_multiplier(&self) -> f32 {
+        self.armament.slow_down_multiplier
+    }
+
+    fn blast_force_multiplier(&self) -> f32 {
+        self.armament.blast_force_multiplier
+    }
+
     fn active(&self) -> bool {
         // A craft in a transit is out of the world: nothing hits, drains or locks it.
         self.in_world()

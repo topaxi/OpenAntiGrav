@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-12
-summary: "2048 prototypes: slowdown and blast-push multipliers, the gift Cannon bar and Omega's refused-pad flash are not wired"
+updated: 2026-12-13
+summary: "2048 prototypes: Omega's refused-pad flash, the absorb share and the damage-off recovery rate are not wired"
 size: M (50)
 difficulty: medium (45)
 ---
@@ -24,9 +24,8 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   sound and the HUD bar are wired ([gift-cannon.md](../../docs/ghidra/functions/vita-2048-eu-v104/gift-cannon.md), "The HUD").
 - **Wired 2026-12-12** ([prototype-abilities.md](../../docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md)):
   `can_absorb`, `<Misc regenerate_health>` and `weapon_damage_multiplier`. Still open from that page:
-  - `weapon_slow_down_multiplier` (`+0x498`) and `weapon_blast_force_multiplier` (`+0x49c`):
-    consumer unread. Next address: the craft vtable (`0x81516618`) slot `+0x30` implementation
-    behind `Pilot_ApplyPendingHit` (`0x811bd214`); `0x812c5979` is a thunk to `0x812ccb82`.
+  - `weapon_slow_down_multiplier` and `weapon_blast_force_multiplier` are wired since
+    2026-12-13; Omega's own consumers of them are not decompiled.
   - `+0x494` is `airbrakes_drain_energy_amount` (a drain, not the prototypes' regeneration);
     unrelated to this thread.
   - The damage-off recovery is 4 a second on both titles where 2048's law is 10 a second to a
@@ -36,4 +35,7 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
 
 ## Next Steps
 
-1. Read the consumers of `+0x498` and `+0x49c` (above) and wire them (about 2 hours of reading).
+1. Route the Omega `DenyPickup` flash: read its two sheet positions near the HUD binder
+   `0x012b8e90` (the twin of 2048's `0x811963c6`).
+2. Pay an ungifted Cannon's absorb as the share of the magazine left (the law is read, ours
+   pays the whole figure).
