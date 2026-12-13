@@ -226,8 +226,11 @@ fn every_circuit_binds(
     }
 }
 
-/// The one-texel constant-colour pictures a model bound, as `(label, first texel)`.
-fn constant_pictures(model: &Model) -> Vec<(String, [u8; 3])> {
+/// A model's one-texel constant pictures, as `(label, first texel)`.
+type Constants = Vec<(String, [u8; 3])>;
+
+/// The one-texel constant-colour pictures a model bound.
+fn constant_pictures(model: &Model) -> Constants {
     model
         .textures
         .iter()
@@ -243,9 +246,7 @@ fn constant_pictures(model: &Model) -> Vec<(String, [u8; 3])> {
 /// The untextured surfaces of two DLC2 circuits, which drew the white texel as bright start-grid
 /// bars: Talons Junction's `diffuse_spec_constant` (`diffuse`, dark blue-grey) and Amphiseum's
 /// `fc05_colour_lambert` (`ColourDiffuse`), bound as the square root in 2048's gamma-2 scene.
-fn the_2048_start_grid_surfaces_bind_their_constant(
-    constants: &[(String, Vec<(String, [u8; 3])>)],
-) {
+fn the_2048_start_grid_surfaces_bind_their_constant(constants: &[(String, Constants)]) {
     let of = |circuit: &str| {
         &constants
             .iter()
@@ -503,7 +504,7 @@ struct Walk {
     /// Each model's path and its track-surface emissive add (`psp2::emissive_add`).
     track_emissive: Vec<(String, TrackEmissive)>,
     /// Each model's path and its one-texel constant pictures.
-    constants: Vec<(String, Vec<(String, [u8; 3])>)>,
+    constants: Vec<(String, Constants)>,
 }
 
 /// Altima's road binds its `DiffuseMap`, not the first sampler listed.
