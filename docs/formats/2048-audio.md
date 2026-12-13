@@ -227,7 +227,8 @@ the flag. **Omega: checked, differs**: its banks are Wwise (`.wem`), which this 
 
 `NGP_MissileFire` and `~NGP_MissileTravel` are one list each: `0x22` guards on cue variable 2 (the low
 operand byte, Pulse's layout) jump to one of three markers, and branch 0 keys two voices together at 90
-and 270 degrees (hard right and left), branch 2 one. Variables are zero unless a caller supplies them and
+and 270 degrees (hard right and left of a centred emitter; the pair turns with it, the whole-circle pan
+law), branch 2 one. Variables are zero unless a caller supplies them and
 no Vita call site was seen to (confidence 60; HD's Missile reads `[0, 0, 0, 0]` live,
 [cue-variables.md](../ghidra/functions/ps3-hdfury-eu/cue-variables.md)), so both cues play branch 0.
 Before, one of the five waveforms was picked at random.
@@ -241,9 +242,16 @@ seeking and every 45 (0.19 s) once locked. The port runs it (handlers:
 Only these three 2048 weapon cues are walked as lists (`HashedCues::list_tick`); the rest of the table
 plays one waveform, and which of them author lists with guards is not censused.
 
+**The mix, before and after** (headless 2048 race, `--give Missile --give-once --press square`, 25 s,
+`--dump-audio`'s own report; the output peaks at the limiter's 0.95 ceiling either way and no sample is
+hard-clamped): pre-limiter peak 2.66 to 1.78, deepest limiter gain 0.357 to 0.534, frames below 0.5 gain
+25,618 to 0. With the Missile held instead of fired (`--autopilot`), 2.77 to 1.95. Without any Missile
+given, 2.68 to 1.88: the other 16-bit sounds above account for that part.
+
 The lock tone's fallback, for a title whose list does not run, played a looping waveform and dropped the
 handle, so each lock gained or changed left one more loop playing: on 2048 this stacked, with the Missile
-held, until the race ended. It holds one voice now (`sfx::tests::a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice`).
+held, until the race ended (10 forward changes in a 25 s autopilot race, one leaked loop each; Pure's two waveforms do not
+loop, so its blips are unchanged). It holds one voice now (`sfx::tests::a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice`).
 
 ## Checked against Omega
 
