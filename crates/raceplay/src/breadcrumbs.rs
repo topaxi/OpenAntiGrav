@@ -224,7 +224,8 @@ pub const STAGGER_STEP: f32 = 0.618_034;
 /// clears or misses by the phase it meets the far edge at is missed every time after the
 /// first miss. The original's frame time varies, so its repeats do not replay. Pose and speed
 /// are the original's; only where within the tick the launch starts moves, by less than one
-/// tick of travel (`docs/gameplay/ai.md`, "A put-back does not replay a miss").
+/// tick of travel (`docs/gameplay/ai.md`, "A put-back does not replay a miss"). The caller
+/// keeps the unstaggered pose when the move would cross a surface (`Race::reset`).
 #[must_use]
 pub fn stagger(relocation: Relocation, repeats: u32, dt: f32) -> Relocation {
     if repeats == 0 {
