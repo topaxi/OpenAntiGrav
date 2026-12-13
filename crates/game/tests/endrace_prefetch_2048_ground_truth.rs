@@ -43,6 +43,19 @@ fn the_2048_pages_are_built_before_the_race_finishes() {
     let line = |needle: &str| stderr.lines().position(|line| line.contains(needle));
     let built = line("endrace: the touch pages are built").expect("the pages are built");
     let finished = line("race finished").expect("the race finishes");
+    // The pages upload their own textures: the front end's whole sheet (40 Mpx) cost the
+    // race's first frames.
+    let (width, height) = stderr
+        .lines()
+        .find_map(|line| {
+            line.split_once("endrace: the touch sheet is ")?
+                .1
+                .split_once('x')
+        })
+        .expect("the sheet's size is logged");
+    let texels =
+        width.parse::<u64>().expect("a width") * height.trim().parse::<u64>().expect("a height");
+    assert!(texels < 4_000_000, "the pages upload {width}x{height}");
     assert!(
         built < finished,
         "the pages were built on the finishing frame (line {built} against {finished})"
