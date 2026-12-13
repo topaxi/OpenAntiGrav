@@ -6,6 +6,7 @@
 //! `docs/formats/track-file.md`, "Pads per race mode".
 
 use oag_race::Mode;
+use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, PadPlate, ShadowRole, TextureSource};
 use oag_trackfile::fixture::oval;
 use oag_trackfile::props::Props;
 use oag_trackfile::{PadRule, PadRules};
@@ -143,6 +144,112 @@ fn a_2048_race_takes_the_tracks_table_over_the_title_defaults() {
     );
     assert_eq!(armed(&source, &ruled, Mode::SingleRace), (vec![0], 0));
     assert_eq!(armed(&source, &ruled, Mode::Eliminator), (vec![2, 3], 1));
+}
+
+/// A small textured quad standing for the plate of pad `index` of `pad`'s kind.
+fn plate(pad: PadPlate, index: u32) -> ArtMesh {
+    let at = index as f32 * 3.0;
+    ArtMesh {
+        name: format!("plate {index}"),
+        positions: vec![
+            [at, 0.0, 0.0],
+            [at + 1.0, 0.0, 0.0],
+            [at + 1.0, 0.0, 1.0],
+            [at, 0.0, 1.0],
+        ],
+        normals: vec![[0.0, 1.0, 0.0]; 4],
+        texcoords: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        colours: vec![[1.0; 4]; 4],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        material: ArtMaterial {
+            texture: Some(0),
+            blend: Blend::Opaque,
+            culled: false,
+            lit: false,
+            alpha_ref: None,
+        },
+        shadow: ShadowRole::Both,
+        layer: 0,
+        transform: None,
+        pad: Some(pad),
+        pad_index: Some(index),
+    }
+}
+
+/// The triangles a Pulse Single Race draws as (speed plates, weapon plates).
+fn plates_drawn(source: &str, manifest: &std::path::Path) -> (usize, usize) {
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.to_string(),
+        foreign_track: Some(manifest.to_path_buf()),
+        class: "VENOM".to_string(),
+        mode: Mode::SingleRace,
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let triangles =
+        |model: &Option<oag_mesh::mesh::Model>| model.as_ref().map_or(0, |m| m.indices.len() / 3);
+    (
+        triangles(&loaded.pad_model),
+        triangles(&loaded.weapon_pad_model),
+    )
+}
+
+/// The author's plates of a disarmed weapon pad and of switched-off speed pads are not drawn.
+#[test]
+#[ignore = "needs a Pulse disc image"]
+fn an_authored_plate_is_drawn_only_where_its_pad_is_armed() {
+    let Some(image) = oag_testdata::image(PULSE) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let with_plates = |rules| {
+        let mut track = track(rules);
+        track.host = Some("wipeout-pulse".to_string());
+        let mut meshes: Vec<ArtMesh> = (0..4).map(|i| plate(PadPlate::Weapon, i)).collect();
+        meshes.push(plate(PadPlate::Speedup, 0));
+        track.art = Some(Art {
+            meshes,
+            textures: vec![TextureSource::Image("plate.png".into())],
+            ..Art::default()
+        });
+        track
+    };
+    let written_with_picture = |track: &oag_trackfile::Track, label: &str| {
+        let manifest = written(track, label);
+        let png = oag_texture::png::encode_rgba(1, 1, &[255, 0, 0, 255]);
+        std::fs::write(manifest.with_file_name("plate.png"), png).expect("writable");
+        manifest
+    };
+    let bare = written_with_picture(&with_plates(Vec::new()), "plates-bare");
+    assert_eq!(plates_drawn(&source, &bare), (2, 8));
+    let ruled = written_with_picture(
+        &with_plates(vec![rule(Mode::SingleRace, Some(1), Some(false))]),
+        "plates-ruled",
+    );
+    assert_eq!(plates_drawn(&source, &ruled), (0, 2));
+}
+
+/// The host's own pad art goes on the armed volumes alone.
+#[test]
+#[ignore = "needs a Pulse disc image"]
+fn host_placed_plates_follow_the_armed_pads() {
+    let Some(image) = oag_testdata::image(PULSE) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let bare = written(&track(Vec::new()), "host-plates-bare");
+    let ruled = written(
+        &track(vec![rule(Mode::SingleRace, Some(1), Some(false))]),
+        "host-plates-ruled",
+    );
+    let (speed, weapon) = plates_drawn(&source, &bare);
+    assert!(
+        speed > 0 && weapon > 0,
+        "the host's art is drawn: {speed} {weapon}"
+    );
+    // One offensive pad of the four classed ones, the same shape on each.
+    assert_eq!(plates_drawn(&source, &ruled), (0, weapon / 4));
 }
 
 #[cfg(feature = "extensions")]

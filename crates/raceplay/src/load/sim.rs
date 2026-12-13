@@ -8,15 +8,75 @@
 
 use super::seams::{Seam, Seams};
 use super::*;
+use oag_trackfile::art::{Art, PadPlate};
 
 /// Which of a circuit's authored pads this race keeps, by authored position, for whatever
-/// draws a plate per pad.
+/// draws a plate per pad. The default keeps every pad.
 #[derive(Debug, Clone)]
 pub struct PadsArmed {
     /// One answer per authored weapon pad.
     pub weapon: Vec<bool>,
     /// Whether the speed pads are on.
     pub speed: bool,
+}
+
+impl Default for PadsArmed {
+    fn default() -> Self {
+        Self {
+            weapon: Vec::new(),
+            speed: true,
+        }
+    }
+}
+
+impl PadsArmed {
+    /// Whether a plate of `kind` naming pad `index` (`oag_pad_index`) is drawn. A weapon
+    /// plate that names none stands for no pad in particular and stays.
+    #[must_use]
+    pub fn shows(&self, kind: PadPlate, index: Option<u32>) -> bool {
+        match kind {
+            PadPlate::Speedup => self.speed,
+            PadPlate::Weapon => index
+                .and_then(|i| self.weapon.get(usize::try_from(i).ok()?))
+                .copied()
+                .unwrap_or(true),
+        }
+    }
+
+    /// Whether the race leaves out every pad of `kind` the circuit authors.
+    #[must_use]
+    pub fn switches_off(&self, kind: PadPlate) -> bool {
+        match kind {
+            PadPlate::Speedup => !self.speed,
+            PadPlate::Weapon => !self.weapon.is_empty() && self.weapon.iter().all(|&on| !on),
+        }
+    }
+
+    /// What `art`'s plates come to under this race, for the load report.
+    pub(crate) fn report_plates(&self, art: &Art, report: &mut Vec<String>) {
+        let plates = || {
+            art.meshes
+                .iter()
+                .filter_map(|m| Some((m.pad?, m.pad_index)))
+        };
+        let hidden = plates()
+            .filter(|&(kind, index)| !self.shows(kind, index))
+            .count();
+        if hidden > 0 {
+            report.push(format!(
+                "art pad plates: {hidden} hidden, their pads are off in this race"
+            ));
+        }
+        let unlinked = plates()
+            .filter(|&(kind, index)| kind == PadPlate::Weapon && index.is_none())
+            .count();
+        if unlinked > 0 && self.weapon.iter().any(|&on| !on) {
+            report.push(format!(
+                "art pad plates: {unlinked} weapon plate(s) name no pad (oag_pad_index) and stay \
+                 drawn although this race leaves some weapon pads out"
+            ));
+        }
+    }
 }
 
 /// The handling file a race flies in place of the team's, or `None` for the team's own.

@@ -46,7 +46,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         active_mods,
         race_mods,
         mods_differ: _,
-        pads_armed: _,
+        pads_armed,
     } = sim;
     let _pack = texture_pack;
     let mut report = Vec::new();
@@ -88,6 +88,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 track_art,
                 &setup.speedup_pads,
                 &setup.weapon_pads,
+                &pads_armed,
                 title,
                 &mut archives,
                 &mut report,

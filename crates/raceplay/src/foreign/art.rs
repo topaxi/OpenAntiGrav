@@ -24,6 +24,8 @@ use oag_trackfile::art::{
 };
 use oag_vex::vex::{self, BlendClass};
 
+use crate::load::PadsArmed;
+
 pub mod colour;
 pub mod host_export;
 pub mod motion;
@@ -461,23 +463,24 @@ fn vertex(mesh: &ArtMesh, i: usize, glow: f32) -> GpuVertex {
 /// Pad plates (`oag_pad`) are left out: they are [`pad_model`]'s.
 #[must_use]
 pub fn model(label: &str, art: &Art, textures: TextureSlots, report: &mut Vec<String>) -> Model {
-    build(label, art, textures, None, report)
+    build(label, art, textures, None, &PadsArmed::default(), report)
 }
 
 /// The plates of one pad kind as a pad model, built as [`model`] builds the
-/// track's, or `None` when the art tags none.
+/// track's, or `None` when the art tags none the race shows (`armed`).
 #[must_use]
 pub fn pad_model(
     label: &str,
     art: &Art,
     textures: TextureSlots,
     which: PadPlate,
+    armed: &PadsArmed,
     report: &mut Vec<String>,
 ) -> Option<Model> {
     art.meshes
         .iter()
-        .any(|m| m.pad == Some(which))
-        .then(|| build(label, art, textures, Some(which), report))
+        .any(|m| m.pad == Some(which) && armed.shows(which, m.pad_index))
+        .then(|| build(label, art, textures, Some(which), armed, report))
 }
 
 fn build(
@@ -485,6 +488,7 @@ fn build(
     art: &Art,
     textures: TextureSlots,
     plates: Option<PadPlate>,
+    armed: &PadsArmed,
     report: &mut Vec<String>,
 ) -> Model {
     let mut model = Model::none(label);
@@ -497,7 +501,7 @@ fn build(
         (Vec::new(), vec![0; art.meshes.len()])
     };
     for (m, &xform) in art.meshes.iter().zip(&slots) {
-        if m.pad != plates {
+        if m.pad != plates || plates.is_some_and(|kind| !armed.shows(kind, m.pad_index)) {
             continue;
         }
         let texture = match m.material.texture {
@@ -728,6 +732,7 @@ pub fn host_pads(
     art: Option<&Art>,
     speedup: &[oag_vex::pads::PadVolume],
     weapon: &[oag_vex::pads::PadVolume],
+    armed: &PadsArmed,
     default_entry: &str,
     archives: &mut Archives,
     report: &mut Vec<String>,
@@ -776,7 +781,9 @@ pub fn host_pads(
                 .iter()
                 .any(|m| m.pad == Some(kind.plate) && m.material.texture.is_none())
         });
-        if authored || (volumes.is_empty() && !plain_plates) {
+        // No volume because the race switched every one of this kind off: there is
+        // nothing to draw and nothing missing from the file.
+        if authored || (volumes.is_empty() && (!plain_plates || armed.switches_off(kind.plate))) {
             continue;
         }
         let slot = match kind.plate {
@@ -854,7 +861,12 @@ pub fn host_pads(
 
 /// Everything of `art` beside the track model, reported part by part.
 #[must_use]
-pub fn extras(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) -> Extras {
+pub fn extras(
+    art: &Art,
+    textures: &TextureSlots,
+    armed: &PadsArmed,
+    report: &mut Vec<String>,
+) -> Extras {
     let own_sky = own_sky(art, textures, report);
     if art.sky.is_none() && own_sky.is_none() {
         report.push("art: no sky named; the sky stays black".into());
@@ -897,6 +909,7 @@ pub fn extras(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) -> E
         art,
         textures.clone(),
         PadPlate::Speedup,
+        armed,
         report,
     );
     let weapon_pads = pad_model(
@@ -904,8 +917,10 @@ pub fn extras(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) -> E
         art,
         textures.clone(),
         PadPlate::Weapon,
+        armed,
         report,
     );
+    armed.report_plates(art, report);
     Extras {
         from_art: true,
         pads,
@@ -986,7 +1001,7 @@ pub fn weapon_pads(
             p.indices.len() / 3
         ),
         None if extras.from_art => {
-            "the track file tags no weapon pad plate (oag_pad); none is drawn".into()
+            "no weapon pad plate of the track file (oag_pad) is drawn".into()
         }
         None => return None,
     });
@@ -1117,6 +1132,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
             layer: draw.layer,
             transform: None,
             pad: None,
+            pad_index: None,
         });
     }
     let textures = (0..model.textures.len())
