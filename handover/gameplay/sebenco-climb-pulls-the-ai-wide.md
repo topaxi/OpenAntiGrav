@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-13
-summary: "Open: Sebenco walls rise as contact falls; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide; finished field is traffic"
+summary: "Open: Sebenco walls rise as contact falls; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -140,13 +140,9 @@ another reason: the climb pulls the craft wide".
   the bit by every reset from the same crumb. A repeat reset is now staggered within the tick
   (`docs/gameplay/ai.md`, "A put-back does not replay a miss"); all seven `sol` fields green.
   Left from it:
-  - **A finished race's field is all traffic**: once craft finish, `RaceSim::field_for`
-    measures gaps between frozen `Standing`s, every rival reads within a unit, and drivers fly
-    their full character where a plan holds them to the line. On `sol` that is most resets
-    past tick 12,000 (2048 142, Omega 83 over 24,000 ticks; 2048 Skilled slot 5 misses the
-    pad 35 times in a row). After the finish only. Next: read the gap from the craft's lap
-    progress, or leave a finished craft's field empty; check a three-lap `sol` field over
-    24,000 ticks.
+  - ~~**A finished race's field is all traffic**~~: landed 2026-12-13, a finished craft keeps
+    its fix and `field_for` folds the gap (`docs/gameplay/ai.md`, "A put-back does not replay
+    a miss"); `sol` over 24,000 ticks resets only before the finish.
   - **The pin itself**: hull `feisar2048\3` on the line lands on about half its passes. Not
     a physics change for an AI lane; a live read of the original's clip against a hull over a
     gap edge would settle whether the original pins too.
