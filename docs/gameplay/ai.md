@@ -7389,10 +7389,8 @@ levels (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_*` and
   Skilled on both titles. Not looked into.
 - The claim's window is thin where a craft loops: 2048 Ace has 213 ticks to
   spare and Novice 905, Omega Novice 811.
-- **A finished race's field is all traffic** (2026-12-13): `RaceSim::field_for` measures gaps
-  between frozen `Standing`s once craft finish, so every rival reads within about a unit and a
-  driver flies its full character everywhere a plan would hold it to the line
-  ([above](#a-put-back-does-not-replay-a-miss-2026-12-13)). After the finish only.
+- ~~**A finished race's field is all traffic**~~ (2026-12-13): fixed the same day, a finished
+  craft keeps its fix ([above](#a-put-back-does-not-replay-a-miss-2026-12-13)).
 
 ### A put-back does not replay a miss (2026-12-13)
 
@@ -7459,19 +7457,23 @@ other cell is bit for bit the same. The RAPIER Elite gain is one race: seed 11 g
 respawns, 121 wall ticks and a 29.6 s mean lap to 10, 21 and 28.84 s, the worst race of the
 64 on `05_Track` (main's worst reads 25).
 
-**After the finish the field reads everyone as traffic.** Over 24,000 ticks the seven `sol`
-fields reset 25 times before tick 12,000 on 2048 and 6 on Omega, and 142 and 83 times after.
-The race is three laps: from about tick 12,000 every craft has `finish_tick`, its `Standing`
-freezes at the line, and `RaceSim::field_for` measures every rival within a unit or two of
-it. Every driver then reads traffic, takes its full character back on the diving approach,
-and a craft whose bias is far off the line (2048 Skilled slot 5, -0.72, 7 to 9 units left)
-misses the speed pad every pass and loops: 35 resets from tick 13,863. It does not touch a
-race's result. Not fixed (open item below).
+**After the finish the field read everyone as traffic; a finished craft now keeps its fix.**
+Over 24,000 ticks the seven `sol` fields reset 25 times before tick 12,000 on 2048 and 6 on
+Omega, and 142 and 83 times after. The race is three laps: from about tick 12,000 every craft
+has `finish_tick`, and its `Standing` froze at the line, so `RaceSim::field_for` measured every
+rival within a unit or two. Every driver then read traffic, took its full character back on the
+diving approach, and a craft whose bias is far off the line (2048 Skilled slot 5, -0.72, 7 to 9
+units left) missed the speed pad every pass and looped: 35 resets from tick 13,863. The same
+gap 0 held a finished craft's Turbo: the gate's craft ahead read gap 0 (2,914 held ticks on the
+energy-turbo field, whose AI drew both its energy turbos after the finish).
 
-**A finished craft never fires a Turbo**, for the same reason: the Turbo gate's craft ahead
-reads gap 0. With the ring the default energy-turbo field deals its AI draws only after the
-finish (ticks 8,139 and 10,482 against finishes at 7,840 and 7,801), and the two holders are
-turned away by that gate on 2,914 ticks.
+The rule, ours: a finished craft's `Standing::update` keeps `progress` and `course_index` live
+and counts nothing (lap, gate, clock and finish tick stay as the crossing left them), and
+`field_for` folds a gap with a finished craft in it to half a lap either way, as the fire law's
+gap is folded (`0x0883d3c0`). Over 24,000 ticks the `sol` fields then reset only before the
+finish (2048 Ace `[2, 0, 0, 0, 0, 0, 0]`, Skilled `[0, 2, 0, 0, 0, 4, 0]`; slot 5's 35 are
+gone), the regression gate is unchanged, and the energy-turbo field's AI boosts without a
+pinned seed (298 boost ticks). Pinned by `standing::tests::a_finished_craft_keeps_its_fix_and_counts_nothing`.
 
 **Re-baselined by the ring and the stagger, each with its measured cause:**
 - `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5 (seed 1:
@@ -7485,8 +7487,6 @@ turned away by that gate on 2,914 ticks.
   phase) and the third time by 6,000. The claim, more than one phase, is kept.
 - `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`: seed 40
   to 46, as its doc asks when steering moves the field (41-45 also miss the framing).
-- `energy_turbo_ground_truth`'s field witness: seed 2 pinned (the finished-craft gate above).
-  The mod is not balanced for; the fixture finds a mid-race draw.
 
 **2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
 the seven `sol` fields.
