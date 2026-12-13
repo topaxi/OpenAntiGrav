@@ -157,8 +157,7 @@ comment lines dropped, gives **354 lines** before any worker exclusion. Top file
 `game/src/boot/screens.rs` 10, `raceplay/src/hud.rs` 9, `raceplay/src/assets.rs` 9,
 `game/src/campaign.rs` 9, `game/src/app/session/campaign.rs` 9. Most of those are on the race-load
 worker or the boot path, which is why the ratchet needs the worker exclusions in section 4(b) to
-be usable. Hits are in `data/scratch/frame-thread-prep-scout/pattern-hits.txt` (scratch, not cited
-by tracked files; the list is re-derivable with the pattern above).
+be usable. The hit list is re-derivable with the pattern above.
 
 ## 3. The shapes
 
