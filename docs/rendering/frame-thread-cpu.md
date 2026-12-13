@@ -2840,12 +2840,23 @@ unbounded on a slow or busy disk.
 The ghost write runs on a `ghost-save` thread (`ghosts::save_in_background`), joined before a
 race reads its ghost and before the process exits (`records::finish_background_saves`).
 
+**The worker's upload reached the race's frames.** With the whole front-end sheet (5063x8029
+texels, about 160 MB) re-uploaded on the worker, the frame thread waited in `scene` during the
+race's first ticks: worst frame of ticks 1 to 30, four alternated runs each at load 7 to 38,
+4.0 to 17.0 ms before and 22.7 to 25.8 ms with the worker (single runs under heavier load up to
+105 ms). Starting the worker 3 s into the race moved the same cost there (23.7 to 50.0 ms).
+The pages draw only their own textures, so `TouchPrep::build` uploads a sheet cut to those
+(`Sheet::subset`, 512x970). Ticks 1 to 30, five alternated runs each at load 4 to 17: 3.8 to
+4.8 ms before, 3.9 to 5.5 ms after. The two end pages are within 1/255 of the whole-sheet render
+(`--seed 1 --drive` screenshots).
+
 **Finishing frame**, whole-frame phase total. The first 2048 campaign event (a Time Trial) from the
 menus to its end on the autopilot, headless `gamescope --backend headless -W 960 -H 544`,
 `OAG_PIPELINE_CACHE=0`, `OAG_PHASE_SPIKE_MS=8` (a frame under 8 ms prints nothing). Cold is a
 fresh `MESA_SHADER_CACHE_DIR`, warm the directory the cold run filled; **both evict the game's
 files from the page cache** (`posix_fadvise(DONTNEED)`) before launch. Load average at start and
-end of each run in brackets.
+end of each run in brackets. The "after" rows were taken before the sheet was cut, which only
+changes the worker's side; the last rows are the final build.
 
 | Run | Before, ms (`prep`) | After, ms |
 | --- | --- | --- |
@@ -2855,9 +2866,11 @@ end of each run in brackets.
 | warm 2 | 482.7 (440.3) (47, 46) | under 8 (9, 16) |
 | cold 3 | | 9.1 (39, 11) |
 | warm 3 | | under 8 (11, 5) |
+| cold, final build | | 9.6 (8, 26) |
+| warm, final build | | under 8 (26, 3) |
 
-No other frame in the 4 s after the finish passes 39 ms before or 29 ms after. The 41.1 ms after
-frame is in `ticks`, not the pages; it was not attributed (the other five runs do not repeat it).
+No other frame in the 4 s after the finish passes 39 ms before or 40 ms after. The 41.1 ms after
+frame is in `ticks`, not the pages; it was not attributed (the other runs do not repeat it).
 The other machines' about 1 s is consistent with the 483 and 683 ms runs, not reproduced exactly.
 
 ```sh
