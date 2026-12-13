@@ -139,7 +139,13 @@ fn the_inherited_table_is_hds_pair_for_every_blended_name_the_two_titles_share()
         true,
         "shieldhexagonal_alpha".to_string(),
     );
-    assert_eq!(family, Family::from([laser, shell]));
+    // And `wo2048_muzzleflash`, 2048's name for the flash HD calls `hd_muzzleflash`.
+    let flash = (
+        "wo2048_muzzleflash".to_string(),
+        true,
+        "pulse_muzzleflash_glow".to_string(),
+    );
+    assert_eq!(family, Family::from([laser, shell, flash]));
     let derived: Vec<(String, u16, u16)> = names
         .into_iter()
         .filter_map(|name| {

@@ -359,13 +359,8 @@ fn render_and_resolve(
     pixels
 }
 
-/// MSAA 4x is universally supported by `wgpu` for a colour-renderable,
-/// resolvable format like `Rgba8Unorm` without any extra device feature -
-/// unlike 2x, which is not (see
-/// `msaa_2x_fails_validation_without_the_adapter_specific_format_features_device_feature`
-/// below, and why `display::AntiAliasing` has no `Msaa2x` variant). This is
-/// the case `[graphics] anti_aliasing`'s `Msaa4x` exercises on every adapter
-/// this game ships on.
+/// 4x needs no device feature on a colour-renderable, resolvable format like
+/// `Rgba8Unorm`, so it is the level every adapter offers.
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn msaa_4x_resolves_a_triangle_onto_a_single_sample_target() {
@@ -378,8 +373,7 @@ fn msaa_4x_resolves_a_triangle_onto_a_single_sample_target() {
                 .flags
                 .contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE),
         "{FORMAT:?} must support 4x multisample resolve on every adapter this \
-         game ships on - if this fails, `Msaa4x` needs the same fate `Msaa2x` \
-         got: removed from `display::AntiAliasing` rather than shipped broken"
+         game ships on - `msaa_sample_counts` takes it as guaranteed"
     );
 
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -416,32 +410,34 @@ fn msaa_4x_resolves_a_triangle_onto_a_single_sample_target() {
     );
 }
 
-/// Pins *why* `display::AntiAliasing` has no `Msaa2x` variant: not because 2x
-/// hardware support varies, but because this game's device is created with
-/// `wgpu::DeviceDescriptor::default()` everywhere (`Gpu::bring_up` in
-/// `crates/game/src/app/gpu.rs`, and `crates/game/src/capture.rs`'s headless
-/// path), and without `wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES`
-/// the WebGPU spec guarantees only `[1, 4]` samples for a colour-renderable,
-/// resolvable format - `sample_count: 2` is a validation error on *every*
-/// adapter this way, not just adapters whose hardware happens to lack it.
-/// Confirmed by first asking the adapter (which reports 2x as supported - the
-/// hardware capability really is there) and then building the pipeline
-/// anyway and watching it fail regardless.
-///
-/// Requesting that feature would fix this, but it is a first-of-its-kind
-/// device feature negotiation in this codebase, done at two call sites, and
-/// it loosens format validation renderer-wide - its own decision, not a
-/// patch here. See ADR-0013's Consequences.
-///
-/// If this test ever starts failing, work out *which* of two different
-/// things changed before touching `display::AntiAliasing`: either (a) a
-/// device now requests `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` somewhere,
-/// which is the real fix and the point `Msaa2x` can come back - delete this
-/// test rather than "fix" it; or (b) a `wgpu` upgrade changed how this
-/// failure surfaces (a returned `Result` instead of an uncaptured-error
-/// panic, say), in which case the underlying validation gap may still be
-/// exactly what it is today and this test just needs rewriting to catch the
-/// new shape, not deleting.
+/// A device without `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` rejects 2
+/// samples even where the adapter reports them, which is why
+/// `msaa_sample_counts` asks for the feature before it asks the formats.
+#[test]
+#[ignore = "needs a GPU adapter"]
+fn every_offered_msaa_level_resolves_on_the_games_own_device() {
+    let instance = wgpu::Instance::default();
+    let adapter = oag_gpu::test_adapter::request(&instance).expect("no GPU adapter available");
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &mesh_render::device_descriptor("msaa levels test", &adapter),
+    ))
+    .expect("requesting the device");
+    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+
+    let model = triangle_model();
+    let counts = mesh_render::msaa_sample_counts();
+    eprintln!("offered sample counts: {counts:?}");
+    assert!(counts.contains(&1) && counts.contains(&4), "{counts:?}");
+    let is_pure = |p: &[u8]| p == [0, 0, 0, 255] || p == [255, 255, 255, 255];
+    for count in counts.into_iter().filter(|&count| count > 1) {
+        let pixels = render_and_resolve(&device, &queue, &model, count);
+        assert!(
+            pixels.chunks(4).any(|p| !is_pure(p)),
+            "{count}x: the resolved edge holds no blended pixel"
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs a GPU adapter"]
 fn msaa_2x_fails_validation_without_the_adapter_specific_format_features_device_feature() {
@@ -471,8 +467,6 @@ fn msaa_2x_fails_validation_without_the_adapter_specific_format_features_device_
     assert!(
         result.is_err(),
         "sample_count 2 built and drew without a validation error on this \
-         adapter - `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` may already be \
-         requested somewhere, or wgpu's guarantee changed; either way, this \
-         is the moment `Msaa2x` can come back into `display::AntiAliasing`"
+         adapter with a default device, so wgpu's guarantee changed"
     );
 }

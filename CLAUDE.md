@@ -6,9 +6,8 @@ Guidance for Claude Code in this repository.
 
 A clean-room Rust reimplementation of the Studio Liverpool anti-gravity racing
 engine: **Wipeout Pure, Pulse, HD/Fury, 2048 and the Omega Collection** on one
-shared engine. **Pulse** (PSP/PS2) is the reference: most reverse-engineered
-and most verified. The other titles are built on the same architecture as their
-milestones open. The original executables are a specification, not source:
+shared engine. **Pulse** (PSP/PS2) is the reference, most reverse-engineered
+and verified. The original executables are a specification, not source:
 behaviour is observed, documented with evidence and a confidence score, then
 reimplemented fresh. Nothing is transliterated from the decompiler.
 
@@ -31,6 +30,7 @@ just gate-affected / test-data-affected   # same checks in full, only the tests 
 scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuilt while it waits (docs/architecture/gate-wall-time.md); never inside `flock`
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
 just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-too-many-args | check-comment-history   # the rules below
+just check-wgpu-reach   # ratchet: no new crate depends on wgpu, no crate's wgpu references grow
 just check-licences | gen-licences   # the LICENCES screen's list; regenerate after a dependency or bundled asset changes (docs/tools/licences.md)
 just check-names | check-handover | check-schemas | check-weapon-lineage | check-guests   # `check-guests --strict` (the gate) fails a stale ext/*.wasm; `just rebuild-guests` regenerates
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)
@@ -51,18 +51,18 @@ build, and omit it for a ground-truth test (`crates/*/tests/*ground_truth*.rs`:
 
 ### The test-data suite
 
-Ceilings (`scripts/check-test-budget.py`): suite 450 s, single test 300 s,
-both *under load*, so they catch gross regressions, not drift; judge speed on
-an idle machine or not at all. `just test-data` skips a test binary that passed
-unchanged (`scripts/test-data.py`; skips are listed by name, never counted as
-passed); `--full` (or `OAG_TEST_DATA_FULL=1`) runs everything and is what the
-suite ceiling is judged on. Measurements and the profiling method:
-`docs/architecture/workspace-layout.md` ("Test-data suite measurements").
+Ceilings (`scripts/check-test-budget.py`): suite 450 s, single test 300 s, both
+*under load*, so they catch gross regressions, not drift; judge speed on an idle
+machine or not at all. `just test-data` skips a test binary that passed unchanged
+(`scripts/test-data.py`; skips are listed, never counted as passed); `--full` (or
+`OAG_TEST_DATA_FULL=1`) runs everything and is what the suite ceiling is judged
+on. Measurements and profiling: `docs/architecture/workspace-layout.md`
+("Test-data suite measurements").
 
 When a ceiling fires, **stop and re-profile the tail before adding tests**: sort
 `target/test-data.log` by time. The slowest test is almost always a matrix
-(circuits x tiers x seeds) in nested `for` loops in one `#[test]`, which runs on
-one core: make the matrix the test axis with a split the assertion survives
+(circuits x tiers x seeds) in nested loops in one `#[test]`, on one core: make
+the matrix the test axis with a split the assertion survives
 (`workspace-layout.md`, "The unit of parallelism is the test, so a matrix must
 be tests"). Add a `BASELINE` row only when a split would change what is
 asserted, and say why in the row's comment (`ram_ground_truth.rs`).
@@ -94,8 +94,8 @@ those tests at 4 at once so an 8 GiB GPU does not die with `wgpu error: Out of
 Memory` (`docs/architecture/workspace-layout.md`, "Test groups").
 
 **A test goes in the lowest crate whose dependencies reach everything it reads.**
-`oag-game`'s binaries rerun on nearly every change: a test belongs there only if
-it names `oag_game` or spawns the binary; a race test that needs only
+`oag-game`'s binaries rerun on nearly every change, so a test belongs there only
+if it names `oag_game` or spawns the binary: a race test needing only
 `oag_raceplay::race` goes in `oag-raceplay`, a decoder census in the decoder's crate.
 
 ### Gates by change
@@ -111,7 +111,7 @@ committed** (`.gitignore`, CI's `leakage` job, `just audit-leakage`;
 [`docs/overview/legal.md`](docs/overview/legal.md)).
 
 - **`fd` and `rg` skip `.gitignore`d paths and return nothing under `data/` with exit code 0.** Use `--no-ignore`, or `ls`/`find`/`grep`.
-- **A spawned agent that sees `data/images/` empty has a sandbox limitation, not missing images**: `data/` does not travel into a worktree or restricted sandbox. Check `/bin/ls -la data/images/` first. If empty, **say so in your report** rather than skipping the real-data check, and give the orchestrator the exact command to run.
+- **A spawned agent that sees `data/images/` empty has a sandbox limitation, not missing images**: `data/` does not travel into a worktree or restricted sandbox. Check `/bin/ls -la data/images/` first; if empty, **say so in your report** rather than skipping the real-data check, with the exact command the orchestrator should run.
 - **Save states never go in a repository**, the private one included (memory dumps, [ADR-0085](docs/architecture/adr/0085-comparison-originals-live-in-a-private-repository.md) rule 4); they travel with `just sync-saves <host>`.
 - **In a worktree run `just link-data`** right after `git worktree add` (symlinks `data/` subdirectories from the main checkout; no-op in the main checkout). Without it, tests skip silently, or fail in a heap under `OAG_REQUIRE_GAME_DATA=1`.
 
@@ -125,8 +125,8 @@ whatever an attribution template suggests (maintainer's rule).
 
 **The simulation must not know a renderer exists.** It takes an input snapshot
 in and emits a state snapshot out; drawing, audio, windowing and file I/O are
-outside it. That keeps it testable without a GPU and comparable against a trace
-from the original.
+outside it, so it is testable without a GPU and comparable against a trace from
+the original.
 
 Layering: everything depends on `oag-core`; the simulation crates (physics, ai, weapons, race) with `oag-vex` and `oag-tables` meet in `oag-gameplay`, which depends on no render, audio, input or title crate (rule 1); the disc/format/asset chain, the title packages and the render, audio and input crates meet in `oag-game`, the composition root (diagram: `docs/architecture/workspace-layout.md`, "Dependency rules").
 
@@ -182,7 +182,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-shader-check` | Build-dependency only: validates every WESL shader with `naga`. |
 | `oag-livery` | A race's hulls, skins, shields, plumes, wrecks from archive entries. |
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
-| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101, ADR-0105, ADR-0106: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; no build needs the `ffmpeg` executable; the web loads it as a separate module (ADR-0107). Needs `make`, NASM, and on a native Windows MSVC build a POSIX shell (releases cross-build with `cargo-xwin`). Leaf. |
+| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101, ADR-0105, ADR-0106: ATRAC3+, Bink audio, movie pictures, PS2 launcher backdrop) on every native target; no build needs the `ffmpeg` executable; web loads it as a separate module (ADR-0107). Needs `make`, NASM, and a POSIX shell for a native MSVC build (releases cross-build with `cargo-xwin`). Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
 | `oag-steam` | Non-Steam shortcuts: Steam installs and accounts, the binary `shortcuts.vdf`, artwork placement (`docs/tools/steam.md`). Depends on `oag-io` only; knows no title. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
@@ -247,12 +247,12 @@ Level table and how to get lines back: [`docs/architecture/logging.md`](docs/arc
 The default filter shows `info` from our crates, so **every `info!` is a line each
 player reads on every launch**. `error`: the player loses something. `warn`:
 degraded but working, including every absence. `info`: a lifecycle line a user
-wants (the disc, the renderer, a race starting, an acknowledged flag, a capture's
-result). `debug`: what a load or subsystem did (counts, timings, loader reports,
-"armed" lines, anything that repeats during play). `trace`: one line per item.
-**Default a new line to `debug`**; prefer no line over a line nothing reads. The
-simulation crates log nothing. Before moving an existing line, grep
-`crates/*/tests` and `scripts/` for its text: some tests parse them.
+wants (disc, renderer, race start, acknowledged flag, capture result). `debug`:
+what a load or subsystem did (counts, timings, loader reports, "armed" lines,
+anything repeating during play). `trace`: one line per item. **Default a new line
+to `debug`**; prefer no line over one nothing reads. Simulation crates log
+nothing. Before moving an existing line, grep `crates/*/tests` and `scripts/` for
+its text: some tests parse them.
 
 ### Determinism
 
@@ -293,15 +293,14 @@ without reopening Ghidra. Everywhere in `docs/`:
 
 ### A 2048 finding is checked against Omega, and the reverse
 
-2048 (Vita) and Omega (PS4) share an asset lineage: Omega reads through 2048's
-`.rcsmodel` readers, keeps 2048's ship directories and plugin split, and
-re-ships 2048's circuits at the same layouts
-([`docs/formats/omega-status.md`](docs/formats/omega-status.md)). Re-shipped is
-not identical: XML tables are byte-identical, but models are re-cooked,
-textures are `.gnf` against `.gxt`, shaders are recompiled. HD's circuits ship
-in 2048's container with HD's geometry; Omega's front end is HD's. So a law
-read off one title's shader or model is checked against the other's own file,
-never assumed; a front-end finding is checked against HD.
+2048 (Vita) and Omega (PS4) share an asset lineage (Omega reads through 2048's
+`.rcsmodel` readers, keeps its ship directories and plugin split, re-ships its
+circuits at the same layouts; [`docs/formats/omega-status.md`](docs/formats/omega-status.md)),
+but re-shipped is not identical: XML tables are byte-identical, models re-cooked,
+textures `.gnf` against `.gxt`, shaders recompiled. HD's circuits ship in 2048's
+container with HD's geometry; Omega's front end is HD's. So a law read off one
+title's shader or model is checked against the other's own file, never assumed;
+a front-end finding is checked against HD.
 
 **Anything recovered or wired for one of the two (format field, law, material
 rule, table, asset path) gets a quick check against the other in the same
@@ -313,17 +312,16 @@ hold? Record the answer on the finding's doc page as one of:
 - **checked, differs**: what differs, with evidence;
 - **not checkable**: why, never silence. "No PS4 emulator" is not a reason (Omega's executable is in Ghidra, shadPS4 runs it); no memory readout, so a live Omega value, is.
 
-The check is a census and a reader run, not a second lane; if it becomes real
-work, write it down as open. Omega's incomplete racing does not exempt a format
-or asset finding.
+The check is a census and a reader run, not a second lane; real work is written
+down as open. Omega's incomplete racing does not exempt a format or asset finding.
 
 ### Never invent what the assets already author
 
 **If a thing exists in the disc's own data, play the data. Do not author a
-stand-in, and do not hand-transcribe it into a `const`.** This covers particle
-effects (`Data\Psys\*.POB`), models, textures, tables and tuning values. A
-hand-transcribed table is correct but not re-derivable; a plausible stand-in (the
-rocket's invented smoke puffs) is how a wrong picture survives review.
+stand-in, and do not hand-transcribe it into a `const`** (particle effects
+`Data\Psys\*.POB`, models, textures, tables, tuning values): a transcribed table
+is not re-derivable, and a plausible stand-in (the rocket's invented smoke puffs)
+is how a wrong picture survives review.
 
 Parse it and play it; if it will not parse, **draw nothing and say so** in the
 loader report. Where a stand-in cannot be avoided (a texture with no located

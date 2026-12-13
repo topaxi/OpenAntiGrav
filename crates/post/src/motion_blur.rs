@@ -187,7 +187,7 @@ pub struct Frame<'a> {
     pub velocity: &'a wgpu::TextureView,
     /// The scene's depth attachment, at the same sample count.
     pub depth: &'a wgpu::TextureView,
-    /// The sample count `velocity` and `depth` carry: 1, or MSAA's 4, which
+    /// The sample count `velocity` and `depth` carry: 1, or the MSAA level's, which
     /// routes the prepare pass through its sample-0 variant.
     pub sample_count: u32,
     /// The size of every attachment above, in pixels.

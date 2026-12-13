@@ -903,14 +903,12 @@ fn the_two_settings_pages_offer_only_values_that_parse() {
         "the sharpness rows and `Sharpness::OFFERED` must be one list"
     );
 
-    let msaa: Vec<oag_display::display::Msaa> = values("graphics.msaa")
-        .iter()
-        .map(|name| name.parse().unwrap_or_else(|e| panic!("{e}")))
-        .collect();
+    // Supplied per device rather than spelled, so the row is pinned to the
+    // levels an adapter with every count would be offered.
     assert_eq!(
-        msaa,
+        oag_display::display::Msaa::offered(&[1, 2, 4, 8, 16]),
         oag_display::display::Msaa::ALL,
-        "the MSAA rows and `Msaa::ALL` must be one list"
+        "every MSAA level needs a sample count an adapter can report"
     );
 
     let texture_detail: Vec<oag_mesh::mesh_render::TextureDetail> =

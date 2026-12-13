@@ -8,6 +8,50 @@
 
 use super::seams::{Seam, Seams};
 use super::*;
+use oag_trackfile::art::PadPlate;
+
+/// Which of a circuit's authored pads this race keeps, by authored position, for whatever
+/// draws a plate per pad. The default keeps every pad.
+#[derive(Debug, Clone)]
+pub struct PadsArmed {
+    /// One answer per authored weapon pad.
+    pub weapon: Vec<bool>,
+    /// Whether the speed pads are on.
+    pub speed: bool,
+}
+
+impl Default for PadsArmed {
+    fn default() -> Self {
+        Self {
+            weapon: Vec::new(),
+            speed: true,
+        }
+    }
+}
+
+impl PadsArmed {
+    /// Whether a plate of `kind` naming pad `index` (`oag_pad_index`) is drawn. A weapon
+    /// plate that names none stands for no pad in particular and stays.
+    #[must_use]
+    pub fn shows(&self, kind: PadPlate, index: Option<u32>) -> bool {
+        match kind {
+            PadPlate::Speedup => self.speed,
+            PadPlate::Weapon => index
+                .and_then(|i| self.weapon.get(usize::try_from(i).ok()?))
+                .copied()
+                .unwrap_or(true),
+        }
+    }
+
+    /// Whether the race leaves out every pad of `kind` the circuit authors.
+    #[must_use]
+    pub fn switches_off(&self, kind: PadPlate) -> bool {
+        match kind {
+            PadPlate::Speedup => !self.speed,
+            PadPlate::Weapon => !self.weapon.is_empty() && self.weapon.iter().all(|&on| !on),
+        }
+    }
+}
 
 /// The handling file a race flies in place of the team's, or `None` for the team's own.
 ///
@@ -57,6 +101,8 @@ pub struct SimLoad {
     pub track_classes: oag_vex::vex::classes::Classes,
     /// The collision nodes the collision world was built from.
     pub nodes: Vec<oag_vex::collision::CollisionNode>,
+    /// Which authored pads the race keeps.
+    pub pads_armed: PadsArmed,
     /// A foreign track's art section, as the file has it.
     pub foreign_art: Option<oag_trackfile::art::Art>,
     /// The team's `stats.xml`, parsed, and its entry name.
@@ -227,14 +273,49 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         collision,
         speedup_pads,
         weapon_pads,
-        props: track_props,
+        pad_rules,
+        props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
     // Detonator charges from the pads it keeps, which this mask does not decide.
     let pad_mask = options
-        .weapon_pad_mask(title)
+        .weapon_pad_mask(title, &pad_rules)
         .filter(|_| options.mode != oag_race::Mode::Detonator);
-    let weapon_pads = arm_pad_sets(weapon_pads, pad_mask, &mut report);
+    let speed_off = options.speed_pads_off(
+        title,
+        &pad_rules,
+        weapon_pads.iter().any(|pad| pad.set.elimination),
+    );
+    if let Some(rule) = pad_rules.for_mode(options.mode) {
+        report.push(format!(
+            "pads: the track file's table for {}: weapon sets {:?}, speed pads {:?}",
+            options.mode.name(),
+            rule.weapon_sets,
+            rule.speed
+        ));
+    }
+    let pads_armed = PadsArmed {
+        weapon: weapon_pads
+            .iter()
+            .map(|pad| pad_mask.is_none_or(|mask| pad.set.armed(mask)))
+            .collect(),
+        speed: !speed_off,
+    };
+    let weapon_pads = arm_pad_sets(
+        weapon_pads,
+        &mut track_props.weapon_pads,
+        pad_mask,
+        &mut report,
+    );
+    let speedup_pads = if speed_off {
+        report.push(format!(
+            "speed pads: off for this race, {} pad(s) neither drawn nor triggered",
+            speedup_pads.len()
+        ));
+        Vec::new()
+    } else {
+        speedup_pads
+    };
     seams.mark(Seam::TrackArt, &report);
     oag_assets::load_trace::phase("craft handling");
     let read = |archives: &mut oag_assets::Archives, name: &str| -> Result<Vec<u8>> {
@@ -320,7 +401,12 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // only Zone: the speed-pad tunables live here too and every mode has pads.
     // The engine-wide `<Global>` block and the four numbers this race's rung
     // takes out of it. Resolved by **name**, so a title whose ladder is not
-    // Pulse's reaches its own block - see `global::resolve`.
+    // Pulse's reaches its own block - see `global::resolve`. The craft's disc
+    // says how it flies; a second read of the circuit's only where it differs.
+    let craft_global = global::read(craft_of(&mut craft, &mut archives), &mut report);
+    let circuit_global = craft
+        .is_some()
+        .then(|| global::read(&mut archives, &mut report));
     let global::GlobalTunables {
         pad_tunables,
         special,
@@ -331,7 +417,16 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         pilot_assist,
         wall_restitution,
         ai_kill_floor,
-    } = global::resolve(&mut archives, options, &stats, title, &mut report);
+    } = global::resolve(
+        craft_global.as_ref(),
+        circuit_global
+            .as_ref()
+            .map_or(craft_global.as_ref(), Option::as_ref),
+        options,
+        &stats,
+        title,
+        &mut report,
+    );
     // Nothing is scaled here: the four pre-scaled fields are converted exactly once and this
     // is not the place it happens, and neither `<SpeedupPads>` nor `<Special>` is one of them.
     // `None` where this team's file does not author the requested rung: a race
@@ -400,7 +495,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .is_some_and(|laws| laws.chase_view_sheared.value);
         ChaseParams {
             view_sheared: sheared,
-            ..crate::camera::chase_params_for(stats.external_camera_far, title, options.mode)
+            ..crate::camera::chase_params_for(stats.external_camera_far, craft_title, options.mode)
         }
     };
 
@@ -476,13 +571,13 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // The mods' sources are found once, here, and read again by `prepare` below; their
     // own PNGs go into the HUD's sheet, so they are read and decoded first.
     let extension_sources =
-        crate::extensions::sources_for_race(options, &title.slug(), &mut report);
+        crate::extensions::sources_for_race(options, &craft_title.slug(), &mut report);
     let extents = pulse_psp::is_pulse_psp(title, &archives);
     // The authored `<StartBoost>` is flown where the craft's title carries the rule, and the
     // report names whose law it is.
     let start_boost_origin = craft_title
         .looks
-        .start_boost_origin(archives.layout.platform);
+        .start_boost_origin(craft_of(&mut craft, &mut archives).layout.platform);
     let start_boost = start_boost.filter(|_| start_boost_origin.is_some());
     start_boost_report::say(start_boost_origin, start_boost.is_some(), &mut report);
     // A title that compiles its launch in (Pure) flies its own, measured on its own disc.
@@ -548,13 +643,33 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         &mut report,
     );
     // The ambient skill follows the same source as the tables: the craft's title reads the
-    // circuit's curve, a circuit that authors none (Pure's) giving the original's default one.
+    // circuit's curve.
     let craft_platform = craft_of(&mut craft, &mut archives).layout.platform;
     let skill_from_circuit = vex_geometry
         && craft_title
             .race
             .ambient_skill_from_circuit
             .applies(craft_platform);
+    // A circuit that authors no curve (Pure's, raced in Pulse craft) races the craft title's own
+    // median curve.
+    let track_stats = match track_stats {
+        Some(mut stats) if skill_from_circuit && !stats.authors_skill_levels => {
+            let craft_source = options.craft_source.as_deref().unwrap_or(&options.source);
+            let craft_archives = craft_of(&mut craft, &mut archives);
+            let in_fedata = pulse_psp::is_pulse_psp(craft_title, craft_archives);
+            if let Some(curves) = track_stats::own_median_curves(
+                craft_source,
+                craft_archives,
+                craft_title,
+                in_fedata,
+                &mut report,
+            ) {
+                stats.skill_scale = curves;
+            }
+            Some(stats)
+        }
+        other => other,
+    };
     let finished_thrust = super::finished_thrust::read(
         craft_of(&mut craft, &mut archives),
         &super::finished_thrust::RaceTerms {
@@ -581,7 +696,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     oag_assets::load_trace::phase("extension modules");
     let modules = crate::extensions::prepare(
         &extension_sources,
-        &title.slug(),
+        &craft_title.slug(),
         options.foreign_track.as_deref(),
         crate::extensions::Track {
             name: &track,
@@ -664,18 +779,18 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             .countdown_voice
             .is_some_and(|voice| voice.beat.is_some()),
         // A title whose grid hover skips Zone (HD's `Craft_Update`, modes 6, 13, 14) races Zone from the grid.
-        launch_hover: title
+        launch_hover: craft_title
             .race
             .launch_hover
             .filter(|hover| !options.mode.on_zone_mask() || hover.in_zone.value),
         // Zone flies the title's Zone hover where it has one (Pulse's `Ship_HoverFourCorner`).
-        hover_rig: match title.race.zone_hover_rig {
+        hover_rig: match craft_title.race.zone_hover_rig {
             Some(zone) if options.mode.on_zone_mask() => Some(zone),
-            _ => title.race.hover_rig,
+            _ => craft_title.race.hover_rig,
         },
-        craft_laws: title.race.craft_laws,
-        autopilot_engine: title.race.autopilot_engine,
-        opponent_autopilot: title
+        craft_laws: craft_title.race.craft_laws,
+        autopilot_engine: craft_title.race.autopilot_engine,
+        opponent_autopilot: craft_title
             .race
             .opponent_autopilot
             .flies(&options.class, options.difficulty.name()),
@@ -755,6 +870,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         track_classes,
         nodes,
         foreign_art,
+        pads_armed,
         stats,
         stats_name,
         team,
@@ -804,9 +920,11 @@ fn refuse_a_mode_without_its_data(
 
 /// The weapon pads the race's mask arms, in authored order: a disabled pad is left out of the
 /// trigger list and of everything indexed by it, as the original clears its visible and active
-/// bits (`docs/gameplay/pickups.md`, "2048's pad sets").
+/// bits (`docs/gameplay/pickups.md`, "2048's pad sets"). `props`, a track file's per-pad
+/// properties, is indexed by pad, so it is filtered with them; empty means none.
 fn arm_pad_sets(
     pads: Vec<oag_vex::pads::PadVolume>,
+    props: &mut Vec<oag_trackfile::props::Props>,
     mask: Option<u8>,
     report: &mut Vec<String>,
 ) -> Vec<oag_vex::pads::PadVolume> {
@@ -814,6 +932,8 @@ fn arm_pad_sets(
         return pads;
     };
     let authored = pads.len();
+    let mut kept = pads.iter().map(|pad| pad.set.armed(mask));
+    props.retain(|_| kept.next().unwrap_or(false));
     let armed: Vec<_> = pads.into_iter().filter(|pad| pad.set.armed(mask)).collect();
     report.push(format!(
         "weapon pad sets: mask {mask:#06b} arms {} of {authored} weapon pad(s)",

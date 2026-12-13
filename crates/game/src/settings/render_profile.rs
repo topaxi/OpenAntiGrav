@@ -371,6 +371,24 @@ pub struct RenderProfile {
 }
 
 impl RenderProfile {
+    /// The stored MSAA level, or the next one down this device can draw with.
+    #[must_use]
+    pub fn msaa_here(&self) -> oag_display::display::Msaa {
+        self.msaa
+            .within(&oag_mesh::mesh_render::msaa_sample_counts())
+    }
+}
+
+/// The MSAA row's values: the levels this machine's device can multisample with.
+#[must_use]
+pub fn msaa_choices() -> Vec<oag_ui::menu::Choice> {
+    oag_display::display::Msaa::offered(&oag_mesh::mesh_render::msaa_sample_counts())
+        .into_iter()
+        .map(|level| oag_ui::menu::Choice::plain(level.name()))
+        .collect()
+}
+
+impl RenderProfile {
     /// The profile a title starts with: [`Self::default`], except where a
     /// field's right default depends on the title.
     ///

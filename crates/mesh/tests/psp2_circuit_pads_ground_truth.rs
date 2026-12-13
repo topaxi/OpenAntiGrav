@@ -198,6 +198,12 @@ fn check(
         weapon,
         "{name}: weapons off drops exactly the weapon pads"
     );
+    let (_, speed_off) = build(HidePads::SpeedAndUnarmed(0b1111), read);
+    assert_eq!(
+        kept.triangles - speed_off.triangles,
+        pads - weapon,
+        "{name}: speed pads off drops exactly the speed pads"
+    );
     // A race's weapon pad mask hides the sets it leaves off: the race sets (`0b0011`) and the
     // elimination sets (`0b1100`) split a 2048 circuit's weapon pads between them, and a pad of
     // neither class is never hidden (`docs/gameplay/pickups.md`, "2048's pad sets").

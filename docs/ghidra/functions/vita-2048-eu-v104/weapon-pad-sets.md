@@ -130,6 +130,56 @@ one-weapon variant; ours takes kind 0's `3`. Confidence 80 (decompilation, every
 builder read; no frame). The constructors' `3` is never what a played Eliminator sees: the
 builder overwrites it, and an `SP.xml` instance authors its own.
 
+## The speed pads: `m_options` bit 0
+
+2026-12-13. `WeaponPads_ArmSets` ends by switching the speed pads off too:
+
+```c
+if (!DAT_8153fc59) {                            // speed pads enabled
+    for each speed pad: pad+0x30 &= ~6;         // list world+0x48
+    world+0x1d8 = 0;
+}
+```
+
+`GameModeBase_Apply` (`0x812b0d52`) writes the flag as `(mode+0x1a0 & 1) == 0`, `mode+0x1a0`
+being `m_options`. It is all of a race's speed pads or none; no rule looks at where a pad stands.
+The track loader's sibling `0x81030dde` passes mask `4` to `0x81032b0e` when the flag is clear, as
+it passes the unarmed weapon sets' bits (`0x40` to `0x200`). `0x81032b0e` clears the visibility
+bit of every draw group whose flags meet the mask, in every `.pvs` cell (`0x81021044`), so these
+pads are not drawn either (confidence 84, which also settles the drawn half of the weapon pads
+above).
+Omega: `0x0159d360` writes `~(mode+0x22c) & 1` to `0x01f99909` and `WeaponPads_ArmSets`
+(`0x01397bf0`) clears the speed list at `world+0x3a8` when it is zero: **ported**. Confidence 84
+(decompilation on both binaries, no frame of either original compared).
+
+**Who sets the bit.** 15 of `SP.xml`'s 26 Elimination events (13 author `1`, the two P Ship
+Challenges `17`) and no event of another kind
+(`fifteen_elimination_events_switch_the_speed_pads_off`). The lobby's generated event
+(`0x812ba7f8`) writes `5` for an Elimination and `4` for a race, so a free Eliminator has no speed
+pads. Every elimination weapon pad that stands on a speed pad (a box holding the other's centre,
+eight of the ten native circuits) is only armed in an elimination.
+
+**The HD and Fury campaigns keep them.** Their cells race without a `GameModeBase`
+([race-load.md](race-load.md)), so no `m_options` reaches the flag, and their circuits author no
+elimination pad set. Ours applies the free-play switch only on a circuit that authors one, so an
+HD-lineage circuit keeps its speed pads in every mode, free play included. The free-play half is
+a narrower reading: the lobby builder `0x812ba9b6` draws its circuit at random from the list at
+`0x819656a0`, taken to be the track definitions of `SP.xml`, which name the ten native circuits
+and no other (`MP.xml` names none), so its `5` never meets an HD or Fury circuit (confidence 60:
+who fills the list was not read).
+
+**Omega's free play keeps them.** `0x013e3550` writes `0x01f99909 = 1` and overwrites it from the
+event object's `+0x22c` only where one is held (`0x01e31910`); the same function reads the front
+end's `Weapons` parameter only where none is, which is the HD front end's free race. So a free
+Omega Eliminator has its speed pads (confidence 75: the path is read, not run). On that reading the
+same free race also arms every weapon pad set, `WeaponPads_ArmSets` skipping its masks with no
+event object; ours still gives Omega 2048's free-play masks `3` and `12` (**open**).
+
+**Ours.** `oag_2048::campaign::RaceTerms::speed_pads`, `Options::speed_pads`,
+`WeaponPadSets::eliminator_speed_pads` for a free race; the load drops the trigger list and
+`HidePads::SpeedAndUnarmed` the drawn pads. Omega's events follow their own bit and its free
+Eliminator keeps the pads.
+
 ## What a pad hands out: the two draws
 
 On a grant `WeaponPads_TestCraft` stores the pad in the slot (`slot+0x214`) and raises

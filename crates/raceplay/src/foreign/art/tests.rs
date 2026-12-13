@@ -25,6 +25,7 @@ fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
         layer: 0,
         transform: None,
         pad: None,
+        pad_index: None,
     }
 }
 
@@ -179,7 +180,7 @@ fn the_flare_lies_along_the_sun_in_its_colour_unless_overridden() {
     assert_eq!(flare.colour, [0.1, 0.2, 0.3].map(colour::to_gamma));
     assert_eq!(flare.direction, [1.0, 0.0, 0.0]);
     assert!(lens_flare(&a, &vec![None], &mut report).is_none());
-    let extras = extras(&a, &vec![texel("atlas")], &mut report);
+    let extras = extras(&a, &vec![texel("atlas")], &Default::default(), &mut report);
     assert_eq!(extras.sun_shadow, Some([0.0, 1.0, 0.0]));
 }
 
@@ -467,7 +468,7 @@ fn a_value_filtered_animation_starts_only_on_its_own_value() {
 #[test]
 fn a_turning_sun_turns_the_shadow_direction() {
     let mut report = Vec::new();
-    let x = extras(&moving(), &Vec::new(), &mut report);
+    let x = extras(&moving(), &Vec::new(), &Default::default(), &mut report);
     let turn = x.sun_turn.expect("the sun turns");
     let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(&b).all(|(p, q)| (p - q).abs() < 1e-5);
     let h = std::f32::consts::FRAC_1_SQRT_2;

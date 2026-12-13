@@ -127,6 +127,38 @@ fn check_weapon_sets(race: &oag_raceplay::Race, slot_teams: &[String]) {
     );
 }
 
+/// Every weapon body this title names loads and builds from the `Data\Weapons2048` copy, the one
+/// its constructors format for a mode of `0x17` or more, and the Cannon's two textures with it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`). The counts tell that copy from
+/// `Data\Weapons`'s, which ships the same names.
+fn check_weapon_bodies(report: &[String]) {
+    for (name, triangles) in [
+        ("hd_Rocket", 108),
+        ("HD_Mine", 164),
+        ("HD_Bomb", 392),
+        ("hd_muzzleflash", 44),
+        ("HD_plasma_ring", 512),
+        ("HD_plasma_sphere", 1520),
+        ("HD_plasma_halo", 320),
+        ("HD_missile_explosion", 6724),
+    ] {
+        let start = format!(r"Data\Weapons2048\{name}.vex: {triangles} triangle(s)");
+        assert!(
+            report
+                .iter()
+                .any(|l| l.starts_with(&start) && l.ends_with("is this model, not a billboard")),
+            "no line starting {start:?}: {report:#?}"
+        );
+    }
+    for (name, size) in [("Cannon_bolt", "32x32"), ("Cannon_muzzle_flash", "64x64")] {
+        let start = format!(r"Data\Weapons2048\Textures\{name}.gxt: {size}");
+        assert!(
+            report.iter().any(|l| l.starts_with(&start)),
+            "no line starting {start:?}"
+        );
+    }
+}
+
 /// `Auricom2048`'s prototype authors `eliminator_flip_time="0.5"`, so the half turn is thirty
 /// ticks, not the default twelve.
 #[test]
@@ -145,6 +177,7 @@ fn a_2048_craft_turns_over_its_own_flip_time() {
         ..oag_raceplay::Options::default()
     })
     .expect("loading a 2048 Eliminator");
+    check_weapon_bodies(&loaded.report);
     check_pads(&loaded.setup);
     // A grid's variant id names its team on the rows.
     assert_eq!(loaded.setup.slot_teams[0], r"Auricom2048\4");

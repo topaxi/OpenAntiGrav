@@ -1085,7 +1085,11 @@ Circle on each screen is read. Three dead ends were found and closed:
   the pad's Left/Right/Up/Down, never focused and answer no tap. The original greys exactly
   `multiplayer` and `crossplay` (measured, above); greying the others is **chosen, not
   measured**, because the screens they name are not loaded here. `FE_ADHOC` stays the enabled
-  blue the capture shows (measured) and is still refused by note: open.
+  blue the capture shows (measured); its confirm opens `communityAdhocCheck`, the disc's own
+  "no ad-hoc session" page that `Home`'s community tile reaches (2026-12-12; the page's tick
+  returns to `Home`, authored; the ad-hoc game list of the original's capture needs a session, so
+  this page stands for it: chosen, not measured; test
+  `the_ad_hoc_tile_opens_the_no_ad_hoc_session_page`, and the sweep no longer excuses the tile).
 - **Back at the menus' root quit the game** (Escape) or did nothing (Circle) when the root
   was reached through one of this build's own tiles (RACEBOX, REPLAYS, MULTIPLAYER). The root
   is a page of the 2048 front end, not its top: Back there now returns to the mode grid, on
@@ -1127,7 +1131,11 @@ map's ship button"), whose last two calls place them at x 846 and 898, 46 wide. 
 map draws none. Test: `frontend::tests::map_mode_icons` (squares, hosted none) and
 `vita_2048_menu_walk_ground_truth::the_map_draws_its_two_mode_icons_from_the_discs_art` (glyph
 sprites decoded and placed). **Not done:** the fade-in gate, the multiplayer redirect and the badge
-strip's `ProfileRedirect` are not wired.
+strip's `ProfileRedirect` are not wired. The gate needs the rate `item+0x170` climbs at in
+`TouchHomeButton_Update` (`0x810fb68c`): read where it is incremented (Ghidra, program
+`/vita-2048/...` v1.04 eboot, xrefs to the `+0x170` write in that function); the ship button's
+3 alpha a second is a different field. Until read, the tap is live from the first frame (a tap in
+the first second of the map is the only difference).
 **Omega: checked, differs** (no `TouchHomeButton` in its front-end XML; its front end is HD's, and a hosted map's tap
 leaves to the chooser by Back and its home square).
 
@@ -1214,3 +1222,11 @@ It now goes under its own glyph.
 - [ADR-0025](../architecture/adr/0025-a-boot-chain-carries-its-provenance.md) -
   why a boot chain's order and its layout are recorded separately, and why
   neither alone is enough to wire `front_end`
+
+### End-race strip walk (2026-12-12)
+
+The strip under `RaceSummary` and `ObjectiveSummary` holds two tiles (restart, exit). Walked by pad
+(`endrace_touch::tests::every_strip_tile_the_pad_reaches_acts_on_every_page`) and, on the disc's
+layout for a pass and a miss on both pages, by pointer and selection fill
+(`vita_2048_endrace_ground_truth::the_strip_tiles_are_selectable_by_pad_and_hit_by_pointer_on_every_page`):
+no dead end. **Omega: checked, differs** (HD's end pages); the ad-hoc page is 2048-only.

@@ -388,6 +388,10 @@ pub(super) fn menu_page(
         .map(oag_ui::menu::Choice::plain)
         .collect::<Vec<_>>(),
     );
+    model.supply(
+        oag_ui::menu::ValueSource::MsaaLevels,
+        &crate::settings::msaa_choices(),
+    );
     // The same list the live menus offer, this machine's own `shaders/`
     // directory included - a still of the GRAPHICS page should show the row a
     // player would actually see.

@@ -74,6 +74,9 @@ pub struct TrackStats {
     /// `<SkillLevels><Entry>`: `[class][difficulty]`, both by discriminant
     /// (`Difficulty::Easy` is `0`); see [`TrackStats::skill_curve`].
     pub skill_scale: [[f32; 3]; 4],
+    /// Whether the file authors a `<SkillLevels>` block. Without one, [`Self::skill_scale`] is
+    /// `TrackStats_ParseElement`'s pre-parse default, `1.0`, `2.0`, `3.0` (Pure's circuits).
+    pub authors_skill_levels: bool,
     /// `<SkillLevels><ModeModifiers>`, one row a class; read by
     /// [`ambient_skill_scale`], not [`resolve_skill_scale`].
     pub mode_modifiers: [ModeModifiers; 4],
@@ -262,6 +265,7 @@ pub fn parse(expanded: &str) -> Result<TrackStats> {
         zone_target,
         length,
         skill_scale,
+        authors_skill_levels: levels.is_some(),
         mode_modifiers,
         pure_medals: crate::pure_campaign::parse_stats(expanded).ok(),
     })
@@ -440,6 +444,38 @@ pub fn ambient_skill_scale(
         } => terms.half_grid_without_weapons,
         ModeTerm::None => 0.0,
     }
+}
+
+/// Each class's median `SkillScaleValue` at each rung over the files in `files` that author a
+/// `<SkillLevels>` block, the middle two averaged when the count is even; `None` when none
+/// does. A title's own circuits give the curve its driver races on a circuit that authors none
+/// (`docs/gameplay/ai.md`, "The original driver's skill off a circuit that authors none").
+#[must_use]
+pub fn median_skill_curves<'a>(
+    files: impl IntoIterator<Item = &'a TrackStats>,
+) -> Option<[[f32; 3]; 4]> {
+    let authored: Vec<&TrackStats> = files
+        .into_iter()
+        .filter(|stats| stats.authors_skill_levels)
+        .collect();
+    if authored.is_empty() {
+        return None;
+    }
+    Some(std::array::from_fn(|class| {
+        std::array::from_fn(|rung| {
+            let mut values: Vec<f32> = authored
+                .iter()
+                .map(|stats| stats.skill_scale[class][rung])
+                .collect();
+            values.sort_by(f32::total_cmp);
+            let n = values.len();
+            if n % 2 == 1 {
+                values[n / 2]
+            } else {
+                (values[n / 2 - 1] + values[n / 2]) * 0.5
+            }
+        })
+    }))
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {

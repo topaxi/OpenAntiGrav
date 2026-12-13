@@ -687,7 +687,7 @@ impl Session {
                 "upscaler".to_string(),
                 format!("{:?}", profile.reconstruction),
             ),
-            ("msaa".to_string(), format!("{:?}", profile.msaa)),
+            ("msaa".to_string(), format!("{:?}", profile.msaa_here())),
             ("shadows".to_string(), format!("{:?}", profile.shadows)),
             (
                 "motion_blur".to_string(),

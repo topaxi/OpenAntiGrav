@@ -13,9 +13,9 @@ past a blocker.
 
 Steps 1-4 are read-only: no `Edit`, `Write`, `rm`/`mv`/`sed -i`, not even a
 one-line fix, not even in the main checkout. A "dirty" main checkout may be a
-second live session's in-flight work (a real session edited it as "leftovers"
-and collided). If `git status` shows uncommitted changes there, investigate
-read-only (`git diff`, `git log`, `Read`) and check for a live session:
+live session's in-flight work (editing one as "leftovers" once collided). If
+`git status` shows uncommitted changes there, investigate read-only (`git diff`,
+`git log`, `Read`) and check for a live session:
 
 ```sh
 ls -la .claude/worktrees/          # threads already claimed by a worktree
@@ -73,7 +73,7 @@ The repo's normal rules apply (CLAUDE.md):
 
 ## 7. If you get stuck, stop
 
-Blocked means: a Ghidra project that is not open, a disc image not in `data/images/`, a decompile too uncertain to act on, or a call only the user can make (a design tradeoff, or something observable only by playing the real game; their play-testing is a valid oracle to ask for, but you cannot fabricate its answer). Stop at once: no below-confidence rename, no plausible stand-in, thread not marked resolved. Report the thread and step, what you tried and found, what blocks you and what would unblock it.
+Blocked means: a Ghidra project that is not open, a disc image not in `data/images/`, a decompile too uncertain to act on, or a call only the user can make (a design tradeoff, or something observable only by playing the real game; ask, never fabricate their answer). Stop at once: no below-confidence rename, no plausible stand-in, thread not marked resolved. Report the thread and step, what you tried and found, what blocks you and what would unblock it.
 
 Leave the thread file as is if nothing publishable resulted; add findings to its `## Open`/`## Next Steps` if you narrowed the problem. Step 6's commits already cover what landed; do not invent a wrap-up commit.
 
@@ -83,4 +83,4 @@ Update docs with evidence and confidence, and the thread's `## Open`/`## Next St
 
 **Docs-only exception**: a diff of only docs, `handover/`, `HANDOVER.md` or doc comments runs the lighter check (CLAUDE.md "Gates by change"), not the full gate. Run `just` in full the moment any `.rs` logic changes. It applies to the diff you made, not the thread's topic.
 
-**A pure-RE step usually is not "nothing left"**: it unblocks an implementation task this session should not also attempt (bundling them skips verify-then-document). Write a **new** `handover/*.md` thread for the implementation, with the RE findings as its evidence, its own `## Open`/`## Next Steps` and `status`, `titles`, `updated`, `summary` frontmatter (see `HANDOVER.md`, "Open threads"), then close out the RE thread (trim its Next Steps, or delete it if nothing else is open). Implement in the same session only when the remaining work is trivial and in scope for the step you committed to in step 3.
+**A pure-RE step usually is not "nothing left"**: it unblocks an implementation task this session should not also attempt (bundling skips verify-then-document). Write a **new** `handover/*.md` thread for it, with the RE findings as evidence and the `## Open`/`## Next Steps` and frontmatter `HANDOVER.md` "Open threads" requires, then close out the RE thread (trim its Next Steps, or delete it). Implement in the same session only when the remaining work is trivial and in scope for the step you committed to in step 3.

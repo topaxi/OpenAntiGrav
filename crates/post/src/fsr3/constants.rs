@@ -126,7 +126,7 @@ pub struct Dispatch {
     /// restart, a camera cut, the first frame after a stage change.
     pub reset: bool,
     /// How many samples the scene's depth and velocity attachments carry - 1,
-    /// or MSAA's 4.
+    /// or the MSAA level's.
     ///
     /// **The only thing it selects is which build of `prepare_inputs` runs**,
     /// because that is the one pass reading the scene's own attachments;

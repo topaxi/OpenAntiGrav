@@ -1348,6 +1348,10 @@ impl Session {
             .map(menu::Choice::plain)
             .collect();
         model.supply(menu::ValueSource::Renderers, &renderers);
+        model.supply(
+            menu::ValueSource::MsaaLevels,
+            &crate::settings::msaa_choices(),
+        );
         // Empty unless this machine has both Pulse discs, which draws the row
         // unusable rather than offering a swap that cannot happen. Kept from
         // the boot survey rather than re-derived here: answering it means
