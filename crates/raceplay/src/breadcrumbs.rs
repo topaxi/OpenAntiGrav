@@ -216,8 +216,7 @@ pub const STAGGER_STEP: f32 = 0.618_034;
 /// along its launch: the `repeats`-th repeat by `frac(repeats * STAGGER_STEP)` of a tick.
 /// The first reset from a crumb is left as [`relocate`] made it.
 ///
-/// **Ours, a rule against a loop.** At this project's fixed tick
-/// ([ADR-0007](../../../docs/architecture/adr/0007-fixed-timestep-vs-original.md)) a reset
+/// **Ours, a rule against a loop.** At this project's fixed tick (ADR-0007) a reset
 /// from the same crumb at the same latched speed replays to the bit, so a jump that a craft
 /// clears or misses by the phase it meets the far edge at is missed every time after the
 /// first miss. The original's frame time varies, so its repeats do not replay. Pose and speed
