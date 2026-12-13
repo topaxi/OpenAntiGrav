@@ -18,7 +18,7 @@
 use oag_title::weapons::{CannonBody, CannonLook, HdPlasmaBlast, WeaponModels};
 
 /// 2048's weapon bodies and Cannon look.
-pub const WEAPON_MODELS: &WeaponModels = &WeaponModels {
+pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons::WeaponModels {
     rocket: Some(r"Data\Weapons2048\hd_Rocket.vex"),
     mine: Some(r"Data\Weapons2048\HD_Mine.vex"),
     bomb: Some(r"Data\Weapons2048\HD_Bomb.vex"),
