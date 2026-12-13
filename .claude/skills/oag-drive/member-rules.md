@@ -126,7 +126,7 @@ Write full findings to `/home/topaxi/projects/OpenAntiGrav/data/scratch/<lane>/r
 
 **Ask before leaving part of your claim unwired** (maintainer, 2026-11-20). If you are about to report a claim as done while a screen, title, case or string it covers stays unwired, stop and ask the lead first, as a question you cannot proceed without: name what you would leave out, why, and the work it would take. Do not file it as an "open" leftover on your own. A part the brief itself excludes needs no question, but quote the brief's words in your report.
 
-**Read your messages before the final reply.** A lead message reaches you only at a tool round, so after your last edit run one more tool call (`git log --oneline main..HEAD`), act on any lead message it delivers, and only then write the report.
+**Read your messages before the final reply.** A lead message reaches you only at a tool round, so after your last edit run one more tool call (`git log --oneline main..HEAD`), act on any lead message it delivers, and only then write the report (five reports once crossed one).
 
 **Your report is the end of the lane.** After sending it, do not commit, merge main or edit your worktree unless the lead sends you back; the lead removes the worktree as soon as the report arrives. Finish everything first.
 
