@@ -75,7 +75,7 @@ MODEL_FILES = {
     "pulse": ["crates/pulse/src/race.rs", "crates/pulse/src/lib.rs"],
     "pure": ["crates/pure/src/lib.rs"],
     "hd": ["crates/hd/src/race.rs", "crates/hd/src/lib.rs"],
-    "2048": ["crates/2048/src/lib.rs"],
+    "2048": ["crates/2048/src/weapons.rs", "crates/2048/src/lib.rs"],
     "omega": ["crates/omega/src/weapons.rs", "crates/omega/src/lib.rs"],
 }
 
