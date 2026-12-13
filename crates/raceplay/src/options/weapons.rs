@@ -47,4 +47,16 @@ impl Options {
         };
         Some(self.active_weapon_pads.unwrap_or(free))
     }
+
+    /// Whether this race keeps the circuit's speed pads on `title`: the event's own answer when
+    /// it gave one, else the title's mode default. Every title with no event-level switch keeps
+    /// them.
+    #[must_use]
+    pub fn speed_pads_on(&self, title: &oag_title::Title) -> bool {
+        let Some(sets) = title.weapon_pad_sets else {
+            return true;
+        };
+        self.speed_pads
+            .unwrap_or(self.mode != oag_race::Mode::Eliminator || sets.value.eliminator_speed_pads)
+    }
 }

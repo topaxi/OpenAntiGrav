@@ -128,9 +128,7 @@ pub const TITLE: &Title = &Title {
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
     // Read in this title's own executable (`docs/gameplay/pickups.md`, "2048's pad sets").
-    weapon_pad_sets: Some(oag_title::pre_race::Sourced::measured(
-        oag_title::weapon_pad::WeaponPadSets::LINEAGE,
-    )),
+    weapon_pad_sets: Some(oag_title::pre_race::Sourced::measured(OMEGA_PAD_SETS)),
     pickup_roster: Some(oag_title::pre_race::Sourced::inherited(
         oag_hd::pickups::ROSTER,
         "Wipeout HD",
@@ -877,6 +875,14 @@ const EXTRA_CANDIDATES: &[(&str, Platform)] = &[
 pub fn open(source: &str) -> Result<Archives> {
     Archives::open(source, TITLE)
 }
+
+/// 2048's pad sets, with the speed pads kept in a free Eliminator: Omega's flag writer
+/// (`0x013e3550`) leaves them on where no event object is held
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md`, "The speed pads").
+const OMEGA_PAD_SETS: oag_title::weapon_pad::WeaponPadSets = oag_title::weapon_pad::WeaponPadSets {
+    eliminator_speed_pads: true,
+    ..oag_title::weapon_pad::WeaponPadSets::LINEAGE
+};
 
 #[cfg(test)]
 mod tests;

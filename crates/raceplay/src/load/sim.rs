@@ -234,7 +234,20 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let pad_mask = options
         .weapon_pad_mask(title)
         .filter(|_| options.mode != oag_race::Mode::Detonator);
+    // Only a circuit with elimination pad sets takes the free Eliminator's switch: the HD and
+    // Fury circuits and their campaign cells keep their speed pads.
+    let switches_pads =
+        options.speed_pads.is_some() || weapon_pads.iter().any(|pad| pad.set.elimination);
     let weapon_pads = arm_pad_sets(weapon_pads, pad_mask, &mut report);
+    let speedup_pads = if options.speed_pads_on(title) || !switches_pads {
+        speedup_pads
+    } else {
+        report.push(format!(
+            "speed pads: off for this race, {} pad(s) neither drawn nor triggered",
+            speedup_pads.len()
+        ));
+        Vec::new()
+    };
     seams.mark(Seam::TrackArt, &report);
     oag_assets::load_trace::phase("craft handling");
     let read = |archives: &mut oag_assets::Archives, name: &str| -> Result<Vec<u8>> {

@@ -383,6 +383,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 hides_circuit_pads,
                 options.weapons_on(),
                 options.weapon_pad_mask(title),
+                // The sim's answer; a circuit with no speed pads has none to hide.
+                !setup.speedup_pads.is_empty(),
             ),
             &mut report,
         )
