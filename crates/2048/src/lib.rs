@@ -67,6 +67,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod race;
 pub mod tips;
+pub mod weapons;
 
 /// Wipeout 2048, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
@@ -353,26 +354,8 @@ pub const TITLE: &Title = &Title {
             oag_title::weapons::OpponentFire::OMEGA,
         ),
     },
-    // Unread, like `exhaust` and `flare` above: 2048 is a Vita/PSP2 asset
-    // tree, not Pulse's, so reusing Pulse's `.vex` paths the way `oag_pure`
-    // does would be a claim this build has not checked.
-    // Only the magstrip effect is read, and it is the `.pob` one: every 2048
-    // event carries a CRC-id mode (`>= 0x17`), the side of
-    // `GameMode_IsHdLineage` (`0x81000930`) that plays `WO_MAGSTRIP_SPARKS` /
-    // `WO_MAGSTRIP_ZONE` and builds no `MagstripWake` (live read of `0x8153fd24`
-    // on Vita3K, 2026-10-05). Every other model stays unread. See
-    // `docs/ghidra/functions/vita-2048-eu-v104/ships-effects.md`.
-    weapon_models: &oag_title::weapons::WeaponModels {
-        magstrip_pob: true,
-        // Ships it as `.gxt`; the eboot does not name it, so Pulse's law.
-        ghost_static: Some(oag_title::weapons::GhostStatic {
-            entry: r"Data\Tex\staticglow.mip",
-            origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
-        }),
-        // `cockpit_hit` stays `None`: no `noisematt` string in the decrypted
-        // `eboot.elf`, and HD, which 2048's unmeasured rules follow via Omega, has none.
-        ..oag_title::weapons::WeaponModels::EMPTY
-    },
+    // Each weapon's own body, off 2048's own constructors and root: see [`weapons`].
+    weapon_models: weapons::WEAPON_MODELS,
     // The four triggers a title answers for itself are unread on 2048, so none
     // draws (ADR-0058). The engine's own names are tried as Pulse's, by the
     // rule that an unmeasured title runs Pulse's. The shield tint likewise.
