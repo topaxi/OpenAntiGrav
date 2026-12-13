@@ -19,6 +19,7 @@ pub(super) fn foreign_drawn(
     art: Option<oag_trackfile::art::Art>,
     speedup_pads: &[oag_vex::pads::PadVolume],
     weapon_pads: &[oag_vex::pads::PadVolume],
+    armed: &super::PadsArmed,
     title: &'static oag_title::Title,
     archives: &mut Archives,
     report: &mut Vec<String>,
@@ -29,12 +30,15 @@ pub(super) fn foreign_drawn(
             use crate::foreign::art;
             let dir = path.parent().unwrap_or_else(|| std::path::Path::new(""));
             let textures = art::resolve_textures(&art, dir, archives, report);
-            let mut extras = art::extras(&art, &textures, report);
+            let mut extras = art::extras(&art, &textures, armed, report);
             art::host_pads(
                 &mut extras,
                 Some(&art),
-                speedup_pads,
-                weapon_pads,
+                art::PadVolumes {
+                    speedup: speedup_pads,
+                    weapon: weapon_pads,
+                    armed,
+                },
                 title.race.track,
                 archives,
                 report,
@@ -63,8 +67,11 @@ pub(super) fn foreign_drawn(
             crate::foreign::art::host_pads(
                 &mut extras,
                 None,
-                speedup_pads,
-                weapon_pads,
+                crate::foreign::art::PadVolumes {
+                    speedup: speedup_pads,
+                    weapon: weapon_pads,
+                    armed,
+                },
                 title.race.track,
                 archives,
                 report,
@@ -124,6 +131,7 @@ pub(super) fn export(
         nodes: inputs.nodes,
         speedup_pads: inputs.speedup_pads,
         weapon_pads: inputs.weapon_pads,
+        pads: oag_trackfile::PadRules::default(),
         props: oag_trackfile::props::Props::new(),
         speedup_pad_props: Vec::new(),
         weapon_pad_props: Vec::new(),

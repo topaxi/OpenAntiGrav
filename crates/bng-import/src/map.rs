@@ -83,6 +83,7 @@ pub(crate) fn map(wtrk: &Wtrk, track: &Track) -> anyhow::Result<OagTrack> {
         nodes,
         speedup_pads,
         weapon_pads,
+        pads: oag_trackfile::PadRules::default(),
         props: oag_trackfile::props::Props::new(),
         speedup_pad_props: Vec::new(),
         weapon_pad_props: Vec::new(),

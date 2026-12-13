@@ -67,6 +67,36 @@ fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
             cut("prev = [", "prev = [0, "),
             false,
         ),
+        (
+            "a pad table with both keys",
+            format!("{m}\n[pads.eliminator]\nweapon_sets = 12\nspeed = false\n"),
+            true,
+        ),
+        (
+            "a pad table with no key",
+            format!("{m}\n[pads.tournament]\n"),
+            true,
+        ),
+        (
+            "a pad table for a mode there is not",
+            format!("{m}\n[pads.elimination]\nspeed = false\n"),
+            false,
+        ),
+        (
+            "a pad set mask above 15",
+            format!("{m}\n[pads.single_race]\nweapon_sets = 16\n"),
+            false,
+        ),
+        (
+            "a negative pad set mask",
+            format!("{m}\n[pads.single_race]\nweapon_sets = -1\n"),
+            false,
+        ),
+        (
+            "a pad speed switch that is not a bool",
+            format!("{m}\n[pads.single_race]\nspeed = 0\n"),
+            false,
+        ),
     ]
 }
 

@@ -282,8 +282,11 @@ pub fn art_draws_as_the_circuit(
     art::host_pads(
         &mut host,
         None,
-        &track.speedup_pads,
-        &track.weapon_pads,
+        art::PadVolumes {
+            speedup: &track.speedup_pads,
+            weapon: &track.weapon_pads,
+            armed: &Default::default(),
+        },
         entry,
         archives,
         &mut report,
@@ -294,7 +297,14 @@ pub fn art_draws_as_the_circuit(
         .enumerate()
     {
         let want = reference_pads(archives, entry, &blob, which);
-        let got = art::pad_model(entry, a, textures.clone(), which, &mut report);
+        let got = art::pad_model(
+            entry,
+            a,
+            textures.clone(),
+            which,
+            &Default::default(),
+            &mut report,
+        );
         match got {
             None if want.indices.is_empty() => {}
             None => {

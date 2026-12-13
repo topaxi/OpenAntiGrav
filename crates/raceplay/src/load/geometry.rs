@@ -72,7 +72,7 @@ pub(super) fn with_batch_cull(
 /// their place, the weapon pads where weapons are off for the mode or the event
 /// (`oag_race::Mode::weapons_enabled`), the sets the race's weapon pad mask leaves off
 /// (`oag_raceplay::Options::weapon_pad_mask`), and the speed pads where the event switches them
-/// off (`Options::speed_pads_on`), else none.
+/// off (`Options::speed_pads_off`), else none.
 pub(super) fn hidden_pads(
     replaced: bool,
     weapons_on: bool,
