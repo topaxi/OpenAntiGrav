@@ -32,9 +32,6 @@ brief names the target. `oag-scout` lanes leave ranked opportunity lists in
 
 ## Tools
 
-Use `--no-audio` on every `oag-game` run, headless or on your own Xvfb display
-(`DISPLAY=:9N`), never the maintainer's. Kill processes by PID only.
-
 - **Whole-race rendering benchmark**: `just bench-render [title...]`, then
   `just bench-compare A B` on two `--tag` results in `data/bench/`. Per-frame
   CPU, GPU and frame metrics, one fixed race per title, `--views`, `--repeat`
@@ -61,14 +58,13 @@ Use `--no-audio` on every `oag-game` run, headless or on your own Xvfb display
   `perf report --no-children`, `perf stat`. Compare two builds with
   `taskset -c 0-5 perf stat -e cpu_core/cycles/u,cpu_core/instructions/u`.
   Also installed on the workstation: `samply`, `cargo flamegraph`,
-  `cargo-llvm-lines`, `cargo-bloat`, `valgrind`. `which` says `hyperfine` is
-  absent; check before relying on any tool, and tell the lead about a gap.
-- **Allocations**: `heaptrack` was not on the workstation's `PATH` when this
-  was checked (`member-rules.md` records members running it); under `valgrind`
-  (massif or dhat) or `heaptrack` always use the memory cap in `member-rules.md`.
-  A counting `#[global_allocator]` in a throwaway test or example (not
-  committed unless the brief asks) gives allocations and bytes per frame or per
-  load.
+  `cargo-llvm-lines`, `cargo-bloat`, `valgrind`, `heaptrack`; `hyperfine` is
+  absent. Check with `which` before relying on any tool, and tell the lead about
+  a gap.
+- **Allocations**: `heaptrack` or `valgrind` (massif, dhat), always under the
+  memory cap in `member-rules.md`. A counting `#[global_allocator]` in a
+  throwaway test or example (not committed unless the brief asks) gives
+  allocations and bytes per frame or per load.
 - **Compile and binary size**: `cargo build --timings`, and
   `cargo +nightly rustc -p <crate> --lib -- -Zprint-type-sizes` for layout.
 - **Test time**: `target/test-data.log` and the tail-profiling steps in
