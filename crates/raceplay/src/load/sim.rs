@@ -227,7 +227,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         collision,
         speedup_pads,
         weapon_pads,
-        props: track_props,
+        props: mut track_props,
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
     // Detonator charges from the pads it keeps, which this mask does not decide.
@@ -238,7 +238,12 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // Fury circuits and their campaign cells keep their speed pads.
     let switches_pads =
         options.speed_pads.is_some() || weapon_pads.iter().any(|pad| pad.set.elimination);
-    let weapon_pads = arm_pad_sets(weapon_pads, pad_mask, &mut report);
+    let weapon_pads = arm_pad_sets(
+        weapon_pads,
+        &mut track_props.weapon_pads,
+        pad_mask,
+        &mut report,
+    );
     let speedup_pads = if options.speed_pads_on(title) || !switches_pads {
         speedup_pads
     } else {
@@ -851,9 +856,11 @@ fn refuse_a_mode_without_its_data(
 
 /// The weapon pads the race's mask arms, in authored order: a disabled pad is left out of the
 /// trigger list and of everything indexed by it, as the original clears its visible and active
-/// bits (`docs/gameplay/pickups.md`, "2048's pad sets").
+/// bits (`docs/gameplay/pickups.md`, "2048's pad sets"). `props`, a track file's per-pad
+/// properties, is indexed by pad, so it is filtered with them; empty means none.
 fn arm_pad_sets(
     pads: Vec<oag_vex::pads::PadVolume>,
+    props: &mut Vec<oag_trackfile::props::Props>,
     mask: Option<u8>,
     report: &mut Vec<String>,
 ) -> Vec<oag_vex::pads::PadVolume> {
@@ -861,6 +868,8 @@ fn arm_pad_sets(
         return pads;
     };
     let authored = pads.len();
+    let mut kept = pads.iter().map(|pad| pad.set.armed(mask));
+    props.retain(|_| kept.next().unwrap_or(false));
     let armed: Vec<_> = pads.into_iter().filter(|pad| pad.set.armed(mask)).collect();
     report.push(format!(
         "weapon pad sets: mask {mask:#06b} arms {} of {authored} weapon pad(s)",
