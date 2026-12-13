@@ -90,3 +90,21 @@ impl Craft for Ship {
         self.standing.course_index
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The weapons crate reads each craft's authored scales through this impl; a method left at
+    /// the trait's `1.0` default would leave the Auricom prototype's `0` unread.
+    #[test]
+    fn a_ship_answers_with_its_own_armament() {
+        let mut ship = Ship::default();
+        ship.armament.damage_multiplier = 0.5;
+        ship.armament.slow_down_multiplier = 0.25;
+        ship.armament.blast_force_multiplier = 0.0;
+        assert_eq!(Craft::damage_multiplier(&ship), 0.5);
+        assert_eq!(Craft::slow_down_multiplier(&ship), 0.25);
+        assert_eq!(Craft::blast_force_multiplier(&ship), 0.0);
+    }
+}
