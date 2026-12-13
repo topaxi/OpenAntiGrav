@@ -8,7 +8,7 @@
 
 use super::seams::{Seam, Seams};
 use super::*;
-use oag_trackfile::art::{Art, PadPlate};
+use oag_trackfile::art::PadPlate;
 
 /// Which of a circuit's authored pads this race keeps, by authored position, for whatever
 /// draws a plate per pad. The default keeps every pad.
@@ -49,32 +49,6 @@ impl PadsArmed {
         match kind {
             PadPlate::Speedup => !self.speed,
             PadPlate::Weapon => !self.weapon.is_empty() && self.weapon.iter().all(|&on| !on),
-        }
-    }
-
-    /// What `art`'s plates come to under this race, for the load report.
-    pub(crate) fn report_plates(&self, art: &Art, report: &mut Vec<String>) {
-        let plates = || {
-            art.meshes
-                .iter()
-                .filter_map(|m| Some((m.pad?, m.pad_index)))
-        };
-        let hidden = plates()
-            .filter(|&(kind, index)| !self.shows(kind, index))
-            .count();
-        if hidden > 0 {
-            report.push(format!(
-                "art pad plates: {hidden} hidden, their pads are off in this race"
-            ));
-        }
-        let unlinked = plates()
-            .filter(|&(kind, index)| kind == PadPlate::Weapon && index.is_none())
-            .count();
-        if unlinked > 0 && self.weapon.iter().any(|&on| !on) {
-            report.push(format!(
-                "art pad plates: {unlinked} weapon plate(s) name no pad (oag_pad_index) and stay \
-                 drawn although this race leaves some weapon pads out"
-            ));
         }
     }
 }

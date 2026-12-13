@@ -34,9 +34,11 @@ pub(super) fn foreign_drawn(
             art::host_pads(
                 &mut extras,
                 Some(&art),
-                speedup_pads,
-                weapon_pads,
-                armed,
+                art::PadVolumes {
+                    speedup: speedup_pads,
+                    weapon: weapon_pads,
+                    armed,
+                },
                 title.race.track,
                 archives,
                 report,
@@ -65,9 +67,11 @@ pub(super) fn foreign_drawn(
             crate::foreign::art::host_pads(
                 &mut extras,
                 None,
-                speedup_pads,
-                weapon_pads,
-                armed,
+                crate::foreign::art::PadVolumes {
+                    speedup: speedup_pads,
+                    weapon: weapon_pads,
+                    armed,
+                },
                 title.race.track,
                 archives,
                 report,
