@@ -181,9 +181,11 @@ impl Breadcrumbs {
         hasher.write_u8(self.head);
         hasher.write_u8(self.tail);
         hasher.write_f32(self.grounded_speed);
-        hasher.write_u32(self.repeats);
+        // `repeats` is zero until a reset has taken a crumb, so a race with no reset hashes
+        // as it did before either existed.
         if let Some(crumb) = self.last_taken {
             hasher.write_vec3(crumb);
+            hasher.write_u32(self.repeats);
         }
     }
 
