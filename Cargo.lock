@@ -3933,6 +3933,7 @@ version = "0.1.0"
 dependencies = [
  "gltf",
  "oag-ext-abi",
+ "oag-race",
  "oag-schema",
  "oag-vex",
  "serde",

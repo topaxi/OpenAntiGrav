@@ -709,6 +709,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         nodes,
         speedup_pads: speedup,
         weapon_pads: weapon,
+        pads: m.pads,
         props: m.props,
         channels: m.channels,
         speedup_pad_props: speedup_props,
