@@ -78,14 +78,13 @@ Go through every `.rs` file in your crate's `src/` (and `tests/`,
    before merging.
 2. If deleting a doc line on a single-field variant makes rustfmt reflow the
    variant onto one line, that is a code-line change: restore one doc line.
-3. No decorative separator comments, no em or en dashes in what you write.
-4. Never add a link into `handover/`; remove any you find and cite the
+3. Never add a link into `handover/`; remove any you find and cite the
    evidence instead.
-5. Commit per module or per few files, so a stop mid-crate loses nothing.
-6. If your context gets tight, stop at a module boundary, gate, and report
+4. Commit per module or per few files, so a stop mid-crate loses nothing.
+5. If your context gets tight, stop at a module boundary, gate, and report
    which files are done and which are left. The next member continues the
    same crate.
-7. When a file drops under 1,500 lines, lower or remove its row in
+6. When a file drops under 1,500 lines, lower or remove its row in
    `scripts/check-file-size.py`'s `BASELINE` in the same commit (the script
    prints a hint).
 
