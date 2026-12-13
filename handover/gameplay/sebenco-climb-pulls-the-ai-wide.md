@@ -194,8 +194,10 @@ another reason: the climb pulls the craft wide".
    - Re-measured against main 2026-12-13 (16 seeds, `docs/gameplay/ai.md`, "Re-measured
      against main"): walls at or below main in 12 of 16 cells; contact loss up in 13, and on
      Sebenco 7.3-13.1 per craft against main's 6.1-9.2 (+2.7 to +3.8 se in three cells,
-     end-of-run shield -2.7 to -3.5), above the push's 2-6 band. Open: how much of Sebenco's
-     push reduction the ring keeps on current main (needs a no-push run of current main).
+     end-of-run shield -2.7 to -3.5), above the push's 2-6 band. Split with the push off
+     (`docs/gameplay/ai.md`, "Split with the push off"): no push 20-50 per craft, main's push
+     6.1-9.2, the ring's 7.0-13.2, so the ring keeps 82-95 % of the push's reduction and adds
+     +0.9 to +4.0; the rest above the band is main's own drift (a separate bisect lane).
 
 ## Head-to-head board
 
