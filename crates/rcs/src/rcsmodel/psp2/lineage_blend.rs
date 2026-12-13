@@ -157,12 +157,17 @@ pub const INHERITED: &[(&str, u16, u16)] = &[
 /// `2048_shipshield_old` is the **per-team shield shell** on Omega: it wraps the same hull as HD's
 /// `hexagonalshield_rich` shell (the vertex bounding boxes of the two shells agree to within a few
 /// percent for Feisar), is a blended state word, and neither authors anything else for it.
+///
+/// `wo2048_muzzleflash` is 2048's own name for the Cannon's flash material: it sits in the same
+/// `hd_muzzleflash.rcsmodel`, under `Data\Weapons2048`, where HD's and Omega's copies bind
+/// `hd_muzzleflash`, and is a blended state word over the same `pulse_muzzleflash_glow` picture.
 pub const EQUIVALENT: &[(&str, &str)] = &[
     (
         "fc01_effects_vscroll_emissive_alpha_glow",
         "cf_startbeam_glow",
     ),
     ("2048_shipshield_old", "hexagonalshield_rich"),
+    ("wo2048_muzzleflash", "hd_muzzleflash"),
 ];
 
 /// A material's own name from its `.rcsmaterial` path, as [`INHERITED`] keys it.
