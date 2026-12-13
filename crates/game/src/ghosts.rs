@@ -25,9 +25,11 @@
 //! rather than half of a new one.
 
 use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Mutex;
 
 use anyhow::{Context, Result};
-use log::{debug, warn};
+use log::{debug, error, info, warn};
 use oag_replay::{Header, Replay};
 
 use crate::records::Key;
@@ -198,6 +200,65 @@ pub fn save(key: &Key, replay: &Replay) -> Result<bool> {
         return Ok(false);
     };
     save_to(&path_in(&root, key), key, replay)
+}
+
+/// The writer [`save_in_background`] last started; each one joins the one before it, so
+/// joining the last joins them all.
+#[cfg(not(target_arch = "wasm32"))]
+static WRITER: Mutex<Option<oag_thread::Task<()>>> = Mutex::new(None);
+
+/// One writer reads the stored ghost and replaces it at a time.
+#[cfg(not(target_arch = "wasm32"))]
+static WRITING: Mutex<()> = Mutex::new(());
+
+/// [`save`] off the frame thread: the write ends in an fsync, and the tick that beats a ghost
+/// is the finishing tick of a Time Trial. The process calls [`finish_background_saves`] before
+/// it exits, and a race calls it before it reads its ghost.
+pub fn save_in_background(key: &Key, replay: Replay) {
+    if let Some(root) = dir() {
+        save_in_background_to(path_in(&root, key), key.clone(), replay);
+    }
+}
+
+/// [`save_in_background`] to `path`.
+fn save_in_background_to(path: PathBuf, key: Key, replay: Replay) {
+    let write = move || match save_to(&path, &key, &replay) {
+        Ok(true) => info!(
+            "saved a new ghost: a lap of {} ticks",
+            replay.ghost.as_ref().map_or(0, |lap| lap.lap_ticks)
+        ),
+        Ok(false) => {}
+        Err(e) => error!("could not save the ghost: {e:#}"),
+    };
+    // The browser keeps the file in `localStorage`, which a Web Worker cannot reach.
+    #[cfg(target_arch = "wasm32")]
+    write();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let Ok(mut writer) = WRITER.lock() else {
+            return;
+        };
+        let before = writer.take();
+        *writer = Some(oag_thread::Task::spawn("ghost-save", move || {
+            if let Some(mut before) = before {
+                let _joined = before.join();
+            }
+            if let Ok(_writing) = WRITING.lock() {
+                write();
+            }
+        }));
+    }
+}
+
+/// Waits for the ghosts [`save_in_background`] was given to reach the disk.
+pub fn finish_background_saves() {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let task = WRITER.lock().ok().and_then(|mut writer| writer.take());
+        if let Some(mut task) = task {
+            let _joined = task.join();
+        }
+    }
 }
 
 #[cfg(test)]
