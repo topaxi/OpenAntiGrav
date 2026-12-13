@@ -18,7 +18,7 @@ Evidence: [2048-status.md](../../docs/formats/2048-status.md), "Video screens". 
 - Unread: how the executable binds the video's frames and remaps each screen's UVs to a cell (the cell order is inferred
   from the stubs' team tags, confidence 75). `FUN_8102f41c` stores the player at `DAT_8151c570`; `FUN_8102f624` is called
   from `FUN_8115f3ac`.
-- Omega: no `bb2048` string and no `.mp4` in its archives, yet its circuits ship the same stubs.
+- Omega: no `bb2048` string, no `.mp4`, and no loaded draw binds a stub; what its screens show is unread.
 
 ## Next Steps
 

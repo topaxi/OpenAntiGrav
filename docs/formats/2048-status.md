@@ -431,6 +431,7 @@ interviews in the order Feisar, Auricom, AG Systems, Piranha, then Qirex, matchi
 F, AU, AG, P, Q. So `videobillboardN` is cell N read column by column (inferred from the tags,
 confidence 75; the bind and the UV remap are unread).
 
-Not played here. Omega: its executable holds no `bb2048` or `videobillboard` string and none of
-its archives lists an `.mp4` (**checked, differs**: the screens' source on Omega is unread), but
-its circuits ship the same stubs.
+Not played here. Omega: its executable holds no `bb2048` or `videobillboard` string, none of its
+archives lists an `.mp4`, and the loader finds no draw that binds a `videobillboard` stub on its
+2048 circuits (**checked, differs**: what its screens show, and from where, is unread), though the
+circuits ship the stub textures.
