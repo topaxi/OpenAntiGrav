@@ -110,6 +110,129 @@ fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
     );
 }
 
+/// The 16-bit waveforms of 2048's banks are little-endian: read in HD's order they are white
+/// noise, whose mean step is about 1.4 times its RMS against about 0.3 for a recorded sound
+/// (`docs/formats/2048-audio.md`, "16-bit PCM waveforms").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn every_16_bit_waveform_of_the_race_banks_decodes_to_a_sound_not_noise() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let mut checked = 0;
+    for entry in [
+        NGP,
+        r"Data\audio\sound\speech.bnk",
+        r"Data\audio\sound\shipHD.bnk",
+    ] {
+        let blob = archives.read_name(entry).expect("the bank reads");
+        let bank = oag_formats::sblk::Bank::parse(&blob).expect("the bank parses");
+        for sound in bank.sounds() {
+            if sound.is_adpcm() {
+                continue;
+            }
+            let data = bank.waveform(&sound).expect("the span is in the bank");
+            let pcm = oag_formats::sblk::decode_pcm16(data, sound.order);
+            let samples: Vec<f64> = pcm.iter().map(|&s| f64::from(s)).collect();
+            let rms = (samples.iter().map(|s| s * s).sum::<f64>() / samples.len() as f64).sqrt();
+            if rms == 0.0 {
+                continue;
+            }
+            let step = samples.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>()
+                / (samples.len() - 1) as f64;
+            checked += 1;
+            assert!(
+                step / rms < 0.9,
+                "{entry} command {}: roughness {:.2} at RMS {rms:.0}",
+                sound.command,
+                step / rms
+            );
+        }
+    }
+    assert!(checked >= 20, "only {checked} 16-bit spans checked");
+}
+
+/// The Missile's lists key two voices together on the branch a zero cue variable picks, and
+/// the lock tone runs as its list (`docs/formats/2048-audio.md`, "The Missile's two voices").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_missile_plays_both_voices_of_its_list_and_the_lock_tone_runs_as_one() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let mut rng = oag_core::Rng::new(1);
+    for (cue, looping) in [(Cue::Missile, false), (Cue::MissileTravel, true)] {
+        let voices = sounds.voices(cue, &mut rng).expect("loaded");
+        assert_eq!(voices.len(), 2, "{cue:?}");
+        assert!(voices.iter().all(|v| v.looping == looping), "{cue:?}");
+    }
+    assert_eq!(
+        sounds
+            .held_voices(Cue::MissileTravel, &mut rng)
+            .map(|v| v.len()),
+        Some(2),
+        "the travel loop holds both"
+    );
+    // The pair is authored at 90 and 270 degrees and turns with its emitter: wherever that
+    // is, one voice mirrors the other.
+    let pair = sounds.voices(Cue::Missile, &mut rng).expect("loaded");
+    for emitter in [-0.3, 0.0, 0.3] {
+        let at = oag_sound::sfx::VoicePlace {
+            pan: Some(emitter),
+            ..oag_sound::sfx::VoicePlace::DRY
+        };
+        let ears = |voice: usize| {
+            let mut mixer = oag_audio::Mixer::new(48_000);
+            oag_sound::sfx::start_voices(&mut mixer, &pair[voice..=voice], oag_audio::Bus::Sfx, at);
+            let mut out = vec![0.0f32; 48_000];
+            mixer.render(&mut out);
+            let ear = |side: usize| {
+                out.iter()
+                    .skip(side)
+                    .step_by(2)
+                    .map(|s| s * s)
+                    .sum::<f32>()
+                    .sqrt()
+            };
+            (ear(0), ear(1))
+        };
+        let (first, second) = (ears(0), ears(1));
+        let share = |(left, right): (f32, f32)| left / (left + right);
+        assert!(
+            (share(first) + share(second) - 1.0).abs() < 0.01,
+            "emitter {emitter}: {first:?} against {second:?}"
+        );
+    }
+    let program = sounds.program(Cue::LockOn).expect("the lock list runs");
+    // Seek for two seconds, then lock for two: beeps of 30 ticks on the 240 Hz tick, 80
+    // apart seeking and 45 apart locked, never more than the pair sounding.
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let at = oag_sound::sfx::VoicePlace::DRY;
+    let mut playing =
+        oag_sound::sfx::Playing::open(program, &mut mixer, oag_audio::Bus::Sfx, at, &mut rng);
+    let mut run =
+        |playing: &mut oag_sound::sfx::Playing, locked: i8, mixer: &mut oag_audio::Mixer| {
+            playing.set_parameter(0, locked);
+            let before = playing.keyed();
+            let mut most = 0;
+            for _ in 0..120 {
+                playing.advance(1.0 / 60.0, mixer, oag_audio::Bus::Sfx, at, &mut rng);
+                most = most.max(mixer.active_voices());
+            }
+            (playing.keyed() - before, most)
+        };
+    let (seek, seek_most) = run(&mut playing, 0, &mut mixer);
+    let (lock, lock_most) = run(&mut playing, 1, &mut mixer);
+    assert_eq!((seek_most, lock_most), (2, 2), "one beep's pair at a time");
+    // 480 ticks each: 480 / 80 = 6 beeps seeking, 480 / 45 = 10.7 locked, two key-ons apiece.
+    assert!((10..=14).contains(&seek), "seeking keyed {seek}");
+    assert!((19..=23).contains(&lock), "locked keyed {lock}");
+    playing.stop(&mut mixer);
+    assert_eq!(mixer.active_voices(), 0);
+}
+
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn the_gift_cannon_fires_the_heavy_shot() {

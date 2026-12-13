@@ -185,8 +185,7 @@ every weapon site posts the `NGP_` spelling for a CRC-id event (the race's bank 
 legacy spelling for a named mode (mode id below `0x17`), and the names are hashed raw. So for an event the
 six silences are right: the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
 has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, `SHURIKENEXPL`,
-`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). Held cues play one waveform: the Vita tick has no
-program runner. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
+`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). Held cues play one waveform, except the Missile's three (below). `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
 Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` parses, but which cue a collision plays is
@@ -203,7 +202,63 @@ posts `_NGP_ShipDeath`, which the 2048 bank lacks). `NGP_CannonHeavy` is **porte
 Omega: this loader reads no sound from its every-emitter event and does from the player's `_PC`
 event (`gift-cannon.md`, "The HUD", Omega paragraph).
 
+## 16-bit PCM waveforms are little-endian (2026-12-13)
+
+A descriptor whose `mode` sets `0x80` binds 16-bit PCM behind a 16-byte header, not PS-ADPCM
+([psp-audio.md](psp-audio.md), HD's second codec, which is big-endian). **2048's banks hold the samples
+in the bank's own order, little-endian.** Confidence 95: the header word at bytes 4..8 reads as the
+sample count only little-endian (`a0 90 02 00` = 168,096, the frame count of `~NGP_MissileTravel`), and
+every span decodes to white noise big-endian and to a recorded sound little-endian. Levels (RMS of
+32,768; uniform noise is 18,919):
+
+| Bank | Cues | Big-endian (the fault) | Little-endian |
+| --- | --- | --- | --- |
+| `Weapons_NGP.bnk` | `~NGP_MissileTravel` (2 spans) | 18,953 / 18,903, 259 / 260 full-scale samples | 3,935 / 3,797, none |
+| `Weapons_NGP.bnk` | `NGP_MissileFire` (2 spans) | 18,814 / 18,843, 157 / 185 | 6,977 / 7,017, 252 / 263 (the disc's own) |
+| `Weapons_NGP.bnk` | `NGP_EarRing` (2 spans) | 18,886 | 8,252 |
+| `speech.bnk` | `go`, `NEW_LAP_REC`, `HBEAT` | 16,176 to 18,937 | 2,437 to 8,737 |
+| `shipHD.bnk` | `RESET`, `FLIP`, `~n9`, `~n10` | 18,786 to 18,932 | 5,971 to 10,158 |
+
+`sfx_2048_weapon_cues_ground_truth::every_16_bit_waveform_of_the_race_banks_decodes_to_a_sound_not_noise`
+pins it. HD's banks are big-endian and unchanged (`hd_sound_ground_truth`); no PSP or PS2 waveform sets
+the flag. **Omega: checked, differs**: its banks are Wwise (`.wem`), which this decoder never reads.
+
+## The Missile's two voices and the lock tone (2026-12-13)
+
+`NGP_MissileFire` and `~NGP_MissileTravel` are one list each: `0x22` guards on cue variable 2 (the low
+operand byte, Pulse's layout) jump to one of three markers, and branch 0 keys two voices together at 90
+and 270 degrees (hard right and left of a centred emitter; the pair turns with it, the whole-circle pan
+law), branch 2 one. Variables are zero unless a caller supplies them and
+no Vita call site was seen to (confidence 60; HD's Missile reads `[0, 0, 0, 0]` live,
+[cue-variables.md](../ghidra/functions/ps3-hdfury-eu/cue-variables.md)), so both cues play branch 0.
+Before, one of the five waveforms was picked at random.
+
+`~NGP_MissileLock` is a held loop: `0x15`, a guard on variable 0 (seeking `0`, locked `1`), `0x1c` bend
+`0` after 50 ticks or `0x1c` bend `6` after 15, the pair of looping voices at 150 and 210 degrees,
+`0x29` (key off) 30 ticks later, `0x16`. At 240 Hz that is a 125 ms beep every 80 ticks (0.33 s) while
+seeking and every 45 (0.19 s) once locked. The port runs it (handlers:
+[countdown-voice.md](../ghidra/functions/vita-2048-eu-v104/countdown-voice.md), "The held lock tone").
+
+Only these three 2048 weapon cues are walked as lists (`HashedCues::list_tick`); the rest of the table
+plays one waveform, and which of them author lists with guards is not censused.
+
+**The mix, before and after** (headless 2048 race, `--give Missile --give-once --press square`, 25 s,
+`--dump-audio`'s own report; the output peaks at the limiter's 0.95 ceiling either way and no sample is
+hard-clamped): pre-limiter peak 2.66 to 1.78, deepest limiter gain 0.357 to 0.534, frames below 0.5 gain
+25,618 to 0. With the Missile held instead of fired (`--autopilot`), 2.77 to 1.95. Without any Missile
+given, 2.68 to 1.88: the other 16-bit sounds above account for that part.
+
+The lock tone's fallback, for a title whose list does not run, played a looping waveform and dropped the
+handle, so each lock gained or changed left one more loop playing: on 2048 this stacked, with the Missile
+held, until the race ended (10 forward changes in a 25 s autopilot race, one leaked loop each; Pure's two waveforms do not
+loop, so its blips are unchanged). It holds one voice now (`sfx::tests::a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice`).
+
 ## Checked against Omega
+
+**Missile sounds (2026-12-13).** Omega resolves `NGP_MissileFire` and `_NGP_MissileTravel` to Wwise
+events (one voice set per post), and `_NGP_MissileLock` does not load (switch value unread), so it had no
+lock loop to stack. A headless Omega race with `--give Missile` gives byte-identical audio before and
+after this change.
 
 **Checked, differs (format), agrees (directory).** Omega's `.bnk` are Wwise
 (`BKHD`), not `SBlk`: none of `sblk::Bank::parse`, the hashed lookup or the

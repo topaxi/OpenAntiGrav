@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
 
+use oag_bytes::ByteOrder;
+
 /// Hashes a byte string by its length and three 16-byte windows (start, middle, end), so a lookup
 /// costs the same for a 4 KiB waveform and a 4 MiB one. Hashing every byte with the standard
 /// hasher costs a bank load whose waveforms are all distinct (Pure's) 0.1 %.
@@ -44,10 +46,36 @@ impl Hasher for Sampled {
 
 type Waveforms = HashMap<Box<[u8]>, Arc<Vec<i16>>, BuildHasherDefault<Sampled>>;
 
+/// How a waveform's bytes decode: part of the memo key.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Codec {
+    Adpcm,
+    Pcm16(ByteOrder),
+}
+
 #[derive(Default)]
 struct Memo {
     adpcm: Waveforms,
-    pcm16: Waveforms,
+    pcm16_big: Waveforms,
+    pcm16_little: Waveforms,
+}
+
+impl Memo {
+    fn map(&self, codec: Codec) -> &Waveforms {
+        match codec {
+            Codec::Adpcm => &self.adpcm,
+            Codec::Pcm16(ByteOrder::Big) => &self.pcm16_big,
+            Codec::Pcm16(ByteOrder::Little) => &self.pcm16_little,
+        }
+    }
+
+    fn map_mut(&mut self, codec: Codec) -> &mut Waveforms {
+        match codec {
+            Codec::Adpcm => &mut self.adpcm,
+            Codec::Pcm16(ByteOrder::Big) => &mut self.pcm16_big,
+            Codec::Pcm16(ByteOrder::Little) => &mut self.pcm16_little,
+        }
+    }
 }
 
 thread_local! {
@@ -75,16 +103,15 @@ pub fn scoped<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// `data`'s samples under the codec `adpcm` names, `decode`d once per open memo.
+/// `data`'s samples under `codec`, `decode`d once per open memo.
 pub(super) fn decoded(
-    adpcm: bool,
+    codec: Codec,
     data: &[u8],
     decode: impl FnOnce(&[u8]) -> Vec<i16>,
 ) -> Arc<Vec<i16>> {
     let known = MEMO.with_borrow(|memo| {
         let memo = memo.as_ref()?;
-        let map = if adpcm { &memo.adpcm } else { &memo.pcm16 };
-        Some(map.get(data).cloned())
+        Some(memo.map(codec).get(data).cloned())
     });
     match known {
         Some(Some(samples)) => samples,
@@ -92,12 +119,8 @@ pub(super) fn decoded(
             let samples = Arc::new(decode(data));
             MEMO.with_borrow_mut(|memo| {
                 if let Some(memo) = memo.as_mut() {
-                    let map = if adpcm {
-                        &mut memo.adpcm
-                    } else {
-                        &mut memo.pcm16
-                    };
-                    map.insert(data.into(), Arc::clone(&samples));
+                    memo.map_mut(codec)
+                        .insert(data.into(), Arc::clone(&samples));
                 }
             });
             samples
@@ -119,16 +142,16 @@ mod tests {
         };
         let (a, b, c) = scoped(|| {
             (
-                decoded(true, &[1, 2], decode),
-                decoded(true, &[1, 2], decode),
-                decoded(false, &[1, 2], decode),
+                decoded(Codec::Adpcm, &[1, 2], decode),
+                decoded(Codec::Adpcm, &[1, 2], decode),
+                decoded(Codec::Pcm16(ByteOrder::Big), &[1, 2], decode),
             )
         });
         assert!(Arc::ptr_eq(&a, &b));
         assert!(!Arc::ptr_eq(&a, &c));
         assert_eq!(decodes.get(), 2);
         // Closed: every ask decodes.
-        decoded(true, &[1, 2], decode);
+        decoded(Codec::Adpcm, &[1, 2], decode);
         assert_eq!(decodes.get(), 3);
     }
 
@@ -139,8 +162,12 @@ mod tests {
         b[40] = 1;
         let (first, second) = scoped(|| {
             (
-                decoded(true, &a, |d| d.iter().map(|&x| i16::from(x)).collect()),
-                decoded(true, &b, |d| d.iter().map(|&x| i16::from(x)).collect()),
+                decoded(Codec::Adpcm, &a, |d| {
+                    d.iter().map(|&x| i16::from(x)).collect()
+                }),
+                decoded(Codec::Adpcm, &b, |d| {
+                    d.iter().map(|&x| i16::from(x)).collect()
+                }),
             )
         });
         assert_eq!((first[40], second[40]), (0, 1));

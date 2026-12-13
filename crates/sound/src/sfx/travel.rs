@@ -16,7 +16,7 @@ use oag_core::math::Vec3;
 use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
 use super::CueTables;
-use super::layers::{self, Where};
+use super::layers::{self, RearPan, Where};
 use super::repeating::TICK_SECONDS;
 use super::{Banks, Cue, Playing};
 
@@ -36,8 +36,16 @@ const _: () = assert!(std::mem::size_of::<TravelVoices>() <= 4096);
 /// one ([`Banks::program`]).
 #[derive(Debug, Clone, Default)]
 struct Slot {
-    voices: Vec<VoiceId>,
+    voices: Vec<Held>,
     playing: Option<Playing>,
+}
+
+/// One held voice and the authored angle it keeps around the emitter.
+#[derive(Debug, Clone, Copy)]
+struct Held {
+    id: VoiceId,
+    angle: i32,
+    rear: RearPan,
 }
 
 /// Where a voice at `at` is heard from, `radius` its emitter's.
@@ -133,7 +141,7 @@ impl TravelVoices {
         // Forget a handle the pool reclaimed before the bolt ended (starved, not
         // stopped), so a later tick does not stop whatever the pool gave it next.
         let was_held = !held.is_empty();
-        held.retain(|&id| mixer.is_playing(id));
+        held.retain(|voice| mixer.is_playing(voice.id));
         match at {
             // Reclaimed this tick: started again on the next.
             Some(_) if was_held && held.is_empty() => {}
@@ -141,16 +149,32 @@ impl TravelVoices {
             Some(at) if held.is_empty() => {
                 let place = heard(at, radius, listener);
                 if let Some(event) = banks.held_voices(cue, rng) {
-                    *held = layers::start(mixer, &event, cue.bus(), place);
-                    log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
+                    let panned = event.iter().any(|v| v.angle != 0);
+                    for voice in &event {
+                        let one = std::slice::from_ref(voice);
+                        let ids = layers::start_panned(mixer, one, cue.bus(), place, panned);
+                        held.extend(ids.into_iter().map(|id| Held {
+                            id,
+                            angle: voice.angle,
+                            rear: voice.rear,
+                        }));
+                    }
+                    if !held.is_empty() {
+                        log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
+                    }
                 } else if let Some((sound, looping)) = banks.pick(cue, rng)
                     && looping
                 {
-                    held.extend(mixer.play(Play {
+                    let id = mixer.play(Play {
                         gain: place.gain,
                         pan: place.pan,
                         front: place.front,
                         ..Play::looping(sound, cue.bus())
+                    });
+                    held.extend(id.map(|id| Held {
+                        id,
+                        angle: 0,
+                        rear: RearPan::Front,
                     }));
                 }
                 // Nothing loaded, or the bank says it is not a loop: the guard of
@@ -159,10 +183,12 @@ impl TravelVoices {
             // Still flying and still held: follow it.
             Some(at) => {
                 let place = heard(at, radius, listener);
-                for &id in held.iter() {
-                    mixer.set_gain(id, place.gain);
-                    mixer.set_pan(id, place.pan);
-                    mixer.set_front(id, place.front);
+                let panned = held.iter().any(|v| v.angle != 0);
+                for voice in held.iter() {
+                    mixer.set_gain(voice.id, place.gain);
+                    let pan = layers::pan_for(place, voice.angle, panned, voice.rear);
+                    mixer.set_pan(voice.id, pan);
+                    mixer.set_front(voice.id, place.front);
                 }
             }
             // The falling edge: no longer flying, or nowhere to place it. The
@@ -173,8 +199,8 @@ impl TravelVoices {
                 if !held.is_empty() {
                     log::trace!("sfx: held {cue:?} released, {} voice(s)", held.len());
                 }
-                for id in held.drain(..) {
-                    mixer.stop(id);
+                for voice in held.drain(..) {
+                    mixer.stop(voice.id);
                 }
             }
         }
@@ -185,8 +211,8 @@ impl TravelVoices {
         for playing in self.slots.iter_mut().filter_map(|s| s.playing.take()) {
             playing.stop(mixer);
         }
-        for id in self.slots.iter_mut().flat_map(|s| s.voices.drain(..)) {
-            mixer.stop(id);
+        for voice in self.slots.iter_mut().flat_map(|s| s.voices.drain(..)) {
+            mixer.stop(voice.id);
         }
     }
 }
