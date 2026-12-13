@@ -133,6 +133,9 @@ another reason: the climb pulls the craft wide".
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
+- Under Pulse's doubled engine this driver's Sebenco walls rise and why is not
+  traced, and Pure-on-Pulse figures from before ADR-0113 are stale
+  ("Sebenco's wall ticks on current main, bisected", below).
 
 ## Next Steps
 
@@ -223,7 +226,14 @@ shield at end of run 133.4 to 124.3. PHANTOM Elite lap 41.35 to 43.98 s; per lap
 - **`01_Track` did not move**: PHANTOM Elite 146 and Novice 748 are identical at
   every commit measured. 748 is the committed push's own figure (664 is the
   figure before the push). A Pulse circuit with Pulse craft is single-disc, so
-  ADR-0113 does not touch it.
+  ADR-0113 does not touch it. The reading that it rose is against the 48-seed
+  table on the lane-ring branch, whose push-at-once column reads 730 (pre-push
+  656): seeds 1-48 against 1-16, not a commit.
+- RAPIER Elite (35 to 41) is within spread; do not judge a change against it.
+- **Craft contact loss per craft moved with it** (`pair`, same runs, before to
+  after): PHANTOM Elite 5.6 to 9.2, Novice 5.7 to 8.5; RAPIER Elite 4.4 to 6.1,
+  Novice 5.3 to 6.9. So Next Steps item 6's "2 to 6 per craft" band is stale on
+  Sebenco too. `01_Track` reads 2.6 and 4.7 at both.
 - `656efb434`, the commit before (the start boost read off the craft's disc):
   PHANTOM Novice 347, within seed spread of 361.
 - **Which law** (`6e3f301b4` with `CraftLaws` fields set one group at a time,
