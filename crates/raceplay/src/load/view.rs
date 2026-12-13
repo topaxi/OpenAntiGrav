@@ -46,6 +46,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         active_mods,
         race_mods,
         mods_differ: _,
+        pads_armed: _,
     } = sim;
     let _pack = texture_pack;
     let mut report = Vec::new();
@@ -382,7 +383,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             geometry::hidden_pads(
                 hides_circuit_pads,
                 options.weapons_on(),
-                options.weapon_pad_mask(title),
+                // A circuit drawn from its own geometry is a disc one, with no table.
+                options.weapon_pad_mask(title, &oag_trackfile::PadRules::default()),
                 // The sim's answer; a circuit with no speed pads has none to hide.
                 !setup.speedup_pads.is_empty(),
             ),

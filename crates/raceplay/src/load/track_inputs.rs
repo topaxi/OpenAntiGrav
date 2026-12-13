@@ -23,6 +23,8 @@ pub(super) struct Inputs {
     pub collision: CollisionWorld,
     pub speedup_pads: Vec<PadVolume>,
     pub weapon_pads: Vec<PadVolume>,
+    /// Which pads each race mode arms: a track file's table, none for a disc circuit.
+    pub pad_rules: oag_trackfile::PadRules,
     /// What the track carries for simulation mods: a track file's properties and
     /// triggers, nothing for a disc circuit.
     pub props: crate::extensions::TrackProps,
@@ -261,6 +263,7 @@ pub(super) fn resolve(
         collision,
         speedup_pads,
         weapon_pads,
+        pad_rules: oag_trackfile::PadRules::default(),
         props: crate::extensions::TrackProps::default(),
         art: None,
     })
@@ -329,6 +332,7 @@ fn foreign(
         collision,
         speedup_pads: f.speedup_pads,
         weapon_pads: f.weapon_pads,
+        pad_rules: f.pads,
         props: crate::extensions::TrackProps {
             track: f.props,
             speedup_pads: f.speedup_pad_props,
