@@ -470,3 +470,21 @@ fn the_weapon_pad_masks_per_event_kind_are_pinned() {
     .collect();
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
 }
+
+/// Which events switch the speed pads off (`m_options` bit `0`): Elimination events alone.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn fifteen_elimination_events_switch_the_speed_pads_off() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let doc = sp_xml_document(&mut archives);
+    let off: Vec<_> = oag_tables::mjolnir::campaign::events(&doc)
+        .into_iter()
+        .filter(|event| {
+            oag_2048::campaign::race_terms(&doc, event).is_some_and(|terms| !terms.speed_pads)
+        })
+        .collect();
+    assert_eq!(off.len(), 15);
+    assert!(off.iter().all(|event| event.kind == EventKind::Elimination));
+}

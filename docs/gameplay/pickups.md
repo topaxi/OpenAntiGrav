@@ -221,6 +221,14 @@ lobby's generated event (`0x812ba404`). That event writes `12` for every elimina
 a plain race, also drawing one-class and one-weapon race variants by its seed, which ours does
 not (confidence 80, the evidence page). The constructors' own `3` never survives to a race.
 
+**Speed pads go with them in some races.** An event whose `m_options` has bit 0 has no speed pads
+at all, drawn or triggered: 15 of the 26 Elimination events, and the lobby's generated Eliminator
+(so a free one on a native 2048 circuit; HD and Fury circuits and campaigns, and Omega's free
+Eliminator, keep them). Every other race keeps all of them, including the other 11 Elimination events,
+where an `elim_` weapon pad can stand on a speed pad
+([weapon-pad-sets.md](../ghidra/functions/vita-2048-eu-v104/weapon-pad-sets.md#the-speed-pads-m_options-bit-0),
+confidence 84; Omega the same).
+
 **What a pad hands out** is its class: a yellow pad's draw keeps the offensive weapons (Rocket,
 Missile, Quake, Cannon, Plasma) and a green pad's the defensive ones (Turbo, Shield, Autopilot,
 Bomb, Mine, Leach Beam); the other class's weights leave the roll, as they leave the total in

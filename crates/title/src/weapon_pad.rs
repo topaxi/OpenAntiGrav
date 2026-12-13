@@ -210,6 +210,9 @@ pub struct WeaponPadSets {
     /// `12` (both elimination sets) for every elimination, the value 24 of `SP.xml`'s 26
     /// Elimination events author.
     pub eliminator_mask: u8,
+    /// Whether an Eliminator no event authors keeps the speed pads: the lobby's generated event
+    /// writes `m_options = 5` for one (bit `0` switches them off) and `4` for a race.
+    pub eliminator_speed_pads: bool,
     /// What an offensive pad's draw may hand out; every other weapon's weight leaves the roll.
     pub offensive: &'static [oag_tables::weapons::Weapon],
     /// What a defensive pad's draw may hand out.
@@ -224,6 +227,7 @@ impl WeaponPadSets {
         Self {
             race_mask: 3,
             eliminator_mask: 12,
+            eliminator_speed_pads: false,
             offensive: &[
                 Weapon::Rocket,
                 Weapon::Missile,
