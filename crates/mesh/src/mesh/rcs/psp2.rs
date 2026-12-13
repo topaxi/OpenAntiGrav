@@ -619,6 +619,8 @@ fn build_scanned(
         }
         // HD's `nr_twinblend`: unlit, three coordinate pairs, one glow-table entry.
         let twin_here = twin.of(submesh.material);
+        let sign_glow = (submesh.material.and_then(|m| decoded.materials.get(m)))
+            .is_some_and(vita_slots::is_sign_glow);
         let (colour, lit, role) = match zone {
             None if twin_here.is_some() => (
                 [1.0; 4],
@@ -627,6 +629,7 @@ fn build_scanned(
                     | crate::mesh::slots::NO_SUN
                     | twin_here.map_or(0, |t| t.slot << crate::mesh::slots::MATERIAL_SHIFT),
             ),
+            None if sign_glow => ([1.0; 4], 0.0, role | crate::mesh::slots::EMISSIVE),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (

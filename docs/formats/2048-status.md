@@ -414,3 +414,24 @@ paired track textures), keeps the trackZone triangle count exactly and re-welds
 its vertices, and ships its main track model with 3.0-14.2x the triangles. The
 base circuits keep their texture dimensions; the DLC textures are half the width. The table is in
 [omega-status.md](omega-status.md#re-cooked-measured-2026-10-19-asset-lineage-census).
+
+## Video screens: the track screens show `videobillboardN` stubs (2026-12-13)
+
+Every one of the ten native circuits draws its large ad screens (`videoscreen_*`,
+`fc01_video_emissive`) with a stub texture, `videobillboardN.gxt`: 12 to 97 draws a circuit
+(the loader reports the count). A player sees the stub: a number and a two-letter tag on a panel
+("5 Q", "4 P"). The HD-lineage circuits have none. Park's start-grid panel is one of these screens
+(`videobillboard8`), which is why Park stands no countdown card: it authors no `billboard8` quad.
+
+**The original plays a video on them (confidence 80 that it is the screens' picture).** The
+executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens
+`data/Videos/bb2048.mp4` (`bb2048Zone8.mp4` in Zone). The base package ships both.
+`bb2048.mp4` is 768x512, 360 s, a 3x4 grid of 256x128 cells; its first column is the team
+interviews in the order Feisar, Auricom, AG Systems, Piranha, then Qirex, matching the stubs' tags
+F, AU, AG, P, Q. So `videobillboardN` is cell N read column by column (inferred from the tags,
+confidence 75; the bind and the UV remap are unread).
+
+Not played here. Omega: its executable holds no `bb2048` or `videobillboard` string, none of its
+archives lists an `.mp4`, and the loader finds no draw that binds a `videobillboard` stub on its
+2048 circuits (**checked, differs**: what its screens show, and from where, is unread), though the
+circuits ship the stub textures.

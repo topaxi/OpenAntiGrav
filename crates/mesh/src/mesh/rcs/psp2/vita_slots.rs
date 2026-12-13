@@ -172,6 +172,18 @@ pub(super) fn vita_emistint_slots(
         .collect()
 }
 
+/// Whether a material is `sign_emissive_glow`, the start gantry's and the advert hoardings' quad,
+/// on 2048 and on Omega. Every program of either title that samples the picture draws it under fog
+/// and reads no vertex colour, lightmap or light, while the meshes can carry a black `NOVAColor` or
+/// a near-black lightmap (`docs/formats/rcsmaterial.md`, "2048's `sign_emissive_glow`").
+pub(super) fn is_sign_glow(material: &psp2::material::Material) -> bool {
+    material
+        .name
+        .rsplit(['/', '\\'])
+        .next()
+        .is_some_and(|file| file.eq_ignore_ascii_case("sign_emissive_glow.rcsmaterial"))
+}
+
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
 /// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`, `2048_Ship_Lights` or `videoscreen_*`) whose fragment
 /// program skips ambient and sun.
