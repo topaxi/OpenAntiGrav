@@ -24,6 +24,10 @@ difficulty: easy (70)
    picker screens open archives on the page's thread). Candidate scout.
 4. **Language switch mid-race**: the prefetch uses the language live at race start.
 5. **One 41 ms finishing frame after the fix** (2048, load 42, `ticks` 26.8 ms, `prep` 2.9) was
-   not attributed; five other runs did not repeat it. Same command, repeat under load.
+   not attributed; the other runs did not repeat it. Same command, repeat under load.
+6. **The disc dialects' worker uploads the whole front-end sheet too** (`EndRacePrep::build`).
+   On 2048 that upload cost the race's first frames 20 ms and more, so the pages now cut their
+   sheet (`Sheet::subset`). Pulse measured no frame over budget; HD's race start was not measured.
+   Measure: worst `frame-spike` total of race ticks 1 to 30 on HD, with and without the worker.
 
 Measuring command (desktop): see the doc section above.
