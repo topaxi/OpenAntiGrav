@@ -8,8 +8,16 @@ use super::*;
 
 mod model_raster;
 
-/// The roots a race of `style` reads on `title`: the named skin's, or the title's own
-/// (the default skin) for no name, an unknown one, or a title with no `HUD Style` list.
+/// What a race's `HUD STYLE` resolves to.
+pub(super) struct HudRoots {
+    pub(super) layouts: &'static oag_title::HudLayouts,
+    pub(super) skin: Option<&'static oag_title::HudSkin>,
+    /// `HUD STYLE` is [`oag_title::hud::HUD_STYLE_OFF`]: the HUD is loaded and not drawn.
+    pub(super) off: bool,
+}
+
+/// The roots a race of `style` in `mode` reads on `title`: the named skin's, or the title's own
+/// (the default skin) for no name, an unknown one, or a title with no `HUD STYLE` list.
 ///
 /// An unknown name is reported, since a setting saved on another title's list is an
 /// ordinary state (the file is shared) and the HUD would otherwise silently differ from
@@ -19,16 +27,30 @@ pub(super) fn hud_roots(
     style: Option<&str>,
     add_on_campaign: Option<&str>,
     lineage: Option<&oag_title::race::CircuitLineage>,
+    mode: (Mode, usize),
     report: &mut Vec<String>,
-) -> (
-    &'static oag_title::HudLayouts,
-    Option<&'static oag_title::HudSkin>,
-) {
+) -> HudRoots {
+    // Gated on the list that offers the value: the settings file is shared between titles, and
+    // a title with no row must not have its HUD taken away by another's choice.
+    let off = !title.hud.skins.is_empty()
+        && style.is_some_and(|name| {
+            name.trim()
+                .eq_ignore_ascii_case(oag_title::hud::HUD_STYLE_OFF)
+        });
+    if off {
+        report.push("HUD Style: OFF; the race HUD is not drawn".to_string());
+    }
+    let style = if off { None } else { style };
+    let plain = |layouts| HudRoots {
+        layouts,
+        skin: None,
+        off,
+    };
     // A circuit family raced under another game's rules draws that game's HUD, whatever the
     // `HUD Style` list says: the executable's 2048-lineage managers name their set outright.
     if let Some(lineage) = lineage {
         report.push(format!("HUD: the {} circuits' own layouts", lineage.prefix));
-        return (lineage.layouts, None);
+        return plain(lineage.layouts);
     }
     // A downloadable campaign's own race managers load their own files, ahead of any skin.
     if let Some(campaign) = add_on_campaign {
@@ -40,7 +62,7 @@ pub(super) fn hud_roots(
         {
             Some(add_on) => {
                 report.push(format!("HUD: the {campaign} campaign's layouts"));
-                return (add_on.hud, None);
+                return plain(add_on.hud);
             }
             None => report.push(format!(
                 "HUD: this title has no {campaign:?} campaign; its own layouts are drawn"
@@ -48,7 +70,7 @@ pub(super) fn hud_roots(
         }
     }
     let Some(default) = title.hud.default_skin() else {
-        return (title.hud, None);
+        return plain(title.hud);
     };
     let skin = match (
         style.map(str::trim).filter(|s| !s.is_empty()),
@@ -64,8 +86,43 @@ pub(super) fn hud_roots(
             default
         }
     };
-    report.push(format!("HUD Style: {}", skin.name));
-    (skin.layouts, Some(skin))
+    let (mode, people) = mode;
+    let skin = if skin.default_where_shared
+        && hud_layout_for(skin.layouts, mode, people)
+            == hud_layout_for(default.layouts, mode, people)
+    {
+        report.push(format!(
+            "HUD Style {} has no {mode:?} layout; the {} skin is drawn",
+            skin.name, default.name
+        ));
+        default
+    } else {
+        skin
+    };
+    if !off {
+        report.push(format!("HUD Style: {}", skin.name));
+    }
+    HudRoots {
+        layouts: skin.layouts,
+        skin: Some(skin),
+        off,
+    }
+}
+
+/// The skin's face for the chosen language: its own Japanese or Russian copy where the plugin is
+/// that language's.
+fn skin_font_file(
+    files: oag_title::hud::SkinFontFile,
+    chosen: Option<&oag_ui::language::Language>,
+) -> &'static str {
+    let plugin = chosen.map_or_else(String::new, |language| language.plugin.to_ascii_lowercase());
+    if plugin.contains("japanese") {
+        files.japanese
+    } else if plugin.contains("russian") {
+        files.russian
+    } else {
+        files.latin
+    }
 }
 
 /// Which layout a mode draws its HUD from, on the title that is open.
@@ -183,7 +240,18 @@ pub(super) fn load_hud(
         options.hud_style.as_deref(),
         options.add_on_campaign.as_deref(),
     );
-    let (hud, skin) = hud_roots(title, style, add_on_campaign, lineage, report);
+    let HudRoots {
+        layouts: hud,
+        skin,
+        off,
+    } = hud_roots(
+        title,
+        style,
+        add_on_campaign,
+        lineage,
+        (mode, views.people),
+        report,
+    );
     let art = lineage
         .map(|lineage| lineage.art)
         .or_else(|| skin.and_then(|skin| skin.art))
@@ -305,6 +373,7 @@ pub(super) fn load_hud(
     let space = oag_display::space::Space::of(
         lineage
             .and_then(|lineage| lineage.grid)
+            .or_else(|| skin.and_then(|skin| skin.grid))
             .unwrap_or(archives.layout.platform),
     );
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
@@ -443,15 +512,24 @@ pub(super) fn load_hud(
     // The skin's own face, only for a retro `HUD Style`; the value face again otherwise
     // (nothing draws in it), so a default-skin race costs no further font decode. A slot
     // that will not resolve is reported by `hud_font` and draws in the 5x7 set.
-    let skin_font = match skin.and_then(|skin| skin.font_role) {
-        Some(role) => {
+    let skin_font = match skin.and_then(|skin| skin.font_role.map(|role| (skin, role))) {
+        Some((skin, role)) => {
             let copies = oag_ui::language::load::definition_copies_with_font(
                 archives,
                 language_plugins,
                 role,
             );
             let preferred = chosen.and_then(|c| copies.iter().find(|l| l.plugin == c.plugin));
-            hud_font(archives, &copies, preferred, role, report)
+            match skin.font_file.filter(|_| copies.is_empty()) {
+                Some(files) => {
+                    let name = skin_font_file(files, chosen);
+                    report.push(format!(
+                        "HUD: no language plugin names a {role:?} font; reading the skin's own {name}"
+                    ));
+                    read_hud_font(archives, name, role, 0, report)
+                }
+                None => hud_font(archives, &copies, preferred, role, report),
+            }
         }
         None => font.clone(),
     };
@@ -493,6 +571,7 @@ pub(super) fn load_hud(
         split,
         split_columns,
         split_hud,
+        hidden: off,
         vector_icons: mod_icons.vector.clone(),
         vector_base: None,
     };
@@ -1197,7 +1276,19 @@ pub(super) fn hud_font(
         ));
         return oag_ui::font::Atlas::build();
     };
-    match archives.read_font(&name).map_err(|e| e.to_string()) {
+    let border = oag_ui::language::load::role_border(languages, preferred, role);
+    read_hud_font(archives, &name, role, border, report)
+}
+
+/// The face at `name`, drawn as the role `role`, with `border` pixels of `borderExtendPixels`.
+fn read_hud_font(
+    archives: &mut oag_assets::Archives,
+    name: &str,
+    role: &str,
+    border: u32,
+    report: &mut Vec<String>,
+) -> oag_ui::font::Atlas {
+    match archives.read_font(name).map_err(|e| e.to_string()) {
         Ok(font) => {
             report.push(format!(
                 "HUD font {name} (role {role:?}): {}x{} atlas, {} glyph(s), line height {}",
@@ -1210,9 +1301,8 @@ pub(super) fn hud_font(
             // author HD's numbers; the front end already lays its text out through
             // this scale (`1.0` on every other source), see
             // `oag_display::space::Space::font_texel_scale`.
-            let border = oag_ui::language::load::role_border(languages, preferred, role);
             let (atlas, border) = oag_ui::font::Atlas::from_pack(
-                archives, &name, &font, border, "HUD font", None, report,
+                archives, name, &font, border, "HUD font", None, report,
             )
             .unwrap_or_else(|| (oag_ui::font::Atlas::from_font(&font), border));
             atlas.with_border_extend(border).with_texel_scale(

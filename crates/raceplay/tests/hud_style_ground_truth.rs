@@ -61,6 +61,28 @@ fn names(title: &Title) -> Vec<&'static str> {
     title.title.hud.skins.iter().map(|skin| skin.name).collect()
 }
 
+fn vita() -> Title {
+    Title {
+        title: oag_2048::TITLE,
+        source: "data/extracted/vita/PCSF00007",
+    }
+}
+
+fn load_2048(style: &str, mode: oag_race::Mode) -> Option<race::Loaded> {
+    let source = oag_testdata::exact(vita().source)?;
+    Some(
+        race::load(&race::Options {
+            no_effects: true,
+            source: source.display().to_string(),
+            class: "VENOM".to_string(),
+            mode,
+            hud_style: Some(style.to_string()),
+            ..race::Options::default()
+        })
+        .expect("loading the race"),
+    )
+}
+
 /// A skin's race: its own bars are in the layout, its face is its own and loaded, and the
 /// default skin has neither.
 fn check_single_screen(title: &Title) {
@@ -403,4 +425,123 @@ fn no_pulse_pure_or_2048_layout_authors_an_rc_kmh_unit_label() {
         }
     }
     assert!(checked == 0 || checked % 5 == 0);
+}
+
+/// 2048's two retro sets: HD's layouts in the Vita package, authored 1920x1080, with the face
+/// read by name since no language plugin declares `2097HUD`/`wo3HUD`. A Detonator race, which
+/// neither set covers, draws the 2048 skin whole.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn vita_2048_races_the_retro_sets_it_ships_and_falls_back_for_detonator() {
+    for (style, dir) in [
+        ("2097", r"Data\XML\2097_hud\"),
+        ("WIP3OUT", r"Data\XML\wo3_hud\"),
+    ] {
+        let Some(loaded) = load_2048(style, oag_race::Mode::SingleRace) else {
+            return;
+        };
+        let layout = loaded.hud.layout.as_ref().expect("a HUD layout");
+        assert!(layout.sprite(RETRO_BAR).is_some(), "{style}");
+        assert!(
+            loaded
+                .report
+                .iter()
+                .any(|line| line.starts_with(&format!("HUD {dir}Arcade_HUD.xml:"))),
+            "{style}: {:?}",
+            loaded.report
+        );
+        assert!(
+            !loaded.report.iter().any(|line| line.contains("5x7")),
+            "{style}: {:?}",
+            loaded.report
+        );
+        let face = loaded.hud.skin_font.line_height;
+        assert!(
+            (face - FALLBACK_LINE).abs() > f32::EPSILON
+                && (face - loaded.hud.font.line_height).abs() > f32::EPSILON,
+            "{style}: the skin's own face ({face})"
+        );
+        assert_eq!(
+            loaded.hud.space,
+            oag_display::space::Space::of(oag_disc::Platform::Ps3),
+            "{style}: the grid the files are authored in"
+        );
+        assert!(!loaded.hud.hidden);
+    }
+    let Some(loaded) = load_2048("2097", oag_race::Mode::Detonator) else {
+        return;
+    };
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("has no Detonator layout")),
+        "{:?}",
+        loaded.report
+    );
+    assert_eq!(
+        loaded.hud.space,
+        oag_display::space::Space::of(oag_disc::Platform::Vita)
+    );
+    assert_eq!(loaded.hud.art.hud_font_role, "2048HUD");
+    assert!(loaded.hud.layout.is_some());
+}
+
+/// Every root of 2048's retro sets, single screen and both split cuts, composes whole.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn every_root_of_2048s_retro_sets_composes() {
+    let Some(source) = oag_testdata::exact(vita().source) else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("2048 opens");
+    for skin in oag_2048::TITLE
+        .hud
+        .skins
+        .iter()
+        .filter(|skin| skin.font_file.is_some())
+    {
+        let h = skin.layouts;
+        let split = h.split.expect("a split row");
+        let vertical = split.vertical.expect("a vertical row");
+        for root in [h.arcade, h.elimination, h.time_trial, h.speed_lap, h.zone]
+            .into_iter()
+            .chain(split.arcade)
+            .chain(split.elimination)
+            .chain(vertical.arcade)
+            .chain(vertical.elimination)
+        {
+            let composed = oag_hud::compose(root, |path| archives.read_name(path).ok())
+                .unwrap_or_else(|| panic!("{} {root} composes", skin.name));
+            assert!(
+                composed.missing.is_empty() && composed.layout.skipped.is_empty(),
+                "{} {root}: {:?} {:?}",
+                skin.name,
+                composed.missing,
+                composed.layout.skipped
+            );
+        }
+        let files = skin.font_file.expect("filtered");
+        for face in [files.latin, files.japanese, files.russian] {
+            assert!(archives.read_font(face).is_ok(), "{} {face}", skin.name);
+        }
+    }
+}
+
+/// `OFF` loads a HUD (the countdown draws inside it) and marks it not drawn.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn hd_hud_style_off_loads_the_hud_hidden() {
+    let Some(loaded) = load(&HD, Some("OFF"), 0) else {
+        return;
+    };
+    assert!(loaded.hud.hidden && loaded.hud.layout.is_some());
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("HUD Style: OFF")),
+        "{:?}",
+        loaded.report
+    );
 }

@@ -69,6 +69,9 @@ pub const SKINS: &[oag_title::HudSkin] = &[
         font_role: None,
         art: None,
         loyalty: 0,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
     oag_title::HudSkin {
         name: "2097",
@@ -84,6 +87,9 @@ pub const SKINS: &[oag_title::HudSkin] = &[
         font_role: Some("2097HUD"),
         art: Some(&RETRO_ART),
         loyalty: 6000,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
     oag_title::HudSkin {
         name: "WIP3OUT",
@@ -99,6 +105,9 @@ pub const SKINS: &[oag_title::HudSkin] = &[
         font_role: Some("wo3HUD"),
         art: Some(&RETRO_ART),
         loyalty: 10000,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
 ];
 
