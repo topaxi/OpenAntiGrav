@@ -861,12 +861,27 @@ mod tests {
     /// The oblique matrix keeps the picture and lays depth 0 on the plane, under it negative.
     #[test]
     fn the_clip_plane_keeps_the_picture_and_cuts_under_the_water() {
-        let view = Mat4::look_at_rh(
-            Vec3::new(0.0, 40.0, 0.0),
-            Vec3::new(0.0, 20.0, -100.0),
-            Vec3::Y,
-        );
-        let main = Mat4::perspective_rh(1.2, 1.7, 1.0, 5000.0) * view;
+        // A right-handed, `0..1` depth perspective from 40 units up, looking along `-z`.
+        let (f, near, far) = (1.4, 1.0, 5000.0);
+        let projection = Mat4::from_cols_array(&[
+            f / 1.7,
+            0.0,
+            0.0,
+            0.0, //
+            0.0,
+            f,
+            0.0,
+            0.0, //
+            0.0,
+            0.0,
+            far / (near - far),
+            -1.0, //
+            0.0,
+            0.0,
+            near * far / (near - far),
+            0.0,
+        ]);
+        let main = projection * Mat4::from_translation(Vec3::new(0.0, -40.0, 0.0));
         let mirrored = flip_x() * main * Mirror::enhanced(-10.0).matrix();
         let clipped = clip_below(mirrored, -10.0);
         for (y, above) in [(5.0, true), (-30.0, false)] {
