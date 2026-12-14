@@ -71,12 +71,13 @@ fn advanced(looks: Looks) -> Vec<&'static str> {
     if materials {
         rows.push("graphics.circuit_lighting");
     }
-    // REFLECTION RESOLUTION is on the titles that draw a screen-space glass or sea target.
+    rows.push("graphics.water");
+    // REFLECTION RESOLUTION, after WATER, is on the titles that draw a screen-space glass or sea
+    // target.
     if glass_target {
         rows.push("graphics.reflection_resolution");
     }
     rows.extend([
-        "graphics.water",
         "graphics.bloom",
         "graphics.model_detail",
         "graphics.texture_detail",
