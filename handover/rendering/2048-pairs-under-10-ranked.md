@@ -152,7 +152,7 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main. Moa's `road` +
    `sides` 7.50 -> 4.38 (target 3: **not met**). Audit items not touched: the fog curve (Moa density 0.0004; the
    2026-11-09 sweep moved no band by 0.6), the constant-colour products' sRGB step and the sea's specular (neither on
-   Moa's box), HD's blend factors. **Moa permutation read (2026-12-14, `2048-moa-wall-light`): clean negative.** The circuit picker sends a track-bit lightmapped draw to #14/#20 (craft shadow) and any other to #16/#22, the `VLn` program when a light is selected; ours draws both axes already, so nothing to wire. Moa's `road` + `sides` stays 4.38: about 0.7 of it is a horizontal parallax offset (best shift +5 px, near left +7, far 0; a pose/capture term for lane 8), the rest a grey deficit that grows with distance (far road -10 levels, right wall -4; ours' fog is near zero there, the original's is unread). **Next (Moa):** live-read the fog region-table entry, the lightmap texel and `novaScaleBiasPower` at Moa's grid (the Empire Climb poke recipe in `2048-material-params.md`), and pin the Moa pose (lane 8). Evidence: `2048-material-params.md`, "The permutation is not the cause"; `lighting-schema.md`, "Which lightmapped program a circuit draw takes". Amphiseum's blue pit panels and black right wall are still unread.
+   Moa's box), HD's blend factors. **Moa permutation read (2026-12-14, `2048-moa-wall-light`): clean negative.** The circuit picker sends a track-bit lightmapped draw to #14/#20 (craft shadow) and any other to #16/#22, the `VLn` program when a light is selected; ours draws both axes already, so nothing to wire. Moa's `road` + `sides` stays 4.38: about 0.7 of it is a horizontal parallax offset (best shift +5 px, near left +7, far 0; a pose/capture term for lane 8), the rest a grey deficit that grows with distance (far road -10 levels, right wall -4; ours' fog is near zero there, the original's is unread). **Moa live read done (2026-12-14, `2048-moa-live-read`): fog and Nova are ours' values (clean negative, nothing to wire).** Zeroing the original's fog density moves nothing; its grid craft is 0.099 units to the side of ours (`road` + `sides` 4.38 -> 3.47 re-posed, the parallax share, lane 8); and most of the far road's -10 is the rival craft inside the box (ours dark, theirs glowing red, lane 6). **Left (Moa):** right wall -4 and 2 to 3 levels of far road, unexplained; only the lightmap texel there is unread. Posed, Moa still misses the target of 3 on `road` + `sides` (3.47). Evidence: `2048-material-params.md`, "Moa's live values". Amphiseum's blue pit panels and black right wall are still unread.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
@@ -168,14 +168,14 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
 6. **Rival engine glow (status measure; sonnet; size S (40)).** Claim: the original draws an engine sprite on idle
    opponents at the grid. Start from [2048-status.md](../../docs/formats/2048-status.md), "Engine trail and flare", and
    the load report's "read and not drawn on HD" list. Pairs: the HD-lineage grid pairs and `mall`; box x0-720 y140-245.
-   Target: `flares` under 0.2. Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
+   Target: `flares` under 0.2. On Moa the dark rival hulls and missing glow also hold about 6 levels of the far road box (`2048-material-params.md`, "Moa's live values"). Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
    come from a light and not a sprite.
 7. **Countdown board (status measure; sonnet; size S (40)).** Theirs a teal "3", ours a red "2" at the recorded tick.
    Owner: `omega-and-2048-start-gantry-countdown-cards.md`. Target: `gantry` below 0.3 on the HD-lineage pairs.
 8. **Capture fixes (status measure; capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap
    original against ours at the start; score the pickup disc box only or recapture at the same state; (b) `mall`'s scene
    sits 9 px higher in ours' alignment search (edge correlation 0.18 to 0.33), `mall-speed-pad` 5 px; (c) substituted
-   grids' rival roster; (d) the Zone pairs' camera (below).
+   grids' rival roster; (d) the Zone pairs' camera (below); (e) Moa Therma's grid slot: ours spawns 0.099 units to the side of the original's (x -385.552 against -385.651, heading equal), worth 0.9 of `road` + `sides`; the spawn law behind it is not read.
 
 **Cheap lanes alone do not reach the target.** Lanes 1, 2, 6 and 7 and the tunnel glass remove at most about 25 of the
 summed net, and no grid pair needing more than about 5 grey gets under 10 without lanes 3 and 4.
