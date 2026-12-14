@@ -22,7 +22,7 @@ const VITA: &str = "boot; until stage=race within 3000; ticks 300; wreck; ticks 
      ticks 200; press cross; ticks 200";
 
 /// The lines a run logged for reads made on the frame thread.
-fn frame_reads(stderr: &str) -> Vec<&str> {
+pub(super) fn frame_reads(stderr: &str) -> Vec<&str> {
     stderr
         .lines()
         .filter(|line| line.contains("frame-thread read:"))
