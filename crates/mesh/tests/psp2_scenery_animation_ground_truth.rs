@@ -563,3 +563,76 @@ circuit!(
     50,
     26
 );
+
+/// Every rig in the archives under `dirs` (beside a `.rcsmodel`) plans with no node past the
+/// table, and the busiest one moves `busiest` nodes. A node past the ceiling is baked still.
+fn no_rig_overflows_the_node_table(dirs: &[&str], busiest: usize) {
+    let mut most = (0usize, String::new());
+    let mut rigs = 0usize;
+    for dir in dirs {
+        let Some(dir) = oag_testdata::exact(dir) else {
+            return;
+        };
+        let mut archives: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .expect("the package directory lists")
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "psarc"))
+            .collect();
+        archives.sort();
+        for path in archives {
+            let mut archive =
+                oag_assets::psarc::Archive::open(path.to_str().expect("utf-8")).expect("opens");
+            let skeletons: Vec<String> = archive
+                .paths()
+                .iter()
+                .filter(|p| p.ends_with(".rcsskeleton"))
+                .cloned()
+                .collect();
+            for skeleton_name in skeletons {
+                let stem = skeleton_name.trim_end_matches(".rcsskeleton");
+                let Ok(model) = archive.read_path(&format!("{stem}.rcsmodel")) else {
+                    continue;
+                };
+                let skeleton = archive.read_path(&skeleton_name).expect("reads");
+                let clip = archive.read_path(&format!("{stem}.rcsanimclip")).ok();
+                let animation =
+                    Animation::parse(&skeleton, clip.as_deref()).expect("the rig parses");
+                let decoded = oag_rcs::rcsmodel::psp2::parse(&model).expect("the model parses");
+                let plan = psp2::placement::plan(&decoded.scene, Some(&animation));
+                assert_eq!(
+                    plan.frozen,
+                    0,
+                    "{stem}: {} node(s) past the {}-slot node table stand still",
+                    plan.frozen,
+                    oag_mesh::mesh::NODE_ANIM_LIMIT
+                );
+                rigs += 1;
+                if plan.anim_nodes.len() > most.0 {
+                    most = (plan.anim_nodes.len(), stem.to_string());
+                }
+            }
+        }
+    }
+    println!("{rigs} rig(s), busiest {} on {}", most.0, most.1);
+    assert_eq!(most.0, busiest, "the busiest rig is {}", most.1);
+}
+
+#[test]
+#[ignore = "needs 2048's extracted Vita packages"]
+fn no_2048_rig_overflows_the_node_table() {
+    no_rig_overflows_the_node_table(
+        &[
+            "data/extracted/vita/PCSF00007/base/PSP2",
+            "data/extracted/vita/PCSF00007/dlc1/PSP2",
+            "data/extracted/vita/PCSF00007/dlc2/PSP2",
+            "data/extracted/vita/PCSF00007/patch-v104/PSP2",
+        ],
+        537,
+    );
+}
+
+#[test]
+#[ignore = "needs Omega's extracted and merged PS4 archives"]
+fn no_omega_rig_overflows_the_node_table() {
+    no_rig_overflows_the_node_table(&["data/extracted/ps4/omega-eu-merged"], 482);
+}

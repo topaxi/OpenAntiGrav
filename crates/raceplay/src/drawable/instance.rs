@@ -46,7 +46,7 @@ impl Drawable {
         let align = u64::from(device.limits().min_uniform_buffer_offset_alignment);
         let stride = |size: u64| size.div_ceil(align) * align;
         let usage = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
-        let pool = |label, size: u64, initial: &[u8]| {
+        let pool = |label, size: u64, initial: &[u8], count: usize| {
             let length = stride(size) * count.max(1) as u64;
             if initial.is_empty() {
                 return device.create_buffer(&wgpu::BufferDescriptor {
@@ -62,31 +62,30 @@ impl Drawable {
             }
             oag_gpu::init_buffer::init(device, label, usage, &contents)
         };
-        let uniforms = pool("race uniforms", mesh_render::UNIFORMS_SIZE, &[]);
+        let uniforms = pool("race uniforms", mesh_render::UNIFORMS_SIZE, &[], count);
         let animates = !(self.model.anim_tracks.is_empty() && self.model.anim_nodes.is_empty())
             || Self::carries_per_instance_program(&self.model);
+        let nodes = NodePool::new(self.model.anim_nodes.len(), count, align);
         let animation = animates.then(|| {
             (
                 pool(
                     "texture animation",
                     mesh_render::TEX_ANIMS_SIZE,
                     bytemuck::bytes_of(&mesh_render::TexAnims::default()),
+                    count,
                 ),
-                pool(
-                    "node animation",
-                    mesh_render::NODE_ANIMS_SIZE,
-                    bytemuck::bytes_of(&mesh_render::NodeAnims::default()),
-                ),
+                oag_gpu::init_buffer::init(device, "node animation", usage, &nodes.contents()),
                 pool(
                     "emissive glow",
                     mesh_render::EMISSIVES_SIZE,
                     bytemuck::bytes_of(&mesh_render::Emissives::of(&self.model)),
+                    count,
                 ),
             )
         });
         (0..count as u64)
             .map(|at| {
-                fn range(
+                fn bound(
                     buffer: &wgpu::Buffer,
                     offset: u64,
                     size: u64,
@@ -97,7 +96,7 @@ impl Drawable {
                         size: std::num::NonZeroU64::new(size),
                     })
                 }
-                let range = |buffer, size| range(buffer, at * stride(size), size);
+                let range = |buffer, size| bound(buffer, at * stride(size), size);
                 let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("race uniforms"),
                     layout: &self.uniform_layout,
@@ -119,7 +118,7 @@ impl Drawable {
                     ),
                     Some((anims, node_anims, emissive)) => {
                         offsets.anims = at * stride(mesh_render::TEX_ANIMS_SIZE);
-                        offsets.node_anims = at * stride(mesh_render::NODE_ANIMS_SIZE);
+                        offsets.node_anims = at * nodes.stride;
                         offsets.emissive = at * stride(mesh_render::EMISSIVES_SIZE);
                         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                             label: Some("animation"),
@@ -131,7 +130,11 @@ impl Drawable {
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 1,
-                                    resource: range(node_anims, mesh_render::NODE_ANIMS_SIZE),
+                                    resource: bound(
+                                        node_anims,
+                                        offsets.node_anims,
+                                        mesh_render::NODE_ANIMS_SIZE,
+                                    ),
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 2,
@@ -226,3 +229,50 @@ impl Drawable {
         self.geometry.shares_buffers_with(&other.geometry) && self.indices == other.indices
     }
 }
+
+/// The pool's node-table buffer: one short block a slot, [`Self::stride`] apart.
+///
+/// The shader's uniform is the whole `NODE_ANIMS_SIZE`, so every slot binds that much from its
+/// own offset and the ranges overlap. A slot reads only its own model's `nodes + 1` matrices
+/// (its vertices index no further) and writes only those
+/// ([`super::Drawable::write_node_anims`]), so the overlap is never read across slots, and a
+/// pool costs its models' nodes rather than a whole table a slot.
+struct NodePool {
+    stride: u64,
+    /// Matrices a slot holds: its nodes and the identity.
+    head: usize,
+    count: usize,
+}
+
+impl NodePool {
+    fn new(nodes: usize, count: usize, align: u64) -> Self {
+        let head = nodes.min(mesh::NODE_ANIM_LIMIT - 1) + 1;
+        let size = head as u64 * std::mem::size_of::<[f32; 16]>() as u64;
+        Self {
+            stride: size.div_ceil(align) * align,
+            head,
+            count: count.max(1),
+        }
+    }
+
+    /// Bytes: the last slot's offset plus a whole binding.
+    fn len(&self) -> u64 {
+        self.stride * (self.count as u64 - 1) + mesh_render::NODE_ANIMS_SIZE
+    }
+
+    /// The buffer's bytes: every slot's head is identity matrices, so an unscrubbed slot
+    /// draws as it always did.
+    fn contents(&self) -> Vec<u8> {
+        let identity = vec![oag_vex::vex::IDENTITY; self.head];
+        let head: &[u8] = bytemuck::cast_slice(&identity);
+        let mut contents = vec![0; self.len() as usize];
+        for at in 0..self.count {
+            let from = at * self.stride as usize;
+            contents[from..from + head.len()].copy_from_slice(head);
+        }
+        contents
+    }
+}
+
+#[cfg(test)]
+mod tests;

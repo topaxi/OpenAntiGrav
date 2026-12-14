@@ -370,10 +370,11 @@ with the CPU inverse transpose - and the two differed by up to 8 in a channel
 (7,968 summed over the frame) before and by 0 after. Uniform scales and
 rotations are unchanged by it. Past
 the table's
-383 slots a node freezes at time zero rather than misplacing - the same
-direction `mesh::anim_node::placement` takes, and none of the fourteen race
-circuits reaches it (`park` is the largest at 416 nodes, 357 with meshes,
-and only moving nodes take slots).
+767 slots a node freezes at time zero rather than misplacing - the same
+direction `mesh::anim_node::placement` takes, and no rig on either title
+reaches it (census in
+[`scenery-animation.md`](../rendering/scenery-animation.md#the-node-tables-size):
+537 moving nodes at most).
 
 Two captures of Tower at the grid, `--anim-seconds 0` and `20`, differ by
 28,327 pixels: the sky traffic the clip flies in past the statue

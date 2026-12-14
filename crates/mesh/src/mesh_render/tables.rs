@@ -75,8 +75,8 @@ pub const TEX_ANIMS_SIZE: u64 = std::mem::size_of::<TexAnims>() as u64;
 /// so the 93% of a circuit's geometry that does not move costs one indexed load
 /// and no branch - deliberately the same shape as [`TexAnims`].
 ///
-/// 8 KiB at [`crate::mesh::NODE_ANIM_LIMIT`], which is inside the 64 KiB
-/// uniform binding every wgpu backend guarantees.
+/// 48 KiB at [`crate::mesh::NODE_ANIM_LIMIT`], inside the 64 KiB
+/// `max_uniform_buffer_binding_size` every device is requested with.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct NodeAnims {

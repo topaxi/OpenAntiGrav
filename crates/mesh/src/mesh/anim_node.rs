@@ -11,20 +11,18 @@ use super::*;
 ///
 /// Slot 0 is the identity, so a model gets `NODE_ANIM_LIMIT - 1` real nodes.
 ///
-/// **Measured, not guessed, and Wipeout HD is what sets it.** Pulse's busiest
-/// circuit is `16_Track` with 74 nodes, against 393 over all twelve - 128 was
-/// a factor of 1.7 on that. HD authors **5,518** across its seven archives and
-/// its busiest file is `modesto_heights/track.vex` with **259**, so 128 would
-/// have frozen 131 of that circuit's moving objects while drawing them in the
-/// right place. 384 is a factor of 1.48 on the worst file measured, and 384
-/// mat4s is 24 KiB of uniform - still well inside the 64 KiB binding every
-/// backend guarantees. `scenery_animation_ground_truth.rs` re-measures Pulse's
-/// side and `crates/render/examples/hd_anim_census.rs` sweeps HD's.
+/// **Measured**: the busiest model on any disc is Wipeout 2048's DLC
+/// `modesto_heights` at 537 moving nodes (`docs/rendering/scenery-animation.md`,
+/// "The node table's size"). The table is a uniform of 64 bytes a slot, so 768
+/// is 48 KiB, inside the 64 KiB `max_uniform_buffer_binding_size` of
+/// `wgpu::Limits::default`, which every device is requested with
+/// (`mesh_render::required_limits`). A skinned vertex packs a slot in 10 bits
+/// ([`super::node_blend`]), so this stays at 1,024 or under.
 ///
 /// Exceeding it is graceful: the nodes past the ceiling draw at their
 /// time-zero placement rather than the build failing - which is a frozen
 /// object, not a misplaced one.
-pub const NODE_ANIM_LIMIT: usize = 384;
+pub const NODE_ANIM_LIMIT: usize = 768;
 
 /// What moves a node: the authored forms a local matrix at a time comes from.
 ///
