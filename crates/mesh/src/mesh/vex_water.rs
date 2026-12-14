@@ -5,8 +5,9 @@
 //! (`super::vex_sea`). Under `enhanced` the batches that bind a listed water texture
 //! (`oag_title::water`) and the open sea are drawn with HD's sea law
 //! (`super::rcs::water`, `docs/rendering/water.md`): two taps of a wave normal map scrolled in
-//! opposite directions, light times a colour, a sun glint, and the sky's reflection and nothing
-//! else. The shader's own branch is `shade.wesl`'s kind [`ENHANCED_KIND`].
+//! opposite directions, light times a colour, a sun glint and a reflection: the circuit mirrored
+//! by [`reflected`] about [`height`], or the sky where there is no planar target. The shader's
+//! own branch is `shade.wesl`'s kind [`ENHANCED_KIND`].
 //!
 //! **Everything but the law's shape is this project's own, chosen, not measured**: the normal
 //! map is generated ([`super::water_normal`]); the colour is the mean of the surface's own
@@ -194,7 +195,7 @@ fn is_water_vertex(model: &Model, v: &crate::mesh::GpuVertex) -> bool {
 
 /// The height of the tagged water, the plane a planar reflection mirrors about: the median of
 /// the water triangles' heights weighted by their area seen from above, so a small sheet at
-/// another height does not move it. `None` where nothing is tagged. Chosen, not measured.
+/// another height does not move it. `None` where nothing is tagged.
 #[must_use]
 pub fn height(model: &Model) -> Option<f32> {
     let mut triangles = Vec::new();
@@ -221,7 +222,7 @@ pub fn height(model: &Model) -> Option<f32> {
 
 /// What a planar reflection of water at `height` draws: `model` without its water and without
 /// the draws that lie wholly below the plane. A `.vex` circuit authors no reflect set, so this
-/// is the whole circuit above the water, chosen, not measured.
+/// is the whole circuit above the water.
 #[must_use]
 pub fn reflected(model: &Model, height: f32) -> Model {
     let mut out = model.clone();
