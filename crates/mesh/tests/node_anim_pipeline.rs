@@ -360,7 +360,7 @@ fn a_slot_past_five_hundred_moves_its_geometry() {
     let moving = moving_quad(600);
     let slide = moving.anim_nodes[0].clone();
     let still = AnimNode {
-        transform: Motion::Vex(Box::new(vex::AnimTransform::default())),
+        transform: Motion::Vex(Box::default()),
         ..slide.clone()
     };
     let mut model = moving;
