@@ -1541,7 +1541,24 @@ from the build without the pass.
 
 #### Enhanced: the planar reflection's frame cost
 
-COST_PLACEHOLDER
+2026-12-14, `just bench-render pulse pure --repeat`, each arm run twice over (four runs a title),
+release build, one whole single race at 1280x720 on an RX 7800 XT, `--reflection-resolution
+original`, `enhanced` against `original` water. The circuit is Moa Therma (Pulse) and Vineta K
+(Pure). p50 per frame, the spread of the four runs:
+
+| | frame | GPU | CPU | draws / triangles (Pulse, p50) |
+| --- | --- | --- | --- | --- |
+| Pulse, `original` | 0.83 to 0.85 ms | 0.17 ms | 0.71 to 0.73 ms | 348 / 41,667 |
+| Pulse, `enhanced` | 1.00 to 1.01 ms | 0.19 ms | 0.88 to 0.89 ms | 787 / 95,700 |
+| Pure, `original` | 0.49 to 0.50 ms | 0.15 ms | 0.41 ms | |
+| Pure, `enhanced` | 0.55 to 0.57 ms | 0.16 ms | 0.46 to 0.47 ms | |
+
+About +0.17 ms a frame on Pulse and +0.07 ms on Pure, most of it CPU: the pass records the
+circuit a second time, and runs whenever the eye is above the water, whether the water is in view
+or not. The difference includes the `enhanced` water shader, not the pass alone. The load average
+was 4 to 12 over one minute during the runs (15 to 32 over fifteen: other builds ran beforehand),
+so the absolute figures are not an idle machine's; the two arms are within one run of each other.
+Not measured: split screen, the Steam Deck, a phone, 4K.
 
 ## Lineage, per finding
 
