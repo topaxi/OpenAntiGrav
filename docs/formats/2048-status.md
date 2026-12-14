@@ -459,6 +459,9 @@ applies as it does to the advert boards ([advert-cards.md](../rendering/advert-c
 A movie that cannot be opened or decoded removes the screen draws and the loader says why.
 
 A still picture (`--screenshot`) decodes its frame synchronously, so it is the frame of its tick.
+Zone draws its own `trackZone` screens, and they sample the Zone movie: painting every screen
+magenta and then white changes pixels on the far building screens of Mall (tick 900) and Tower
+(tick 1500) under `--autopilot`.
 
 **Omega: checked, differs.** No archive of the base package or the patch holds a movie file
 (no `.mp4`, `.bik`, `.usm` or `.webm` entry), and its executable holds no `bb2048` or

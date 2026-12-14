@@ -33,3 +33,20 @@ one frame at 3.0 s on the scenery clock when the race loads and leaves it.
 
 Measured: `video_screens::tests::advert_cards_sets_how_the_screens_play` (`#[ignore]`d, needs
 the 2048 package and a GPU).
+
+Cost, 2048 Altima race, `just bench-render 2048 --advert-cards on|off`, Radeon RX 7800 XT
+(RADV), 1280x720, 13,011 frames each, 2026-12-14, on a shared machine (one-minute load 10 to 24),
+microseconds:
+
+| | frame p50 | p95 | p99 | CPU record+submit p50 | GPU p50 |
+| --- | --- | --- | --- | --- | --- |
+| `on` | 2814 | 5462 | 10212 | 2590 | 422 |
+| `off` | 2420 | 4271 | 5248 | 2181 | 423 |
+
+The GPU pass does not move. The CPU gap (about 0.3 to 0.4 ms) overstates a player's: the
+benchmark draws about six times real time, so the decode worker runs six times as hard. The
+render thread's own part, the upload of one texture a cell (7 cells on that circuit), is p50
+0.17 ms, p95 0.27 ms on every other 60 Hz frame (load 45).
+
+Memory: a 2048 race load peaks about 250 MB higher (989 MB to 1247 MB, Subway, debug build,
+`--dry-run`), the 161 MB `bb2048.mp4` held as the archive blob and then as the demuxed packets.
