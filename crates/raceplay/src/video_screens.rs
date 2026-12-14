@@ -10,7 +10,8 @@ use oag_display::display::AdvertCards;
 use oag_title::video_screens::VideoScreens;
 
 use super::*;
-use crate::adverts::HELD_SECONDS;
+use crate::adverts::{HELD_SECONDS, Seen};
+use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
 use crate::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
 
@@ -169,6 +170,8 @@ fn open(
 pub(super) struct Bound {
     /// One per atlas cell a screen shows.
     cells: Vec<((u32, u32), wgpu::Texture)>,
+    /// Each cell's draws in the track, for [`Self::upload`] to leave out a cell no view shows.
+    draws: Vec<Vec<ListDraw>>,
     cell: (u32, u32),
     rate: (u32, u32),
     quality: AdvertCards,
@@ -199,6 +202,7 @@ impl Screens {
             self.size.1 / self.atlas.rows,
         );
         let mut cells: Vec<((u32, u32), wgpu::Texture)> = Vec::new();
+        let mut draws: Vec<Vec<ListDraw>> = Vec::new();
         for &(slot, at) in &self.slots {
             let index = cells.iter().position(|(c, _)| *c == at).unwrap_or_else(|| {
                 let texture = texture_2d(
@@ -212,11 +216,13 @@ impl Screens {
                         | wgpu::TextureUsages::COPY_SRC,
                 );
                 cells.push((at, texture));
+                draws.push(Vec::new());
                 cells.len() - 1
             });
             if let Some(track) = track.as_deref_mut() {
                 let view = cells[index].1.create_view(&Default::default());
                 track.set_albedo(device, queue, slot, &view, crate::drawable::Rest::Kept);
+                draws[index].extend(track.draws_of_texture(slot));
             }
         }
         let (video, still) = match self.source {
@@ -225,6 +231,7 @@ impl Screens {
         };
         let bound = Bound {
             cells,
+            draws,
             cell,
             rate: self.rate,
             quality: self.quality,
@@ -233,15 +240,18 @@ impl Screens {
             uploads: Cell::new(0),
         };
         if let Some(frame) = still {
-            bound.write(queue, &frame);
+            bound.write(queue, &frame, None);
         }
         bound
     }
 }
 
 impl Bound {
-    /// Uploads the picture the movie has reached at `seconds` on the scenery clock.
-    pub(super) fn upload(&self, queue: &wgpu::Queue, seconds: f32) {
+    /// Uploads the picture the movie has reached at `seconds` on the scenery clock: every
+    /// cell, or with `seen` only those a track draw surviving the view's culling shows (the
+    /// cards' own gate, [`crate::adverts::render`]). A cell left out keeps its last picture
+    /// until the next movie frame after it is shown again.
+    pub(super) fn upload(&self, queue: &wgpu::Queue, seconds: f32, seen: Option<Seen<'_>>) {
         let Some(video) = &self.video else {
             return;
         };
@@ -255,16 +265,19 @@ impl Bound {
             return;
         }
         if let Some(frame) = video.frame(position) {
-            self.write(queue, &frame);
+            self.write(queue, &frame, seen);
         }
         if let Some(why) = video.take_error() {
             log::warn!("the track screens stop on their last picture: {why}");
         }
     }
 
-    fn write(&self, queue: &wgpu::Queue, frame: &ScreenFrame) {
+    fn write(&self, queue: &wgpu::Queue, frame: &ScreenFrame, seen: Option<Seen<'_>>) {
         let stride = frame.width * 4;
-        for ((column, row), texture) in &self.cells {
+        for (((column, row), texture), draws) in self.cells.iter().zip(&self.draws) {
+            if seen.is_some_and(|seen| !seen.shows(draws)) {
+                continue;
+            }
             let offset = cell_offset((*column, *row), self.cell, stride);
             queue.write_texture(
                 texture.as_image_copy(),

@@ -310,7 +310,7 @@ pub(super) struct Seen<'a> {
 
 impl Seen<'_> {
     /// Whether one of `draws` can be drawn by the view.
-    fn shows(&self, draws: &[ListDraw]) -> bool {
+    pub(super) fn shows(&self, draws: &[ListDraw]) -> bool {
         draws.iter().any(|&draw| {
             self.track
                 .may_draw(draw, self.sections, self.set, self.chunks, self.frustum)
