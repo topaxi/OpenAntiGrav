@@ -54,6 +54,22 @@ fn cell_offset((column, row): (u32, u32), (width, height): (u32, u32), stride: u
     u64::from(row * height * stride + column * width * 4)
 }
 
+/// Draws the movie on `model`'s screens at `brightness`, as the original draws each frame into
+/// its atlas with a vertex colour of `trunc(brightness * 255)` a channel
+/// (`docs/formats/2048-material-params.md`, "The video screens' brightness"): the screen entries'
+/// `tint`, which the fragment program squares with the picture.
+pub(super) fn dim(model: &mut Model, brightness: f32, report: &mut Vec<String>) {
+    let grey = f32::from((brightness.clamp(0.0, 1.0) * 255.0) as u8) / 255.0;
+    for entry in &mut model.emissive {
+        if entry.program[0] == oag_mesh::mesh::PROGRAM_SCREEN_CELL {
+            entry.tint = [grey; 3];
+        }
+    }
+    report.push(format!(
+        "video screens: the movie at Lighting.Billboard brightness {brightness} ({grey:.3})"
+    ));
+}
+
 /// Finds the movie for `track_model`'s screens and opens it. A title whose movie is not known
 /// keeps its stubs; a known movie that cannot be played removes the screen draws from
 /// `track_model`. Either way a report line says so.
