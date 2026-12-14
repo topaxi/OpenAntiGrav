@@ -8,7 +8,8 @@
 //! matrices - it draws `mvp * position`. So a node's geometry is in the node's
 //! own space, and the caster for it is that geometry at the node's world
 //! matrix this frame. Every vertex of a draw carries the same `xform`, so a
-//! draw belongs to exactly one node.
+//! draw belongs to exactly one node. A skinned draw (2048's banners) mixes
+//! joints and casts no shadow here.
 
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Vec3};
@@ -56,7 +57,18 @@ pub(super) fn group(
             .get(draw.range.start as usize)
             .and_then(|&i| model.vertices.get(i as usize))
             .map_or(0, |v| v.xform);
-        if xform == 0 {
+        let one_node = model
+            .indices
+            .get(draw.range.start as usize..draw.range.end as usize)
+            .is_some_and(|i| {
+                i.iter().all(|&i| {
+                    model
+                        .vertices
+                        .get(i as usize)
+                        .is_some_and(|v| v.xform == xform)
+                })
+            });
+        if xform == 0 || !one_node {
             continue;
         }
         by_node.entry(xform).or_default().push(draw.range.clone());

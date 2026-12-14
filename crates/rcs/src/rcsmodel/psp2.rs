@@ -116,6 +116,7 @@ pub mod lineage_blend;
 pub mod material;
 pub mod nodes;
 pub mod normal_map;
+mod skin;
 pub mod specular_picture;
 pub mod vertex_blend;
 pub mod vertex_decl;
@@ -517,11 +518,12 @@ pub struct SubMesh {
     /// declaration names none. The vertex program decodes `.rgb` by the Nova triple and passes
     /// `.a` on as the sun's mask.
     pub ps4_nova_colour: Vec<[u8; 4]>,
-    /// Four skin weights per vertex, each `u16 / 65535`, on a skinned PS4 record
-    /// ([`vertex_decl::SKIN_WEIGHTS_HASH`]); empty elsewhere.
+    /// Four skin weights per vertex on a skinned record ([`vertex_decl::SKIN_WEIGHTS_HASH`]):
+    /// `u16 / 65535` on the PS4, `u8 / 255` on the Vita; empty elsewhere.
     pub skin_weights: Vec<[f32; 4]>,
-    /// Four bone indices per vertex ([`vertex_decl::SKIN_INDICES_HASH`]), into the node list of
-    /// the `.rcsskeleton` beside the model; empty exactly where [`Self::skin_weights`] is.
+    /// Four bone indices per vertex ([`vertex_decl::SKIN_INDICES_HASH`]): on the PS4 into the node
+    /// list of the `.rcsskeleton` beside the model, and on the Vita into that list and
+    /// [`nodes::Scene::inverse_binds`] alike; empty exactly where [`Self::skin_weights`] is.
     pub skin_indices: Vec<[u8; 4]>,
     /// Bytes per vertex, derived from the buffer's own length rather than read
     /// from a field - see [`Model::parse`].
@@ -1075,30 +1077,7 @@ fn one(
     };
     let ps4_vertex_colour2 = ps4_colour(vertex_decl::VertexDecl::vertex_colour2);
     let ps4_nova_colour = ps4_colour(vertex_decl::VertexDecl::ps4_nova_colour);
-    let mut skin_weights = Vec::new();
-    let mut skin_indices = Vec::new();
-    if let (Some(w), Some(i)) = (
-        own.filter(|_| ps4)
-            .and_then(|d| d.attribute(vertex_decl::SKIN_WEIGHTS_HASH))
-            .filter(|a| a.components == 4 && a.gxm_type == vertex_decl::PS4_USHORT4_NORM),
-        own.filter(|_| ps4)
-            .and_then(|d| d.attribute(vertex_decl::SKIN_INDICES_HASH))
-            .filter(|a| a.components == 4 && a.gxm_type == vertex_decl::PS4_UBYTE4),
-    ) {
-        let (w, i) = (usize::from(w.offset), usize::from(i.offset));
-        if stride >= w + 8 && stride >= i + 4 {
-            for v in 0..vertex_count {
-                let at = vertex_at + v * stride;
-                skin_weights.push(std::array::from_fn(|k| {
-                    f32::from(u16::from_le_bytes([
-                        file[at + w + k * 2],
-                        file[at + w + k * 2 + 1],
-                    ])) / 65535.0
-                }));
-                skin_indices.push(std::array::from_fn(|k| file[at + i + k]));
-            }
-        }
-    }
+    let (skin_weights, skin_indices) = skin::read(own, ps4, file, vertex_at, stride, vertex_count);
     Some(SubMesh {
         record,
         mesh: None,

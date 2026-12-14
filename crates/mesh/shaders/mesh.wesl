@@ -22,6 +22,18 @@ import oag_shaders::target::{target_out};
 // Binding arrays, for the `bindless` variant's group 1 - see `bindings.wesl`.
 @if(bindless) enable wgpu_binding_array;
 
+// The node matrix of `GpuVertex::xform`: one slot, or for a skinned vertex
+// (bit 31) the weighted sum of two, `oag_mesh::mesh::node_blend`'s packing.
+fn node_of(xform: u32) -> mat4x4<f32> {
+    if (xform & 0x80000000u) == 0u {
+        return node_anims.transform[xform];
+    }
+    let first = node_anims.transform[xform & 0x3ffu];
+    let second = node_anims.transform[(xform >> 10u) & 0x3ffu];
+    let weight = f32((xform >> 20u) & 0xffu) / 255.0;
+    return first * weight + second * (1.0 - weight);
+}
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     return vertex(in);
@@ -34,7 +46,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // matrix because it is part of the file's own scene-graph chain: the
     // vertex is baked in the anim node's space, and this is the matrix that
     // takes it back to the model's. See `oag_formats::vex::anim_anchors`.
-    let node = node_anims.transform[in.xform];
+    let node = node_of(in.xform);
     let placed = node * vec4<f32>(in.position, 1.0);
     var world = uniforms.model * placed;
     // The Quake wave lifts the surfaces the loader marks (`GpuVertex::quake`);

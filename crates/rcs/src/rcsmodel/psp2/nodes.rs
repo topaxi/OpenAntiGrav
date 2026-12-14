@@ -91,6 +91,10 @@ pub struct Layout {
     pub node_ids: usize,
     /// File header: the offset of the node bind-matrix array.
     pub node_binds: usize,
+    /// File header: the offset of the inverse bind matrices of the skinned meshes, one `f32[16]`
+    /// per joint in the order the vertices' bone indices count, running up to the mesh table;
+    /// null on a model with none. `None` where the layout's offset is not known.
+    pub inverse_binds: Option<usize>,
     /// File header: the mesh object count (a `u16`).
     pub mesh_count: usize,
     /// File header: the offset of the mesh object offset table.
@@ -117,6 +121,7 @@ impl Layout {
         node_name_hashes: 0x18,
         node_ids: 0x1c,
         node_binds: 0x20,
+        inverse_binds: Some(0x24),
         mesh_count: 0x28,
         mesh_table: 0x2c,
         mesh_spheres: Some(0x30),
@@ -133,6 +138,7 @@ impl Layout {
         node_name_hashes: 0x18,
         node_ids: 0x20,
         node_binds: 0x28,
+        inverse_binds: None,
         mesh_count: 0x38,
         mesh_table: 0x40,
         mesh_spheres: None,
@@ -215,6 +221,10 @@ impl MeshObject {
     }
 }
 
+/// The `+0x0a` flags value of a skinned mesh object: 2048's `bonecount2` banners and the start
+/// animation (all 26 Vita ones) and Omega's crowd rigs.
+pub const SKINNED_FLAGS: u16 = 0x0306;
+
 /// The node table and mesh objects of one model.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Scene {
@@ -222,6 +232,9 @@ pub struct Scene {
     pub nodes: Vec<Node>,
     /// Every mesh object, in table order.
     pub meshes: Vec<MeshObject>,
+    /// The inverse bind matrices ([`Layout::inverse_binds`]), row-major with the translation in
+    /// row 3 like [`Node::bind`]; empty where the header's pointer is null or not read.
+    pub inverse_binds: Vec<[f32; 16]>,
 }
 
 impl Scene {
@@ -326,7 +339,30 @@ pub fn read(cpu: &[u8], layout: Layout) -> Option<Scene> {
             sphere,
         });
     }
-    Some(Scene { nodes, meshes })
+    let inverse_binds = layout
+        .inverse_binds
+        .and_then(|at| pointer_at(cpu, at, layout))
+        .filter(|&at| at != 0 && at <= table)
+        .and_then(|at| cpu.get(at..table))
+        .map(matrices)
+        .unwrap_or_default();
+    Some(Scene {
+        nodes,
+        meshes,
+        inverse_binds,
+    })
+}
+
+/// Whole `f32[16]` matrices out of `bytes`.
+fn matrices(bytes: &[u8]) -> Vec<[f32; 16]> {
+    bytes
+        .chunks_exact(64)
+        .map(|m| {
+            std::array::from_fn(|k| {
+                f32::from_le_bytes(m[k * 4..k * 4 + 4].try_into().expect("four bytes"))
+            })
+        })
+        .collect()
 }
 
 /// An offset stored at `at`, `layout.pointer` bytes wide.

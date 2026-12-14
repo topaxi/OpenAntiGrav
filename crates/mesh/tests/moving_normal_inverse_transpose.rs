@@ -68,6 +68,7 @@ fn model(vertices: Vec<GpuVertex>, moving: bool) -> Model {
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
+        skin_binds: Vec::new(),
         label: "moving normal test".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

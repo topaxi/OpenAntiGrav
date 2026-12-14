@@ -174,6 +174,10 @@ pub struct Report {
     /// Nodes frozen at time zero past the table's ceiling - see
     /// [`placement::Plan::frozen`].
     pub frozen_nodes: usize,
+    /// Skinned banners (`banner_skin`) drawn at their joints and moving.
+    pub banners: usize,
+    /// Skinned banners whose joints could not be placed, left as the file has them.
+    pub banners_unplaced: usize,
     /// How the `.gnf` textures this build decoded were held - see
     /// [`ModelTexture::from_gnf_form`]. Counted per decode, so a texture two
     /// materials name is counted once for each.
@@ -419,6 +423,11 @@ impl Report {
         let nodes = if self.node_bound == 0 {
             String::new()
         } else {
+            let banners = match (self.banners, self.banners_unplaced) {
+                (0, 0) => String::new(),
+                (drawn, 0) => format!(", {drawn} skinned banner(s)"),
+                (drawn, left) => format!(", {drawn} skinned banner(s), {left} not placed"),
+            };
             let frozen = if self.frozen_nodes == 0 {
                 String::new()
             } else {
@@ -451,7 +460,7 @@ impl Report {
                 )
             };
             format!(
-                "; {} node-bound submesh(es), {} moving on {} animated node(s){hidden}{crowd}{unplaced}{frozen}{unmatched}",
+                "; {} node-bound submesh(es), {} moving on {} animated node(s){hidden}{crowd}{unplaced}{frozen}{banners}{unmatched}",
                 self.node_bound, self.moving, self.anim_nodes
             )
         };

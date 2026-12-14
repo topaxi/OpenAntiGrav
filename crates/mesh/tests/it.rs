@@ -95,6 +95,7 @@ mod own_shield_lit_path;
 mod psp2_airbrake_flaps_ground_truth;
 mod psp2_alpha_emissive_ground_truth;
 mod psp2_backface_cull_ground_truth;
+mod psp2_banner_skin_ground_truth;
 mod psp2_cannon_bolt_ground_truth;
 mod psp2_circuit_pads_ground_truth;
 mod psp2_decal_lerp_ground_truth;

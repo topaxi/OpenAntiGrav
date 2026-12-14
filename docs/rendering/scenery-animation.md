@@ -322,7 +322,9 @@ verdict, because a chunk's own `+0x07` space byte answers that outright and the
 geometric fallback never sees the new matrix - measured, not assumed
 (`crates/render/examples/hd_anim_placement.rs`).
 
-`mesh::NODE_ANIM_LIMIT` went 128 to 384 for the busiest file. `mesh::rcs` now
+`mesh::NODE_ANIM_LIMIT` went 128 to 384 for the busiest file, and to 512 for
+2048's Queens Mall ([2048-rcsmodel.md](../formats/2048-rcsmodel.md), "The Vita's
+skinned banners"). `mesh::rcs` now
 takes the same anchor split `mesh::build_class` already had, so the geometry
 moves rather than merely landing correctly.
 `crates/mesh/tests/hd_scenery_animation_ground_truth.rs` is the harness.

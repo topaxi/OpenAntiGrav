@@ -79,6 +79,19 @@ impl Placement {
     };
 }
 
+/// One skeleton node, as a skinned mesh's joint.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Joint {
+    /// The model node with the same id, if the model names one.
+    pub model_node: Option<usize>,
+    /// The index into [`Plan::anim_nodes`] of the node, or `None` for one that does not move.
+    pub slot: Option<usize>,
+    /// The node's world matrix at time zero.
+    pub world: [f32; 16],
+    /// Seconds in the clip's loop for this node, `0.0` for one without keys.
+    pub duration: f32,
+}
+
 /// The plan for one model: a placement per model node, and the table.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Plan {
@@ -86,6 +99,9 @@ pub struct Plan {
     pub placements: Vec<Placement>,
     /// The nodes the shader's table moves, parents before children.
     pub anim_nodes: Vec<AnimNode>,
+    /// The skeleton's nodes in the skeleton's own order, which is what a skinned mesh's bone
+    /// indices and inverse binds count in (`psp2::banner_skin`). Empty without a skeleton.
+    pub joints: Vec<Joint>,
     /// Model nodes the skeleton did not name, placed by the model's bind
     /// matrix instead.
     pub unmatched: usize,
@@ -226,9 +242,21 @@ pub fn plan(scene: &psp2::nodes::Scene, animation: Option<&Animation>) -> Plan {
             }
         })
         .collect();
+    let joints = skeleton
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, node)| Joint {
+            model_node: scene.node_by_id(node.id),
+            slot: slot[i],
+            world: world[i],
+            duration: motions[i].track.as_ref().map_or(0.0, |t| t.duration),
+        })
+        .collect();
     Plan {
         placements,
         anim_nodes,
+        joints,
         unmatched,
         frozen,
     }
@@ -306,6 +334,7 @@ pub fn plan_from_vex(scene: &psp2::nodes::Scene, vex_data: &[u8]) -> Plan {
     Plan {
         placements,
         anim_nodes,
+        joints: Vec::new(),
         unmatched,
         frozen: 0,
     }
