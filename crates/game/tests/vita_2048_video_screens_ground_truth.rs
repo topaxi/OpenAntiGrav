@@ -7,6 +7,7 @@
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game vita_2048_video_screens_ground_truth:: --run-ignored all
 //! ```
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 fn source() -> Option<PathBuf> {
@@ -25,10 +26,9 @@ fn source() -> Option<PathBuf> {
     None
 }
 
-/// The luma of one screen's middle, `ticks` into Subway's grid at 960x544, under
-/// `graphics.advert_cards = cards`.
-fn screen(source: &Path, ticks: u32, cards: &str) -> Vec<f32> {
-    let scratch = oag_testdata::scratch::dir(&format!("2048-video-screens-{cards}-{ticks}"));
+/// The frame `ticks` into `circuit`'s grid at 960x544, under `graphics.advert_cards = cards`.
+fn frame(source: &Path, circuit: &str, ticks: u32, cards: &str) -> oag_texture::replacer::Image {
+    let scratch = oag_testdata::scratch::dir(&format!("2048-screens-{circuit}-{cards}-{ticks}"));
     let config = scratch.path().join("config");
     std::fs::create_dir_all(config.join("oag")).expect("the config directory");
     std::fs::write(
@@ -40,7 +40,9 @@ fn screen(source: &Path, ticks: u32, cards: &str) -> Vec<f32> {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(source)
         .args(["--race", "--track"])
-        .arg(r"Data\art\published\environments\subway\track.vex")
+        .arg(format!(
+            r"Data\art\published\environments\{circuit}\track.vex"
+        ))
         .args(["--ticks", &ticks.to_string(), "--size", "960x544"])
         .args([
             "--no-audio",
@@ -59,15 +61,24 @@ fn screen(source: &Path, ticks: u32, cards: &str) -> Vec<f32> {
         "oag-game failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let image = oag_texture::replacer::decode_png(&std::fs::read(frame).expect("the frame"))
-        .expect("the frame is a PNG");
+    oag_texture::replacer::decode_png(&std::fs::read(frame).expect("the frame"))
+        .expect("the frame is a PNG")
+}
+
+/// The pixels of `xs` by `ys`, row by row.
+fn crop(image: &oag_texture::replacer::Image, xs: Range<usize>, ys: Range<usize>) -> Vec<&[u8]> {
     let width = image.width as usize;
-    (94 - SLACK..126 + SLACK)
-        .flat_map(|y| (272 - SLACK..328 + SLACK).map(move |x| y * width + x))
-        .map(|i| {
-            let p = &image.rgba[i * 4..i * 4 + 3];
-            0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2])
-        })
+    ys.flat_map(|y| xs.clone().map(move |x| y * width + x))
+        .map(|i| &image.rgba[i * 4..i * 4 + 3])
+        .collect()
+}
+
+/// The luma of one Subway screen's middle.
+fn screen(source: &Path, ticks: u32, cards: &str) -> Vec<f32> {
+    let image = frame(source, "subway", ticks, cards);
+    crop(&image, 272 - SLACK..328 + SLACK, 94 - SLACK..126 + SLACK)
+        .iter()
+        .map(|p| 0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2]))
         .collect()
 }
 
@@ -120,4 +131,26 @@ fn a_screen_shows_the_movie_and_moves_on_and_holds_one_frame_when_off() {
     println!("off: held {held}, spread {spread}");
     assert!(spread > 20.0, "the held screen is flat: spread {spread}");
     assert!(held < 10.0, "advert_cards = off moved the screen: {held}");
+}
+
+/// Empire Climb's big screen keeps its `ScreenCellTexture` once the movie is swapped in. A swap
+/// that drops it leaves the flat normal third, which halves the picture's red and green.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_screen_keeps_its_cell_overlay() {
+    let Some(source) = source() else {
+        return;
+    };
+    let image = frame(&source, "tower", 183, "off");
+    let pixels = crop(&image, 720..760, 15..35);
+    let mean = |channel: usize| {
+        pixels.iter().map(|p| f32::from(p[channel])).sum::<f32>() / pixels.len() as f32
+    };
+    let (red, blue) = (mean(0), mean(2));
+    println!("red {red}, blue {blue}");
+    assert!(red > 80.0, "the screen is not there: red {red}");
+    assert!(
+        blue < 1.25 * red,
+        "the screen is tinted: red {red}, blue {blue}"
+    );
 }
