@@ -154,5 +154,27 @@ fn the_other_two_banner_circuits_place_all_of_theirs() {
             (banners, 0),
             "{environment}"
         );
+        // Their posts stand at other headings and Sol's are scaled down, so only the cloth's
+        // 45:7 shape and its sway are asked.
+        for range in &circuit.ranges {
+            let [before, after] = TIMES.map(|t| placed(&circuit.model, range, t));
+            let (low, high) = before
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[1]), h.max(p[1])));
+            let across = before.iter().fold(0.0f32, |w, p| {
+                before
+                    .iter()
+                    .fold(w, |w, q| w.max((p[0] - q[0]).hypot(p[2] - q[2])))
+            });
+            let swing = before.iter().zip(&after).fold(0.0f32, |s, (a, b)| {
+                s.max((0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt())
+            });
+            let shape = (high - low) / across;
+            assert!(
+                (5.5..7.5).contains(&shape) && (26.0..47.0).contains(&(high - low)) && swing > 0.5,
+                "{environment}: height {}, across {across}, swing {swing}",
+                high - low
+            );
+        }
     }
 }

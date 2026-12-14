@@ -129,6 +129,41 @@ mod tests {
         assert!(!node.reaches(outside, &light_box()));
     }
 
+    /// A skinned draw mixes joints, so no one node can cast it.
+    #[test]
+    fn a_draw_of_mixed_joints_casts_nothing() {
+        let mut model = oag_mesh::mesh::Model::none("banner");
+        model.vertices = [1, 1, 2]
+            .into_iter()
+            .map(|xform| oag_mesh::mesh::GpuVertex {
+                xform,
+                ..bytemuck::Zeroable::zeroed()
+            })
+            .collect();
+        model.indices = vec![0, 1, 2];
+        let draw = oag_mesh::mesh::DrawCall {
+            writes_depth: false,
+            range: 0..3,
+            texture: None,
+            bounds: oag_mesh::mesh::Bounds {
+                centre: [0.0; 3],
+                radius: 1.0,
+            },
+            moving: true,
+            culled: false,
+            blend: None,
+            blend_state: None,
+            depth_point: None,
+            layer: oag_vex::vex::LAYER_DEFAULT,
+            node: None,
+            chunk: None,
+            alpha_test_ref: None,
+        };
+        assert!(group(&model, &[&draw]).is_empty());
+        model.vertices[2].xform = 1;
+        assert_eq!(group(&model, &[&draw]).len(), 1);
+    }
+
     /// A scaled node's sphere grows with it, so a big node just outside the
     /// box by its unscaled radius still counts.
     #[test]
