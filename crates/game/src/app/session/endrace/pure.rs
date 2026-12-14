@@ -4,12 +4,11 @@
 
 use log::warn;
 
-use crate::app::race_stage::endrace_pure::{Build, PureRuntime, Rebuild, RevealParts};
+use crate::app::race_stage::endrace_pure::{Build, PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::pure::{Facts, load, model};
 use oag_gameplay::input::Button;
-use oag_tables::pure_ai_stats::PureClass;
 use oag_ui_screens::endrace::pure::{Choice, Press};
 
 use super::super::Session;
@@ -125,27 +124,6 @@ impl Session {
                 return;
             }
         };
-        let reveal = title
-            .front_end
-            .map(|front_end| front_end.root)
-            .and_then(|root| {
-                crate::endrace::pure::load_reveal(
-                    &mut archives,
-                    root,
-                    &strings,
-                    faces,
-                    grid,
-                    &global_refs,
-                )
-                .inspect_err(|error| warn!("{error:#} - no Show Unlocks reveal"))
-                .ok()
-            })
-            .zip(crate::campaign::pure_list::load(&mut archives, title).ok())
-            .map(|(layout, campaign)| RevealParts {
-                layout,
-                campaign,
-                sprites: sprites.clone(),
-            });
         if words.plan.tournament == Some(oag_ui_screens::endrace::pure::Leg::HasNext) {
             crate::app::race_cache::between_races();
             self.start_next_leg_read_ahead();
@@ -162,7 +140,6 @@ impl Session {
             space,
             atlas,
             sprites: &sprites,
-            reveal,
         }) {
             Ok(runtime) => {
                 if let Stage::Race(stage) = self.stack.top_mut() {
@@ -208,12 +185,10 @@ impl Session {
     }
 
     /// What a menu row does: the finished race's own relaunch and leave paths, no second one.
+    /// Leaving runs `Show Unlocks` over the main menu ([`Session::leave_race`]); RACE AGAIN and
+    /// NEXT RACE do not pass through it (**chosen, not measured**: the original's own order for
+    /// them was not walked).
     fn take_pure_choice(&mut self, choice: Choice) {
-        if matches!(choice, Choice::ReturnToMainMenu | Choice::QuitTournament)
-            && self.open_unlock_reveal(choice)
-        {
-            return;
-        }
         match choice {
             Choice::ReturnToMainMenu | Choice::QuitTournament => self.leave_finished_race(),
             Choice::RaceAgain => self.race_again(),
@@ -225,65 +200,6 @@ impl Session {
                 }
             }
         }
-    }
-
-    /// What the race opened, shown before the main menu as the original's `Show Unlocks`
-    /// does (`docs/formats/pure-campaign.md`, "What the original reveals after a race"):
-    /// the profile as the race was set up (`Session::unlock_before`) against the profile now.
-    /// `false` when nothing opened, so the caller leaves at once. **Chosen, not measured**:
-    /// RACE AGAIN and NEXT RACE do not pass through it; the original's own order for them was
-    /// not walked.
-    fn open_unlock_reveal(&mut self, leave: Choice) -> bool {
-        let (Some(shell), Some(before)) = (self.shell.as_ref(), self.unlock_before.as_deref())
-        else {
-            return false;
-        };
-        let title = shell.title;
-        let Stage::Race(stage) = self.stack.top() else {
-            return false;
-        };
-        let Some(EndRace::Pure(runtime)) = stage.endrace.as_ref() else {
-            return false;
-        };
-        if runtime.revealed() {
-            return false;
-        }
-        let Some(parts) = runtime.reveal_parts() else {
-            return false;
-        };
-        let raced = self
-            .race_options_now()
-            .and_then(|options| {
-                PureClass::ALL
-                    .into_iter()
-                    .find(|class| class.title().eq_ignore_ascii_case(&options.class))
-            })
-            .unwrap_or(PureClass::Vector);
-        let tiers = oag_tables::race_campaign::MedalTiers::standard();
-        let was = crate::unlock::campaign_medal_of(before, title.name, tiers);
-        let now = crate::unlock::campaign_medal_of(&self.records, title.name, tiers);
-        let opened_by = title
-            .campaign
-            .classes_at_start
-            .map_or("", |gate| gate.opened_by);
-        let entries = crate::campaign::pure_unlocks::opened_since(
-            &parts.campaign,
-            &was,
-            &now,
-            raced,
-            opened_by,
-        );
-        let pages: Vec<String> = entries
-            .iter()
-            .map(|entry| entry.words(&shell.strings))
-            .collect();
-        let Stage::Race(stage) = self.stack.top_mut() else {
-            return false;
-        };
-        let Some(EndRace::Pure(runtime)) = stage.endrace.as_mut() else {
-            return false;
-        };
-        runtime.open_reveal(pages, leave)
     }
 
     /// `Next Race` after a Single Race: the next circuit of the list the CIRCUIT row shows,

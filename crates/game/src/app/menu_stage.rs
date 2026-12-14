@@ -806,6 +806,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
+        if let Some(Screen::PureReveal(open)) = screen.as_deref_mut() {
+            return self.render_pure_reveal(open, gpu, encoder, view, viewport);
+        }
         if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(
                 open.screen(),
