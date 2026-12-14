@@ -24,7 +24,8 @@ const VINETA_K: &str = r"Data\art\published\DLC1\environments\Vineta_K\track.vex
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
     let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted/vita/PCSF00007");
-    let archive = package.join("base/PSP2/data.psarc");
+    // The pack's copy: the one a race loads over the base's (`oag_title::AddOn::shadows_base`).
+    let archive = package.join("dlc1/PSP2/dlc1.psarc");
     if !archive.exists() {
         assert!(
             std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),

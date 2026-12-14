@@ -232,7 +232,11 @@ fn a_circuit_the_base_and_a_package_both_ship_is_read_from_the_package() {
     ] {
         let entry = path.replace('\\', "/");
         let pack = copy_in(&eu, PACK, &entry);
-        assert_ne!(pack, copy_in(&eu, BASE, &entry), "{path}: the copies differ");
+        assert_ne!(
+            pack,
+            copy_in(&eu, BASE, &entry),
+            "{path}: the copies differ"
+        );
         assert!(
             archives.holder_label(path).ends_with("dlc1.psarc"),
             "{path}: {}",
