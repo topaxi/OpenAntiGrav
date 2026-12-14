@@ -89,6 +89,29 @@ fn composed(archives: &mut oag_assets::Archives, root: &str) -> hud::Composed {
     hud::compose(root, &mut read).unwrap_or_else(|| panic!("composing {root}"))
 }
 
+/// HD's context over a layout composed here, the faces' line heights stated.
+fn hd_context<'a>(
+    layout: &'a oag_hud::Layout,
+    strings: &'a oag_ui::language::StringTable,
+    sheet: &'a oag_hud::sprite::Sheet,
+    art: &'a oag_title::HudArt,
+) -> oag_hud::Context<'a> {
+    oag_hud::Context {
+        layout,
+        strings,
+        sheet,
+        art,
+        hud_line_height: 92.0,
+        small_line_height: 34.0,
+        default_line_height: 34.0,
+        skin_line_height: 34.0,
+        skin_atlas: None,
+        template_digit: None,
+        default_border: layout.default_border(),
+        tag_label: None,
+    }
+}
+
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_disc_ships_the_eighteen_root_layouts_the_title_package_names() {
@@ -754,18 +777,8 @@ fn a_zone_race_draws_the_ladder_and_numbers_it_from_the_current_zone() {
     let sheet = oag_hud::sprite::Sheet::build(&blobs, &mut notes);
 
     let cx = hud::Context {
-        layout: &layout,
-        strings: &strings,
-        sheet: &sheet,
-        art: oag_hd::hud::ART,
-        hud_line_height: 92.0,
-        small_line_height: 34.0,
-        default_line_height: 34.0,
-        skin_line_height: 34.0,
-        skin_atlas: None,
         template_digit: Some(zone_template_digit(&mut archives)),
-        default_border: layout.default_border(),
-        tag_label: None,
+        ..hd_context(&layout, &strings, &sheet, oag_hd::hud::ART)
     };
 
     // Zone 1 on rung 1, which is the state the reference frame is in.
@@ -868,20 +881,7 @@ fn the_zone_eight_frame_is_reproduced_row_for_row() {
         oag_ui::language::StringTable::from_xml(&fexml::text(&blob).expect("entries.xml is text"));
     let mut notes = Vec::new();
     let sheet = oag_hud::sprite::Sheet::build(&[], &mut notes);
-    let cx = hud::Context {
-        layout: &layout,
-        strings: &strings,
-        sheet: &sheet,
-        art: oag_hd::hud::ART,
-        hud_line_height: 92.0,
-        small_line_height: 34.0,
-        default_line_height: 34.0,
-        skin_line_height: 34.0,
-        skin_atlas: None,
-        template_digit: None,
-        default_border: layout.default_border(),
-        tag_label: None,
-    };
+    let cx = hd_context(&layout, &strings, &sheet, oag_hd::hud::ART);
 
     // Zone 8: rung 5 (`5 Sub Rapier`), next bump four rows down at zone 12.
     let zone = 8u16;
@@ -960,20 +960,7 @@ fn the_ladder_before_the_first_zone_is_the_layouts_own_placeholders() {
         text_outline_alpha: None,
         ..*oag_hd::hud::ART
     };
-    let cx = hud::Context {
-        layout: &layout,
-        strings: &strings,
-        sheet: &sheet,
-        art: &art,
-        hud_line_height: 92.0,
-        small_line_height: 34.0,
-        default_line_height: 34.0,
-        skin_line_height: 34.0,
-        skin_atlas: None,
-        template_digit: None,
-        default_border: layout.default_border(),
-        tag_label: None,
-    };
+    let cx = hd_context(&layout, &strings, &sheet, &art);
     let frame = hud::draw_list(&cx, &oag_hud::Readout::default());
     // A bare digit string is no longer unique to the `ZonePlus*` ladder:
     // `ShieldBarText` on HD draws one too now that `oag_title::HudArt::
@@ -1155,20 +1142,7 @@ fn a_leaning_hd_frame_is_the_still_frame_slid_along_x() {
         .collect();
     let mut notes = Vec::new();
     let sheet = oag_hud::sprite::Sheet::build(&blobs, &mut notes);
-    let cx = hud::Context {
-        layout: &layout,
-        strings: &strings,
-        sheet: &sheet,
-        art: oag_hd::hud::ART,
-        hud_line_height: 92.0,
-        small_line_height: 34.0,
-        default_line_height: 34.0,
-        skin_line_height: 34.0,
-        skin_atlas: None,
-        template_digit: None,
-        default_border: layout.default_border(),
-        tag_label: None,
-    };
+    let cx = hd_context(&layout, &strings, &sheet, oag_hd::hud::ART);
 
     const FOLLOWER: f32 = 1.39815;
     let still = oag_hud::Readout {
@@ -1313,20 +1287,7 @@ fn lit_hud_quads_carry_the_captured_alpha_byte_and_the_outline_and_bars_do_not()
         ..Default::default()
     };
     let draw = |art: &oag_title::HudArt| {
-        let cx = hud::Context {
-            layout: &layout,
-            strings: &strings,
-            sheet: &sheet,
-            art,
-            hud_line_height: 92.0,
-            small_line_height: 34.0,
-            default_line_height: 34.0,
-            skin_line_height: 34.0,
-            skin_atlas: None,
-            template_digit: None,
-            default_border: layout.default_border(),
-            tag_label: None,
-        };
+        let cx = hd_context(&layout, &strings, &sheet, art);
         hud::draw_list(&cx, &readout)
     };
     let scaled = draw(oag_hd::hud::ART);
@@ -1440,20 +1401,7 @@ fn every_lit_text_string_has_a_black_twin_one_unit_up_and_left_drawn_first() {
         ..Default::default()
     };
     let draw = |art: &oag_title::HudArt| {
-        let cx = hud::Context {
-            layout: &layout,
-            strings: &strings,
-            sheet: &sheet,
-            art,
-            hud_line_height: 92.0,
-            small_line_height: 34.0,
-            default_line_height: 34.0,
-            skin_line_height: 34.0,
-            skin_atlas: None,
-            template_digit: None,
-            default_border: layout.default_border(),
-            tag_label: None,
-        };
+        let cx = hd_context(&layout, &strings, &sheet, art);
         hud::draw_list(&cx, &readout)
     };
     let with = draw(oag_hd::hud::ART);
