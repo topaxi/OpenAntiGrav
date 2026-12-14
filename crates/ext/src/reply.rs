@@ -893,7 +893,7 @@ impl<'a> Reply<'a> {
         }
         let position = craft.position();
         let offset = [0, 1, 2].map(|i| from[i] - position[i]);
-        if offset.iter().any(|c| !(c.abs() <= radius)) {
+        if offset.iter().any(|c| c.is_nan() || c.abs() > radius) {
             return Err(Refused::Range);
         }
         let from = oag_ext_abi::BlastFrom::new(offset, radius).ok_or(Refused::Range)?;
