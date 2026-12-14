@@ -168,8 +168,13 @@ mod tests {
 
     #[test]
     fn a_gpu_job_is_registered_until_its_thread_has_ended() {
+        let (running, started) = std::sync::mpsc::channel();
         let (release, held) = std::sync::mpsc::channel::<()>();
-        let mut prepared = Prepared::spawn_gpu("test-gpu-prepare", move || held.recv().is_ok());
+        let mut prepared = Prepared::spawn_gpu("test-gpu-prepare", move || {
+            running.send(()).expect("the test is listening");
+            held.recv().is_ok()
+        });
+        started.recv().expect("the job runs");
         assert!(gpu_workers::live().contains(&"test-gpu-prepare"));
         release.send(()).expect("the worker is waiting");
         assert_eq!(prepared.take(), Some(true));
