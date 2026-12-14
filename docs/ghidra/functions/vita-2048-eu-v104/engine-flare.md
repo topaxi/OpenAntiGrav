@@ -120,13 +120,13 @@ on HD and Omega; `oag_fx::exhaust::hd::SpriteTuning` reads the constants off the
 Not implemented: the occlusion ratio, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and the depth bias.
 `Flare Size Clamp` is drawn (the bottom edge's NDC length, `0x812724c6`..`0x8127265e`).
 
-Sixteen race pairs re-rendered on a copy of the set, main against this change, mean grey: moves of -0.14 to +0.32
-(`mall` +0.32, the open centre glow; `talons-junction` +0.17; `amphiseum` -0.15). The `flares` column of the ranked
-thread (the original brighter by 50 or more at x0-720 y140-245, the other boxes excluded) falls below 0.2 on 11 of the
-16 (`talons-junction` 0.11 to 0.02, `moa-therma` 0.23 to 0.10); the other five (`dlc-vineta-k` 0.97, its speed pad 0.75,
-`mall` 1.02, `empire-climb` 0.43, `mall-speed-pad` 0.29) are dominated by other bright differences in the same box.
-The far-left rival box runs bright in several pairs (ours minus original +9 to +11), which the unimplemented ratio and
-the substituted rivals' poses both feed.
+Sixteen race pairs re-rendered on a copy of the set, main against this change, mean grey: fourteen fall (by up to
+0.21, `tech-de-ra` 12.72 to 12.57), `empire-climb` rises 0.03 and `mall` 0.10 (the open centre glow). The `flares`
+column of the ranked thread (the original brighter by 50 or more at x0-720 y140-245, the other boxes excluded) is below
+0.2 on 9 of the 13 HD-lineage pairs and `mall`'s set (`talons-junction` 0.11 to 0.02, `moa-therma` 0.23 to 0.11):
+`amphiseum` 0.21 and `ubermall` 0.20 sit on the line, `dlc-vineta-k` 0.98, its speed pad 0.75 and `mall` 1.02 are
+dominated by other bright differences in the same box. Before the size clamp the far-left rival box ran 9 to 11 grey
+bright; with it the rival boxes are at or below main.
 
 ## Cross-title
 
