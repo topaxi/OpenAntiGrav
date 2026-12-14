@@ -108,6 +108,7 @@ pub(crate) fn run(
         driver.reset_budget();
         if let Err(why) = driver.exec(step) {
             crate::records::finish_background_saves();
+            oag_thread::frame::flush();
             driver.out.flush().ok();
             bail!(
                 "drive: step {} (line {line}): {step}: {why}\n  last state: {}",
@@ -121,6 +122,7 @@ pub(crate) fn run(
     }
     driver.session.keep_campaign_position();
     crate::records::finish_background_saves();
+    oag_thread::frame::flush();
     driver.out.flush()?;
     Ok(())
 }

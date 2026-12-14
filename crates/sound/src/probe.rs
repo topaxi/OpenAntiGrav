@@ -5,7 +5,7 @@
 //! there is a stalled frame (248 to 264 ms on the Steam Deck for HD's listing,
 //! `docs/rendering/hd-gpu-cost.md`), and the 40 ms frame warning does not see
 //! one on a frame the session marks as a load stall. So the host marks its
-//! frame thread once ([`mark_frame_thread`]) and any work there is logged with
+//! frame thread once (`oag_thread::frame::mark_frame_thread`) and any work there is logged with
 //! its duration, and a test asserts [`on_this_thread`] does not move across a
 //! call (`crates/game/tests/music_resume_ground_truth.rs`).
 //!
@@ -20,7 +20,6 @@ thread_local! {
     static CALLS: Cell<u32> = const { Cell::new(0) };
     static TIME: Cell<Duration> = const { Cell::new(Duration::ZERO) };
     static DEPTH: Cell<u32> = const { Cell::new(0) };
-    static FRAME: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The music work this thread has done so far.
@@ -39,12 +38,6 @@ pub fn on_this_thread() -> Count {
         calls: CALLS.with(Cell::get),
         time: TIME.with(Cell::get),
     }
-}
-
-/// Marks the calling thread as the one that draws frames, so music work on it
-/// is logged at warn with its duration.
-pub fn mark_frame_thread() {
-    FRAME.with(|frame| frame.set(true));
 }
 
 /// Held for the length of one piece of music work, `what` naming it.
@@ -76,7 +69,7 @@ impl Drop for Work {
         let took = self.start.elapsed();
         TIME.with(|time| time.set(time.get() + took));
         let ms = took.as_secs_f64() * 1000.0;
-        if FRAME.with(Cell::get) {
+        if oag_thread::frame::is_frame_thread() {
             log::warn!("audio: {} on the frame thread took {ms:.1} ms", self.what);
         } else {
             let thread = std::thread::current();
