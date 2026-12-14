@@ -611,7 +611,7 @@ the gap is not tried on one), and 2048's base package lists no `crowd/rigs` path
 
 ## The Vita's skinned banners (2026-12-14)
 
-The tall team banners on Queens Mall's, Bridge's and Sol's posts (`postBanner*Shape`,
+The tall team banners on the posts of Queens Mall, Capital Reach (`bridge`) and Subway (`postBanner*Shape`,
 material `fc06_lambert_simple_bonecount2`) are skinned meshes: flags `0x0306`, no node, their
 32 vertices around the mesh's own origin (7 by 45, `x` -3.5..3.5, `y` 7.5..52.5). Until this was
 read they drew there, off the circuit, and only the poles showed.
@@ -628,8 +628,8 @@ the pole edge and the top row are weighted to the post, so the cloth hangs off i
 at the free corner.
 
 **The inverse bind matrices are at the file header's `+0x24`** (confidence 92): one `f32[16]`
-per joint in bone-index order, from that offset to the mesh table. Queens Mall and Bridge hold
-56, Sol 63, the start animation 34; the pointer is null on Anulpha Pass and Altima, which skin
+per joint in bone-index order, from that offset to the mesh table. Queens Mall and Capital Reach
+hold 56, Subway 63, the start animation 34; the pointer is null on Anulpha Pass and Altima, which skin
 nothing. Read by `oag_rcs::rcsmodel::psp2::nodes::Scene::inverse_binds`. The matrices carry the
 whole placement: Queens Mall's first is a half turn about `y` with the translation
 `(3.5, -52.5, 0)`, which puts the mesh's top row at its post (y 309.7).
@@ -640,7 +640,7 @@ A vertex draws through `p * inverse_bind[j] * world[j]` at time t, blended by it
 Auricom on the left and Qirex, AG-R and AG Systems on the right, each on the pole the original
 shows it on. The 2048 grid pair's mean grey moved from 18.83 to 17.20.
 
-Census: all 26 Vita `0x0306` mesh objects are Mall's 8, Bridge's 8, Sol's 9 and
+Census: all 26 Vita `0x0306` mesh objects are Queens Mall's 8, Capital Reach's 8, Subway's 9 and
 `Data/StartAnim/model/start.rcsmodel`'s 1. No DLC circuit has one, so Vineta K's missing logos
 have another cause. The start animation (34 joints, `fc06_lambert_simple`) is **not** skinned by
 this reader. Pinned by `psp2_banner_skin_ground_truth` (`oag-mesh`).
