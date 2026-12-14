@@ -489,7 +489,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         detonator_emp_light: false,
         detonator_emp_repulsor: false,
         detonator_rounds_as_cannon: false,
-        score_popup_scale: None,
+        score_popup_style: None,
         detonator_mine_spin: None,
         detonator_mine_reach: None,
         detonator_ammo_gauge: None,

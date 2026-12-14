@@ -42,41 +42,64 @@ pub struct ScoreRule {
     pub target: ScoreTarget,
     /// The floating `+N` a person's damage and kill awards raise at the victim, `None` where the
     /// title raises none.
-    pub popups: Option<PopupScale>,
+    pub popups: Option<PopupStyle>,
 }
 
-/// The size of the floating `+N` (`ScoreFeedBack0`-`15`) the executable writes over the
-/// layout's authored one, `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The
-/// popup".
+/// How a title's executable writes the floating `+N` (`ScoreFeedBack0`-`15`) over the layout's
+/// authored widgets: the size and the decimals
+/// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The popup";
+/// `docs/ghidra/functions/vita-2048-eu-v104/score-popup.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PopupScale {
-    /// Under [`Self::LARGE_FROM`] points.
+pub struct PopupStyle {
+    /// The scale under [`Self::LARGE_FROM`] points.
     pub small: f32,
-    /// From it.
+    /// The scale from it.
     pub large: f32,
+    /// When the amount is written with two decimals.
+    pub decimals: PopupDecimals,
 }
 
-impl PopupScale {
+/// When a popup is `+%3.2f` and not `+%3.0f`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PopupDecimals {
+    /// HD's: under one point only.
+    UnderOne,
+    /// 2048's and Omega's: whenever the amount has a fractional part, so `3.5` reads `+3.50`.
+    Fractional,
+}
+
+impl PopupStyle {
     /// The points from which a popup takes [`Self::large`].
     pub const LARGE_FROM: f32 = 1000.0;
     /// HD and Fury's.
     pub const HD: Self = Self {
         small: 1.2,
         large: 2.0,
+        decimals: PopupDecimals::UnderOne,
     };
     /// 2048's and Omega's, in the `HD_LINEAGE` game modes their Eliminator runs in.
-    pub const VITA: Self = Self {
+    pub const LINEAGE_2048: Self = Self {
         small: 0.6,
         large: 1.0,
+        decimals: PopupDecimals::Fractional,
     };
 
-    /// The size of a popup of `points`.
+    /// The scale of a popup of `points`.
     #[must_use]
-    pub fn of(&self, points: f32) -> f32 {
+    pub fn scale_of(&self, points: f32) -> f32 {
         if points < Self::LARGE_FROM {
             self.small
         } else {
             self.large
+        }
+    }
+
+    /// Whether a popup of `points` is written with two decimals.
+    #[must_use]
+    pub fn two_decimals(&self, points: f32) -> bool {
+        match self.decimals {
+            PopupDecimals::UnderOne => points < 1.0,
+            PopupDecimals::Fractional => points.fract() != 0.0,
         }
     }
 }

@@ -93,7 +93,7 @@ pub const TITLE: &Title = &Title {
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`.
     eliminator: oag_title::pre_race::Sourced::measured(
         oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {
-            popups: Some(oag_title::eliminator::PopupScale::HD),
+            popups: Some(oag_title::eliminator::PopupStyle::HD),
             ..oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Slider(
                 r"Data\Plugins\Frontend\Gui\racebox_definition.xml",
             ))

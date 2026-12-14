@@ -669,7 +669,7 @@ pub struct Detonator {
     /// The size of the floating `+N` (`ScoreFeedBack0`-`15`) a score add raises at the scored
     /// object (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The floating score").
     /// `None` where the title raises none: the layout's widgets stay empty.
-    pub floats_score: crate::pre_race::Sourced<Option<crate::eliminator::PopupScale>>,
+    pub floats_score: crate::pre_race::Sourced<Option<crate::eliminator::PopupStyle>>,
 }
 
 /// What drives the Detonator craft's cannon gauge, the hull's `detonator_bulletgaugesegments`

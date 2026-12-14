@@ -12,21 +12,21 @@ impl RaceView {
     /// Raises this tick's score adds, then runs the HUD's own update once, so a popup is drawn
     /// already faded once. Called once per drawn tick, after every phase that can award.
     pub(crate) fn update_score_popups(&mut self, core: &SimRace) {
-        let Some(scale) = self.score_popup_scale else {
+        let Some(style) = self.score_popup_style else {
             return;
         };
         let cannon = &mut self.score_feedback[core.player_slot()];
         for event in &core.sim.detonator_events {
             if let Some(points) = event.points {
                 let points = points as f32;
-                cannon.raise(points, Anchor::Point(event.at), scale.of(points));
+                cannon.raise(points, Anchor::Point(event.at), style);
             }
         }
         for award in &core.sim.score_awards {
             self.score_feedback[usize::from(award.attacker)].raise(
                 award.points,
                 Anchor::Craft(award.victim),
-                scale.of(award.points),
+                style,
             );
         }
         for feedback in &mut self.score_feedback {
@@ -51,7 +51,12 @@ impl Race {
         } else {
             self.view.set_viewpoint(&self.core, slot);
         }
-        let screen = self.view.sight.screen();
+        // The size of the screen this view draws into, as `Race::drawn_sight` takes it.
+        let screen = if primary {
+            self.view.sight.screen()
+        } else {
+            self.view.huds[slot].sight.screen()
+        };
         for (out, popup) in shown.iter_mut().zip(slots) {
             *out = popup.and_then(|popup| {
                 let at = match popup.at {
@@ -67,7 +72,7 @@ impl Race {
                     .project_score_popup(&self.core, at, popup.rise, screen)?;
                 Some(ScorePopup {
                     points: popup.points,
-                    scale: popup.scale,
+                    style: popup.style,
                     x,
                     y,
                     alpha: popup.alpha,

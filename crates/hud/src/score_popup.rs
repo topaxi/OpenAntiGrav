@@ -9,6 +9,7 @@
 //! written here as the original writes them.
 
 use oag_core::math::Vec3;
+use oag_title::eliminator::PopupStyle;
 use oag_ui::frontend::Draw;
 
 use super::Readout;
@@ -45,8 +46,8 @@ pub struct Slot {
     pub points: f32,
     /// What it stands at.
     pub at: Anchor,
-    /// The widget's scale, the title's own for this many points.
-    pub scale: f32,
+    /// The title's own size and number format.
+    pub style: PopupStyle,
     /// The text's and border's alpha, the byte the original stores.
     pub alpha: u8,
     /// World units above [`Self::at`] along the camera's up this update.
@@ -60,9 +61,9 @@ pub struct ScoreFeedback {
 }
 
 impl ScoreFeedback {
-    /// Takes the first free slot for `points` at `at`, drawn at `scale`, dimming the others
+    /// Takes the first free slot for `points` at `at`, written in `style`, dimming the others
     /// still bright. With none free the popup is dropped.
-    pub fn raise(&mut self, points: f32, at: Anchor, scale: f32) {
+    pub fn raise(&mut self, points: f32, at: Anchor, style: PopupStyle) {
         let Some(free) = self.slots.iter().position(Option::is_none) else {
             return;
         };
@@ -74,7 +75,7 @@ impl ScoreFeedback {
         self.slots[free] = Some(Slot {
             points,
             at,
-            scale,
+            style,
             alpha: 0xff,
             rise: 0.0,
         });
@@ -108,8 +109,8 @@ impl ScoreFeedback {
 pub struct ScorePopup {
     /// What the score gained.
     pub points: f32,
-    /// The widget's scale.
-    pub scale: f32,
+    /// The title's own size and number format.
+    pub style: PopupStyle,
     /// The anchor's x in the layout's space.
     pub x: f32,
     /// The anchor's y in the layout's space.
@@ -118,11 +119,11 @@ pub struct ScorePopup {
     pub alpha: u8,
 }
 
-/// `+%3.0f`: three characters wide, so `50` reads `+ 50`. Under one point, `+%3.2f`, as a
-/// LeachBeam tick's `+0.70` does.
+/// `+%3.0f`: three characters wide, so `50` reads `+ 50`. `+%3.2f` where the title's
+/// `style` asks for it: a LeachBeam tick's `+0.70` on HD, a 3.5 point hit's `+3.50` on 2048.
 #[must_use]
-pub fn text(points: f32) -> String {
-    if points < 1.0 {
+pub fn text(points: f32, style: PopupStyle) -> String {
+    if style.two_decimals(points) {
         format!("+{points:3.2}")
     } else {
         format!("+{points:3.0}")
@@ -164,7 +165,7 @@ fn draw_of(cx: &Context<'_>, label: &Label, popup: ScorePopup) -> Draw {
         Font::Skin => cx.skin_line_height,
         Font::Hud => cx.hud_line_height,
     };
-    let scale = popup.scale;
+    let scale = popup.style.scale_of(popup.points);
     let placed = Label {
         y: popup.y,
         scale,
@@ -182,7 +183,7 @@ fn draw_of(cx: &Context<'_>, label: &Label, popup: ScorePopup) -> Draw {
         color: lit_colour(cx, colour),
         border: Some(border),
         align: label.align,
-        text: text(popup.points),
+        text: text(popup.points, popup.style),
         wrap_width: None,
     }
 }
@@ -201,7 +202,7 @@ mod tests {
     #[test]
     fn a_popup_fades_by_the_truncated_byte_and_rises_as_it_goes() {
         let mut feedback = ScoreFeedback::default();
-        feedback.raise(100.0, ORIGIN, 1.2);
+        feedback.raise(100.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(255));
         let mut seen = Vec::new();
         for _ in 0..4 {
@@ -221,11 +222,11 @@ mod tests {
     #[test]
     fn a_raise_takes_the_first_free_slot_and_dims_the_bright_ones_only() {
         let mut feedback = ScoreFeedback::default();
-        feedback.raise(100.0, ORIGIN, 1.2);
-        feedback.raise(200.0, ORIGIN, 1.2);
+        feedback.raise(100.0, ORIGIN, PopupStyle::HD);
+        feedback.raise(200.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(178), "255 * 0.7, truncated");
         assert_eq!(alpha(&feedback, 1), Some(255));
-        feedback.raise(300.0, ORIGIN, 1.2);
+        feedback.raise(300.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(178), "178 is under 180");
         assert_eq!(alpha(&feedback, 1), Some(178));
     }
@@ -234,21 +235,30 @@ mod tests {
     fn a_full_set_drops_the_popup_without_dimming() {
         let mut feedback = ScoreFeedback::default();
         for n in 0..SCORE_POPUPS {
-            feedback.raise(n as f32 + 1.0, ORIGIN, 1.2);
+            feedback.raise(n as f32 + 1.0, ORIGIN, PopupStyle::HD);
         }
         let before = feedback;
-        feedback.raise(999.0, ORIGIN, 1.2);
+        feedback.raise(999.0, ORIGIN, PopupStyle::HD);
         assert_eq!(feedback, before);
     }
 
     #[test]
     fn the_number_is_three_wide() {
-        assert_eq!(text(50.0), "+ 50");
-        assert_eq!(text(100.0), "+100");
-        assert_eq!(text(2500.0), "+2500");
-        assert_eq!(text(0.0), "+0.00");
-        assert_eq!(text(0.7), "+0.70", "a LeachBeam tick under one point");
-        assert_eq!(text(3.5), "+  4", "printf rounds half to even: 3.5 reads 4");
-        assert_eq!(text(2.5), "+  2");
+        let hd = PopupStyle::HD;
+        assert_eq!(text(50.0, hd), "+ 50");
+        assert_eq!(text(100.0, hd), "+100");
+        assert_eq!(text(2500.0, hd), "+2500");
+        assert_eq!(text(0.0, hd), "+0.00");
+        assert_eq!(text(0.7, hd), "+0.70", "a LeachBeam tick under one point");
+        assert_eq!(
+            text(3.5, hd),
+            "+  4",
+            "printf rounds half to even: 3.5 reads 4"
+        );
+        assert_eq!(text(2.5, hd), "+  2");
+        let port = PopupStyle::LINEAGE_2048;
+        assert_eq!(text(3.5, port), "+3.50", "a fraction keeps its decimals");
+        assert_eq!(text(3.0, port), "+  3");
+        assert_eq!(text(20.0, port), "+ 20");
     }
 }

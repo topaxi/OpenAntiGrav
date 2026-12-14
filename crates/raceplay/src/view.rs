@@ -493,8 +493,8 @@ pub struct RaceView {
     pub(super) detonator_emp_repulsor: bool,
     /// The running borrowed opening, see [`crate::emp_repulsor`].
     pub(super) emp_repulsor: Option<crate::emp_repulsor::EmpRepulsor>,
-    /// `options::ViewSetup::score_popup_scale`.
-    pub(super) score_popup_scale: Option<oag_title::eliminator::PopupScale>,
+    /// `options::ViewSetup::score_popup_style`.
+    pub(super) score_popup_style: Option<oag_title::eliminator::PopupStyle>,
     /// The floating `+N` slots of each craft's screen ([`crate::score_popups`]).
     pub(super) score_feedback: [oag_hud::ScoreFeedback; MAX_SHIPS],
     /// `options::ViewSetup::detonator_mine_spin`.

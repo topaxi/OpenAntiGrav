@@ -46,7 +46,7 @@ fn place(race: &mut Race, craft: usize, right: f32, ahead: f32) {
 }
 
 /// A damage award and a kill over two different craft, through the real tick for the kill.
-fn check_a_persons_awards_float_over_their_victim(source: String, scale: f32) {
+fn check_a_persons_awards_float_over_their_victim(source: String, scale: f32, odd: &str) {
     let loaded = crate::load(&crate::Options {
         source,
         class: "VENOM".to_string(),
@@ -73,6 +73,18 @@ fn check_a_persons_awards_float_over_their_victim(source: String, scale: f32) {
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert_eq!((shown[0].0.as_str(), shown[0].3), ("+  3", scale));
     let x = shown[0].1;
+
+    // An amount with a fraction: whole on HD, two decimals on 2048 and Omega.
+    race.core.sim.score_awards.clear();
+    place(&mut race, other, -6.0, 30.0);
+    race.core.sim.credit_hit_points(other, player as u8, 35.0);
+    race.view.update_score_popups(&race.core);
+    race.core.sim.score_awards.clear();
+    let shown = popups(&race, &hud);
+    assert!(
+        shown.iter().any(|p| p.0 == odd),
+        "a 3.5 point hit reads {odd}: {shown:?}"
+    );
 
     // It stands on the craft, not where the craft was.
     place(&mut race, victim, 6.0, 30.0);
@@ -104,7 +116,7 @@ fn an_hd_eliminator_floats_the_persons_awards() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(image.display().to_string(), 1.2);
+    check_a_persons_awards_float_over_their_victim(image.display().to_string(), 1.2, "+  4");
 }
 
 #[test]
@@ -113,7 +125,7 @@ fn a_2048_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6);
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6, "+3.50");
 }
 
 #[test]
@@ -122,5 +134,5 @@ fn an_omega_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6);
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6, "+3.50");
 }
