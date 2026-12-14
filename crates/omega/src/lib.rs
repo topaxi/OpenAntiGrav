@@ -95,6 +95,9 @@ pub const TITLE: &Title = &Title {
             target: oag_title::eliminator::ScoreTarget::Slider(
                 r"Data\Plugins\Frontend\Gui\racebox_definition.xml",
             ),
+            // The same raise, read in this title's own executable
+            // (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The popup").
+            popups: Some(oag_title::eliminator::PopupStyle::LINEAGE_2048),
         }),
     ),
     // Read in this title's own executable: `pi` over the craft's `<Misc eliminator_flip_time>`,

@@ -467,6 +467,7 @@ impl RaceSim {
             if let Some(law) = self.score_law {
                 let person = self.world.person_flown(killer);
                 law.credit_kill(&mut self.world.ships[killer].standing, person);
+                self.raise_award(killer, victim, law.kill);
             }
         }
     }
@@ -484,6 +485,21 @@ impl RaceSim {
         }
         let person = self.world.person_flown(attacker);
         law.credit_damage(&mut self.world.ships[attacker].standing, person, amount);
+        self.raise_award(attacker, victim, law.damage * amount);
+    }
+
+    /// Notes an award the original floats a `+N` for: a person's only, at the victim
+    /// (`Ship_ApplyDamage`'s role test ahead of `Hud_RaiseScoreFeedback`, `0x000e7c2c` and
+    /// `0x000e8458`). A person's awards are unscaled, so `points` is what the law added.
+    fn raise_award(&mut self, attacker: usize, victim: usize, points: f32) {
+        if !self.world.person_flown(attacker) {
+            return;
+        }
+        self.score_awards.push(ScoreAward {
+            attacker: attacker as u8,
+            victim: victim as u8,
+            points,
+        });
     }
 
     /// The impact that reached `slot` this tick: the one that struck it, or whose blast radius
@@ -640,6 +656,14 @@ impl RaceSim {
             self.last_damager[slot] = Some(impact.owner);
         }
     }
+}
+
+/// One award to a person's craft, for the floating `+N` over `victim`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ScoreAward {
+    pub(crate) attacker: u8,
+    pub(crate) victim: u8,
+    pub(crate) points: f32,
 }
 
 /// Seconds from a wrecked opponent's `Eliminated` to its `cont_elim`: state 5's

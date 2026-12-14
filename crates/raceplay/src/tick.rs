@@ -57,6 +57,7 @@ impl Race {
     /// [`Self::tick`] without the journal around it.
     fn tick_body(&mut self, inputs: &oag_gameplay::PlayerInputs) -> Evaluations {
         self.core.ensure_speed_plans();
+        self.core.sim.score_awards.clear();
         // Before anything moves: the poses a draw blends from. See `between_ticks`.
         #[cfg(feature = "view")]
         if self.draws() {
@@ -621,6 +622,11 @@ impl Race {
         // Quake, the LeachBeam, the Repulser), so a hit that left an opponent under the
         // floor destroys it on the tick it landed. See `crate::ai_kill_floor`.
         self.core.sim.apply_ai_kill_floor();
+        // After the last phase that can award, so this tick's adds are all raised.
+        #[cfg(feature = "view")]
+        if self.draws() {
+            self.view.update_score_popups(&self.core);
+        }
 
         // **After the standings**, so the last crossing is in the table this
         // reads, and a no-op on every tick but the one the race ends on. It

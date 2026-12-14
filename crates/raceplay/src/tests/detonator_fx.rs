@@ -372,7 +372,7 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
     assert!(popups(race).is_empty(), "nothing scored yet");
 
     race.core.sim.detonator_events = vec![shot(Some(100))];
-    race.view.play_detonator_events(&race.core);
+    race.view.update_score_popups(&race.core);
     let [(text, x, first_y, scale, alpha, border)] = &popups(race)[..] else {
         panic!("one popup: {:?}", popups(race));
     };
@@ -392,7 +392,7 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
 
     race.core.sim.detonator_events.clear();
     for _ in 0..30 {
-        race.view.play_detonator_events(&race.core);
+        race.view.update_score_popups(&race.core);
     }
     let later = popups(race);
     assert!(
@@ -402,7 +402,7 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
     assert!(later[0].4 < 0.6, "and fades: {later:?}");
 
     race.core.sim.detonator_events = vec![shot(Some(50)), shot(Some(2000)), shot(None)];
-    race.view.play_detonator_events(&race.core);
+    race.view.update_score_popups(&race.core);
     let shown = popups(race);
     let drawn: Vec<(&str, f32)> = shown.iter().map(|p| (p.0.as_str(), p.3)).collect();
     assert_eq!(
@@ -746,7 +746,7 @@ fn check_the_title_plays_the_wall_spark(
         "the effects whose streaks draw as bars"
     );
     assert!(
-        race.view.score_feedback.is_none(),
+        race.view.score_popup_style.is_none(),
         "the floating score is wired on HD only"
     );
     let (spawn, rebound) = (Vec3::new(4.0, 5.0, 6.0), Vec3::X);

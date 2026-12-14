@@ -538,7 +538,9 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     // (`detonator-hud.md`, 65).
     shows_medals: oag_title::pre_race::Sourced::measured(true),
     // `DetonatorScoring_Add*` -> `Hud_RaiseScoreFeedback` (`0x00083ba0`) (`detonator-hud.md`, 72).
-    floats_score: oag_title::pre_race::Sourced::measured(true),
+    floats_score: oag_title::pre_race::Sourced::measured(Some(
+        oag_title::eliminator::PopupStyle::HD,
+    )),
 };
 
 /// HD's Detonator object models (`DetonatorMine_Construct` `0x0013a7d8`,
