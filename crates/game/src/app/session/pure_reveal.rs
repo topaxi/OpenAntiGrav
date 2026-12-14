@@ -18,16 +18,22 @@ impl Session {
     /// Shows what the race that was just left opened, over the menus. Nothing happens on a
     /// title with no list campaign, without a snapshot of the profile from the race's launch
     /// (`Session::unlock_before`, taken here so a later leave never compares against it), or
-    /// when nothing opened.
+    /// when nothing opened. A leave that changed a medal reads the disc on this thread.
     pub(super) fn open_pure_reveal(&mut self) {
-        let Some(before) = self.unlock_before.take() else {
-            return;
-        };
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
         let title = shell.title;
+        // Before the snapshot is taken: on a map campaign the field is the unlock cards'.
         if title.campaign.list_entry.is_none() {
+            return;
+        }
+        let Some(before) = self.unlock_before.take() else {
+            return;
+        };
+        // No campaign row changed, so nothing can have opened: most leaves, and every quit that
+        // recorded nothing, read no disc.
+        if before.campaign_rows() == self.records.campaign_rows() {
             return;
         }
         let Some(front_end) = title.front_end else {
