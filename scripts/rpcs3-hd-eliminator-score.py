@@ -5,6 +5,10 @@ Attach to a `rpcs3-drive.py serve` sitting in a Racebox Eliminator (`OAG_RPCS3_A
 `<out>/events.csv`, one row per change of a craft's score `+0x6f80`, kills `+0x6f7c`, deaths
 `+0x6f78`, shield `+0x5fa0`, lap `+0x7810` or state `+0x5fa4`.
 
+`--popups` also prints, at each rise of a person's score, the busy `ScoreFeedBack` slots of their
+HUD (`hud+0x3d0 + 12k`: widget, world position, free byte) with the widget's flags (`+0x34`, bit
+`4` visible), place, scale and colours.
+
 `--script` is `;`-separated `seconds:action[:arg]`: `down`/`up`/`tap` a button, `give:<state>`
 the player's held pair (`6` Autopilot, `2` Quake), `shot` a frame, `target:<n>` the race target.
 Autopilot only gets the craft round; never read a physics law off a run that uses it.
@@ -14,9 +18,10 @@ import argparse, importlib.util, struct, sys, time
 from pathlib import Path
 R=Path(__file__).resolve().parent; sys.path.insert(0,str(R))
 s=importlib.util.spec_from_file_location('rpcs3_drive',R/'rpcs3-drive.py'); drive=importlib.util.module_from_spec(s); s.loader.exec_module(drive)
-G=0x300000000; TABLE=0x98d7c0; GS=0x936fe8; RMSLOT=0x8a6814
+G=0x300000000; TABLE=0x98d7c0; GS=0x936fe8; RMSLOT=0x8a6814; HUDTAB=0x8a8b20
 ap=argparse.ArgumentParser(); ap.add_argument('--image',default=str(R.parent/'data/images/hdfury-ps3-eu-dec.iso'))
 ap.add_argument('--out',required=True); ap.add_argument('--seconds',type=float,default=120); ap.add_argument('--script',default='')
+ap.add_argument('--popups',action='store_true',help='print the ScoreFeedBack slots at each rise of a person score')
 ap.add_argument('--killat',default='',help='sec:craftindex;.. write shield to 1 at time'); ap.add_argument('--start',action='store_true')
 a=ap.parse_args(); out=Path(a.out); out.mkdir(parents=True,exist_ok=True)
 with drive.Session(a.image,str(out/'logs')) as sess:
@@ -70,6 +75,13 @@ with drive.Session(a.image,str(out/'logs')) as sess:
             lp=struct.unpack('>ii',rd(c+0x7810,8))
             slot=u(c+0x5edc); at=i(slot+0x13c) if slot else -9; kd=i(slot+0x138) if slot else -9
             key=(sc,ki,w,round(sh,3),lp,st)
+            if a.popups and i(c+0x628c)==0 and k in last and sc>last[k][0]:
+                hud=u(u(HUDTAB)+u(c+0x7a60)*4)
+                for s_ in range(16):
+                    b0=hud+0x3d0+12*s_
+                    if rd(b0+8,1)[0]: continue
+                    w_,at=u(b0),u(b0+4)
+                    print('popup t %.3f score %.3f slot %d flags %#x xy %.1f %.1f scale %.2f colours %#x %#x at %s'%(t,sc,s_,u(w_+0x34),f(w_+0xb0),f(w_+0xb4),f(w_+0xb8),u(w_+0xc4),u(w_+0xc8),[round(f(at+4*j),2) for j in range(3)]),flush=True)
             if last.get(k)!=key:
                 last[k]=key
                 fh.write(f'{t:.3f},{k},{sc},{ki},{w},{sh},{lp[0]},{lp[1]},{st},{at},{kd},{f(c+0x7d20)}\n'); fh.flush()

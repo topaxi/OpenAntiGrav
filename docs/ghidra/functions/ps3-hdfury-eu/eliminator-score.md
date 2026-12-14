@@ -149,6 +149,8 @@ LeachBeam tick reads `+0.70`), scale `1.2` under `1000` and `2.0` from it, alpha
 and 5 unit rise. `Hud_UpdateScoreFeedback` runs for modes `8`, `14` and `20` and sets the widget's
 visible bit every update, so the original does show these in an Eliminator.
 
+Reproduce with `scripts/rpcs3-hd-eliminator-score.py --popups`.
+
 **Live** (2026-12-14, RPCS3, Racebox Eliminator, Venom, Novice; the person drove and fired the
 Quake, no Autopilot): each `+3.0` hit filled a slot (`hud+0x3d0 + 12k`) with the widget visible
 (`+0x34 & 4`), scale `1.2`, text colour `0xffffffff` and second colour `0xffff0000`, at the
@@ -191,9 +193,8 @@ It is tuned so a Novice race lasts about the original's nine completed laps; our
 over twelve seeds ([race-modes.md](../../../gameplay/race-modes.md#the-pace-of-a-score-eliminator-2026-11-09)).
 The awards above are untouched. Run 4's leader reached 200 on lap 10, which is the reference.
 
-**The popup** is drawn: `oag_hud::ScoreFeedback`, one set of sixteen slots per screen, fed by
-`oag_raceplay::score_popups` from the awards the simulation notes for a person's craft
-(`ScoreRule::popups` carries the title's sizes). It follows the victim. Departures: a kill's `+20`
+**The popup** is drawn (its sizes and decimals are `ScoreRule::popups`, per title): `oag_hud::ScoreFeedback`, one set of sixteen slots per screen, fed by
+`oag_raceplay::score_popups` from the awards the simulation notes for a person's craft. It follows the victim. Departures: a kill's `+20`
 comes when ours first sees the wreck, about half a second after the original's tick, so it does
 not dim the fatal blow's popup in the same frame; a Racebox Eliminator awarded off ours' blast
 attribution floats where that attribution lands. Guarded by
@@ -218,7 +219,7 @@ in.
   race to them.
 - **2048's popup:** **ported** (wired 2026-12-13,
   [score-popup.md](../vita-2048-eu-v104/score-popup.md), 85 static): the same raise, at the same two
-  awards, sizes `0.6` and `1.0`.
+  awards, sizes `0.6` and `1.0`, and two decimals for any fraction.
 - **Omega's popup:** **ported** (same page, 85 static).
 - **2048's targets:** the Elimination manager's constructor (`0x812be628`) writes `200` at `+0x424`,
   the default `oag_2048::TITLE` states. `0x812bf3f0` replaces it from the event's first objective
