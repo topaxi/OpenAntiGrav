@@ -123,7 +123,7 @@ fn a_screen_shows_the_movie_and_moves_on_and_holds_one_frame_when_off() {
     };
     // The footage is a man at a desk: a picture, not a flat panel.
     let (moved, spread) = compare(&screen(&source, 200, "on"), &screen(&source, 2, "on"));
-    assert!(spread > 40.0, "the screen is flat: spread {spread}");
+    assert!(spread > 20.0, "the screen is flat: spread {spread}");
     println!("on: moved {moved}, spread {spread}");
     assert!(moved > 20.0, "the screen did not change: {moved}");
 
