@@ -52,10 +52,10 @@ dispatches on `cam+0x40` (table at `0x000b0234`: modes 8, 9 and 10 all go to `0x
 | D2 | **Stations are the circuit's `Camera` nodes** | Every HD circuit authors them, and **every one has a non-zero aim**: a census of all sixteen environments' `track.vex` through `oag_vex::camera::cameras` (2026-11-23, decrypted EU image) found 10 to 19 per circuit (`talons_junction` 10, `zone_4` 19), with 0 zero aims anywhere. So "zero on an HD flyer" (`crates/vex/src/camera.rs`) holds for the menu flyers only. That the runtime `+0x110`/`+0x120` are the node's translation and payload `+0x10` is read from Pulse's measured layout (both offsets shift by `0x80` together), not from HD's loader. | census, `0x000ac7a0` | 70 |
 | D3 | **Field** | On the cut: `fov0 = framing(+0x288) + Random_RangeFloat(-10, 20)`, at least `3.0` (`TOC-0x5614`). `framing` uses whatever `cam+0x288` holds **before** `Camera_SetMode(8)`: the constructor's `60.0` (so `2 atan(30 / d)`, Pulse's start) unless an earlier mode-2, 8, 9 or 10 enter changed it. Target: `fov_target = framing(35.0)`, recomputed each frame from the station's eye to the look-at. No station: `65.0` both. | `0x000ac9bc`-`0x000aca00`, `0x000ac0ac`-`0x000ac138` | 80 |
 | D4 | **Ease rates** | Field rate `cam+0x234 = 0.06 x Random_RangeFloat(0.5, 2.0)`. Focus rate `cam+0x270 = r_class x Random_RangeFloat(0.5, 1.0)`, with `r_class` from the constructor by speed class `g_GameState+0xd4`: Venom `0.4`, Flash `0.5`, Rapier and Phantom `0.6`, else `0.3`. These are Pulse's per-craft values, and Pulse has no random factor (it measured `0.06` exactly). | `0x000ac9c4`-`0x000aca48`, `0x000aaa50` | 80 |
-| D5 | **Look-at target** | `craft = target body+0x200` (`cam+0x1f0`, the craft under the camera), plus a wobble `w = 0.015 x |station_eye - craft| x (n1, n2, n3)`. The `n` are three independent fractal 1-D noise channels (`Noise_SampleFractal1D_q` on `cam+0x1f8`, `+0x208`, `+0x218`; each `(seed = rand % 0x4000, 2 octaves, 0.5, 1.0)` after the constructor's second write). The noise's time source, tables and persistence are unread (55). The target freezes once the craft is in **state 6**: `cam+0x260` is written only while `Ship_GetState != 6`. | `0x000b04c0`-`0x000b05a0`, `0x000ac13c`-`0x000ac15c` | 75 |
+| D5 | **Look-at target** | `craft = target body+0x200` (`cam+0x1f0`, the craft under the camera), plus a wobble `w = 0.015 x |station_eye - craft| x (n1, n2, n3)`. The `n` are three independent fractal 1-D noise channels (`Noise_SampleFractal1D` on `cam+0x1f8`, `+0x208`, `+0x218`; each `(seed = rand % 0x4000, 2 octaves, 0.5, 1.0)` after the constructor's second write). The noise is read (["The wobble's noise"](#the-wobbles-noise-2026-12-14)); its clock's unit is inferred. The target freezes once the craft is in **state 6**: `cam+0x260` is written only while `Ship_GetState != 6`. | `0x000b04c0`-`0x000b05a0`, `0x000ac13c`-`0x000ac15c`, `0x0027e908` | 75 |
 | D6 | **Easing** | `n = trunc(dt x 6000)` substeps (`TOC-0x564c`), each `focus += (target - focus) x rate / (dt x 6000)` and the same for the field, so a frame moves `1 - (1 - rate/n)^n` of the way. At 60 Hz that is `n = 100`: a `0.4` rate moves `0.330` per frame, `0.06` moves `0.0582`. Pulse moves exactly `rate` per frame. | `0x000ac160`-`0x000ac228` | 85 |
 | D7 | **Basis** | `z = station_eye - focus`, `z.y *= max(1 - fov x 0.008, 0.4)` (`TOC-0x5648`, `TOC-0x5668`), normalised; the basis from `0x006776d8`; eye = the station's eye. The view's field is `cam+0x22c` (x 1.5 when the two flags `TOC-0x56c0` and `TOC-0x563c` are set). This is Pulse's rule to the constant. | `0x000ac22c`-`0x000ac40c` | 85 |
-| D8 | **Re-pick** | Each frame in modes 8 to 10, if the current station's aim is **60 or more units** (`d^2 >= 3600.0`) from the craft, pick at random among the other stations whose aim is within 60 units. The new pick keeps the ease rates unrandomised. A wreck that lies still never fires it. Pulse's `Camera_RepickNearSubject_q`. | `0x000ac468`, `0x000b0a40` | 65 |
+| D8 | **Re-pick** | Each frame in modes 8 to 10, if the current station's aim is **60 or more units** (`d^2 >= 3600.0`) from the craft, pick at random among the other stations whose aim is within 60 units. The new pick keeps the ease rates unrandomised. A wreck that lies still never fires it; a sliding or tumbling one can. On a move, the field is `framing(+0x288, which is 35 by then) + rand(-10, 20)` at least 3, the focus and `+0x260` snap to the craft, and the rates are copied from `+0x280`/`+0x284` with no random factor. Pulse's `Camera_RepickNearSubject_q`. | `0x000ac468`, `0x000b0a40` | 75 |
 | D9 | **Hidden subject** | `cam+0x34 \|= 6` and `Camera_UpdateView` keeps the visible bit of every racing craft's model set, outside Zone and Detonator. The flare gate in [engine-trail.md](engine-trail.md) skips the subject's flare in mode 8 (ship-destroy.md row 5). | `0x000b00fc`-`0x000b0204` | 70 |
 
 ### The station census (D2)
@@ -129,6 +129,29 @@ So on 2048 and Omega the blast cuts to mode 9 as on HD (ship-destroy.md row 5). 
 hands back to the chase camera (its subject chosen as in HD's H1). On a craft that respawns, the chase
 camera's subject sits in states 5, 6 and 8, so W8 holds the view still until the craft races again.
 
+## The wobble's noise (2026-12-14)
+
+Static, disassembly and decompile of `0x0027e908` and `0x0027d800`, constants read from
+`0x008b2890`. It is Ken Perlin's classic 1-D gradient noise (`noise.c`'s `init` and `noise1`
+with `PerlinNoise1D`'s octave loop).
+
+| What | Law | Address | Conf. |
+| --- | --- | --- | ---: |
+| Channel parameters | `param[0]` seed, `param[1]` octaves (int), `param[2]` speed, `param[3]` scale; a seed outside `[0, 16384]` is redrawn as `rand % 0x4000` | `0x0027e908` | 85 |
+| Argument | `x = clock() x speed + seed`; octave `k` (1, 2, ...) samples `k x + 4096` (the constant at `0x008b28dc`), so frequencies are 1 and 2 | `0x0027e9d0`-`0x0027ea78` | 85 |
+| One octave | cell `b = trunc(t) & 0xff`, `f = t - trunc(t)`, `u = f g[p[b]]`, `v = (f - 1) g[p[b+1]]`, blended by `f^2 (3 - 2f)`; amplitudes 1 then 0.5, the sum times `param[3]` | same | 85 |
+| Tables | built once at first use: `g[i] = (rand % 512 - 256) / 256` for 256 entries, `p[i] = i` shuffled by `for i in 255 down to 1: swap(p[i], p[rand % 256])` | `0x0027d800` | 82 |
+| Clock | `*(0x00acf388)` is an object set at run time by `0x0027f5e0` and cleared by the destructor `0x0027d058`; its unit is not read. Speed `0.5` in seconds is a slow drift (one cell per 2 s) and in milliseconds a per-frame jitter, so seconds | `0x0027f5e0` | 45 |
+
+So the wobble is a look-at off the wreck by up to about `0.015 x distance x 1.5` per axis, drifting
+over seconds. With the station's field framing 35 units, it moves the wreck by a visible part of the
+picture from a far station (6 units at 400 away, a sixth of the frame).
+
+**2048 and Omega: ported** (wired as `Title` data). 2048's `0.015` and three noise calls are read
+(W5); Omega's noise calls are seen and its factor is not, so it takes HD's, and neither twin's
+noise function or tables were read. 2048's own circuits author no `Camera` node, so there the
+station view, its wobble and its re-pick do not happen; they happen on Omega's HD circuits.
+
 ## Wired
 
 **2026-11-23 (`destroy-cameras-wire`).** `oag_title::destroyed::DestroyCamera` carries each title's law as data (`HD`, `VITA`, `OMEGA`, Pulse's `PULSE`); `oag_render::camera::destroy` has the station view's substeps, the hold view and `orbit`; `oag_raceplay::destroy_camera` runs the camera clock, the latch and the cut. Zone's orbit is `ZoneEnd::orbit_camera`.
@@ -140,9 +163,12 @@ camera's subject sits in states 5, 6 and 8, so W8 holds the view still until the
 | Omega | **ported** from 2048: its HD circuits under `Data\environments\` author the same ten to thirteen nodes as HD (Talon's Junction 10, Amphiseum 11, Modesto Heights 13, Tech de Ra 10, Vineta K 13, Zone 1 10); its 2048-era circuits author none and fall to the hold view, as the page's Omega-only fallback reads | `an_omega_destroyed_seat_is_cut_to_a_camera_node_then_held` |
 | Pulse, Pure | unchanged: mode 5, one step a frame, exact rates, never hands back | `a_wrecked_player_is_seen_from_the_circuits_own_camera` |
 
+**2026-12-14.** The look-at wobble (D5, `oag_render::camera::destroy::wobble`, factor `look_wobble`) and the move to a station near a wreck that left the aim (D8, `repicks_beyond`) are wired on HD, 2048 and Omega; Pulse and Pure have neither (their frames are pixel-identical before and after). Eliminator seats are checked on disc (`an_hd_eliminator_player_is_seen_from_a_camera_node_until_the_respawn`, `a_2048_eliminator_player_is_held_until_the_respawn`): an Eliminator craft returns `0.5 + 1.5 + 1.0` s after the blast, so there the 8 s hand-back rarely lands first.
+
 **Chosen, not measured** (each cites this page's "Open" item):
 
-- **No look-at wobble** (D5, Open 1): the noise's time source and tables are unread, so the look-at is the craft itself.
+- **The wobble's tables, seeds and clock** (D5, Open 1): drawn from a seeded stream of the engine's own (the original's come from `rand()` at run time, so no series can match), sampled on the camera's own age in seconds.
+- **2048's re-pick and Omega's wobble factor** (W5, W7): 2048's re-pick and Omega's `0.015` are not read; both take HD's.
 - **The camera clock** (H1): free-running from the race's first tick, reset at 8 s as the original's does in mode 0; what starts the original's clock (`0x000ab2d8`) is unread, so the phase at the blast, and so how long the station view lasts (0 to 8 s), is ours.
 - **The hand-back subject** (H1, Open 2): the player's own wreck, as read for a single player; `RaceManager+0xe8` is unread.
 - **The orbit's first entry** (Z2a, Open 3): the spin direction is fixed positive (read positive on Vineta K), the eye direction is the craft's rear axis turned by `Ry(yaw) Rx(-0.7 + pitch)` (which row of the composed matrix the original takes is unread), the up is the craft's.
@@ -227,11 +253,12 @@ one input still unread. Labelled "chosen, not measured" until it is read, it can
 | `0x000b0060` | `Camera_UpdateView` | 78 | builds the look-at target (mode 8 to 10 wobble), keeps the craft models visible, and dispatches on `cam+0x40` through the twelve-way table at `0x000b0234`. 2048's `0x8121888a` has the same shape |
 | `0x000ac048` | `Camera_UpdateSpectatorView` | 85 | dispatch entries 8, 9 and 10; Pulse's `Camera_UpdateSpectatorView` mode 5 law (framing, focus freeze in state 6, `0.008`/`0.4`), with substeps |
 | `0x000ac7a0` | `Camera_PickStation` | 82 | the nearest-aim loop over `cam+0x50`; mode 10 or 7; starting field and randomised rates; Pulse's `Camera_PickStation` |
-| `0x000ac468` | `Camera_RepickNearSubject` | 65 | the `3600.0` (60 squared) test, then a random station among those within 60 units; Pulse's `Camera_RepickNearSubject_q` |
+| `0x000ac468` | `Camera_RepickNearSubject` | 75 | the `3600.0` (60 squared) test, then a random station among those within 60 units; Pulse's `Camera_RepickNearSubject_q` |
 | `0x000a9f20` | `Camera_PickRandomSubject` | 72 | subject = `RaceManager+0x13e8`, then a random entry of `0x00055c90`'s list (`0x00055b30` online), never the current target; one entry is taken as is, an empty list leaves `+0x13e8` |
 | `0x000aaa50` | `Camera_Construct` | 72 | stores the vtable `0x00862ff0`; field `60.0`, rates `0.06` and the class focus rate, the three noise channels, `+0x28c = 1` |
 | `0x000ae6c0` | `Camera_UpdateOrbitView` | 62 | dispatch entry 2; the block at `0x008c1520`; yaw, pitch, distance and field as in Z2b to Z2e |
-| `0x0027e908` | `Noise_SampleFractal1D` | 55 | reseeds out of range with `rand % 0x4000`, sums `param[1]` octaves of table noise at `param[2]` scaling, times `param[3]`; the time source and tables unread |
+| `0x0027e908` | `Noise_SampleFractal1D` | 85 | reseeds out of range with `rand % 0x4000`, sums `param[1]` octaves of table noise at `param[2]` scaling, times `param[3]` ("The wobble's noise") |
+| `0x0027d800` | `Noise_InitTables` | 82 | on first use fills 256 gradients `(rand % 512 - 256) / 256` and a shuffled permutation, also 2-D and 3-D unit vectors, then repeats the first 258 entries (`noise.c`'s `init`) |
 | `0x00060f90` | `RaceManager_UpdateEndCut` | 60 | the race-end step naming `Race End Photo`: for a racing or multi-player local craft the `1.0`/`0.0` wait and the chase cut (or mode 8 on an out craft); for a single out player no camera call; then the `+0x2dc4` wait and a pad press |
 
 Twins named here (rows in each binary's `names.tsv`):
@@ -262,8 +289,8 @@ Not renamed: `0x000ab2d8` (a second constructor-shaped writer of `+0x4c`/`+0x28c
 
 ## Open
 
-1. **The wobble's noise** (D5): `Noise_SampleFractal1D_q` `0x0027e908` with its tables at
-   `*0x008b289c` and the time source through `+0x808`; the three channels' per-frame step.
+1. **The wobble's clock** (D5): what object `0x0027f5e0` stores at `0x00acf388` and whether it
+   returns seconds.
 2. **What fills `RaceManager+0xe8`** (H1): its writer, to settle that it holds the human players' crafts
    only; and when an ordinary race's end phase starts after a blast (H3).
 3. **The orbit's first entry** (Z2a): `0x000a97f0` from the disassembly (Ghidra truncates it),
