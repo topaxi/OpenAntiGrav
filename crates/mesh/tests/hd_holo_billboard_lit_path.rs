@@ -458,7 +458,12 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` gamma target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+pub(crate) fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+) -> [u8; 4] {
     draw_into(device, queue, model, scene, FORMAT, SceneStore::Computed)
         .map(|c| (c * 255.0).round() as u8)
 }
