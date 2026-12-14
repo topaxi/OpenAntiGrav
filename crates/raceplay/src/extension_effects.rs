@@ -40,6 +40,16 @@ pub enum Fired {
         /// The road's up there.
         up: oag_core::math::Vec3,
     },
+    /// The sending mod's own effect, played once at a world point (`fire-mod-effect-at`):
+    /// a guest's projectile in flight.
+    OwnPoint {
+        /// The sending mod.
+        mod_id: String,
+        /// Its place in the mod's `[effects]`, in name order.
+        index: u16,
+        /// Where, in the world.
+        at: oag_core::math::Vec3,
+    },
 }
 
 #[cfg(feature = "view")]
@@ -290,7 +300,9 @@ mod view {
                     });
                     return;
                 }
-                Fired::Own { mod_id, index } | Fired::OwnAt { mod_id, index, .. } => {
+                Fired::Own { mod_id, index }
+                | Fired::OwnAt { mod_id, index, .. }
+                | Fired::OwnPoint { mod_id, index, .. } => {
                     let own = self.handles.own(mod_id, *index);
                     (
                         own.map(|own| own.effect.clone()),
@@ -320,6 +332,10 @@ mod view {
                         playing,
                     });
                 }
+                return;
+            }
+            if let Fired::OwnPoint { at, .. } = fired {
+                self.stage.play(&effect, *at, 1.0);
                 return;
             }
             let ship = &core.sim.world.ships[slot];

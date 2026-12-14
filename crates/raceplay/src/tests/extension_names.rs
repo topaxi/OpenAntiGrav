@@ -137,7 +137,9 @@ fn an_effect_is_the_one_its_key_names_when_another_sorts_ahead_of_it() {
         race.tick_sim_only(&PlayerInputs::none());
         let fired = race.core.sim.extensions.effects_for_tests();
         let got = fired.iter().find_map(|(_, fired)| match fired {
-            Fired::Own { index, .. } | Fired::OwnAt { index, .. } => Some(*index),
+            Fired::Own { index, .. }
+            | Fired::OwnAt { index, .. }
+            | Fired::OwnPoint { index, .. } => Some(*index),
             Fired::Title(_) | Fired::Stop { .. } => None,
         });
         assert_eq!(got, Some(want), "{command:?} in {keys:?}");

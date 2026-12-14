@@ -606,6 +606,14 @@ A mod ships WGSL fragment shaders (`[shaders]`), drawn on an effect's particles,
 beam between two crafts (`draw-beam`). Contract, refusals and what a hung GPU is still open to:
 [`mod-shaders.md`](mod-shaders.md). Example: `oag.tether` in the mod examples.
 
+### And a mod's own projectile (2026-12-14)
+
+`fire-mod-effect-at` (39) draws a mod's effect at a world point, `blast-push` (40) posts a weapon
+blast's push on a craft, `stun` (41) adds collision stun: a guest flies its own projectile in its
+state blob and needs nothing more (ABI 1, edited in place). Why the guest flies it rather than the
+engine, the record layouts, and the Hailstorm test guest that proves it:
+[world-point.md](world-point.md).
+
 ## Keeping the mod author skill current
 
 A change to the ABI, the guest SDK, `oag-mod.toml` or a mod-facing format updates

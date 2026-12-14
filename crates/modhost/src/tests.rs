@@ -757,6 +757,8 @@ mod log;
 
 mod race;
 
+mod strike;
+
 /// A guest that draws twice and stores both draws in the blob's first two words.
 fn drawer() -> Vec<u8> {
     module(&format!(
