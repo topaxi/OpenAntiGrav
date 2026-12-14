@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-13
+updated: 2026-12-14
 summary: "2048 pairs under 10 mean grey: fresh baseline, error by region and cause, one lane per cause; scenery shading is the big term"
 size: L (50)
 difficulty: hard (60)
@@ -138,18 +138,26 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    ([2048-material-params.md](../../docs/formats/2048-material-params.md), "What scrolls"). Vineta K's logo layer is
    unread: step 1 is the draw census at that box. Falsifier: the draws exist and already sample the logo texture.
    Omega: `vineta-k`, `queens-mall-2048`.
-3. **Scenery shading, one circuit at a time (status re-first; opus; size L (40) per circuit).** Claim: the HD-lineage
-   road and wall programs have terms ours lacks, or a chosen term of ours stands in for one. Step 1, audit: the fog
-   curve is HD's, not measured (`raceplay/src/load/environment.rs`, `envsettings_fog`); constant-colour products bind
-   with no sRGB step, chosen (`mesh/src/mesh/rcs/psp2/alpha_product.rs`); the sea's specular colour is the sun's diffuse,
-   chosen (`psp2/water.rs`); blend factors are inherited from HD by name. Then Moa Therma, whose law is already read
-   (normal-mapped `N`, `s.w * max(0, R.L) * lm^2`, a specular lobe;
-   `2048-vita-race-pairs-left-after-moa-therma-window-and-awning.md`) and waits on the light writer
-   (`2048-live-light-specular.md`). Pairs `moa-therma` first, then `sol-2`, `amphiseum`. Box x0-960 y175-544 less the
-   hull. Target: `road` + `sides` below 3 on Moa (from 7.5). Falsifier: wiring the three terms moves the box by less
-   than 1. Amphiseum's black wall and bright roof are unread: its 223 untextured draws are flat colour materials, among
-   them 85 `AA_Black` emissive submeshes on the stands, not tied to the pixels. Omega: `moa-therma`, `sol-2`,
-   `the-amphiseum`.
+3. **Scenery shading, one circuit at a time: two laws landed (2026-12-14, `2048-scenery-shading`), Moa short of its
+   target.** (a) 2048 writes `Lighting.Nova prelit scale bias power` as four numbers and ours dropped the line on every
+   circuit, so no 2048 circuit had its authored lightmap scale and bias: this was the per-circuit sign (Moa `+0.2`,
+   Amphiseum `0.8 -0.2`)
+   ([lighting-schema.md](../../docs/ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "`Lighting.Nova prelit
+   scale bias power` is four floats"). (b) The DLC circuits' `diffuse_normal_specular` is program 40's law with
+   `Texture2` as its normal map, exponent `Constant1` (Moa) or 32
+   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "Moa Therma's road is
+   `diffuse_normal_specular` #16"). Mean grey main -> now: `amphiseum` 20.79 -> 11.61, `moa-therma` 20.68 -> 12.88,
+   `sol-2` 16.30 -> 10.65, `metropia` 13.40 -> 10.43, `talons-junction` 10.85 -> 8.80, `sebenco-climb` 17.83 -> 14.59,
+   `modesto-heights` 17.04 -> 14.60, `ubermall` 16.04 -> 15.55, `anulpha-pass` 13.61 -> 13.17, `dlc-vineta-k` 13.71 ->
+   13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main. Moa's `road` +
+   `sides` 7.50 -> 4.38 (target 3: **not met**). Audit items not touched: the fog curve (Moa density 0.0004; the
+   2026-11-09 sweep moved no band by 0.6), the constant-colour products' sRGB step and the sea's specular (neither on
+   Moa's box), HD's blend factors. **Next (Moa):** the right wall's dark panels and the shadowed road (bias `sides` -2.4):
+   read which #16 permutation a road draw takes (#14/#20 shadow and occlusion, #22 vertex light) and the per-draw
+   engine-light selection (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The per-draw selection");
+   read and wire, no fit. Amphiseum's blue pit panels and black right wall are still unread.
+   Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
+   (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
    nearest probe node's reflection image where the original blends four
    (`2048-grid-dark-bias-is-the-craft-not-a-frame-term.md`, which names the chosen exponent 60). Then read one Feisar HD

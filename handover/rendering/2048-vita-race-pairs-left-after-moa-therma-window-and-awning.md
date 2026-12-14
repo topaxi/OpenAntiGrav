@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-11-20
+updated: 2026-12-14
 summary: "Vita v flip wired (modesto 28.6 to 21.8); open: Moa road needs the light lane, Omega GCN reads, amphiseum road, empire flare"
 size: M (30)
 difficulty: medium (50)
@@ -20,15 +20,8 @@ fifteen `2048-vita` pairs re-render pixel-identical.
   GCN programs (`cargo run -p oag-rcs --example gcn_dump -- <data0N.psarc> <entry>`) for the `D.a * R^2` term and the
   `0.5 + 0.5 R.xy` lookup, then set `Kind::ps4` in `mesh::rcs::psp2::emissive_add` and re-render `omega/arena-2048` and
   `omega/downtown-2048` (the Cathedral pair).
-- **Moa Therma's road and walls are `diffuse_normal_specular` #16, and the missing terms read the light's uniforms**
-  (box `(0,175,960,544)` 28.02, bias -17.8, 354k px; skip scan in `docs/formats/2048-material-params.md`, "Moa Therma's
-  road"). Law read: normal-mapped N, `s.w * max(0, R.L) * lm^2` added to the prelit sum, and a `liveLighting0specular * D.a * lm.a
-  * max(0, R.L)^Constant1` lobe; ours has none of the three on Vita. `s.w` is `shadowLightSpecularDiffuse.w` and the lobe's colour is
-  `liveLighting0specular`: the 2048 violet-band lane's writer (`2048-live-light-specular.md`), so not wired here. Once that
-  lane lands the light values, wire the three terms (the normal map needs the Vita sampler choice and tangent binding
-  `normal_map.rs` does only for PS4; the lobe is the Omega panel-map road's `mode 15` shape without the SDF) and re-render
-  `moa-therma` and the four Vita pairs. The hull box `(300,255,660,525)` (38.12, bias -27.0) was not split from the road under it;
-  the craft's hdships materials are not in the `OAG_SKIP_MATERIAL` filter, so a craft mask needs a second render.
+- ~~Moa Therma's road and walls (`diffuse_normal_specular` #16)~~: wired 2026-12-14 as program 40 with the Nova
+  reader fix; what is left is lane 3 of `2048-pairs-under-10-ranked.md`.
 - **Amphiseum** (27.94 after the flip, whole frame bias +11.4): the left road box fell 47.96 to 30.17 but the original's blue
   panels and dark road under the white lines are still not ours (ours brighter, bias +10.8 to +13.9 over the road): not read.
 - **Omega: the `1 - v` flip is ported (`oag_rcs::gcn::flips_v`) and dormant.** Nine Omega material files flip (`Track_Wall` of Modesto Heights and
@@ -50,4 +43,4 @@ fifteen `2048-vita` pairs re-render pixel-identical.
 1. Omega: read the GCN programs of `fc10_lambert_2uv_emissive` and wire it (about 30 minutes of reading, an hour to wire and
    re-render two pairs).
 2. `amphiseum` road: skip-scan again (the flip is in, so what is left is the white lines and the original's blue pit panels).
-3. `empire-climb` top middle: the flare (CPU law read 2026-12-04, shaders open: thread `2048-omega-lens-flare-read-the-shaders-then-wire.md`); then Moa's road once the light lane lands `s.w` and the specular colour.
+3. `empire-climb` top middle: the flare (CPU law read 2026-12-04, shaders open: thread `2048-omega-lens-flare-read-the-shaders-then-wire.md`); (Moa's road: lane 3 of `2048-pairs-under-10-ranked.md`).

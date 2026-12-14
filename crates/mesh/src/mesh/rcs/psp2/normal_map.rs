@@ -11,8 +11,9 @@
 //! `2w - 1`. A material whose third binding another family already holds (a twin-blend wipe, the
 //! hologram) keeps it, and one with several candidate normal maps binds none: both counted.
 //!
-//! **PS4 only.** 2048's programs are GXP, whose operands nothing reads (`docs/formats/gxp.md`), so
-//! a Vita build neither binds a map nor emits a tangent.
+//! On a Vita model the map is bound by material family instead: 2048's GXP programs are read by
+//! hand (`docs/formats/gxp.md`), so `plan` names the families whose program decodes a sampler
+//! `2x - 1` and the sampler's hash.
 
 use std::sync::Arc;
 
@@ -118,6 +119,25 @@ enum Outcome {
     Bound(Arc<ModelTexture>),
 }
 
+/// The sampler a Vita material family's program decodes `2x - 1` as its tangent-space normal map,
+/// by the material file's name: `NormalMap` on `fc16_phong_Alpha_normal_SpecPow`, `Texture2` on the
+/// DLC circuits' `diffuse_normal_specular` (program #16, `docs/formats/2048-material-params.md`,
+/// "Moa Therma's road"), the ship normal map on the shiny paint and tech hull materials.
+fn vita_normal_map_sampler(file: &str) -> Option<u32> {
+    const NORMAL_MAP_HASH: u32 = 0x48f3_7f5a;
+    const SHIP_NORMAL_MAP_HASH: u32 = 0x436d_3929;
+    const TEXTURE2_HASH: u32 = 0xa2d5_55b9;
+    let file = file.to_ascii_lowercase();
+    match file.as_str() {
+        "fc16_phong_alpha_normal_specpow.rcsmaterial" => Some(NORMAL_MAP_HASH),
+        "diffuse_normal_specular.rcsmaterial" => Some(TEXTURE2_HASH),
+        "2048_ship_paint_shiny_final.rcsmaterial" | "2048_ship_tech.rcsmaterial" => {
+            Some(SHIP_NORMAL_MAP_HASH)
+        }
+        _ => None,
+    }
+}
+
 /// Reads each tangent-carrying PS4 material's program and decodes its normal map.
 pub(super) fn plan(
     decoded: &psp2::Model,
@@ -130,21 +150,15 @@ pub(super) fn plan(
         maps: vec![None; decoded.materials.len()],
     };
     if !ps4 {
-        const NORMAL_MAP_HASH: u32 = 0x48f3_7f5a;
-        const SHIP_NORMAL_MAP_HASH: u32 = 0x436d_3929;
         let mut pictures: std::collections::HashMap<&str, Option<Arc<ModelTexture>>> =
             std::collections::HashMap::new();
         for (index, material) in decoded.materials.iter().enumerate() {
-            let Some(file) = material.name.rsplit(['/', '\\']).next() else {
-                continue;
-            };
-            let hash = if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
-                NORMAL_MAP_HASH
-            } else if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial")
-                || file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")
-            {
-                SHIP_NORMAL_MAP_HASH
-            } else {
+            let Some(hash) = material
+                .name
+                .rsplit(['/', '\\'])
+                .next()
+                .and_then(vita_normal_map_sampler)
+            else {
                 continue;
             };
             if twin.of(Some(index)).is_some() {
@@ -217,4 +231,27 @@ pub(super) fn plan(
         census.unbound.insert(material.name.clone(), why);
     }
     plan
+}
+
+#[cfg(test)]
+mod tests {
+    use oag_rcs::rcsmaterial::name_hash;
+
+    use super::vita_normal_map_sampler;
+
+    #[test]
+    fn the_dlc_circuits_diffuse_normal_specular_binds_texture2_as_its_normal_map() {
+        assert_eq!(
+            vita_normal_map_sampler("diffuse_normal_specular.rcsmaterial"),
+            Some(name_hash("Texture2"))
+        );
+        assert_eq!(
+            vita_normal_map_sampler("fc16_phong_Alpha_normal_SpecPow.rcsmaterial"),
+            Some(name_hash("NormalMap"))
+        );
+        assert_eq!(
+            vita_normal_map_sampler("diffuse_normal_specular_emmissive.rcsmaterial"),
+            None
+        );
+    }
 }
