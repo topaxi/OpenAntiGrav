@@ -124,6 +124,7 @@ fn moving_quad(xform: u32) -> Model {
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
+        skin_binds: Vec::new(),
         emissive: Vec::new(),
         anim_nodes: vec![AnimNode {
             transform: Motion::Vex(Box::new(vex::AnimTransform {
@@ -202,6 +203,31 @@ fn the_node_table_moves_geometry_and_slot_zero_does_not() {
     assert!(
         (b.0 - a.0).abs() < 0.5 && (b.1 - a.1).abs() < 0.5,
         "slot 0 is meant to be the identity, but the quad moved: {a:?} then {b:?}"
+    );
+}
+
+/// A skinned vertex's `xform` blends two slots (`node_blend`), and the shader decodes it: half
+/// the moving slot and half the identity travels half as far.
+#[test]
+fn a_blended_slot_moves_by_its_weight() {
+    let blended = moving_quad(oag_mesh::mesh::node_blend::word(1, 0, 128));
+    let whole = moving_quad(1);
+    let Some(first) = capture(&blended, 0.0) else {
+        println!("skipping: no GPU adapter");
+        return;
+    };
+    let travel = |model: &Model, from: &[u8]| {
+        let later = capture(model, 1.0).expect("the device worked a moment ago");
+        let a = bright_centroid(from, 128, 128).expect("drawn");
+        let b = bright_centroid(&later, 128, 128).expect("still drawn");
+        (b.0 - a.0).abs()
+    };
+    let half = travel(&blended, &first);
+    let start = capture(&whole, 0.0).expect("device");
+    let full = travel(&whole, &start);
+    assert!(
+        (half / full - 0.5).abs() < 0.08,
+        "a half-weighted vertex moved {half} where a whole one moved {full}"
     );
 }
 

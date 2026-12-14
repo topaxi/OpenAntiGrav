@@ -313,7 +313,7 @@ struct ShadowMap {
 // already is when read as a `mat4x4<f32>`: `transform_point` computes
 // `p.x*m[0] + p.y*m[4] + p.z*m[8] + m[12]`, which is exactly `M * v`.
 struct NodeAnims {
-    transform: array<mat4x4<f32>, 384>,
+    transform: array<mat4x4<f32>, 512>,
 };
 
 // Wipeout HD's additive glow, per material - see `oag_mesh::mesh::Emissive`

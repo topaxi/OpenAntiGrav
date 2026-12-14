@@ -302,6 +302,10 @@ pub struct Model {
     /// same channels still sit at different places in the tree, so they are
     /// different matrices and cannot share a slot.
     pub anim_nodes: Vec<AnimNode>,
+    /// The matrices that turn a joint's world matrix into the one a skinned vertex draws
+    /// through: `(index into [`Self::anim_nodes`], matrix)`, multiplied in front of that entry
+    /// once the chain has composed. See `rcs::psp2`'s `banner_skin`.
+    pub skin_binds: Vec<(u32, [f32; 16])>,
     /// The scrolling glow each material adds to its albedo, indexed by
     /// [`slots::material_index`] minus one.
     ///
@@ -399,6 +403,7 @@ impl Model {
             anim_tracks: Vec::new(),
             node_vertex_ranges: Vec::new(),
             anim_nodes: Vec::new(),
+            skin_binds: Vec::new(),
             emissive: Vec::new(),
             lod_groups: LodGroups::default(),
             sun_occlusion_chunks: Vec::new(),
@@ -412,6 +417,7 @@ pub use lod::{LodEye, LodGroups, LodSwitch, ModelDetail, REFERENCE_FOV_DEGREES};
 mod anim_track;
 pub use anim_track::AnimTrack;
 
+pub mod node_blend;
 mod vertex;
 pub use vertex::{
     DEFAULT_SPECULAR_EXPONENT, GpuVertex, NO_SPECULAR, ROAD_MARK, TangentFrame, factor_sun_mask,
@@ -1093,6 +1099,7 @@ fn build_class(
 
     let mut model = Model {
         anim_nodes,
+        skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
         // additive glow is Wipeout HD's, and `mesh::rcs` fills this in.
         emissive: Vec::new(),

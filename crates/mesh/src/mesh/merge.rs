@@ -56,6 +56,11 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
             }));
         let node_limit = u32::try_from(NODE_ANIM_LIMIT).unwrap_or(u32::MAX);
         out.anim_nodes.truncate(NODE_ANIM_LIMIT - 1);
+        let rebased_binds = model
+            .skin_binds
+            .into_iter()
+            .map(|(n, m)| (n + xform_base, m));
+        out.skin_binds.extend(rebased_binds);
 
         out.vertices.extend(model.vertices.into_iter().map(|mut v| {
             if v.anim != 0 {
@@ -65,10 +70,7 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
                 let rebased = v.anim.saturating_add(anim_base);
                 v.anim = if rebased < limit { rebased } else { 0 };
             }
-            if v.xform != 0 {
-                let rebased = v.xform.saturating_add(xform_base);
-                v.xform = if rebased < node_limit { rebased } else { 0 };
-            }
+            v.xform = crate::mesh::node_blend::rebase(v.xform, xform_base, node_limit);
             // **Cleared rather than rebased**, because this function does not
             // merge the tables an HD model's materials index at all - not
             // `material_slots`, not `lightmaps`, not `emissive`. Its two
@@ -168,6 +170,7 @@ mod merge_tests {
             node_vertex_ranges: Vec::new(),
             lod_groups: Default::default(),
             sun_occlusion_chunks: Vec::new(),
+            skin_binds: Vec::new(),
             label: label.to_string(),
             vertices: (0..vertices)
                 .map(|k| GpuVertex {
