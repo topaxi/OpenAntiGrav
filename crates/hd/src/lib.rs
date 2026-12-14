@@ -423,6 +423,53 @@ pub const TITLE: &Title = &Title {
         // zeroed on entering the 3.0 s countdown, so frame 0 is 180 ticks before the
         // release (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`, "What zeroes
         // it in the countdown").
+        gantry_states: &[
+            oag_title::adverts::BoardStates {
+                board: "321Go_StartFinish.vex",
+                states: &[
+                    oag_title::adverts::BoardState {
+                        from: 0.0,
+                        hold: 0.0,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 1.0,
+                        hold: 1.0,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 1.8,
+                        hold: 1.8,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 2.7,
+                        hold: 2.7,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 3.02,
+                        hold: 3.9,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 6.0,
+                        hold: 8.5,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 9.5,
+                        hold: 9.9,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 12.35,
+                        hold: 12.8,
+                    },
+                ],
+            },
+            oag_title::adverts::BoardStates {
+                board: "321Go_Zone.vex",
+                states: oag_title::adverts::MODE_BOARD_STATES,
+            },
+            oag_title::adverts::BoardStates {
+                board: "321go_hd_detonator.vex",
+                states: oag_title::adverts::MODE_BOARD_STATES,
+            },
+        ],
         mode_gantries: &[
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Zone,

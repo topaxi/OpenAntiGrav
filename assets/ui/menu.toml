@@ -1648,8 +1648,9 @@ values = ["auto", "original", "astc"]
 # ahead of the scene pass, a render pass a frame that a phone's GPU feels. `on` is the
 # original's: every board, at the title's size, every frame. `half-rate` redraws each board
 # every other frame; `half-res` draws each into a target half as wide and as tall; `off`
-# draws each once, the first frame it is seen, and keeps it. The start gantry's countdown is
-# never reduced. Read when a race loads. See `docs/rendering/advert-cards.md`.
+# draws each once, the first frame it is seen, and keeps it. The start gantry is never made
+# smaller, and `off` redraws it once for each state it shows. Read when a race loads. See
+# `docs/rendering/advert-cards.md`.
 [[page.entry]]
 kind = "choice"
 label = "ADVERT BOARDS"
