@@ -20,6 +20,10 @@ pub(crate) struct Preps {
     /// The REPLAY row to stand on once the listing lands.
     select: Option<String>,
     watch: Option<PendingWatch>,
+    /// A dropped or named screenshot being read (`session::shot_open`).
+    pub(crate) shot: Option<(std::path::PathBuf, Prepared<Option<Vec<u8>>>)>,
+    /// The player's screen filters being re-read.
+    screens: Option<Prepared<(crate::screen::Catalogue, bool)>>,
     shell: Option<Prepared<Result<Reload, String>>>,
     loading: Option<Prepared<crate::loading::Assets>>,
     /// The campaign screens' read, made ahead of them (`session::campaign_read`).
@@ -63,6 +67,31 @@ impl Session {
         self.poll_shell_reload();
         self.poll_loading_assets();
         self.poll_campaign_read();
+        self.poll_shot();
+        self.poll_screen_scan();
+    }
+
+    /// Re-reads the player's screen filters on a worker, unless a re-read is under way: a
+    /// preset saved in an editor shows once it lands.
+    pub(crate) fn start_screen_scan(&mut self) {
+        if self.preps.screens.is_some() || !self.screen_filters.has_directory() {
+            return;
+        }
+        let mut catalogue = self.screen_filters.clone();
+        self.preps.screens = Some(Prepared::spawn("screen-scan", move || {
+            let changed = catalogue.poll();
+            (catalogue, changed)
+        }));
+    }
+
+    fn poll_screen_scan(&mut self) {
+        if !self.preps.screens.as_ref().is_some_and(Prepared::is_ready) {
+            return;
+        }
+        if let Some((catalogue, true)) = self.preps.screens.take().and_then(|mut read| read.take())
+        {
+            self.screen_filters = catalogue;
+        }
     }
 
     /// Reads the whole front end again on a worker; [`Self::apply_shell_reload`] takes it once

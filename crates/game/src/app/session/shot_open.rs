@@ -22,6 +22,7 @@ use crate::app::stage::Stage;
 
 use super::Session;
 use super::replays::Watching;
+use oag_thread::prepared::Prepared;
 
 /// How long a notice stays up on its own: eight seconds at 60 Hz.
 const NOTICE_TICKS: u32 = 480;
@@ -94,7 +95,7 @@ impl Notice {
 }
 
 /// Everything that starts a shot's viewer, decided and not yet started.
-struct Prepared {
+struct PreparedShot {
     options: oag_raceplay::Options,
     watching: Watching,
 }
@@ -112,18 +113,59 @@ impl Session {
             );
             return;
         }
-        let prepared = match self.prepare_shot(path) {
-            Ok(prepared) => prepared,
+        self.read_shot(path.to_path_buf());
+    }
+
+    /// Reads `path` on a worker and opens it once read ([`Self::poll_shot`]).
+    fn read_shot(&mut self, path: std::path::PathBuf) {
+        let read = path.clone();
+        let read = Prepared::spawn("shot-read", move || {
+            oag_thread::frame::note_read("file read", format_args!("{}", read.display()));
+            std::fs::read(&read).ok()
+        });
+        let landed = read.wait_within(super::preps::PRESS_WAIT);
+        self.preps.shot = Some((path, read));
+        if landed {
+            self.poll_shot();
+        }
+    }
+
+    /// Opens the screenshot or replay whose read has landed, unless the player has moved on.
+    /// Returns whether the viewer's load began.
+    pub(crate) fn poll_shot(&mut self) -> bool {
+        if !self
+            .preps
+            .shot
+            .as_ref()
+            .is_some_and(|(_, read)| read.is_ready())
+        {
+            return false;
+        }
+        let Some((path, mut read)) = self.preps.shot.take() else {
+            return false;
+        };
+        if !self.accepts_shot_drop() {
+            debug!(
+                "shot: {} not opened: the screen has changed",
+                path.display()
+            );
+            return false;
+        }
+        let bytes = read.take().flatten();
+        match self.prepare_shot(&path, bytes) {
+            Ok(prepared) => {
+                if self.in_demo() {
+                    self.leave_demo_for_input();
+                }
+                self.begin_shot(prepared);
+                true
+            }
             Err(why) => {
                 info!("shot: {} not opened: {why}", path.display());
                 self.notice = Some(Notice::new(why));
-                return;
+                false
             }
-        };
-        if self.in_demo() {
-            self.leave_demo_for_input();
         }
-        self.begin_shot(prepared);
     }
 
     /// Whether a dropped screenshot is taken now: on the main menu with nothing over it, or in an
@@ -137,32 +179,21 @@ impl Session {
     }
 
     /// `--replay-png`: opens the file named on the command line as soon as the main menu is up.
-    /// Returns whether the viewer's load began.
+    /// Returns whether it is being read or its load began, so nothing else starts over it.
     pub(crate) fn tick_shot_cli(&mut self) -> bool {
-        if self.shot_cli.is_none() || !self.stack.menus().is_some() || !self.attract_eligible() {
+        if !self.stack.menus().is_some() || !self.attract_eligible() {
             return false;
         }
-        let Some(path) = self.shot_cli.take() else {
-            return false;
-        };
-        match self.prepare_shot(&path) {
-            Ok(prepared) => {
-                self.begin_shot(prepared);
-                true
-            }
-            Err(why) => {
-                info!("shot: {} not opened: {why}", path.display());
-                self.notice = Some(Notice::new(why));
-                false
-            }
+        if let Some(path) = self.shot_cli.take() {
+            self.read_shot(path);
         }
+        self.preps.shot.is_some() || self.shot_pending
     }
 
     /// What `path` holds to watch: a replay file (`OAGR`), played from the start, or a
     /// screenshot's stream with the tick and hash it was cut at.
-    fn read_watchable(&self, path: &std::path::Path) -> Result<(Replay, Option<ShotMark>), String> {
-        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
-        let bytes = std::fs::read(path).map_err(|_| self.project_word(words::NOT_OURS))?;
+    fn read_watchable(&self, bytes: Option<Vec<u8>>) -> Result<(Replay, Option<ShotMark>), String> {
+        let bytes = bytes.ok_or_else(|| self.project_word(words::NOT_OURS))?;
         if bytes.starts_with(oag_replay::file::MAGIC) {
             let replay = Replay::from_bytes(&bytes).map_err(|why| {
                 self.project_word(words::REFUSED)
@@ -195,8 +226,12 @@ impl Session {
     }
 
     /// Reads `path` and decides whether the viewer can open it here.
-    fn prepare_shot(&self, path: &std::path::Path) -> Result<Prepared, String> {
-        let (replay, shot) = self.read_watchable(path)?;
+    fn prepare_shot(
+        &self,
+        path: &std::path::Path,
+        bytes: Option<Vec<u8>>,
+    ) -> Result<PreparedShot, String> {
+        let (replay, shot) = self.read_watchable(bytes)?;
         let header = &replay.header;
         let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
         if !header.title.eq_ignore_ascii_case(title) {
@@ -214,7 +249,7 @@ impl Session {
         })?;
         oag_raceplay::extensions::preflight_recorded(&options)
             .map_err(|why| self.project_word(words::REFUSED).replace("%s", &why))?;
-        Ok(Prepared {
+        Ok(PreparedShot {
             watching: Watching {
                 replay: Box::new(replay),
                 path: path.to_path_buf(),
@@ -228,8 +263,8 @@ impl Session {
     }
 
     /// Starts loading the race a prepared shot is in. The viewer opens when the load hands over.
-    fn begin_shot(&mut self, prepared: Prepared) {
-        let Prepared { options, watching } = prepared;
+    fn begin_shot(&mut self, prepared: PreparedShot) {
+        let PreparedShot { options, watching } = prepared;
         let path = watching.path.clone();
         self.shot_pending = true;
         match self.start_watching(options, watching) {

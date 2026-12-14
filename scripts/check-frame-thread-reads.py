@@ -96,6 +96,9 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
     # has no frames).
     "crates/game/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
+    # `poll` and `read_into`: the `screen-scan` job (and `Catalogue::load` at start-up, before
+    # the first frame).
+    "crates/game/src/screen.rs": ("poll", "read_into"),
     # `read`: the `disc-data` job.
     "crates/game/src/app/session/disc_data.rs": ("read",),
     # `catalogue`, `catalogue_of` and `plugin_xml`: the `disc-data` job (and the headless
@@ -119,7 +122,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/session/picker.rs": 4,
     "crates/game/src/app/session/pilot_editor.rs": 2,
     "crates/game/src/app/session/placeholder.rs": 6,
-    "crates/game/src/app/session/shot_open.rs": 1,
     "crates/game/src/benchmark.rs": 2,
     "crates/game/src/benchmark/presets.rs": 1,
     "crates/game/src/boot.rs": 4,
@@ -169,7 +171,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/records.rs": 1,
     "crates/game/src/rejoin_record.rs": 1,
     "crates/game/src/rumble.rs": 2,
-    "crates/game/src/screen.rs": 2,
     "crates/game/src/settings.rs": 1,
     "crates/game/src/sound.rs": 2,
     "crates/game/src/water_setting.rs": 2,
