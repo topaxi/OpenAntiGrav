@@ -625,6 +625,7 @@ fn no_2048_rig_overflows_the_node_table() {
             "data/extracted/vita/PCSF00007/base/PSP2",
             "data/extracted/vita/PCSF00007/dlc1/PSP2",
             "data/extracted/vita/PCSF00007/dlc2/PSP2",
+            "data/extracted/vita/PCSF00007/patch-v104/PSP2",
         ],
         537,
     );

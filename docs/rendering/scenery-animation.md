@@ -519,6 +519,16 @@ WebGPU only (no `webgl` feature), whose default limit is the same 64 KiB. A skin
 packs a slot in 10 bits (`mesh::node_blend`), so the table cannot pass 1,024 without
 widening that word.
 
+**Memory** (2026-12-14, node buffers summed at race load). Every model's own block is 48 KiB;
+a weapon pool slot holds only its model's `nodes + 1` matrices, the slots' bindings
+overlapping (`raceplay::drawable::instance`, `NodePool`). HD `talons_junction`: 50.0 MiB at
+384 slots, 8.6 MiB at 768 (158 models and 15 animating pools of 1,977 slots); Omega
+`environments2048/mall`: 2.4 to 4.9 MiB (104 models, no animating pool).
+
+**Shadow casters** (mapped tier, one autopilot run each, 2048): peak 123 a layer on
+`environments/mall`, 105 on the DLC `modesto_heights`, against `MAX_DEPTH_CASTERS` 512
+(past it a warning names the count).
+
 **Frame cost** (2026-12-14, release, `oag-game` render bench on 2048's `mall`, 11,243
 frames, two runs each alternated under one gate-lock hold, RX 7800 XT, load 12 to 28):
 384 slots against 768, p50/p95 microseconds: CPU 3763/6820 and 3573/5472 against
