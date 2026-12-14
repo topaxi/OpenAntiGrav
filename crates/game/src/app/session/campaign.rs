@@ -902,7 +902,7 @@ impl Session {
     /// Resolves an event's names against this source, the roster and the discs
     /// this machine can open; an unknown one is refused by name, never swapped.
     fn resolve_custom_event(
-        &self,
+        &mut self,
         event: &crate::campaign::custom::Event,
     ) -> Result<Extras, String> {
         let shell = self.shell.as_ref().ok_or("no menus are loaded")?;
@@ -944,9 +944,13 @@ impl Session {
                     .ok_or_else(|| {
                         format!("the circuit is on {slug}, and no disc of it is here")
                     })?;
-                let catalogue = crate::title_lists::catalogue(&candidate.source)
-                    .map_err(|e| format!("{slug}: {e:#}"))?;
-                Some((candidate.source.clone(), catalogue))
+                let source = candidate.source.clone();
+                let catalogue = self
+                    .disc_data
+                    .catalogue_now(&source)
+                    .map_err(|e| format!("{slug}: {e}"))?
+                    .clone();
+                Some((source, catalogue))
             }
             _ => None,
         };

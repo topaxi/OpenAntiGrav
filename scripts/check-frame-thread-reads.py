@@ -90,6 +90,11 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
     # `replay-list` job) and from the prune of a `replay-keep` write.
     "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
+    # `read`: the `disc-data` job.
+    "crates/game/src/app/session/disc_data.rs": ("read",),
+    # `catalogue`, `catalogue_of` and `plugin_xml`: the `disc-data` job (and the headless
+    # `--demo` command line, which has no window and no frames).
+    "crates/game/src/title_lists.rs": ("catalogue", "catalogue_of", "plugin_xml"),
     # `fetch_track`: the body of the `RaceJob::spawn` task.
     "crates/sound/src/race_music.rs": ("fetch_track",),
 }
@@ -109,7 +114,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/session/language.rs": 1,
     "crates/game/src/app/session/launch2048.rs": 1,
     "crates/game/src/app/session/menu_source.rs": 4,
-    "crates/game/src/app/session/mode_data.rs": 1,
     "crates/game/src/app/session/picker.rs": 4,
     "crates/game/src/app/session/pilot_editor.rs": 2,
     "crates/game/src/app/session/placeholder.rs": 6,
@@ -170,7 +174,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/screen.rs": 2,
     "crates/game/src/settings.rs": 1,
     "crates/game/src/sound.rs": 2,
-    "crates/game/src/title_lists.rs": 4,
     "crates/game/src/water_setting.rs": 2,
     "crates/mesh/src/mesh.rs": 1,
     "crates/mesh/src/mesh/rcs.rs": 2,

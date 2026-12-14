@@ -578,7 +578,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
     let strings = strings::project_table(None);
     let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
     let custom = crate::custom_tracks::Scan::default();
-    let mut data = ModeData::default();
+    let mut data = DiscData::default();
     let tracks = [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE];
     for circuit in tracks {
         let track = circuit.name;
@@ -587,7 +587,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
             .find(|candidate| candidate.title() == track)
             .map(|candidate| candidate.source.clone())
             .expect("surveyed");
-        let ask = |data: &mut ModeData| {
+        let ask = |data: &mut DiscData| {
             let mut modes = ModeList {
                 booted: &booted,
                 data,
@@ -633,6 +633,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
             assert!(
                 crate::app::session::launch_keys::apply_two_source(
                     &titles,
+                    &mut Default::default(),
                     &mut options,
                     &inputs,
                     None
@@ -689,12 +690,12 @@ fn a_remix_mode_re_list_reads_each_craft_disc_once() {
     let titles = crate::launcher::survey(&[hd]);
     let strings = strings::project_table(None);
     let booted = menu::mode_choices(&strings, &oag_race::Mode::ALL);
-    let mut data = ModeData::default();
+    let mut data = DiscData::default();
     let args = title_lists::QueryArgs {
         title: oag_hd::TITLE.name,
         companion: Some(oag_hd::TITLE.name),
     };
-    let detonator = |data: &mut ModeData| {
+    let detonator = |data: &mut DiscData| {
         let list = two_title_modes(
             &titles,
             &mut ModeList {

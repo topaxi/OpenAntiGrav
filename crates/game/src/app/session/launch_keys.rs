@@ -11,7 +11,6 @@ use log::{error, info, warn};
 
 use crate::launcher::Candidate;
 use crate::pending_race::raced_class;
-use crate::title_lists;
 use oag_raceplay::{Options, catalogue};
 use oag_ui::{menu, strings};
 
@@ -20,6 +19,7 @@ use crate::settings::{self, Settings};
 
 use super::Session;
 use super::menus::combine_variant;
+use super::disc_data::DiscData;
 use super::queries::{craft_catalogue, resolve_craft_backing};
 
 /// Every input of a launch, read out of the settings. An empty string is an input the
@@ -101,6 +101,7 @@ pub(crate) fn read_inputs(
 /// is the title `race_options` already reads from.
 pub(crate) fn apply_two_source(
     titles: &[Candidate],
+    data: &mut DiscData,
     race_options: &mut Options,
     inputs: &Inputs,
     custom: Option<&Custom>,
@@ -132,7 +133,7 @@ pub(crate) fn apply_two_source(
     // The TEAM row hides every team that does not author the class; with none left there
     // is nothing to launch, and racing a default team that cannot load the class is the
     // failure the row exists to prevent.
-    if craft_catalogue(titles, &inputs.craft_title, &class)
+    if craft_catalogue(titles, data, &inputs.craft_title, &class)
         .is_some_and(|catalogue| catalogue.teams.is_empty())
     {
         warn!(
@@ -196,7 +197,7 @@ pub(crate) fn apply_two_source(
 
     // A CUSTOM track is a file, not a circuit of the source's, so no name is looked up.
     if custom.is_none() {
-        match title_lists::catalogue(&track_candidate.source) {
+        match data.catalogue_now(&track_candidate.source) {
             Ok(catalogue) => {
                 let chosen = catalogue
                     .track(&inputs.track)
@@ -217,7 +218,7 @@ pub(crate) fn apply_two_source(
                     ),
                 }
             }
-            Err(e) => warn!("{}: {e:#}", track_candidate.source),
+            Err(e) => warn!("{}: {e}", track_candidate.source),
         }
     }
 
@@ -229,7 +230,7 @@ pub(crate) fn apply_two_source(
         track_candidate.playable()
     };
     let craft_catalogue_source = craft_source.unwrap_or(track_candidate.source);
-    match title_lists::catalogue(&craft_catalogue_source) {
+    match data.catalogue_now(&craft_catalogue_source) {
         Ok(catalogue) => match catalogue.team(&inputs.team) {
             Some(team) => {
                 let team = team.to_string();
@@ -262,7 +263,7 @@ pub(crate) fn apply_two_source(
                 inputs.team
             ),
         },
-        Err(e) => warn!("{craft_catalogue_source}: {e:#}"),
+        Err(e) => warn!("{craft_catalogue_source}: {e}"),
     }
     true
 }
@@ -308,7 +309,13 @@ impl Session {
         } else {
             None
         };
-        if !apply_two_source(&self.titles, &mut race_options, &inputs, custom.as_ref()) {
+        if !apply_two_source(
+            &self.titles,
+            &mut self.disc_data,
+            &mut race_options,
+            &inputs,
+            custom.as_ref(),
+        ) {
             self.race_options = Some(race_options);
             return;
         }
