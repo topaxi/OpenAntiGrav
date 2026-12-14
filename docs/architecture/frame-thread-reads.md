@@ -60,39 +60,67 @@ build that must happen in place (the web, where `wgpu` types are not `Send`) is
 hull (`team_hull.rs`) use it. The ratchet counts `spawn_gpu(` closures as worker code.
 
 A detached write, a join that a load owns and a network state machine are not this shape; they
-use `oag_thread::Task` directly.
+use `oag_thread::Task` directly (the replay writer, the music-place writer).
 
-## What a run showed, 2026-12-14
+What the session reads this way, each polled once a frame by `session/preps.rs` or its own
+stage, with the longest a press waits for it, half a 60 Hz frame (`PRESS_WAIT`, chosen):
 
-Debug build, `--drive` over Pulse (PSP EU), HD/Fury (PS3 EU), 2048 (Vita) and Pure (PSP EU):
-boot, a race to a wreck and its end screens, the Pulse campaign, language switch, records, mods and
-extras pages. Line numbers are those of the run.
+| What | Where |
+| --- | --- |
+| Replay folders, the WATCH row's file, a dropped screenshot, the screen filters | `session/preps.rs` |
+| A language or mod reload, and the loading screen's assets | `session/preps.rs` |
+| A title's catalogue and mode data, for the menus' list rows | `session/disc_data.rs` |
+| The campaign screens (Pure's chain too), and each circuit's `stats.xml` | `session/campaign_read.rs`, with the next read started ahead of a return |
+| Pure's row art | `campaign/pure_art.rs` |
+| Pure's end-of-race pages | `session/endrace/prefetch.rs` |
 
-| Runtime site (call path) | Static count | Inventory | What |
-| --- | --- | --- | --- |
-| `queries.rs:155`, `:383` -> `title_lists.rs:79`, `:170` | counted in `title_lists.rs` | F14 | the menus open every disc image on the search path for a list query |
-| `language.rs:89` -> `boot.rs:418`, `:425` and the shell load | counted in `boot.rs`, `boot/*.rs` (`read_every_name`, `packs_from_defaults` missed by the first list) | F11 | disc open and dozens of reads on the press |
-| `endrace/pure.rs:110`, `:114`, `:122` | counted (`packs_from_defaults` missed at first) | F1 | the finishing frame opens the DLC packs and five titles' sources |
-| `campaign.rs:119` -> `campaign.rs` screen reads | counted in `campaign.rs` | F3 | the campaign's screens read on the press (the open came from the menu spare) |
-| `session/campaign.rs:841` | counted | F7 | AI skill scale on launch |
-| `replays.rs:187`, `:246`, `profile.rs:29` (from `menus.rs:1266`, `music.rs:33`, `picker.rs:279`) | counted (the site is the hook, one line above the read) | F10, F13 | replay listing, records and music files |
-| `race_stage/auto_replay.rs:100` | counted in `replays.rs` | new | a replay folder listing when a race finishes |
-| `hosted_map.rs:244`, `:245` (2048) | counted in `campaign.rs`, `boot/reveals2048.rs`; `hosted_map.rs` itself has no row | new | the hosted map's archive opens and reads |
-| `pure_chain.rs:36`, `pure_chain_stage.rs:68` (Pure) | counted in `campaign/pure_*.rs`, `preview.rs` (`read_image` missed at first) | new | the pure chain pages read the disc |
-| `load.rs:416` (after a language switch) | counted in `loading/assets.rs` | new | loading-screen assets |
-| `boot/campaign2048.rs:24` | **uncounted**: `oag_2048::campaign::xp_tables` takes an open archive | new | 2048 rank table |
+Disc-static data is read once by the boot and kept on the shell: 2048's campaign map tables
+(`boot/reveals2048.rs`, `MapReads`) and Pure's list campaign (`campaign/pure_list.rs`,
+`PureDisc`). The records and saved music place are taken from what the session already holds.
 
-The other direction, a counted read that never runs on the frame: most of the `oag-raceplay` rows
-(the race-load worker) and most of `boot/` (before the first frame). No walk separates those from a
-read that simply was not reached, so the rate is not measured.
+A campaign screen therefore opens on a later frame after its press, the menus running until then;
+a dropped screenshot, a language switch and a row's art likewise. On the web every job is made
+in place, as `Task` does.
 
-No read came from the finishing frame of Pulse, HD or 2048. The race start's reads are on the race-load worker and are not reported, which is the point of the mark.
+## What a run showed
 
-The runs found four reader calls the first token list missed: `read_every_name`, `read_following`,
-`read_image` and `packs_from_defaults`; all are tokens now, with the other archive read methods.
-What the ratchet still does not count among the sites seen is a helper taking an open archive
-(`oag_2048::campaign::xp_tables`).
+Debug build, `--drive`: `crates/game/tests/drive_ground_truth/frame_reads.rs` walks Pulse's
+menus, campaign, a language switch and a race to its end pages, RACE REMIX's rows and a
+launch off them, HD's campaign screens, Pure's chain and a race, and 2048's race and campaign
+map, and requires no `frame-thread read:` line. Before the moves (2026-12-14) the same walks
+logged, most lines first: the language switch's `boot::load_shell`, the menus' list queries
+opening every disc on the search path, the campaign screens, Pure's end of race and chain,
+2048's map tables, the records and music files, and the replay listing.
 
-Not exercised: the replay viewer and shot open (F12), the screen catalogue's per-second poll (F9,
-it runs only with a user screen folder), the launcher placeholder (F15) and the picker's own disc
-opens (F4, F5, F6), which the menu spare answered in these walks.
+Release build, the longest frame of one headless walk, three runs each side interleaved,
+desktop load 6 to 12. Before: the largest `frame-spike total` (`--frame-log`,
+`OAG_PHASE_SPIKE_MS=0`). After: the larger of that and the time the frame spent taking in landed
+reads, which runs before the phase clock starts and was timed by a temporary line around
+`poll_preps` (a later measurement needs the same):
+
+| Walk | Before, ms | After, ms |
+| --- | --- | --- |
+| HD, RACE CAMPAIGN press | 146, 149, 143 | 14.2, 9.7, 13.5 |
+| Pulse, LANGUAGE to French | 154, 129, 166 | 6.0, 8.1, 5.6 |
+
+A landing frame still does the GPU half (a sheet upload, the new screen's renderer), under one
+60 Hz frame at these two sites, so no per-frame GPU warm-up budget is built.
+
+A return to a campaign (`RETURN TO GRID`) takes a read started when the race finished, so it
+does not wait for the disc. The read is dropped as a race loads, so no race holds a second copy
+of the screens' sheet. The frame that returns is still long (HD, release, about 470 ms at load 50,
+before and after): the race's teardown is about 160 ms of it, showing the screen about 50 ms,
+the rest unattributed.
+
+## Still on the frame
+
+Rare paths, counted by the ratchet where the token is there:
+
+- The selection screens' own disc open and unlock gate, used when the menus' source is not
+  there: a failed open, the web build, and a cross-disc mod campaign's Ship Select, which reads
+  the home source (`session/picker.rs`, `open_picker`, `unlock_gate`).
+- The launcher placeholder's open after a failed launch (`session/placeholder.rs`).
+- The PLAYER TAG screen's own two reads (`session/pilot_editor.rs`).
+
+Uncounted by the ratchet: `oag_2048::campaign::xp_tables` takes an open archive; `std::fs`
+calls outside the hooked sites (KEEP's copy, DELETE).

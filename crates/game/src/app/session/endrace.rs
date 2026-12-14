@@ -56,6 +56,8 @@ impl Session {
         {
             return;
         }
+        // Once per finished race, like the line below: the guards above let only one frame by.
+        self.prepare_campaign_return();
         let (Some(shell), Some(_)) = (self.shell.as_ref(), self.race_options.as_ref()) else {
             return;
         };

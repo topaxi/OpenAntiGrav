@@ -1151,19 +1151,12 @@ Four reads were still on the frame thread after the section above. All four are 
    original does not have (a first version without the wait drew a Track Select with no stills in
    a headless walk). That one read is 13 to 17 ms on the Deck (37 ms at 4K with the first GPU
    upload), the remaining frame-thread disc read of the race box.
-2. **The campaign screens' disc open** (`Session::open_title_archives`): the menus' worker opens a
-   second, owned `Archives` right after the first (before the previews' pipelines), and RACE
-   CAMPAIGN takes it (`take_menu_archives`); a refill is opened on another worker at once. The
-   Pure chain keeps its archives for its art player, which is why it needs an owned one and not
-   the shared one. Pure's team gate (`pure_locked_teams`) and a 2048 DLC campaign cell read
-   through the shared archives (`with_menu_archives`), the web build and a changed source open
-   inline as before.
-3. **A cell's launch**: `resolve_campaign_ai_skill_scale` opened `FEData.wad` fresh to read the
-   circuit's `stats.xml`. That is a 35 ms frame on the Deck, found by timing the pieces of
-   `launch_campaign_cell` (49.5 ms against 12 for the Ship Select it opens). The worker opens the
-   file with the source now. HD's fallback (its `stats.xml` lives in the mounted archives) reads
-   through the shared archives, so it now sees the DLC packs and the override layer as the other
-   menu reads do; the bytes of the shipped file are the same.
+2. **The campaign screens.** RACE CAMPAIGN's whole read (open, screen definitions, grids, art,
+   `stats.xml`) is made on a worker (`session/campaign_read.rs`,
+   [frame-thread reads](../architecture/frame-thread-reads.md)).
+3. **A cell's launch** reads no disc: `resolve_campaign_ai_skill_scale` takes the circuit's
+   `stats.xml` from the same read (it was a 35 ms frame on the Deck when the launch opened
+   `FEData.wad`).
 4. **Pipelines for every team's hull.** The first Down in the campaign's Ship Select cost 50 ms on
    the Deck: the worker only built the current team, and another hull's first `Preview::new`
    compiled a pipeline on the frame thread. The worker now builds all teams' hulls (with no skins

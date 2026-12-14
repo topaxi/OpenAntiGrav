@@ -276,7 +276,7 @@ impl Session {
         let locked_teams = self.pure_locked_teams();
         let shared = self.pair_layouts().is_some();
         let records = if self.shows_loyalty(seat) {
-            records::load()
+            self.records.clone()
         } else {
             records::Store::default()
         };
@@ -576,9 +576,18 @@ impl Session {
                 swapped.then(|| home.source.clone())
             })
             .flatten();
-        let menu = craft_source.is_none().then(|| self.menu_source()).flatten();
+        let menu = match &craft_source {
+            None => self.menu_source().map(|(archives, _)| archives),
+            // The campaign read opened the home disc for this.
+            Some(home) => self
+                .preps
+                .home_archives
+                .as_ref()
+                .filter(|(source, _)| source == home)
+                .map(|(_, archives)| Arc::clone(archives)),
+        };
         let archives = match menu {
-            Some((archives, _)) => archives,
+            Some(archives) => archives,
             None => {
                 let Some(options) = self.race_options.as_ref() else {
                     return false;

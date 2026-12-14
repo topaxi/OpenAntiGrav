@@ -87,7 +87,7 @@ pub fn offer_strength_row(model: &mut menu::Menu, catalogue: &Catalogue) {
 }
 
 /// One user file: what it parsed to, and when it was last read.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct UserFile {
     path: PathBuf,
     modified: Option<SystemTime>,
@@ -97,7 +97,7 @@ struct UserFile {
 }
 
 /// Every preset this run can offer.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Catalogue {
     built_in: Vec<Preset>,
     user: Vec<UserFile>,
@@ -201,6 +201,12 @@ impl Catalogue {
                 .map(|preset| menu::Choice::labelled(&preset.id, &preset.name)),
         );
         out
+    }
+
+    /// Whether there is a user directory to re-read.
+    #[must_use]
+    pub fn has_directory(&self) -> bool {
+        self.directory.is_some()
     }
 
     /// Re-reads the user directory: new files are parsed, changed files are

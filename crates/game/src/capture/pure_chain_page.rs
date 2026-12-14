@@ -113,6 +113,7 @@ pub(super) fn capture(
         crate::campaign::pure_art::Fills::of(chain.campaign(), title.name, records.rows()),
     );
     art.show(choice.selected_row().and_then(|row| chain.art_key(row.tag)));
+    art.settle();
     // Long enough for the arrival fade to have finished: a still is the
     // picture once it has arrived.
     art.advance(ARRIVED);

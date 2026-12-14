@@ -18,6 +18,7 @@
 //! nothing there.
 
 use anyhow::{Context, Result};
+use oag_thread::prepared::Prepared;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
 use oag_ui_screens::picker::slideshow::Slideshow;
@@ -198,11 +199,25 @@ impl Fills {
 /// (`docs/ui/selection-screens.md`).
 pub const FADE_SECONDS: f32 = 0.5;
 
+/// The longest the frame that moves the cursor waits for the row's art, half a 60 Hz frame.
+/// Chosen.
+const OPENING_WAIT: std::time::Duration = std::time::Duration::from_millis(8);
+
+/// A worker's read of one row's art, with the archives it borrowed.
+struct Landed {
+    archives: oag_assets::Archives,
+    key: Key,
+    art: Result<Art>,
+    report: Vec<String>,
+}
+
 /// The art on screen for the focused row, loaded on demand and drawn from a
 /// sheet of its own: the front end's, extended with every texture shown so far.
 #[expect(missing_debug_implementations, reason = "holds an open archive")]
 pub struct Player {
-    archives: oag_assets::Archives,
+    /// `None` while a worker holds them, reading [`Self::reading`].
+    archives: Option<oag_assets::Archives>,
+    reading: Option<Prepared<Landed>>,
     base: oag_hud::sprite::Sheet,
     globals: Vec<(String, String)>,
     strings: StringTable,
@@ -229,7 +244,8 @@ impl Player {
         fills: Fills,
     ) -> Self {
         Self {
-            archives,
+            archives: Some(archives),
+            reading: None,
             base,
             globals,
             strings,
@@ -243,9 +259,9 @@ impl Player {
         }
     }
 
-    /// Shows the art `key` names, or nothing. Does nothing when it is the art
-    /// already shown; otherwise reads it (once the first time) and restarts its
-    /// arrival. A key whose art will not read draws nothing and says why.
+    /// Shows the art `key` names, or nothing. Does nothing when it is the art already shown;
+    /// otherwise reads it on a worker and restarts its arrival when it lands (at once when it
+    /// is in within [`OPENING_WAIT`]). A key whose art will not read draws nothing and says why.
     pub fn show(&mut self, key: Option<Key>) {
         if self.asked == key {
             return;
@@ -253,29 +269,96 @@ impl Player {
         self.since = 0.0;
         self.shown = None;
         self.asked.clone_from(&key);
-        let Some(key) = key else {
+        self.start();
+        if self
+            .reading
+            .as_ref()
+            .is_some_and(|read| read.wait_within(OPENING_WAIT))
+        {
+            self.poll();
+        }
+    }
+
+    /// Starts reading the art asked for, unless a read is already under way: it starts the next
+    /// one when it lands.
+    fn start(&mut self) {
+        if self.reading.is_some() {
+            return;
+        }
+        let Some(key) = self.asked.clone() else {
             return;
         };
-        let globals: Vec<(&str, &str)> = self
-            .globals
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str()))
-            .collect();
-        let mut report = Vec::new();
-        let selection = (self.selection.0.as_str(), self.selection.1.as_str());
-        let loaded = load(
-            &mut self.archives,
-            &key,
-            selection,
-            &globals,
-            &self.strings,
-            &mut report,
+        let Some(mut archives) = self.archives.take() else {
+            return;
+        };
+        let (globals, strings, selection) = (
+            self.globals.clone(),
+            self.strings.clone(),
+            self.selection.clone(),
         );
+        self.reading = Some(Prepared::spawn("pure-art", move || {
+            let globals: Vec<(&str, &str)> = globals
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.as_str()))
+                .collect();
+            let mut report = Vec::new();
+            let art = load(
+                &mut archives,
+                &key,
+                (selection.0.as_str(), selection.1.as_str()),
+                &globals,
+                &strings,
+                &mut report,
+            );
+            Landed {
+                archives,
+                key,
+                art,
+                report,
+            }
+        }));
+    }
+
+    /// Takes in a read that has landed.
+    fn poll(&mut self) {
+        if !self.reading.as_ref().is_some_and(Prepared::is_ready) {
+            return;
+        }
+        let Some(landed) = self.reading.take().and_then(|mut read| read.take()) else {
+            return;
+        };
+        self.apply(landed);
+    }
+
+    /// Waits for the art asked for and shows it: for a still, drawn once.
+    pub fn settle(&mut self) {
+        while let Some(mut read) = self.reading.take() {
+            let Some(landed) = read.take() else {
+                return;
+            };
+            self.apply(landed);
+        }
+    }
+
+    fn apply(&mut self, landed: Landed) {
+        let Landed {
+            archives,
+            key,
+            art,
+            report,
+        } = landed;
+        self.archives = Some(archives);
         for line in report {
             log::warn!("SINGLE PLAYER art: {line}");
         }
-        match loaded {
+        // The cursor moved on while this was read.
+        if self.asked.as_ref() != Some(&key) {
+            self.start();
+            return;
+        }
+        match art {
             Ok(mut art) => {
+                self.since = 0.0;
                 if let Key::Entry {
                     track: Some(track), ..
                 } = &key
@@ -299,8 +382,15 @@ impl Player {
         }
     }
 
-    /// Moves the arrival clock on.
+    /// Whether the art asked for is still being read.
+    #[must_use]
+    pub fn is_reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
+    /// Takes in a landed read and moves the arrival clock on.
     pub fn advance(&mut self, seconds: f32) {
+        self.poll();
         self.since += seconds.max(0.0);
     }
 

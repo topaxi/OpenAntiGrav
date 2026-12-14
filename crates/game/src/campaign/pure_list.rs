@@ -227,18 +227,57 @@ pub fn locked_teams_on(
         return Vec::new();
     }
     match load(archives, title) {
-        Ok(campaign) => {
-            let medal_of = crate::unlock::campaign_medal_of(
-                records,
-                title.name,
-                oag_tables::race_campaign::MedalTiers::standard(),
-            );
-            locked_teams(&campaign, &medal_of, "")
-        }
+        Ok(campaign) => locked_teams_of(&campaign, title, records),
         Err(error) => {
             log::warn!("{error:#} - no team is gated");
             Vec::new()
         }
+    }
+}
+
+/// [`locked_teams_on`] over a campaign already read, against `records`.
+#[must_use]
+pub fn locked_teams_of(
+    campaign: &PureCampaign,
+    title: &oag_title::Title,
+    records: &crate::records::Store,
+) -> Vec<String> {
+    if crate::unlock::unlock_all() {
+        return Vec::new();
+    }
+    let medal_of = crate::unlock::campaign_medal_of(
+        records,
+        title.name,
+        oag_tables::race_campaign::MedalTiers::standard(),
+    );
+    locked_teams(campaign, &medal_of, "")
+}
+
+/// What a session asks of a list campaign's disc data without reading it again: the campaign,
+/// which gates the teams and says what a race opened, and the front end's root screens, which
+/// carry `Show Unlocks Root`.
+#[derive(Debug)]
+pub struct PureDisc {
+    pub campaign: PureCampaign,
+    /// The front end's root file as expanded XML, `None` when it will not read.
+    pub root_screens: Option<String>,
+}
+
+impl PureDisc {
+    /// `None` (logged) for a title with no list campaign, or one that will not read.
+    pub fn read(archives: &mut oag_assets::Archives, title: &oag_title::Title) -> Option<Self> {
+        title.campaign.list_entry?;
+        let campaign = load(archives, title)
+            .map_err(|error| log::warn!("{error:#} - no team is gated"))
+            .ok()?;
+        let root_screens = title.front_end.and_then(|front_end| {
+            let blob = archives.read_name(front_end.root).ok()?;
+            oag_tables::fexml::text(&blob).ok()
+        });
+        Some(Self {
+            campaign,
+            root_screens,
+        })
     }
 }
 

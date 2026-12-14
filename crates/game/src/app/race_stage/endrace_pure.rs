@@ -43,35 +43,38 @@ pub(crate) struct PureRuntime {
     since_finish: u32,
 }
 
-/// What [`PureRuntime::new`] builds from.
+/// The part of the pages that does not depend on how the race went: the screens, the renderer
+/// and the trophy previews. Built on the end-race worker while the race runs.
+pub(crate) struct PurePrep {
+    screens: PureScreens,
+    renderer: Renderer,
+    space: oag_display::space::Space,
+    trophies: Vec<(oag_tables::race_campaign::Medal, crate::preview::Preview)>,
+}
+
+/// What [`PurePrep::build`] builds from.
 pub(crate) struct Build<'a> {
     pub(crate) device: &'a wgpu::Device,
     pub(crate) queue: &'a wgpu::Queue,
     pub(crate) format: wgpu::TextureFormat,
     pub(crate) anisotropy: oag_mesh::mesh_render::Anisotropy,
     pub(crate) screens: PureScreens,
-    pub(crate) model: Model,
-    pub(crate) rebuild: Rebuild,
-    pub(crate) strings: oag_ui::language::StringTable,
     pub(crate) space: oag_display::space::Space,
     pub(crate) atlas: oag_ui::font::Atlas,
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
 }
 
-impl PureRuntime {
+impl PurePrep {
     /// # Errors
     ///
     /// Propagates the renderer's own pipeline-build errors.
-    pub(crate) fn new(build: Build<'_>) -> Result<Self> {
+    pub(crate) fn build(build: Build<'_>) -> Result<Self> {
         let Build {
             device,
             queue,
             format,
             anisotropy,
             mut screens,
-            model,
-            rebuild,
-            strings,
             space,
             atlas,
             sprites,
@@ -91,6 +94,29 @@ impl PureRuntime {
             })
             .collect();
         Ok(Self {
+            screens,
+            renderer,
+            space,
+            trophies,
+        })
+    }
+}
+
+impl PureRuntime {
+    /// The pages of one finished race over what [`PurePrep`] built.
+    pub(crate) fn new(
+        prep: PurePrep,
+        model: Model,
+        rebuild: Rebuild,
+        strings: oag_ui::language::StringTable,
+    ) -> Self {
+        let PurePrep {
+            screens,
+            renderer,
+            space,
+            trophies,
+        } = prep;
+        Self {
             rebuild,
             flow: Flow::new(&model.plan),
             screens,
@@ -100,7 +126,7 @@ impl PureRuntime {
             space,
             trophies,
             since_finish: 0,
-        })
+        }
     }
 
     pub(crate) fn space(&self) -> oag_display::space::Space {

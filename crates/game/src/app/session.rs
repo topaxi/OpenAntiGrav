@@ -24,14 +24,15 @@ mod arrange;
 mod benchmark;
 mod campaign;
 mod campaign_editor;
+pub(crate) mod campaign_read;
 mod cpu_governor;
 mod custom_tracks;
 mod demo;
 mod device_lost;
 pub(crate) mod devrun;
+pub(crate) mod disc_data;
 mod draw;
 pub(crate) mod endrace;
-pub(crate) mod mode_data;
 // `Session::escape` and `Session::resume_race` - split out of `menus.rs`
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
@@ -85,6 +86,7 @@ mod pilot_editor;
 mod placeholder;
 mod player_name;
 mod pointer;
+pub(crate) mod preps;
 mod pure_chain;
 mod pure_reveal;
 mod queries;
@@ -432,6 +434,8 @@ pub(crate) struct Session {
     pub(crate) photo: Option<Box<photo::Open>>,
     /// Photos still being written, which outlive the mode that took them.
     pub(crate) photo_writes: crate::photo::writes::Writes,
+    /// The reads started on a worker for a screen (`session::preps`).
+    pub(crate) preps: preps::Preps,
     /// The recorded races the REPLAYS page lists, read each time the menus open
     /// (`session::replays`).
     pub(crate) replay_list: Vec<crate::replays::Entry>,
@@ -661,7 +665,7 @@ pub(crate) struct Session {
     /// A two-title race page's CUSTOM tracks. See [`crate::custom_tracks`].
     pub(crate) custom_tracks: crate::custom_tracks::Scan,
     /// What each craft disc holds of a mode's data, for a two-title race page's MODE row.
-    pub(crate) mode_data: mode_data::ModeData,
+    pub(crate) disc_data: disc_data::DiscData,
     /// Workers compiling the foliage pipelines of a race the player switched to
     /// `ScenerySort::Depth` - see `foliage.rs`.
     pub(crate) foliage_builds: Vec<oag_thread::Task<()>>,
@@ -973,6 +977,10 @@ pub(crate) struct Shell {
     /// open. See `Session::reload_loading_assets`.
     pub(crate) strings: oag_ui::language::StringTable,
     /// The chosen language's table entry, for the same reload. See
+    /// `boot::Shell::pure`.
+    pub(crate) pure: Option<std::sync::Arc<crate::campaign::pure_list::PureDisc>>,
+    /// `boot::Shell::map_reads`.
+    pub(crate) map_reads: Option<std::sync::Arc<crate::boot::reveals2048::MapReads>>,
     /// `boot::Shell::entries`.
     pub(crate) entries: Option<String>,
     /// The front-end stylings this source ships art for, valued and labelled by
@@ -1148,6 +1156,8 @@ impl Shell {
             circuit_names: boot_shell.circuit_names.clone(),
             strings: boot_shell.strings.clone(),
             entries: boot_shell.entries.clone(),
+            map_reads: boot_shell.map_reads.clone(),
+            pure: boot_shell.pure.clone(),
             modes: menu::mode_choices(&boot_shell.strings, &boot_shell.race_setup.modes(title)),
             mode_data_held: boot_shell.race_setup.mode_data_held.clone(),
             network_modes_withheld: boot_shell.race_setup.network_modes_withheld.clone(),

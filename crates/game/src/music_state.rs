@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use log::{debug, warn};
 use oag_sound::{Audio, MusicDiscs, RaceMusicState};
+use oag_thread::prepared::Prepared;
 use serde::{Deserialize, Serialize};
 
 /// The schema kind this file is written as (`schemas/v1/music-state.tosd`).
@@ -84,8 +85,11 @@ fn read(path: &Path) -> File {
 /// The place saved for `title` in the file at `path`.
 #[must_use]
 pub fn load_from(path: &Path, title: &str) -> Option<RaceMusicState> {
-    read(path)
-        .playlist
+    entry_of(read(path), title)
+}
+
+fn entry_of(file: File, title: &str) -> Option<RaceMusicState> {
+    file.playlist
         .into_iter()
         .find(|entry| entry.title == title)
         .map(|entry| RaceMusicState {
@@ -136,10 +140,14 @@ pub fn resume(audio: &mut Audio, discs: &MusicDiscs, title: &str) {
 
 /// [`resume`] against an explicit file.
 pub fn resume_from(path: &Path, audio: &mut Audio, discs: &MusicDiscs, title: &str) {
-    let Some(saved) = load_from(path, title) else {
-        return;
-    };
-    match audio.restore_race_music(discs, &saved) {
+    if let Some(saved) = load_from(path, title) {
+        restore(audio, discs, &saved);
+    }
+}
+
+/// Puts `saved` back into `audio`, logging what it did or why not.
+fn restore(audio: &mut Audio, discs: &MusicDiscs, saved: &RaceMusicState) {
+    match audio.restore_race_music(discs, saved) {
         // Checked by the race's music fetch, which logs the outcome.
         Ok(oag_sound::Restored::WhenListed) => debug!(
             "audio: race music saved at track {} and {} s, checked when the race starts",
@@ -152,6 +160,37 @@ pub fn resume_from(path: &Path, audio: &mut Audio, discs: &MusicDiscs, title: &s
         Err(why) => warn!(
             "audio: not resuming the saved race music ({why}); the playlist starts at its normal place"
         ),
+    }
+}
+
+/// The write [`write_in_background`] started last: each joins the one before it, so writes land
+/// in the order asked.
+static WRITER: std::sync::Mutex<Option<oag_thread::Task<()>>> = std::sync::Mutex::new(None);
+
+/// [`store_to`] on a thread of its own: the frame that saves never waits on the disk.
+fn write_in_background(path: PathBuf, title: String, state: RaceMusicState) {
+    let mut writer = WRITER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let earlier = writer.take();
+    *writer = Some(oag_thread::Task::spawn("music-save", move || {
+        if let Some(mut earlier) = earlier {
+            let _joined = earlier.join();
+        }
+        if let Err(e) = store_to(&path, &title, &state) {
+            warn!("could not save the race music place: {e:#}");
+        }
+    }));
+}
+
+/// Waits for the writes [`Run::save`] started; the process calls it before it exits.
+pub fn finish_background_saves() {
+    let task = WRITER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let Some(mut task) = task {
+        let _joined = task.join();
     }
 }
 
@@ -195,6 +234,8 @@ pub struct Run {
     saver: Saver,
     ticks: u32,
     file: Option<PathBuf>,
+    /// The file as [`Run::preload`] is reading it.
+    reading: Option<Prepared<File>>,
 }
 
 impl Run {
@@ -207,6 +248,16 @@ impl Run {
         }
     }
 
+    /// A run that starts reading its file on a worker now, so [`Self::resume`] does not.
+    #[must_use]
+    pub fn preload() -> Self {
+        let mut run = Self::default();
+        run.reading = run
+            .file()
+            .map(|file| Prepared::spawn("music-load", move || read(&file)));
+        run
+    }
+
     fn file(&self) -> Option<PathBuf> {
         self.file.clone().or_else(path)
     }
@@ -216,16 +267,27 @@ impl Run {
         if std::mem::replace(&mut self.restored, true) {
             return;
         }
-        if let Some(file) = self.file() {
-            resume_from(&file, audio, discs, title);
+        let Some(file) = self.file() else {
+            return;
+        };
+        let saved = match self.reading.take().and_then(|mut read| read.take()) {
+            Some(read) => entry_of(read, title),
+            None => load_from(&file, title),
+        };
+        if let Some(saved) = saved {
+            restore(audio, discs, &saved);
         }
     }
 
     /// Writes the place now if it moved. Cheap when it did not.
     pub fn save(&mut self, audio: &Audio, title: &str) {
         self.ticks = 0;
-        if let Some(file) = self.file() {
-            self.saver.save_to(&file, audio, title);
+        let (Some(file), Some(state)) = (self.file(), audio.race_music_state()) else {
+            return;
+        };
+        if self.saver.last != Some(state) {
+            self.saver.last = Some(state);
+            write_in_background(file, title.to_owned(), state);
         }
     }
 

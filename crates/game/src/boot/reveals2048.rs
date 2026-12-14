@@ -5,39 +5,71 @@
 //!
 //! The rank gate is `Store::rank_reveals`: the profile's one XP total against
 //! this title's own `XPRanks.xml` (each title ranks the shared total by its
-//! own table). Reads the tables afresh, as [`super::tiers2048::refresh_locks`]
-//! reads the grids, so `boot` carries nothing the front end has no use for.
+//! own table). The tables, the grids and the unlock rows are what the disc says and never
+//! change, so the boot reads them once ([`MapReads`]) and folding the profile into the map
+//! reads nothing.
 
 use oag_tables::mjolnir::campaign::unlocks::{
     Announcement, CardRules, LockedBy, ShipUnlock, Standing, announcements,
 };
 use oag_ui::frontend::{Frontend, Reveal, TeamLock, UnlockCardView};
 
+/// What the disc says about the campaign map and Select Team, read once by the boot.
+#[derive(Debug, Default)]
+pub struct MapReads {
+    ranks: Option<oag_tables::xp::Ranks>,
+    unlocks: Option<oag_tables::mjolnir::Document>,
+    /// The grids of the mounted add-on packages.
+    pub grids: Vec<super::tiers2048::TierGrids>,
+}
+
+impl MapReads {
+    /// Reads the rank table, the craft unlock rows and the add-on grids off `archives`.
+    pub fn read(archives: &mut oag_assets::Archives, title: &oag_title::Title) -> Self {
+        let unlocks = title.campaign.craft_unlocks.and_then(|unlocks| {
+            archives
+                .read_name(unlocks.entry)
+                .ok()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+                .map(|text| oag_tables::mjolnir::parse(&text))
+        });
+        let grids = if title.archives.add_ons.is_empty() {
+            Vec::new()
+        } else {
+            super::tiers2048::read(archives, &mut Vec::new())
+        };
+        Self {
+            ranks: super::campaign2048::xp_ranks(archives),
+            unlocks,
+            grids,
+        }
+    }
+
+    /// [`Self::read`] off a source not yet open, for a command line with no window; `None`
+    /// when it will not open.
+    #[must_use]
+    pub fn of_source(source: &str) -> Option<Self> {
+        let opened = oag_source::title::open_source(source, Vec::new(), Vec::new()).ok()?;
+        let mut archives = opened.archives;
+        Some(Self::read(&mut archives, opened.title))
+    }
+}
+
 /// Folds the profile into the map's rank-bound events: a hidden one found from the save, else
 /// [`Reveal::Revealable`] once the rank is met; any other locked until the rank is met
 /// (`Frontend::refresh_campaign_ranks`). Then the craft locks ([`refresh_ship_locks`]).
 pub fn refresh(
     frontend: &mut Frontend,
-    source: &str,
+    reads: &MapReads,
+    title: &oag_title::Title,
     records: &crate::records::Store,
     campaign_title: &str,
 ) {
     if frontend.campaign_events().is_empty() {
         return;
     }
-    let Ok(opened) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
-        return;
-    };
-    let mut archives = opened.archives;
-    let ranks = super::campaign2048::xp_ranks(&mut archives);
-    refresh_ship_locks(
-        frontend,
-        &mut archives,
-        opened.title,
-        ranks.as_ref(),
-        records,
-        campaign_title,
-    );
+    let ranks = reads.ranks.as_ref();
+    refresh_ship_locks(frontend, reads, title, records, campaign_title);
     if !frontend
         .campaign_events()
         .iter()
@@ -49,20 +81,14 @@ pub fn refresh(
     frontend.refresh_campaign_reveals(|event| {
         if records.campaign_found(campaign_title, &event.name) {
             Reveal::Found
-        } else if ranks
-            .as_ref()
-            .is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required))
-        {
+        } else if ranks.is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required)) {
             Reveal::Revealable
         } else {
             Reveal::Hidden
         }
     });
     frontend.refresh_campaign_ranks(|event| {
-        unlock_all
-            || ranks
-                .as_ref()
-                .is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required))
+        unlock_all || ranks.is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required))
     });
 }
 
@@ -77,25 +103,20 @@ pub fn refresh(
 /// locked craft").
 fn refresh_ship_locks(
     frontend: &mut Frontend,
-    archives: &mut oag_assets::Archives,
+    reads: &MapReads,
     title: &oag_title::Title,
-    ranks: Option<&oag_tables::xp::Ranks>,
     records: &crate::records::Store,
     campaign_title: &str,
 ) {
-    let document = title.campaign.craft_unlocks.and_then(|unlocks| {
-        archives
-            .read_name(unlocks.entry)
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .map(|text| (unlocks, oag_tables::mjolnir::parse(&text)))
-    });
-    let Some((unlocks, document)) = document else {
+    let Some((unlocks, document)) = title.campaign.craft_unlocks.zip(reads.unlocks.as_ref()) else {
         frontend.set_team_unlocks(Vec::new(), Vec::new(), 0);
         return;
     };
     let unlock_all = crate::unlock::unlock_all();
-    let rank = ranks.map_or(0, |ranks| ranks.rank(records.xp()));
+    let rank = reads
+        .ranks
+        .as_ref()
+        .map_or(0, |ranks| ranks.rank(records.xp()));
     let passed = |event: &str| {
         records
             .campaign_medal(campaign_title, event)
@@ -103,7 +124,7 @@ fn refresh_ship_locks(
     };
     let presentation = unlocks.presentation;
     let (mut locks, mut unseen, mut open_count) = (Vec::new(), Vec::new(), 0);
-    for craft in oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document) {
+    for craft in oag_tables::mjolnir::campaign::unlocks::ship_unlocks(document) {
         let Some((team, livery)) = cell_of(&unlocks, &craft) else {
             continue;
         };
@@ -130,7 +151,7 @@ fn refresh_ship_locks(
         }
     }
     frontend.set_team_unlocks(locks, unseen, open_count);
-    let movies = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(&document)
+    let movies = oag_tables::mjolnir::campaign::unlocks::ship_unlocks(document)
         .iter()
         .filter_map(|craft| {
             let cell = cell_of(&unlocks, craft)?;
@@ -156,28 +177,16 @@ fn cell_of(unlocks: &oag_title::CraftUnlocks, craft: &ShipUnlock) -> Option<(usi
 /// own craft: the law is asked of the profile, whatever the debug switch opens.
 pub fn show_cards(
     frontend: &mut Frontend,
-    source: &str,
+    reads: &MapReads,
     title: &oag_title::Title,
     before: &crate::records::Store,
     now: &crate::records::Store,
     campaign_title: &str,
 ) {
-    let Some(unlocks) = title.campaign.craft_unlocks else {
+    let Some((unlocks, document)) = title.campaign.craft_unlocks.zip(reads.unlocks.as_ref()) else {
         return;
     };
-    let Ok(opened) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
-        return;
-    };
-    let mut archives = opened.archives;
-    let ranks = super::campaign2048::xp_ranks(&mut archives);
-    let Some(document) = archives
-        .read_name(unlocks.entry)
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .map(|text| oag_tables::mjolnir::parse(&text))
-    else {
-        return;
-    };
+    let ranks = reads.ranks.as_ref();
     let presentation = unlocks.presentation;
     let shapes: Vec<&[i64]> = presentation.kinds.iter().map(|kind| kind.shapes).collect();
     let rules = CardRules {
@@ -189,13 +198,11 @@ pub fn show_cards(
             .campaign_medal(campaign_title, event)
             .is_some_and(|row| row.best_medal.is_some())
     };
-    let rank = |records: &crate::records::Store| {
-        ranks.as_ref().map_or(0, |ranks| ranks.rank(records.xp()))
-    };
+    let rank = |records: &crate::records::Store| ranks.map_or(0, |ranks| ranks.rank(records.xp()));
     let passed_before = |event: &str| passed(before, event);
     let passed_now = |event: &str| passed(now, event);
     let cards = announcements(
-        &document,
+        document,
         &rules,
         &Standing {
             passed: &passed_before,

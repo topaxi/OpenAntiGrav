@@ -91,14 +91,25 @@ pub(crate) fn run_windowless(
                 records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
             })
     });
-    boot::reveals2048::refresh(&mut loaded.frontend, &options.source, &saved, &title_name);
-    boot::tiers2048::refresh_locks(
-        &mut loaded.frontend,
-        loaded.title,
-        &options.source,
-        &saved,
-        &title_name,
-    );
+    if let Some(reads) = (!loaded.frontend.campaign_events().is_empty())
+        .then(|| boot::reveals2048::MapReads::of_source(&options.source))
+        .flatten()
+    {
+        boot::reveals2048::refresh(
+            &mut loaded.frontend,
+            &reads,
+            loaded.title,
+            &saved,
+            &title_name,
+        );
+        boot::tiers2048::refresh_locks(
+            &mut loaded.frontend,
+            loaded.title,
+            &reads.grids,
+            &saved,
+            &title_name,
+        );
+    }
     // `race_options.team` when the CLI named one (`--team`/`--variant`,
     // already combined by the time it reaches here) - the same value
     // `race::load_event` below actually races, so a `--press` capture's own

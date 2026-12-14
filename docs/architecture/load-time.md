@@ -1207,8 +1207,8 @@ load).
 It reads the same stages as the log, so it needs neither a trace nor `debug`:
 `load_trace::live` keeps, per thread that joined while the view was on, the stack of open stages
 and a counter the archive reads bump, and `oag_present::perf::load` draws the rows. A thread
-that has no load to join takes `load_trace::watch()` (the menus' `menu-source` and `menu-spare`
-workers do), which shows on the overlay and never enters a trace table. What the log prints is
+that has no load to join takes `load_trace::watch()` (the menus' `menu-source`
+worker does), which shows on the overlay and never enters a trace table. What the log prints is
 unchanged.
 
 On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro

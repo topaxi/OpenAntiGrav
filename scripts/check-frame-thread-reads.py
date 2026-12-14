@@ -87,6 +87,23 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `Disk`'s reads: only `Scan::start_within`'s `music-folder` task and the
     # song job (`fetch_track`'s `fetch_extra`) reach them.
     "crates/sound/src/folders.rs": ("read_cache", "list_dir", "read"),
+    # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
+    # `replay-list` job) and from the prune of a `replay-keep` write.
+    "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
+    # `Inputs::read`, `open` and `read_stats`: the `campaign-read` job.
+    "crates/game/src/app/session/campaign_read.rs": ("read", "read_stats", "open"),
+    # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
+    # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
+    # has no frames).
+    "crates/game/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
+    # `poll` and `read_into`: the `screen-scan` job (and `Catalogue::load` at start-up, before
+    # the first frame).
+    "crates/game/src/screen.rs": ("poll", "read_into"),
+    # `read`: the `disc-data` job.
+    "crates/game/src/app/session/disc_data.rs": ("read",),
+    # `catalogue`, `catalogue_of` and `plugin_xml`: the `disc-data` job (and the headless
+    # `--demo` command line, which has no window and no frames).
+    "crates/game/src/title_lists.rs": ("catalogue", "catalogue_of", "plugin_xml"),
     # `fetch_track`: the body of the `RaceJob::spawn` task.
     "crates/sound/src/race_music.rs": ("fetch_track",),
 }
@@ -100,20 +117,11 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/pose.rs": 2,
     "crates/game/src/app/prepare.rs": 2,
     "crates/game/src/app/race_cache.rs": 1,
-    "crates/game/src/app/session/campaign.rs": 9,
     "crates/game/src/app/session/endrace/prefetch.rs": 2,
-    "crates/game/src/app/session/endrace/pure.rs": 2,
-    "crates/game/src/app/session/language.rs": 1,
-    "crates/game/src/app/session/launch2048.rs": 1,
-    "crates/game/src/app/session/menu_source.rs": 4,
-    "crates/game/src/app/session/mode_data.rs": 1,
+    "crates/game/src/app/session/menu_source.rs": 2,
     "crates/game/src/app/session/picker.rs": 4,
     "crates/game/src/app/session/pilot_editor.rs": 2,
     "crates/game/src/app/session/placeholder.rs": 6,
-    "crates/game/src/app/session/pure_chain.rs": 1,
-    "crates/game/src/app/session/pure_reveal.rs": 1,
-    "crates/game/src/app/session/replays.rs": 2,
-    "crates/game/src/app/session/shot_open.rs": 1,
     "crates/game/src/benchmark.rs": 2,
     "crates/game/src/benchmark/presets.rs": 1,
     "crates/game/src/boot.rs": 4,
@@ -125,17 +133,15 @@ BASELINE: dict[str, int] = {
     "crates/game/src/boot/includes.rs": 1,
     "crates/game/src/boot/movies.rs": 3,
     "crates/game/src/boot/pack_strings.rs": 1,
-    "crates/game/src/boot/reveals2048.rs": 5,
+    "crates/game/src/boot/reveals2048.rs": 3,
     "crates/game/src/boot/roster.rs": 4,
     "crates/game/src/boot/scene.rs": 2,
     "crates/game/src/boot/screens.rs": 10,
     "crates/game/src/boot/sprites.rs": 4,
-    "crates/game/src/boot/tiers2048.rs": 1,
     "crates/game/src/campaign.rs": 14,
     "crates/game/src/campaign/custom.rs": 1,
     "crates/game/src/campaign/medal_art.rs": 1,
     "crates/game/src/campaign/pure_art.rs": 1,
-    "crates/game/src/campaign/pure_list.rs": 3,
     "crates/game/src/capture.rs": 1,
     "crates/game/src/capture/disc_screen_page.rs": 3,
     "crates/game/src/capture/menu_page.rs": 2,
@@ -164,12 +170,9 @@ BASELINE: dict[str, int] = {
     "crates/game/src/race_capture/pose_lean.rs": 1,
     "crates/game/src/records.rs": 1,
     "crates/game/src/rejoin_record.rs": 1,
-    "crates/game/src/replays.rs": 2,
     "crates/game/src/rumble.rs": 2,
-    "crates/game/src/screen.rs": 2,
     "crates/game/src/settings.rs": 1,
     "crates/game/src/sound.rs": 2,
-    "crates/game/src/title_lists.rs": 4,
     "crates/game/src/water_setting.rs": 2,
     "crates/mesh/src/mesh.rs": 1,
     "crates/mesh/src/mesh/rcs.rs": 2,

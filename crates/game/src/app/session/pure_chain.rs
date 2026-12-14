@@ -12,7 +12,6 @@
 use crate::campaign::pure_art::{Fills, Player};
 use crate::campaign::pure_chain::{Chain, Chosen};
 use crate::campaign::pure_list;
-use log::warn;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_flow::Step;
 use oag_ui::menu::nav::Nav;
@@ -24,24 +23,20 @@ use crate::app::screen_stage::Screen;
 use super::Session;
 
 impl Session {
-    /// The main menu's campaign row on a title whose campaign is a chain:
-    /// reads the disc's screens and events and opens `Single Player`. Called by
-    /// [`Self::open_campaign`] with the archives it already opened.
-    pub(super) fn open_pure_chain(&mut self, mut archives: oag_assets::Archives) {
+    /// The main menu's campaign row on a title whose campaign is a chain: opens
+    /// `Single Player` over what was read of the disc's screens and events
+    /// (`session::campaign_read`).
+    pub(super) fn open_pure_chain(
+        &mut self,
+        campaign: pure_list::PureCampaign,
+        flow: oag_tables::pure_flow::Flow,
+        archives: oag_assets::Archives,
+    ) {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
         let title = shell.title;
         let strings = shell.strings.clone();
-        let loaded = pure_list::load(&mut archives, title)
-            .and_then(|campaign| Ok((campaign, pure_list::load_flow(&mut archives, title)?)));
-        let (campaign, flow) = match loaded {
-            Ok(loaded) => loaded,
-            Err(error) => {
-                warn!("{error:#} - SINGLE PLAYER has nothing to show");
-                return;
-            }
-        };
         let art = Player::new(
             archives,
             oag_hud::sprite::Sheet::clone(&shell.sprites),
@@ -84,20 +79,14 @@ impl Session {
     /// The ship directories `Team Selection` must not offer yet: the teams
     /// the disc gates (`PI_Team`'s `<Unlock>` rows) that the profile has not
     /// opened. Empty on a title with no list campaign, and under `--unlock-all`.
-    pub(crate) fn pure_locked_teams(&mut self) -> Vec<String> {
+    pub(crate) fn pure_locked_teams(&self) -> Vec<String> {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
-        // Before the source is opened: no list campaign, nothing to read.
-        if shell.title.campaign.list_entry.is_none() || crate::unlock::unlock_all() {
-            return Vec::new();
+        match &shell.pure {
+            Some(disc) => pure_list::locked_teams_of(&disc.campaign, shell.title, &self.records),
+            None => Vec::new(),
         }
-        let title = shell.title;
-        let records = self.records.clone();
-        self.with_menu_archives("Team Selection", |archives| {
-            pure_list::locked_teams_on(title, archives, &records)
-        })
-        .unwrap_or_default()
     }
 
     /// Opens the chain on the screen that picked the event named `name`, with the

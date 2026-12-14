@@ -22,6 +22,7 @@ use serde_json::Value;
 mod between_steps;
 mod cross_disc_campaign;
 mod destroyed_race;
+mod frame_reads;
 mod hd_campaign_return;
 mod licences;
 mod load_trace;

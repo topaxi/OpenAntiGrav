@@ -278,7 +278,7 @@ impl App {
         let Some(mut audio) = self.audio.take() else {
             return Ok(None);
         };
-        let mut music_place = crate::music_state::Run::default();
+        let mut music_place = crate::music_state::Run::preload();
         // Windows beyond the first: a front-end run asks for them here and opens them once
         // its title is known; a `--race` run sets this where it seats its views, below.
         let mut windows_wanted = if self.race.is_none() {
@@ -565,6 +565,7 @@ impl App {
             pause: crate::pause::State::Running,
             photo: None,
             photo_writes: Default::default(),
+            preps: Default::default(),
             replay_list: Vec::new(),
             replay_refused: std::collections::BTreeMap::new(),
             watching: None,
@@ -638,7 +639,7 @@ impl App {
             // for why this is a fresh survey rather than the chooser's.
             titles: launcher::distinct_titles(&launcher::survey(&source::candidates())),
             foliage_builds: Vec::new(),
-            mode_data: Default::default(),
+            disc_data: Default::default(),
             // The search path's tracks, then the mods' that are on (`docs/tools/mods.md`).
             custom_tracks: {
                 let mut scan = crate::custom_tracks::Scan::discover();

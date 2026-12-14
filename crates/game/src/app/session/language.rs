@@ -3,7 +3,7 @@
 //! Split out of `session/menus.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py` - a move, with no behaviour change.
 
-use log::error;
+use super::preps::{Reload, TreeInputs};
 
 use crate::prompts::{glyphs_exchanged, substitution};
 use crate::{boot, movie};
@@ -59,18 +59,9 @@ impl Session {
         let Some(race_options) = self.race_options.as_ref() else {
             return;
         };
-        let Some((definition, mods, custom_campaigns, rebuild)) =
-            self.shell.as_ref().map(|shell| {
-                (
-                    shell.definition.clone(),
-                    shell.mods.clone(),
-                    shell.custom_campaigns.clone(),
-                    shell.rebuild,
-                )
-            })
-        else {
+        if self.shell.is_none() {
             return;
-        };
+        }
         let options = boot::Options {
             source: race_options.source.clone(),
             dlc: race_options.dlc.clone(),
@@ -86,32 +77,43 @@ impl Session {
             no_video: true,
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         };
-        let (boot_shell, _archives, title) = match boot::load_shell(&options) {
-            Ok(loaded) => loaded,
-            Err(e) => {
-                error!("could not reload the language: {e:#}");
-                return;
-            }
+        let style = crate::front_end_style::style_of(&self.settings).map(str::to_string);
+        // The mods' own files are read with the shell, not on the frame it lands.
+        let tree = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.rebuild)
+            .map(|rebuild| TreeInputs {
+                switches: self.settings.mods.clone(),
+                language: self.settings.language.clone(),
+                updated: rebuild.updated,
+            });
+        self.start_shell_reload(options, style, tree);
+    }
+
+    /// The reload [`Self::resupply_language`] asked for, once its worker is done.
+    pub(crate) fn apply_shell_reload(&mut self, reload: Reload) {
+        let Reload {
+            shell: boot_shell,
+            title,
+            loading,
+            rebuilt,
+        } = reload;
+        let Some((definition, mods, custom_campaigns, rebuild)) =
+            self.shell.as_ref().map(|shell| {
+                (
+                    shell.definition.clone(),
+                    shell.mods.clone(),
+                    shell.custom_campaigns.clone(),
+                    shell.rebuild,
+                )
+            })
+        else {
+            return;
         };
         oag_raceplay::loader_log::lines(&boot_shell.report);
         // A selection screen's read ahead holds textures decoded under the pack as it was.
         self.opening_reads = Default::default();
-        // The tree is built again for the new language, as a boot builds it, so every
-        // mod's rows and the MODS page read it; a `--menu` file has no mods to rebuild
-        // and keeps its tree.
-        let rebuilt = rebuild.and_then(|rebuild| {
-            crate::menu_tree::rebuilt(
-                &oag_mod::mods_search_path(),
-                &self.settings.mods,
-                self.settings.language.as_deref(),
-                title,
-                boot_shell.platform,
-                rebuild.updated,
-                &boot_shell.strings,
-            )
-            .map_err(|e| error!("could not rebuild the menus for the language: {e:#}"))
-            .ok()
-        });
         let rebuilt_tree = rebuilt.is_some();
         let mut shell = Shell::from_boot(title, definition, &boot_shell);
         shell.mods = mods;
@@ -205,7 +207,8 @@ impl Session {
             self.stalled = true;
         }
         self.shell = Some(shell);
-        self.reload_loading_assets();
+        oag_raceplay::loader_log::lines(&loading.notes);
+        self.loading_assets = loading;
     }
 }
 

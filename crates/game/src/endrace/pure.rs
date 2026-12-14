@@ -91,7 +91,22 @@ pub fn load_reveal(
         .read_name(root)
         .with_context(|| format!("reading {root}"))?;
     let xml = oag_tables::fexml::text(&blob).context("expanding the front end's screens")?;
-    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(&xml, fallback_globals);
+    reveal_layout(&xml, strings, faces, grid, fallback_globals)
+}
+
+/// [`load_reveal`] over the root file already read and expanded.
+///
+/// # Errors
+///
+/// A file without the screen.
+pub fn reveal_layout(
+    xml: &str,
+    strings: &StringTable,
+    faces: FaceScales,
+    grid: [f32; 2],
+    fallback_globals: &[(&str, &str)],
+) -> Result<Layout> {
+    let screens = oag_ui::screen::Screens::from_xml_with_fallback_globals(xml, fallback_globals);
     Layout::read(&screens, reveal::SCREEN, strings, faces, grid)
         .with_context(|| format!("{} is not on this screen", reveal::SCREEN))
 }
