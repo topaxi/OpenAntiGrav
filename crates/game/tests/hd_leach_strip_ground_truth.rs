@@ -1,4 +1,5 @@
-//! Wipeout HD's LeachBeam strip is drawn from the craft's anchor trail, on a real disc.
+//! Wipeout HD's and 2048's LeachBeam strips are drawn from the craft's anchor trail, on a real
+//! disc.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this
 //! project does not ship. See
@@ -13,6 +14,10 @@
 //! "hd-leach-draw"). The strip is a bright glow ribbon from the player's hull toward
 //! the rival: 9,332 near-white pixels in the box its near end crosses against 46 with
 //! no beam. Dropping the strip, its textures or its anchor trail empties the box.
+//!
+//! 2048's strip is thin from the chase camera, so its case counts changed pixels: about a
+//! thousand with its program's alpha gain, none under HD's depth fade
+//! (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`).
 
 use std::path::Path;
 
@@ -36,6 +41,12 @@ fn floor_of(png: &[u8]) -> Vec<u8> {
 }
 
 fn frame_of(image: &Path, scratch: &Path, locked: bool) -> Vec<u8> {
+    let pose = "--camera-pose=-112,-47,-162,0.89,-0.07,-0.45,0,1,0";
+    floor_of(&capture(image, scratch, locked, Some(pose)))
+}
+
+/// The screenshot at tick 330, with rivals, from the chase camera or from `pose`.
+fn capture(image: &Path, scratch: &Path, locked: bool, pose: Option<&str>) -> Vec<u8> {
     let out = scratch.join("frame.png");
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
     command
@@ -52,7 +63,7 @@ fn frame_of(image: &Path, scratch: &Path, locked: bool) -> Vec<u8> {
         .args(["--render-scale", "100", "--msaa", "off"])
         .args(["--screen-filter", "off", "--anisotropy", "off"])
         .args(["--motion-blur", "off", "--ticks", "330"])
-        .arg("--camera-pose=-112,-47,-162,0.89,-0.07,-0.45,0,1,0")
+        .args(pose)
         .arg("--screenshot")
         .arg(&out)
         .env("XDG_CONFIG_HOME", scratch.join("config"))
@@ -62,7 +73,7 @@ fn frame_of(image: &Path, scratch: &Path, locked: bool) -> Vec<u8> {
         command.args(["--force-leach-lock", "276:1"]);
     }
     assert!(command.status().expect("running oag-game").success());
-    floor_of(&std::fs::read(&out).expect("the frame"))
+    std::fs::read(&out).expect("the frame")
 }
 
 /// Near-white pixels in the box the strip's near end crosses.
@@ -88,4 +99,32 @@ fn the_leach_strip_is_drawn_from_the_players_hull_toward_the_rival() {
     println!("near-white pixels in the strip's box: {with} with a beam, {without} without");
     assert!(without < 400, "the control's box is not road any more");
     assert!(with > without + 3000, "the strip is not drawn");
+}
+
+/// Pixels whose channels together differ by more than this count as changed.
+const CHANGED: u32 = 60;
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/ and a GPU adapter"]
+fn the_2048_leach_strip_is_bright_enough_to_see() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("2048-leach-strip");
+    let [locked, control] = [true, false].map(|locked| {
+        let png = capture(&source, &scratch, locked, None);
+        oag_texture::replacer::decode_png(&png)
+            .expect("the screenshot is a PNG")
+            .rgba
+    });
+
+    let changed = locked
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(control.as_chunks::<4>().0)
+        .filter(|(a, b)| (0..3).map(|i| u32::from(a[i].abs_diff(b[i]))).sum::<u32>() > CHANGED)
+        .count();
+    println!("pixels the 2048 strip changes: {changed}");
+    assert!(changed > 500, "the strip is not drawn, or too faint to see");
 }

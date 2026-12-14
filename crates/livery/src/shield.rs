@@ -146,10 +146,14 @@ fn shield_colour(geometry: &[u8]) -> Option<[f32; 4]> {
 /// wherever such a colour occurs (Omega's Zone, an HD-content shell).
 fn shield_colour_psp2(geometry: &[u8], half: bool) -> Option<[f32; 4]> {
     let model = oag_rcs::rcsmodel::psp2::parse(geometry).ok()?;
-    let value = model
-        .materials
-        .iter()
-        .find_map(|material| material.param(oag_fx::absorb_shell::SHIELD_COLOUR))?;
+    let (value, alpha_unread) = model.materials.iter().find_map(|material| {
+        let value = material.param(oag_fx::absorb_shell::SHIELD_COLOUR)?;
+        let unread = material
+            .name
+            .to_ascii_lowercase()
+            .ends_with("2048_magnetic_shield.rcsmaterial");
+        Some((value, unread))
+    })?;
     let flush = |x: f32| {
         if half && (!x.is_finite() || (x != 0.0 && x.abs() < HALF_MIN_NORMAL)) {
             0.0
@@ -157,11 +161,15 @@ fn shield_colour_psp2(geometry: &[u8], half: bool) -> Option<[f32; 4]> {
             x
         }
     };
-    match value[..] {
-        [r, g, b, a] => Some([flush(r), flush(g), flush(b), flush(a)]),
-        [r, g, b] => Some([flush(r), flush(g), flush(b), 0.0]),
-        _ => None,
-    }
+    let [r, g, b, a] = match value[..] {
+        [r, g, b, a] => [flush(r), flush(g), flush(b), flush(a)],
+        [r, g, b] => [flush(r), flush(g), flush(b), 0.0],
+        _ => return None,
+    };
+    // `2048_Magnetic_Shield`'s program declares `ShieldColour` as three components, so
+    // the alpha it authors (`0`) never reaches a pixel. This pipeline does read the alpha,
+    // so it stands as `1` (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`).
+    Some([r, g, b, if alpha_unread { 1.0 } else { a }])
 }
 
 /// Whether a Vita/PS4 shell's material is `2048_shipshield_old` (or the cockpit sphere's
@@ -249,10 +257,11 @@ pub(super) fn shell(
 /// is missing or authors no such parameter (the object's white default).
 pub fn cockpit_shield(
     archives: &mut oag_assets::Archives,
+    entry: Option<&'static str>,
     store: oag_gpu::formats::SceneStore,
     report: &mut Vec<String>,
 ) -> (Option<Model>, f32) {
-    let name = oag_pulse::race::COCKPIT_SHIELD;
+    let name = entry.unwrap_or(oag_pulse::race::COCKPIT_SHIELD);
     match shield_model(archives, name, store, &mut zone_livery::Reads::new(None)) {
         Ok((model, note, colour)) => {
             report.push(format!(
