@@ -271,3 +271,23 @@ fn a_circuit_the_base_and_a_package_both_ship_is_read_from_the_package() {
         copy_in(&eu, BASE, &path.replace('\\', "/")),
     );
 }
+
+/// The base's copy of these two reversed circuits' `.vex` decodes to no triangles; the
+/// package's is the one a race loads.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_reversed_circuits_the_base_cannot_draw_load_from_the_package() {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    for circuit in ["Moa_Therma", "Chenghou_Project"] {
+        let entry = format!(r"Data\art\published\DLC1\environments\{circuit}\track_reversed.vex");
+        oag_raceplay::load(&oag_raceplay::Options {
+            source: eu.display().to_string(),
+            mode: oag_race::Mode::TimeTrial,
+            track: Some(entry.clone()),
+            ..oag_raceplay::Options::default()
+        })
+        .unwrap_or_else(|e| panic!("loading {entry}: {e:#}"));
+    }
+}
