@@ -32,6 +32,7 @@ use anyhow::{Context, Result};
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh_render::{Anisotropy, KeptBuildCache};
+use oag_thread::prepared::Prepared;
 
 use crate::preview::Preview;
 
@@ -143,8 +144,7 @@ struct Loaded {
 /// Who holds the reader.
 enum Load {
     Idle(Box<Reader>),
-    #[cfg(not(target_arch = "wasm32"))]
-    Busy(oag_thread::Task<Loaded>),
+    Busy(Prepared<Loaded>),
     /// The worker panicked and took the reader with it.
     Lost,
 }
@@ -217,36 +217,42 @@ impl TeamHull {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn start(&mut self, mut reader: Box<Reader>, target: Target<'_>, craft: Craft) {
         self.started += 1;
-        let (device, queue, format) = (target.device.clone(), target.queue.clone(), target.format);
-        let guard = oag_thread::gpu_workers::Guard::enter("team-hull");
-        self.load = Load::Busy(oag_thread::Task::spawn("team-hull", move || {
-            guard.hold_to_thread_end();
-            let target = Target {
-                device: &device,
-                queue: &queue,
-                format,
-            };
+        #[cfg(not(target_arch = "wasm32"))]
+        let load = {
+            let (device, queue, format) =
+                (target.device.clone(), target.queue.clone(), target.format);
+            Prepared::spawn_gpu("team-hull", move || {
+                let target = Target {
+                    device: &device,
+                    queue: &queue,
+                    format,
+                };
+                let built = reader.build(target, craft);
+                Loaded {
+                    reader,
+                    craft,
+                    built,
+                }
+            })
+        };
+        #[cfg(target_arch = "wasm32")]
+        let load = {
             let built = reader.build(target, craft);
-            Loaded {
-                reader,
-                craft,
-                built,
-            }
-        }));
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn start(&mut self, mut reader: Box<Reader>, target: Target<'_>, craft: Craft) {
-        self.started += 1;
-        let built = reader.build(target, craft);
-        self.land(Loaded {
-            reader,
-            craft,
-            built,
-        });
+            Prepared::ready(
+                "team-hull",
+                Loaded {
+                    reader,
+                    craft,
+                    built,
+                },
+            )
+        };
+        self.load = Load::Busy(load);
+        // A hull built in place is taken in now; a worker's is still running.
+        #[cfg(target_arch = "wasm32")]
+        self.poll();
     }
 
     fn land(&mut self, loaded: Loaded) {
@@ -266,8 +272,7 @@ impl TeamHull {
     }
 
     fn poll(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if matches!(&self.load, Load::Busy(task) if task.is_finished()) {
+        if matches!(&self.load, Load::Busy(load) if load.is_ready()) {
             self.wait();
         }
     }
@@ -275,11 +280,10 @@ impl TeamHull {
     /// Waits for the load in progress, for a headless still that has one frame to be right in.
     /// The window never calls this.
     pub fn wait(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         match std::mem::replace(&mut self.load, Load::Lost) {
-            Load::Busy(mut task) => match task.join() {
-                Some(Ok(loaded)) => self.land(loaded),
-                _ => log::warn!("the Select Team hull worker failed: no more hulls are drawn"),
+            Load::Busy(mut load) => match load.take() {
+                Some(loaded) => self.land(loaded),
+                None => log::warn!("the Select Team hull worker failed: no more hulls are drawn"),
             },
             other => self.load = other,
         }
