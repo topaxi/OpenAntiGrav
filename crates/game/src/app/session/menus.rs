@@ -1407,6 +1407,7 @@ impl Session {
         // After the seed: it reads which filter the row holds, and a parked row
         // is not seeded.
         crate::screen::offer_strength_row(&mut model, &self.screen_filters);
+        crate::water_setting::offer_reflection_row(&mut model, shell.title);
         // What the row is set to comes from the settings file, above; what the
         // game is *drawing with* can only come from here, and the RENDERER row's
         // restart note is the difference between the two. Told every time the
