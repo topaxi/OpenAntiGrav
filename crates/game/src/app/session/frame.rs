@@ -130,6 +130,7 @@ impl Session {
     }
 
     pub(crate) fn frame(&mut self) -> Result<()> {
+        oag_thread::frame::frame_began();
         // Before the acquire: a dead device answers `Lost` to it forever, and the loop that
         // reconfigures on that never draws again.
         if self.device_check() {
