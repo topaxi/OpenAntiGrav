@@ -467,6 +467,10 @@ fn vita_2048_races_the_retro_sets_it_ships_and_falls_back_for_detonator() {
             "{style}: the grid the files are authored in"
         );
         assert!(!loaded.hud.hidden);
+        assert!(
+            (loaded.hud.grid_scale - 2.0).abs() < f32::EPSILON,
+            "{style}: the song marquee, authored for the Vita grid, is drawn twice the size"
+        );
     }
     let Some(loaded) = load_2048("2097", oag_race::Mode::Detonator) else {
         return;
@@ -484,6 +488,7 @@ fn vita_2048_races_the_retro_sets_it_ships_and_falls_back_for_detonator() {
         oag_display::space::Space::of(oag_disc::Platform::Vita)
     );
     assert_eq!(loaded.hud.art.hud_font_role, "2048HUD");
+    assert!((loaded.hud.grid_scale - 1.0).abs() < f32::EPSILON);
     assert!(loaded.hud.layout.is_some());
 }
 
@@ -544,4 +549,55 @@ fn hd_hud_style_off_loads_the_hud_hidden() {
         "{:?}",
         loaded.report
     );
+}
+
+/// The song marquee is authored for the Vita grid, so under a retro skin (1920x1080) it is
+/// scaled with the grid rather than drawn at half size.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn vita_2048_retro_styles_scale_the_song_marquee_with_the_grid() {
+    let Some(source) = oag_testdata::exact(vita().source) else {
+        return;
+    };
+    let marquee = |style: &str| {
+        let hud = race::CaptureHud {
+            place: 1,
+            lap: 1,
+            lap_ticks: 0,
+            race_ticks: 0,
+            speed_kmh: None,
+            shield_percent: None,
+            best_lap_ticks: None,
+            best_lap_centiseconds: None,
+            boost_phase: None,
+            autopilot_seconds: None,
+            held_pickup: None,
+            shield_flash: None,
+            song: Some(race::CaptureSong {
+                artist: Some("Artist".to_string()),
+                title: "Song".to_string(),
+                ticks: 30,
+            }),
+            head_to_head: None,
+            zone: None,
+        };
+        let loaded = race::load(&race::Options {
+            no_effects: true,
+            source: source.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            hud_style: Some(style.to_string()),
+            hud: Some(hud),
+            ..race::Options::default()
+        })
+        .expect("loading the race");
+        race::Race::start(loaded.setup, loaded.view, loaded.modules)
+            .now_playing()
+            .expect("a pinned song is up")
+    };
+    let (own, retro) = (marquee("2048"), marquee("2097"));
+    for (a, b) in own.bar.iter().zip(retro.bar) {
+        assert!((a * 2.0 - b).abs() < 0.5, "{own:?} against {retro:?}");
+    }
+    assert!((own.scale * 2.0 - retro.scale).abs() < 0.001);
 }

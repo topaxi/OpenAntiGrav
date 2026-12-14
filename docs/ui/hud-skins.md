@@ -535,6 +535,8 @@ so offering them is ours. Measured on the files:
 - **They cover five modes** (arcade, elimination, time trial, speed lap, Zone). A Detonator draws the
   whole 2048 skin (layouts, art, font, grid) and the loader report says `HUD Style 2097 has no
   Detonator layout`. The row is a setting, not per mode, so hiding it was not an option.
+- The song marquee is authored for the 2048 grid (this project's `NowPlaying_2048.xml`), so under a
+  retro set it is scaled by the grid ratio (`Assets::grid_scale`).
 - Art rules are HD's `RETRO_ART` with 2048's `2048HUD` role for the `HUD`/`HUDSmall` labels and its
   safe area. Both split cuts read the retro sets' own `SplitScreen_hud` files.
 
