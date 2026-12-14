@@ -17,6 +17,29 @@
 #
 # Priority runs from -100 to 100 and higher goes first.
 
+# A test that holds several of the `gpu-vram` group's slots (below) starts first. It
+# needs that many of the run's threads free at one moment, and while other tests are
+# queued nextest hands every thread that frees to the next of them, so a heavy test
+# queued mid-run waits until the queue is empty, and every group test behind it with
+# it: on 2026-12-14 the group sat idle for half of each member's `test-data-affected`
+# and ran alone at the end (`docs/architecture/gate-wall-time.md`, "A heavy test
+# starves the group"). At the front of the queue every thread is free, and each heavy
+# test frees exactly what the next one needs.
+#
+# An Omega race load holds more than the 1.05 GiB the group's cap assumes, so even two at once
+# beside an emulator run out of the 8 GiB (`wgpu error: Out of Memory`): each takes the whole group.
+[[profile.default.overrides]]
+filter = 'package(oag-game) & test(/(pause_menu_ground_truth::omega_screens|omega_hull_sh_ambient_ground_truth::|campaign_return_2048_ground_truth::omegas)/)'
+priority = 100
+threads-required = 4
+
+# Each net_rejoin_ground_truth and net_hosted_ground_truth test runs two or three games and a server at once, so it holds two
+# of the group's four slots.
+[[profile.default.overrides]]
+filter = 'package(oag-game) & test(/^(net_hosted_ground_truth|net_rejoin_ground_truth)::/)'
+priority = 99
+threads-required = 2
+
 # The ground-truth binaries are the ones that need `data/images`, and so the ones
 # that are `#[ignore]`d in the ordinary run. Under plain `just test` they are
 # skipped and this ordering costs nothing. Most crates link every `tests/*.rs`
@@ -57,18 +80,6 @@ priority = 50
 # picks its adapter through `oag_gpu::test_adapter`.
 [test-groups]
 gpu-vram = { max-threads = 4 }
-
-# An Omega race load holds more than the 1.05 GiB the group's cap assumes, so even two at once
-# beside an emulator run out of the 8 GiB (`wgpu error: Out of Memory`): each takes the whole group.
-[[profile.default.overrides]]
-filter = 'package(oag-game) & test(/(pause_menu_ground_truth::omega_screens|omega_hull_sh_ambient_ground_truth::|campaign_return_2048_ground_truth::omegas)/)'
-threads-required = 4
-
-# Each net_rejoin_ground_truth and net_hosted_ground_truth test runs two or three games and a server at once, so it holds two
-# of the group's four slots.
-[[profile.default.overrides]]
-filter = 'package(oag-game) & test(/^(net_hosted_ground_truth|net_rejoin_ground_truth)::/)'
-threads-required = 2
 
 [[profile.default.overrides]]
 filter = 'package(oag-game) & test(/^(absorb_mask_ground_truth|pulse_menu_ticker_ground_truth|bomb_orbit_ground_truth|boot_ground_truth|campaign_cursor_ground_truth|campaign_return_2048_ground_truth|caustic_pass_ground_truth|cockpit_hit_ground_truth|demo_ground_truth|drive_ground_truth|early_pipelines_ground_truth|endrace_prefetch_2048_ground_truth|flyby_pane_ground_truth|footer_hint_ground_truth|glow_stamp_ground_truth|hd_behind_glass_frame_ground_truth|hd_bomb_blast_ground_truth|hd_craft_shadow_ground_truth|hd_flyer_ground_truth|hd_fury_ship_select_ground_truth|hd_leach_ball_ground_truth|hd_leach_strip_ground_truth|hd_missile_blast_ground_truth|hd_plasma_ball_ground_truth|hd_rest_flame_ground_truth|hd_ship_preview_ground_truth|hd_sun_occlusion_ground_truth|hd_weapon_scene_ground_truth|hillside_rain_frame_ground_truth|hud_boost_glow_ground_truth|launcher_cards_ground_truth|load_overlay_ground_truth|mag_floor_scroll_ground_truth|menu_marquee_capture_ground_truth|mine_texture_scroll_ground_truth|mod_shader_frame_ground_truth|net_hosted_ground_truth|net_rejoin_ground_truth|omega_campaign_screens_ground_truth|omega_hull_sh_ambient_ground_truth|omega_menu_backdrop_ground_truth|pause_card_ground_truth|pause_menu_ground_truth|pause_scene_blur_ground_truth|photo_mode_ground_truth|pose_hold_ground_truth|pose_lean_ground_truth|ps2_glow_mask_ground_truth|pure_menu_pens_ground_truth|pure_sign_glow_ground_truth|render_bench_ground_truth|replay_viewer_ground_truth|scenery_sort_ground_truth|shake_blur_ground_truth|shield_shell_scroll_ground_truth|shine_ground_truth|split_head_to_head_ground_truth|split_recording_ground_truth|split_screen_ground_truth|start_countdown_ground_truth|taller_window_ground_truth|texture_detail_ground_truth|trail_order_ground_truth|vita_2048_boot_ground_truth|vita_2048_season_cards_ground_truth|vita_2048_sun_occlusion_box_ground_truth|vita_2048_video_screens_ground_truth|vpk_deflated_ground_truth|weapon_stamp_ground_truth|window_layout_ground_truth|window_seats_grid_ground_truth|wreck_ground_truth|zone_airbrake_flaps_ground_truth)::/)'
