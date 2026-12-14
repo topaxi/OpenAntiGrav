@@ -87,6 +87,14 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
         "the yellow helix, not HD's three"
     );
     assert!(missile.streak_texture.is_some(), "the explosion's streaks");
+    assert!(
+        missile.trail.head_orbit.is_some(),
+        "2048's heads circle the path"
+    );
+    assert_eq!(
+        missile.trail.blast_streak.map(|streak| streak.colour),
+        Some([1.0, 0.25, 0.1])
+    );
     let leach = textures.leach_strip.as_ref().expect("the LeachBeam strip");
     assert_eq!(leach.alpha_gain, Some(8.0));
     assert_eq!((leach.glow.width, leach.glow.height), (128, 32));

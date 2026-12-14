@@ -58,6 +58,7 @@ pub(crate) struct Streaks {
     entries: Vec<Option<Vec<Streak>>>,
     /// Entries one blast starts.
     count: usize,
+    colour: [f32; 3],
     rng: Rng,
 }
 
@@ -68,6 +69,7 @@ impl Streaks {
             pool: vec![None; streak.pool],
             entries: vec![None; super::SLOTS],
             count: streak.count,
+            colour: streak.colour,
             rng: Rng::new(SEED),
         }
     }
@@ -94,7 +96,7 @@ impl Streaks {
             }
             let element = self.pool.iter().position(Option::is_none);
             if let Some(free) = element {
-                self.pool[free] = Some(Ribbon::new(self.spec));
+                self.pool[free] = Some(Ribbon::new(self.spec).tinted(self.colour));
             }
             Streak {
                 position,

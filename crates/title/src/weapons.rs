@@ -671,6 +671,8 @@ pub struct BlastStreak {
     pub pool: usize,
     /// Streaks one blast takes from the pool.
     pub count: usize,
+    /// The pool config's colour, the streaks' `vBaseColour`.
+    pub colour: [f32; 3],
 }
 
 /// What HD's LeachBeam strip draws with - see [`WeaponModels::leach_strip`].

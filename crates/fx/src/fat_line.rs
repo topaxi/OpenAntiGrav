@@ -49,11 +49,11 @@ pub struct Spec {
     pub ramp: bool,
 }
 
-/// The vertex colour's RGB, `c[209]` of `FatLine_vp`. Its source is a global
-/// vector `0x002ec748` negates and was not read; the texture (`ThickLine_Red`) is
-/// red already.
+/// The vertex colour's RGB where a caller sets none. The original's is `vBaseColour`, the
+/// pool config's first vector
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The pool colour").
 ///
-/// **Chosen, not measured**: white.
+/// **Chosen, not measured** for a pool drawn with it whose vector is not white.
 pub const TINT: [f32; 3] = [1.0, 1.0, 1.0];
 
 /// What turns a [`Ribbon`] into HD's `VortexLine` (the wingtip contrail's element): its nodes are
@@ -96,6 +96,8 @@ pub struct Ribbon {
     /// `Some` for a `VortexLine`: the config and the element-wide opacity scale the last push
     /// left (`element+0x60`).
     vortex: Option<(Vortex, f32)>,
+    /// The vertex colour's RGB of an element that is not a `VortexLine`.
+    tint: [f32; 3],
 }
 
 impl Ribbon {
@@ -106,7 +108,14 @@ impl Ribbon {
             chains: vec![VecDeque::new(); spec.chains],
             phase: 0.0,
             vortex: None,
+            tint: TINT,
         }
+    }
+
+    /// The same element in another pool's colour.
+    #[must_use]
+    pub fn tinted(self, tint: [f32; 3]) -> Self {
+        Self { tint, ..self }
     }
 
     /// An element of the wingtip contrail's class (`VortexLine_Construct` `0x002ac070`, strength
@@ -290,7 +299,7 @@ impl Ribbon {
         let after = to_eye.cross(cur.position - next.position);
         let side = (before + after).normalize_or_zero();
         let u = cur.u.unwrap_or(0.0) * self.spec.u_per_unit;
-        let [red, green, blue] = self.vortex.map_or(TINT, |(vortex, _)| vortex.colour);
+        let [red, green, blue] = self.vortex.map_or(self.tint, |(vortex, _)| vortex.colour);
         let colour = [red, green, blue, alpha];
         let vertex = |sign: f32| GpuVertex {
             position: (cur.position + side * (cur.half_width * sign)).to_array(),
