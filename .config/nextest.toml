@@ -1,4 +1,7 @@
-# Wrapper scripts (the `nice` rules at the end) are still experimental in nextest 0.9.152.
+# Wrapper scripts (the `nice` rules at the end) are experimental in nextest, so the version is
+# pinned: an older one refuses this file, and CI installs exactly this one
+# (`docs/architecture/gate-wall-time.md`, "A heavy test starves the group").
+nextest-version = { required = "0.9.152" }
 experimental = ["wrapper-scripts"]
 
 # Test-runner configuration. Scheduling only - nothing here changes whether a

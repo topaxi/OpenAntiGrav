@@ -229,6 +229,17 @@ Two changes in `.config/nextest.toml`:
   The group's filters are repeated as `as-is` wrapper rules ahead of the
   catch-all; `just check-test-groups` fails when the two lists differ.
 
+**nextest is pinned to 0.9.152**, the version these runs used, because wrapper
+scripts are experimental and may change or be renamed in a later release.
+`.config/nextest.toml` sets `nextest-version = { required = "0.9.152" }` and CI
+installs exactly that version (`taiki-e/install-action@v2`, `tool: nextest@0.9.152`;
+run locally under `act`, it installs 0.9.152). An older nextest refuses the file
+loudly: 0.9.90 exits 96 with "unknown experimental features defined" before
+running anything, so the wrapper is never silently ignored. No newer release
+existed to try (0.9.152 was the newest on crates.io on 2026-12-14); moving past it
+is a deliberate bump of both pins after checking that the `nice` rules still apply
+(a non-group test reads its own nice value from `/proc/self/stat`).
+
 Same tree (`3dc5731c3` built once), the same selection (what `scripts/affected.py`
 picks for a one-line `oag-render` change: `oag-game`, `oag-net`, `oag-view` in
 full, `oag-raceplay` and `oag-render` in part, 2,703 tests), each arm under the
