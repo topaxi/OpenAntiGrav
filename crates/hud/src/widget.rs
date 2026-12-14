@@ -30,8 +30,8 @@ pub enum Font {
     /// is meant to say is unread, but the variant exists so the parser does
     /// not silently fold them into a font they are not.
     Default,
-    /// `font="2097HUD"` / `font="wo3HUD"`: the retro skins' own typeface, a fourth face
-    /// beside the three above. Its slot is [`oag_title::HudSkin::font_role`].
+    /// `font="2097HUD"` / `font="wo3HUD"` (Omega's digits say `2097HUDNUM` / `wo3HUDNUM`):
+    /// the retro skins' own typeface, a fourth face beside the three above. Its slot is [`oag_title::HudSkin::font_role`].
     Skin,
 }
 
@@ -40,7 +40,8 @@ impl Font {
         match value.to_ascii_lowercase().as_str() {
             "hudsmall" => Self::Small,
             "default" => Self::Default,
-            "2097hud" | "wo3hud" => Self::Skin,
+            // Omega's digit roles name the same file as the skin's own face.
+            "2097hud" | "wo3hud" | "2097hudnum" | "wo3hudnum" => Self::Skin,
             _ => Self::Hud,
         }
     }
