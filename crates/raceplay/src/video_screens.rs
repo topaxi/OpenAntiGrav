@@ -53,8 +53,9 @@ fn cell_offset((column, row): (u32, u32), (width, height): (u32, u32), stride: u
     u64::from(row * height * stride + column * width * 4)
 }
 
-/// Finds the movie for `track_model`'s screens and opens it. With none to show, the screen
-/// draws are removed from `track_model` and a report line says why.
+/// Finds the movie for `track_model`'s screens and opens it. A title whose movie is not known
+/// keeps its stubs; a known movie that cannot be played removes the screen draws from
+/// `track_model`. Either way a report line says so.
 pub(super) fn load(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
@@ -69,7 +70,14 @@ pub(super) fn load(
     if draws == 0 {
         return None;
     }
-    let found = open(archives, title, mode, &numbered, opener, quality);
+    let Some(&atlas) = title.video_screens else {
+        report.push(format!(
+            "{draws} video-screen draw(s) show the asset's videobillboard stub: this title's \
+             screen movie is not known"
+        ));
+        return None;
+    };
+    let found = open(archives, atlas, mode, &numbered, opener, quality);
     match found {
         Ok((screens, line)) => {
             report.push(format!("{draws} video-screen draw(s) play {line}"));
@@ -87,15 +95,12 @@ pub(super) fn load(
 
 fn open(
     archives: &mut oag_assets::Archives,
-    title: &oag_title::Title,
+    atlas: VideoScreens,
     mode: Mode,
     numbered: &[(usize, u32)],
     opener: Option<&ScreenOpener>,
     quality: AdvertCards,
 ) -> Result<(Screens, String), String> {
-    let atlas = *title
-        .video_screens
-        .ok_or("this title's screen movie is not known")?;
     let opener = opener.ok_or("this run has no movie decoder")?;
     let name = if mode == Mode::Zone {
         atlas.zone_movie
