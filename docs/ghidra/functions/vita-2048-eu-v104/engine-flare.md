@@ -83,6 +83,22 @@ streak. That is the shape and colour on the opponents in the original grid frame
 streak. The engine light ([engine-light.md](engine-light.md)) lights the road and hull from `(3, 0.5, 0.1)` and draws no
 quad, so it cannot produce a streak.
 
+## The visibility query read live (Vita3K, Mall, 2026-12-14)
+
+Two boots of the Mall grid (campaign event 2), the query object behind `g_VisQuery` (`*0x815249a8`, twelve `0x38`-byte
+slots, ratio at `+0x30`) read after every burst grab (`vita-2048-pair.py --ram-read 'vq=[0x815249a8]+0x0:hex672'`).
+Slots 1 to 8 are the eight flares: their centres match ours' engine-flare locators moved `0.75` units along the node
+(within 0.05 units across), and their size is the authored `Flare Occluder Radius` 1.2. The **ratios are not 1**: at the
+grid frame of the two boots, by rival from 126 units to the player's own at 6: 0.59, 0.20, 0.61 and 1.00, 0.26, 0.60,
+0.59 and 1.00, 0.97, 1.00. So the alpha of a rival partly hidden behind its own hull or a neighbour is multiplied down to
+a fifth in the original; ours multiplies by 1 (chosen: no query on this path).
+
+**One gap stays open.** The centre rival straight ahead (46 units) shows the glow in some grabs and none in others of the
+same boot, while its ratio reads 1.00 in one boot (grabs 5 to 30 off, on from 31) and 0.6 in the other (on from grab 12).
+The stored `2048-vita/mall` frame is an off grab, so ours draws a glow there that it does not. Neither the ratio nor any
+term of the law above accounts for it. The flare objects themselves were not found by a scan for their vtable word, so
+their alpha at `+0x190` is unread.
+
 ## Not read
 
 - The `Ships`-copy claim has no live memory read; a Vita3K read of `g_ShipEffectsTweaks+0x47c..+0x4bc` would settle it.
@@ -93,6 +109,22 @@ quad, so it cannot produce a streak.
   read. The followed craft is hidden here as on HD (inherited, confidence 70). At the chase distance its window is 0
   anyway below 12 units.
 - `flare+0x248.w`'s range (the radius jitter); ours draws 0..1 as HD's.
+
+## What ours does, and the pairs (2026-12-14)
+
+`Title::flare`'s `sprite_law` is `Window` on 2048 (`crates/raceplay/src/assets.rs`, `flare_sprite_tuning`) and `Falloff`
+on HD and Omega; `oag_fx::exhaust::hd::SpriteTuning` reads the constants off the disc. Pinned by
+`vita_2048_sprite_flare_ground_truth` and the window-law unit tests; reverting 2048 to `Falloff` turns the first red.
+Not implemented: the occlusion ratio, `Flare Size Clamp`, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and
+the depth bias.
+
+Sixteen race pairs re-rendered on a copy of the set, main against this change, mean grey: moves of -0.14 to +0.32
+(`mall` +0.32, the open centre glow; `talons-junction` +0.17; `amphiseum` -0.15). The `flares` column of the ranked
+thread (the original brighter by 50 or more at x0-720 y140-245, the other boxes excluded) falls below 0.2 on 11 of the
+16 (`talons-junction` 0.11 to 0.02, `moa-therma` 0.23 to 0.10); the other five (`dlc-vineta-k` 0.97, its speed pad 0.75,
+`mall` 1.02, `empire-climb` 0.43, `mall-speed-pad` 0.29) are dominated by other bright differences in the same box.
+The far-left rival box runs bright in several pairs (ours minus original +9 to +11), which the unimplemented ratio and
+the substituted rivals' poses both feed.
 
 ## Cross-title
 
