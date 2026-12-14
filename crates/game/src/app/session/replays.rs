@@ -66,9 +66,8 @@ impl Session {
         }
     }
 
-    /// Reads the files again and returns the REPLAY row's choices for them.
-    pub(crate) fn replay_choices(&mut self, shell: &Shell) -> Vec<menu::Choice> {
-        self.replay_list = replays::list();
+    /// The REPLAY row's choices for the files last listed (`Session::refresh_replay_listing`).
+    pub(crate) fn replay_choices(&self, shell: &Shell) -> Vec<menu::Choice> {
         let cx = self.replay_context(shell);
         page::choices(&self.replay_list, &cx)
     }
@@ -99,7 +98,7 @@ impl Session {
                     to.file_name()
                         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
                 );
-                self.resupply_replays(Some(&key));
+                self.refresh_replay_listing(Some(&key));
             }
             Err(e) => error!("replays: could not keep {}: {e:#}", entry.path.display()),
         }
@@ -138,25 +137,9 @@ impl Session {
             Ok(()) => {
                 info!("replays: deleted {}", entry.path.display());
                 self.replay_refused.remove(&entry.path);
-                self.resupply_replays(None);
+                self.refresh_replay_listing(None);
             }
             Err(e) => error!("replays: could not delete {}: {e:#}", entry.path.display()),
-        }
-    }
-
-    /// The page's rows again after the files changed under it.
-    fn resupply_replays(&mut self, select: Option<&str>) {
-        let Some(shell) = self.shell.clone() else {
-            return;
-        };
-        let choices = self.replay_choices(&shell);
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::Replays, &choices);
-            if let Some(key) = select {
-                stage
-                    .menu
-                    .seed(page::SELECTED, &menu::Value::Text(key.to_string()));
-            }
         }
     }
 }
@@ -357,10 +340,21 @@ impl Session {
             return;
         };
         info!("replays: WATCH {}", entry.path.display());
-        if let Err(why) = self.watch_path(&entry.path, Origin::Replays, None) {
+        self.read_then_watch(entry);
+    }
+
+    /// The listed recording `entry` was read: watch it, or list it dimmed with why not.
+    pub(crate) fn watch_read_replay(
+        &mut self,
+        entry: &replays::Entry,
+        read: Result<Replay, String>,
+    ) {
+        if let Err(why) =
+            read.and_then(|replay| self.watch_replay(replay, &entry.path, Origin::Replays, None))
+        {
             error!("replays: {}: {why}", entry.path.display());
             self.replay_refused.insert(entry.path.clone(), why);
-            self.resupply_replays(Some(&entry.key()));
+            self.refresh_replay_listing(Some(&entry.key()));
         }
     }
 
@@ -384,7 +378,12 @@ impl Session {
             return;
         };
         stage.write_auto_replay();
-        let Some(Recorded { path, left_at }) = stage.recorded.clone() else {
+        let Some(Recorded {
+            path,
+            replay,
+            left_at,
+        }) = stage.recorded.clone()
+        else {
             error!("replays: this race left no recording to watch");
             return;
         };
@@ -392,7 +391,7 @@ impl Session {
             Some(tick) => info!("replays: CONTINUE REPLAY at tick {tick} {}", path.display()),
             None => info!("replays: WATCH REPLAY {}", path.display()),
         }
-        match self.rewatch_path(&path, left_at) {
+        match self.rewatch_path(&path, (*replay).clone(), left_at) {
             Ok(true) => return,
             Ok(false) => {}
             Err(why) => {
@@ -405,7 +404,7 @@ impl Session {
             return;
         };
         let shed = stage.scene.take();
-        match self.watch_path(&path, Origin::Pop, left_at) {
+        match self.watch_replay((*replay).clone(), &path, Origin::Pop, left_at) {
             Ok(()) => {
                 if let Some(scene) = shed {
                     crate::app::race_build::drop_off_thread(scene);
@@ -421,24 +420,21 @@ impl Session {
         }
     }
 
-    /// Opens the recording at `path`, made of the finished race on top, in the viewer over a
+    /// Opens `replay`, the recording at `path` of the finished race on top, in the viewer over a
     /// stage built from that race's drawn half ([`RaceStage::over_drawn_half`]), with no load. `false`
     /// leaves everything as it was, for the caller to load the race instead.
     ///
     /// # Errors
     ///
-    /// The file does not read.
+    /// None yet: the signature is the loader's.
     ///
     /// [`RaceStage::over_drawn_half`]: crate::app::race_stage::RaceStage::over_drawn_half
     fn rewatch_path(
         &mut self,
         path: &std::path::Path,
+        replay: Replay,
         resume: Option<u64>,
     ) -> Result<bool, String> {
-        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
-        let replay = std::fs::read(path)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
         if self.net.is_some() {
             return Ok(false);
         }
@@ -517,23 +513,19 @@ impl Session {
         Ok(true)
     }
 
-    /// Reads the recording at `path` and starts loading the race it was made in, as a run that
+    /// Starts loading the race `replay`, the recording at `path`, was made in, as a run that
     /// ends at `origin`.
     ///
     /// # Errors
     ///
-    /// Why it cannot be opened: the file does not read, no disc is open, or the header cannot be
-    /// rebuilt here.
-    fn watch_path(
+    /// Why it cannot be opened: no disc is open, or the header cannot be rebuilt here.
+    fn watch_replay(
         &mut self,
+        replay: Replay,
         path: &std::path::Path,
         origin: Origin,
         resume: Option<u64>,
     ) -> Result<(), String> {
-        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
-        let replay = std::fs::read(path)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
         let options = self.replay_options(&replay)?;
         // A watch is a run of its own, which lands back on REPLAYS or pops when it ends.
         self.end_run();

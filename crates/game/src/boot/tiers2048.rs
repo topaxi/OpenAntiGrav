@@ -468,27 +468,20 @@ pub fn closed(
 /// not opened: [`closed`] over the grids `source` carries. A no-op on a title
 /// with no packages, and on a source whose packages are not mounted.
 ///
-/// Reads the grids afresh rather than keeping them from boot, as every other
-/// screen of this build that reads the disc does, so `boot` carries no grids
-/// the front end has no use for.
+/// `grids` are the boot's own ([`super::reveals2048::MapReads`]), so this reads nothing.
 pub fn refresh_locks(
     frontend: &mut oag_ui::frontend::Frontend,
     title: &'static oag_title::Title,
-    source: &str,
+    grids: &[TierGrids],
     records: &crate::records::Store,
     campaign_title: &str,
 ) {
     if title.archives.add_ons.is_empty() {
         return;
     }
-    let Ok(opened) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
-        return;
-    };
-    let mut archives = opened.archives;
-    let grids = read(&mut archives, &mut Vec::new());
     let unlock_all = crate::unlock::unlock_all();
     frontend
-        .refresh_campaign_locks(|name| closed(&grids, records, campaign_title, unlock_all, name));
+        .refresh_campaign_locks(|name| closed(grids, records, campaign_title, unlock_all, name));
     if let Some(tier) = grids.first() {
         frontend.set_cell_rung(rung_of(difficulty(tier.add_on, records, campaign_title)));
     }

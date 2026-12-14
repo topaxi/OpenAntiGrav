@@ -1078,7 +1078,7 @@ impl Session {
         // the preset is resolved by name every frame because `set_screen_filter`
         // is what decides whether that name still means the same shader.
         if self.frame_index.is_multiple_of(60) {
-            self.screen_filters.poll();
+            self.start_screen_scan();
         }
         let profile = self.render_profile();
         let preset = self.screen_filters.get(&profile.screen_filter).cloned();

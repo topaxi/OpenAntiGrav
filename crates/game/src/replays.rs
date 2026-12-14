@@ -157,6 +157,87 @@ pub fn auto_path(root: &Path, title: &str, unix: u64) -> PathBuf {
         .unwrap_or_else(|| auto.join(file_name(title, unix, 0)))
 }
 
+/// Names given to writes still on their way, so two of them never take one name.
+static RESERVED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// The writers [`keep_in_background`] started, for [`finish_background_keeps`].
+static KEEPERS: Mutex<Vec<oag_thread::Task<()>>> = Mutex::new(Vec::new());
+
+fn reserved() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    RESERVED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// [`auto_path`], skipping names already promised to a write in flight, and promising this one.
+fn reserve_auto_path(root: &Path, title: &str, unix: u64) -> PathBuf {
+    let auto = root.join(AUTO);
+    let mut held = reserved();
+    let path = (1_u32..)
+        .map(|n| auto.join(file_name(title, unix, n)))
+        .find(|path| !held.contains(path) && !path.exists())
+        .unwrap_or_else(|| auto.join(file_name(title, unix, 0)));
+    held.push(path.clone());
+    path
+}
+
+/// [`write_auto_in`] on a thread of its own: the frame that ends a race never waits on the disk.
+/// Returns where the file will be. A failed write is logged; [`finish_background_keeps`] waits
+/// for the writes, and whoever reads the folder calls it first.
+pub fn keep_in_background(
+    root: PathBuf,
+    title: &str,
+    unix: u64,
+    replay: std::sync::Arc<Replay>,
+) -> PathBuf {
+    let path = reserve_auto_path(&root, title, unix);
+    let target = path.clone();
+    let task = oag_thread::Task::spawn("replay-keep", move || {
+        let kept = write_at(&root, &target, &replay);
+        reserved().retain(|held| held != &target);
+        match kept {
+            Ok(()) => debug!(
+                "replays: kept {} ({} ticks)",
+                target.display(),
+                replay.ticks()
+            ),
+            Err(e) => log::warn!("replays: could not keep this race: {e:#}"),
+        }
+    });
+    KEEPERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(task);
+    path
+}
+
+/// Waits for the writes [`keep_in_background`] started.
+pub fn finish_background_keeps() {
+    let tasks = std::mem::take(
+        &mut *KEEPERS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    for mut task in tasks {
+        let _joined = task.join();
+    }
+}
+
+/// The write and the prune, at a name already chosen.
+fn write_at(root: &Path, path: &Path, replay: &Replay) -> Result<()> {
+    let _keeping = KEEPING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating {}", parent.display()))?;
+    }
+    crate::profile::write_bytes(path, replay.to_bytes())
+        .with_context(|| format!("writing {}", path.display()))?;
+    prune_in(root);
+    Ok(())
+}
+
 /// Writes `replay` into `root`'s `auto/` and prunes the ring. Returns where it went.
 ///
 /// The write goes to a temporary name and is renamed into place, so a crash leaves no half of a
@@ -167,18 +248,22 @@ pub fn auto_path(root: &Path, title: &str, unix: u64) -> PathBuf {
 /// A directory that cannot be made or a file that cannot be written; the caller logs it and
 /// carries on, as it does for `records.toml`.
 pub fn write_auto_in(root: &Path, title: &str, unix: u64, replay: &Replay) -> Result<PathBuf> {
-    let _keeping = KEEPING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let path = auto_path(root, title, unix);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("creating {}", parent.display()))?;
-    }
-    crate::profile::write_bytes(&path, replay.to_bytes())
-        .with_context(|| format!("writing {}", path.display()))?;
-    prune_in(root);
-    Ok(path)
+    let path = reserve_auto_path(root, title, unix);
+    let kept = write_at(root, &path, replay);
+    reserved().retain(|held| held != &path);
+    kept.map(|()| path)
+}
+
+/// The whole recording at `path`.
+///
+/// # Errors
+///
+/// A file that does not read or parse, as the message to list it with.
+pub fn read_in(path: &Path) -> std::result::Result<Replay, String> {
+    oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
+    std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))
 }
 
 /// The files of one folder, with sizes and the ages their names carry, oldest first. The head

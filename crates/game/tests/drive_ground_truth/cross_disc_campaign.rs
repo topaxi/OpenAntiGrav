@@ -100,6 +100,8 @@ fn launch(tag: &str, to_cell: &str) -> Option<Run> {
 
 fn assert_booted_discs_screens(run: &Run) {
     let stderr = run.stderr();
+    // Ship Select reads the home disc while the event is on the other one.
+    assert_eq!(super::frame_reads::frame_reads(&stderr), Vec::<&str>::new());
     assert!(
         !stderr.contains("did not resolve as a preview mesh"),
         "Ship Select read the circuit's disc for the booted disc's teams:\n{stderr}"

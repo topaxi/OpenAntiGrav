@@ -14,6 +14,7 @@ use crate::app::stage::Stage;
 use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
+use super::campaign_read::Loaded;
 
 impl Session {
     /// `RACE CAMPAIGN`'s own action: opens `Grid Selection` over the menus.
@@ -27,57 +28,33 @@ impl Session {
         self.open_campaign_screens(false);
     }
 
-    /// [`Self::open_campaign`], or the campaign editor over the same screens.
-    pub(super) fn open_campaign_screens(&mut self, editing: bool) {
-        let Some(mut archives) = self.open_title_archives("RACE CAMPAIGN") else {
-            return;
+    /// The screens built from what was read ([`Session::open_campaign_screens`]).
+    pub(super) fn show_campaign(&mut self, loaded: Loaded, editing: bool) {
+        let (mut campaign, strings, medal_art) = match loaded {
+            Loaded::Grid {
+                campaign,
+                strings,
+                medal_art,
+                stats,
+                home,
+            } => {
+                self.preps.campaign_stats = stats;
+                self.preps.home_archives = home;
+                (*campaign, strings, medal_art)
+            }
+            Loaded::Pure {
+                campaign,
+                flow,
+                archives,
+            } => {
+                self.open_pure_chain(*campaign, flow, *archives);
+                return;
+            }
+            Loaded::Nothing => return,
         };
-        if !editing
-            && self
-                .shell
-                .as_ref()
-                .is_some_and(|shell| shell.title.campaign.list_entry.is_some())
-        {
-            self.open_pure_chain(archives);
-            return;
-        }
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let faces = oag_ui_screens::picker::FaceScales {
-            default: shell.menu_font.as_ref().map_or(
-                oag_ui_screens::picker::FaceScales::default().default,
-                |menu| shell.font.line_height / menu.line_height,
-            ),
-            small_role: shell.menu_skin.small_font,
-            ..oag_ui_screens::picker::FaceScales::default()
-        };
-        let grid = [shell.space.size.0, shell.space.size.1];
-        let mut strings = shell.strings.clone();
-        // **HD/Fury only**: `Campaign Selection`'s own `ScreenTitle`/subtitle
-        // idstrings (`FE_RC_SELECT`/`FE_CAMPSEL_MODES`) and its two entries'
-        // own names (`FE_RC_FURY`/`FE_RC_HD`) are not in the language table
-        // `shell.strings` already carries - that table is built off whichever
-        // archive `Archives::read_name` resolves for `shell.entries`, and
-        // (the same asymmetry `oag_ui::language::StringTable::get`'s own doc
-        // records for the circuit names) only `DATA06`'s own copy of the
-        // entries file carries any of the four ids at all, since all four
-        // are new to the Fury-era screen. Overlaid here rather than
-        // generally: merging the whole of `DATA06`'s copy into `strings`
-        // risks silently changing an already-resolved id elsewhere on a
-        // disagreement this pass has not audited, where this touches only
-        // the four ids this screen needs. Shared with
-        // `crate::capture::campaign_page`'s own `--menu-page
-        // campaign-select` path through `crate::campaign::hd_selection_string_overlay`
-        // so the two cannot resolve these ids differently.
-        if shell.title.campaign.selection_strings
-            && let Some(entries_path) = shell.entries.as_deref()
-        {
-            let overlay = crate::campaign::hd_selection_string_overlay(&mut archives, entries_path);
-            if !overlay.is_empty() {
-                strings.merge(overlay);
-            }
-        }
         // Read out of `shell` before the mutable borrow below - `shell`
         // itself cannot survive `self.renderer_set_sprites`, the same reason
         // `strings` above is already a clone rather than a borrow.
@@ -88,14 +65,6 @@ impl Session {
             .custom_campaign
             .as_ref()
             .and_then(|key| shell.custom_campaigns.get(key).cloned());
-        if let Some(custom) = &custom {
-            crate::campaign::custom::layer_words(
-                &mut strings,
-                &custom.words,
-                self.settings.language.as_deref(),
-            );
-        }
-        let installed = shell.custom_campaigns.clone();
         if let Some(key) = &self.custom_campaign
             && custom.is_none()
         {
@@ -105,115 +74,85 @@ impl Session {
             );
         }
         let circuit_names = shell.circuit_names.clone();
-        let tracks: Vec<oag_raceplay::catalogue::Track> = shell
-            .tracks
-            .iter()
-            .map(|(track, _)| track.clone())
-            .collect();
         let records = self.records.clone();
-        let globals: Vec<(&str, &str)> = shell
-            .globals
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect();
-        match crate::campaign::load(
-            &mut archives,
-            &strings,
-            faces,
-            grid,
-            &shell.sprites,
-            &globals,
-            title_ref,
-            &tracks,
-        ) {
-            Ok(mut campaign) => {
-                if let Some(law) = title_ref
-                    .front_end
-                    .and_then(|front_end| front_end.legend_flow)
-                {
-                    campaign.flow_footer(
-                        law,
-                        &crate::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+        if let Some(law) = title_ref
+            .front_end
+            .and_then(|front_end| front_end.legend_flow)
+        {
+            campaign.flow_footer(
+                law,
+                &crate::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+            );
+        }
+        if let Some(flyers) = campaign.flyers.as_mut() {
+            flyers.anisotropy = self.anisotropy;
+        }
+        // A mod campaign has no `Campaign Selection` of its own: HD's
+        // two campaigns are the disc's.
+        if let Some(custom) = &custom {
+            // An event in a slot this title draws no hex at is never
+            // seen: say so rather than leave it silently missing.
+            let slots = campaign.cell_layout.hex_slots();
+            for cell in custom.grids.iter().flat_map(|grid| &grid.cells) {
+                if cell.grid_coords().is_none_or(|at| !slots.contains(&at)) {
+                    log::error!(
+                        "mod {} campaign {}: {} is in a slot {} draws no hex at - it cannot be reached",
+                        custom.mod_id,
+                        custom.id,
+                        cell.name,
+                        title_ref.name
                     );
                 }
-                if let Some(flyers) = campaign.flyers.as_mut() {
-                    flyers.anisotropy = self.anisotropy;
-                }
-                // A mod campaign has no `Campaign Selection` of its own: HD's
-                // two campaigns are the disc's.
-                if let Some(custom) = &custom {
-                    // An event in a slot this title draws no hex at is never
-                    // seen: say so rather than leave it silently missing.
-                    let slots = campaign.cell_layout.hex_slots();
-                    for cell in custom.grids.iter().flat_map(|grid| &grid.cells) {
-                        if cell.grid_coords().is_none_or(|at| !slots.contains(&at)) {
-                            log::error!(
-                                "mod {} campaign {}: {} is in a slot {} draws no hex at - it cannot be reached",
-                                custom.mod_id,
-                                custom.id,
-                                cell.name,
-                                title_ref.name
-                            );
-                        }
-                    }
-                    campaign.grids.clone_from(&custom.grids);
-                    campaign.selection_layout = None;
-                    campaign.chooser = None;
-                }
-                // The editor builds its own grid, one slot at a time: the disc's tiers are
-                // not its to show.
-                let editor = editing
-                    .then(|| self.editor_for(campaign.cell_layout.hex_slots(), &campaign.grids))
-                    .flatten();
-                if editing {
-                    campaign.grids.clear();
-                    campaign.selection_layout = None;
-                    campaign.chooser = None;
-                }
-                // The extended sheet - `hex_filled.mip`/`hex_outline.mip`,
-                // neither of which `Skin.xml`'s own sheet carries - has to
-                // reach the renderer once before anything drawn from it is
-                // on screen, the same upload `PickerStage::take_sheet` does
-                // for a slideshow's own stills.
-                let medal_art = crate::campaign::medal_art::apply(
-                    &installed,
-                    custom.as_ref(),
-                    || crate::launcher::survey(&oag_source::source::candidates()),
-                    &mut campaign.sprites,
-                );
-                self.renderer_set_sprites(&campaign.sprites);
-                let phases = self.selector_phases;
-                if self.stack.menus().is_some() {
-                    let mut stage = CampaignStage::new(CampaignStageArgs {
-                        grids: campaign.grids,
-                        grid_layout: campaign.grid_layout,
-                        cell_layout: campaign.cell_layout,
-                        selection_layout: campaign.selection_layout,
-                        chooser: campaign.chooser,
-                        cell_help: campaign.cell_help,
-                        nav_legend: super::player_name::tagged(
-                            campaign.nav_legend,
-                            &self.settings.player,
-                            title_ref,
-                        ),
-                        ticker: campaign.ticker,
-                        strings,
-                        sprites: campaign.sprites,
-                        title_ref,
-                        platform,
-                        circuit_names,
-                        records,
-                        flyers: campaign.flyers,
-                        circuit_emblems: campaign.circuit_emblems,
-                        custom,
-                    });
-                    stage.resume_selector(phases);
-                    stage.set_medal_art(medal_art);
-                    stage.editor = editor;
-                    self.open_screen(StackScreen::Campaign(stage));
-                }
             }
-            Err(error) => warn!("{error:#} - RACE CAMPAIGN has nothing to show"),
+            campaign.grids.clone_from(&custom.grids);
+            campaign.selection_layout = None;
+            campaign.chooser = None;
+        }
+        // The editor builds its own grid, one slot at a time: the disc's tiers are
+        // not its to show.
+        let editor = editing
+            .then(|| self.editor_for(campaign.cell_layout.hex_slots(), &campaign.grids))
+            .flatten();
+        if editing {
+            campaign.grids.clear();
+            campaign.selection_layout = None;
+            campaign.chooser = None;
+        }
+        // The extended sheet - `hex_filled.mip`/`hex_outline.mip`,
+        // neither of which `Skin.xml`'s own sheet carries - has to
+        // reach the renderer once before anything drawn from it is
+        // on screen, the same upload `PickerStage::take_sheet` does
+        // for a slideshow's own stills.
+        self.renderer_set_sprites(&campaign.sprites);
+        let phases = self.selector_phases;
+        if self.stack.menus().is_some() {
+            let mut stage = CampaignStage::new(CampaignStageArgs {
+                grids: campaign.grids,
+                grid_layout: campaign.grid_layout,
+                cell_layout: campaign.cell_layout,
+                selection_layout: campaign.selection_layout,
+                chooser: campaign.chooser,
+                cell_help: campaign.cell_help,
+                nav_legend: super::player_name::tagged(
+                    campaign.nav_legend,
+                    &self.settings.player,
+                    title_ref,
+                ),
+                ticker: campaign.ticker,
+                strings,
+                sprites: campaign.sprites,
+                title_ref,
+                platform,
+                circuit_names,
+                records,
+                flyers: campaign.flyers,
+                circuit_emblems: campaign.circuit_emblems,
+                custom,
+            });
+            stage.resume_selector(phases);
+            stage.set_medal_art(medal_art);
+            stage.editor = editor;
+            self.open_screen(StackScreen::Campaign(stage));
         }
     }
 
@@ -241,31 +180,6 @@ impl Session {
             options.source = home.source;
             options.craft_source = home.craft_source;
             options.difficulty = home.difficulty;
-        }
-    }
-
-    /// The booted source's archives, opened fresh with its DLC packs, for a
-    /// screen that reads the disc on every opening rather than keeping it from
-    /// boot - see [`Self::open_campaign`]. `None` (logged, as `what` could not
-    /// be shown) with no source chosen yet or one that will not open.
-    pub(crate) fn open_title_archives(&mut self, what: &str) -> Option<oag_assets::Archives> {
-        if let Some(archives) = self.take_menu_archives() {
-            return Some(archives);
-        }
-        let options = self.race_options.as_ref()?;
-        let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
-            &options.dlc,
-            &oag_source::cache::default_dlc_cache_dir(),
-        );
-        for problem in problems {
-            warn!("{problem}");
-        }
-        match oag_source::title::open_source(&options.source, packs, pure_packs) {
-            Ok(opened) => Some(opened.archives),
-            Err(error) => {
-                warn!("cannot open {} for {what}: {error:#}", options.source);
-                None
-            }
         }
     }
 
@@ -591,7 +505,6 @@ impl Session {
             }
         };
         // Opened on the menus' worker, read before `shell` is borrowed.
-        let (fedata, shared) = self.menu_campaign_reads();
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
@@ -705,14 +618,7 @@ impl Session {
             .filter(|_| !ours && other_disc.is_none() && track_file.is_none())
             .and_then(|rung| {
                 let location = shell.track(mode, &first_track)?.location.clone();
-                self.resolve_campaign_ai_skill_scale(
-                    &cell,
-                    rung,
-                    &location,
-                    &race_options.source,
-                    fedata.as_ref(),
-                    shared.as_ref(),
-                )
+                self.resolve_campaign_ai_skill_scale(&cell, rung, &location)
             });
         // A mod event flown by the original driver races the load's ambient skill when its cell
         // resolves none (it authors no `skill`, or its circuit is on another disc), and that
@@ -812,60 +718,20 @@ impl Session {
     /// track carries a `stats.xml` in `FEData.wad` reads as, at `rung`.
     ///
     /// `None` on any failure to open or read that file - a title with no
-    /// `FEData.wad` at this path (PSP Pulse reads it there; HD/Fury reads the
-    /// same file out of its own archives, below; PS2 Pulse ships the same
-    /// per-track data under a different archive root this project has not
-    /// measured), a track missing its
-    /// own record, or `cell` carrying no [`oag_tables::race_campaign::Cell::skill`]
-    /// at all (a solo-mode cell has no AI to scale). Every one of those
-    /// falls back to [`oag_tables::track_stats::resolve_skill_scale`]'s own
-    /// documented default curve rather than refusing the launch - the
-    /// original substitutes the same default when its own track table has
-    /// not loaded.
+    /// The records are the campaign screen's read (`session::campaign_read`). A source with no
+    /// `stats.xml` at all, a track missing its own record, or `cell` carrying no
+    /// [`oag_tables::race_campaign::Cell::skill`] (a solo-mode cell has no AI to scale) falls
+    /// back to [`oag_tables::track_stats::resolve_skill_scale`]'s own documented default curve
+    /// rather than refusing the launch - the original substitutes the same default when its own
+    /// track table has not loaded.
     fn resolve_campaign_ai_skill_scale(
         &self,
         cell: &oag_tables::race_campaign::Cell,
         rung: oag_tables::race_campaign::Difficulty,
         location: &str,
-        source: &str,
-        fedata: Option<&std::sync::Arc<std::sync::Mutex<oag_assets::Archive>>>,
-        shared: Option<&crate::app::picker_stage::SharedArchives>,
     ) -> Option<f32> {
-        let entry = format!(r"{location}\stats.xml");
-        let spec = fedata_spec(source);
-        // The menus' worker opened `FEData.wad` ahead (about 30 ms on the Deck, on the frame
-        // that launches a cell otherwise); the open here is for where it did not.
-        let opened = match fedata {
-            Some(archive) => Ok(oag_thread::lock(archive)
-                .ok()
-                .and_then(|mut archive| archive.read_name(&entry).ok())),
-            None => oag_assets::Archive::open(&spec)
-                .map(|mut archive| archive.read_name(&entry).ok())
-                .map_err(|_| ()),
-        };
-        let blob = match opened {
-            Ok(blob) => blob,
-            // HD keeps each circuit's `stats.xml` in its own archives
-            // (`/data/environments/<dir>/stats.xml`, seventeen of them) and
-            // reads it through the same `%s\stats.xml` format string; its
-            // cell branch is Pulse's (`AI_ResolveSkillScale`, `0x000babf8`),
-            // measured on RPCS3: the Fury cell `grid8_3_1` gave `-0.07` at
-            // Easy and `3.48` at Hard, which this reproduces
-            // (`docs/ghidra/functions/ps3-hdfury-eu/ai-controls.md`). Read
-            // there only for a title whose campaign flies the original's own
-            // opponent, so no other title's campaign tuning moves. Through the
-            // menus' archives where the worker opened them.
-            Err(()) if self.shell.as_ref()?.title.race.original_opponent => match shared {
-                Some(archives) => oag_thread::lock(archives).ok()?.read_name(&entry).ok(),
-                None => oag_assets::Archives::open(source, self.shell.as_ref()?.title)
-                    .ok()?
-                    .read_name(&entry)
-                    .ok(),
-            },
-            Err(()) => return None,
-        };
-        let stats = blob.and_then(|blob| oag_tables::track_stats::from_blob(&blob).ok());
-        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats.as_ref())
+        let stats = self.preps.campaign_stats.as_ref()?.get(location);
+        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats)
     }
 }
 
@@ -902,7 +768,7 @@ impl Session {
     /// Resolves an event's names against this source, the roster and the discs
     /// this machine can open; an unknown one is refused by name, never swapped.
     fn resolve_custom_event(
-        &self,
+        &mut self,
         event: &crate::campaign::custom::Event,
     ) -> Result<Extras, String> {
         let shell = self.shell.as_ref().ok_or("no menus are loaded")?;
@@ -944,9 +810,13 @@ impl Session {
                     .ok_or_else(|| {
                         format!("the circuit is on {slug}, and no disc of it is here")
                     })?;
-                let catalogue = crate::title_lists::catalogue(&candidate.source)
-                    .map_err(|e| format!("{slug}: {e:#}"))?;
-                Some((candidate.source.clone(), catalogue))
+                let source = candidate.source.clone();
+                let catalogue = self
+                    .disc_data
+                    .catalogue_now(&source)
+                    .map_err(|e| format!("{slug}: {e}"))?
+                    .clone();
+                Some((source, catalogue))
             }
             _ => None,
         };

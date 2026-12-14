@@ -23,6 +23,8 @@ pub struct MapSeed {
     font: oag_ui::font::Atlas,
     space: oag_display::space::Space,
     screen: &'static str,
+    title: &'static oag_title::Title,
+    reads: std::sync::Arc<super::reveals2048::MapReads>,
 }
 
 impl MapSeed {
@@ -49,19 +51,15 @@ impl MapSeed {
             font: shell.font.clone(),
             space: shell.space,
             screen: touch.canvas_screen,
+            title: shell.title,
+            reads: shell.map_reads.clone()?,
         })
     }
 
     /// The map, opened on the event last started and folded with the profile's
     /// medals, as `Session::finish_loading` does for 2048's own.
     #[must_use]
-    pub fn open(
-        &self,
-        records: &records::Store,
-        campaign_title: &str,
-        source: &str,
-        craft: String,
-    ) -> Frontend {
+    pub fn open(&self, records: &records::Store, campaign_title: &str, craft: String) -> Frontend {
         let mut frontend = Frontend::hosted_map(
             self.screens.clone(),
             self.strings.clone(),
@@ -87,7 +85,13 @@ impl MapSeed {
         if let Some(name) = records.campaign_cursor(campaign_title).grid {
             frontend.select_campaign_event(&name);
         }
-        super::reveals2048::refresh(&mut frontend, source, records, campaign_title);
+        super::reveals2048::refresh(
+            &mut frontend,
+            &self.reads,
+            self.title,
+            records,
+            campaign_title,
+        );
         frontend.seed_craft(craft);
         frontend
     }

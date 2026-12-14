@@ -298,6 +298,10 @@ was handed: `source`, `craft_source` for a remix, `track` (the circuit's archive
 loaded `title`. In the menus it is absent: a pick still open in a picker has not reached the
 launch options, so reporting them there would mislead.
 
+**A step waits for what the last press asked for**: a campaign screen, a language or mod
+reload, a dropped screenshot and Pure's row art are read on a worker and land a few frames
+later, so every step first waits for them, as for a page transition.
+
 **Timeouts and failures** are the run's exit status. Each waiting step has `within N` ticks
 (default 1800, thirty seconds of game time); ticks spent on a loading screen are not counted, a
 step has 300 s of wall clock besides, and waiting frames run at real time so the threads the menus

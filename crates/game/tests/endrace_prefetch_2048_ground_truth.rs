@@ -63,18 +63,11 @@ fn the_2048_pages_are_built_before_the_race_finishes() {
             line("frame-thread reads are reported from here").is_some(),
             "nothing marked the thread that draws frames"
         );
-        // The control for the absence below: this walk's menu boot does read on the frame.
-        assert!(
-            line("frame-thread read: ").is_some(),
-            "no read was reported at all"
-        );
-        let endrace: Vec<&str> = stderr
+        let reads: Vec<&str> = stderr
             .lines()
-            // The call site alone: the file named in brackets may sit anywhere.
-            .filter_map(|line| line.split_once("frame-thread read:")?.1.split(" (").next())
-            .filter(|site| site.contains("endrace"))
+            .filter(|line| line.contains("frame-thread read:"))
             .collect();
-        assert!(endrace.is_empty(), "the finishing frame read: {endrace:#?}");
+        assert!(reads.is_empty(), "the frame thread read: {reads:#?}");
     }
     assert!(
         built < finished,

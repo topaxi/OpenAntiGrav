@@ -17,7 +17,7 @@ use oag_ui::menu;
 /// launching needs [`oag_raceplay::catalogue::Track::entry_name`], which only the
 /// whole record can answer, where a team's stored value *is* its id and a
 /// `Choice` already carries everything launching needs.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Catalogue {
     pub tracks: Vec<(oag_raceplay::catalogue::Track, String)>,
     /// Every circuit of any kind the disc declares and ships, for a campaign event.
@@ -78,6 +78,15 @@ impl Catalogue {
 pub fn catalogue(source: &str) -> anyhow::Result<Catalogue> {
     let opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .with_context(|| format!("opening {source}"))?;
+    catalogue_of(source, opened)
+}
+
+/// [`catalogue`] of a source already opened as `source`.
+///
+/// # Errors
+///
+/// A plugin definition that will not read or parse.
+pub fn catalogue_of(source: &str, opened: oag_source::title::Opened) -> anyhow::Result<Catalogue> {
     let title = opened.title;
     let mut archives = opened.archives;
     let mut report = Vec::new();

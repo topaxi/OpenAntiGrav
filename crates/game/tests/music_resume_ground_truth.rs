@@ -482,10 +482,13 @@ fn a_run_restores_saves_and_quits(label: &str, image: &str) {
         first.tick();
         run.racing_tick(&first, &title);
     }
+    // The race writes on a thread of its own.
+    music_state::finish_background_saves();
     let periodic =
         music_state::load_from(&file, &title).expect("a periodic save in 25 s of racing");
     assert_eq!(periodic.second, 20, "{label}: the last whole 10 s save");
     run.save(&first, &title);
+    music_state::finish_background_saves();
     let quit = music_state::load_from(&file, &title).unwrap();
     assert!(
         (i64::from(quit.second) - 25).abs() <= 1,

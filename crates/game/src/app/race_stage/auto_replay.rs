@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use log::{debug, warn};
+use log::debug;
 use oag_replay::header::Finish;
 
 use super::RaceStage;
@@ -26,6 +26,8 @@ pub(crate) const MIN_TICKS: u64 = 300;
 #[derive(Debug, Clone)]
 pub(crate) struct Recorded {
     pub(crate) path: PathBuf,
+    /// The recording itself, so watching it again reads no file.
+    pub(crate) replay: std::sync::Arc<oag_replay::Replay>,
     /// The tick the end menu's row plays on from: `None` before a watch, and after one left at
     /// its first or last tick.
     pub(crate) left_at: Option<u64>,
@@ -88,33 +90,27 @@ impl RaceStage {
         Some(replay)
     }
 
-    /// Writes this race's recording into the ring, once. Returns where it went, which the stage
-    /// also keeps ([`Self::recorded`]).
+    /// Writes this race's recording into the ring on a thread, once. Returns where it goes, which
+    /// the stage also keeps ([`Self::recorded`]) with the recording itself.
     pub(crate) fn write_auto_replay(&mut self) -> Option<PathBuf> {
-        let replay = self.finished_recording()?;
+        let replay = std::sync::Arc::new(self.finished_recording()?);
         self.auto_replay = false;
         let root = crate::replays::dir()?;
         let unix = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        match crate::replays::write_auto_in(&root, &self.result_key.title, unix, &replay) {
-            Ok(path) => {
-                debug!(
-                    "replays: kept {} ({} ticks)",
-                    path.display(),
-                    replay.ticks()
-                );
-                self.recorded = Some(Recorded {
-                    path: path.clone(),
-                    left_at: None,
-                });
-                Some(path)
-            }
-            Err(e) => {
-                warn!("replays: could not keep this race: {e:#}");
-                None
-            }
-        }
+        let path = crate::replays::keep_in_background(
+            root,
+            &self.result_key.title,
+            unix,
+            std::sync::Arc::clone(&replay),
+        );
+        self.recorded = Some(Recorded {
+            path: path.clone(),
+            replay,
+            left_at: None,
+        });
+        Some(path)
     }
 }
 

@@ -49,7 +49,7 @@ impl Session {
     /// The picker's NEW CAMPAIGN row: the campaign screens, opened on an empty editor.
     pub(crate) fn open_campaign_editor(&mut self) {
         self.custom_campaign = None;
-        self.open_campaign_screens(true);
+        self.request_campaign(true);
     }
 
     /// The editor over the screens just loaded: choices from the booted title and disc.

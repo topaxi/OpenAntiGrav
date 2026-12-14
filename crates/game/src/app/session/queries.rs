@@ -14,7 +14,7 @@ use crate::title_lists;
 use oag_ui::{menu, strings};
 
 use super::Session;
-use super::mode_data::ModeData;
+use super::disc_data::DiscData;
 
 /// Brings a stored setting into step with the list its row is about to be
 /// given, by **`Menu::supply`'s own rule**: keep the stored value when the new
@@ -130,7 +130,8 @@ fn query_lists(
         }
         menu::Query::TeamsOf => {
             let title = resolve_craft_backing(titles, args.title)?.playable()?;
-            let catalogue = craft_catalogue(titles, args.title, args.companion.unwrap_or(""))?;
+            let catalogue =
+                craft_catalogue(titles, modes.data, args.title, args.companion.unwrap_or(""))?;
             title_lists::query_choices(query, &catalogue, title, None)
         }
         menu::Query::VariantsOf => {
@@ -143,7 +144,7 @@ fn query_lists(
                     teams: Vec::new(),
                     multiplayer_teams: Vec::new(),
                 },
-                None => craft_catalogue(titles, args.title, "")?,
+                None => craft_catalogue(titles, modes.data, args.title, "")?,
             };
             title_lists::query_choices(query, &catalogue, title, args.companion)
         }
@@ -152,12 +153,12 @@ fn query_lists(
                 .iter()
                 .find(|candidate| candidate.title() == args.title)?;
             let title = candidate.playable()?;
-            match title_lists::catalogue(&candidate.source) {
+            match modes.data.catalogue(&candidate.source)? {
                 Ok(catalogue) => {
-                    title_lists::query_choices(query, &catalogue, title, args.companion)
+                    title_lists::query_choices(query, catalogue, title, args.companion)
                 }
                 Err(e) => {
-                    warn!("{}: {e:#}", candidate.source);
+                    warn!("{}: {e}", candidate.source);
                     None
                 }
             }
@@ -168,7 +169,7 @@ fn query_lists(
 /// What `modes_of` answers from: the booted title's MODE list, and what the craft discs hold.
 pub(super) struct ModeList<'a> {
     pub booted: &'a [menu::Choice],
-    pub data: &'a mut ModeData,
+    pub data: &'a mut DiscData,
 }
 
 /// The booted title's MODE list narrowed to what the craft title `args.title` names can race on
@@ -249,7 +250,7 @@ impl Session {
         let (titles, custom) = (&self.titles, &self.custom_tracks);
         let mut modes = ModeList {
             booted: self.shell.as_ref().map_or(&[][..], |shell| &shell.modes),
-            data: &mut self.mode_data,
+            data: &mut self.disc_data,
         };
         let mod_settings = &mut self.settings.mod_settings;
         if let Some(stage) = self.stack.menus_mut() {
@@ -259,26 +260,12 @@ impl Session {
         }
     }
 
-    /// Called once a frame: when a craft disc's mode data has been read, re-lists the
-    /// `modes_of` rows alone.
-    pub(crate) fn poll_mode_data(&mut self) {
-        if !self.mode_data.poll() {
+    /// Called once a frame: when a disc has been read, re-lists the rows that waited for it.
+    pub(crate) fn poll_disc_data(&mut self) {
+        if !self.disc_data.poll() {
             return;
         }
-        let strings = strings::project_table(self.settings.language.as_deref());
-        let titles = &self.titles;
-        let mut modes = ModeList {
-            booted: self.shell.as_ref().map_or(&[][..], |shell| &shell.modes),
-            data: &mut self.mode_data,
-        };
-        let mod_settings = &mut self.settings.mod_settings;
-        if let Some(stage) = self.stack.menus_mut() {
-            title_lists::settle_queries(&mut stage.menu, mod_settings, None, |query, args| {
-                (query == menu::Query::ModesOf)
-                    .then(|| two_title_modes(titles, &mut modes, &strings, args))
-                    .flatten()
-            });
-        }
+        self.resupply_queries(None);
     }
 
     /// [`Self::resupply_queries`] on a model not yet on screen.
@@ -287,7 +274,7 @@ impl Session {
         let (titles, custom) = (&self.titles, &self.custom_tracks);
         let mut modes = ModeList {
             booted,
-            data: &mut self.mode_data,
+            data: &mut self.disc_data,
         };
         title_lists::settle_queries(
             model,
@@ -376,14 +363,15 @@ impl Session {
 /// `class` (none when `class` is empty).
 pub(super) fn craft_catalogue(
     titles: &[crate::launcher::Candidate],
+    data: &mut DiscData,
     requested: &str,
     class: &str,
 ) -> Option<title_lists::Catalogue> {
     let candidate = resolve_craft_backing(titles, requested)?;
-    let mut catalogue = match title_lists::catalogue(&candidate.source) {
-        Ok(catalogue) => catalogue,
+    let mut catalogue = match data.catalogue(&candidate.source)? {
+        Ok(catalogue) => catalogue.clone(),
         Err(e) => {
-            warn!("{}: {e:#}", candidate.source);
+            warn!("{}: {e}", candidate.source);
             return None;
         }
     };

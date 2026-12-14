@@ -46,4 +46,8 @@ fn hds_return_to_grid_lands_on_the_raced_cell() {
         &["--autopilot"],
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
+    assert_eq!(
+        super::frame_reads::frame_reads(&run.stderr()),
+        Vec::<&str>::new()
+    );
 }

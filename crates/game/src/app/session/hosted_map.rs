@@ -49,7 +49,7 @@ impl Session {
         let Some(shell) = self.shell.clone() else {
             return;
         };
-        let (Some(seed), Some(options)) = (shell.map.as_ref(), self.race_options.as_ref()) else {
+        let Some(seed) = shell.map.as_ref() else {
             return;
         };
         let title_name = records::campaign_title(shell.title, shell.platform);
@@ -59,7 +59,7 @@ impl Session {
             &self.settings.race.variant,
         )
         .0;
-        let frontend = seed.open(&self.records, &title_name, &options.source, craft);
+        let frontend = seed.open(&self.records, &title_name, craft);
         let Some(stage) = self.map_stage(frontend) else {
             return;
         };
@@ -170,10 +170,15 @@ impl Session {
             frontend.return_to_map();
         }
         self.refresh_map_progress(&mut frontend, title, platform);
-        if let (Some(before), Some(options)) = (self.unlock_before.take(), &self.race_options) {
+        if let (Some(before), Some(reads)) = (
+            self.unlock_before.take(),
+            self.shell
+                .as_ref()
+                .and_then(|shell| shell.map_reads.as_ref()),
+        ) {
             boot::reveals2048::show_cards(
                 &mut frontend,
-                &options.source,
+                reads,
                 title,
                 &before,
                 &self.records,
@@ -240,12 +245,16 @@ impl Session {
         if let Some(name) = self.records.campaign_cursor(&title_name).grid {
             frontend.select_campaign_event(&name);
         }
-        if let Some(race_options) = &self.race_options {
-            boot::reveals2048::refresh(frontend, &race_options.source, &self.records, &title_name);
+        if let Some(reads) = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.map_reads.as_ref())
+        {
+            boot::reveals2048::refresh(frontend, reads, title, &self.records, &title_name);
             boot::tiers2048::refresh_locks(
                 frontend,
                 title,
-                &race_options.source,
+                &reads.grids,
                 &self.records,
                 &title_name,
             );

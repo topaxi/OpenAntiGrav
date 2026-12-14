@@ -63,12 +63,14 @@ impl Session {
     /// then launched the way every other title's campaign cell is, flying the
     /// campaign's own craft (`oag_title::AddOn::default_team`).
     fn launch_tier_cell(&mut self, name: &str) {
-        let Some(tiers) = self.with_menu_archives("a downloadable campaign's cell", |archives| {
-            boot::tiers2048::read(archives, &mut Vec::new())
-        }) else {
+        let Some(reads) = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.map_reads.clone())
+        else {
             return;
         };
-        let Some((tier, _, cell)) = boot::tiers2048::find(&tiers, name) else {
+        let Some((tier, _, cell)) = boot::tiers2048::find(&reads.grids, name) else {
             warn!("no cell named {name:?} in the campaigns this source mounts");
             return;
         };

@@ -86,6 +86,13 @@ fn sp_xml(source: &Path) -> oag_2048::campaign::Document {
 /// included, and every one of those reads as gate-free too (nothing ever
 /// names one as a prerequisite), which would inflate this count to 40 if
 /// counted unfiltered. See that function's own doc comment.
+/// `boot::reveals2048::refresh` over the source's own tables, as the session does with the
+/// boot's copy of them.
+fn refresh_map(frontend: &mut frontend::Frontend, source: &str, records: &records::Store) {
+    let reads = boot::reveals2048::MapReads::of_source(source).expect("this is 2048");
+    boot::reveals2048::refresh(frontend, &reads, oag_2048::TITLE, records, "wipeout 2048");
+}
+
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_fresh_save_opens_exactly_the_events_with_no_gate() {
@@ -471,7 +478,7 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
     let (_, ranks) = oag_2048::campaign::xp_tables(&mut archives).expect("both XP tables");
     let (mut store, _) = records::parse("").expect("an empty file parses");
     let revealable = |frontend: &mut frontend::Frontend, store: &records::Store| {
-        boot::reveals2048::refresh(frontend, &text, store, "wipeout 2048");
+        refresh_map(frontend, &text, store);
         hidden
             .iter()
             .filter(|(name, _)| frontend.campaign_reveal(name) == Some(Reveal::Revealable))
@@ -498,7 +505,7 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
     );
 
     assert!(store.record_found("wipeout 2048", feisar));
-    boot::reveals2048::refresh(&mut loaded.frontend, &text, &store, "wipeout 2048");
+    refresh_map(&mut loaded.frontend, &text, &store);
     assert_eq!(loaded.frontend.campaign_reveal(feisar), Some(Reveal::Found));
 
     the_super_phantom_speed_laps_wait_for_rank_15(&mut loaded.frontend, &text, &ranks);
@@ -542,7 +549,7 @@ fn a_race_queues_the_cards_for_what_it_opened(
     now.bank_xp(ranks.threshold_xp(15, 0));
     boot::reveals2048::show_cards(
         frontend,
-        text,
+        &boot::reveals2048::MapReads::of_source(text).expect("this is 2048"),
         oag_2048::TITLE,
         &before,
         &now,
@@ -637,7 +644,7 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
             .filter(|&(team, craft)| !frontend.team_cell_locked(team, craft))
             .collect::<Vec<_>>()
     };
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert_eq!(open_cells(frontend), vec![(feisar, speed)]);
     assert_eq!(frontend.map_ship_count(), None, "nothing new");
 
@@ -647,7 +654,7 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
         Some(records::Medal::Bronze),
         None,
     );
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert!(!frontend.team_cell_locked(qirex, fighter));
     assert!(frontend.team_cell_locked(qirex, speed));
     assert!(frontend.team_cell_new(qirex, fighter), "opened and unseen");
@@ -657,17 +664,17 @@ fn the_select_team_grid_locks_what_the_profile_has_not_opened(
     assert!(frontend.map_ship_callout());
     let mut looked = store.clone();
     looked.record_seen("wipeout 2048", "Qirex2048", "combat");
-    boot::reveals2048::refresh(frontend, text, &looked, "wipeout 2048");
+    refresh_map(frontend, text, &looked);
     assert!(!frontend.team_cell_new(qirex, fighter), "seen");
     assert_eq!(frontend.map_ship_count(), None);
 
     store.bank_xp(ranks.threshold_xp(24, 0));
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert!(!frontend.team_cell_locked(qirex, speed));
     assert!(frontend.map_ship_callout(), "none of them looked at");
     let new = frontend.map_ship_count().expect("new craft");
     store.record_seen("wipeout 2048", "Qirex2048", "combat");
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert_eq!(frontend.map_ship_count(), Some(new - 1));
     assert!(!frontend.map_ship_callout(), "one was looked at");
 }
@@ -706,14 +713,14 @@ fn the_super_phantom_speed_laps_wait_for_rank_15(
         .refresh_campaign_progress(|name| (name == "2050 - Event 9").then_some(EarnedTier::Pass));
     let (mut store, _) = records::parse("").expect("an empty file parses");
     store.bank_xp(ranks.threshold_xp(15, 0) - 1);
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert_eq!(
         frontend.campaign_event_state(&lap),
         Some(ProgressState::Locked),
         "passed its required event, one XP short of rank 15"
     );
     store.bank_xp(1);
-    boot::reveals2048::refresh(frontend, text, &store, "wipeout 2048");
+    refresh_map(frontend, text, &store);
     assert_eq!(
         frontend.campaign_event_state(&lap),
         Some(ProgressState::Open)
@@ -740,7 +747,7 @@ fn a_rank_reached_by_a_finish_reveals_its_events_on_the_next_map_build() {
     let (mut store, _) = records::parse("").expect("an empty file parses");
     store.bank_xp(rank_10 - pass);
 
-    boot::reveals2048::refresh(&mut loaded.frontend, &text, &store, "wipeout 2048");
+    refresh_map(&mut loaded.frontend, &text, &store);
     assert_eq!(
         loaded.frontend.campaign_reveal(feisar),
         Some(Reveal::Hidden)
@@ -751,7 +758,7 @@ fn a_rank_reached_by_a_finish_reveals_its_events_on_the_next_map_build() {
     assert_eq!(paid, pass, "a first pass pays the pass award alone");
     assert_eq!(ranks.rank(store.xp()), 10);
 
-    boot::reveals2048::refresh(&mut loaded.frontend, &text, &store, "wipeout 2048");
+    refresh_map(&mut loaded.frontend, &text, &store);
     assert_eq!(
         loaded.frontend.campaign_reveal(feisar),
         Some(Reveal::Revealable)
