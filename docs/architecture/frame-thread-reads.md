@@ -30,7 +30,14 @@ frame-thread read: disc open at crates/game/src/title_lists.rs:79, from crates/g
 
 The site is the innermost frame outside the reading crates and the title packages; `from` is the
 session code that led there. `on_big_stack` and `par_map` carry the mark, since the frame waits for
-them. In a release or browser build `note_read` and `frame_began` compile to nothing.
+them (so `oag_sound::probe` also warns for music work in a `par_map` the frame waits on). In a
+release or browser build `note_read`, `frame_began` and the reporter compile to nothing; the mark
+itself stays, as the sound probe needs it.
+
+A call site costs a captured backtrace on the frame thread (20 microseconds to 2 ms measured in a
+debug build); symbolising one took up to 224 ms and so happens on a reporter thread, which
+`flush` waits for before the game exits. A menu walk's longest frame read 43 to 49 ms with the
+counter on and with it off (three runs each, 2026-12-14).
 
 To see what a walk reads, drive it without a window:
 
@@ -47,18 +54,23 @@ Debug build, `--drive` over Pulse (PSP EU), HD/Fury (PS3 EU), 2048 (Vita) and Pu
 boot, a race to a wreck and its end screens, the Pulse campaign, language switch, records, mods and
 extras pages. Line numbers are those of the run.
 
-| Runtime site (call path) | Inventory | What |
-| --- | --- | --- |
-| `queries.rs:155`, `:383` -> `title_lists.rs:79` | F14 | the menus open every disc image on the search path for a list query |
-| `language.rs:89` -> `boot.rs:418`, `:425` and the whole shell load | F11 | disc open and dozens of reads on the press |
-| `endrace/pure.rs:110`, `:114`, `:122` | F1 | the finishing frame opens the DLC packs and five titles' sources |
-| `campaign.rs:119` -> `campaign.rs` screen reads | F3 | the campaign's screens read on the press (the open came from the menu spare) |
-| `campaign.rs:841` | F7 | AI skill scale on launch |
-| `replays.rs:71`, `menus.rs:1266`, `music.rs:33`, `picker.rs:279` | F10, F13 | replay listing, records and music files |
-| `race_stage/auto_replay.rs:100` | new | a replay folder listing when a race finishes |
-| `hosted_map.rs:244`, `:245` (2048) | new | the hosted map's archive opens and reads |
-| `pure_chain.rs:36`, `pure_chain_stage.rs:68` (Pure) | new | the pure chain pages read the disc |
-| `load.rs:416` (after a language switch) | new | loading-screen assets |
+| Runtime site (call path) | Static count | Inventory | What |
+| --- | --- | --- | --- |
+| `queries.rs:155`, `:383` -> `title_lists.rs:79`, `:170` | counted in `title_lists.rs` | F14 | the menus open every disc image on the search path for a list query |
+| `language.rs:89` -> `boot.rs:418`, `:425` and the shell load | counted in `boot.rs`, `boot/*.rs` (`read_every_name`, `packs_from_defaults` missed by the first list) | F11 | disc open and dozens of reads on the press |
+| `endrace/pure.rs:110`, `:114`, `:122` | counted (`packs_from_defaults` missed at first) | F1 | the finishing frame opens the DLC packs and five titles' sources |
+| `campaign.rs:119` -> `campaign.rs` screen reads | counted in `campaign.rs` | F3 | the campaign's screens read on the press (the open came from the menu spare) |
+| `session/campaign.rs:841` | counted | F7 | AI skill scale on launch |
+| `replays.rs:187`, `:246`, `profile.rs:29` (from `menus.rs:1266`, `music.rs:33`, `picker.rs:279`) | counted (the site is the hook, one line above the read) | F10, F13 | replay listing, records and music files |
+| `race_stage/auto_replay.rs:100` | counted in `replays.rs` | new | a replay folder listing when a race finishes |
+| `hosted_map.rs:244`, `:245` (2048) | counted in `campaign.rs`, `boot/reveals2048.rs`; `hosted_map.rs` itself has no row | new | the hosted map's archive opens and reads |
+| `pure_chain.rs:36`, `pure_chain_stage.rs:68` (Pure) | counted in `campaign/pure_*.rs`, `preview.rs` (`read_image` missed at first) | new | the pure chain pages read the disc |
+| `load.rs:416` (after a language switch) | counted in `loading/assets.rs` | new | loading-screen assets |
+| `boot/campaign2048.rs:24` | **uncounted**: `oag_2048::campaign::xp_tables` takes an open archive | new | 2048 rank table |
+
+The other direction, a counted read that never runs on the frame: most of the `oag-raceplay` rows
+(the race-load worker) and most of `boot/` (before the first frame). No walk separates those from a
+read that simply was not reached, so the rate is not measured.
 
 No read came from the finishing frame of Pulse, HD or 2048. The race start's reads are on the race-load worker and are not reported, which is the point of the mark.
 
