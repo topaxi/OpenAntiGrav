@@ -518,3 +518,10 @@ Vulkan, Metal or DX12 (and GL, best effort) through the same descriptor; the web
 WebGPU only (no `webgl` feature), whose default limit is the same 64 KiB. A skinned vertex
 packs a slot in 10 bits (`mesh::node_blend`), so the table cannot pass 1,024 without
 widening that word.
+
+**Frame cost** (2026-12-14, release, `oag-game` render bench on 2048's `mall`, 11,243
+frames, two runs each alternated under one gate-lock hold, RX 7800 XT, load 12 to 28):
+384 slots against 768, p50/p95 microseconds: CPU 3763/6820 and 3573/5472 against
+3432/4651 and 4052/6631 (overlapping, so inside the load noise); GPU 588/780 and 581/780
+against 608/801 and 601/800 (about +20 us). Draws p50 1,139 to 1,188. The simulation's
+final state hash is the same on all four runs.
