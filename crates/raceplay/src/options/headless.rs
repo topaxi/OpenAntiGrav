@@ -61,7 +61,6 @@ impl SimSetup {
             start_position: None,
             laid_from_rear: false,
             grid_frame_from_sample: false,
-            grid_record_scale: oag_gameplay::grid_walk::RECORD_SCALE,
             finished_thrust: None,
             original_tables: None,
             slot_teams: Vec::new(),

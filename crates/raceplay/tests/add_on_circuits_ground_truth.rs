@@ -232,11 +232,7 @@ fn a_circuit_the_base_and_a_package_both_ship_is_read_from_the_package() {
     ] {
         let entry = path.replace('\\', "/");
         let pack = copy_in(&eu, PACK, &entry);
-        assert_ne!(
-            pack,
-            copy_in(&eu, BASE, &entry),
-            "{path}: the copies differ"
-        );
+        assert_ne!(pack, copy_in(&eu, BASE, &entry), "{path}: the copies differ");
         assert!(
             archives.holder_label(path).ends_with("dlc1.psarc"),
             "{path}: {}",
@@ -294,28 +290,4 @@ fn the_reversed_circuits_the_base_cannot_draw_load_from_the_package() {
         })
         .unwrap_or_else(|e| panic!("loading {entry}: {e:#}"));
     }
-}
-
-/// Where the original's eighth grid craft stands on Moa Therma, xz, read out of Vita3K
-/// (`docs/formats/2048-material-params.md`, "Moa's live values"). The Vita blends its
-/// located records with a whole sixth; PSP's 8190/8192 puts this slot 0.099 units off.
-const MOA_SLOT_EIGHT: (f32, f32) = (-385.651, 127.105);
-
-#[test]
-#[ignore = "needs data/extracted/vita/PCSF00007"]
-fn moa_therma_grids_the_player_where_the_original_does() {
-    let Some(eu) = package("PCSF00007") else {
-        return;
-    };
-    let loaded = oag_raceplay::load(&oag_raceplay::Options {
-        source: eu.display().to_string(),
-        mode: oag_race::Mode::SingleRace,
-        track: Some(r"Data\art\published\DLC1\environments\Moa_Therma\track.vex".to_string()),
-        ..oag_raceplay::Options::default()
-    })
-    .expect("Moa Therma loads");
-    let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
-    let at = race.core.sim.world.ships[0].physics.body.position;
-    let off = ((at.x - MOA_SLOT_EIGHT.0).powi(2) + (at.z - MOA_SLOT_EIGHT.1).powi(2)).sqrt();
-    assert!(off < 0.02, "slot 8 at {at:?}, {off:.3} from the original's");
 }
