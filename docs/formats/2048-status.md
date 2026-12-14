@@ -427,9 +427,11 @@ executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens
 `data/Videos/bb2048.mp4`, or `data/Videos/bb2048Zone8.mp4` when `DAT_816a4d80` is set (Zone).
 `Environment_Load` sets `DAT_816a4d80` on its Zone gate and `DAT_816a4d84` when the circuit's path
 is under `art\source\environments` or `art\published\environments`; with `4d80` set and `4d84`
-clear (a ported circuit, which has no screens) `FUN_8102f41c` makes no player at all.
-`FUN_8102f624`, called from `FUN_8115f3ac` when the world starts after the loading screen,
-restarts playback.
+clear (a ported circuit, which has no screens) `FUN_8102f41c` makes no player at all
+(confidence 80: decompile and the two writes in `Environment_Load`).
+`FUN_8102f624` restarts playback; its one caller is `FUN_8115f3ac`, when the world starts after
+the loading screen, so nothing restarts it per lap (confidence 75: the one cross-reference; the
+player object's virtual calls are unread).
 `bb2048.mp4` is H.264, 768x512, 30000/1001 fps, 360 s; the Zone movie is 768x512, 2997/100 fps,
 120 s. Both are a 3x4 grid of 256x128 cells.
 
@@ -443,9 +445,10 @@ here was "1 F".
 
 **Open: ours is about 3x brighter than the original on these screens** (that frame, mean of the
 same pixels: 60,58,48 against 172,167,125), with a bloom halo and without the original's faint
-horizontal lines. The `videoscreen_*` materials also sample `ScreenCellTexture`, which this
-renderer does not; their fragment programs, and `fc01_video_emissive`'s, are unread beyond
-"squared texels under fog". The mid-grey stubs hid it.
+horizontal lines. That circuit's screens are `videoscreen_fc02_patternoverlay`,
+which also samples `ScreenCellTexture` (`videocell_scanlines*.gxt`), and this renderer does not.
+Its fragment program, and `fc01_video_emissive`'s, are unread beyond "squared texels under fog".
+The mid-grey stubs hid it.
 
 Unread: how the executable binds the frames to the screens (the stub UVs span the whole stub, so
 a UV remap or a texture per cell are both possible), and what `vtable+0x1c(1)` on the player
