@@ -214,3 +214,47 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "2048_ship_lights.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
+
+#[cfg(test)]
+mod tests {
+    use oag_rcs::rcsmaterial::name_hash;
+    use oag_rcs::rcsmodel::psp2::material::{Material, Param};
+
+    use super::*;
+
+    fn material(file: &str, params: &[(&str, f32)]) -> Material {
+        Material {
+            name: format!("data/art/published/dlc1/environments/moa_therma/materials/{file}"),
+            technique: None,
+            textures: Vec::new(),
+            lightmap: None,
+            params: params
+                .iter()
+                .map(|&(n, v)| Param {
+                    hash: name_hash(n),
+                    bits: vec![v.to_bits()],
+                })
+                .collect(),
+            samplers: Vec::new(),
+            state: Some(124),
+        }
+    }
+
+    #[test]
+    fn diffuse_normal_specular_runs_program_40_with_constant1_or_the_literal() {
+        let moa = material(
+            "diffuse_normal_specular.rcsmaterial",
+            &[("Constant1", 70.0)],
+        );
+        assert_eq!(phong_spec_pow_exponent(&moa), Some(70.0));
+        let sol = material("diffuse_normal_specular.rcsmaterial", &[]);
+        assert_eq!(phong_spec_pow_exponent(&sol), Some(32.0));
+        let fc16 = material(
+            "fc16_phong_Alpha_normal_SpecPow.rcsmaterial",
+            &[("SpecPower", 50.0)],
+        );
+        assert_eq!(phong_spec_pow_exponent(&fc16), Some(50.0));
+        let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
+        assert_eq!(phong_spec_pow_exponent(&other), None);
+    }
+}
