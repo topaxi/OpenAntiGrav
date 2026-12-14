@@ -220,21 +220,14 @@ pub(super) fn bind_into(
     if slots.is_empty() {
         return None;
     }
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("zone equaliser"),
-        size: wgpu::Extent3d {
-            width: SIDE,
-            height: SIDE,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
+    let texture = crate::gpu_texture::texture_2d(
+        device,
+        "zone equaliser",
+        (SIDE, SIDE),
+        1,
+        wgpu::TextureFormat::Rgba8Unorm,
+        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+    );
     let equaliser = Equaliser::default();
     upload(queue, &texture, &equaliser.texels());
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());

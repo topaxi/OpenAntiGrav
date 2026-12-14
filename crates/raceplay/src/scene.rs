@@ -952,7 +952,7 @@ impl Scene {
             cards.bind_into(device, queue, &mut track, &placeholders);
             Some(cards)
         };
-        let video_screens = screens.map(|s| s.bind_into(device, queue, &mut track));
+        let video_screens = screens.map(|s| s.bind_into(device, queue, Some(&mut track)));
         // One per grid slot, each drawing **its own team's hull**. Built up
         // front rather than on demand, because a `Drawable` needs the device
         // and the pass does not have it. A grid shorter than `GRID_SLOTS`

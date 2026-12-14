@@ -225,11 +225,33 @@ fn hds_clock_is_found_on_the_loader_path_a_race_really_takes() {
     assert!(line.contains("frame 0 is tick 93"), "{line}");
 }
 
+/// A screen movie decoder that hands out one black picture.
+fn still_screens() -> oag_raceplay::screen_video::ScreenOpener {
+    use oag_raceplay::screen_video::{ScreenFrame, ScreenOpener, ScreenVideo};
+    struct Black((u32, u32));
+    impl ScreenVideo for Black {
+        fn frame(&mut self, _: u64) -> Option<ScreenFrame> {
+            let (width, height) = self.0;
+            Some(ScreenFrame {
+                width,
+                height,
+                rgba: vec![0; (width * height * 4) as usize],
+            })
+        }
+        fn restart(&mut self) {}
+        fn take_error(&mut self) -> Option<String> {
+            None
+        }
+    }
+    ScreenOpener::new(|_, _, size, _| Ok(Box::new(Black(size))))
+}
+
 fn loaded_report(source: &str, track: Option<&str>) -> Vec<String> {
     race::load(&race::Options {
         no_effects: true,
         source: source.to_string(),
         track: track.map(str::to_string),
+        screen_video: Some(still_screens()),
         ..race::Options::default()
     })
     .expect("loading the race")
@@ -253,14 +275,15 @@ fn native_board(source: &str, track: Option<&str>) {
         clock.contains("frame 0 is tick 73") && clock.contains("(frame 200)"),
         "{clock}"
     );
-    // The track screens show their stubs, and the report says why (`docs/formats/2048-status.md`,
-    // "Video screens"); a slot quad nothing names is withheld with the slot numbers.
-    // Omega's screens bind no `videobillboard` stub in what we load, so it has no such line.
+    // The track screens play the disc's movie (`docs/formats/2048-status.md`, "Video screens");
+    // a slot quad nothing names is withheld with the slot numbers. Omega's screens bind no
+    // `videobillboard` stub in what we load, so it has no such line.
     assert!(
         !source.contains("PCSF00007")
             || report
                 .iter()
-                .any(|l| l.contains("video-screen draw(s) show the asset's videobillboard stub")),
+                .any(|l| l
+                    .contains("video-screen draw(s) play cell 1-12 of Data\\Videos\\bb2048.mp4")),
         "{report:#?}"
     );
     if let Some(line) = report

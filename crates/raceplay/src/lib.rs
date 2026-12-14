@@ -391,6 +391,8 @@ mod zone_end;
 #[cfg(feature = "view")]
 pub(crate) use weapons::{CannonAssets, CannonDraw};
 #[cfg(feature = "view")]
+mod gpu_texture;
+#[cfg(feature = "view")]
 pub mod video_screens;
 #[cfg(feature = "view")]
 mod worker;

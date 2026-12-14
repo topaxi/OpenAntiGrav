@@ -10,7 +10,8 @@ use oag_display::display::AdvertCards;
 use oag_title::video_screens::VideoScreens;
 
 use super::*;
-use crate::adverts::{HELD_SECONDS, texture_2d};
+use crate::adverts::HELD_SECONDS;
+use crate::gpu_texture::texture_2d;
 use crate::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
 
 /// What the load found for a circuit's screens.
@@ -47,6 +48,11 @@ fn position_at(seconds: f32, (num, den): (u32, u32)) -> u64 {
     (f64::from(seconds.max(0.0)) * f64::from(num) / f64::from(den.max(1))) as u64
 }
 
+/// Where cell `(column, row)` of `cell`-sized cells starts in a picture of `stride` bytes a row.
+fn cell_offset((column, row): (u32, u32), (width, height): (u32, u32), stride: u32) -> u64 {
+    u64::from(row * height * stride + column * width * 4)
+}
+
 /// Finds the movie for `track_model`'s screens and opens it. With none to show, the screen
 /// draws are removed from `track_model` and a report line says why.
 pub(super) fn load(
@@ -71,7 +77,9 @@ pub(super) fn load(
         }
         Err(why) => {
             oag_render::gantry::strip_video_screens(track_model);
-            report.push(format!("{draws} video-screen draw(s) drawn as nothing: {why}"));
+            report.push(format!(
+                "{draws} video-screen draw(s) drawn as nothing: {why}"
+            ));
             None
         }
     }
@@ -177,7 +185,7 @@ impl Screens {
         self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        track: &mut crate::drawable::Drawable,
+        mut track: Option<&mut crate::drawable::Drawable>,
     ) -> Bound {
         let cell = (
             self.size.0 / self.atlas.columns,
@@ -190,6 +198,7 @@ impl Screens {
                     device,
                     "video screen",
                     cell,
+                    1,
                     crate::adverts::FORMAT,
                     wgpu::TextureUsages::TEXTURE_BINDING
                         | wgpu::TextureUsages::COPY_DST
@@ -198,8 +207,10 @@ impl Screens {
                 cells.push((at, texture));
                 cells.len() - 1
             });
-            let view = cells[index].1.create_view(&Default::default());
-            track.set_albedo(device, queue, slot, &view, false);
+            if let Some(track) = track.as_deref_mut() {
+                let view = cells[index].1.create_view(&Default::default());
+                track.set_albedo(device, queue, slot, &view, false);
+            }
         }
         let (video, still) = match self.source {
             Source::Live(video) => (Some(RefCell::new(video)), None),
@@ -247,12 +258,12 @@ impl Bound {
     fn write(&self, queue: &wgpu::Queue, frame: &ScreenFrame) {
         let stride = frame.width * 4;
         for ((column, row), texture) in &self.cells {
-            let offset = row * self.cell.1 * stride + column * self.cell.0 * 4;
+            let offset = cell_offset((*column, *row), self.cell, stride);
             queue.write_texture(
                 texture.as_image_copy(),
                 &frame.rgba,
                 wgpu::TexelCopyBufferLayout {
-                    offset: u64::from(offset),
+                    offset,
                     bytes_per_row: Some(stride),
                     rows_per_image: None,
                 },
@@ -268,3 +279,6 @@ impl Bound {
         self.uploads.get()
     }
 }
+
+#[cfg(test)]
+mod tests;
