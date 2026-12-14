@@ -463,6 +463,9 @@ which was dropped as an unserved advert placeholder. Square's `billboard2/5/6/7`
 (`videoscreen_*`) are the same case. Textures such as `billboard_slimecreatures` match no number
 and are sampled as they are.
 
+The ten native circuits' Zone models author no `billboardN` (a Zone load of each reports no
+equaliser slot), so the shared Zone target and the movie never claim the same quad.
+
 A slot whose circuit manifest names an advert keeps its card (the card is drawn into the same atlas
 in the original, so which of the two wins a cell is unread); every `DLC1` circuit's slots are such.
 
@@ -471,8 +474,8 @@ in the original, so which of the two wins a cell is unread); every `DLC1` circui
 `Lighting.Billboard brightness`, on a surface that encodes sRGB on write; each `videobillboardN`
 material is rebound to its own 256x128 cut of it, so a screen reads `srgb(movie * brightness)`
 ("The video screens' brightness"). On the Empire Climb reference this takes the screen from
-129,123,95 to 67,65,55 against the original's 56,54,47; at the movie position of the original's
-grid frame it reads 62,59,50, and about 1.1x is left unexplained (same section).
+129,123,95 to 67,65,55 against the original's 56,54,47; at a movie time whose panel carries the
+original's text rows it reads 62,59,50, and about 1.1x is left unexplained (same section).
 
 Unread: what `vtable+0x1c(1)` on the player object after construction does (probably the loop
 flag).
@@ -493,7 +496,8 @@ magenta and then white changes pixels on the far building screens of Mall (tick 
 
 **Omega, the `billboard<N>` rebind: checked, differs.** Its executable has the same walk
 (`FUN_013bc180`, `0x013bc180`: `billboard`, then `N` counting down from 12, 8 to the gantry, the
-Zone branch), but ships no movie, so a slot with no advert card has nothing to show there; what its
+Zone branch), but ships no movie, so a slot with no advert card has nothing to show there: cell `N`
+binds `DAT_01eaad68 + (N-1)*0xaa0`, a ported circuit's Zone binds `DAT_01ed6460`, and what either
 target holds is unread. Left suppressed.
 
 **Omega: checked, differs.** No archive of the base package or the patch holds a movie file

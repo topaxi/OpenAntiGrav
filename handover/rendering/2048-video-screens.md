@@ -16,8 +16,8 @@ through the atlas law.
 
 ## Open
 
-- One `videoscreen_*` box on the Empire Climb reference is still about 1.1x the original at the
-  movie position of its grid frame (62,59,50 against 56,54,47); the `fc01_video_emissive` screen
+- One `videoscreen_*` box on the Empire Climb reference is still about 1.1x the original at movie
+  5.8 s, picked by eye (62,59,50 against 56,54,47); the `fc01_video_emissive` screen
   beside it matches to 1 level, so the movie's conversion and the atlas law are not the cause.
 - Which of an advert card and the movie wins a cell in the original, for a manifest slot: unread
   (we keep the card).
