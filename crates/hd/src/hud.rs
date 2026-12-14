@@ -72,6 +72,7 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
 pub const SKINS: &[oag_title::HudSkin] = &[
     oag_title::HudSkin {
         name: "HD",
+        label_id: None,
         layouts: &BASE,
         font_role: None,
         art: None,
@@ -82,6 +83,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
     },
     oag_title::HudSkin {
         name: "2097",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: "/data/xml/2097_hud/arcade_hud.xml",
             time_trial: "/data/xml/2097_hud/timetrial_hud.xml",
@@ -99,6 +101,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
     },
     oag_title::HudSkin {
         name: "WIP3OUT",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: "/data/xml/wo3_hud/arcade_hud.xml",
             time_trial: "/data/xml/wo3_hud/timetrial_hud.xml",

@@ -174,7 +174,10 @@ pub fn hud_style_choices(
         .skins
         .iter()
         .filter(|skin| unlocked(skin))
-        .map(|skin| Choice::plain(skin.name))
+        .map(|skin| match skin.label_id {
+            Some(id) => Choice::labelled(skin.name, strings.get(id).unwrap_or(skin.name)),
+            None => Choice::plain(skin.name),
+        })
         .chain(std::iter::once(Choice::labelled(
             oag_title::hud::HUD_STYLE_OFF,
             off,
