@@ -38,8 +38,7 @@ pub struct Wobble {
 }
 
 impl Wobble {
-    /// Tables and three seeds in `0..0x4000`, drawn from `rng` in the original's order:
-    /// gradients, then the shuffle, then the seeds.
+    /// Tables and three seeds in `0..0x4000`, drawn from `rng`.
     #[must_use]
     pub fn new(rng: &mut Rng) -> Self {
         let mut gradients = Box::new([0.0_f32; SIZE]);
