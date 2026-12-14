@@ -184,6 +184,104 @@ fn an_hd_destroyed_seat_picks_a_camera_node_near_the_wreck() {
         .to_degrees();
     let want = destroy::framing_fov_degrees(destroy::FRAME_SIZE, eye.distance(craft));
     assert!((fov - want).abs() < 0.3, "field {fov}, framing {want}");
+    // The camera's own clock was at 0.5 s at the cut and is at 5.5 s here, so row H1's 8 s
+    // hands back inside another 3 s: the chase camera, on the player's own wreck.
+    for _ in 0..180 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(!race.view_state().orbiting());
+    let after = race.view_state().camera_position(&race.core);
+    let craft = race.core.sim.world.ships[0].physics.body.position;
+    assert!(
+        after.distance(craft) < 30.0,
+        "not the chase camera on the wreck: {after:?} against {craft:?}"
+    );
+}
+
+/// An HD Eliminator player comes back after `0.5 + 1.5 + 1.0` s: the picture is the circuit's
+/// camera node while the craft is out and the chase camera once it races again.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn an_hd_eliminator_player_is_seen_from_a_camera_node_until_the_respawn() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives =
+        oag_assets::Archives::open(&image.to_string_lossy(), oag_hd::TITLE).expect("archives");
+    let blob = archives.read_name(HD_TRACK).expect("the circuit");
+    let eyes: Vec<_> = oag_vex::camera::cameras(&blob)
+        .iter()
+        .map(|camera| oag_core::math::Vec3::from_array(camera.position()))
+        .collect();
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::Eliminator,
+        track: Some(HD_TRACK.to_string()),
+        ..race::Options::default()
+    })
+    .expect("loading an HD circuit");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..30 {
+        race.tick(&PlayerInputs::none());
+    }
+    race.core.sim.force_destroy(0);
+    for _ in 0..60 {
+        race.tick(&PlayerInputs::none());
+    }
+    let eye = race.view_state().camera_position(&race.core);
+    assert!(
+        eyes.iter().any(|node| node.distance(eye) < 1e-2),
+        "{eye:?} is no camera node"
+    );
+    for _ in 0..180 {
+        race.tick(&PlayerInputs::none());
+    }
+    let ship = &race.core.sim.world.ships[0].physics;
+    assert_eq!(ship.craft_state, oag_physics::CraftState::Racing);
+    let after = race.view_state().camera_position(&race.core);
+    assert!(
+        after.distance(ship.body.position) < 30.0,
+        "the chase camera did not come back: {after:?}"
+    );
+}
+
+/// 2048's Eliminator on a circuit with no `Camera` node: the eye holds where the chase camera
+/// stood while the player is out, and leaves it at the respawn.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_eliminator_player_is_held_until_the_respawn() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::Eliminator,
+        track: Some(oag_2048::race::DEFAULT_TRACK.to_string()),
+        ..race::Options::default()
+    })
+    .expect("loading the circuit");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..30 {
+        race.tick(&PlayerInputs::none());
+    }
+    race.core.sim.force_destroy(0);
+    for _ in 0..30 {
+        race.tick(&PlayerInputs::none());
+    }
+    let held = race.view_state().camera_position(&race.core);
+    for _ in 0..90 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!((race.view_state().camera_position(&race.core) - held).length() < 1e-3);
+    for _ in 0..180 {
+        race.tick(&PlayerInputs::none());
+    }
+    let ship = &race.core.sim.world.ships[0].physics;
+    assert_eq!(ship.craft_state, oag_physics::CraftState::Racing);
+    let after = race.view_state().camera_position(&race.core);
+    assert!((after - held).length() > 1.0, "still held: {after:?}");
 }
 
 /// Omega reads its HD circuits' `Camera` nodes the way HD does (rows W1 to W8): `Data\environments\`

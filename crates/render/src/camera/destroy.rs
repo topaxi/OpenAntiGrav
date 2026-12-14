@@ -54,14 +54,14 @@
 //!
 //! # Chosen, not measured (HD, 2048, Omega)
 //!
-//! - No look-at wobble: its noise source (`Noise_SampleFractal1D`, `0x0027e908`) is unread, so
-//!   the look-at is the craft itself (row D5, open item 1).
+//! - The look-at wobble's tables, seeds and clock are ours ([`wobble`], row D5).
 //! - [`HOLD_LEAD`] is `7.5 x` the craft's velocity as read, in the sim's own velocity unit; the
 //!   hold view's track-section tie (`0x8121476a`) is unread and left out (row W8).
 //!
 //! Pure maths over plain vectors, like its siblings.
 
 pub mod orbit;
+pub mod wobble;
 
 use oag_core::math::{Mat4, Vec3};
 
@@ -142,6 +142,17 @@ pub enum Basis {
     LookAt,
 }
 
+/// The indices of the stations whose aim point is nearer `subject` than `within` (row D8).
+#[must_use]
+pub fn stations_near(stations: &[Station], subject: Vec3, within: f32) -> Vec<usize> {
+    stations
+        .iter()
+        .enumerate()
+        .filter(|(_, station)| station.aim.distance_squared(subject) < within * within)
+        .map(|(index, _)| index)
+        .collect()
+}
+
 /// The index of the station whose aim point is nearest `subject`, the first of
 /// equals; `None` for no stations.
 #[must_use]
@@ -175,6 +186,9 @@ pub fn substeps(dt: f32, per_second: f32) -> u32 {
 pub struct Destroy {
     /// Where it sits, fixed.
     pub eye: Vec3,
+    /// The station's aim point, what [`Self::strays_from`] measures; the focus where the view
+    /// has no station.
+    pub aim: Vec3,
     /// The point it looks at: the craft's position, eased.
     pub focus: Vec3,
     /// Where the focus is heading.
@@ -205,6 +219,7 @@ impl Destroy {
         let fov = (framing_fov_degrees(START_FRAME_SIZE, reach) + fov_offset).max(START_FOV_FLOOR);
         Some(Self {
             eye: station.eye,
+            aim: station.aim,
             focus: subject,
             focus_target: subject,
             fov,
@@ -222,6 +237,7 @@ impl Destroy {
     pub fn posed(eye: Vec3, focus: Vec3, fov: f32, focus_rate: f32) -> Self {
         Self {
             eye,
+            aim: focus,
             focus,
             focus_target: focus,
             fov,
@@ -240,6 +256,7 @@ impl Destroy {
         let focus = craft + velocity * HOLD_LEAD;
         Self {
             eye,
+            aim: focus,
             focus,
             focus_target: focus,
             fov: HOLD_FOV,
@@ -251,13 +268,47 @@ impl Destroy {
         }
     }
 
+    /// Whether `subject` is `beyond` or further from the station's aim, the original's test for
+    /// moving to another station (row D8).
+    #[must_use]
+    pub fn strays_from(&self, subject: Vec3, beyond: f32) -> bool {
+        self.aim.distance_squared(subject) >= beyond * beyond
+    }
+
+    /// The camera moved to `station` as the original's re-pick does (row D8): the field framed at
+    /// [`FRAME_SIZE`] from it plus `fov_offset`, the focus snapped to the craft. `ease` carries the
+    /// rates, which the original leaves without their random factor here.
+    #[must_use]
+    pub fn moved_to(station: Station, subject: Vec3, ease: Ease, fov_offset: f32) -> Self {
+        let reach = station.eye.distance(subject).max(f32::EPSILON);
+        let fov = (framing_fov_degrees(FRAME_SIZE, reach) + fov_offset).max(START_FOV_FLOOR);
+        Self {
+            eye: station.eye,
+            aim: station.aim,
+            focus: subject,
+            focus_target: subject,
+            fov,
+            focus_rate: ease.focus_rate,
+            fov_rate: ease.fov_rate,
+            substeps_per_second: ease.substeps_per_second,
+            basis: Basis::Flattened,
+            up: Vec3::Y,
+        }
+    }
+
     /// One frame of `dt` seconds, after the craft has moved to `subject`. `hold` stops the
     /// focus following it - the original does so once the craft is in state 6.
     pub fn advance(&mut self, subject: Vec3, hold: bool, dt: f32) {
+        self.advance_wobbling(subject, hold, dt, Vec3::ZERO);
+    }
+
+    /// [`Self::advance`] with the look-at moved off the craft by `wobble`, in units of the
+    /// distance from the eye to the craft (row D5).
+    pub fn advance_wobbling(&mut self, subject: Vec3, hold: bool, dt: f32, wobble: Vec3) {
         let reach = self.eye.distance(subject).max(f32::EPSILON);
         let target_fov = framing_fov_degrees(FRAME_SIZE, reach);
         if !hold {
-            self.focus_target = subject;
+            self.focus_target = subject + wobble * reach;
         }
         match self.substeps_per_second {
             None => {

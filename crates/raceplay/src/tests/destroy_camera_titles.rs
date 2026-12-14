@@ -106,6 +106,60 @@ fn pulse_keeps_its_exact_rates_and_never_hands_back() {
     assert!((eye(&race) - near_station().eye).length() < 1e-3);
 }
 
+/// Row D5: the look-at is off the craft by no more than `0.015 x` the eye's distance to it on each
+/// axis of noise, moves while the craft lies still, and stays put where the title has no wobble.
+#[test]
+fn hd_looks_near_the_wreck_not_at_it_and_pulse_looks_at_it() {
+    let craft = Vec3::new(8.0, 0.0, 3.0);
+    let reach = near_station().eye.distance(craft);
+    let mut hd = race_of(DestroyedCraft::HD);
+    set_player(&mut hd, CraftState::Destroyed);
+    let mut furthest = 0.0_f32;
+    for _ in 0..180 {
+        set_player(&mut hd, CraftState::Destroyed);
+        let off = hd.view.destroy_camera_now().expect("cut").focus_target - craft;
+        assert!(
+            off.abs().max_element() <= 0.015 * reach * 1.5 + 1e-3,
+            "{off:?}"
+        );
+        furthest = furthest.max(off.length());
+    }
+    assert!(furthest > 1.0, "the wobble moved the look-at {furthest}");
+    let mut pulse = race_of(DestroyedCraft::PULSE);
+    set_player(&mut pulse, CraftState::Destroyed);
+    for _ in 0..180 {
+        set_player(&mut pulse, CraftState::Destroyed);
+        let camera = pulse.view.destroy_camera_now().expect("cut");
+        assert_eq!(camera.focus_target, craft);
+    }
+}
+
+/// Row D8: a wreck that leaves the station's aim behind by 60 units is picked up by a station
+/// whose aim is near it, as a cut; Pulse keeps the station it cut to.
+#[test]
+fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
+    let far = Vec3::new(-245.0, 0.0, 250.0);
+    for (destroyed, moves) in [(DestroyedCraft::HD, true), (DestroyedCraft::PULSE, false)] {
+        let mut race = race_of(destroyed);
+        set_player(&mut race, CraftState::Destroyed);
+        assert!((eye(&race) - near_station().eye).length() < 1e-3);
+        let cuts = race.view.camera_cuts(&race.core);
+        race.core.sim.world.ships[0].physics.body.position = far;
+        set_player(&mut race, CraftState::Destroyed);
+        let now = race.view.destroy_camera_now().expect("cut");
+        if moves {
+            assert!((now.eye - far_station().eye).length() < 1e-3, "{now:?}");
+            assert_eq!(race.view.camera_cuts(&race.core), cuts.wrapping_add(1));
+            // The random factors are not applied on a move (row D8).
+            assert_eq!(now.fov_rate, 0.06);
+            assert_eq!(now.focus_rate, 0.4);
+        } else {
+            assert!((now.eye - near_station().eye).length() < 1e-3);
+            assert_eq!(race.view.camera_cuts(&race.core), cuts);
+        }
+    }
+}
+
 /// The clock is the camera's own and free-running, so the station view lasts what is left of the
 /// 8 s it was in when the craft blew up, and the chase camera is what remains.
 #[test]
