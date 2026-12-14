@@ -36,7 +36,7 @@ impl Session {
         if before.campaign_rows() == self.records.campaign_rows() {
             return;
         }
-        let Some(front_end) = title.front_end else {
+        let (Some(front_end), Some(disc)) = (title.front_end, shell.pure.clone()) else {
             return;
         };
         let root = front_end.root;
@@ -73,36 +73,32 @@ impl Session {
             .campaign
             .classes_at_start
             .map_or("", |gate| gate.opened_by);
-        let loaded = self.with_menu_archives("Show Unlocks", |archives| {
-            let campaign = crate::campaign::pure_list::load(archives, title)?;
-            let entries = crate::campaign::pure_unlocks::opened_since(
-                &campaign, &was, &now, raced, opened_by,
-            );
-            if entries.is_empty() {
-                return anyhow::Ok(None);
-            }
-            let global_refs: Vec<(&str, &str)> = globals
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str()))
-                .collect();
-            let layout = crate::endrace::pure::load_reveal(
-                archives,
-                root,
-                &strings,
-                faces,
-                grid,
-                &global_refs,
-            )?;
-            Ok(Some((entries, layout)))
-        });
-        let (entries, layout) = match loaded {
-            Some(Ok(Some(found))) => found,
-            Some(Err(error)) => {
-                warn!("{error:#} - no Show Unlocks reveal");
-                return;
-            }
-            _ => return,
+        let entries = crate::campaign::pure_unlocks::opened_since(
+            &disc.campaign,
+            &was,
+            &now,
+            raced,
+            opened_by,
+        );
+        if entries.is_empty() {
+            return;
+        }
+        let Some(xml) = disc.root_screens.as_deref() else {
+            warn!("{root} did not read - no Show Unlocks reveal");
+            return;
         };
+        let global_refs: Vec<(&str, &str)> = globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let layout =
+            match crate::endrace::pure::reveal_layout(xml, &strings, faces, grid, &global_refs) {
+                Ok(layout) => layout,
+                Err(error) => {
+                    warn!("{error:#} - no Show Unlocks reveal");
+                    return;
+                }
+            };
         let pages = entries.iter().map(|entry| entry.words(&strings)).collect();
         let Some(reveal) = Reveal::new(pages) else {
             return;

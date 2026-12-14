@@ -217,6 +217,7 @@ impl Session {
             weapons: Vec::new(),
             entries: None,
             map_reads: None,
+            pure: None,
             front_end_styles: Vec::new(),
             font: font::Atlas::build(),
             sprites: Default::default(),

@@ -92,6 +92,10 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
     # `read`: `Inputs::read`, the `campaign-read` job.
     "crates/game/src/app/session/campaign_read.rs": ("read",),
+    # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
+    # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
+    # has no frames).
+    "crates/game/src/campaign/pure_list.rs": ("load", "load_flow", "read"),
     # `read`: the `disc-data` job.
     "crates/game/src/app/session/disc_data.rs": ("read",),
     # `catalogue`, `catalogue_of` and `plugin_xml`: the `disc-data` job (and the headless
@@ -110,14 +114,12 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/pose.rs": 2,
     "crates/game/src/app/prepare.rs": 2,
     "crates/game/src/app/race_cache.rs": 1,
-    "crates/game/src/app/session/campaign.rs": 8,
+    "crates/game/src/app/session/campaign.rs": 6,
     "crates/game/src/app/session/endrace/prefetch.rs": 2,
-    "crates/game/src/app/session/menu_source.rs": 4,
+    "crates/game/src/app/session/menu_source.rs": 3,
     "crates/game/src/app/session/picker.rs": 4,
     "crates/game/src/app/session/pilot_editor.rs": 2,
     "crates/game/src/app/session/placeholder.rs": 6,
-    "crates/game/src/app/session/pure_chain.rs": 1,
-    "crates/game/src/app/session/pure_reveal.rs": 1,
     "crates/game/src/app/session/shot_open.rs": 1,
     "crates/game/src/benchmark.rs": 2,
     "crates/game/src/benchmark/presets.rs": 1,
@@ -139,7 +141,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/campaign/custom.rs": 1,
     "crates/game/src/campaign/medal_art.rs": 1,
     "crates/game/src/campaign/pure_art.rs": 1,
-    "crates/game/src/campaign/pure_list.rs": 3,
     "crates/game/src/capture.rs": 1,
     "crates/game/src/capture/disc_screen_page.rs": 3,
     "crates/game/src/capture/menu_page.rs": 2,

@@ -323,6 +323,8 @@ pub struct Shell {
     pub team_ratings: Vec<oag_ui::frontend::TeamRating>,
     /// The campaigns of 2048's mounted packages, see [`tiers2048::load`].
     pub tiers: Vec<oag_ui::frontend::Tier>,
+    /// A list campaign's disc data ([`crate::campaign::pure_list::PureDisc`]).
+    pub pure: Option<std::sync::Arc<crate::campaign::pure_list::PureDisc>>,
     /// What the disc says of the campaign map and Select Team; `None` where there is no map.
     pub map_reads: Option<std::sync::Arc<reveals2048::MapReads>>,
     /// The screens this boot walks, in the title's own order, already filtered
@@ -975,6 +977,8 @@ pub fn load_shell(
     let model_gate = crate::unlock::ModelGate::read(title, &mut archives);
     let map_reads = (!campaign_events.is_empty())
         .then(|| std::sync::Arc::new(reveals2048::MapReads::read(&mut archives, title)));
+    let pure =
+        crate::campaign::pure_list::PureDisc::read(&mut archives, title).map(std::sync::Arc::new);
     report.push(steps.describe("the boot's first half"));
 
     Ok((
@@ -1019,6 +1023,7 @@ pub fn load_shell(
             team_ratings,
             tiers,
             map_reads,
+            pure,
             walked,
             movie_name,
             second_movie_name,
@@ -1212,6 +1217,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         leg: _,
         mut report,
         map_reads: _,
+        pure: _,
     } = shell;
     let Media {
         movie,

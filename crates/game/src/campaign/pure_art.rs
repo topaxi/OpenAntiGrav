@@ -18,9 +18,9 @@
 //! nothing there.
 
 use anyhow::{Context, Result};
+use oag_thread::prepared::Prepared;
 use oag_ui::language::StringTable;
 use oag_ui::screen::Screens;
-use oag_thread::prepared::Prepared;
 use oag_ui_screens::picker::slideshow::Slideshow;
 
 use crate::preview::Still;

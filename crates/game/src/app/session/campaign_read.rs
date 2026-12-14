@@ -66,23 +66,25 @@ impl Inputs {
         for problem in problems {
             warn!("{problem}");
         }
-        let mut archives =
-            match oag_source::title::open_source(&self.key.source, packs, pure_packs) {
-                Ok(opened) => opened.archives,
-                Err(error) => {
-                    warn!("cannot open {} for RACE CAMPAIGN: {error:#}", self.key.source);
-                    return Loaded::Nothing;
-                }
-            };
+        let mut archives = match oag_source::title::open_source(&self.key.source, packs, pure_packs)
+        {
+            Ok(opened) => opened.archives,
+            Err(error) => {
+                warn!(
+                    "cannot open {} for RACE CAMPAIGN: {error:#}",
+                    self.key.source
+                );
+                return Loaded::Nothing;
+            }
+        };
         if !self.key.editing && self.title.campaign.list_entry.is_some() {
-            let loaded = crate::campaign::pure_list::load(&mut archives, self.title).and_then(
-                |campaign| {
+            let loaded =
+                crate::campaign::pure_list::load(&mut archives, self.title).and_then(|campaign| {
                     Ok((
                         campaign,
                         crate::campaign::pure_list::load_flow(&mut archives, self.title)?,
                     ))
-                },
-            );
+                });
             return match loaded {
                 Ok((campaign, flow)) => Loaded::Pure {
                     campaign: Box::new(campaign),
@@ -203,7 +205,11 @@ impl Session {
                 .iter()
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
-            tracks: shell.tracks.iter().map(|(track, _)| track.clone()).collect(),
+            tracks: shell
+                .tracks
+                .iter()
+                .map(|(track, _)| track.clone())
+                .collect(),
             custom: key
                 .custom
                 .as_ref()
@@ -216,7 +222,12 @@ impl Session {
 
     /// The read for `key`: the one under way or landed, else a new one.
     fn campaign_read(&mut self, key: Key) -> Option<&mut Read> {
-        if self.preps.campaign.as_ref().is_none_or(|held| held.key != key) {
+        if self
+            .preps
+            .campaign
+            .as_ref()
+            .is_none_or(|held| held.key != key)
+        {
             let inputs = self.campaign_inputs(key.clone())?;
             self.preps.campaign = Some(Read {
                 key,

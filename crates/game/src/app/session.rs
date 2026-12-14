@@ -977,6 +977,8 @@ pub(crate) struct Shell {
     /// open. See `Session::reload_loading_assets`.
     pub(crate) strings: oag_ui::language::StringTable,
     /// The chosen language's table entry, for the same reload. See
+    /// `boot::Shell::pure`.
+    pub(crate) pure: Option<std::sync::Arc<crate::campaign::pure_list::PureDisc>>,
     /// `boot::Shell::map_reads`.
     pub(crate) map_reads: Option<std::sync::Arc<crate::boot::reveals2048::MapReads>>,
     /// `boot::Shell::entries`.
@@ -1155,6 +1157,7 @@ impl Shell {
             strings: boot_shell.strings.clone(),
             entries: boot_shell.entries.clone(),
             map_reads: boot_shell.map_reads.clone(),
+            pure: boot_shell.pure.clone(),
             modes: menu::mode_choices(&boot_shell.strings, &boot_shell.race_setup.modes(title)),
             mode_data_held: boot_shell.race_setup.mode_data_held.clone(),
             network_modes_withheld: boot_shell.race_setup.network_modes_withheld.clone(),

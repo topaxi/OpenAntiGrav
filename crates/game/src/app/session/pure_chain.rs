@@ -79,20 +79,14 @@ impl Session {
     /// The ship directories `Team Selection` must not offer yet: the teams
     /// the disc gates (`PI_Team`'s `<Unlock>` rows) that the profile has not
     /// opened. Empty on a title with no list campaign, and under `--unlock-all`.
-    pub(crate) fn pure_locked_teams(&mut self) -> Vec<String> {
+    pub(crate) fn pure_locked_teams(&self) -> Vec<String> {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
-        // Before the source is opened: no list campaign, nothing to read.
-        if shell.title.campaign.list_entry.is_none() || crate::unlock::unlock_all() {
-            return Vec::new();
+        match &shell.pure {
+            Some(disc) => pure_list::locked_teams_of(&disc.campaign, shell.title, &self.records),
+            None => Vec::new(),
         }
-        let title = shell.title;
-        let records = self.records.clone();
-        self.with_menu_archives("Team Selection", |archives| {
-            pure_list::locked_teams_on(title, archives, &records)
-        })
-        .unwrap_or_default()
     }
 
     /// Opens the chain on the screen that picked the event named `name`, with the

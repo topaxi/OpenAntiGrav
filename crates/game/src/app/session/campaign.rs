@@ -177,31 +177,6 @@ impl Session {
         }
     }
 
-    /// The booted source's archives, opened fresh with its DLC packs, for a
-    /// screen that reads the disc on every opening rather than keeping it from
-    /// boot - see [`Self::open_campaign`]. `None` (logged, as `what` could not
-    /// be shown) with no source chosen yet or one that will not open.
-    pub(crate) fn open_title_archives(&mut self, what: &str) -> Option<oag_assets::Archives> {
-        if let Some(archives) = self.take_menu_archives() {
-            return Some(archives);
-        }
-        let options = self.race_options.as_ref()?;
-        let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
-            &options.dlc,
-            &oag_source::cache::default_dlc_cache_dir(),
-        );
-        for problem in problems {
-            warn!("{problem}");
-        }
-        match oag_source::title::open_source(&options.source, packs, pure_packs) {
-            Ok(opened) => Some(opened.archives),
-            Err(error) => {
-                warn!("cannot open {} for {what}: {error:#}", options.source);
-                None
-            }
-        }
-    }
-
     /// Uploads `sheet` to the menu stage's own renderer - `MenuStage::render`
     /// otherwise has no chance to, since [`Self::open_campaign`] runs before
     /// the next frame's draw and a campaign screen carries no `take_sheet`
