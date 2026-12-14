@@ -6,6 +6,8 @@
 //! Like [`crate::app::campaign_stage::CampaignStage`] it takes the tick whole while
 //! open and is drawn over the page behind it.
 
+use std::sync::Arc;
+
 use crate::campaign::pure_art::Player;
 use crate::campaign::pure_chain::{self, Chain};
 use crate::records::Store;
@@ -117,5 +119,23 @@ impl PureChainStage {
 
     pub(crate) fn choice_mut(&mut self) -> &mut Choice {
         &mut self.choice
+    }
+}
+
+/// `Show Unlocks` over the main menu, on the way out of a race: the pages of what the race
+/// opened (`crate::app::session::pure_reveal`).
+pub(crate) struct PureRevealStage {
+    pub(crate) reveal: oag_ui_screens::endrace::pure::reveal::Reveal,
+    pub(crate) layout: oag_ui_screens::endrace::Layout,
+    /// The front end's sheet, which holds the screen's picture.
+    pub(crate) sprites: Arc<oag_hud::sprite::Sheet>,
+}
+
+impl PureRevealStage {
+    /// The page on show.
+    pub(crate) fn draws(&self) -> Vec<oag_ui::frontend::Draw> {
+        oag_ui_screens::endrace::pure::reveal::draw_list(&self.reveal, &self.layout, &|src| {
+            self.sprites.get(src)
+        })
     }
 }

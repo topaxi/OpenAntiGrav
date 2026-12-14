@@ -109,7 +109,7 @@ pub use pickup_figures::PickupFigures;
 pub use placement::{Placement, place};
 pub use player_tags::PlayerTag;
 pub use race_line::RaceLine;
-pub use score_popup::{SCORE_POPUPS, ScoreFeedback, ScorePopup};
+pub use score_popup::{Anchor, SCORE_POPUPS, ScoreFeedback, ScorePopup};
 pub use sight_draw::sight_draws;
 pub use sub_weapon::SubWeapon;
 pub use time_trial_pace::{PaceTier, RecordTarget, TimeTrialPace, pace_for};

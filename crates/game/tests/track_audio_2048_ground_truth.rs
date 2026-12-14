@@ -265,8 +265,9 @@ fn a_headless_lap_of_altima_hears_its_ambience_where_an_emitter_is_in_range() {
 /// `data/audio/DLC1/%s`: the copies shipped beside these circuits' `track.vex`
 /// are never read. Four of the twelve (`Vineta_K`, `Anulpha_Pass`,
 /// `Chenghou_Project`, `Moa_Therma`) have their bank under `sound`, so the
-/// base copy wins; the other eight read `DLC1`. `Vineta_K` spells the
-/// Pulse-era labels `VINETTA` and `GENTRAK` and resolves none.
+/// base copy wins; the other eight read `DLC1`. Their emitters come from the
+/// package's `.vex` (`oag_title::AddOn::shadows_base`); the base's `Vineta_K` holds 48
+/// that spell the Pulse-era labels `VINETTA` and `GENTRAK` and resolve none.
 const DLC: [(&str, usize, usize, &str); 12] = [
     ("Metropia", 13, 13, "DLC1"),
     ("Sebenco_Climb", 37, 37, "DLC1"),
@@ -276,7 +277,7 @@ const DLC: [(&str, usize, usize, &str); 12] = [
     ("modesto_heights", 23, 23, "DLC1"),
     ("talons_junction", 57, 57, "DLC1"),
     ("tech_de_ra", 32, 29, "DLC1"),
-    ("Vineta_K", 48, 0, "sound"),
+    ("Vineta_K", 7, 7, "sound"),
     ("Anulpha_Pass", 52, 45, "sound"),
     ("Chenghou_Project", 13, 13, "sound"),
     ("Moa_Therma", 17, 10, "sound"),

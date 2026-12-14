@@ -9,7 +9,7 @@
 use crate::app::campaign_stage::CampaignStage;
 use crate::app::join_stage::JoinStage;
 use crate::app::picker_stage::PickerStage;
-use crate::app::pure_chain_stage::PureChainStage;
+use crate::app::pure_chain_stage::{PureChainStage, PureRevealStage};
 
 /// A selection screen and, on a source whose split-screen Ship Select is one page for both
 /// players (`Team SelectionSplit`, Pulse's PS2 pressing), the second seat's half drawn and ticked
@@ -32,6 +32,9 @@ pub(crate) enum Screen {
     Picker(Pickers),
     /// Wipeout Pure's SINGLE PLAYER chain (`crate::app::session::pure_chain`).
     PureChain(PureChainStage),
+    /// Wipeout Pure's `Show Unlocks` reveal, on the way out of a race
+    /// (`crate::app::session::pure_reveal`).
+    PureReveal(PureRevealStage),
     /// LAN's lobby or host list, or an online room or room list (`session::lan`,
     /// `session::online`): the join screen in its other shapes. A prompt over it (the typed
     /// address keyboard) takes the input first. The browser's LAN and online have screens of
@@ -61,6 +64,7 @@ impl Screen {
             Self::Campaign(_) => "campaign",
             Self::Picker(_) => "picker",
             Self::PureChain(_) => "pure-chain",
+            Self::PureReveal(_) => "pure-reveal",
             Self::Join(_) | Self::Lan(_) => "join",
             Self::WindowLayout(_) => "window-layout",
             Self::SeatAssign(_) => "seat-assign",

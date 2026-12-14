@@ -940,9 +940,9 @@ where the original's does, ours a little wider. At 0.5 and 0.6 s ours' fire trai
 sides and past the HUD where the original's all lean away from the wall, shorter, and at 0.5 s
 ours is white where the original is orange.
 
-**2048 and Omega.** Flare: checked, applies, not wired (2048's own `WO_ROCKET_FLARE` carries
-`WO_ROCKET_FIRE`, mode 5, on the same sprite; Omega's two carry it, `launch_flare` and a third
-streak `sparky`). Track blast streaks: checked, differs (2048's file authors one streak on its
+**2048 and Omega.** Flare: ported (both list `ROCKET_FLARE` in `far_bars`;
+`lineage_bars` checks it). 2048's own `WO_ROCKET_FLARE` carries `WO_ROCKET_FIRE`, mode 5, on
+the same sprite; Omega's two carry it, `launch_flare` and a third streak `sparky`. Track blast streaks: checked, differs (2048's file authors one streak on its
 own sprite; Omega's carries three with HD's names on other sprites). Template: checked, differs
 (neither title's track blast authors one, read through each title's own load, an Omega 2048
 circuit included). No 2048 or Omega frame.

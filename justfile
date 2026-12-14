@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -278,7 +278,7 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -1480,6 +1480,12 @@ check-title-reach:
 check-wgpu-reach:
     python3 -I scripts/check-wgpu-reach.py --selftest
     python3 -I scripts/check-wgpu-reach.py
+
+# Disc and file reads outside a worker closure are frozen per file and may only
+# shrink (docs/architecture/frame-thread-reads.md).
+check-frame-thread-reads:
+    python3 -I scripts/check-frame-thread-reads.py --selftest
+    python3 -I scripts/check-frame-thread-reads.py
 
 # The names.tsv checks `just apply-names` already makes, minus the Ghidra bridge
 # it needs to make them. CI has no Ghidra, so without this nothing reads the file

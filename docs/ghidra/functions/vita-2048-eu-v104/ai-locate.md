@@ -62,6 +62,35 @@ Original (Vita3K, `original.pose_read` in `data/reference/compare-page/2048-vita
 Slot 8 on path 1 alone, the located centreline `z = 1223.1237` against the original's `1223.1191`. Queens Mall and the DLC's
 Vineta K have one road at the node and do not move (heading `0.000` against `0.0`, `89.43` against `89.52`).
 
+## The record's weights are a whole sixth
+
+**Confidence: 92** (2026-12-14, `2048-moa-wall-lightmap`; disassembly plus four grids).
+
+Pulse PSP's `FUN_0887c7e8` blends a located record with weights built from `vfim.s 0x3155`, `0.16662598` for `1/6`, so
+every record is `8190/8192` of the true blend ([grid.md](../psp-pulse-usa/grid.md)). The Vita's record fill
+(`0x81213a64`, blend in `0x8121358a`) loads `movw r1,#0xaaab; movt r1,#0x3e2a`, `0x3e2aaaab`, a whole `1/6`; the
+Gauss-Newton helper `0x812138ae` uses `0.16666667` too. No scale.
+
+**Checked, applies, not wired.** Ours blends with PSP's factor on every title, in the grid walk and in the per-tick
+locate (`Spline::project`). Passing 1.0 to 2048's grid walk was tried, and moves slot 8 toward the original's read
+pose (xz distance, units):
+
+| Circuit | With PSP's 8190/8192 | With 1/6 |
+| --- | ---: | ---: |
+| Moa Therma | 0.101 | 0.008 |
+| Empire Climb | 0.337 | 0.032 |
+| Queens Mall | 0.407 | 0.031 |
+| Vineta K (DLC) | 0.378 | 0.334 |
+
+It is held back by what it moves besides: on 2048 Sol at Ace a craft of the field of seven no longer finishes a flying
+lap (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`), no opponent raises a Shield in
+`fire_law_inherit_ground_truth::a_2048_single_race_fires_on_the_original_law`, and Modesto Heights' pair rises 0.94
+mean grey with no pose read there. Why a 0.1-unit slot change stalls a craft at Sol is not investigated.
+
+Omega: **checked, applies, not wired** (confidence 60). The Omega executable holds no `0x3e2aa000`, PSP's blend
+value, anywhere, and many `0x3e2aaaab`; its locate function itself is not identified. Ours runs no grid walk on Omega
+(the slot walk is gated to Pulse PSP and 2048), so there is no factor to change there.
+
 ## Not ported
 
 The bucket's **cache**. A hit returns the paths stored by whichever query first filled that 64-unit cell, so the original's
@@ -74,6 +103,5 @@ preferred-path bias and the cursor seed are not ported either (no caller on the 
 - **Pulse**: **checked, applies, not distinguished.** The grid-walk ground truth (`01_Track`, `16_Track`, Metropia reversed:
   `grid_walk_ground_truth`, `start_pose_ground_truth`) passes unchanged with the cross-section choice, because those circuits
   have one road at the node. `AiTrack_LocatePosition` `0x0887ce78` was not read for the metric.
-- **Omega**: **checked, applies, not wired separately.** The same `grid_walk::locate` runs the Omega grid, and Omega's Empire Climb
-  grid is 2048's to 0.003 units ([omega-status.md](../../../formats/omega-status.md)); the Omega executable's locate was not read
-  and the Omega pair was not re-rendered.
+- **Omega**: **checked, applies, not wired.** Ours does not run `grid_walk::walk` on Omega: its grid is the
+  node-anchored one, and the Omega executable's locate was not read.

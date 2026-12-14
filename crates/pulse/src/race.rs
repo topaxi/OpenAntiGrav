@@ -172,7 +172,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     binds_emp_ready: oag_title::pre_race::Sourced::chosen(true),
     shows_medals: oag_title::pre_race::Sourced::chosen(false),
     // The layout authors no floating-score widget.
-    floats_score: oag_title::pre_race::Sourced::chosen(false),
+    floats_score: oag_title::pre_race::Sourced::chosen(None),
     // `Pulse_Mine.vex` turns on its own authored animation.
     mine_spin: None,
 };
@@ -552,6 +552,7 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     leachbeam_ball: None,
     missile_head: None,
     // `Shuriken_Init`'s model string `0x08a7cd74`.
+    cockpit_shield: None,
     shuriken: Some(r"Data\Weapons\pulse_shuriken.vex"),
     // `None` is this title's own reading - see the field's doc comment.
     cannon_look: None,

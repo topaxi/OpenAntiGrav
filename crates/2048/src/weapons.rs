@@ -10,12 +10,20 @@
 //! **The Cannon's numbers are HD's**, inherited, as Omega's are: only the two
 //! textures' entries are read off 2048.
 //!
-//! **Held back** (`None` below): the plasma bolt's head, the LeachBeam's ball,
-//! the Missile's head and the bomb's blast set, which build and then draw the
-//! wrong picture because their rim-glow programs are recognised on PS3 code
-//! only, and the leach strip. See `docs/gameplay/weapon-lineage.md`.
+//! **The ribbons are 2048's own** (`weapon-ribbons.md`): `FatEffectManager`'s config
+//! blocks, its computed opacity ramp, and the pools 2048's modes take. A mode below
+//! `0x17` takes the red pair and two ball heads instead; 2048's own events do not.
+//!
+//! **Held back** (`None` below): the plasma bolt's head and the bomb's blast set,
+//! which build and then draw the wrong picture because their rim-glow programs are
+//! recognised on PS3 code only. **Absent** in 2048's own events: the Missile's ball
+//! heads and the LeachBeam's ball, which the executable builds only below mode `0x17`.
+//! See `docs/gameplay/weapon-lineage.md`.
 
-use oag_title::weapons::{CannonBody, CannonLook, HdPlasmaBlast, WeaponModels};
+use oag_title::weapons::{
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, HeadOrbit, LeachStrip,
+    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+};
 
 /// 2048's weapon bodies and Cannon look.
 pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons::WeaponModels {
@@ -31,7 +39,24 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         halo: r"Data\Weapons2048\HD_plasma_halo.vex",
     }),
     missile_blast_hd: Some(r"Data\Weapons2048\HD_missile_explosion.vex"),
+    // `ShipShield_Construct` (`0x81208240`) takes `Data/Weapons2048` for a mode of
+    // `0x17` or more (`shield.md`). It authors `ShieldColour` alpha `0`.
+    cockpit_shield: Some(r"Data\Weapons2048\vr_shield_cockpit.vex"),
     cannon_look: Some(CANNON_LOOK),
+    // `rockettrail_triangle.rcsmodel` names both smoke frames; frame 2 is **inherited
+    // from HD**, whose program samples it for all of a race.
+    rocket_trail: Some(RocketTrail {
+        texture: "Data/RibbonEffects/textures/smoke_trails_frame2_ALPHA.gxt",
+        opacity_ramp: OpacityRampSource::Cubed,
+    }),
+    missile_trail: Some(MISSILE_TRAIL),
+    // `leachbeam_triangle.rcsmodel` names these two. The strip's geometry and motion are
+    // **inherited from HD**; the alpha's gain is 2048's own program's.
+    leach_strip: Some(LeachStrip {
+        glow: "Data/RibbonEffects/textures/hd_leechbeam.gxt",
+        noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gxt",
+        alpha_gain: Some(8.0),
+    }),
     // Only the magstrip effect is read, and it is the `.pob` one: every 2048
     // event carries a CRC-id mode (`>= 0x17`), the side of
     // `GameMode_IsHdLineage` that plays `WO_MAGSTRIP_SPARKS` /
@@ -46,6 +71,56 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // `cockpit_hit` stays `None`: no `noisematt` string in the decrypted
     // `eboot.elf`, and HD, which 2048's unmeasured rules follow via Omega, has none.
     ..WeaponModels::EMPTY
+};
+
+/// The flying Missile's ribbons in 2048's own events: the yellow stub and helix, per
+/// head, and the explosion's ten streaks. `FatEffectManager`'s blocks at `0x81521d10`,
+/// `0x81521d48` and `0x81521d80`; the pools and the head orbit are read off
+/// `Missile.cpp` (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`).
+pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
+    texture: "Data/Tex/ThickLine_Yellow.gxt",
+    stub: FatLineSpec {
+        width: [0.5, 0.0],
+        lifetime: 0.3,
+        u_per_unit: 0.2,
+        chains: 1,
+        capacity: 50,
+        phase_step: 0.0,
+        radius: 0.0,
+        ramp: false,
+    },
+    helix: FatLineSpec {
+        width: [0.08, 0.3],
+        lifetime: 2.8,
+        u_per_unit: 0.2,
+        chains: 1,
+        capacity: 350,
+        phase_step: 0.06,
+        radius: 0.6,
+        ramp: true,
+    },
+    blast_streak: Some(BlastStreak {
+        // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
+        colour: [1.0, 0.25, 0.1],
+        texture: "Data/Tex/ThickLine_bighalo.gxt",
+        line: FatLineSpec {
+            width: [0.0, 2.0],
+            lifetime: 1.2,
+            u_per_unit: 0.2,
+            chains: 1,
+            capacity: 350,
+            phase_step: 0.06,
+            radius: 0.6,
+            ramp: false,
+        },
+        pool: 20,
+        count: 10,
+    }),
+    head_orbit: Some(HeadOrbit {
+        radius: 2.0,
+        ramp: 0.5,
+        rate: 15.0,
+    }),
 };
 
 /// How a Cannon round draws on 2048: HD's law, **inherited**, over the two

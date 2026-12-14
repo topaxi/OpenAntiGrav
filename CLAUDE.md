@@ -31,6 +31,7 @@ scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuil
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
 just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-too-many-args | check-comment-history   # the rules below
 just check-wgpu-reach   # ratchet: no new crate depends on wgpu, no crate's wgpu references grow
+just check-frame-thread-reads   # ratchet: disc and file reads outside a worker closure may only shrink (docs/architecture/frame-thread-reads.md)
 just check-licences | gen-licences   # the LICENCES screen's list; regenerate after a dependency or bundled asset changes (docs/tools/licences.md)
 just check-names | check-handover | check-schemas | check-weapon-lineage | check-guests   # `check-guests --strict` (the gate) fails a stale ext/*.wasm; `just rebuild-guests` regenerates
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)

@@ -727,6 +727,8 @@ impl Session {
             self.quit = true;
         } else if multiplayer {
             self.reenter_multiplayer();
+        } else {
+            self.open_pure_reveal();
         }
         crate::app::race_cache::between_races();
     }

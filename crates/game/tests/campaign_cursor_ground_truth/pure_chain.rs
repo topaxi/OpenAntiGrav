@@ -132,6 +132,60 @@ fn quitting_a_tournament_race_lands_on_the_main_menu() {
     run(&profile, &script, "a.jsonl", &[]);
 }
 
+/// A race quit from the pause menu whose profile gained a gate runs `Show Unlocks` first, as the
+/// original does on every way out of a race (`ShowUnlocks_Build` against
+/// `Unlocks_SnapshotBeforeRace`), and then `Main Menu`. The medal is written mid-race, as the
+/// original's was (`docs/formats/pure-campaign.md`, "What the original reveals after a race"): a
+/// Championship medal at Venom opens Flash.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn quitting_a_race_shows_what_it_opened_before_the_main_menu() {
+    let profile = Profile::fresh("pure-quit-reveal");
+    let script = format!(
+        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 10; \
+         medal tournament/Championship/Venom bronze; escape; until stage=menu; \
+         select pause_quit; press cross; ticks 10; expect screen.id=pure-reveal; \
+         expect \"title=Flash Class\"; press cross; {}",
+        to_tournament_team(),
+        reopens_on_the_first_row(),
+    );
+    run(&profile, &script, "a.jsonl", &[]);
+}
+
+/// A pack league's circuit picked in the chain races with a pack craft. On a fresh, locked
+/// profile `League Selection` lists Alpha, Delta, Gamma, Omega; the last row of `Team Selection`
+/// is the packs' Haironaut.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and the Pure packs in data/dlc"]
+fn a_pack_leagues_circuit_races_with_a_pack_craft() {
+    if oag_testdata::exact("data/dlc/WipEout Pure - Omega Pack (Europe) (DLC).zip").is_none() {
+        return;
+    }
+    let profile = Profile::fresh("pure-pack-race");
+    let config = profile.0.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[dev]\nunlock_everything = false\n",
+    )
+    .expect("settings.toml");
+    let down = |count: usize| "press down; ticks 4; ".repeat(count);
+    let script = format!(
+        "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
+         {}; press down; ticks 4; {}; press down; ticks 4; {}; press down; ticks 4; {}; \
+         press cross; until screen.id=track; {}; press cross; until screen=picker; \
+         ticks 3; {}expect \"focus=HAIRONAUT\"; press cross; until stage=race within 3000; \
+         ticks 30",
+        at("league", "ALPHA"),
+        at("league", "DELTA"),
+        at("league", "GAMMA"),
+        at("league", "OMEGA"),
+        at("track", "BURGERTOWN"),
+        down(30),
+    );
+    run(&profile, &script, "a.jsonl", &[]);
+}
+
 /// A finished tournament race, left before the next leg, lands on `Main Menu`.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]

@@ -36,6 +36,8 @@ pub const VERTICES: usize = (law::RING - 2)
 pub struct LeachStripAssets {
     pub glow: FlareTexture,
     pub noise: FlareTexture,
+    /// [`oag_title::weapons::LeachStrip::alpha_gain`].
+    pub alpha_gain: Option<f32>,
 }
 
 /// Reads the title's [`WeaponModels::leach_strip`] textures, reporting what it
@@ -64,7 +66,11 @@ pub(crate) fn load(
         "leach strip: glow {} {}x{}, noise {} {}x{}",
         strip.glow, glow.width, glow.height, strip.noise, noise.width, noise.height
     ));
-    Some(LeachStripAssets { glow, noise })
+    Some(LeachStripAssets {
+        glow,
+        noise,
+        alpha_gain: strip.alpha_gain,
+    })
 }
 
 /// Every craft's trail, the hull locators the anchors are taken from, and the

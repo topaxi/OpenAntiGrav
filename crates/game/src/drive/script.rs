@@ -254,6 +254,14 @@ pub enum Step {
     Drop(PathBuf),
     /// Destroy the GPU device, so the game meets a lost device.
     LoseDevice,
+    /// Write a campaign medal into the profile as the run stands, as a finished race would, so
+    /// a script can meet a gate without flying the laps behind it.
+    Medal {
+        /// The campaign event's stored name (`tournament/Championship/Venom`).
+        event: String,
+        /// The tier.
+        medal: crate::records::Medal,
+    },
     /// End the run.
     Quit,
 }
@@ -345,6 +353,7 @@ impl std::fmt::Display for Step {
             Self::Screenshot(path) => write!(f, "screenshot {}", path.display()),
             Self::Drop(path) => write!(f, "drop {}", path.display()),
             Self::LoseDevice => f.write_str("lose-device"),
+            Self::Medal { event, medal } => write!(f, "medal {event:?} {}", medal.word()),
             Self::Quit => f.write_str("quit"),
         }
     }
@@ -749,6 +758,18 @@ impl Script {
             },
             "touch" => Step::Touch(parse_touch(&words)?),
             "lose-device" if words.is_empty() => Step::LoseDevice,
+            "medal" => match words.as_slice() {
+                [event, medal] => Step::Medal {
+                    event: event.clone(),
+                    medal: match medal.as_str() {
+                        "gold" => crate::records::Medal::Gold,
+                        "silver" => crate::records::Medal::Silver,
+                        "bronze" => crate::records::Medal::Bronze,
+                        _ => return Err(format!("{medal:?} is not gold, silver or bronze")),
+                    },
+                },
+                _ => return Err("medal takes an event's stored name and a tier".into()),
+            },
             "quit" => Step::Quit,
             other => return Err(format!("unknown step {other:?}")),
         })

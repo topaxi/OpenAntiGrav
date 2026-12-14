@@ -287,7 +287,7 @@ pub(super) fn load_hud(
     let floats_score = title
         .race
         .detonator
-        .is_some_and(|detonator| detonator.floats_score.value);
+        .is_some_and(|detonator| detonator.floats_score.value.is_some());
     if mode == Mode::Detonator && layout.is_some() {
         let unfloated = if floats_score {
             ""

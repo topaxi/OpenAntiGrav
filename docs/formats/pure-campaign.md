@@ -57,7 +57,7 @@ names does:
 | --- | --- | --- |
 | `MedalCount="10"`, `25`, `40`, `60` | the four Classic circuits; the Classic league (10) and tournament (60) | the profile holds at least that many **golds** ([below](#medalcount-counts-golds); this build counts any medal) |
 | `MedalCount="70"` | the `Medievil` team | the same |
-| `Track="Zone 1" medal="bronze"`, and `Zone 2` silver, `Zone 3` gold | Zone 2, 3, 4 | the Zone event on that circuit holds that medal or better |
+| `Track="Zone 1" medal="bronze"`, and `Zone 2` silver, `Zone 3` gold | Zone 2, 3, 4 | the Zone event on that circuit holds that medal or better (the law reads more: [a `Track` row](../ghidra/functions/psp-pure-usa/campaign.md#a-track-row-0x088b4dcc)) |
 | `Track="Zone N" medal="Gold"`, N = 1..4 | the `Zone` team | all four |
 | `Tournament="Alpha" class="asSelected" medal="Any"` | the Beta league and tournament; Beta (tournament) opens the Championship | any medal in that tournament **at the class being played** |
 
@@ -71,6 +71,40 @@ A gated event is not listed until it opens (the original lists none it has not o
 the Team Selection screen drops a gated team the same way. `--unlock-all` lifts every gate
 (ours). The original has a dev byte that lifts every gate too
 (`*(*0x08b17794 + 0x381)`, [campaign.md](../ghidra/functions/psp-pure-usa/campaign.md), "Definition_IsUnlocked"); it is how the Beta and Classic circuits were reached for the compare pairs.
+
+## The packs
+
+A downloadable pack's manifest (entry 0 of its `pi.wad`) declares `PI_Track`, `PI_League`,
+`PI_Tournament` and `PI_Team` rows in the disc file's own schema, so the chain appends them to
+the disc's (`Definition::extend_with`; a disc entry wins a name). With the seven packs under
+`data/dlc`: the leagues **Delta, Gamma and Omega** (no `<Unlock>`, so a fresh profile's `League
+Selection` lists Alpha, Delta, Gamma, Omega) with four circuits each, the tournaments **Delta,
+Gamma, Omega** and Gamma's **Descension** (twelve circuits), and eight teams. Every pack
+tournament's gate is per circuit, `<Unlock track="Iridia" class="asSelected" medal="Any">`: a
+medal in that circuit's race or time trial at the class being played
+([the law](../ghidra/functions/psp-pure-usa/campaign.md#a-track-row-0x088b4dcc), confidence 88,
+static only, not walked with medals on a running original). So a fresh profile's `Tournament
+Selection` lists Alpha alone.
+
+**Strings.** A pack item with a `location` keeps its own `stringtable.xml` there, an inline
+`StringTable` whose entries are sectioned by `Language` (English, French, German, Italian,
+Spanish, some Japanese): a team's name and `Text->Team Selection->Team->NAME` line, a league's
+and tournament's `Text->League Selection->...` and `Text->Tournament Selection->...` blurb, a
+circuit's name. The disc ships no such file beside its own teams; the executable formats
+`%s\stringtable.xml` (both pressings, static; its caller was not read; confidence 75). This
+build reads them for every pack team, circuit, league and tournament
+(`oag_title::Title::pack_string_table`, `boot::pack_strings`), the disc's table winning a
+collision. Skins' tables are left out: skins are not modelled and reuse team folder names.
+
+A pack team's strings key on its `PI_Team` **name** (`123KlanShip`, `CardboyShip`,
+`TurboWeevil`, `Puma 1`), not its ship folder (`123Klan`, `Cardboy`, `Burgerman`, `Puma_01`),
+and the folder `123Klan` is also a pack circuit's name. The disc's own English table keys on
+the name too (`ID="AG Systems"`, folder `AG_Systems`), so Pure's teams are looked up by name
+first. The pack strings read `KLOR`, `CardRacer` and `TurboWeevel`, and the screens upper-case
+them.
+
+`medal_count` (the `MedalCount` gates) counts golds on pack circuits too, following
+`Profile_CountGolds`'s walk of every circuit record; not measured with packs mounted.
 
 ## The chain
 
@@ -212,11 +246,17 @@ not read).
 ### What this build shows (`Show Unlocks`)
 
 The profile as a race is set up is kept (`Session::unlock_before`, taken on every Pure launch and
-relaunch, the `Unlocks_SnapshotBeforeRace` moment). When the player leaves a finished race by
-`Return To Main Menu` or `Quit Tournament`, `oag_game::campaign::pure_unlocks::opened_since` compares
-that profile with the one now and the pages run before the main menu: one `Congratulations!` /
-`You Have Unlocked:` page per entry on the disc's own `Show Unlocks Root` (`Skin.xml`: the
-`unlocked_screen.mip` picture, the three texts, the `Confirm` legend), left by Confirm or a click.
+relaunch, the `Unlocks_SnapshotBeforeRace` moment). However the player leaves the race (the pause
+menu's Quit, the end screens' `Return To Main Menu` or `Quit Tournament`, Escape on them), one
+`Session::leave_race` compares that profile with the one now
+(`oag_game::campaign::pure_unlocks::opened_since`), and the pages run over the main menu before it
+takes input: one `Congratulations!` / `You Have Unlocked:` page per entry on the disc's own `Show
+Unlocks Root` (`Skin.xml`: the `unlocked_screen.mip` picture, the three texts, the `Confirm`
+legend), left by Confirm, Start, Back or a click (Back doing what Confirm does is **chosen**: the
+screen authors no other way out). In ordinary play a Quit finds nothing new, because a quit race
+records no medal; the path is exercised by writing a medal mid-race, as the original's was
+(`campaign_cursor_ground_truth::pure_chain::quitting_a_race_shows_what_it_opened_before_the_main_menu`,
+`--drive`'s `medal` step).
 
 | Entry | Worded by the disc's string |
 | --- | --- |
@@ -230,12 +270,11 @@ then the liveries, then the class. Ground truth: `pure_chain_walk_ground_truth`,
 League`, then `Karbonis Track`; nine do not; a silver does not; a Venom Championship medal lists `Flash
 Class`; the screen reads off the disc). `--menu-page pure-unlocks[:N]` stills page N of a sample reveal.
 
-What is not wired (confidence in the law is 92, the gaps are wiring): a billboard, music or skin entry
-(`Definition.xml` is read for leagues, teams, tournaments and tracks only; no definition of the
-others is modelled); the `PID` filter (the shipped `Definition.xml` carries no `PID` attribute, so every
-definition counts, which matches the league and the track seen live); the pause menu's Quit, which in
-the original passes through the reveal too (the pages here ride on the finished race's screens, which a
-quit never builds); `Race Again` and `Next Race`, which pass through no reveal (**chosen**, not walked).
+What is not wired (confidence in the law is 92, the gaps are wiring): a billboard, music or skin
+entry (`Definition.xml` is read for leagues, teams, tournaments and tracks only; no definition of
+the others is modelled); the `PID` filter (the shipped `Definition.xml` carries no `PID`
+attribute, so every definition counts, which matches the league and the track seen live); `Race
+Again` and `Next Race`, which pass through no reveal (**chosen**, not walked).
 The `Title` face of the page's headline draws in the face the disc names, and the `Confirm` glyph is the
 disc's. **Pure's `Show Unlocks` on a USA-and-EU check**: the screen lives in `Skin.xml`, which both
 pressings carry; the still was drawn off the EU image.

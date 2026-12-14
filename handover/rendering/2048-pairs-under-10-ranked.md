@@ -149,10 +149,21 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    `diffuse_normal_specular` #16"). Mean grey main -> now: `amphiseum` 20.79 -> 11.61, `moa-therma` 20.68 -> 12.88,
    `sol-2` 16.30 -> 10.65, `metropia` 13.40 -> 10.43, `talons-junction` 10.85 -> 8.80, `sebenco-climb` 17.83 -> 14.59,
    `modesto-heights` 17.04 -> 14.60, `ubermall` 16.04 -> 15.55, `anulpha-pass` 13.61 -> 13.17, `dlc-vineta-k` 13.71 ->
-   13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main. Moa's `road` +
-   `sides` 7.50 -> 4.38 (target 3: **not met**). Audit items not touched: the fog curve (Moa density 0.0004; the
-   2026-11-09 sweep moved no band by 0.6), the constant-colour products' sRGB step and the sea's specular (neither on
-   Moa's box), HD's blend factors. **Moa permutation read (2026-12-14, `2048-moa-wall-light`): clean negative.** The circuit picker sends a track-bit lightmapped draw to #14/#20 (craft shadow) and any other to #16/#22, the `VLn` program when a light is selected; ours draws both axes already, so nothing to wire. Moa's `road` + `sides` stays 4.38: about 0.7 of it is a horizontal parallax offset (best shift +5 px, near left +7, far 0; a pose/capture term for lane 8), the rest a grey deficit that grows with distance (far road -10 levels, right wall -4; ours' fog is near zero there, the original's is unread). **Next (Moa):** live-read the fog region-table entry, the lightmap texel and `novaScaleBiasPower` at Moa's grid (the Empire Climb poke recipe in `2048-material-params.md`), and pin the Moa pose (lane 8). Evidence: `2048-material-params.md`, "The permutation is not the cause"; `lighting-schema.md`, "Which lightmapped program a circuit draw takes". Amphiseum's blue pit panels and black right wall are still unread.
+   13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main.
+   (c) Moa's right wall: **closed (2026-12-14, `2048-moa-wall-lightmap`)**. Ours lit the DLC circuits that
+   `data.psarc` also ships (Moa, Vineta K, Anulpha, Chenghou) with the base bake; the original draws the pack's
+   ([archive-mount.md](../../docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
+   base"). Mean grey before -> after: `moa-therma` 12.88 -> 12.24, `dlc-vineta-k` 13.52 -> 12.45,
+   `dlc-vineta-k-speed-pad` 21.18 -> 20.86, `chenghou-project` 9.88 -> 9.86, every other pair unchanged. Moa's `road` + `sides` 4.38 -> 4.02 (target 3.5: **not met**).
+   **Open:** (1) The grid offset (0.099 units on Moa) is 2048's missing PSP blend factor, parked on the branch
+   `2048-grid-walk-exact` ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's
+   weights are a whole sixth"): it fails two 2048 AI ground truths (Sol at Ace, a shield raise) and lifts Modesto by
+   0.94. Next: find why Sol's craft stalls (opus, AI), then merge; a Modesto pose read (Vita3K walk to the Fury node
+   `grid8_4_1`, `--read-pose`, stalls at the title on most boots) settles the rise. With it the pairs move `sol-2`
+   -2.13, `moa-therma` -2.06, `metropia` -1.63. (2) `dlc-vineta-k-speed-pad`: theirs has a sunlit patch at the tunnel's
+   far end and ours never did; the pack's bake darkens ours' road by 3 to 5 levels there. (3) Pack against patch order
+   is unmeasured. Audit items not touched: the fog curve, the constant-colour products' sRGB step, the sea's specular,
+   HD's blend factors, Amphiseum's blue pit panels and black right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
@@ -168,7 +179,7 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
 6. **Rival engine glow (status measure; sonnet; size S (40)).** Claim: the original draws an engine sprite on idle
    opponents at the grid. Start from [2048-status.md](../../docs/formats/2048-status.md), "Engine trail and flare", and
    the load report's "read and not drawn on HD" list. Pairs: the HD-lineage grid pairs and `mall`; box x0-720 y140-245.
-   Target: `flares` under 0.2. Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
+   Target: `flares` under 0.2. On Moa the dark rival hulls and missing glow also hold about 6 levels of the far road box (`2048-material-params.md`, "Moa's live values"). Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
    come from a light and not a sprite.
 7. **Countdown board (status measure; sonnet; size S (40)).** Theirs a teal "3", ours a red "2" at the recorded tick.
    Owner: `omega-and-2048-start-gantry-countdown-cards.md`. Target: `gantry` below 0.3 on the HD-lineage pairs.

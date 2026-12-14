@@ -93,6 +93,17 @@ impl OpacityRamp {
         Some(Self(out))
     }
 
+    /// The table 2048 and Omega compute, `trunc(255 (1 - i * 0.003921569)^3)`,
+    /// rounded toward zero as the engine's conversion does
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The ramp").
+    #[must_use]
+    pub fn cubed() -> Self {
+        Self(std::array::from_fn(|i| {
+            let fade = 1.0 - i as f32 * 0.003_921_569;
+            (fade * fade * fade * 255.0) as u8
+        }))
+    }
+
     /// The table as authored, for a test or a report.
     #[must_use]
     pub fn table(&self) -> &[u8; 256] {

@@ -69,7 +69,8 @@ fn hds_cockpit_sphere_scrolls_too() {
     let mut archives = oag_assets::Archives::open(&path.to_string_lossy(), oag_hd::TITLE)
         .expect("the archives open");
     let mut report = Vec::new();
-    let (sphere, _) = oag_livery::cockpit_shield(&mut archives, Default::default(), &mut report);
+    let (sphere, _) =
+        oag_livery::cockpit_shield(&mut archives, None, Default::default(), &mut report);
     assert_scrolls(sphere.as_ref(), "cockpit");
 }
 

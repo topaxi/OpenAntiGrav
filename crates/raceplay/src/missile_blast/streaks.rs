@@ -1,4 +1,4 @@
-//! The Missile explosion's sixteen streaks: each blast starts [`COUNT`] entries at
+//! The Missile explosion's streaks: each blast starts [`BlastStreak::count`] entries at
 //! its centre in random directions, every one laying a `ThickLine_bighalo`
 //! [`oag_fx::fat_line`] node per update as it flies off, from one pool of twenty
 //! elements shared by every live blast (`RibbonEffects` pool `+0x5c`).
@@ -24,9 +24,6 @@ use oag_title::weapons::BlastStreak;
 
 use crate::missile_smoke::spec;
 
-/// Entries one blast starts: `MissileExplosion`'s sixteen at `+0x190`.
-pub(crate) const COUNT: usize = 16;
-
 /// Seed for the streaks' draws, distinct from the others for the same reason as
 /// [`crate::LEACH_BEAM_SEED`].
 const SEED: u64 = 0x5_9a_2b_06;
@@ -51,14 +48,17 @@ pub(crate) struct Streak {
 }
 
 /// The shared pool, the entries each live blast started (on the heap, so the race's own
-/// size does not grow by sixteen blasts' worth of entries) and the generator they draw
+/// size does not grow by every blast's worth of entries) and the generator they draw
 /// from.
 #[derive(Debug, Clone)]
 pub(crate) struct Streaks {
     spec: Spec,
     pool: Vec<Option<Ribbon>>,
     /// Indexed by the blast's slot in [`super::SLOTS`].
-    entries: Vec<Option<[Streak; COUNT]>>,
+    entries: Vec<Option<Vec<Streak>>>,
+    /// Entries one blast starts.
+    count: usize,
+    colour: [f32; 3],
     rng: Rng,
 }
 
@@ -68,6 +68,8 @@ impl Streaks {
             spec: spec(streak.line),
             pool: vec![None; streak.pool],
             entries: vec![None; super::SLOTS],
+            count: streak.count,
+            colour: streak.colour,
             rng: Rng::new(SEED),
         }
     }
@@ -82,7 +84,7 @@ impl Streaks {
     /// and takes the first free element, or none.
     pub(super) fn start(&mut self, slot: usize, position: Vec3, orientation: Quat) {
         let basis = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| orientation * axis);
-        self.entries[slot] = Some(std::array::from_fn(|_| {
+        let entries = (0..self.count).map(|_| {
             let speed = self.range(7.0, 8.0);
             let scale = self.range(0.5, 1.0);
             let mut rows = basis;
@@ -94,7 +96,7 @@ impl Streaks {
             }
             let element = self.pool.iter().position(Option::is_none);
             if let Some(free) = element {
-                self.pool[free] = Some(Ribbon::new(self.spec));
+                self.pool[free] = Some(Ribbon::new(self.spec).tinted(self.colour));
             }
             Streak {
                 position,
@@ -103,7 +105,8 @@ impl Streaks {
                 scale,
                 element,
             }
-        }));
+        });
+        self.entries[slot] = Some(entries.collect());
     }
 
     /// The blast in `slot` is spent: its entries stop; their elements stay in the pool
@@ -114,8 +117,8 @@ impl Streaks {
 
     /// The entries of the blast in `slot`.
     #[cfg(test)]
-    pub(super) fn entries(&self, slot: usize) -> Option<&[Streak; COUNT]> {
-        self.entries[slot].as_ref()
+    pub(super) fn entries(&self, slot: usize) -> Option<&[Streak]> {
+        self.entries[slot].as_deref()
     }
 
     /// One `MissileExplosion_Update` of a live blast at `age` seconds: every entry lays a

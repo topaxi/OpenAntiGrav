@@ -134,6 +134,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: names::GAME_PLUGIN_DEFINITION,
     track_plugin_definition: None,
+    pack_string_table: None,
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     launcher_card: Some(oag_title::launcher_card::LauncherCard {

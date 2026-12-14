@@ -31,6 +31,12 @@ UCES00465/
 Every `.edat` is a [WAD](wad.md), version 1, entries stored or LZSS-compressed,
 with the offset chain closing exactly as the disc's own archives do.
 
+### Pure's items carry their own strings
+
+Each team, circuit, league and tournament a Pure pack declares keeps `<location>\stringtable.xml`
+beside it: its name and its description per language. See
+[pure-campaign.md](pure-campaign.md#the-packs).
+
 ### Entry 0 is a manifest
 
 The first entry of each archive is XML shaped like a fragment of the disc's own
