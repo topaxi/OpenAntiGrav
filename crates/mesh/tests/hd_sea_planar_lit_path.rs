@@ -174,7 +174,16 @@ fn the_sea_adds_reflectivity_times_the_stored_target() {
     };
     let (black, white) = (target(&device, &queue, 0), target(&device, &queue, 255));
     let at = |reflectivity, scene, target| {
-        light(draw(&device, &queue, &model(reflectivity), scene, target, IDENTITY)[0])
+        light(
+            draw(
+                &device,
+                &queue,
+                &model(reflectivity),
+                scene,
+                target,
+                IDENTITY,
+            )[0],
+        )
     };
     // A white target adds `Reflectivity * 1` of light over a black one.
     let gain = at(0.3, scene, &white) - at(0.3, scene, &black);
