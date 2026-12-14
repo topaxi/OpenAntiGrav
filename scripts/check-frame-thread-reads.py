@@ -90,8 +90,8 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
     # `replay-list` job) and from the prune of a `replay-keep` write.
     "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
-    # `read`: `Inputs::read`, the `campaign-read` job.
-    "crates/game/src/app/session/campaign_read.rs": ("read",),
+    # `Inputs::read` and `read_stats`: the `campaign-read` job.
+    "crates/game/src/app/session/campaign_read.rs": ("read", "read_stats"),
     # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
     # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
     # has no frames).
@@ -114,9 +114,8 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/pose.rs": 2,
     "crates/game/src/app/prepare.rs": 2,
     "crates/game/src/app/race_cache.rs": 1,
-    "crates/game/src/app/session/campaign.rs": 6,
     "crates/game/src/app/session/endrace/prefetch.rs": 2,
-    "crates/game/src/app/session/menu_source.rs": 3,
+    "crates/game/src/app/session/menu_source.rs": 2,
     "crates/game/src/app/session/picker.rs": 4,
     "crates/game/src/app/session/pilot_editor.rs": 2,
     "crates/game/src/app/session/placeholder.rs": 6,

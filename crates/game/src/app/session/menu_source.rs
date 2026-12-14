@@ -31,9 +31,6 @@ pub(super) type Key = (String, Vec<PathBuf>);
 pub(crate) struct Opened {
     key: Key,
     archives: SharedArchives,
-    /// `FEData.wad` of a PSP source, opened ahead for the campaign's per-cell skill read (it
-    /// is no part of the mounted archives). `None` where the source has no such file.
-    fedata: Option<Arc<Mutex<oag_assets::Archive>>>,
     gate: crate::unlock::Gate,
 }
 
@@ -90,9 +87,6 @@ impl Job {
         oag_assets::load_trace::phase("menu source: open archives");
         let mut archives = open_key(&self.key)?;
         let gate = crate::unlock::Gate::read(self.title, &mut archives);
-        let fedata = oag_assets::Archive::open(&super::campaign::fedata_spec(&self.key.0))
-            .ok()
-            .map(|archive| Arc::new(Mutex::new(archive)));
         debug!(
             "menu source: opened in {:.0} ms",
             started.elapsed().as_secs_f64() * 1e3
@@ -102,7 +96,6 @@ impl Job {
         Some(Opened {
             key,
             archives: Arc::new(Mutex::new(archives)),
-            fedata,
             gate,
         })
     }
@@ -252,24 +245,6 @@ impl Session {
             return None;
         }
         self.menu_source()
-    }
-
-    /// What a campaign cell's launch reads off the disc, from the menus' source when it is
-    /// open: `FEData.wad` and the shared archives. Both `None` where there is no such source.
-    pub(crate) fn menu_campaign_reads(
-        &mut self,
-    ) -> (
-        Option<Arc<Mutex<oag_assets::Archive>>>,
-        Option<SharedArchives>,
-    ) {
-        let Some((archives, _)) = self.menu_source() else {
-            return (None, None);
-        };
-        let fedata = match &self.menu_source {
-            MenuSource::Open(opened) => opened.fedata.clone(),
-            _ => None,
-        };
-        (fedata, Some(archives))
     }
 
     /// The selection screens' preview rules, off the shell. `None` with no shell.

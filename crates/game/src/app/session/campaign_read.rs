@@ -34,9 +34,15 @@ struct Inputs {
     sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
     globals: Vec<(String, String)>,
     tracks: Vec<oag_raceplay::catalogue::Track>,
+    /// Every circuit's folder, Zone ones included, whose `stats.xml` a cell's launch reads.
+    locations: std::collections::BTreeSet<String>,
     custom: Option<crate::campaign::custom::Custom>,
     installed: std::sync::Arc<crate::campaign::custom::Installed>,
 }
+
+/// Each circuit folder's `stats.xml`, for a cell's AI skill scale.
+pub(crate) type TrackTimes =
+    std::collections::BTreeMap<String, oag_tables::track_stats::TrackStats>;
 
 /// What the read gives the screen.
 pub(crate) enum Loaded {
@@ -46,6 +52,7 @@ pub(crate) enum Loaded {
         campaign: Box<crate::campaign::Campaign>,
         strings: StringTable,
         medal_art: oag_ui_screens::campaign::MedalArt,
+        stats: Option<TrackTimes>,
     },
     /// Pure's chain, with the archives its art is read from as the cursor moves.
     Pure {
@@ -151,7 +158,10 @@ impl Inputs {
                     || crate::launcher::survey(&oag_source::source::candidates()),
                     &mut campaign.sprites,
                 );
+                let stats =
+                    read_stats(&mut archives, &self.key.source, self.title, &self.locations);
                 Loaded::Grid {
+                    stats,
                     campaign: Box::new(campaign),
                     strings,
                     medal_art,
@@ -163,6 +173,40 @@ impl Inputs {
             }
         }
     }
+}
+
+/// Every circuit's `stats.xml`: out of the PSP titles' `FEData.wad`, or, on a title whose
+/// campaign flies the original's own opponent (HD/Fury keeps each circuit's in its own
+/// archives, `/data/environments/<dir>/stats.xml`, read through the same `%s\stats.xml`
+/// format string; its cell branch is Pulse's, `AI_ResolveSkillScale` at `0x000babf8`,
+/// `docs/ghidra/functions/ps3-hdfury-eu/ai-controls.md`), out of the archives. `None` where
+/// the source has neither, so no cell there scales its AI. A circuit without a record, or with
+/// one that will not parse, is left out: the original substitutes its default curve.
+fn read_stats(
+    archives: &mut oag_assets::Archives,
+    source: &str,
+    title: &'static oag_title::Title,
+    locations: &std::collections::BTreeSet<String>,
+) -> Option<TrackTimes> {
+    let spec = super::campaign::fedata_spec(source);
+    let mut fedata = oag_assets::Archive::open(&spec).ok();
+    if fedata.is_none() && !title.race.original_opponent {
+        return None;
+    }
+    Some(
+        locations
+            .iter()
+            .filter_map(|location| {
+                let entry = format!(r"{location}\stats.xml");
+                let blob = match fedata.as_mut() {
+                    Some(archive) => archive.read_name(&entry).ok(),
+                    None => archives.read_name(&entry).ok(),
+                }?;
+                let stats = oag_tables::track_stats::from_blob(&blob).ok()?;
+                Some((location.clone(), stats))
+            })
+            .collect(),
+    )
 }
 
 /// A read under way or landed, for one [`Key`].
@@ -209,6 +253,12 @@ impl Session {
                 .tracks
                 .iter()
                 .map(|(track, _)| track.clone())
+                .collect(),
+            locations: shell
+                .tracks
+                .iter()
+                .chain(&shell.zone_tracks)
+                .map(|(track, _)| track.location.clone())
                 .collect(),
             custom: key
                 .custom

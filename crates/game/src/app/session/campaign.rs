@@ -35,7 +35,11 @@ impl Session {
                 campaign,
                 strings,
                 medal_art,
-            } => (*campaign, strings, medal_art),
+                stats,
+            } => {
+                self.preps.campaign_stats = stats;
+                (*campaign, strings, medal_art)
+            }
             Loaded::Pure {
                 campaign,
                 flow,
@@ -499,7 +503,6 @@ impl Session {
             }
         };
         // Opened on the menus' worker, read before `shell` is borrowed.
-        let (fedata, shared) = self.menu_campaign_reads();
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
@@ -613,14 +616,7 @@ impl Session {
             .filter(|_| !ours && other_disc.is_none() && track_file.is_none())
             .and_then(|rung| {
                 let location = shell.track(mode, &first_track)?.location.clone();
-                self.resolve_campaign_ai_skill_scale(
-                    &cell,
-                    rung,
-                    &location,
-                    &race_options.source,
-                    fedata.as_ref(),
-                    shared.as_ref(),
-                )
+                self.resolve_campaign_ai_skill_scale(&cell, rung, &location)
             });
         // A mod event flown by the original driver races the load's ambient skill when its cell
         // resolves none (it authors no `skill`, or its circuit is on another disc), and that
@@ -720,60 +716,20 @@ impl Session {
     /// track carries a `stats.xml` in `FEData.wad` reads as, at `rung`.
     ///
     /// `None` on any failure to open or read that file - a title with no
-    /// `FEData.wad` at this path (PSP Pulse reads it there; HD/Fury reads the
-    /// same file out of its own archives, below; PS2 Pulse ships the same
-    /// per-track data under a different archive root this project has not
-    /// measured), a track missing its
-    /// own record, or `cell` carrying no [`oag_tables::race_campaign::Cell::skill`]
-    /// at all (a solo-mode cell has no AI to scale). Every one of those
-    /// falls back to [`oag_tables::track_stats::resolve_skill_scale`]'s own
-    /// documented default curve rather than refusing the launch - the
-    /// original substitutes the same default when its own track table has
-    /// not loaded.
+    /// The records are the campaign screen's read (`session::campaign_read`). A source with no
+    /// `stats.xml` at all, a track missing its own record, or `cell` carrying no
+    /// [`oag_tables::race_campaign::Cell::skill`] (a solo-mode cell has no AI to scale) falls
+    /// back to [`oag_tables::track_stats::resolve_skill_scale`]'s own documented default curve
+    /// rather than refusing the launch - the original substitutes the same default when its own
+    /// track table has not loaded.
     fn resolve_campaign_ai_skill_scale(
         &self,
         cell: &oag_tables::race_campaign::Cell,
         rung: oag_tables::race_campaign::Difficulty,
         location: &str,
-        source: &str,
-        fedata: Option<&std::sync::Arc<std::sync::Mutex<oag_assets::Archive>>>,
-        shared: Option<&crate::app::picker_stage::SharedArchives>,
     ) -> Option<f32> {
-        let entry = format!(r"{location}\stats.xml");
-        let spec = fedata_spec(source);
-        // The menus' worker opened `FEData.wad` ahead (about 30 ms on the Deck, on the frame
-        // that launches a cell otherwise); the open here is for where it did not.
-        let opened = match fedata {
-            Some(archive) => Ok(oag_thread::lock(archive)
-                .ok()
-                .and_then(|mut archive| archive.read_name(&entry).ok())),
-            None => oag_assets::Archive::open(&spec)
-                .map(|mut archive| archive.read_name(&entry).ok())
-                .map_err(|_| ()),
-        };
-        let blob = match opened {
-            Ok(blob) => blob,
-            // HD keeps each circuit's `stats.xml` in its own archives
-            // (`/data/environments/<dir>/stats.xml`, seventeen of them) and
-            // reads it through the same `%s\stats.xml` format string; its
-            // cell branch is Pulse's (`AI_ResolveSkillScale`, `0x000babf8`),
-            // measured on RPCS3: the Fury cell `grid8_3_1` gave `-0.07` at
-            // Easy and `3.48` at Hard, which this reproduces
-            // (`docs/ghidra/functions/ps3-hdfury-eu/ai-controls.md`). Read
-            // there only for a title whose campaign flies the original's own
-            // opponent, so no other title's campaign tuning moves. Through the
-            // menus' archives where the worker opened them.
-            Err(()) if self.shell.as_ref()?.title.race.original_opponent => match shared {
-                Some(archives) => oag_thread::lock(archives).ok()?.read_name(&entry).ok(),
-                None => oag_assets::Archives::open(source, self.shell.as_ref()?.title)
-                    .ok()?
-                    .read_name(&entry)
-                    .ok(),
-            },
-            Err(()) => return None,
-        };
-        let stats = blob.and_then(|blob| oag_tables::track_stats::from_blob(&blob).ok());
-        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats.as_ref())
+        let stats = self.preps.campaign_stats.as_ref()?.get(location);
+        oag_tables::track_stats::resolve_skill_scale(cell, rung, stats)
     }
 }
 

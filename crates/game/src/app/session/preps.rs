@@ -24,6 +24,9 @@ pub(crate) struct Preps {
     loading: Option<Prepared<crate::loading::Assets>>,
     /// The campaign screens' read, made ahead of them (`session::campaign_read`).
     pub(crate) campaign: Option<super::campaign_read::Read>,
+    /// The circuits' records the open campaign's cells scale their AI by
+    /// (`Session::resolve_campaign_ai_skill_scale`).
+    pub(crate) campaign_stats: Option<super::campaign_read::TrackTimes>,
     /// A pressed-for campaign screen waiting on that read: whether it is the editor.
     pub(crate) campaign_wanted: Option<bool>,
 }
