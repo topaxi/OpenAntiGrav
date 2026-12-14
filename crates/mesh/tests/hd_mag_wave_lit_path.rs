@@ -63,6 +63,7 @@ fn model(wave: bool) -> Model {
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
+        skin_binds: Vec::new(),
         label: "hd mag wave quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

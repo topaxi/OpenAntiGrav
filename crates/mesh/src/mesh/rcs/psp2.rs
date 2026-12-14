@@ -46,6 +46,7 @@ use oag_rcs::rcsmodel::psp2::lighting_only;
 
 mod alpha_emissive;
 mod alpha_product;
+mod banner_skin;
 mod cannon_bolt;
 mod chevron;
 pub mod circuit_pads;
@@ -333,8 +334,9 @@ fn build_scanned(
         frozen_nodes: plan.frozen,
         ..Report::default()
     };
-    model.anim_nodes = plan.anim_nodes;
+    model.anim_nodes.clone_from(&plan.anim_nodes);
     model.sun_occlusion_chunks = crate::mesh::sun_occlusion::chunks(&decoded.scene);
+    let banners = banner_skin::plan(&decoded, &plan, &mut model, &mut report);
     // Omega's crowd-entity shapes are replaced by rig instances (`psp2::crowd_rigs`).
     let rig_chunks = crowd_rigs::instance(&mut decoded, ps4, &mut *textures, &mut report);
     let decoded = decoded;
@@ -519,10 +521,13 @@ fn build_scanned(
     // zips on that; a hidden submesh still gets its draw, empty, so the
     // zip stays a binding.
     for submesh in &decoded.submeshes {
-        let mut place = submesh
-            .node
-            .and_then(|n| plan.placements.get(n).copied())
-            .unwrap_or(placement::Placement::STATIC);
+        let skinned = banners.of(submesh);
+        let mut place = skinned.map(|s| s.place).unwrap_or_else(|| {
+            submesh
+                .node
+                .and_then(|n| plan.placements.get(n).copied())
+                .unwrap_or(placement::Placement::STATIC)
+        });
         // The diagnostic filter (`OAG_SKIP_MATERIAL` and friends) hides a submesh as a hidden
         // node is, keeping its draw empty so `bind_textures` still zips.
         let filtered = {
@@ -933,7 +938,9 @@ fn build_scanned(
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()
                         .unwrap_or(0),
-                xform: place.xform,
+                xform: skinned
+                    .and_then(|s| s.xforms.get(i).copied())
+                    .unwrap_or(place.xform),
                 sun_mask,
                 specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
                 glow: 0.0,
@@ -942,7 +949,7 @@ fn build_scanned(
                 depth_bias: 0.0,
             });
         }
-        if circuit && place.xform == 0 && !place.hidden && lo[0] <= hi[0] {
+        if circuit && skinned.is_none() && place.xform == 0 && !place.hidden && lo[0] <= hi[0] {
             let bound = Some(model.light_bounds.len());
             model.light_bounds.push(LightBound { lo, hi });
             for v in &mut model.vertices[base as usize..] {
@@ -979,13 +986,14 @@ fn build_scanned(
                 .map(|a| (hi[a] - lo[a]) * 0.5)
                 .fold(0.0f32, |acc, half| acc + half * half)
                 .sqrt()
+                + skinned.map_or(0.0, |s| s.swing)
         };
         model.draws.push(DrawCall {
             writes_depth: false,
             range: first..u32::try_from(model.indices.len()).unwrap_or(u32::MAX),
             texture: None,
             bounds: Bounds { centre, radius },
-            moving: place.xform != 0,
+            moving: skinned.is_some() || place.xform != 0,
             culled: false,
             blend: None,
             blend_state: None,

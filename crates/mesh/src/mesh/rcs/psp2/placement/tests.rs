@@ -23,6 +23,7 @@ fn node(id: u32, parent: Option<usize>, x: f32, visible: bool) -> Node {
 
 fn scene(ids: &[u32]) -> Scene {
     Scene {
+        inverse_binds: Vec::new(),
         nodes: ids
             .iter()
             .map(|&id| ModelNode {

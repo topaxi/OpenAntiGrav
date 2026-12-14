@@ -140,6 +140,12 @@ impl Model {
                 &parent,
             ));
         }
+        // After the loop, so every child above composed on its parent's plain world matrix.
+        for (node, bind) in &self.skin_binds {
+            if let Some(world) = out.get_mut(base + *node as usize) {
+                *world = vex::multiply(bind, world);
+            }
+        }
     }
 }
 
