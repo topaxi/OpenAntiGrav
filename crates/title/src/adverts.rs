@@ -122,6 +122,9 @@ pub struct Adverts {
     /// where the title keeps one gantry for every mode. A mode this engine does not
     /// run yet is still listed, so the table is the title's whole mode vocabulary.
     pub mode_gantries: &'static [ModeGantry],
+    /// What the gantry card holds under `graphics.advert_cards = off`, by board file.
+    /// A board not listed is redrawn every frame.
+    pub gantry_states: &'static [BoardStates],
     /// Where the numbers came from.
     pub origin: crate::Origin,
 }
@@ -151,6 +154,34 @@ pub enum CardStore {
     /// with `FRAMEBUFPIXFORMAT` 0, and the dither matrix registers all zero.
     R5G6B5Gamma,
 }
+
+/// The states one gantry board shows, for a card drawn once per state
+/// (`docs/rendering/advert-cards.md`, "The gantry under `off`"). **Chosen, not
+/// measured**: a state is this project's reading of the board's own timeline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoardStates {
+    /// The board's file name, matched without its directory and without case.
+    pub board: &'static str,
+    /// The states in ascending [`BoardState::from`] order, the first at 0.
+    pub states: &'static [BoardState],
+}
+
+/// One state of a board: from where on its timeline it shows, and the frame that stands for it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoardState {
+    /// The gantry clock, in seconds, from which this state shows: a digit's own lit frame,
+    /// the release for `GO`, a race-manager window's start.
+    pub from: f32,
+    /// The gantry clock the one frame is drawn at: a lit and complete frame of the state.
+    pub hold: f32,
+}
+
+/// A mode board (Zone, Zone Battle, Detonator) has no digits: its parts fly in and stand.
+/// The one state is the assembled board.
+pub const MODE_BOARD_STATES: &[BoardState] = &[BoardState {
+    from: 0.0,
+    hold: 5.0,
+}];
 
 /// A start board whose countdown is its nodes' own motion, and where that timeline
 /// stands against the release.
