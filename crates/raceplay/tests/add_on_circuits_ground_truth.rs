@@ -203,3 +203,71 @@ fn the_package_is_read_for_its_own_list_not_the_skeleton_the_base_wins() {
         "the package's own copy reached the manifests"
     );
 }
+
+/// The bytes `path` holds in one archive of the EU package.
+fn copy_in(package: &Path, archive: &str, path: &str) -> Vec<u8> {
+    oag_assets::psarc::Archive::open_file(&package.join(archive))
+        .expect("a package archive")
+        .read_path(path)
+        .unwrap_or_else(|e| panic!("{path} in {archive}: {e}"))
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_circuit_the_base_and_a_package_both_ship_is_read_from_the_package() {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    let mut archives = Archives::open(&eu.display().to_string(), oag_2048::TITLE).expect("EU");
+    const BASE: &str = "base/PSP2/data.psarc";
+    const PACK: &str = "dlc1/PSP2/dlc1.psarc";
+    // Moa's lightmap in the spelling its material names it (lower-case `dlc1`), and each
+    // circuit's model in the path the loader builds.
+    for path in [
+        "data/art/published/dlc1/environments/moa_therma/lmaps/nova_mesh_combine_track_34-lmap.gxt",
+        r"Data\art\published\DLC1\environments\Moa_Therma\track.rcsmodel",
+        r"Data\art\published\DLC1\environments\Vineta_K\track.vex",
+        r"Data\art\published\DLC1\environments\Anulpha_Pass\track.pvs",
+        r"Data\art\published\DLC1\environments\Chenghou_Project\track_reversed.rcsmodel",
+    ] {
+        let entry = path.replace('\\', "/");
+        let pack = copy_in(&eu, PACK, &entry);
+        assert_ne!(pack, copy_in(&eu, BASE, &entry), "{path}: the copies differ");
+        assert!(
+            archives.holder_label(path).ends_with("dlc1.psarc"),
+            "{path}: {}",
+            archives.holder_label(path)
+        );
+        assert_eq!(archives.read_name(path).expect("held"), pack, "{path}");
+        assert!(
+            archives.read_every_name(path)[0].0.ends_with("dlc1.psarc"),
+            "{path}: the first of every copy is the one read"
+        );
+    }
+
+    // The update archives stay ahead of the package.
+    let material = "data/art/published/DLC1/environments/Moa_Therma/materials/\
+                    diffuse_normal_specular.rcsmaterial";
+    assert!(
+        !archives.holder_label(material).ends_with("dlc1.psarc"),
+        "{}",
+        archives.holder_label(material)
+    );
+    // Outside the circuits the base still answers: the sound banks and the circuit list.
+    for path in [DEFINITION, r"Data\Audio\DLC1\speech_det.bnk"] {
+        assert!(
+            archives.holder_label(path).ends_with("data.psarc"),
+            "{path}: {}",
+            archives.holder_label(path)
+        );
+    }
+
+    let bare = WithoutPacks::of(&eu, "shadow");
+    let mut without =
+        Archives::open(&bare.0.display().to_string(), oag_2048::TITLE).expect("no packs");
+    let path = r"Data\art\published\DLC1\environments\Vineta_K\track.vex";
+    assert_eq!(
+        without.read_name(path).expect("the base ships it"),
+        copy_in(&eu, BASE, &path.replace('\\', "/")),
+    );
+}
