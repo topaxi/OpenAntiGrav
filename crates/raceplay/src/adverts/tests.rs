@@ -118,10 +118,15 @@ impl Cards {
         queue: &wgpu::Queue,
         seconds: f32,
     ) -> Vec<(u32, (u32, u32), Vec<u8>)> {
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.render(queue, &mut encoder, seconds, &|_| seconds, None);
-        queue.submit([encoder.finish()]);
+        self.draw_frame(device, queue, seconds, seconds);
         self.read_targets(device, queue)
+    }
+
+    /// One frame's card passes, the adverts at `scenery` and the gantry at `gantry` seconds.
+    fn draw_frame(&self, device: &wgpu::Device, queue: &wgpu::Queue, scenery: f32, gantry: f32) {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        self.render(queue, &mut encoder, scenery, &|_| gantry, None);
+        queue.submit([encoder.finish()]);
     }
 
     /// Each target as RGBA8, in card order, with its slot and size.
@@ -130,7 +135,7 @@ impl Cards {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) -> Vec<(u32, (u32, u32), Vec<u8>)> {
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut encoder = device.create_command_encoder(&Default::default());
         let buffers: Vec<wgpu::Buffer> = self
             .cards
             .iter()
@@ -184,6 +189,16 @@ impl Cards {
     }
 }
 
+/// A device for a test that draws, `None` without an adapter.
+fn test_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let adapter = oag_gpu::test_adapter::request(&instance)?;
+    pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("advert test", &adapter)),
+    )
+    .ok()
+}
+
 fn distinct_colours(rgba: &[u8]) -> usize {
     rgba.as_chunks::<4>()
         .0
@@ -206,12 +221,7 @@ fn drawn_cards(
     check: impl FnOnce(&wgpu::Device, &wgpu::Queue, &Cards),
 ) -> Option<Vec<(u32, usize)>> {
     let image = oag_testdata::image(source)?;
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("advert test", &adapter)),
-    )
-    .ok()?;
+    let (device, queue) = test_gpu()?;
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
@@ -471,13 +481,7 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(adapter.request_device(
-        &mesh_render::device_descriptor("advert quality test", &adapter),
-    )) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let passes = |quality| {
@@ -496,10 +500,7 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
         )
         .expect("building the cards");
         for frame in 0..10 {
-            let mut encoder =
-                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            cards.render(&queue, &mut encoder, frame as f32 / 60.0, &|_| 0.0, None);
-            queue.submit([encoder.finish()]);
+            cards.draw_frame(&device, &queue, frame as f32 / 60.0, 0.0);
         }
         let sizes: Vec<(u32, (u32, u32))> = cards
             .cards
@@ -691,13 +692,7 @@ fn hd_gantry_card_holds_565_levels_of_linear_light() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("card 565 test", &adapter)),
-    ) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let loaded = crate::load(&crate::Options {
@@ -791,12 +786,7 @@ fn pulse_ps2_loads_slot_8_as_a_clocked_card() {
 /// `GO` at 4.5 s. A card that draws only its backdrop, or nothing, has no white pixel.
 fn gantry_card_at(source: &str, seconds: &[f32]) -> Option<Vec<Vec<u8>>> {
     let loaded = pulse_race(source)?;
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(
-        &mesh_render::device_descriptor("gantry card test", &adapter),
-    ))
-    .ok()?;
+    let (device, queue) = test_gpu()?;
     let cards: Vec<_> = loaded
         .billboards
         .adverts
@@ -1062,13 +1052,7 @@ fn the_zone_board_card_is_assembling_mid_clock() {
     let Some(loaded) = hd_zone_race() else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("zone board test", &adapter)),
-    ) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let cards: Vec<_> = loaded
@@ -1123,13 +1107,7 @@ fn check_gantry_states(source: &str, track: Option<&str>, mode: oag_race::Mode, 
     let Some(source) = oag_testdata::exact(source) else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(adapter.request_device(
-        &mesh_render::device_descriptor("gantry state test", &adapter),
-    )) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let loaded = crate::load(&crate::Options {
@@ -1146,11 +1124,7 @@ fn check_gantry_states(source: &str, track: Option<&str>, mode: oag_race::Mode, 
     // One card for every value: the setting is read on each draw, and the gantry is full size.
     let mut cards = Cards::new(&device, &queue, cards, Anisotropy::Off, AdvertCards::Off)
         .expect("building the card");
-    let draw = |cards: &Cards, seconds: f32| {
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        cards.render(&queue, &mut encoder, 0.0, &|_| seconds, None);
-        queue.submit([encoder.finish()]);
-    };
+    let draw = |cards: &Cards, seconds| cards.draw_frame(&device, &queue, 0.0, seconds);
 
     let mut tracker = crate::gantry::BoardTracker::default();
     let mut seen: Vec<(u64, usize, Vec<u8>)> = Vec::new();
