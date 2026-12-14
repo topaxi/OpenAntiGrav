@@ -72,19 +72,43 @@ fn levels(brightness: f32) -> Levels {
     })
 }
 
+/// What a race asks of its screens.
+pub(super) struct Wanted<'a> {
+    pub title: &'a oag_title::Title,
+    pub mode: Mode,
+    /// The circuit's `track.vex` entry.
+    pub track: &'a str,
+    pub opener: Option<&'a ScreenOpener>,
+    pub quality: AdvertCards,
+    /// The circuit's `Lighting.Billboard brightness`.
+    pub brightness: f32,
+}
+
 /// Finds the movie for `track_model`'s screens and opens it. A title whose movie is not known
 /// keeps its stubs; a known movie that cannot be played removes the screen draws from
 /// `track_model`. Either way a report line says so.
 pub(super) fn load(
     archives: &mut oag_assets::Archives,
-    title: &oag_title::Title,
-    mode: Mode,
+    wanted: Wanted<'_>,
     track_model: &mut Model,
-    opener: Option<&ScreenOpener>,
-    quality: AdvertCards,
-    brightness: f32,
     report: &mut Vec<String>,
 ) -> Option<Screens> {
+    let Wanted {
+        title,
+        mode,
+        track,
+        opener,
+        quality,
+        brightness,
+    } = wanted;
+    if mode == Mode::Zone
+        && title
+            .video_screens
+            .is_some_and(|atlas| !atlas.plays_in_zone(track))
+    {
+        report.push("video screens: none, a ported circuit's Zone plays no movie".to_string());
+        return None;
+    }
     let mut numbered = oag_render::gantry::video_screen_slots(track_model);
     // A title with a movie plays it on its `billboardN` stubs too, which are otherwise
     // placeholders for adverts.
