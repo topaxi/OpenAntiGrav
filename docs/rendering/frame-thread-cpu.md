@@ -813,8 +813,10 @@ neither frame shows it (it is held at its first frame).
 **Not the cause, measured.** The result capture (`records::save`, ghost save, tournament fold)
 costs 0.12 to 0.14 ms on the finishing frame and a ghost write 0.5 to 0.6 ms at a lap crossing;
 the two loyalty saves in `build_endrace` are the same kind of write (`std::fs::write`, no fsync).
-They stayed on the frame thread then; since 2026-10-29 they go through `records::save_in_background`
-(see "The save on the finish frame" below). `ticks` is 0.2 to 1.5 ms across the finish.
+They stayed on the frame thread then; since 2026-10-29 the records and loyalty writes go through
+`records::save_in_background` (see "The save on the finish frame" below). The ghost write became an
+atomic write with an fsync (ADR-0095) and moved off the frame thread on 2026-12-13 ("2048's
+end-of-race pages" below). `ticks` is 0.2 to 1.5 ms across the finish.
 
 ### The save on the finish frame (2026-10-29, `cursor-pure-2048-saves`)
 
@@ -2818,3 +2820,75 @@ type. **Omega's five `*2048` teams** still log `no Ship preview to build ahead` 
 hulls are `<Team>2048\<n>\ship.vex`, the warm asks for `<Team>2048\ship.vex`), so their first hull
 compiles on the `preview-read` worker, late rather than a stall.
 
+
+## 2048's end-of-race pages (2026-12-13, `2048-endrace-hitch`)
+
+Reported from play: 2048's end-of-race screen blocked rendering for about a second. The finish
+frame fix above covered the disc dialects (Pulse, HD) only: `endrace_prep_args` returned `None`
+for 2048's `Touch` dialect, so `build_endrace_touch` opened the source, read the definition and
+its textures and built the renderer on the finishing frame.
+
+**What it waited on** (release, RX 7800 XT, `--drive` with timers around each step, removed
+again, warm page cache, three runs, load 28 to 37): source open 6 to 17 ms, definition and textures
+13 to 21 ms, renderer 24 to 34 ms. The frame's `prep` phase carried all of it, and it grows with
+load and a cold disk (table below). A Time Trial's finishing tick also wrote the ghost on the
+frame thread, an atomic write ending in an fsync (ADR-0095), 4 to 7 ms on this host's NVMe and
+unbounded on a slow or busy disk.
+
+**Fix.** The same worker as the disc dialects builds 2048's pages from the race's first frame
+(`EndRacePrepArgs::run_touch`, `TouchPrep`); the finishing frame words the result and takes them.
+The ghost write (the file, not the copy of the lap) runs on a `ghost-save` thread (`ghosts::save_in_background`), joined before a
+race reads its ghost and before the process exits (`records::finish_background_saves`).
+
+**The worker's upload reached the race's frames.** With the whole front-end sheet (5063x8029
+texels, about 160 MB) re-uploaded on the worker, the frame thread waited in `scene` during the
+race's first ticks: worst frame of ticks 1 to 30, four alternated runs each at load 7 to 38,
+4.0 to 17.0 ms before and 22.7 to 25.8 ms with the worker (single runs under heavier load up to
+105 ms). Starting the worker 3 s into the race moved the same cost there (23.7 to 50.0 ms).
+The pages draw only their own textures, so `TouchPrep::build` uploads a sheet cut to those
+(`Sheet::subset`, 512x970). Ticks 1 to 30, five alternated runs each at load 4 to 17: 3.8 to
+4.8 ms before, 3.9 to 5.5 ms after. The two end pages are within 1/255 of the whole-sheet render
+(`--seed 1 --drive` screenshots).
+
+**Finishing frame**, whole-frame phase total. The first 2048 campaign event (a Time Trial) from the
+menus to its end on the autopilot, headless `gamescope --backend headless -W 960 -H 544`,
+`OAG_PIPELINE_CACHE=0`, `OAG_PHASE_SPIKE_MS=8` (a frame under 8 ms prints nothing). Cold is a
+fresh `MESA_SHADER_CACHE_DIR`, warm the directory the cold run filled; **both evict the game's
+files from the page cache** (`posix_fadvise(DONTNEED)`) before launch. Load average at start and
+end of each run in brackets. The "after" rows were taken before the sheet was cut, which only
+changes the worker's side; the last rows are the final build.
+
+| Run | Before, ms (`prep`) | After, ms |
+| --- | --- | --- |
+| cold 1 | 45.0 (41.7) (10, 16) | 41.1 (`ticks` 26.8, `prep` 2.9) (23, 42) |
+| warm 1 | 130.9 (127.6) (16, 71) | 12.4 (42, 5) |
+| cold 2 | 682.6 (640.7) (9, 47) | under 8 (7, 13) |
+| warm 2 | 482.7 (440.3) (47, 46) | under 8 (9, 16) |
+| cold 3 | | 9.1 (39, 11) |
+| warm 3 | | under 8 (11, 5) |
+| cold, final build | | 9.6 (8, 26) |
+| warm, final build | | under 8 (26, 3) |
+
+No other frame in the 4 s after the finish passes 39 ms before or 40 ms after. The 41.1 ms after
+frame is in `ticks`, not the pages; it was not attributed (the other runs do not repeat it).
+The other machines' about 1 s is consistent with the 483 and 683 ms runs, not reproduced exactly.
+
+```sh
+OAG_PHASE_SPIKE_MS=8 OAG_PIPELINE_CACHE=0 MESA_SHADER_CACHE_DIR=<dir> \
+  gamescope --backend headless -W 960 -H 544 -w 960 -h 544 -r 60 -- \
+  oag-game data/extracted/vita/PCSF00007 --no-audio --autopilot --frame-log \
+  --script "8:cross,12:start,16:cross,20:cross,24:cross,260:quit"
+```
+
+Tests: `endrace_prefetch_2048_ground_truth` (the pages are built before `race finished`; red when
+the worker skips 2048), `the_touch_finishing_frame_reads_no_disc_and_builds_no_gpu_resource`,
+`a_background_save_returns_before_the_write_and_finishing_lands_it`.
+
+**HD: ported.** Its `Field` screens were already built on the worker; a wrecked
+race through the menus (`--drive`, `OAG_PHASE_SPIKE_MS=20`, so no presentation) prints no frame
+over 20 ms after `race finished`. **Omega: checked, differs.** It names no EndRace definition, so
+the built-in results table stands; the worker's attempt to read Pulse's path fails during the race,
+and no frame after `race finished` passes 20 ms in the same walk.
+
+**Not on the web**, as above. **Pure** still builds its pages on the finishing frame
+(`build_endrace_pure`); not measured.

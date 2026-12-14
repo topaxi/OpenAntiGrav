@@ -37,6 +37,12 @@ pub struct CraftArmament {
     /// Scale on the damage this craft's weapons do (`weapon_damage_multiplier`, `1` where the
     /// file authors none).
     pub damage_multiplier: f32,
+    /// Scale on the slowdown weapon hits owe this craft (`weapon_slow_down_multiplier`, `1`
+    /// where the file authors none).
+    pub slow_down_multiplier: f32,
+    /// Scale on the push a blast gives this craft (`weapon_blast_force_multiplier`, `1` where
+    /// the file authors none; nothing at or below zero).
+    pub blast_force_multiplier: f32,
     /// Shield a second the craft regains while racing with damage on (`regenerate_health`,
     /// `0` where the file authors none).
     pub regenerate: f32,
@@ -52,6 +58,8 @@ impl Default for CraftArmament {
             gift_cannon_time: None,
             can_absorb: true,
             damage_multiplier: 1.0,
+            slow_down_multiplier: 1.0,
+            blast_force_multiplier: 1.0,
             regenerate: 0.0,
         }
     }
@@ -94,6 +102,15 @@ impl CraftArmament {
                 .weapons
                 .and_then(|weapons| weapons.weapon_damage_multiplier)
                 .unwrap_or(1.0),
+            slow_down_multiplier: stats
+                .weapons
+                .and_then(|weapons| weapons.weapon_slow_down_multiplier)
+                .unwrap_or(1.0),
+            // The executable's push block runs only above zero.
+            blast_force_multiplier: stats
+                .weapons
+                .and_then(|weapons| weapons.weapon_blast_force_multiplier)
+                .map_or(1.0, |scale| scale.max(0.0)),
             // The executable asks only whether it is above zero.
             regenerate: stats
                 .regenerate_health

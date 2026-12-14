@@ -3,31 +3,28 @@
 //! [`super::endrace`]. The runtime is
 //! `crate::app::race_stage::endrace_touch::TouchRuntime`.
 
-use log::warn;
-
-use crate::endrace::touch::{Facts, load, summary, xp_result};
+use crate::endrace::touch::{Facts, summary, xp_result};
 use oag_gameplay::input::Button;
 use oag_ui_screens::endrace::touch::Hit;
 
 use crate::app::race_stage::endrace_touch::{Action, EndRace, Press, TouchRuntime};
+use crate::app::session::endrace::prefetch::Prepared;
 use crate::app::stage::Stage;
 
 use super::Session;
 
 impl Session {
     /// [`Session::build_endrace`]'s touch branch, reached once per finished
-    /// race from its guards: opens the source, reads the pages, words the race
-    /// and builds the runtime. Any failure marks the race
-    /// `endrace_unavailable` so the built-in results table stays, and says why.
+    /// race from its guards: takes the pages the worker built while the race ran,
+    /// words the race and puts the runtime together. Any failure marks the race
+    /// `endrace_unavailable` so the built-in results table stays; the worker says why.
     pub(super) fn build_endrace_touch(&mut self) {
         let Stage::Race(stage) = self.stack.top() else {
             return;
         };
-        let (Some(shell), Some(race_options)) = (self.shell.as_ref(), self.race_options.as_ref())
-        else {
+        let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let title = shell.title;
         // The pages summarise one racer (their place, medal and records), so for a
         // race several people flew they would be slot 0's alone: the built-in
         // table, which names every person, stays instead. Chosen, not measured -
@@ -44,11 +41,6 @@ impl Session {
             self.mark_endrace_unavailable();
             return;
         }
-        let Some(entry) = title.front_end.and_then(|f| f.endrace_entry) else {
-            warn!("{} names no EndRace definition", title.name);
-            self.mark_endrace_unavailable();
-            return;
-        };
         let facts = Facts::from_race(
             &stage.race,
             stage
@@ -67,72 +59,12 @@ impl Session {
             )
             .and_then(|(banked, ranks)| xp_result(banked, ranks, &strings));
         let model = summary(&facts, &strings, xp);
-        let faces = oag_ui_screens::picker::FaceScales::default();
-        let grid = [shell.space.size.0, shell.space.size.1];
-        let globals: Vec<(String, String)> = shell
-            .globals
-            .iter()
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect();
-        let global_refs: Vec<(&str, &str)> = globals
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect();
-        let (source, dlc) = (race_options.source.clone(), race_options.dlc.clone());
-        let (base, space, atlas, scales) = (
-            shell.sprites.clone(),
-            shell.space,
-            shell.font.clone(),
-            shell.face_scales.clone(),
-        );
-        let (packs, pure_packs, problems) =
-            oag_source::dlc::packs_from_defaults(&dlc, &oag_source::cache::default_dlc_cache_dir());
-        for problem in problems {
-            warn!("{problem}");
-        }
-        let mut archives = match oag_source::title::open_source(&source, packs, pure_packs) {
-            Ok(opened) => opened.archives,
-            Err(error) => {
-                warn!("cannot open {source} for the EndRace pages: {error:#}");
-                self.mark_endrace_unavailable();
-                return;
-            }
+        let Some(Prepared::Touch(prep)) = self.take_endrace_prep() else {
+            self.mark_endrace_unavailable();
+            return;
         };
-        let screens = match load(
-            &mut archives,
-            entry,
-            &strings,
-            faces,
-            grid,
-            &base,
-            &global_refs,
-        ) {
-            Ok(screens) => screens,
-            Err(error) => {
-                warn!("{error:#} - keeping the built-in results table");
-                self.mark_endrace_unavailable();
-                return;
-            }
-        };
-        match TouchRuntime::new(
-            &self.gpu.device,
-            &self.gpu.queue,
-            self.gpu.output.config.format,
-            screens,
-            model,
-            space,
-            atlas,
-            scales,
-        ) {
-            Ok(runtime) => {
-                if let Stage::Race(stage) = self.stack.top_mut() {
-                    stage.endrace = Some(EndRace::Touch(Box::new(runtime)));
-                }
-            }
-            Err(error) => {
-                warn!("cannot build the EndRace pages' renderer: {error:#}");
-                self.mark_endrace_unavailable();
-            }
+        if let Stage::Race(stage) = self.stack.top_mut() {
+            stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(*prep, model))));
         }
     }
 

@@ -7968,6 +7968,17 @@ last lap's end (per lap) and when the run stops (end of run), kept apart:
 | pure/sebenco | RAPIER | elite | 27.5 to 4.4 | 4 to 0 | 38 to 35 | 41.34 to 41.16 | 72.6 to 92.3 | 68.6 to 91.1 |
 | pure/sebenco | RAPIER | novice | 38.6 to 5.3 | 7 to 0 | 281 to 371 | 55.37 to 54.91 | 108.8 to 134.8 | 101.1 to 134.0 |
 
+**The `pure/sebenco` rows predate ADR-0113** (read 2026-12-14). They flew Pulse craft under
+Pure's craft-body laws; since `6e3f301b4` the craft fly their own title's. Under the same
+command this driver's Sebenco wall ticks read 102 (PHANTOM Elite), 978 (PHANTOM Novice), 41
+(RAPIER Elite, within spread of 35) and 709 (RAPIER Novice); PHANTOM laps are 43.98 and 57.75 s, shield per lap
+(last lap) 77.2 and 120.0, end of run 77.8 and 124.3. The rise is the craft laws, not the
+driver: with Pure's `CraftLaws` put back at that commit the rows are 34 and 361 again, and at
+Novice the doubled engine output is the necessary term (288 without it). The Pulse circuits'
+rows do not move (`01_Track` PHANTOM 146 and 748 on main). Contact loss per craft on Sebenco
+moved too: PHANTOM 5.6 to 9.2 (Elite) and 5.7 to 8.5 (Novice), RAPIER 4.4 to 6.1 and 5.3 to
+6.9, so the Sebenco figures in this table's contact column are stale with it.
+
 The share of contact loss in episodes of 60 ticks or more falls from 0.51-0.62 to 0.00-0.02 on
 the two Pulse circuits and from 0.85-0.89 to 0.31 on Sebenco Climb. Each rule alone (same
 board): the lift alone takes contact loss down 26 to 61 % with wall ticks unchanged, but laps on
@@ -8152,10 +8163,11 @@ both sides alike; per-lap shield is the last lap's end, end of run is the window
   Walls within 60 ticks of a contact fall in 14 of 16 cells.
 - **Contact loss rises in 13 of 16 cells**: a delayed push separates craft later. On
   Pulse and park it stays within 2.0 to 5.9 per craft (`01_Track` PHANTOM Elite 2.6 to 3.9,
-  +2.5 se). **On Sebenco it is a regression**: 7.3 to 13.1 against main's 6.1 to 9.2, +2.7 to
+  +2.5 se). **On Sebenco it costs contact**: 7.3 to 13.1 against main's 6.1 to 9.2, +2.7 to
   +3.8 se in three cells (RAPIER Elite +1.6), and the end-of-run shield falls 2.7 to 3.5 per
-  craft (-1.7 to -2.9 se) where walls do not move. Above the 2 to 6 the push gave there on
-  the 48-seed table, where main itself now reads above it.
+  craft (-1.7 to -2.9 se) where walls do not move. The 2 to 6 band of the 48-seed table
+  predates ADR-0113 (Pulse craft on Pure's track fly Pulse's laws), which moved main's own
+  Sebenco walls and contact; judged against current main on the same seeds, as here.
 - So the rows move both ways only across measures, walls down and contact up, which is the
   ring's delay. The terms on the push path were audited in the 48-seed run (no fitted term);
   none was retuned.

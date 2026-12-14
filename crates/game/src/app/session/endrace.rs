@@ -76,7 +76,7 @@ impl Session {
         // The screens, the renderer and the trophy previews do not depend on how the race went,
         // so a worker built them while it ran. Only a race that began before there was a
         // prefetch, or one whose worker failed, builds them here.
-        let Some(prep) = self.take_endrace_prep() else {
+        let Some(prefetch::Prepared::Disc(prep)) = self.take_endrace_prep() else {
             self.mark_endrace_unavailable();
             return;
         };
@@ -480,7 +480,7 @@ impl Session {
         );
 
         let mut runtime = EndRaceRuntime::new(
-            prep,
+            *prep,
             skin,
             frame,
             strings,

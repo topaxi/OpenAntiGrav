@@ -78,9 +78,20 @@ which names them.
 | `0x24` | `0x8134fc58` | `Scream_OpGoto` | 88 | Scans the cue's commands for a marker whose **low operand byte** equals its own (`*param_3`), refuses a ninth goto in one tick (`DAT_819d975c < 9`), no marker ends the cue. Pulse and HD compare operand byte 1 (the port's `marker_id`) |
 | `0x29` | `0x813502fa` | `Scream_OpKeyOffVoices` | 88 | Keys off the handler's voices and its type-4 children (`FUN_81355dba`) |
 | `0x2e` | `0x8134fe5c` | `Scream_OpGotoRandomMarker` | 88 | Logs `"Goto Random Marker Ex"`. Record `[first, last, mode, history]`: mode `0` picks `first + rand % (last - first + 1)` (`FUN_813b1410` is `mls`, a signed remainder), no history; modes `1` and `2` keep a ring of the last picks. Then the goto above |
+| `0x15` | `0x8134eed2` | `Scream_OpLoopStart` | 88 | Logs `"Loop Start"`, returns zero |
+| `0x16` | `0x8134ef14` | `Scream_OpLoopEnd` | 88 | Logs `"Loop End"`, scans back for `0x15`; returns `1` only when run twice in a tick (flag `0x40`) |
+| `0x1c` | `0x8134f748` | `Scream_OpSetPitchbend` | 88 | Logs `"Set Pitchbend"`; the low operand byte over 127 (128 if negative), clamped to `-1..1` |
+| `0x22` | `0x8134fb50` | `Scream_OpGuard` | 88 | Logs `"Test Register"`; `[variable, mode, immediate]` from the low byte up, a negative variable a global, mode `0` skips when `immediate <= value`, `1` when unequal, `2` when `value <= immediate`, `3` when equal |
 | master tick | `0x81354b74` | `Scream_RunMasterTicks` | 82 | Accumulates the frames rendered (`DAT_819da2fc`) and runs one tick per `48000 / (240 * m)` frames, `m` = `DAT_8153bc9c`, initialised `1.0` in `FUN_8134af2c` (SCREAM 7.0.29) and written nowhere else; its other reader `FUN_8135718a` is the pitch scale. **240 Hz, read not run** |
 
 The handlers are read correctly. This page first tied them to `321_NGP` and `Go_NGP`, but it had resolved those two names to the wrong cues (`+8`, the bucket); the real cues 70 and 68 use only key-ons, markers, gotos and `0x22`. `0x04` and `0x29` belong to `PLASMA` (`Weapons_NGP.bnk` cue 2).
+
+## The held lock tone (2026-12-13)
+
+`~NGP_MissileLock` (`Weapons_NGP.bnk` cue 63) is the loop `0x15, 0x22(var0 == 0), 0x1c +0 (delay 50),
+0x22(var0 == 1), 0x1c +6 (delay 15), 0x01, 0x01, 0x29 (delay 30), 0x16`, run by the handlers above.
+The port runs it on a `Runner` with `WalkModel::vita` (`oag_formats::sblk::runner`), the seek/lock state
+as variable 0 as HD's `HudSight_UpdateTone` writes it (**inherited from HD**, the Vita writer unread).
 
 ## What the port plays (2048)
 

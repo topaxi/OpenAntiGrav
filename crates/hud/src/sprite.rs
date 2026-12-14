@@ -564,6 +564,81 @@ impl Sheet {
         self.get(src).map_or([1.0, 1.0], |placed| placed.scale)
     }
 
+    /// The images `srcs` name, cut out of this sheet into one of their own: what a renderer
+    /// that draws only those has to upload. A `src` this sheet lacks is left out. Each entry
+    /// keeps its pixels and everything about its [`Placed`] but where it sits.
+    #[must_use]
+    pub fn subset<S: AsRef<str>>(&self, srcs: &[S]) -> Self {
+        // A texture pack's picture is `scale` times the size `Placed` says.
+        let texels = |p: &Placed| {
+            let side = |size: u32, scale: f32| (size as f32 * scale).round() as u32;
+            (side(p.width, p.scale[0]), side(p.height, p.scale[1]))
+        };
+        let mut kept: Vec<(String, Placed)> = Vec::new();
+        for src in srcs.iter().map(AsRef::as_ref) {
+            if let Some(placed) = self.get(src)
+                && !kept.iter().any(|(name, _)| name == src)
+            {
+                kept.push((src.to_string(), placed));
+            }
+        }
+        if kept.is_empty() {
+            return Self::default();
+        }
+        // Stacked in one column, another beside it past `MAX_SIDE`, as `assemble` wraps. Each
+        // crop carries the ring of texels round it, so filtering at its edge reads what it did.
+        const RING: u32 = 1;
+        let (mut x, mut y, mut column, mut width, mut height) = (0, 0, 0, 0, 0);
+        let mut at = Vec::with_capacity(kept.len());
+        for (_, placed) in &kept {
+            let (w, h) = texels(placed);
+            let (w, h) = (w + 2 * RING, h + 2 * RING);
+            if y > 0 && y + h > MAX_SIDE {
+                x += column;
+                (y, column) = (0, 0);
+            }
+            at.push((x, y));
+            column = column.max(w);
+            width = width.max(x + w);
+            height = height.max(y + h);
+            y += h;
+        }
+        let mut rgba = vec![0u8; width as usize * height as usize * 4];
+        let mut placed_out = Vec::with_capacity(kept.len());
+        for ((name, placed), (x, y)) in kept.into_iter().zip(at) {
+            let (w, h) = texels(&placed);
+            for row in 0..h + 2 * RING {
+                // Clamped to this sheet's edge, as the sampler clamps.
+                let from_y = (placed.y + row).saturating_sub(RING).min(self.height - 1);
+                for col in 0..w + 2 * RING {
+                    let from_x = (placed.x + col).saturating_sub(RING).min(self.width - 1);
+                    let from = (from_y as usize * self.width as usize + from_x as usize) * 4;
+                    let to = ((y + row) as usize * width as usize + (x + col) as usize) * 4;
+                    rgba[to..to + 4].copy_from_slice(&self.rgba[from..from + 4]);
+                }
+            }
+            let placed = Placed {
+                x: x + RING,
+                y: y + RING,
+                ..placed
+            };
+            placed_out.push((name, placed));
+        }
+        let density = self
+            .density
+            .iter()
+            .filter(|(name, _)| placed_out.iter().any(|(kept, _)| kept == name))
+            .cloned()
+            .collect();
+        Self {
+            width,
+            height,
+            rgba,
+            placed: placed_out,
+            density,
+        }
+    }
+
     /// The alpha of one texel of `placed`, addressed as a fraction of the
     /// image on each axis, `0.0..=1.0`.
     ///
@@ -721,6 +796,50 @@ impl Sheet {
 
 #[cfg(test)]
 mod tests {
+    /// A cut sheet holds the named images' own pixels at its own places, and nothing else.
+    #[test]
+    fn a_subset_keeps_the_named_images_pixels_and_drops_the_rest() {
+        let image = |src: &str, width: u32, height: u32, shade: u8| super::DecodedImage {
+            src: src.to_string(),
+            width,
+            height,
+            rgba: (0..width * height * 4)
+                .map(|i| shade + (i % 7) as u8)
+                .collect(),
+            quad_extent: Some([3.0, 4.0]),
+            quad_centre: None,
+            blend: None,
+        };
+        let sheet = super::Sheet::build_with(
+            &[],
+            vec![
+                image("a", 4, 3, 10),
+                image("big", 64, 64, 80),
+                image("b", 5, 2, 160),
+            ],
+            &mut Vec::new(),
+        );
+        let cut = sheet.subset(&["b", "a", "b", "missing"]);
+        assert!(cut.get("big").is_none() && cut.get("missing").is_none());
+        assert!(cut.rgba.len() < sheet.rgba.len() / 8);
+        for src in ["a", "b"] {
+            let (from, to) = (sheet.get(src).unwrap(), cut.get(src).unwrap());
+            assert_eq!(
+                (to.width, to.height, to.quad_extent),
+                (from.width, from.height, from.quad_extent)
+            );
+            let pixels = |s: &super::Sheet, p: super::Placed| -> Vec<u8> {
+                (p.y..p.y + p.height)
+                    .flat_map(|y| {
+                        let at = ((y * s.width + p.x) * 4) as usize;
+                        s.rgba[at..at + p.width as usize * 4].to_vec()
+                    })
+                    .collect()
+            };
+            assert_eq!(pixels(&cut, to), pixels(&sheet, from), "{src}");
+        }
+    }
+
     use super::*;
 
     /// A `.mip` of `width` by `height`, 8bpp, in a palette of one opaque colour.

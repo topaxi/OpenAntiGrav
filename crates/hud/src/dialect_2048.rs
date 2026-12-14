@@ -177,10 +177,7 @@ pub(super) fn pickup_sprites_uv_rewrite(
                 icon.rect[0] + icon.rect[2] * 0.5,
                 icon.rect[1] + icon.rect[3] * 0.5,
             ];
-            let to = [
-                frame.rect[0] + frame.rect[2] * 0.5 + PICKUP_SLOT_NUDGE_X,
-                frame.rect[1] + frame.rect[3] * 0.5,
-            ];
+            let to = slot_centre(frame);
             let flight = pickup_flight(from, to, fly.unwrap_or(f32::INFINITY));
             icon.rect[0] = flight.centre[0] - icon.rect[2] * 0.5;
             icon.rect[1] = flight.centre[1] - icon.rect[3] * 0.5;
@@ -301,6 +298,28 @@ const PICKUP_FLY_SPEED: f32 = 1800.0;
 /// How far right of `PickupBgFrame`'s centre the held icon settles: the `2.0` `Hud_BindWidgets`
 /// (`0x81192cd0`) adds to the slot's x.
 const PICKUP_SLOT_NUDGE_X: f32 = 2.0;
+
+/// The shift that takes `PickupParent`'s children from their authored top-centre rect to the
+/// pickup slot, and the slot's frame: the same two points the grant's fly runs between
+/// ([`pickup_sprites_uv_rewrite`]).
+pub(super) fn pickup_slot_shift(layout: &Layout) -> Option<([f32; 2], &Sprite)> {
+    let icon = layout.sprite(PICKUP_ICON_2048)?;
+    let frame = layout.sprite(PICKUP_BG_FRAME_2048)?;
+    let from = [
+        icon.rect[0] + icon.rect[2] * 0.5,
+        icon.rect[1] + icon.rect[3] * 0.5,
+    ];
+    let to = slot_centre(frame);
+    Some(([to[0] - from[0], to[1] - from[1]], frame))
+}
+
+/// Where the held icon settles on `frame`.
+fn slot_centre(frame: &Sprite) -> [f32; 2] {
+    [
+        frame.rect[0] + frame.rect[2] * 0.5 + PICKUP_SLOT_NUDGE_X,
+        frame.rect[1] + frame.rect[3] * 0.5,
+    ]
+}
 
 /// Where the grant's fly has put the icon's centre, and how far along the frame's width is.
 struct PickupFlight {

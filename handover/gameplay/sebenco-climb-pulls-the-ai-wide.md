@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-13
+updated: 2026-12-14
 summary: "Open: Sebenco walls rise as contact falls; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide"
 size: M (55)
 difficulty: medium (50)
@@ -146,6 +146,9 @@ another reason: the climb pulls the craft wide".
   - **The pin itself**: hull `feisar2048\3` on the line lands on about half its passes. Not
     a physics change for an AI lane; a live read of the original's clip against a hull over a
     gap edge would settle whether the original pins too.
+- Under Pulse's doubled engine this driver's Sebenco walls rise and why is not
+  traced, and Pure-on-Pulse figures from before ADR-0113 are stale
+  ("Sebenco's wall ticks on current main, bisected", below).
 
 ## Next Steps
 
@@ -193,11 +196,15 @@ another reason: the climb pulls the craft wide".
      with `contact before`) after items 1 and 3 land. Do not retune the push to hide it.
    - Re-measured against main 2026-12-13 (16 seeds, `docs/gameplay/ai.md`, "Re-measured
      against main"): walls at or below main in 12 of 16 cells; contact loss up in 13, and on
-     Sebenco 7.3-13.1 per craft against main's 6.1-9.2 (+2.7 to +3.8 se in three cells,
-     end-of-run shield -2.7 to -3.5), above the push's 2-6 band. Split with the push off
-     (`docs/gameplay/ai.md`, "Split with the push off"): no push 20-50 per craft, main's push
-     6.1-9.2, the ring's 7.0-13.2, so the ring keeps 82-95 % of the push's reduction and adds
-     +0.9 to +4.0; the rest above the band is main's own drift (a separate bisect lane).
+     Sebenco 7.0-13.2 per craft against main's 6.1-9.2 (+1.2 to +4.2 se, end-of-run shield
+     0.7 above to 3.5 below main's). The 2-6 band and the 2026-12-12 Sebenco rows predate
+     ADR-0113 and are stale (bisected below); judged against current main with the same
+     seeds, Sebenco walls are within 1 se of main in all four cells (PHANTOM Elite 100 against
+     102, Novice 1,053 against 978, RAPIER Elite 40 against 41, Novice 707 against 709).
+     Split with the push off (`docs/gameplay/ai.md`, "Split with the push off"): no push
+     20-50 per craft, main's push 6.1-9.2, the ring's 7.0-13.2, so the ring keeps 82-95 % of
+     the push's reduction on current main; its cost there is +0.9 to +4.0 contact loss per
+     craft.
 
 ## Head-to-head board
 
@@ -207,3 +214,59 @@ circuits, classes and seeds. Pure's original driver is refused (no tables), so a
 Pure comparison against the original is not available; the Pure rows (Blue Ridge,
 Sebenco Climb) are ours alone, and the 16-seed `craft ticks` there (3,960 to
 10,547 per race) can be read beside Pulse's (1,746 to 5,543).
+
+## Sebenco's wall ticks on current main, bisected (2026-12-14)
+
+**The rise is `6e3f301b4` (ADR-0113): a cross-disc race flies the craft by the
+craft title's laws.** The 2026-12-12 Sebenco rows (the table in Next Steps item
+6 and in `docs/gameplay/ai.md`) were measured with Pulse craft under Pure's
+`CraftLaws`. Under ADR-0113 they fly Pulse's. No AI change is involved, and it
+is the intended law, so the rows are a stale baseline rather than a regression.
+
+Sebenco wall ticks per race (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off
+OAG_CONTACTS=1 OAG_NO_LONE=1`, 16 seeds, field; mean ± standard error):
+
+| class, difficulty | `21e47ae4f` and `6ac67f1ab` (before) | `6e3f301b4` and main `6b6a58ab6` |
+| --- | --- | --- |
+| PHANTOM Elite | 34 ± 5 | 102 ± 15 |
+| PHANTOM Novice | 361 ± 49 | 978 ± 50 |
+| RAPIER Elite | 35 ± 3 (at `6ac67f1ab`) | 41 ± 8 (at `6e3f301b4`) |
+| RAPIER Novice | 371 ± 43 (at `6ac67f1ab`) | 709 ± 63 (at `6e3f301b4`) |
+
+PHANTOM Novice lap 56.16 to 57.75 s; shield per lap (last lap) 128.8 to 120.0;
+shield at end of run 133.4 to 124.3. PHANTOM Elite lap 41.35 to 43.98 s; per lap
+86.8 to 77.2; end of run 84.3 to 77.8.
+
+- **`01_Track` did not move**: PHANTOM Elite 146 and Novice 748 are identical at
+  every commit measured. 748 is the committed push's own figure (664 is the
+  figure before the push). A Pulse circuit with Pulse craft is single-disc, so
+  ADR-0113 does not touch it. The reading that it rose is against the 48-seed
+  table on the lane-ring branch, whose push-at-once column reads 730 (pre-push
+  656): seeds 1-48 against 1-16, not a commit.
+- RAPIER Elite (35 to 41) is within spread; do not judge a change against it.
+- **Craft contact loss per craft moved with it** (`pair`, same runs, before to
+  after): PHANTOM Elite 5.6 to 9.2, Novice 5.7 to 8.5; RAPIER Elite 4.4 to 6.1,
+  Novice 5.3 to 6.9. So Next Steps item 6's "2 to 6 per craft" band is stale on
+  Sebenco too. `01_Track` reads 2.6 and 4.7 at both.
+- `656efb434`, the commit before (the start boost read off the craft's disc):
+  PHANTOM Novice 347, within seed spread of 361.
+- **Which law** (`6e3f301b4` with `CraftLaws` fields set one group at a time,
+  PHANTOM): putting Pure's whole `CraftLaws` back gives 34 and 361 exactly;
+  putting the circuit's `<Global>` back instead gives 109 and 1104, so
+  `<Global>` is not it. Setting every differing `CraftLaws` field to Pulse's
+  value reproduces main's rows bit for bit.
+  - **Novice**: the engine's doubled output is the necessary term. All of
+    Pulse's laws but the doubling: 288 (all of them: 978).
+  - **Elite**: not one field. All but the doubling reads 146 against 102 with
+    it; from Pure's laws the bank-to-yaw gain alone (50 to 30) reads 78 and
+    doubling plus ground drag 141.
+  - From Pure's laws, the code pitch block with the pitch gate and air bias
+    (364) and the field's start boost (347) leave Novice where it was.
+- Where (PHANTOM Novice, 16 seeds, `OAG_EVENTS=1`, wall episodes of 30 ticks or
+  more): 32 episodes (2,085 ticks) become 164 (7,955), across line samples
+  200-1599, not only on the climb. Why the driver meets the wall more under the
+  doubled engine is not traced.
+- **Open**: every other Pure-on-Pulse figure dated before 2026-12-12 22:25
+  (contact loss, the head-to-head Pure rows, the Citta Nuova and Chenghou
+  findings) was taken under the mixed laws and is not re-measured. The bend
+  bound in `pure_race_ground_truth` already was (`6ef3b7755`).

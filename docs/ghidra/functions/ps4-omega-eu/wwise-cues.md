@@ -93,6 +93,10 @@ Notes on single rows:
   shot is the super cartridge's. The other `CANNON` post (`0x01391a53`, `FUN_013916a0`) sits beside
   `PulseBullet` and four track names and is not this port's Cannon; `NGP_Cannonfire_LoopStart`/`Stop`
   are posted by the weapon controllers (`FUN_01315cc0`, `FUN_017bace0`) and are not a one-shot.
+* **`CannonHeavy`.** `NGP_CannonHeavy__Weapons_NGP` starts no sound this loader reads;
+  `NGP_CannonHeavy_PC__Weapons_NGP` plays 2 voices (measured by
+  `omega_countdown_ground_truth.rs`), so the player alone hears the gifted shot and any other
+  emitter plays `Cannon`'s event.
 * **`SpeedupPad` (70).** `FUN_0173b210` posts twice: `Pad_General` on `Weapons_NGP` (`0x0173bace` reads
   the slot, `0x0173bae4` the string), then `Pad_<team>` (`Pad_Auricom`, `Pad_Feisar`, `Pad_Qirex`,
   `Pad_AGsystems`, `Pad_Piranha`, picked by `strcmp` on the team, 2048 teams mapped to the HD ones) on

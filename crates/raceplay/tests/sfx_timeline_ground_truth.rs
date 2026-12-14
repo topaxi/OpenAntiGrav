@@ -458,7 +458,7 @@ fn waveform_of(bank: &oag_formats::sblk::Bank, sound: &oag_formats::sblk::Sound)
     let pcm = if sound.is_adpcm() {
         sblk::decode_adpcm(sblk::adpcm_played(data))
     } else {
-        sblk::decode_pcm16(data)
+        sblk::decode_pcm16(data, sound.order)
     };
     (pcm.len(), sound.sample_rate())
 }

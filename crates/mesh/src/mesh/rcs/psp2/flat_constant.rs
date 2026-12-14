@@ -1,19 +1,28 @@
-//! Omega materials whose GCN pixel programs sample no colour texture and are a constant:
-//! `metallic`, `dc_metallic` and `diffuse_spec_constant` end `light * diffuse + specular`
-//! with the material's own constant, `emissive` is its `EmissiveColour` mixed with the fog
-//! and nothing else (`gcn_dump` on Amphiseum's and Moa Therma's material files: no sampler,
-//! one constant, the 45- and 43-instruction ambient programs; `docs/formats/rcsmaterial.md`,
-//! "Omega's constant diffuse families").
+//! Omega and 2048 materials whose pixel programs sample no colour texture and are a constant.
 //!
-//! The diffuse parameters are [`crate::mesh::rcs::skin`]'s table, the ones HD's microcode
-//! reads. Its other rows (`dc_constantglow`, `cf_constantcolourglow`, `dc_glowlightband`,
-//! `mesh_colour_constant`) stay unwired here until their GCN programs are read.
+//! Omega's `metallic`, `dc_metallic` and `diffuse_spec_constant` end
+//! `light * diffuse + specular` with the material's own constant, `emissive` is its
+//! `EmissiveColour` mixed with the fog and nothing else (`gcn_dump`;
+//! `docs/formats/rcsmaterial.md`, "Omega's constant diffuse families"). 2048's
+//! `diffuse_spec_constant` multiplies `diffuse` and `fc05_colour_lambert` multiplies
+//! `ColourDiffuse` by the lightmap light (`vita-usse.py disasm`; same page, "2048's
+//! constant diffuse families").
+//!
+//! The diffuse parameters are [`crate::mesh::rcs::skin`]'s table where HD's microcode reads
+//! them. Its other rows (`dc_constantglow`, `cf_constantcolourglow`, `dc_glowlightband`,
+//! `mesh_colour_constant`) stay unwired here until their programs are read.
 
 use crate::mesh::ModelTexture;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{lighting_only, material::Material};
 
 const DIFFUSE_FAMILIES: [&str; 3] = ["metallic", "dc_metallic", "diffuse_spec_constant"];
+
+/// The 2048 families read, each with its colour parameter's name.
+const VITA_FAMILIES: [(&str, &str); 2] = [
+    ("diffuse_spec_constant", "diffuse"),
+    ("fc05_colour_lambert", "ColourDiffuse"),
+];
 
 /// The one-texel picture of `material`'s constant diffuse, encoded for Omega's scene: its
 /// `.gnf` texels decode with the sRGB curve, so a program-computed colour is bound as the
@@ -30,6 +39,22 @@ pub(super) fn diffuse(material: &Material) -> Option<ModelTexture> {
         hash,
         [channel(0)?, channel(1)?, channel(2)?],
         oag_gpu::formats::SceneStore::SrgbTexels,
+    ))
+}
+
+/// The one-texel picture of `material`'s constant diffuse for 2048, whose programs light in
+/// gamma-2 space and use the uniform as linear light: bound as the square root, which the
+/// scene's `decode` squares back.
+pub(super) fn vita_diffuse(material: &Material) -> Option<ModelTexture> {
+    let family = lighting_only::family(material);
+    let (_, parameter) = VITA_FAMILIES.iter().find(|(name, _)| *name == family)?;
+    let hash = name_hash(parameter);
+    let value = material.param(hash)?;
+    let channel = |i: usize| value.get(i).copied();
+    Some(crate::mesh::rcs::skin::constant_picture(
+        hash,
+        [channel(0)?, channel(1)?, channel(2)?],
+        oag_gpu::formats::SceneStore::Squared,
     ))
 }
 
@@ -93,6 +118,18 @@ mod tests {
         );
         let other = material("dc_constantglow", &[("diffuse", [0.5, 0.5, 0.5])]);
         assert!(diffuse(&other).is_none());
+    }
+
+    #[test]
+    fn a_2048_constant_is_bound_as_its_square_root_and_only_for_the_read_families() {
+        for (family, parameter) in VITA_FAMILIES {
+            let m = material(family, &[(parameter, [0.25, 0.5, 1.0])]);
+            let picture = vita_diffuse(&m).expect("bound");
+            assert_eq!(&picture.to_rgba().expect("rgba")[..3], &[128, 180, 255]);
+        }
+        let phong = material("fc05_colour_phong", &[("ColourDiffuse", [0.5; 3])]);
+        assert!(vita_diffuse(&phong).is_none());
+        assert_eq!(name_hash("ColourDiffuse"), 0x7819_cc87);
     }
 
     #[test]

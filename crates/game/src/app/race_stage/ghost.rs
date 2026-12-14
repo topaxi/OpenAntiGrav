@@ -8,7 +8,7 @@
 //! when it is saved".
 
 use crate::{ghosts, records};
-use log::{error, info};
+use log::info;
 use oag_raceplay as race;
 use oag_raceplay::Ghost;
 
@@ -51,6 +51,8 @@ fn arm_in(
     if !races_a_ghost(mode, race.core.sim.people()) {
         return;
     }
+    // A race run again reads what the last one set.
+    ghosts::finish_background_saves();
     let stored =
         root.and_then(|root| ghosts::auto_load_from(&ghosts::path_in(root, key), key, auto_load));
     if let Some(stored) = stored
@@ -82,7 +84,7 @@ pub(crate) fn header_for(
 }
 
 /// Writes the run's best lap as `key`'s ghost when it set one since the last
-/// call, and it beats the stored file. Logged, never fatal - the
+/// call, and it beats the stored file, off the frame thread. Logged, never fatal - the
 /// `records.toml` contract.
 pub(crate) fn save(race: &mut race::Race, key: &records::Key) {
     // A lap from a race a second person was in, split or in another window, is
@@ -93,14 +95,7 @@ pub(crate) fn save(race: &mut race::Race, key: &records::Key) {
     let Some(replay) = race.take_new_best_ghost() else {
         return;
     };
-    match ghosts::save(key, &replay) {
-        Ok(true) => info!(
-            "saved a new ghost: a lap of {} ticks",
-            replay.ghost.as_ref().map_or(0, |lap| lap.lap_ticks)
-        ),
-        Ok(false) => {}
-        Err(e) => error!("could not save the ghost: {e:#}"),
-    }
+    ghosts::save_in_background(key, replay);
 }
 
 /// Whether a race of `mode` with `people` flying it races a ghost: a Time

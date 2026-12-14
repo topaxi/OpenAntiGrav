@@ -9,15 +9,31 @@
 use log::warn;
 
 use crate::app::race_stage::endrace::EndRacePrep;
+use crate::app::race_stage::endrace_touch::TouchPrep;
 use crate::app::stage::Stage;
 
 use super::super::Session;
+
+/// What the worker built, in the dialect of the title's own end-of-race pages.
+pub(crate) enum Prepared {
+    /// Pulse's and HD's screens.
+    Disc(Box<EndRacePrep>),
+    /// 2048's `RaceSummary` pages.
+    Touch(Box<TouchPrep>),
+}
+
+/// The inputs only 2048's pages need.
+struct TouchArgs {
+    entry: &'static str,
+    space: oag_display::space::Space,
+    scales: Vec<(String, f32)>,
+}
 
 /// The worker building a race's EndRace screens. Natively an [`oag_thread::Task`]; on the web
 /// nothing is ever started (wgpu's web types are not `Send`), so the type is uninhabited there
 /// and every `Option` of it is `None`.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type Prefetch = oag_thread::Task<Option<EndRacePrep>>;
+pub(crate) type Prefetch = oag_thread::Task<Option<Prepared>>;
 
 /// See the native alias above.
 #[cfg(target_arch = "wasm32")]
@@ -29,7 +45,7 @@ impl Prefetch {
         match *self {}
     }
 
-    pub(crate) fn join(&mut self) -> Option<Result<Option<EndRacePrep>, oag_thread::Panicked>> {
+    pub(crate) fn join(&mut self) -> Option<Result<Option<Prepared>, oag_thread::Panicked>> {
         match *self {}
     }
 }
@@ -44,7 +60,9 @@ pub(crate) struct EndRacePrepArgs {
     globals: Vec<(String, String)>,
     /// The saved `FE Style` (`settings.display.front_end_style`), `None` for the served one.
     style: Option<String>,
-    base_sprites: oag_hud::sprite::Sheet,
+    base_sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
+    /// `Some` for 2048, whose pages are read and built apart from the disc screens.
+    touch: Option<TouchArgs>,
     atlas: oag_ui::font::Atlas,
     skin: &'static oag_title::MenuSkin,
     title_font: Option<oag_ui::font::Atlas>,
@@ -67,7 +85,7 @@ impl EndRacePrepArgs {
 
     /// Opens the source, reads the screens and builds the GPU side. `None` after saying why:
     /// the caller then keeps the built-in results table for this race.
-    pub(crate) fn run(self) -> Option<EndRacePrep> {
+    pub(crate) fn run(mut self) -> Option<Prepared> {
         // Between its phases the worker looks at whether the process is leaving, so an exit
         // does not wait out a disc read and a GPU build nobody will see.
         // Debug builds only: the exit-while-prefetching test holds the worker up so the process
@@ -101,6 +119,9 @@ impl EndRacePrepArgs {
         };
         if self.leaving() {
             return None;
+        }
+        if let Some(touch) = self.touch.take() {
+            return self.run_touch(&mut archives, touch);
         }
         let style = crate::front_end_style::ScreenStyle::new(
             &mut archives,
@@ -159,10 +180,55 @@ impl EndRacePrepArgs {
                         self.buttons_font,
                     );
                 }
-                Some(prep)
+                Some(Prepared::Disc(Box::new(prep)))
             }
             Err(error) => {
                 warn!("cannot build the EndRace screens' own renderer: {error:#}");
+                None
+            }
+        }
+    }
+
+    /// 2048's half of [`Self::run`]: the pages' layout, their sheet and their renderer.
+    fn run_touch(self, archives: &mut oag_assets::Archives, touch: TouchArgs) -> Option<Prepared> {
+        let global_refs: Vec<(&str, &str)> = self
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let screens = match crate::endrace::touch::load(
+            archives,
+            touch.entry,
+            &self.strings,
+            oag_ui_screens::picker::FaceScales::default(),
+            self.grid,
+            &self.base_sprites,
+            &global_refs,
+        ) {
+            Ok(screens) => screens,
+            Err(error) => {
+                warn!("{error:#} - keeping the built-in results table");
+                return None;
+            }
+        };
+        if self.leaving() {
+            return None;
+        }
+        match TouchPrep::build(
+            &self.device,
+            &self.queue,
+            self.format,
+            screens,
+            touch.space,
+            self.atlas,
+            touch.scales,
+        ) {
+            Ok(prep) => {
+                log::debug!("endrace: the touch pages are built");
+                Some(Prepared::Touch(Box::new(prep)))
+            }
+            Err(error) => {
+                warn!("cannot build the EndRace pages' renderer: {error:#}");
                 None
             }
         }
@@ -171,25 +237,34 @@ impl EndRacePrepArgs {
 
 impl Session {
     /// The inputs of [`EndRacePrepArgs::run`] for the race on screen, `None` when there is no
-    /// shell to read them from (`--race`) or the title's flow is the touch one.
+    /// shell to read them from (`--race`) or the title's flow is Pure's, which builds in place.
     pub(crate) fn endrace_prep_args(&self) -> Option<EndRacePrepArgs> {
         let Stage::Race(stage) = self.stack.top() else {
             return None;
         };
         let shell = self.shell.as_ref()?;
         let race_options = self.race_options.as_ref()?;
-        if matches!(
-            crate::endrace::dialect(shell.title),
-            Some(oag_title::EndRaceDialect::Touch | oag_title::EndRaceDialect::Pure)
-        ) {
-            return None;
-        }
+        let dialect = crate::endrace::dialect(shell.title);
+        let touch = match dialect {
+            Some(oag_title::EndRaceDialect::Pure) => return None,
+            Some(oag_title::EndRaceDialect::Touch) => Some(TouchArgs {
+                entry: shell
+                    .title
+                    .front_end
+                    .and_then(|front| front.endrace_entry)?,
+                space: shell.space,
+                scales: shell.face_scales.clone(),
+            }),
+            _ => None,
+        };
         // A campaign event on another disc's circuit swapped `source` to it; the screens
         // are the booted title's, on the disc the event came from.
+        // 2048's own events stay on their own disc.
         let source = stage
             .run
             .campaign_home
             .as_ref()
+            .filter(|_| touch.is_none())
             .map_or_else(|| race_options.source.clone(), |home| home.source.clone());
         Some(EndRacePrepArgs {
             source,
@@ -210,11 +285,13 @@ impl Session {
                 .map(|(key, value)| (key.clone(), value.clone()))
                 .collect(),
             style: crate::front_end_style::style_of(&self.settings).map(str::to_string),
-            base_sprites: oag_hud::sprite::Sheet::clone(&shell.sprites),
-            atlas: shell
-                .menu_font
-                .clone()
-                .unwrap_or_else(|| shell.font.clone()),
+            base_sprites: std::sync::Arc::clone(&shell.sprites),
+            // 2048's pages are set in the front end's own font, the disc screens in the menus'.
+            atlas: match (&touch, &shell.menu_font) {
+                (None, Some(menu)) => menu.clone(),
+                _ => shell.font.clone(),
+            },
+            touch,
             skin: shell.menu_skin,
             title_font: shell.title_font.clone(),
             buttons_font: shell.buttons_font.clone(),
@@ -263,7 +340,7 @@ impl Session {
 
     /// The prepared screens: the worker's when it ran and succeeded, else built here. `None`
     /// when they cannot be built, which has been said already.
-    pub(super) fn take_endrace_prep(&mut self) -> Option<EndRacePrep> {
+    pub(super) fn take_endrace_prep(&mut self) -> Option<Prepared> {
         let task = match self.stack.top_mut() {
             Stage::Race(stage) => stage.endrace_prefetch.take(),
             _ => None,
@@ -320,12 +397,25 @@ mod tests {
         );
     }
 
+    /// The worker's two functions: from `run` to the `impl Session` after them, so a needle
+    /// written in these tests cannot satisfy its own search.
+    fn worker_body(source: &str) -> &str {
+        let run = &source[source.find("pub(crate) fn run(mut self)").unwrap()..];
+        &run[..run.find("impl Session {").unwrap()]
+    }
+
     /// The worker's side is where those calls went: if this fails the prefetch builds nothing.
     #[test]
     fn the_worker_does_the_disc_read_and_the_gpu_build() {
         let source = include_str!("prefetch.rs");
-        let run = &source[source.find("pub(crate) fn run(self)").unwrap()..];
-        for needed in ["open_source(", "endrace::load(", "EndRacePrep::build("] {
+        let run = worker_body(source);
+        for needed in [
+            "open_source(",
+            "endrace::load(",
+            "EndRacePrep::build(",
+            "touch::load(",
+            "TouchPrep::build(",
+        ] {
             assert!(
                 run.contains(needed),
                 "EndRacePrepArgs::run must call {needed}"
@@ -333,13 +423,45 @@ mod tests {
         }
     }
 
+    /// 2048's pages are the same hitch on their own path (`build_endrace_touch`): a disc open,
+    /// a sprite upload and a renderer on the finishing frame.
+    #[test]
+    fn the_touch_finishing_frame_reads_no_disc_and_builds_no_gpu_resource() {
+        let source = include_str!("touch.rs");
+        let start = source
+            .find("pub(super) fn build_endrace_touch(&mut self)")
+            .expect("build_endrace_touch is in touch.rs");
+        let end = source[start..]
+            .find("pub(super) fn tick_endrace_touch")
+            .expect("tick_endrace_touch follows it");
+        let body = &source[start..start + end];
+        for forbidden in [
+            "open_source(",
+            "packs_from_defaults(",
+            "read_name(",
+            "endrace::touch::load(",
+            "load(\n",
+            "TouchPrep::build(",
+            "Renderer::new(",
+            "std::fs::",
+        ] {
+            assert!(
+                !body.contains(forbidden),
+                "build_endrace_touch runs on the finishing frame and must not call {forbidden}"
+            );
+        }
+        assert!(
+            body.contains("take_endrace_prep()"),
+            "the finishing frame takes the prefetched pages"
+        );
+    }
+
     /// The saved `FE Style` reaches the screens' colours in the worker and their block corners
     /// in the runtime; without either, a player who chose `HD` still sees Fury's red.
     #[test]
     fn the_saved_front_end_style_reaches_the_live_screens() {
         let source = include_str!("prefetch.rs");
-        let run = &source[source.find("pub(crate) fn run(self)").unwrap()..];
-        let run = &run[..run.find("impl Session").unwrap()];
+        let run = worker_body(source);
         for needed in ["ScreenStyle::new(", "self.style.as_deref()", "&global_refs"] {
             assert!(run.contains(needed), "EndRacePrepArgs::run: {needed}");
         }

@@ -174,37 +174,63 @@ pub(crate) struct TouchRuntime {
     flow: Flow,
 }
 
-impl TouchRuntime {
+/// The race-independent half of [`TouchRuntime`]: the disc's pages and the renderer
+/// that draws them. Built on the EndRace worker (`session::endrace::prefetch`).
+pub(crate) struct TouchPrep {
+    screens: crate::endrace::touch::TouchScreens,
+    renderer: Renderer,
+    space: oag_display::space::Space,
+    scales: Vec<(String, f32)>,
+    line: f32,
+}
+
+impl TouchPrep {
     /// # Errors
     ///
     /// Propagates the renderer's own pipeline-build errors.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one build site, each a separate fact"
-    )]
-    pub(crate) fn new(
+    pub(crate) fn build(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         screens: crate::endrace::touch::TouchScreens,
-        model: Summary,
         space: oag_display::space::Space,
         atlas: oag_ui::font::Atlas,
         scales: Vec<(String, f32)>,
     ) -> Result<Self> {
-        let mut renderer =
-            Renderer::new(device, queue, format, None, atlas.clone(), &screens.sprites)?;
+        let line = atlas.line_height;
+        // Only the pages' own textures: the front end's whole sheet is hundreds of MB to
+        // upload, and the race's frames waited on it.
+        let mut screens = screens;
+        screens.sprites = screens.sprites.subset(&screens.drawn);
+        log::debug!(
+            "endrace: the touch sheet is {}x{}",
+            screens.sprites.width,
+            screens.sprites.height
+        );
+        let mut renderer = Renderer::new(device, queue, format, None, atlas, &screens.sprites)?;
         renderer.set_space(space);
         Ok(Self {
-            flow: Flow::new(model.has_objectives_page()),
-            layouts: screens.layouts,
-            sprites: screens.sprites,
-            model,
+            screens,
             renderer,
             space,
             scales,
-            line: atlas.line_height,
+            line,
         })
+    }
+}
+
+impl TouchRuntime {
+    pub(crate) fn new(prep: TouchPrep, model: Summary) -> Self {
+        Self {
+            flow: Flow::new(model.has_objectives_page()),
+            layouts: prep.screens.layouts,
+            sprites: prep.screens.sprites,
+            model,
+            renderer: prep.renderer,
+            space: prep.space,
+            scales: prep.scales,
+            line: prep.line,
+        }
     }
 
     pub(crate) fn space(&self) -> oag_display::space::Space {
