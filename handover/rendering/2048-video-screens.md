@@ -20,6 +20,8 @@ movie; this is what is left.
   overlay"); the gap is unexplained.
 - `videoscreen_fc02_patternoverlay_scrolling` (71 submeshes) draws without its overlay
   (`Uv2_uv1`, scrolled by `TimeScaler`); the faulty screens' distortions are not drawn.
+- Omega ships the same `videoscreen_*` materials with a `ScreenCellTextureSampler`; the cell
+  overlay is not wired there and its pixel programs are unread.
 - Omega draws stubs on 5 screen draws (Subway 4, Square 1). No movie file ships in its archives
   and its executable holds no `bb2048`/`videobillboard` string.
 - Unread: the executable's frame-to-screen bind and the loop flag (`vtable+0x1c(1)` in

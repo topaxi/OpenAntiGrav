@@ -1150,6 +1150,8 @@ submeshes of the five archives that carry the pair: every `fc02`, `fc05`, `fc06`
   region means 56,55,48 there and 129,124,97 here (160,154,125 before this law). The law reads
   from the programs, so the rest is elsewhere: unexplained. The original also shows broad
   horizontal bands where ours shows none.
-- Omega: not checkable for this law; no Omega screen plays a movie and its programs for these
-  materials were not read.
+- Omega: **checked, applies, not wired**. Its census of the ten 2048 circuits carries the same
+  `videoscreen_*` families with a `ScreenCellTextureSampler` and a `VideoScreenTextureSampler`
+  (several also as `bloom` or `rt` variants). Their pixel programs were not read, and
+  `emissive_add` admits the family on Vita only.
 
