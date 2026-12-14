@@ -9,8 +9,16 @@
 
 | Address | Name | Confidence | Evidence |
 | --- | --- | ---: | --- |
-| `0x8115e0dc` | `Hud_RaiseScoreFeedback` | 85 | Takes the first free of sixteen `0xc`-byte slots from `hud+0x3c4`, formats `+%3.2f` (`0x8147bf48`) or `+%3.0f` (`0x8147bf50`), dims busy ones at alpha 180 by `0.7`: HD's raise instruction for instruction. |
+| `0x8115e0dc` | `Hud_RaiseScoreFeedback` | 85 | Takes the first free of sixteen `0xc`-byte slots from `hud+0x3c4`, formats `+%3.2f` (`0x8147bf48`) or `+%3.0f` (`0x8147bf50`), dims busy ones at alpha 180 by `0.7`: HD's raise but for the format test and the sizes. |
 | `0x81151b88` | `Hud_UpdateScoreFeedback` | 80 | Fades `alpha * (1 - dt) * 0.995`, rises `5 * (1 - alpha/255)`, sets the visible bit, gated on `0x8100193c` (modes `8`, `0x14`, plus two other tests) or HUD mode `0xe`. |
+
+## The number's format differs from HD's
+
+HD writes `+%3.2f` for an amount under `1.0` and `+%3.0f` from it (`eliminator-score.md`, "The
+popup"). 2048 truncates the amount to an unsigned integer (`0x8115e1a8`, `vcvt.u32.f32`),
+subtracts it back and takes `+%3.2f` where anything is left (`bgt`): any fraction keeps two
+decimals, so a 35 point hit's `3.5` reads `+3.50` where HD reads `+  4`. Omega's
+`FUN_01286510` does the same (`param_1 - (long)param_1 <= 0` picks `+%3.0f`). Confidence 85.
 
 ## 2048's Eliminator calls
 
@@ -27,8 +35,10 @@ Eliminator award reaches that branch, mode `8` being tested first.) Confidence 8
 `FUN_01309ad0` (its damage function, [eliminator.md](../ps4-omega-eu/eliminator.md)) calls
 `FUN_01286510` (`+%3.0f` at `0x01873de2`) at `0x0130a11d` and `0x0130a989`, the latter with
 `XMM0 = 20.0`, both with `XMM1 = 1.0` and `XMM2 = 0.6` (`0x0185fcfc`, `0x0185fd00`) and the
-victim's position (`+0x40` of its body). Same law and same `< 0x17` size branch: **ported**,
-85. No Omega function is renamed.
+victim's position (`+0x40` of its body). Same format test as 2048 and the same `< 0x17` size
+branch. Omega stores the size in the slot (`+0x770`) rather than on the widget; the update that
+applies it is unread, so the size reaching the screen is 75, the format and the calls 85:
+**ported**. No Omega function is renamed.
 
 ## Not wired
 
