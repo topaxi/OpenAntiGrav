@@ -23,6 +23,7 @@ mod menu_class_pin;
 mod menu_definition_settings;
 mod menu_disc_help;
 mod menu_graphics_advanced;
+mod menu_marquee_capture_ground_truth;
 mod menu_screen_filter;
 mod menu_screen_size;
 mod menu_sfx_ground_truth;

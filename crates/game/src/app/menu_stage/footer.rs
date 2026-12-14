@@ -213,6 +213,20 @@ pub(super) fn append(
     (flat, clip.map(|(index, bounds)| (index + at, bounds)))
 }
 
+/// Puts the pause overlay's `scrim` under `list` and moves the marquee's clips with the draws they
+/// name, each of which is one further on.
+pub(super) fn under_scrim(
+    scrim: Draw,
+    mut list: Vec<Draw>,
+    mut clips: Vec<(usize, f32, f32)>,
+) -> (Vec<Draw>, Vec<(usize, f32, f32)>) {
+    list.insert(0, scrim);
+    for (index, ..) in &mut clips {
+        *index += 1;
+    }
+    (list, clips)
+}
+
 /// The clip `Self::render` hands `Renderer::render_with`, combining the value
 /// marquee's own (`marquee_clip`, from `oag_ui_screens::marquee::apply`) with the
 /// ticker's (`ticker_clip`, from [`MenuStage::ticker_overlay`]) - the render
@@ -240,4 +254,26 @@ pub(super) fn resolve_clip(
         let index = if frozen_race { index + 1 } else { index };
         Some((index, left, right))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fill(x: f32) -> Draw {
+        Draw::Fill {
+            rect: [x, 0.0, 1.0, 1.0],
+            color: [1.0; 4],
+        }
+    }
+
+    /// A marquee clip names a draw by index, so the pause scrim going in front has to move it.
+    #[test]
+    fn a_marquee_clip_still_names_its_draw_under_the_pause_scrim() {
+        let list = vec![fill(1.0), fill(2.0)];
+        let (list, clips) = under_scrim(fill(0.0), list, vec![(1, 10.0, 20.0)]);
+        assert_eq!(list[0], fill(0.0));
+        assert_eq!(clips, vec![(2, 10.0, 20.0)]);
+        assert_eq!(list[clips[0].0], fill(2.0));
+    }
 }

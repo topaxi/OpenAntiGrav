@@ -160,9 +160,45 @@ fn track_choices(
         .collect()
 }
 
+/// The page a still's marquee reads once the renderer's faces are up.
+pub(super) struct Still {
+    menu: oag_ui::menu::Menu,
+    /// How many draws at the front of the list are the page's own, what the live stage hands its
+    /// marquee before it adds the footer and any prompt.
+    rows: usize,
+}
+
+impl Still {
+    /// Runs the live stage's marquee over the page's draws in `list`, with the focused row held for
+    /// `elapsed` seconds, and hands the renderer its clips.
+    pub(super) fn marquee(
+        self,
+        list: &mut Vec<oag_ui::frontend::Draw>,
+        renderer: &mut crate::render::Renderer,
+        skin: &oag_ui::menu::Skin,
+        frame: &oag_ui::menu::Frame,
+        plain: &dyn Fn(&str) -> f32,
+        elapsed: f32,
+    ) {
+        let footer = list.split_off(self.rows);
+        let (mut page, clips) = oag_ui_screens::marquee::apply_page(
+            std::mem::take(list),
+            &self.menu,
+            skin,
+            frame,
+            &|role, text| renderer.text_width(role, text),
+            plain,
+            elapsed,
+        );
+        page.extend(footer);
+        *list = page;
+        renderer.set_clips(clips);
+    }
+}
+
 pub(super) fn menu_page(
     args: MenuPageArgs<'_>,
-) -> Result<(Vec<oag_ui::frontend::Draw>, TickerClip)> {
+) -> Result<(Vec<oag_ui::frontend::Draw>, TickerClip, Option<Still>)> {
     let MenuPageArgs {
         settings,
         anisotropy,
@@ -644,6 +680,7 @@ pub(super) fn menu_page(
                 .map_or_else(|| "winston".to_string(), |entry| entry.name.clone())
         };
         let mut list = layers.flatten();
+        let rows = list.len();
         if let Some(text) = &axis_preview {
             list.push(oag_ui_screens::prompt::axis_preview_draw(
                 &model, skin, text,
@@ -667,10 +704,11 @@ pub(super) fn menu_page(
             skin.reach().content(draw);
         }
         list.extend(over);
-        return Ok((list, clip));
+        return Ok((list, clip, Some(Still { menu: model, rows })));
     }
     let Some(phase) = phase else {
         let mut list = layers.flatten();
+        let rows = list.len();
         if let Some(text) = &axis_preview {
             list.push(oag_ui_screens::prompt::axis_preview_draw(
                 &model, skin, text,
@@ -682,7 +720,7 @@ pub(super) fn menu_page(
         list.extend(nav_legend_draws);
         list.extend(ticker_draws);
         let clip = ticker_clip(&list);
-        return Ok((list, clip));
+        return Ok((list, clip, Some(Still { menu: model, rows })));
     };
     // The same arithmetic the live stage runs, through the same easing, so what
     // this draws is a frame of the real transition rather than a picture of one.
@@ -697,6 +735,7 @@ pub(super) fn menu_page(
         layers
             .zoomed(shape.origin, shape.in_scale + (1.0 - shape.in_scale) * t, t)
             .flatten(),
+        None,
         None,
     ))
 }
