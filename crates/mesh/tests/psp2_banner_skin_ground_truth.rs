@@ -129,7 +129,17 @@ fn queens_mall_hangs_eight_banners_on_its_posts() {
         .iter()
         .map(|r| r.start + base..r.end + base)
         .collect();
-    check_hung(&merged, &moved, [635.86, 705.62], 309.71);
+    for (alone, appended) in mall.ranges.iter().zip(&moved) {
+        for t in TIMES {
+            let (a, b) = (placed(&mall.model, alone, t), placed(&merged, appended, t));
+            let drift = a
+                .iter()
+                .zip(&b)
+                .flat_map(|(a, b)| (0..3).map(move |k| (a[k] - b[k]).abs()))
+                .fold(0.0f32, f32::max);
+            assert!(a.len() == b.len() && drift < 0.01, "moved {drift} at {t} s");
+        }
+    }
 }
 
 #[test]
