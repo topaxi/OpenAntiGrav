@@ -3690,6 +3690,7 @@ dependencies = [
  "oag-ui",
  "oag-ui-screens",
  "oag-vex",
+ "oag-video",
  "oag-weapons",
  "png",
  "pollster",
