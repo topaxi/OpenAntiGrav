@@ -17,7 +17,7 @@ pub enum Refused {
     /// The reply already holds `MAX_COMMANDS` commands.
     Full,
     /// A second `scale_thrust`, `shield_delta`, `scale_slot_pads`, `prefer_route` or
-    /// Shield command (`give_shield`, `hold_shield`, `clear_shield`) for one craft, or a
+    /// Shield command (`give_shield`, `hold_shield`, `clear_shield`) or `stun` for one craft, or a
     /// second `scale_pad` for one pad, this tick.
     Repeated,
     /// A value out of its range: a factor outside `[0, MAX_THRUST_FACTOR]` or
@@ -43,6 +43,9 @@ pub enum Refused {
     /// More than `MAX_BEAMS_PER_TICK` `draw_beam` commands this tick: the host faults the
     /// module on the next one.
     Beams,
+    /// More than `MAX_POINT_EFFECTS_PER_TICK` `fire_mod_effect_at` commands this tick: the
+    /// host faults the module on the next one.
+    Points,
 }
 
 /// This tick's commands. The count is written when the tick returns.
@@ -63,6 +66,8 @@ pub struct Reply<'a> {
     emits: usize,
     effects: usize,
     beams: usize,
+    points: usize,
+    stun: u32,
     /// `transit`, `scale-speed`, `probe-clearance` sent, one bit a slot each.
     motion: [u32; 3],
 }
@@ -85,6 +90,8 @@ impl<'a> Reply<'a> {
             emits: 0,
             effects: 0,
             beams: 0,
+            points: 0,
+            stun: 0,
             motion: [0; 3],
         }
     }
@@ -825,6 +832,98 @@ impl<'a> Reply<'a> {
             effect.as_str(),
         )?;
         self.effects += 1;
+        Ok(())
+    }
+
+    /// `fire-mod-effect-at`: the mod's own effect `effect` (its key in `[effects]`) played
+    /// once at the world point `at`, as [`Self::fire_mod_effect`] plays it at the nozzle: a
+    /// projectile the module flies itself, drawn each tick it is in the air. `craft` is whose
+    /// it is (its firer). The point travels in eighths of a unit. Drawn, never hashed.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused::Full`], [`Refused::Points`] past `MAX_POINT_EFFECTS_PER_TICK` a tick,
+    /// [`Refused::Pool`], or [`Refused::Range`] for a name over `MAX_HUD_TEXT` bytes or a
+    /// coordinate not finite or past `MAX_POINT_COORD`.
+    pub fn fire_mod_effect_at(
+        &mut self,
+        craft: &Craft<'_>,
+        effect: &str,
+        at: [f32; 3],
+    ) -> Result<(), Refused> {
+        let effect = ModName::new(effect).ok_or(Refused::Range)?;
+        let at = oag_ext_abi::WorldPoint::new(at).ok_or(Refused::Range)?;
+        if self.points >= oag_ext_abi::MAX_POINT_EFFECTS_PER_TICK {
+            return Err(Refused::Points);
+        }
+        self.push_string(
+            &Command::FireModEffectAt {
+                slot: craft.slot(),
+                effect,
+                at,
+            },
+            effect.as_str(),
+        )?;
+        self.points += 1;
+        Ok(())
+    }
+
+    /// `blast-push`: a weapon blast's push on `craft`, as a Rocket's posts it: from the world
+    /// point `from`, `(1 - d / radius) * power` away from it, `d` from the craft's nose point,
+    /// nothing past `radius`. The craft's step drains it this tick with the blast's own stun
+    /// (0.5 s), and a running Shield refuses it. `from` travels as a share of `radius` from the
+    /// craft's position (127ths), `radius` in sixteenths of a unit. Several for one craft add.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused::Full`], [`Refused::Range`] for a radius outside
+    /// `[BLAST_RADIUS_STEP, MAX_BLAST_RADIUS]`, a power outside `(0, MAX_BLAST_POWER]`, or a
+    /// `from` that is not finite or further than `radius` from the craft along any axis.
+    pub fn blast_push(
+        &mut self,
+        craft: &Craft<'_>,
+        from: [f32; 3],
+        radius: f32,
+        power: f32,
+    ) -> Result<(), Refused> {
+        if !(oag_ext_abi::BLAST_RADIUS_STEP..=oag_ext_abi::MAX_BLAST_RADIUS).contains(&radius)
+            || !(power > 0.0 && power <= oag_ext_abi::MAX_BLAST_POWER)
+        {
+            return Err(Refused::Range);
+        }
+        let position = craft.position();
+        let offset = [0, 1, 2].map(|i| from[i] - position[i]);
+        if offset.iter().any(|c| !(c.abs() <= radius)) {
+            return Err(Refused::Range);
+        }
+        let from = oag_ext_abi::BlastFrom::new(offset, radius).ok_or(Refused::Range)?;
+        self.push(&Command::BlastPush {
+            slot: craft.slot(),
+            from,
+            radius,
+            power,
+        })
+    }
+
+    /// `stun`: `seconds` more collision stun on `craft` (no thrust and less grip until it runs
+    /// out), in `(0, MAX_STUN_SECONDS]`; a running Shield refuses it. Once per craft per tick.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused::Full`], [`Refused::Range`], [`Refused::Repeated`].
+    pub fn stun(&mut self, craft: &Craft<'_>, seconds: f32) -> Result<(), Refused> {
+        if !(seconds > 0.0 && seconds <= oag_ext_abi::MAX_STUN_SECONDS) {
+            return Err(Refused::Range);
+        }
+        let bit = craft.slot().bit();
+        if self.stun & bit != 0 {
+            return Err(Refused::Repeated);
+        }
+        self.push(&Command::Stun {
+            slot: craft.slot(),
+            seconds,
+        })?;
+        self.stun |= bit;
         Ok(())
     }
 

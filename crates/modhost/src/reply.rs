@@ -22,6 +22,8 @@ pub(crate) fn read(
     let mut motion_seen = [0_u32; 3];
     let mut beams_seen = 0;
     let mut effects_seen = 0_usize;
+    let mut points_seen = 0_usize;
+    let mut stun_seen = 0_u32;
     let mut hud_items = [0_usize; oag_ext_abi::MAX_CRAFTS];
     let mut commands = Vec::with_capacity(count);
     for i in 0..count {
@@ -151,6 +153,24 @@ pub(crate) fn read(
                     )));
                 }
             }
+            Command::FireModEffectAt { .. } => {
+                points_seen += 1;
+                if points_seen > oag_ext_abi::MAX_POINT_EFFECTS_PER_TICK {
+                    return Err(Fault::Reply(format!(
+                        "more than {} fire-mod-effect-at commands in one tick",
+                        oag_ext_abi::MAX_POINT_EFFECTS_PER_TICK
+                    )));
+                }
+            }
+            Command::Stun { slot, .. } => {
+                if stun_seen & slot.bit() != 0 {
+                    return Err(Fault::Reply(format!(
+                        "two stun commands for slot {}",
+                        slot.index()
+                    )));
+                }
+                stun_seen |= slot.bit();
+            }
             Command::DrawBeam { .. } => {
                 beams_seen += 1;
                 if beams_seen > oag_ext_abi::MAX_BEAMS_PER_TICK {
@@ -202,6 +222,7 @@ pub(crate) fn read(
             | Command::FovOffset { .. }
             | Command::SetShaderParam { .. }
             | Command::PortalView { .. }
+            | Command::BlastPush { .. }
             | Command::Emit { .. } => {}
         }
         commands.push(command);

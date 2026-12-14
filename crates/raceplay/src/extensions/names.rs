@@ -90,6 +90,7 @@ pub(super) fn named(command: &Command) -> Option<(Table, &str)> {
         | Command::SetShaderParam { shader, .. } => Some((Table::Shaders, shader.as_str())),
         Command::FireModEffect { effect, .. }
         | Command::FireModEffectAhead { effect, .. }
+        | Command::FireModEffectAt { effect, .. }
         | Command::StopModEffect { effect, .. } => Some((Table::Effects, effect.as_str())),
         Command::PlayModSound { sound, .. } => Some((Table::Sounds, sound.as_str())),
         _ => None,

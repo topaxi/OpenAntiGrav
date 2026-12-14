@@ -129,6 +129,18 @@ pub enum Malformed {
         /// The record's word.
         word: u32,
     },
+    /// A `fire-mod-effect-at` point with its top bit set, a `blast-push` out of its ranges or a
+    /// `stun` out of its range.
+    Point {
+        /// The command kind code.
+        kind: u8,
+        /// The record's argument.
+        arg: u16,
+        /// The record's value.
+        value: f32,
+        /// The record's word.
+        word: u32,
+    },
     /// A `play-mod-sound` whose mode is not one of [`crate::SoundMode::ALL`].
     ModSound {
         /// The command kind code.
@@ -231,6 +243,17 @@ impl fmt::Display for Malformed {
             } => write!(
                 f,
                 "command {kind} arg {arg} value {value} word {word:#x}: an fov-offset in [-{MAX_FOV_OFFSET_DEG}, {MAX_FOV_OFFSET_DEG}] degrees, a distance kind 0..=4 with an amount above 0"
+            ),
+            Self::Point {
+                kind,
+                arg,
+                value,
+                word,
+            } => write!(
+                f,
+                "command {kind} arg {arg} value {value} word {word:#x}: a point with bit 63 clear, a blast radius of 1..=65535 sixteenths with a power in (0, {}] and the offset's top byte clear, a stun in (0, {}] seconds",
+                crate::MAX_BLAST_POWER,
+                crate::MAX_STUN_SECONDS
             ),
             Self::ModSound { kind, word } => write!(
                 f,

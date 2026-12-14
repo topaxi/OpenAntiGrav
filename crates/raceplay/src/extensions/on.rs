@@ -1466,6 +1466,9 @@ fn apply(sim: &mut RaceSim, index: usize, command: Command) {
         Command::ScaleSpeed { slot, factor } => {
             sim.world.ships[slot.index()].physics.body.linear_velocity *= factor;
         }
+        Command::FireModEffectAt { .. } | Command::BlastPush { .. } | Command::Stun { .. } => {
+            super::strike::apply(sim, index, command);
+        }
         // Run by `Race` once every module's commands have landed (`crate::transit`).
         Command::Transit { .. }
         | Command::ProbeClearance { .. }

@@ -481,6 +481,7 @@ fn a_guest_names_its_own_string_and_icon_by_key() {
 }
 
 mod armor;
+mod strike;
 
 #[test]
 fn a_guest_finds_a_route_by_a_property_of_a_path_it_drives() {
