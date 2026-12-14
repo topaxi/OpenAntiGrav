@@ -543,12 +543,39 @@ impl Archives {
             })
     }
 
+    /// The extra archive whose add-on package shadows the bulk archive's copy of `name`
+    /// ([`oag_title::AddOn::shadows_base`]), where it holds one.
+    fn shadowing_add_on(&self, name: &str) -> Option<usize> {
+        if self.add_ons.is_empty() {
+            return None;
+        }
+        let path = name
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_ascii_lowercase();
+        let file = |label: &str| label.rsplit(['/', '\\']).next().unwrap_or(label).to_string();
+        self.add_ons
+            .iter()
+            .filter(|add_on| {
+                !add_on.shadows_base.is_empty() && path.starts_with(add_on.shadows_base)
+            })
+            .find_map(|add_on| {
+                self.extra.iter().position(|extra| {
+                    file(extra.label()).eq_ignore_ascii_case(&file(add_on.archive))
+                        && extra.contains(name)
+                })
+            })
+    }
+
     /// [`Self::holder_of`] over the mounted archives alone, the two loose layers
     /// left out: the question the hash and neighbour reads put, which a loose
     /// entry cannot answer.
     fn holder_of_archive(&self, name: &str) -> Option<Held> {
         if let Some(index) = self.patch.iter().position(|patch| patch.contains(name)) {
             return Some(Held::Patch(index));
+        }
+        if let Some(index) = self.shadowing_add_on(name) {
+            return Some(Held::Extra(index));
         }
         if self.data.contains(name) {
             return Some(Held::Data);
@@ -586,6 +613,8 @@ impl Archives {
                 .filter(|(_, patch)| patch.contains(name))
                 .map(|(index, _)| Held::Patch(index)),
         );
+        let shadowing = self.shadowing_add_on(name);
+        out.extend(shadowing.map(Held::Extra));
         if self.data.contains(name) {
             out.push(Held::Data);
         }
@@ -596,7 +625,7 @@ impl Archives {
             self.extra
                 .iter()
                 .enumerate()
-                .filter(|(_, extra)| extra.contains(name))
+                .filter(|(index, extra)| Some(*index) != shadowing && extra.contains(name))
                 .map(|(index, _)| Held::Extra(index)),
         );
         out.extend(
@@ -624,7 +653,8 @@ impl Archives {
     }
 
     /// The specifier of the archive or layer that answers `name`, the bulk archive's when none does.
-    fn holder_label(&self, name: &str) -> &str {
+    #[must_use]
+    pub fn holder_label(&self, name: &str) -> &str {
         self.holder_of(name)
             .map_or(self.data.label(), |at| self.label_at(at))
     }
