@@ -5,9 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use log::debug;
-use oag_raceplay::screen_video::{
-    Levels, Pace, Picture, ScreenFrame, ScreenOpener, ScreenVideo,
-};
+use oag_raceplay::screen_video::{Levels, Pace, Picture, ScreenFrame, ScreenOpener, ScreenVideo};
 use oag_video::mp4::{Index, ReadAt};
 #[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
 use oag_video::packets::{Codec, Mp4Stream};

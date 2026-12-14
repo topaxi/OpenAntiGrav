@@ -129,7 +129,16 @@ pub(super) fn load(
         ));
         return None;
     };
-    let found = open(archives, atlas, mode, &numbered, opener, quality, levels(brightness)).map(|(mut screens, l)| {
+    let found = open(
+        archives,
+        atlas,
+        mode,
+        &numbered,
+        opener,
+        quality,
+        levels(brightness),
+    )
+    .map(|(mut screens, l)| {
         screens.billboards = billboards;
         (screens, l)
     });
@@ -265,7 +274,8 @@ impl Screens {
             .map(|&(slot, _)| slot)
             .collect();
         self.slots.retain(|(slot, _)| !released.contains(slot));
-        self.billboards.retain(|(_, number)| !taken.contains(number));
+        self.billboards
+            .retain(|(_, number)| !taken.contains(number));
         self.billboards.iter().map(|&(_, number)| number).collect()
     }
 
