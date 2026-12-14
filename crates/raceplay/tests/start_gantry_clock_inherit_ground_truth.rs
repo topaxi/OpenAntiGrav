@@ -253,6 +253,25 @@ fn native_board(source: &str, track: Option<&str>) {
         clock.contains("frame 0 is tick 73") && clock.contains("(frame 200)"),
         "{clock}"
     );
+    // The track screens show their stubs, and the report says why (`docs/formats/2048-status.md`,
+    // "Video screens"); a slot quad nothing names is withheld with the slot numbers.
+    // Omega's screens bind no `videobillboard` stub in what we load, so it has no such line.
+    assert!(
+        !source.contains("PCSF00007")
+            || report
+                .iter()
+                .any(|l| l.contains("video-screen draw(s) show the asset's videobillboard stub")),
+        "{report:#?}"
+    );
+    if let Some(line) = report
+        .iter()
+        .find(|l| l.contains("billboard-slot placeholder draw(s) suppressed"))
+    {
+        assert!(
+            line.contains("the circuit's manifest names no advert for slot(s) ["),
+            "{line}"
+        );
+    }
 }
 
 /// A circuit whose track authors no `billboard8` surface in the base package: nothing to

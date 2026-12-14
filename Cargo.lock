@@ -3781,6 +3781,7 @@ dependencies = [
  "log",
  "oag-assets",
  "oag-audio",
+ "oag-bytes",
  "oag-core",
  "oag-disc",
  "oag-display",

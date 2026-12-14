@@ -56,6 +56,8 @@ mod detonator;
 mod dialect_2048;
 mod draw;
 pub mod ext_draws;
+mod gift_cannon;
+pub use gift_cannon::GiftBar;
 mod head_to_head;
 pub mod incoming;
 pub mod kill_tags;
@@ -865,6 +867,9 @@ pub struct Readout {
     pub pickup_releasing: Option<oag_tables::weapons::Weapon>,
     /// The flash of a weapon pad that refused the craft, while it runs.
     pub pad_refused: Option<PadRefused>,
+    /// The gifted heavy Cannon's ammo cluster, which a layout authoring `GiftCannon` draws in
+    /// place of the pickup icon. `None` for a craft with no gift.
+    pub gift_cannon: Option<GiftBar>,
     /// The running XP of the race's event (the `"%d"` `Hud_UpdateXpLines` writes into `RaceXP`),
     /// or `None` when no tally is armed: outside a campaign event the caption draws alone.
     pub race_xp: Option<u32>,

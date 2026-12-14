@@ -10,7 +10,7 @@
 //! starts each key-on with the sub-tick delay that keeps beeps at their authored
 //! spacing, not a 60 Hz grid.
 
-use oag_audio::{Bus, Mixer, VoiceId};
+use oag_audio::{Bus, Mixer, Play, VoiceId};
 use oag_core::Rng;
 
 use super::CueTables;
@@ -192,6 +192,12 @@ impl Playing {
         bus: Bus,
         at: Where,
     ) {
+        // 2048's `0x29`: what the handler holds stops before this step's key-ons.
+        if self.program.runner.take_key_off() {
+            for voice in self.voices.drain(..) {
+                mixer.stop(voice.id);
+            }
+        }
         // `Scream_SetVoiceBend` is the handler's: it reaches the voices already
         // keyed as well as the ones keyed after it.
         let bend = self.program.runner.bend();
@@ -251,6 +257,10 @@ pub struct Held {
     blowup: Option<Playing>,
     lock: Option<Playing>,
     autopilot: Option<Playing>,
+    /// The lock tone on a title whose list does not run: the one voice it holds
+    /// and the reticle state it was last started for.
+    lock_voice: Option<VoiceId>,
+    lock_state: oag_race::sight::State,
 }
 
 pub(super) const TICK_SECONDS: f64 = 1.0 / super::super::TICK_HZ as f64;
@@ -354,36 +364,76 @@ impl Held {
         true
     }
 
-    /// `~ROCKLOCK`: one voice from the first frame the reticle has anything,
+    /// `~ROCKLOCK`: one handle from the first frame the reticle has anything,
     /// parameter `0` seeking and `1` locked, stopped when the target goes
     /// (`HudSight_UpdateTone`'s shape). See [`Cue::LockOn`].
+    ///
+    /// Where the list does not run, one of the cue's two waveforms stands for
+    /// each state and at most one voice of it is ever held: a looping waveform
+    /// is restarted on each change of state and stopped when the target goes, a
+    /// one-shot blips on the forward changes alone (locked back to seeking, a
+    /// target sliding off the nose, would chatter).
     pub fn drive_sight(
         &mut self,
         state: oag_race::sight::State,
         banks: &Banks,
         mixer: &mut Mixer,
         rng: &mut Rng,
-    ) -> bool {
+    ) {
         use oag_race::sight::State;
-        let Some(program) = banks.program(Cue::LockOn) else {
-            return false;
-        };
         let bus = Cue::LockOn.bus();
-        match state {
-            State::Absent => {
-                if let Some(playing) = self.lock.take() {
-                    playing.stop(mixer);
+        let previous = std::mem::replace(&mut self.lock_state, state);
+        if state != previous {
+            log::trace!("sfx: lock tone {state:?}");
+        }
+        if let Some(program) = banks.program(Cue::LockOn) {
+            match state {
+                State::Absent => {
+                    if let Some(playing) = self.lock.take() {
+                        playing.stop(mixer);
+                    }
+                }
+                State::Seeking | State::Locked => {
+                    let playing = self
+                        .lock
+                        .get_or_insert_with(|| Playing::open(program, mixer, bus, Where::DRY, rng));
+                    playing.set_parameter(0, i8::from(state == State::Locked));
+                    playing.advance(TICK_SECONDS, mixer, bus, Where::DRY, rng);
                 }
             }
-            State::Seeking | State::Locked => {
-                let playing = self
-                    .lock
-                    .get_or_insert_with(|| Playing::open(program, mixer, bus, Where::DRY, rng));
-                playing.set_parameter(0, i8::from(state == State::Locked));
-                playing.advance(TICK_SECONDS, mixer, bus, Where::DRY, rng);
-            }
+            return;
         }
-        true
+        if state == previous {
+            return;
+        }
+        let index = match state {
+            State::Absent => {
+                if let Some(id) = self.lock_voice.take() {
+                    mixer.stop(id);
+                }
+                return;
+            }
+            State::Seeking => 0,
+            State::Locked => 1,
+        };
+        let Some((sound, looping)) = banks.pick_at(Cue::LockOn, index) else {
+            return;
+        };
+        let forward = matches!(
+            (previous, state),
+            (State::Absent, State::Seeking) | (State::Seeking, State::Locked)
+        );
+        if !(looping || forward) {
+            return;
+        }
+        if let Some(id) = self.lock_voice.take() {
+            mixer.stop(id);
+        }
+        self.lock_voice = mixer.play(if looping {
+            Play::looping(sound, bus)
+        } else {
+            Play::once(sound, bus)
+        });
     }
 
     /// Releases every open handle, on leaving the race.
@@ -397,5 +447,9 @@ impl Held {
         for playing in open.into_iter().flatten() {
             playing.stop(mixer);
         }
+        if let Some(id) = self.lock_voice.take() {
+            mixer.stop(id);
+        }
+        self.lock_state = oag_race::sight::State::Absent;
     }
 }

@@ -274,13 +274,29 @@ pub(super) fn build(
             .map(|(num, why)| format!("slot {num}: {why}"))
             .collect();
         if named.is_empty() {
-            named.push(format!(
-                "{adverts_off}, or the circuit's manifest names no advert for them"
-            ));
+            named.push(if adverts_spec.is_some() {
+                let mut slots: Vec<u32> = placeholders
+                    .iter()
+                    .map(|&(_, n)| n)
+                    .filter(|n| !kept.contains(n))
+                    .collect();
+                slots.sort_unstable();
+                slots.dedup();
+                format!("the circuit's manifest names no advert for slot(s) {slots:?}")
+            } else {
+                format!("{adverts_off}, or the circuit's manifest names no advert for them")
+            });
         }
         report.push(format!(
             "{stripped} billboard-slot placeholder draw(s) suppressed: drawn nothing rather than the stub ({})",
             named.join("; ")
+        ));
+    }
+    let screens = oag_render::gantry::video_screen_draws(track_model);
+    if screens > 0 {
+        report.push(format!(
+            "{screens} video-screen draw(s) show the asset's videobillboard stub: the original \
+             plays a video on them (2048: data/Videos/bb2048.mp4), which is not played here"
         ));
     }
     let visibility = if vex_geometry {

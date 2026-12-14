@@ -192,7 +192,16 @@ fn pcm16_skips_the_header_and_reads_big_endian() {
     data.extend_from_slice(&1i16.to_be_bytes());
     data.extend_from_slice(&(-2i16).to_be_bytes());
     data.extend_from_slice(&32767i16.to_be_bytes());
-    assert_eq!(decode_pcm16(&data), vec![1, -2, 32767]);
+    assert_eq!(decode_pcm16(&data, ByteOrder::Big), vec![1, -2, 32767]);
+}
+
+#[test]
+fn pcm16_reads_little_endian_in_a_little_endian_bank() {
+    let mut data = vec![0u8; PCM16_HEADER_LEN];
+    data.extend_from_slice(&1i16.to_le_bytes());
+    data.extend_from_slice(&(-2i16).to_le_bytes());
+    data.extend_from_slice(&32767i16.to_le_bytes());
+    assert_eq!(decode_pcm16(&data, ByteOrder::Little), vec![1, -2, 32767]);
 }
 
 #[test]
@@ -200,12 +209,12 @@ fn pcm16_ignores_a_trailing_odd_byte() {
     let mut data = vec![0u8; PCM16_HEADER_LEN];
     data.extend_from_slice(&7i16.to_be_bytes());
     data.push(0xff);
-    assert_eq!(decode_pcm16(&data), vec![7]);
+    assert_eq!(decode_pcm16(&data, ByteOrder::Big), vec![7]);
 }
 
 #[test]
 fn pcm16_on_a_span_shorter_than_the_header_decodes_to_nothing() {
-    assert_eq!(decode_pcm16(&[0u8; 4]), Vec::<i16>::new());
+    assert_eq!(decode_pcm16(&[0u8; 4], ByteOrder::Big), Vec::<i16>::new());
 }
 
 #[test]

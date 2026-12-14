@@ -166,7 +166,7 @@ fn every_layer_binds_a_looping_decodable_waveform_in_the_bank_its_family_reads()
                 let pcm = if sound.is_adpcm() {
                     sblk::decode_adpcm(sblk::adpcm_played(data))
                 } else {
-                    sblk::decode_pcm16(data)
+                    sblk::decode_pcm16(data, sound.order)
                 };
                 assert!(!pcm.is_empty(), "{file} layer {n}: decodes to nothing");
                 assert!(sound.is_looping(), "{file} layer {n}: not a loop");

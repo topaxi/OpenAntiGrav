@@ -157,9 +157,6 @@ pub(super) struct SfxVoices {
     /// when the listener jumped more than `oag_audio::LISTENER_JUMP`, a camera
     /// cut and not a velocity.
     last_listener: Option<oag_audio::Listener>,
-    /// What the lock-on reticle was doing last frame, so its two blips fire on
-    /// the transitions. See [`Cue::LockOn`].
-    sight: oag_race::sight::State,
     /// The explosion's and the lock-on tone's repeating handles, on a title
     /// whose bank plays them as the list runs. See [`repeating::Held`].
     repeating: repeating::Held,
@@ -301,7 +298,6 @@ impl Audio {
                 }),
                 gearbox_rng: Rng::new(GEARBOX_SEED),
                 last_listener: None,
-                sight: oag_race::sight::State::Absent,
                 repeating: repeating::Held::default(),
                 shield: Vec::new(),
                 shield_open: false,
@@ -330,13 +326,11 @@ impl Audio {
             .is_some_and(|previous| !listener.jumped_from(&previous));
         self.output.with_mixer(|mixer| {
             for event in cues {
-                // A title that loads no heavy shot plays the Cannon's own.
-                let event = if event.cue == Cue::CannonHeavy && !banks.voices_available(Cue::CannonHeavy) {
-                    CueEvent { cue: Cue::Cannon, ..event }
-                } else {
-                    event
-                };
                 let slot = usize::from(event.slot);
+                let event = CueEvent {
+                    cue: banks.heard_shot(event.cue, event.point.is_none() && slot == player_slot),
+                    ..event
+                };
                 if voices.slot_held.handle(
                     event,
                     mixer,
@@ -480,42 +474,9 @@ impl Audio {
                 _ => {}
             }
 
-            // The lock-on reticle's two blips, on the edges of its state: this
-            // mixer has no equivalent of the original's cue parameter. See
-            // [`Cue::LockOn`].
-            let sight_played = voices
+            voices
                 .repeating
                 .drive_sight(sight, banks, mixer, &mut voices.rng);
-            if !sight_played && sight != voices.sight {
-                let waveform = match sight {
-                    oag_race::sight::State::Absent => None,
-                    oag_race::sight::State::Seeking => Some(0),
-                    oag_race::sight::State::Locked => Some(1),
-                };
-                // Only forward transitions blip; locked back to seeking (target
-                // sliding off the nose) would chatter.
-                let forward = matches!(
-                    (voices.sight, sight),
-                    (
-                        oag_race::sight::State::Absent,
-                        oag_race::sight::State::Seeking
-                    ) | (
-                        oag_race::sight::State::Seeking,
-                        oag_race::sight::State::Locked
-                    )
-                );
-                if let (Some(index), true) = (waveform, forward)
-                    && let Some((sound, looping)) = banks.pick_at(Cue::LockOn, index)
-                {
-                    let play = if looping {
-                        Play::looping(sound, Cue::LockOn.bus())
-                    } else {
-                        Play::once(sound, Cue::LockOn.bus())
-                    };
-                    let _ = mixer.play(play);
-                }
-                voices.sight = sight;
-            }
 
             // The explosion, level-and-latch like the shield: case 4 opens a
             // handle, so this is a voice's lifetime. Dry: the player's own craft

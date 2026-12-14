@@ -187,12 +187,13 @@ fn push<S: Craft>(ship: &mut S, point: Vec3, stats: &BlastStats, how: BlastPush)
 /// `radius` reaches nothing. The Shuriken, whose blast law is unread, takes the Mine's as
 /// it always did.
 fn post_impulse<S: Craft>(ship: &mut S, point: Vec3, stats: &BlastStats) {
+    let force = stats.force * ship.blast_force_multiplier();
     let state = ship.physics_mut();
     let reach = (oag_physics::wall::nose_point(state) - point).length();
     if reach >= stats.radius {
         return;
     }
-    oag_physics::wall::post_blast_impulse(state, point, stats.radius, stats.force);
+    oag_physics::wall::post_blast_impulse(state, point, stats.radius, force);
 }
 
 /// The velocity change at once: the `1.0 - d / blastradius` falloff of [`post_impulse`],
@@ -216,9 +217,10 @@ fn immediate_impulse<S: Craft>(ship: &mut S, point: Vec3, stats: &BlastStats) {
     } else {
         1.0
     };
+    let force = stats.force * ship.blast_force_multiplier();
     ship.physics_mut()
         .body
-        .apply_impulse(direction * (falloff * stats.force));
+        .apply_impulse(direction * (falloff * force));
 }
 
 /// Spends a tripped mine on the one craft that tripped it.

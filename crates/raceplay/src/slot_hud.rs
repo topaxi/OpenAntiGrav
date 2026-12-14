@@ -63,6 +63,9 @@ pub(super) struct SlotHud {
     /// ([`oag_hud::Readout::pickup_pop`]). Only the frame where nothing is held and the height
     /// has run out re-arms it, so a swap of one held weapon for another does not pop again.
     pub(super) pickup_pop: [f32; 2],
+    /// Seconds the slot has held a weapon, `None` while it is empty: the gifted Cannon's grant
+    /// blink ([`oag_hud::GiftBar::held_for`]).
+    pub(super) held_for: Option<f32>,
     /// The held pickup's backdrop and icon fade ([`oag_hud::Readout::pickup_fade`]).
     pub(super) pickup_fade: oag_hud::pickup_fade::Fade,
     /// The look of the mod pickup last held, kept so its fade-out after use draws what its
@@ -175,6 +178,7 @@ impl SlotHud {
             (fraction - self.energy_bar_delay_fraction) * ENERGY_BAR_DELAY_RATE;
 
         self.advance_pickup_announcement(held, dt);
+        self.held_for = held.map(|_| self.held_for.map_or(dt, |seconds| seconds + dt));
         if self.pickup_fade_rate > 0.0 {
             self.pickup_fade.advance(held, self.pickup_fade_rate, dt);
         }

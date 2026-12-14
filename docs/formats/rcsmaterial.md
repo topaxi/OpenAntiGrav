@@ -4954,7 +4954,81 @@ wired on Omega). (3) The red banner under the HUD is the gantry board (pair cave
 without the glow mask.
 
 **Cross-title.** HD: **ported already** (`skin::DIFFUSE_PARAMETER` holds `metallic`, `dc_metallic`, `diffuse_spec_constant`; `hd/the-amphiseum` is
-4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: **checked,
-differs** for the three diffuse families (no `metallic`, `dc_metallic` or `diffuse_spec_constant` file in `data.psarc`, `dlc1`, `data1`,
-`data2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
+4.6 grey): Omega's loader lacked it. HD's `emissive` has a vertex-colour term (`f[TC1]`), Omega's does not: **checked, differs**. 2048: `diffuse_spec_constant` is **ported**
+("2048's constant diffuse families" below: `dlc2.psarc` ships it; a first census read `data.psarc`, `dlc1`, `data1` and `data2`
+only and found no file; `metallic` and `dc_metallic` were not rechecked in `dlc2`); `emissive` ships in two files (base, patch) and `cf_constantcolourglow`: **checked, applies, not wired** (the loader gate is `ps4`; the
 2048 program is unread and its store is gamma-2, so the encode would differ).
+
+## 2048's constant diffuse families: the white start-grid bars (2026-12-13)
+
+**Report:** ours drew bright white lines across the grid of `talons-junction` and `amphiseum`; the originals draw dark surface
+there. `OAG_ONLY_MATERIAL` named the draws and `OAG_SKIP_MATERIAL` removed them: `diffuse_spec_constant` on Talons Junction
+(`dlc2.psarc`, materials 138 and 292) and `fc05_colour_lambert` on Amphiseum. Neither names a colour texture, so both were left
+unbound and drew the white texel times light. They are not the start beam (`cf_startbeam_glow`): hiding that moves 2 pixels.
+
+**Reading (confidence 85).** `python3 scripts/vita-usse.py disasm <dlc2.psarc>:<material path> <n>`, fragment programs 3, 12, 14
+and 16 of `diffuse_spec_constant` and 14, 16 and 20 of `fc05_colour_lambert`. No program samples a colour texture. The lightmapped
+ones end in `light * C`, `C` being the uniform `diffuse` (`0x515e298e`) or `ColourDiffuse` (`0x7819cc87`), `light` being
+`lightmap.rgb * novaScaleBiasPower.x + novaScaleBiasPower.y + liveLighting0diffuse * max(0, N.L) * lightmap.a` (the shadowed
+ones scale the live term), then the fog mix. `C` is used unsquared, so it is linear light in 2048's gamma-2 space.
+`diffuse_spec_constant` adds `spec * liveLighting0specular * max(0, R.L)^spec_power` to that.
+
+**The whole family, not just the two copies.** Each circuit ships its own file, so every `fc05_colour_lambert.rcsmaterial` and
+`diffuse_spec_constant.rcsmaterial` in `data.psarc`, `dlc1`, `dlc2`, `data1` and `data2` was listed (29 files, four distinct program sets):
+each declares the colour uniform in 9 fragment programs, and the only samplers beyond lightmap, occlusion and shadow are the Zone-mode
+`zoneGrowing*` pair. The base game's Altima copy (programs 3 and 14) ends in the same `light * ColourDiffuse`.
+
+**Wired:** `psp2::flat_constant::vita_diffuse` binds `C` as a one-texel picture holding `sqrt(C)`, which the scene's `decode` squares
+back. **Not wired: the specular term** of `diffuse_spec_constant`; on the Talons bar pixels ours reads 10.6 grey against the
+original's 17.9.
+
+**Result (the 2048 pair set, same flags).** Mean grey `talons-junction` 15.75 to 10.85, `amphiseum` 22.64 to 20.79, `ubermall` 16.49 to
+16.04, `sebenco-climb` 17.86 to 17.83, the other 23 pairs unchanged. Pixels ours draws 50 grey or more brighter than the original in
+y 175 to 340 (hud and rival boxes and the hull below y 330 excluded), as a share of the frame's mean grey: Talons 3.97 to 0.35 (what is left
+is the hull above y 330), Amphiseum 1.79 to 0.20. Unbound draws: amphiseum 223 to 89, Talons Junction 2 to 0, Ubermall 91 to 81,
+Metropia 85 to 67, Anulpha Pass 10 to 0, Sebenco Climb 6 to 0; base circuits altima 19 to 3, arena 9 to 0, bridge 30 to 18,
+cathedral 41 to 36, subway 25 to 6 (their `fc05_colour_lambert` accents now draw in their authored colour; no base-circuit frame with them in view was found).
+On Ubermall the arch over the start gantry, black before, now draws the original's olive.
+`the_2048_dlc_and_patch_circuits_bind_every_texture_they_name` pins the two circuits' pictures.
+
+**Omega: checked, applies, not wired.** Its Talons Junction and Amphiseum `diffuse_spec_constant` were already bound (the section
+above; neither circuit's model ships `fc05_colour_lambert`), and Omega's 2048 circuits (`data04`, `data05`) ship
+`fc05_Colour_lambert`, which its loader still leaves unbound. Altima's copy (`data04`) has GCN pixel programs that declare `ColourDiffuse`
+and sample at most the lightmap and shadow map (`gcn_dump --summary`; instructions unread).
+
+## 2048's `sign_emissive_glow`: the gantry and hoarding quad reads its picture alone (2026-12-13)
+
+**Confidence 90** (read off every variant's GXP on Chenghou Project; other circuits share the inputs).
+
+Every 2048 circuit puts its `billboardN` quads on a per-circuit `sign_emissive_glow.rcsmaterial`
+(ten files). Each fragment program that samples `Texture1` is, in full,
+
+```text
+pa0.xyz = texel.xyz * texel.xyz
+pa0     = lerp(fogColour, pa0, fog)
+pa0.w   = c15.y
+```
+
+It reads no vertex colour, no lightmap and no light, including the variants whose vertex programs
+declare `NOVAColor` or `lightmapUV` (they emit only position, `Uv1` and fog). The one other
+fragment program, block #10, samples `lightmap` alone and belongs to the `lightmapUV` vertex
+program #9, a different permutation; which pass it serves is not read.
+
+The meshes carry data the program ignores, and applying it drew the boards black:
+
+| circuit | what the mesh carries | what ours drew |
+| --- | --- | --- |
+| Chenghou Project | `NOVAColor` (0, 0, 0) on the `billboard7`/`billboard8` quads | black gantry and side boards |
+| Tech Tower, Cathedral | a near-black lightmap bound to the `billboard8` quad | black gantry board |
+| Sol, Mall, Sol 2, Vineta K | baked colour or lightmap tint | dim or tinted card |
+
+The loader draws these quads as their picture (`oag_mesh`, `vita_slots::is_vita_sign_glow`:
+white colour, no scene light). Ground truth: `psp2_sign_glow_ground_truth`. Original: the Vita3K
+`chenghou-project` pair shows the `3` board and the two teal side boards.
+
+**Omega: ported.** Omega's GCN pixel programs for the material (Tower and Chenghou Project,
+`gcn_dump`) sample `Texture1Sampler`, fog it and read no vertex colour or lightmap, although
+vertex permutations declare `NOVAColor` and `lightmapUV`. The loader applies the rule on both
+(`omegas_chenghou_quads_draw_their_picture_alone`). **Omega's Tower gantry is still black**: its
+`billboard8` quad is on `shared/objectlibrary/materials/fc06_lambert_emissive.rcsmaterial`, not
+`sign_emissive_glow`, and that program is unread.

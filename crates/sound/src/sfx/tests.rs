@@ -406,6 +406,24 @@ fn the_player_hears_its_own_version_of_a_cue_or_nothing() {
     assert_eq!(sample(Cue::LeachEnergy, true), None);
 }
 
+/// The gifted Cannon's heavy shot stands where the title loads it, for the player alone where
+/// only its player version does, and is the Cannon's own shot otherwise.
+#[test]
+fn the_heavy_shot_falls_back_to_the_plain_one_only_where_it_did_not_load() {
+    let player_only = Banks {
+        player_timelines: [(Cue::CannonHeavy, marked(1))].into_iter().collect(),
+        ..Default::default()
+    };
+    assert_eq!(
+        player_only.heard_shot(Cue::CannonHeavy, true),
+        Cue::CannonHeavy
+    );
+    assert_eq!(player_only.heard_shot(Cue::CannonHeavy, false), Cue::Cannon);
+    let none = Banks::default();
+    assert_eq!(none.heard_shot(Cue::CannonHeavy, true), Cue::Cannon);
+    assert_eq!(none.heard_shot(Cue::Missile, true), Cue::Missile);
+}
+
 #[test]
 fn hd_s_cue_variables_carry_the_perspective_the_originals_caller_sets() {
     // Measured live (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`).
@@ -439,4 +457,25 @@ fn only_one_shot_ship_hud_and_weapon_cues_are_walked_with_variables() {
     ] {
         assert!(!cue.walks_variables(), "{}", cue.name());
     }
+}
+
+#[test]
+fn a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice() {
+    use oag_race::sight::State;
+    let banks = banks(&[(Cue::LockOn, 2, true)]);
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let mut held = repeating::Held::default();
+    let mut rng = Rng::new(1);
+    // Three locks gained and lost, each with a seek, a lock and a slide back.
+    for _ in 0..3 {
+        for state in [State::Seeking, State::Locked, State::Seeking, State::Locked] {
+            held.drive_sight(state, &banks, &mut mixer, &mut rng);
+            assert_eq!(mixer.active_voices(), 1, "{state:?}");
+        }
+        held.drive_sight(State::Absent, &banks, &mut mixer, &mut rng);
+        assert_eq!(mixer.active_voices(), 0, "the target went");
+    }
+    held.drive_sight(State::Seeking, &banks, &mut mixer, &mut rng);
+    held.stop_all(&mut mixer);
+    assert_eq!(mixer.active_voices(), 0, "leaving the race");
 }

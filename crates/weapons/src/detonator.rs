@@ -782,12 +782,8 @@ pub fn step_contacts<S: crate::Craft>(
             *ship.pending_slowdown_mut() += mine.slowdown_time;
             let dimensions = ship.dimensions();
             oag_physics::damage::apply_weapon(ship.physics_mut(), &dimensions, mine.damage, rules);
-            oag_physics::wall::post_blast_impulse(
-                ship.physics_mut(),
-                at,
-                mine.blast_radius,
-                mine.blast_force,
-            );
+            let force = mine.blast_force * ship.blast_force_multiplier();
+            oag_physics::wall::post_blast_impulse(ship.physics_mut(), at, mine.blast_radius, force);
             ship.physics_mut().body.linear_velocity *= mine.velocity_reduction;
         }
         went.push(Event {
@@ -820,11 +816,12 @@ pub fn step_contacts<S: crate::Craft>(
         for ship in ships.iter_mut().filter(|s| s.active()) {
             let reach = (ship.physics().body.position - at).length();
             if reach < bomb.blast_radius {
+                let force = bomb.blast_force * ship.blast_force_multiplier();
                 oag_physics::wall::post_blast_impulse(
                     ship.physics_mut(),
                     at,
                     bomb.blast_radius,
-                    bomb.blast_force,
+                    force,
                 );
             }
         }

@@ -58,8 +58,8 @@ fn both() -> Option<(Vec<Craft>, Vec<Craft>)> {
 }
 
 /// What each craft authors beyond its weapon set: `weapon_damage_multiplier` on every one of
-/// the twenty (a team's four rows, Fighter to Prototype), and `can_absorb="false"` and
-/// `regenerate_health` on Auricom's prototype alone
+/// the twenty (a team's four rows, Fighter to Prototype), and `can_absorb="false"`,
+/// `regenerate_health` and zero slowdown and blast-push multipliers on Auricom's prototype alone
 /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`).
 fn check_prototype_attributes(source: &str, craft: &[Craft]) {
     use oag_weapons::armament::CraftArmament;
@@ -82,6 +82,9 @@ fn check_prototype_attributes(source: &str, craft: &[Craft]) {
         assert_eq!(armament.damage_multiplier, row[class - 1], "{source} {id}");
         let auricom_prototype = id == "auricom2048\\4";
         assert_eq!(armament.can_absorb, !auricom_prototype, "{source} {id}");
+        let taken = if auricom_prototype { 0.0 } else { 1.0 };
+        assert_eq!(armament.slow_down_multiplier, taken, "{source} {id}");
+        assert_eq!(armament.blast_force_multiplier, taken, "{source} {id}");
         assert_eq!(
             armament.regenerate,
             if auricom_prototype { 1.0 } else { 0.0 },

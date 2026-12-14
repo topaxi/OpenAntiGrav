@@ -879,7 +879,12 @@ talons 4, tower 218 then 193, ubermall 1,004, vineta k 796 (3 of them pictureles
 rest 0. Omega's counts are higher than 2048's on the same circuits because the circuits are
 re-cooked into 3 to 14 times the submeshes while the same few colour-only materials stay.
 
-Open question, not this change's: those colour-only materials draw the white texel although they
+`diffuse_spec_constant` and `fc05_colour_lambert` have since been read and bound
+([rcsmaterial.md](rcsmaterial.md), "2048's constant diffuse families"), which lowers the 2048 counts above
+(amphiseum 89, talons 0, Ubermall 81, Metropia 67, Anulpha Pass 0, Sebenco Climb 0; base circuits: altima 3, arena 0,
+bridge 18, cathedral 36, subway 6).
+
+Open question, not this change's: the other colour-only materials draw the white texel although they
 author a colour parameter (`fc05_simplecolouremissive` carries one four-float parameter). A draw
 that names no texture is flat on the disc's own terms, but whether its colour is the parameter
 or the vertex colour is unmeasured.

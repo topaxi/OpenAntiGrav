@@ -111,7 +111,7 @@ Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 
 | 3 | Rivals (rival boxes and `flares`) | 9 (+5) | 16 | Original opponents carry a red engine glow at the grid; ours none. Liveries and poses differ too (substituted events), which is capture. |
 | 4 | Black where the original is lit | 8.5 | 16 | 5.0 of it is Vineta K speed pad's tunnel: the cyan hex glass is dark. Amphiseum's right wall is black (0.8). Elsewhere thin dark detail. |
 | 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8, so capture phase is not shown to be the cause. |
-| 6 | Start-grid bars | 5.5 | 2 | Ours draws bright white bars and a centre line across the road on `talons-junction` and `amphiseum`; the originals (both captures) show none. Strongest single visible defect. |
+| 6 | Start-grid bars (done, lane 1) | 0.3 left | 2 | Were untextured constant materials drawn white. |
 | 7 | Missing banner art | 3.3 | 2 | Vineta K's red advert bands draw with no logos; Mall's hanging flag and Auricom/Feisar banners are absent. |
 
 ## Lanes
@@ -120,17 +120,18 @@ Each lane re-renders the named pairs and reports the box before and after. Ranks
 lanes 3 and 4 start by auditing the chosen and inherited terms on their path for a compensating one, and propose no new
 fit. Every lane also checks Omega (named pair) and says which of the four outcomes.
 
-1. **Start-grid bars (status re-first; sonnet with a static read; size S (55)).** Claim: the bars are
-   `cf_startbeam_glow`, HD's own start-beam material, which Talons Junction (12 triangles) and Amphiseum (8) bind with
-   `cf_startline.gxt`, and the original does not show it at the grid. Census: `psp2_material_dump` on both circuits lists
-   no other laser-like draw; Tech De Ra binds `fc01_effects_vscroll_emissive_alpha_glow` (the equivalence route of
-   [rcsmaterial.md](../../docs/formats/rcsmaterial.md), "The start-grid laser is inherited by equivalence") and shows no
-   bars. The draw is not yet tied to the pixels by hiding it (confidence 75). Unread: why the original shows nothing
-   (scroll phase of HD's `v + time` law, which ours may hold still; a visibility gate; a different blend). Pairs
-   `talons-junction`, `amphiseum`. Box x0-960 y175-340, hull box below y330 excluded. Target: `bars` below 0.3 (from
-   3.97 and 1.79). Falsifier: hiding the draw leaves the bars. Omega: **checked, differs** by picture: ours on
-   `talons-junction` and `the-amphiseum` draws no bars and neither does the original.
-2. **Banner and flag art (status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
+1. **Start-grid bars: done (2026-12-13).** They were untextured constant materials drawn white
+   (`diffuse_spec_constant`, `fc05_colour_lambert`), now bound
+   ([rcsmaterial.md](../../docs/formats/rcsmaterial.md), "2048's constant diffuse families"). Mean grey
+   `talons-junction` 15.75 to 10.85, `amphiseum` 22.64 to 20.79, `ubermall` 16.49 to 16.04; bars box 3.97 to 0.35 and
+   1.79 to 0.20 (Talons' 0.35 against a target of 0.3 is the hull above y 330, lane 4's). Left: (a) `diffuse_spec_constant`'s specular term; (b) Omega's 2048 circuits still draw
+   `fc05_Colour_lambert` white (same shape in GCN, instructions unread, `data04`/`data05`); (c) the other 2048 colour-only families
+   (`fc05_simplecolouremissive`, `fc05_colour_phong`, `fc01_colour_emissive`, `cf_constantcolourglow`,
+   `dc_metallic_noref`) are unread and still white, a likely part of lane 3 (amphiseum keeps 89 unbound draws, Moa
+   Therma 146).
+2. **Banner and flag art, still open (2026-12-13).** The black gantry and hoarding quads (`sign_emissive_glow`) were a
+   separate defect and are fixed; the banner boxes did not move (`mall` 2.135, `dlc-vineta-k` 2.54, non-exclusive boxes,
+   both before and after), and neither circuit's missing art is tied to a material yet. **(status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
    `dlc-vineta-k` (box above, 2.07), `mall` (1.22). Target: below 0.8 each. Mall's absent art is likely
    `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and `fc06_lambert_simple_bonecount2` banners (skinned), not
    yet tied to those pixels; the flipbook needs a decoded program
@@ -198,6 +199,6 @@ bias is -40 to -72.
 
 ## Next Steps
 
-1. Spawn lanes 1 and 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
+1. Spawn lane 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
 2. Re-render the pair set on main so the page stops printing `bba1cdb` scores:
    `python3 scripts/compare-rerender-ours.py --only 2048-vita`.

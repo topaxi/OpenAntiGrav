@@ -285,6 +285,34 @@ pub fn placeholder_texture_slots(model: &Model) -> Vec<(usize, u32)> {
         .collect()
 }
 
+/// The draws of `model` that show a `videobillboardN` stub: a screen the original plays a video
+/// on (2048 opens `data/Videos/bb2048.mp4` at track load, `FUN_8102f41c`), which this engine does
+/// not (`docs/formats/2048-status.md`, "Video screens").
+#[must_use]
+pub fn video_screen_draws(model: &Model) -> usize {
+    let screen: Vec<bool> = model
+        .textures
+        .iter()
+        .map(|t| {
+            t.as_ref().is_some_and(|t| {
+                let stem = oag_assets::texture_name::stem(&t.label);
+                stem.get(..14)
+                    .is_some_and(|head| head.eq_ignore_ascii_case("videobillboard"))
+            })
+        })
+        .collect();
+    model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+        .filter(|d| {
+            d.texture
+                .is_some_and(|t| screen.get(t).copied().unwrap_or(false))
+        })
+        .count()
+}
+
 /// Drops every draw bound to slot `number`'s placeholder, and says how many:
 /// what stands where it was, the start gantry for slot 8.
 pub fn strip_slot_placeholder(model: &mut Model, number: u32) -> usize {

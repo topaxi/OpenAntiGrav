@@ -35,6 +35,7 @@ mod demo_ground_truth;
 mod dlc_ground_truth;
 mod drive_ground_truth;
 mod early_pipelines_ground_truth;
+mod endrace_prefetch_2048_ground_truth;
 mod endrace_split_ground_truth;
 mod endrace_trophy_ground_truth;
 mod endrace_voice_ground_truth;
