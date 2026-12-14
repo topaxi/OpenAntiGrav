@@ -79,8 +79,8 @@ const ENHANCED_DARK: f32 = 0.5;
 const ENHANCED_LIT: f32 = 0.5;
 const ENHANCED_GLINT: f32 = 0.5;
 // The planar picture's share of the colour face on and at the horizon.
-const PLANAR_FACE_ON: f32 = 0.3;
-const PLANAR_GRAZING: f32 = 0.8;
+const PLANAR_FACE_ON: f32 = 0.12;
+const PLANAR_GRAZING: f32 = 0.55;
 
 fn enhanced_water(
     tint: vec4<f32>,
