@@ -1301,7 +1301,7 @@ impl Session {
         model.supply(menu::ValueSource::Weapons, &shell.weapons);
         model.supply(
             menu::ValueSource::HudStyles,
-            &menu::hud_style_choices(shell.title, |skin| {
+            &menu::hud_style_choices(shell.title, &shell.strings, |skin| {
                 crate::unlock::hud_skin_unlocked(skin, &self.records, shell.title)
             }),
         );

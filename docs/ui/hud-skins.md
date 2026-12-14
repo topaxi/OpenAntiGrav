@@ -417,7 +417,7 @@ re-pointed and nothing branches on a title. `display.hud_style` (empty = the lis
 against the **craft's** title (the HUD follows the craft). A name the list lacks draws the
 default and says so in the loader report; a title with no list ignores it. The HUD STYLE row of
 the DISPLAY page is `values_from = "hud_styles"` (`menu::ValueSource::HudStyles`) and is dropped
-on Pulse, Pure and 2048 (`Definition::drop_unavailable_hud_style`).
+on a title whose list is empty (`Definition::drop_unavailable_hud_style`): Pulse (part F).
 
 **Which file each mode loads is the executable's, not the manifest's** (`strings` over
 `EBOOT.elf` and `eboot.bin`, 2026-10-16):
@@ -496,3 +496,56 @@ moves nothing there (`no_pulse_pure_or_2048_layout_authors_an_rc_kmh_unit_label`
   could be told apart without an original frame; none was taken (RPCS3 would need the
   `HUD Style` setting and a loyalty total poked in, which this lane did not attempt).
   `ThrustBarText` shows a `%` the 2097 face has no glyph for.
+
+## F. `HUD STYLE` and `OFF` (2026-12-14, `hud-style-all` lane)
+
+`HUD STYLE` is offered on every title but Pulse (PSP and PS2), and gained `OFF` (project
+decision). Pulse keeps no row because its `DYNAMIC HUD` `OFF` already hides the HUD.
+
+| Title | Row offers |
+| --- | --- |
+| HD, Fury, HD PSN, Omega | `HD`, `2097`, `WIP3OUT`, `OFF` (the disc's list, then ours) |
+| 2048 | `2048`, `2097`, `WIP3OUT`, `OFF` |
+| Pure | `PURE`, `OFF` |
+| Pulse PSP, PS2 | no row |
+
+`2097` and `WIP3OUT` keep their loyalty gates (6000, 10000); 2048 authors no `PI_HUD` row and
+**inherits HD's** (chosen, not measured).
+
+**What `OFF` hides.** The whole race HUD, the reticle and the song marquee included, exactly as
+Pulse's `DYNAMIC HUD` `OFF` does; the start and resume countdowns, pause menu, results and photo
+mode are unaffected. It is resolved at race load (`oag_raceplay::hud::hud_roots`, before the
+circuit-lineage and add-on-campaign layouts, so it applies there too) into `Assets::hidden`, and
+the HUD is still loaded because the countdown draws inside the same overlay. A title with no
+list ignores a saved `OFF`: the settings file is shared and Pulse has no row to undo it.
+
+**2048's retro sets.** `data/xml/2097_hud` and `wo3_hud` ship in the Vita package (58 files
+each) and its executable loads neither (part B; `docs/ghidra/functions/vita-2048-eu-v104/race-hud-selection.md`),
+so offering them is ours. Measured on the files:
+
+- **They are HD's layouts**: authored on HD's 1920x1080 grid (the 2048 HUD's widgets reach 945 in
+  x, the retro ones 1850), naming `.gtf` textures that resolve to the package's `.gxt` copies.
+  `HudSkin::grid` states the grid, as `CircuitLineage::grid` does for Omega. The simulation's lock
+  grid stays the title's: a style never moves simulation state.
+- **No language plugin declares `2097HUD` or `wo3HUD`** (all 17 `Definition.xml` checked), but the
+  faces ship beside the layouts (`2097_hud/font/2097.fnt`, `_jap`, `_russian`; `wo3_hud/font/wo3*`).
+  `HudSkin::font_file` reads them by name, only when no plugin names the role, and the loader report
+  says so. Korean and Chinese get the Latin face.
+- **They cover five modes** (arcade, elimination, time trial, speed lap, Zone). A Detonator draws the
+  whole 2048 skin (layouts, art, font, grid) and the loader report says `HUD Style 2097 has no
+  Detonator layout`. The row is a setting, not per mode, so hiding it was not an option.
+- Art rules are HD's `RETRO_ART` with 2048's `2048HUD` role for the `HUD`/`HUDSmall` labels and its
+  safe area. Both split cuts read the retro sets' own `SplitScreen_hud` files.
+
+A headless frame of each retro style matches the same style on HD: the 2097 lap counter overlap, the
+pickup panel on the grid and the WIP3OUT white slabs of part E are all present on both. They are
+part E's open looks, not a 2048 effect.
+
+**2048 / Omega cross-check: checked, applies, not wired** for Omega's 2048 mode. Omega's
+`2048_hud` ships no 2048-authored retro set (its `2097_HUD` and `wo3_HUD` are the HD-lineage ones
+its own `HUD Style` list loads), and a race on a 2048-era circuit reads `2048_hud` whatever
+`HUD STYLE` says, `OFF` excepted.
+
+Tests: `oag_raceplay` `tests::load` (roots, `OFF`, fallback), `hud_style_ground_truth` (2048 loads
+both sets and every root, `OFF` loads hidden), `hud_overlay::retarget_tests` (`OFF` draws nothing),
+`menu_definition_settings` (the row per title).

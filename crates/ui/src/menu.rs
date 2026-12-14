@@ -155,20 +155,30 @@ pub fn offered_modes(
         .collect()
 }
 
-/// The `HUD Style` skins `title`'s disc lists, valued and shown by the disc's own entry strings.
-/// Empty where it lists none, which is where the row is dropped. A skin `unlocked` refuses
-/// is absent from the list, as the original's list builder leaves a locked entry out.
+/// The `HUD STYLE` skins of `title`, valued and shown by their own names, then
+/// [`oag_title::hud::HUD_STYLE_OFF`] worded as `off`. Empty where the title lists no skin, which
+/// is where the row is dropped. A skin `unlocked` refuses is absent from the list, as the
+/// original's list builder leaves a locked entry out.
 #[must_use]
 pub fn hud_style_choices(
     title: &oag_title::Title,
+    strings: &crate::language::StringTable,
     unlocked: impl Fn(&oag_title::HudSkin) -> bool,
 ) -> Vec<Choice> {
+    if title.hud.skins.is_empty() {
+        return Vec::new();
+    }
+    let off = strings.get("OAG_DISPLAY_HUD_STYLE_OFF").unwrap_or("OFF");
     title
         .hud
         .skins
         .iter()
         .filter(|skin| unlocked(skin))
         .map(|skin| Choice::plain(skin.name))
+        .chain(std::iter::once(Choice::labelled(
+            oag_title::hud::HUD_STYLE_OFF,
+            off,
+        )))
         .collect()
 }
 

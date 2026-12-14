@@ -80,6 +80,9 @@ pub struct Assets {
     /// ([`oag_title::HudLayouts::split_layout`]). `None` for one view and for a
     /// file that is absent or refused, which is reported at load.
     pub split_hud: Option<crate::split_hud::SplitHudAssets>,
+    /// `HUD STYLE` is off: the host draws none of this HUD, the song marquee included. The
+    /// countdown, which the original draws whatever the HUD option says, stays.
+    pub hidden: bool,
     /// The mods' `.svg` icons of this race, rasterised into [`Self::sheet`] by
     /// [`Self::rasterise_vector_icons`].
     pub vector_icons: Vec<crate::svg::VectorIcon>,

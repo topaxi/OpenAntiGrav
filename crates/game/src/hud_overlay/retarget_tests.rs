@@ -55,6 +55,7 @@ fn assets() -> oag_hud::Assets {
         split: None,
         split_columns: None,
         split_hud: None,
+        hidden: false,
         vector_icons: vec![VectorIcon::parse(SRC.into(), SVG).unwrap()],
         vector_base: None,
     };
@@ -132,4 +133,57 @@ fn a_draw_at_another_size_rasterises_the_vector_icons_again_and_swaps_the_sheet(
         draw_until((0.0, 0.0, 1920.0, 1080.0), 1080.0 / 272.0),
         "4 px/unit"
     );
+}
+
+/// `HUD STYLE` off draws no HUD item, the song marquee included, and stays off when the frame
+/// loop sets the `Dynamic HUD` choice again. Dropping `style_off` turns this red.
+#[test]
+fn hud_style_off_draws_nothing_but_keeps_the_overlay() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        println!("skipping: no GPU adapter");
+        return;
+    };
+    let Ok((device, queue)) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+    else {
+        println!("skipping: no device");
+        return;
+    };
+    let readout = Readout {
+        now_playing: Some(oag_hud::now_playing::Marquee {
+            bar: [10.0, 10.0, 100.0, 12.0],
+            bar_color: [0.0, 0.0, 0.0, 0.5],
+            bar_art: None,
+            lines: vec![oag_hud::now_playing::Line {
+                text: "Artist - Song".to_string(),
+                y: 12.0,
+            }],
+            x: 12.0,
+            scale: 1.0,
+            color: [1.0; 4],
+            clip: [10.0, 10.0, 100.0, 12.0],
+        }),
+        ..Readout::default()
+    };
+    for hidden in [false, true] {
+        let mut assets = assets();
+        assets.hidden = hidden;
+        let mut overlay = super::Overlay::new(
+            &device,
+            &queue,
+            wgpu::TextureFormat::Rgba8Unorm,
+            &assets,
+            oag_display::display::HudScale::default(),
+        )
+        .unwrap()
+        .expect("a layout");
+        overlay.set_dynamic_hud(oag_display::display::DynamicHud::default(), false);
+        let (frame, flat) = overlay.build_frame(&readout, None, (0.0, 0.0, 480.0, 272.0));
+        assert_eq!(
+            frame.is_empty() && flat.is_empty(),
+            hidden,
+            "hidden {hidden}"
+        );
+    }
 }

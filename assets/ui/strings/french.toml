@@ -527,6 +527,7 @@ ids = [
     # PC-specific graphics/display jargon - see this file's own header.
     "OAG_DISPLAY_FRONT_END_STYLE",
     "OAG_DISPLAY_HUD_STYLE",
+    "OAG_DISPLAY_HUD_STYLE_OFF",
     "OAG_DISPLAY_VSYNC",
     # ADVERT BOARDS; no translation pass yet.
     "OAG_GRAPHICS_ADVERT_CARDS",
