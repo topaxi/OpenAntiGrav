@@ -137,3 +137,17 @@ mod web {
         Ok(())
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod frame_read_tests {
+    #[test]
+    fn the_frame_thread_hears_of_a_profile_read() {
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                oag_thread::frame::frame_began();
+                let _ = super::read_to_string("no-such-profile-file.toml");
+                assert_eq!(oag_thread::frame::reads(), 1);
+            });
+        });
+    }
+}

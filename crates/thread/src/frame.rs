@@ -90,15 +90,22 @@ pub fn note_read(kind: &'static str, what: fmt::Arguments<'_>) {
 #[inline(always)]
 pub fn note_read(_kind: &'static str, _what: fmt::Arguments<'_>) {}
 
+/// Waits until every read reported so far is logged. The host calls it before it exits.
+pub fn flush() {
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    report::flush();
+}
+
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 mod report {
     use std::backtrace::Backtrace;
     use std::collections::BTreeSet;
     use std::fmt;
-    use std::sync::{Mutex, PoisonError};
+    use std::sync::LazyLock;
+    use std::sync::mpsc::{self, Receiver, Sender};
 
     /// Past this many reads on one thread no more call sites are looked for: each costs a
-    /// symbolised backtrace.
+    /// captured backtrace and, on the reporter, its symbols.
     const ATTRIBUTED: u64 = 2000;
 
     /// The crates that do reading on someone's behalf, the title packages' openers among them: a
@@ -115,7 +122,48 @@ mod report {
         "crates/2048/",
     ];
 
-    static SEEN: Mutex<BTreeSet<(&'static str, String)>> = Mutex::new(BTreeSet::new());
+    enum Message {
+        Read {
+            kind: &'static str,
+            what: String,
+            backtrace: Backtrace,
+        },
+        Flush(Sender<()>),
+    }
+
+    /// The thread that turns backtraces into call sites: symbolising one takes up to hundreds
+    /// of milliseconds, which the frame thread must not pay. Started by the first read; `None`
+    /// if it would not start.
+    static REPORTER: LazyLock<Option<Sender<Message>>> = LazyLock::new(|| {
+        let (send, receive) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("frame-read-report".to_string())
+            .spawn(move || report_from(&receive))
+            .map_err(|why| log::error!("frame-read-report: could not start a thread: {why}"))
+            .ok()
+            .map(|_| send)
+    });
+
+    fn report_from(messages: &Receiver<Message>) {
+        let mut seen = BTreeSet::new();
+        for message in messages {
+            match message {
+                Message::Read {
+                    kind,
+                    what,
+                    backtrace,
+                } => {
+                    let site = site(&backtrace.to_string());
+                    if seen.insert((kind, site.clone())) {
+                        log::warn!("frame-thread read: {kind} at {site} ({what})");
+                    }
+                }
+                Message::Flush(done) => {
+                    let _ = done.send(());
+                }
+            }
+        }
+    }
 
     pub(super) fn read(kind: &'static str, what: fmt::Arguments<'_>, count: u64) {
         if count > ATTRIBUTED {
@@ -126,13 +174,23 @@ mod report {
             }
             return;
         }
-        let site = site(&Backtrace::force_capture().to_string());
-        let new = SEEN
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert((kind, site.clone()));
-        if new {
-            log::warn!("frame-thread read: {kind} at {site} ({what})");
+        if let Some(reporter) = REPORTER.as_ref() {
+            let _ = reporter.send(Message::Read {
+                kind,
+                what: what.to_string(),
+                // Unresolved: `Display` symbolises, on the reporter.
+                backtrace: Backtrace::force_capture(),
+            });
+        }
+    }
+
+    pub(super) fn flush() {
+        let Some(reporter) = REPORTER.as_ref() else {
+            return;
+        };
+        let (done, finished) = mpsc::channel();
+        if reporter.send(Message::Flush(done)).is_ok() {
+            let _ = finished.recv();
         }
     }
 

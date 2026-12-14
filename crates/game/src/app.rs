@@ -1057,6 +1057,7 @@ fn run_window(window: Windowed) -> Result<()> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         event_loop.run_app(&mut *app)?;
+        oag_thread::frame::flush();
         app.finish_audio()?;
         app.finish_prefetch();
         Ok(())
