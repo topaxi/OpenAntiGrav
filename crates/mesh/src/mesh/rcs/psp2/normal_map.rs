@@ -11,8 +11,9 @@
 //! `2w - 1`. A material whose third binding another family already holds (a twin-blend wipe, the
 //! hologram) keeps it, and one with several candidate normal maps binds none: both counted.
 //!
-//! **PS4 only.** 2048's programs are GXP, whose operands nothing reads (`docs/formats/gxp.md`), so
-//! a Vita build neither binds a map nor emits a tangent.
+//! On a Vita model the map is bound by material family instead: 2048's GXP programs are read by
+//! hand (`docs/formats/gxp.md`), so `plan` names the families whose program decodes a sampler
+//! `2x - 1` and the sampler's hash.
 
 use std::sync::Arc;
 
@@ -132,6 +133,7 @@ pub(super) fn plan(
     if !ps4 {
         const NORMAL_MAP_HASH: u32 = 0x48f3_7f5a;
         const SHIP_NORMAL_MAP_HASH: u32 = 0x436d_3929;
+        const TEXTURE2_HASH: u32 = 0xa2d5_55b9;
         let mut pictures: std::collections::HashMap<&str, Option<Arc<ModelTexture>>> =
             std::collections::HashMap::new();
         for (index, material) in decoded.materials.iter().enumerate() {
@@ -140,6 +142,10 @@ pub(super) fn plan(
             };
             let hash = if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
                 NORMAL_MAP_HASH
+            } else if file.eq_ignore_ascii_case("diffuse_normal_specular.rcsmaterial") {
+                // Program #16 decodes `Texture2` as `2x - 1` in the tangent frame
+                // (`docs/formats/2048-material-params.md`, "Moa Therma's road").
+                TEXTURE2_HASH
             } else if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial")
                 || file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")
             {
