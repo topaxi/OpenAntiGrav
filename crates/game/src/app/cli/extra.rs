@@ -133,6 +133,9 @@ pub(crate) struct MenuArgs {
     /// `LeftLayer transition` the screen's own XML authors
     /// (`docs/ui/selection-screens.md`). `None` draws it settled, the same
     /// rule `--menu-anim-phase` follows.
+    ///
+    /// On a `--menu-page` of our own menus it is how long the cursor has sat on its row, which
+    /// is what a too-wide label or value has scrolled by; `None` is at rest.
     #[arg(long, value_name = "SECONDS")]
     pub(crate) menu_picker_seconds: Option<f32>,
 

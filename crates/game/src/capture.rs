@@ -668,7 +668,8 @@ pub fn run(
     let drawn_into =
         oag_display::display::viewport((width, height), options.settings.display.aspect);
     skin.set_reach(oag_ui::bands::Reach::new(space, drawn_into, &menu_frame));
-    let (mut movie, video_format, list, space) = match (&options.menu_page, &options.screen) {
+    let mut still = None;
+    let (mut movie, video_format, mut list, space) = match (&options.menu_page, &options.screen) {
         (Some(page), _) => {
             let showing = backdrop.as_ref().filter(|movie| movie.frames.is_some());
             let frame = showing.map(|movie| oag_ui::menu::Backdrop {
@@ -1144,7 +1145,7 @@ pub fn run(
                     &records,
                     crate::records::TICKER_CAPTURE_SEED,
                 );
-                let (list, clip) = menu_page(menu_page::MenuPageArgs {
+                let (list, clip, page_still) = menu_page(menu_page::MenuPageArgs {
                     settings: &options.settings,
                     anisotropy: options.anisotropy,
                     title,
@@ -1189,7 +1190,7 @@ pub fn run(
                     ticker: ticker.as_ref(),
                     ticker_tips: &ticker_tips,
                 })?;
-                ticker_clip = clip;
+                (ticker_clip, still) = (clip, page_still);
                 (backdrop, format, list, space)
             }
         }
@@ -1405,10 +1406,13 @@ pub fn run(
     // a screenshot should frame what a player would have seen at that size. At
     // the default `--size`, which is the PSP's own shape, every aspect fills the
     // frame and nothing changes.
-    // A capture is one static frame with no `MenuStage` clock behind it, so
-    // there is nothing here for a value marquee to be mid-scroll of -
-    // `ticker_clip` is the one thing that still needs a clip (see
-    // `capture::menu_page`'s own doc).
+    // `--menu-picker-seconds` is how long the focused row has been held; zero is at rest.
+    if let Some(still) = still {
+        let ink = menu_font.as_ref().unwrap_or(&font);
+        let plain = crate::boot::fonts::text_ink(ink, crate::boot::fonts::pens_of(menu_skin));
+        let secs = options.menu_picker_seconds.unwrap_or(0.0);
+        still.marquee(&mut list, &mut renderer, &skin, &menu_frame, &plain, secs);
+    }
     campaign_page::render_frame(
         flyer_shot.as_ref(),
         &mut renderer,
