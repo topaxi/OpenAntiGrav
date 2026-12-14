@@ -65,13 +65,7 @@ impl Drawable {
         let uniforms = pool("race uniforms", mesh_render::UNIFORMS_SIZE, &[], count);
         let animates = !(self.model.anim_tracks.is_empty() && self.model.anim_nodes.is_empty())
             || Self::carries_per_instance_program(&self.model);
-        // A model with no nodes never writes this block (`write_node_anims` returns first),
-        // so every slot reads one identity table instead of 48 KiB of its own.
-        let node_slots = if self.model.anim_nodes.is_empty() {
-            1
-        } else {
-            count
-        };
+        let nodes = NodePool::new(self.model.anim_nodes.len(), count, align);
         let animation = animates.then(|| {
             (
                 pool(
@@ -80,12 +74,7 @@ impl Drawable {
                     bytemuck::bytes_of(&mesh_render::TexAnims::default()),
                     count,
                 ),
-                pool(
-                    "node animation",
-                    mesh_render::NODE_ANIMS_SIZE,
-                    bytemuck::bytes_of(&mesh_render::NodeAnims::default()),
-                    node_slots,
-                ),
+                oag_gpu::init_buffer::init(device, "node animation", usage, &nodes.contents()),
                 pool(
                     "emissive glow",
                     mesh_render::EMISSIVES_SIZE,
@@ -129,8 +118,7 @@ impl Drawable {
                     ),
                     Some((anims, node_anims, emissive)) => {
                         offsets.anims = at * stride(mesh_render::TEX_ANIMS_SIZE);
-                        let node_at = if node_slots == 1 { 0 } else { at };
-                        offsets.node_anims = node_at * stride(mesh_render::NODE_ANIMS_SIZE);
+                        offsets.node_anims = at * nodes.stride;
                         offsets.emissive = at * stride(mesh_render::EMISSIVES_SIZE);
                         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                             label: Some("animation"),
@@ -241,3 +229,50 @@ impl Drawable {
         self.geometry.shares_buffers_with(&other.geometry) && self.indices == other.indices
     }
 }
+
+/// The pool's node-table buffer: one short block a slot, [`Self::stride`] apart.
+///
+/// The shader's uniform is the whole `NODE_ANIMS_SIZE`, so every slot binds that much from its
+/// own offset and the ranges overlap. A slot reads only its own model's `nodes + 1` matrices
+/// (its vertices index no further) and writes only those
+/// ([`super::Drawable::write_node_anims`]), so the overlap is never read across slots, and a
+/// pool costs its models' nodes rather than a whole table a slot.
+struct NodePool {
+    stride: u64,
+    /// Matrices a slot holds: its nodes and the identity.
+    head: usize,
+    count: usize,
+}
+
+impl NodePool {
+    fn new(nodes: usize, count: usize, align: u64) -> Self {
+        let head = nodes.min(mesh::NODE_ANIM_LIMIT - 1) + 1;
+        let size = head as u64 * std::mem::size_of::<[f32; 16]>() as u64;
+        Self {
+            stride: size.div_ceil(align) * align,
+            head,
+            count: count.max(1),
+        }
+    }
+
+    /// Bytes: the last slot's offset plus a whole binding.
+    fn len(&self) -> u64 {
+        self.stride * (self.count as u64 - 1) + mesh_render::NODE_ANIMS_SIZE
+    }
+
+    /// The buffer's bytes: every slot's head is identity matrices, so an unscrubbed slot
+    /// draws as it always did.
+    fn contents(&self) -> Vec<u8> {
+        let identity = vec![oag_vex::vex::IDENTITY; self.head];
+        let head: &[u8] = bytemuck::cast_slice(&identity);
+        let mut contents = vec![0; self.len() as usize];
+        for at in 0..self.count {
+            let from = at * self.stride as usize;
+            contents[from..from + head.len()].copy_from_slice(head);
+        }
+        contents
+    }
+}
+
+#[cfg(test)]
+mod tests;
