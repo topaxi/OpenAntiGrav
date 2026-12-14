@@ -56,6 +56,7 @@ fn assets() -> oag_hud::Assets {
         split_columns: None,
         split_hud: None,
         hidden: false,
+        grid_scale: 1.0,
         vector_icons: vec![VectorIcon::parse(SRC.into(), SVG).unwrap()],
         vector_base: None,
     };

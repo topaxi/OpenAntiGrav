@@ -80,6 +80,11 @@ pub struct Assets {
     /// ([`oag_title::HudLayouts::split_layout`]). `None` for one view and for a
     /// file that is absent or refused, which is reported at load.
     pub split_hud: Option<crate::split_hud::SplitHudAssets>,
+    /// Units of [`Self::space`] per unit of the grid the title's own HUD is authored in: `1.0`,
+    /// or the ratio where a `HUD STYLE` skin's files are authored on another grid
+    /// (`oag_title::HudSkin::grid`). What the title authors outside the skin, the song
+    /// marquee, is scaled by it.
+    pub grid_scale: f32,
     /// `HUD STYLE` is off: the host draws none of this HUD, the song marquee included. The
     /// countdown, which the original draws whatever the HUD option says, stays.
     pub hidden: bool,

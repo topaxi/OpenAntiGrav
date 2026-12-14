@@ -370,12 +370,11 @@ pub(super) fn load_hud(
         ));
     }
 
-    let space = oag_display::space::Space::of(
-        lineage
-            .and_then(|lineage| lineage.grid)
-            .or_else(|| skin.and_then(|skin| skin.grid))
-            .unwrap_or(archives.layout.platform),
-    );
+    let own_grid = lineage
+        .and_then(|lineage| lineage.grid)
+        .unwrap_or(archives.layout.platform);
+    let space = oag_display::space::Space::of(skin.and_then(|skin| skin.grid).unwrap_or(own_grid));
+    let grid_scale = space.size.0 / oag_display::space::Space::of(own_grid).size.0;
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
     let layout = layout
         .map(|layout| splice_field_strip(archives, title, layout, space, options, mode, report));
@@ -572,6 +571,7 @@ pub(super) fn load_hud(
         split_columns,
         split_hud,
         hidden: off,
+        grid_scale,
         vector_icons: mod_icons.vector.clone(),
         vector_base: None,
     };
