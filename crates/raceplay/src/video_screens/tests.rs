@@ -115,7 +115,7 @@ fn advert_cards_sets_how_the_screens_play() {
         assert!(!screens.slots.is_empty());
         let bound = screens.bind_into(&device, &queue, None);
         for frame in 0..8 {
-            bound.upload(&queue, seconds(frame));
+            bound.upload(&queue, seconds(frame), None);
         }
         let (size, pace, positions): (_, _, Vec<u64>) = match quality {
             AdvertCards::On => ((768, 512), Pace::Live, (0..8).collect()),
@@ -141,7 +141,7 @@ fn advert_cards_sets_how_the_screens_play() {
             assert_eq!(asked.restarts, 0, "{quality:?}");
         }
         // The scenery clock starting again (a race restart) rewinds a playing movie.
-        bound.upload(&queue, seconds(0));
+        bound.upload(&queue, seconds(0), None);
         assert_eq!(
             asked.lock().unwrap().restarts,
             usize::from(quality != AdvertCards::Off),
