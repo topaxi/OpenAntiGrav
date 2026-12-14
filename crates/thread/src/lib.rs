@@ -17,6 +17,7 @@
 
 use std::sync::{LockResult, Mutex, MutexGuard};
 
+pub mod frame;
 pub mod gpu_workers;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod poller;
@@ -73,12 +74,14 @@ pub fn on_big_stack<R: Send>(
     #[cfg(not(target_arch = "wasm32"))]
     {
         let guard = gpu_workers::Guard::enter(name);
+        let mark = frame::Mark::current();
         std::thread::scope(|scope| {
             let worker = std::thread::Builder::new()
                 .name(name.to_string())
                 .stack_size(BIG_STACK)
                 .spawn_scoped(scope, move || {
                     guard.hold_to_thread_end();
+                    mark.apply();
                     job()
                 })?;
             match worker.join() {
@@ -108,10 +111,16 @@ pub fn par_map<T: Sync, R: Send>(
     #[cfg(not(target_arch = "wasm32"))]
     {
         let f = &f;
+        let mark = frame::Mark::current();
         std::thread::scope(|scope| {
             let jobs: Vec<_> = items
                 .iter()
-                .map(|item| scope.spawn(move || f(item)))
+                .map(|item| {
+                    scope.spawn(move || {
+                        mark.apply();
+                        f(item)
+                    })
+                })
                 .collect();
             jobs.into_iter()
                 .map(|job| job.join().map_err(|_| Panicked))

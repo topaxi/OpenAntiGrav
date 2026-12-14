@@ -184,6 +184,10 @@ pub fn write_auto_in(root: &Path, title: &str, unix: u64, replay: &Replay) -> Re
 /// The files of one folder, with sizes and the ages their names carry, oldest first. The head
 /// is not read.
 fn files(root: &Path, folder: Folder) -> Vec<(PathBuf, (u64, u32), u64)> {
+    oag_thread::frame::note_read(
+        "file listing",
+        format_args!("{}", root.join(folder.name()).display()),
+    );
     let Ok(read) = std::fs::read_dir(root.join(folder.name())) else {
         return Vec::new();
     };
@@ -239,6 +243,7 @@ pub fn prune_within(root: &Path, max_files: usize, max_bytes: u64) -> Vec<PathBu
 /// The head of the file at `path`, read and no more.
 fn read_head(path: &Path) -> Head {
     use std::io::Read;
+    oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
     let Ok(file) = std::fs::File::open(path) else {
         return Head::Damaged;
     };

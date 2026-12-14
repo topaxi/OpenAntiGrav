@@ -161,6 +161,7 @@ impl Session {
     /// What `path` holds to watch: a replay file (`OAGR`), played from the start, or a
     /// screenshot's stream with the tick and hash it was cut at.
     fn read_watchable(&self, path: &std::path::Path) -> Result<(Replay, Option<ShotMark>), String> {
+        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
         let bytes = std::fs::read(path).map_err(|_| self.project_word(words::NOT_OURS))?;
         if bytes.starts_with(oag_replay::file::MAGIC) {
             let replay = Replay::from_bytes(&bytes).map_err(|why| {

@@ -20,7 +20,15 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub use dirs::config_dir;
 #[cfg(not(target_arch = "wasm32"))]
-pub use std::fs::{create_dir_all, read_to_string, rename};
+pub use std::fs::{create_dir_all, rename};
+
+/// [`std::fs::read_to_string`], reported when the frame thread makes it.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_to_string(path: impl AsRef<std::path::Path>) -> std::io::Result<String> {
+    let path = path.as_ref();
+    oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
+    std::fs::read_to_string(path)
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use oag_io::{write, write_bytes, write_private};

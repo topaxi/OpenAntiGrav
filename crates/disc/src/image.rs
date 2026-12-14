@@ -107,6 +107,7 @@ impl DiscImage {
     /// search.
     pub fn open_with_keys(path: impl AsRef<Path>, keys: &[DiscKey]) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
+        oag_thread::frame::note_read("disc open", format_args!("{}", path.display()));
         let container = sniff_container(&path)?;
 
         let mut package: Option<Box<dyn PackageSource>> = None;
@@ -257,6 +258,7 @@ impl DiscImage {
 
     /// Reads the contents of an entry returned by [`Self::entries`].
     pub fn read_entry(&mut self, entry: &Entry) -> Result<Vec<u8>> {
+        note_entry(entry);
         if let Some(package) = &mut self.package {
             return package.read(entry.lba as usize, 0, entry.size);
         }
@@ -269,6 +271,7 @@ impl DiscImage {
     /// multi-hundred-megabyte archive to look at its first four bytes would
     /// make sniffing a disc take minutes instead of seconds.
     pub fn read_entry_head(&mut self, entry: &Entry, max_len: u64) -> Result<Vec<u8>> {
+        note_entry(entry);
         if let Some(package) = &mut self.package {
             return package.read(entry.lba as usize, 0, entry.size.min(max_len));
         }
@@ -284,6 +287,7 @@ impl DiscImage {
     /// Returns fewer bytes than asked for if the range runs past the end of the
     /// entry, and an empty vector if `offset` is past the end.
     pub fn read_entry_range(&mut self, entry: &Entry, offset: u64, len: u64) -> Result<Vec<u8>> {
+        note_entry(entry);
         if offset >= entry.size {
             return Ok(Vec::new());
         }
@@ -353,6 +357,10 @@ fn sniff_container(path: &Path) -> Result<Container> {
     Ok(Container::RawIso)
 }
 
+fn note_entry(entry: &Entry) {
+    oag_thread::frame::note_read("disc read", format_args!("{}", entry.path));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,6 +371,28 @@ mod tests {
         let mut f = std::fs::File::create(&path).unwrap();
         f.write_all(contents).unwrap();
         path
+    }
+
+    #[test]
+    fn the_frame_thread_hears_of_an_open_and_of_a_read() {
+        let path = temp_file("frame.iso", &vec![0u8; 4096]);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                oag_thread::frame::frame_began();
+                let mut image = DiscImage::open(&*path).unwrap();
+                assert_eq!(oag_thread::frame::reads(), 1, "the open");
+                let entry = Entry {
+                    path: "A.BIN".to_string(),
+                    lba: 0,
+                    size: 100,
+                    is_directory: false,
+                };
+                image.read_entry(&entry).unwrap();
+                image.read_entry_head(&entry, 4).unwrap();
+                image.read_entry_range(&entry, 0, 4).unwrap();
+                assert_eq!(oag_thread::frame::reads(), 4, "one per read");
+            });
+        });
     }
 
     #[test]
