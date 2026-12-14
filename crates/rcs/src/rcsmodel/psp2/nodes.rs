@@ -356,7 +356,9 @@ pub fn read(cpu: &[u8], layout: Layout) -> Option<Scene> {
 /// Whole `f32[16]` matrices out of `bytes`.
 fn matrices(bytes: &[u8]) -> Vec<[f32; 16]> {
     bytes
-        .chunks_exact(64)
+        .as_chunks::<64>()
+        .0
+        .iter()
         .map(|m| {
             std::array::from_fn(|k| {
                 f32::from_le_bytes(m[k * 4..k * 4 + 4].try_into().expect("four bytes"))
