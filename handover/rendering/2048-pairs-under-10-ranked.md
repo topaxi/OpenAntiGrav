@@ -154,7 +154,7 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    `data.psarc` also ships (Moa, Vineta K, Anulpha, Chenghou) with the base bake; the original draws the pack's
    ([archive-mount.md](../../docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
    base"). Mean grey before -> after: `moa-therma` 12.88 -> 12.24, `dlc-vineta-k` 13.52 -> 12.45,
-   `dlc-vineta-k-speed-pad` 21.18 -> 20.86, `chenghou-project` 9.88 -> 9.86, every other pair unchanged.
+   `dlc-vineta-k-speed-pad` 21.18 -> 20.86, `chenghou-project` 9.88 -> 9.86, every other pair unchanged. Moa's `road` + `sides` 4.38 -> 4.02 (target 3.5: **not met**).
    **Open:** (1) The grid offset (0.099 units on Moa) is 2048's missing PSP blend factor, parked on the branch
    `2048-grid-walk-exact` ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's
    weights are a whole sixth"): it fails two 2048 AI ground truths (Sol at Ace, a shield raise) and lifts Modesto by
