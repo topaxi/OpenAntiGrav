@@ -1024,7 +1024,7 @@ fn run_window(window: Windowed) -> Result<()> {
     } = window;
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(script) = drive {
-        oag_sound::probe::mark_frame_thread();
+        oag_thread::frame::mark_frame_thread();
         return crate::app::drive::run(&mut app, script, scripted_launcher, state_log.as_deref());
     }
     #[cfg(target_arch = "wasm32")]
@@ -1032,7 +1032,7 @@ fn run_window(window: Windowed) -> Result<()> {
     // A wallpaper on a compositor with a layer shell is the desktop background, with no window.
     #[cfg(target_os = "linux")]
     if app.demo == Some(true) {
-        oag_sound::probe::mark_frame_thread();
+        oag_thread::frame::mark_frame_thread();
         if crate::app::wallpaper::run(&mut app)? {
             app.finish_audio()?;
             app.finish_prefetch();
@@ -1043,8 +1043,8 @@ fn run_window(window: Windowed) -> Result<()> {
     // Poll rather than Wait: the intro is animated whether or not input arrives.
     event_loop.set_control_flow(ControlFlow::Poll);
     // From here on this thread draws frames, so music work on it is logged with
-    // its duration (`oag_sound::probe`).
-    oag_sound::probe::mark_frame_thread();
+    // its duration (`oag_sound::probe`) and so are its reads in a debug build.
+    oag_thread::frame::mark_frame_thread();
     // The browser owns the loop: `spawn_app` returns at once and the page's
     // own frame callbacks drive `app` from then on, so there is no "after" to
     // finish audio or a prefetch in (the web build has neither).

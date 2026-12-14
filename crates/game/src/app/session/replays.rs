@@ -435,6 +435,7 @@ impl Session {
         path: &std::path::Path,
         resume: Option<u64>,
     ) -> Result<bool, String> {
+        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
         let replay = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
@@ -529,6 +530,7 @@ impl Session {
         origin: Origin,
         resume: Option<u64>,
     ) -> Result<(), String> {
+        oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
         let replay = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;

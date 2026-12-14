@@ -97,6 +97,7 @@ fn matches(header: &Header, key: &Key) -> bool {
 /// none worth racing.
 #[must_use]
 pub fn load_from(path: &Path, key: &Key) -> Option<Replay> {
+    oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,

@@ -215,6 +215,7 @@ impl Catalogue {
         };
         let mut changed = false;
         let mut seen: Vec<PathBuf> = Vec::new();
+        oag_thread::frame::note_read("file listing", format_args!("{}", directory.display()));
         if let Ok(entries) = std::fs::read_dir(&directory) {
             for entry in entries.flatten() {
                 let path = entry.path();
@@ -256,6 +257,7 @@ impl Catalogue {
 /// once per change and leaves the last good preset in place.
 fn read_into(file: &mut UserFile, revision: u64) -> bool {
     let id = stem(&file.path);
+    oag_thread::frame::note_read("file read", format_args!("{}", file.path.display()));
     let source = match std::fs::read_to_string(&file.path) {
         Ok(source) => source,
         Err(why) => {
