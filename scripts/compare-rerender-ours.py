@@ -331,6 +331,21 @@ def rewrite_manifests(d):
             ce.manifest(toml, dirs)
 
 
+def missing_meta(d):
+    """The pairs `rewrite_manifests` would refuse for want of a `meta` id and title, so a re-render that cannot end in
+    a page stops before it starts rather than after every pair is drawn."""
+    missing = []
+    for toml in sorted(d.glob("*.toml")):
+        dirs = [(toml.parent / e["original"]).parent for e in tomllib.loads(toml.read_text()).get("entry", [])]
+        if any(not (p / "pair.json").is_file() for p in dirs):
+            continue
+        for p in dirs:
+            m = json.loads((p / "pair.json").read_text()).get("meta") or {}
+            if not m.get("id") or not m.get("title"):
+                missing.append(p / "pair.json")
+    return sorted(set(missing))
+
+
 def render_all(pairs, root, jobs):
     """Renders `pairs` `jobs` at a time and prints each result in pair order as soon as every earlier one is in; on a
     terminal one status line below the rows names what is still running. Returns how many were not re-rendered."""
@@ -387,6 +402,12 @@ def main():
     ap.add_argument("--jobs", type=int, default=3, choices=range(1, 5), metavar="N",
                     help="pairs rendered at once, 1-4 (default 3)")
     args = ap.parse_args()
+    if not args.no_page:
+        missing = missing_meta(args.dir)
+        if missing:
+            for pj in missing:
+                print("%s: no `meta` with an id and a title; the page cannot be rebuilt" % pj, file=sys.stderr)
+            sys.exit("%d pair(s) without meta; add it (or pass --no-page) before re-rendering" % len(missing))
     if not args.no_build:
         subprocess.run(["cargo", "build", "-p", "oag-game"], cwd=ROOT, check=True)
     pairs = [pj for pj in sorted(args.dir.rglob("pair.json")) if not args.only or args.only in str(pj.parent)]
