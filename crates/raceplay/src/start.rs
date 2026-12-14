@@ -137,6 +137,7 @@ impl Race {
             hull_ambient_fixed,
             spark_anchors,
             collision_fx,
+            flare_sprite,
             scenery_fx,
             scene_lights,
             effects,
@@ -990,7 +991,7 @@ impl Race {
                 trail_inside: [0; MAX_SHIPS],
                 trail_hit_rest: [0; MAX_SHIPS],
                 hd_flame: [exhaust::hd::Flame::new(); MAX_SHIPS],
-                hd_sprite: [exhaust::hd::Sprite::new(); MAX_SHIPS],
+                hd_sprite: [exhaust::hd::Sprite::with(flare_sprite); MAX_SHIPS],
                 shield: std::array::from_fn(|slot| {
                     ShipShield::with_palette(oag_render::shield::Palette {
                         target: shield_targets

@@ -628,3 +628,9 @@
 0x8127a952	function	FatLine_PushChains	80	weapon-ribbons.md
 0x811f547e	function	Missile_Construct	80	weapon-ribbons.md
 0x811e9984	function	LeachBeam_Update	75	weapon-ribbons.md
+0x812700d4	function	EngineFlare_Construct	85	engine-flare.md
+0x81270228	function	EngineFlare_Init	80	engine-flare.md
+0x8127143c	function	EngineFlare_Update	80	engine-flare.md
+0x81271e94	function	EngineFlare_DrawSprite	90	engine-flare.md
+0x81299d98	function	ShipEffectsTweaks_Construct	90	engine-flare.md
+0x815249a0	data	g_ShipEffectsTweaks	88	engine-flare.md

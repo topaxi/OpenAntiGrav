@@ -108,7 +108,7 @@ Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 
 | --- | --- | ---: | ---: | --- |
 | 1 | Scenery shading (road, upper, sides, and the scenery under the HUD boxes) | about 125 | 16 | No single frame term. Per-circuit sign: moa-therma darker (-12 to -18), amphiseum roof and road brighter (+20), sol-2 road and walls brighter. A robust per-pair `theirs = g * ours + c` fit of the scene (hull and HUD out) gives `g` 0.46 to 1.11 and removes under 1.2 grey on 11 of 16 pairs (amphiseum 6.9, mall pad 3.2, vineta pad 3.1, sol-2 2.4, moa 2.2). **No offset or gain fit is proposed.** |
 | 2 | Hull | 35 | 16 | Two crafts, both signs: Feisar HD brighter in ours (talons +13, ubermall +10, amphiseum +8, vineta -5, moa -3; bar pixels excluded), bright chrome engine where theirs is dark; `feisar2048` (mall, empire) -2 and +5 with a pose offset (Empire 5 px, about 1 grey). All 16 race pairs' load reports say `track.probes` loads and lights the hulls, so probe loading does not explain the sign. |
-| 3 | Rivals (rival boxes and `flares`) | 9 (+5) | 16 | Original opponents carry a red engine glow at the grid; ours none. Liveries and poses differ too (substituted events), which is capture. |
+| 3 | Rivals (rival boxes and `flares`) | 9 (+5) | 16 | The red engine glow is wired (lane 6); what is left is the unimplemented visibility ratio, and liveries and poses that differ (substituted events), which is capture. |
 | 4 | Black where the original is lit | 8.5 | 16 | 5.0 of it is Vineta K speed pad's tunnel: the cyan hex glass is dark. Amphiseum's right wall is black (0.8). Elsewhere thin dark detail. |
 | 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8, so capture phase is not shown to be the cause. |
 | 6 | Start-grid bars (done, lane 1) | 0.3 left | 2 | Were untextured constant materials drawn white. |
@@ -176,11 +176,11 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
 5. **Vineta K tunnel glass (status re-first; opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49
    by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
    `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.
-6. **Rival engine glow (status measure; sonnet; size S (40)).** Claim: the original draws an engine sprite on idle
-   opponents at the grid. Start from [2048-status.md](../../docs/formats/2048-status.md), "Engine trail and flare", and
-   the load report's "read and not drawn on HD" list. Pairs: the HD-lineage grid pairs and `mall`; box x0-720 y140-245.
-   Target: `flares` under 0.2. On Moa the dark rival hulls and missing glow also hold about 6 levels of the far road box (`2048-material-params.md`, "Moa's live values"). Falsifier: an original captured after GO with idle opponents shows no glow, or the pixels
-   come from a light and not a sprite.
+6. **Rival engine glow: done (2026-12-14, `2048-rival-engine-glow`).** 2048's sprite flare has its own law (distance
+   window 12 to 252 units, linear view dot, size clamp, `Ships/ShipEffectsTweaks.txt`), now wired; HD's inherited law
+   drew none past 30 units ([engine-flare.md](../../docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md)). `flares`
+   below 0.2 on 9 of the HD-lineage and `mall` pairs, 0.2 on two. What is left, Omega included:
+   [2048-engine-flare-what-is-left.md](2048-engine-flare-what-is-left.md).
 7. **Countdown board (status measure; sonnet; size S (40)).** Theirs a teal "3", ours a red "2" at the recorded tick.
    Owner: `omega-and-2048-start-gantry-countdown-cards.md`. Target: `gantry` below 0.3 on the HD-lineage pairs.
 8. **Capture fixes (status measure; capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap
