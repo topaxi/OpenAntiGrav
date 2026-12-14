@@ -19,9 +19,12 @@ with "every person has finished", and `SEAT_GRACE` (30 s,
 `crates/net/src/host.rs`) never runs.
 
 Observed 2026-12-14 on a LAN host with two seats that both stopped sending
-input: the race ended at tick 1974, 474 ticks (7.9 s) after the last input, no
-craft having finished (`race_mod_join_ground_truth`, whose assertion now reads
-the host while both seats still step).
+input (`race_mod_join_ground_truth` with a 9 s sleep before the host was read,
+the log calls of `lan.rs` and `host.rs` printed for the run): `seat 0 (ada) left:
+no input for 8s`, the same for seat 1, `tick 1974: every person has finished`,
+and all eight craft on the board at `finish tick None`. Tick 1974 is 474 ticks
+(7.9 s) after the last input. That test now reads the host while both seats
+still step.
 
 ## Open
 
