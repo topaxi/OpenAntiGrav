@@ -133,7 +133,7 @@ pub fn authored_light(
     let nova = if ps4 {
         Some(env.vec3(NOVA_PRELIT).unwrap_or(NOVA_PRELIT_DEFAULT))
     } else if psp2 {
-        let [scale, bias, _] = env.vec3(NOVA_PRELIT).unwrap_or([1.0, 0.0, 1.0]);
+        let [scale, bias] = psp2_nova_scale_bias(&env);
         Some([scale, bias, 1.0])
     } else {
         None
@@ -317,4 +317,45 @@ pub(in crate::load) fn envsettings_ship_shadow_axis(
     let (_, blob) = read_circuit_envsettings(archives, &name)?;
     let env = EnvSettings::parse(&String::from_utf8(blob).ok()?).ok()?;
     env.direction(oag_tables::envsettings::PSP2_SHIP_SHADOW_DIRECTION)
+}
+
+/// 2048's `Lighting.Nova prelit scale bias power` as `[scale, bias]`, the identity for a file
+/// that omits it.
+///
+/// **2048 authors the key as four numbers** (every `track.EnvSettings` of the base, patch and
+/// both DLC archives: `1.0 0.2 1.0 0.0` on Moa Therma, `0.8 -0.2 1.0 0.0` on Amphiseum), and the
+/// executable registers it as a four-float field whose first three the lightmapped programs read
+/// as `novaScaleBiasPower` (`docs/ghidra/functions/vita-2048-eu-v104/lighting-schema.md`,
+/// "`Lighting.Nova prelit scale bias power` is four floats"). A three-number line is read the same.
+fn psp2_nova_scale_bias(env: &EnvSettings) -> [f32; 2] {
+    env.vec4(oag_tables::envsettings::NOVA_PRELIT)
+        .map(|[scale, bias, _, _]| [scale, bias])
+        .or_else(|| {
+            env.vec3(oag_tables::envsettings::NOVA_PRELIT)
+                .map(|[scale, bias, _]| [scale, bias])
+        })
+        .unwrap_or([1.0, 0.0])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_2048_nova_line_of_four_numbers_keeps_its_scale_and_bias() {
+        let env = EnvSettings::parse(
+            "\"Lighting.Nova prelit scale bias power\"=0.800000 -0.200000 1.000000 0.000000\n",
+        )
+        .expect("parses");
+        assert_eq!(psp2_nova_scale_bias(&env), [0.8, -0.2]);
+    }
+
+    #[test]
+    fn a_2048_nova_line_of_three_numbers_or_none_is_read_too() {
+        let three = EnvSettings::parse("\"Lighting.Nova prelit scale bias power\"=1.0 0.2 1.0\n")
+            .expect("parses");
+        assert_eq!(psp2_nova_scale_bias(&three), [1.0, 0.2]);
+        let none = EnvSettings::parse("\"Lighting.BloomFactor\"=0.3\n").expect("parses");
+        assert_eq!(psp2_nova_scale_bias(&none), [1.0, 0.0]);
+    }
 }
