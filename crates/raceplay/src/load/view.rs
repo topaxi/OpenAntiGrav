@@ -726,12 +726,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let brightness = environment::billboard_brightness(&mut archives, &track);
     let mut screens = crate::video_screens::load(
         &mut archives,
-        title,
-        options.mode,
+        crate::video_screens::Wanted {
+            title,
+            mode: options.mode,
+            track: &track,
+            opener: options.screen_video.as_ref(),
+            quality: options.advert_cards,
+            brightness,
+        },
         &mut track_model,
-        options.screen_video.as_ref(),
-        options.advert_cards,
-        brightness,
         &mut report,
     );
     let (gantry, visibility, adverts, zone_equaliser) = gantry_visibility::build(

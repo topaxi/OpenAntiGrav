@@ -470,6 +470,11 @@ pub const TITLE: &Title = &Title {
         zone_movie: r"Data\Videos\bb2048Zone8.mp4",
         columns: 3,
         rows: 4,
+        // `Environment_Load`'s test for a native circuit.
+        zone_circuit_dirs: &[
+            r"art\source\environments",
+            r"art\published\environments",
+        ],
     }),
     adverts: Some(&oag_title::adverts::Adverts {
         // HD's pass, inherited: the same engine draws a slot's model through its own camera

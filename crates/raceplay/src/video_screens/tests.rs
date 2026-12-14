@@ -9,6 +9,7 @@ const SUBWAY: &str = r"Data\art\published\environments\subway\track.vex";
 #[derive(Debug, Default)]
 struct Asked {
     opened: Vec<(String, (u32, u32), Pace)>,
+    levels: Vec<crate::screen_video::Levels>,
     positions: Vec<u64>,
     restarts: usize,
     /// Decoders dropped, each with the movie's reader it held.
@@ -51,6 +52,7 @@ fn opener(asked: &Arc<Mutex<Asked>>) -> ScreenOpener {
     ScreenOpener::new(move |name, index, reader, picture, pace| {
         let size = picture.size;
         assert!(!index.samples.is_empty(), "{name}");
+        asked.lock().unwrap().levels.push(picture.levels);
         asked
             .lock()
             .unwrap()
@@ -115,14 +117,7 @@ fn advert_cards_sets_how_the_screens_play() {
         let screens = loaded.billboards.screens.take().expect("screens");
         assert!(!screens.slots.is_empty());
         // Subway authors `Lighting.Billboard brightness` 0.6: byte 153 of 255.
-        let greys: std::collections::BTreeSet<u32> = loaded
-            .track_model
-            .emissive
-            .iter()
-            .filter(|e| e.program[0] == oag_mesh::mesh::PROGRAM_SCREEN_CELL)
-            .map(|e| e.tint[0].to_bits())
-            .collect();
-        assert_eq!(greys, [(153.0_f32 / 255.0).to_bits()].into(), "{quality:?}");
+        assert_eq!(asked.lock().unwrap().levels, [levels(0.6)], "{quality:?}");
         let bound = screens.bind_into(&device, &queue, None);
         for frame in 0..8 {
             bound.upload(&queue, seconds(frame), None);
@@ -181,4 +176,15 @@ fn a_cell_starts_at_its_column_and_row_of_the_picture() {
     assert_eq!(at(4), 3 * 128 * 768 * 4);
     assert_eq!(at(5), 256 * 4);
     assert_eq!(at(12), 3 * 128 * 768 * 4 + 2 * 256 * 4);
+}
+
+/// `srgb(128/255 * 0.4)` is 0.4845, stored 124; the raw product would store 51. At brightness 1
+/// the encode still lifts 128 to 188.
+#[test]
+fn the_movie_reads_as_the_atlas_holds_it() {
+    assert_eq!(levels(0.4)[128], 124);
+    assert_eq!(levels(1.0)[128], 188);
+    assert_eq!((levels(1.0)[0], levels(1.0)[255]), (0, 255));
+    // Cathedral authors 1.4, which clamps.
+    assert_eq!(levels(1.4), levels(1.0));
 }
