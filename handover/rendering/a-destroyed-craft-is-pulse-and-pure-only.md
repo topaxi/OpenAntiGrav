@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega, pulse]
-updated: 2026-12-03
-summary: "Destroyed craft wired on all titles; Zone end wired on HD, 2048, Omega; open: camera wiring, collider, Pure diffs, Zone look and velocity, Omega sound"
+updated: 2026-12-14
+summary: "Destroyed craft wired on all titles; Zone end wired on HD, 2048, Omega; open: collider, Pure diffs, Zone look and velocity, Omega sound"
 ---
 
 # A destroyed craft: wreck model, effects and states beyond Pulse
@@ -30,7 +30,7 @@ craft (wreck model, explosion, smoke, the states a wreck goes through), as Pulse
   the timers and the two edges (`oag_title::destroyed`), `Looks::hull_wreck` loads
   `shipwreck.vex` for every team, `WO_SHIP_EXPLOSION` is thrown on state 4 and the death plume
   on state 5, a settled wreck leaves the pair test at 6 s and the world with it. Sound wired 2026-11-23 (`ship-destroy.md`,
-  "Sound on HD"). Not wired: row 6 (collider, kick), row 5's camera is wired (`destroy-camera.md`, "Wired"), rows 4, 7 and 14, the `body+0x210`
+  "Sound on HD"). Not wired: row 6 (collider, kick), row 5's camera is wired with its look-at wobble and re-pick (`destroy-camera.md`, "Wired"), rows 4, 7 and 14, the `body+0x210`
   half of row 11, a live RPCS3 pair. Table: `ship-destroy.md`, "Wired on HD". The text below is
   what was read.
 - **HD/Fury, as read before wiring.** `docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`
@@ -121,8 +121,8 @@ craft (wreck model, explosion, smoke, the states a wreck goes through), as Pulse
 ## Next Steps
 
 1. ~~HD wire lane~~ landed (above). Left on HD: rows 3 and 6 (needs the death kick formula and
-   collider read), row 5 (wire `destroy-camera.md`'s "Ready to wire" table onto `oag_render::camera::destroy`: per-title stations, substep easing, random rate factors, wobble, the 8 s hand-back), a frame pair against RPCS3 once a build boots the HD states.
-2. ~~2048/Omega wired~~ (above). Left there: sound (`hd-wreck-sound` did HD; 2048's banks and Omega's Wwise events are unread), mode 9's view (read, `destroy-camera.md`: HD's mode 8 plus the hold mode 8 rule, W8).
+   collider read), a frame pair against RPCS3 once a build boots the HD states.
+2. ~~2048/Omega wired~~ (above). Left there: sound (`hd-wreck-sound` did HD; 2048's banks and Omega's Wwise events are unread), the camera (wired; Omega's view cases `0x01383a10` and 2048's station pick `0x812199c0` unread, `destroy-camera.md`, "Open").
 3. Zone (item 4): ~~read~~ ~~wired on HD, 2048 and Omega~~. Left: a frame pair of a Zone end against
    RPCS3 with the page's read recipe (the debris velocity and the shell's look are chosen or inherited
    until then; camera mode 2's orbit is read on HD, 2048 and Omega), 2048's and Omega's `shipdestroy`.
