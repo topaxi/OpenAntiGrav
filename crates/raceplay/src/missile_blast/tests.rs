@@ -105,6 +105,7 @@ fn streak_pool() -> oag_title::weapons::BlastStreak {
             ramp: false,
         },
         pool: 20,
+        count: 16,
     }
 }
 
@@ -187,13 +188,13 @@ fn an_entry_lays_a_node_at_the_centre_then_steps_along_its_row() {
     race.view
         .spawn_hd_missile_blast(centre, Quat::from_rotation_y(0.7));
     let entries = |race: &Race| {
-        *race
-            .view
+        race.view
             .hd_missile_streaks
             .as_ref()
             .unwrap()
             .entries(0)
             .unwrap()
+            .to_vec()
     };
     let started = entries(&race);
     for streak in &started {

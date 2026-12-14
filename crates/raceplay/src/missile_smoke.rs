@@ -1,4 +1,4 @@
-//! Wipeout HD's Missile ribbons in a race: each of a missile's two heads lays a
+//! The HD lineage's Missile ribbons in a race: each of a missile's two heads lays a
 //! short straight stub and a helix, both [`oag_fx::fat_line`] elements, a node a
 //! tick while the missile flies, and they age out after it. The law is
 //! `oag_fx::fat_line`'s; this is the pools, the ownership and the assets.
@@ -6,7 +6,7 @@
 //! Render-side state, like [`crate::rocket_smoke`]'s: nothing here reaches
 //! [`oag_gameplay::World`] or a state hash. Only a title whose
 //! [`oag_title::weapons::WeaponModels::missile_trail`] is set and whose texture and
-//! ramp load draws it, which today is HD alone.
+//! ramp load draws it: HD, 2048 and Omega.
 
 #[cfg(feature = "view")]
 use crate::RaceView;
@@ -17,7 +17,7 @@ use oag_fx::exhaust::FlareTexture;
 use oag_fx::fat_line::{Ribbon, Spec};
 use oag_fx::rocket_smoke::OpacityRamp;
 use oag_mesh::mesh::GpuVertex;
-use oag_title::weapons::{FatLineSpec, MissileTrail, WeaponModels};
+use oag_title::weapons::{FatLineSpec, HeadOrbit, MissileTrail, WeaponModels};
 use oag_weapons::projectile::{MAX_FLIGHT_SECONDS, MAX_PROJECTILES};
 
 use crate::Race;
@@ -98,6 +98,20 @@ pub(crate) fn load(
         trail,
         streak_texture,
     })
+}
+
+/// The two heads at `age` seconds, on the orbit [`HeadOrbit`] describes.
+fn orbit_anchors(
+    orbit: HeadOrbit,
+    position: Vec3,
+    right: Vec3,
+    up: Vec3,
+    age: f32,
+) -> (Vec3, Vec3) {
+    let radius = orbit.radius * (age / orbit.ramp).min(1.0);
+    let (sin, cos) = (age * orbit.rate).sin_cos();
+    let offset = right * (radius * sin) + up * (radius * cos);
+    (position + offset, position - offset)
 }
 
 pub(crate) fn spec(spec: FatLineSpec) -> Spec {
@@ -220,9 +234,12 @@ impl RaceView {
             let Some(forward) = projectile.velocity.try_normalize() else {
                 continue;
             };
-            let (_, up) = rocket_rows(forward, projectile.surface);
+            let (right, up) = rocket_rows(forward, projectile.surface);
             let flight = MAX_FLIGHT_SECONDS - projectile.lifetime;
-            let (a, b) = missile_flare_anchors(projectile.position, projectile.velocity, flight);
+            let (a, b) = match smoke.trail.head_orbit {
+                Some(orbit) => orbit_anchors(orbit, projectile.position, right, up, flight),
+                None => missile_flare_anchors(projectile.position, projectile.velocity, flight),
+            };
             for (head, anchor) in owner.heads.iter().zip([a, b]) {
                 let (stub, helix) = *head;
                 if let Some(ribbon) = stub.and_then(|i| smoke.stubs[i].as_mut()) {
