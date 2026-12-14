@@ -17,9 +17,9 @@ the measurements; `just check-frame-thread-reads` froze 260 calls in 110 files, 
 ## Open
 
 - **The selection screens' own disc open and unlock gate** (`session/picker.rs`, `open_picker`,
-  `unlock_gate`). Reached only when the menus' source is not there: a failed open, the web build
-  (one thread) and a cross-disc mod campaign's Ship Select, which reads the home source
-  (`craft_source`). Moving it needs a pending picker state.
+  `unlock_gate`). Reached only when the menus' source is not there: a failed open, or the web
+  build (one thread). A cross-disc mod campaign's Ship Select reads no disc on the frame (the
+  home disc is opened with the campaign screens, asserted by `cross_disc_campaign.rs`).
 - **The launcher placeholder** (`session/placeholder.rs`), after a failed launch.
 - **The PLAYER TAG screen** (`session/pilot_editor.rs`, two reads of the front end's root and
   the input screens). Found after the hit list.
@@ -38,4 +38,10 @@ the measurements; `just check-frame-thread-reads` froze 260 calls in 110 files, 
 
 ## Next Steps
 
-1. Pending picker state for `open_picker`, then the placeholder and the PLAYER TAG reads.
+About 1 to 2 h for steps 1 and 2.
+
+1. A pending picker state: `open_picker` starts the open and the unlock gate on a worker
+   (`Prepared`, as `session/preps.rs` does), the screen on top stays until it lands, then the
+   picker opens. A failed open keeps today's warning and no picker.
+2. The same pending state for the placeholder's open after a failed launch.
+3. The PLAYER TAG screen's two reads.
