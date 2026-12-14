@@ -95,6 +95,9 @@ pub const LOWERCASE_UV1_UV2_HASH: u32 = 0xed1f_9a58;
 /// programs. `.xy` is the `ScreenCellTexture`'s coordinate, `.zw` the `VideoScreenTexture`'s,
 /// which the declaration also lists alone as `VideoScreenUVs`.
 pub const CELL_SCREEN_UVS_HASH: u32 = 0x0385_e70c;
+/// `~crc32("Uv2_uv1")`: the same layout as [`CELL_SCREEN_UVS_HASH`] under the name the scrolling
+/// screens' programs take: `.xy` (`Uv2`) is the cell's pair, `.zw` (`uv1`) the picture's.
+pub const UV2_UV1_HASH: u32 = 0xfc0b_88ae;
 /// `~crc32("Uv3")`: a half pair, the Detonator mine's visualiser ring's bass and treble pair (the
 /// pair HD's `electricity` chunk carries at `+0x0e`). 2048's ring declares `Uv1` too, at the
 /// offset of `Uv1_Uv2`'s second pair, so the diffuse pick is not this.
@@ -210,6 +213,7 @@ impl VertexDecl {
         self.attribute(UV1_UV2_HASH)
             .or_else(|| self.attribute(LOWERCASE_UV1_UV2_HASH))
             .or_else(|| self.attribute(CELL_SCREEN_UVS_HASH))
+            .or_else(|| self.attribute(UV2_UV1_HASH))
             .filter(|a| a.components == 4)
     }
 

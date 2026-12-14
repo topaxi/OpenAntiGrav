@@ -121,8 +121,10 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
 
 /// The `videoscreen_*` screens multiply by their `ScreenCellTexture`
 /// (`PROGRAM_SCREEN_CELL`): the picture's coordinate is the `.zw` of the file's
-/// `CellUVs_VideoScreenUVs`, the cell's the `.xy`, and the draws bind the cell third. Drop the
-/// family from `emissive_add` and every count reads zero.
+/// `CellUVs_VideoScreenUVs`, the cell's the `.xy`, and the draws bind the cell third. The
+/// scrolling variant reads the same halves from `Uv2_uv1` and carries its `TimeScaler` as the
+/// entry's `scale`. Drop the family from `emissive_add`, the variant's arm or `Uv2_uv1` from the
+/// packed attributes and this goes red.
 fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel::psp2::Model) {
     let bits = |v: [f32; 2], c: [f32; 2]| [v[0], v[1], c[0], c[1]].map(f32::to_bits);
     let file: BTreeSet<[u32; 4]> = decoded
@@ -149,6 +151,7 @@ fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
         carried += 1;
     }
     assert!(carried >= 20, "{carried} screen vertices");
+    check_scrolling_screens(model, decoded);
     let cells = model
         .draws
         .iter()
@@ -157,6 +160,67 @@ fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
         .filter(|t| t.label.to_ascii_lowercase().contains("videocell_scanlines"))
         .count();
     assert!(cells > 0, "no draw binds a cell overlay third");
+}
+
+/// `~crc32("TimeScaler")`.
+const TIME_SCALER: u32 = 0xfe74_0a78;
+
+/// `videoscreen_fc02_patternoverlay_scrolling`: its submeshes reach the overlay with the pairs the
+/// file packs in `Uv2_uv1`, and its entry scrolls at the material's own `TimeScaler`.
+fn check_scrolling_screens(
+    model: &oag_mesh::mesh::Model,
+    decoded: &oag_rcs::rcsmodel::psp2::Model,
+) {
+    let scrolling: Vec<usize> = decoded
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| {
+            let name = m.name.to_ascii_lowercase();
+            name.contains("videoscreen_") && name.ends_with("_scrolling.rcsmaterial")
+        })
+        .map(|(i, _)| i)
+        .collect();
+    assert!(
+        !scrolling.is_empty(),
+        "the circuit draws a scrolling screen"
+    );
+    let rates: BTreeSet<u32> = scrolling
+        .iter()
+        .map(|&i| {
+            let value = decoded.materials[i].param(TIME_SCALER);
+            value.expect("authors TimeScaler")[0].to_bits()
+        })
+        .collect();
+    let file: BTreeSet<[u32; 4]> = decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material.is_some_and(|m| scrolling.contains(&m)))
+        .flat_map(|s| s.packed_texcoords.iter())
+        .map(|&[a, b, c, d]| [c, d, a, b].map(f32::to_bits))
+        .collect();
+    assert!(
+        !file.is_empty(),
+        "no packed pair read for the scrolling screen"
+    );
+    let mut drawn: BTreeSet<u32> = BTreeSet::new();
+    let mut carried = 0usize;
+    for vertex in &model.vertices {
+        let index = slots::material_index(vertex.slots) as usize;
+        let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
+            continue;
+        };
+        if entry.program[0] != PROGRAM_SCREEN_CELL || entry.scale == 0.0 {
+            continue;
+        }
+        drawn.insert(entry.scale.to_bits());
+        let [a, b] = vertex.texcoord;
+        let [c, d] = vertex.texcoord2;
+        assert!(file.contains(&[a, b, c, d].map(f32::to_bits)));
+        carried += 1;
+    }
+    assert!(carried >= 4, "{carried} scrolling screen vertices");
+    assert_eq!(drawn, rates);
 }
 
 /// `~crc32("emisiveTint")`.

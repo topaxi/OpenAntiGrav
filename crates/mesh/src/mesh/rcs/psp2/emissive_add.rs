@@ -129,6 +129,9 @@ struct Kind {
     tint: Option<&'static str>,
     /// Whether Omega's programs of the same file were read and agree.
     ps4: bool,
+    /// The uniform that scrolls the second pair's `v`, in cells of `v` a second; `None` where
+    /// the program leaves it still.
+    scroll: Option<&'static str>,
 }
 
 /// The uniform a speed pad material tints its glow by: 2048's own circuits' `speed_pads` and the
@@ -149,20 +152,32 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         .unwrap_or(&material.name);
     let stem = stem.trim_suffix(".rcsmaterial");
     // `videoscreen_*`: the cell overlay multiplies the screen before the square (fragment
-    // programs, `docs/formats/2048-material-params.md`, "The video screens' cell overlay").
+    // programs, `docs/formats/2048-material-params.md`, "The video screens' cell overlay"). The
+    // scrolling variant names the cell `EmissiveMap` and its vertex program moves the cell's `v`
+    // by `-time * TimeScaler` ("The scrolling variant").
     if !ps4
         && stem
             .get(..12)
             .is_some_and(|p| p.eq_ignore_ascii_case("videoscreen_"))
-        && material.sampler(name_hash("ScreenCellTexture")).is_some()
     {
-        return Some(Kind {
-            mask: Some("ScreenCellTexture"),
-            program: PROGRAM_SCREEN_CELL,
-            colour: None,
-            tint: None,
-            ps4: false,
-        });
+        let still = material.sampler(name_hash("ScreenCellTexture")).is_some();
+        let scrolling = !still
+            && material.sampler(name_hash("EmissiveMap")).is_some()
+            && material.param(name_hash("TimeScaler")).is_some();
+        if still || scrolling {
+            return Some(Kind {
+                mask: Some(if still {
+                    "ScreenCellTexture"
+                } else {
+                    "EmissiveMap"
+                }),
+                program: PROGRAM_SCREEN_CELL,
+                colour: None,
+                tint: None,
+                ps4: false,
+                scroll: scrolling.then_some("TimeScaler"),
+            });
+        }
     }
     let names_alpha_sampler = material.sampler(name_hash("Texture2Alpha")).is_some();
     if (ps4 || !names_alpha_sampler)
@@ -180,6 +195,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: Some("Constant1"),
             ps4: true,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive_alpha") {
         Some(Kind {
@@ -188,6 +204,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: Some("Constant1"),
             ps4: false,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive") {
         Some(Kind {
@@ -196,6 +213,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: Some("Constant1"),
             ps4: true,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissivenew") {
         // Chenghou's: the mask is `Norm`'s alpha and the colour is `Texture1`, listed second.
@@ -205,6 +223,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: Some("Texture1"),
             tint: Some("Constant1"),
             ps4: false,
+            scroll: None,
         })
     } else if super::circuit_pads::material_stem(&material.name) == "weapon_pads" {
         // The pads' light bars: `W_Cycle * Texture2.a + light`, read on Omega's own pixel
@@ -216,6 +235,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: Some("W_Cycle"),
             ps4: true,
+            scroll: None,
         })
     } else if let Some(tint) = speed_pad_tint(&material.name) {
         // The speed pads' glow: the same `Texture2.a * colour + light` end, the material's own
@@ -227,6 +247,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: Some(tint),
             ps4: true,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("fc16_phong_alphaspec_normal_emissive") {
         Some(Kind {
@@ -235,6 +256,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: None,
             ps4: false,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("fc10_lambert_2uv_emissive") {
         // Moa Therma's glass facades; the file ships in the base circuits' packages too.
@@ -244,6 +266,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: None,
             ps4: false,
+            scroll: None,
         })
     } else if stem.eq_ignore_ascii_case("dc_diffusetexturealphaemissive") {
         // Moa Therma's Feisar awnings.
@@ -253,6 +276,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             colour: None,
             tint: None,
             ps4: false,
+            scroll: None,
         })
     } else {
         None
@@ -278,6 +302,7 @@ pub(super) fn plan(
             program,
             colour,
             tint,
+            scroll,
             ..
         }) = kind_of(material, ps4).filter(|k| !ps4 || k.ps4)
         else {
@@ -327,7 +352,10 @@ pub(super) fn plan(
         let entry = Emissive {
             tint: [channel(0), channel(1), channel(2)],
             offset: 0.0,
-            scale: 0.0,
+            scale: scroll
+                .and_then(|name| material.param(name_hash(name)))
+                .and_then(|v| v.first().copied())
+                .unwrap_or(0.0),
             rate: 0.0,
             program: [program, 0.0],
         };
