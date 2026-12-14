@@ -133,6 +133,7 @@ impl Orbit {
     pub fn pose(&self, orientation: Quat) -> Destroy {
         Destroy {
             eye: self.focus + self.orbit_offset(orientation),
+            aim: self.focus,
             focus: self.focus,
             focus_target: self.focus,
             fov: self.fov,

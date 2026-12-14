@@ -171,8 +171,8 @@ impl ShipDebris {
 /// How a title's destroy camera moves between cutting to a wreck and letting go of it
 /// (`docs/ghidra/functions/ps3-hdfury-eu/destroy-camera.md`, rows D3 to D6, H1 and W8).
 ///
-/// Pulse's mode 5 is one step per frame with fixed rates and never hands back; HD's mode 8 eases
-/// in substeps with a random factor on each rate and hands back to the chase camera on the
+/// Pulse's mode 5 is one step per frame with fixed rates and never hands back; HD's mode 8 wobbles
+/// its look-at, moves to another station when the craft leaves its aim behind, eases in substeps with a random factor on each rate and hands back to the chase camera on the
 /// camera's own 8 s clock; 2048 and Omega's mode 9 add the hold mode 8 after that hand-back.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DestroyCamera {
@@ -194,6 +194,13 @@ pub struct DestroyCamera {
     /// Whether the chase camera holds still on a wrecked or resetting craft once it has handed
     /// back (row W8, 2048 and Omega).
     pub holds_the_wreck: bool,
+    /// `Some(k)`: the look-at is moved off the craft by `k x` the eye's distance to it, times
+    /// three noise channels (row D5). `None` where the view looks at the craft (Pulse).
+    pub look_wobble: Option<f32>,
+    /// `Some(d)`: once the craft is `d` or further from the station's aim, the view moves to a
+    /// random station whose aim is within `d` of it (row D8). `None` where it is not wired
+    /// (Pulse: read, not measured moving).
+    pub repicks_beyond: Option<f32>,
 }
 
 /// The ranges the random factors on a destroy camera's ease rates are drawn from.
@@ -214,6 +221,8 @@ impl DestroyCamera {
         rate_factors: None,
         hands_back_after_secs: None,
         holds_the_wreck: false,
+        look_wobble: None,
+        repicks_beyond: None,
     };
 
     /// HD's mode 8 (rows D1 to D8, H1), read statically.
@@ -227,10 +236,12 @@ impl DestroyCamera {
         }),
         hands_back_after_secs: Some(8.0),
         holds_the_wreck: false,
+        look_wobble: Some(0.015),
+        repicks_beyond: Some(60.0),
     };
 
     /// 2048's mode 9: HD's view with its own substep constant (`5999.9995`, row W4) and the hold
-    /// mode 8 (row W8).
+    /// mode 8 (row W8). Its wobble factor is read too (W5); its re-pick is not (W7) and is HD's.
     pub const VITA: Self = Self {
         substeps_per_second: Some(5999.9995),
         holds_the_wreck: true,
@@ -238,7 +249,8 @@ impl DestroyCamera {
     };
 
     /// Omega's mode 9: 2048's, with HD's substep constant. **Chosen, not measured**: cases 9 to 11
-    /// of Omega's view dispatcher `0x01383a10` are unread, so its substep constant is not.
+    /// of Omega's view dispatcher `0x01383a10` are unread, so its substep constant is not. Nor is
+    /// its wobble factor (the three noise calls are read, W5), which is 2048's.
     pub const OMEGA: Self = Self {
         substeps_per_second: Some(6000.0),
         origin: crate::effects::Origin::InheritedFrom("Wipeout HD"),

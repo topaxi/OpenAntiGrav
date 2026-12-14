@@ -28,7 +28,8 @@
 //!
 //! The title's [`oag_title::destroyed::DestroyCamera`] says how the same view moves
 //! (`docs/ghidra/functions/ps3-hdfury-eu/destroy-camera.md`): substeps and random rate factors on
-//! the cut, the hand-back to the chase camera on the camera's own 8 s clock, and on 2048 and
+//! the cut, the look-at wobble, the move to another station when the wreck leaves the current one's
+//! aim behind, the hand-back to the chase camera on the camera's own 8 s clock, and on 2048 and
 //! Omega the hold view after it. Their stations are the `Camera` nodes of the circuit's
 //! `track.vex`, read whether or not the title draws the circuit's effects. A Zone end whose
 //! [`oag_title::destroyed::ZoneEnd::orbit_camera`] is set is the orbit round the craft instead,
@@ -48,10 +49,14 @@
 //!   is read (row W8), 2048's pick `0x812199c0` is not, and 2048 takes Omega's.
 
 use super::*;
-use oag_render::camera::destroy::{self, Destroy, Ease, Station, orbit::Orbit};
+use oag_render::camera::destroy::{self, Destroy, Ease, Station, orbit::Orbit, wobble::Wobble};
 
 /// The seed for the starting field's draw. Distinct from the other streams.
 pub const DESTROY_CAMERA_SEED: u64 = 0x5_9a_2b_04;
+
+/// The seed for the wobble's noise tables, a stream of its own so that the cut's draws are what
+/// they are without it.
+const WOBBLE_SEED: u64 = 0x3_0b_b1_e5;
 
 /// The destroy camera's own state: the stations, and the camera once it has
 /// taken over.
@@ -62,6 +67,9 @@ pub(super) struct DestroyCamera {
     rng: Rng,
     active: Option<Destroy>,
     held: bool,
+    wobble: Wobble,
+    /// Seconds the camera has lived, what the wobble is sampled at.
+    age: f32,
     /// The camera's own free-running clock, seconds (row H1).
     clock: f32,
     /// The 8 s clock has handed the view back for this wreck: it is not cut to again until the
@@ -99,6 +107,8 @@ impl DestroyCamera {
             rng: Rng::new(DESTROY_CAMERA_SEED),
             active: None,
             held: false,
+            wobble: Wobble::new(&mut Rng::new(WOBBLE_SEED)),
+            age: 0.0,
             clock: 0.0,
             released: false,
             hold_eye: None,
@@ -190,6 +200,7 @@ impl RaceView {
         let mut cuts = 0;
         let camera = &mut self.destroy_camera;
         camera.clock += dt;
+        camera.age += dt;
         let handback_due = law
             .hands_back_after_secs
             .is_some_and(|secs| camera.clock > secs);
@@ -240,7 +251,27 @@ impl RaceView {
             ));
         } else if !camera.released {
             match &mut camera.active {
-                Some(active) => active.advance(subject, camera.held, dt),
+                Some(active) => {
+                    if let Some(beyond) = law.repicks_beyond
+                        && active.strays_from(subject, beyond)
+                    {
+                        let near = destroy::stations_near(&camera.stations, subject, beyond);
+                        if !near.is_empty() {
+                            let station =
+                                camera.stations[near[camera.rng.below(near.len() as u32) as usize]];
+                            let (low, high) = destroy::START_FOV_SPREAD;
+                            let offset = low + (high - low) * camera.rng.next_f32();
+                            let mut ease = Ease::per_frame(camera.focus_rate);
+                            ease.substeps_per_second = law.substeps_per_second;
+                            *active = Destroy::moved_to(station, subject, ease, offset);
+                            cuts += 1;
+                        }
+                    }
+                    let wobble = law.look_wobble.map_or(Vec3::ZERO, |factor| {
+                        camera.wobble.sample(camera.age) * factor
+                    });
+                    active.advance_wobbling(subject, camera.held, dt, wobble);
+                }
                 None => {
                     let (low, high) = destroy::START_FOV_SPREAD;
                     let offset = low + (high - low) * camera.rng.next_f32();
