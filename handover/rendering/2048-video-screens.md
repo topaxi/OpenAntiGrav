@@ -15,8 +15,11 @@ movie; this is what is left.
 ## Open
 
 - Ours is about 3x brighter than the original on the Empire Climb reference frame, with a bloom
-  halo and no scanlines. The `videoscreen_*` materials sample `ScreenCellTexture`, which this
-  renderer does not; their programs and `fc01_video_emissive`'s are unread.
+  halo and no scanlines. Those screens are `videoscreen_fc02_patternoverlay`, which samples
+  `ScreenCellTexture` (`videocell_scanlines*.gxt`) and this renderer does not; its program and
+  `fc01_video_emissive`'s are unread.
+- Frame budget unsettled: the bench had 6 of 12,951 frames over 16.7 ms with the movie and
+  none with `advert_cards = off`, one loaded run each.
 - Peak memory is about 250 MB higher with the movie (blob, then a demuxed copy of the packets).
 - Omega draws stubs on 5 screen draws (Subway 4, Square 1). No movie file ships in its archives
   and its executable holds no `bb2048`/`videobillboard` string.
@@ -27,3 +30,5 @@ movie; this is what is left.
 
 1. Read the `videoscreen_fc02_patternoverlay` and `fc01_video_emissive` fragment programs, wire
    them, and re-judge on the Empire Climb pair.
+2. Rerun `just bench-render 2048 --advert-cards on` and `off` on an idle machine, two runs each;
+   if the gap stays, upload only when a screen is in view (the advert pass's `Seen`).
