@@ -150,21 +150,20 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    `sol-2` 16.30 -> 10.65, `metropia` 13.40 -> 10.43, `talons-junction` 10.85 -> 8.80, `sebenco-climb` 17.83 -> 14.59,
    `modesto-heights` 17.04 -> 14.60, `ubermall` 16.04 -> 15.55, `anulpha-pass` 13.61 -> 13.17, `dlc-vineta-k` 13.71 ->
    13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main.
-   (c) Moa's right wall and the grid offset: **closed (2026-12-14, `2048-moa-wall-lightmap`)**. Ours lit the DLC circuits
-   that `data.psarc` also ships (Moa, Vineta K, Anulpha, Chenghou) with the base bake; the original draws the pack's
+   (c) Moa's right wall: **closed (2026-12-14, `2048-moa-wall-lightmap`)**. Ours lit the DLC circuits that
+   `data.psarc` also ships (Moa, Vineta K, Anulpha, Chenghou) with the base bake; the original draws the pack's
    ([archive-mount.md](../../docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
-   base"). And 2048's grid walk had PSP's 8190/8192 blend
-   ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's weights are a whole
-   sixth"). Mean grey before -> after: `sol-2` 10.65 -> 8.52, `moa-therma` 12.88 -> 10.82, `metropia` 10.43 -> 8.80,
-   `dlc-vineta-k` 13.52 -> 12.16, `amphiseum` 11.61 -> 10.26, `ubermall` 15.55 -> 14.29, `empire-climb` 13.79 -> 12.85,
-   `talons-junction` 8.80 -> 9.08, `modesto-heights` 14.60 -> 15.54 (**over the 0.5 limit**, open below).
-   **Open:** (1) Modesto's rise: read its grid pose (the Vita3K walk to the Fury node `grid8_4_1` with `--read-pose`
-   stalled at the title on 6 of 8 boots); if ours' slot matches, the rise is something the old offset compensated.
-   (2) `dlc-vineta-k-speed-pad`: theirs has a sunlit patch at the tunnel's far end and ours never did; the pack's bake
-   darkens ours' road by 3 to 5 levels there (pair still 21.18 -> 20.86). (3) Pack against patch order is unmeasured.
-   (4) `Spline::project` still blends with PSP's factor on 2048. Audit items not touched: the fog curve, the
-   constant-colour products' sRGB step, the sea's specular, HD's blend factors, Amphiseum's blue pit panels and black
-   right wall.
+   base"). Mean grey before -> after: `moa-therma` 12.88 -> 12.24, `dlc-vineta-k` 13.52 -> 12.45,
+   `dlc-vineta-k-speed-pad` 21.18 -> 20.86, `chenghou-project` 9.88 -> 9.86, every other pair unchanged.
+   **Open:** (1) The grid offset (0.099 units on Moa) is 2048's missing PSP blend factor, parked on the branch
+   `2048-grid-walk-exact` ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's
+   weights are a whole sixth"): it fails two 2048 AI ground truths (Sol at Ace, a shield raise) and lifts Modesto by
+   0.94. Next: find why Sol's craft stalls (opus, AI), then merge; a Modesto pose read (Vita3K walk to the Fury node
+   `grid8_4_1`, `--read-pose`, stalls at the title on most boots) settles the rise. With it the pairs move `sol-2`
+   -2.13, `moa-therma` -2.06, `metropia` -1.63. (2) `dlc-vineta-k-speed-pad`: theirs has a sunlit patch at the tunnel's
+   far end and ours never did; the pack's bake darkens ours' road by 3 to 5 levels there. (3) Pack against patch order
+   is unmeasured. Audit items not touched: the fog curve, the constant-colour products' sRGB step, the sea's specular,
+   HD's blend factors, Amphiseum's blue pit panels and black right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
