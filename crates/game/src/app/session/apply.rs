@@ -719,6 +719,12 @@ impl Session {
                     if let Some(profile) = self.render_profile_mut() {
                         profile.water = water;
                     }
+                    // REFLECTION RESOLUTION is on Pulse and Pure only with `enhanced`.
+                    if let Some(title) = self.shell.as_ref().map(|shell| shell.title)
+                        && let Some(stage) = self.stack.menus_mut()
+                    {
+                        crate::water_setting::offer_reflection_row(&mut stage.menu, title);
+                    }
                 }
                 Err(e) => {
                     warn!("ignoring {setting} = {text:?}: {e}");

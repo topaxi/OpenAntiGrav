@@ -947,7 +947,7 @@ the place to start.
 | Surface | Today | Missing |
 | --- | --- | --- |
 | Pure open sea (`sea` nodes) | under every value but `off` and `enhanced`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
-| Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures | nothing known |
+| Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures, with a planar reflection of the circuit ("Enhanced: the planar reflection") | nothing known |
 | Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), frame by the world clock; under `off`, nothing | a PCSX2 frame, the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
 | HD `sebenco_ice` | the three-colour lerp (`mesh::rcs::ice`) | bump-perturbed facing, own specular |
@@ -1137,7 +1137,10 @@ moves it. (An earlier `scaled` value sized it from the render scale; it is gone,
 file that still says `scaled` loads with the default for that one key and a warning, the rest of the file
 kept.) Chosen, not measured: the original's target is half its 1280x720 output per axis whatever the player
 does, so `half` and `quarter` are departures for speed, with a coarser view through the glass and in the sea.
-The row is dropped where no target is drawn (`oag_title::Looks::screen_space_target`: Pulse and Pure).
+The row is on every title that can draw a target: its own (`oag_title::Looks::screen_space_target`),
+or the planar one of `enhanced` water (`oag_title::water::Water::offers_enhanced`: Pulse and Pure).
+On Pulse and Pure it shows only while WATER is `enhanced` (`water_setting::offer_reflection_row`,
+a parked row, re-decided when WATER changes), and the stored value is kept while it is hidden.
 
 **Where.** `oag_raceplay::load::view` hands `BehindGlassModels::resolution` the profile's value right after
 `geometry::track_model` returns, so all three branches (HD glass, HD sea, psp2) share it, and a circuit with
@@ -1309,8 +1312,9 @@ the test spawns.
 law**: the decision (2026-11-17) is an `enhanced` value of the WATER row on a
 title whose original draws no water program, with no other disc involved. The shape is HD's
 sea (two taps of a wave normal map scrolled in opposite directions, light times a colour, a sun
-glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our shader
-(`water.wesl`, family 5 of the PROGRAM_WATER entry; `mesh::vex_water`).
+glint and a reflection), drawn by our shader (`water.wesl`, family 5 of the PROGRAM_WATER entry;
+`mesh::vex_water`). The reflection is the circuit mirrored into HD's planar target ("Enhanced:
+the planar reflection"); the sky stands in only where there is no target.
 
 | Part | What it is |
 | --- | --- |
@@ -1318,7 +1322,7 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 | Normal map | Generated (`mesh::water_normal`): value noise on a wrapping integer lattice, four octaves, 128 square, slopes by wrapped central differences. Tiles exactly; a seed gives the same bytes everywhere (integer hash and IEEE `+ - * /` `sqrt` only), pinned by a test. `x` in alpha, `y` in green, as the sea's taps decode it. Never copied from a disc. |
 | Taps | HD's two (`Tap::sea`: `u + 0.05 t` and `1.15 (-u + 0.05 t)`), on the world's `x` and `z`, one tile of the map per 240 world units. The surface's own texture coordinates give no wave size (Moa Therma's `NewSeaTest` repeats 16 times across 3,700 units, Vineta K's `AAdc_Water` once across 1,200), so they are not read. |
 | Colour | The mean of the surface's own texture's base level (`oag_title::water::Circuit::textures`), times the vertex colour's baked light (Pulse's are prelit), times `0.5 + 0.5 N.L`. |
-| Glint, sky | `0.5 * sat(N.H)^90 * sat(8 N.L)` in white (a quarter of it on Pure's open sea, "Pure's open sea"), the sun the stand-in key light's direction `(0.4, 0.8, 0.5)`; the sky is `Reflectivity 0.22` times the sky at the reflected ray, weighted `0.4 + 0.6 (1 - N.V)^3`. |
+| Glint, reflection | `0.5 * sat(N.H)^90 * sat(8 N.L)` in white (a quarter of it on Pure's open sea, "Pure's open sea"), the sun the stand-in key light's direction `(0.4, 0.8, 0.5)`. The reflection is the planar picture, mixed over the colour ("Enhanced: the planar reflection"). Where the target is not bound, the sky at the reflected ray times `Reflectivity 0.22`, weighted `0.4 + 0.6 (1 - N.V)^3`. |
 | Sky map | A mesh sky (Pulse's and Pure's `Skycube` dome, 477 to 518 triangles) has no map of its own, so one is cast out of it at load, only where a circuit's water reads it (`sky_paraboloid::from_mesh`): the ray of each texel against the dome, texel times vertex colour, in the engine's dual-paraboloid layout. |
 
 **Which surfaces are water, confirmed on a frame** (top-down and low camera poses, headless
@@ -1505,6 +1509,73 @@ from below in a race.
 `08_Track` (the same run tags 12 draws on `03_Track`), so the underside cannot fire. The PSP
 download is not held: not checkable.
 
+### Enhanced: the planar reflection
+
+2026-12-14, lane `enhanced-water-wire`. **This project's own**, on HD's mechanism ("The planar
+reflection, drawn"). A `.vex` circuit authors no reflect set, so the pass draws the whole circuit
+except water and except draws that lie wholly under it (`mesh::vex_water::reflected`), culled by
+the mirrored camera's frustum, into HD's 960 x 540 target (`graphics.reflection_resolution`).
+
+| Part | What it is |
+| --- | --- |
+| Plane | `y' = 2h - y`, `h` the area-weighted median height of the tagged water (`mesh::vex_water::height`). One plane per circuit. An oblique near plane keeps what is under it off the target (`scene::behind_glass::clip_below`). |
+| Eye below `h` | The target is only cleared. |
+| Lookup | HD's, `scene.refraction` of the point pushed 14 units along the wave normal's `x` and `z`. |
+| Weight | The picture takes the body colour's place: `mix(body, picture, w) + glint`, `w = 0.12 + 0.43 (1 - N.V)^3`, so 0.12 face on and 0.55 at the horizon. The softer of two strengths compared on 2026-12-14 (the other 0.3 and 0.8). Stored (gamma) values, as the rest of the law sums. |
+| Craft | Not mirrored. |
+| Zone | No pass: a Zone race loads the circuit's `zone_track.vex`, which binds none of the listed textures, and Pure's Zone circuits carry no enhanced surface. |
+
+**What a player sees** (headless `--screenshot`, 960 x 544). From a free camera over Moa Therma,
+`06_Track`, `14_Track`, Vineta K and Blue Ridge the city, island, fortress and shore show upside
+down in the water, broken by the waves. In a race the sea is often out of view: Moa Therma's is
+beside the track at tick 2300 and Vineta K's at the tunnel approach at tick 700, and no
+autopilot frame of nine per circuit showed `06_Track`'s or `14_Track`'s (ticks 260 to 1850).
+Pulse PS2 draws it too (Moa Therma). Not captured: the `16_Track` river and a reversed circuit
+(both load tests assert the pass).
+
+**Unchanged:** `off` and `original` build no pass (`enhanced_water_ground_truth`); 12 frames under
+`original` (Pulse, Pure, Pulse PS2, HD Moa Therma and Vineta K, two race frames) differ in 0 pixels
+from the build without the pass.
+
+**Cost.** See "Enhanced: the planar reflection's frame cost" below.
+
+#### Enhanced: the planar reflection's frame cost
+
+2026-12-14, `just bench-render pulse pure --repeat`, each arm run twice over (four runs a title),
+release build (the bench has no water or circuit option, so the command takes a wrapper, below), one whole single race at 1280x720 on an RX 7800 XT, `--reflection-resolution
+original`, `enhanced` against `original` water. The circuit is Moa Therma (Pulse) and Vineta K
+(Pure). p50 per frame, the spread of the four runs:
+
+| | frame | GPU | CPU | draws / triangles (Pulse, p50) |
+| --- | --- | --- | --- | --- |
+| Pulse, `original` | 0.83 to 0.85 ms | 0.17 ms | 0.71 to 0.73 ms | 348 / 41,667 |
+| Pulse, `enhanced` | 1.00 to 1.01 ms | 0.19 ms | 0.88 to 0.89 ms | 787 / 95,700 |
+| Pure, `original` | 0.49 to 0.50 ms | 0.15 ms | 0.41 ms | |
+| Pure, `enhanced` | 0.55 to 0.57 ms | 0.16 ms | 0.46 to 0.47 ms | |
+
+About +0.17 ms a frame on Pulse and +0.07 ms on Pure, most of it CPU: the pass records the
+circuit a second time, and runs whenever the eye is above the water, whether the water is in view
+or not. The difference includes the `enhanced` water shader, not the pass alone. The load average
+was 4 to 12 over one minute during the runs (15 to 32 over fifteen: other builds ran beforehand),
+so the absolute figures are not an idle machine's; the two arms are within one run of each other.
+Not measured: split screen, the Steam Deck, a phone, 4K.
+
+The wrapper, given as `--binary`, sets the water profile and appends the circuit; one per arm
+(`water = "original"` for the other):
+
+```sh
+#!/bin/sh
+# $CFG/oag/settings.toml holds, for "Wipeout Pulse (PSP)" and "Wipeout Pure (PSP)":
+#   [render_profiles."<name>"]
+#   water = "enhanced"
+export XDG_CONFIG_HOME=$CFG
+case "$*" in
+  *pure-psp*) track='Data\Environments\01_Vineta_K\track.vex' ;;
+  *) track='Data\Environments\03_Track\track.vex' ;;
+esac
+exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
+```
+
 ## Lineage, per finding
 
 | Finding | 2048 | Omega | HD |
@@ -1515,7 +1586,7 @@ download is not held: not checkable.
 | Omega reflective sea (`reflectplane_mid` and siblings) | **checked, applies, not wired** as the `omega` choice: the meshes carry what the law reads, but no lender's archive is opened in a race load and 2048 has no sky map or sun specular ("Omega (PS4)", "The 2048 side") | measured and drawn here | not applicable (HD's sea is the older law: `1.15` on the second tap, a constant `Reflectivity`, a `sat(8 N.L)` gate) |
 | Amphiseum `water` | not checked (the Vita's Amphiseum shows no water material by name) | checked, differs (cube probe) | drawn (`mesh::rcs::water`) |
 | Vineta K scroll table | checked, differs (`dc_seawater`) | checked, applies (`water_test_2_castnoshipshadows`), `water_noref` replaced by `temp_water`, not wired | drawn (`mesh::rcs::water`) |
-| `enhanced` (own generated map, Pulse and Pure only) | checked, differs: nothing is offered (`Title::water.enhanced` empty); its seas are drawn through `psp2`, no `.vex` batches | checked, differs: same, and Omega's own law is the planned one | not applicable (HD's `original` is the law `enhanced` follows) |
+| `enhanced` (own generated map and planar reflection, Pulse and Pure only) | checked, differs: nothing is offered (`Title::water.enhanced` empty); its seas are drawn through `psp2`, no `.vex` batches | checked, differs: same, and Omega's own law is the planned one | not applicable (HD's `original` is the law `enhanced` follows) |
 | Target resolution row (`graphics.reflection_resolution`) | **ported**: its refraction target, 480x272 original, 240x136 half and 120x68 quarter (Vineta K, disc-backed) | **ported**: 960x540, 480x270 and 240x135 (Vineta K, disc-backed) | measured and drawn here (glass 640x360, sea 960x540) |
 | Pulse caustic pass | not applicable | not applicable | HD ships `data/tex/caustics/` and `wo_underwater_godrays.pob`; consumer not looked for |
 

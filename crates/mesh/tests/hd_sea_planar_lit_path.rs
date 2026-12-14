@@ -1,5 +1,6 @@
-//! HD's sea (`reflectplane_dc_seawater`, water kind 1) reads the planar reflection target
-//! through the mesh pipeline, on a fixture needing no game content (`docs/rendering/water.md`,
+//! The water laws that read the planar reflection target, drawn through the mesh pipeline: HD's
+//! sea (`reflectplane_dc_seawater`, water kind 1), and `enhanced` water on a `.vex` circuit
+//! ("Enhanced: the planar reflection"), on a fixture needing no game content (`docs/rendering/water.md`,
 //! "The planar reflection, drawn"): with `scene.sea_reflection.y` set it adds
 //! `Reflectivity * R`, `R` the target's stored value at the point's own screen position; with it
 //! clear the target is not read and the sky stand-in takes its place.
@@ -173,7 +174,16 @@ fn the_sea_adds_reflectivity_times_the_stored_target() {
     };
     let (black, white) = (target(&device, &queue, 0), target(&device, &queue, 255));
     let at = |reflectivity, scene, target| {
-        light(draw(&device, &queue, &model(reflectivity), scene, target)[0])
+        light(
+            draw(
+                &device,
+                &queue,
+                &model(reflectivity),
+                scene,
+                target,
+                IDENTITY,
+            )[0],
+        )
     };
     // A white target adds `Reflectivity * 1` of light over a black one.
     let gain = at(0.3, scene, &white) - at(0.3, scene, &black);
@@ -197,7 +207,7 @@ fn without_the_flag_the_target_is_not_read() {
     };
     scene.sea_reflection = [0.0; 4];
     let (black, white) = (target(&device, &queue, 0), target(&device, &queue, 255));
-    let at = |target| draw(&device, &queue, &model(0.3), scene, target);
+    let at = |target| draw(&device, &queue, &model(0.3), scene, target, IDENTITY);
     assert_eq!(
         at(&black),
         at(&white),
@@ -205,16 +215,86 @@ fn without_the_flag_the_target_is_not_read() {
     );
 }
 
-/// Identity camera and model, so clip space is model space.
-fn uniforms() -> Vec<u8> {
-    let identity: [[f32; 4]; 4] = [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
+/// A level `enhanced` sheet, as `vex_water::enhanced` lays it on a batch that binds a listed
+/// texture, with its generated wave map swapped for a flat one so the normal is exactly up.
+fn enhanced_model() -> Model {
+    let mut model = model(0.0);
+    model.label = "enhanced water lit-path triangle".into();
+    model.emissive.clear();
+    model.textures = vec![texture("sea", [64, 64, 64, 255])];
+    let level = |x: f32, z: f32| GpuVertex {
+        slots: slots::DEFAULT,
+        normal: [0.0, 1.0, 0.0],
+        ..vertex([x, 0.5, z])
+    };
+    model.vertices = vec![level(-0.9, -0.9), level(0.9, -0.9), level(0.0, 0.9)];
+    let report = oag_mesh::mesh::vex_water::enhanced(&mut model, &["sea"]);
+    assert_eq!((report.slots, report.draws), (1, 1), "{report:?}");
+    model.pad_masks[0] = texture("flat normal map", [128, 128, 128, 128]);
+    model
+}
+
+/// The centre pixel of `enhanced` water seen from `eye` over a black planar target and over a
+/// white one, with the planar flag as `planar` says. `None` without an adapter.
+fn over_black_and_white(eye: [f32; 3], planar: bool) -> Option<(u8, u8)> {
+    let (device, queue, mut scene) = stage()?;
+    scene.fog.camera = eye;
+    if !planar {
+        scene.sea_reflection = [0.0; 4];
+    }
+    let model = enhanced_model();
+    let at = |value| {
+        let target = target(&device, &queue, value);
+        draw(&device, &queue, &model, scene, &target, FROM_ABOVE)[0]
+    };
+    Some((at(0), at(255)))
+}
+
+#[test]
+fn enhanced_water_takes_the_softer_share_of_the_planar_target() {
+    // What a white target adds over a black one is the picture's share, in stored bytes, the
+    // space the law sums in.
+    for (eye, share) in [([0.0, 100.5, 0.0], 0.12), ([1.0e4, 0.5, 0.0], 0.55)] {
+        let Some((black, white)) = over_black_and_white(eye, true) else {
+            return;
+        };
+        assert!(
+            white < 255 && black > 0,
+            "neither end clips: {black} {white}"
+        );
+        let added = (f32::from(white) - f32::from(black)) / 255.0;
+        assert!((added - share).abs() < 0.01, "from {eye:?}: {added}");
+    }
+}
+
+#[test]
+fn enhanced_water_reads_the_target_only_under_the_flag() {
+    let Some((black, white)) = over_black_and_white([0.0, 100.5, 0.0], false) else {
+        return;
+    };
+    assert_eq!(black, white);
+}
+
+const IDENTITY: [[f32; 4]; 4] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
+/// The camera from above: world `x` and `z` are clip `x` and `y`, and height is depth.
+const FROM_ABOVE: [[f32; 4]; 4] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
+/// `view_projection` and an identity model matrix.
+fn uniforms(view_projection: [[f32; 4]; 4]) -> Vec<u8> {
+    let identity = IDENTITY;
     let mut bytes = Vec::new();
-    bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // view_projection
+    bytes.extend_from_slice(bytemuck::cast_slice(&view_projection));
     bytes.extend_from_slice(bytemuck::cast_slice(&identity)); // model
     bytes.extend_from_slice(&[0u8; 32]); // the four pad floats, then the environment-probe layer and its padding
     bytes.extend_from_slice(&[0u8; 32]); // hull point lights
@@ -231,6 +311,7 @@ fn draw(
     model: &Model,
     scene: Scene,
     target: &wgpu::TextureView,
+    view_projection: [[f32; 4]; 4],
 ) -> [u8; 4] {
     let built = mesh_render::build(
         device,
@@ -255,7 +336,7 @@ fn draw(
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    queue.write_buffer(&uniform_buffer, 0, &uniforms());
+    queue.write_buffer(&uniform_buffer, 0, &uniforms(view_projection));
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("glow uniforms"),
         layout: &built.pipeline.get_bind_group_layout(0),

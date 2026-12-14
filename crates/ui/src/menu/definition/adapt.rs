@@ -81,11 +81,14 @@ impl Definition {
         self.drop_setting_row("graphics.circuit_lighting");
     }
 
-    /// Drops the REFLECTION RESOLUTION row on a title that draws no screen-space glass or sea
-    /// target (`oag_title::Looks::screen_space_target`): Pulse and Pure, so the row would change
-    /// nothing. Same once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
+    /// Drops the REFLECTION RESOLUTION row on a title that can draw no screen-space glass or sea
+    /// target: neither its own (`oag_title::Looks::screen_space_target`) nor the planar one of
+    /// `enhanced` water (`oag_title::water::Water::offers_enhanced`). On a title that has only
+    /// the latter (Pulse, Pure) the row stays here and is parked while WATER is not `enhanced`
+    /// (`oag_game::water_setting::offer_reflection_row`). Same once-before-read timing as
+    /// [`Self::drop_unavailable_boost_zoom`].
     pub fn drop_unavailable_reflection_resolution(&mut self, title: &oag_title::Title) {
-        if title.looks.screen_space_target.applies_everywhere() {
+        if title.looks.screen_space_target.applies_everywhere() || title.water.offers_enhanced() {
             return;
         }
         self.drop_setting_row("graphics.reflection_resolution");

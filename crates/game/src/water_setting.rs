@@ -90,6 +90,20 @@ pub fn for_source(settings: &crate::settings::Settings, source: &str) -> Water {
     resolve(chosen, title, &crate::menu_tree::disc_probe())
 }
 
+/// Takes REFLECTION RESOLUTION off the menus of a title that draws no glass or sea target of
+/// its own (Pulse, Pure) while the WATER row is not `enhanced`, whose planar reflection is the
+/// only target there, and puts it back when it is. The stored resolution is not touched. Called
+/// once the menu is seeded (a parked row is not seeded), and again each time WATER changes.
+pub fn offer_reflection_row(model: &mut oag_ui::menu::Menu, title: &oag_title::Title) {
+    if title.looks.screen_space_target.applies_everywhere() {
+        return;
+    }
+    let enhanced = model
+        .value_of("graphics.water")
+        .is_some_and(|value| value.parse::<Water>() == Ok(Water::Enhanced));
+    model.offer_choice("graphics.reflection_resolution", enhanced);
+}
+
 /// Trims the WATER row of `definition` to what [`offered`] allows on `title`, and drops the
 /// row where [`row_changes_picture`] says nothing in it would show.
 pub fn trim_row(
