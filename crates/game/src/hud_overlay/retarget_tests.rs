@@ -63,20 +63,27 @@ fn assets() -> oag_hud::Assets {
     assets
 }
 
+/// A device, queue and target format bound to the names given, or an early return without a GPU.
+macro_rules! gpu {
+    ($device:ident, $queue:ident, $format:ident) => {
+        let instance = wgpu::Instance::default();
+        let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+            println!("skipping: no GPU adapter");
+            return;
+        };
+        let Ok(($device, $queue)) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+        else {
+            println!("skipping: no device");
+            return;
+        };
+        let $format = wgpu::TextureFormat::Rgba8Unorm;
+    };
+}
+
 #[test]
 fn a_draw_at_another_size_rasterises_the_vector_icons_again_and_swaps_the_sheet() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        println!("skipping: no GPU adapter");
-        return;
-    };
-    let Ok((device, queue)) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-    else {
-        println!("skipping: no device");
-        return;
-    };
-    let format = wgpu::TextureFormat::Rgba8Unorm;
+    gpu!(device, queue, format);
     let mut overlay = super::Overlay::new(
         &device,
         &queue,
@@ -139,17 +146,7 @@ fn a_draw_at_another_size_rasterises_the_vector_icons_again_and_swaps_the_sheet(
 /// loop sets the `Dynamic HUD` choice again. Dropping `style_off` turns this red.
 #[test]
 fn hud_style_off_draws_nothing_but_keeps_the_overlay() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        println!("skipping: no GPU adapter");
-        return;
-    };
-    let Ok((device, queue)) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-    else {
-        println!("skipping: no device");
-        return;
-    };
+    gpu!(device, queue, format);
     let readout = Readout {
         now_playing: Some(oag_hud::now_playing::Marquee {
             bar: [10.0, 10.0, 100.0, 12.0],
@@ -172,7 +169,7 @@ fn hud_style_off_draws_nothing_but_keeps_the_overlay() {
         let mut overlay = super::Overlay::new(
             &device,
             &queue,
-            wgpu::TextureFormat::Rgba8Unorm,
+            format,
             &assets,
             oag_display::display::HudScale::default(),
         )
