@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_core::math::Vec3;
+use oag_core::math::{Mat4, Vec3};
 use oag_fx::exhaust::hd::{SpriteShape, SpriteTuning};
 use oag_gameplay::PlayerInputs;
 
@@ -55,6 +55,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
             chase: 0.1,
             retarget_ticks: 20,
             opacity_max: 0.75,
+            size_clamp: Some(0.55),
             shape: SpriteShape::Window {
                 start: 12.0,
                 fade_in: 20.0,
@@ -72,13 +73,45 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     let camera = race.view_state().view(&race.core);
     let right = Vec3::new(camera.x_axis.x, camera.y_axis.x, camera.z_axis.x);
     let up = Vec3::new(camera.x_axis.y, camera.y_axis.y, camera.z_axis.y);
+    let projection: Mat4 = race.view_state().projection(
+        &race.core,
+        960.0 / 544.0,
+        10_000.0,
+        oag_display::display::Fov::default(),
+    );
+    let view_projection = projection * camera;
     assert!(
-        race.hd_sprite_quad(0, right, up).is_empty(),
+        race.hd_sprite_quad(0, right, up, view_projection)
+            .is_empty(),
         "the followed craft has no sprite"
     );
     let drawn = (1..race.core.sim.ship_count() as usize)
-        .filter(|&slot| !race.hd_sprite_quad(slot, right, up).is_empty())
+        .filter(|&slot| {
+            !race
+                .hd_sprite_quad(slot, right, up, view_projection)
+                .is_empty()
+        })
         .count();
     // The grid stands the rivals 30 to 150 units ahead: inside the window, past HD's 30.
     assert!(drawn >= 6, "{drawn} of the seven rivals have a sprite");
+    // No quad is wider on screen than `Flare Size Clamp`; the nearest rival,
+    // about 33 units off, would be about a third wider unclamped.
+    let widest = (1..race.core.sim.ship_count() as usize)
+        .filter_map(|slot| {
+            let quad = race.hd_sprite_quad(slot, right, up, view_projection);
+            let ndc: Vec<f32> = quad
+                .iter()
+                .map(|v| {
+                    let clip = view_projection * Vec3::from_array(v.position).extend(1.0);
+                    clip.x / clip.w
+                })
+                .collect();
+            (!ndc.is_empty()).then(|| {
+                ndc.iter().copied().fold(f32::MIN, f32::max)
+                    - ndc.iter().copied().fold(f32::MAX, f32::min)
+            })
+        })
+        .fold(0.0_f32, f32::max);
+    assert!(widest <= 0.55 + 0.02, "{widest} NDC wide");
+    assert!(widest > 0.5, "nothing reached the clamp: {widest}");
 }

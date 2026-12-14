@@ -3,8 +3,8 @@
 use oag_fx::exhaust::hd::SpriteTuning;
 
 /// The sprite flare's law and constants: HD's, or the ones `title` reads from
-/// its own tuning file. A file that does not read leaves HD's, and the report
-/// says so.
+/// its own tuning file. A title that names a file it cannot read gets no
+/// sprite, and the report says so.
 pub(super) fn tuning(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
@@ -26,10 +26,8 @@ pub(super) fn tuning(
             read
         }
         Err(why) => {
-            report.push(format!(
-                "{tuning}: {why} - the sprite flare takes HD's law and constants"
-            ));
-            SpriteTuning::HD
+            report.push(format!("{tuning}: {why} - no sprite flare is drawn"));
+            SpriteTuning::NONE
         }
     }
 }
