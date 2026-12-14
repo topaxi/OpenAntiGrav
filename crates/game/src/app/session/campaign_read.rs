@@ -281,7 +281,11 @@ impl Session {
             let inputs = self.campaign_inputs(key.clone())?;
             self.preps.campaign = Some(Read {
                 key,
+                // wgpu's web types are not `Send`: the read is made in place there.
+                #[cfg(not(target_arch = "wasm32"))]
                 read: Prepared::spawn("campaign-read", move || inputs.read()),
+                #[cfg(target_arch = "wasm32")]
+                read: Prepared::ready("campaign-read", inputs.read()),
             });
         }
         self.preps.campaign.as_mut()
