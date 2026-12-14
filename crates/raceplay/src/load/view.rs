@@ -723,19 +723,20 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     oag_assets::load_trace::phase("gantry and visibility");
     // Before the visibility build, as the billboard placeholders' strip is: a screen with
     // nothing to show leaves the draw list.
-    let screens = crate::video_screens::load(
+    let brightness = environment::billboard_brightness(&mut archives, &track);
+    let mut screens = crate::video_screens::load(
         &mut archives,
-        title,
-        options.mode,
+        crate::video_screens::Wanted {
+            title,
+            mode: options.mode,
+            track: &track,
+            opener: options.screen_video.as_ref(),
+            quality: options.advert_cards,
+            brightness,
+        },
         &mut track_model,
-        options.screen_video.as_ref(),
-        options.advert_cards,
         &mut report,
     );
-    if screens.is_some() {
-        let brightness = environment::billboard_brightness(&mut archives, &track);
-        crate::video_screens::dim(&mut track_model, brightness, &mut report);
-    }
     let (gantry, visibility, adverts, zone_equaliser) = gantry_visibility::build(
         &mut archives,
         &track,
@@ -750,8 +751,19 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         gantry_visibility::zone_shares_texture(title, options.mode),
         options.mode,
         start_position.as_ref(),
+        screens.as_mut(),
         &mut report,
     );
+    // Every stub went to an advert card or the equaliser: nothing to decode the movie for.
+    if screens
+        .as_ref()
+        .is_some_and(crate::video_screens::Screens::is_empty)
+    {
+        screens = None;
+        report.push(
+            "video screens: every stub shows an advert card, the movie is closed".to_string(),
+        );
+    }
     // What `vex_geometry` comes to above with nothing built: an `.rcsmodel` that
     // builds and one that does not both leave it false, so only the request,
     // a foreign track and the file's own export decide it. `pulse_psp` below

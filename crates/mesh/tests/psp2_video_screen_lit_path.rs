@@ -1,7 +1,7 @@
 //! Draws one `videoscreen_*` surface through the mesh pipeline and asserts `shade.wesl` runs the
-//! 2048 screen law (`Emissive::program` mode 43): the picture is `srgb(picture * tint)` times the
-//! cell, the cell read at the second coordinate set scrolled by `-time * scale`
-//! (`docs/formats/2048-material-params.md`, "The video screens' brightness" and "The scrolling
+//! 2048 screen law (`Emissive::program` mode 43): the picture is the movie texel times the cell,
+//! the cell read at the second coordinate set scrolled by `-time * scale`
+//! (`docs/formats/2048-material-params.md`, "The video screens' cell overlay" and "The scrolling
 //! variant"). Fixture needing no game content.
 //!
 //! `psp2_decal_lerp_ground_truth` checks the real screens build the entry from the files.
@@ -54,8 +54,8 @@ fn picture(label: &str, rows: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 }
 
 /// A grey movie cell over a two-texel overlay: red on the first row of four, white on the
-/// others. The entry is the circuit's brightness `tint` and the scroll rate `scale`.
-fn model(mode: f32, tint: f32, scale: f32) -> Model {
+/// others. `scale` is the scroll rate.
+fn model(mode: f32, scale: f32) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -130,7 +130,7 @@ fn model(mode: f32, tint: f32, scale: f32) -> Model {
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
         emissive: vec![Emissive {
-            tint: [tint; 3],
+            tint: [1.0; 3],
             offset: 0.0,
             scale,
             rate: 0.0,
@@ -145,7 +145,7 @@ fn model(mode: f32, tint: f32, scale: f32) -> Model {
 }
 
 #[test]
-fn the_screen_is_the_encoded_picture_times_the_scrolled_cell() {
+fn the_screen_is_the_picture_times_the_scrolled_cell() {
     let Some((device, queue)) = gpu() else { return };
     let at = |model: &Model, seconds: f32| {
         let mut scene = Scene::off();
@@ -155,23 +155,19 @@ fn the_screen_is_the_encoded_picture_times_the_scrolled_cell() {
     };
     let near = |c: u8, v: i32| (i32::from(c) - v).abs() <= 3;
 
-    // `srgb(128/255 * 0.4)` is 0.4845, stored 124; the raw product would store 51.
-    let still = at(&model(PROGRAM_SCREEN_CELL, 0.4, 0.0), 0.25);
-    assert!(near(still[0], 124) && near(still[1], 124), "{still:?}");
-    // At brightness 1 the encode still lifts 128 to 188.
-    let full = at(&model(PROGRAM_SCREEN_CELL, 1.0, 0.0), 0.0);
-    assert!(near(full[1], 188), "{full:?}");
+    let still = at(&model(PROGRAM_SCREEN_CELL, 0.0), 0.25);
+    assert!(near(still[0], 128) && near(still[1], 128), "{still:?}");
 
     // A quarter second at rate 1 moves the cell's `v` one row up, onto the red row.
-    let scrolling = model(PROGRAM_SCREEN_CELL, 0.4, 1.0);
+    let scrolling = model(PROGRAM_SCREEN_CELL, 1.0);
     let start = at(&scrolling, 0.0);
-    assert!(near(start[1], 124), "the second row is white: {start:?}");
+    assert!(near(start[1], 128), "the second row is white: {start:?}");
     let later = at(&scrolling, 0.25);
-    assert!(near(later[0], 124) && later[1] < 8, "{later:?}");
+    assert!(near(later[0], 128) && later[1] < 8, "{later:?}");
 
-    let generic = at(&model(0.0, 0.4, 0.0), 0.0);
+    let generic = at(&model(0.0, 1.0), 0.25);
     assert!(
-        near(generic[0], 128),
-        "without the mode the picture is as it is: {generic:?}"
+        near(generic[1], 128),
+        "without the mode no cell is laid: {generic:?}"
     );
 }

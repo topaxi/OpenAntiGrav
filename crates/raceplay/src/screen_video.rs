@@ -36,9 +36,21 @@ pub enum Pace {
     Exact,
 }
 
+/// What each colour byte of a picture becomes on its way to the screens (alpha is kept), see
+/// [`crate::video_screens`].
+pub type Levels = [u8; 256];
+
+/// How a movie's pictures are wanted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Picture {
+    /// The size they are scaled to.
+    pub size: (u32, u32),
+    pub levels: Levels,
+}
+
 /// Opens the movie `reader` reads, whose index is `index` (named `name` in logs), its
-/// pictures scaled to `size`.
-type Open = dyn Fn(&str, Index, Box<dyn ReadAt>, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
+/// pictures made as `picture` asks.
+type Open = dyn Fn(&str, Index, Box<dyn ReadAt>, Picture, Pace) -> Result<Box<dyn ScreenVideo>, String>
     + Send
     + Sync;
 
@@ -52,7 +64,7 @@ impl ScreenOpener {
             &str,
             Index,
             Box<dyn ReadAt>,
-            (u32, u32),
+            Picture,
             Pace,
         ) -> Result<Box<dyn ScreenVideo>, String>
         + Send
@@ -72,10 +84,10 @@ impl ScreenOpener {
         name: &str,
         index: Index,
         reader: Box<dyn ReadAt>,
-        size: (u32, u32),
+        picture: Picture,
         pace: Pace,
     ) -> Result<Box<dyn ScreenVideo>, String> {
-        (self.0)(name, index, reader, size, pace)
+        (self.0)(name, index, reader, picture, pace)
     }
 }
 

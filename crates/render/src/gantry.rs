@@ -293,23 +293,45 @@ fn screen_number(label: &str) -> Option<u32> {
     stem[14..].parse().ok()
 }
 
-/// Every texture slot of `model` that is a video screen's stub, with the screen number its
-/// label names, in texture-slot order.
+/// The `N` of a `billboardN` stub that a title with a screen movie plays as cell `N`
+/// (`docs/formats/2048-status.md`, "Video screens"): every `N` but the gantry's 8.
+fn billboard_screen_number(label: &str) -> Option<u32> {
+    let stem = oag_assets::texture_name::stem(label);
+    let digits = stem
+        .get(..9)
+        .filter(|head| head.eq_ignore_ascii_case("billboard"))
+        .map(|_| &stem[9..])?;
+    let number: u32 = digits.parse().ok()?;
+    (number != 8).then_some(number)
+}
+
+/// Every texture slot of `model` that is a `billboardN` stub [`billboard_screen_number`] names,
+/// with `N`, in texture-slot order.
 #[must_use]
-pub fn video_screen_slots(model: &Model) -> Vec<(usize, u32)> {
+pub fn billboard_screen_slots(model: &Model) -> Vec<(usize, u32)> {
+    slots_named(model, billboard_screen_number)
+}
+
+fn slots_named(model: &Model, number: fn(&str) -> Option<u32>) -> Vec<(usize, u32)> {
     model
         .textures
         .iter()
         .enumerate()
-        .filter_map(|(slot, t)| Some((slot, screen_number(&t.as_ref()?.label)?)))
+        .filter_map(|(slot, t)| Some((slot, number(&t.as_ref()?.label)?)))
         .collect()
 }
 
-/// The draws of `model` that show a `videobillboardN` stub: a screen the original plays a video
-/// on (`docs/formats/2048-status.md`, "Video screens").
+/// Every texture slot of `model` that is a video screen's stub, with the screen number its
+/// label names, in texture-slot order.
 #[must_use]
-pub fn video_screen_draws(model: &Model) -> usize {
-    let screen = video_screen_slots(model);
+pub fn video_screen_slots(model: &Model) -> Vec<(usize, u32)> {
+    slots_named(model, screen_number)
+}
+
+/// The draws of `model` bound to any of `screen`'s texture slots: a screen the original plays a
+/// video on (`docs/formats/2048-status.md`, "Video screens").
+#[must_use]
+pub fn screen_draws(model: &Model, screen: &[(usize, u32)]) -> usize {
     model
         .draws
         .iter()
