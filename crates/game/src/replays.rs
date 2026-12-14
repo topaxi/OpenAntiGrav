@@ -16,6 +16,7 @@
 //! race measured, ADR-0087 decision 1, so the count is what normally bites) and the names.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use anyhow::{Context, Result};
 use log::debug;
@@ -123,6 +124,11 @@ fn slug(title: &str) -> String {
         .collect()
 }
 
+/// Taken across [`write_auto_in`]'s choice of a name, its write and the prune. A race stage
+/// dropped off the frame thread writes on a thread of its own, so two can end in one second, and
+/// the name is free until the first write has been renamed into place.
+static KEEPING: Mutex<()> = Mutex::new(());
+
 /// The name of the file `title` recorded at `unix` seconds is kept under, counter `n`.
 fn file_name(title: &str, unix: u64, n: u32) -> String {
     format!("oag-{}-{unix}-{n}.{EXTENSION}", slug(title))
@@ -161,6 +167,9 @@ pub fn auto_path(root: &Path, title: &str, unix: u64) -> PathBuf {
 /// A directory that cannot be made or a file that cannot be written; the caller logs it and
 /// carries on, as it does for `records.toml`.
 pub fn write_auto_in(root: &Path, title: &str, unix: u64, replay: &Replay) -> Result<PathBuf> {
+    let _keeping = KEEPING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let path = auto_path(root, title, unix);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)

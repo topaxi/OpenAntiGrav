@@ -41,6 +41,27 @@ fn a_file_is_named_for_its_title_and_second_and_two_in_one_second_do_not_collide
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[test]
+fn races_written_at_once_in_one_second_each_keep_their_file() {
+    const WRITERS: usize = 16;
+    let root = scratch("at-once");
+    let start = std::sync::Barrier::new(WRITERS);
+    let written: std::collections::BTreeSet<PathBuf> = std::thread::scope(|scope| {
+        let writers: Vec<_> = (0..WRITERS)
+            .map(|_| {
+                scope.spawn(|| {
+                    let race = replay("a", 10);
+                    start.wait();
+                    write_auto_in(&root, "Wipeout Pulse", 1_000, &race).unwrap()
+                })
+            })
+            .collect();
+        writers.into_iter().map(|w| w.join().unwrap()).collect()
+    });
+    assert_eq!(written.len(), WRITERS, "a race took another's name");
+    assert_eq!(names(&root, Folder::Auto).len(), WRITERS);
+}
+
 /// Acceptance, ADR-0087 stage 5: the ring deletes the oldest at 20 files.
 #[test]
 fn the_ring_holds_twenty_files_and_deletes_the_oldest_first() {
