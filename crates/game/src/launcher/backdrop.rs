@@ -8,7 +8,6 @@
 //! function. Where this build links no `libavcodec` it answers `None` and the
 //! logo sits on black.
 
-#[cfg(any(oag_libavcodec, test))]
 use crate::movie::VideoFrame;
 
 /// The card's raster, `title_screen`'s in `oag-source`.
@@ -41,10 +40,9 @@ fn decode_frame(_movie: &[u8]) -> Option<Vec<u8>> {
 
 /// `frame`'s tightly packed I420 planes as straight-alpha RGBA8888, BT.601
 /// limited range - what swscale's `ipu -> rgba` assumed for the `ffmpeg`
-/// child this replaced. Chroma is nearest-sampled; the box average after it
-/// hides the difference (pixel parity with swscale is not aimed at).
-#[cfg(any(oag_libavcodec, test))]
-fn i420_rgba(frame: &VideoFrame) -> Option<Vec<u8>> {
+/// child this replaced, and the law `video.wesl` draws with on the GPU. Chroma is
+/// nearest-sampled (pixel parity with swscale is not aimed at).
+pub(crate) fn i420_rgba(frame: &VideoFrame) -> Option<Vec<u8>> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
     let (y_len, c_len) = (w * h, cw * ch);
@@ -77,7 +75,7 @@ fn i420_rgba(frame: &VideoFrame) -> Option<Vec<u8>> {
 /// `src` (`sw`x`sh` RGBA) box-averaged to exactly `dw`x`dh`: each output pixel
 /// the mean of the source pixels its cell covers. The same approach as
 /// `launcher::art::downscale`, which calls this too.
-pub(super) fn box_average(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+pub(crate) fn box_average(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
     let span = |at: u32, from: u32, to: u32| {
         let start = (u64::from(at) * u64::from(from) / u64::from(to)) as u32;
         let end = (u64::from(at + 1) * u64::from(from) / u64::from(to)) as u32;

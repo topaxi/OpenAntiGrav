@@ -422,9 +422,14 @@ Every one of the ten native circuits draws its large ad screens (`videoscreen_*`
 two-letter tag, "5 Q"): 12 to 97 draws a circuit. Park's start-grid panel is one of these screens
 (`videobillboard8`), which is why Park stands no countdown card: it authors no `billboard8` quad.
 
-**The original plays a video on them (confidence 80 that it is the screens' picture).** The
+**The original plays a video on them (confidence 92 that it is the screens' picture).** The
 executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens
 `data/Videos/bb2048.mp4`, or `data/Videos/bb2048Zone8.mp4` when `DAT_816a4d80` is set (Zone).
+`Environment_Load` sets `DAT_816a4d80` on its Zone gate and `DAT_816a4d84` when the circuit's path
+is under `art\source\environments` or `art\published\environments`; with `4d80` set and `4d84`
+clear (a ported circuit, which has no screens) `FUN_8102f41c` makes no player at all.
+`FUN_8102f624`, called from `FUN_8115f3ac` when the world starts after the loading screen,
+restarts playback.
 `bb2048.mp4` is H.264, 768x512, 30000/1001 fps, 360 s; the Zone movie is 768x512, 2997/100 fps,
 120 s. Both are a 3x4 grid of 256x128 cells.
 
@@ -432,7 +437,15 @@ executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens
 tagged stubs (F, AU, AG, P, Q for 1 to 5) name the team whose interviews play in that cell: the
 first column is Feisar, Auricom, AG Systems and Piranha, and Qirex is at the top of the second
 column (checked on frames at 3, 30, 100 and 200 s). A row-by-row order would put cell 5 on a
-different picture. Cells 6 to 12 carry no tag, so they follow the same order unchecked.
+different picture. Cells 6 to 12 carry no tag, so they follow the same order unchecked. An original frame agrees:
+the Empire Climb reference capture shows the Feisar interview (cell 1) on a screen whose stub
+here was "1 F".
+
+**Open: ours is about 3x brighter than the original on these screens** (that frame, mean of the
+same pixels: 60,58,48 against 172,167,125), with a bloom halo and without the original's faint
+horizontal lines. The `videoscreen_*` materials also sample `ScreenCellTexture`, which this
+renderer does not; their fragment programs, and `fc01_video_emissive`'s, are unread beyond
+"squared texels under fog". The mid-grey stubs hid it.
 
 Unread: how the executable binds the frames to the screens (the stub UVs span the whole stub, so
 a UV remap or a texture per cell are both possible), and what `vtable+0x1c(1)` on the player
