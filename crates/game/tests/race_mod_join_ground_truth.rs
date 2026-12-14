@@ -242,6 +242,9 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         assert_eq!(bad, 0, "{who}");
         assert!(u64::from(ok) > TICKS * 3 / 4, "{who}: only {ok} compared");
     }
+    // Read while both seats have just stepped: a host that hears nothing for
+    // `oag_net::serve::SILENCE` retires the seat, and with every seat retired the race is over.
+    assert_eq!(hosted.status().phase, Phase::Racing);
 
     // The joiner's recording replays on the joiner's machine, where the mod is still off.
     let recorded = joiner_race.recorded().expect("the race was recorded");
@@ -286,7 +289,6 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
             .all(|m| m.id != ID),
         "the joiner's own loads still leave it out"
     );
-    assert_eq!(hosted.status().phase, Phase::Racing);
 }
 
 /// `replay` rebuilt as the viewer does it and run to its end: the race and the ticks that
