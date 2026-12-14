@@ -413,3 +413,58 @@ fn the_rest_flame_scales_are_what_the_original_submits_at_0_kmh() {
         assert!((0.65..=0.85).contains(&flicker), "{flicker}");
     }
 }
+
+#[test]
+fn the_window_law_ramps_in_holds_and_ramps_out_and_takes_the_view_dot_as_it_is() {
+    let tuning = SpriteTuning {
+        shape: SpriteShape::Window {
+            start: 12.0,
+            fade_in: 20.0,
+            range: 100.0,
+            fade_out: 120.0,
+        },
+        opacity_max: 0.75,
+        ..SpriteTuning::HD
+    };
+    let at = |d: f32| tuning.fade_law(d, 1.0, 0.5);
+    assert_eq!(at(12.0), 0.0);
+    assert!((at(22.0) - 0.25).abs() < 1e-6);
+    assert!((at(32.0) - 0.5).abs() < 1e-6);
+    assert!((at(132.0) - 0.5).abs() < 1e-6);
+    assert!((at(192.0) - 0.25).abs() < 1e-6);
+    assert_eq!(at(252.0), 0.0);
+    // Linear in the view dot (no `cos^32`), capped at the opacity max.
+    assert!((tuning.fade_law(60.0, 0.5, 0.5) - 0.25).abs() < 1e-6);
+    assert!((tuning.fade_law(60.0, 1.0, 1.0) - 0.75).abs() < 1e-6);
+}
+
+#[test]
+fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
+    let text = |enable: u8| {
+        [
+            ("Flare Radius", "3.000000"),
+            ("Flare Radius Min", "2.000000"),
+            ("Max Radius Jitter", "0.500000"),
+            ("Slow Alpha Noise Min", "0.700000"),
+            ("Slow Alpha Noise Max", "1.000000"),
+            ("Slow Alpha Noise Chase Speed", "0.100000"),
+            ("Slow Alpha Noise Timer", "10"),
+            ("Flare Opacity Max", "0.750000"),
+            ("Flare Start Dist", "12.000000"),
+            ("Flare Fade In Dist", "20.000000"),
+            ("Flare Range", "100.000000"),
+            ("Flare Fade Out Dist", "120.000000"),
+        ]
+        .iter()
+        .map(|(key, value)| format!("\"Ship Effects.Engine Trails.{key}\"={value}\r\n"))
+        .chain([format!(
+            "\"Ship Effects.Engine Trails.Enable Flare Sprite\"={enable}\r\n"
+        )])
+        .collect::<String>()
+    };
+    let tuning = SpriteTuning::from_window_tweaks(&text(1)).expect("parses");
+    assert_eq!(tuning.retarget_ticks, 20);
+    assert!(tuning.hidden_on_a_wreck());
+    assert!(!SpriteTuning::HD.hidden_on_a_wreck());
+    assert!(SpriteTuning::from_window_tweaks(&text(0)).is_err());
+}
