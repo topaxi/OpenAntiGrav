@@ -15,14 +15,51 @@ dev fps overlay as `advert card` (`oag_gpu::skip`, `advert-draws`; `docs/tools/a
 Rules:
 
 - **The start gantry (slot 8 where a title draws it as a card) is never reduced**: its 3-2-1 is
-  race information. It is drawn at full size every frame under every value.
+  race information. It is drawn at full size every frame under `on`, `half-rate` and `half-res`,
+  and under `off` once for each state it shows ([below](#the-gantry-under-off)).
 - A board is always drawn on the first frame a view shows it, so a board never shows an empty
   target, whatever the value.
 - Read when a race loads (the targets are sized then); the menu row says so.
 - Chosen, not measured: the values are this project's, the original has no such choice.
 
-Test: `adverts::tests::the_advert_setting_reduces_the_adverts_and_never_the_gantry`
-(`#[ignore]`d, needs the HD image and a GPU).
+Tests (`#[ignore]`d, need the disc data and a GPU), all in `oag-raceplay`'s `adverts::tests`:
+
+- `the_advert_setting_reduces_the_adverts_and_never_the_gantry` (HD): passes and target sizes.
+- `pulse_psp_gantry_under_off_redraws_once_a_state`, `pulse_ps2_...`, `hd_...`,
+  `omega_gantry_under_off_redraws_once_a_state`, `hd_circuit_on_2048_...`,
+  `native_2048_...`, `native_omega_...`, `hd_zone_board_under_off_redraws_once` and
+  `hd_detonator_board_under_off_redraws_once`: run the gantry's clock and the race manager's
+  windows through a three-lap race, require one redraw per state in order, each the board at its
+  held frame and unlike the others, and a redraw every tick under the other three values.
+
+## The gantry under `off`
+
+The card is redrawn when the state the board shows changes and then left alone. The state comes
+from the gantry's own clock, which runs the race manager's lap windows
+([start-gantry.md](start-gantry.md)), so no timer of ours is involved and a `GO` never outlives
+its window. Each state is drawn at one lit, complete frame of the asset, so a strobing state
+(`GO`, `FINAL LAP`) holds its lit frame.
+
+**Chosen, not measured.** `oag_title::adverts::Adverts::gantry_states` lists, per board file, the
+clock time each state starts on and the frame held for it, read off renders of the whole timeline.
+A countdown digit starts on the frame it is lit whole, which can be a few ticks after the
+original first reads it (Pulse's `3` reads white at race tick 132; the held state starts at
+tick 152).
+
+| Board | States | Count |
+| --- | --- | ---: |
+| Pulse PSP and PS2 `321Go_StartFinish` | idle, `3`, `2`, `1`, `GO`, Board, `FINAL LAP`, chequered | 8 |
+| HD/Fury `321Go_StartFinish`, also on 2048's HD circuits and Omega | the same | 8 |
+| 2048 and Omega `321Go_2048` | idle, `3`, `2`, `1`, `GO!`, the A.G.R.C board (no lap windows) | 6 |
+| Zone and Detonator boards | the assembled board (no digits) | 1 |
+| Pure | no track-side gantry | - |
+
+Idle is the panel before `3`, which the original shows too, so the first draw is not a digit.
+A three-lap race past its first line crossing redraws it for Board, `FINAL LAP` and the
+chequered flag: seven changes after the idle draw. Pulse's finish selects the Board window again
+(`gantry-clock.md`), one more redraw after the last lap. A board no list names is redrawn every
+frame and the load report says so. Zone Battle is not a mode this engine runs, so its board has
+no list.
 
 ## The video screens
 
