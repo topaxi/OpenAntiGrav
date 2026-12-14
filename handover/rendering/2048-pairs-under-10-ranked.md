@@ -177,11 +177,11 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
    `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.
 6. **Rival engine glow: done (2026-12-14, `2048-rival-engine-glow`).** 2048's sprite flare has its own law (distance
-   window 12 to 252 units, linear view dot, `Ships/ShipEffectsTweaks.txt`), now wired; HD's inherited law drew none past
-   30 units ([engine-flare.md](../../docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md)). `flares` below 0.2 on 11
-   of 16 pairs. Open: the visibility ratio (0.2 to 1 live, ours 1); the Mall centre rival's glow is intermittent in the
-   original and ours is steady (`mall` +0.32 mean grey); size clamp and dispersion undrawn. Omega: checked, applies, not
-   wired (its two tweak files and its own draw unread).
+   window 12 to 252 units, linear view dot, size clamp, `Ships/ShipEffectsTweaks.txt`), now wired; HD's inherited law
+   drew none past 30 units ([engine-flare.md](../../docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md)). `flares`
+   below 0.2 on 9 of the HD-lineage and `mall` pairs, 0.2 on two. Open: the visibility ratio (0.2 to 1 live, ours 1);
+   the Mall centre rival's glow is intermittent in the original and ours steady; the batch's fragment program and
+   dispersion unread. Omega: checked, applies, not wired (its two tweak files and its own draw unread).
 7. **Countdown board (status measure; sonnet; size S (40)).** Theirs a teal "3", ours a red "2" at the recorded tick.
    Owner: `omega-and-2048-start-gantry-countdown-cards.md`. Target: `gantry` below 0.3 on the HD-lineage pairs.
 8. **Capture fixes (status measure; capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap
