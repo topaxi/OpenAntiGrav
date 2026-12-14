@@ -94,5 +94,6 @@ fn the_shader_array_is_the_tables_size_and_the_binding_is_guaranteed() {
     let expected = format!("array<mat4x4<f32>, {}>", crate::mesh::NODE_ANIM_LIMIT);
     assert!(body.contains(&expected), "{body:?} lacks {expected:?}");
     const { assert!(crate::mesh::NODE_ANIM_LIMIT <= 1024) };
-    assert!(NODE_ANIMS_SIZE <= wgpu::Limits::default().max_uniform_buffer_binding_size);
+    // `max_uniform_buffer_binding_size` of the default limits.
+    const { assert!(NODE_ANIMS_SIZE <= 64 << 10) };
 }

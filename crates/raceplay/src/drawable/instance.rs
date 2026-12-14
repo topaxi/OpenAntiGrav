@@ -96,7 +96,7 @@ impl Drawable {
         });
         (0..count as u64)
             .map(|at| {
-                fn range(
+                fn bound(
                     buffer: &wgpu::Buffer,
                     offset: u64,
                     size: u64,
@@ -107,7 +107,7 @@ impl Drawable {
                         size: std::num::NonZeroU64::new(size),
                     })
                 }
-                let range = |buffer, size| range(buffer, at * stride(size), size);
+                let range = |buffer, size| bound(buffer, at * stride(size), size);
                 let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("race uniforms"),
                     layout: &self.uniform_layout,
@@ -142,13 +142,11 @@ impl Drawable {
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 1,
-                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                                        buffer: node_anims,
-                                        offset: offsets.node_anims,
-                                        size: std::num::NonZeroU64::new(
-                                            mesh_render::NODE_ANIMS_SIZE,
-                                        ),
-                                    }),
+                                    resource: bound(
+                                        node_anims,
+                                        offsets.node_anims,
+                                        mesh_render::NODE_ANIMS_SIZE,
+                                    ),
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 2,
