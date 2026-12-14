@@ -321,9 +321,13 @@ HD's own `flame_test`.
 trail template is `bluered` and the sprite flare rides beside the model as on HD.
 
 **What is measured and what is not.** Asset names, the node groups and the
-material names are read off the data. The ribbon's geometry, the sprite flare's
-law and the boost reveal are HD's (`engine-trail.md`) **inherited, not measured on
-2048**. The ribbon takes HD's `SrcAlpha`/`One` for `hd_enginetrail_bluered` through
+material names are read off the data. The ribbon's geometry and the boost reveal
+are HD's (`engine-trail.md`) **inherited, not measured on 2048**. **The sprite
+flare's law is 2048's own (2026-12-14, `2048-rival-engine-glow`)**: a distance
+window of 12 to 252 units and the linear view dot, constants from
+`Ships/ShipEffectsTweaks.txt`
+([engine-flare.md](../ghidra/functions/vita-2048-eu-v104/engine-flare.md)). HD's,
+inherited before, drew nothing past 30 units, so the grid's rivals had no glow. The ribbon takes HD's `SrcAlpha`/`One` for `hd_enginetrail_bluered` through
 `lineage_blend`; the flare's `2048_engine_additive` has no HD namesake and is
 drawn `SrcAlpha`/`One` **chosen, not measured**. The flame's own Vita fragment
 program (rim and noise terms) is unread, so the flare is geometry plus
