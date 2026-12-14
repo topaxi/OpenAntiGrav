@@ -201,8 +201,21 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
         (total.1 - if wo3 { 1.2 } else { 1.5 }).abs() < 1.0e-6,
         "the runtime's own lap scale: {named}"
     );
-    find(if wo3 { "0:02" } else { "0:02." });
-    find(if wo3 { "16" } else { "1" });
+    let clock = find(if wo3 { "0:02" } else { "0:02." });
+    let fraction = texts
+        .iter()
+        .find(|(x, _, text)| *x > clock.0 && *text == if wo3 { "16" } else { "1" })
+        .unwrap_or_else(|| panic!("no fraction after the clock, {named}"));
+    // The widths the runtime measures are the digits' own: a face it could not measure
+    // puts the next widget on top.
+    if wo3 {
+        assert!(of.0 - lap.0 > 30.0, "\"of\" clears the lap number: {named}");
+    } else {
+        assert!(
+            fraction.0 - clock.0 > 200.0,
+            "the tenth clears the clock: {named}"
+        );
+    }
     let alpha = if wo3 { 0x4C } else { 0xBF } as f32 / 255.0;
     assert!(
         frame.sprites.iter().any(|draw| matches!(
