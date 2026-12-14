@@ -131,7 +131,9 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    Therma 146).
 2. **Banner and flag art: Mall's banners done (2026-12-14, `2048-banners`); Vineta K's logos open.** Mall's
    hanging banners were skinned meshes drawn at the origin
-   ([2048-rcsmodel.md](../../docs/formats/2048-rcsmodel.md), "The Vita's skinned banners"); `mall` 18.83 -> 17.20.
+   ([2048-rcsmodel.md](../../docs/formats/2048-rcsmodel.md), "The Vita's skinned banners"); `mall` 18.83 -> 17.20, its banner box 2.135 -> 1.466.
+   The 0.8 target for that box is **not met**: the remainder moves only 1.38 to 1.61 with the sway phase and no shift
+   of ours lowers it; its cause is unread (the pair's grid pose is not matched).
    **Open:** `dlc-vineta-k`'s red advert bands draw without logos (box above, 2.07, target below 0.8). No DLC circuit has
    a skinned mesh, so it is another cause; step 1 is the draw census at that box. Falsifier: the draws exist and already
    sample the logo texture. `fc07_lambert_alpha_uvanim_5x5colume` (Mall's flipbook flags, two-triangle quads far down the

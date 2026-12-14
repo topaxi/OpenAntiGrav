@@ -154,7 +154,7 @@ fn the_other_two_banner_circuits_place_all_of_theirs() {
             (banners, 0),
             "{environment}"
         );
-        // Their posts stand at other headings and Sol's are scaled down, so only the cloth's
+        // Their posts stand at other headings and Subway's are scaled down, so only the cloth's
         // 45:7 shape and its sway are asked.
         for range in &circuit.ranges {
             let [before, after] = TIMES.map(|t| placed(&circuit.model, range, t));
