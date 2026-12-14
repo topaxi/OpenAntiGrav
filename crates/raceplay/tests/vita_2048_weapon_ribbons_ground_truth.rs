@@ -33,6 +33,7 @@ fn a_2048_race_loads_its_own_ribbons_and_a_shot_lays_them() {
     .expect("loading the race");
 
     the_ribbons_load_from_2048s_own_files(&loaded);
+    the_cockpit_shield_loads_from_the_2048_folder(&loaded);
 
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     let mut buttons = oag_core::buttons::Input::new();
@@ -101,4 +102,22 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
             "the report does not name: {named}"
         );
     }
+}
+
+/// `ShipShield_Construct` takes `Data/Weapons2048` in 2048's modes, and the magnetic
+/// shell's alpha `0` (never read by its program) still settles the raised shield at `1`.
+fn the_cockpit_shield_loads_from_the_2048_folder(loaded: &race::Loaded) {
+    assert!(
+        loaded.report.iter().any(|line| {
+            line.starts_with(r"Data\Weapons2048\vr_shield_cockpit.vex:")
+                && line.contains("the shield seen from inside the cockpit")
+        }),
+        "the cockpit sphere is not 2048's"
+    );
+    let targets: Vec<_> = loaded.view.shield_targets.iter().flatten().collect();
+    assert!(!targets.is_empty(), "no craft's shell authors a colour");
+    assert!(
+        targets.iter().all(|colour| colour[3] == 1.0),
+        "a shield settles invisible: {targets:?}"
+    );
 }

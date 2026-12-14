@@ -514,6 +514,10 @@ pub struct WeaponModels {
     /// `oag_raceplay::Race::missile_head_model_matrices`). `None` where the
     /// billboard is the Missile's body (Pulse's body is a flare effect).
     pub missile_head: Option<&'static str>,
+    /// The sphere the shield shows from inside the cockpit, where it is not
+    /// `Data\Weapons\vr_shield_cockpit.vex` (Pulse's, HD's and Omega's): 2048's own events
+    /// take `Data\Weapons2048`'s.
+    pub cockpit_shield: Option<&'static str>,
     /// The Shuriken's own blade, drawn on the Rocket dart's basis. `None` where the
     /// blade model is not recovered.
     pub shuriken: Option<&'static str>,
@@ -713,6 +717,7 @@ impl WeaponModels {
         leach_strip: None,
         leachbeam_ball: None,
         missile_head: None,
+        cockpit_shield: None,
         shuriken: None,
         cannon_look: None,
         ghost_static: None,
