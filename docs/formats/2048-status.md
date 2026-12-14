@@ -443,20 +443,20 @@ different picture. Cells 6 to 12 carry no tag, so they follow the same order unc
 the Empire Climb reference capture shows the Feisar interview (cell 1) on a screen whose stub
 here was "1 F".
 
-**Open: ours is about 3x brighter than the original on these screens** (that frame, mean of the
-same pixels: 60,58,48 against 172,167,125), with a bloom halo and without the original's faint
-horizontal lines. That circuit's screens are `videoscreen_fc02_patternoverlay`,
-which also samples `ScreenCellTexture` (`videocell_scanlines*.gxt`), and this renderer does not.
-Its fragment program, and `fc01_video_emissive`'s, are unread beyond "squared texels under fog".
-The mid-grey stubs hid it.
+**The screens multiply by their cell overlay**: `fog(screen^2 * cell^2)`, read off their fragment
+programs and wired ([2048-material-params.md](2048-material-params.md), "The video screens' cell
+overlay"). **Open:** ours still reads about 2x brighter than the original on the Empire Climb
+reference (129,124,97 against 56,55,48, down from 160,154,125), and the scrolling variant draws
+without its overlay.
 
 Unread: how the executable binds the frames to the screens (the stub UVs span the whole stub, so
 a UV remap or a texture per cell are both possible), and what `vtable+0x1c(1)` on the player
 object after construction does (probably the loop flag).
 
 **Here**: each stub is replaced by one 256x128 texture per cell (`oag_raceplay::video_screens`),
-filled from the movie the title names (`oag_title::Title::video_screens`). The movie decodes on
-the movie feed's worker, converted to RGBA there (BT.601 limited range), and follows the scenery
+filled from the movie the title names (`oag_title::Title::video_screens`). The load reads only the
+movie's box index; the movie feed's worker then reads each sample from the archive as it decodes,
+a 256 KiB window at a time, converts it to RGBA (BT.601 limited range), and follows the scenery
 clock, looping (**chosen**: the loop is not read; 360 s outlasts a race). `graphics.advert_cards`
 applies as it does to the advert boards ([advert-cards.md](../rendering/advert-cards.md)).
 A movie that cannot be opened or decoded removes the screen draws and the loader says why.
