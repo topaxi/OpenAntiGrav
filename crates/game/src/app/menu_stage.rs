@@ -807,7 +807,17 @@ impl MenuStage {
             );
         }
         if let Some(Screen::PureReveal(open)) = screen.as_deref_mut() {
-            return self.render_pure_reveal(open, gpu, encoder, view, viewport);
+            let list = open.draws();
+            self.renderer.render(
+                &gpu.device,
+                &gpu.queue,
+                encoder,
+                view,
+                &list,
+                viewport,
+                None,
+            );
+            return Ok(());
         }
         if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(

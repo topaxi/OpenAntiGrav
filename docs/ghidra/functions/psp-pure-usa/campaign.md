@@ -117,6 +117,24 @@ Not read: the gate's `sceKernelGetGPI` branch (a devkit pin PPSSPP reads as zero
 `0x088b4c80`, `0x088b5168`, `0x088b5248` beyond what their call sites show, and the profile object's own
 layout (`+0x381` is the only field of it named here).
 
+## A `Track` row (`0x088b4dcc`)
+
+Confidence **88** (decompiled headless and through the bridge; the branch was not run live). The
+function `Definition_IsUnlocked` calls for a row carrying a `Medal`: it takes the medal tier the
+row asks (`0x088b5168`: `bronze` and `any` 2, `silver` 1, `gold` 0) and the row's class
+(`0x088b4f88`: `asSelected` is the class being played, no `Class` is `0`, Vector), then:
+
+1. a `Tournament` row (`+0x2c`, `0x088b50f8`) passes when that tournament's record at the class
+   (`record + class * 0x21`) holds a byte at or below the tier;
+2. else a `Track` row (`+0x28`, `0x088b5088`) passes when the circuit's record holds such a byte
+   in **any of** the time trial at that class (`+0x654 + class * 0x21`), the race at that class
+   (`+0x71a + class * 0x21`) or the Zone slot (`+0x6f9`, which has no class).
+
+A fresh record reads `0xff`, so nothing passes. The disc's own `Track` rows name Zone circuits,
+whose race and time trial slots stay empty; the packs' tournaments name race circuits with
+`class="asSelected"` ([pure-campaign.md](../../../formats/pure-campaign.md), "The packs").
+`oag_tables::pure_campaign::Unlock::met` follows this.
+
 ## Confirmed shape, and the one thing the executable does not say
 
 The shipped file authors 17 rows and no `Exclusive` attribute, so they are ANDed

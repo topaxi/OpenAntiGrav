@@ -29,7 +29,7 @@
 //! | Row | Passes when |
 //! | --- | --- |
 //! | `MedalCount="n"` | the profile holds at least `n` golds ([`Progress::medal_count`]) |
-//! | `Track="Zone 1" medal="bronze"` | the Zone event on that circuit holds a medal at least that good |
+//! | `Track="Zone 1" medal="bronze"` | that circuit holds a medal at least that good: its Zone event, or its race or time trial at the row's class |
 //! | `Tournament="Alpha" class="asSelected" medal="Any"` | the tournament, at the class being played, holds any medal |
 //!
 //! A row naming anything else is an [`Error`], so a different schema fails
@@ -153,10 +153,25 @@ impl Unlock {
             return false;
         }
         let wanted = self.medal.unwrap_or(MedalWanted::Any);
-        if let Some(track) = &self.track
-            && !wanted.satisfied_by((progress.medal_of)(&zone_event_name(track)))
-        {
-            return false;
+        if let Some(track) = &self.track {
+            // A circuit holds a medal when its Zone slot does, or its race or time trial at the
+            // row's class; a row with no class reads Vector (`0x088b4dcc`,
+            // `docs/ghidra/functions/psp-pure-usa/campaign.md`, "A `Track` row").
+            let class = match &self.class {
+                Some(ClassRef::Named(name)) => name.as_str(),
+                Some(ClassRef::AsSelected) => progress.class,
+                None => PureClass::Vector.title(),
+            };
+            let holds = [
+                zone_event_name(track),
+                race_event_name(track, class),
+                time_trial_event_name(track, class),
+            ]
+            .iter()
+            .any(|event| wanted.satisfied_by((progress.medal_of)(event)));
+            if !holds {
+                return false;
+            }
         }
         if let Some(tournament) = &self.tournament {
             let class = match &self.class {
@@ -294,6 +309,24 @@ fn read_series(node: &Node) -> Result<Series> {
     })
 }
 
+impl Definition {
+    /// Appends what a downloadable pack's manifest declares (the same schema), keeping this
+    /// definition's own entry where both name one: the disc wins a collision.
+    pub fn extend_with(&mut self, pack: Definition) {
+        fn add<T>(held: &mut Vec<T>, more: Vec<T>, name: fn(&T) -> &str) {
+            for item in more {
+                if !held.iter().any(|have| name(have) == name(&item)) {
+                    held.push(item);
+                }
+            }
+        }
+        add(&mut self.tracks, pack.tracks, |t| &t.name);
+        add(&mut self.leagues, pack.leagues, |s| &s.name);
+        add(&mut self.tournaments, pack.tournaments, |s| &s.name);
+        add(&mut self.teams, pack.teams, |t| &t.name);
+    }
+}
+
 /// Reads `Data\Plugins\PI001\Definition.xml`.
 ///
 /// # Errors
@@ -337,21 +370,6 @@ pub fn parse(text: &str) -> Result<Definition> {
                 unlocks: unlocks_of(node)?,
             }),
             _ => {}
-        }
-    }
-    for track in &out.tracks {
-        for row in &track.unlocks {
-            if let Some(named) = &row.track
-                && !out
-                    .tracks
-                    .iter()
-                    .any(|t| &t.name == named && t.kind == TrackKind::Zone)
-            {
-                return Err(Error::Unmodelled(format!(
-                    "Track={named:?} on {:?}: only a Zone circuit is modelled",
-                    track.name
-                )));
-            }
         }
     }
     Ok(out)
@@ -447,6 +465,18 @@ pub struct Event {
     pub cell: Cell,
     /// Every `<Unlock>` row that gates it: its own, and its league's.
     pub unlocks: Vec<Unlock>,
+}
+
+/// The name a single race's medal is stored under.
+#[must_use]
+pub fn race_event_name(track: &str, class: &str) -> String {
+    format!("race/{track}/{class}")
+}
+
+/// The name a time trial's medal is stored under.
+#[must_use]
+pub fn time_trial_event_name(track: &str, class: &str) -> String {
+    format!("timetrial/{track}/{class}")
 }
 
 /// The name a Zone event's medal is stored under.
@@ -575,7 +605,7 @@ pub fn events(
             .filter(|track| track.kind != TrackKind::Zone)
     };
     for track in raceable() {
-        let name = format!("race/{}/{}", track.name, class.title());
+        let name = race_event_name(&track.name, class.title());
         let mut cell = blank_cell(name.clone(), Mode::Race, class.title());
         cell.track = Some(track.name.clone());
         cell.ai_count = Some(7);
@@ -592,7 +622,7 @@ pub fn events(
         let Some(figures) = stats.get(&track.name) else {
             continue;
         };
-        let name = format!("timetrial/{}/{}", track.name, class.title());
+        let name = time_trial_event_name(&track.name, class.title());
         let mut cell = blank_cell(name.clone(), Mode::TimeTrial, class.title());
         cell.track = Some(track.name.clone());
         let gold = figures.gold_seconds[PureClass::ALL

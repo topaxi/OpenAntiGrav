@@ -871,8 +871,12 @@ pub fn run(
                         oag_ui_screens::picker::Kind::Ship => settings.race.team.as_str(),
                         oag_ui_screens::picker::Kind::Track => settings.race.track.as_str(),
                     };
-                    let description = oag_ui_screens::picker::description_key(layout, selected)
-                        .and_then(|key| strings.get(&key));
+                    let team = teams.iter().find(|team| team.id == selected);
+                    let description = team
+                        .map_or_else(|| vec![selected], |team| team.string_ids().collect())
+                        .into_iter()
+                        .filter_map(|id| oag_ui_screens::picker::description_key(layout, id))
+                        .find_map(|key| strings.get(&key));
                     if let (Some(ticker), Some(text)) = (ticker, description) {
                         list.extend(
                             skin.reach().placed(

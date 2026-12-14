@@ -149,12 +149,16 @@ pub(super) fn load_teams(
     archives: &mut oag_assets::Archives,
     race: &oag_title::RaceDefaults,
     definition: &str,
+    key_by_name: bool,
     documents: &[String],
     report: &mut Vec<String>,
 ) -> Vec<oag_raceplay::catalogue::Team> {
     let declared = oag_raceplay::catalogue::all_teams(documents);
     let declared_count = declared.len();
-    let teams = oag_raceplay::catalogue::raceable_teams(archives, race, declared);
+    let mut teams = oag_raceplay::catalogue::raceable_teams(archives, race, declared);
+    for team in &mut teams {
+        team.key_by_name = key_by_name;
+    }
 
     if teams.len() != declared_count {
         report.push(format!(

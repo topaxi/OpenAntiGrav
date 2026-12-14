@@ -81,33 +81,6 @@ impl MenuStage {
         Ok(())
     }
 
-    /// Wipeout Pure's `Show Unlocks`, a full screen of its own.
-    pub(super) fn render_pure_reveal(
-        &mut self,
-        open: &crate::app::pure_chain_stage::PureRevealStage,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-    ) -> Result<()> {
-        let list = oag_ui_screens::endrace::pure::reveal::draw_list(
-            &open.reveal,
-            &open.layout,
-            &|src| open.sprites.get(src),
-        );
-        self.renderer.render_with(
-            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-            &gpu.device,
-            &gpu.queue,
-            encoder,
-            view,
-            &list,
-            viewport,
-            None,
-        );
-        Ok(())
-    }
-
     /// The split-screen join screen, drawn as Wipeout Pure's SINGLE PLAYER
     /// screens are: on the frame the page behind it would carry, with the
     /// page's rows replaced by the screen's (`oag_ui_screens::join::draw_list`).

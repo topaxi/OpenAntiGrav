@@ -232,6 +232,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: Some(oag_title::pre_race::Sourced::measured("Stereo")),
     plugin_definition: names::FRONT_END_PLUGIN_DEFINITION,
     track_plugin_definition: None,
+    pack_string_table: None,
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     launcher_card: None,
