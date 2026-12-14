@@ -7389,6 +7389,123 @@ levels (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_*` and
   Skilled on both titles. Not looked into.
 - The claim's window is thin where a craft loops: 2048 Ace has 213 ticks to
   spare and Novice 905, Omega Novice 811.
+- ~~**A finished race's field is all traffic**~~ (2026-12-13): fixed the same day, a finished
+  craft keeps its fix ([above](#a-put-back-does-not-replay-a-miss-2026-12-13)).
+
+### A put-back does not replay a miss (2026-12-13)
+
+**Rule (ours):** a reset that takes the crumb the last reset took (`Breadcrumbs::repeats`) is
+carried a fraction of one tick further along its launch: the `k`-th repeat by
+`frac(k * 0.618034)` of a tick (`breadcrumbs::stagger`). The first reset from a crumb is the
+original's relocation untouched, and pose, heading and launch speed stay the original's on
+every reset; only where within the tick the launch starts moves, by less than one tick of
+travel. A stagger whose move would cross a track surface (`Reset` included) is dropped, so it
+never carries a craft through what the pre-integration clip holds it against
+(`tests::respawn::a_recovery_pose_inside_a_reset_volume_gives_up_instead_of_looping` caught a
+craft carried 0.5 units through a `Reset` plane). Chosen, not measured.
+
+**Why** (2048 `sol`, Ace, measured in this engine, confidence 85). With the push delivered
+through the lane ring, slot 1 (`feisar2048\3`) of the measured field missed the gap at
+3556-3622 once in traffic (12 to 16 units right of the line, off the speed pad) at tick 2023,
+and was then put back at line index 3276 33 times in a row, about 311 ticks apart, so it had
+no flying lap in the 12,000-tick window
+(`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`).
+
+- Every repeat flew the same approach: put back at 3276-3280 at 85-95 u/s, 123 u/s by
+  3529, the speed pad, 166 u/s at the lip, 1.5-2.7 units left of the line.
+- It met the far deck at index 3617-3619 about 2.5 units under the line. A lone craft of the
+  same hull on the same approach (`gap_run_up_trace`, `OAG_SOL_LONE`) reads the same to
+  0.1 unit and 0.5 u/s, and lands on one pass and is pinned on another: Ace 2 of 2 landed,
+  Skilled 1 of 2.
+- On a miss the craft stops dead at (-466.46, 2275.95, -87.6) for 25 ticks while its velocity
+  grows from 178 to 183 u/s. The pre-integration clip
+  ([`wall/clip.rs`](../../crates/physics/src/wall/clip.rs), the original's pass 1) meets
+  the far deck's top (a `Floor` triangle, normal (0.34, 0.82, -0.46)) about 3.1 units down the
+  velocity and backs the craft off every tick, without touching the velocity. The craft centre
+  is 1.0 unit above the deck's plane (`(position - hit) . normal`, printed), but the front
+  hover probe, 1.125 under and 4.5 ahead of it on a hull pitched 6.5 degrees further nose
+  down than the deck, starts about 0.6 units below that plane (computed from those numbers,
+  not printed), so no probe finds the deck. The craft is never grounded, and slips under
+  the edge when its velocity has turned far enough down.
+- Landing or being pinned is decided by where in the tick the craft reaches the edge. At this
+  project's fixed tick (ADR-0007) a reset from the same crumb at the same latched speed
+  replays that to the bit, so one pinned pass is every pass after it. The original's frame
+  time varies, so its repeats do not replay.
+
+Nothing the driver carries through a put-back explains it: the push is 0 and the ring idle on
+those passes, and a lone craft with no history makes the same two outcomes. The probe and the
+clip read as the original's as far as ported (`Ship_CastHoverProbes`, `0x0884a0b4`;
+`Body_StepWorld`'s pass 1, `0x0884f70c`), so the pin is left alone. This project's own
+catch for a hull through a surface, `oag_physics::hover::sweep`, is in the failure path too and
+does not fire: it sweeps the probes' travel, and the clip leaves the craft none.
+
+**Before and after** (`OAG_SWEEP=1`, 12,000 ticks, respawns per craft, slots 1-7, the push
+through the lane ring):
+
+| field | without the rule | with it |
+| --- | --- | --- |
+| 2048 Ace | 33/0/0/0/0/0/0, slot 1 no flying lap | 2/0/0/0/0/1/0, 7 of 7 |
+| 2048 Skilled | 0/4/0/2/0/2/0 | 1/4/0/0/0/4/0 |
+| 2048 Elite, Novice; Omega Novice, Skilled, Elite | 7 of 7 | 7 of 7 (0-4 each) |
+
+Reverting the rule turns `a_field_of_seven_laps_2048_sol_at_ace` red again. The parked-field
+reset rows on `13_Track` (`novice_jump_ground_truth::the_parked_field_is_put_back_where_the_original_puts_it`)
+and the regression gate's twelve circuits are unchanged. On the weaponless `recommit_board`
+(16 seeds) the rule moves only `05_Track`'s Elite cells, where resets repeat: RAPIER respawns
+5.2 to 4.1 per race and walls 46 to 36, PHANTOM respawns 1.4 to 1.6 and walls 64 to 65; every
+other cell is bit for bit the same. The RAPIER Elite gain is one race: seed 11 goes from 21
+respawns, 121 wall ticks and a 29.6 s mean lap to 10, 21 and 28.84 s, the worst race of the
+64 on `05_Track` (main's worst reads 25).
+
+**After the finish the field read everyone as traffic; a finished craft now keeps its fix.**
+Over 24,000 ticks the seven `sol` fields reset 25 times before tick 12,000 on 2048 and 6 on
+Omega, and 142 and 83 times after. The race is three laps: from about tick 12,000 every craft
+has `finish_tick`, and its `Standing` froze at the line, so `RaceSim::field_for` measured every
+rival within a unit or two. Every driver then read traffic, took its full character back on the
+diving approach, and a craft whose bias is far off the line (2048 Skilled slot 5, -0.72, 7 to 9
+units left) missed the speed pad every pass and looped: 35 resets from tick 13,863. The same
+gap 0 held a finished craft's Turbo: the gate's craft ahead read gap 0 (2,914 held ticks on the
+energy-turbo field, whose AI drew both its energy turbos after the finish).
+
+The rule, ours: a finished craft's `Standing::update` keeps `progress` and `course_index` live
+and counts nothing (lap, gate, clock and finish tick stay as the crossing left them), and
+`field_for` folds a gap with a finished craft in it to half a lap either way, as the fire law's
+gap is folded (`0x0883d3c0`). Over 24,000 ticks the `sol` fields then reset only before the
+finish (2048 Ace `[2, 0, 0, 0, 0, 0, 0]`, Skilled `[0, 2, 0, 0, 0, 4, 0]`; slot 5's 35 are
+gone), and the regression gate is unchanged. Pinned by
+`standing::tests::a_finished_craft_keeps_its_fix_and_counts_nothing`.
+
+**A finished craft fires nothing**, the original's law (`Ship_FireHeldWeapon` refuses unless
+the craft's race state is 1, which it leaves at its last crossing:
+[weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#a-finished-craft-does-not-fire-read-2026-12-14),
+confidence 85). Real gaps alone let finished craft shoot each other: `ai_dekonstruct_black_board`
+(seeds 1-8) went from 19 destroyed to 38, all of the rise after the finish (6 before it in
+both). With the gate it reads 8 (6 before, 2 after): finished craft had been firing at gap 0
+too. Pinned by `ai_dekonstruct_black_ground_truth::venom_seed_3` (4 destroyed without the
+gate, bound 1). The energy-turbo field's witness keeps seed 2: the default race deals its
+AI energy turbos after the finish, where nothing is fired.
+
+**Re-baselined by the ring and the stagger, each with its measured cause:**
+- `ai_dekonstruct_symptoms_ground_truth` field `05_Track` RAPIER dead stops 4 to 5: seed 1's
+  draw (1 to 5 with the stagger). Not a cost of the rule. Paired over seeds 1-48, stagger off
+  against on: dead stops 161 against 167 (+0.12 a seed, standard error 0.35), respawns 309
+  against 314 (+0.10, 0.33); 31 seeds equal, 10 worse, 7 better. Seeds 1-16 alone read 46
+  against 58, seed 13 alone 9 against 17. Every stop is at the first jump's lip (samples
+  205-208), the short relaunch of "After a reset, the relaunch falls short"; the stagger only
+  moves where within a tick a repeat relaunch starts, so it changes which repeat clears the
+  lip, not the relaunch speed. With no systematic movement there is no compensating term to
+  remove (the mixed-results rule); the lip itself stays open under that section.
+- `ai_fork_split_ground_truth::wipeout_2048s_re_commit_runs_every_tick`: 3,000 to 6,000
+  ticks. With the ring the cathedral Elite field re-commits twice by 4,000 ticks (both on one
+  phase) and the third time by 6,000. The claim, more than one phase, is kept.
+- `split_screen_ground_truth::the_stored_name_is_the_tag_over_the_first_seats_craft`: seed 40
+  to 46, as its doc asks when steering moves the field (41-45 also miss the framing).
+- `energy_turbo_ground_truth`'s field witness: seed 2 pinned. With the ring the default race
+  deals its AI energy turbos only after the finish (ticks 8,183 and 10,517), and a finished
+  craft fires nothing (above). The mod is not balanced for; the fixture finds a mid-race draw.
+
+**2048 and Omega: ported.** One rule in the reset path every title runs, pinned on both by
+the seven `sol` fields.
 
 ### A gap is approached at the plan's pace (2026-12-10)
 
@@ -7814,8 +7931,9 @@ are not touched.
 1. **The contact push, ported from the original** ([The two rules](#the-two-rules-what-keeps-the-originals-craft-apart),
    rule 1; `Ai_PlanLane`, confidence 92): each contact adds `0.2` away from the point
    (`dot(left, point - position) >= 0` pushes right), clamped to `[-2, 2]`, times `0.95` every
-   drive. Ours adds it to the lateral sum `Driver::drift` steers by, in the same fraction-of-the-room
-   units as the social lean (`Driver::contact_push`).
+   drive. It reaches the lateral sum `Driver::drift` steers by, in the same fraction-of-the-room
+   units as the social lean (`Driver::contact_push`), through the original's lane ring
+   ([below](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12)).
 2. **A nose in a craft is a full lift (ours).** A contact whose point lies in front of the
    craft's centre and within its collision half-width across (`pair::half_extents`) sets
    `Driver::nose_contact`; the next drive's `caution` returns `0`, whatever the personality and
@@ -7876,8 +7994,8 @@ example `01_Track` RAPIER Elite 21 to 61); on Sebenco Climb's Novice rows they d
 laps there got faster). The likely reason: ours moves the aim point at once, where the
 original's push moves the lane target, which reaches the path only through the lane ring
 (slots of 1/4000 of the lap, appended 80 slots ahead, rate-limited at `0.001` lane units a
-slot squared; [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)). Porting
-that delivery is **open**. Removing `CONTACT_FLOOR` (the chosen floor this push makes
+slot squared; [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md)). That
+delivery is ported in [the next section](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12). Removing `CONTACT_FLOOR` (the chosen floor this push makes
 redundant in principle) moved nothing outside seed spread, and it stays.
 
 **Matrix** (`recommit_board`, VENOM, weapons as raced, Elite and Novice, field and lone):
@@ -7910,17 +8028,198 @@ craft contact ticks, then contact shield lost per craft):
 | 2048 `cathedral` | VENOM | 2795 to 1159 | 16.3 to 8.8 | 3 to 2 | 3 to 1 | 17.3 to 16.6 |
 
 Our driver's contact column now sits at or under the original's on the same board (`01_Track`
-VENOM, the original: 1283 ticks, 11.0 lost). **Open:** `05_Track` PHANTOM respawns 20 to 38
-(the weaponless board's `05_Track` rows: PHANTOM Elite 22 to 29, RAPIER Elite 107 to 111),
-not split by cause.
+VENOM, the original: 1283 ticks, 11.0 lost). `05_Track` PHANTOM respawns 20 to 38 (the
+weaponless board's `05_Track` rows: PHANTOM Elite 22 to 29, RAPIER Elite 107 to 111) are split
+by cause in [the next section](#the-push-reaches-the-aim-through-the-originals-lane-ring-2026-12-12).
 
 **Pinned** by `ai_nose_to_tail_ground_truth` (`oag-raceplay`, Pulse PSP Single
 Race at VENOM Novice, seed 3, weapons off: a follower forced onto a leader's tail feels the contact at its nose, the two
-pushes part, and in a second the follower is 3.0 units off its line against the same
-placement with the contact forgotten) and `oag-ai`'s `driver::tests::contact_tests`.
+pushes part, and in a second the follower is 1.2 units off its line against the same
+placement with the contact forgotten, the push arriving through the lane ring)
+and `oag-ai`'s `driver::tests::contact_tests`.
 
 **2048 and Omega: checked, applies.** The rules read only the resolved pair, which every
 title's race runs; same-title 2048 and Omega rows above.
+
+### The push reaches the aim through the original's lane ring (2026-12-12)
+
+**The law** (`Ai_PlanLane` and the ring, [ai-controls.md](../ghidra/functions/psp-pulse-usa/ai-controls.md#ai_planlane-0x08854e7c-which-lane),
+confidence 80): the original adds the contact push to the lane *target*; the lane it steers
+along is a ring of 80 slots of `1/4000` lap ahead of the craft, appended toward the target at a
+rate-limited lateral velocity (`0.0009` to speed up, `0.001` to brake, `0.0011` to reverse, a cap
+of `0.015` lane units a slot), and read at the lookahead sample's progress. So a push shows first
+at the ring's far end and reaches the aim only as the craft travels toward those slots.
+
+**Ours now does the same** (`oag_ai::ContactLane`, in `Driver::contact_lane`): the ring and its
+fill are the original driver's own (`oag_ai::original::Ring`, `Ring::fill_toward`, which
+`Planner::fill` now calls), at Pulse's `RING_RATE` on every title. The target is the push alone,
+clamped to `[-1, 1]` (this driver picks its line by its own terms). Each drive advances the ring
+to the craft's lap fraction on its current line and fills it; `drift` reads it at the aim's lap
+fraction where it used to add the push at once. The ring stays idle (delivers nothing, is not
+hashed) until the first push, starts as a ring that has planned the line its whole length, is
+re-keyed when the driver changes line (a route line's progress is not the ring line's) and is
+cleared by a respawn and by `attend`. At two slots a tick (a 33 s lap) a push felt with the aim 40
+slots ahead first reaches it about 20 ticks later, by which time the push has decayed to about a
+third. `World` grows 352 bytes a ship.
+
+**Before and after** (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1
+OAG_NO_LONE=1`, seeds 1-48, field only, the player parked). Each cell reads main before the
+push / the push applied at once / the push through the ring; wall ticks carry the standard
+error. `wall after contact` is wall ticks within 60 ticks of the same craft's last craft contact.
+Shield per lap (the last lap's end) and at the end of the run are kept apart:
+
+| circuit | class | difficulty | wall ticks per race | wall after contact | contact loss per craft | mean lap (s) | shield per lap (last lap) | shield end of run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 135 ± 7 / 153 / 150 ± 8 | 30 / 40 / 33 | 9.9 / 2.7 / 3.6 | 24.00 / 24.02 / 24.04 | 87.8 / 94.5 / 93.8 | 87.1 / 94.0 / 93.2 |
+| pulse/01_Track | PHANTOM | novice | 656 ± 18 / 730 / 684 ± 20 | 89 / 80 / 62 | 16.0 / 4.9 / 6.1 | 29.59 / 29.65 / 29.66 | 115.2 / 124.4 / 124.0 | 112.0 / 121.9 / 121.4 |
+| pulse/01_Track | RAPIER | elite | 45 ± 4 / 76 / 47 ± 3 | 15 / 32 / 13 | 7.1 / 2.0 / 2.8 | 26.64 / 26.67 / 26.68 | 87.0 / 91.2 / 90.8 | 86.8 / 91.2 / 90.7 |
+| pulse/01_Track | RAPIER | novice | 454 ± 16 / 487 / 476 ± 15 | 62 / 67 / 57 | 10.3 / 3.9 / 4.9 | 31.89 / 31.93 / 31.98 | 125.1 / 130.6 / 129.8 | 123.0 / 128.8 / 128.0 |
+| pulse/05_Track | PHANTOM | elite | 83 ± 6 / 90 / 67 ± 5 | 12 / 16 / 8 | 4.8 / 2.3 / 2.3 | 24.64 / 24.66 / 24.60 | 88.9 / 90.7 / 92.1 | 87.7 / 89.8 / 91.1 |
+| pulse/05_Track | PHANTOM | novice | 119 ± 11 / 133 / 122 ± 10 | 10 / 10 / 7 | 6.7 / 2.7 / 3.1 | 28.81 / 28.85 / 28.83 | 133.2 / 137.0 / 136.6 | 133.0 / 136.7 / 136.4 |
+| pulse/05_Track | RAPIER | elite | 64 ± 11 / 54 / 45 ± 5 | 7 / 5 / 3 | 3.2 / 1.5 / 1.8 | 28.28 / 28.34 / 28.23 | 88.9 / 90.9 / 91.6 | 87.0 / 89.9 / 90.7 |
+| pulse/05_Track | RAPIER | novice | 150 ± 10 / 156 / 141 ± 10 | 22 / 25 / 13 | 7.3 / 3.0 / 3.3 | 31.52 / 31.55 / 31.54 | 132.7 / 136.6 / 136.6 | 132.6 / 136.6 / 136.5 |
+| pure/sebenco | PHANTOM | elite | 34 ± 3 / 41 / 42 ± 3 | 5 / 6 / 5 | 33.7 / 4.9 / 6.4 | 41.63 / 41.32 / 41.38 | 66.8 / 89.1 / 87.5 | 60.3 / 86.9 / 85.4 |
+| pure/sebenco | PHANTOM | novice | 311 ± 21 / 359 / 361 ± 23 | 5 / 5 / 6 | 26.8 / 5.4 / 6.8 | 56.52 / 56.20 / 56.30 | 112.4 / 130.0 / 128.3 | 112.5 / 133.7 / 132.2 |
+| pure/sebenco | RAPIER | elite | 29 ± 4 / 33 / 36 ± 3 | 7 / 4 / 6 | 23.7 / 4.7 / 5.2 | 41.32 / 41.18 / 41.20 | 75.4 / 92.3 / 91.6 | 73.1 / 91.2 / 90.3 |
+| pure/sebenco | RAPIER | novice | 296 ± 20 / 366 / 370 ± 22 | 14 / 12 / 10 | 28.5 / 5.0 / 6.4 | 55.22 / 54.92 / 55.09 | 114.5 / 135.0 / 133.7 | 111.2 / 134.4 / 132.9 |
+
+**What it settles.**
+- **The walls within 60 ticks of a contact are back to the pre-push level in every cell** (the
+  `wall after contact` column), and contact loss keeps 82 to 100 % of the push's reduction.
+  The ring delivers 20 to 40 ticks after the contact, so the same count over 180 ticks
+  (`OAG_WALL_AFTER=180`, 48 seeds) is the fairer one. Read pre-push / push at once / ring, it
+  gives: `01_Track` PHANTOM Elite 43 / 60 / 55, so part of that cell's residue still follows a
+  contact, landing later. `01_Track` PHANTOM Novice reads 127 / 146 / 121. Sebenco Novice reads
+  21 / 22 / 27 (PHANTOM) and 35 / 34 / 33 (RAPIER), a small share of walls in the 300s, so that
+  residue is not contact-following.
+- **Total wall ticks** come back within a standard error of the pre-push level on `05_Track`
+  (all four cells; three below it, PHANTOM Novice 122 against 119 ± 11) and `01_Track` RAPIER
+  Elite (75.6 to 46.7, pre-push 45.2). On `01_Track` Novice PHANTOM gives back 46 of the push's
+  74 extra ticks and RAPIER 11 of 33 (1.5 and 1.4 standard errors over pre-push).
+  `01_Track` PHANTOM Elite and all four Sebenco Climb cells do not move against the push
+  applied at once.
+- **On Sebenco Climb the excess that remains does not follow contacts.** On Novice (48 seeds) the
+  lift alone leaves walls at 313 (PHANTOM) and 316 (RAPIER), the push alone (through the ring)
+  at 325 and 334, and both together at 359-370, with or without the ring; pre-push reads 311 and
+  296. Contact loss falls 27 to 13 with either rule and to 5-7 with both. So the walls rise as
+  contact falls, not where a push lands: craft that no longer bump each other take the climb
+  faster (laps 0.22 and 0.13 s quicker than pre-push) and meet the climb's own wall problem
+  ([below](#sebenco-climb-is-slow-for-another-reason-the-climb-pulls-the-craft-wide-2026-12-10)).
+  Retuning the push to hide that would be a fitted term; it is left.
+- **No fitted term on the push's path.** The original's: `0.2` a contact, the `[-2, 2]` clamp,
+  `0.95` a tick, the `[-1, 1]` target clamp, the 80 slots of `1/4000` lap and the fill's
+  `0.001` rate. Ours and older than this change: the lane unit in world units (the room on that
+  side times `Tuning::corridor_use` times `Personality::width`, which every term of `drift`
+  shares), reading at the aim's lookahead (`look`), and the nose lift, which has no number.
+
+**Respawns on `05_Track`.** By cause, with how many came within 180 ticks of that craft's last
+craft contact (`recommit_board`'s and `ai_head_to_head_board`'s `RESPAWN`/`RESPAWNS` lines):
+- Head to head, PHANTOM, 16 seeds, weapons on: 20 before the push (19 `ResetZone`, 1 `Cage`;
+  4 after a contact), 38 with it at once (29 and 9; 6), 28 through the ring (25 and 3; 5).
+- The weaponless board, PHANTOM Elite: on seeds 1-16, 22 before (17 `ResetZone`, 5 `Cage`; 6
+  after a contact), 29 with the push at once (23 and 6; 1), 23 through the ring (19 and 4; 4).
+  On seeds 1-48 the rise is gone: 127, 114 and 102 (`Cage` 41, 32 and 36), so 22 to 29 was seed
+  spread.
+- So neither rise follows contacts: the head-to-head push at once added `Cage` rescues (1 to 9),
+  which the ring takes back to 3, and `ResetZone` moves within seed spread.
+
+**Matrix.** The original driver's rows (`OAG_AI=original`, weapons as raced; Pulse `05_Track`
+and `01_Track` 4 seeds, `cathedral` 8, `park` 4) are bit for bit unchanged, so is the
+regression gate (`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`,
+all twelve clean). Ours, weapons as raced: 2048 `cathedral` Elite field wall ticks 658 to 527,
+Novice 40 to 41; Omega `park` (16 seeds) Elite 40.8 ± 8.7 to 38.6 ± 8.4, Novice 8.2 to 8.6.
+
+**Re-measured against main on 2026-12-13** (`recommit_board`, `OAG_AI=ours OAG_WEAPONS=off
+OAG_CONTACTS=1 OAG_NO_LONE=1 OAG_SEEDS=16`, field only), after 65 commits of main, the ring
+with [the put-back stagger](#a-put-back-does-not-replay-a-miss-2026-12-13). Each cell reads
+main (the push applied at once) / the ring. Sebenco and `01_Track` Novice read far above the
+48-seed table: main moved, and these are the numbers to compare. The board's 16,000 ticks run
+past the finish, where every rival reads at a gap near zero (`RaceSim::field_for`, below), on
+both sides alike; per-lap shield is the last lap's end, end of run is the window's.
+
+| circuit | class | difficulty | wall ticks per race | wall after contact | contact loss per craft | mean lap (s) | shield per lap (last lap) | shield end of run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 146 ± 10 / 159 ± 12 (+0.8 se) | 33 / 39 | 2.6 / 3.9 | 24.01 / 24.07 | 94.5 / 93.4 | 94.2 / 93.0 |
+| pulse/01_Track | PHANTOM | novice | 748 ± 35 / 688 ± 27 (-1.4 se) | 81 / 44 | 4.7 / 5.9 | 29.67 / 29.69 | 124.3 / 124.3 | 121.7 / 121.7 |
+| pulse/01_Track | RAPIER | elite | 91 ± 15 / 49 ± 6 (-2.6 se) | 45 / 17 | 2.3 / 3.0 | 26.69 / 26.71 | 90.3 / 90.3 | 90.2 / 90.2 |
+| pulse/01_Track | RAPIER | novice | 479 ± 27 / 458 ± 28 (-0.5 se) | 70 / 56 | 4.1 / 4.7 | 31.90 / 31.94 | 130.5 / 129.9 | 128.9 / 128.2 |
+| pulse/05_Track | PHANTOM | elite | 95 ± 16 / 65 ± 9 (-1.7 se) | 18 / 6 | 2.5 / 2.4 | 24.69 / 24.65 | 90.9 / 92.0 | 89.9 / 91.2 |
+| pulse/05_Track | PHANTOM | novice | 137 ± 15 / 109 ± 14 (-1.4 se) | 12 / 6 | 3.0 / 3.7 | 28.98 / 28.96 | 136.6 / 136.3 | 136.4 / 136.1 |
+| pulse/05_Track | RAPIER | elite | 57 ± 10 / 36 ± 7 (-1.7 se) | 7 / 2 | 1.7 / 2.0 | 28.45 / 28.26 | 90.5 / 90.1 | 89.5 / 89.6 |
+| pulse/05_Track | RAPIER | novice | 180 ± 18 / 141 ± 18 (-1.5 se) | 27 / 7 | 3.0 / 3.3 | 31.59 / 31.56 | 136.4 / 136.8 | 136.3 / 136.7 |
+| pure/sebenco | PHANTOM | elite | 102 ± 15 / 105 ± 10 (+0.2 se) | 3 / 4 | 9.2 / 13.1 | 43.98 / 44.06 | 77.2 / 73.4 | 77.8 / 74.6 |
+| pure/sebenco | PHANTOM | novice | 978 ± 50 / 1047 ± 57 (+0.9 se) | 24 / 18 | 8.5 / 11.4 | 57.75 / 58.05 | 120.0 / 117.3 | 124.3 / 120.8 |
+| pure/sebenco | RAPIER | elite | 41 ± 8 / 39 ± 7 (-0.2 se) | 4 / 3 | 6.1 / 7.3 | 41.99 / 42.05 | 84.6 / 84.8 | 81.4 / 82.1 |
+| pure/sebenco | RAPIER | novice | 709 ± 63 / 707 ± 59 (-0.0 se) | 12 / 9 | 6.9 / 9.5 | 56.25 / 56.39 | 129.9 / 127.5 | 129.2 / 126.5 |
+| omega/park | PHANTOM | elite | 381 ± 29 / 360 ± 26 (-0.5 se) | 60 / 45 | 2.4 / 2.6 | 44.19 / 44.17 | 68.1 / 68.5 | 67.7 / 68.0 |
+| omega/park | PHANTOM | novice | 357 ± 42 / 336 ± 32 (-0.4 se) | 40 / 39 | 2.6 / 2.6 | 48.92 / 48.94 | 127.1 / 128.1 | 126.7 / 127.7 |
+| omega/park | RAPIER | elite | 83 ± 12 / 88 ± 16 (+0.3 se) | 12 / 5 | 2.0 / 2.3 | 51.82 / 51.85 | 77.2 / 76.0 | 77.0 / 75.8 |
+| omega/park | RAPIER | novice | 81 ± 10 / 70 ± 16 (-0.6 se) | 12 / 6 | 2.6 / 2.5 | 57.99 / 57.93 | 133.8 / 134.1 | 133.4 / 133.8 |
+
+- **Walls hold, on the ring alone too**: at or below main in 12 of 16 cells, by 1.4 to 2.6
+  standard errors on `05_Track` and `01_Track` RAPIER Elite. Without the stagger `05_Track`
+  RAPIER Elite reads 46 ± 9 (-0.8 se) and PHANTOM Elite 64 ± 9; the rest is unchanged. The four above it are within a standard error
+  (`01_Track` PHANTOM Elite +0.8, Sebenco PHANTOM +0.2 and +0.9, park RAPIER Elite +0.3).
+  Walls within 60 ticks of a contact fall in 14 of 16 cells.
+- **Contact loss rises in 13 of 16 cells**: a delayed push separates craft later. On
+  Pulse and park it stays within 2.0 to 5.9 per craft (`01_Track` PHANTOM Elite 2.6 to 3.9,
+  +2.5 se). **On Sebenco it costs contact**: 7.3 to 13.1 against main's 6.1 to 9.2, +2.7 to
+  +3.8 se in three cells (RAPIER Elite +1.6), and the end-of-run shield falls 2.7 to 3.5 per
+  craft (-1.7 to -2.9 se) where walls do not move. The 2 to 6 band of the 48-seed table
+  predates ADR-0113 (Pulse craft on Pure's track fly Pulse's laws), which moved main's own
+  Sebenco walls and contact; judged against current main on the same seeds, as here.
+- So the rows move both ways only across measures, walls down and contact up, which is the
+  ring's delay. The terms on the push path were audited in the 48-seed run (no fitted term);
+  none was retuned.
+
+**Split with the push off (2026-12-13).** The same board with the contact push held at zero
+(a scratch build adding nothing in `Driver::feel_craft_contact`), on current main and on the
+ring branch: the two read the same to the bit in 14 of 16 cells, and `05_Track` Elite differs
+only by the put-back stagger, so with nothing to carry the ring changes nothing. Below, no push
+(current main) / main with its push applied at once / the ring at the branch head, which adds
+the finished field's live fix (it moves every cell by under half a standard error). "Ring
+keeps" is how much of the push's own contact reduction the ring keeps, given only where the
+push moves contact by a unit or more. Main moved only in weapon code between the push-on and
+push-off builds, and the board flies weapons off.
+
+| circuit | class | difficulty | contact loss per craft, no push / main / ring | ring keeps | wall ticks per race, no push / main / ring | shield per lap (last lap), no push / main / ring | shield end of run, no push / main / ring |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| pulse/01_Track | PHANTOM | elite | 8.0 / 2.6 / 3.8 | 79 % | 114 / 146 / 150 | 89.6 / 94.5 / 93.4 | 89.1 / 94.2 / 93.3 |
+| pulse/01_Track | PHANTOM | novice | 9.1 / 4.7 / 5.6 | 80 % | 645 / 748 / 696 | 121.3 / 124.3 / 124.3 | 118.8 / 121.7 / 121.8 |
+| pulse/01_Track | RAPIER | elite | 5.5 / 2.3 / 3.0 | 80 % | 50 / 91 / 48 | 87.5 / 90.3 / 90.3 | 87.4 / 90.2 / 90.3 |
+| pulse/01_Track | RAPIER | novice | 8.0 / 4.1 / 4.7 | 86 % | 430 / 479 / 457 | 127.8 / 130.5 / 129.9 | 126.1 / 128.9 / 128.3 |
+| pulse/05_Track | PHANTOM | elite | 3.0 / 2.5 / 2.3 | - | 69 / 95 / 61 | 90.4 / 90.9 / 92.0 | 89.1 / 89.9 / 91.5 |
+| pulse/05_Track | PHANTOM | novice | 3.6 / 3.0 / 3.6 | - | 99 / 137 / 109 | 136.5 / 136.6 / 136.3 | 136.3 / 136.4 / 136.1 |
+| pulse/05_Track | RAPIER | elite | 2.1 / 1.7 / 1.9 | - | 52 / 57 / 32 | 91.0 / 90.5 / 90.1 | 88.8 / 89.5 / 89.5 |
+| pulse/05_Track | RAPIER | novice | 4.4 / 3.0 / 3.3 | 79 % | 135 / 180 / 140 | 135.6 / 136.4 / 136.8 | 135.6 / 136.3 / 136.8 |
+| pure/sebenco | PHANTOM | elite | 49.8 / 9.2 / 13.2 | 90 % | 57 / 102 / 100 | 56.1 / 77.2 / 73.6 | 43.3 / 77.8 / 74.6 |
+| pure/sebenco | PHANTOM | novice | 32.1 / 8.5 / 11.3 | 88 % | 902 / 978 / 1053 | 111.1 / 120.0 / 117.3 | 101.3 / 124.3 / 120.8 |
+| pure/sebenco | RAPIER | elite | 25.0 / 6.1 / 7.0 | 95 % | 22 / 41 / 40 | 70.3 / 84.6 / 84.9 | 66.4 / 81.4 / 82.1 |
+| pure/sebenco | RAPIER | novice | 20.2 / 6.9 / 9.3 | 82 % | 699 / 709 / 707 | 118.9 / 129.9 / 127.8 | 115.9 / 129.2 / 126.9 |
+| omega/park | PHANTOM | elite | 2.7 / 2.4 / 2.5 | - | 405 / 381 / 366 | 67.0 / 68.1 / 68.5 | 66.4 / 67.7 / 67.8 |
+| omega/park | PHANTOM | novice | 3.4 / 2.6 / 2.6 | - | 335 / 357 / 339 | 127.2 / 127.1 / 128.1 | 126.8 / 126.7 / 127.7 |
+| omega/park | RAPIER | elite | 2.3 / 2.0 / 2.3 | - | 64 / 83 / 89 | 76.5 / 77.2 / 76.0 | 76.4 / 77.0 / 75.7 |
+| omega/park | RAPIER | novice | 3.1 / 2.6 / 2.5 | - | 68 / 81 / 70 | 133.9 / 133.8 / 134.1 | 133.2 / 133.4 / 133.8 |
+
+- **Sebenco's contact is the push's to give, and the ring keeps 82 to 95 % of it.** With no
+  push Sebenco loses 20 to 50 per craft to contact; main's push takes that to 6.1 to 9.2, the
+  ring's to 7.0 to 13.2. So the ring's own share of the regression is +0.9 to +4.0 per craft
+  (+1.2 to +4.2 se); the rest of Sebenco's distance above the 2 to 6 band is main's, already
+  there with its push applied at once (the 65-commit drift, bisected separately).
+- **The push raises walls; the ring gives much of that back.** No push is the lowest wall
+  count in 12 of 16 cells. The ring is below main in 13 of 16 (`01_Track` RAPIER Elite 50 /
+  91 / 48, `05_Track` RAPIER Elite 52 / 57 / 32); above it on `01_Track` PHANTOM Elite (+0.3
+  se), park RAPIER Elite (+0.3 se) and Sebenco PHANTOM Novice (902 / 978 / 1,053, +1.0 se).
+- **Shield**: on Sebenco the ring's end-of-run shield is 0.7 above to 3.5 below main's, and
+  11 to 31 above no push.
+
+**Pinned** by `oag-ai`'s `driver::tests::contact_tests::a_contact_push_reaches_the_aim_over_many_slots_never_in_one_tick`
+(a push felt does not move the aim on that tick, first moves it about 18 ticks later, and never
+by more than the ring's cap per slot travelled; reading the push at once in `drift` turns it
+red) and `ai_nose_to_tail_ground_truth`.
+
+**2048 and Omega: checked, applies.** The ring reads only the driver's own line and the
+resolved pair, which every title's race runs; the `cathedral` and `park` rows above.
 
 ### Sebenco Climb is slow for another reason: the climb pulls the craft wide (2026-12-10)
 

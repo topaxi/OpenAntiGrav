@@ -201,6 +201,10 @@ Departures, each recorded in the module:
   original's order between `Ship_UpdateCraft` and `FUN_088418e0` was not traced.
 - `place_at` zeroes the angular velocity, which `Ship_PlaceAndLaunch` leaves
   alone.
+- A reset that takes the crumb the last reset took is carried a fraction of a tick
+  further along its launch (`breadcrumbs::stagger`, 2026-12-13), so this project's
+  fixed tick does not replay the same miss forever. Pose and speed are unchanged; the
+  first reset from a crumb is exact ([ai.md](../../../gameplay/ai.md#a-put-back-does-not-replay-a-miss-2026-12-13)).
 
 Ported 2026-11-03: the player's shield charge (`Race::reset` pays
 `min(5, shield - 1)` through the shared damage gate, so a weapons-off race halves

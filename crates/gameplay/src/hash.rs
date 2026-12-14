@@ -440,6 +440,7 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
         branching,
         nose_contact,
         contact_push,
+        contact_lane,
     } = driver;
 
     // **Hashed, unlike `handling`.** A driver's place on the racing line is the
@@ -531,6 +532,14 @@ fn write_driver(hasher: &mut StateHasher, driver: &oag_ai::Driver) {
     // `oag_ai::Driver::contact_push`.
     if *contact_push != 0 {
         hasher.write_u32(*contact_push);
+    }
+    // **And the ring carrying that push to its aim**, which decides the line
+    // for the next 80 slots. Written only once a push has started it, for
+    // `nose_contact`'s reason. See `oag_ai::ContactLane`.
+    if let Some(words) = contact_lane.words() {
+        for word in words {
+            hasher.write_u32(word);
+        }
     }
 }
 

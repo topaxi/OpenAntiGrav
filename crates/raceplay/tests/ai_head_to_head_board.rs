@@ -17,7 +17,8 @@
 //! Per row (`ROW`): lap times (best, mean), finish order and count, wall-contact ticks,
 //! craft-contact ticks, eliminations, respawns and shield lost by source (walls
 //! charged, craft contact, weapons), with the shield at each lap's end (per-lap) and at
-//! the end of the run (end) kept apart. `CELL` lines aggregate a driver over the seeds.
+//! the end of the run (end) kept apart. A `RESPAWNS` line splits a row's respawns by cause, with
+//! how many came within 180 ticks of that craft's last craft contact. `CELL` lines aggregate a driver over the seeds.
 //! `FLOOR` lines run one seed over `perturb::GATE` for each driver: that spread is what
 //! a driver difference has to exceed.
 //!
@@ -116,7 +117,12 @@ struct Run {
     /// Eliminator only: the tick the event ended on and the kills each slot scored.
     ended: Option<u64>,
     kills: Vec<u32>,
+    /// Every respawn: its cause and the ticks since that craft's last craft contact.
+    respawn_causes: Vec<(String, Option<u64>)>,
 }
+
+/// How recent a craft contact has to be for a respawn to count as following one.
+const RESPAWN_AFTER_CONTACT: u64 = 180;
 
 fn load(cell: &Cell, class: &str, mode: oag_race::Mode, seed: u64) -> Option<race::SimLoad> {
     let source = cell.source.as_ref()?;
@@ -159,6 +165,8 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, eps: f32, eliminator: bool) ->
     let mut lap = vec![0u32; count];
     let mut lap_started = vec![0u64; count];
     let mut finished = vec![false; count];
+    let mut touched_at: Vec<Option<u64>> = vec![None; count];
+    let mut respawns = vec![0u32; count];
     let cap = if eliminator { ELIM_TICKS } else { RACE_TICKS };
     for tick in 1..=cap {
         race.tick_sim_only(&parked);
@@ -168,6 +176,20 @@ fn fly(mut loaded: race::SimLoad, driver: Driver, eps: f32, eliminator: bool) ->
         }
         for &slot in &measured {
             let ship = &sim.world.ships[slot];
+            if sim
+                .last_contact_of(slot)
+                .is_some_and(|c| c.craft && c.tick + 1 == sim.world.tick)
+            {
+                touched_at[slot] = Some(tick);
+            }
+            let now = sim.respawns_of(slot);
+            if now > respawns[slot] {
+                run.respawn_causes.push((
+                    format!("{:?}", sim.last_respawn_cause_of(slot)),
+                    touched_at[slot].map(|at| tick - at),
+                ));
+                respawns[slot] = now;
+            }
             let counted_lap = ship.standing.lap != lap[slot];
             if counted_lap {
                 if lap[slot] > 0 {
@@ -273,6 +295,23 @@ fn print_row(tag: &str, label: &str, class: &str, driver: Driver, seed: u64, eps
         r.band_slot,
         r.stopped,
     );
+    if !r.respawn_causes.is_empty() {
+        let mut causes: std::collections::BTreeMap<&str, (u32, u32)> = Default::default();
+        for (cause, since) in &r.respawn_causes {
+            let entry = causes.entry(cause).or_default();
+            entry.0 += 1;
+            entry.1 += u32::from(since.is_some_and(|t| t <= RESPAWN_AFTER_CONTACT));
+        }
+        let text: Vec<String> = causes
+            .iter()
+            .map(|(cause, (n, near))| format!("{cause} {n} ({near} after contact)"))
+            .collect();
+        println!(
+            "RESPAWNS {label} {class} {} seed {seed} | {}",
+            driver.name(),
+            text.join(", ")
+        );
+    }
 }
 
 fn sweep_on() -> bool {

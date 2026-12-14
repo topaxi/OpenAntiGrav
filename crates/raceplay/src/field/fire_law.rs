@@ -461,7 +461,7 @@ pub(crate) fn fire_terms(
 
 /// A signed along-track gap folded into half a lap either way, as
 /// `0x0883d3c0` folds the original's.
-fn fold(mut gap: f32, length: f32) -> f32 {
+pub(super) fn fold(mut gap: f32, length: f32) -> f32 {
     if length <= 0.0 {
         return gap;
     }

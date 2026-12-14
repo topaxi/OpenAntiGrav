@@ -335,6 +335,13 @@ impl Race {
     ) {
         // Before anything returns: it advances this craft's weapon-AI clocks.
         let decision = self.core.sim.opponent_decides(slot, field);
+        // **A finished craft fires nothing.** The original's weapon AI runs on, but
+        // `Ship_FireHeldWeapon` refuses unless the craft's race state is 1, and a craft
+        // goes to 2 at its last crossing (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`,
+        // "A finished craft does not fire").
+        if self.core.sim.world.ships[slot].standing.finished() {
+            return;
+        }
         if let Some(pace) = self.core.sim.score_pace
             && self.core.sim.world.ships[slot].weapon_ai.held_ticks < pace.hold_ticks
         {

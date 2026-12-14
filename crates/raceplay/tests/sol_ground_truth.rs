@@ -341,6 +341,14 @@ fn gap_run_up_trace() {
         mode: oag_race::Mode::SingleRace,
         difficulty: level,
         track: Some(track.to_string()),
+        grid_teams: if std::env::var_os("OAG_SOL_MEASURED").is_some() {
+            MEASURED_2048_FIELD
+                .iter()
+                .map(|team| Some((*team).to_string()))
+                .collect()
+        } else {
+            Vec::new()
+        },
         ..race::Options::default()
     })
     .unwrap();
@@ -426,7 +434,7 @@ fn gap_run_up_trace() {
         let body = &ship.physics.body;
         let line = race.core.sim.line_of(watch);
         println!(
-            "T {tick} {index} v {:.1} climb {:.1} grounded {:.0} air {:.2} pad {:.2} off {:.1} y {:.1} thrust {:.0} brake {:.0} respawns {}",
+            "T {tick} {index} v {:.1} climb {:.1} grounded {:.0} air {:.2} pad {:.2} off {:.1} y {:.1} thrust {:.0} brake {:.0} respawns {} fwdy {:.3} upy {:.3} pos {:?}",
             body.linear_velocity.dot(body.forward()),
             body.linear_velocity.y,
             ship.physics.grounded,
@@ -437,6 +445,42 @@ fn gap_run_up_trace() {
             ship.physics.thrust,
             ship.physics.brake,
             race.core.sim.respawns_of(watch),
+            body.forward().y,
+            body.up().y,
+            body.position,
         );
+        if std::env::var_os("OAG_SOL_ALL").is_some() {
+            for (slot, other) in race
+                .core
+                .sim
+                .world
+                .ships
+                .iter()
+                .enumerate()
+                .take(race.core.sim.ship_count() as usize)
+            {
+                println!(
+                    "  SHIP {slot} active {} idx {} pos {:?} standing {:?}",
+                    other.active, other.driver.index, other.physics.body.position, other.standing
+                );
+            }
+        }
+        if std::env::var_os("OAG_SOL_HIT").is_some() {
+            let velocity = body.linear_velocity;
+            let reach = velocity.length() / 60.0 + 10.0;
+            let mut out = [None; 8];
+            let count = race.core.sim.collision().raycast_all(
+                Ray::new(body.position, velocity.normalize(), reach),
+                None,
+                true,
+                &mut out,
+            );
+            for hit in out[..count].iter().flatten() {
+                println!(
+                    "  HIT {:?} at {:.2} normal {:?} point {:?}",
+                    hit.surface, hit.distance, hit.normal, hit.point
+                );
+            }
+        }
     }
 }

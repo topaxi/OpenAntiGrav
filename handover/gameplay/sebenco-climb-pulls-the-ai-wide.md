@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-14
-summary: "Open: contact push raises walls (ring delivery); Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide, sol loop"
+summary: "Open: Sebenco walls rise as contact falls; Pure-circuit AI difficulty; Citta Nuova slalom; fork re-commit, cathedral slide"
 size: M (55)
 difficulty: medium (50)
 ---
@@ -89,11 +89,9 @@ another reason: the climb pulls the craft wide".
     craft is a full lift (`docs/gameplay/ai.md`, "This project's driver does not push a
     craft nose to tail"). Contact loss per craft falls 52 to 86 % on Pulse 01, 05 and
     Sebenco (Sebenco eliminations 21 to 0), laps flat or faster. Left from it:
-    - **Wall ticks rise** in 11 of 12 board cells (0.7 to 2.5 se each; `01_Track`
-      RAPIER Elite 50 to 91), and Omega park Elite field 20 to 26 (4 seeds). On Pulse
-      the extra ticks follow a craft contact within 3 s. Likely cause: ours moves the
-      aim at once, the original's push goes through its lane ring (appended 80 slots
-      ahead, rate-limited). Port that delivery; see Next Steps item 6.
+    - **Wall ticks rise**: the walls that follow a contact are fixed by the lane ring
+      (`ours-lane-ring-delivery`, 2026-12-12). Walls far from a contact still rise on
+      Sebenco and `01_Track` PHANTOM Elite; see Next Steps item 6.
   - **A Pulse field on a Pure circuit flies at skill 2.0 at every
     difficulty**: Pure's `stats.xml` has no skill curve, so Novice laps
     Sebenco in 33.6 s against Elite's 33.8. Which skill it should fly is not
@@ -121,6 +119,9 @@ another reason: the climb pulls the craft wide".
       the original has no crest law, a cap would be fitted. Left open: the
       slalom's cost to Pure's own driver (8.0 wall per craft) is not located
       further.
+      Settle (2026-12-12, `recommit_board` `OAG_AI=original OAG_WEAPONS=off`, PHANTOM,
+      64 seeds, Pulse craft): 188 ± 7 of 542 ± 8 wall ticks per race (35 %) fall within
+      60 ticks of the same craft's last craft contact at Elite, 132 of 445 (30 %) at Novice.
     - **Pure's own craft on Chenghou: the drain is barrel rolls (2026-12-12).**
       PHANTOM Elite, weaponless, original driver, 4 seeds x 7 craft: a mean
       drop of 60.8 per craft is walls 3.4 + craft 3.9 + weapons 0.0 +
@@ -133,15 +134,27 @@ another reason: the climb pulls the craft wide".
 - Karbonis under Pure handling, VENOM Elite: not looked into.
 - 2048 keeps a 0.03-0.09 rate shortfall under the feed-forward, from saturated
   turns; not looked into.
+- ~~2048 `sol` put-back loop~~ (lane `ai-lane-ring-delivery`, 2026-12-13): a pass that
+  meets the far deck of 3556-3622 at the tick phase that pins it (the pre-integration clip
+  holds the craft while its front hover probe starts under the deck's plane) is replayed to
+  the bit by every reset from the same crumb. A repeat reset is now staggered within the tick
+  (`docs/gameplay/ai.md`, "A put-back does not replay a miss"); all seven `sol` fields green.
+  Left from it:
+  - ~~**A finished race's field is all traffic**~~: landed 2026-12-13, a finished craft keeps
+    its fix and `field_for` folds the gap (`docs/gameplay/ai.md`, "A put-back does not replay
+    a miss"); `sol` over 24,000 ticks resets only before the finish.
+  - **The pin itself**: hull `feisar2048\3` on the line lands on about half its passes. Not
+    a physics change for an AI lane; a live read of the original's clip against a hull over a
+    gap edge would settle whether the original pins too.
 - Under Pulse's doubled engine this driver's Sebenco walls rise and why is not
   traced, and Pure-on-Pulse figures from before ADR-0113 are stale
   ("Sebenco's wall ticks on current main, bisected", below).
 
 ## Next Steps
 
-1. Steer in the air by heading, not by an aim point sliding across the gap,
-   and give a put-back run a way not to replay a known miss; check on 2048
-   `sol` Novice (slot 4) and `05_Track`'s cage at 96.
+1. Steer in the air by heading, not by an aim point sliding across the gap; check on 2048
+   `sol` Novice (slot 4) and `05_Track`'s cage at 96. ~~A put-back run's way not to replay a
+   known miss~~ landed 2026-12-13 (`breadcrumbs::stagger`, a repeat reset's tick phase).
 2. **Measured 2026-12-11** (`ai-branch-choice.md`, "Re-commits on `05_Track`,
    measured"): the original re-commits on 0.61 of `05_Track` fork passages,
    ours on 0.45. Both mostly move primary-coin craft onto the alternate about
@@ -168,29 +181,30 @@ another reason: the climb pulls the craft wide".
    `crates/game/tests/ai_speed_plan_sweep.rs` (`OAG_SWEEP_PROFILE`,
    `OAG_SWEEP_TRACE`), judged on the null-perturbation floor.
 5. Karbonis: profile against the class band the same way.
-6. Deliver our driver's contact push the original's way: through a lane ring
-   (slots of 1/4000 of the lap, a target change appended 80 slots ahead, `0.001`
-   lane units a slot squared, cap `0.015`; `ai-controls.md`, "Ai_PlanLane" and the
-   ring) instead of moving the aim at once, then rerun `recommit_board`
-   `OAG_CONTACTS=1` (Pulse 01, 05, Sebenco, 16 seeds) and judge the wall column
-   (`wall after contact`) against the committed push. About 3 h, opus.
-   - What the ring does: `Ai_PlanLane` adds the push to the lane *target*; the
-     path the driver steers along is filled slot by slot behind it, so a target
-     change reaches the craft over many slots, never at once. Ours adds the push to
-     `Driver::drift`'s lateral sum the same tick (`crates/ai/src/driver.rs`,
-     `contact_push`). The ring already exists for the original driver
-     (`crates/ai/src/original/lane.rs`, `Planner::plan`, `fill`); reuse it rather
-     than a second one.
-   - Docs: `docs/ghidra/functions/psp-pulse-usa/ai-controls.md` ("Contact push" and
-     the lane ring), `docs/gameplay/ai.md` ("The two rules" and "This project's
-     driver does not push a craft nose to tail").
-   - Wall ticks per race to beat (main, then committed push; `recommit_board`,
-     `OAG_AI=ours OAG_WEAPONS=off OAG_CONTACTS=1`, 16 seeds, field):
-     `01_Track` PHANTOM Elite 135 to 146, Novice 664 to 748; RAPIER Elite 50 to 91,
-     Novice 428 to 479. `05_Track` PHANTOM 75 to 95, 105 to 137; RAPIER 47 to 57,
-     149 to 180. Sebenco PHANTOM 30 to 34, 310 to 361; RAPIER 38 to 35, 281 to 371.
-     Omega `park` Elite field (4 seeds, weapons on) 20 to 26. Keep contact loss
-     within the committed push's (2 to 6 per craft) and the regression gate clean.
+6. **Landed 2026-12-12** (`ours-lane-ring-delivery`; `docs/gameplay/ai.md`, "The push
+   reaches the aim through the original's lane ring"): our contact push travels through the
+   original's lane ring. Walls within 60 ticks of a contact are back to the pre-push level in
+   every cell, and contact loss keeps 82-100 % of the push's reduction. Total walls are back
+   within 1 standard error on `05_Track` and `01_Track` RAPIER Elite.
+   - **Open**: walls far from any contact still rise as contact falls in every Sebenco
+     cell (+1.9 to +3.7 se against main before the push). `01_Track` PHANTOM Elite (+2.0 se)
+     is partly the ring's own delivery: walls within 180 ticks of a contact read 43 before the
+     push, 60 at once and 55 through the ring. On Sebenco Novice (48 seeds) each rule alone leaves walls at pre-push
+     level, and both together raise them with or without the ring. Craft that stop bumping
+     each other take the climb faster and meet item 1's wall problem.
+   - Next: rerun the Sebenco Novice wall bins (`recommit_board` `OAG_EVENTS=1`, `WALL` lines
+     with `contact before`) after items 1 and 3 land. Do not retune the push to hide it.
+   - Re-measured against main 2026-12-13 (16 seeds, `docs/gameplay/ai.md`, "Re-measured
+     against main"): walls at or below main in 12 of 16 cells; contact loss up in 13, and on
+     Sebenco 7.0-13.2 per craft against main's 6.1-9.2 (+1.2 to +4.2 se, end-of-run shield
+     0.7 above to 3.5 below main's). The 2-6 band and the 2026-12-12 Sebenco rows predate
+     ADR-0113 and are stale (bisected below); judged against current main with the same
+     seeds, Sebenco walls are within 1 se of main in all four cells (PHANTOM Elite 100 against
+     102, Novice 1,053 against 978, RAPIER Elite 40 against 41, Novice 707 against 709).
+     Split with the push off (`docs/gameplay/ai.md`, "Split with the push off"): no push
+     20-50 per craft, main's push 6.1-9.2, the ring's 7.0-13.2, so the ring keeps 82-95 % of
+     the push's reduction on current main; its cost there is +0.9 to +4.0 contact loss per
+     craft.
 
 ## Head-to-head board
 

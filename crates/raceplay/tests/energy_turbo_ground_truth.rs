@@ -90,6 +90,11 @@ fn race_on(
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: !field,
+        // The field's witness needs an AI to draw the energy turbo before it finishes: a
+        // finished craft fires nothing (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`,
+        // "A finished craft does not fire"), and the default race deals its AI draws after
+        // the finish. Seed 2 deals one mid-race.
+        seed: field.then_some(2),
         extensions: module.into_iter().cloned().collect(),
         ..race::Options::default()
     })

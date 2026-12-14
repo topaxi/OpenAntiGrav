@@ -559,13 +559,15 @@ fn wipeout_2048s_re_commit_runs_every_tick() {
         return;
     };
     // Long enough for three re-commits: a field that no longer shoves its craft off their
-    // routes re-commits rarely (2 by tick 2,300 on seed 3, 3 by 3,000).
+    // routes re-commits rarely (2 by tick 2,300 on seed 3, 3 by 3,000). With the contact push
+    // reaching the aim through the lane ring (`docs/gameplay/ai.md`, "The push reaches the aim
+    // through the original's lane ring") the third comes between 4,000 and 6,000.
     let events = recommits(
         vita.display().to_string(),
         r"Data\art\published\environments\cathedral\track.vex".to_string(),
         oag_ai::Difficulty::Elite,
         3,
-        3_000,
+        6_000,
         false,
     );
     let phases: std::collections::BTreeSet<u64> = events
