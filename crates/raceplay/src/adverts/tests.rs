@@ -118,8 +118,24 @@ impl Cards {
         queue: &wgpu::Queue,
         seconds: f32,
     ) -> Vec<(u32, (u32, u32), Vec<u8>)> {
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.render(queue, &mut encoder, seconds, &|_| seconds, None);
+        self.draw_frame(device, queue, seconds, seconds);
+        self.read_targets(device, queue)
+    }
+
+    /// One frame's card passes, the adverts at `scenery` and the gantry at `gantry` seconds.
+    fn draw_frame(&self, device: &wgpu::Device, queue: &wgpu::Queue, scenery: f32, gantry: f32) {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        self.render(queue, &mut encoder, scenery, &|_| gantry, None);
+        queue.submit([encoder.finish()]);
+    }
+
+    /// Each target as RGBA8, in card order, with its slot and size.
+    fn read_targets(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Vec<(u32, (u32, u32), Vec<u8>)> {
+        let mut encoder = device.create_command_encoder(&Default::default());
         let buffers: Vec<wgpu::Buffer> = self
             .cards
             .iter()
@@ -173,6 +189,16 @@ impl Cards {
     }
 }
 
+/// A device for a test that draws, `None` without an adapter.
+fn test_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let adapter = oag_gpu::test_adapter::request(&instance)?;
+    pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("advert test", &adapter)),
+    )
+    .ok()
+}
+
 fn distinct_colours(rgba: &[u8]) -> usize {
     rgba.as_chunks::<4>()
         .0
@@ -195,12 +221,7 @@ fn drawn_cards(
     check: impl FnOnce(&wgpu::Device, &wgpu::Queue, &Cards),
 ) -> Option<Vec<(u32, usize)>> {
     let image = oag_testdata::image(source)?;
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("advert test", &adapter)),
-    )
-    .ok()?;
+    let (device, queue) = test_gpu()?;
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
@@ -451,8 +472,8 @@ fn hd_builds_a_512_by_256_card_for_each_slot_with_a_quad() {
 }
 
 /// What `graphics.advert_cards` changes on HD's five cards (four adverts and the gantry), over
-/// ten frames: how many passes are encoded and how large the adverts' targets are. The gantry
-/// is slot 8 and is never reduced.
+/// ten frames of a stopped gantry clock: how many passes are encoded and how large the adverts'
+/// targets are. The gantry is slot 8 and is never reduced.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
 fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
@@ -460,13 +481,7 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(adapter.request_device(
-        &mesh_render::device_descriptor("advert quality test", &adapter),
-    )) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let passes = |quality| {
@@ -485,10 +500,7 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
         )
         .expect("building the cards");
         for frame in 0..10 {
-            let mut encoder =
-                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            cards.render(&queue, &mut encoder, frame as f32 / 60.0, &|_| 0.0, None);
-            queue.submit([encoder.finish()]);
+            cards.draw_frame(&device, &queue, frame as f32 / 60.0, 0.0);
         }
         let sizes: Vec<(u32, (u32, u32))> = cards
             .cards
@@ -519,7 +531,11 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
     }
     let (off, off_sizes) = passes(AdvertCards::Off);
     assert_eq!(off_sizes, on_sizes);
-    assert_eq!(off, 10 + 4, "the gantry every frame, each advert once");
+    assert_eq!(
+        off,
+        1 + 4,
+        "the gantry's clock stands still, so once; each advert once"
+    );
 }
 
 /// Every HD card pass the original draws is unlit `TEX * 1` (RPCS3, 2026-10-18): slots 2, 3, 5,
@@ -676,13 +692,7 @@ fn hd_gantry_card_holds_565_levels_of_linear_light() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("card 565 test", &adapter)),
-    ) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let loaded = crate::load(&crate::Options {
@@ -776,12 +786,7 @@ fn pulse_ps2_loads_slot_8_as_a_clocked_card() {
 /// `GO` at 4.5 s. A card that draws only its backdrop, or nothing, has no white pixel.
 fn gantry_card_at(source: &str, seconds: &[f32]) -> Option<Vec<Vec<u8>>> {
     let loaded = pulse_race(source)?;
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(
-        &mesh_render::device_descriptor("gantry card test", &adapter),
-    ))
-    .ok()?;
+    let (device, queue) = test_gpu()?;
     let cards: Vec<_> = loaded
         .billboards
         .adverts
@@ -1047,13 +1052,7 @@ fn the_zone_board_card_is_assembling_mid_clock() {
     let Some(loaded) = hd_zone_race() else {
         return;
     };
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("zone board test", &adapter)),
-    ) else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
     let cards: Vec<_> = loaded
@@ -1075,4 +1074,215 @@ fn the_zone_board_card_is_assembling_mid_clock() {
     let (start, mid) = (at(0.0), at(2.0));
     assert!(distinct_colours(&mid) >= 3, "a panel and its pieces");
     assert_ne!(start, mid, "the board moves over its assembly");
+}
+
+/// The ticks the player crosses the line on, and the race's last tick, of a three-lap race:
+/// lap 1 from the first, the lap before the last from the second, the last from the third.
+const CROSSINGS: [u64; 3] = [900, 1500, 2100];
+const RACE_END: u64 = 2500;
+
+/// The gantry's clock over that race: the card's own clock and the race manager's windows,
+/// as `gantry::race_clock` reads them off a race.
+fn race_seconds(
+    timeline: &crate::gantry::CardTimeline,
+    tracker: &mut crate::gantry::BoardTracker,
+    tick: u64,
+) -> f32 {
+    let clock = timeline.clock();
+    if clock.laps.is_none() {
+        return clock.seconds(tick);
+    }
+    let lap = CROSSINGS.iter().filter(|&&at| at <= tick).count() as u32;
+    let window = crate::gantry::BoardWindow::select(lap, 3, false);
+    let crossed = lap.checked_sub(1).map(|at| CROSSINGS[at as usize]);
+    let entry = tracker.observe(tick, window, crossed);
+    clock.seconds_in(tick, entry)
+}
+
+/// Runs a race past the gantry of `source` under `off`, where it is redrawn `states` times, once
+/// for each state in order, each picture being the board at that state's held frame and differing
+/// from the others; then under the other values, where it is redrawn every tick.
+fn check_gantry_states(source: &str, track: Option<&str>, mode: oag_race::Mode, states: usize) {
+    use oag_display::display::AdvertCards;
+    let Some(source) = oag_testdata::exact(source) else {
+        return;
+    };
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let loaded = crate::load(&crate::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        track: track.map(str::to_string),
+        mode,
+        ..crate::Options::default()
+    })
+    .expect("loading the race");
+    let mut cards = loaded.billboards.adverts;
+    cards.retain(|card| card.timeline.is_some());
+    assert_eq!(cards.len(), 1, "one gantry card");
+    // One card for every value: the setting is read on each draw, and the gantry is full size.
+    let mut cards = Cards::new(&device, &queue, cards, Anisotropy::Off, AdvertCards::Off)
+        .expect("building the card");
+    let draw = |cards: &Cards, seconds| cards.draw_frame(&device, &queue, 0.0, seconds);
+
+    let mut tracker = crate::gantry::BoardTracker::default();
+    let mut seen: Vec<(u64, usize, Vec<u8>)> = Vec::new();
+    for tick in 0..RACE_END {
+        let timeline = cards.cards[0]
+            .timeline
+            .as_ref()
+            .expect("the gantry's timeline");
+        let seconds = race_seconds(timeline, &mut tracker, tick);
+        let before = cards.encoded();
+        draw(&cards, seconds);
+        if cards.encoded() == before {
+            continue;
+        }
+        let timeline = cards.cards[0]
+            .timeline
+            .as_ref()
+            .expect("the gantry's timeline");
+        let state = timeline.drawn_state().expect("a listed board");
+        seen.push((tick, state, cards.read_targets(&device, &queue).remove(0).2));
+    }
+    let order: Vec<usize> = seen.iter().map(|&(_, state, _)| state).collect();
+    let ticks: Vec<u64> = seen.iter().map(|&(tick, ..)| tick).collect();
+    println!("states {order:?} on ticks {ticks:?}");
+    assert_eq!(
+        order,
+        (0..states).collect::<Vec<_>>(),
+        "one redraw a state, in order"
+    );
+    if let Ok(dir) = std::env::var("OAG_ADVERT_DUMP") {
+        let (width, height) = cards.cards[0].size;
+        let name = source.file_name().map(|n| n.to_string_lossy().into_owned());
+        let tag = format!("{}-{}", name.unwrap_or_default(), mode.name());
+        let circuit = track.map_or("default", |t| t.rsplit('\\').nth(1).unwrap_or("track"));
+        for (tick, state, pixels) in &seen {
+            let mut shown = pixels.clone();
+            shown
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .for_each(|p| p[3] = 255);
+            let png = oag_texture::png::encode_rgba(width, height, &shown);
+            std::fs::write(
+                format!("{dir}/off-{tag}-{circuit}-{state}-t{tick}.png"),
+                png,
+            )
+            .expect("writing the dump");
+        }
+    }
+    let table = cards.cards[0]
+        .timeline
+        .as_ref()
+        .expect("the gantry's timeline")
+        .states();
+    let full = cards.cards[0].size;
+    cards.quality = AdvertCards::On;
+    for (at, (_, state, pixels)) in seen.iter().enumerate() {
+        draw(&cards, table[*state].hold);
+        let want = cards.read_targets(&device, &queue).remove(0).2;
+        assert!(
+            *pixels == want,
+            "state {state}: the target is not the board at its held frame"
+        );
+        assert!(
+            seen[at + 1..].iter().all(|(_, _, other)| other != pixels),
+            "state {state} shows the same picture as a later one"
+        );
+    }
+
+    for quality in [AdvertCards::On, AdvertCards::HalfRate, AdvertCards::HalfRes] {
+        cards.quality = quality;
+        let mut tracker = crate::gantry::BoardTracker::default();
+        let span = 250..310;
+        let before = cards.encoded();
+        for tick in span.clone() {
+            let timeline = cards.cards[0].timeline.as_ref().expect("a timeline");
+            let seconds = race_seconds(timeline, &mut tracker, tick);
+            draw(&cards, seconds);
+        }
+        assert_eq!(
+            (cards.encoded() - before) as u64,
+            span.end - span.start,
+            "{quality}: redrawn every tick"
+        );
+    }
+    assert_eq!(cards.cards[0].size, full);
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU"]
+fn pulse_psp_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states("data/images/pulse-psp-usa.chd", None, time_trial, 8);
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd and a GPU"]
+fn pulse_ps2_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states("data/images/pulse-ps2-eu.chd", None, time_trial, 8);
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
+fn hd_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, time_trial, 8);
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
+fn hd_zone_board_under_off_redraws_once() {
+    let zone = oag_race::Mode::Zone;
+    check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, zone, 1);
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
+fn hd_detonator_board_under_off_redraws_once() {
+    let detonator = oag_race::Mode::Detonator;
+    check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, detonator, 1);
+}
+
+/// 2048's own circuits' board counts down by node motion and has no lap windows.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU"]
+fn native_2048_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states("data/extracted/vita/PCSF00007", None, time_trial, 6);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU"]
+fn hd_circuit_on_2048_gantry_under_off_redraws_once_a_state() {
+    check_gantry_states(
+        "data/extracted/vita/PCSF00007",
+        Some(r"Data\art\published\DLC1\environments\Vineta_K\track.vex"),
+        oag_race::Mode::TimeTrial,
+        8,
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4 and a GPU"]
+fn omega_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states("data/extracted/ps4", None, time_trial, 8);
+}
+
+/// Omega's own 2048 circuits keep 2048's board.
+#[test]
+#[ignore = "needs data/extracted/ps4 and a GPU"]
+fn native_omega_gantry_under_off_redraws_once_a_state() {
+    let time_trial = oag_race::Mode::TimeTrial;
+    check_gantry_states(
+        "data/extracted/ps4",
+        Some(r"Data\Environments2048\Altima\track.vex"),
+        time_trial,
+        6,
+    );
 }

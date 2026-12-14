@@ -294,6 +294,43 @@ pub const TITLE: &Title = &Title {
         // Pulse's start is `gantry::Clock::PULSE`.
         countdown_assembly_ticks: None,
         gantry_boards: None,
+        gantry_states: &[oag_title::adverts::BoardStates {
+            board: "321Go_StartFinish.vex",
+            states: &[
+                oag_title::adverts::BoardState {
+                    from: 0.0,
+                    hold: 0.0,
+                },
+                oag_title::adverts::BoardState {
+                    from: 1.0,
+                    hold: 1.0,
+                },
+                oag_title::adverts::BoardState {
+                    from: 1.7,
+                    hold: 1.7,
+                },
+                oag_title::adverts::BoardState {
+                    from: 2.5,
+                    hold: 2.5,
+                },
+                oag_title::adverts::BoardState {
+                    from: 3.017,
+                    hold: 3.5,
+                },
+                oag_title::adverts::BoardState {
+                    from: 6.0,
+                    hold: 8.0,
+                },
+                oag_title::adverts::BoardState {
+                    from: 9.5,
+                    hold: 9.9,
+                },
+                oag_title::adverts::BoardState {
+                    from: 12.35,
+                    hold: 12.8,
+                },
+            ],
+        }],
         mode_gantries: &[],
         origin: oag_title::Origin::Measured,
     }),
