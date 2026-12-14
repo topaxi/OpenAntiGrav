@@ -1458,8 +1458,8 @@ built no weapon pools when this was measured; since 2026-10-26 it builds eight b
   re-measured through the render path on such a model** (no Omega race loads a
   Zone model). What is
   *not* checked: the rotors' spin and the crowd against a reference (nothing
-  to compare with), and the shader's node-table ceiling on the Zone models,
-  which no race here loads.
+  to compare with). The shader's node-table ceiling is checked on every rig,
+  Zone models included (`no_omega_rig_overflows_the_node_table`).
 - **Lightmaps are bound, and their combination is chosen, not measured**
   (`omega-catchup`, 2026-09-30; **the combination is now read, see the next
   bullet**). The atlas is each material's `lightmap`

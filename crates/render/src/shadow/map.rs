@@ -554,8 +554,9 @@ const UNIFORM_STRIDE: u64 = 256;
 
 /// The most casters one depth layer draws: every craft, every weapon body in
 /// flight and every animated node of the circuit whose bound reaches the
-/// layer's box. A circuit authors up to [`oag_mesh::mesh::NODE_ANIM_LIMIT`]
-/// nodes, so this is room for every one of them twice over a full grid.
+/// layer's box. Past it the rest cast nothing that frame: a circuit moves up to
+/// [`oag_mesh::mesh::NODE_ANIM_LIMIT`] nodes, but only those reaching a box near
+/// the craft are casters.
 pub const MAX_DEPTH_CASTERS: usize = 512;
 
 /// Every uniform slot: the atlas's, then each depth layer's.
