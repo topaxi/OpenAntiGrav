@@ -762,6 +762,14 @@ pub fn run(
                 {
                     settings.race.team.clone_from(&first.id);
                 }
+                // The live Track Select lands on its first entry when the stored circuit is not
+                // listed, and writes it into the setting (`Session::open_track_picker`).
+                if kind == oag_ui_screens::picker::Kind::Track
+                    && !tracks.iter().any(|track| track.id == settings.race.track)
+                    && let Some(first) = tracks.first()
+                {
+                    settings.race.track.clone_from(&first.id);
+                }
                 let selected = tracks.iter().find(|track| track.id == settings.race.track);
                 let distance = match (kind, archives.as_mut(), selected) {
                     (oag_ui_screens::picker::Kind::Track, Some(archives), Some(track)) => {
