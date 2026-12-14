@@ -322,7 +322,7 @@ verdict, because a chunk's own `+0x07` space byte answers that outright and the
 geometric fallback never sees the new matrix - measured, not assumed
 (`crates/render/examples/hd_anim_placement.rs`).
 
-`mesh::NODE_ANIM_LIMIT` went 128 to 384 for the busiest file. `mesh::rcs` now
+`mesh::NODE_ANIM_LIMIT` was sized for this file (see "The node table's size" below). `mesh::rcs` now
 takes the same anchor split `mesh::build_class` already had, so the geometry
 moves rather than merely landing correctly.
 `crates/mesh/tests/hd_scenery_animation_ground_truth.rs` is the harness.
@@ -481,3 +481,39 @@ original frame was not re-taken: RPCS3 was held back by a running render benchma
   with `--world-clock-offset`; the yacht should then land where theirs is. Other circuits: not censused (the liners
   are Moa Therma's; Ubermall's `wohdmeshreflect` set is 73 nodes, not examined). Omega: not checked (its
   copy of Moa Therma is a `.rcsmodel` of the same nodes, `docs/rendering/water.md`; not run).
+
+## The node table's size
+
+`mesh::NODE_ANIM_LIMIT` is 768 slots (slot 0 the identity, 767 nodes), and
+`shaders/types.wesl`'s `NodeAnims` array is the same length
+(`the_shader_array_is_the_tables_size_and_the_binding_is_guaranteed`).
+
+Moving nodes per model, over every rig beside a `.rcsmodel` (2026-12-14, `placement::plan`,
+`anim_nodes + frozen`; `.vex` busiest files from the two HD and Pulse tests):
+
+| title | busiest model | moving nodes |
+| --- | --- | ---: |
+| 2048 (DLC) | `modesto_heights` (both directions) | 537 |
+| Omega | `environments/modesto_heights` (both directions) | 482 |
+| Omega | `environments2048/mall` | 456 |
+| 2048 | `environments/mall` | 433 |
+| Omega | `environments2048/park` | 420 |
+| 2048 | `environments/park` | 416 |
+| 2048 | `environments/subway` | 406 |
+| Omega | `environments/03_moa_therma` | 385 |
+| Wipeout HD | `modesto_heights/track.vex` (`Anim Transform`s in the file) | 259 |
+| Pulse | `16_Track` | 74 |
+
+At 384 slots the eight circuits above it froze their last nodes (2048's mall 50, 2048's
+`modesto_heights` 154, Omega's 99). `no_2048_rig_overflows_the_node_table` and
+`no_omega_rig_overflows_the_node_table` (`crates/mesh/tests/psp2_scenery_animation_ground_truth.rs`)
+hold every rig under the limit. **Omega: ported** (same planner, same table, its own test). Pure
+ships no `Anim Transform` circuit count here; the `.vex` path is bounded by HD's busiest file.
+
+**The binding.** A uniform of 48 KiB. Every device is requested with `wgpu::Limits::default`
+(`mesh_render::required_limits`: 64 KiB `max_uniform_buffer_binding_size`), so an adapter
+that cannot give it fails at `request_device`, before any pipeline. Native and Android use
+Vulkan, Metal or DX12 (and GL, best effort) through the same descriptor; the web build is
+WebGPU only (no `webgl` feature), whose default limit is the same 64 KiB. A skinned vertex
+packs a slot in 10 bits (`mesh::node_blend`), so the table cannot pass 1,024 without
+widening that word.

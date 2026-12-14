@@ -46,7 +46,7 @@ impl Drawable {
         let align = u64::from(device.limits().min_uniform_buffer_offset_alignment);
         let stride = |size: u64| size.div_ceil(align) * align;
         let usage = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
-        let pool = |label, size: u64, initial: &[u8]| {
+        let pool = |label, size: u64, initial: &[u8], count: usize| {
             let length = stride(size) * count.max(1) as u64;
             if initial.is_empty() {
                 return device.create_buffer(&wgpu::BufferDescriptor {
@@ -62,25 +62,35 @@ impl Drawable {
             }
             oag_gpu::init_buffer::init(device, label, usage, &contents)
         };
-        let uniforms = pool("race uniforms", mesh_render::UNIFORMS_SIZE, &[]);
+        let uniforms = pool("race uniforms", mesh_render::UNIFORMS_SIZE, &[], count);
         let animates = !(self.model.anim_tracks.is_empty() && self.model.anim_nodes.is_empty())
             || Self::carries_per_instance_program(&self.model);
+        // A model with no nodes never writes this block (`write_node_anims` returns first),
+        // so every slot reads one identity table instead of 48 KiB of its own.
+        let node_slots = if self.model.anim_nodes.is_empty() {
+            1
+        } else {
+            count
+        };
         let animation = animates.then(|| {
             (
                 pool(
                     "texture animation",
                     mesh_render::TEX_ANIMS_SIZE,
                     bytemuck::bytes_of(&mesh_render::TexAnims::default()),
+                    count,
                 ),
                 pool(
                     "node animation",
                     mesh_render::NODE_ANIMS_SIZE,
                     bytemuck::bytes_of(&mesh_render::NodeAnims::default()),
+                    node_slots,
                 ),
                 pool(
                     "emissive glow",
                     mesh_render::EMISSIVES_SIZE,
                     bytemuck::bytes_of(&mesh_render::Emissives::of(&self.model)),
+                    count,
                 ),
             )
         });
@@ -119,7 +129,8 @@ impl Drawable {
                     ),
                     Some((anims, node_anims, emissive)) => {
                         offsets.anims = at * stride(mesh_render::TEX_ANIMS_SIZE);
-                        offsets.node_anims = at * stride(mesh_render::NODE_ANIMS_SIZE);
+                        let node_at = if node_slots == 1 { 0 } else { at };
+                        offsets.node_anims = node_at * stride(mesh_render::NODE_ANIMS_SIZE);
                         offsets.emissive = at * stride(mesh_render::EMISSIVES_SIZE);
                         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                             label: Some("animation"),
@@ -131,7 +142,13 @@ impl Drawable {
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 1,
-                                    resource: range(node_anims, mesh_render::NODE_ANIMS_SIZE),
+                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                                        buffer: node_anims,
+                                        offset: offsets.node_anims,
+                                        size: std::num::NonZeroU64::new(
+                                            mesh_render::NODE_ANIMS_SIZE,
+                                        ),
+                                    }),
                                 },
                                 wgpu::BindGroupEntry {
                                     binding: 2,

@@ -350,3 +350,31 @@ fn the_texture_table_scrolls_a_surface() {
          not applying the texture-transform table"
     );
 }
+
+/// A slot far up the table is read by the shader, not clamped to a lower one: 599 nodes
+/// stand still and the 600th slides, so a shader array shorter than the Rust table leaves
+/// the quad where it was.
+#[test]
+fn a_slot_past_five_hundred_moves_its_geometry() {
+    let moving = moving_quad(600);
+    let slide = moving.anim_nodes[0].clone();
+    let still = AnimNode {
+        transform: Motion::Vex(Box::new(vex::AnimTransform::default())),
+        ..slide.clone()
+    };
+    let mut model = moving;
+    model.anim_nodes = vec![still; 599];
+    model.anim_nodes.push(slide);
+
+    let Some(first) = capture(&model, 0.0) else {
+        println!("skipping: no GPU adapter");
+        return;
+    };
+    let later = capture(&model, 1.0).expect("the device worked a moment ago");
+    let a = bright_centroid(&first, 128, 128).expect("the quad is drawn at all");
+    let b = bright_centroid(&later, 128, 128).expect("the quad is still drawn");
+    assert!(
+        (b.0 - a.0).abs() > 8.0,
+        "slot 600 did not move: {a:?} then {b:?} - the shader's array ends before it"
+    );
+}
