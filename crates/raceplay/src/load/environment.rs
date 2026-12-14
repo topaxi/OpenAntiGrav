@@ -662,6 +662,7 @@ pub(super) fn envsettings_mirror(
             .as_ref()
             .and_then(|env| env.scalar(WATER_DISTORTION))
             .unwrap_or(default.distortion),
+        surface: None,
     };
     report.push(format!(
         "{track}: planar sea reflection mirrored about y = {} (water plane height {}), \

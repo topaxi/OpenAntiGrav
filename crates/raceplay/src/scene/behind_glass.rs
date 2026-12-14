@@ -76,6 +76,11 @@ pub struct Mirror {
     pub plane_height: f32,
     /// `Water.Water distortion`, the sea program's `distortion.z`.
     pub distortion: f32,
+    /// `None` for HD's own job. `Some(y)` for this project's `enhanced` water on a circuit
+    /// whose water lies at height `y` (chosen, not measured): the eye test is against `y`, the
+    /// lights are bound as the main view binds them, and whatever lies under the water is
+    /// clipped off the target.
+    pub surface: Option<f32>,
 }
 
 impl Mirror {
@@ -84,13 +89,51 @@ impl Mirror {
     pub const DEFAULT: Self = Self {
         plane_height: -50.0,
         distortion: 40.0,
+        surface: None,
     };
+
+    /// `enhanced` water's mirror for water at height `y`: `y' = 2 y - y`.
+    #[must_use]
+    pub fn enhanced(y: f32) -> Self {
+        Self {
+            plane_height: 2.0 * y,
+            distortion: ENHANCED_DISTORTION,
+            surface: Some(y),
+        }
+    }
+
+    /// The eye height below which the target is only cleared.
+    fn floor(self) -> f32 {
+        self.surface.unwrap_or(self.plane_height)
+    }
 
     /// World to world: `y' = h - y`.
     fn matrix(self) -> Mat4 {
         Mat4::from_translation(Vec3::new(0.0, self.plane_height, 0.0))
             * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0))
     }
+}
+
+/// How far `enhanced` water pushes its lookup along its wave normal, in world units. Chosen,
+/// not measured.
+const ENHANCED_DISTORTION: f32 = 14.0;
+
+/// `matrix` with its near plane laid on the world plane `y = height`, so nothing under the
+/// water reaches the target (an oblique near plane, for a `0..1` clip depth). The `x`, `y`
+/// and `w` rows are `matrix`'s own, so the picture does not move.
+fn clip_below(matrix: Mat4, height: f32) -> Mat4 {
+    let plane = oag_core::math::Vec4::new(0.0, 1.0, 0.0, -height);
+    let inverse = matrix.inverse();
+    let in_clip = inverse.transpose() * plane;
+    let sign = |v: f32| if v < 0.0 { -1.0 } else { 1.0 };
+    let corner = inverse * oag_core::math::Vec4::new(sign(in_clip.x), sign(in_clip.y), 1.0, 1.0);
+    let reach = plane.dot(corner);
+    if reach <= 1.0e-6 {
+        return matrix;
+    }
+    let mut rows = [matrix.row(0), matrix.row(1), matrix.row(2), matrix.row(3)];
+    rows[2] = plane / reach;
+    Mat4::from_cols(rows[0], rows[1], rows[2], rows[3]).transpose()
 }
 
 /// The clip-space flip that keeps the mirrored target's winding the main view's.
@@ -422,6 +465,7 @@ impl Target {
         scene: &mesh_render::Scene,
         seconds: f32,
     ) {
+        let surface = self.mirror.and_then(|mirror| mirror.surface);
         if let Some(sky) = &self.sky {
             let at = Mat4::from_translation(eye);
             sky.write(queue, matrix, at, matrix * at);
@@ -438,7 +482,7 @@ impl Target {
                 }),
             ..*scene
         };
-        if self.mirror.is_some() {
+        if self.mirror.is_some_and(|mirror| mirror.surface.is_none()) {
             blocks.write(
                 queue,
                 block,
@@ -448,7 +492,12 @@ impl Target {
             blocks.write(queue, block, SceneKind::Reflection, &reflected_scene(scene));
         } else {
             blocks.write(queue, block, SceneKind::GlassAlternate, &alternate);
+            if self.mirror.is_some() {
+                blocks.write(queue, block, SceneKind::Reflection, scene);
+            }
         }
+        // The sky is at infinity, so it keeps the unclipped matrix.
+        let matrix = surface.map_or(matrix, |height| clip_below(matrix, height));
         for drawable in [&self.alternate, &self.primary].into_iter().flatten() {
             drawable.write(queue, matrix, Mat4::IDENTITY, matrix);
             drawable.write_anims(queue, seconds);
@@ -581,7 +630,7 @@ impl Scene {
         };
         // The reflect job runs only while the eye is above the plane height
         // (`Scene_PrepareFrame`, `0x003ac014`..`0x003ac030`); below it the target is cleared.
-        let above = eye.y > mirror.plane_height;
+        let above = eye.y > mirror.floor();
         // The sky cube is placed at the mirrored eye, so the mirror carries it back round the
         // camera: the sky's rotation with its `y` row negated, as the target's sky draws read.
         target.write(
@@ -807,6 +856,27 @@ mod tests {
         // An involution, so the sky cube placed at the mirrored eye lands back on the eye.
         let eye = Vec3::new(211.9, 37.7, -368.0);
         assert!((m.transform_point3(m.transform_point3(eye)) - eye).length() < 1e-4);
+    }
+
+    /// The oblique matrix keeps the picture and lays depth 0 on the plane, under it negative.
+    #[test]
+    fn the_clip_plane_keeps_the_picture_and_cuts_under_the_water() {
+        let view = Mat4::look_at_rh(
+            Vec3::new(0.0, 40.0, 0.0),
+            Vec3::new(0.0, 20.0, -100.0),
+            Vec3::Y,
+        );
+        let main = Mat4::perspective_rh(1.2, 1.7, 1.0, 5000.0) * view;
+        let mirrored = flip_x() * main * Mirror::enhanced(-10.0).matrix();
+        let clipped = clip_below(mirrored, -10.0);
+        for (y, above) in [(5.0, true), (-30.0, false)] {
+            let point = oag_core::math::Vec4::new(3.0, y, -200.0, 1.0);
+            let (a, b) = (mirrored * point, clipped * point);
+            assert!(
+                (a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3 && (a.w - b.w).abs() < 1e-3
+            );
+            assert_eq!(b.z > 0.0, above, "at y {y}: z {}", b.z);
+        }
     }
 
     /// The mirror alone reverses the winding; with the clip flip the determinant is the main

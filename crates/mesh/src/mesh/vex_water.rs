@@ -182,6 +182,63 @@ pub fn enhanced_sea(model: &mut Model) -> Report {
     report
 }
 
+/// Whether vertex `v` of `model` names an enhanced water entry.
+fn is_water_vertex(model: &Model, v: &crate::mesh::GpuVertex) -> bool {
+    let entry = v.slots >> slots::MATERIAL_SHIFT;
+    entry != 0
+        && model
+            .emissive
+            .get(entry as usize - 1)
+            .is_some_and(|e| e.program == [PROGRAM_WATER, ENHANCED_KIND])
+}
+
+/// The height of the tagged water, the plane a planar reflection mirrors about: the median of
+/// the water triangles' heights weighted by their area seen from above, so a small sheet at
+/// another height does not move it. `None` where nothing is tagged. Chosen, not measured.
+#[must_use]
+pub fn height(model: &Model) -> Option<f32> {
+    let mut triangles = Vec::new();
+    for draw in model.draws.iter() {
+        let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
+        for tri in indices.as_chunks::<3>().0 {
+            let v = tri.map(|i| &model.vertices[i as usize]);
+            if !is_water_vertex(model, v[0]) {
+                continue;
+            }
+            let [a, b, c] = v.map(|v| v.position);
+            let area = ((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])).abs();
+            triangles.push(((a[1] + b[1] + c[1]) / 3.0, area));
+        }
+    }
+    triangles.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let half = triangles.iter().map(|(_, area)| area).sum::<f32>() * 0.5;
+    let mut seen = 0.0;
+    triangles.iter().find_map(|&(y, area)| {
+        seen += area;
+        (seen >= half).then_some(y)
+    })
+}
+
+/// What a planar reflection of water at `height` draws: `model` without its water and without
+/// the draws that lie wholly below the plane. A `.vex` circuit authors no reflect set, so this
+/// is the whole circuit above the water, chosen, not measured.
+#[must_use]
+pub fn reflected(model: &Model, height: f32) -> Model {
+    let mut out = model.clone();
+    let keep = |draw: &crate::mesh::DrawCall| {
+        let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
+        let vertices = || indices.iter().map(|&i| &model.vertices[i as usize]);
+        !vertices().any(|v| is_water_vertex(model, v))
+            && (draw.moving || vertices().any(|v| v.position[1] > height))
+    };
+    out.draws.retain(keep);
+    out.alpha_tested_draws.retain(keep);
+    out.transparent_draws.retain(keep);
+    out.shine_draws.clear();
+    out.caustic = Default::default();
+    out
+}
+
 /// What tells the open sea's entry from a sheet's.
 struct Surface {
     /// Multiplies the texture's mean: the colour the surface is drawn in.

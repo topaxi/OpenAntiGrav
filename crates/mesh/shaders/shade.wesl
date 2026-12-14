@@ -98,6 +98,21 @@ fn env_probe_irradiance_uv(uv: vec2<f32>) -> vec2<f32> {
     return clamped * 0.5;
 }
 
+// The planar reflection target at a water point: the point pushed `distortion * (N.x, 0, N.z)`,
+// projected through `scene.refraction` and kept inside the rectangle the target was drawn
+// into (`scene.sea_reflection.zw`), as the stored, encoded value. HD's sea and `enhanced`
+// water read it (`docs/rendering/water.md`, "The planar reflection, drawn").
+fn planar_reflection(world: vec3<f32>, n_lit: vec3<f32>) -> vec3<f32> {
+    let pushed = world + scene.sea_reflection.x * vec3<f32>(n_lit.x, 0.0, n_lit.z);
+    let q = scene.refraction * vec4<f32>(pushed, 1.0);
+    let ndc = q.xy / max(q.w, 1e-6);
+    let uv = min(vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y), scene.sea_reflection.zw);
+    let texel = textureSampleLevel(behind_glass_tex, shadow_sampler, uv, 0.0).rgb;
+    // A gamma target already stores the encoded value, which is `R` as it is.
+    let stored = clamp(texel, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(stored, encode(clamp(target_in(texel), vec3<f32>(0.0), vec3<f32>(1.0))), linear_out > 0.5);
+}
+
 // **Omega's hull ambient**, `(Ks + (K - Ks) * shadow) * max(0.01, SH9(n))`, from the craft's row of
 // `sh_probe_table` (`oag_raceplay::sh_probes`; `docs/ghidra/functions/ps4-omega-eu/hull-tone.md`,
 // "The program"): nine rgb coefficients, then `(K, Ks, 1, 0)`. `.w` of the result is 1 where the
@@ -1740,15 +1755,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             let weight = select(select(in.colour.rgb, vec3<f32>(glint_weight), water > 3.5), vec3<f32>(row_tint.w), water < 2.5);
             var sea = encode(sky);
             if scene.sea_reflection.y > 0.5 {
-                let pushed = in.world + scene.sea_reflection.x * vec3<f32>(n_lit.x, 0.0, n_lit.z);
-                let q = scene.refraction * vec4<f32>(pushed, 1.0);
-                let ndc = q.xy / max(q.w, 1e-6);
-                // Kept inside the rectangle the target was drawn into (`scene.sea_reflection.zw`).
-                let uv = min(vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y), scene.sea_reflection.zw);
-                let texel = textureSampleLevel(behind_glass_tex, shadow_sampler, uv, 0.0).rgb;
-                // A gamma target already stores the encoded value, which is `R` as it is.
-                let stored = clamp(texel, vec3<f32>(0.0), vec3<f32>(1.0));
-                sea = select(stored, encode(clamp(target_in(texel), vec3<f32>(0.0), vec3<f32>(1.0))), linear_out > 0.5);
+                sea = planar_reflection(in.world, n_lit);
             }
             sky_reflection = select(sky, sea, water < 1.5) * weight;
         }
@@ -2190,11 +2197,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // the gamma the rest of the sum is in.
     var enhanced_rgb = vec3<f32>(0.0);
     if water > 4.5 {
-        let sky = encode(textureSampleLevel(
-            sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-to_eye, n_lit)), 0.0,
-        ).rgb);
+        let planar = scene.sea_reflection.y > 0.5;
+        var sky: vec3<f32>;
+        if planar {
+            sky = planar_reflection(in.world, n_lit);
+        } else {
+            sky = encode(textureSampleLevel(
+                sky_probe_tex, shadow_sampler, env_probe_uv(reflect(-to_eye, n_lit)), 0.0,
+            ).rgb);
+        }
         enhanced_rgb = enhanced_water(
             row_tint, row_scale.x, water_specular_colour(water_entry), in.colour.rgb, n_lit, to_eye, sky,
+            planar,
         );
     }
     let composed = select(

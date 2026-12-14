@@ -47,6 +47,39 @@ pub(super) fn apply(
     }
 }
 
+/// The planar reflection `enhanced` water samples, where `track_model` has water: the
+/// circuit above the water mirrored into HD's reflection target (`scene::behind_glass`,
+/// [`crate::scene::behind_glass::Mirror::enhanced`]).
+pub(super) fn reflection(
+    track_model: &Model,
+    law: Water,
+    track: &str,
+    resolution: oag_display::display::ReflectionResolution,
+    report: &mut Vec<String>,
+) -> Option<crate::BehindGlassModels> {
+    if law != Water::Enhanced {
+        return None;
+    }
+    let height = mesh::vex_water::height(track_model)?;
+    let reflected = mesh::vex_water::reflected(track_model, height);
+    report.push(format!(
+        "{track}: enhanced water reflects the circuit about y = {height:.2}, {} draw(s)",
+        reflected.draws.len()
+            + reflected.alpha_tested_draws.len()
+            + reflected.transparent_draws.len()
+    ));
+    Some(crate::BehindGlassModels {
+        size: crate::scene::behind_glass::REFLECTION_SIZE,
+        groups: mesh::rcs::BehindGlass {
+            primary_fog: Some(reflected),
+            alternate_fog: None,
+        },
+        alternate_fog: None,
+        mirror: Some(crate::scene::behind_glass::Mirror::enhanced(height)),
+        resolution,
+    })
+}
+
 /// Hands the model the title's underwater fog where a vertex of it is flagged for one. It is
 /// the circuit's own picture, so the setting does not move it.
 fn underwater_fog(
