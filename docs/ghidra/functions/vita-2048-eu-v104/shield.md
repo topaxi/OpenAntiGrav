@@ -209,9 +209,12 @@ too; whether 2048's absorb goes through `slot+0x1b8` was not read.
 
 ## Open
 
-- How the `2048_Magnetic_Shield` program uses `ShieldColour` (alpha `0`, RGB `4.59`): unread. Recipe:
-  `oag_rcs::gxp` over the material's `.gxp` programs for the constant named `ShieldColour` and its
-  consumers; the 2048 shell is invisible if the program multiplies by `.a`.
+- ~~How the `2048_Magnetic_Shield` program uses `ShieldColour`~~ Read 2026-12-14 (`vita-usse.py`,
+  the material's fragment program `#1`, confidence 85): `ShieldColour` is a **three-component**
+  uniform, so `.a` never reaches a pixel; output alpha is `tex.r^2 * attribute`. The same as the
+  PS4 recompile. With the cockpit sphere now loaded from `Data\Weapons2048` (alpha `0`, the same
+  material), the target-alpha maximum gives `0`; this engine does read that alpha, so
+  `oag_livery` stands a `2048_Magnetic_Shield` shell's as `1`.
 - The two draw routines were read for constants, not traced instruction for instruction.
 
 

@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-13
-summary: "2048 weapon bodies draw from Data/Weapons2048; still missing: trails, rim-glow set (with Omega), triggers, small wiring"
+updated: 2026-12-14
+summary: "2048 bodies and ribbons draw; open: rim-glow set (with Omega), unread triggers, Missile explosion model, Omega leach strip"
 categories: [gameplay]
 size: L (55)
 difficulty: medium (50)
@@ -10,39 +10,44 @@ difficulty: medium (50)
 
 # 2048's weapon bodies and several effects are not drawn
 
-2048 draws its Rocket, Mine, Bomb, muzzle flash, plasma shells and Missile explosion from
-`Data\Weapons2048` (`oag_2048::weapons`). The rim-glow bodies, the trails, the plasma bolt's head
-and several triggers are still missing. The per-weapon picture is the "Visuals" table in
-[weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); do not copy it here.
+2048 draws its Rocket, Mine, Bomb, muzzle flash, plasma shells, Missile explosion, cockpit
+shield sphere and weapon ribbons (Rocket smoke, Missile pair, LeachBeam strip; Omega's Rocket
+and Missile ribbons too). The rim-glow bodies, the plasma bolt's head and several triggers are
+still missing. The per-weapon picture is the "Visuals" table in
+[weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); the ribbon read is
+[weapon-ribbons.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md). Do not
+copy them here.
 
 ## What is settled
 
 - **Root and names** are read off 2048's constructors: all go through `0x8120c3b4`, `Data/Weapons`
   below mode `0x17`, else `Data/Weapons2048`
   ([weapon-models.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md)).
-- **Lane 1 landed** (2026-12-13), Omega check: ported.
 - **The builder exists** for the rest: `oag_raceplay::load::weapon_models` builds Vita models.
+- **2048's Missile has no ball heads in its own events**: the executable builds them only below
+  mode `0x17`, so `missile_head` is absent there, not held back. The LeachBeam ball is the same:
+  `WO_LEACHBEAM_BALL` takes its place.
 
 ## Open
 
 Lanes in order. Sizes are estimates, confidence in brackets.
 
-1. **Trails and ribbons** (M (40), medium (45)). `rocket_trail`, `missile_trail`, `missile_head`,
-   `leach_strip`. HD draws them; 2048 ships `data/ribboneffects`. Omega's leach strip drew too
-   faint to see, so judge it from a screenshot. Missile ribbons:
-   `hd-furys-weapons-draw-pulses-fallbacks-not-their-own-models.md`.
-2. **Rim-glow bodies, one lane for both titles** (L (40), hard (50)). Plasma ball, bomb blast set,
+1. **Rim-glow bodies, one lane for both titles** (L (40), hard (50)). Plasma ball, bomb blast set,
    LeachBeam ball, Missile head. They build and draw wrong on Omega because
    `oag_mesh::mesh::rcs::rim_glow` fingerprints PS3 programs only. Needs the GXP and GCN
    programs identified. 2048's draw of them has not been tried.
-3. **Triggers, RE first** (M (40), medium (40)). `hit_spark`, `leach_hit_spark`, `bomb_rays`,
-   `bomb_glow`: what raises each on 2048 is unread. Do not fire them on a guess.
-4. **Small wiring** (S (60), easy (50)). HD's `WO_ROCKET_FIRE` launch bars (checked, applies, not
-   wired). The comment on `oag_2048::race::DETONATOR_OBJECTS` calls its `Data\Weapons` chosen; it is
-   read now (Detonator is mode `0xe`, `weapon-models.md`), so relabel it.
-5. **Seen while wiring** (S (60), easy (55)). On several craft the muzzle flash sits under the wing, where their `cannon_flash` locators are; unchecked against the
-   original. The race loads `Data\Weapons\vr_shield_cockpit` although a mode `>= 0x17` takes
-   `Data\Weapons2048` ([shield.md](../../docs/ghidra/functions/vita-2048-eu-v104/shield.md)).
+2. **Triggers, RE first** (M (40), medium (40)). `hit_spark`, `leach_hit_spark`, `bomb_rays`,
+   `bomb_glow`: what raises each on 2048 is unread. Do not fire them on a guess. 2048's
+   `WO_LEACHBEAM_BALL` is now read (the ball in 2048's own events, `0x811ebda8`) and not fired.
+3. **Missile explosion model** (S (50), easy (60)). The executable loads `HD_missile_explosion`
+   only below mode `0x17` (`0x811f6e82`), so 2048's own events never draw it; `oag_2048` still
+   names `Data\Weapons2048`'s. Dropping it needs a look at what the explosion then shows.
+4. **Omega's LeachBeam strip** (M (30), hard (40)). Its textures are 2048's; its GCN program is
+   unread, so whether it carries 2048's alpha gain is unknown.
+5. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element on
+   `data/Tex/LeachBeam.gxt` (`0x811e9984`) is not drawn; the Rocket smoke's frame 2 and the strip's
+   motion are inherited from HD, not read off 2048's GXP; the cockpit shield sphere was not seen
+   in a headless internal-view capture, before or after its path changed.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -53,5 +58,5 @@ Already owned by other threads, not repeated here: Plasma triggers
 
 ## Next Steps
 
-1. Lane 1 (trails), judged from screenshots.
-2. Lane 2 (rim-glow) for 2048 and Omega together.
+1. Lane 1 (rim-glow) for 2048 and Omega together.
+2. Lane 3, judged from screenshots.
