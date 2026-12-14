@@ -265,7 +265,8 @@ vertex-blend keys in the file (`0x68c22377`, `0x8d86bf26`, `0x298abea0`), the fr
 
 So a track-bit draw runs the craft-shadow programs and a scenery draw does not, and either takes the vertex light only when the
 per-draw selection keeps one or more lights. Ours draws program 40 with the craft shadow maps and the selected engine lights
-already ([ship-shadows.md](ship-shadows.md), [engine-light.md](engine-light.md), "The per-draw selection, wired"), so neither axis
+already (`crates/mesh/shaders/shade.wesl`, the program-40 branch: `mask` carries the craft occlusion, `spu` the selected lights;
+[ship-shadows.md](ship-shadows.md), [engine-light.md](engine-light.md), "The per-draw selection, wired"), so neither axis
 of the permutation is missing from ours. What it means for Moa's picture is on the material page.
 
 Omega: **checked, differs**. Omega's Moa Therma is HD's own circuit re-cooked with HD's `Diffuse_Normal_Specular` program

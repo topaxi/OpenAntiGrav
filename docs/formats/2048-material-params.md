@@ -846,15 +846,26 @@ draw takes a permutation ours draws. Two more measurements say the same:
   25.2/26.3/25.1 against 29.3/30.4/28.5; far road `300,175,660,255` 72.0/72.8/64.3 against 81.7/80.8/73.6; near left
   `0,300,300,544` 124.3/125.7/124.6 against 123.8/125.1/124.1; near right `665,340,960,544` 59.0/59.4/59.4 against
   60.6/61.0/60.9. The deficit is grey and grows with distance (the near boxes agree), so it is not a light colour and not exposure.
-- **Not the fog** (a scratch build with the fog lerp removed: `road` + `sides` 4.38 unchanged, pair 12.88 to 12.92).
+- **Ours' fog contributes nothing at this frame** (a scratch build with the fog lerp removed: `road` + `sides` 4.38 unchanged, pair
+  12.88 to 12.92). That says nothing about how much the original fogs: a grey offset that grows with distance is what a different
+  original fog would make, so the original's fog on Moa is a candidate, not ruled out. The upload takes `fogColour` from a region
+  table (`DAT_815202e4`, index `DAT_815192b4`; the Empire Climb section below), not from the default. Against it: Moa authors a cyan fog (`Lighting.Fog colour` `0.137 0.659 0.757`, density `0.0004`; every
+  `Fog Region Colour Override` is zero), and the far deficit is neutral (+9.7/+8.0/+9.3 theirs over ours), where more of that fog
+  would raise green and blue over red. `Lighting.Depth Fog Offset RecipRange` (`0 0.01`) is not read.
 - **About a fifth of the box is alignment, not shading.** Shifting ours horizontally (whole box, 12 px borders cropped) lowers
   `road` + `sides` from 3.88 to 3.18 at `+5` px; per region the best shift is `+7` px on the near left road (`0.74` against `2.26`
   of the box), `+4` on the middle left, `+2` near right, `0` to `+1` on the far road and right wall, 0 on the sky. A shift that
   grows towards the camera is parallax: ours' eye sits a little to the side of the original's (or the near geometry differs),
   which is a capture term for the pose (lane 8 of the 2048 pairs thread), not a light law. The brief's box is scored unshifted.
 
-Open: the far, neutral deficit (about -10 levels on the far road, -4 on the right wall). Not probed on Moa: the lightmap texel
-itself at those chunks and `novaScaleBiasPower` in RAM (the live-poke recipe of the Empire Climb section below, with Moa's grid).
+Open: the far, neutral deficit (about -10 levels on the far road, -4 on the right wall). Not probed on Moa: the original's fog (the region
+table entry), the lightmap texel itself at those chunks and `novaScaleBiasPower` in RAM (the live-poke recipe of the Empire Climb section below, with Moa's grid).
+The read was tried once (2026-12-14) and did not reach the grid: `vita-2048-pair.py --walk --autopilot off --game-mode hd --node 510 340
+--track 'Data\art\published\DLC1\environments\Moa_Therma\track.vex' --mode single_race --team Feisar --skip-craft-offset --rename-track
+Vineta_K Moa_Therma --read-pose --ram-read idx=0x815192b4:u32 --ram-read fogtab=0x815202e4:hex64 --ram-read fog0=0x8152038c:hex32 --ram-read
+nova=0x815d1400:hex12` (the pair's own argv plus the reads) stalled on the intro movie on the way to the Game Mode grid, as three Empire Climb
+boots did. A private `HOME` needs the config at `$HOME/.config/Vita3K/config.yml` as well (else `--installed-path: No installed app`), and the
+hull-shake patch found its call site 0 times on that boot. `--read-pose` in the same run would also settle the parallax share above.
 Omega: **checked, differs**. Omega's Moa Therma
 is HD's own `03_moa_therma` re-cooked; its lightmapped `Diffuse_Normal_Specular` pixel program (`data01.psarc`,
 `gcn_dump --at 0xad04`, 183 instructions) also reads `shadowLightDirection` and `reflectiveBlurCoeffs`, which 2048's #16
