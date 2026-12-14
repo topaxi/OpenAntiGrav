@@ -20,6 +20,11 @@ pub mod pose_hold;
 pub mod pose_lean;
 mod probe;
 mod race_bench;
+
+/// Whether this run is a whole-race render benchmark (`race_bench`).
+pub(crate) fn is_render_bench() -> bool {
+    race_bench::requested().is_some()
+}
 mod shot;
 pub mod spectrum;
 pub mod tick;
