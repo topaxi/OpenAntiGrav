@@ -170,6 +170,10 @@ pub const TITLE: &Title = &Title {
         boost_spikes: &["ef_SpikesLeftShape", "ef_SpikesRightShape"],
         boost_shapes: &[],
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",
+        // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.
+        sprite_law: oag_title::flare::SpriteLaw::Window {
+            tuning: "/data/art/published/ships/shipeffectstweaks.txt",
+        },
         // `EngineFlare_SubmitVertexLight`, `0x812726d6`
         // (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, confidence 82), the same
         // branches and constants as Omega's. The native `Ships\` roster is the 2048 era; the

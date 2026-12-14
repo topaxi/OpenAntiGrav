@@ -897,6 +897,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
+    let flare_sprite = assets::flare_sprite_tuning(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &mut report,
+    );
 
     // The LeachBeam ribbon's own texture - see `assets::leach_beam_texture`.
     // A table that failed to load keeps asking, as it always did.
@@ -1155,6 +1160,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .map(|livery| livery.collision_fx.iter().map(|a| a.position).collect())
             .collect(),
         collision_fx,
+        flare_sprite,
         scenery_fx: Default::default(),
         scene_lights,
         effects,

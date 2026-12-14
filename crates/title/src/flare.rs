@@ -44,6 +44,18 @@ pub enum Flare {
     Unread,
 }
 
+/// The law a title's sprite flare follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpriteLaw {
+    /// HD's `EngineFlare_RenderTick`: constants of HD's own tuning file, a
+    /// fade out from 15 units and `cos^32`.
+    Falloff,
+    /// 2048's `EngineFlare_DrawSprite`: a distance window and the linear view
+    /// dot, its constants read off `tuning`, the disc's `ShipEffectsTweaks.txt`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`).
+    Window { tuning: &'static str },
+}
+
 /// A per-team flare model: the stem beside the hull, and the two node groups
 /// its tree is authored in.
 ///
@@ -104,6 +116,8 @@ pub struct Authored {
     /// on HD and `.gxt` on 2048 - both executables carry the literal. The
     /// extension says which decoder reads it.
     pub sprite: &'static str,
+    /// Which recovered law fades and sizes [`Self::sprite`].
+    pub sprite_law: SpriteLaw,
     /// The craft's engine light: the point light `EngineLightData.xml` hangs
     /// behind the nozzle, with the colours and falloff the executable carries
     /// (`EngineFlare_SubmitSpuLight` on HD, `EngineFlare_SubmitVertexLight` on
