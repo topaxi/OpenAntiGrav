@@ -37,6 +37,8 @@ exactly 4x but not Pulse's typeface at high resolution.
   Wiring would mean deciding whether a 2048-era circuit may draw Omega's HD-lineage `2097_HUD`
   (the original names `2048_hud` outright), then giving `CircuitLineage` a skin list (about half a
   day).
+- Retro skins, not modelled: the clock's grey blink under 4 s, `nrgBarWo3`'s slanted edge and
+  97-unit floor, and Omega's own laws (not decompiled).
 - `hud_scale` has no settings row and no per-title default; `sharp-bilinear`
   everywhere raster is a chosen default (Deck: `integer` shrinks the HUD 25 %).
 
@@ -54,8 +56,8 @@ exactly 4x but not Pulse's typeface at high resolution.
    raster-HUD titles~~: landed (`hud-skins.md` part D). Optional: a settings row
    for `hud_scale`, as a follow-up.
 2. ~~`skins` table, HD's and Omega's `2097` and `wo3`~~: landed 2026-10-16
-   (`hud-skins.md` part E). The loyalty gate landed 2026-10-16 (HD's own `any` evaluation inherited from Pulse, untraced). Open from it: `HUD Style P2`, and an original frame of a retro skin to
-   settle the chosen bar mapping, the 2097 lap counter overlap and the WIP3OUT white tags.
+   (`hud-skins.md` part E). The loyalty gate landed 2026-10-16 (HD's own `any` evaluation inherited from Pulse, untraced). Open from it: `HUD Style P2`. The retro looks were compared against the
+   original and the runtime rules wired 2026-12-14 (`hud-readouts.md`, "The retro skins").
 3. **Pulse sprites from the 4x sheet** when HD, Omega or 2048 is also mounted:
    an asset substitution, not a skin; sprites only, the text stays 25 px. Needs a
    product decision first (a Pulse draw depending on a second disc). Not built

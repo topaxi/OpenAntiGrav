@@ -330,6 +330,14 @@ Everything under `data/saves/` is game-derived and gitignored; members reach it 
 
 See `.claude/skills/oag-drive/member-rules.md`, "Waiting on an emulator capture".
 
+## HD `HUD Style` on a save that has not unlocked it
+
+The DISPLAY row lists only `HD` below the `PI_HUD` loyalty thresholds (6000, 10000). The race managers read the setting's
+string at race load, so write it in the settings store just before the load, on Ship Select: the store pointer is
+`*0x009389a0`, its list starts at `+0x450`, each node has the next at `+0x50` and the value string at `+0x64`. Set every
+node whose value is `HD` (HUD Style and its `P2` twin) to `2097` or `WIP3OUT` over the GDB proxy
+(`rpcs3_debugger.Debugger`). The options screen keeps showing `HD`, the race uses the written skin.
+
 ## Member setup facts
 
 What a drive member needs before its first capture (`.claude/skills/oag-drive/member-rules.md` points here):
