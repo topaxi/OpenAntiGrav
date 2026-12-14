@@ -36,8 +36,18 @@ fn still(image: &Path, profile: &Path, page: &str, held: &str) -> Vec<u8> {
     std::fs::read(&out).expect("the screenshot was written")
 }
 
-/// Pure's AI PILOTS opens on a `PILOT` value wider than its column; its AUDIO page has nothing
-/// that overflows.
+/// A saved monitor name longer than any row, so the focused `MONITOR` value on the DISPLAY page
+/// overflows its room; Pure's AUDIO page has nothing that overflows.
+fn long_named_monitor(profile: &Path) {
+    let dir = profile.join("config/oag");
+    std::fs::create_dir_all(&dir).expect("creating the settings directory");
+    std::fs::write(
+        dir.join("settings.toml"),
+        "[display]\nmonitor = \"A monitor with a name far longer than any menu row could ever hold\"\n",
+    )
+    .expect("writing the settings");
+}
+
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_menu_page_still_scrolls_an_overflowing_row_and_leaves_a_page_that_fits() {
@@ -45,8 +55,12 @@ fn a_menu_page_still_scrolls_an_overflowing_row_and_leaves_a_page_that_fits() {
         return;
     };
     let profile = oag_testdata::scratch::dir("menu-marquee-capture");
+    long_named_monitor(profile.path());
     let moving =
         |page| still(&image, profile.path(), page, "0") != still(&image, profile.path(), page, "2");
-    assert!(moving("pilots"), "the focused PILOT value did not scroll");
+    assert!(
+        moving("display"),
+        "the focused MONITOR value did not scroll"
+    );
     assert!(!moving("audio"), "a page that fits moved with the time");
 }
