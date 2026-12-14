@@ -1,0 +1,33 @@
+# A Hailstorm rocket in flight: fired by guest/src/lib.rs at the rocket's point every tick it
+# flies (`fire_mod_effect_at`), so the short-lived particles it leaves behind are its trail.
+# Units are the engine's: ticks (60 a second), world units per tick, degrees.
+
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd", version = "1.0.0" }
+
+axis = "up"
+
+# The rocket's head: one bright particle a tick, gone by the next few.
+[[emitter]]
+name = "head"
+duration = 1
+per-emission = 1
+lifetime = [4, 0]
+speed = [0.0, 0.0]
+spread = 0
+drag = 1.0
+size = [[0.0, 1.6], [1.0, 1.0]]
+alpha = [[0.0, 1.0], [1.0, 0.0]]
+colour = [[0.0, "#fff2c0"], [1.0, "#ffa030"]]
+
+# The trail: a few orange puffs a tick that hang and fade.
+[[emitter]]
+name = "trail"
+duration = 1
+per-emission = 2
+lifetime = [24, 6]
+speed = [0.05, 0.03]
+spread = 180
+drag = 0.9
+size = [[0.0, 0.8], [1.0, 2.4]]
+alpha = [[0.0, 0.8], [0.5, 0.4], [1.0, 0.0]]
+colour = [[0.0, "#ff8a20"], [0.6, "#a04010"], [1.0, "#402018"]]
