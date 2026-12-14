@@ -445,13 +445,17 @@ here was "1 F".
 
 **The screens multiply by their cell overlay**: `fog(screen^2 * cell^2)`, read off their fragment
 programs and wired ([2048-material-params.md](2048-material-params.md), "The video screens' cell
-overlay"). **Open:** ours still reads about 2x brighter than the original on the Empire Climb
-reference (129,124,97 against 56,55,48, down from 160,154,125), and the scrolling variant draws
-without its overlay.
+overlay"). The scrolling variant's cell moves by `-time * TimeScaler` ("The scrolling variant").
 
-Unread: how the executable binds the frames to the screens (the stub UVs span the whole stub, so
-a UV remap or a texture per cell are both possible), and what `vtable+0x1c(1)` on the player
-object after construction does (probably the loop flag).
+**The executable draws each movie frame into a 256x1536 atlas and the screens sample that**
+(confidence 85): cell `i` at strip row `i`, with a vertex colour of the circuit's
+`Lighting.Billboard brightness`, on a surface that encodes sRGB on write; each `videobillboardN`
+material is rebound to its own 256x128 cut of it, so a screen reads `srgb(movie * brightness)`
+("The video screens' brightness"). On the Empire Climb reference this takes the screen from
+129,123,95 to 67,65,55 against the original's 56,54,47. The 1.2x left is unexplained.
+
+Unread: what `vtable+0x1c(1)` on the player object after construction does (probably the loop
+flag).
 
 **Here**: each stub is replaced by one 256x128 texture per cell (`oag_raceplay::video_screens`),
 filled from the movie the title names (`oag_title::Title::video_screens`). The load reads only the

@@ -117,7 +117,7 @@ stored. The art's alpha, the band index, is untouched by the loader's `0x0800000
 that mode covers the colour channels only ([gxt-loader.md](gxt-loader.md)). **2048's strip is linear,
 confidence 80**, against HD's sRGB-decoded strip
 (`docs/ghidra/functions/ps3-hdfury-eu/zone-vis-gamma.md`). The one gamma-encoding colour surface
-in the binary is the cube target [hull-colour.md](hull-colour.md) names, not these.
+in the binary is the video-screen atlas [hull-colour.md](hull-colour.md) names, not these.
 
 ## In this engine
 

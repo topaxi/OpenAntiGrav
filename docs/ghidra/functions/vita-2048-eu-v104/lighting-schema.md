@@ -49,6 +49,14 @@ position"` is a real bool or a tri-state, given its trailing `2` argument
 differs from every other bool's `0`) is read from the call shape rather than
 from a decoded struct definition.
 
+### `"Lighting.Billboard brightness"` (`+0x464`): the video atlas's vertex colour
+
+Registered at `+0x464` with default 0.8 (`str.w r4,[r9,#0x464]` at `0x81017780`, key string
+`0x81508ab4`). `FUN_81015bd6` reads it (`adds r0,r0,#0x464; vldr.32 s0,[r0]`), clamps
+`trunc(v * 255)` to a byte and uses it as the colour of the quads that draw each movie frame into the
+video-screen atlas ([2048-material-params.md](../../../formats/2048-material-params.md), "The video
+screens' brightness"). Confidence 90.
+
 ### `"Lighting.Sun color"` is registered and its consumer is not settled
 
 The function binds `"Lighting.Sun color"` to its own address
