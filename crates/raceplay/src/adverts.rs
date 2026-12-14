@@ -30,6 +30,7 @@
 
 use super::*;
 use crate::drawable::draw::ListDraw;
+use crate::gpu_texture::texture_2d;
 
 /// What a circuit's billboard slots become: the start gantry on slot 8's quad,
 /// and an advert drawn into each of the other slots' quads that has a model.
@@ -290,32 +291,6 @@ impl std::fmt::Debug for Cards {
 /// not measured: the loops differ per advert and their lengths are not read generically.
 pub(crate) const HELD_SECONDS: f32 = 3.0;
 
-/// A single-level, single-sample 2D texture: what a card's targets and the video screens'
-/// cells are.
-pub(crate) fn texture_2d(
-    device: &wgpu::Device,
-    label: &str,
-    (width, height): (u32, u32),
-    format: wgpu::TextureFormat,
-    usage: wgpu::TextureUsages,
-) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    })
-}
-
 /// A card's colour format: raw, as the capture path draws, because the mesh
 /// shader writes gamma-space values to a target that is not linear and the
 /// track samples this as an ordinary albedo.
@@ -397,6 +372,7 @@ impl Cards {
                     device,
                     label,
                     size,
+                    1,
                     format,
                     wgpu::TextureUsages::RENDER_ATTACHMENT,
                 )
@@ -415,6 +391,7 @@ impl Cards {
                 device,
                 "extra pass",
                 (1, 1),
+                1,
                 FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT,
             )
@@ -454,6 +431,7 @@ impl Cards {
                 device,
                 "advert",
                 size,
+                1,
                 FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING

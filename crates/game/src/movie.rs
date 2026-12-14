@@ -38,9 +38,9 @@ mod container_audio;
 pub mod libav;
 mod mp4;
 mod mpeg2_ps;
-mod screen;
 #[cfg(any(target_arch = "wasm32", test))]
 mod planes;
+mod screen;
 mod track;
 #[cfg(target_arch = "wasm32")]
 mod webcodecs;

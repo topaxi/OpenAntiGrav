@@ -292,23 +292,16 @@ pub(super) fn velocity_texture(
     size: (u32, u32),
     sample_count: u32,
 ) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("race velocity"),
-        size: wgpu::Extent3d {
-            width: size.0.max(1),
-            height: size.1.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
+    crate::gpu_texture::texture_2d(
+        device,
+        "race velocity",
+        (size.0.max(1), size.1.max(1)),
         sample_count,
-        dimension: wgpu::TextureDimension::D2,
-        format: oag_gpu::formats::VELOCITY_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+        oag_gpu::formats::VELOCITY_FORMAT,
+        wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::TEXTURE_BINDING
             | readable_in_tests(),
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    })
+    )
 }
 
 /// `COPY_SRC` in this crate's own tests, which read the velocity and depth attachments back;

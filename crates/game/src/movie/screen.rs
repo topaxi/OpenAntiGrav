@@ -21,12 +21,7 @@ pub fn opener(exact: bool) -> ScreenOpener {
     })
 }
 
-fn decoder(
-    blob: &[u8],
-    name: &str,
-    size: (u32, u32),
-    pace: Pace,
-) -> Result<Box<dyn ScreenVideo>> {
+fn decoder(blob: &[u8], name: &str, size: (u32, u32), pace: Pace) -> Result<Box<dyn ScreenVideo>> {
     let movie = open(blob, name, Extent::Whole, Decode::default(), None)?;
     let store = movie.frames.ok_or_else(|| {
         anyhow::anyhow!(
@@ -36,16 +31,10 @@ fn decoder(
         )
     })?;
     let store = as_rgba(store, size);
-    debug!(
-        "video screens: {name} at {}x{}, {pace:?}",
-        size.0, size.1
-    );
+    debug!("video screens: {name} at {}x{}, {pace:?}", size.0, size.1);
     Ok(match pace {
         Pace::Live => Box::new(Live(Feed::spawn(store, true, size.0, size.1))),
-        Pace::Exact => Box::new(Exact {
-            store,
-            error: None,
-        }),
+        Pace::Exact => Box::new(Exact { store, error: None }),
     })
 }
 

@@ -35,9 +35,8 @@ pub enum Pace {
 }
 
 /// Opens the movie in `blob` (named `name` in logs), its pictures scaled to `size`.
-type Open = dyn Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
-    + Send
-    + Sync;
+type Open =
+    dyn Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String> + Send + Sync;
 
 /// The composition root's movie decoder, as [`crate::Options`] carries it.
 #[derive(Clone)]
