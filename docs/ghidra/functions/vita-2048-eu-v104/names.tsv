@@ -622,3 +622,9 @@
 0x815d1680	data	g_nova_texture_noshadow_techniques	90	lighting-schema.md
 0x8115e0dc	function	Hud_RaiseScoreFeedback	85	score-popup.md
 0x81151b88	function	Hud_UpdateScoreFeedback	80	score-popup.md
+0x81275c78	function	FatEffectManager_Construct	85	weapon-ribbons.md
+0x81288e4c	function	OpacityRamp_Build	85	weapon-ribbons.md
+0x81279684	function	RibbonNode_AgeSamples	80	weapon-ribbons.md
+0x8127a952	function	FatLine_PushChains	80	weapon-ribbons.md
+0x811f547e	function	Missile_Construct	80	weapon-ribbons.md
+0x811e9984	function	LeachBeam_Update	75	weapon-ribbons.md
