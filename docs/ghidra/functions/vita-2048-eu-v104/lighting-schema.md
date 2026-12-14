@@ -160,6 +160,11 @@ travelled. So a RAM poke of `+0x00` lasts no frame; poke the source. Evidence: t
 entry `+0x0c` on the next grab. Confidence 85 for the layout, 80 for the region test (read, never exercised: Moa has no region at
 the grid). The functions are not renamed in Ghidra.
 
+**Omega: checked, applies, not wired** (confidence 85, read, not run). Its update `0x013afb40` (vtable `0x0197fd90 + 0x18`,
+object global `0x01a8a4b8`, allocated in `FUN_013c47f0` under the same source string) is the same law: entries from `+0x140` at
+a `0x60` stride, region volumes tested the same way, default target `0x01eb2ca0`, overrides at `0x01eb2cb0 + 0x10 * region`,
+distances at `0x019a7fe0 + 4 * region`. Ours draws the default only, on both titles.
+
 ### `Environment_UploadLightingParams` - `0x81018792`
 
 **Confidence: 75**
