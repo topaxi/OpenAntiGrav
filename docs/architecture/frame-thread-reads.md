@@ -9,8 +9,8 @@ a run really makes. Neither is a proof; each covers the other's blind spot.
 `scripts/check-frame-thread-reads.py` counts read calls (its `TOKENS`) in `oag-game`,
 `oag-raceplay`, `oag-sound`, `oag-ui`, `oag-ui-screens`, `oag-hud` and `oag-mesh`, and freezes the
 count per file in `BASELINE`. A count may fall, never rise. What is left out is one named rule
-each: function definitions, test code, the arguments of `spawn`, `spawn_scoped`, `on_big_stack`
-and `par_map`, `WORKER_FILES` (`crates/raceplay/src/load/`) and `WORKER_FNS` (named functions a
+each: function definitions, test code, the arguments of `spawn`, `spawn_gpu`, `spawn_scoped`,
+`on_big_stack` and `par_map`, `WORKER_FILES` (`crates/raceplay/src/load/`) and `WORKER_FNS` (named functions a
 worker calls, in files that mix both).
 
 It cannot know which thread runs a function, so much of the baseline is read off the frame: most of
