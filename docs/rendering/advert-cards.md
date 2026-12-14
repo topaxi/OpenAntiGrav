@@ -37,21 +37,28 @@ the 2048 package and a GPU).
 Only the cells a view shows are uploaded (the cards' own gate, over each cell's track draws).
 
 Cost, 2048 Altima race, `just bench-render 2048 --advert-cards on|off`, Radeon RX 7800 XT
-(RADV), 1280x720, 12,951 frames after the first 60, 2026-12-14, microseconds. Two rounds run in
-the order on, off, on, off; the first `on` ran at one-minute load 21 to 26, the other three at
-4 to 5:
+(RADV), 1280x720, 12,951 frames after the first 60, 2026-12-14, microseconds, on a shared
+24-core machine. The two pairs below ran at one-minute load 4 to 10:
 
 | | frame p50 | p95 | p99 | max | GPU p50 |
 | --- | --- | --- | --- | --- | --- |
-| `on`, round 1 (loaded) | 1741 | 2501 | 3241 | 7453 | 429 |
-| `off`, round 1 | 1464 | 2099 | 2241 | 3334 | 429 |
-| `on`, round 2 | 1499 | 2184 | 2561 | 4807 | 429 |
-| `off`, round 2 | 1467 | 2082 | 2271 | 4038 | 430 |
+| `on`, pair 1 | 1499 | 2184 | 2561 | 4807 | 429 |
+| `off`, pair 1 | 1467 | 2082 | 2271 | 4038 | 430 |
+| `on`, pair 2 | 1535 | 2207 | 2578 | 3364 | 431 |
+| `off`, pair 2 | 1488 | 2180 | 2566 | 3461 | 432 |
 
-At equal load `on` costs about 0.03 ms a frame at the median, 0.1 ms at p95 and 0.3 ms at p99,
-on the CPU; the GPU pass does not move, and no run had a frame over 8.3 ms.
+`on` costs 0.03 to 0.05 ms a frame at the median and 0.03 to 0.1 ms at p95, on the CPU; the GPU
+pass does not move and no frame went over 8.3 ms. Two `on` runs under heavier load (11 to 26)
+read p95 2501 and 3659 (28 frames over 8.3 ms in the second), so a busy machine does show it.
+The share of the improvement owed to the upload gate is not measured, and converting the movie's
+colour on the GPU was not built: the cost is already under the budget.
 
 Memory: the movie is read from the archive a 256 KiB window at a time as it decodes, never
-whole. Resident memory mid-race, Subway, debug build: 771 MB with `on` and 772 MB with `off`
-against 761 and 764 MB on a build without the movie (reading the movie whole was 928 MB with
-`on`).
+whole. The web build is the exception: the browser's decoder takes the whole file. Resident
+memory, Subway, native debug build, `on` / `off`:
+
+| build | mid-race | peak |
+| --- | --- | --- |
+| without the movie | 761 / 764 MB | 763 / 767 MB |
+| reading the movie whole | 928 / 760 MB | 929 / 885 MB |
+| streaming | 771 / 767 MB | 775 / 772 MB |
