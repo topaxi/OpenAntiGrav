@@ -556,7 +556,8 @@ above, ours below) are in a scratch directory, not kept: `main`,
 `options-ours`, `burst-orig` against `burst-ours` and `burst-ours-options`.
 
 **What is not compared, and why.** A `--menu-page` still runs no clock and no
-state machine, so the selected row's white pulse, the ticker's scroll, the
+state machine (the row marquee alone takes its time from `--menu-picker-seconds`), so the
+selected row's white pulse, the ticker's scroll, the
 backdrop's ship fly-by and the 3D previews' rotation are not judged from it;
 the original's backdrop movie plays a ship across the screen (burst frames),
 ours plays the same movie. No `--press` walk stops on `Main Menu` (the first
