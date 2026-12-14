@@ -73,7 +73,10 @@ fn a_stun_adds_its_seconds_to_its_craft() {
     let (stun, ..) = one_tick(&[STUN], false);
     // Applied before the step, which spends this tick's share of it.
     let spent = 1.0 / 60.0;
-    assert!((stun - calm - (0.7 - spent)).abs() < 1.0e-4, "{calm} -> {stun}");
+    assert!(
+        (stun - calm - (0.7 - spent)).abs() < 1.0e-4,
+        "{calm} -> {stun}"
+    );
 }
 
 #[test]
