@@ -723,19 +723,17 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     oag_assets::load_trace::phase("gantry and visibility");
     // Before the visibility build, as the billboard placeholders' strip is: a screen with
     // nothing to show leaves the draw list.
-    let screens = crate::video_screens::load(
+    let brightness = environment::billboard_brightness(&mut archives, &track);
+    let mut screens = crate::video_screens::load(
         &mut archives,
         title,
         options.mode,
         &mut track_model,
         options.screen_video.as_ref(),
         options.advert_cards,
+        brightness,
         &mut report,
     );
-    if screens.is_some() {
-        let brightness = environment::billboard_brightness(&mut archives, &track);
-        crate::video_screens::dim(&mut track_model, brightness, &mut report);
-    }
     let (gantry, visibility, adverts, zone_equaliser) = gantry_visibility::build(
         &mut archives,
         &track,
@@ -750,6 +748,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         gantry_visibility::zone_shares_texture(title, options.mode),
         options.mode,
         start_position.as_ref(),
+        screens.as_mut(),
         &mut report,
     );
     // What `vex_geometry` comes to above with nothing built: an `.rcsmodel` that

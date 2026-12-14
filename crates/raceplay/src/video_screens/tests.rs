@@ -48,7 +48,8 @@ impl ScreenVideo for Fake {
 
 fn opener(asked: &Arc<Mutex<Asked>>) -> ScreenOpener {
     let asked = Arc::clone(asked);
-    ScreenOpener::new(move |name, index, reader, size, pace| {
+    ScreenOpener::new(move |name, index, reader, picture, pace| {
+        let size = picture.size;
         assert!(!index.samples.is_empty(), "{name}");
         asked
             .lock()

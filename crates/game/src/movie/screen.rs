@@ -5,7 +5,9 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use log::debug;
-use oag_raceplay::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
+use oag_raceplay::screen_video::{
+    Levels, Pace, Picture, ScreenFrame, ScreenOpener, ScreenVideo,
+};
 use oag_video::mp4::{Index, ReadAt};
 #[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
 use oag_video::packets::{Codec, Mp4Stream};
@@ -20,9 +22,9 @@ use super::{Feed, FrameStore, Geometry, PixelFormat, VideoDecoder, VideoFrame};
 /// which draws one frame and must have the picture of its tick.
 #[must_use]
 pub fn opener(exact: bool) -> ScreenOpener {
-    ScreenOpener::new(move |name, index, reader, size, pace| {
+    ScreenOpener::new(move |name, index, reader, picture, pace| {
         let pace = if exact { Pace::Exact } else { pace };
-        decoder(name, index, reader, size, pace).map_err(|e| format!("{e:#}"))
+        decoder(name, index, reader, picture, pace).map_err(|e| format!("{e:#}"))
     })
 }
 
@@ -66,10 +68,11 @@ fn decoder(
     name: &str,
     index: Index,
     reader: Box<dyn ReadAt>,
-    size: (u32, u32),
+    picture: Picture,
     pace: Pace,
 ) -> Result<Box<dyn ScreenVideo>> {
-    let store = as_rgba(store(name, index, reader)?, size);
+    let size = picture.size;
+    let store = as_rgba(store(name, index, reader)?, picture);
     debug!("video screens: {name} at {}x{}, {pace:?}", size.0, size.1);
     Ok(match pace {
         Pace::Live => Box::new(Live(Feed::spawn(store, true, size.0, size.1))),
@@ -81,8 +84,9 @@ fn decoder(
     })
 }
 
-/// `store`, handing out RGBA pictures of `size`, converted on whichever thread asks.
-fn as_rgba(store: FrameStore, (width, height): (u32, u32)) -> FrameStore {
+/// `store`, handing out RGBA pictures as `picture` asks, converted on whichever thread asks.
+fn as_rgba(store: FrameStore, picture: Picture) -> FrameStore {
+    let (width, height) = picture.size;
     let geometry = Geometry::new(width, height);
     FrameStore {
         path: PathBuf::from(store.path()),
@@ -94,6 +98,7 @@ fn as_rgba(store: FrameStore, (width, height): (u32, u32)) -> FrameStore {
         source: Box::new(Rgba {
             planes: store,
             geometry,
+            levels: picture.levels,
             scratch: VideoFrame::default(),
         }),
     }
@@ -103,6 +108,7 @@ fn as_rgba(store: FrameStore, (width, height): (u32, u32)) -> FrameStore {
 struct Rgba {
     planes: FrameStore,
     geometry: Geometry,
+    levels: Levels,
     scratch: VideoFrame,
 }
 
@@ -137,6 +143,11 @@ impl VideoDecoder for Rgba {
                 height,
             )
         };
+        for texel in out.bytes.chunks_exact_mut(4) {
+            for channel in &mut texel[..3] {
+                *channel = self.levels[usize::from(*channel)];
+            }
+        }
         Ok(())
     }
 

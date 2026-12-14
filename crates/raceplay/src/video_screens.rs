@@ -13,13 +13,15 @@ use super::*;
 use crate::adverts::{HELD_SECONDS, Seen};
 use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
-use crate::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
+use crate::screen_video::{Levels, Pace, Picture, ScreenFrame, ScreenOpener, ScreenVideo};
 
 /// What the load found for a circuit's screens.
 pub struct Screens {
     atlas: VideoScreens,
     /// The track's texture slots holding a stub, with the atlas cell each shows.
     slots: Vec<(usize, (u32, u32))>,
+    /// The `billboardN` numbers among [`Self::slots`], which the placeholder strip leaves in.
+    billboards: Vec<(usize, u32)>,
     /// The picture's size as decoded, `graphics.advert_cards` applied.
     size: (u32, u32),
     /// Frames per second, as `(numerator, denominator)`.
@@ -54,20 +56,20 @@ fn cell_offset((column, row): (u32, u32), (width, height): (u32, u32), stride: u
     u64::from(row * height * stride + column * width * 4)
 }
 
-/// Draws the movie on `model`'s screens at `brightness`, as the original draws each frame into
-/// its atlas with a vertex colour of `trunc(brightness * 255)` a channel
-/// (`docs/formats/2048-material-params.md`, "The video screens' brightness"): the screen entries'
-/// `tint`, which the fragment program squares with the picture.
-pub(super) fn dim(model: &mut Model, brightness: f32, report: &mut Vec<String>) {
+/// What the movie's bytes read as once they are in the original's atlas: drawn with a vertex
+/// colour of `trunc(brightness * 255)` a channel onto a surface that encodes sRGB on write,
+/// then sampled raw (`docs/formats/2048-material-params.md`, "The video screens' brightness").
+fn levels(brightness: f32) -> Levels {
     let grey = f32::from((brightness.clamp(0.0, 1.0) * 255.0) as u8) / 255.0;
-    for entry in &mut model.emissive {
-        if entry.program[0] == oag_mesh::mesh::PROGRAM_SCREEN_CELL {
-            entry.tint = [grey; 3];
-        }
-    }
-    report.push(format!(
-        "video screens: the movie at Lighting.Billboard brightness {brightness} ({grey:.3})"
-    ));
+    std::array::from_fn(|byte| {
+        let linear = byte as f32 / 255.0 * grey;
+        let encoded = if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055 * linear.powf(1.0 / 2.4) - 0.055
+        };
+        (encoded * 255.0).round() as u8
+    })
 }
 
 /// Finds the movie for `track_model`'s screens and opens it. A title whose movie is not known
@@ -80,10 +82,19 @@ pub(super) fn load(
     track_model: &mut Model,
     opener: Option<&ScreenOpener>,
     quality: AdvertCards,
+    brightness: f32,
     report: &mut Vec<String>,
 ) -> Option<Screens> {
-    let numbered = oag_render::gantry::video_screen_slots(track_model);
-    let draws = oag_render::gantry::video_screen_draws(track_model);
+    let mut numbered = oag_render::gantry::video_screen_slots(track_model);
+    // A title with a movie plays it on its `billboardN` stubs too, which are otherwise
+    // placeholders for adverts.
+    let billboards = if title.video_screens.is_some() {
+        oag_render::gantry::billboard_screen_slots(track_model)
+    } else {
+        Vec::new()
+    };
+    numbered.extend(&billboards);
+    let draws = oag_render::gantry::screen_draws(track_model, &numbered);
     if draws == 0 {
         return None;
     }
@@ -94,10 +105,16 @@ pub(super) fn load(
         ));
         return None;
     };
-    let found = open(archives, atlas, mode, &numbered, opener, quality);
+    let found = open(archives, atlas, mode, &numbered, opener, quality, levels(brightness)).map(|(mut screens, l)| {
+        screens.billboards = billboards;
+        (screens, l)
+    });
     match found {
         Ok((screens, line)) => {
             report.push(format!("{draws} video-screen draw(s) play {line}"));
+            report.push(format!(
+                "video screens: the movie at Lighting.Billboard brightness {brightness}"
+            ));
             Some(screens)
         }
         Err(why) => {
@@ -117,6 +134,7 @@ fn open(
     numbered: &[(usize, u32)],
     opener: Option<&ScreenOpener>,
     quality: AdvertCards,
+    levels: Levels,
 ) -> Result<(Screens, String), String> {
     let opener = opener.ok_or("this run has no movie decoder")?;
     let name = if mode == Mode::Zone {
@@ -145,7 +163,8 @@ fn open(
     } else {
         Pace::Live
     };
-    let mut video = opener.open(name, index, reader, size, pace)?;
+    let picture = Picture { size, levels };
+    let mut video = opener.open(name, index, reader, picture, pace)?;
     let source = if quality == AdvertCards::Off {
         let held = position_at(HELD_SECONDS, header.frame_rate) % header.frame_count.max(1) as u64;
         Source::Still(video.frame(held).ok_or_else(|| {
@@ -173,6 +192,7 @@ fn open(
         Screens {
             atlas,
             slots,
+            billboards: Vec::new(),
             size,
             rate: header.frame_rate,
             quality,
@@ -206,6 +226,20 @@ impl std::fmt::Debug for Bound {
 }
 
 impl Screens {
+    /// Gives up the `billboardN` stubs of `taken` numbers, which an advert card or the Zone
+    /// equaliser draws into, and says which numbers the screens keep.
+    pub(super) fn release(&mut self, taken: &[u32]) -> Vec<u32> {
+        let released: Vec<usize> = self
+            .billboards
+            .iter()
+            .filter(|(_, number)| taken.contains(number))
+            .map(|&(slot, _)| slot)
+            .collect();
+        self.slots.retain(|(slot, _)| !released.contains(slot));
+        self.billboards.retain(|(_, number)| !taken.contains(number));
+        self.billboards.iter().map(|&(_, number)| number).collect()
+    }
+
     /// Creates the cell textures and points `track`'s stub materials at them.
     pub(super) fn bind_into(
         self,
