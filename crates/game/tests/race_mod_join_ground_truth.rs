@@ -218,6 +218,9 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let mut joiner_race = load(&joiner, &joiner_mods, &source);
     assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
     assert_eq!(four(&host_race), four(&joiner_race));
+    for race in [&host_race, &joiner_race] {
+        assert_eq!(race.core.sim.eliminator_target(), u32::from(u8::MAX));
+    }
 
     // The recording the joiner's session arms after the join (`session::load`).
     let mut header = oag_replay::Header::new(TITLE, TRACK, "eliminator", "VENOM", "", 0xEA7);
@@ -284,6 +287,7 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let (race, hashes) = resimulate(&read, Some(&joiner_mods), &source);
     assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the mod mounted");
     assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5], "the recorded values");
+    assert_eq!(race.core.sim.eliminator_target(), u32::from(u8::MAX));
     let (bare, without) = resimulate(&read, None, &source);
     // Left to the watcher's switches, the same file stops reproducing.
     assert_eq!(four(&bare), [0.5, 10.0, 0.5, 1.0], "the disc's own");
