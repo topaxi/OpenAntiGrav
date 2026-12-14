@@ -339,7 +339,7 @@ another), so nothing was copied across: each record's own authored rate plays.
 
 | Family | Submeshes | Why it stays still |
 | --- | ---: | --- |
-| `TimeScaler` alone (`fc02_effects_uscroll_scanlines_emissive`, `videoscreen_*_scrolling`) | 151 | `TimeScaler` and `time` are vertex-stage; the axis and sign live in the name only (`uscroll`) |
+| `TimeScaler` alone (`fc02_effects_uscroll_scanlines_emissive`, `videoscreen_*_scrolling`) | 151 | `TimeScaler` and `time` are vertex-stage. `videoscreen_*_scrolling` is read and wired ("The scrolling variant"); `uscroll`'s axis and sign live in the name only |
 | flipbook, `fc07_lambert_alpha_uvanim_5x5colume`, `frameRate` | 167 | the 5 by 5 grid and the frame order are in the material **name**, not in any authored field; no HD material ships the family |
 | inline-`time` families | about 60 | the constants are literals in bytecode |
 
@@ -1143,18 +1143,71 @@ cell's coordinate (`v` runs -1 to 2, so the 64x64 `videocell_scanlines` tiles th
 **Wired** (`mesh::rcs::psp2::emissive_add`, `Emissive::program` mode 43) on the 426 screen
 submeshes of the five archives that carry the pair: every `fc02`, `fc05`, `fc06` and `fc08` one.
 
+## The scrolling variant (2026-12-14, `2048-video-screens-residue`)
+
+`videoscreen_fc02_patternoverlay_scrolling` (71 submeshes) ships the same fragment program as the
+still one (binary guid `0xdc50ecf3`), with the samplers renamed: `DiffuseMap` the screen,
+`EmissiveMap` the `videocell_*` cell. Its vertex input is `Uv2_uv1` (`0xfc0b88ae`, four halves,
+`.xy` the cell, `.zw` the screen, the same split as `CellUVs_VideoScreenUVs`), and its secondary
+program computes `-time * TimeScaler` and the primary adds it to the cell's `v`
+(`scripts/vita-usse.py disasm <data2.psarc>:environments/tower/materials/videoscreen_fc02_patternoverlay_scrolling.rcsmaterial 0`):
+
+```text
+secondary:  mov i0.-y, sa34.-y ; mad sa2.-y, i0.-y, -sa34.-x, i0.-0   ; sa34 = time, sa35 = TimeScaler
+primary 19: add pa4.-y, pa4.-y, sa2.-y                                 ; the cell's v
+```
+
+So `v_cell = v - time * TimeScaler` (confidence 85: the operands are read; `time`'s unit is taken
+as the scenery clock's seconds, **chosen**, as for the other 2048 scrolls). `TimeScaler` is authored
+per instance (0.534 on Tower's). The only other materials that declare `Uv2_uv1` are
+`fc02_effects_uscroll_scanlines_emissive` (85 submeshes), which the reader now fills too and nothing
+draws from.
+
+**Wired**: `emissive_add` admits the variant by its `EmissiveMap` sampler and `TimeScaler`, writes the
+rate into the screen entry's `scale`, and mode 43 reads the cell at `v - time * scale`
+(`psp2_decal_lerp_ground_truth` for the files, `psp2_video_screen_lit_path` for the shader).
+
+**Omega: checked, applies, not wired.** Omega ships `videoScreen_fc02_patternOverlay_scrolling*`
+(Mall and the shared object library, including `Bloom` and `RT` forms); their programs are unread
+and `emissive_add` admits the screen family on Vita only.
+
+## The video screens' brightness (2026-12-14, `2048-video-screens-residue`)
+
+The screens sample an atlas the executable draws each movie frame into, not the movie itself.
+Static reading of `eboot.elf` v1.04, confidence 85 (no live read):
+
+- **The atlas.** `FUN_810159aa` (`0x810159aa`) creates a 256x1536 colour surface at `0x815c3c3c` and
+  cuts 12 linear 256x128 textures out of it, one per cell, at slot `+0x95c` of 12 slots of `0x970`
+  bytes (`0x815c3d88` on). It sets `sceGxmColorSurfaceSetGammaMode` (NID `0xF5C89643`) to `0x1000`
+  (BGR) on that surface: **the surface encodes sRGB on write**. The 12 per-cell textures get two
+  filter calls and no `sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`); only a whole-surface view at
+  `0x815c3c5c` gets the decode, and nothing reads that view.
+- **The draw.** When the player has a new frame, `FUN_81015bd6` (`0x81015bd6`) fills a 1x1 2D batch
+  with 12 quads, cell `i` at the movie's column `i >> 2`, row `i & 3`, at strip row `i/12`, each with
+  vertex colour `(b, b, b, 255)` where `b = trunc(v * 255)` clamped to a byte and `v` is the float
+  `+0x464` of the lighting object, `"Lighting.Billboard brightness"` (string `0x81508ab4`, default
+  0.8 from the registrar). `FUN_8103f11e` section 3 binds the atlas (`FUN_81015f90`) and draws the
+  batch (`FUN_812f243a`).
+- **The sampling.** `FUN_81015006` rebinds every `videobillboardN` material to slot `N`'s per-cell
+  texture. So a screen samples `srgb(movie * b)`, and its program then squares that with the cell
+  (above). This holds in a Zone race on a native circuit too: the bind and the draw share the same
+  condition.
+
+Authored values: `Lighting.Billboard brightness` is 0.4 on Tower and Altima, 0.6 on Park and Subway,
+0.8 on the other native circuits but Cathedral (1.4, which the byte clamps to 1).
+
+**Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of the 27 `2048-vita` pairs):
+the Empire Climb (Tower) screen at `640,90` 22x30 reads 56,54,47 in the original, 129,123,95 before and
+67,65,55 with the atlas; the pair goes 13.97 to 13.77 mean grey, the other 26 do not move. The
+encode was not a fit: without it the same brightness gives 22,21,16.
+
 **Open:**
 
-- `videoscreen_fc02_patternoverlay_scrolling` (71 submeshes) names its samplers `DiffuseMap` and
-  `EmissiveMap` and its input `Uv2_uv1`; its vertex program scrolls the cell's `v` by
-  `time * TimeScaler`. Not wired: those screens draw without the overlay.
+- **Ours is still 1.2x the original** on that box. Unread: the movie texture's format and colour
+  conversion word inside the player, and the program `FUN_812f243a` draws the batch with. A read of
+  the surface `0x815c3c3c` at the Empire Climb grid under Vita3K would settle which side is off.
 - The faulty screens' own distortion (vertical drift, static, RGB wave) is not drawn.
-- **Ours is still brighter than the original frame.** On the Empire Climb reference the same screen
-  region means 56,55,48 there and 129,124,97 here (160,154,125 before this law). The law reads
-  from the programs, so the rest is elsewhere: unexplained. The original also shows broad
-  horizontal bands where ours shows none.
-- Omega: **checked, applies, not wired**. Its census of the ten 2048 circuits carries the same
-  `videoscreen_*` families with a `ScreenCellTextureSampler` and a `VideoScreenTextureSampler`
-  (several also as `bloom` or `rt` variants). Their pixel programs were not read, and
-  `emissive_add` admits the family on Vita only.
+- The atlas also receives the advert-card models (`FUN_810152ce`); whether their colours round-trip
+  the same way is not checked.
+- Omega, brightness: **checked, differs** (no movie ships).
 

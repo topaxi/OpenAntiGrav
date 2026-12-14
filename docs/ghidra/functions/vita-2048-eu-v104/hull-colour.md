@@ -294,10 +294,12 @@ texture unit, the hull's included, and the loader's `+4` flag is clear for them.
 - **The scene colour surface is not gamma-encoded.** The binary has one call to `sceGxmColorSurfaceSetGammaMode` (NID
   `0xF5C89643`, import `0x813f2880`): `0x81015a5c` in `FUN_810159aa` (`0x81015a58 movs.w r1,#0x1000`, the BGR encode), on the
   global surface `0x815c3c3c`, initialised just before by the surface-init wrapper `0x812f7016` (`0x81015a52`) at `0x100`
-  wide and `0x600` high (`0x81015a3e`, `0x81015a1a`; six 256-pixel faces stacked). Its texture view `0x815c3c5c` gets the
-  matching texture decode (`0x81015a68`, `sceGxmTextureSetGammaMode` `0x08000000`). So that offscreen target is encoded on
-  write and decoded on read, a round trip with no net change; it is drawn by `FUN_810152ce` (`0x81015352`) for each of 12
-  slots of `0x970` bytes at `0x815c3d88`. The 16 other calls to `0x812f7016` (`Environment_LoadHDFuryContent`,
+  wide and `0x600` high (`0x81015a3e`, `0x81015a1a`). It is the **video-screen atlas**: twelve 256x128 cells stacked,
+  each cut out as its own texture with no gamma mode, which the `videobillboardN` screens sample
+  ([2048-material-params.md](../../../formats/2048-material-params.md), "The video screens' brightness"). Its whole-surface view
+  `0x815c3c5c` gets the matching texture decode (`0x81015a68`, `sceGxmTextureSetGammaMode` `0x08000000`) and nothing reads it,
+  so the screens see the encoded values. The advert-card models are drawn into the same surface (`FUN_810152ce`,
+  `0x81015352`, 12 slots of `0x970` bytes at `0x815c3d88`). The 16 other calls to `0x812f7016` (`Environment_LoadHDFuryContent`,
   `FUN_81043b1c` and others) set no gamma mode. Confidence 80 (static census of the one import, not live-read).
 - **Next: a term of ours on the hull that is too bright.** With the raw texel, Empire Climb and Mall overshoot ours'
   main by about 5 (26.69 and 25.15 against 21.77 and 20.42) while Moa Therma improves, so the extra light is circuit
