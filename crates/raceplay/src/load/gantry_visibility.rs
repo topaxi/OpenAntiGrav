@@ -79,6 +79,7 @@ pub(super) fn build(
     zone_shared: bool,
     mode: Mode,
     start_position: Option<&StartPosition>,
+    screens: Option<&mut crate::video_screens::Screens>,
     report: &mut Vec<String>,
 ) -> (
     Option<gantry::Placed>,
@@ -261,7 +262,12 @@ pub(super) fn build(
             crate::zone_equaliser::PROVENANCE,
         ));
     }
-    let kept: Vec<u32> = served.iter().chain(&equaliser).copied().collect();
+    let mut kept: Vec<u32> = served.iter().chain(&equaliser).copied().collect();
+    // The other `billboardN` stubs a screen movie plays on, after the cards and the equaliser.
+    if let Some(screens) = screens {
+        let shown = screens.release(&kept);
+        kept.extend(shown);
+    }
     let stripped = oag_render::gantry::strip_unserved_slot_placeholders(track_model, &kept);
     if stripped > 0 {
         // Named by slot with the reason, so the line says what is missing rather than
