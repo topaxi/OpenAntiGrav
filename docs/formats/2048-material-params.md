@@ -1189,24 +1189,36 @@ Static reading of `eboot.elf` v1.04, confidence 85 (no live read):
   `+0x464` of the lighting object, `"Lighting.Billboard brightness"` (string `0x81508ab4`, default
   0.8 from the registrar). `FUN_8103f11e` section 3 binds the atlas (`FUN_81015f90`) and draws the
   batch (`FUN_812f243a`).
-- **The sampling.** `FUN_81015006` rebinds every `videobillboardN` material to slot `N`'s per-cell
-  texture, not the decoding view. So a screen samples `srgb(movie * b)`, and its program then
-  squares that with the cell (above). The bind and the draw share the same condition in a Zone race
-  on a native circuit; here a Zone race reads the circuit's own `track.envsettings` (Tower, 0.4).
+- **The sampling.** `FUN_81015006` rebinds every material texture whose name contains
+  `billboard<N>` to slot `N`'s per-cell texture, not the decoding view
+  ([2048-status.md](2048-status.md), "Video screens"). So a screen samples `srgb(movie * b)` in
+  whatever program its material runs (`videoscreen_*`, `fc01_video_emissive`,
+  `fc01_emissive_simple`, `sign_emissive_glow`), which then squares it as it does any picture. The
+  bind and the draw share the same condition in a Zone race on a native circuit; here a Zone race
+  reads the circuit's own `track.envsettings` (Tower, 0.4).
+
+**Here** the law is in the cell texels: the movie worker's RGBA conversion maps every colour byte
+through `srgb(byte / 255 * b)` (`oag_raceplay::video_screens`), so no shader knows about it.
 
 Authored values: `Lighting.Billboard brightness` is 0.4 on Tower and Altima, 0.6 on Park and Subway,
 0.8 on the other native circuits but Cathedral (1.4, which the byte clamps to 1).
 
-**Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of the 27 `2048-vita` pairs):
-the Empire Climb (Tower) screen at `640,90` 22x30 reads 56,54,47 in the original, 129,123,95 before and
-67,65,55 with the atlas; the pair goes 13.97 to 13.77 mean grey, the other 26 do not move. The
-encode was not a fit: without it the same brightness gives 22,21,16.
+**Measured** on copies of the 27 `2048-vita` pairs (`scripts/compare-rerender-ours.py`), 2026-12-14:
+
+- Empire Climb's `billboard2` screen (`fc01_video_emissive`), white wall at `750,60` 12x8: original
+  87,87,89, ours 88,89,90; without the law 164,165,170. The movie's colour range and matrix and
+  the encode are confirmed to within 1 level.
+- The `videoscreen_*` screen at `640,90` 22x30: original 56,54,47, ours 67,65,55 at the pair's
+  tick (movie 3.05 s), 62,59,50 at tick 348 (5.8 s, the original's grid-frame time). Cell 1's
+  yellow panel is blank at 3 s and carries typed text rows at 5.8 s, and the original's frame has
+  dark rows there; its bright rows read what ours does. So most of the 1.2x was the movie's
+  position, which the pair does not pin.
 
 **Open:**
 
-- **Ours is still 1.2x the original** on that box. Unread: the movie texture's format and colour
-  conversion word inside the player, and the program `FUN_812f243a` draws the batch with. A read of
-  the surface `0x815c3c3c` at the Empire Climb grid under Vita3K would settle which side is off.
+- About 1.1x is left on that box at tick 348, unexplained. The original's dark rows are bolder than
+  ours; a read of the movie position, or two Vita3K grid captures a second apart, would tell
+  whether its frame is another still.
 - The faulty screens' own distortion (vertical drift, static, RGB wave) is not drawn.
 - The atlas also receives the advert-card models (`FUN_810152ce`); whether their colours round-trip
   the same way is not checked.
