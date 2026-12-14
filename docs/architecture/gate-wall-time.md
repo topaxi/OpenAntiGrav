@@ -152,7 +152,9 @@ names against `.config/nextest.toml`'s `gpu-vram` modules).
 
 Less group time, not a different order, is what shortens these holds: fewer
 launches per test, a launch that starts faster (`docs/architecture/load-time.md`),
-or a larger cap (the cap exists for an 8 GiB card).
+or a larger cap (the cap exists for an 8 GiB card). The replay above did not
+model `threads-required`, and a test that holds several of the group's slots
+changes the answer: see "A heavy test starves the group" below.
 
 ### What a launch costs (second round)
 
@@ -190,6 +192,89 @@ by user instructions of the whole module at the gate's profile:
   (22.01 -> 20.63 G user instructions), bare race launch -8.6 %, one frame byte-identical;
   under the 10 % bar. naga 30.0.2 hands the resolved module back with its overrides arena
   still filled, which makes `wgpu-hal` resolve it again (+4.3 % worse) until it is cleared.
+
+## A heavy test starves the group
+
+Measured 2026-12-14. Nine member `test-data-affected` logs of that day (2,500 to
+3,800 tests, 920 to 1,160 s) all show the same shape: the `gpu-vram` group's tests
+finish in the first fifth of the run, then for about half of the run (48 to 52 %
+of the completed tests) no group test finishes at all, then the rest of the group
+(about 500 tests, 2,100 s of summed time) runs alone at four wide while the other
+twenty threads idle. The wall clock was the group's floor plus the rest's, not
+the larger of the two (`gantry-off-states` 1,082 s against 724 + 364).
+
+The cause is `threads-required`. A test that needs four of the group's slots
+(the Omega race loads) also needs four of the run's threads free at one moment.
+Queued mid-run, it finds the group busy; as group tests finish, nextest gives
+each freed thread to the next queued test that fits, so four threads are never
+free together until the queue is empty, and every group test queued behind it
+waits too. The first group test after the gap was
+`campaign_return_2048_ground_truth::omegas_2048_event_returns_to_the_map_over_its_chooser`
+(`threads-required = 4`), alphabetically right after the last group test before
+it. A toy crate (sleep tests: 8 one-second group tests, one of four slots, 24
+more, 240 half-second others, `-j 8`) reproduces it: 23.1 s against a 19.1 s CPU
+floor; with priority on the heavy test 19.6 s, and with priority on the whole
+group but not first on the heavy test still 23.1 s.
+
+Two changes in `.config/nextest.toml`:
+
+- **The tests that hold several slots start first** (`priority = 100` for the
+  four-slot ones, `99` for `net_hosted`/`net_rejoin` at two). At the front of the
+  queue every thread is free, and each heavy test frees exactly what the next
+  one needs. Nothing about concurrency changes, so the 8 GiB budget is as before.
+- **Every test outside the group runs at `nice -n 10`** (a nextest wrapper script,
+  still experimental in 0.9.152, unix only). With the group no longer stalled,
+  its games ran beside the CPU-heavy decode and simulation tests and got 15 %
+  slower (summed group slot-seconds 2,682 to 3,074), which is the run's floor.
+  The group's filters are repeated as `as-is` wrapper rules ahead of the
+  catch-all; `just check-test-groups` fails when the two lists differ.
+
+The lead's four slices (`just lead-test-data`, full suite, same partition),
+the branch with both changes against the lead's own run on `main` before them,
+interleaved slice by slice between 22:00 and 23:20 on 2026-12-14 (load 6 to 48
+across both, other members' prebuilds and a render bench running beside them):
+
+| slice | before (`main` 47744a947) | after (both changes) |
+| ---: | ---: | ---: |
+| 1 | 282 s | 222 s |
+| 2 | 313 s | 271 s |
+| 3 | 327 s | 275 s |
+| 4 | 344 s | 261 s |
+| sum | 1,267 s | **1,030 s** (-19 %) |
+
+Seconds are each slice's nextest `Summary`; all 16,163 tests passed in both.
+The before run's slice 4 shows the stall (48 % of its completions with no group
+test among them); no after slice does.
+
+**nextest is pinned to 0.9.152**, the version these runs used, because wrapper
+scripts are experimental and may change or be renamed in a later release.
+`.config/nextest.toml` sets `nextest-version = { required = "0.9.152" }` and CI
+installs exactly that version (`taiki-e/install-action@v2`, `tool: nextest@0.9.152`;
+run locally under `act`, it installs 0.9.152). An older nextest refuses the file
+loudly: 0.9.90 exits 96 with "unknown experimental features defined" before
+running anything, so the wrapper is never silently ignored. No newer release
+existed to try (0.9.152 was the newest on crates.io on 2026-12-14); moving past it
+is a deliberate bump of both pins after checking that the `nice` rules still apply
+(a non-group test reads its own nice value from `/proc/self/stat`).
+
+Same tree (`3dc5731c3` built once), the same selection (what `scripts/affected.py`
+picks for a one-line `oag-render` change: `oag-game`, `oag-net`, `oag-view` in
+full, `oag-raceplay` and `oag-render` in part, 2,703 tests), each arm under the
+gate lock with no other gate holding it (others queued), the config passed with
+`--config-file`, start times from nextest's JUnit report:
+
+| arm | wall (nextest `Summary`) | group slot-seconds | group floor at 4 | group idle | load at start |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| before (`main`'s config) | 861 s | 2,682 | 671 s | 150 s, alone from 240 s on | 11 |
+| heavy tests first | 772 s | 3,074 | 769 s | 10 s | 37 |
+| heavy first, others at nice 10 | **685 s** | 2,729 | 682 s | 0 s | 17 |
+
+All 2,703 passed in each. One run per arm, so read them to a few tens of seconds;
+the shape (group idle time, slot-seconds back to what the group costs alone) is
+the evidence, and the last arm sits on its group floor. What is left is that
+floor: four games at a time. Less of it needs fewer launches or a larger cap; the
+workstation's GPU has 16 GiB, but the cap exists for an 8 GiB card and a cap
+change was not checked there (`nobby` did not answer).
 
 ## Still open
 

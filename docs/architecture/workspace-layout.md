@@ -454,6 +454,11 @@ under 35 GiB of the notebook's 62 across either full run, so no `threads-require
 or RAM group is set. A smaller machine would see the three Omega extraction tests
 (21 GiB together) first.
 
+**Scheduling.** A test that holds several of the group's slots (`threads-required`)
+starts first, and every test outside the group runs at `nice -n 10`: queued
+mid-run, a heavy test stalled the group for half of each member gate
+(`gate-wall-time.md`, "A heavy test starves the group").
+
 **Keeping the list exact.** The group is a list of test modules, so
 `scripts/check-test-groups.py` (`just check-test-groups`, in the gate, a text scan
 with no build) fails when a module in `crates/*/tests/` spawns the game or calls

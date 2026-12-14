@@ -32,7 +32,12 @@ GPU each takes a few MiB to a few hundred (measured, `docs/architecture/workspac
    fails too, so the list cannot only grow.
 2. No marker sits in a place the list cannot name: a crate whose tests are one
    binary per file, a subdirectory of `tests/`, or an in-crate test module.
-3. The call sites of `request_adapter` and `enumerate_adapters` are the known
+3. The `[[profile.default.scripts]]` rules that keep the group's tests at full CPU
+   priority (wrapper `as-is`) name exactly the group's filters and come before the
+   rule that lowers every other test's priority (`docs/architecture/gate-wall-time.md`,
+   "A heavy test starves the group"): a module added to the group and not there
+   would run its game at the lowered priority.
+4. The call sites of `request_adapter` and `enumerate_adapters` are the known
    set. A new one is a new way to reach a GPU: decide whether a test can reach
    it, teach this script the marker if it can, and add it to `OPENERS`.
 
@@ -110,6 +115,25 @@ def grouped_modules(errors: list[str]) -> dict[str, set[str]]:
     return named
 
 
+def wrapper_filters(errors: list[str]) -> None:
+    """The `as-is` wrapper rules repeat the group's filters, ahead of the catch-all."""
+    config = tomllib.loads((ROOT / ".config" / "nextest.toml").read_text())
+    profile = config.get("profile", {}).get("default", {})
+    grouped = {
+        entry.get("filter") for entry in profile.get("overrides", []) if entry.get("test-group") == GROUP
+    }
+    rules = profile.get("scripts", [])
+    kept = [i for i, rule in enumerate(rules) if rule.get("run-wrapper") == "as-is"]
+    lowered = [i for i, rule in enumerate(rules) if rule.get("run-wrapper") == "lower-priority"]
+    names = {rules[i].get("filter") for i in kept}
+    for missing in sorted(grouped - names):
+        errors.append(f"nextest.toml: the {GROUP} filter {missing!r} has no `as-is` wrapper rule")
+    for stale in sorted(names - grouped):
+        errors.append(f"nextest.toml: the `as-is` wrapper rule {stale!r} is not a {GROUP} filter")
+    if kept and lowered and max(kept) > min(lowered):
+        errors.append("nextest.toml: an `as-is` wrapper rule comes after the `lower-priority` one")
+
+
 def marked_modules(packages: dict[str, Path], errors: list[str]) -> dict[str, set[str]]:
     """Package name to the `tests/*.rs` modules holding a marker."""
     marked: dict[str, set[str]] = {}
@@ -172,6 +196,7 @@ def main() -> int:
             errors.append(
                 f"{package}: module {module} is in the {GROUP} group but no longer holds a marker"
             )
+    wrapper_filters(errors)
     openers(errors)
     if errors:
         print("check-test-groups: the gpu-vram group and the tests disagree\n", file=sys.stderr)
