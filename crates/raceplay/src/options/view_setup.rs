@@ -243,7 +243,7 @@ pub struct ViewSetup {
     /// contact point itself, aimed along world up.
     pub collision_fx: Vec<oag_livery::SparkAnchor>,
     /// The sprite flare's law and constants, HD's unless the title reads its own
-    /// tuning file (`crate::assets::flare_sprite_tuning`).
+    /// tuning file (`crate::load`'s `flare_sprite`).
     pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,
     /// The circuit's own placed effects - see `race::scenery_fx`. Empty off Pulse PSP.
     pub scenery_fx: super::scenery_fx::Plan,
