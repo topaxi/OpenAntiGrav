@@ -26,7 +26,7 @@ pub(super) fn supply(
         oag_ui::menu::ValueSource::Teams,
         &teams
             .iter()
-            .map(|team| oag_ui::menu::Choice::labelled(&team.id, strings.get_or_id(&team.id)))
+            .map(|team| oag_ui::menu::Choice::labelled(&team.id, team.label(strings)))
             .collect::<Vec<_>>(),
     );
     model.supply(
