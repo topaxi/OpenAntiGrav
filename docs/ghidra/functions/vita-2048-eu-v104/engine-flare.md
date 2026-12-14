@@ -112,7 +112,7 @@ their alpha at `+0x190` is unread.
 
 ## What ours does, and the pairs (2026-12-14)
 
-`Title::flare`'s `sprite_law` is `Window` on 2048 (`crates/raceplay/src/assets.rs`, `flare_sprite_tuning`) and `Falloff`
+`Title::flare`'s `sprite_law` is `Window` on 2048 (`crates/raceplay/src/load/flare_sprite.rs`) and `Falloff`
 on HD and Omega; `oag_fx::exhaust::hd::SpriteTuning` reads the constants off the disc. Pinned by
 `vita_2048_sprite_flare_ground_truth` and the window-law unit tests; reverting 2048 to `Falloff` turns the first red.
 Not implemented: the occlusion ratio, `Flare Size Clamp`, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and
