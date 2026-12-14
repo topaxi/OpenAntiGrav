@@ -234,55 +234,45 @@ fn enhanced_model() -> Model {
     model
 }
 
-/// The planar picture's share of `enhanced` water seen from `eye`: what a white target adds
-/// over a black one, in stored bytes, the space the law sums in.
-fn planar_share(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    mut scene: Scene,
-    eye: [f32; 3],
-) -> f32 {
+/// The centre pixel of `enhanced` water seen from `eye` over a black planar target and over a
+/// white one, with the planar flag as `planar` says. `None` without an adapter.
+fn over_black_and_white(eye: [f32; 3], planar: bool) -> Option<(u8, u8)> {
+    let (device, queue, mut scene) = stage()?;
     scene.fog.camera = eye;
+    if !planar {
+        scene.sea_reflection = [0.0; 4];
+    }
     let model = enhanced_model();
     let at = |value| {
-        let target = target(device, queue, value);
-        draw(device, queue, &model, scene, &target, FROM_ABOVE)
+        let target = target(&device, &queue, value);
+        draw(&device, &queue, &model, scene, &target, FROM_ABOVE)[0]
     };
-    let (black, white) = (at(0), at(255));
-    assert!(
-        white[0] < 255 && black[0] > 0,
-        "neither end clips: {black:?} {white:?}"
-    );
-    (f32::from(white[0]) - f32::from(black[0])) / 255.0
+    Some((at(0), at(255)))
 }
 
 #[test]
 fn enhanced_water_takes_the_softer_share_of_the_planar_target() {
-    let Some((device, queue, scene)) = stage() else {
-        return;
-    };
-    let face_on = planar_share(&device, &queue, scene, [0.0, 100.5, 0.0]);
-    assert!((face_on - 0.12).abs() < 0.01, "face on: {face_on}");
-    let grazing = planar_share(&device, &queue, scene, [1.0e4, 0.5, 0.0]);
-    assert!((grazing - 0.55).abs() < 0.01, "at the horizon: {grazing}");
+    // What a white target adds over a black one is the picture's share, in stored bytes, the
+    // space the law sums in.
+    for (eye, share) in [([0.0, 100.5, 0.0], 0.12), ([1.0e4, 0.5, 0.0], 0.55)] {
+        let Some((black, white)) = over_black_and_white(eye, true) else {
+            return;
+        };
+        assert!(
+            white < 255 && black > 0,
+            "neither end clips: {black} {white}"
+        );
+        let added = (f32::from(white) - f32::from(black)) / 255.0;
+        assert!((added - share).abs() < 0.01, "from {eye:?}: {added}");
+    }
 }
 
 #[test]
 fn enhanced_water_reads_the_target_only_under_the_flag() {
-    let Some((device, queue, mut scene)) = stage() else {
+    let Some((black, white)) = over_black_and_white([0.0, 100.5, 0.0], false) else {
         return;
     };
-    scene.sea_reflection = [0.0; 4];
-    assert_eq!(planar_share_unchecked(&device, &queue, scene), 0.0);
-}
-
-fn planar_share_unchecked(device: &wgpu::Device, queue: &wgpu::Queue, scene: Scene) -> f32 {
-    let model = enhanced_model();
-    let at = |value| {
-        let target = target(device, queue, value);
-        draw(device, queue, &model, scene, &target, FROM_ABOVE)[0]
-    };
-    f32::from(at(255)) - f32::from(at(0))
+    assert_eq!(black, white);
 }
 
 const IDENTITY: [[f32; 4]; 4] = [
