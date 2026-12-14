@@ -112,7 +112,7 @@ Twin floor per column, mean of the five circuits, same pixels: hud 0.62, rivals 
 | 4 | Black where the original is lit | 8.5 | 16 | 5.0 of it is Vineta K speed pad's tunnel: the cyan hex glass is dark. Amphiseum's right wall is black (0.8). Elsewhere thin dark detail. |
 | 5 | Countdown board | 5.7 | 13 | Theirs "3" on a teal board, ours "2" on a red one. The tick sweep found no matching tick and moved the score under 0.8, so capture phase is not shown to be the cause. |
 | 6 | Start-grid bars (done, lane 1) | 0.3 left | 2 | Were untextured constant materials drawn white. |
-| 7 | Missing banner art | 3.3 | 2 | Vineta K's red advert bands draw with no logos; Mall's hanging flag and Auricom/Feisar banners are absent. |
+| 7 | Missing banner art | 3.3 | 2 | Vineta K's red advert bands draw with no logos (Mall's banners are done, lane 2). |
 
 ## Lanes
 
@@ -129,15 +129,13 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    (`fc05_simplecolouremissive`, `fc05_colour_phong`, `fc01_colour_emissive`, `cf_constantcolourglow`,
    `dc_metallic_noref`) are unread and still white, a likely part of lane 3 (amphiseum keeps 89 unbound draws, Moa
    Therma 146).
-2. **Banner and flag art, still open (2026-12-13).** The black gantry and hoarding quads (`sign_emissive_glow`) were a
-   separate defect and are fixed; the banner boxes did not move (`mall` 2.135, `dlc-vineta-k` 2.54, non-exclusive boxes,
-   both before and after), and neither circuit's missing art is tied to a material yet. **(status re-first; sonnet census, opus if a program must be decoded; size M (35)).** Pairs
-   `dlc-vineta-k` (box above, 2.07), `mall` (1.22). Target: below 0.8 each. Mall's absent art is likely
-   `fc07_lambert_alpha_uvanim_5x5colume` (a 5x5 flipbook) and `fc06_lambert_simple_bonecount2` banners (skinned), not
-   yet tied to those pixels; the flipbook needs a decoded program
-   ([2048-material-params.md](../../docs/formats/2048-material-params.md), "What scrolls"). Vineta K's logo layer is
-   unread: step 1 is the draw census at that box. Falsifier: the draws exist and already sample the logo texture.
-   Omega: `vineta-k`, `queens-mall-2048`.
+2. **Banner and flag art: Mall's banners done (2026-12-14, `2048-banners`); Vineta K's logos open.** Mall's
+   hanging banners were skinned meshes drawn at the origin
+   ([2048-rcsmodel.md](../../docs/formats/2048-rcsmodel.md), "The Vita's skinned banners"); `mall` 18.83 -> 17.20.
+   **Open:** `dlc-vineta-k`'s red advert bands draw without logos (box above, 2.07, target below 0.8). No DLC circuit has
+   a skinned mesh, so it is another cause; step 1 is the draw census at that box. Falsifier: the draws exist and already
+   sample the logo texture. `fc07_lambert_alpha_uvanim_5x5colume` (Mall's flipbook flags, two-triangle quads far down the
+   straight) is still unplayed. Omega: `vineta-k`. (status re-first; sonnet census, opus if a program must be decoded; size S (40).)
 3. **Scenery shading, one circuit at a time: two laws landed (2026-12-14, `2048-scenery-shading`), Moa short of its
    target.** (a) 2048 writes `Lighting.Nova prelit scale bias power` as four numbers and ours dropped the line on every
    circuit, so no 2048 circuit had its authored lightmap scale and bias: this was the per-circuit sign (Moa `+0.2`,
