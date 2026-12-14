@@ -30,10 +30,13 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 const TITLE: &str = "Wipeout Pulse";
 const TRACK: &str = "Data\\Environments\\01_Track\\track.vex";
 const ID: &str = "oag.rebalance";
-/// Long enough that a field uses a LeachBeam or a Shield, whose values the mod changes, inside
-/// the joiner's recording on any run: the first use lands near tick 720 and moves with the
-/// recording's start, which the network timing sets.
+/// The least the race runs. Both seats are bot-flown from each client's own prediction, which
+/// the network timing moves, so no two runs are the same race: the loop goes on past this until
+/// a LeachBeam or a Shield, whose values the mod changes, has been used.
 const TICKS: u64 = 1_500;
+/// How far past the first such use the race runs, so the use is well inside the joiner's
+/// recording, which holds only the server's confirmed ticks.
+const AFTER_USE: u64 = 180;
 
 /// A mods folder that holds `oag.rebalance` and nothing else, `None` when the official-mods
 /// submodule is not checked out.
@@ -76,6 +79,9 @@ fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
         people: 1,
         opponents: true,
         weapons: true,
+        // Out of reach: the default five kills can end an Eliminator inside `TICKS`, and
+        // nothing here is about how the race ends.
+        eliminator_kill_target: u8::MAX,
         mods: facts.mods.clone(),
         ..RaceParams::default()
     };
@@ -225,16 +231,29 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let dt = Duration::from_secs_f64(1.0 / 60.0);
     let end = Instant::now() + Duration::from_secs(120);
     let mut due = Instant::now();
-    while host_race.core.sim.world.tick < TICKS || joiner_race.core.sim.world.tick < TICKS {
+    let mut used_at = None;
+    let mut until_tick = TICKS;
+    while used_at.is_none()
+        || host_race.core.sim.world.tick < until_tick
+        || joiner_race.core.sim.world.tick < until_tick
+    {
         assert!(
             host.over().is_none() && joiner.over().is_none(),
-            "ended early"
+            "ended early at ticks {}/{}: host {:?}, joiner {:?}",
+            host_race.core.sim.world.tick,
+            joiner_race.core.sim.world.tick,
+            host.over(),
+            joiner.over()
         );
         assert!(Instant::now() < end, "the race runs");
         due += dt;
         std::thread::sleep(due.saturating_duration_since(Instant::now()));
         host.step(&mut host_race, InputSnapshot::default());
         joiner.step(&mut joiner_race, InputSnapshot::default());
+        if used_at.is_none() && uses_a_changed_weapon(&host_race) {
+            used_at = Some(host_race.core.sim.world.tick);
+            until_tick = TICKS.max(host_race.core.sim.world.tick + AFTER_USE);
+        }
     }
     // Every confirmed tick's state hash was the host's, on both.
     for (who, net) in [("host", &host), ("joiner", &joiner)] {
@@ -289,6 +308,16 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
             .all(|m| m.id != ID),
         "the joiner's own loads still leave it out"
     );
+}
+
+/// Whether a LeachBeam is out or a Shield pickup is running.
+fn uses_a_changed_weapon(race: &Race) -> bool {
+    let world = &race.core.sim.world;
+    world.leach_beams_live() > 0
+        || world
+            .ships
+            .iter()
+            .any(|ship| ship.physics.shield_pickup_timer > 0.0)
 }
 
 /// `replay` rebuilt as the viewer does it and run to its end: the race and the ticks that
