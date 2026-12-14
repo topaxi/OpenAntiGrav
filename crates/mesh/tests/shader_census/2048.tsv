@@ -37,7 +37,7 @@
 1794501ae319491f	generic
 17f9920bae71ce23	generic
 19a69503282c93c4	generic
-19e8016141452a90	generic
+19e8016141452a90	matcher:emissive_add
 1af1d3bfc5d50907	generic
 1c456398e38b6133	generic
 1c6527e455283ea8	generic
@@ -64,7 +64,7 @@
 277f5317fbbe1618	generic
 277f5317fbbe1618	matcher:chevron+lit_alpha
 279c0bccfb4a1faa	matcher:alpha_emissive
-287fc373e8bb0e06	generic
+287fc373e8bb0e06	matcher:emissive_add
 28d84f8cee90f020	generic
 2a2226143b6008a4	generic
 2ae80a488a637e8d	generic
@@ -74,7 +74,7 @@
 2f886b47ec345ea0	generic
 30cb8bbd37afd209	matcher:emissive_add
 32096d99a07cb860	matcher:fc01_placeholder
-3239b424bf1550ec	generic
+3239b424bf1550ec	matcher:emissive_add
 3250db58c624a7d9	generic
 336ed63d970cc6dd	generic
 33e39573038a1037	generic
@@ -141,6 +141,7 @@
 602369d04c366413	generic
 613ce0d12dcf483f	generic
 61b123ce3d49fd5c	generic
+61b123ce3d49fd5c	matcher:emissive_add
 61e2936e388ddd45	generic
 624678219512b904	generic
 62610fd009c416b0	generic
@@ -315,7 +316,7 @@ be29af86b0e17462	generic
 be527e811635f1b3	generic
 be799cd0d561be2d	matcher:glow_layer
 c0463e8610c1c9fd	generic
-c0e0c33db4712f45	generic
+c0e0c33db4712f45	matcher:emissive_add
 c17b623ba6865067	generic
 c21ad02c0228324b	generic
 c28c67a73c7ceb34	generic
