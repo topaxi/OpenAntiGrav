@@ -157,6 +157,12 @@ impl Standing {
     /// Returns `true` on the tick a lap is completed. `laps_target` of `None` is
     /// a mode that never ends on its own, and such a craft never finishes.
     ///
+    /// **A finished craft keeps its fix and counts nothing.** [`Self::progress`] and
+    /// [`Self::course_index`] follow it round its slowing-down laps, so a rival or a
+    /// weapon reads where it is rather than the line it crossed; its lap, gate, clock
+    /// and finish tick stay as the crossing left them (`docs/gameplay/ai.md`, "A
+    /// put-back does not replay a miss").
+    ///
     /// # The clock, and why lap 1 needs a rule of its own
     ///
     /// A craft crosses the start line **twice** on its way to completing lap 1:
@@ -182,15 +188,15 @@ impl Standing {
         tick: u64,
         laps_target: Option<u32>,
     ) -> bool {
-        if self.finished() {
-            return false;
-        }
-
         let hint = self.course_index.map(|index| index as usize);
         let Some(located) = course.locate(position, hint) else {
             return false;
         };
         self.course_index = Some(located.index as u32);
+        if self.finished() {
+            self.progress = Some(located.progress);
+            return false;
+        }
 
         let previous = self.progress.replace(located.progress);
         // First fix of the race: nothing to have wrapped away from, however far

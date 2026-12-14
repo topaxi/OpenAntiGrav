@@ -100,6 +100,57 @@ impl Ring {
     fn is_full(&self) -> bool {
         self.count > RING - 1
     }
+
+    /// Every slot holding `lane`: a ring that has planned `lane` its whole
+    /// length, with nothing left to append.
+    pub fn level(&mut self, lane: f32) {
+        self.lanes = [lane; RING];
+        self.count = RING;
+    }
+
+    /// The head's slot, the lane planned where the craft stands.
+    #[must_use]
+    pub fn head_lane(&self) -> f32 {
+        self.lanes[self.head]
+    }
+
+    /// The ring as words, for a state hash and a bitwise equality: every
+    /// slot's bits in storage order, then the head's slot, the head and the count.
+    pub fn words(&self) -> impl Iterator<Item = u32> + '_ {
+        self.lanes.iter().map(|lane| lane.to_bits()).chain([
+            self.head_slot as u32,
+            self.head as u32,
+            self.count as u32,
+        ])
+    }
+
+    /// The ring fill at `Ai_PlanLane`'s tail (`0x08855758..0x088558bc`), in
+    /// the instruction order: appends toward `target` until the ring is full,
+    /// moving `velocity` (lane units a slot, `driver+0x3b4`) by steps all built
+    /// from one rate `a` (Pulse's `0.001`) at runtime: `a * 0.9` to speed up,
+    /// `1.1 * a` to reverse, `a` to brake once `v^2 * (0.5 / a)` reaches the
+    /// distance left, `a * 15` the clamp.
+    pub fn fill_toward(&mut self, velocity: &mut f32, target: f32, a: f32) {
+        let mut last = self.last();
+        while !self.is_full() {
+            let v = *velocity;
+            let d = target - last;
+            let brake = v * v * (0.5 / a);
+            let next = if d * v < 0.0 {
+                if d <= 0.0 { v - 1.1 * a } else { v + 1.1 * a }
+            } else if d <= 0.0 {
+                if brake < -d { v - a * 0.9 } else { v + a }
+            } else if d <= brake {
+                v - a
+            } else {
+                v + a * 0.9
+            };
+            let limit = a * 15.0;
+            *velocity = next.min(limit).max(-limit);
+            last += *velocity;
+            self.push(last);
+        }
+    }
 }
 
 /// `Ai_AddLaneBump` (`0x08853550`): a trapezoid over the nine candidates,
@@ -368,32 +419,11 @@ impl Planner {
         }
     }
 
-    /// The ring fill at `Ai_PlanLane`'s tail (`0x08855758..0x088558bc`), in
-    /// the instruction order: one rate `a` ([`Self::rate`], Pulse's `0.001`)
-    /// that every step is built from at runtime (`a * 0.9` to speed up, `1.1 * a` to reverse, `a` to
-    /// brake once `v^2 * (0.5 / a)` reaches the distance left, `a * 15` the
-    /// clamp).
+    /// The ring fill at `Ai_PlanLane`'s tail, [`Ring::fill_toward`] at
+    /// [`Self::rate`].
     fn fill(&mut self) {
-        let a = self.rate;
-        let mut last = self.ring.last();
-        while !self.ring.is_full() {
-            let v = self.lane_velocity;
-            let d = self.target - last;
-            let brake = v * v * (0.5 / a);
-            let next = if d * v < 0.0 {
-                if d <= 0.0 { v - 1.1 * a } else { v + 1.1 * a }
-            } else if d <= 0.0 {
-                if brake < -d { v - a * 0.9 } else { v + a }
-            } else if d <= brake {
-                v - a
-            } else {
-                v + a * 0.9
-            };
-            let limit = a * 15.0;
-            self.lane_velocity = next.min(limit).max(-limit);
-            last += self.lane_velocity;
-            self.ring.push(last);
-        }
+        self.ring
+            .fill_toward(&mut self.lane_velocity, self.target, self.rate);
     }
 }
 

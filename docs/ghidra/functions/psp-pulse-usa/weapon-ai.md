@@ -656,6 +656,32 @@ confidence 80.
 So a decision every world step after the first quarter-second: confidence
 **85**, the lower of the `+0x30` read and the live step count.
 
+### A finished craft does not fire (read 2026-12-14)
+
+The decision runs on after the finish (above: nothing gates `WeaponAi_Update`), but the
+fire it asks for is refused. `Ship_FireHeldWeapon` (`0x08844ae8`, called only from
+`Ship_UpdateWeapons`, `0x0883f540`) fires only when the control record's fire byte
+(`*(*(craft+0x94)+0x78)+0x15`, the weapon AI's own byte on an AI craft:
+[autopilot.md](autopilot.md), confidence 92) is set **and `Ship_State(craft) == 1`**
+(`0x0883e64c`, `entity+0x8c`). A second site agrees: `LeachBeam_UpdatePool` disconnects
+unless `Ship_State` is 1 for the owner and the target
+([cannon-quake-leachbeam.md](cannon-quake-leachbeam.md)). Live, after a race had finished,
+every AI craft read `+0x8c = 2` and the player `6` (same page), and every opponent goes to
+state 2 at its own last crossing ([after-the-finish.md](../../../gameplay/after-the-finish.md)).
+
+So **a finished craft fires nothing**: confidence **85** (decompile of the gate, a second
+site, and the live state value; no fire attempted after a finish was logged). Ported in
+`use_opponent_pickup`: a finished opponent's decision clocks still advance, and it uses no
+pickup. What a finished craft's absorb byte does is not read; a stale pickup is still
+absorbed as before.
+
+Measured on `ai_dekonstruct_black_board` (seeds 1-8, both layouts, every class) once a
+finished craft's field reads real gaps (`docs/gameplay/ai.md`, "A put-back does not replay
+a miss"): destroyed craft 19 before that change (6 before their own finish, 13 after), 38
+with it and no gate (6 and 32), and **8 with the gate (6 and 2)**. The pre-finish deaths do
+not move; before the change finished craft fired at each other too, at the gap of 0 a frozen
+standing gave them.
+
 ### What is ported, and what is chosen
 
 `oag_ai::weapon_ai` ports the fire half for the Rocket, Missile, Plasma,
@@ -669,7 +695,7 @@ odds out of `WeaponAIstats.xml` (`oag_tables::weapons::ai`, through
   ticks (`0.8` s is 48);
 - `+0x44` and `+0x4c` taken as `0`;
 - a craft not in `CraftState::Racing` does not fire (the original's guard,
-  `entity + 0xae4`, is not read);
+  `entity + 0xae4`, is not read; a finished one does not either, read: above);
 - the gaps from `Standing::distance`, folded by the course length, over every
   active craft;
 - two `oag_ai` noise streams for the two draws;

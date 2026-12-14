@@ -17,13 +17,15 @@
 //! `OAG_WEAPONS=off` (or `on`) overrides the weapons switch. `OAG_AI=original`
 //! flies the original's driver at the level the game flies the difficulty at
 //! (`OAG_LEVEL` overrides; `0` is `ai_contact_duration_board`'s setup).
+//! `OAG_WALL_AFTER` sets the `wall after contact` window (default 60 ticks).
 //! `OAG_CONTACTS=1` adds a `CONTACTS` line per run (craft-to-craft contact
 //! episodes by length, by how they began and by corridor width, with what
 //! each cost) and `OAG_CONTACT_LINES=1` a `CONTACT` line per episode;
 //! `OAG_TRACE_PAIR=a,b,from,to` prints the pair's gap, offset, speeds and
 //! throttles per tick; `OAG_REPORT=1` prints the loader report. `OAG_ONLY` narrows to
 //! labels containing it; `OAG_EVENTS=1` prints every re-commit, every wall
-//! episode of 30 ticks or more and every respawn with its cause.
+//! episode of 30 ticks or more and every respawn with its cause, each with the ticks
+//! since that craft's last craft contact.
 //!
 //! ```sh
 //! OAG_SWEEP=1 OAG_REQUIRE_GAME_DATA=1 cargo nextest run --release -p oag-raceplay \
@@ -169,13 +171,16 @@ struct Row {
     eliminated: u32,
     /// Closed contact episodes (`OAG_CONTACTS`).
     episodes: Vec<Episode>,
-    /// Of [`Self::wall`], the ticks within [`WALL_AFTER_CONTACT`] ticks of the
+    /// Of [`Self::wall`], the ticks within [`wall_after_contact`] ticks of the
     /// same craft's last craft-to-craft contact.
     wall_after_contact: u32,
 }
 
-/// How soon after a craft contact a wall tick counts as following it.
-const WALL_AFTER_CONTACT: u64 = 60;
+/// How soon after a craft contact a wall tick counts as following it: 60 ticks,
+/// or `OAG_WALL_AFTER`.
+fn wall_after_contact() -> u64 {
+    env_or("OAG_WALL_AFTER", 60)
+}
 
 /// One run of craft-to-craft contact between a pair, ended by [`EPISODE_GAP`]
 /// ticks without a touch.
@@ -379,6 +384,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
     let mut bins: std::collections::BTreeMap<usize, (u32, f32)> = std::collections::BTreeMap::new();
     let events = std::env::var_os("OAG_EVENTS").is_some();
     let contacts = std::env::var_os("OAG_CONTACTS").is_some();
+    let wall_after = wall_after_contact();
     // `OAG_TRACE_PAIR=a,b,from,to`: per tick, the pair's gap, offset, speeds and throttles.
     let trace_pair: Option<(usize, usize, u64, u64)> =
         std::env::var("OAG_TRACE_PAIR").ok().and_then(|v| {
@@ -440,7 +446,7 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                 touched_at[slot] = Some(tick);
             }
             let wall_now = sim.wall_contact_ticks_of(slot);
-            if touched_at[slot].is_some_and(|at| tick - at <= WALL_AFTER_CONTACT) {
+            if touched_at[slot].is_some_and(|at| tick - at <= wall_after) {
                 row.wall_after_contact += wall_now - wall_prev[slot];
             }
             wall_prev[slot] = wall_now;
@@ -487,17 +493,23 @@ fn run(circuit: &Circuit, difficulty: oag_ai::Difficulty, seed: u64, lone: bool)
                     && tick - from >= 30
                 {
                     println!(
-                        "WALL {} {difficulty} seed {seed} slot {slot} ticks {from}-{tick} index {index} route {} pos {:?}",
-                        circuit.label, ship.driver.branching.route, ship.physics.body.position
+                        "WALL {} {difficulty} seed {seed} slot {slot} ticks {from}-{tick} index {index} route {} \
+                         contact before {:?} pos {:?}",
+                        circuit.label,
+                        ship.driver.branching.route,
+                        touched_at[slot].map(|at| from.saturating_sub(at)),
+                        ship.physics.body.position
                     );
                 }
                 walls[slot] = wall;
                 let now = sim.respawns_of(slot);
                 if now > respawns[slot] {
                     println!(
-                        "RESPAWN {} {difficulty} seed {seed} slot {slot} tick {tick} cause {:?} route {} pos {:?}",
+                        "RESPAWN {} {difficulty} seed {seed} slot {slot} tick {tick} cause {:?} \
+                         since craft contact {:?} route {} pos {:?}",
                         circuit.label,
                         sim.last_respawn_cause_of(slot),
+                        touched_at[slot].map(|at| tick - at),
                         ship.driver.branching.route,
                         ship.physics.body.position
                     );

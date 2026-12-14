@@ -51,6 +51,25 @@ pub(super) fn run(mut race: Race, ticks: u32) -> (Race, Vec<u64>) {
     (race, hashes)
 }
 
+/// Slot 1's top speed over `ticks` ticks of [`grid`] with `extensions`. The fixture's craft
+/// fly off its track and are reset, so their speed on any one tick is a reset's launch, not
+/// their engine's.
+pub(super) fn top_speed(extensions: crate::extensions::Prepared, ticks: u32) -> f32 {
+    let mut race = grid(extensions);
+    let mut top = 0.0f32;
+    for _ in 0..ticks {
+        race.tick(&PlayerInputs::none());
+        top = top.max(
+            race.core.sim.world.ships[1]
+                .physics
+                .body
+                .linear_velocity
+                .length(),
+        );
+    }
+    top
+}
+
 fn fold(hashes: &[u64]) -> u64 {
     let mut hasher = oag_core::hash::StateHasher::new();
     for hash in hashes {
@@ -64,8 +83,11 @@ fn fold(hashes: &[u64]) -> u64 {
 /// damping (`docs/physics/body-damping.md`), and with the corridor latch of the `Beneath` rescue
 /// taking a margin (`docs/gameplay/arena-beneath-census.md`): `beneath_wide` is hashed. Moved
 /// with this project's driver feeling craft contact (`docs/gameplay/ai.md`, "This project's
-/// driver does not push a craft nose to tail").
-const VANILLA_FOLD: u64 = 0x5d8c_817b_dcbf_4a1d;
+/// driver does not push a craft nose to tail"), and with that push reaching the aim through
+/// the lane ring (`docs/gameplay/ai.md`, "The push reaches the aim through the original's lane
+/// ring"), and with a repeat reset staggered within the tick (`docs/gameplay/ai.md`, "A put-back
+/// does not replay a miss"): the fixture's craft are reset twice from one crumb.
+const VANILLA_FOLD: u64 = 0xb857_0c5c_57e8_5dfa;
 
 #[test]
 fn a_vanilla_race_hashes_the_same_with_the_feature_on_or_off_and_builds_no_engine() {
@@ -145,21 +167,10 @@ pub(super) mod on {
 
     #[test]
     fn a_factor_above_one_makes_a_craft_faster_and_one_changes_nothing() {
-        let speed = |race: &Race| {
-            race.core.sim.world.ships[1]
-                .physics
-                .body
-                .linear_velocity
-                .length()
-        };
         let (vanilla, plain) = run(grid(crate::extensions::Prepared::default()), 600);
-        let (boosted, _) = run(grid(prepared(&[scaler("test.boost", 1.5)])), 600);
-        assert!(
-            speed(&boosted) > speed(&vanilla),
-            "{} against {}",
-            speed(&boosted),
-            speed(&vanilla)
-        );
+        let boosted = top_speed(prepared(&[scaler("test.boost", 1.5)]), 600);
+        let plain_top = top_speed(crate::extensions::Prepared::default(), 600);
+        assert!(boosted > plain_top, "{boosted} against {plain_top}");
         // A factor of exactly 1.0 is no command at all for the craft: its whole
         // trajectory is the vanilla one (the race hash differs only by the module's
         // own state).
@@ -1034,20 +1045,9 @@ colour = "#ff2010"
         assert!(first.core.sim.is_modded());
         assert_eq!(a, b);
         assert_ne!(fold(&a), VANILLA_FOLD, "the blob is in the hash");
-        let (vanilla, _) = run(grid(crate::extensions::Prepared::default()), 600);
-        let speed = |race: &Race| {
-            race.core.sim.world.ships[1]
-                .physics
-                .body
-                .linear_velocity
-                .length()
-        };
-        assert!(
-            speed(&first) < speed(&vanilla),
-            "halved thrust {} against {}",
-            speed(&first),
-            speed(&vanilla)
-        );
+        let halved = top_speed(prepared(&[halver()]), 600);
+        let plain = top_speed(crate::extensions::Prepared::default(), 600);
+        assert!(halved < plain, "halved thrust {halved} against {plain}");
         assert_eq!(oag_modhost::engines_created(), 1);
         let reports = first.core.sim.extension_reports();
         assert_eq!(reports.len(), 1);

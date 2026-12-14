@@ -104,3 +104,57 @@ fn a_craft_emerges_where_a_reset_would_put_it_without_the_drop() {
     assert_eq!(out.pose.orientation, reset.pose.orientation);
     assert_eq!(out.velocity, reset.velocity);
 }
+
+#[test]
+fn a_reset_counts_how_often_in_a_row_it_took_the_same_crumb() {
+    let mut crumbs = laid(10);
+    let first = crumbs.take_oldest();
+    assert_eq!(crumbs.repeats(), 0);
+    assert_eq!(crumbs.take_oldest(), first);
+    assert_eq!(crumbs.repeats(), 1);
+    // Crumbs laid in between do not move the oldest, so the third reset still repeats.
+    crumbs.lay(at(300.0), 80.0, 1.0, 0);
+    assert_eq!(crumbs.take_oldest(), first);
+    assert_eq!(crumbs.repeats(), 2);
+    // Enough crumbs to push the oldest off the ring: a new crumb, no repeat.
+    for step in 1..=CRUMB_SLOTS {
+        crumbs.lay(at(300.0 + step as f32 * 25.0), 80.0, 1.0, 0);
+    }
+    assert_ne!(crumbs.take_oldest(), first);
+    assert_eq!(crumbs.repeats(), 0);
+}
+
+#[test]
+fn a_repeat_reset_starts_a_different_fraction_of_a_tick_down_its_launch() {
+    let dt = 1.0 / 60.0;
+    let relocation = Relocation {
+        pose: Pose {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            orientation: oag_core::math::Quat::IDENTITY,
+        },
+        velocity: Vec3::new(0.0, 0.0, -90.0),
+    };
+    assert_eq!(stagger(relocation, 0, dt), relocation);
+    let mut phases = Vec::new();
+    for repeats in 1..=8 {
+        let staggered = stagger(relocation, repeats, dt);
+        assert_eq!(staggered.velocity, relocation.velocity);
+        assert_eq!(staggered.pose.orientation, relocation.pose.orientation);
+        let moved = staggered.pose.position - relocation.pose.position;
+        // Along the launch, never a whole tick of it.
+        assert_eq!(moved.x, 0.0);
+        assert_eq!(moved.y, 0.0);
+        let phase = moved.z / (relocation.velocity.z * dt);
+        assert!(
+            (0.0..1.0).contains(&phase),
+            "repeat {repeats}: phase {phase}"
+        );
+        phases.push(phase);
+    }
+    // No two of the first eight repeats meet the circuit at the same phase.
+    for (i, a) in phases.iter().enumerate() {
+        for b in &phases[i + 1..] {
+            assert!((a - b).abs() > 0.05, "phases {phases:?}");
+        }
+    }
+}

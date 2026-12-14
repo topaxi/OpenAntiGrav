@@ -693,7 +693,9 @@ mod tests {
         // +64: `CraftArmament::{slow_down_multiplier, blast_force_multiplier}`, 8 bytes per ship.
         // +64: `Driver::{nose_contact, contact_push}`, this project's driver's craft contact,
         // 8 bytes per ship.
-        const LIMIT: usize = 23_760;
+        // +2816: `Driver::contact_lane`, the original's 80-slot lane ring carrying that push to
+        // the aim, 352 bytes per ship.
+        const LIMIT: usize = 26_576;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

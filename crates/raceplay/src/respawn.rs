@@ -385,6 +385,9 @@ impl Race {
     /// at a quarter of its last grounded speed plus 50. See
     /// [`crate::breadcrumbs`], which holds the reading.
     ///
+    /// A reset from the crumb the last one took is staggered within the tick
+    /// ([`crate::breadcrumbs::stagger`]), so it does not replay that reset's miss.
+    ///
     /// Falls back to [`Self::respawn`] at `sample_index` on a track with no
     /// samples to locate on.
     pub(super) fn reset(&mut self, slot: usize, sample_index: Option<usize>) {
@@ -392,10 +395,37 @@ impl Race {
         let crumbs = &mut self.core.sim.breadcrumbs[slot];
         let speed = crumbs.launch_speed();
         let crumb = crumbs.take_oldest();
+        let repeats = crumbs.repeats();
+        let dt = self.core.sim.dt;
         match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
-            Some(relocation) => self.put_back(slot, relocation.pose, relocation.velocity),
+            Some(placed) => {
+                let staggered = crate::breadcrumbs::stagger(placed, repeats, dt);
+                let relocation =
+                    if self.crosses_a_surface(placed.pose.position, staggered.pose.position) {
+                        placed
+                    } else {
+                        staggered
+                    };
+                self.put_back(slot, relocation.pose, relocation.velocity);
+            }
             None => self.respawn(slot, sample_index),
         }
+    }
+
+    /// Whether the straight move `from` to `to` meets any track surface, `Reset` included: a
+    /// stagger may not carry a craft through what the pre-integration clip would have stopped
+    /// it at (`oag_physics::wall::pre_integration_clip`).
+    fn crosses_a_surface(&self, from: Vec3, to: Vec3) -> bool {
+        let shift = to - from;
+        let length = shift.length();
+        length > 0.0
+            && oag_physics::Raycaster::raycast(
+                self.core.sim.collision(),
+                oag_physics::Ray::new(from, shift / length, length),
+                None,
+                true,
+            )
+            .is_some()
     }
 
     /// What any move of a craft to somewhere else on the circuit shares, a way back
@@ -417,6 +447,9 @@ impl Race {
                 .nearest(position, 0, self.core.sim.racing_line.len()) as u32;
         // Put back on the ring, so off any route. See `oag_ai::branch::Branching::on_ring`.
         ship.driver.branching = ship.driver.branching.on_ring();
+        // And the ring carrying its contact push starts again from where it is
+        // put. See `oag_ai::ContactLane`.
+        ship.driver.contact_lane.forget();
         // The craft is back on its line by definition, so the dwell starts
         // again rather than carrying over and rescuing it a second time on the
         // tick the cooldown expires. Both dwells, for the same reason: a craft
