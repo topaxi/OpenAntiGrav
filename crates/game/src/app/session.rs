@@ -83,6 +83,7 @@ mod picker;
 // unaliased above, and a sibling module of the same name would shadow it.
 mod pilot_editor;
 mod placeholder;
+pub(crate) mod preps;
 mod player_name;
 mod pointer;
 mod pure_chain;
@@ -432,6 +433,8 @@ pub(crate) struct Session {
     pub(crate) photo: Option<Box<photo::Open>>,
     /// Photos still being written, which outlive the mode that took them.
     pub(crate) photo_writes: crate::photo::writes::Writes,
+    /// The reads started on a worker for a screen (`session::preps`).
+    pub(crate) preps: preps::Preps,
     /// The recorded races the REPLAYS page lists, read each time the menus open
     /// (`session::replays`).
     pub(crate) replay_list: Vec<crate::replays::Entry>,

@@ -87,6 +87,9 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `Disk`'s reads: only `Scan::start_within`'s `music-folder` task and the
     # song job (`fetch_track`'s `fetch_extra`) reach them.
     "crates/sound/src/folders.rs": ("read_cache", "list_dir", "read"),
+    # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
+    # `replay-list` job) and from the prune of a `replay-keep` write.
+    "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
     # `fetch_track`: the body of the `RaceJob::spawn` task.
     "crates/sound/src/race_music.rs": ("fetch_track",),
 }
@@ -112,7 +115,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/session/placeholder.rs": 6,
     "crates/game/src/app/session/pure_chain.rs": 1,
     "crates/game/src/app/session/pure_reveal.rs": 1,
-    "crates/game/src/app/session/replays.rs": 2,
     "crates/game/src/app/session/shot_open.rs": 1,
     "crates/game/src/benchmark.rs": 2,
     "crates/game/src/benchmark/presets.rs": 1,
@@ -164,7 +166,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/race_capture/pose_lean.rs": 1,
     "crates/game/src/records.rs": 1,
     "crates/game/src/rejoin_record.rs": 1,
-    "crates/game/src/replays.rs": 2,
     "crates/game/src/rumble.rs": 2,
     "crates/game/src/screen.rs": 2,
     "crates/game/src/settings.rs": 1,

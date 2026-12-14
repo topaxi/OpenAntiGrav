@@ -278,7 +278,7 @@ impl App {
         let Some(mut audio) = self.audio.take() else {
             return Ok(None);
         };
-        let mut music_place = crate::music_state::Run::default();
+        let mut music_place = crate::music_state::Run::preload();
         // Windows beyond the first: a front-end run asks for them here and opens them once
         // its title is known; a `--race` run sets this where it seats its views, below.
         let mut windows_wanted = if self.race.is_none() {
@@ -565,6 +565,7 @@ impl App {
             pause: crate::pause::State::Running,
             photo: None,
             photo_writes: Default::default(),
+            preps: Default::default(),
             replay_list: Vec::new(),
             replay_refused: std::collections::BTreeMap::new(),
             watching: None,

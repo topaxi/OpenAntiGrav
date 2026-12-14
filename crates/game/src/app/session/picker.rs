@@ -276,7 +276,7 @@ impl Session {
         let locked_teams = self.pure_locked_teams();
         let shared = self.pair_layouts().is_some();
         let records = if self.shows_loyalty(seat) {
-            records::load()
+            self.records.clone()
         } else {
             records::Store::default()
         };

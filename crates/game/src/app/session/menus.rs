@@ -586,7 +586,7 @@ impl Session {
             shell.title,
             &self.settings.race.team,
             &shell.team_details,
-            &crate::records::load(),
+            &self.records,
             &shell.model_gate,
         );
         queries::settle(&mut self.settings.race.variant, &choices);
@@ -1263,7 +1263,7 @@ impl Session {
             shell.title,
             &self.settings.race.team,
             &shell.team_details,
-            &crate::records::load(),
+            &self.records,
             &shell.model_gate,
         );
         queries::settle(&mut self.settings.race.variant, &race_variants);
@@ -1398,6 +1398,7 @@ impl Session {
         crate::mods::resupply_switch(&mut model, &shell.mods, &shell.strings);
         // The files are read each time the menus open, so a race that ended a moment ago is on
         // the REPLAYS page.
+        self.refresh_replay_listing(None);
         let replays = self.replay_choices(shell);
         model.supply(menu::ValueSource::Replays, &replays);
         self.seed_menu(&mut model, shell.title, shell.platform);
