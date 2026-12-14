@@ -112,25 +112,34 @@ fn pulse_keeps_its_exact_rates_and_never_hands_back() {
 fn hd_looks_near_the_wreck_not_at_it_and_pulse_looks_at_it() {
     let craft = Vec3::new(8.0, 0.0, 3.0);
     let reach = near_station().eye.distance(craft);
-    let mut hd = race_of(DestroyedCraft::HD);
-    set_player(&mut hd, CraftState::Destroyed);
-    let mut furthest = 0.0_f32;
-    for _ in 0..180 {
-        set_player(&mut hd, CraftState::Destroyed);
-        let off = hd.view.destroy_camera_now().expect("cut").focus_target - craft;
-        assert!(
-            off.abs().max_element() <= 0.015 * reach * 1.5 + 1e-3,
-            "{off:?}"
-        );
-        furthest = furthest.max(off.length());
+    // HD, then 2048's data and Omega's: the wobble is ported to both.
+    for destroyed in [
+        DestroyedCraft::HD,
+        DestroyedCraft::HD_VITA,
+        DestroyedCraft::HD_BLOWUP,
+    ] {
+        let mut race = race_of(destroyed);
+        set_player(&mut race, CraftState::Destroyed);
+        let mut furthest = 0.0_f32;
+        for _ in 0..180 {
+            set_player(&mut race, CraftState::Destroyed);
+            let off = race.view.destroy_camera_now().expect("cut").focus_target - craft;
+            assert!(
+                off.abs().max_element() <= 0.015 * reach * 1.5 + 1e-3,
+                "{off:?}"
+            );
+            furthest = furthest.max(off.length());
+        }
+        assert!(furthest > 1.0, "the wobble moved the look-at {furthest}");
     }
-    assert!(furthest > 1.0, "the wobble moved the look-at {furthest}");
-    let mut pulse = race_of(DestroyedCraft::PULSE);
-    set_player(&mut pulse, CraftState::Destroyed);
-    for _ in 0..180 {
-        set_player(&mut pulse, CraftState::Destroyed);
-        let camera = pulse.view.destroy_camera_now().expect("cut");
-        assert_eq!(camera.focus_target, craft);
+    for destroyed in [DestroyedCraft::PULSE, DestroyedCraft::PURE] {
+        let mut race = race_of(destroyed);
+        set_player(&mut race, CraftState::Destroyed);
+        for _ in 0..180 {
+            set_player(&mut race, CraftState::Destroyed);
+            let camera = race.view.destroy_camera_now().expect("cut");
+            assert_eq!(camera.focus_target, craft);
+        }
     }
 }
 
@@ -139,7 +148,13 @@ fn hd_looks_near_the_wreck_not_at_it_and_pulse_looks_at_it() {
 #[test]
 fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
     let far = Vec3::new(-245.0, 0.0, 250.0);
-    for (destroyed, moves) in [(DestroyedCraft::HD, true), (DestroyedCraft::PULSE, false)] {
+    for (destroyed, moves) in [
+        (DestroyedCraft::HD, true),
+        (DestroyedCraft::HD_VITA, true),
+        (DestroyedCraft::HD_BLOWUP, true),
+        (DestroyedCraft::PULSE, false),
+        (DestroyedCraft::PURE, false),
+    ] {
         let mut race = race_of(destroyed);
         set_player(&mut race, CraftState::Destroyed);
         assert!((eye(&race) - near_station().eye).length() < 1e-3);

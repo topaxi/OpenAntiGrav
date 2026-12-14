@@ -198,8 +198,9 @@ fn an_hd_destroyed_seat_picks_a_camera_node_near_the_wreck() {
     );
 }
 
-/// An HD Eliminator player comes back after `0.5 + 1.5 + 1.0` s: the picture is the circuit's
-/// camera node while the craft is out and the chase camera once it races again.
+/// An HD Eliminator player comes back about `0.3 + 1.5 + 1.0` s after the blast: the picture is
+/// the circuit's camera node while the craft is out and the chase camera once it races again, the
+/// original's respawn edge running `Camera_SetMode(cam, 0)` (`destroy-camera.md`, row H5).
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn an_hd_eliminator_player_is_seen_from_a_camera_node_until_the_respawn() {
