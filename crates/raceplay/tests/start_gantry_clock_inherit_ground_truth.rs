@@ -277,7 +277,7 @@ fn native_board(source: &str, track: Option<&str>) {
     );
     // The track screens play the disc's movie (`docs/formats/2048-status.md`, "Video screens");
     // a slot quad nothing names is withheld with the slot numbers. Omega's screens bind no
-    // `videobillboard` stub in what we load, so it has no such line.
+    // `videobillboard` stub on this circuit, so it has no such line.
     assert!(
         !source.contains("PCSF00007")
             || report
