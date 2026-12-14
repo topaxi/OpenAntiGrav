@@ -471,7 +471,7 @@ fn layout_fold() -> u64 {
 
 /// The revision and the layout it names. The ABI changes in place before release (no
 /// revision bump); the fold is recorded again with each layout edit.
-const REVISION_AND_FOLD: (u32, u64) = (9, 0x6239_231d_c8e7_423b);
+const REVISION_AND_FOLD: (u32, u64) = (8, 0x6239_231d_c8e7_423b);
 
 #[test]
 fn the_layout_is_the_revision_it_says() {

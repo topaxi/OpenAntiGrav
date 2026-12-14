@@ -610,7 +610,7 @@ beam between two crafts (`draw-beam`). Contract, refusals and what a hung GPU is
 
 `fire-mod-effect-at` (39) draws a mod's effect at a world point, `blast-push` (40) posts a weapon
 blast's push on a craft, `stun` (41) adds collision stun: a guest flies its own projectile in its
-state blob and needs nothing more (ABI 1 revision 9). Why the guest flies it rather than the
+state blob and needs nothing more (ABI 1, edited in place). Why the guest flies it rather than the
 engine, the record layouts, and the Hailstorm test guest that proves it:
 [world-point.md](world-point.md).
 

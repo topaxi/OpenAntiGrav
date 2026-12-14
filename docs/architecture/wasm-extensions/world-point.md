@@ -1,6 +1,6 @@
 # A mod's own projectile: `fire-mod-effect-at`, `blast-push`, `stun`
 
-**Built 2026-12-14, ABI 1 revision 9.** What a guest needs to make a projectile weapon of its
+**Built 2026-12-14, ABI 1 revision 8 (edited in place).** What a guest needs to make a projectile weapon of its
 own (a rocket that climbs, homes on a rival anywhere on the circuit and strikes it) from
 commands alone. The proof is a test guest, `assets/mods/tests/hailstorm`, the site's Hailstorm
 pickup rebuilt as a module. Before this revision a guest could steer nothing at a world point
@@ -79,7 +79,7 @@ a short Taylor series: `core` has neither, and plain arithmetic is bit-identical
 
 - `oag_ext_abi`'s `point::tests`: each record reads back as written and keeps its pinned bytes;
   a point keeps eighths and its sign and is refused past its range; each command out of its
-  ranges is malformed. The layout fold is recorded again at revision 9.
+  ranges is malformed. The layout fold is recorded again (ABI 1 changes in place before release, so the revision stays 8).
 - `oag_modhost`'s `tests::strike`: 48 point effects pass and the 49th faults; two `stun`s for
   one slot fault, two `blast-push`es add; neither for a slot with no craft.
 - `oag_ext`'s `tests::strike`: the SDK sends each command with the point and offset given, and
