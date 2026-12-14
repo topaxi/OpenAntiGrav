@@ -746,7 +746,7 @@ fn check_the_title_plays_the_wall_spark(
         "the effects whose streaks draw as bars"
     );
     assert!(
-        race.view.score_popup_scale.is_none(),
+        race.view.score_popup_style.is_none(),
         "the floating score is wired on HD only"
     );
     let (spawn, rebound) = (Vec3::new(4.0, 5.0, 6.0), Vec3::X);

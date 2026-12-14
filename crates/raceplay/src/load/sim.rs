@@ -82,7 +82,7 @@ pub struct SimLoad {
     /// Which title the craft are from: `title`, or [`Options::craft_source`]'s.
     pub craft_title: &'static oag_title::Title,
     /// The `+N` a score Eliminator floats, for the view ([`crate::score_law`]).
-    pub eliminator_popups: Option<oag_title::eliminator::PopupScale>,
+    pub eliminator_popups: Option<oag_title::eliminator::PopupStyle>,
     /// The archive entry of the circuit. See [`Loaded::circuit`].
     pub circuit: String,
     /// The sim phase's report lines.

@@ -1070,7 +1070,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .race
                 .detonator
                 .is_some_and(|detonator| detonator.emp_borrows_repulsor),
-        score_popup_scale: match options.mode {
+        score_popup_style: match options.mode {
             Mode::Detonator => craft_title
                 .race
                 .detonator

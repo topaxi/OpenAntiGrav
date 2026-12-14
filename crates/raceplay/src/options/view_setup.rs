@@ -90,7 +90,7 @@ pub struct ViewSetup {
     pub detonator_emp_repulsor: bool,
     /// The size of the floating `+N` this race raises (`Detonator::floats_score`, or a score
     /// Eliminator's `ScoreRule::popups`), `None` where it raises none.
-    pub score_popup_scale: Option<oag_title::eliminator::PopupScale>,
+    pub score_popup_style: Option<oag_title::eliminator::PopupStyle>,
     /// How fast a laid Detonator mine turns, radians per second of its age: `Detonator::mine_spin`,
     /// `None` off Detonator.
     pub detonator_mine_spin: Option<f32>,
@@ -401,7 +401,7 @@ impl ViewSetup {
             detonator_emp_light: false,
             detonator_emp_repulsor: false,
             detonator_rounds_as_cannon: false,
-            score_popup_scale: None,
+            score_popup_style: None,
             detonator_mine_spin: None,
             detonator_mine_reach: None,
             detonator_ammo_gauge: None,

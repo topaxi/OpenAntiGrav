@@ -64,7 +64,7 @@ sort_fields! {
         camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,
         hull_shake, hull_shake_law, hull_draw_factor, hull_shake_on, camera_shake_on,
         lap_voices_on,
-        score_popup_scale, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
+        score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
         hd_trail_active, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
