@@ -231,6 +231,14 @@ pub const SKY_ROTATION: &str = "Lighting.Sky rotation";
 /// `"Lighting.Sky brightness"`. One number, 0.5 to 3.
 pub const SKY_BRIGHTNESS: &str = "Lighting.Sky brightness";
 
+/// `"Lighting.Billboard brightness"`. One number: the grey Wipeout 2048 draws each video-screen
+/// movie frame into its atlas with, so the screens show it squared
+/// (`docs/formats/2048-material-params.md`, "The video screens' brightness").
+pub const BILLBOARD_BRIGHTNESS: &str = "Lighting.Billboard brightness";
+
+/// The executable's own `Lighting.Billboard brightness`, what a file without the key takes.
+pub const BILLBOARD_BRIGHTNESS_DEFAULT: f32 = 0.8;
+
 /// `"Water.Water plane height"`. One number: Wipeout HD's planar reflection mirrors the
 /// camera by `y' = h - y` for this `h` (the plane at `h / 2`), and draws the reflection
 /// only while the eye is above `h`. -50 on every circuit with a planar sea, and the
