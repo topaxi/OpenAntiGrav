@@ -210,7 +210,7 @@ mod tests {
                 let mut out = Vec::new();
                 i420_to_rgba(&frame, size, &mut out);
                 assert_eq!(out.len(), (size.0 * size.1 * 4) as usize);
-                for texel in out.chunks_exact(4) {
+                for texel in out.as_chunks::<4>().0 {
                     for (got, want) in texel[..3].iter().zip(rgb) {
                         assert!(got.abs_diff(want) <= 2, "{texel:?} for {rgb:?}");
                     }
