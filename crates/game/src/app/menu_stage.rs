@@ -806,6 +806,19 @@ impl MenuStage {
                 ticker_tips,
             );
         }
+        if let Some(Screen::PureReveal(open)) = screen.as_deref_mut() {
+            let list = open.draws();
+            self.renderer.render(
+                &gpu.device,
+                &gpu.queue,
+                encoder,
+                view,
+                &list,
+                viewport,
+                None,
+            );
+            return Ok(());
+        }
         if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(
                 open.screen(),

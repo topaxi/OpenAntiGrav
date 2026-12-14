@@ -400,6 +400,7 @@ fn a_team_label_prefers_the_table_then_the_declared_name_then_the_folder() {
         rating: None,
         models: Vec::new(),
         hull_unlocks: Vec::new(),
+        key_by_name: false,
         zone_livery: None,
         detonator_livery: None,
     };

@@ -319,6 +319,7 @@ const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: r"Data\Plugins\PI000\Definition.xml",
     track_plugin_definition: None,
+    pack_string_table: None,
     // This crate opens archives; nothing here draws a loading screen.
     loading: None,
     music: None,

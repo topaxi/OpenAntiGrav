@@ -86,6 +86,7 @@ mod placeholder;
 mod player_name;
 mod pointer;
 mod pure_chain;
+mod pure_reveal;
 mod queries;
 pub(crate) mod race_again;
 mod reconnect;
@@ -715,8 +716,11 @@ pub(crate) struct Session {
     /// The profile as it stood before the first campaign event finished since the map was
     /// last shown: what the unlock cards are the difference from. On Pure, the profile as the
     /// last race was set up: what the `Show Unlocks` reveal is the difference from
-    /// (`Session::open_unlock_reveal`).
+    /// (`Session::open_pure_reveal`).
     pub(crate) unlock_before: Option<Box<crate::records::Store>>,
+    /// The speed class of the last race set up, as its launch resolved it: the class whose
+    /// successor the `Show Unlocks` reveal may name.
+    pub(crate) raced_class: Option<String>,
     /// The `--prefetch` worker, when this run started one.
     ///
     /// **On the session and not on the loading stage.** The stage is replaced

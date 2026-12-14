@@ -86,6 +86,8 @@ impl Session {
             Screen::PureChain(_) => {
                 self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
             }
+            // BACK turns the page as Confirm does: the screen authors no other way out.
+            Screen::PureReveal(_) => self.confirm_pure_reveal(),
             Screen::Join(_) => self.escape_join(),
             Screen::Lan(_) if self.online.is_some() => self.escape_online(),
             Screen::Lan(_) => self.escape_lan(),
@@ -115,6 +117,7 @@ impl Session {
             Screen::Campaign(_) => self.tick_campaign(grid),
             Screen::Picker(_) => self.tick_picker(grid),
             Screen::PureChain(_) => self.tick_pure_chain(grid),
+            Screen::PureReveal(_) => self.tick_pure_reveal(grid),
             Screen::Join(_) => self.tick_join(grid),
             Screen::Lan(_) if self.online.is_some() => self.tick_online(grid),
             Screen::Lan(_) => self.tick_lan(grid),

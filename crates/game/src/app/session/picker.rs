@@ -452,10 +452,16 @@ impl Session {
         let descriptions = entries
             .iter()
             .map(|entry| {
-                picker::description_key(&layout, &entry.id)
-                    .and_then(|key| shell.strings.get(&key))
-                    .unwrap_or_default()
-                    .to_string()
+                let team = shell.team_details.iter().find(|team| team.id == entry.id);
+                team.map_or_else(
+                    || vec![entry.id.as_str()],
+                    |team| team.string_ids().collect(),
+                )
+                .into_iter()
+                .filter_map(|id| picker::description_key(&layout, id))
+                .find_map(|key| shell.strings.get(&key))
+                .unwrap_or_default()
+                .to_string()
             })
             .collect();
         let help_texts = entries
