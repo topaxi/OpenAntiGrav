@@ -139,6 +139,7 @@ pub(super) fn plan(
             texture: specular,
             colour: None,
             alpha_gated: false,
+            screen_cell: false,
         });
         if tint.is_some() {
             crate::mesh::rcs::census::claim(

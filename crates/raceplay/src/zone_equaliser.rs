@@ -233,7 +233,8 @@ pub(super) fn bind_into(
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     for &(texture_slot, number) in placeholders {
         if slots.contains(&number) {
-            track.set_albedo(device, queue, texture_slot, &view, true);
+            let rest = crate::drawable::Rest::Card { wrap: true };
+            track.set_albedo(device, queue, texture_slot, &view, rest);
         }
     }
     Some(Live {

@@ -48,7 +48,7 @@ use super::Report;
 use crate::mesh::rcs::Textures;
 use crate::mesh::{
     Emissive, ModelTexture, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_PICTURE_ADD,
-    PROGRAM_REFLECT_MAP, slots,
+    PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, slots,
 };
 
 /// One admitted material: its glow-table slot (entry index plus one) and its mask map, which a
@@ -63,6 +63,8 @@ pub(super) struct Add {
     /// ([`PROGRAM_REFLECT_MAP`] gates by it, [`PROGRAM_PICTURE_ADD`] writes it out), which takes
     /// the alpha lane of a Vita slot word.
     pub alpha_gated: bool,
+    /// Whether this is a screen's cell overlay ([`PROGRAM_SCREEN_CELL`]).
+    pub screen_cell: bool,
 }
 
 /// Per material, the add it draws. [`super::shield_lightning`] fills in the same table: both ride
@@ -81,6 +83,16 @@ impl Plan {
     pub fn role(&self, material: Option<usize>) -> u32 {
         self.of(material)
             .map_or(0, |a| a.slot << slots::MATERIAL_SHIFT)
+    }
+
+    /// The two coordinate pairs a packed attribute gives `material`, `(first, second)`: a
+    /// screen's `.zw` is its picture's and its `.xy` the cell's.
+    pub fn packed(&self, material: Option<usize>, [a, b, c, d]: [f32; 4]) -> ([f32; 2], [f32; 2]) {
+        if self.of(material).is_some_and(|a| a.screen_cell) {
+            ([c, d], [a, b])
+        } else {
+            ([a, b], [c, d])
+        }
     }
 
     /// Whether any material rides the third binding.
@@ -136,6 +148,22 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         .next()
         .unwrap_or(&material.name);
     let stem = stem.trim_suffix(".rcsmaterial");
+    // `videoscreen_*`: the cell overlay multiplies the screen before the square (fragment
+    // programs, `docs/formats/2048-material-params.md`, "The video screens' cell overlay").
+    if !ps4
+        && stem
+            .get(..12)
+            .is_some_and(|p| p.eq_ignore_ascii_case("videoscreen_"))
+        && material.sampler(name_hash("ScreenCellTexture")).is_some()
+    {
+        return Some(Kind {
+            mask: Some("ScreenCellTexture"),
+            program: PROGRAM_SCREEN_CELL,
+            colour: None,
+            tint: None,
+            ps4: false,
+        });
+    }
     let names_alpha_sampler = material.sampler(name_hash("Texture2Alpha")).is_some();
     if (ps4 || !names_alpha_sampler)
         && stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive_alpha")
@@ -326,6 +354,7 @@ pub(super) fn plan(
                 .filter(|p| !p.is_empty())
                 .map(str::to_string),
             alpha_gated: program == PROGRAM_REFLECT_MAP || program == PROGRAM_PICTURE_ADD,
+            screen_cell: program == PROGRAM_SCREEN_CELL,
         });
         crate::mesh::rcs::census::claim(
             index,
