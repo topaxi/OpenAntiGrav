@@ -471,10 +471,7 @@ pub const TITLE: &Title = &Title {
         columns: 3,
         rows: 4,
         // `Environment_Load`'s test for a native circuit.
-        zone_circuit_dirs: &[
-            r"art\source\environments",
-            r"art\published\environments",
-        ],
+        zone_circuit_dirs: &[r"art\source\environments", r"art\published\environments"],
     }),
     adverts: Some(&oag_title::adverts::Adverts {
         // HD's pass, inherited: the same engine draws a slot's model through its own camera

@@ -755,9 +755,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut report,
     );
     // Every stub went to an advert card or the equaliser: nothing to decode the movie for.
-    if screens.as_ref().is_some_and(crate::video_screens::Screens::is_empty) {
+    if screens
+        .as_ref()
+        .is_some_and(crate::video_screens::Screens::is_empty)
+    {
         screens = None;
-        report.push("video screens: every stub shows an advert card, the movie is closed".to_string());
+        report.push(
+            "video screens: every stub shows an advert card, the movie is closed".to_string(),
+        );
     }
     // What `vex_geometry` comes to above with nothing built: an `.rcsmodel` that
     // builds and one that does not both leave it false, so only the request,

@@ -25,9 +25,7 @@ impl VideoScreens {
     #[must_use]
     pub fn plays_in_zone(&self, track: &str) -> bool {
         let track = track.replace('/', "\\").to_ascii_lowercase();
-        self.zone_circuit_dirs
-            .iter()
-            .any(|dir| track.contains(dir))
+        self.zone_circuit_dirs.iter().any(|dir| track.contains(dir))
     }
 
     /// The `(column, row)` of screen `number`, or `None` outside the atlas.
