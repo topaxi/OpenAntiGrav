@@ -77,7 +77,7 @@ pub struct Mirror {
     /// `Water.Water distortion`, the sea program's `distortion.z`.
     pub distortion: f32,
     /// `None` for HD's own job. `Some(y)` for this project's `enhanced` water on a circuit
-    /// whose water lies at height `y` (chosen, not measured): the eye test is against `y`, the
+    /// whose water lies at height `y`: the eye test is against `y`, the
     /// lights are bound as the main view binds them, and whatever lies under the water is
     /// clipped off the target.
     pub surface: Option<f32>,
@@ -114,8 +114,7 @@ impl Mirror {
     }
 }
 
-/// How far `enhanced` water pushes its lookup along its wave normal, in world units. Chosen,
-/// not measured.
+/// How far `enhanced` water pushes its lookup along its wave normal, in world units.
 const ENHANCED_DISTORTION: f32 = 14.0;
 
 /// `matrix` with its near plane laid on the world plane `y = height`, so nothing under the
