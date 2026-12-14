@@ -643,8 +643,12 @@ impl Scene {
         );
         // The main view's frustum would drop what is off screen but seen in the sea (a
         // tower's top); the visible set stays. How the original culls its reflect list
-        // is unread, so this is chosen, not measured.
-        target.render(encoder, block, set, None, None, above)
+        // is unread, so this is chosen, not measured. `enhanced` water's own mirror is
+        // culled by the mirrored camera's frustum, which holds all it can draw.
+        let mirrored = mirror
+            .surface
+            .map(|_| Frustum::from_view_projection(flip_x() * matrix * mirror.matrix()));
+        target.render(encoder, block, set, None, mirrored.as_ref(), above)
     }
 
     /// Draws the circuit's glass and sea target at `resolution` of the original's size from the
