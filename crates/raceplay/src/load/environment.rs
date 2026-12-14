@@ -552,8 +552,9 @@ fn staged_envsettings(
 /// unread, so HD's `exp(-(density * view_depth)^2)` is drawn with the fourth
 /// component as the coefficient, on the strength of the shared `fogColour`
 /// `float4` and the shared lineage alone. The `Fog Region Colour Override`
-/// ladder and `Depth Fog Offset RecipRange` are authored and left unread:
-/// what selects a region is unlocated.
+/// ladder and `Depth Fog Offset RecipRange` are authored and left unread. The
+/// original picks a region by placed volumes (`lighting-schema.md`, "The fog
+/// table is `FogController`'s"); the default pair is what is drawn here.
 pub(super) fn envsettings_fog(
     archives: &mut oag_assets::Archives,
     track: &str,

@@ -858,19 +858,57 @@ draw takes a permutation ours draws. Two more measurements say the same:
   grows towards the camera is parallax: ours' eye sits a little to the side of the original's (or the near geometry differs),
   which is a capture term for the pose (lane 8 of the 2048 pairs thread), not a light law. The brief's box is scored unshifted.
 
-Open: the far, neutral deficit (about -10 levels on the far road, -4 on the right wall). Not probed on Moa: the original's fog (the region
-table entry), the lightmap texel itself at those chunks and `novaScaleBiasPower` in RAM (the live-poke recipe of the Empire Climb section below, with Moa's grid).
-The read was tried once (2026-12-14) and did not reach the grid: `vita-2048-pair.py --walk --autopilot off --game-mode hd --node 510 340
---track 'Data\art\published\DLC1\environments\Moa_Therma\track.vex' --mode single_race --team Feisar --skip-craft-offset --rename-track
-Vineta_K Moa_Therma --read-pose --ram-read idx=0x815192b4:u32 --ram-read fogtab=0x815202e4:hex64 --ram-read fog0=0x8152038c:hex32 --ram-read
-nova=0x815d1400:hex12` (the pair's own argv plus the reads) stalled on the intro movie on the way to the Game Mode grid, as three Empire Climb
-boots did. A private `HOME` needs the config at `$HOME/.config/Vita3K/config.yml` as well (else `--installed-path: No installed app`), and the
-hull-shake patch found its call site 0 times on that boot. `--read-pose` in the same run would also settle the parallax share above.
+Both of the deficits left open here were measured next; see "Moa's live values" below.
+
 Omega: **checked, differs**. Omega's Moa Therma
 is HD's own `03_moa_therma` re-cooked; its lightmapped `Diffuse_Normal_Specular` pixel program (`data01.psarc`,
 `gcn_dump --at 0xad04`, 183 instructions) also reads `shadowLightDirection` and `reflectiveBlurCoeffs`, which 2048's #16
 does not, and is not read. Ours admits neither change on PS4 (both return early there): `omega/moa-therma` re-renders
 at 34.27 against the stored 34.32 (rendered on an older main).
+
+## Moa's live values: fog, Nova and the grid pose (2026-12-14, `2048-moa-live-read`)
+
+**Claim.** One of Moa's live fog entry, `novaScaleBiasPower` or grid pose decides the far road's -10 levels. **False for fog and
+Nova, true for the pose share; most of the far road's -10 is the rival craft inside the box, not the road.**
+
+Method: `vita-2048-pair.py --walk` on the substituted pair's argv (`--game-mode hd --node 510 340 --rename-track Vineta_K
+Moa_Therma`) with `--read-pose --pose-ours-height --burst 48`, `--ram-read` of the addresses below and `--ram-poke` on one of them
+(a probe, so the script refuses the frames as a reference). Vita3K v0.2.1 4285-885f9168, two boots to the grid with identical
+reads and pose.
+
+| Value | Read (both boots) | Ours | Confidence |
+| --- | --- | --- | ---: |
+| fog, the per-view entry the upload copies (`[0x815202e4]+0xa8`, view index `0x815192b4` = -1, so 0) | `0.1373 0.6588 0.7569`, density `0.0004` | the same (`Lighting.Fog colour`) | 95 |
+| `novaScaleBiasPower`, `0x815d1400` | `(1.0, 0.2, 1.0)` | `1.0 * lightmap^1.0 + 0.20` | 95 |
+| drawn hull's grid position and heading | `x -385.651, z 127.105`, heading `-0.978` | `x -385.552, z 127.081`, heading `-0.973` | 90 |
+
+- **The entry is rebuilt every frame from a source** ([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md),
+  "The fog table is `FogController`'s"). On Moa's grid the source is the default `0x815cbba8`; the twelve override regions at
+  `0x815cbbc8` are all zero. A poke of the entry itself (`+0xb4`) is overwritten and changes nothing, so poke the source.
+- **Fog is not the deficit** (confidence 70: seen on one boot, with its positive control in the same boot). Zeroing the source's density (`0x815cbbb4`) for five grid frames moves no
+  region by more than 1 level (far road box `300,175,660,255`: 82/81/74 before, 81 to 83 / 80 to 82 / 73 to 74 during). The
+  positive control, `0.01` in the same boot, turns the sky and far circuit cyan (far road 81/100/99), so the value is consumed. The
+  deficit is also neutral, where more of this cyan fog would lower red and raise green and blue.
+- **The pose is the parallax share** (confidence 85). Ours' grid craft stands 0.099 units to the side of the original's, the same
+  on both boots. Two posed renders, which fly no rivals, so only the pose differs between them (ours' own last trace row against
+  the pose read from the original): `road` + `sides` 4.89 to 3.98 against one of this run's original frames, 4.53 to 3.47 against
+  the pair's stored `theirs.png` (4.38 as drawn, with rivals). Ours' spawn law producing the 0.099 is not read.
+- **The far road's -10 is mostly the rivals** (confidence 80). The box holds three or four craft: the original's glow red, ours'
+  are dark silhouettes. Ours as drawn reads `72.0 72.8 64.2` there against `81.5 80.5 73.6`; without rivals, same pose,
+  `78.1 78.7 69.5`. With every craft of both frames masked out (`300,175,362,206`, `370,175,420,192`, `400,175,425,185`,
+  `445,175,520,220` cut from the box, set by eye) the road is -3.6 to -4.1 as drawn and -2.2 to -2.9 posed, over five original
+  frames; the 1.2 to 1.3 between the two is not split between rival shadows, their light and mask leakage.
+- **Still unexplained:** the right wall (`620,175,960,340`), 25.2 26.3 25.1 against 29.4 30.5 28.7, unchanged by pose, rivals or
+  fog, and the 2 to 3 levels of the craft-free far road. Nova, fog and the permutation are ruled out; the lightmap texel at those
+  chunks is not read.
+
+Omega (PS4): the fog controller is **checked, applies, not wired** (same law in its executable,
+[lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "The fog table is `FogController`'s"). Moa's
+authored values **differ**. Its Moa (`data01.psarc`, `data08.psarc`, `Data/environments/03_moa_therma/track.EnvSettings`)
+authors the same ladder with every override zero and density `0.0004`, but colour `0.259 0.486 0.745`; ours reads that key on PS4
+already. **Open:** the live entry, Nova and pose on Omega's Moa are not read: the fog and Nova globals' addresses in the native port's
+build are not located and no Moa grid walk of it was driven with reads ([compare-page.md](../tools/compare-page.md), "Omega
+(PS4)", has the `/proc` route).
 
 ## Empire Climb's road, `fc16_phong_Alpha_normal_SpecPow` (2026-12-07, `ec-road`)
 
