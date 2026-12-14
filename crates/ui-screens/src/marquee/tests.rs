@@ -90,13 +90,25 @@ fn a_row_that_fits_is_left_exactly_as_drawn() {
     );
 }
 
+/// Wider than any room a row leaves it, whatever its label takes.
+const LONG_VALUE: &str = "vulkan: a very generationally long laptop gpu name with a driver version, a device id and \
+     more besides";
+
+/// Where the value of the row labelled `label` may start: [`label_gap`] after the label.
+fn room_start(list: &[Draw], skin: &Skin, label: &str) -> f32 {
+    let (_, Draw::Text { x, scale, .. }) = label_of(list, label) else {
+        panic!("a text")
+    };
+    x + measure(label) * scale + label_gap(skin)
+}
+
 /// The row this test names is exactly the one the machine's own real
 /// adapter name broke: 200 pixels does not fit `vulkan: llvmpipe (LLVM
 /// 22.1.8, 256 bits) (cpu)`-length strings, which is the whole reason
 /// this module exists.
 #[test]
 fn an_overflowing_row_slides_and_reports_where_to_clip() {
-    let long = "vulkan: a very generationally long laptop gpu name";
+    let long = LONG_VALUE;
     let menu = fixture(long);
     let before = oag_ui::menu::draw_list(
         &menu,
@@ -113,7 +125,8 @@ fn an_overflowing_row_slides_and_reports_where_to_clip() {
     let Some(&(_, left, right)) = clip.first() else {
         panic!("an overflowing value needs a clip window");
     };
-    assert!((right - left - MAX_WIDTH).abs() < f32::EPSILON);
+    assert!((left - room_start(&before, &skin(), "RENDERER")).abs() < 0.01);
+    assert!((right - skin().value_right()).abs() < f32::EPSILON);
 }
 
 /// The clip names a draw by index, so a page drawn inside a **frame** has
@@ -128,7 +141,7 @@ fn an_overflowing_row_slides_and_reports_where_to_clip() {
 /// an empty one.
 #[test]
 fn a_framed_page_still_clips_the_value_and_not_the_frame() {
-    let long = "vulkan: a very generationally long laptop gpu name";
+    let long = LONG_VALUE;
     let menu = fixture(long);
     let framed = oag_ui::menu::Frame {
         clear: Some(Draw::Fill {
@@ -176,7 +189,7 @@ fn a_framed_page_still_clips_the_value_and_not_the_frame() {
 /// stop covering its label.
 #[test]
 fn an_unfocused_overflowing_row_is_still_clipped_though_not_scrolled() {
-    let long = "vulkan: a very generationally long laptop gpu name";
+    let long = LONG_VALUE;
     let menu = unfocused_fixture(long);
     assert_eq!(menu.selected(), 0, "FILTERING, not RENDERER, is focused");
     let before = oag_ui::menu::draw_list(
@@ -198,17 +211,18 @@ fn an_unfocused_overflowing_row_is_still_clipped_though_not_scrolled() {
         clip.is_empty(),
         "nothing is scrolling, so there is nothing to clip in the renderer"
     );
-    let width: f32 = after
+    let start = after
         .iter()
         .filter_map(|draw| match draw {
-            Draw::Text { text, scale, .. } if long.ends_with(text.as_str()) => {
-                Some(measure(text) * scale)
+            Draw::Text { x, text, scale, .. } if long.ends_with(text.as_str()) => {
+                Some(x - measure(text) * scale)
             }
             _ => None,
         })
         .next()
         .expect("the shortened RENDERER value is still on screen somewhere");
-    assert!(width <= MAX_WIDTH, "{width} still overflows {MAX_WIDTH}");
+    let room = room_start(&after, &skin(), "RENDERER");
+    assert!(start >= room - 0.01, "{start} runs into the label's {room}");
 }
 
 /// [`Timer`] starts at zero and only resets when the identity it is
@@ -564,4 +578,39 @@ fn a_skin_with_row_blocks_keeps_its_labels() {
     let before = drawn(&menu, &skin);
     let (after, _) = apply(before.clone(), &menu, &skin, &measure, 5.0);
     assert_eq!(before, after);
+}
+
+/// A value wider than [`MIN_WIDTH`] that the row still has room for, beside a short label, is
+/// drawn as `menu::draw_list` drew it: nothing cut, slid or clipped, focused or not.
+#[test]
+fn a_value_that_fits_beside_its_label_is_drawn_whole() {
+    let skin = skin();
+    let value = "A VALUE WIDER THAN THE FLOOR OF 200";
+    let menu = labelled(&[("ONE", value), ("TWO", value)]);
+    let before = drawn(&menu, &skin);
+    let width = before
+        .iter()
+        .find_map(|draw| match draw {
+            Draw::Text { text, scale, .. } if text == value => Some(measure(text) * scale),
+            _ => None,
+        })
+        .expect("the value is drawn");
+    assert!(
+        width > MIN_WIDTH,
+        "{width}: the fixture must pass the floor"
+    );
+    let (after, clips) = apply(before.clone(), &menu, &skin, &measure, 5.0);
+    assert_eq!(before, after);
+    assert!(clips.is_empty(), "{clips:?}");
+}
+
+/// Beside a long label the value keeps [`MIN_WIDTH`] and the label gives way.
+#[test]
+fn a_long_label_leaves_its_value_the_floor() {
+    let skin = skin();
+    let menu = labelled(&[(LONG_LABEL, LONG_VALUE)]);
+    let (_, clips) = apply(drawn(&menu, &skin), &menu, &skin, &measure, 2.0);
+    let &(_, left, right) = clips.first().expect("the value is clipped");
+    assert!((right - left - MIN_WIDTH).abs() < 0.01);
+    assert!((clips[1].2 - (left - label_gap(&skin))).abs() < 0.01);
 }

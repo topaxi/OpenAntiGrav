@@ -21,13 +21,12 @@
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::menu::{Menu, Skin};
 
-/// How wide a row's value is allowed to get before it starts scrolling.
+/// The least room a row's value gets before it starts scrolling; on the bare-text rows a
+/// value also has the room its own label leaves free (see [`apply`]).
 ///
 /// **Ours**, picked the same way `menu::VALUE_RIGHT` was: nothing on the disc
-/// states a value column's width, because the disc has no value column. Wide
-/// enough that no label this build's own `menu.toml` declares collides with
-/// a value sitting in the last 200 pixels of the row.
-pub const MAX_WIDTH: f32 = 200.0;
+/// states a value column's width, because the disc has no value column.
+pub const MIN_WIDTH: f32 = 200.0;
 
 /// Which row's value is being scrolled, and for how long it has been.
 ///
@@ -103,9 +102,14 @@ pub fn row_key(menu: &Menu) -> Option<(String, usize, String)> {
 /// only ever touched the focused row would leave every *other* row exactly
 /// as broken as before the moment a player looked away from it. So a row
 /// that overflows but is not focused gets a static excerpt instead of
-/// motion: its tail, clipped to [`MAX_WIDTH`] the same way the scrolling row
+/// motion: its tail, cut to the value's room the same way the scrolling row
 /// eventually reads at rest, just never animated - nothing here should catch
 /// a player's eye that they are not currently adjusting.
+///
+/// **A value overflows only past its room**: on the bare-text rows, the value column's edge
+/// back to [`label_gap`] after the row's own label, and never less than [`MIN_WIDTH`] (a
+/// long label gives way to the value's floor). A skin with row blocks (Wipeout HD's list)
+/// keeps [`MIN_WIDTH`], its values sitting in boxes of their own.
 ///
 /// **A label is different: only the selected row's moves.** Every label
 /// that is too wide is clipped to the room between the margin and its row's
@@ -138,6 +142,14 @@ pub fn apply(
         });
     let focused_y = focus(menu).and(selected_in_window);
     let label_y = selected_in_window.filter(|_| skin.blocks().is_none());
+    let label_ends: Vec<(f32, f32)> = if skin.blocks().is_none() {
+        list.iter()
+            .filter_map(|draw| row_label(draw, skin))
+            .map(|(x, y, scale, text)| (y, x + measure(text) * scale))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut value_left: Vec<(f32, f32)> = Vec::new();
     let mut clips = Vec::new();
     for (index, draw) in list.iter_mut().enumerate() {
@@ -156,13 +168,19 @@ pub fn apply(
             continue;
         }
         let width = measure(text) * *scale;
-        let overflow = width - MAX_WIDTH;
+        let room = label_ends
+            .iter()
+            .find(|(row_y, _)| *row_y == *y)
+            .map_or(MIN_WIDTH, |(_, end)| {
+                (*x - (end + label_gap(skin))).max(MIN_WIDTH)
+            });
+        let overflow = width - room;
         if overflow <= 0.0 {
             value_left.push((*y, *x - width));
             continue;
         }
         let right = *x;
-        let left = right - MAX_WIDTH;
+        let left = right - room;
         value_left.push((*y, left));
         if focused_y == Some(*y) {
             // A continuous pixel offset, not a character count: the clip in
@@ -179,7 +197,7 @@ pub fn apply(
             // it, so the index still names this same entry there.
             clips.push((index, left, right));
         } else {
-            *text = fit_right(text, measure, MAX_WIDTH / *scale).to_string();
+            *text = fit_right(text, measure, room / *scale).to_string();
         }
     }
     if skin.blocks().is_none() {
@@ -201,6 +219,21 @@ fn label_gap(skin: &Skin) -> f32 {
     skin.row_pitch() * 0.5
 }
 
+/// A bare-text row's label - left-aligned at the menu's margin - as `(x, y, scale, text)`.
+fn row_label<'a>(draw: &'a Draw, skin: &Skin) -> Option<(f32, f32, f32, &'a str)> {
+    match draw {
+        Draw::Text {
+            x,
+            y,
+            scale,
+            align: Align::Left,
+            text,
+            ..
+        } if (*x - skin.menu_x()).abs() < 0.5 => Some((*x, *y, *scale, text)),
+        _ => None,
+    }
+}
+
 /// Keeps every bare-text label inside its room, the margin to [`label_gap`] short of its
 /// row's value (or the value column's edge on a row with no value): the selected row's label
 /// slides along that room when it is wider, every other label is clipped to it at rest, so a
@@ -216,21 +249,10 @@ fn fit_labels(
 ) {
     let left = skin.menu_x();
     for (index, draw) in list.iter_mut().enumerate() {
-        let Draw::Text {
-            x,
-            y,
-            scale,
-            align: Align::Left,
-            text,
-            ..
-        } = draw
-        else {
+        let Some((_, row_y, scale, text)) = row_label(draw, skin) else {
             continue;
         };
-        if (*x - left).abs() >= 0.5 {
-            continue;
-        }
-        let row_y = *y;
+        let text_width = measure(text) * scale;
         let right = values
             .iter()
             .find(|(y, _)| *y == row_y)
@@ -238,11 +260,15 @@ fn fit_labels(
         if right <= left {
             continue;
         }
-        let overflow = measure(text) * *scale - (right - left);
-        if overflow <= 0.0 {
+        // A value that fills its room ends exactly `label_gap` after this label, so allow for
+        // rounding there.
+        let overflow = text_width - (right - left);
+        if overflow <= 0.01 {
             continue;
         }
-        if selected_y == Some(row_y) {
+        if selected_y == Some(row_y)
+            && let Draw::Text { x, .. } = draw
+        {
             *x = left - oag_ui::anim::marquee_offset(elapsed, overflow);
         }
         clips.push((index, left, right));
