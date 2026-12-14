@@ -26,6 +26,11 @@ and all eight craft on the board at `finish tick None`. Tick 1974 is 474 ticks
 (7.9 s) after the last input. That test now reads the host while both seats
 still step.
 
+A later `race_mod_join_ground_truth` "ended early" (2026-12-14, both clients
+still sending) was not this: its Eliminator had reached the kill target, which
+the test now puts out of reach. Bot-flown net tests fly a different race on
+every run, because each bot steers off its own client's prediction.
+
 ## Open
 
 - Whether the grace should apply when every person is away at once (a shared
