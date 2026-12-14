@@ -207,3 +207,66 @@ scene texels differs from the original's; read as an edge effect, not measured.
 
 **Omega: checked, differs.** Omega writes the key as three numbers (26 of the 26 `track.EnvSettings` that carry it in
 `data00`..`data04.psarc`), which its `vec3` reader already takes.
+
+## Which lightmapped program a circuit draw takes (2026-12-14, `2048-moa-wall-light`)
+
+Read for Moa Therma's road and walls (`diffuse_normal_specular`, [2048-material-params.md](../../../formats/2048-material-params.md),
+"Moa Therma's road is `diffuse_normal_specular` #16, the program-40 law"). The question was whether the race draws #14/#20 (the
+`occlusionMap`/`shadowMap` permutations), #16 or #22 (the vertex-light permutation) per draw.
+
+### The technique ladders: `g_nova_texture_techniques` - `0x815d1664`, `g_nova_texture_noshadow_techniques` - `0x815d1680`
+
+**Confidence: 90** (names are literal strings hashed at each store).
+
+`Render_RegisterEngineParams` (`0x8101d068`) fills two seven-word arrays with `~crc32(name)`, one per light-count slot 0 to 6:
+
+| Array | Stores | Slots 0, 1, 2, 3, 4, 5, 6 |
+| --- | --- | --- |
+| `0x815d1664` | `0x8101d32c`.. (strings `0x8141ed30`..`0x8141ed9c`) | `DirectionalNovaTexture`, `VL1`, `VL2`, `VL4`, `VL4`, `VL6`, `VL6` |
+| `0x815d1680` | `0x8101d39e`.. (strings `0x8141edb8`..`0x8141ee44`) | `DirectionalNovaTextureNoShadow`, `VL1`, `VL2`, `VL4`, `VL4`, `VL6`, `VL6` |
+
+Slots 3 and 5 repeat the next name up (the same string is hashed twice, `0x8101d356`/`0x8101d360`): a draw with 3 or 5 lights runs
+the 4- or 6-light program, which is the zero-light padding [engine-light.md](engine-light.md) reads in the per-draw selection.
+The model-instance picker (`0x813c0638`, vtable `0x81509cf0`, used only by `ModelInstance_Setup_q`) has its own copy of the shadow
+ladder at `0x816a19f0` and of the no-shadow one at `0x816a1a0c`, written at `0x8102de96` and `0x8102df08`.
+
+### The pick: `TrackPass_FilterSubmesh` - `0x813b9670` ([refraction-pass.md](refraction-pass.md))
+
+**Confidence: 80** (decompiled; the branch is read, the runtime value of the material word is not).
+
+For an ordinary circuit draw (context kind 0 or 1, past the refraction filter), with `i = context+0xc` the light-count slot:
+
+```text
+submesh +0x14 bit 0x1 (vertex colour)      -> 0x815d1648[i]   DirectionalNovaVertex ladder
+submesh +0x14 bit 0x2 (lightmapped):
+    material +0x60 bit 0x1 set             -> 0x815d1664[i]   DirectionalNovaTexture{,VLn}          (#14 / #20)
+    material +0x60 bit 0x1 clear           -> 0x815d1680[i]   DirectionalNovaTextureNoShadow{,VLn}  (#16 / #22)
+neither                                    -> 0x815d15f4[i]   Directional ladder
+```
+
+`material` is the loaded `.rcsmaterial` resource (`mesh +0x0c`); its `+0x60` bit 0 is the bit that also picks
+`ZoneDirectionalTrack` over `ZoneDirectional` in the Zone branch of the same function
+([zone-environment-fallback.md](zone-environment-fallback.md), "Open: the Track/Scene bit"), so it reads as "track surface".
+Where the resource's `+0x60` is filled from is still not read.
+
+### The technique names to programs, on Moa Therma's `diffuse_normal_specular`
+
+**Confidence: 85** (the file's `0x30`-byte record table, [ship-shadows.md](ship-shadows.md), "How a Vita `.rcsmaterial` names its
+technique programs"; base `0x1620`, every fragment offset lands on a program start or `0x10` short of one). For each of the three
+vertex-blend keys in the file (`0x68c22377`, `0x8d86bf26`, `0x298abea0`), the fragment programs are the same:
+
+| Technique | Fragment | What it adds to #16 |
+| --- | --- | --- |
+| `DirectionalNovaTexture` | #14 | `lm.a` times the ship-shadow test (`shadowMap`, `occlusionMap`) |
+| `DirectionalNovaTextureVL1/2/4/6` | #20 | the same, plus the vertex light |
+| `DirectionalNovaTextureNoShadow` | #16 | nothing |
+| `DirectionalNovaTextureNoShadowVL1/2/4/6` | #22 | the vertex light `pa0` before `* D^2` |
+| `DirectionalNovaVertex`, `...VL*` | #12, #18 | the vertex-colour family |
+
+So a track-bit draw runs the craft-shadow programs and a scenery draw does not, and either takes the vertex light only when the
+per-draw selection keeps one or more lights. Ours draws program 40 with the craft shadow maps and the selected engine lights
+already ([ship-shadows.md](ship-shadows.md), [engine-light.md](engine-light.md), "The per-draw selection, wired"), so neither axis
+of the permutation is missing from ours. What it means for Moa's picture is on the material page.
+
+Omega: **checked, differs**. Omega's Moa Therma is HD's own circuit re-cooked with HD's `Diffuse_Normal_Specular` program
+(the material page), which names no Nova technique; this read does not apply to it.
