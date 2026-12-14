@@ -59,6 +59,7 @@ fn model(wipe: u8, bars: u8, mode: f32) -> Model {
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
+        skin_binds: Vec::new(),
         label: "hd twin blend quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

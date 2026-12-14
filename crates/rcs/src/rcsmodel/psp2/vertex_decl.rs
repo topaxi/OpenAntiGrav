@@ -139,6 +139,11 @@ pub const PS4_USHORT4_NORM: u8 = 9;
 /// The type nibble of [`SKIN_INDICES_HASH`]: four unsigned bytes.
 pub const PS4_UBYTE4: u8 = 0xa;
 
+/// The Vita's skinned vertex (`fc06_lambert_simple_bonecount2`, flags `0x0306` meshes) under the
+/// same two hashes: weights are four unsigned normalised bytes (`4`), indices four `u16` (`3`)
+/// (`docs/formats/2048-rcsmodel.md`, "The Vita's skinned banners").
+pub const VITA_USHORT4: u8 = 3;
+
 /// The type nibble of a PS4 two-component half-float attribute: `Uv1`,
 /// `lightmapUV` and every other coordinate set on all 43 layouts of
 /// `tech_de_ra`, which also carries two `f32` pairs (`0`) that are not

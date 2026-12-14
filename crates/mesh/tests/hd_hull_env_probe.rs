@@ -60,6 +60,7 @@ fn model(slots: u32, emissive: Vec<Emissive>, normal: [f32; 3]) -> Model {
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
+        skin_binds: Vec::new(),
         label: "hd hull environment probe triangle".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

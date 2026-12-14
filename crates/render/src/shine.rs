@@ -188,6 +188,7 @@ pub fn build_track(track: &Model) -> Option<TrackPass> {
         .map(|(i, t)| used.contains(&i).then(|| t.clone()).flatten())
         .collect();
     model.anim_nodes = track.anim_nodes.clone();
+    model.skin_binds = track.skin_binds.clone();
     // The pass lays over the circuit's own batches, so it culls them the way the circuit does.
     model.per_batch_cull = track.per_batch_cull;
     model.centre = track.centre;
@@ -272,7 +273,8 @@ pub struct TrackNormals {
 /// identity the map's model matrix was, and is renormalised again.
 fn turned_normal(v: &GpuVertex, nodes: &[[f32; 16]]) -> Vec3 {
     let identity = oag_core::math::Mat3::IDENTITY;
-    let normal = match (v.xform as usize).checked_sub(1).and_then(|i| nodes.get(i)) {
+    let slot = oag_mesh::mesh::node_blend::primary(v.xform) as usize;
+    let normal = match slot.checked_sub(1).and_then(|i| nodes.get(i)) {
         Some(m) => Vec3::new(
             m[0] * v.normal[0] + m[4] * v.normal[1] + m[8] * v.normal[2],
             m[1] * v.normal[0] + m[5] * v.normal[1] + m[9] * v.normal[2],
@@ -323,7 +325,7 @@ impl TrackNormals {
                         .iter()
                         .enumerate()
                         .filter(|(_, v)| {
-                            (v.xform as usize)
+                            (oag_mesh::mesh::node_blend::primary(v.xform) as usize)
                                 .checked_sub(1)
                                 .is_some_and(|i| i < nodes.len())
                         })

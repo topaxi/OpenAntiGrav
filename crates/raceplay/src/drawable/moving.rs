@@ -8,7 +8,8 @@
 //! matrices - it draws `mvp * position`. So a node's geometry is in the node's
 //! own space, and the caster for it is that geometry at the node's world
 //! matrix this frame. Every vertex of a draw carries the same `xform`, so a
-//! draw belongs to exactly one node.
+//! draw belongs to exactly one node. A skinned draw (2048's banners) mixes
+//! joints and casts no shadow here.
 
 use oag_core::math::frustum::Frustum;
 use oag_core::math::{Mat4, Vec3};
@@ -56,7 +57,18 @@ pub(super) fn group(
             .get(draw.range.start as usize)
             .and_then(|&i| model.vertices.get(i as usize))
             .map_or(0, |v| v.xform);
-        if xform == 0 {
+        let one_node = model
+            .indices
+            .get(draw.range.start as usize..draw.range.end as usize)
+            .is_some_and(|i| {
+                i.iter().all(|&i| {
+                    model
+                        .vertices
+                        .get(i as usize)
+                        .is_some_and(|v| v.xform == xform)
+                })
+            });
+        if xform == 0 || !one_node {
             continue;
         }
         by_node.entry(xform).or_default().push(draw.range.clone());
@@ -115,6 +127,41 @@ mod tests {
         let outside = Mat4::from_translation(Vec3::new(40.0, 0.0, -10.0));
         assert!(node.reaches(inside, &light_box()));
         assert!(!node.reaches(outside, &light_box()));
+    }
+
+    /// A skinned draw mixes joints, so no one node can cast it.
+    #[test]
+    fn a_draw_of_mixed_joints_casts_nothing() {
+        let mut model = oag_mesh::mesh::Model::none("banner");
+        model.vertices = [1, 1, 2]
+            .into_iter()
+            .map(|xform| oag_mesh::mesh::GpuVertex {
+                xform,
+                ..bytemuck::Zeroable::zeroed()
+            })
+            .collect();
+        model.indices = vec![0, 1, 2];
+        let draw = oag_mesh::mesh::DrawCall {
+            writes_depth: false,
+            range: 0..3,
+            texture: None,
+            bounds: oag_mesh::mesh::Bounds {
+                centre: [0.0; 3],
+                radius: 1.0,
+            },
+            moving: true,
+            culled: false,
+            blend: None,
+            blend_state: None,
+            depth_point: None,
+            layer: oag_vex::vex::LAYER_DEFAULT,
+            node: None,
+            chunk: None,
+            alpha_test_ref: None,
+        };
+        assert!(group(&model, &[&draw]).is_empty());
+        model.vertices[2].xform = 1;
+        assert_eq!(group(&model, &[&draw]).len(), 1);
     }
 
     /// A scaled node's sphere grows with it, so a big node just outside the
