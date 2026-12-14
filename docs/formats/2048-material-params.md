@@ -1197,6 +1197,10 @@ Static reading of `eboot.elf` v1.04, confidence 85 (no live read):
   bind and the draw share the same condition in a Zone race on a native circuit; here a Zone race
   reads the circuit's own `track.envsettings` (Tower, 0.4).
 
+Textures that name no number (`billboard_slimecreatures`, `billboard_spacewalk`, on
+`videoscreen_*`) are not rebound, so they are sampled as authored, with neither the brightness nor
+the encode. No pair frames one.
+
 **Here** the law is in the cell texels: the movie worker's RGBA conversion maps every colour byte
 through `srgb(byte / 255 * b)` (`oag_raceplay::video_screens`), so no shader knows about it.
 
@@ -1209,14 +1213,14 @@ Authored values: `Lighting.Billboard brightness` is 0.4 on Tower and Altima, 0.6
   87,87,89, ours 88,89,90; without the law 164,165,170. The movie's colour range and matrix and
   the encode are confirmed to within 1 level.
 - The `videoscreen_*` screen at `640,90` 22x30: original 56,54,47, ours 67,65,55 at the pair's
-  tick (movie 3.05 s), 62,59,50 at tick 348 (5.8 s, the original's grid-frame time). Cell 1's
-  yellow panel is blank at 3 s and carries typed text rows at 5.8 s, and the original's frame has
-  dark rows there; its bright rows read what ours does. So most of the 1.2x was the movie's
-  position, which the pair does not pin.
+  tick (movie 3.05 s), 62,59,50 at tick 348 (5.8 s). Cell 1's yellow panel is blank at 3 s and
+  carries typed text rows at 5.8 s, and the original's frame has dark rows there; its bright rows
+  read what ours does. 5.8 s is picked by eye: the pair does not record the movie's position.
+  That closes about half the excess (11 levels of red to 6).
 
 **Open:**
 
-- About 1.1x is left on that box at tick 348, unexplained. The original's dark rows are bolder than
+- About 1.1x is left on that box at movie 5.8 s, unexplained. The original's dark rows are bolder than
   ours; a read of the movie position, or two Vita3K grid captures a second apart, would tell
   whether its frame is another still.
 - The faulty screens' own distortion (vertical drift, static, RGB wave) is not drawn.

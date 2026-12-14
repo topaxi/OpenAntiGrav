@@ -195,9 +195,22 @@ fn the_movie_reads_as_the_atlas_holds_it() {
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007 with dlc1"]
 fn a_circuit_whose_stubs_are_all_adverts_keeps_no_movie() {
-    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007/dlc1") else {
         return;
     };
+    let path = path.parent().expect("the package").to_path_buf();
+    // A ported circuit's Zone opens nothing at all.
+    let zone = Arc::new(Mutex::new(Asked::default()));
+    crate::load(&crate::Options {
+        source: path.display().to_string(),
+        track: Some(VINETA_K.to_string()),
+        mode: Mode::Zone,
+        no_effects: true,
+        screen_video: Some(opener(&zone)),
+        ..crate::Options::default()
+    })
+    .expect("loading the Zone race");
+    assert!(zone.lock().unwrap().opened.is_empty());
     let asked = Arc::new(Mutex::new(Asked::default()));
     let loaded = crate::load(&crate::Options {
         source: path.display().to_string(),
