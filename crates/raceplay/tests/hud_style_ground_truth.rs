@@ -204,7 +204,7 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
     let clock = find(if wo3 { "0:02" } else { "0:02." });
     let fraction = texts
         .iter()
-        .find(|(x, _, text)| *x > clock.0 && *text == if wo3 { "16" } else { "1" })
+        .find(|(_, scale, text)| *scale < 1.0 && *text == if wo3 { "16" } else { "1" })
         .unwrap_or_else(|| panic!("no fraction after the clock, {named}"));
     // The widths the runtime measures are the digits' own: a face it could not measure
     // puts the next widget on top.
