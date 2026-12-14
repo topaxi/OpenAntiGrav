@@ -21,5 +21,15 @@ Rules:
 - Read when a race loads (the targets are sized then); the menu row says so.
 - Chosen, not measured: the values are this project's, the original has no such choice.
 
+## The video screens
+
+2048's track screens play a movie ([2048-status.md](../formats/2048-status.md), "Video
+screens") and follow the same setting: `on` uploads every movie frame, `half-rate` every other
+one, `half-res` decodes into 384x256 (128x64 a screen) instead of 768x512, and `off` decodes the
+one frame at 3.0 s on the scenery clock when the race loads and leaves it.
+
+Measured: `video_screens::tests::advert_cards_sets_how_the_screens_play` (`#[ignore]`d, needs
+the 2048 package and a GPU).
+
 Test: `adverts::tests::the_advert_setting_reduces_the_adverts_and_never_the_gantry`
 (`#[ignore]`d, needs the HD image and a GPU).
