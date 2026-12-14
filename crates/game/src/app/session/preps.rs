@@ -22,6 +22,10 @@ pub(crate) struct Preps {
     watch: Option<PendingWatch>,
     shell: Option<Prepared<Result<Reload, String>>>,
     loading: Option<Prepared<crate::loading::Assets>>,
+    /// The campaign screens' read, made ahead of them (`session::campaign_read`).
+    pub(crate) campaign: Option<super::campaign_read::Read>,
+    /// A pressed-for campaign screen waiting on that read: whether it is the editor.
+    pub(crate) campaign_wanted: Option<bool>,
 }
 
 impl Preps {
@@ -30,6 +34,7 @@ impl Preps {
         let running = |ready: Option<bool>| ready == Some(false);
         running(self.shell.as_ref().map(Prepared::is_ready))
             || running(self.loading.as_ref().map(Prepared::is_ready))
+            || self.campaign_wanted.is_some()
     }
 }
 
@@ -54,6 +59,7 @@ impl Session {
         self.poll_watch();
         self.poll_shell_reload();
         self.poll_loading_assets();
+        self.poll_campaign_read();
     }
 
     /// Reads the whole front end again on a worker; [`Self::apply_shell_reload`] takes it once
@@ -85,7 +91,11 @@ impl Session {
             return;
         }
         match self.preps.shell.take().and_then(|mut read| read.take()) {
-            Some(Ok(reload)) => self.apply_shell_reload(reload),
+            Some(Ok(reload)) => {
+                // Read from the shell this one replaces.
+                self.preps.campaign = None;
+                self.apply_shell_reload(reload);
+            }
             Some(Err(why)) => log::error!("could not reload the language: {why}"),
             None => {}
         }

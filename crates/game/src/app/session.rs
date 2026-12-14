@@ -24,6 +24,7 @@ mod arrange;
 mod benchmark;
 mod campaign;
 mod campaign_editor;
+pub(crate) mod campaign_read;
 mod cpu_governor;
 mod custom_tracks;
 mod demo;

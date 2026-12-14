@@ -684,7 +684,7 @@ impl Session {
             // RACE CAMPAIGN - see `session::campaign`.
             menu::MenuEvent::Fired(menu::Action::OpenCampaign) => {
                 self.custom_campaign = None;
-                self.open_campaign();
+                self.request_campaign(false);
             }
             // The campaign picker's NEW CAMPAIGN row (`session::campaign_editor`).
             menu::MenuEvent::Fired(menu::Action::OpenCampaignEditor) => self.open_campaign_editor(),
@@ -702,7 +702,7 @@ impl Session {
                     _ => None,
                 };
                 self.custom_campaign = key;
-                self.open_campaign();
+                self.request_campaign(false);
             }
             // Backing out of the root page used to always mean the same thing
             // as QUIT: there was nothing behind the menus to go back to. Now

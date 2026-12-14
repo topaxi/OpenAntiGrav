@@ -14,6 +14,7 @@ use crate::app::stage::Stage;
 use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
+use super::campaign_read::Loaded;
 
 impl Session {
     /// `RACE CAMPAIGN`'s own action: opens `Grid Selection` over the menus.
@@ -27,57 +28,27 @@ impl Session {
         self.open_campaign_screens(false);
     }
 
-    /// [`Self::open_campaign`], or the campaign editor over the same screens.
-    pub(super) fn open_campaign_screens(&mut self, editing: bool) {
-        let Some(mut archives) = self.open_title_archives("RACE CAMPAIGN") else {
-            return;
+    /// The screens built from what was read ([`Session::open_campaign_screens`]).
+    pub(super) fn show_campaign(&mut self, loaded: Loaded, editing: bool) {
+        let (mut campaign, strings, medal_art) = match loaded {
+            Loaded::Grid {
+                campaign,
+                strings,
+                medal_art,
+            } => (*campaign, strings, medal_art),
+            Loaded::Pure {
+                campaign,
+                flow,
+                archives,
+            } => {
+                self.open_pure_chain(*campaign, flow, *archives);
+                return;
+            }
+            Loaded::Nothing => return,
         };
-        if !editing
-            && self
-                .shell
-                .as_ref()
-                .is_some_and(|shell| shell.title.campaign.list_entry.is_some())
-        {
-            self.open_pure_chain(archives);
-            return;
-        }
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let faces = oag_ui_screens::picker::FaceScales {
-            default: shell.menu_font.as_ref().map_or(
-                oag_ui_screens::picker::FaceScales::default().default,
-                |menu| shell.font.line_height / menu.line_height,
-            ),
-            small_role: shell.menu_skin.small_font,
-            ..oag_ui_screens::picker::FaceScales::default()
-        };
-        let grid = [shell.space.size.0, shell.space.size.1];
-        let mut strings = shell.strings.clone();
-        // **HD/Fury only**: `Campaign Selection`'s own `ScreenTitle`/subtitle
-        // idstrings (`FE_RC_SELECT`/`FE_CAMPSEL_MODES`) and its two entries'
-        // own names (`FE_RC_FURY`/`FE_RC_HD`) are not in the language table
-        // `shell.strings` already carries - that table is built off whichever
-        // archive `Archives::read_name` resolves for `shell.entries`, and
-        // (the same asymmetry `oag_ui::language::StringTable::get`'s own doc
-        // records for the circuit names) only `DATA06`'s own copy of the
-        // entries file carries any of the four ids at all, since all four
-        // are new to the Fury-era screen. Overlaid here rather than
-        // generally: merging the whole of `DATA06`'s copy into `strings`
-        // risks silently changing an already-resolved id elsewhere on a
-        // disagreement this pass has not audited, where this touches only
-        // the four ids this screen needs. Shared with
-        // `crate::capture::campaign_page`'s own `--menu-page
-        // campaign-select` path through `crate::campaign::hd_selection_string_overlay`
-        // so the two cannot resolve these ids differently.
-        if shell.title.campaign.selection_strings
-            && let Some(entries_path) = shell.entries.as_deref()
-        {
-            let overlay = crate::campaign::hd_selection_string_overlay(&mut archives, entries_path);
-            if !overlay.is_empty() {
-                strings.merge(overlay);
-            }
-        }
         // Read out of `shell` before the mutable borrow below - `shell`
         // itself cannot survive `self.renderer_set_sprites`, the same reason
         // `strings` above is already a clone rather than a borrow.
@@ -88,14 +59,6 @@ impl Session {
             .custom_campaign
             .as_ref()
             .and_then(|key| shell.custom_campaigns.get(key).cloned());
-        if let Some(custom) = &custom {
-            crate::campaign::custom::layer_words(
-                &mut strings,
-                &custom.words,
-                self.settings.language.as_deref(),
-            );
-        }
-        let installed = shell.custom_campaigns.clone();
         if let Some(key) = &self.custom_campaign
             && custom.is_none()
         {
@@ -105,115 +68,85 @@ impl Session {
             );
         }
         let circuit_names = shell.circuit_names.clone();
-        let tracks: Vec<oag_raceplay::catalogue::Track> = shell
-            .tracks
-            .iter()
-            .map(|(track, _)| track.clone())
-            .collect();
         let records = self.records.clone();
-        let globals: Vec<(&str, &str)> = shell
-            .globals
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect();
-        match crate::campaign::load(
-            &mut archives,
-            &strings,
-            faces,
-            grid,
-            &shell.sprites,
-            &globals,
-            title_ref,
-            &tracks,
-        ) {
-            Ok(mut campaign) => {
-                if let Some(law) = title_ref
-                    .front_end
-                    .and_then(|front_end| front_end.legend_flow)
-                {
-                    campaign.flow_footer(
-                        law,
-                        &crate::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+        if let Some(law) = title_ref
+            .front_end
+            .and_then(|front_end| front_end.legend_flow)
+        {
+            campaign.flow_footer(
+                law,
+                &crate::boot::fonts::legend_ink(&shell.font, shell.buttons_font.as_ref()),
+            );
+        }
+        if let Some(flyers) = campaign.flyers.as_mut() {
+            flyers.anisotropy = self.anisotropy;
+        }
+        // A mod campaign has no `Campaign Selection` of its own: HD's
+        // two campaigns are the disc's.
+        if let Some(custom) = &custom {
+            // An event in a slot this title draws no hex at is never
+            // seen: say so rather than leave it silently missing.
+            let slots = campaign.cell_layout.hex_slots();
+            for cell in custom.grids.iter().flat_map(|grid| &grid.cells) {
+                if cell.grid_coords().is_none_or(|at| !slots.contains(&at)) {
+                    log::error!(
+                        "mod {} campaign {}: {} is in a slot {} draws no hex at - it cannot be reached",
+                        custom.mod_id,
+                        custom.id,
+                        cell.name,
+                        title_ref.name
                     );
                 }
-                if let Some(flyers) = campaign.flyers.as_mut() {
-                    flyers.anisotropy = self.anisotropy;
-                }
-                // A mod campaign has no `Campaign Selection` of its own: HD's
-                // two campaigns are the disc's.
-                if let Some(custom) = &custom {
-                    // An event in a slot this title draws no hex at is never
-                    // seen: say so rather than leave it silently missing.
-                    let slots = campaign.cell_layout.hex_slots();
-                    for cell in custom.grids.iter().flat_map(|grid| &grid.cells) {
-                        if cell.grid_coords().is_none_or(|at| !slots.contains(&at)) {
-                            log::error!(
-                                "mod {} campaign {}: {} is in a slot {} draws no hex at - it cannot be reached",
-                                custom.mod_id,
-                                custom.id,
-                                cell.name,
-                                title_ref.name
-                            );
-                        }
-                    }
-                    campaign.grids.clone_from(&custom.grids);
-                    campaign.selection_layout = None;
-                    campaign.chooser = None;
-                }
-                // The editor builds its own grid, one slot at a time: the disc's tiers are
-                // not its to show.
-                let editor = editing
-                    .then(|| self.editor_for(campaign.cell_layout.hex_slots(), &campaign.grids))
-                    .flatten();
-                if editing {
-                    campaign.grids.clear();
-                    campaign.selection_layout = None;
-                    campaign.chooser = None;
-                }
-                // The extended sheet - `hex_filled.mip`/`hex_outline.mip`,
-                // neither of which `Skin.xml`'s own sheet carries - has to
-                // reach the renderer once before anything drawn from it is
-                // on screen, the same upload `PickerStage::take_sheet` does
-                // for a slideshow's own stills.
-                let medal_art = crate::campaign::medal_art::apply(
-                    &installed,
-                    custom.as_ref(),
-                    || crate::launcher::survey(&oag_source::source::candidates()),
-                    &mut campaign.sprites,
-                );
-                self.renderer_set_sprites(&campaign.sprites);
-                let phases = self.selector_phases;
-                if self.stack.menus().is_some() {
-                    let mut stage = CampaignStage::new(CampaignStageArgs {
-                        grids: campaign.grids,
-                        grid_layout: campaign.grid_layout,
-                        cell_layout: campaign.cell_layout,
-                        selection_layout: campaign.selection_layout,
-                        chooser: campaign.chooser,
-                        cell_help: campaign.cell_help,
-                        nav_legend: super::player_name::tagged(
-                            campaign.nav_legend,
-                            &self.settings.player,
-                            title_ref,
-                        ),
-                        ticker: campaign.ticker,
-                        strings,
-                        sprites: campaign.sprites,
-                        title_ref,
-                        platform,
-                        circuit_names,
-                        records,
-                        flyers: campaign.flyers,
-                        circuit_emblems: campaign.circuit_emblems,
-                        custom,
-                    });
-                    stage.resume_selector(phases);
-                    stage.set_medal_art(medal_art);
-                    stage.editor = editor;
-                    self.open_screen(StackScreen::Campaign(stage));
-                }
             }
-            Err(error) => warn!("{error:#} - RACE CAMPAIGN has nothing to show"),
+            campaign.grids.clone_from(&custom.grids);
+            campaign.selection_layout = None;
+            campaign.chooser = None;
+        }
+        // The editor builds its own grid, one slot at a time: the disc's tiers are
+        // not its to show.
+        let editor = editing
+            .then(|| self.editor_for(campaign.cell_layout.hex_slots(), &campaign.grids))
+            .flatten();
+        if editing {
+            campaign.grids.clear();
+            campaign.selection_layout = None;
+            campaign.chooser = None;
+        }
+        // The extended sheet - `hex_filled.mip`/`hex_outline.mip`,
+        // neither of which `Skin.xml`'s own sheet carries - has to
+        // reach the renderer once before anything drawn from it is
+        // on screen, the same upload `PickerStage::take_sheet` does
+        // for a slideshow's own stills.
+        self.renderer_set_sprites(&campaign.sprites);
+        let phases = self.selector_phases;
+        if self.stack.menus().is_some() {
+            let mut stage = CampaignStage::new(CampaignStageArgs {
+                grids: campaign.grids,
+                grid_layout: campaign.grid_layout,
+                cell_layout: campaign.cell_layout,
+                selection_layout: campaign.selection_layout,
+                chooser: campaign.chooser,
+                cell_help: campaign.cell_help,
+                nav_legend: super::player_name::tagged(
+                    campaign.nav_legend,
+                    &self.settings.player,
+                    title_ref,
+                ),
+                ticker: campaign.ticker,
+                strings,
+                sprites: campaign.sprites,
+                title_ref,
+                platform,
+                circuit_names,
+                records,
+                flyers: campaign.flyers,
+                circuit_emblems: campaign.circuit_emblems,
+                custom,
+            });
+            stage.resume_selector(phases);
+            stage.set_medal_art(medal_art);
+            stage.editor = editor;
+            self.open_screen(StackScreen::Campaign(stage));
         }
     }
 

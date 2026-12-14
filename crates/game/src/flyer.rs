@@ -49,7 +49,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
@@ -485,7 +485,7 @@ struct Pending {
     stretch: f32,
     half: [f32; 2],
     side: Side,
-    shell: Rc<Option<shell::Shell>>,
+    shell: Arc<Option<shell::Shell>>,
 }
 
 impl Pending {
@@ -612,7 +612,7 @@ impl Flyers {
         let mut report = Vec::new();
         // The card's own shape and reflection. Without them a card is a plain
         // rectangle with no reflection, and the loader says so.
-        let shell = Rc::new(match shell::Shell::load(archives) {
+        let shell = Arc::new(match shell::Shell::load(archives) {
             Ok(shell) => Some(shell),
             Err(error) => {
                 report.push(format!(
@@ -685,7 +685,7 @@ impl Flyers {
                             stretch: *stretch,
                             half,
                             side: *side,
-                            shell: Rc::clone(&shell),
+                            shell: Arc::clone(&shell),
                         },
                     );
                 }
