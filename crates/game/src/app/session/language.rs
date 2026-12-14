@@ -3,8 +3,7 @@
 //! Split out of `session/menus.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py` - a move, with no behaviour change.
 
-use super::preps::Reload;
-use log::error;
+use super::preps::{Reload, TreeInputs};
 
 use crate::prompts::{glyphs_exchanged, substitution};
 use crate::{boot, movie};
@@ -79,7 +78,17 @@ impl Session {
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         };
         let style = crate::front_end_style::style_of(&self.settings).map(str::to_string);
-        self.start_shell_reload(options, style);
+        // The mods' own files are read with the shell, not on the frame it lands.
+        let tree = self
+            .shell
+            .as_ref()
+            .and_then(|shell| shell.rebuild)
+            .map(|rebuild| TreeInputs {
+                switches: self.settings.mods.clone(),
+                language: self.settings.language.clone(),
+                updated: rebuild.updated,
+            });
+        self.start_shell_reload(options, style, tree);
     }
 
     /// The reload [`Self::resupply_language`] asked for, once its worker is done.
@@ -88,6 +97,7 @@ impl Session {
             shell: boot_shell,
             title,
             loading,
+            rebuilt,
         } = reload;
         let Some((definition, mods, custom_campaigns, rebuild)) =
             self.shell.as_ref().map(|shell| {
@@ -104,22 +114,6 @@ impl Session {
         oag_raceplay::loader_log::lines(&boot_shell.report);
         // A selection screen's read ahead holds textures decoded under the pack as it was.
         self.opening_reads = Default::default();
-        // The tree is built again for the new language, as a boot builds it, so every
-        // mod's rows and the MODS page read it; a `--menu` file has no mods to rebuild
-        // and keeps its tree.
-        let rebuilt = rebuild.and_then(|rebuild| {
-            crate::menu_tree::rebuilt(
-                &oag_mod::mods_search_path(),
-                &self.settings.mods,
-                self.settings.language.as_deref(),
-                title,
-                boot_shell.platform,
-                rebuild.updated,
-                &boot_shell.strings,
-            )
-            .map_err(|e| error!("could not rebuild the menus for the language: {e:#}"))
-            .ok()
-        });
         let rebuilt_tree = rebuilt.is_some();
         let mut shell = Shell::from_boot(title, definition, &boot_shell);
         shell.mods = mods;

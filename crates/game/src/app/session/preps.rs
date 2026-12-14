@@ -53,6 +53,26 @@ pub(crate) struct Reload {
     pub(crate) title: &'static oag_title::Title,
     /// The loading screen's own assets, read with the new strings.
     pub(crate) loading: crate::loading::Assets,
+    /// The menus built again for the language and mods; `None` where there are none to
+    /// rebuild or they would not build (said by the worker).
+    pub(crate) rebuilt: Option<Rebuilt>,
+}
+
+/// What [`crate::menu_tree::rebuilt`] gives.
+pub(crate) type Rebuilt = (
+    oag_ui::menu::Definition,
+    Vec<crate::mods::Listing>,
+    crate::campaign::custom::Installed,
+    crate::mods::ForLoads,
+);
+
+/// What the menus are rebuilt from, besides the shell: the tree is built again for the new
+/// language, as a boot builds it, so every mod's rows and the MODS page read it. A `--menu` file
+/// has no mods to rebuild and keeps its tree.
+pub(crate) struct TreeInputs {
+    pub(crate) switches: crate::settings::Mods,
+    pub(crate) language: Option<String>,
+    pub(crate) updated: bool,
 }
 
 /// A listed recording being read for the WATCH row.
@@ -102,6 +122,7 @@ impl Session {
         &mut self,
         options: crate::boot::Options,
         style: Option<String>,
+        tree: Option<TreeInputs>,
     ) {
         self.preps.shell = Some(Prepared::spawn("shell-reload", move || {
             let (shell, _archives, title) =
@@ -112,10 +133,24 @@ impl Session {
                 shell.entries.as_deref(),
                 style.as_deref(),
             );
+            let rebuilt = tree.and_then(|tree| {
+                crate::menu_tree::rebuilt(
+                    &oag_mod::mods_search_path(),
+                    &tree.switches,
+                    tree.language.as_deref(),
+                    title,
+                    shell.platform,
+                    tree.updated,
+                    &shell.strings,
+                )
+                .map_err(|e| log::error!("could not rebuild the menus for the language: {e:#}"))
+                .ok()
+            });
             Ok(Reload {
                 shell,
                 title,
                 loading,
+                rebuilt,
             })
         }));
     }
