@@ -101,7 +101,7 @@ impl BlastFrom {
     /// is not finite.
     #[must_use]
     pub fn new(offset: [f32; 3], radius: f32) -> Option<Self> {
-        if !(radius > 0.0) || offset.iter().any(|c| !c.is_finite()) {
+        if radius.is_nan() || radius <= 0.0 || offset.iter().any(|c| !c.is_finite()) {
             return None;
         }
         Some(Self(offset.map(|c| {

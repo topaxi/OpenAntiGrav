@@ -46,6 +46,7 @@ mod route;
 mod shield;
 #[cfg(feature = "extensions")]
 mod sound;
+#[cfg(feature = "extensions")]
 mod strike;
 mod track;
 #[cfg(feature = "extensions")]
