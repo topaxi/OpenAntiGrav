@@ -335,6 +335,18 @@ pub(super) fn envsettings_name(vex_name: &str) -> Option<String> {
         .then(|| format!("{}.envsettings", &vex_name[..at]))
 }
 
+/// The grey the circuit's `.envsettings` draws the track screens' movie with
+/// (`Lighting.Billboard brightness`, [`oag_tables::envsettings::BILLBOARD_BRIGHTNESS`]), or the
+/// executable's default.
+pub(super) fn billboard_brightness(archives: &mut oag_assets::Archives, track: &str) -> f32 {
+    envsettings_name(track)
+        .and_then(|name| archives.read_name(&name).ok())
+        .and_then(|blob| String::from_utf8(blob).ok())
+        .and_then(|text| EnvSettings::parse(&text).ok())
+        .and_then(|env| env.scalar(oag_tables::envsettings::BILLBOARD_BRIGHTNESS))
+        .unwrap_or(oag_tables::envsettings::BILLBOARD_BRIGHTNESS_DEFAULT)
+}
+
 /// Wipeout HD's own front-end `.envsettings` - what the settings registrar
 /// starts from, before a circuit's own file overlays whichever keys it
 /// declares. See [`staged_envsettings`].
