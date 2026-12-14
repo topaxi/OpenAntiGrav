@@ -113,6 +113,15 @@ fn advert_cards_sets_how_the_screens_play() {
         assert!(line(&loaded).contains("play cell 1-12 of Data\\Videos\\bb2048.mp4"));
         let screens = loaded.billboards.screens.take().expect("screens");
         assert!(!screens.slots.is_empty());
+        // Subway authors `Lighting.Billboard brightness` 0.6: byte 153 of 255.
+        let greys: std::collections::BTreeSet<u32> = loaded
+            .track_model
+            .emissive
+            .iter()
+            .filter(|e| e.program[0] == oag_mesh::mesh::PROGRAM_SCREEN_CELL)
+            .map(|e| e.tint[0].to_bits())
+            .collect();
+        assert_eq!(greys, [(153.0_f32 / 255.0).to_bits()].into(), "{quality:?}");
         let bound = screens.bind_into(&device, &queue, None);
         for frame in 0..8 {
             bound.upload(&queue, seconds(frame), None);
