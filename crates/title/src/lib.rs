@@ -278,6 +278,12 @@ pub struct Title {
     /// names the *team* one (a race needs a roster before a circuit list).
     /// `None` means "the same file", never "no circuits".
     pub track_plugin_definition: Option<&'static str>,
+    /// The file each downloadable pack item keeps its own strings in, under its `location`
+    /// (`<location>\<file>`, an inline `Language`-sectioned `StringTable`), for a title whose
+    /// packs state their names and descriptions that way. `None` where the disc's table covers
+    /// them. Such a title's tables key a team by its `PI_Team` name before its folder
+    /// (`Team::key_by_name`).
+    pub pack_string_table: Option<&'static str>,
     /// What this title puts on screen while it loads, or `None` when it puts up
     /// nothing of its own.
     ///
@@ -1168,6 +1174,12 @@ pub struct AddOn {
     /// The archive's file name, matched case-insensitively against the end of a
     /// mounted extra archive's specifier.
     pub archive: &'static str,
+    /// The folder, lower case with forward slashes, under which this package's copy of a
+    /// path wins over the bulk archive's: the package's circuits, which the bulk archive
+    /// also ships some of as a different bake (2048's `data.psarc` and `dlc1.psarc`; the
+    /// evidence is `docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md`). The title's
+    /// own update archives still win over it. Empty where the package shadows nothing.
+    pub shadows_base: &'static str,
     /// The entry the package declares its circuits in: `PI_Track` nodes in the
     /// schema [`Title::track_plugin_definition`] names, read from this archive alone.
     /// alone.

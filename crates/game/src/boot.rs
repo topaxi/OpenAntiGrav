@@ -597,6 +597,10 @@ pub fn load_shell(
             &oag_ui_screens::endrace::DetonatorResults::IDS,
         ));
     }
+    if let Some(file) = title.pack_string_table {
+        let language = preferred_language.map_or("English", |language| language.name.as_str());
+        pack_strings::fill(&mut archives, file, language, &mut strings, &mut report);
+    }
     steps.lap("strings");
     let (menu_font, title_font, buttons_font) = fonts::load_role_fonts(
         &mut archives,
@@ -657,6 +661,7 @@ pub fn load_shell(
         &mut archives,
         title.race,
         definition,
+        title.pack_string_table.is_some(),
         &documents,
         &mut report,
     );
@@ -1431,6 +1436,7 @@ mod includes;
 pub mod map_seed;
 mod movies;
 mod options;
+mod pack_strings;
 mod progress;
 mod provenance;
 pub mod reveals2048;

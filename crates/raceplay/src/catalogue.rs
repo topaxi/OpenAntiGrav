@@ -459,6 +459,10 @@ pub struct Team {
     /// Zone). Empty rows for a model that authors none. Not the same list as
     /// [`Self::models`], which holds only HD's `<FE>`-carrying models.
     pub hull_unlocks: Vec<(String, Vec<LoyaltyRow>)>,
+    /// Whether a string table keys this team by its `PI_Team` name before its folder
+    /// ([`oag_title::Title::pack_string_table`]'s titles). Not authored by the definition: the
+    /// loader that knows the title sets it.
+    pub key_by_name: bool,
     /// The livery this team's craft wears on the shared Zone hull: the
     /// `texturelocation` of its `PI_TeamModel name="zone"` (`zoneship_faisar`).
     /// `None` for a team that authors no such model - 2048's own five.
@@ -576,6 +580,21 @@ impl Team {
             .find(|skin| skin.name.eq_ignore_ascii_case(name))
     }
 
+    /// The ids a string table may key this team by, in the order to try them: its ship folder
+    /// and the `PI_Team` name where the two differ, the name first under
+    /// [`Self::key_by_name`] (a Pure pack's `stringtable.xml` keys on the name, `123KlanShip`,
+    /// and its circuit `123Klan` shares the folder's spelling;
+    /// `docs/formats/pure-campaign.md`, "The packs").
+    pub fn string_ids(&self) -> impl Iterator<Item = &str> {
+        let folder = self.id.as_str();
+        let name = self.name.as_deref();
+        let (first, second) = match name {
+            Some(name) if self.key_by_name => (name, Some(folder)),
+            _ => (folder, name),
+        };
+        std::iter::once(first).chain(second)
+    }
+
     #[cfg(feature = "view")]
     /// What to show a player for this team.
     ///
@@ -588,8 +607,8 @@ impl Team {
     /// tables go unread - and the id is the last resort rather than the first.
     #[must_use]
     pub fn label<'a>(&'a self, strings: &'a oag_ui::language::StringTable) -> &'a str {
-        strings
-            .get(&self.id)
+        self.string_ids()
+            .find_map(|id| strings.get(id))
             .or(self.name.as_deref())
             .unwrap_or(&self.id)
     }
@@ -659,6 +678,7 @@ fn read_team(node: &Node) -> Option<Team> {
         rating: read_rating(node),
         models: read_models(node),
         hull_unlocks: read_hull_unlocks(node),
+        key_by_name: false,
         zone_livery: read_livery(node, "zone"),
         detonator_livery: read_livery(node, "detonator"),
     })

@@ -65,6 +65,7 @@ mod vita_2048_eliminator_ground_truth;
 mod vita_2048_hud_event_ground_truth;
 mod vita_2048_lighting_ground_truth;
 mod vita_2048_original_ai_ground_truth;
+mod vita_2048_weapon_ribbons_ground_truth;
 mod vita_2048_zone_scenery_ground_truth;
 mod wall_collision_ground_truth;
 mod wall_penalty_ground_truth;

@@ -22,6 +22,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         modules,
         title,
         craft_title,
+        eliminator_popups,
         circuit: track,
         report: sim_report,
         seams: sim_seams,
@@ -233,8 +234,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The cockpit half of the shield, on the same terms and for the same
     // reason: not per team, not per track, one entry for every craft in the
     // game. The shell beside it *is* per team and loads with the livery above.
-    let (shield_cockpit, shield_cockpit_alpha) =
-        oag_livery::cockpit_shield(craft_of(&mut craft, &mut archives), store, &mut report);
+    let (shield_cockpit, shield_cockpit_alpha) = oag_livery::cockpit_shield(
+        craft_of(&mut craft, &mut archives),
+        wm.cockpit_shield,
+        store,
+        &mut report,
+    );
 
     // Shared with the sky and the pads below: all three are node classes inside
     // the same track file, and a material in any of them names a texture by its
@@ -1069,11 +1074,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .race
                 .detonator
                 .is_some_and(|detonator| detonator.emp_borrows_repulsor),
-        detonator_score_popups: options.mode == Mode::Detonator
-            && craft_title
+        score_popup_style: match options.mode {
+            Mode::Detonator => craft_title
                 .race
                 .detonator
-                .is_some_and(|detonator| detonator.floats_score.value),
+                .and_then(|detonator| detonator.floats_score.value),
+            _ => eliminator_popups,
+        },
         detonator_emp_light: options.mode == Mode::Detonator
             && craft_title
                 .race

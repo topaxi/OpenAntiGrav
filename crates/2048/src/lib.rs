@@ -106,6 +106,9 @@ pub const TITLE: &Title = &Title {
             lap: 5.0,
             death: 5.0,
             target: oag_title::eliminator::ScoreTarget::Fixed(200),
+            // The same raise, read in this title's own executable
+            // (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The popup").
+            popups: Some(oag_title::eliminator::PopupStyle::LINEAGE_2048),
         }),
     ),
     // Read in this title's own executable: `pi` over the craft's `<Misc eliminator_flip_time>`,
@@ -233,6 +236,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: names::TEAM_PLUGIN_DEFINITION,
     track_plugin_definition: Some(names::TRACK_PLUGIN_DEFINITION),
+    pack_string_table: None,
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     // Invented like the other four - and 2048 is the one title where that
@@ -809,14 +813,21 @@ const DATA_CANDIDATES: &[(&str, Platform)] = &[("PSP2/data.psarc", Platform::Vit
 /// only ever about the race circuits they add, never about a Zone-specific
 /// one.
 ///
-/// **A circuit both a package and the base ship is served from the base**, by
-/// [`oag_assets::Archives`] searching `data` before these: `Vineta_K`, `Anulpha_Pass`, `Chenghou_Project` and
-/// `Moa_Therma` are in `data.psarc` as well as in `dlc1.psarc`, and it is the
-/// base copy a race gets.
+/// **A circuit both a package and the base ship is served from the package**
+/// (`oag_title::AddOn::shadows_base`, [`PACK_CIRCUITS`]): `Vineta_K`, `Anulpha_Pass`,
+/// `Chenghou_Project` and `Moa_Therma` are in `data.psarc` as well as in `dlc1.psarc`, with
+/// different model, lightmap and collision bytes. The other paths both ship (the sound banks
+/// and the circuit list) still resolve from the base.
 const EXTRA_CANDIDATES: &[(&str, Platform)] = &[
     ("PSP2/dlc1.psarc", Platform::Vita),
     ("PSP2/dlc2.psarc", Platform::Vita),
 ];
+
+/// Where both packages keep their circuits. A package is mounted after the base and the
+/// update at one FIOS mount point, so its copy answers
+/// (`docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md`); the update archives stay
+/// searched ahead of it, the order between those two being unmeasured.
+const PACK_CIRCUITS: &str = "data/art/published/dlc1/environments/";
 
 /// What each of the two packages says about itself.
 ///
@@ -834,6 +845,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
         network_modes: &[],
         archive: "dlc1.psarc",
+        shadows_base: PACK_CIRCUITS,
         tracks: names::DLC_TRACK_DEFINITION,
         grids: names::GRIDS_DEFINITION,
         campaign: "HD",
@@ -846,6 +858,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
         network_modes: &["eliminator"],
         archive: "dlc2.psarc",
+        shadows_base: PACK_CIRCUITS,
         tracks: names::DLC_TRACK_DEFINITION,
         grids: names::GRIDS_DEFINITION,
         campaign: "Fury",

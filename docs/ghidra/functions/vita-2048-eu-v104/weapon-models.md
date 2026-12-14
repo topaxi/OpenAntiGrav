@@ -67,5 +67,13 @@ the same names from `Data\Weapons`, its own modes' root.
 
 - **Detonator** is mode `0xe` ([detonator-hull.md](detonator-hull.md), 75), below `0x17`, so its `detonator_cannonbolt`, mine and bomb load from
   `Data/Weapons`. That is the folder `oag_2048::race::DETONATOR_OBJECTS` names.
-- The race still loads `Data\Weapons\vr_shield_cockpit` on 2048, where the helper gives
-  `Data/Weapons2048` to a mode of `0x17` or more.
+- The cockpit sphere is `Data\Weapons2048\vr_shield_cockpit` on 2048, wired
+  (`WeaponModels::cockpit_shield`).
+- **The Missile's heads and explosion model are built only below mode `0x17`**
+  ([weapon-ribbons.md](weapon-ribbons.md)), so `Data/Weapons2048`'s copies of
+  `HD_missile_ball_bloomring` and `HD_missile_explosion` are never loaded in 2048's own events.
+  `oag_2048` still draws `HD_missile_explosion` there; whether to drop it is open.
+- **Muzzle flash placement.** Every `cannon_flash` locator of the eight craft a Venom race
+  loads sits below the hull origin (`y` `-0.09` to `-1.16`, the nozzles at `+0.07` to
+  `+0.30`), `x` `+-2.1` to `+-3.0`, so a flash drawn at them is under the wing by the
+  asset's own placement. Not compared against the original.

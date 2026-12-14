@@ -1,4 +1,6 @@
-//! The floating score: the `+N` that rises off a scored object and fades.
+//! The floating score: the `+N` that rises off a scored object and fades. Detonator raises it
+//! for a destroyed object, a score Eliminator for a person's damage and kill awards
+//! (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The popup").
 //!
 //! The sixteen `ScoreFeedBack0`-`15` widgets the layout authors, driven by
 //! `Hud_RaiseScoreFeedback` and `Hud_UpdateScoreFeedback`
@@ -7,6 +9,7 @@
 //! written here as the original writes them.
 
 use oag_core::math::Vec3;
+use oag_title::eliminator::PopupStyle;
 use oag_ui::frontend::Draw;
 
 use super::Readout;
@@ -24,19 +27,27 @@ const DIM_FACTOR: f32 = 0.7;
 const FADE: f32 = 0.995;
 /// World units the popup has risen by the time it has faded out.
 const RISE: f32 = 5.0;
-/// The widget's scale under [`BIG_FROM`] points, and from it.
-const SCALE: f32 = 1.2;
-const BIG_SCALE: f32 = 2.0;
-const BIG_FROM: i32 = 1000;
+
+/// What a popup stands at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Anchor {
+    /// Where a scored object was. The original keeps a pointer into it; **chosen**: ours copies
+    /// it, a destroyed mine having no position left to follow.
+    Point(Vec3),
+    /// A craft, followed for as long as the popup lasts, as the original's pointer into the
+    /// victim's body position is.
+    Craft(u8),
+}
 
 /// One busy slot.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Slot {
     /// What the score gained.
-    pub points: i32,
-    /// Where the scored object was. The original keeps a pointer to it; **chosen**: ours
-    /// copies it at the raise, the destroyed mine having no position left to follow.
-    pub at: Vec3,
+    pub points: f32,
+    /// What it stands at.
+    pub at: Anchor,
+    /// The title's own size and number format.
+    pub style: PopupStyle,
     /// The text's and border's alpha, the byte the original stores.
     pub alpha: u8,
     /// World units above [`Self::at`] along the camera's up this update.
@@ -50,9 +61,9 @@ pub struct ScoreFeedback {
 }
 
 impl ScoreFeedback {
-    /// Takes the first free slot for `points` at `at`, dimming the others still bright. With
-    /// none free the popup is dropped.
-    pub fn raise(&mut self, points: i32, at: Vec3) {
+    /// Takes the first free slot for `points` at `at`, written in `style`, dimming the others
+    /// still bright. With none free the popup is dropped.
+    pub fn raise(&mut self, points: f32, at: Anchor, style: PopupStyle) {
         let Some(free) = self.slots.iter().position(Option::is_none) else {
             return;
         };
@@ -64,6 +75,7 @@ impl ScoreFeedback {
         self.slots[free] = Some(Slot {
             points,
             at,
+            style,
             alpha: 0xff,
             rise: 0.0,
         });
@@ -96,7 +108,9 @@ impl ScoreFeedback {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScorePopup {
     /// What the score gained.
-    pub points: i32,
+    pub points: f32,
+    /// The title's own size and number format.
+    pub style: PopupStyle,
     /// The anchor's x in the layout's space.
     pub x: f32,
     /// The anchor's y in the layout's space.
@@ -105,13 +119,14 @@ pub struct ScorePopup {
     pub alpha: u8,
 }
 
-/// `+%3.0f`: three characters wide, so `50` reads `+ 50`. Under one point, `+%3.2f`.
+/// `+%3.0f`: three characters wide, so `50` reads `+ 50`. `+%3.2f` where the title's
+/// `style` asks for it: a LeachBeam tick's `+0.70` on HD, a 3.5 point hit's `+3.50` on 2048.
 #[must_use]
-pub fn text(points: i32) -> String {
-    if points < 1 {
-        format!("+{:3.2}", points as f32)
+pub fn text(points: f32, style: PopupStyle) -> String {
+    if style.two_decimals(points) {
+        format!("+{points:3.2}")
     } else {
-        format!("+{points:>3}")
+        format!("+{points:3.0}")
     }
 }
 
@@ -150,11 +165,7 @@ fn draw_of(cx: &Context<'_>, label: &Label, popup: ScorePopup) -> Draw {
         Font::Skin => cx.skin_line_height,
         Font::Hud => cx.hud_line_height,
     };
-    let scale = if popup.points < BIG_FROM {
-        SCALE
-    } else {
-        BIG_SCALE
-    };
+    let scale = popup.style.scale_of(popup.points);
     let placed = Label {
         y: popup.y,
         scale,
@@ -172,7 +183,7 @@ fn draw_of(cx: &Context<'_>, label: &Label, popup: ScorePopup) -> Draw {
         color: lit_colour(cx, colour),
         border: Some(border),
         align: label.align,
-        text: text(popup.points),
+        text: text(popup.points, popup.style),
         wrap_width: None,
     }
 }
@@ -182,6 +193,7 @@ mod tests {
     use super::*;
 
     const DT: f32 = 1.0 / 60.0;
+    const ORIGIN: Anchor = Anchor::Point(Vec3::ZERO);
 
     fn alpha(feedback: &ScoreFeedback, slot: usize) -> Option<u8> {
         feedback.slots()[slot].map(|popup| popup.alpha)
@@ -190,7 +202,7 @@ mod tests {
     #[test]
     fn a_popup_fades_by_the_truncated_byte_and_rises_as_it_goes() {
         let mut feedback = ScoreFeedback::default();
-        feedback.raise(100, Vec3::ZERO);
+        feedback.raise(100.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(255));
         let mut seen = Vec::new();
         for _ in 0..4 {
@@ -210,11 +222,11 @@ mod tests {
     #[test]
     fn a_raise_takes_the_first_free_slot_and_dims_the_bright_ones_only() {
         let mut feedback = ScoreFeedback::default();
-        feedback.raise(100, Vec3::ZERO);
-        feedback.raise(200, Vec3::ZERO);
+        feedback.raise(100.0, ORIGIN, PopupStyle::HD);
+        feedback.raise(200.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(178), "255 * 0.7, truncated");
         assert_eq!(alpha(&feedback, 1), Some(255));
-        feedback.raise(300, Vec3::ZERO);
+        feedback.raise(300.0, ORIGIN, PopupStyle::HD);
         assert_eq!(alpha(&feedback, 0), Some(178), "178 is under 180");
         assert_eq!(alpha(&feedback, 1), Some(178));
     }
@@ -223,18 +235,30 @@ mod tests {
     fn a_full_set_drops_the_popup_without_dimming() {
         let mut feedback = ScoreFeedback::default();
         for n in 0..SCORE_POPUPS {
-            feedback.raise(n as i32 + 1, Vec3::ZERO);
+            feedback.raise(n as f32 + 1.0, ORIGIN, PopupStyle::HD);
         }
         let before = feedback;
-        feedback.raise(999, Vec3::ZERO);
+        feedback.raise(999.0, ORIGIN, PopupStyle::HD);
         assert_eq!(feedback, before);
     }
 
     #[test]
     fn the_number_is_three_wide() {
-        assert_eq!(text(50), "+ 50");
-        assert_eq!(text(100), "+100");
-        assert_eq!(text(2500), "+2500");
-        assert_eq!(text(0), "+0.00");
+        let hd = PopupStyle::HD;
+        assert_eq!(text(50.0, hd), "+ 50");
+        assert_eq!(text(100.0, hd), "+100");
+        assert_eq!(text(2500.0, hd), "+2500");
+        assert_eq!(text(0.0, hd), "+0.00");
+        assert_eq!(text(0.7, hd), "+0.70", "a LeachBeam tick under one point");
+        assert_eq!(
+            text(3.5, hd),
+            "+  4",
+            "printf rounds half to even: 3.5 reads 4"
+        );
+        assert_eq!(text(2.5, hd), "+  2");
+        let port = PopupStyle::LINEAGE_2048;
+        assert_eq!(text(3.5, port), "+3.50", "a fraction keeps its decimals");
+        assert_eq!(text(3.0, port), "+  3");
+        assert_eq!(text(20.0, port), "+ 20");
     }
 }

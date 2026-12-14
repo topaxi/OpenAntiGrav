@@ -373,6 +373,19 @@ different offsets and little-endian; the role-word trick carries over.
 - **Metro Park's Time Trial never finishes loading** (56 %, three boots, with and without a private `HOME` and a dummy audio driver; the log's last line is a missing
   `TrackProfiles/park_Profile.xml` and nothing is opened after it). Events 1 and 2 of the campaign load in 20 to 30 s. Not investigated further.
 
+## A boot that stalls (2026-12-14, `2048-moa-live-read`)
+
+Five `vita-2048-pair.py --walk` boots on Vita3K v0.2.1 4285-885f9168, load average 15 to 45: two reached the grid, three did not.
+
+| Stall | Seen | What it is | Action |
+| --- | ---: | --- | --- |
+| white "Sony Computer Entertainment presents" card, never changes | 2 | emulator hang: the log stops after the title's `stringtable.xml` lookups. Not the walk's key presses and not the intro movie | relaunch |
+| campaign event card stays, Play taps do nothing, three identical frames | 1 | not determined | relaunch |
+
+No setting that avoids either is known. The walk now ends such a run at once: it says which screen it stopped on and kills the
+Vita3K it launched (`boot_stalled`), since a hung instance left running is attached to by the next run, unpatched (no hull-shake
+patch, no memory access). **Retry policy: up to three launches, one at a time, each watched**; a boot costs about 2 minutes either way.
+
 ## RenderDoc: the passes of one frame (2026-10-27, lattice-final)
 
 What Vita3K draws, pass by pass, with every target's format, every blend state and every bound

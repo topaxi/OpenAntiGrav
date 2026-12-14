@@ -201,7 +201,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
         shows_medals: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
         // Its layout authors the same sixteen widgets as HD's; its caller of them is not
         // located (`detonator-hud.md`, "The floating score").
-        floats_score: oag_title::pre_race::Sourced::chosen(false),
+        floats_score: oag_title::pre_race::Sourced::chosen(None),
     }),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: Some(&ERA_2048_ROSTER),

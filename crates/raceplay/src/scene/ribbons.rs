@@ -135,7 +135,7 @@ pub(super) fn build(
             Some(&assets.noise),
             sample_count,
             super::mesh_render::Velocity::Write,
-            Style::leach_strip(crate::leach_strip::VERTICES),
+            Style::leach_strip(crate::leach_strip::VERTICES, assets.alpha_gain),
         ))
     });
     let wingtip = textures.wingtip.as_ref().map(|assets| {

@@ -66,8 +66,58 @@ fn an_unlock_this_reader_does_not_model_is_refused_by_name() {
         matches!(error, Error::Unmodelled(ref what) if what.contains("loyalty")),
         "{error}"
     );
-    let xml = DEFINITION.replace(r#"Track="Zone 1""#, r#"Track="Vineta K""#);
-    assert!(matches!(parse(&xml), Err(Error::Unmodelled(_))));
+}
+
+/// A pack tournament's row names a circuit and `asSelected`: its race or time trial at the class
+/// being played opens it, and another class's does not.
+#[test]
+fn a_track_row_reads_the_circuits_race_or_time_trial_at_the_class_played() {
+    let row = Unlock {
+        track: Some("Iridia".to_string()),
+        class: Some(ClassRef::AsSelected),
+        medal: Some(MedalWanted::Any),
+        ..Unlock::default()
+    };
+    let held = |name: &'static str| move |asked: &str| (asked == name).then_some(Medal::Bronze);
+    for name in ["race/Iridia/Venom", "timetrial/Iridia/Venom", "zone/Iridia"] {
+        let medal_of = held(name);
+        let progress = Progress {
+            class: "Venom",
+            medal_count: 0,
+            medal_of: &medal_of,
+        };
+        assert!(row.met(&progress), "{name}");
+    }
+    for name in [
+        "race/Iridia/Flash",
+        "tournament/Iridia/Venom",
+        "race/Koltiwa/Venom",
+    ] {
+        let medal_of = held(name);
+        let progress = Progress {
+            class: "Venom",
+            medal_count: 0,
+            medal_of: &medal_of,
+        };
+        assert!(!row.met(&progress), "{name}");
+    }
+}
+
+#[test]
+fn a_packs_entries_are_appended_and_the_discs_win_a_name() {
+    let mut definition = parse(DEFINITION).unwrap();
+    let pack = parse(
+        r#"<Screen name="Top">
+<PI_Track name="Iridia"><Values type="Race" location="Data\Environments\Iridia"></Values></PI_Track>
+<PI_League name="Delta"><Entry track="Iridia"></Entry></PI_League>
+<PI_League name="Alpha"><Entry track="Iridia"></Entry></PI_League>
+</Screen>"#,
+    )
+    .unwrap();
+    definition.extend_with(pack);
+    let leagues: Vec<&str> = definition.leagues.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(leagues, ["Alpha", "Classic", "Delta"]);
+    assert_eq!(definition.leagues[0].tracks, ["Vineta K"]);
 }
 
 #[test]

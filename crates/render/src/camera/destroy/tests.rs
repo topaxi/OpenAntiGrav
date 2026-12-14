@@ -101,6 +101,7 @@ fn the_field_closes_on_its_target_at_six_hundredths_a_frame() {
 fn the_view_matches_the_live_view_node() {
     let camera = Destroy {
         eye: station().eye,
+        aim: station().aim,
         focus: Vec3::new(6.077_87, -50.065_22, -196.015_55),
         focus_target: Vec3::new(6.077_87, -50.065_22, -196.015_55),
         fov: 4.102_042_7,

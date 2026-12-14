@@ -103,6 +103,8 @@ pub struct Facts<'a> {
     pub board: Option<&'a oag_raceplay::scoreboard::Board>,
     /// The grid's team ids in slot order.
     pub roster: &'a [String],
+    /// The source's teams, which name a roster id that its own key does not (a pack's).
+    pub teams: &'a [oag_raceplay::catalogue::Team],
     /// The player's lap times, in ticks, first lap first.
     pub laps: &'a [u32],
     /// A Zone run's own numbers.
@@ -131,7 +133,13 @@ pub fn model(
     let keys = super::super::results_tables::team_keys(title, facts.roster);
     let team = |slot: u8| {
         keys.get(usize::from(slot))
-            .map(|key| strings.get_or_id(key).to_string())
+            .map(|key| {
+                let named = facts.teams.iter().find(|team| &team.id == key);
+                named.map_or_else(
+                    || strings.get_or_id(key).to_string(),
+                    |team| team.label(strings).to_string(),
+                )
+            })
             .unwrap_or_default()
     };
     let player = facts.board.and_then(|board| board.player());

@@ -92,11 +92,12 @@ pub const TITLE: &Title = &Title {
     hud_art: hud::ART,
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`.
     eliminator: oag_title::pre_race::Sourced::measured(
-        oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule::fury(
-            oag_title::eliminator::ScoreTarget::Slider(
+        oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {
+            popups: Some(oag_title::eliminator::PopupStyle::HD),
+            ..oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Slider(
                 r"Data\Plugins\Frontend\Gui\racebox_definition.xml",
-            ),
-        )),
+            ))
+        }),
     ),
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`: `5 pi` rad/s, read live.
     eliminator_flip: oag_title::pre_race::Sourced::measured(Some(
@@ -231,6 +232,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: Some(oag_title::pre_race::Sourced::measured("Stereo")),
     plugin_definition: names::FRONT_END_PLUGIN_DEFINITION,
     track_plugin_definition: None,
+    pack_string_table: None,
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     launcher_card: None,

@@ -286,9 +286,10 @@ impl RaceView {
     /// same camera as [`Self::project_for_sight`] and no range test, which is the reticle's
     /// own. `None` behind the camera.
     ///
-    /// That the original's camera row `+0x1e0` is up, and that its `0x00083f48` is this
-    /// projection, are read at confidence 55
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The floating score").
+    /// The original rises along the viewing craft's body up row; ours takes the camera's up,
+    /// which the chase camera keeps close to it. That `0x00083f48` is this projection is read at
+    /// confidence 55 (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "The floating
+    /// score").
     pub(crate) fn project_score_popup(
         &self,
         core: &SimRace,

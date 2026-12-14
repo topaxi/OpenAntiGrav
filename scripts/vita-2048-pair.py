@@ -47,6 +47,7 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -575,6 +576,21 @@ def hop_to_grid(s, hops):
     s.shot("walk-hopped.png")
 
 
+#: Mean luma above which a boot frame is the white "Sony Computer Entertainment presents" card (about 0.97), which no live menu is.
+SONY_CARD_LUMA = 0.93
+
+
+def boot_stalled(args, where, frame):
+    """Give up on a boot that never reached `where`: say which stall it was and kill the Vita3K this run launched, so the next run
+    boots a fresh one instead of attaching to a hung one unpatched (`docs/reverse-engineering/vita3k-capture.md`, "A boot that
+    stalls")."""
+    kind = "the 'Sony presents' card (the emulator hung: relaunch)" if mean_luma(frame) > SONY_CARD_LUMA else "a screen that is not that card (read the frame)"
+    pid = getattr(args, "vita_pid", None)
+    if pid is not None:
+        os.kill(pid, signal.SIGKILL)
+    sys.exit("STALLED %s, on %s; last frame %s%s" % (where, kind, frame, "" if pid is None else "; killed Vita3K %d" % pid))
+
+
 def boot_and_walk(s, args):
     d = s.drive
     d.bring_up_display(args.display, args.socket)
@@ -597,7 +613,7 @@ def boot_and_walk(s, args):
         if on_game_mode(s.shot("walk-title.png")):
             break
         if time.monotonic() > end:
-            sys.exit("STALLED on the way to the Game Mode grid (%.0f s); last frame %s" % (args.boot_timeout, s.frames / "walk-title.png"))
+            boot_stalled(args, "on the way to the Game Mode grid (%.0f s)" % args.boot_timeout, s.frames / "walk-title.png")
         s.key("x")
     time.sleep(2.0)
     tile = GAME_MODES[args.game_mode]
@@ -656,7 +672,7 @@ def boot_and_walk(s, args):
         frame = s.shot("walk-hud.png")
         if hud_up(frame) or (args.zone_capture and zone_hud_up(frame)):
             return
-    sys.exit("STALLED waiting for the HUD after the flyby; last frame %s" % (s.frames / "walk-hud.png"))
+    boot_stalled(args, "waiting for the HUD after the flyby", s.frames / "walk-hud.png")
 
 
 #: A scenery node of 2048 keeps its running time twice, 0x40 apart (`node + 0x80` and `node + 0xc0` in the nodes read, Vita3K, 2026-11-18): the clock

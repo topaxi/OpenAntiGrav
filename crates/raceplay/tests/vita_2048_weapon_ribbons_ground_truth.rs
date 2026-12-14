@@ -1,0 +1,131 @@
+//! 2048's weapon ribbons on the Vita package: a race loads the Rocket's smoke, the
+//! Missile's `FatLine` pair and streaks and the LeachBeam's strip from 2048's own
+//! `data/ribboneffects` and `data/Tex`, and a fired weapon lays them.
+//!
+//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package. See
+//! `docs/architecture/adr/0006-no-copyrighted-content.md`. The read is
+//! `docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`.
+
+use oag_fx::rocket_smoke::OpacityRamp;
+use oag_gameplay::{InputSnapshot, PlayerInputs};
+use oag_raceplay as race;
+use oag_tables::weapons::Weapon;
+
+/// The tick the first shot is fired on, after the countdown.
+const FIRE: u64 = 421;
+
+/// The tick the Rocket is fired on, after the Missile's streaks have been seen.
+const FIRE_ROCKET: u64 = FIRE + 600;
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_2048_race_loads_its_own_ribbons_and_a_shot_lays_them() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        seed: Some(1),
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+
+    the_ribbons_load_from_2048s_own_files(&loaded);
+    the_cockpit_shield_loads_from_the_2048_folder(&loaded);
+
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let mut buttons = oag_core::buttons::Input::new();
+    let mut missile_ribbons = 0;
+    let mut streaks = 0;
+    let mut rocket = 0;
+    for tick in 1..=FIRE_ROCKET + 30 {
+        if tick == FIRE - 1 {
+            race.core.sim.world.ships[0].pickup.weapon = Some(Weapon::Missile);
+        }
+        if tick == FIRE_ROCKET - 1 {
+            race.core.sim.world.ships[0].pickup.weapon = Some(Weapon::Rocket);
+        }
+        let held = if tick == FIRE || tick == FIRE_ROCKET {
+            1 << oag_core::buttons::Button::Square as u32
+        } else {
+            0
+        };
+        buttons.begin_frame(held);
+        race.tick(&PlayerInputs::single(InputSnapshot {
+            buttons,
+            ..InputSnapshot::EMPTY
+        }));
+        missile_ribbons = missile_ribbons.max(race.missile_smoke_live());
+        if streaks == 0 {
+            streaks = race.missile_streaks_live();
+        }
+        rocket = rocket.max(race.rocket_smoke_live());
+    }
+    assert_eq!(
+        missile_ribbons, 4,
+        "a stub and a helix at each of the two heads"
+    );
+    assert_eq!(
+        streaks, 10,
+        "2048's explosion takes ten streaks, HD's sixteen"
+    );
+    assert!(rocket > 0, "the Rocket laid no smoke ribbon");
+}
+
+fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
+    let textures = &loaded.ribbon_textures;
+    let rocket = textures.rocket_smoke.as_ref().expect("the Rocket's smoke");
+    assert_eq!(rocket.ramp, OpacityRamp::cubed(), "2048 computes its ramp");
+    let missile = textures
+        .missile_smoke
+        .as_ref()
+        .expect("the Missile's ribbons");
+    assert_eq!(
+        missile.trail.helix.chains, 1,
+        "the yellow helix, not HD's three"
+    );
+    assert!(missile.streak_texture.is_some(), "the explosion's streaks");
+    assert!(
+        missile.trail.head_orbit.is_some(),
+        "2048's heads circle the path"
+    );
+    assert_eq!(
+        missile.trail.blast_streak.map(|streak| streak.colour),
+        Some([1.0, 0.25, 0.1])
+    );
+    let leach = textures.leach_strip.as_ref().expect("the LeachBeam strip");
+    assert_eq!(leach.alpha_gain, Some(8.0));
+    assert_eq!((leach.glow.width, leach.glow.height), (128, 32));
+
+    for named in [
+        "rocket smoke ribbon: Data/RibbonEffects/textures/smoke_trails_frame2_ALPHA.gxt",
+        "missile ribbons: Data/Tex/ThickLine_Yellow.gxt",
+        "missile explosion streaks: Data/Tex/ThickLine_bighalo.gxt",
+        "leach strip: glow Data/RibbonEffects/textures/hd_leechbeam.gxt",
+    ] {
+        assert!(
+            loaded.report.iter().any(|line| line.starts_with(named)),
+            "the report does not name: {named}"
+        );
+    }
+}
+
+/// `ShipShield_Construct` takes `Data/Weapons2048` in 2048's modes, and the magnetic
+/// shell's alpha `0` (never read by its program) still settles the raised shield at `1`.
+fn the_cockpit_shield_loads_from_the_2048_folder(loaded: &race::Loaded) {
+    assert!(
+        loaded.report.iter().any(|line| {
+            line.starts_with(r"Data\Weapons2048\vr_shield_cockpit.vex:")
+                && line.contains("the shield seen from inside the cockpit")
+        }),
+        "the cockpit sphere is not 2048's"
+    );
+    let targets: Vec<_> = loaded.view.shield_targets.iter().flatten().collect();
+    assert!(!targets.is_empty(), "no craft's shell authors a colour");
+    assert!(
+        targets.iter().all(|colour| colour[3] == 1.0),
+        "a shield settles invisible: {targets:?}"
+    );
+}

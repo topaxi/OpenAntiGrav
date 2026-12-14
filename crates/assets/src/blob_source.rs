@@ -113,6 +113,7 @@ impl BlobSource {
         }
         match self {
             Self::Sparse { sparse, file, path } => {
+                note_file_read(path);
                 sparse.read(file, offset, len)?.ok_or_else(|| {
                     crate::record::note_miss(format!(
                         "{} {offset}..{}",
@@ -126,8 +127,9 @@ impl BlobSource {
                     }
                 })
             }
-            Self::File { file, .. } => {
+            Self::File { file, path, .. } => {
                 use std::io::{Read, Seek, SeekFrom};
+                note_file_read(path);
                 file.seek(SeekFrom::Start(offset))?;
                 let mut buf = vec![0u8; len as usize];
                 file.read_exact(&mut buf)?;
@@ -187,6 +189,7 @@ impl BlobSource {
 
     pub(crate) fn open_file(path: &Path) -> Result<Self> {
         use std::io::Read;
+        oag_thread::frame::note_read("archive open", format_args!("{}", path.display()));
         let mut file = std::fs::File::open(path)?;
         let len = file.metadata()?.len();
         let mut head = [0u8; 4];
@@ -204,5 +207,31 @@ impl BlobSource {
             len,
             path: path.to_path_buf(),
         })
+    }
+}
+
+/// A read of an archive that is a file of its own; a disc's are reported by `oag-disc`.
+fn note_file_read(path: &Path) {
+    oag_thread::frame::note_read("archive read", format_args!("{}", path.display()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_frame_thread_hears_of_a_loose_archive_being_opened_and_read() {
+        let dir = oag_testdata::scratch::dir("blob-source-frame");
+        let path = dir.child("loose.bin");
+        std::fs::write(&*path, [7u8; 64]).unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                oag_thread::frame::frame_began();
+                let mut source = BlobSource::open_file(&path).unwrap();
+                assert_eq!(oag_thread::frame::reads(), 1, "the open");
+                source.read(0, 16).unwrap();
+                assert_eq!(oag_thread::frame::reads(), 2, "the read");
+            });
+        });
     }
 }

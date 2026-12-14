@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [hd, omega, 2048]
-updated: 2026-11-26
-summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own layouts; per-pad cycle, 2048 end test, ScoreFeedBack open"
+updated: 2026-12-14
+summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own layouts; per-pad cycle, 2048 end test, Detonator popups on 2048/Omega"
 ---
 
 # HD's Eliminator: what is left after the score law
@@ -32,7 +32,8 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
   trigger and the opponents' flip (`eliminator-flip.md`, "Per title").
 - **The 2048 and Omega lane's play report:** which Omega circuit the maintainer flew is unknown.
   Both layouts now head the race with its score.
-- **`ScoreFeedBack0-15`.** Authored and read, never caught in a frame.
+- **Detonator popups on 2048 and Omega:** raise and sizes read (`score-popup.md`), their Detonator
+  callers not; one title value (`floats_score`) each once read.
 - **Opponent lap refill.** Ours refills every craft; on HD an AI's shield did not move on any lap.
 - **Not captured:** the split-screen Eliminator pair (`splitscreen_elimination_hud_{0,1}.xml`, same
   widgets, unchecked).
@@ -54,5 +55,6 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
   capture path; the front end's results are landed (below).
 
 ## Next Steps
-
-2. Take a frame burst across one of the person's hits for `ScoreFeedBack`; read `hud+0x3d0 + 12 * i`.
+1. Read the 2048 and Omega Detonator callers of the score popup's raise
+   (`docs/ghidra/functions/vita-2048-eu-v104/score-popup.md`, "Not wired") and set each title's
+   `floats_score`.

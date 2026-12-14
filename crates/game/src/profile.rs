@@ -20,7 +20,15 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub use dirs::config_dir;
 #[cfg(not(target_arch = "wasm32"))]
-pub use std::fs::{create_dir_all, read_to_string, rename};
+pub use std::fs::{create_dir_all, rename};
+
+/// [`std::fs::read_to_string`], reported when the frame thread makes it.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_to_string(path: impl AsRef<std::path::Path>) -> std::io::Result<String> {
+    let path = path.as_ref();
+    oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
+    std::fs::read_to_string(path)
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use oag_io::{write, write_bytes, write_private};
@@ -127,5 +135,19 @@ mod web {
     #[allow(clippy::unnecessary_wraps)]
     pub fn create_dir_all(_path: impl AsRef<Path>) -> io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod frame_read_tests {
+    #[test]
+    fn the_frame_thread_hears_of_a_profile_read() {
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                oag_thread::frame::frame_began();
+                let _ = super::read_to_string("no-such-profile-file.toml");
+                assert_eq!(oag_thread::frame::reads(), 1);
+            });
+        });
     }
 }

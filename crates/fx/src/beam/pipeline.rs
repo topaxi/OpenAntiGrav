@@ -63,6 +63,8 @@ pub struct Style {
     /// Whether the fragment is HD's LeachBeam strip program: two textures
     /// and the engine clock - see [`Style::leach_strip`].
     pub leach: bool,
+    /// The strip's alpha gain in place of HD's depth fade; `0.0` is HD's program.
+    pub leach_gain: f32,
     /// Whether the fragment is HD's `FatLine_fp`: `tex * (rgb, alpha)` unweighted,
     /// for the draw's own `SRC_ALPHA, ONE` - see [`Style::fat_line`].
     pub fat: bool,
@@ -81,6 +83,7 @@ impl Style {
         capacity: MAX_VERTICES,
         smoke: false,
         leach: false,
+        leach_gain: 0.0,
         fat: false,
     };
 
@@ -122,6 +125,7 @@ impl Style {
             capacity,
             smoke: false,
             leach: false,
+            leach_gain: 0.0,
             fat: false,
         }
     }
@@ -166,6 +170,7 @@ impl Style {
             capacity,
             smoke: true,
             leach: false,
+            leach_gain: 0.0,
             fat: false,
         }
     }
@@ -182,7 +187,7 @@ impl Style {
     /// override in `beam.wesl`; no transfer function, so the texture is not
     /// decoded on a linear target.
     #[must_use]
-    pub const fn leach_strip(capacity: usize) -> Self {
+    pub const fn leach_strip(capacity: usize, alpha_gain: Option<f32>) -> Self {
         let mut style = Self::rocket_smoke(capacity);
         style.label = "leach strip";
         style.blend = wgpu::BlendState {
@@ -199,6 +204,10 @@ impl Style {
         };
         style.smoke = false;
         style.leach = true;
+        style.leach_gain = match alpha_gain {
+            Some(gain) => gain,
+            None => 0.0,
+        };
         style
     }
 }
@@ -222,7 +231,7 @@ impl Style {
     /// depth test on, depth write off, cull off.
     #[must_use]
     pub const fn fat_line(capacity: usize) -> Self {
-        let mut style = Self::leach_strip(capacity);
+        let mut style = Self::leach_strip(capacity, None);
         style.label = "fat line";
         style.leach = false;
         style.fat = true;
@@ -423,6 +432,7 @@ impl Pipeline {
                 ),
                 ("smoke", f64::from(u8::from(style.smoke))),
                 ("leach", f64::from(u8::from(style.leach))),
+                ("leach_gain", f64::from(style.leach_gain)),
                 ("fat", f64::from(u8::from(style.fat))),
             ])
             .collect();
