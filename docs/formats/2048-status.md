@@ -451,18 +451,35 @@ here was "1 F".
 programs and wired ([2048-material-params.md](2048-material-params.md), "The video screens' cell
 overlay"). The scrolling variant's cell moves by `-time * TimeScaler` ("The scrolling variant").
 
+**Every `billboard<N>` texture is a screen** (confidence 85, static read). `FUN_81015006`
+(`0x81015006`, the track load's one caller `FUN_8121bce2`) walks every material texture whose name
+contains `billboard`, tries `billboard<N>` for `N` = 12 down to 1, and rebinds the first match to
+cell `N`'s texture; `N` = 8 goes to the start gantry's surface instead. In a Zone race on a circuit
+outside `art\source\environments` and `art\published\environments` it binds the Zone texture
+(`FUN_81026f46`) and no movie player exists. So `videobillboardN` and `billboardN` are one family.
+Empire Climb's large screen beside the grid is a `billboard2` quad under `fc01_video_emissive`,
+which was dropped as an unserved advert placeholder. Square's `billboard2/5/6/7`
+(`fc01_emissive_simple`), Subway's `billboard6` (`sign_emissive_glow`) and Tower's `billboard7`
+(`videoscreen_*`) are the same case. Textures such as `billboard_slimecreatures` match no number
+and are sampled as they are.
+
+A slot whose circuit manifest names an advert keeps its card (the card is drawn into the same atlas
+in the original, so which of the two wins a cell is unread); every `DLC1` circuit's slots are such.
+
 **The executable draws each movie frame into a 256x1536 atlas and the screens sample that**
 (confidence 85): cell `i` at strip row `i`, with a vertex colour of the circuit's
 `Lighting.Billboard brightness`, on a surface that encodes sRGB on write; each `videobillboardN`
 material is rebound to its own 256x128 cut of it, so a screen reads `srgb(movie * brightness)`
 ("The video screens' brightness"). On the Empire Climb reference this takes the screen from
-129,123,95 to 67,65,55 against the original's 56,54,47. The 1.2x left is unexplained.
+129,123,95 to 67,65,55 against the original's 56,54,47; at the movie position of the original's
+grid frame it reads 62,59,50, and about 1.1x is left unexplained (same section).
 
 Unread: what `vtable+0x1c(1)` on the player object after construction does (probably the loop
 flag).
 
-**Here**: each stub is replaced by one 256x128 texture per cell (`oag_raceplay::video_screens`),
-filled from the movie the title names (`oag_title::Title::video_screens`). The load reads only the
+**Here**: each `videobillboardN` and unserved `billboardN` (`N` not 8) stub is replaced by one
+256x128 texture per cell (`oag_raceplay::video_screens`), filled from the movie the title names
+(`oag_title::Title::video_screens`); a Zone race on a ported circuit opens none. The load reads only the
 movie's box index; the movie feed's worker then reads each sample from the archive as it decodes,
 a 256 KiB window at a time, converts it to RGBA (BT.601 limited range), and follows the scenery
 clock, looping (**chosen**: the loop is not read; 360 s outlasts a race). `graphics.advert_cards`
@@ -473,6 +490,11 @@ A still picture (`--screenshot`) decodes its frame synchronously, so it is the f
 Zone draws its own `trackZone` screens, and they sample the Zone movie: painting every screen
 magenta and then white changes pixels on the far building screens of Mall (tick 900) and Tower
 (tick 1500) under `--autopilot`.
+
+**Omega, the `billboard<N>` rebind: checked, differs.** Its executable has the same walk
+(`FUN_013bc180`, `0x013bc180`: `billboard`, then `N` counting down from 12, 8 to the gantry, the
+Zone branch), but ships no movie, so a slot with no advert card has nothing to show there; what its
+target holds is unread. Left suppressed.
 
 **Omega: checked, differs.** No archive of the base package or the patch holds a movie file
 (no `.mp4`, `.bik`, `.usm` or `.webm` entry), and its executable holds no `bb2048` or

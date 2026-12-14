@@ -250,6 +250,11 @@ impl std::fmt::Debug for Bound {
 }
 
 impl Screens {
+    /// Whether no stub is left to show the movie on.
+    pub(super) fn is_empty(&self) -> bool {
+        self.slots.is_empty()
+    }
+
     /// Gives up the `billboardN` stubs of `taken` numbers, which an advert card or the Zone
     /// equaliser draws into, and says which numbers the screens keep.
     pub(super) fn release(&mut self, taken: &[u32]) -> Vec<u32> {

@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use super::*;
 use crate::screen_video::{ReadAt, ScreenOpener};
 
+const VINETA_K: &str = r"Data\art\published\DLC1\environments\Vineta_K\track.vex";
 const SUBWAY: &str = r"Data\art\published\environments\subway\track.vex";
 
 /// What a fake decoder was asked for.
@@ -187,4 +188,26 @@ fn the_movie_reads_as_the_atlas_holds_it() {
     assert_eq!((levels(1.0)[0], levels(1.0)[255]), (0, 255));
     // Cathedral authors 1.4, which clamps.
     assert_eq!(levels(1.4), levels(1.0));
+}
+
+/// Vineta K's manifest names an advert for every `billboardN` quad it draws, so the movie is
+/// opened for nothing and closed again: no decoder outlives the load.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 with dlc1"]
+fn a_circuit_whose_stubs_are_all_adverts_keeps_no_movie() {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let asked = Arc::new(Mutex::new(Asked::default()));
+    let loaded = crate::load(&crate::Options {
+        source: path.display().to_string(),
+        track: Some(VINETA_K.to_string()),
+        no_effects: true,
+        screen_video: Some(opener(&asked)),
+        ..crate::Options::default()
+    })
+    .expect("loading the race");
+    assert!(loaded.billboards.screens.is_none());
+    let asked = asked.lock().unwrap();
+    assert_eq!(asked.dropped, asked.opened.len());
 }
