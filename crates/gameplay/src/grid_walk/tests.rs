@@ -60,7 +60,7 @@ fn the_record_is_scaled_by_the_half_float_weights() {
     // The scale is `6 * 0x3155` read as a half float, and `FUN_0887c7e8`'s `w` lane read
     // `0.999755859375` on every record watched live.
     assert!((RECORD_SCALE - 0.999_755_86).abs() < 1e-9);
-    let at = locate(&level(60), Vec3::new(150.0, 0.0, 2.0), RECORD_SCALE).expect("a track");
+    let at = locate(&level(60), Vec3::new(150.0, 0.0, 2.0)).expect("a track");
     assert!((at.tangent.length() - RECORD_SCALE).abs() < 1e-6);
     assert!((at.position.x - 150.0 * RECORD_SCALE).abs() < 1e-3);
     // Lifted three units above the surface line, then scaled with the rest.
@@ -70,7 +70,7 @@ fn the_record_is_scaled_by_the_half_float_weights() {
 #[test]
 fn locate_projects_onto_the_curve_rather_than_snapping_to_a_sample() {
     // 150.37 is between control points (150 and 156) and between any four-a-segment sample.
-    let at = locate(&level(60), Vec3::new(150.37, 0.0, 4.0), RECORD_SCALE).expect("a track");
+    let at = locate(&level(60), Vec3::new(150.37, 0.0, 4.0)).expect("a track");
     assert!(
         (at.position.x - 150.37 * RECORD_SCALE).abs() < 1e-3,
         "{}",
@@ -82,7 +82,7 @@ fn locate_projects_onto_the_curve_rather_than_snapping_to_a_sample() {
 #[test]
 fn each_step_is_the_located_tangent_and_each_located_record_is_scaled_again() {
     let track = level(60);
-    let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
+    let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0)).expect("a grid");
     // Slot 8 is the first located record; each slot ahead of it is one step on.
     for (index, pose) in slots.iter().enumerate().rev() {
         let steps = GRID_SLOTS as usize - 1 - index;
@@ -108,7 +108,7 @@ fn each_step_is_the_located_tangent_and_each_located_record_is_scaled_again() {
 fn the_sides_alternate_about_the_corridor_midpoint_starting_on_the_nodes_own() {
     let track = level(60);
     // The node is right of the midpoint (z positive is the lateral axis).
-    let right = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
+    let right = walk(&track, Vec3::new(150.0, 0.0, 10.0)).expect("a grid");
     for (index, pose) in right.iter().enumerate() {
         let slot = index + 1;
         let want = if slot % 2 == 0 { 10.0 } else { -10.0 };
@@ -119,7 +119,7 @@ fn the_sides_alternate_about_the_corridor_midpoint_starting_on_the_nodes_own() {
         );
     }
     // And the other side of the midpoint flips the whole pattern.
-    let left = walk(&track, Vec3::new(150.0, 0.0, -10.0), RECORD_SCALE).expect("a grid");
+    let left = walk(&track, Vec3::new(150.0, 0.0, -10.0)).expect("a grid");
     for (index, pose) in left.iter().enumerate() {
         let slot = index + 1;
         let want = if slot % 2 == 0 { -10.0 } else { 10.0 };
@@ -136,7 +136,7 @@ fn the_heading_runs_along_the_edges_not_along_the_tangent() {
     // Every tangent is `+x`, but the right half-width grows 0.1 a unit, so the right
     // edge's chord leans `0.1` toward `+z` and the unit sum of the two chords does too.
     let track = straight(60, |x| (12.0, 12.0 + 0.1 * x));
-    let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0), RECORD_SCALE).expect("a grid");
+    let slots = walk(&track, Vec3::new(150.0, 0.0, 10.0)).expect("a grid");
     let forward = slots[3].orientation * Vec3::NEG_Z;
     let right_chord = Vec3::new(1.0, 0.0, 0.1).normalize();
     let want = (Vec3::X + right_chord).normalize();
@@ -153,8 +153,8 @@ fn the_heading_runs_along_the_edges_not_along_the_tangent() {
 #[test]
 fn a_node_far_above_its_located_sample_is_not_trusted() {
     // `25_Track` reversed: the nearest control point is on the ramp over the node.
-    assert!(walk(&level(60), Vec3::new(150.0, 30.0, 10.0), RECORD_SCALE).is_none());
-    assert!(walk(&level(60), Vec3::new(150.0, 4.0, 10.0), RECORD_SCALE).is_some());
+    assert!(walk(&level(60), Vec3::new(150.0, 30.0, 10.0)).is_none());
+    assert!(walk(&level(60), Vec3::new(150.0, 4.0, 10.0)).is_some());
 }
 
 #[test]
@@ -164,8 +164,8 @@ fn an_empty_track_has_no_grid() {
         paths: Vec::new(),
         junctions: Vec::new(),
     };
-    assert!(locate(&empty, Vec3::ZERO, RECORD_SCALE).is_none());
-    assert!(walk(&empty, Vec3::ZERO, RECORD_SCALE).is_none());
+    assert!(locate(&empty, Vec3::ZERO).is_none());
+    assert!(walk(&empty, Vec3::ZERO).is_none());
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn a_query_just_behind_the_last_control_point_is_fitted_on_the_segment_before_th
     // The last control point is x = 354. 352 is nearest to it, but the end-clamped final
     // segment only spans the last sixth of a spacing (about 353 to 354), so the foot of
     // 352 is on the segment before it.
-    let at = locate(&level(60), Vec3::new(352.0, 0.0, 2.0), RECORD_SCALE).expect("a track");
+    let at = locate(&level(60), Vec3::new(352.0, 0.0, 2.0)).expect("a track");
     assert!(
         (at.position.x - 352.0 * RECORD_SCALE).abs() < 2e-3,
         "{}",
@@ -185,7 +185,7 @@ fn a_query_just_behind_the_last_control_point_is_fitted_on_the_segment_before_th
 fn a_query_at_or_past_a_paths_end_still_reaches_the_last_control_point() {
     let track = level(60);
     for x in [353.5, 354.0, 360.0] {
-        let at = locate(&track, Vec3::new(x, 0.0, 2.0), RECORD_SCALE).expect("a track");
+        let at = locate(&track, Vec3::new(x, 0.0, 2.0)).expect("a track");
         let want = x.min(354.0) * RECORD_SCALE;
         assert!(
             (at.position.x - want).abs() < 2e-2,
@@ -208,7 +208,7 @@ fn locate_picks_the_road_the_query_is_nearest_to_not_the_nearest_centreline() {
     }
     track.paths.push(far);
     let query = Vec3::new(150.0, 4.0, 0.7);
-    let at = locate(&track, query, RECORD_SCALE).expect("a track");
+    let at = locate(&track, query).expect("a track");
     assert!(
         (at.position.z - 14.8 * RECORD_SCALE).abs() < 1e-3,
         "located on the road with the nearer cross-section, not the nearer centreline: z {}",
@@ -216,6 +216,6 @@ fn locate_picks_the_road_the_query_is_nearest_to_not_the_nearest_centreline() {
     );
     // Alone, the nearer-centreline road is what is left.
     track.paths.pop();
-    let at = locate(&track, query, RECORD_SCALE).expect("a track");
+    let at = locate(&track, query).expect("a track");
     assert!(at.position.z.abs() < 1e-3);
 }

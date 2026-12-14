@@ -553,13 +553,7 @@ impl Archives {
             .replace('\\', "/")
             .trim_start_matches('/')
             .to_ascii_lowercase();
-        let file = |label: &str| {
-            label
-                .rsplit(['/', '\\'])
-                .next()
-                .unwrap_or(label)
-                .to_string()
-        };
+        let file = |label: &str| label.rsplit(['/', '\\']).next().unwrap_or(label).to_string();
         self.add_ons
             .iter()
             .filter(|add_on| {

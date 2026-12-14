@@ -631,10 +631,6 @@ pub struct SimSetup {
     /// layout function read and measured against the original:
     /// `docs/physics/grid-state.md`.
     pub grid_frame_from_sample: bool,
-    /// The blend factor of the located records that walk steps along:
-    /// `oag_gameplay::grid_walk::RECORD_SCALE` for Pulse PSP's build,
-    /// `EXACT_RECORD_SCALE` for 2048's.
-    pub grid_record_scale: f32,
     /// The team id each grid slot flies (`Feisar`), for the HUD's per-craft
     /// rows - the Eliminator's kill column. Ids, not names: the string table
     /// turns one into the name a player reads at draw time. Empty where a
