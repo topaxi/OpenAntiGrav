@@ -242,6 +242,9 @@ pub struct ViewSetup {
     /// the model authors none, and the burst falls back to anchoring at the
     /// contact point itself, aimed along world up.
     pub collision_fx: Vec<oag_livery::SparkAnchor>,
+    /// The sprite flare's law and constants, HD's unless the title reads its own
+    /// tuning file (`crate::load`'s `flare_sprite`).
+    pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,
     /// The circuit's own placed effects - see `race::scenery_fx`. Empty off Pulse PSP.
     pub scenery_fx: super::scenery_fx::Plan,
     /// The scene light a lit particle instance takes at its position (HD's `.probes`,
@@ -457,6 +460,7 @@ impl ViewSetup {
             hull_ambient_fixed: false,
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),
+            flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
             scenery_fx: Default::default(),
             scene_lights: None,
             effects: psys::Library::default(),

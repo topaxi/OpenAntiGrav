@@ -186,6 +186,7 @@ pub const TITLE: &Title = &Title {
         ],
         // The literal at `0x0079bdd8` in `EBOOT.elf`.
         sprite: "/data/tex/engineflare/engine_flare_rich.gtf",
+        sprite_law: oag_title::flare::SpriteLaw::Falloff,
         // Measured live: 40 records, all `(40, 10, 4) * (1 + 10 * blend)` on the Fury
         // skin, `D` = `Radius` +- 0.1 (`docs/ghidra/functions/ps3-hdfury-eu/renderer.md`).
         // HD has no 2048-era craft and no mag-strip branch; whether it calms its jitter

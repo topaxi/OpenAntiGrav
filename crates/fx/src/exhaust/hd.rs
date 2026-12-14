@@ -662,6 +662,174 @@ pub const SPRITE_ASPECT: f32 = 4.0;
 /// term is 1.0" holds for a scale near 1 and not otherwise).
 pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 
+/// What the camera-facing sprite is built from: the authored constants and
+/// which of the two recovered fade laws reads them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpriteTuning {
+    /// `Flare Radius`, the half-height gained at a full fade.
+    pub radius: f32,
+    /// `Flare Radius Min`, the half-height at none.
+    pub radius_min: f32,
+    /// `Max Radius Jitter`, the span of the one-sided random term.
+    pub radius_jitter: f32,
+    /// `Slow Alpha Noise Min` / `Max`.
+    pub noise: (f32, f32),
+    /// `Slow Alpha Noise Chase Speed`, per 60 Hz tick.
+    pub chase: f32,
+    /// Ticks between picking a new opacity target.
+    pub retarget_ticks: u32,
+    /// `Flare Opacity Max`.
+    pub opacity_max: f32,
+    /// The distance and view terms of the fade.
+    pub shape: SpriteShape,
+    /// `Flare Size Clamp`: the widest the quad's bottom edge may be, in NDC
+    /// units, both axes shrinking together past it. `None` where the draw
+    /// does not load it (HD).
+    pub size_clamp: Option<f32>,
+}
+
+/// The fade's distance and view terms.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SpriteShape {
+    /// HD's `EngineFlare_RenderTick`: whole inside `dist`, gone `range` past it,
+    /// and the view dot raised to `power`.
+    Falloff { dist: f32, range: f32, power: f32 },
+    /// 2048's `EngineFlare_DrawSprite` (`0x81271e94`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`): nothing
+    /// before `start`, a ramp over `fade_in`, whole for `range`, a ramp down
+    /// over `fade_out`, and the view dot itself.
+    Window {
+        start: f32,
+        fade_in: f32,
+        range: f32,
+        fade_out: f32,
+    },
+}
+
+impl SpriteTuning {
+    /// HD's disc constants, the ones `the_sprite_flares_constants_are_the_discs_own` pins.
+    pub const HD: Self = Self {
+        radius: SPRITE_RADIUS,
+        radius_min: SPRITE_RADIUS_MIN,
+        radius_jitter: SPRITE_RADIUS_JITTER,
+        noise: SPRITE_ALPHA_NOISE,
+        chase: SPRITE_ALPHA_CHASE,
+        retarget_ticks: SPRITE_ALPHA_RETARGET,
+        opacity_max: SPRITE_OPACITY_MAX,
+        shape: SpriteShape::Falloff {
+            dist: SPRITE_FADEOUT_DIST,
+            range: SPRITE_FADEOUT_RANGE,
+            power: SPRITE_HIGHLIGHT_POWER,
+        },
+        size_clamp: None,
+    };
+
+    /// A sprite that never draws: an opacity ceiling of 0 keeps every fade at 0.
+    /// What a title whose tuning file does not read gets.
+    pub const NONE: Self = Self {
+        opacity_max: 0.0,
+        ..Self::HD
+    };
+
+    /// 2048's window law, its constants parsed from the disc's
+    /// `ShipEffectsTweaks.txt`.
+    ///
+    /// The noise timer is authored in the original's 30 fps frames (`+0x4a0`
+    /// times one thirtieth of a second), so it is twice that in our ticks.
+    ///
+    /// # Errors
+    ///
+    /// A named setting the file does not carry, or whose value does not parse,
+    /// or a `Enable Flare Sprite` that is 0: no sprite then.
+    pub fn from_window_tweaks(text: &str) -> Result<Self, String> {
+        let value = |key: &str| -> Result<f32, String> {
+            let wanted = format!("\"Ship Effects.Engine Trails.{key}\"=");
+            text.lines()
+                .find_map(|line| line.trim().strip_prefix(&wanted))
+                .ok_or_else(|| format!("no {key}"))?
+                .trim()
+                .parse()
+                .map_err(|e| format!("{key}: {e}"))
+        };
+        if value("Enable Flare Sprite")? == 0.0 {
+            return Err("Enable Flare Sprite is 0".into());
+        }
+        Ok(Self {
+            radius: value("Flare Radius")?,
+            radius_min: value("Flare Radius Min")?,
+            radius_jitter: value("Max Radius Jitter")?,
+            noise: (
+                value("Slow Alpha Noise Min")?,
+                value("Slow Alpha Noise Max")?,
+            ),
+            chase: value("Slow Alpha Noise Chase Speed")?,
+            retarget_ticks: (value("Slow Alpha Noise Timer")? * 2.0) as u32,
+            opacity_max: value("Flare Opacity Max")?,
+            size_clamp: Some(value("Flare Size Clamp")?),
+            shape: SpriteShape::Window {
+                start: value("Flare Start Dist")?,
+                fade_in: value("Flare Fade In Dist")?,
+                range: value("Flare Range")?,
+                fade_out: value("Flare Fade Out Dist")?,
+            },
+        })
+    }
+
+    /// The fade for a camera distance, view dot and walked alpha, before the
+    /// two early-outs of [`Sprite::fade`].
+    ///
+    /// The distance is taken as the original's scaled distance with a scale of
+    /// 1 (see [`SPRITE_DISTANCE_SCALE`]).
+    #[must_use]
+    pub fn fade_law(&self, scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 {
+        let (window, facing) = match self.shape {
+            SpriteShape::Falloff { dist, range, power } => {
+                let far = ((scaled_distance - dist) / range).clamp(0.0, 1.0);
+                (1.0 - far, view_dot.powf(power))
+            }
+            SpriteShape::Window {
+                start,
+                fade_in,
+                range,
+                fade_out,
+            } => {
+                let d = scaled_distance - start;
+                let window = if d < fade_in {
+                    (d / fade_in).clamp(0.0, 1.0)
+                } else {
+                    1.0 - ((d - fade_in - range) / fade_out).clamp(0.0, 1.0)
+                };
+                (window, view_dot)
+            }
+        };
+        (window * facing * (alpha_walk * SPRITE_HIGHLIGHT_BOOST)).min(self.opacity_max)
+    }
+
+    /// The half-height for a fade and a jitter draw in `0..1`.
+    #[must_use]
+    pub fn half_height(&self, fade: f32, jitter01: f32) -> f32 {
+        self.radius_min + self.radius * fade.clamp(0.0, 1.0) + self.radius_jitter * jitter01
+    }
+
+    /// The half-height after the size clamp, given the quad's bottom edge
+    /// length in NDC at `half_height`.
+    #[must_use]
+    pub fn clamped_half_height(&self, half_height: f32, edge_ndc: f32) -> f32 {
+        match self.size_clamp {
+            Some(clamp) if edge_ndc > clamp => half_height * clamp / edge_ndc,
+            _ => half_height,
+        }
+    }
+
+    /// Whether a craft the scene treats as wrecked gets no sprite. 2048's draw
+    /// skips craft states 4, 5 and 6; reading them as "wrecked" is chosen, and
+    /// HD's gate is unread.
+    #[must_use]
+    pub fn hidden_on_a_wreck(&self) -> bool {
+        matches!(self.shape, SpriteShape::Window { .. })
+    }
+}
+
 /// The sprite flare's per-craft state: the slow alpha walk and this tick's
 /// jitter draw, both from the authored constants above. The fade and the
 /// quad size are [`Self::fade`] and [`Self::half_height`], the law
@@ -679,6 +847,7 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// Bias` are never loaded by the draw at all.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sprite {
+    tuning: SpriteTuning,
     alpha: f32,
     target: f32,
     ticks: u32,
@@ -693,13 +862,25 @@ impl Default for Sprite {
 
 impl Sprite {
     #[must_use]
+    /// HD's sprite.
     pub const fn new() -> Self {
+        Self::with(SpriteTuning::HD)
+    }
+
+    #[must_use]
+    pub const fn with(tuning: SpriteTuning) -> Self {
         Self {
-            alpha: SPRITE_ALPHA_NOISE.0,
-            target: SPRITE_ALPHA_NOISE.1,
+            tuning,
+            alpha: tuning.noise.0,
+            target: tuning.noise.1,
             ticks: 0,
             jitter: 0.0,
         }
+    }
+
+    #[must_use]
+    pub const fn tuning(&self) -> SpriteTuning {
+        self.tuning
     }
 
     /// Advances one tick: re-targets the alpha walk every
@@ -716,12 +897,12 @@ impl Sprite {
     /// per-craft stream, never OS entropy.
     pub fn advance(&mut self, mut next: impl FnMut() -> f32) {
         if self.ticks == 0 {
-            self.ticks = SPRITE_ALPHA_RETARGET;
-            let (lo, hi) = SPRITE_ALPHA_NOISE;
+            self.ticks = self.tuning.retarget_ticks;
+            let (lo, hi) = self.tuning.noise;
             self.target = lo + (hi - lo) * next();
         }
         self.ticks -= 1;
-        self.alpha += (self.target - self.alpha) * SPRITE_ALPHA_CHASE;
+        self.alpha += (self.target - self.alpha) * self.tuning.chase;
         self.jitter = next();
     }
 
@@ -755,7 +936,9 @@ impl Sprite {
         if view_dot <= 0.0 {
             return None;
         }
-        let fade = sprite_fade(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha);
+        let fade = self
+            .tuning
+            .fade_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha);
         (fade > 0.0).then_some(fade)
     }
 
@@ -763,7 +946,7 @@ impl Sprite {
     /// `Min + Radius * clamp(fade, 0, 1) + Jitter * jitter01`.
     #[must_use]
     pub fn half_height(&self, fade: f32) -> f32 {
-        sprite_half_height(fade, self.jitter)
+        self.tuning.half_height(fade, self.jitter)
     }
 }
 
@@ -778,9 +961,7 @@ impl Sprite {
 /// [`Sprite::fade`]'s, not this function's.
 #[must_use]
 pub fn sprite_fade(scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 {
-    let far = ((scaled_distance - SPRITE_FADEOUT_DIST) / SPRITE_FADEOUT_RANGE).clamp(0.0, 1.0);
-    let highlight = view_dot.powf(SPRITE_HIGHLIGHT_POWER);
-    ((1.0 - far) * highlight * (alpha_walk * SPRITE_HIGHLIGHT_BOOST)).min(SPRITE_OPACITY_MAX)
+    SpriteTuning::HD.fade_law(scaled_distance, view_dot, alpha_walk)
 }
 
 /// The half-height law, `0x002a0d7c`..`0x002a0dd4`, confidence 88:
@@ -789,7 +970,7 @@ pub fn sprite_fade(scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 
 /// the stored fade as it is.
 #[must_use]
 pub fn sprite_half_height(fade: f32, jitter01: f32) -> f32 {
-    SPRITE_RADIUS_MIN + SPRITE_RADIUS * fade.clamp(0.0, 1.0) + SPRITE_RADIUS_JITTER * jitter01
+    SpriteTuning::HD.half_height(fade, jitter01)
 }
 
 /// The view dot the highlight is raised to: the cosine between where the

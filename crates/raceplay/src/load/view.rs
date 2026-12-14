@@ -5,6 +5,7 @@
 //! where the sim phase marked its [`Seam`], so the report reads as one pass.
 
 use super::bloom_note::bloom_note;
+use super::flare_sprite;
 use super::seams::{Seam, Seams};
 use super::*;
 use environment::cloud_layer;
@@ -908,6 +909,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
+    let flare_sprite = flare_sprite::tuning(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        &mut report,
+    );
 
     // The LeachBeam ribbon's own texture - see `assets::leach_beam_texture`.
     // A table that failed to load keeps asking, as it always did.
@@ -1166,6 +1172,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .map(|livery| livery.collision_fx.iter().map(|a| a.position).collect())
             .collect(),
         collision_fx,
+        flare_sprite,
         scenery_fx: Default::default(),
         scene_lights,
         effects,
