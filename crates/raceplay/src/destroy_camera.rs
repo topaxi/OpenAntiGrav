@@ -34,6 +34,8 @@
 //! `track.vex`, read whether or not the title draws the circuit's effects. A Zone end whose
 //! [`oag_title::destroyed::ZoneEnd::orbit_camera`] is set is the orbit round the craft instead,
 //! and so is a Detonator end ([`oag_title::destroyed::DetonatorEnd::orbit_camera`]).
+//! A craft that respawns is handed back to the chase camera at the respawn, as HD's state 1 entry
+//! does (row H5).
 //!
 //! **Chosen, not measured:**
 //!
