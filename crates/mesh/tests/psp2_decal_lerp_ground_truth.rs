@@ -21,7 +21,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{PROGRAM_TARMAC, PROGRAM_VITA_TINTED_EMISSIVE, slots};
+use oag_mesh::mesh::{PROGRAM_SCREEN_CELL, PROGRAM_TARMAC, PROGRAM_VITA_TINTED_EMISSIVE, slots};
 
 const ARCHIVES: [&str; 3] = [
     "vita/PCSF00007/patch-v104/PSP2/data2.psarc",
@@ -116,6 +116,47 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
     assert!(atlas > 0, "no draw binds the decal atlas fifth");
 
     check_glass_floor(&model, &decoded);
+    check_screen_cell(&model, &decoded);
+}
+
+/// The `videoscreen_*` screens multiply by their `ScreenCellTexture`
+/// (`PROGRAM_SCREEN_CELL`): the picture's coordinate is the `.zw` of the file's
+/// `CellUVs_VideoScreenUVs`, the cell's the `.xy`, and the draws bind the cell third. Drop the
+/// family from `emissive_add` and every count reads zero.
+fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel::psp2::Model) {
+    let bits = |v: [f32; 2], c: [f32; 2]| [v[0], v[1], c[0], c[1]].map(f32::to_bits);
+    let file: BTreeSet<[u32; 4]> = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            s.material
+                .and_then(|m| decoded.materials.get(m))
+                .is_some_and(|m| m.name.to_ascii_lowercase().contains("videoscreen_"))
+        })
+        .flat_map(|s| s.packed_texcoords.iter())
+        .map(|&[a, b, c, d]| bits([c, d], [a, b]))
+        .collect();
+    let mut carried = 0usize;
+    for vertex in &model.vertices {
+        let index = slots::material_index(vertex.slots) as usize;
+        if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_SCREEN_CELL {
+            continue;
+        }
+        assert!(
+            file.contains(&bits(vertex.texcoord, vertex.texcoord2)),
+            "a screen vertex's pairs are not the file's two halves"
+        );
+        carried += 1;
+    }
+    assert!(carried >= 20, "{carried} screen vertices");
+    let cells = model
+        .draws
+        .iter()
+        .filter_map(|d| d.texture)
+        .filter_map(|t| model.pad_masks.get(t).and_then(Option::as_ref))
+        .filter(|t| t.label.to_ascii_lowercase().contains("videocell_scanlines"))
+        .count();
+    assert!(cells > 0, "no draw binds a cell overlay third");
 }
 
 /// `~crc32("emisiveTint")`.
