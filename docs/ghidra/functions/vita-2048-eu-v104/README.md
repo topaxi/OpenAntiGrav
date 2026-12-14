@@ -70,6 +70,8 @@ full comparison.
 
 ## Pages
 
+- [weapon-ribbons.md](weapon-ribbons.md) - `FatEffectManager`: the Rocket, Missile and
+  LeachBeam ribbons, the computed opacity ramp and the mode gates.
 - [game-boot.md](game-boot.md) - `Game_Main` and the `GameRoot` singleton:
   the boot chain, the tagged-allocation idiom, and the lineage finding above.
 - [track-and-collision-loaders.md](track-and-collision-loaders.md) - the

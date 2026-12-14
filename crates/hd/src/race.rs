@@ -926,10 +926,12 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // texture is `hd_rockettrail.rcsmaterial`'s `Texture2`, the one its
     // program samples once the frame clock passes 3.3 s, which is all of a
     // race. See `docs/ghidra/functions/ps3-hdfury-eu/rocket-trail.md`. Omega
-    // ships the textures but no ramp, so it stays unwired.
+    // computes its own table instead.
     rocket_trail: Some(oag_title::weapons::RocketTrail {
         texture: "Data/RibbonEffects/textures/smoke_trails_frame2_alpha.gtf",
-        opacity_ramp: "Data/RibbonEffects/textures/smoke_trails_opacity_ramp.tga",
+        opacity_ramp: oag_title::weapons::OpacityRampSource::Entry(
+            "Data/RibbonEffects/textures/smoke_trails_opacity_ramp.tga",
+        ),
     }),
     // The Missile's four `FatLine` elements: `Missile_Init_q` (`0x0011c5d0`)
     // takes two of `RibbonEffects` pool `+0x50` (the stub) and two of pool `+0x68`
@@ -964,6 +966,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         // drawn"): width `2 (1 - t)`, node life 1.2 s, alpha `1 - t`. Twenty elements; the
         // explosion takes sixteen.
         blast_streak: Some(oag_title::weapons::BlastStreak {
+            // **Chosen, not measured**: white. HD's pool config holds `(1, 0.25, 0.1)`
+            // (`wingtip-vortices.md`, "The colour"); not compared against HD's picture.
+            colour: [1.0, 1.0, 1.0],
             texture: "Data/Tex/ThickLine_bighalo.gtf",
             line: oag_title::weapons::FatLineSpec {
                 width: [0.0, 2.0],
@@ -976,7 +981,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
                 ramp: false,
             },
             pool: 20,
+            count: 16,
         }),
+        head_orbit: None,
     }),
     // `leachbeam_triangle.rcsmodel`'s material names the glow and the noise;
     // the live draw binds a 128x128 on unit 0 and a 256x256 on unit 1. See
@@ -984,11 +991,13 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     leach_strip: Some(oag_title::weapons::LeachStrip {
         glow: "Data/RibbonEffects/textures/hd_leechbeam_glow.gtf",
         noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gtf",
+        alpha_gain: None,
     }),
     leachbeam_ball: Some(r"Data\Weapons\hd_leachbeam_ball_bloomring.vex"),
     // `Missile.cpp`'s constructor (`0x0011ccc8`) loads it twice, into the
     // object's `+0x1c0` and `+0x1c4`: the flying head, not the explosion.
     missile_head: Some(r"Data\Weapons\HD_missile_ball_bloomring.vex"),
+    cockpit_shield: None,
     shuriken: None,
     cannon_look: Some(CANNON_LOOK),
     // No `staticglow` string in HD's EBOOT: it never binds a ghost static.

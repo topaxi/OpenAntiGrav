@@ -1,11 +1,11 @@
-//! Wipeout HD's Rocket smoke ribbon in a race: one [`Trail`] per rocket, laid
+//! The HD lineage's Rocket smoke ribbon in a race: one [`Trail`] per rocket, laid
 //! a node per tick while the rocket flies and left to age out after it hits.
 //! The law is `oag_fx::rocket_smoke`'s; this is the ownership and the assets.
 //!
 //! Render-side state, like the LeachBeam ribbon's: nothing here reaches
 //! [`oag_gameplay::World`] or a state hash. The CPU half runs on every title
 //! and is a few vectors of nodes; only a title whose [`RibbonTextures`] carry
-//! [`RocketSmokeAssets`] draws it, which today is HD alone - see
+//! [`RocketSmokeAssets`] draws it (HD, 2048 and Omega) - see
 //! `oag_title::weapons::WeaponModels::rocket_trail`.
 
 #[cfg(feature = "view")]
@@ -17,7 +17,7 @@ use oag_core::rng::Rng;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::rocket_smoke::{MAX_TRAILS, OpacityRamp, Trail, UNLIT_RGB};
 use oag_mesh::mesh::GpuVertex;
-use oag_title::weapons::WeaponModels;
+use oag_title::weapons::{OpacityRampSource, WeaponModels};
 use oag_weapons::projectile::MAX_PROJECTILES;
 
 use crate::Race;
@@ -62,23 +62,28 @@ pub(crate) fn load(
         .read_name(trail.texture)
         .ok()
         .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
-    let ramp = archives
-        .read_name(trail.opacity_ramp)
-        .ok()
-        .and_then(|blob| OpacityRamp::from_tga(&blob));
+    let (ramp, ramp_name) = match trail.opacity_ramp {
+        OpacityRampSource::Entry(entry) => (
+            archives
+                .read_name(entry)
+                .ok()
+                .and_then(|blob| OpacityRamp::from_tga(&blob)),
+            entry,
+        ),
+        OpacityRampSource::Cubed => (Some(OpacityRamp::cubed()), "computed (1-t)^3"),
+    };
     let Some((texture, ramp)) = texture.zip(ramp) else {
         report.push(format!(
-            "rocket smoke ribbon: {} or {} missing or unreadable - nothing draws",
-            trail.texture, trail.opacity_ramp
+            "rocket smoke ribbon: {} or {ramp_name} missing or unreadable - nothing draws",
+            trail.texture
         ));
         return None;
     };
     report.push(format!(
-        "rocket smoke ribbon: {} {}x{}, opacity ramp {} (entry 0 = {})",
+        "rocket smoke ribbon: {} {}x{}, opacity ramp {ramp_name} (entry 0 = {})",
         trail.texture,
         texture.width,
         texture.height,
-        trail.opacity_ramp,
         ramp.table()[0]
     ));
     Some(RocketSmokeAssets { texture, ramp })

@@ -185,3 +185,14 @@ fn a_spent_node_is_not_drawn() {
     trail.advance(DT);
     assert!(trail.is_empty());
 }
+
+/// The computed table: opaque at birth, `trunc(255 (1 - i * 0.003921569)^3)` after,
+/// gone by the last entry.
+#[test]
+fn the_computed_ramp_is_the_cube_rounded_toward_zero() {
+    let table = *OpacityRamp::cubed().table();
+    assert_eq!(table[0], 255);
+    assert_eq!(table[1], 252, "252.01, rounded toward zero");
+    assert_eq!(table[128], 31);
+    assert_eq!(table[255], 0);
+}

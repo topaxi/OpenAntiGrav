@@ -561,10 +561,10 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
 };
 
 /// 2048's Detonator object models. The archives ship each under both `Data\Weapons` (HD's own
-/// names) and `Data\Weapons2048`, and the pad under `Data\New_Mode_Pads`; the executable names
-/// the files and the directory prefix its object loaders join is unread
-/// (`docs/ghidra/functions/vita-2048-eu-v104/detonator-hull.md`). HD's directory is **chosen**,
-/// with HD's names, as Omega's are.
+/// names) and `Data\Weapons2048`, and the pad under `Data\New_Mode_Pads`. Detonator is mode
+/// `0xe`, below the `0x17` at which the object loaders' helper switches to `Data\Weapons2048`,
+/// so the executable takes `Data\Weapons`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`).
 pub const DETONATOR_OBJECTS: oag_title::DetonatorObjects = oag_title::DetonatorObjects {
     mine: [
         r"Data\Weapons\mine_rita_football.vex",

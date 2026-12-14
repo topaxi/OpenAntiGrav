@@ -32,7 +32,10 @@
 //! bubble, and the bomb's bloom ring paints its fire-ramp lookup texture over
 //! the road as a red wash. See `docs/gameplay/weapon-lineage.md`.
 
-use oag_title::weapons::{CannonBody, CannonLook, HdPlasmaBlast, MagstripWake, WeaponModels};
+use oag_title::weapons::{
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, LeachStrip, MagstripWake,
+    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+};
 
 /// Omega's weapon bodies and ribbon textures.
 pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons::WeaponModels {
@@ -60,13 +63,23 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         atlas: r"Data\Tex\HD_electric_arc_8x8.gnf",
         contact: r"Data\Tex\HD_ElectricArc_Contact.gnf",
     }),
-    // Held back: Omega's own `leachbeam_triangle.rcsmodel` names `data/ribboneffects/
-    // textures/hd_leechbeam.gnf` (128x32) and `hd_waketrail_clouds.gnf` (128x128),
-    // where HD's names `hd_leechbeam_glow` (256x256), a file no Omega archive
-    // holds. HD's strip law over Omega's two draws a line too faint to see at
-    // player size (`weapon-lineage.md`), so it stays unwired until the PS4
-    // `HD_Leachbeam` material's own samplers are read.
-    leach_strip: None,
+    // Omega's executable builds HD's ribbon family with its own configs and ramp
+    // (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "Omega").
+    // Frame 2 of the Rocket's smoke is HD's choice, inherited.
+    rocket_trail: Some(RocketTrail {
+        texture: "Data/RibbonEffects/textures/smoke_trails_frame2_ALPHA.gnf",
+        opacity_ramp: OpacityRampSource::Cubed,
+    }),
+    missile_trail: Some(MISSILE_TRAIL),
+    // Omega's `leachbeam_triangle.rcsmodel` names `hd_leechbeam.gnf` (128x32) and
+    // `hd_waketrail_clouds.gnf`, not HD's `hd_leechbeam_glow`, and `HD_Leachbeam`'s GCN
+    // multiplies alpha by `8.0` in every pixel program
+    // (`weapon-ribbons.md`, "Omega").
+    leach_strip: Some(LeachStrip {
+        glow: "Data/RibbonEffects/textures/hd_leechbeam.gnf",
+        noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gnf",
+        alpha_gain: Some(8.0),
+    }),
     // Held back: see the module doc. The Missile's head (`HD_missile_ball_bloomring.vex`,
     // 300 triangles) ships and builds too, on the same ball program, so it stays
     // unnamed for the same reason and Omega's Missile keeps its billboard.
@@ -80,6 +93,51 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // `cockpit_hit` stays `None`: HD, whose front end Omega carries forward, draws
     // none, and Omega's own executable cannot be read to say otherwise.
     ..WeaponModels::EMPTY
+};
+
+/// The flying Missile's ribbons in an HD-lineage mode: the red stub and helix per head
+/// and the explosion's streaks. The blocks are `0x01744120`'s; the streak count is the
+/// explosion's spawn at `0x0138081a`.
+pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
+    texture: "Data/Tex/ThickLine_Red.gnf",
+    stub: FatLineSpec {
+        width: [0.5, 0.0],
+        lifetime: 0.3,
+        u_per_unit: 0.2,
+        chains: 1,
+        capacity: 50,
+        phase_step: 0.0,
+        radius: 0.0,
+        ramp: false,
+    },
+    helix: FatLineSpec {
+        width: [0.08, 0.3],
+        lifetime: 2.8,
+        u_per_unit: 0.2,
+        chains: 3,
+        capacity: 350,
+        phase_step: 0.06,
+        radius: 0.6,
+        ramp: true,
+    },
+    blast_streak: Some(BlastStreak {
+        // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
+        colour: [1.0, 0.25, 0.1],
+        texture: "Data/Tex/ThickLine_bighalo.gnf",
+        line: FatLineSpec {
+            width: [0.0, 2.0],
+            lifetime: 1.2,
+            u_per_unit: 0.2,
+            chains: 1,
+            capacity: 350,
+            phase_step: 0.06,
+            radius: 0.6,
+            ramp: false,
+        },
+        pool: 20,
+        count: 10,
+    }),
+    head_orbit: None,
 };
 
 /// How a Cannon round draws on Omega: **HD's, inherited**, with Omega's `.gnf`

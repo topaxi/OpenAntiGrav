@@ -234,8 +234,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The cockpit half of the shield, on the same terms and for the same
     // reason: not per team, not per track, one entry for every craft in the
     // game. The shell beside it *is* per team and loads with the livery above.
-    let (shield_cockpit, shield_cockpit_alpha) =
-        oag_livery::cockpit_shield(craft_of(&mut craft, &mut archives), store, &mut report);
+    let (shield_cockpit, shield_cockpit_alpha) = oag_livery::cockpit_shield(
+        craft_of(&mut craft, &mut archives),
+        wm.cockpit_shield,
+        store,
+        &mut report,
+    );
 
     // Shared with the sky and the pads below: all three are node classes inside
     // the same track file, and a material in any of them names a texture by its

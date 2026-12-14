@@ -116,7 +116,7 @@ fn assert_lightning(lightning: Option<Lightning>, what: &str) {
 /// The cockpit sphere, `hd_shipshield_old`: the same program as the shell's.
 fn cockpit_lightning(archives: &mut oag_assets::Archives) -> Option<Lightning> {
     let mut report = Vec::new();
-    let (sphere, _) = oag_livery::cockpit_shield(archives, Default::default(), &mut report);
+    let (sphere, _) = oag_livery::cockpit_shield(archives, None, Default::default(), &mut report);
     sphere.as_ref().and_then(lightning_of)
 }
 
