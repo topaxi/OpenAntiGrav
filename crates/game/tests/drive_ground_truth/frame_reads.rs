@@ -30,8 +30,7 @@ fn frame_reads(stderr: &str) -> Vec<&str> {
 }
 
 /// The menu pages, then a race wrecked through to the end screens.
-const PULSE: &str = "boot; draw; \
-     drop DROPPED; ticks 60; key; ticks 3; \
+const PULSE: &str = "boot; SHOTS drop DROPPED; ticks 60; key; ticks 3; \
      select records; press cross; ticks 60; press circle; ticks 30; \
      select replays; press cross; ticks 60; press circle; ticks 30; \
      select options; press cross; until page=options; set language=French; \
@@ -78,7 +77,12 @@ fn assert_reads_nothing(image: Option<PathBuf>, tag: &str, script: &str) {
     std::fs::write(shaders.join("mine.wgsl"), "// not a filter\n").expect("a user file");
     let dropped = profile.join("dropped.png");
     std::fs::write(&dropped, b"not a screenshot of ours").expect("a file to drop");
-    let script = script.replace("DROPPED", dropped.to_str().expect("a UTF-8 path"));
+    // The screen filters are re-read on every 60th drawn frame, and only a shot draws one.
+    let shot = profile.join("shot.png");
+    let shots = format!("screenshot {}; ", shot.display()).repeat(61);
+    let script = script
+        .replace("SHOTS", &shots)
+        .replace("DROPPED", dropped.to_str().expect("a UTF-8 path"));
     let run = drive_with(
         &image,
         tag,
