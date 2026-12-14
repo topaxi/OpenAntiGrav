@@ -557,7 +557,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     shows_medals: oag_title::pre_race::Sourced::chosen(false),
     // Its skin authors sixteen smaller widgets; its caller of them is not located
     // (`detonator-hud.md`, "The floating score").
-    floats_score: oag_title::pre_race::Sourced::chosen(false),
+    floats_score: oag_title::pre_race::Sourced::chosen(None),
 };
 
 /// 2048's Detonator object models. The archives ship each under both `Data\Weapons` (HD's own

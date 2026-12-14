@@ -1,0 +1,126 @@
+//! A score Eliminator floats a `+N` over a craft the person damages or destroys, through the
+//! title's own `ScoreFeedBack` widgets (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`,
+//! "The popup").
+//!
+//! **`#[ignore]`d and never run in CI**: each needs its title's disc image.
+
+use super::*;
+use oag_gameplay::PlayerInputs;
+use oag_ui::frontend::Draw;
+
+/// The `+N` faces the HUD draws: text and scale, the shadow of each pair dropped.
+fn popups(race: &Race, hud: &oag_hud::Assets) -> Vec<(String, f32, f32, f32)> {
+    let context = hud.context().expect("the Eliminator layout loaded");
+    let frame = oag_hud::draw_list(&context, &race.readout());
+    let mut shown: Vec<(String, f32, f32, f32)> = Vec::new();
+    for draw in frame
+        .small_text
+        .iter()
+        .chain(&frame.hud_text)
+        .chain(&frame.default_text)
+        .chain(&frame.skin_text)
+    {
+        if let Draw::Text {
+            text, x, y, scale, ..
+        } = draw
+            && text.starts_with('+')
+        {
+            // The shadow is the same string just off the face; keep the later of the two.
+            shown.retain(|(t, sx, sy, _)| {
+                !(t == text && (sx - x).abs() < 5.0 && (sy - y).abs() < 5.0)
+            });
+            shown.push((text.clone(), *x, *y, *scale));
+        }
+    }
+    shown
+}
+
+/// Puts `craft` `ahead` units down the player's camera's own axis and `right` of it.
+fn place(race: &mut Race, craft: usize, right: f32, ahead: f32) {
+    let at = race
+        .view
+        .view(&race.core)
+        .inverse()
+        .transform_point3(Vec3::new(right, 0.0, -ahead));
+    race.core.sim.world.ships[craft].physics.body.position = at;
+}
+
+/// A damage award and a kill over two different craft, through the real tick for the kill.
+fn check_a_persons_awards_float_over_their_victim(source: String, scale: f32) {
+    let loaded = crate::load(&crate::Options {
+        source,
+        class: "VENOM".to_string(),
+        mode: Mode::Eliminator,
+        seed: Some(1),
+        no_effects: true,
+        ..crate::Options::default()
+    })
+    .expect("loading an Eliminator");
+    let hud = loaded.hud;
+    let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.tick(&PlayerInputs::none());
+    let player = race.core.player_slot();
+    let victim = (player + 1) % 8;
+    let other = (player + 2) % 8;
+    assert!(popups(&race, &hud).is_empty(), "nothing awarded yet");
+
+    // Damage: 0.1 of a 30-point blow, the law's own.
+    place(&mut race, victim, 0.0, 30.0);
+    race.core.sim.credit_hit_points(victim, player as u8, 30.0);
+    race.view.update_score_popups(&race.core);
+    race.core.sim.score_awards.clear();
+    let shown = popups(&race, &hud);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].0.as_str(), shown[0].3), ("+  3", scale));
+    let x = shown[0].1;
+
+    // It stands on the craft, not where the craft was.
+    place(&mut race, victim, 6.0, 30.0);
+    let moved = popups(&race, &hud)[0].1;
+    assert!(moved > x + 20.0, "it follows the victim right: {x} {moved}");
+
+    // A kill, through the tick that finds the wreck: the 20 the law pays, and no more.
+    place(&mut race, other, 0.0, 30.0);
+    race.core.sim.last_damager[other] = Some(player as u8);
+    race.core.sim.last_weapon_hit[other] = race.core.sim.world.tick + 1;
+    race.core.sim.world.ships[other].physics.craft_state = oag_physics::CraftState::Eliminated;
+    race.tick(&PlayerInputs::none());
+    let shown = popups(&race, &hud);
+    let texts: Vec<&str> = shown.iter().map(|p| p.0.as_str()).collect();
+    assert!(texts.contains(&"+ 20"), "{texts:?}");
+    race.core.sim.score_awards.clear();
+
+    // An opponent's award raises nothing on the person's screen.
+    let before = popups(&race, &hud).len();
+    race.core.sim.credit_hit_points(player, victim as u8, 80.0);
+    race.view.update_score_popups(&race.core);
+    race.core.sim.score_awards.clear();
+    assert_eq!(popups(&race, &hud).len(), before);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_hd_eliminator_floats_the_persons_awards() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    check_a_persons_awards_float_over_their_victim(image.display().to_string(), 1.2);
+}
+
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_2048_eliminator_floats_the_persons_awards() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6);
+}
+
+#[test]
+#[ignore = "needs the decrypted PS4 packages"]
+fn an_omega_eliminator_floats_the_persons_awards() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6);
+}

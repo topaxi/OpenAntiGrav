@@ -493,9 +493,10 @@ pub struct RaceView {
     pub(super) detonator_emp_repulsor: bool,
     /// The running borrowed opening, see [`crate::emp_repulsor`].
     pub(super) emp_repulsor: Option<crate::emp_repulsor::EmpRepulsor>,
-    /// The floating `+N` slots, or `None` where `options::ViewSetup::detonator_score_popups` is
-    /// off. One per race: a Detonator race has one view.
-    pub(super) score_feedback: Option<oag_hud::ScoreFeedback>,
+    /// `options::ViewSetup::score_popup_scale`.
+    pub(super) score_popup_scale: Option<oag_title::eliminator::PopupScale>,
+    /// The floating `+N` slots of each craft's screen ([`crate::score_popups`]).
+    pub(super) score_feedback: [oag_hud::ScoreFeedback; MAX_SHIPS],
     /// `options::ViewSetup::detonator_mine_spin`.
     pub(super) detonator_mine_spin: Option<f32>,
     /// `options::ViewSetup::detonator_mine_reach`.
