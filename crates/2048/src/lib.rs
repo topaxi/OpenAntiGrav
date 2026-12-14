@@ -236,6 +236,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: names::TEAM_PLUGIN_DEFINITION,
     track_plugin_definition: Some(names::TRACK_PLUGIN_DEFINITION),
+    pack_string_table: None,
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),
     // Invented like the other four - and 2048 is the one title where that

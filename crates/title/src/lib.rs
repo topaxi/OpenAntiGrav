@@ -278,6 +278,12 @@ pub struct Title {
     /// names the *team* one (a race needs a roster before a circuit list).
     /// `None` means "the same file", never "no circuits".
     pub track_plugin_definition: Option<&'static str>,
+    /// The file each downloadable pack item keeps its own strings in, under its `location`
+    /// (`<location>\<file>`, an inline `Language`-sectioned `StringTable`), for a title whose
+    /// packs state their names and descriptions that way. `None` where the disc's table covers
+    /// them. Such a title's tables key a team by its `PI_Team` name before its folder
+    /// (`Team::key_by_name`).
+    pub pack_string_table: Option<&'static str>,
     /// What this title puts on screen while it loads, or `None` when it puts up
     /// nothing of its own.
     ///

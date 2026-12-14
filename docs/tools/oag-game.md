@@ -261,6 +261,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `draw` | Draw the next frame (nothing is written). Hints on screen are collected from drawn frames only, so a script `draw`s before it reads `hints`. |
 | `click hint <button\|escape>` | Click the key or button hint on screen that presses this button, or `escape` (the disc chooser's `ESC QUIT`): a `draw`, then a click on the middle of its rectangle. Fails when no such hint is on screen. |
 | `screenshot <path>` | Draw the next frame offscreen through the window's own draw and write a PNG. A selection screen's preview is read off the disc on a worker, in wall time a headless run's ticks can outrun, so the mesh may still be the previous entry's: `until screen.preview=<id>` first. |
+| `medal EVENT TIER` | Write a campaign medal (`gold`, `silver` or `bronze`) into the profile under an event's stored name (`tournament/Championship/Venom`), so a script can meet a gate without flying the laps behind it. |
 | `lose-device` | Destroy the GPU device, as a driver reset would. The run ends with an error naming the loss, after the session saved what it could ([device loss](../architecture/device-loss.md)); the `--script` flag takes the same entry as `SECONDS:lose-device`. |
 | `quit` | End the run. Reaching the end of the script does too. |
 

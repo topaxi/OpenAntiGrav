@@ -146,6 +146,7 @@ mod endrace {
     pub struct Screens {
         pub screens: PureScreens,
         pub strings: oag_ui::language::StringTable,
+        pub teams: Vec<oag_raceplay::catalogue::Team>,
     }
 
     pub fn open(source: &str) -> Screens {
@@ -188,6 +189,7 @@ mod endrace {
         Screens {
             screens,
             strings: shell.strings.clone(),
+            teams: shell.teams.clone(),
         }
     }
 
@@ -232,6 +234,7 @@ mod endrace {
             &Facts {
                 board: race.core.results(),
                 roster: &roster,
+                teams: &screens.teams,
                 laps: &laps,
                 zone: None,
                 tournament,
@@ -651,5 +654,164 @@ fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
     let said = oag_ui_screens::endrace::pure::words(&list);
     for expected in ["Congratulations!", "You Have Unlocked:", "Classic League"] {
         assert!(said.contains(&expected), "{expected:?} not in {said:?}");
+    }
+}
+
+/// What the mounted packs add to SINGLE PLAYER, off the packs' own `Definition` rows and the
+/// string table beside each item (`docs/formats/pure-campaign.md`, "The packs"): the leagues a
+/// fresh profile's `League Selection` lists, each pack team's name and Team Selection line, and a
+/// tournament that opens once every one of its circuits holds a medal at the class played.
+/// **Dropping the manifest merge or the pack strings fails this.**
+#[test]
+#[ignore = "needs a disc image in data/images/ and the Pure packs in data/dlc"]
+fn the_packs_add_their_leagues_teams_names_and_blurbs() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    if oag_testdata::exact("data/dlc/WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip").is_none() {
+        return;
+    }
+    let source = image.display().to_string();
+    // The pack search path and the key table are relative to the repository root, and nextest
+    // gives each test its own process.
+    std::env::set_current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .expect("the repository root");
+    let (shell, mut archives, title) = oag_game::boot::load_shell(&oag_game::boot::Options {
+        language: Some("English".to_string()),
+        source: source.clone(),
+        dlc: oag_source::source::resolve_dlc(&[], &[]),
+        leg: oag_ui::frontend::Leg::LogoFmv,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
+        no_video: true,
+        find_texture_packs: None,
+    })
+    .expect("the shell");
+
+    // The roster is keyed by ship folder; the packs' tables by `PI_Team` name (`123KlanShip`,
+    // `CardboyShip`, `TurboWeevil`, `Puma 1`).
+    let team = |id: &str| {
+        shell
+            .teams
+            .iter()
+            .find(|team| team.id == id)
+            .unwrap_or_else(|| panic!("no team {id}; are the packs mounted?"))
+    };
+    for (id, name) in [
+        ("123Klan", "KLOR"),
+        ("Cardboy", "CardRacer"),
+        ("Burgerman", "TurboWeevel"),
+        ("Puma_01", "Puma 1"),
+        ("Tigron", "Tigron"),
+    ] {
+        assert_eq!(team(id).label(&shell.strings), name, "{id}");
+    }
+    let screen = shell.ship_select.as_ref().expect("Pure's Team Selection");
+    for (id, opening) in [
+        ("Haironaut", "So well tuned"),
+        ("123Klan", "OUT OF CONTROL"),
+        ("Tigron", "The last heavyweight"),
+        ("Vanuber", "Van Uber unveil"),
+        ("Puma_01", "Puma, the legendary"),
+    ] {
+        let line = team(id)
+            .string_ids()
+            .filter_map(|id| oag_ui_screens::picker::description_key(screen, id))
+            .find_map(|key| shell.strings.get(&key))
+            .unwrap_or_default();
+        assert!(line.starts_with(opening), "{id}: {line:?}");
+    }
+
+    let campaign = pure_list::load(&mut archives, title).expect("the campaign with the packs");
+    let flow = pure_list::load_flow(&mut archives, title).expect("the flow");
+    let leagues: Vec<String> = {
+        let mut chain = Chain::new(campaign.clone(), flow.clone(), PureClass::Vector);
+        let store = Store::default();
+        assert_eq!(answer(&mut chain, &store, "Arcade", &[0]), Chosen::Advanced);
+        present(&chain, &shell.strings, title, &store)
+            .rows
+            .into_iter()
+            .map(|row| {
+                assert!(!row.description.is_empty(), "{} has no line", row.label);
+                row.label
+            })
+            .collect()
+    };
+    let mut sorted = leagues.clone();
+    sorted.sort();
+    assert_eq!(sorted, ["ALPHA", "DELTA", "GAMMA", "OMEGA"], "{leagues:?}");
+
+    // A fresh profile's Tournament Selection lists Alpha alone: the packs' tournaments ask for
+    // medals on their own circuits. With a bronze on each at Vector (a race or a time trial),
+    // Delta is listed at Vector and not at Venom.
+    let listed = |store: &Store, class_row: usize| {
+        let mut chain = Chain::new(campaign.clone(), flow.clone(), PureClass::Vector);
+        assert_eq!(
+            answer(&mut chain, store, "Tournament", &[class_row]),
+            Chosen::Advanced
+        );
+        present(&chain, &shell.strings, title, store)
+            .rows
+            .into_iter()
+            .map(|row| row.label)
+            .collect::<Vec<_>>()
+    };
+    let mut store = Store::default();
+    assert_eq!(listed(&store, 0), ["ALPHA"]);
+    let delta: Vec<String> = campaign
+        .definition
+        .tournaments
+        .iter()
+        .find(|series| series.name == "Delta")
+        .expect("the Delta tournament")
+        .tracks
+        .clone();
+    assert_eq!(delta.len(), 4);
+    for (index, track) in delta.iter().enumerate() {
+        // Half by the race, half by the time trial: either opens the row.
+        let kind = if index % 2 == 0 { "race" } else { "timetrial" };
+        assert!(!listed(&store, 0).contains(&"DELTA".to_string()), "{track}");
+        store.record_campaign(
+            title.name,
+            &format!("{kind}/{track}/Vector"),
+            Some(Medal::Bronze),
+            None,
+        );
+    }
+    assert_eq!(listed(&store, 0), ["ALPHA", "DELTA"]);
+    assert_eq!(
+        listed(&store, 1),
+        ["ALPHA"],
+        "Vector medals open nothing at Venom"
+    );
+
+    // Every pack event plans, and every circuit it names is on the mounted source.
+    let mut planned = std::collections::BTreeSet::new();
+    let zones: Vec<oag_raceplay::catalogue::Track> = Vec::new();
+    for event in campaign.events(PureClass::Vector) {
+        if event.kind == EventKind::Zone {
+            continue;
+        }
+        let plan = plan_cell_for(&event.cell, "Venom", LADDER, |_, id| {
+            zones
+                .iter()
+                .find(|t| t.id == id)
+                .map(oag_raceplay::catalogue::Track::entry_name)
+                .or_else(|| campaign.track_entry(id))
+        })
+        .unwrap_or_else(|e| panic!("{} does not plan: {e}", event.name));
+        planned.extend(plan.leg_entries);
+    }
+    for entry in &planned {
+        assert!(archives.locate(entry).is_some(), "{entry} is not mounted");
+    }
+    // Twelve disc circuits plus the twelve of Delta, Gamma and Omega.
+    assert_eq!(planned.len(), 24, "{planned:?}");
+    for track in ["Iridia", "Staten Park", "JonBurgerman"] {
+        assert!(
+            campaign.stats.contains_key(track),
+            "{track} has no medal figures"
+        );
     }
 }

@@ -109,6 +109,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: names::GAME_PLUGIN_DEFINITION,
     track_plugin_definition: None,
+    pack_string_table: Some("stringtable.xml"),
     // **`None`, and it is a measurement.** Neither
     // `Data\Plugins\loading\Definition.xml` nor
     // `Data\Defaults\Loading\LoadingPulseOverlay.mip` is in any of Pure's

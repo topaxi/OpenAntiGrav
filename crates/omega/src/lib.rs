@@ -226,6 +226,7 @@ pub const TITLE: &Title = &Title {
     rear_occlusion: None,
     plugin_definition: names::TEAM_PLUGIN_DEFINITION,
     track_plugin_definition: Some(names::TRACK_PLUGIN_DEFINITION),
+    pack_string_table: None,
     // HD's screen re-spelt for `.gnf`, off the executable's own string run (`loading`).
     loading: Some(&loading::LOADING),
     music: Some(MUSIC),

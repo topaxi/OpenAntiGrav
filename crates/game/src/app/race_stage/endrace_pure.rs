@@ -10,7 +10,6 @@ use anyhow::Result;
 
 use crate::endrace::pure::PureScreens;
 use crate::render::Renderer;
-use oag_ui_screens::endrace::pure::reveal::{self, Reveal};
 use oag_ui_screens::endrace::pure::{self, Choice, Flow, Model, Press};
 
 /// Ticks after the finish before a confirm may turn a page. **Chosen, not measured**: a
@@ -22,26 +21,13 @@ const CONFIRM_AFTER_TICKS: u32 = 60;
 pub(crate) struct Rebuild {
     pub(crate) title: &'static oag_title::Title,
     pub(crate) roster: Vec<String>,
+    pub(crate) teams: Vec<oag_raceplay::catalogue::Team>,
     pub(crate) laps: Vec<u32>,
     pub(crate) zone: Option<oag_ui_screens::endrace::ZoneResults>,
     pub(crate) tournament: Option<oag_raceplay::tournament::Progress>,
     pub(crate) medal: Option<oag_tables::race_campaign::Medal>,
     /// `SimRace::results_revision` of the board the model shows.
     pub(crate) revision: u32,
-}
-
-/// What the `Show Unlocks` reveal needs once a race is left: the screen, the disc's campaign
-/// the profile is read against, and the pictures.
-pub(crate) struct RevealParts {
-    pub(crate) layout: oag_ui_screens::endrace::Layout,
-    pub(crate) campaign: crate::campaign::pure_list::PureCampaign,
-    pub(crate) sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
-}
-
-/// The reveal on show and the choice it was opened to leave by.
-struct Showing {
-    reveal: Reveal,
-    leave: Choice,
 }
 
 /// The screens, drawn over the race.
@@ -55,9 +41,6 @@ pub(crate) struct PureRuntime {
     space: oag_display::space::Space,
     trophies: Vec<(oag_tables::race_campaign::Medal, crate::preview::Preview)>,
     since_finish: u32,
-    parts: Option<RevealParts>,
-    showing: Option<Showing>,
-    revealed: bool,
 }
 
 /// What [`PureRuntime::new`] builds from.
@@ -73,7 +56,6 @@ pub(crate) struct Build<'a> {
     pub(crate) space: oag_display::space::Space,
     pub(crate) atlas: oag_ui::font::Atlas,
     pub(crate) sprites: &'a oag_hud::sprite::Sheet,
-    pub(crate) reveal: Option<RevealParts>,
 }
 
 impl PureRuntime {
@@ -93,7 +75,6 @@ impl PureRuntime {
             space,
             atlas,
             sprites,
-            reveal: parts,
         } = build;
         let mut renderer = Renderer::new(device, queue, format, None, atlas, sprites)?;
         renderer.set_space(space);
@@ -119,9 +100,6 @@ impl PureRuntime {
             space,
             trophies,
             since_finish: 0,
-            parts,
-            showing: None,
-            revealed: false,
         })
     }
 
@@ -144,6 +122,7 @@ impl PureRuntime {
         let facts = crate::endrace::pure::Facts {
             board: Some(board),
             roster: &self.rebuild.roster,
+            teams: &self.rebuild.teams,
             laps: &self.rebuild.laps,
             zone: self.rebuild.zone.clone(),
             tournament: self.rebuild.tournament.as_ref(),
@@ -163,41 +142,8 @@ impl PureRuntime {
         self.since_finish >= CONFIRM_AFTER_TICKS
     }
 
-    /// What the reveal reads, for the caller that words the entries.
-    pub(crate) fn reveal_parts(&self) -> Option<&RevealParts> {
-        self.parts.as_ref()
-    }
-
-    /// Whether the reveal was already shown (or declined) for this race.
-    pub(crate) fn revealed(&self) -> bool {
-        self.revealed
-    }
-
-    /// Shows `pages` in place of the pages, to answer with `leave` once the last is left.
-    /// `false` when there is nothing to show or the disc authors no screen for it.
-    pub(crate) fn open_reveal(&mut self, pages: Vec<String>, leave: Choice) -> bool {
-        self.revealed = true;
-        let Some(reveal) = self.parts.as_ref().and(Reveal::new(pages)) else {
-            return false;
-        };
-        self.showing = Some(Showing { reveal, leave });
-        true
-    }
-
-    /// Applies one press; only a confirm on the menu answers with a [`Choice`]. While the
-    /// reveal is up a confirm turns its page and answers with the choice it was opened for
-    /// once the last is left.
+    /// Applies one press; only a confirm on the menu answers with a [`Choice`].
     pub(crate) fn press(&mut self, press: Press) -> Option<Choice> {
-        if let Some(showing) = self.showing.as_mut() {
-            return match press {
-                Press::Confirm if showing.reveal.confirm() => {
-                    let leave = showing.leave;
-                    self.showing = None;
-                    Some(leave)
-                }
-                _ => None,
-            };
-        }
         if press == Press::Confirm && !self.takes_confirm() {
             return None;
         }
@@ -206,14 +152,6 @@ impl PureRuntime {
 
     /// A tick of pointer input: a hover or a click on a menu row, a click on a page with none.
     pub(crate) fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<Choice> {
-        if let Some(showing) = self.showing.as_mut() {
-            if !showing.reveal.click(pointer) {
-                return None;
-            }
-            let leave = showing.leave;
-            self.showing = None;
-            return Some(leave);
-        }
         if pointer.clicked && !self.takes_confirm() {
             return None;
         }
@@ -231,14 +169,6 @@ impl PureRuntime {
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
     ) {
-        if let (Some(showing), Some(parts)) = (self.showing.as_ref(), self.parts.as_ref()) {
-            let list = reveal::draw_list(&showing.reveal, &parts.layout, &|src| {
-                parts.sprites.get(src)
-            });
-            self.renderer
-                .overlay(device, queue, encoder, view, &list, viewport);
-            return;
-        }
         let page = self.flow.page();
         let layout = self.screens.layout(page);
         let list = pure::draw_list(
