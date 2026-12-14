@@ -176,6 +176,21 @@ impl Container {
 }
 
 impl Container {
+    /// A reader of entry `name` that can be read on another thread. A WAD's entry is read
+    /// whole first: no WAD holds a movie this is asked for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Container::read_entry`].
+    pub fn entry_reader(&mut self, name: &str) -> Result<Box<dyn oag_video::mp4::ReadAt>> {
+        if let Self::Psarc(a) = self
+            && let Some(index) = a.index_of_path(name)
+        {
+            return Ok(Box::new(a.entry_reader(index)?));
+        }
+        Ok(Box::new(self.read_entry(name)?))
+    }
+
     /// The first `len` bytes of entry `name` (all of it when shorter), reading
     /// only what holds them: a WAD's stored or LZSS prefix, a PSARC's leading
     /// blocks. See [`crate::Archive::peek`] and [`crate::psarc::Archive::peek`].

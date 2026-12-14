@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::*;
-use crate::screen_video::ScreenOpener;
+use crate::screen_video::{ReadAt, ScreenOpener};
 
 const SUBWAY: &str = r"Data\art\published\environments\subway\track.vex";
 
@@ -11,11 +11,20 @@ struct Asked {
     opened: Vec<(String, (u32, u32), Pace)>,
     positions: Vec<u64>,
     restarts: usize,
+    /// Decoders dropped, each with the movie's reader it held.
+    dropped: usize,
 }
 
 struct Fake {
     asked: Arc<Mutex<Asked>>,
     size: (u32, u32),
+    _reader: Box<dyn ReadAt>,
+}
+
+impl Drop for Fake {
+    fn drop(&mut self) {
+        self.asked.lock().unwrap().dropped += 1;
+    }
 }
 
 impl ScreenVideo for Fake {
@@ -39,7 +48,8 @@ impl ScreenVideo for Fake {
 
 fn opener(asked: &Arc<Mutex<Asked>>) -> ScreenOpener {
     let asked = Arc::clone(asked);
-    ScreenOpener::new(move |_, name, size, pace| {
+    ScreenOpener::new(move |name, index, reader, size, pace| {
+        assert!(!index.samples.is_empty(), "{name}");
         asked
             .lock()
             .unwrap()
@@ -48,6 +58,7 @@ fn opener(asked: &Arc<Mutex<Asked>>) -> ScreenOpener {
         Ok(Box::new(Fake {
             asked: Arc::clone(&asked),
             size,
+            _reader: reader,
         }))
     })
 }
@@ -114,6 +125,12 @@ fn advert_cards_sets_how_the_screens_play() {
             AdvertCards::Off => ((768, 512), Pace::Exact, vec![89]),
         };
         assert_eq!(bound.uploads(), positions.len(), "{quality:?}");
+        // Off drops the decoder, and so the movie's reader, at load.
+        assert_eq!(
+            asked.lock().unwrap().dropped,
+            usize::from(quality == AdvertCards::Off),
+            "{quality:?}"
+        );
         {
             let asked = asked.lock().unwrap();
             assert_eq!(

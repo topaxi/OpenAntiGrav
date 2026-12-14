@@ -70,6 +70,17 @@ pub(crate) enum BlobSource {
 }
 
 impl BlobSource {
+    /// Another handle on the same bytes, with a read position of its own.
+    pub(crate) fn reopen(&self) -> Result<Self> {
+        match self {
+            Self::File { path, .. } | Self::Sparse { path, .. } => Self::open_file(path),
+            Self::Disc { disc, entry } => Ok(Self::Disc {
+                disc: Arc::clone(disc),
+                entry: entry.clone(),
+            }),
+        }
+    }
+
     pub(crate) fn len(&self) -> u64 {
         match self {
             Self::File { len, .. } => *len,

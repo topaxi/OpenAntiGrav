@@ -656,7 +656,11 @@ pub fn parse(blob: &[u8]) -> Result<Header, Error> {
         .into_iter()
         .find(|b| &b.kind == b"moov")
         .ok_or(Error::MissingBox(*b"moov"))?;
+    parse_moov(blob, &moov)
+}
 
+/// [`parse`] of the `moov` box `moov` inside `blob`.
+fn parse_moov(blob: &[u8], moov: &RawBox) -> Result<Header, Error> {
     let mut video = None;
     let mut audio = None;
     for trak in boxes_in(blob, moov.body_start, moov.body_end)?
@@ -718,7 +722,7 @@ pub fn video_samples(blob: &[u8]) -> Result<VideoSamples, Error> {
     let avcc = parse_avcc(blob, &find(blob, &stbl, b"stsd")?)?;
     Ok(VideoSamples {
         avcc,
-        samples: ranges_of(blob, &stbl)?,
+        samples: ranges_of(blob, &stbl, blob.len())?,
     })
 }
 
@@ -816,7 +820,7 @@ pub fn audio_samples(blob: &[u8]) -> Result<Option<AudioSamples>, Error> {
     let config = parse_esds(blob, &find(blob, &stbl, b"stsd")?)?;
     Ok(Some(AudioSamples {
         config,
-        samples: ranges_of(blob, &stbl)?,
+        samples: ranges_of(blob, &stbl, blob.len())?,
     }))
 }
 
@@ -829,6 +833,11 @@ fn track_sample_table(blob: &[u8], handler: &[u8; 4]) -> Result<Option<RawBox>, 
         .into_iter()
         .find(|b| &b.kind == b"moov")
         .ok_or(Error::MissingBox(*b"moov"))?;
+    sample_table_in(blob, &moov, handler)
+}
+
+/// [`track_sample_table`] of the `moov` box `moov` inside `blob`.
+fn sample_table_in(blob: &[u8], moov: &RawBox, handler: &[u8; 4]) -> Result<Option<RawBox>, Error> {
     for trak in boxes_in(blob, moov.body_start, moov.body_end)?
         .into_iter()
         .filter(|b| &b.kind == b"trak")
@@ -843,7 +852,11 @@ fn track_sample_table(blob: &[u8], handler: &[u8; 4]) -> Result<Option<RawBox>, 
 }
 
 /// Every sample of the track `stbl` describes, as byte ranges in `blob`.
-fn ranges_of(blob: &[u8], stbl: &RawBox) -> Result<Vec<std::ops::Range<usize>>, Error> {
+fn ranges_of(
+    blob: &[u8],
+    stbl: &RawBox,
+    file_len: usize,
+) -> Result<Vec<std::ops::Range<usize>>, Error> {
     let sizes = parse_sample_sizes(blob, &find(blob, stbl, b"stsz")?)?;
     let runs = parse_stsc(blob, &find(blob, stbl, b"stsc")?)?;
     let offsets = match find(blob, stbl, b"stco") {
@@ -851,7 +864,7 @@ fn ranges_of(blob: &[u8], stbl: &RawBox) -> Result<Vec<std::ops::Range<usize>>, 
         Err(_) => parse_chunk_offsets(blob, &find(blob, stbl, b"co64")?, 8)?,
     };
     sample_ranges(&sizes, &runs, &offsets)
-        .filter(|ranges| ranges.iter().all(|r| r.end <= blob.len()))
+        .filter(|ranges| ranges.iter().all(|r| r.end <= file_len))
         .ok_or(Error::BoxTruncated { at: stbl.start })
 }
 
@@ -1010,6 +1023,9 @@ fn sample_ranges(
     }
     (out.len() == sizes.len()).then_some(out)
 }
+
+mod stream;
+pub use stream::{Index, ReadAt, index};
 
 #[cfg(test)]
 mod tests;

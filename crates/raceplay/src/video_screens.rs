@@ -111,8 +111,10 @@ fn open(
         .iter()
         .filter_map(|&(slot, number)| Some((slot, atlas.cell(number)?)))
         .collect();
-    let blob = archives.read_name(name).map_err(|e| format!("{e:#}"))?;
-    let header = oag_video::mp4::parse(&blob).map_err(|e| format!("{name}: {e}"))?;
+    // Read a piece at a time: the box index here, the samples on the decoder's thread.
+    let mut reader = archives.entry_reader(name).map_err(|e| format!("{e:#}"))?;
+    let index = oag_video::mp4::index(reader.as_mut()).map_err(|e| format!("{name}: {e}"))?;
+    let header = index.header.clone();
     let (width, height) = (header.width, header.height);
     if !width.is_multiple_of(atlas.columns * 2) || !height.is_multiple_of(atlas.rows * 2) {
         return Err(format!(
@@ -126,7 +128,7 @@ fn open(
     } else {
         Pace::Live
     };
-    let mut video = opener.open(&blob, name, size, pace)?;
+    let mut video = opener.open(name, index, reader, size, pace)?;
     let source = if quality == AdvertCards::Off {
         let held = position_at(HELD_SECONDS, header.frame_rate) % header.frame_count.max(1) as u64;
         Source::Still(video.frame(held).ok_or_else(|| {

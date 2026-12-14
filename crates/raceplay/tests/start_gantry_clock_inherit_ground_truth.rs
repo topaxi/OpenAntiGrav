@@ -243,7 +243,7 @@ fn still_screens() -> oag_raceplay::screen_video::ScreenOpener {
             None
         }
     }
-    ScreenOpener::new(|_, _, size, _| Ok(Box::new(Black(size))))
+    ScreenOpener::new(|_, _, _, size, _| Ok(Box::new(Black(size))))
 }
 
 fn loaded_report(source: &str, track: Option<&str>) -> Vec<String> {

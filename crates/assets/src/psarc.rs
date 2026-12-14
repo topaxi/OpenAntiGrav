@@ -27,7 +27,9 @@ use oag_formats::psarc::{self, Directory};
 use crate::blob_source::BlobSource;
 use crate::{Error, Result};
 
+mod entry_reader;
 mod parsed;
+pub use entry_reader::EntryReader;
 use parsed::Parsed;
 
 /// A PSARC archive with its directory and manifest parsed.
