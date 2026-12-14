@@ -814,11 +814,11 @@ fn build_scanned(
             // diffuse's, the second the Lightning layer's; the track-surface decals' second is the
             // atlas's (`psp2::decal_lerp`).
             let (texcoord, texcoord2) = match submesh.packed_texcoords.get(i) {
-                Some(&[a, b, c, d])
+                Some(&pairs)
                     if emissive_add.mask(submesh.material).is_some()
                         || tarmac.of(submesh.material).is_some_and(|l| l.packed_pair) =>
                 {
-                    ([a, b], [c, d])
+                    emissive_add.packed(submesh.material, pairs)
                 }
                 _ => (texcoord, texcoord2),
             };

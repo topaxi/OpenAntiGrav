@@ -985,6 +985,23 @@ impl Archives {
         self.read_name(name)
     }
 
+    /// A reader of `name`, out of whichever archive or layer [`Self::read_name`] would read
+    /// it from, for a caller that does not want the whole of it at once. A layer's file is
+    /// read whole.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read_name`].
+    pub fn entry_reader(&mut self, name: &str) -> Result<Box<dyn oag_video::mp4::ReadAt>> {
+        match self.holder_of(name) {
+            Some(at @ (Held::Override | Held::Mod(_) | Held::Fallback)) => {
+                Ok(Box::new(self.read_at(at, name)?))
+            }
+            Some(at) => self.held(at).entry_reader(name),
+            None => self.data.entry_reader(name),
+        }
+    }
+
     /// The first `len` bytes of `name` (all of it when shorter), out of
     /// whichever archive [`Self::read_name`] would read it from, reading only
     /// what holds them. A layer's file is read whole and cut.

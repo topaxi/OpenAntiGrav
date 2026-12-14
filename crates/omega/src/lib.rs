@@ -447,6 +447,7 @@ pub const TITLE: &Title = &Title {
     },
     pressings: None,
     pre_race: None,
+    video_screens: None,
     adverts: Some(&oag_title::adverts::Adverts {
         // HD's pass, inherited: the same engine draws a slot's model through its own camera
         // into a target the track's `billboard8` quad samples (`ps4-omega-eu/billboards.md`

@@ -411,14 +411,39 @@ impl Directory {
         Ok(self.blocks[first..end].to_vec())
     }
 
-    /// The stored length of each block holding entry `index`'s first `len`
-    /// bytes.
-    fn head_blocks(&self, index: usize, len: u64) -> Result<Vec<u32>> {
-        let mut blocks = self.entry_blocks(index)?;
+    /// The stored length of a block, a zero in the table meaning a whole raw one.
+    fn stored_len(&self, block: u32) -> u64 {
+        u64::from(if block == 0 {
+            self.header.block_size
+        } else {
+            block
+        })
+    }
+
+    /// How many blocks hold entry `index`'s first `len` bytes.
+    fn head_count(&self, index: usize, len: u64) -> Result<usize> {
         let block_size = u64::from(self.header.block_size.max(1));
         let wanted = usize::try_from(len.div_ceil(block_size)).unwrap_or(usize::MAX);
-        blocks.truncate(wanted);
-        Ok(blocks)
+        Ok(wanted.min(self.entry_blocks(index)?.len()))
+    }
+
+    /// Where blocks `first..first + count` of entry `index` lie: `(offset, length)` from the
+    /// archive's start. A span past the entry's last block is cut to it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Directory::entry_range`].
+    pub fn entry_span_range(&self, index: usize, first: usize, count: usize) -> Result<(u64, u64)> {
+        let (offset, _) = self.entry_range(index)?;
+        let blocks = self.entry_blocks(index)?;
+        let lead: u64 = blocks.iter().take(first).map(|&b| self.stored_len(b)).sum();
+        let stored: u64 = blocks
+            .iter()
+            .skip(first)
+            .take(count)
+            .map(|&b| self.stored_len(b))
+            .sum();
+        Ok((offset + lead, stored))
     }
 
     /// Turns the bytes [`Directory::entry_range`] named into the entry itself.
@@ -444,19 +469,7 @@ impl Directory {
     ///
     /// As [`Directory::entry_range`].
     pub fn entry_head_range(&self, index: usize, len: u64) -> Result<(u64, u64)> {
-        let (offset, _) = self.entry_range(index)?;
-        let stored = self
-            .head_blocks(index, len)?
-            .into_iter()
-            .map(|block| {
-                if block == 0 {
-                    u64::from(self.header.block_size)
-                } else {
-                    u64::from(block)
-                }
-            })
-            .sum();
-        Ok((offset, stored))
+        self.entry_span_range(index, 0, self.head_count(index, len)?)
     }
 
     /// Entry `index`'s first `len` bytes (all of it when shorter), inflating
@@ -467,16 +480,39 @@ impl Directory {
     ///
     /// As [`Directory::read_entry`].
     pub fn read_entry_head(&self, index: usize, stored: &[u8], len: u64) -> Result<Vec<u8>> {
+        let mut out = self.read_entry_span(index, 0, self.head_count(index, len)?, stored)?;
+        out.truncate(usize::try_from(len).unwrap_or(usize::MAX));
+        Ok(out)
+    }
+
+    /// Blocks `first..first + count` of entry `index`, inflated: the entry's bytes from
+    /// `first * block_size`. `stored` is exactly the range [`Directory::entry_span_range`]
+    /// named.
+    ///
+    /// # Errors
+    ///
+    /// As [`Directory::read_entry`].
+    pub fn read_entry_span(
+        &self,
+        index: usize,
+        first: usize,
+        count: usize,
+        stored: &[u8],
+    ) -> Result<Vec<u8>> {
         let entry = self.entries.get(index).ok_or(Error::NoSuchEntry {
             index,
             entries: self.entries.len(),
         })?;
         let block_size = self.header.block_size as usize;
-        // Whole blocks, so the last one inflates in place; cut to `len` at the end.
-        let whole_blocks = len
-            .div_ceil(u64::from(self.header.block_size.max(1)))
-            .saturating_mul(u64::from(self.header.block_size));
-        let size = usize::try_from(entry.size.min(whole_blocks)).unwrap_or(usize::MAX);
+        // What the entry has left from `first`, cut to the blocks asked for.
+        let whole = u64::from(self.header.block_size.max(1));
+        let size = usize::try_from(
+            entry
+                .size
+                .saturating_sub(whole.saturating_mul(first as u64))
+                .min(whole.saturating_mul(count as u64)),
+        )
+        .unwrap_or(usize::MAX);
 
         // Validated before allocated: `entry.size` is a u40 read from the file,
         // so a crafted entry could declare a terabyte and `Vec::with_capacity`
@@ -484,13 +520,18 @@ impl Directory {
         // (`size.div_ceil(block_size)` blocks must exist). A public parser owes
         // this guard to itself even though the assets layer calls `entry_range`
         // first. Finding F2 of the 2026-08-18 review.
-        let blocks = self.head_blocks(index, len)?;
+        let blocks: Vec<u32> = self
+            .entry_blocks(index)?
+            .into_iter()
+            .skip(first)
+            .take(count)
+            .collect();
 
         let mut out = Vec::with_capacity(size);
         let mut inflater: Option<Decompress> = None;
         let mut at = 0usize;
         for (n, stored_len) in blocks.into_iter().enumerate() {
-            let block = entry.first_block + u32::try_from(n).unwrap_or(u32::MAX);
+            let block = entry.first_block + u32::try_from(first + n).unwrap_or(u32::MAX);
             let take = if stored_len == 0 {
                 block_size
             } else {
@@ -548,7 +589,7 @@ impl Directory {
             }
         }
 
-        out.truncate(size.min(usize::try_from(len).unwrap_or(usize::MAX)));
+        out.truncate(size);
         Ok(out)
     }
 }

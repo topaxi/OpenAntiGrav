@@ -685,6 +685,9 @@ impl Scene {
                 (race, anim_seconds),
                 seen,
             );
+            if let Some(screens) = &self.video_screens {
+                screens.upload(uploads.queue(), seconds, seen);
+            }
             self.frame_work.update(|w| super::FrameWork {
                 advert_cards: w.advert_cards + 1,
                 ..w

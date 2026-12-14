@@ -372,6 +372,7 @@ pub const TITLE: &Title = &Title {
     // `3DVexWindow`, `2DVexWindow` and `MusicLicensed` models that carry no `Camera`
     // node (four of four read), so Pulse's camera-into-a-target pass has nothing to
     // draw them with. A different mechanism, not read.
+    video_screens: None,
     adverts: None,
 };
 

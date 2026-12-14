@@ -292,13 +292,6 @@ pub(super) fn build(
             named.join("; ")
         ));
     }
-    let screens = oag_render::gantry::video_screen_draws(track_model);
-    if screens > 0 {
-        report.push(format!(
-            "{screens} video-screen draw(s) show the asset's videobillboard stub: the original \
-             plays a video on them (2048: data/Videos/bb2048.mp4), which is not played here"
-        ));
-    }
     let visibility = if vex_geometry {
         TrackVisibility::build(track_model, track_blob, ai)
     } else if has_ps3_geometry {

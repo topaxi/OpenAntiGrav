@@ -225,6 +225,7 @@ fn capture_pixels(
         geometry,
         index_buffer,
         texture_binds,
+        materials: _,
         bindless: _,
         fog_bind,
         fog_buffer: _,

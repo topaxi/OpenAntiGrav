@@ -112,6 +112,9 @@ pub struct Options {
     /// The player's `graphics.advert_cards`: how often and how large the advert boards are
     /// redrawn. Read when the scene is built. See [`oag_display::display::AdvertCards`].
     pub advert_cards: oag_display::display::AdvertCards,
+    /// The decoder of the track screens' movie (`crate::video_screens`), supplied by the
+    /// composition root, or `None`: the screens are then drawn as nothing.
+    pub screen_video: Option<crate::screen_video::ScreenOpener>,
     /// The law the circuit's classified water slots are drawn under: the player's
     /// `graphics.water`, already resolved against the discs this machine has
     /// (`oag_game::water_setting::resolve`), since this crate cannot see them.

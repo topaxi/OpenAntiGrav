@@ -1121,3 +1121,40 @@ light (`ec-road-terms`).
 `fc18`) and `bridge` (6, `fc17_..._Lerp`) `track.final.rcsmodel`, with the same `uv1_uv2` attribute read on every one of the 23 submeshes. Its GCN
 vertex and pixel programs for the four files were not read, so `decal_lerp::plan` returns on a PS4 model and Omega keeps the generic reading.
 
+## The video screens' cell overlay (2026-12-14, `2048-video-billboards`)
+
+`videoscreen_fc02_patternoverlay`'s unlit fragment programs (`scripts/vita-usse.py disasm`,
+`patch-v104/PSP2/data2.psarc`, programs #1, #3, #5; six primary instructions) sample
+`VideoScreenTexture` (interpolant 2) and `ScreenCellTexture` (interpolant 1) and end:
+
+```text
+pa2 = screen * screen        pa0 = cell * cell
+pa2 = pa2 * pa0 - fogColour
+out = vis * pa2 + fogColour, alpha 0 (mul by c15.y = 1 over `xyz0`)
+```
+
+So `fog(screen^2 * cell^2)` with no ambient or sun (confidence 90: read from the bytes; checked
+by drawing a flat 0.5 screen, which reads 67 against the predicted 65). `fc05_..._vdrift`,
+`fc06_..._static` and `fc08_..._rgbwave` multiply `cell^2` the same way around their own distorted
+screen taps. The vertex input is `CellUVs_VideoScreenUVs` (`0x0385e70c`, four halves): `.xy` the
+cell's coordinate (`v` runs -1 to 2, so the 64x64 `videocell_scanlines` tiles three times),
+`.zw` the screen's.
+
+**Wired** (`mesh::rcs::psp2::emissive_add`, `Emissive::program` mode 43) on the 426 screen
+submeshes of the five archives that carry the pair: every `fc02`, `fc05`, `fc06` and `fc08` one.
+
+**Open:**
+
+- `videoscreen_fc02_patternoverlay_scrolling` (71 submeshes) names its samplers `DiffuseMap` and
+  `EmissiveMap` and its input `Uv2_uv1`; its vertex program scrolls the cell's `v` by
+  `time * TimeScaler`. Not wired: those screens draw without the overlay.
+- The faulty screens' own distortion (vertical drift, static, RGB wave) is not drawn.
+- **Ours is still brighter than the original frame.** On the Empire Climb reference the same screen
+  region means 56,55,48 there and 129,124,97 here (160,154,125 before this law). The law reads
+  from the programs, so the rest is elsewhere: unexplained. The original also shows broad
+  horizontal bands where ours shows none.
+- Omega: **checked, applies, not wired**. Its census of the ten 2048 circuits carries the same
+  `videoscreen_*` families with a `ScreenCellTextureSampler` and a `VideoScreenTextureSampler`
+  (several also as `bloom` or `rt` variants). Their pixel programs were not read, and
+  `emissive_add` admits the family on Vita only.
+
