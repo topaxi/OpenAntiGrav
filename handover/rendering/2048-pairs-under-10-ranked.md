@@ -152,10 +152,7 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main. Moa's `road` +
    `sides` 7.50 -> 4.38 (target 3: **not met**). Audit items not touched: the fog curve (Moa density 0.0004; the
    2026-11-09 sweep moved no band by 0.6), the constant-colour products' sRGB step and the sea's specular (neither on
-   Moa's box), HD's blend factors. **Next (Moa):** the right wall's dark panels and the shadowed road (bias `sides` -2.4):
-   read which #16 permutation a road draw takes (#14/#20 shadow and occlusion, #22 vertex light) and the per-draw
-   engine-light selection (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The per-draw selection");
-   read and wire, no fit. Amphiseum's blue pit panels and black right wall are still unread.
+   Moa's box), HD's blend factors. **Moa permutation read (2026-12-14, `2048-moa-wall-light`): clean negative.** The circuit picker sends a track-bit lightmapped draw to #14/#20 (craft shadow) and any other to #16/#22, the `VLn` program when a light is selected; ours draws both axes already, so nothing to wire. Moa's `road` + `sides` stays 4.38: about 0.7 of it is a horizontal parallax offset (best shift +5 px, near left +7, far 0; a pose/capture term for lane 8), the rest a grey deficit that grows with distance (far road -10 levels, right wall -4; ours' fog is near zero there, the original's is unread). **Next (Moa):** live-read the fog region-table entry, the lightmap texel and `novaScaleBiasPower` at Moa's grid (the Empire Climb poke recipe in `2048-material-params.md`), and pin the Moa pose (lane 8). Evidence: `2048-material-params.md`, "The permutation is not the cause"; `lighting-schema.md`, "Which lightmapped program a circuit draw takes". Amphiseum's blue pit panels and black right wall are still unread.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
