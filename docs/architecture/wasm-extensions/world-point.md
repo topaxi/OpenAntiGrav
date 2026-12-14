@@ -66,7 +66,8 @@ never the push or the stun.
 Rocket a pad deals becomes a Hailstorm (`pickup-roll`); `pickup-fire` spends it (`clear-pickup`)
 and launches one rocket per racing rival, fanned across the firer and climbing its up axis for 27
 ticks at the firer's velocity; each then homes on its rival, turning harder and speeding up over
-the rival's speed, and cannot miss (after 240 ticks it is on its rival regardless). The hit
+the rival's speed, and cannot miss (after 240 ticks it is on its rival regardless). A press with no
+rival racing yet (the start tick) launches nothing and keeps the pickup. The hit
 lerps a Rocket-like and a Missile-like end by how far ahead the rival was at the fire (full at
 300 units): damage through `shield-delta`, the push through `blast-push`, up to 0.7 s more stun
 through `stun`. A running Shield takes none; a rival that stops racing drops its rocket. The
@@ -86,12 +87,17 @@ a short Taylor series: `core` has neither, and plain arithmetic is bit-identical
 - `oag_raceplay`'s `tests::extension_strike` (fixture grid): a `blast-push` moves its craft and
   arms the 0.5 s stun the tick it is sent, a `stun` adds its seconds less the tick's share, a
   running Shield refuses both, a `fire-mod-effect-at` queues the effect at its point and leaves
-  the state hash alone. Removing the apply arm turns three of the four red.
+  the state hash alone, and the view plays it there (particles centred on the point). Removing
+  the apply arm turns three of the first four red; removing the view's play turns the last red.
 - `crates/raceplay/tests/hailstorm_mod_ground_truth.rs` (Pulse PSP EU, `16_Track`, full field,
   seed 1): the player's volley at tick 900 puts one rocket per rival in the air (seven, read off
   the blob), every rival is struck 56 to 105 ticks later (damaged about 10 shield, kicked 7 to
   13 units a second, stunned 0.5 s plus `0.7 * strength`, the one rival 55 units ahead 0.11 s
   more), every rocket lands, and the race's state hash matches tick for tick on a second run
-  from the start and after a rollback to 40 ticks into the flight.
+  from the start and after a rollback to 40 ticks into the flight. A guest that sends no
+  `blast-push` fails it (no rival struck).
+- Seen in a headless capture of the same race (`oag-game --race --give extension`, fire on tick
+  500): the rockets climb about 100 units over the track and dive onto the rivals ahead, each a
+  bright head with an orange trail; at 100 units and more they are small dots.
 
 Checked against 2048 and Omega: not applicable, these are mod-API commands with no title data.
