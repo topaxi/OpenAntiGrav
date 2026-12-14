@@ -92,13 +92,23 @@ logged, most lines first: the language switch's `boot::load_shell`, the menus' l
 opening every disc on the search path, the campaign screens, Pure's end of race and chain,
 2048's map tables, the records and music files, and the replay listing.
 
-Release build, worst frame of one headless walk (`--frame-log`, `OAG_PHASE_SPIKE_MS=0`, the
-largest `frame-spike total`), three runs each side interleaved, desktop load 11 to 21:
+Release build, the longest frame of one headless walk, three runs each side interleaved,
+desktop load 6 to 12. Before: the largest `frame-spike total` (`--frame-log`,
+`OAG_PHASE_SPIKE_MS=0`). After: the larger of that and the time the frame spent taking in landed
+reads, which runs before the phase clock starts and was timed by a temporary line around
+`poll_preps` (a later measurement needs the same):
 
 | Walk | Before, ms | After, ms |
 | --- | --- | --- |
-| HD, RACE CAMPAIGN press | 117, 143, 149 | 8.4, 8.6, 8.5 |
-| Pulse, LANGUAGE to French | 162, 128, 140 | 11.4, 5.4, 5.8 |
+| HD, RACE CAMPAIGN press | 146, 149, 143 | 14.2, 9.7, 13.5 |
+| Pulse, LANGUAGE to French | 154, 129, 166 | 6.0, 8.1, 5.6 |
+
+A landing frame still does the GPU half (a sheet upload, the new screen's renderer), under one
+60 Hz frame at these two sites, so no per-frame GPU warm-up budget is built.
+
+A return to a campaign (`RETURN TO GRID`) takes a read started when the race finished, so it
+does not wait for the disc. The read is dropped as a race loads, so no race holds a second copy
+of the screens' sheet. Its longest frame is the race's own teardown.
 
 ## Still on the frame
 

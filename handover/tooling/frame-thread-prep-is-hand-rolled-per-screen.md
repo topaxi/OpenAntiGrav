@@ -25,9 +25,15 @@ the measurements; `just check-frame-thread-reads` froze 260 calls in 110 files, 
   the input screens). Found after the hit list.
 - **`std::fs` calls the counter does not hook**: KEEP's copy and DELETE on the REPLAYS page, the
   mods search path `menu_tree::rebuilt` reads on the frame a language or mod reload lands.
-- **GPU work the frame still does** on screens that now open late: a campaign screen's sheet
-  upload (`renderer_set_sprites`). Pre-existing, not measured; the budgeted per-frame warm-up
-  spread is not built.
+- **Shape-A rows of the step 2 inventory not yet on `Prepared`** (they poll a `Task` of their
+  own, so they are not frame reads): hud vector icons, the movie player, the VPK index and
+  launcher art, `picker_stage/read.rs` (`finished_within`), the menu source, foliage builds, the
+  sound crate's jobs and the audio route probe.
+- **Inventory rows never traced to their consumer**: hud vector icons, launcher art, the web
+  VPK index, foliage builds, the online rejoin probes, the net redial, the custom-track survey,
+  the audio route probe. None is confirmed as a frame-thread read.
+- **A race's teardown on RETURN TO GRID** (`leave_finished_race`) is the longest frame of a
+  campaign return (HD, about 160 ms in a release build at load 50); not a read.
 - Row 29 of the old inventory (`ensure_speed_plans` joins without a finished check) and row 6
   (`on_big_stack("race-stage")` joins at once) are frame waits, not reads.
 
