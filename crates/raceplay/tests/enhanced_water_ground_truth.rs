@@ -82,6 +82,24 @@ fn check(
             .any(|line| line.contains("enhanced water on")),
         "{circuit}: the loader says so"
     );
+    // The planar reflection pass: the circuit above the water mirrored into HD's target.
+    let mirror = enhanced.behind_glass.mirror;
+    assert!(
+        mirror.is_some_and(|mirror| mirror.surface.is_some()),
+        "{circuit}: enhanced water builds the planar pass at the water's own height"
+    );
+    assert!(!enhanced.behind_glass.groups.is_empty(), "{circuit}");
+    assert!(
+        enhanced
+            .report
+            .iter()
+            .any(|line| line.contains("enhanced water reflects the circuit about")),
+        "{circuit}: the loader says so"
+    );
+    assert!(
+        original.behind_glass.mirror.is_none() && original.behind_glass.groups.is_empty(),
+        "{circuit}: the circuit's own law builds no pass"
+    );
     // The sky the sea reflects: a mesh sky has no map of its own, so the load casts one out of
     // the dome and leaves it on the model for the scene, full size, opaque, and more than one
     // colour (a flat black map would reflect nothing).
