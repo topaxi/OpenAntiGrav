@@ -172,10 +172,7 @@ applied; this page is authoritative (ADR-0005).
 
 ## 2048 and Omega
 
-**Checked, applies, not wired.** Both ship the same family: `eboot.bin` (Omega)
-and 2048's `eboot.elf` name `FatLine_vp`, `FatLine_fp`, `ThickLine`,
-`ThickLine_bighalo`, `ThickLine_Red`, `ThickLine_Yellow`, and Omega's
-`data00.psarc` and patch `data08.psarc` ship `Data/tex/ThickLine_Red.gnf`.
-Whether their Missile takes the same four elements was not read (their
-`Missile.cpp` functions are not in this lane); the `FatLine` constants above are
-HD's.
+**Ported** (2026-12-14): both build the same pools, draw their Missile's pair and explosion
+streaks, and take the colour from the config's first vector. 2048's own events use a yellow pair
+with one helix chain and ten streaks against HD's sixteen:
+[weapon-ribbons.md](../vita-2048-eu-v104/weapon-ribbons.md).
