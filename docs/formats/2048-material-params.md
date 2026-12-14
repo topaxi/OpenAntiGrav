@@ -898,9 +898,14 @@ reads and pose.
   `78.1 78.7 69.5`. With every craft of both frames masked out (`300,175,362,206`, `370,175,420,192`, `400,175,425,185`,
   `445,175,520,220` cut from the box, set by eye) the road is -3.6 to -4.1 as drawn and -2.2 to -2.9 posed, over five original
   frames; the 1.2 to 1.3 between the two is not split between rival shadows, their light and mask leakage.
-- **Still unexplained:** the right wall (`620,175,960,340`), 25.2 26.3 25.1 against 29.4 30.5 28.7, unchanged by pose, rivals or
-  fog, and the 2 to 3 levels of the craft-free far road. Nova, fog and the permutation are ruled out; the lightmap texel at those
-  chunks is not read.
+- **The right wall was the lightmap's archive** (2026-12-14, `2048-moa-wall-lightmap`; confidence 95). Ours sampled
+  `data.psarc`'s bake and the original draws `dlc1.psarc`'s
+  ([archive-mount.md](../ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
+  base"). With the pack's, the wall reads `29.3 30.4 28.5`, the original's figure, and the pair goes 12.88 to 12.24
+  mean grey; with the Vita's blend weights in the grid walk as well
+  ([ai-locate.md](../ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's weights are a whole sixth"),
+  10.82. The authored mip chain of a 2048 `.gxt`, which ours replaces by its own box filter, moves that wall by
+  nothing and the far road by about 1 level; not wired.
 
 Omega (PS4): the fog controller is **checked, applies, not wired** (same law in its executable,
 [lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "The fog table is `FogController`'s"). Moa's

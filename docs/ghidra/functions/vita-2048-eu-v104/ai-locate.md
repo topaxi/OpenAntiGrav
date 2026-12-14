@@ -62,6 +62,31 @@ Original (Vita3K, `original.pose_read` in `data/reference/compare-page/2048-vita
 Slot 8 on path 1 alone, the located centreline `z = 1223.1237` against the original's `1223.1191`. Queens Mall and the DLC's
 Vineta K have one road at the node and do not move (heading `0.000` against `0.0`, `89.43` against `89.52`).
 
+## The record's weights are a whole sixth
+
+**Confidence: 92** (2026-12-14, `2048-moa-wall-lightmap`; disassembly plus four grids).
+
+Pulse PSP's `FUN_0887c7e8` blends a located record with weights built from `vfim.s 0x3155`, `0.16662598` for `1/6`, so
+every record is `8190/8192` of the true blend ([grid.md](../psp-pulse-usa/grid.md)). The Vita's record fill
+(`0x81213a64`, blend in `0x8121358a`) loads `movw r1,#0xaaab; movt r1,#0x3e2a`, `0x3e2aaaab`, a whole `1/6`; the
+Gauss-Newton helper `0x812138ae` uses `0.16666667` too. No scale. Ours passes the blend factor to the grid walk
+(`oag_gameplay::grid_walk::walk`'s `record_scale`): PSP's for Pulse, 1.0 for 2048.
+
+Slot 8 against the original's read pose, xz distance:
+
+| Circuit | With PSP's 8190/8192 | With 1/6 |
+| --- | ---: | ---: |
+| Moa Therma | 0.101 | 0.008 |
+| Empire Climb | 0.337 | 0.032 |
+| Queens Mall | 0.407 | 0.031 |
+| Vineta K (DLC) | 0.378 | 0.334 |
+
+Vineta K's 0.33 is not explained. Modesto Heights' pair rose 14.60 to 15.54 mean grey with the slot moved 0.1 units
+and no pose read there (the Vita3K walk stalled at the title on most boots), so that rise is unexplained too.
+
+The per-tick locate (`Spline::project`: AI, camera, respawn) still blends with PSP's factor on every title.
+**Checked, applies, not wired** for 2048.
+
 ## Not ported
 
 The bucket's **cache**. A hit returns the paths stored by whichever query first filled that 64-unit cell, so the original's
