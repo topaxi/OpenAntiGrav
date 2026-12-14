@@ -34,23 +34,24 @@ one frame at 3.0 s on the scenery clock when the race loads and leaves it.
 Measured: `video_screens::tests::advert_cards_sets_how_the_screens_play` (`#[ignore]`d, needs
 the 2048 package and a GPU).
 
+Only the cells a view shows are uploaded (the cards' own gate, over each cell's track draws).
+
 Cost, 2048 Altima race, `just bench-render 2048 --advert-cards on|off`, Radeon RX 7800 XT
-(RADV), 1280x720, 13,011 frames each, 2026-12-14, on a shared machine (one-minute load 10 to 24),
-one run each, microseconds:
+(RADV), 1280x720, 12,951 frames after the first 60, 2026-12-14, microseconds. Two rounds run in
+the order on, off, on, off; the first `on` ran at one-minute load 21 to 26, the other three at
+4 to 5:
 
-| | frame p50 | p95 | p99 | CPU record+submit p50 | GPU p50 |
+| | frame p50 | p95 | p99 | max | GPU p50 |
 | --- | --- | --- | --- | --- | --- |
-| `on` | 2814 | 5462 | 10212 | 2590 | 422 |
-| `off` | 2420 | 4271 | 5248 | 2181 | 423 |
+| `on`, round 1 (loaded) | 1741 | 2501 | 3241 | 7453 | 429 |
+| `off`, round 1 | 1464 | 2099 | 2241 | 3334 | 429 |
+| `on`, round 2 | 1499 | 2184 | 2561 | 4807 | 429 |
+| `off`, round 2 | 1467 | 2082 | 2271 | 4038 | 430 |
 
-Frames over 16.7 ms after the first 60: 6 of 12,951 with `on`, none with `off` (over 8.3 ms:
-192 against 33). Whether the movie causes them is not settled: one run each on a loaded machine.
+At equal load `on` costs about 0.03 ms a frame at the median, 0.1 ms at p95 and 0.3 ms at p99,
+on the CPU; the GPU pass does not move, and no run had a frame over 8.3 ms.
 
-The GPU pass does not move; `on` costs about 0.4 ms of CPU per frame at the median and 1.2 ms at
-p95. The benchmark draws about six times real time, so the decode worker runs about six times as
-hard as in play; how much of the gap that explains is a hypothesis, not measured. The render
-thread's own part, the upload of one texture a cell (7 cells on that circuit), is p50 0.17 ms,
-p95 0.27 ms on every other 60 Hz frame (load 45).
-
-Memory: a 2048 race load peaks about 250 MB higher (989 MB to 1247 MB, Subway, debug build,
-`--dry-run`), the 161 MB `bb2048.mp4` held as the archive blob and then as the demuxed packets.
+Memory: the movie is read from the archive a 256 KiB window at a time as it decodes, never
+whole. Resident memory mid-race, Subway, debug build: 771 MB with `on` and 772 MB with `off`
+against 761 and 764 MB on a build without the movie (reading the movie whole was 928 MB with
+`on`).
