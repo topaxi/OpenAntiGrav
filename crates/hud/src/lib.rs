@@ -73,6 +73,7 @@ pub mod player_tags;
 pub mod proximity;
 pub mod race_line;
 pub mod radar;
+pub mod retro;
 pub mod reverse_view;
 mod runtime;
 mod score_over;
@@ -109,6 +110,7 @@ pub use pickup_figures::PickupFigures;
 pub use placement::{Placement, place};
 pub use player_tags::PlayerTag;
 pub use race_line::RaceLine;
+pub use retro::RetroHud;
 pub use score_popup::{Anchor, SCORE_POPUPS, ScoreFeedback, ScorePopup};
 pub use sight_draw::sight_draws;
 pub use sub_weapon::SubWeapon;
@@ -144,6 +146,12 @@ pub struct Layout {
     /// A layout that silently drops a widget looks identical to one that draws it
     /// wrong, so the count is surfaced rather than swallowed.
     pub skipped: Vec<String>,
+    /// Which retro `HUD Style` skin the file says it is, by its empty marker `<Item>`.
+    /// See [`retro`].
+    pub retro: Option<RetroHud>,
+    /// `CurrentTimeTenths`' own authored `x`, inside the translation it inherits, which
+    /// `2097`'s runtime position for it is measured from.
+    pub tenths_local_x: f32,
 }
 
 /// Resolves `FEConst->Name` and `FEGlobals->Name` against a constant table.
@@ -297,6 +305,9 @@ impl Layout {
             }
 
             if name.eq_ignore_ascii_case("Item") {
+                if let Some(kind) = child.attr("name").and_then(RetroHud::from_marker) {
+                    self.retro = Some(kind);
+                }
                 self.collect(child, x, y, orthographic, origin);
                 continue;
             }
@@ -326,6 +337,9 @@ impl Layout {
             }
 
             if name.eq_ignore_ascii_case("Text") {
+                if child.attr("name") == Some("CurrentTimeTenths") {
+                    self.tenths_local_x = number(&self.constants, child.value("x")).unwrap_or(0.0);
+                }
                 if let Some(label) = self.label_from(child, x, y) {
                     self.labels.push(label);
                 }

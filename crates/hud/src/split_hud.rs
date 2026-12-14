@@ -335,6 +335,8 @@ pub fn arrange(rule: &Rule, layout: &Layout, heights: LineHeights) -> Vec<Piece>
     for group in &rule.groups {
         let mut piece = Layout {
             constants: layout.constants.clone(),
+            retro: layout.retro,
+            tenths_local_x: layout.tenths_local_x,
             ..Layout::default()
         };
         let mut bounds = Bounds::default();

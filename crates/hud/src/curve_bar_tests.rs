@@ -52,6 +52,7 @@ fn fill_at(kmh: f32) -> Option<([f32; 4], [f32; 4], [f32; 4])> {
         small_line_height: 10.0,
         default_line_height: 10.0,
         skin_line_height: 10.0,
+        skin_atlas: None,
         template_digit: None,
     };
     let readout = Readout {
@@ -132,6 +133,7 @@ fn thrust_at(percent: f32) -> (Option<f32>, Option<String>) {
         small_line_height: 10.0,
         default_line_height: 10.0,
         skin_line_height: 10.0,
+        skin_atlas: None,
         template_digit: None,
     };
     let readout = Readout {
