@@ -16,16 +16,15 @@ use super::*;
 /// a factor of 1.7 on that. HD authors **5,518** across its seven archives and
 /// its busiest file is `modesto_heights/track.vex` with **259**, so 128 would
 /// have frozen 131 of that circuit's moving objects while drawing them in the
-/// right place. Wipeout 2048's skeletons need more: Queens Mall moves 433 nodes,
-/// its hanging banners' joints among them, so the ceiling is 512, 32 KiB of
-/// uniform - still inside the 64 KiB binding every backend guarantees.
-/// `scenery_animation_ground_truth.rs` re-measures Pulse's side and
-/// `crates/render/examples/hd_anim_census.rs` sweeps HD's.
+/// right place. 384 is a factor of 1.48 on the worst file measured, and 384
+/// mat4s is 24 KiB of uniform - still well inside the 64 KiB binding every
+/// backend guarantees. `scenery_animation_ground_truth.rs` re-measures Pulse's
+/// side and `crates/render/examples/hd_anim_census.rs` sweeps HD's.
 ///
 /// Exceeding it is graceful: the nodes past the ceiling draw at their
 /// time-zero placement rather than the build failing - which is a frozen
 /// object, not a misplaced one.
-pub const NODE_ANIM_LIMIT: usize = 512;
+pub const NODE_ANIM_LIMIT: usize = 384;
 
 /// What moves a node: the authored forms a local matrix at a time comes from.
 ///
