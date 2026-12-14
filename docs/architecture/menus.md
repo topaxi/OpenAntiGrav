@@ -75,13 +75,23 @@ On the bare-text rows (Pulse, Pure and the PS2 front end; any skin with no row b
 selected row's label scrolls, clipped to the room between the margin and the row's value
 (half a row short of it; the value column's edge when the row has none), with the same timer
 and `oag_ui::anim::marquee_offset` that scroll a value (`oag_ui_screens::marquee::apply`,
-which now returns every clip a row needs, label and value). Rows that fit and rows the cursor
-is not on are drawn as `menu::draw_list` drew them. Wipeout HD and Omega's list rows are fixed
+which now returns every clip a row needs, label and value). A too-wide label on a row the
+cursor is not on is clipped to the same room and stays still; rows that fit are drawn as
+`menu::draw_list` drew them. Wipeout HD and Omega's list rows are fixed
 boxes and are left alone; their long values still scale to fit. The MODS page therefore no
 longer cuts a mod's name with `...` on a bare-text front end (`mods::name_room` is `None`
 there and 24 letters on a block skin), in the list's label and in the detail page's MOD value.
 The detail page's lines under the rows (ID, VERSION, AUTHORS, LICENSE, ADDS) are not rows and
 are still cut at 22 letters, as the REPLAYS page's values are.
+
+On the disc's settings layout (`apply_settings`, Pulse's settings pages, 2026-12-14) a label's
+room ends at its row's left step arrow; on a row that draws none (disabled, or an action) it
+ends half a row short of the value, or at the value column's edge with no value. Only the rows'
+own text is clipped: the focused row's help line, drawn between rows, keeps its width.
+
+The live menus and `--menu-page` both go through `oag_ui_screens::marquee::apply_page`, so a
+still shows the clips a player sees. `--menu-picker-seconds` is how long the focused row has
+been held (none: at rest).
 
 ## What still comes off the disc
 
