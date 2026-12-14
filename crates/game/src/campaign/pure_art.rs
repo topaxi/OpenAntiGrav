@@ -382,6 +382,12 @@ impl Player {
         }
     }
 
+    /// Whether the art asked for is still being read.
+    #[must_use]
+    pub fn is_reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
     /// Takes in a landed read and moves the arrival clock on.
     pub fn advance(&mut self, seconds: f32) {
         self.poll();

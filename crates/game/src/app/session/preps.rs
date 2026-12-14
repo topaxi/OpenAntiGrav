@@ -37,6 +37,20 @@ pub(crate) struct Preps {
     pub(crate) campaign_wanted: Option<bool>,
 }
 
+impl Session {
+    /// Whether what the last press asked for has yet to show: a campaign screen, a reloaded
+    /// front end, a dropped screenshot or Pure's row art, each read on a worker.
+    pub(crate) fn screen_pending(&mut self) -> bool {
+        let art = matches!(
+            self.stack.screen_mut(),
+            Some(crate::app::screen_stage::Screen::PureChain(open)) if open.art().is_reading()
+        );
+        art || self.preps.campaign_wanted.is_some()
+            || self.preps.shell.is_some()
+            || self.preps.shot.is_some()
+    }
+}
+
 impl Preps {
     /// Whether anything is still being read.
     pub(crate) fn busy(&self) -> bool {

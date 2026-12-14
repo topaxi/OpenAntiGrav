@@ -251,6 +251,12 @@ impl Driver {
     }
 
     fn exec(&mut self, step: &Step) -> Result<()> {
+        // A screen read on a worker lands after the press that asked for it: the next step is
+        // for the screen, as after a page transition.
+        while self.session.screen_pending() {
+            self.spend(crate::drive::script::DEFAULT_WITHIN)?;
+            self.wait_frame()?;
+        }
         match step {
             Step::Boot { within } => {
                 // Start skips the logo and the intro; the language list confirms on Cross. A
