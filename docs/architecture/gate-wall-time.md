@@ -229,6 +229,23 @@ Two changes in `.config/nextest.toml`:
   The group's filters are repeated as `as-is` wrapper rules ahead of the
   catch-all; `just check-test-groups` fails when the two lists differ.
 
+The lead's four slices (`just lead-test-data`, full suite, same partition),
+the branch with both changes against the lead's own run on `main` before them,
+interleaved slice by slice between 22:00 and 23:20 on 2026-12-14 (load 6 to 48
+across both, other members' prebuilds and a render bench running beside them):
+
+| slice | before (`main` 47744a947) | after (both changes) |
+| ---: | ---: | ---: |
+| 1 | 282 s | 222 s |
+| 2 | 313 s | 271 s |
+| 3 | 327 s | 275 s |
+| 4 | 344 s | 261 s |
+| sum | 1,267 s | **1,030 s** (-19 %) |
+
+Seconds are each slice's nextest `Summary`; all 16,163 tests passed in both.
+The before run's slice 4 shows the stall (48 % of its completions with no group
+test among them); no after slice does.
+
 **nextest is pinned to 0.9.152**, the version these runs used, because wrapper
 scripts are experimental and may change or be renamed in a later release.
 `.config/nextest.toml` sets `nextest-version = { required = "0.9.152" }` and CI
