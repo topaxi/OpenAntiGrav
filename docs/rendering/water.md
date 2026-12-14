@@ -1542,7 +1542,7 @@ from the build without the pass.
 #### Enhanced: the planar reflection's frame cost
 
 2026-12-14, `just bench-render pulse pure --repeat`, each arm run twice over (four runs a title),
-release build, one whole single race at 1280x720 on an RX 7800 XT, `--reflection-resolution
+release build (the bench has no water or circuit option, so the command takes a wrapper, below), one whole single race at 1280x720 on an RX 7800 XT, `--reflection-resolution
 original`, `enhanced` against `original` water. The circuit is Moa Therma (Pulse) and Vineta K
 (Pure). p50 per frame, the spread of the four runs:
 
@@ -1559,6 +1559,22 @@ or not. The difference includes the `enhanced` water shader, not the pass alone.
 was 4 to 12 over one minute during the runs (15 to 32 over fifteen: other builds ran beforehand),
 so the absolute figures are not an idle machine's; the two arms are within one run of each other.
 Not measured: split screen, the Steam Deck, a phone, 4K.
+
+The wrapper, given as `--binary`, sets the water profile and appends the circuit; one per arm
+(`water = "original"` for the other):
+
+```sh
+#!/bin/sh
+# $CFG/oag/settings.toml holds, for "Wipeout Pulse (PSP)" and "Wipeout Pure (PSP)":
+#   [render_profiles."<name>"]
+#   water = "enhanced"
+export XDG_CONFIG_HOME=$CFG
+case "$*" in
+  *pure-psp*) track='Data\Environments\01_Vineta_K\track.vex' ;;
+  *) track='Data\Environments\03_Track\track.vex' ;;
+esac
+exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
+```
 
 ## Lineage, per finding
 
