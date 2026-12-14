@@ -94,6 +94,10 @@ The change reaches collision and spline data too, because a circuit is one bake.
 directions trace identically over 3,600 Autopilot ticks before and after; Moa Therma reversed and Chenghou Project
 reversed, whose base `.vex` decodes to no triangles, now load and drive.
 
+Omega: **checked, differs**. It has no add-on pack (`add_ons` is empty). Its environment paths that differ in size
+between archives (6,315 across `data00` to `data09`, 21 of them lightmaps) are base against patch, which ours already
+serves patch first.
+
 The numbers behind it, from `overlap.txt` (SHA-1 of
 the inflated entry): `data1` and `data` share 753 paths and 734 differ; `data2`
 and `data` 1,132 and 1,122; `data1` and `data2` 570 and 552; `dlc1` and `data`

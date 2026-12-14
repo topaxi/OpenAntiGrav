@@ -87,6 +87,10 @@ lap (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`), no opponent rai
 `fire_law_inherit_ground_truth::a_2048_single_race_fires_on_the_original_law`, and Modesto Heights' pair rises 0.94
 mean grey with no pose read there. Why a 0.1-unit slot change stalls a craft at Sol is not investigated.
 
+Omega: **checked, applies, not wired** (confidence 60). The Omega executable holds no `0x3e2aa000`, PSP's blend
+value, anywhere, and many `0x3e2aaaab`; its locate function itself is not identified. Ours runs no grid walk on Omega
+(the slot walk is gated to Pulse PSP and 2048), so there is no factor to change there.
+
 ## Not ported
 
 The bucket's **cache**. A hit returns the paths stored by whichever query first filled that 64-unit cell, so the original's
@@ -99,6 +103,5 @@ preferred-path bias and the cursor seed are not ported either (no caller on the 
 - **Pulse**: **checked, applies, not distinguished.** The grid-walk ground truth (`01_Track`, `16_Track`, Metropia reversed:
   `grid_walk_ground_truth`, `start_pose_ground_truth`) passes unchanged with the cross-section choice, because those circuits
   have one road at the node. `AiTrack_LocatePosition` `0x0887ce78` was not read for the metric.
-- **Omega**: **checked, applies, not wired separately.** The same `grid_walk::locate` runs the Omega grid, and Omega's Empire Climb
-  grid is 2048's to 0.003 units ([omega-status.md](../../../formats/omega-status.md)); the Omega executable's locate was not read
-  and the Omega pair was not re-rendered.
+- **Omega**: **checked, applies, not wired.** Ours does not run `grid_walk::walk` on Omega: its grid is the
+  node-anchored one, and the Omega executable's locate was not read.
