@@ -325,3 +325,8 @@ pub const WINDOW_REFLECTION_RATE: f32 = 9.0;
 /// bound second: read by `shade.wesl` off the entry the vertex's material index names. See
 /// `super::rcs::hull_overlay`.
 pub const HULL_OVERLAY_RATE: f32 = 10.0;
+
+/// [`Emissive::program`]'s mode for 2048's `videoscreen_*`: the picture is multiplied by the
+/// `ScreenCellTexture` (third binding, second coordinate pair), both before the square, so
+/// `fog(screen^2 * cell^2)`. See `super::rcs::psp2`'s `emissive_add`.
+pub const PROGRAM_SCREEN_CELL: f32 = 43.0;

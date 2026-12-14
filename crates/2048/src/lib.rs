@@ -460,6 +460,13 @@ pub const TITLE: &Title = &Title {
     },
     pressings: None,
     pre_race: None,
+    // `FUN_8102f41c` opens one of the two, by Zone (`docs/formats/2048-status.md`, "Video screens").
+    video_screens: Some(&oag_title::video_screens::VideoScreens {
+        movie: r"Data\Videos\bb2048.mp4",
+        zone_movie: r"Data\Videos\bb2048Zone8.mp4",
+        columns: 3,
+        rows: 4,
+    }),
     adverts: Some(&oag_title::adverts::Adverts {
         // HD's pass, inherited: the same engine draws a slot's model through its own camera
         // into a target the track's `billboard8` quad samples (`ps4-omega-eu/billboards.md`

@@ -224,6 +224,8 @@ pub struct Built {
     pub geometry: Geometry,
     pub index_buffer: wgpu::Buffer,
     pub texture_binds: Vec<wgpu::BindGroup>,
+    /// What each of [`Self::texture_binds`] binds, for a caller that swaps one picture.
+    pub materials: Vec<bindless::Material>,
     /// Group 1 as arrays, the same materials slot for slot, when the caller asked
     /// for [`bindless`] and the device has it: every pipeline above was then built
     /// against [`bindless::layout`], so this is the group they bind, once, and a
@@ -1350,7 +1352,7 @@ fn build_or_request(
             bindless::Bindless::new(
                 device,
                 bindless::used_slots(model, materials.len()),
-                materials,
+                materials.clone(),
             )
             .expect("`bindless::fits` bounds the textures, and every slot shares the sampler"),
         )
@@ -1388,6 +1390,7 @@ fn build_or_request(
         fog_buffer,
         zone_vis_texture,
         zone_rebind,
+        materials,
         pipeline,
         alpha_test_pipeline,
         cutout_pipelines,

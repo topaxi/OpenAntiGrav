@@ -63,6 +63,7 @@ oag-trackfile.workspace = true
 oag-ui = { workspace = true, optional = true }
 oag-ui-screens = { workspace = true, optional = true }
 oag-vex.workspace = true
+oag-video.workspace = true
 oag-weapons.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true

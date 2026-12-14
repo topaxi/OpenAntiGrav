@@ -93,6 +93,84 @@ impl Packets {
     }
 }
 
+/// Where a decoder takes its packets from: all of them in memory ([`Packets`]), or read as
+/// they are asked for ([`Mp4Stream`]).
+pub trait PacketSource: std::fmt::Debug + Send {
+    /// How many coded pictures.
+    fn len(&self) -> usize;
+
+    /// Whether there are none.
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The bytes of packet `index` and its keyframe mark, or `None` past the end.
+    ///
+    /// # Errors
+    ///
+    /// A read that fails, with why.
+    fn packet(&mut self, index: usize) -> Result<Option<(&[u8], bool)>, String>;
+}
+
+impl PacketSource for Packets {
+    fn len(&self) -> usize {
+        self.packets.len()
+    }
+
+    fn packet(&mut self, index: usize) -> Result<Option<(&[u8], bool)>, String> {
+        Ok(Self::packet(self, index))
+    }
+}
+
+/// How far [`Mp4Stream`] reads ahead of the sample it was asked for.
+const WINDOW: u64 = 256 << 10;
+
+/// An `.mp4`'s video samples, read through [`mp4::ReadAt`] a window at a time.
+#[derive(Debug)]
+pub struct Mp4Stream {
+    reader: Box<dyn mp4::ReadAt>,
+    samples: Vec<Range<u64>>,
+    window: Vec<u8>,
+    /// The file offset of the window's first byte.
+    at: u64,
+}
+
+impl Mp4Stream {
+    /// The stream of `index`'s samples out of `reader`.
+    #[must_use]
+    pub fn new(reader: Box<dyn mp4::ReadAt>, samples: Vec<Range<u64>>) -> Self {
+        Self {
+            reader,
+            samples,
+            window: Vec::new(),
+            at: 0,
+        }
+    }
+}
+
+impl PacketSource for Mp4Stream {
+    fn len(&self) -> usize {
+        self.samples.len()
+    }
+
+    fn packet(&mut self, index: usize) -> Result<Option<(&[u8], bool)>, String> {
+        let Some(sample) = self.samples.get(index).cloned() else {
+            return Ok(None);
+        };
+        let held = self.at..self.at + self.window.len() as u64;
+        if sample.start < held.start || sample.end > held.end {
+            let len = (sample.end - sample.start)
+                .max(WINDOW)
+                .min(self.reader.len().saturating_sub(sample.start));
+            self.window = self.reader.read_at(sample.start, len as usize)?;
+            self.at = sample.start;
+        }
+        let from = (sample.start - self.at) as usize;
+        let to = (sample.end - self.at) as usize;
+        Ok(self.window.get(from..to).map(|bytes| (bytes, false)))
+    }
+}
+
 /// Whole-stream ranges as packets with no keyframe mark.
 fn unmarked(ranges: Vec<Range<usize>>) -> Vec<Packet> {
     ranges

@@ -263,6 +263,7 @@ pub const TITLE: &Title = &Title {
     },
     pressings: None,
     pre_race: Some(&pre_race::PRE_RACE),
+    video_screens: None,
     adverts: Some(&oag_title::adverts::Adverts {
         // Measured on PSP (a live GE dump) and PS2 (a live GS dump): see
         // `docs/ghidra/functions/psp-pulse-usa/billboards.md`.

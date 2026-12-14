@@ -16,6 +16,15 @@ mod scene_block;
 pub(crate) use scene_block::Matrices;
 pub(crate) use scene_block::{SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads, ViewBlock};
 
+/// What [`Drawable::set_albedo`] binds beside the new albedo.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Rest {
+    /// [`mesh_render::card_material`]'s stand-ins and its sampler.
+    Card { wrap: bool },
+    /// The slot's own sampler and pictures: a screen keeps its cell overlay.
+    Kept,
+}
+
 /// One model on the GPU: its pipeline, its geometry and its own uniform buffer.
 ///
 /// Two of these are drawn into one render pass. Separate pipelines rather than one
@@ -92,6 +101,7 @@ pub(super) struct Drawable {
     /// ([`Self::instances`]).
     offsets: instance::Offsets,
     textures: Vec<wgpu::BindGroup>,
+    materials: Vec<mesh_render::bindless::Material>,
     /// Group 1 as arrays, bound once per [`Self::draw`] instead of a slot's group per
     /// draw, when this drawable was built for it and the device has it - see
     /// `mesh_render::bindless` and [`Self::bind_slot`]. Every pipeline above then
@@ -241,6 +251,7 @@ impl Drawable {
             geometry,
             index_buffer: indices,
             texture_binds: textures,
+            materials,
             bindless,
             fog_bind,
             fog_buffer,
@@ -351,6 +362,7 @@ impl Drawable {
             uniform_slot: None,
             offsets: instance::Offsets::default(),
             textures,
+            materials,
             bindless,
             card: None,
             fog_bind,
@@ -370,33 +382,37 @@ impl Drawable {
         })
     }
 
-    /// Replaces the albedo of texture slot `texture_slot` with `view`: the
-    /// billboard placeholders' own picture, drawn each frame by
-    /// [`crate::adverts`]. A slot this model has no material for is left alone.
+    /// Replaces the albedo of texture slot `texture_slot` with `view`: a picture drawn each
+    /// frame ([`crate::adverts`], [`crate::video_screens`]). A slot this model has no material
+    /// for is left alone.
     pub(super) fn set_albedo(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         texture_slot: usize,
         view: &wgpu::TextureView,
-        wrap: bool,
+        rest: Rest,
     ) {
         // Slot 0 is the white fallback, so a texture slot n binds group n + 1.
         let slot = texture_slot + 1;
-        let Some(bind) = self.textures.get_mut(slot) else {
+        let (Some(bind), Some(own)) = (self.textures.get_mut(slot), self.materials.get(slot))
+        else {
             return;
         };
-        let card = self
-            .card
-            .get_or_insert_with(|| mesh_render::card_material(device, queue, view, wrap));
+        let rest = match rest {
+            Rest::Card { wrap } => self
+                .card
+                .get_or_insert_with(|| mesh_render::card_material(device, queue, view, wrap)),
+            Rest::Kept => own,
+        };
         let material = mesh_render::bindless::Material {
             albedo: view.clone(),
-            ..card.clone()
+            ..rest.clone()
         };
         *bind = material.bind_group(
             device,
             &mesh_render::material_bind_group_layout(device),
-            "advert albedo",
+            "swapped albedo",
         );
         if let Some(bindless) = &mut self.bindless {
             bindless.set(device, slot, material);

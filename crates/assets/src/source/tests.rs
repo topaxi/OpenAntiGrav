@@ -50,6 +50,7 @@ const TITLE: &Title = &Title {
     // `Unread` on the same terms as the ribbon beside it: this crate resolves
     // archives and never draws an exhaust.
     wingtip: None,
+    video_screens: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
     weapon_pad_sets: None,
     pickup_roster: None,

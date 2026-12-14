@@ -115,7 +115,7 @@ class GateLock:
             os.close(self.fd)
 
 
-def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_name=None, blur=None, blur_resolution=None, shadow_resolution=None):
+def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_name=None, blur=None, blur_resolution=None, shadow_resolution=None, advert_cards=None):
     spec = TITLES[title]
     source = ROOT / spec["source"]
     if not source.exists():
@@ -132,6 +132,10 @@ def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_nam
         # A finished race writes records and ghosts; never into the player's saves.
         for var, name in (("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"), ("XDG_CACHE_HOME", "cache")):
             env[var] = str(tmp / name)
+        # A setting with no command-line flag goes in the throwaway settings file.
+        if advert_cards:
+            (tmp / "config" / "oag").mkdir(parents=True)
+            (tmp / "config" / "oag" / "settings.toml").write_text(f'[graphics]\nadvert_cards = "{advert_cards}"\n')
         cmd = [str(binary), str(source), *flags, *spec["extra"], "--ticks", str(TICK_CAP), "--screenshot", str(tmp / "unused.png")]
         start = time.monotonic()
         done = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
@@ -149,6 +153,7 @@ def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_nam
             "command": [str(pathlib.Path(cmd[0]).name), spec["source"], *flags, *spec["extra"], "--ticks", str(TICK_CAP)],
             "env_note": "OAG_RENDER_BENCH_RACE set; XDG dirs on a throwaway directory (defaults for every setting)",
             "profile": profile,
+            "advert_cards": advert_cards,
             "tick_cap_chosen": TICK_CAP,
             "process_seconds": round(wall, 2),
         }
@@ -180,7 +185,7 @@ def cmd_run(args):
         print(f"bench: gate lock {'held' if enabled else 'SKIPPED (OAG_BENCH_NO_LOCK)'}; load average {load_average()}; results in {out}", flush=True)
         for title, case in [(t, c) for t in titles for c in cases]:
             name = title if case == "1" else f"{title}-{case}"
-            first, why = run_one(binary, title, out, profile, case, args.size, blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution)
+            first, why = run_one(binary, title, out, profile, case, args.size, blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards)
             if first is None:
                 print(f"bench: {name}: FAILED: {why}")
                 failures += 1
@@ -190,7 +195,7 @@ def cmd_run(args):
             pathlib.Path(out / f"{name}.json").write_text(json.dumps(first, indent=2) + "\n")
             print(summary_line(name, first), flush=True)
             if args.repeat:
-                second, why = run_one(binary, title, out, profile, case, args.size, repeat_name=f"{name}-repeat", blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution)
+                second, why = run_one(binary, title, out, profile, case, args.size, repeat_name=f"{name}-repeat", blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards)
                 if second is None:
                     print(f"bench: {name}: repeat FAILED: {why}")
                     failures += 1
@@ -379,6 +384,7 @@ def main():
     run.add_argument("--motion-blur-resolution", choices=["full", "half"], help="the blur gather resolution for every run (default: the settings default, full); recorded in the result's settings and command")
     run.add_argument("--motion-blur", choices=["off", "low", "medium", "high"], help="the blur strength for every run (default: the settings default, which is off); recorded in the result's settings and command")
     run.add_argument("--shadow-resolution", choices=["original", "high", "ultra"], help="graphics.shadow_resolution for every run (default: the settings default, original); recorded in the command")
+    run.add_argument("--advert-cards", choices=["off", "half-res", "half-rate", "on"], help="graphics.advert_cards for every run (default: the settings default, on); recorded in the result")
     run.add_argument("--binary", help="an oag-game to run instead of target/<profile>/oag-game, for a before/after pair built from two commits")
     run.add_argument("--repeat", action="store_true", help="run each title twice and check tick count and final state hash agree")
     run.set_defaults(fn=cmd_run)

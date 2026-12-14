@@ -12,6 +12,7 @@ just bench-render pulse hd --repeat    # two titles, each run twice, tick count 
 just bench-render pulse --views 1,2h,2v --size 1280x800   # one view, then a split cut both ways
 just bench-render pulse --views 2h,2v --motion-blur medium   # the blur on (the default is off), in a split too
 just bench-render pulse --motion-blur high --motion-blur-resolution half   # the blur gathered at half resolution
+just bench-render 2048 --advert-cards off   # graphics.advert_cards; the track screens decode on their worker in a bench too
 just bench-render pulse --binary /path/to/oag-game --tag before   # a binary built from another commit
 just bench-render pulse --tag before   # results in data/bench/before/
 # ... change something, rebuild ...

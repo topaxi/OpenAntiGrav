@@ -466,6 +466,7 @@ impl Scene {
             index_buffer,
             texture_binds,
             bindless: _,
+            materials: _,
             fog_bind,
             fog_buffer: _,
             zone_vis_texture: _,

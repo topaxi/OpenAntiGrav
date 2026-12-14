@@ -91,6 +91,10 @@ pub const UV1_UV2_HASH: u32 = 0x1aef_e524;
 /// materials' vertex programs take (`fc17_Blend_TrackSurface_Decal_Lerp[_Alpha]`: `.xy` is the
 /// `DiffuseAlphaMap`'s pair, `.zw` the `DecalMap`'s).
 pub const LOWERCASE_UV1_UV2_HASH: u32 = 0xed1f_9a58;
+/// `~crc32("CellUVs_VideoScreenUVs")`: four halves, the vertex input of the `videoscreen_*`
+/// programs. `.xy` is the `ScreenCellTexture`'s coordinate, `.zw` the `VideoScreenTexture`'s,
+/// which the declaration also lists alone as `VideoScreenUVs`.
+pub const CELL_SCREEN_UVS_HASH: u32 = 0x0385_e70c;
 /// `~crc32("Uv3")`: a half pair, the Detonator mine's visualiser ring's bass and treble pair (the
 /// pair HD's `electricity` chunk carries at `+0x0e`). 2048's ring declares `Uv1` too, at the
 /// offset of `Uv1_Uv2`'s second pair, so the diffuse pick is not this.
@@ -200,11 +204,12 @@ impl VertexDecl {
         self.attribute(UV1_HASH)
     }
 
-    /// The packed pair attribute, four halves (see [`UV1_UV2_HASH`]).
+    /// The packed pair attribute, four halves (see [`UV1_UV2_HASH`], [`CELL_SCREEN_UVS_HASH`]).
     #[must_use]
     pub fn packed_uv_pair(&self) -> Option<&Attribute> {
         self.attribute(UV1_UV2_HASH)
             .or_else(|| self.attribute(LOWERCASE_UV1_UV2_HASH))
+            .or_else(|| self.attribute(CELL_SCREEN_UVS_HASH))
             .filter(|a| a.components == 4)
     }
 
