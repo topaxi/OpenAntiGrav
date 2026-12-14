@@ -161,7 +161,8 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
                 weather: title.weather.is_played(),
                 encoded: title.looks.blends_encoded.applies_everywhere(),
                 materials: title.looks.material_render_state.applies_everywhere(),
-                glass_target: title.looks.screen_space_target.applies_everywhere(),
+                glass_target: title.looks.screen_space_target.applies_everywhere()
+                    || title.water.offers_enhanced(),
             }),
             "{}",
             title.name
@@ -299,11 +300,13 @@ fn frame_limit_ends_with_refresh_rate_and_shows_the_live_rate() {
     assert!(found);
 }
 
-/// REFLECTION RESOLUTION is offered by the titles that draw the glass or sea target (HD, 2048,
-/// Omega) and dropped by the two that never do.
+/// REFLECTION RESOLUTION is on the titles that draw the glass or sea target (HD, 2048, Omega)
+/// whatever WATER says, and on Pulse and Pure only while WATER is `enhanced`, the one setting
+/// that gives them a target (its planar reflection).
 #[test]
-fn the_reflection_resolution_row_is_on_the_titles_with_a_glass_target() {
-    for (title, shown) in [
+fn the_reflection_resolution_row_follows_the_target_a_title_can_draw() {
+    let row = "graphics.reflection_resolution";
+    for (title, own_target) in [
         (oag_pulse::TITLE, false),
         (oag_pure::TITLE, false),
         (oag_hd::TITLE, true),
@@ -312,14 +315,17 @@ fn the_reflection_resolution_row_is_on_the_titles_with_a_glass_target() {
     ] {
         let mut definition = built_in();
         definition.drop_unavailable_reflection_resolution(title);
-        assert_eq!(
-            rows(&definition, "graphics_advanced")
-                .iter()
-                .any(|row| row == "graphics.reflection_resolution"),
-            shown,
-            "{}",
-            title.name
-        );
+        let mut menu = Menu::new(definition);
+        let shown = |menu: &mut Menu, water: &str| {
+            menu.seed("graphics.water", &Value::Text(water.to_string()));
+            oag_game::water_setting::offer_reflection_row(menu, title);
+            menu.value_of(row).is_some()
+        };
+        assert_eq!(shown(&mut menu, "original"), own_target, "{}", title.name);
+        assert_eq!(shown(&mut menu, "off"), own_target, "{}", title.name);
+        // Every title here either has its own target or offers `enhanced`, so it can be shown.
+        assert!(shown(&mut menu, "enhanced"), "{}", title.name);
+        assert_eq!(shown(&mut menu, "original"), own_target, "{}", title.name);
     }
 }
 

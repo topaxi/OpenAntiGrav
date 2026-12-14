@@ -436,6 +436,7 @@ pub(super) fn menu_page(
     }
     crate::settings::supply_reset(&mut model, title, platform, strings);
     crate::screen::offer_strength_row(&mut model, &screen_filters);
+    crate::water_setting::offer_reflection_row(&mut model, title);
     // The AI PILOTS page's own three sources. Read off the player's real
     // pilot directory rather than invented, for the reason the circuits above
     // are read off the disc: a `PILOT` row showing nothing and one showing
