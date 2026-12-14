@@ -101,8 +101,11 @@ pub struct SkinFontFile {
 /// `2097_HUD\` or `wo3_HUD\` literal, although the disc ships one).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HudSkin {
-    /// The list entry as the disc spells it, which is also what the setting stores.
+    /// The list entry (the disc's own spelling where it authors one), which is also what
+    /// the setting stores.
     pub name: &'static str,
+    /// Our string id for the row's text, on an entry no disc lists; `None` shows [`Self::name`].
+    pub label_id: Option<&'static str>,
     /// The roots a race of this skin reads.
     pub layouts: &'static HudLayouts,
     /// The language-plugin font slot of this skin's own typeface (`2097HUD`,

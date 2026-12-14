@@ -135,6 +135,8 @@ STRING_CONSUMERS = [
     "crates/game/src/app/session/online/rejoin.rs",
     "crates/game/src/app/session/reconnect.rs",
     "crates/ui/src/menu.rs",
+    "crates/pure/src/hud.rs",
+    "crates/2048/src/hud.rs",
 ]
 
 ID_LITERAL = re.compile(r'"(OAG_[A-Z0-9_]+)"')

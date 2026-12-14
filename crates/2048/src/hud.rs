@@ -56,6 +56,7 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
 pub const SKINS: &[oag_title::HudSkin] = &[
     oag_title::HudSkin {
         name: "2048",
+        label_id: Some("OAG_DISPLAY_HUD_STYLE_2048"),
         layouts: &BASE,
         font_role: None,
         art: None,
@@ -66,6 +67,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
     },
     oag_title::HudSkin {
         name: "2097",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: r"Data\XML\2097_hud\Arcade_HUD.xml",
             time_trial: r"Data\XML\2097_hud\TimeTrial_HUD.xml",
@@ -89,6 +91,7 @@ pub const SKINS: &[oag_title::HudSkin] = &[
     },
     oag_title::HudSkin {
         name: "WIP3OUT",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: r"Data\XML\wo3_hud\Arcade_HUD.xml",
             time_trial: r"Data\XML\wo3_hud\TimeTrial_HUD.xml",

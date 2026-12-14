@@ -509,8 +509,9 @@ decision). Pulse keeps no row because its `DYNAMIC HUD` `OFF` already hides the 
 | Pure | `PURE`, `OFF` |
 | Pulse PSP, PS2 | no row |
 
-`2097` and `WIP3OUT` keep their loyalty gates (6000, 10000); 2048 authors no `PI_HUD` row and
-**inherits HD's** (chosen, not measured).
+`2097` and `WIP3OUT` keep their loyalty gates (6000, 10000); 2048 authors no `PI_HUD` row, so
+the figures are **inherited from HD via Omega**. The `PURE` and `2048` row texts are our string
+ids (`HudSkin::label_id`).
 
 **What `OFF` hides.** The whole race HUD, the reticle and the song marquee included, exactly as
 Pulse's `DYNAMIC HUD` `OFF` does; the start and resume countdowns, pause menu, results and photo
@@ -542,8 +543,8 @@ pickup panel on the grid and the WIP3OUT white slabs of part E are all present o
 part E's open looks, not a 2048 effect.
 
 **2048 / Omega cross-check: checked, applies, not wired** for Omega's 2048 mode. Omega's
-`2048_hud` ships no 2048-authored retro set (its `2097_HUD` and `wo3_HUD` are the HD-lineage ones
-its own `HUD Style` list loads), and a race on a 2048-era circuit reads `2048_hud` whatever
+census ([hud-assets.md](hud-assets.md)) lists 119 `2048_hud` files with no retro set under it (its
+`2097_HUD` and `wo3_HUD` are separate directories that its own `HUD Style` list loads), and a race on a 2048-era circuit reads `2048_hud` whatever
 `HUD STYLE` says, `OFF` excepted.
 
 Tests: `oag_raceplay` `tests::load` (roots, `OFF`, fallback), `hud_style_ground_truth` (2048 loads

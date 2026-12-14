@@ -182,6 +182,8 @@ OAG_DISPLAY_ASPECT_RATIO = { text = "PROPORÇÃO DA TELA", human = false }
 OAG_DISPLAY_FRONT_END_STYLE = { text = "ESTILO DOS MENUS", human = false }
 OAG_DISPLAY_HUD_STYLE = { text = "ESTILO DO HUD", human = false }
 OAG_DISPLAY_HUD_STYLE_OFF = { text = "DESLIGADO", human = false }
+OAG_DISPLAY_HUD_STYLE_PURE = { text = "PURE", human = false }
+OAG_DISPLAY_HUD_STYLE_2048 = { text = "2048", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "HUD DINÂMICO", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "NAVES FANTASMA VISÍVEIS", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "CARREGAR FANTASMA AUTOMATICAMENTE", human = false }

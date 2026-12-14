@@ -93,6 +93,7 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
 /// (`docs/ui/hud-skins.md`, "F. HUD STYLE and OFF").
 const SKINS: &[oag_title::HudSkin] = &[oag_title::HudSkin {
     name: "PURE",
+    label_id: Some("OAG_DISPLAY_HUD_STYLE_PURE"),
     layouts: &BASE,
     font_role: None,
     art: None,
