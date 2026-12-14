@@ -17,6 +17,7 @@
 
 mod perturb;
 
+mod hailstorm_mod_ground_truth;
 mod hd_ai_craft_laws_ground_truth;
 mod hd_air_pose_walk;
 mod hd_bank_floor_ground_truth;

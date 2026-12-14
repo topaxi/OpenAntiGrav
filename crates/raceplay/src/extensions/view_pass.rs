@@ -16,6 +16,7 @@ pub(super) fn is_output(command: &Command) -> bool {
     match command {
         Command::FireEffect { .. }
         | Command::FireModEffect { .. }
+        | Command::FireModEffectAt { .. }
         | Command::StopModEffect { .. }
         | Command::ScreenFill { .. }
         | Command::FovOffset { .. }
@@ -49,7 +50,9 @@ pub(super) fn is_output(command: &Command) -> bool {
         | Command::ScaleSpeed { .. }
         | Command::FireModEffectAhead { .. }
         | Command::PlayModSound { .. }
-        | Command::ProbeClearance { .. } => false,
+        | Command::ProbeClearance { .. }
+        | Command::BlastPush { .. }
+        | Command::Stun { .. } => false,
     }
 }
 

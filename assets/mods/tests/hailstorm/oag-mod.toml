@@ -1,0 +1,37 @@
+# Hailstorm: a test guest, not a mod a player is offered (mod discovery reads only
+# assets/mods/examples and assets/mods/official). Fired, it throws one rocket up for every rival
+# racing; each then homes on its rival anywhere on the circuit and strikes it. The proof that a
+# guest builds a projectile weapon from commands alone: its flight is in the state blob, drawn
+# with `fire-mod-effect-at`, landed with `shield-delta`, `blast-push` and `stun`
+# (docs/architecture/wasm-extensions/world-point.md). Logic is in guest/src/lib.rs;
+# ext/hailstorm.wasm is `guest/build.sh`'s output, committed.
+
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+
+[mod]
+id = "oag.test-hailstorm"
+name = "Hailstorm (test)"
+version = "1.0.0"
+authors = ["The OpenAntiGrav contributors"]
+license = "MIT OR Apache-2.0"
+description = "One homing rocket for every rival (test guest)"
+repository = "https://github.com/topaxi/OpenAntiGrav"
+titles = ["wipeout-pulse", "wipeout-pure", "wipeout-hd", "wipeout-omega-collection", "wipeout-2048"]
+default-enabled = false
+
+[extension]
+simulation = true
+api = 1
+memory_pages = 2
+# 30 rockets of 30 bytes (guest `Rocket`). The state's length is the guest's, which the module
+# exports.
+
+[extension.rules]
+module = "ext/hailstorm.wasm"
+
+[effects]
+rocket = "fx/rocket.toml"
+
+[pickup]
+icon = { title = "missile" }
+colour = { rgba = "F0A02080" }
