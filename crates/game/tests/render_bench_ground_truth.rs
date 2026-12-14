@@ -479,11 +479,16 @@ fn run_identity(json: &str) -> Vec<String> {
 /// a stick, focus loss and a key leave the flyby the same length, the race on the same hash and
 /// tick count and the same number of frames, and `settings.toml` as the quiet run left it. Fails on a build that
 /// lets a press or a click skip the flyby, lets Start pause, or lets the camera button cycle (the
-/// flyby ticks differ, the frames differ, or the settings file appears).
-fn input_changes_nothing(image: &std::path::Path, key: &str, base: &std::path::Path) {
+/// flyby ticks differ, the frames differ, or the settings file appears). Returns the quiet run's
+/// result file and log.
+fn input_changes_nothing(
+    image: &std::path::Path,
+    key: &str,
+    base: &std::path::Path,
+) -> (String, String) {
     // Both runs start from no settings file: `in_game_of` keeps a profile's config.
     let _ = std::fs::remove_dir_all(base);
-    let (quiet, _, _) = in_game_of(&base.join("quiet"), image, key, &[], &[], "ticks 1");
+    let (quiet, _, quiet_log) = in_game_of(&base.join("quiet"), image, key, &[], &[], "ticks 1");
     let (busy, _, _) = in_game_of(&base.join("busy"), image, key, &[], &[], EVERY_INPUT);
     assert_eq!(
         run_identity(&busy),
@@ -500,6 +505,7 @@ fn input_changes_nothing(image: &std::path::Path, key: &str, base: &std::path::P
         settings("quiet").expect("settings.toml"),
         "the camera button changed the player's settings"
     );
+    (quiet, quiet_log)
 }
 
 #[test]
@@ -509,7 +515,7 @@ fn no_input_changes_a_pulse_benchmark() {
         return;
     };
     let base = oag_testdata::scratch::dir("in-game-benchmark-input-pulse");
-    input_changes_nothing(&image, "pulse", &base);
+    let _ = input_changes_nothing(&image, "pulse", &base);
 }
 
 /// HD's flyby loops until somebody presses: the run presses for it at a fixed tick, so it plays the
@@ -521,8 +527,8 @@ fn no_input_changes_an_hd_benchmark() {
         return;
     };
     let base = oag_testdata::scratch::dir("in-game-benchmark-input-hd");
-    input_changes_nothing(&image, "hd", &base);
-    let (json, _, log) = in_game_of(&base.join("again"), &image, "hd", &[], &[], "ticks 1");
+    // The quiet run is a plain benchmark run, so it carries the heading and the flyby length.
+    let (json, log) = input_changes_nothing(&image, "hd", &base);
     assert!(
         log.contains("benchmark heading: WIPEOUT HD  TALON'S JUNCTION  YOUR SETTINGS"),
         "{log}"
