@@ -413,14 +413,8 @@ impl Session {
             return;
         };
         let entries = self.shell.as_ref().and_then(|shell| shell.entries.clone());
-        let assets = loading::Assets::load(
-            &source,
-            &strings,
-            entries.as_deref(),
-            crate::front_end_style::style_of(&self.settings),
-        );
-        oag_raceplay::loader_log::lines(&assets.notes);
-        self.loading_assets = assets;
+        let style = crate::front_end_style::style_of(&self.settings).map(str::to_string);
+        self.start_loading_assets(source, strings, entries, style);
     }
 
     /// Puts the loading screen up and starts reading the circuit behind it.
@@ -790,6 +784,8 @@ impl Session {
         // applies what the worker chose. See `LoadingStage::music` and
         // `oag_sound::MusicFetchWorker`.
         self.resume_race_music();
+        // Asked for by a styling or language change just made.
+        self.settle_loading_assets();
         let music = self.audio.race_music_fetch(
             &self.music_discs,
             self.music_source(),

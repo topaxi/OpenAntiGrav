@@ -3,6 +3,7 @@
 //! Split out of `session/menus.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py` - a move, with no behaviour change.
 
+use super::preps::Reload;
 use log::error;
 
 use crate::prompts::{glyphs_exchanged, substitution};
@@ -59,18 +60,9 @@ impl Session {
         let Some(race_options) = self.race_options.as_ref() else {
             return;
         };
-        let Some((definition, mods, custom_campaigns, rebuild)) =
-            self.shell.as_ref().map(|shell| {
-                (
-                    shell.definition.clone(),
-                    shell.mods.clone(),
-                    shell.custom_campaigns.clone(),
-                    shell.rebuild,
-                )
-            })
-        else {
+        if self.shell.is_none() {
             return;
-        };
+        }
         let options = boot::Options {
             source: race_options.source.clone(),
             dlc: race_options.dlc.clone(),
@@ -86,12 +78,28 @@ impl Session {
             no_video: true,
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         };
-        let (boot_shell, _archives, title) = match boot::load_shell(&options) {
-            Ok(loaded) => loaded,
-            Err(e) => {
-                error!("could not reload the language: {e:#}");
-                return;
-            }
+        let style = crate::front_end_style::style_of(&self.settings).map(str::to_string);
+        self.start_shell_reload(options, style);
+    }
+
+    /// The reload [`Self::resupply_language`] asked for, once its worker is done.
+    pub(crate) fn apply_shell_reload(&mut self, reload: Reload) {
+        let Reload {
+            shell: boot_shell,
+            title,
+            loading,
+        } = reload;
+        let Some((definition, mods, custom_campaigns, rebuild)) =
+            self.shell.as_ref().map(|shell| {
+                (
+                    shell.definition.clone(),
+                    shell.mods.clone(),
+                    shell.custom_campaigns.clone(),
+                    shell.rebuild,
+                )
+            })
+        else {
+            return;
         };
         oag_raceplay::loader_log::lines(&boot_shell.report);
         // A selection screen's read ahead holds textures decoded under the pack as it was.
@@ -205,7 +213,8 @@ impl Session {
             self.stalled = true;
         }
         self.shell = Some(shell);
-        self.reload_loading_assets();
+        oag_raceplay::loader_log::lines(&loading.notes);
+        self.loading_assets = loading;
     }
 }
 

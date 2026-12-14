@@ -20,6 +20,25 @@ pub(crate) struct Preps {
     /// The REPLAY row to stand on once the listing lands.
     select: Option<String>,
     watch: Option<PendingWatch>,
+    shell: Option<Prepared<Result<Reload, String>>>,
+    loading: Option<Prepared<crate::loading::Assets>>,
+}
+
+impl Preps {
+    /// Whether anything is still being read.
+    pub(crate) fn busy(&self) -> bool {
+        let running = |ready: Option<bool>| ready == Some(false);
+        running(self.shell.as_ref().map(Prepared::is_ready))
+            || running(self.loading.as_ref().map(Prepared::is_ready))
+    }
+}
+
+/// The front end read again, for another language or mod list.
+pub(crate) struct Reload {
+    pub(crate) shell: crate::boot::Shell,
+    pub(crate) title: &'static oag_title::Title,
+    /// The loading screen's own assets, read with the new strings.
+    pub(crate) loading: crate::loading::Assets,
 }
 
 /// A listed recording being read for the WATCH row.
@@ -33,6 +52,71 @@ impl Session {
     pub(crate) fn poll_preps(&mut self) {
         self.poll_replay_listing();
         self.poll_watch();
+        self.poll_shell_reload();
+        self.poll_loading_assets();
+    }
+
+    /// Reads the whole front end again on a worker; [`Self::apply_shell_reload`] takes it once
+    /// read. A newer ask replaces one still under way.
+    pub(crate) fn start_shell_reload(
+        &mut self,
+        options: crate::boot::Options,
+        style: Option<String>,
+    ) {
+        self.preps.shell = Some(Prepared::spawn("shell-reload", move || {
+            let (shell, _archives, title) =
+                crate::boot::load_shell(&options).map_err(|e| format!("{e:#}"))?;
+            let loading = crate::loading::Assets::load(
+                &options.source,
+                &shell.strings,
+                shell.entries.as_deref(),
+                style.as_deref(),
+            );
+            Ok(Reload {
+                shell,
+                title,
+                loading,
+            })
+        }));
+    }
+
+    fn poll_shell_reload(&mut self) {
+        if !self.preps.shell.as_ref().is_some_and(Prepared::is_ready) {
+            return;
+        }
+        match self.preps.shell.take().and_then(|mut read| read.take()) {
+            Some(Ok(reload)) => self.apply_shell_reload(reload),
+            Some(Err(why)) => log::error!("could not reload the language: {why}"),
+            None => {}
+        }
+    }
+
+    /// Reads the loading screen's assets on a worker.
+    pub(crate) fn start_loading_assets(
+        &mut self,
+        source: String,
+        strings: oag_ui::language::StringTable,
+        entries: Option<String>,
+        style: Option<String>,
+    ) {
+        self.preps.loading = Some(Prepared::spawn("loading-assets", move || {
+            crate::loading::Assets::load(&source, &strings, entries.as_deref(), style.as_deref())
+        }));
+    }
+
+    fn poll_loading_assets(&mut self) {
+        if self.preps.loading.as_ref().is_some_and(Prepared::is_ready) {
+            self.settle_loading_assets();
+        }
+    }
+
+    /// Takes the loading screen's assets being read, waiting for them: a load about to show
+    /// its screen must not show the styling before this one.
+    pub(crate) fn settle_loading_assets(&mut self) {
+        if let Some(assets) = self.preps.loading.take().and_then(|mut read| read.take()) {
+            oag_raceplay::loader_log::lines(&assets.notes);
+            self.loading_assets = assets;
+        }
     }
 
     /// Reads `entry` for the WATCH row on a worker, and watches it once read.
