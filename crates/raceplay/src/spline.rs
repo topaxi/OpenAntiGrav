@@ -513,7 +513,14 @@ impl Spline {
         let path = self.controls.get(usize::from(path))?;
         let nearest = descend(&path.points, seed, position)?;
         Some((
-            oag_gameplay::grid_walk::project(path, nearest, position),
+            // Pulse's blend for every title; 2048's per-tick locate is not wired to its
+            // own (`ai-locate.md`, "The record's weights are a whole sixth").
+            oag_gameplay::grid_walk::project(
+                path,
+                nearest,
+                position,
+                oag_gameplay::grid_walk::RECORD_SCALE,
+            ),
             nearest,
         ))
     }

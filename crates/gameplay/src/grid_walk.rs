@@ -39,10 +39,15 @@ use oag_vex::track::{AiTrack, Path, SplinePoint, basis};
 
 use crate::spawn::{GRID_COLUMN_OFFSET, GRID_ROW_PITCH, GRID_SLOTS, Pose, orientation_from_axes};
 
-/// What `FUN_0887c7e8` multiplies every field of a located record by: `6 * 0x3155`, the
-/// weights' own `vfim.s` half-float immediate (`0.1666259765625`) in place of `1/6`.
-/// Exact in `f32`, `8190 / 8192`.
+/// What Pulse PSP's `FUN_0887c7e8` multiplies every field of a located record by:
+/// `6 * 0x3155`, the weights' own `vfim.s` half-float immediate (`0.1666259765625`) in
+/// place of `1/6`. Exact in `f32`, `8190 / 8192`. Pass it as `record_scale` for Pulse.
 pub const RECORD_SCALE: f32 = 8190.0 / 8192.0;
+
+/// The `record_scale` of a build whose blend weights are a whole `1/6`: 2048's Vita
+/// eboot loads `0x3e2aaaab` (`docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md`,
+/// "The record's weights are a whole sixth").
+pub const EXACT_RECORD_SCALE: f32 = 1.0;
 
 /// How far ahead of a slot the heading looks: the `20.0` (`0x41a00000`) in `FUN_0882663c`.
 pub const HEADING_LOOKAHEAD: f32 = 20.0;
@@ -209,9 +214,14 @@ fn choose_candidate(ai: &AiTrack, position: Vec3) -> Option<(usize, usize)> {
 /// `03_Track`, `01_Track`, `16_Track` and `18_Track` are the same slot for slot with and
 /// without that choice.
 #[must_use]
-pub fn locate(ai: &AiTrack, position: Vec3) -> Option<Located> {
+pub fn locate(ai: &AiTrack, position: Vec3, record_scale: f32) -> Option<Located> {
     let (path_index, index) = choose_candidate(ai, position)?;
-    Some(project(&ai.paths[path_index], index, position))
+    Some(project(
+        &ai.paths[path_index],
+        index,
+        position,
+        record_scale,
+    ))
 }
 
 /// The projection half of `AiTrack_LocatePosition` once it holds a path and the
@@ -225,7 +235,7 @@ pub fn locate(ai: &AiTrack, position: Vec3) -> Option<Located> {
 ///
 /// When `path` has no control points.
 #[must_use]
-pub fn project(path: &Path, nearest: usize, position: Vec3) -> Located {
+pub fn project(path: &Path, nearest: usize, position: Vec3, record_scale: f32) -> Located {
     let at = nearest as isize;
 
     // The segment between the nearest control point and whichever neighbour is nearer.
@@ -244,8 +254,8 @@ pub fn project(path: &Path, nearest: usize, position: Vec3) -> Located {
     let window = window(path, segment);
     let t = t.clamp(0.0, 1.0);
 
-    // The record, blended with the original's own (slightly short) weights.
-    let weights = basis(t).map(|w| w * RECORD_SCALE);
+    // The record, blended with the build's own weights (`record_scale`).
+    let weights = basis(t).map(|w| w * record_scale);
     let blend = |field: fn(&SplinePoint) -> Vec3| {
         let mut out = Vec3::ZERO;
         for k in 0..4 {
@@ -276,9 +286,13 @@ pub fn project(path: &Path, nearest: usize, position: Vec3) -> Located {
 /// and returns the unit sum of the unit chord of the left edge and the unit chord of the
 /// right edge between the two. Forward is therefore the direction the *track's edges*
 /// run, which on a widening or bending straight is not the centreline's tangent.
-fn heading(ai: &AiTrack, at: Vec3) -> Option<Vec3> {
-    let here = locate(ai, at)?;
-    let ahead = locate(ai, here.position + here.tangent * HEADING_LOOKAHEAD)?;
+fn heading(ai: &AiTrack, at: Vec3, record_scale: f32) -> Option<Vec3> {
+    let here = locate(ai, at, record_scale)?;
+    let ahead = locate(
+        ai,
+        here.position + here.tangent * HEADING_LOOKAHEAD,
+        record_scale,
+    )?;
     let left = (ahead.left_edge() - here.left_edge()).normalize_or_zero();
     let right = (ahead.right_edge() - here.right_edge()).normalize_or_zero();
     Some((left + right).normalize_or_zero())
@@ -299,8 +313,8 @@ fn heading(ai: &AiTrack, at: Vec3) -> Option<Vec3> {
 /// reversed branch (`-19.8`, slot order flipped): Metropia reversed is laid out forward,
 /// measured, and no Pulse circuit-direction's node faces against its spline.
 #[must_use]
-pub fn walk(ai: &AiTrack, node: Vec3) -> Option<[Pose; GRID_SLOTS as usize]> {
-    let mut at = locate(ai, node)?;
+pub fn walk(ai: &AiTrack, node: Vec3, record_scale: f32) -> Option<[Pose; GRID_SLOTS as usize]> {
+    let mut at = locate(ai, node, record_scale)?;
     let down = at.down.normalize_or_zero();
     if (node - at.position).dot(down).abs() > MAX_NODE_HEIGHT_OFFSET {
         return None;
@@ -329,13 +343,13 @@ pub fn walk(ai: &AiTrack, node: Vec3) -> Option<[Pose; GRID_SLOTS as usize]> {
         } else {
             across
         };
-        let forward = heading(ai, at.position)?;
+        let forward = heading(ai, at.position, record_scale)?;
         slots[index] = Pose {
             position: middle + across * sign,
             orientation: orientation_from_axes(forward, -at.down),
         };
         if index > 0 {
-            at = locate(ai, at.position + at.tangent * GRID_ROW_PITCH)?;
+            at = locate(ai, at.position + at.tangent * GRID_ROW_PITCH, record_scale)?;
             sign = -sign;
         }
     }
