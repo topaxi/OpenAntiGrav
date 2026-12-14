@@ -778,7 +778,7 @@ same `1 - v` (`v_sub_f32 v0, 1.0, v9` on `Uv1`) and `oag_rcs::gcn::flips_v` read
 model. **Checked, differs:** Omega's Amphiseum and Tech De Ra `track_surface` do not flip, and no Omega model names a
 flipping file, so no Omega frame moves ([omega-status.md](omega-status.md), "The diffuse coordinate that writes `1 - v`").
 
-### Moa Therma's road is `diffuse_normal_specular` #16, and its inputs are the light's (not wired)
+### Moa Therma's road is `diffuse_normal_specular` #16, the program-40 law
 
 The `OAG_SKIP_MATERIAL` scan of `2048-vita/moa-therma` (road and walls box `(0,175,960,544)`: error 28.02, bias -17.8, 354k
 px): `diffuse_normal_specular` owns it (180,316 pixels move, box error 28.02 to 72.87); no other family moves the box (the
@@ -794,13 +794,50 @@ prelit = L.rgb * scale + bias + sunDiffuse * max(0, N.Ldir) * L.a + s.w * max(0,
 rgb    = fog(prelit * D^2 + liveLighting0specular * D.a * L.a * max(0, R.Ldir)^Constant1)
 ```
 
-`L` is the lightmap texel, `D` `Texture1`, `s` `shadowLightSpecularDiffuse`. Ours draws `prelit = L.rgb * scale + bias + sunDiffuse * max(0, N_vertex.Ldir) * L.a`
-only: no normal map on a Vita draw (tangents decode and are unused), no `s.w` term, no specular lobe. The two missing
-additive terms are why the sunlit road and walls read dark (-17.8), but **both read light uniforms this lane may not touch**:
-`s.w` is `shadowLightSpecularDiffuse.w` (unmeasured; a candidate is `Lighting.ShadowLight diffuse nova scale`) and the lobe's
-colour is `liveLighting0specular`, whose writer (`FUN_8101d068`'s per-draw upload) is the 2048 violet-band lane's
-(the 2048 live-light specular thread). Wiring the normal map alone cannot move a -17.8 mean bias. Left as a
-finding with the program, the two uniform names and the law above.
+`L` is the lightmap texel, `D` `Texture1`, `s` `shadowLightSpecularDiffuse`.
+
+**Wired (2026-12-14, `2048-scenery-shading`).** The program is `fc16_phong_Alpha_normal_SpecPow`'s #16 instruction for
+instruction (the Empire Climb section below; its uniforms come from `Environment_UploadLightingParams`, live-poked
+there, [lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun reaches a shader"),
+so ours draws it as glow-table program 40 with `Texture2` bound as its normal map. The same #16 ships in all eight DLC1
+circuits' `diffuse_normal_specular.rcsmaterial` (Anulpha Pass, Chenghou Project, Metropia, Moa Therma, Sebenco Climb,
+Sol 2, Ubermall, Vineta K, and the patch's copies of four of them): `vita-usse.py disasm <dlc1.psarc>:<circuit>/materials/diffuse_normal_specular.rcsmaterial 16`
+listings differ only in register allocation (confidence 85). The exponent is the one difference:
+
+| Circuit | Exponent operand | Value |
+| --- | --- | --- |
+| Moa Therma | `sa10.x`, the uniform `Constant1` (the record before #16: `Constant1 src 0x3 reg 0xa`) | the instance's: 70 on the road, walls and garage, 1.0 on the pit and start stripe (`psp2_material_dump`, parameter `0x7611a2d8`) |
+| the other seven | `sa14.x`, a literal (the program declares no `Constant1`) | 32 (literal word 2, `0x5000` as `f16`) |
+
+The light values differ per circuit: Moa Therma's pack copy authors `s.w` = `ShadowLight diffuse nova scale` 0, so its
+`s.w` cut and lobe are zero and the live terms are the normal map and the specular lobe (`3.0 2.72 1.94` times
+`D.a * lm.a * max(0, R.L)^Constant1`); Sol 2 and the others author 0.3.
+
+Measured on the pairs, ours re-rendered with each pair's recorded flags on a copy of the pair set (mean grey; region
+split of the 2048 pairs-under-10 method, 16-bit grey, box `road` + `sides` of x0-960 y175-544 less the hull):
+
+| Pair | main | + program 40 | + the Nova reader | `road` + `sides` main -> end |
+| --- | ---: | ---: | ---: | --- |
+| `moa-therma` | 20.68 | 18.29 | 12.88 | 7.50 -> 6.37 -> 4.38 |
+| `sol-2` | 16.30 | 10.65 | 10.65 | 6.38 -> 3.01 |
+| `sebenco-climb` | 17.83 | 15.75 | 14.59 | 4.94 -> 3.96 |
+| `ubermall` | 16.04 | 15.55 | 15.55 | 4.74 -> 4.46 |
+| `anulpha-pass` | 13.61 | 13.07 | 13.17 | 5.10 -> 4.86 |
+| `dlc-vineta-k` | 13.71 | 13.60 | 13.52 | 3.31 -> 3.25 |
+
+The Nova reader is the four-number `Lighting.Nova prelit scale bias power` line ours dropped on every 2048 circuit
+([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "`Lighting.Nova prelit scale bias power` is four floats"); Moa's
+`+0.2` bias was missing from every lightmapped draw. The normal map alone, reverted on Moa with the rest kept, moves the
+pair 12.88 to 14.37 (`road` 2.56 to 3.32): live, and towards the original.
+
+**Left on Moa** (`road` + `sides` 4.38 against the lane's target 3): the right-hand wall's dark panels and the road's
+shadowed half are still darker than the original's (bias `sides` -2.4, `road` -0.6). Not read: whether the race takes
+#14/#20 (occlusion and shadow map, `s.w y lm.rgb` unsquared) or #22 (the vertex light) per draw; ours' program 40 adds
+`s.w * y * lm.rgb` unsquared where #16 squares it (zero on Moa, `s.w` 0). Omega: **checked, differs**. Omega's Moa Therma
+is HD's own `03_moa_therma` re-cooked; its lightmapped `Diffuse_Normal_Specular` pixel program (`data01.psarc`,
+`gcn_dump --at 0xad04`, 183 instructions) also reads `shadowLightDirection` and `reflectiveBlurCoeffs`, which 2048's #16
+does not, and is not read. Ours admits neither change on PS4 (both return early there): `omega/moa-therma` re-renders
+at 34.27 against the stored 34.32 (rendered on an older main).
 
 ## Empire Climb's road, `fc16_phong_Alpha_normal_SpecPow` (2026-12-07, `ec-road`)
 

@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-11-19
-summary: "Altima's violet run-off band is fc18's specular lobe from a liveLighting0 that is not the sun; trace the param-table writer"
+updated: 2026-12-14
+summary: "Altima's violet run-off band: the param-table writer is the sun upload, so find what else lights fc18 there"
 size: M (20)
 difficulty: medium (60)
 ---
@@ -20,8 +20,7 @@ map", last paragraph; [water.md](../../docs/rendering/water.md), "The 'rim' is n
   `SpecTint * liveLighting0specular * D.a * lm.a * sat(R.L)^70` on the run-off picture's alpha
   patch: the band's shape is that patch. With `liveLighting0` = the `.envsettings` sun, the lobe is
   zero over the whole frame in ours, so the original binds another light there (confidence 45).
-- The fc16/fc18 specular and the `s.w * sat(R.L) * lm^2` term are not wired for 2048 at all
-  (ours has no 2048 specular; `light.rs` leaves `specular_scale` 0 when the key is absent).
+- fc16's and the DLC circuits' `diffuse_normal_specular`'s specular and `s.w` terms are wired (program 40); fc18's are not.
 - The orange marks on Altima's road at the same pose are not read (candidates: a decal family,
   `fc18_Blend_TrackSurface_Decal_Lerp`, or the pads).
 - Omega's fc16 emissive add is **checked, applies, not wired**: its lightmapped pixel program
@@ -33,15 +32,16 @@ map", last paragraph; [water.md](../../docs/rendering/water.md), "The 'rim' is n
 
 ## Next Steps
 
-1. Ghidra, `/2048/eboot-vita-2048-eu-v104.elf`: `FUN_8101d068` registers the engine parameter
-   table (`liveLighting0direction` slot `0xe`, `liveLighting0specular` `0xf`,
-   `liveLighting0diffuse` `0x10`, `shadowLightSpecularDiffuse` `0x12`). Find the per-draw writer of
-   those slots (xrefs to the table object `DAT_815cd380` and its set-by-index call) and what light
-   it picks (nearest track light? a light list in the circuit's files?).
+1. ~~Find the param-table writer~~: done 2026-12-07. `Environment_UploadLightingParams` (`0x81018792`) fills
+   `liveLighting0specular` from `Lighting.Sun specular colour` every frame (live-poked at Empire Climb;
+   [lighting-schema.md](../../docs/ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun reaches a
+   shader"). So on Altima the lobe's colour is the sun's specular as ours feeds it, and the violet band is not a second
+   light in this upload: read what else writes slot `0xf` per draw (a region light table, as `fogColour` has), or
+   whether the band is a different term of fc18.
 2. If it is a per-region or per-object light, find its data on the disc (a light list in
    `altima/` or the `.envsettings`), then wire the lobe with that colour and direction.
-3. Measure `s.w` (`shadowLightSpecularDiffuse.w`): candidate `Lighting.ShadowLight diffuse nova
-   scale` (0.3 on Altima), unconfirmed.
+3. ~~Measure `s.w`~~: done 2026-12-07, it is `Lighting.ShadowLight diffuse nova scale` (`DAT_815195f4`, live 0.30 at
+   Empire Climb, lighting-schema.md above).
 4. A Vita3K pair at the pose is optional (three boots hung on 2026-11-19 at load average 22-26);
    water.md's box means are the original's numbers; no original frame of the pose is kept under
    `data/reference/` yet (adopting one is the lead's step).
