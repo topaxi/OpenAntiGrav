@@ -29,6 +29,7 @@
 //! track's own placeholder materials).
 
 use super::*;
+use crate::drawable::Rest;
 use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
 
@@ -483,7 +484,8 @@ impl Cards {
     ) {
         for &(texture_slot, number) in placeholders {
             if let Some(card) = self.cards.iter_mut().find(|c| c.slot == number) {
-                track.set_albedo(device, queue, texture_slot, &card.colour, card.wrap);
+                let rest = Rest::Card { wrap: card.wrap };
+                track.set_albedo(device, queue, texture_slot, &card.colour, rest);
                 card.shown_by.extend(track.draws_of_texture(texture_slot));
                 #[cfg(test)]
                 {

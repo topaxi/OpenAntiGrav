@@ -195,6 +195,7 @@ impl Drawable {
             uniform_slot: None,
             offsets,
             textures: self.textures.clone(),
+            materials: self.materials.clone(),
             bindless: self.bindless.clone(),
             card: self.card.clone(),
             fog_bind: self.fog_bind.clone(),

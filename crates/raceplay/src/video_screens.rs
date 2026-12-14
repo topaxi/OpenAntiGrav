@@ -216,7 +216,7 @@ impl Screens {
             });
             if let Some(track) = track.as_deref_mut() {
                 let view = cells[index].1.create_view(&Default::default());
-                track.set_albedo(device, queue, slot, &view, false);
+                track.set_albedo(device, queue, slot, &view, crate::drawable::Rest::Kept);
             }
         }
         let (video, still) = match self.source {

@@ -937,6 +937,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let linear = mix(decode(first.rgb), decode(other.rgb), vec3<f32>(w));
         picture = vec4<f32>(encode(linear), first.a);
     }
+    // **2048's `videoscreen_*`** (`Emissive::program` mode 43,
+    // `oag_mesh::mesh::rcs::psp2::emissive_add`): the fragment program is
+    // `fog(screen^2 * cell^2)`, the `ScreenCellTexture` third at the second coordinate pair.
+    // Multiplied in the domain `picture` is decoded from below, so the square covers both.
+    if blend_entry != 0u && program_in(row_scale.z, 43u, 43u) {
+        let cell = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw);
+        picture = vec4<f32>(picture.rgb * cell.rgb, picture.a);
+    }
     // **Omega's `tarmac_markings_dirt_markingsnormal[_emis]` roads** (`Emissive::program` mode 14,
     // `oag_mesh::mesh::rcs::psp2::tarmac`), read off the pixel programs:
     //

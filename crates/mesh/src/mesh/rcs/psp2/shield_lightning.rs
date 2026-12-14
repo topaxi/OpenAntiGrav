@@ -120,6 +120,7 @@ pub(super) fn plan(
             texture: Some(texture),
             colour: None,
             alpha_gated: false,
+            screen_cell: false,
         });
         crate::mesh::rcs::census::claim(
             index,
