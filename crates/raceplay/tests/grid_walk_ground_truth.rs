@@ -186,7 +186,9 @@ fn the_located_chain_is_the_originals_on_metropia_reversed() {
     let loaded = race::load(&options).expect("load");
     let setup = loaded.setup;
     let node = Vec3::from_array(setup.start_position.expect("an authored node").position);
-    let mut at = oag_gameplay::grid_walk::locate(&setup.ai, node).expect("a track");
+    let mut at =
+        oag_gameplay::grid_walk::locate(&setup.ai, node, oag_gameplay::grid_walk::RECORD_SCALE)
+            .expect("a track");
     let mut worst = 0.0f32;
     for (index, want) in LIVE_18_CHAIN.iter().enumerate() {
         let error = (at.position - Vec3::from_array(*want)).length();
@@ -198,6 +200,7 @@ fn the_located_chain_is_the_originals_on_metropia_reversed() {
         at = oag_gameplay::grid_walk::locate(
             &setup.ai,
             at.position + at.tangent * oag_gameplay::GRID_ROW_PITCH,
+            oag_gameplay::grid_walk::RECORD_SCALE,
         )
         .expect("a track");
     }

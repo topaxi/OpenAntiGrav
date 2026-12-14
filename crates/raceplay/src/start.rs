@@ -112,6 +112,7 @@ impl Race {
             tournament_grid_places_people,
             laid_from_rear,
             grid_frame_from_sample,
+            grid_record_scale,
             slot_teams,
             row_teams,
             sight,
@@ -360,7 +361,11 @@ impl Race {
             .then_some(start_position.as_ref())
             .flatten()
             .and_then(|slot| {
-                oag_gameplay::grid_walk::walk(&ai, oag_core::math::Vec3::from_array(slot.position))
+                oag_gameplay::grid_walk::walk(
+                    &ai,
+                    oag_core::math::Vec3::from_array(slot.position),
+                    grid_record_scale,
+                )
             });
         // A solo mode (time trial, speed lap, Zone) grids the player alone, and
         // alone they go on slot 1, not slot 8.
