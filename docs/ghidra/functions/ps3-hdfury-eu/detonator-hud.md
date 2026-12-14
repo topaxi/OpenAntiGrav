@@ -279,7 +279,7 @@ for each slot with a position:
     else:
         alpha := alpha * k
         rise  := 5.0 - 5.0 * alpha / 255                                   ; 0x008a77f0 = -1/255, 0x008a7710 = 5.0
-        p     := at + rise * (view camera's row at +0x1e0)                 ; *(craft+0x6944), the viewing craft's camera
+        p     := at + rise * (body's up row at +0x1e0)                      ; *(craft+0x6944), the viewing craft's body
         widget+0xb0, +0xb4 := 0x00083f48(p)                                ; world to screen
         set the text's alpha to alpha, and the second (border) colour's
 ```
@@ -291,13 +291,17 @@ rise off the untruncated product (decompiled again 2026-11-27, `det-score-popup`
 tick the first values are `255, 249, 243, 237, 231`. The raise's dimming reads the same
 byte, truncates and writes both colours the same way (`255 -> 178`; `0x00083ba0` decompiled).
 
-So the `+N` stands at the scored object, rises 5 units along the camera's row (`+0x1e0`, read as up: the frame's popup
+(`+0x6944` is the craft's rigid body, [physics.md](physics.md), 88, and its `+0x1e0` row is up,
+[ai-controls.md](ai-controls.md), 80. Ours rises along the camera's up, which the chase camera
+keeps close to it: a stated departure.)
+
+So the `+N` stands at the scored object, rises 5 units along the viewing craft's up row (the frame's popup
 sits above the blast) as it fades, and fades by a factor `(1 - dt) * 0.995` per update: at one update a tick
 `0.978`, about 32 ticks to half (the `cannon-volley` frame's `+100`, about 27 ticks after the hit, reads about half
 its full brightness and sits just above the blast, which agrees). Its size is the widget's scale 1.2 under 1000 points, 2.0 from 1000. A
 busy slot at alpha 180 or more is dimmed to 0.7 when another is raised. Confidence **72** for the law (two functions
-that agree on the slot layout; the fade and the rise against one frame), **55** for `+0x1e0` being the camera's up
-and for `0x00083f48` being the plain projection (neither read).
+that agree on the slot layout; the fade and the rise against one frame), **80** for `+0x1e0` being the viewing body's up row, **55** for `0x00083f48` being the plain
+projection (not read).
 
 This is the popup's first sighting in a frame ([eliminator-score.md](eliminator-score.md) caught none on Eliminator).
 ### Wired (2026-11-27, `det-score-popup`)
@@ -309,8 +313,8 @@ centred, colour `0x00ffffff`, `BorderColor 0xffff0000`). The amount rides out of
 streak's `AddFlat` raises none). **Chosen:** one update per 60 Hz tick with `dt = 1/60`; the original updates
 per frame, and with the fixed `0.995` per update its fade depends on its frame rate. The face takes HD's lit-text
 `0.8` like every other HUD string, the border does not. Gate: `oag_title::Detonator::floats_score`, HD only.
-**Chosen:** the position is copied at the raise (the original keeps a pointer into the object), the camera's
-up is the view matrix's second row, and the projection is the reticle's without its 250-unit range test.
+**Chosen:** a destroyed object's position is copied at the raise (the original keeps a pointer into it), the
+rise runs along the view matrix's second row, and the projection is the reticle's without its 250-unit range test.
 
 Against the `cannon-volley` pair's `+100` (the original's ink spans x 995-1070, y 420-443): ours spans x
 998-1073, y 405-427, the same size and colour. The 15 px is the popup's age, not the law: ours' round hits
@@ -323,8 +327,9 @@ and the same box reads 18.27 with the popup off, 21.83 with it on: strokes this 
 the age matches to the tick. The other five Detonator pairs are pixel-identical (none scores).
 
 **2048 and Omega: checked, applies, not wired.** Both author the sixteen widgets (Omega as HD's, scale 1.2;
-2048's skin in the `HUD` font at 0.6, same colours), so only the title flag holds them off: neither title's
-caller of them is located and no frame of either shows one.
+2048's skin in the `HUD` font at 0.6, same colours), so only the title value holds them off. Their raise is
+located and its sizes read (`0.6`/`1.0`, [score-popup.md](../vita-2048-eu-v104/score-popup.md)); their
+Detonator's calls of it are not read and no frame of either shows one.
 
 ## What stays open
 

@@ -40,6 +40,68 @@ pub struct ScoreRule {
     pub death: f32,
     /// The target a race starts on when no event authors one.
     pub target: ScoreTarget,
+    /// The floating `+N` a person's damage and kill awards raise at the victim, `None` where the
+    /// title raises none.
+    pub popups: Option<PopupStyle>,
+}
+
+/// How a title's executable writes the floating `+N` (`ScoreFeedBack0`-`15`) over the layout's
+/// authored widgets: the size and the decimals
+/// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The popup";
+/// `docs/ghidra/functions/vita-2048-eu-v104/score-popup.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PopupStyle {
+    /// The scale under [`Self::LARGE_FROM`] points.
+    pub small: f32,
+    /// The scale from it.
+    pub large: f32,
+    /// When the amount is written with two decimals.
+    pub decimals: PopupDecimals,
+}
+
+/// When a popup is `+%3.2f` and not `+%3.0f`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PopupDecimals {
+    /// HD's: under one point only.
+    UnderOne,
+    /// 2048's and Omega's: whenever the amount has a fractional part, so `3.5` reads `+3.50`.
+    Fractional,
+}
+
+impl PopupStyle {
+    /// The points from which a popup takes [`Self::large`].
+    pub const LARGE_FROM: f32 = 1000.0;
+    /// HD and Fury's.
+    pub const HD: Self = Self {
+        small: 1.2,
+        large: 2.0,
+        decimals: PopupDecimals::UnderOne,
+    };
+    /// 2048's and Omega's, in the `HD_LINEAGE` game modes their Eliminator runs in.
+    pub const LINEAGE_2048: Self = Self {
+        small: 0.6,
+        large: 1.0,
+        decimals: PopupDecimals::Fractional,
+    };
+
+    /// The scale of a popup of `points`.
+    #[must_use]
+    pub fn scale_of(&self, points: f32) -> f32 {
+        if points < Self::LARGE_FROM {
+            self.small
+        } else {
+            self.large
+        }
+    }
+
+    /// Whether a popup of `points` is written with two decimals.
+    #[must_use]
+    pub fn two_decimals(&self, points: f32) -> bool {
+        match self.decimals {
+            PopupDecimals::UnderOne => points < 1.0,
+            PopupDecimals::Fractional => points.fract() != 0.0,
+        }
+    }
 }
 
 impl ScoreRule {
@@ -53,6 +115,7 @@ impl ScoreRule {
             lap: 5.0,
             death: 5.0,
             target,
+            popups: None,
         }
     }
 }

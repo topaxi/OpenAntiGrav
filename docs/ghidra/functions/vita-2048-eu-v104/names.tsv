@@ -620,3 +620,5 @@
 
 0x815d1664	data	g_nova_texture_techniques	90	lighting-schema.md
 0x815d1680	data	g_nova_texture_noshadow_techniques	90	lighting-schema.md
+0x8115e0dc	function	Hud_RaiseScoreFeedback	85	score-popup.md
+0x81151b88	function	Hud_UpdateScoreFeedback	80	score-popup.md

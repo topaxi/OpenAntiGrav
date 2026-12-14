@@ -14,6 +14,9 @@ pub(crate) struct Resolved {
     pub(crate) target: Option<u32>,
     /// The flip, `None` outside an Eliminator and on a title without one.
     pub(crate) flip: Option<oag_physics::flip::FlipLaw>,
+    /// The size of the `+N` a person's awards raise, `None` outside a score Eliminator and on
+    /// a title that raises none.
+    pub(crate) popups: Option<oag_title::eliminator::PopupStyle>,
     /// How a score race's opponents spend weapons.
     pub(crate) pace: ScorePaceTerms,
     /// Whether a craft facing back down the track loses its engine; `false` where the rule set
@@ -72,6 +75,11 @@ pub(crate) fn of(
         law: resolve(rule, stats.as_ref(), options.difficulty)
             .filter(|_| options.mode == oag_race::Mode::Eliminator),
         target: target(options, rule, archives, report),
+        popups: match rule {
+            EliminatorRule::Score(rule) => rule.popups,
+            EliminatorRule::Kills => None,
+        }
+        .filter(|_| options.mode == oag_race::Mode::Eliminator),
         // The original's block sits behind the same mode test.
         flip: chosen
             .flip
@@ -172,6 +180,7 @@ mod tests {
         lap: 5.0,
         death: 5.0,
         target: ScoreTarget::Slider(""),
+        popups: None,
     };
 
     #[test]
