@@ -33,8 +33,8 @@
 //! the road as a red wash. See `docs/gameplay/weapon-lineage.md`.
 
 use oag_title::weapons::{
-    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, LeachStrip, MagstripWake,
-    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, MagstripWake, MissileTrail,
+    OpacityRampSource, RocketTrail, WeaponModels,
 };
 
 /// Omega's weapon bodies and ribbon textures.
@@ -71,12 +71,11 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         opacity_ramp: OpacityRampSource::Cubed,
     }),
     missile_trail: Some(MISSILE_TRAIL),
-    // Omega's `leachbeam_triangle.rcsmodel` names these two, not HD's
-    // `hd_leechbeam_glow`. The strip's law is HD's, inherited.
-    leach_strip: Some(LeachStrip {
-        glow: "Data/RibbonEffects/textures/HD_leechbeam.gnf",
-        noise: "Data/RibbonEffects/textures/HD_waketrail_clouds.gnf",
-    }),
+    // Held back: Omega's `leachbeam_triangle.rcsmodel` names `hd_leechbeam.gnf` (128x32)
+    // and `hd_waketrail_clouds.gnf`, not HD's `hd_leechbeam_glow`, and HD's program over
+    // them draws too faint to see. 2048's program makes up for that with a gain of 8;
+    // whether Omega's GCN program does is unread.
+    leach_strip: None,
     // Held back: see the module doc. The Missile's head (`HD_missile_ball_bloomring.vex`,
     // 300 triangles) ships and builds too, on the same ball program, so it stays
     // unnamed for the same reason and Omega's Missile keeps its billboard.

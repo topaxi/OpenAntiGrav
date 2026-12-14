@@ -988,6 +988,7 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     leach_strip: Some(oag_title::weapons::LeachStrip {
         glow: "Data/RibbonEffects/textures/hd_leechbeam_glow.gtf",
         noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gtf",
+        alpha_gain: None,
     }),
     leachbeam_ball: Some(r"Data\Weapons\hd_leachbeam_ball_bloomring.vex"),
     // `Missile.cpp`'s constructor (`0x0011ccc8`) loads it twice, into the
