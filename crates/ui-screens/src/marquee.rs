@@ -249,8 +249,37 @@ fn fit_labels(
     }
 }
 
+/// The marquee for the page `menu` is on, in whichever idiom `frame` draws it: the disc's settings
+/// layout ([`apply_settings`]) where it covers the page, else the bare rows ([`apply`]).
+///
+/// `faced` measures a string in a face by role, `plain` in the rows' own face, both at scale 1.
+/// The live menus and a still of them both go through here, so they cannot draw different pictures.
+#[must_use]
+pub fn apply_page(
+    list: Vec<Draw>,
+    menu: &Menu,
+    skin: &Skin,
+    frame: &oag_ui::menu::Frame,
+    faced: &dyn Fn(Option<&str>, &str) -> f32,
+    plain: &dyn Fn(&str) -> f32,
+    elapsed: f32,
+) -> (Vec<Draw>, Vec<(usize, f32, f32)>) {
+    match frame
+        .settings
+        .as_ref()
+        .filter(|layout| layout.draws(&menu.page().id))
+    {
+        Some(layout) => apply_settings(list, menu, skin, layout, faced, elapsed),
+        None => apply(list, menu, skin, plain, elapsed),
+    }
+}
+
 /// Clips every overflowing label and value on a settings-layout page to its
 /// column and scrolls the focused row's overflowing text with [`marquee_offset`].
+///
+/// A label's room ends at its row's left step arrow; on a row that draws none it ends
+/// [`label_gap`] short of the value, or at the value column's edge with no value either. Only the
+/// rows' own text is touched: a line drawn between rows (the row's help text) keeps its width.
 #[must_use]
 pub fn apply_settings(
     mut list: Vec<Draw>,
@@ -270,6 +299,22 @@ pub fn apply_settings(
     let value_left = layout.value_x;
     let value_right = skin.value_right();
 
+    let valued: Vec<f32> = list
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::FacedText { x, y, .. } if (*x - value_left).abs() < 0.5 => Some(*y),
+            _ => None,
+        })
+        .collect();
+    let page = menu.page();
+    let shown = menu.scroll()..(menu.scroll() + menu.visible_rows()).min(page.entries.len());
+    let row_at = |y: f32| {
+        shown.clone().find(|row| {
+            let top = layout.first_y + (row - menu.scroll()) as f32 * layout.pitch;
+            (top - y).abs() < 0.5
+        })
+    };
+
     let mut clips = Vec::new();
     for (index, draw) in list.iter_mut().enumerate() {
         let Draw::FacedText {
@@ -284,8 +329,22 @@ pub fn apply_settings(
         else {
             continue;
         };
+        let Some(row) = row_at(*y) else {
+            continue;
+        };
         let (left, right, can_scroll) = if (*x - label_left).abs() < 0.5 {
-            (label_left, label_right, focused_y == Some(*y))
+            let entry = &page.entries[row];
+            let arrows = layout.arrows.is_some()
+                && menu.offers_arrows(row, entry)
+                && !menu.is_disabled(entry);
+            let right = if arrows {
+                label_right
+            } else if valued.contains(y) {
+                value_left - label_gap(skin)
+            } else {
+                value_right
+            };
+            (label_left, right, focused_y == Some(*y))
         } else if (*x - value_left).abs() < 0.5 {
             (
                 value_left,

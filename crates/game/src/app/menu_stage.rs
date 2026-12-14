@@ -1172,34 +1172,18 @@ impl MenuStage {
             // A fading, scaling row is not where a player is reading, so
             // `change.is_some()` skips this rather than scrolling a row
             // nobody can make out anyway.
-            None => match self
-                .frame
-                .settings
-                .as_ref()
-                .filter(|layout| layout.draws(&self.menu.page().id))
-            {
-                Some(layout) => {
-                    let (list, clips) = marquee::apply_settings(
-                        arriving.flatten(),
-                        &self.menu,
-                        &self.skin,
-                        layout,
-                        &|role, text| self.renderer.text_width(role, text),
-                        self.marquee.elapsed(),
-                    );
-                    (list, None, clips)
-                }
-                None => {
-                    let (list, clips) = marquee::apply(
-                        arriving.flatten(),
-                        &self.menu,
-                        &self.skin,
-                        &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
-                        self.marquee.elapsed(),
-                    );
-                    (list, None, clips)
-                }
-            },
+            None => {
+                let (list, clips) = marquee::apply_page(
+                    arriving.flatten(),
+                    &self.menu,
+                    &self.skin,
+                    &self.frame,
+                    &|role, text| self.renderer.text_width(role, text),
+                    &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+                    self.marquee.elapsed(),
+                );
+                (list, None, clips)
+            }
         };
         // The AI PILOTS page's own live line, off `Session::draw`'s call
         // site. Skipped mid-transition (`self.change.is_some()`), the same
@@ -1285,15 +1269,14 @@ impl MenuStage {
         // `list` already carries every layer flattened together by this
         // point and there is no later seam to insert behind just the body.
         // See [`overlay_rect`] for why it is not simply `space.size`.
-        let list: Vec<Draw> = if frozen_race {
-            std::iter::once(Draw::Fill {
+        let (list, extra_clips) = if frozen_race {
+            let scrim = Draw::Fill {
                 rect: overlay_rect(self.skin.space(), viewport),
                 color: self.frozen_scrim(),
-            })
-            .chain(list)
-            .collect()
+            };
+            footer::under_scrim(scrim, list, extra_clips)
         } else {
-            list
+            (list, extra_clips)
         };
         // The prompt last, so it is over everything: its own scrim is what
         // says the rows behind it are not the thing taking input, and a

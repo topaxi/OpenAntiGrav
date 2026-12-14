@@ -241,10 +241,9 @@ fn changing_the_value_under_an_unmoved_cursor_resets_the_timer() {
     );
 }
 
-#[test]
-fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
+fn settings_layout() -> oag_ui::menu::SettingsLayout {
     use oag_ui::frontend::Placed;
-    use oag_ui::menu::{Frame, SettingsLayout};
+    use oag_ui::menu::SettingsLayout;
 
     let spec = oag_pulse::FRONT_END
         .menu
@@ -271,7 +270,14 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
             scale: [1.0, 1.0],
         },
     );
-    let layout = SettingsLayout::read(screen, &Default::default(), spec, &[sheet]).unwrap();
+    SettingsLayout::read(screen, &Default::default(), spec, &[sheet]).unwrap()
+}
+
+#[test]
+fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
+    use oag_ui::menu::Frame;
+
+    let layout = settings_layout();
     let frame = Frame {
         settings: Some(layout.clone()),
         ..Frame::default()
@@ -316,6 +322,22 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
         1.5,
     );
     assert_eq!(clips.len(), 2, "both overflowing labels are clipped");
+    let faced = |_: Option<&str>, text: &str| text.chars().count() as f32 * 8.0;
+    let drawn = oag_ui::menu::draw_list(
+        &menu,
+        &skin(),
+        &|_| Vec::new(),
+        &measure,
+        None,
+        &frame,
+        false,
+    )
+    .flatten();
+    let (_, dispatched) = apply_page(drawn, &menu, &skin(), &frame, &faced, &measure, 1.5);
+    assert_eq!(
+        dispatched, clips,
+        "a settings page goes to the settings marquee"
+    );
     for &(_, left, right) in &clips {
         assert_eq!(left, 50.0);
         assert_eq!(right, 222.0);
@@ -340,7 +362,72 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
     assert_eq!(unfocused_x, 50.0, "unfocused overflowing label stays still");
 }
 
+/// A row with no arrows gives its label the room up to the value, or the whole column with no
+/// value; a line drawn between rows is no label and is left alone.
+#[test]
+fn a_settings_label_stops_where_its_own_row_draws_something() {
+    let layout = settings_layout();
+    let menu = labelled_in("graphics_advanced", &[("ONE", "ON"), ("TWO", "ON")]);
+    let skin = skin();
+    let text = |x: f32, y: f32| {
+        Draw::in_role(
+            Some("Title"),
+            x,
+            y,
+            1.0,
+            [1.0; 4],
+            Align::Left,
+            LONG_LABEL.to_string(),
+        )
+    };
+    let (first, second) = (layout.first_y, layout.first_y + layout.pitch);
+    let list = vec![
+        text(layout.label_x, first),
+        text(layout.label_x, second),
+        text(layout.value_x, second),
+        text(layout.label_x, first + layout.pitch * 0.5),
+    ];
+    let measure = |_: Option<&str>, t: &str| t.chars().count() as f32 * 8.0;
+    let (after, clips) = apply_settings(list.clone(), &menu, &skin, &layout, &measure, 2.0);
+    let right_of = |at: usize| clips.iter().find(|c| c.0 == at).map(|c| c.2);
+    assert_eq!(
+        right_of(0),
+        Some(222.0),
+        "a stepping row stops at its arrows"
+    );
+    assert_eq!(right_of(3), None, "a line between rows is not a label");
+    assert_eq!(after[3], list[3]);
+
+    let bare = vec![text(layout.label_x, first)];
+    let action = Menu::new(
+        oag_ui::menu::Definition::parse(
+            r#"
+        toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+        root = "main"
+        [[page]]
+        id = "main"
+        [[page.entry]]
+        kind = "action"
+        label = "BACK"
+        action = "quit"
+        "#,
+            &oag_ui::language::StringTable::default(),
+        )
+        .expect("parse"),
+    );
+    let (_, clips) = apply_settings(bare, &action, &skin, &layout, &measure, 2.0);
+    assert_eq!(
+        clips.first().map(|c| c.2),
+        Some(skin.value_right()),
+        "no value and no arrows: the whole column"
+    );
+}
+
 fn labelled(rows: &[(&str, &str)]) -> Menu {
+    labelled_in("main", rows)
+}
+
+fn labelled_in(page: &str, rows: &[(&str, &str)]) -> Menu {
     let entries: String = rows
         .iter()
         .map(|(label, value)| {
@@ -359,9 +446,9 @@ fn labelled(rows: &[(&str, &str)]) -> Menu {
         &format!(
             r#"
         toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }}
-        root = "main"
+        root = "{page}"
         [[page]]
-        id = "main"
+        id = "{page}"
         {entries}
         "#
         ),
