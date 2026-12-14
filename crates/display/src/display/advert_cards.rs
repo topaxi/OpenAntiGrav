@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 /// How a race draws the advert boards beside the circuit (HD/Fury's 512 x 256 billboards,
 /// Pulse's 128 x 128 ones): each is a model drawn into its own texture ahead of the scene
 /// pass, so each costs a render pass a frame whether or not its picture changed enough to
-/// matter. **The start gantry is never reduced**: its countdown is race information.
-/// `docs/rendering/advert-cards.md`.
+/// matter. **The start gantry is never reduced**: its countdown is race information; [`Self::Off`]
+/// redraws it once for each state it shows. `docs/rendering/advert-cards.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub enum AdvertCards {

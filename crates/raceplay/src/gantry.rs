@@ -415,12 +415,39 @@ pub(super) fn place_card(
          off this circuit's own geometry (docs/rendering/start-gantry.md)",
         spec.target.0, spec.target.1, mount.width, mount.height,
     ));
+    let states = board_states(spec, name);
+    report.push(if states.is_empty() {
+        format!(
+            "start gantry {name}: no states listed for this board, so graphics.advert_cards=off \
+             redraws it every frame"
+        )
+    } else {
+        format!(
+            "start gantry {name}: under graphics.advert_cards=off one frame for each of {} \
+             states",
+            states.len()
+        )
+    });
     card.timeline = Some(CardTimeline {
         clock,
+        states,
+        drawn_state: std::cell::Cell::default(),
         cull,
         tracker: std::cell::Cell::default(),
     });
     Some(card)
+}
+
+/// The states `spec` lists for the board file `name`, empty where it lists none.
+fn board_states(
+    spec: &oag_title::adverts::Adverts,
+    name: &str,
+) -> &'static [oag_title::adverts::BoardState] {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    spec.gantry_states
+        .iter()
+        .find(|b| b.board.eq_ignore_ascii_case(file))
+        .map_or(&[], |b| b.states)
 }
 
 /// Takes the card's model out of the stand-in rig.
@@ -895,6 +922,10 @@ pub(crate) fn drawn_clock(
 #[derive(Debug)]
 pub struct CardTimeline {
     clock: Clock,
+    /// What the board holds under `graphics.advert_cards = off`, see [`CardTimeline::held`].
+    states: &'static [oag_title::adverts::BoardState],
+    /// The state the card's target holds, `None` where it was last drawn at the live clock.
+    drawn_state: std::cell::Cell<Option<usize>>,
     cull: PanelCull,
     tracker: std::cell::Cell<BoardTracker>,
 }
@@ -904,6 +935,18 @@ impl CardTimeline {
     #[must_use]
     pub fn clock(&self) -> Clock {
         self.clock
+    }
+
+    /// The state the card's target holds under `graphics.advert_cards = off`.
+    #[cfg(test)]
+    pub(super) fn drawn_state(&self) -> Option<usize> {
+        self.drawn_state.get()
+    }
+
+    /// The listed states.
+    #[cfg(test)]
+    pub(super) fn states(&self) -> &[oag_title::adverts::BoardState] {
+        self.states
     }
 
     /// The per-moment cull of the board's later states.
@@ -925,6 +968,24 @@ impl CardTimeline {
                 .gantry_seconds()
                 .filter(|_| self.clock.window.is_some()))
             .unwrap_or_else(|| race_clock(&self.clock, &self.tracker, race))
+    }
+
+    /// The state the board is in at `clock`, as its index and the time to draw it at; `None`
+    /// where the board has no listed states.
+    fn state_at(&self, clock: f32) -> Option<(usize, f32)> {
+        let index = self.states.iter().rposition(|s| clock >= s.from)?;
+        Some((index, self.states[index].hold))
+    }
+
+    /// Under `held_states` (`graphics.advert_cards = off`), the time to draw the card at for
+    /// `clock`: `None` where the target already holds that state. Otherwise `clock` itself.
+    pub(super) fn held(&self, clock: f32, held_states: bool, drawn: bool) -> Option<f32> {
+        let state = self.state_at(clock).filter(|_| held_states);
+        let last = self.drawn_state.replace(state.map(|(index, _)| index));
+        match state {
+            Some((index, hold)) => (!drawn || last != Some(index)).then_some(hold),
+            None => Some(clock),
+        }
     }
 
     /// Sets `drawable`'s hidden draws for `clock` and returns the time its

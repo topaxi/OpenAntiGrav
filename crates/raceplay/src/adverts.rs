@@ -539,13 +539,25 @@ impl Cards {
             if seen.is_some_and(|seen| !seen.shows(&card.shown_by)) {
                 continue;
             }
-            // A gantry runs the race's countdown, so it is drawn whatever the setting says.
+            // A gantry runs the race's countdown: it is never reduced, and `off` redraws it when
+            // the state it shows changes.
             let reducible = card.timeline.is_none();
             if reducible && card.drawn.get() && !self.quality.redraws(frame, index) {
                 continue;
             }
+            let off = self.quality == oag_display::display::AdvertCards::Off;
+            let held = match &card.timeline {
+                Some(timeline) => {
+                    let Some(held) = timeline.held(gantry_clock(timeline), off, card.drawn.get())
+                    else {
+                        continue;
+                    };
+                    Some(held)
+                }
+                None => None,
+            };
             card.drawn.set(true);
-            let seconds = if reducible && self.quality == oag_display::display::AdvertCards::Off {
+            let seconds = if reducible && off {
                 HELD_SECONDS
             } else {
                 seconds
@@ -556,9 +568,13 @@ impl Cards {
             };
             #[cfg(test)]
             self.encoded.set(self.encoded.get() + 1);
-            let seconds = card.timeline.as_ref().map_or(seconds, |timeline| {
-                timeline.apply(&card.drawable, gantry_clock(timeline))
-            });
+            let seconds = card
+                .timeline
+                .as_ref()
+                .zip(held)
+                .map_or(seconds, |(timeline, held)| {
+                    timeline.apply(&card.drawable, held)
+                });
             if !card.uniforms_written.replace(true) {
                 card.drawable.write(
                     queue,
