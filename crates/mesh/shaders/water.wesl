@@ -78,6 +78,9 @@ const ENHANCED_SUN: vec3<f32> = vec3<f32>(0.404, 0.808, 0.505);
 const ENHANCED_DARK: f32 = 0.5;
 const ENHANCED_LIT: f32 = 0.5;
 const ENHANCED_GLINT: f32 = 0.5;
+// The planar picture's share of the colour face on and at the horizon.
+const PLANAR_FACE_ON: f32 = 0.3;
+const PLANAR_GRAZING: f32 = 0.8;
 
 fn enhanced_water(
     tint: vec4<f32>,
@@ -87,6 +90,7 @@ fn enhanced_water(
     n: vec3<f32>,
     to_eye: vec3<f32>,
     sky: vec3<f32>,
+    planar: bool,
 ) -> vec3<f32> {
     let ndl = clamp(dot(n, ENHANCED_SUN), 0.0, 1.0);
     let half_vector = normalize(to_eye + ENHANCED_SUN);
@@ -96,9 +100,14 @@ fn enhanced_water(
     // over: `0.4` face on, all of `tint.w` at the horizon.
     let lean = 1.0 - clamp(dot(to_eye, n), 0.0, 1.0);
     let fresnel = 0.4 + 0.6 * lean * lean * lean;
-    return tint.rgb * vertex_colour * (ENHANCED_DARK + ENHANCED_LIT * ndl)
-        + glint
-        + sky * (tint.w * fresnel);
+    let body = tint.rgb * vertex_colour * (ENHANCED_DARK + ENHANCED_LIT * ndl);
+    // With the circuit mirrored into the planar target, `sky` is that picture and takes the
+    // body's place as the eye leans over, so it shows without adding light.
+    if planar {
+        let grazing = PLANAR_FACE_ON + (PLANAR_GRAZING - PLANAR_FACE_ON) * lean * lean * lean;
+        return mix(body, sky, grazing) + glint;
+    }
+    return body + glint + sky * (tint.w * fresnel);
 }
 
 // Whether the vertex's entry is `enhanced` water (kind 5), a sheet's or the open sea's.

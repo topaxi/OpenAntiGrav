@@ -1261,6 +1261,17 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         }
         track_shine
     };
+    if vex_geometry
+        && let Some(mirrored) = water::reflection(
+            &loaded.track_model,
+            options.water,
+            &track,
+            options.reflection_resolution,
+            &mut loaded.report,
+        )
+    {
+        loaded.behind_glass = mirrored;
+    }
     caustic::attach(
         &mut loaded,
         &mut archives,
