@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-10-16
+updated: 2026-12-14
 summary: "HUD halo about 43 percent closed and the blend underived; hud_scale settings row unbuilt"
 difficulty: hard (30)
 ---
@@ -31,7 +31,12 @@ exactly 4x but not Pulse's typeface at high resolution.
 - Pure: drawn and screenshotted, no PPSSPP Pure frame measured.
 - `arcade_hud_old.xml` and `hud_timers.xml` (HD, Omega, 2048) are unreferenced
   from data; whether any executable draws them is unchecked.
-- 2048's route to `2097_hud`/`wo3_hud` and Omega's default HUD are unmeasured.
+- 2048's original route to `2097_hud`/`wo3_hud` and Omega's default HUD are unmeasured (ours
+  offers 2048's two sets, `hud-skins.md` part F).
+- **Omega's 2048 mode ignores `HUD STYLE`** (only `OFF` applies): `checked, applies, not wired`.
+  Wiring would mean deciding whether a 2048-era circuit may draw Omega's HD-lineage `2097_HUD`
+  (the original names `2048_hud` outright), then giving `CircuitLineage` a skin list (about half a
+  day).
 - `hud_scale` has no settings row and no per-title default; `sharp-bilinear`
   everywhere raster is a chosen default (Deck: `integer` shrinks the HUD 25 %).
 

@@ -85,6 +85,26 @@
 /// The layout each mode this engine runs reads its HUD from, as
 /// [`oag_title::Title::hud`] carries it.
 pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
+    skins: SKINS,
+    ..BASE
+};
+
+/// Pure's one `HUD STYLE` entry, so the row can offer `OFF`
+/// (`docs/ui/hud-skins.md`, "F. HUD STYLE and OFF").
+const SKINS: &[oag_title::HudSkin] = &[oag_title::HudSkin {
+    name: "PURE",
+    label_id: Some("OAG_DISPLAY_HUD_STYLE_PURE"),
+    layouts: &BASE,
+    font_role: None,
+    art: None,
+    loyalty: 0,
+    grid: None,
+    font_file: None,
+    default_where_shared: false,
+}];
+
+/// The title's roots with no skin list, what [`SKINS`] draws.
+const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     arcade: layouts::ARCADE,
     time_trial: layouts::TIME_TRIAL,
     speed_lap: layouts::TIME_TRIAL,

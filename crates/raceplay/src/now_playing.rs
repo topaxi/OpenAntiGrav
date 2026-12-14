@@ -37,6 +37,9 @@ pub struct View {
     /// Whether a capture pinned the song ([`Self::pin`]): the display is held where it was put,
     /// and no song or tick moves it.
     pinned: bool,
+    /// [`oag_hud::Assets::grid_scale`]: the display is authored in the title's grid and a HUD
+    /// STYLE skin may draw in a larger one.
+    grid_scale: f32,
 }
 
 impl View {
@@ -103,6 +106,7 @@ impl View {
             gated: title.hud_art.dynamic_hud.is_some(),
             hud_shown: true,
             pinned: false,
+            grid_scale: hud.grid_scale,
         })
     }
 
@@ -286,7 +290,16 @@ impl Race {
         if self.view.viewport_count() > 1 {
             return None;
         }
-        self.view.now_playing.as_ref()?.display.marquee()
+        let view = self.view.now_playing.as_ref()?;
+        let marquee = view.display.marquee()?;
+        if view.grid_scale == 1.0 {
+            return Some(marquee);
+        }
+        Some(marquee.placed(&oag_hud::Placement {
+            scale: view.grid_scale,
+            offset: [0.0, 0.0],
+            clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],
+        }))
     }
 }
 

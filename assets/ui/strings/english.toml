@@ -245,6 +245,9 @@ OAG_DISPLAY_CANVAS_SIZE = { text = "CANVAS SIZE", human = false }
 OAG_DISPLAY_ASPECT_RATIO = { text = "ASPECT RATIO", human = false }
 OAG_DISPLAY_FRONT_END_STYLE = { text = "FRONT END STYLE", human = false }
 OAG_DISPLAY_HUD_STYLE = { text = "HUD STYLE", human = false }
+OAG_DISPLAY_HUD_STYLE_OFF = { text = "OFF", human = false }
+OAG_DISPLAY_HUD_STYLE_PURE = { text = "PURE", human = false }
+OAG_DISPLAY_HUD_STYLE_2048 = { text = "2048", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "SCREEN SIZE", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "DYNAMIC HUD", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GHOST SHIPS VISIBLE", human = false }

@@ -5,7 +5,7 @@
 //! `tests.rs`.
 
 use super::*;
-use crate::hud::hud_roots;
+use crate::hud::{HudRoots, hud_roots};
 use oag_livery::entry::{boost_entry_name, shield_entry_names};
 
 /// The hull and its plume must come from the same family, which is the
@@ -207,6 +207,84 @@ fn each_title_serves_its_own_hud_layouts() {
     );
 }
 
+/// A single race of one player.
+const RACE: (Mode, usize) = (Mode::SingleRace, 1);
+
+/// `OFF` is offered beside a title's skins and hides its HUD; a title with no list (Pulse)
+/// keeps its HUD, since the settings file is shared and it has no row to undo the choice.
+#[test]
+fn hud_style_off_hides_the_hud_only_where_the_title_offers_it() {
+    for (title, hides) in [
+        (oag_hd::TITLE, true),
+        (oag_omega::TITLE, true),
+        (oag_2048::TITLE, true),
+        (oag_pure::TITLE, true),
+        (oag_pulse::TITLE, false),
+    ] {
+        for style in ["OFF", "off"] {
+            let mut report = Vec::new();
+            let roots = hud_roots(title, Some(style), None, None, RACE, &mut report);
+            assert_eq!(roots.off, hides, "{} {style}", title.name);
+            assert!(
+                !report.iter().any(|line| line.contains("not in this title")),
+                "{} {style}: {report:?}",
+                title.name
+            );
+        }
+    }
+    // A campaign or circuit family that names its own layouts still obeys OFF.
+    let mut report = Vec::new();
+    let campaign = oag_2048::TITLE.archives.add_ons[0].campaign;
+    assert!(
+        hud_roots(
+            oag_2048::TITLE,
+            Some("OFF"),
+            Some(campaign),
+            None,
+            RACE,
+            &mut report
+        )
+        .off
+    );
+}
+
+/// 2048's retro sets cover five modes; a Detonator race draws its own HUD whole and says so.
+#[test]
+fn a_2048_retro_style_loads_its_roots_and_falls_back_where_the_set_has_none() {
+    for (style, dir) in [
+        ("2097", r"Data\XML\2097_hud\"),
+        ("WIP3OUT", r"Data\XML\wo3_hud\"),
+    ] {
+        for mode in Mode::ALL {
+            let mut report = Vec::new();
+            let roots = hud_roots(
+                oag_2048::TITLE,
+                Some(style),
+                None,
+                None,
+                (mode, 1),
+                &mut report,
+            );
+            let skin = roots.skin.expect("a skin");
+            let root = hud_layout(roots.layouts, mode);
+            if mode == Mode::Detonator {
+                assert_eq!(skin.name, "2048", "{style}: the whole 2048 skin is drawn");
+                assert_eq!(skin.art, None, "{style}");
+                assert_eq!(root, hud_layout(oag_2048::TITLE.hud, mode), "{style}");
+                assert!(
+                    report
+                        .iter()
+                        .any(|line| line.contains("has no Detonator layout")),
+                    "{report:?}"
+                );
+            } else {
+                assert_eq!(skin.name, style);
+                assert!(root.starts_with(dir), "{style} {mode:?}: {root}");
+            }
+        }
+    }
+}
+
 /// The `HUD Style` list picks the roots a race reads. HD's executable names no skinned
 /// Eliminator literal, so every HD skin keeps the default Eliminator root; Omega's names
 /// all five modes. A title with no list (Pulse) ignores a style and says nothing.
@@ -218,7 +296,9 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
         ("2097", "/data/xml/2097_hud/"),
         ("wip3out", "/data/xml/wo3_hud/"),
     ] {
-        let (hud, skin) = hud_roots(oag_hd::TITLE, Some(style), None, None, &mut report);
+        let HudRoots {
+            layouts: hud, skin, ..
+        } = hud_roots(oag_hd::TITLE, Some(style), None, None, RACE, &mut report);
         assert!(skin.expect("a skin").font_role.is_some());
         for mode in [
             Mode::SingleRace,
@@ -239,7 +319,7 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
         ("2097", r"Data\XML\2097_HUD\"),
         ("WIP3OUT", r"Data\XML\wo3_HUD\"),
     ] {
-        let (hud, _) = hud_roots(oag_omega::TITLE, Some(style), None, None, &mut report);
+        let hud = hud_roots(oag_omega::TITLE, Some(style), None, None, RACE, &mut report).layouts;
         for mode in Mode::ALL {
             if mode == Mode::Detonator {
                 // The executable names one Detonator layout, and no skinned one.
@@ -259,7 +339,9 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
 
     // No name, or the list's own default: the title's roots, no font slot.
     for style in [None, Some(""), Some("HD")] {
-        let (hud, skin) = hud_roots(oag_hd::TITLE, style, None, None, &mut report);
+        let HudRoots {
+            layouts: hud, skin, ..
+        } = hud_roots(oag_hd::TITLE, style, None, None, RACE, &mut report);
         assert_eq!(
             hud_layout(hud, Mode::SingleRace),
             "/data/xml/arcade_hud.xml"
@@ -269,7 +351,15 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
 
     // An unknown name draws the default and is reported; a title with no list does neither.
     let mut report = Vec::new();
-    let (hud, _) = hud_roots(oag_hd::TITLE, Some("nonsense"), None, None, &mut report);
+    let hud = hud_roots(
+        oag_hd::TITLE,
+        Some("nonsense"),
+        None,
+        None,
+        RACE,
+        &mut report,
+    )
+    .layouts;
     assert_eq!(
         hud_layout(hud, Mode::SingleRace),
         "/data/xml/arcade_hud.xml"
@@ -280,7 +370,16 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
             .any(|line| line.contains("not in this title's list"))
     );
     let mut report = Vec::new();
-    let (hud, skin) = hud_roots(oag_pulse::TITLE, Some("2097"), None, None, &mut report);
+    let HudRoots {
+        layouts: hud, skin, ..
+    } = hud_roots(
+        oag_pulse::TITLE,
+        Some("2097"),
+        None,
+        None,
+        RACE,
+        &mut report,
+    );
     assert!(skin.is_none() && report.is_empty());
     assert_eq!(
         hud_layout(hud, Mode::SingleRace),
@@ -295,7 +394,16 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
 fn an_add_on_campaign_picks_its_own_layouts_by_mode() {
     for campaign in ["HD", "Fury"] {
         let mut report = Vec::new();
-        let (hud, skin) = hud_roots(oag_2048::TITLE, None, Some(campaign), None, &mut report);
+        let HudRoots {
+            layouts: hud, skin, ..
+        } = hud_roots(
+            oag_2048::TITLE,
+            None,
+            Some(campaign),
+            None,
+            RACE,
+            &mut report,
+        );
         assert!(skin.is_none());
         for (mode, file) in [
             (Mode::TimeTrial, "TimeTrial_HUD_HD.xml"),
@@ -314,13 +422,13 @@ fn an_add_on_campaign_picks_its_own_layouts_by_mode() {
             hud_layout(oag_2048::TITLE.hud, Mode::SingleRace)
         );
     }
-    let (hud, _) = hud_roots(oag_2048::TITLE, None, None, None, &mut Vec::new());
+    let hud = hud_roots(oag_2048::TITLE, None, None, None, RACE, &mut Vec::new()).layouts;
     assert_eq!(
         hud_layout(hud, Mode::Zone),
         r"Data\XML\2048_hud\Zone_HUD.xml"
     );
     let mut report = Vec::new();
-    let (hud, _) = hud_roots(oag_pulse::TITLE, None, Some("HD"), None, &mut report);
+    let hud = hud_roots(oag_pulse::TITLE, None, Some("HD"), None, RACE, &mut report).layouts;
     assert_eq!(
         hud_layout(hud, Mode::Zone),
         hud_layout(oag_pulse::TITLE.hud, Mode::Zone)

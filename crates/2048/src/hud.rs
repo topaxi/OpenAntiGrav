@@ -29,8 +29,8 @@
 //! **`2097_hud` and `wo3_hud` are present and unreachable from any code path
 //! found so far**, not proven dead: `search_strings` only walks Ghidra's
 //! auto-detected string table, which is demonstrably incomplete for this
-//! binary (see the caveat in race-hud-selection.md). Recorded and not acted
-//! on.
+//! binary (see the caveat in race-hud-selection.md). `HUD STYLE` offers them
+//! here ([`SKINS`]); the original never draws them.
 //!
 //! [ADR-0022]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0022-title-packages.md
 //! [`oag_hd::hud`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/hd/src/hud.rs
@@ -44,6 +44,145 @@
 /// race-hud-selection.md) branches on a runtime flag between exactly these
 /// two paths.
 pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
+    skins: SKINS,
+    ..BASE
+};
+
+/// `HUD STYLE` on 2048: its own HUD and the two retro sets its package ships and its
+/// executable never loads (`docs/ui/hud-skins.md`, "F. HUD STYLE and OFF"). The retro
+/// files are HD's, so they are authored 1920x1080 and drawn with HD's retro art rules.
+/// They cover arcade, elimination, time trial, speed lap and zone; a Detonator draws the
+/// 2048 skin. The loyalty figures are HD's `PI_HUD` rows, inherited: 2048 authors none.
+pub const SKINS: &[oag_title::HudSkin] = &[
+    oag_title::HudSkin {
+        name: "2048",
+        label_id: Some("OAG_DISPLAY_HUD_STYLE_2048"),
+        layouts: &BASE,
+        font_role: None,
+        art: None,
+        loyalty: 0,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
+    },
+    oag_title::HudSkin {
+        name: "2097",
+        label_id: None,
+        layouts: &oag_title::HudLayouts {
+            arcade: r"Data\XML\2097_hud\Arcade_HUD.xml",
+            time_trial: r"Data\XML\2097_hud\TimeTrial_HUD.xml",
+            speed_lap: r"Data\XML\2097_hud\SpeedLap_HUD.xml",
+            zone: r"Data\XML\2097_hud\Zone_HUD.xml",
+            elimination: r"Data\XML\2097_hud\Elimination_HUD.xml",
+            split: Some(SPLIT_2097),
+            split_layout: None,
+            ..BASE
+        },
+        font_role: Some("2097HUD"),
+        art: Some(&RETRO_ART),
+        loyalty: 6000,
+        grid: Some(oag_disc::Platform::Ps3),
+        font_file: Some(oag_title::hud::SkinFontFile {
+            latin: r"Data\XML\2097_hud\font\2097.fnt",
+            japanese: r"Data\XML\2097_hud\font\2097_jap.fnt",
+            russian: r"Data\XML\2097_hud\font\2097_russian.fnt",
+        }),
+        default_where_shared: true,
+    },
+    oag_title::HudSkin {
+        name: "WIP3OUT",
+        label_id: None,
+        layouts: &oag_title::HudLayouts {
+            arcade: r"Data\XML\wo3_hud\Arcade_HUD.xml",
+            time_trial: r"Data\XML\wo3_hud\TimeTrial_HUD.xml",
+            speed_lap: r"Data\XML\wo3_hud\SpeedLap_HUD.xml",
+            zone: r"Data\XML\wo3_hud\Zone_HUD.xml",
+            elimination: r"Data\XML\wo3_hud\Elimination_HUD.xml",
+            split: Some(SPLIT_WO3),
+            split_layout: None,
+            ..BASE
+        },
+        font_role: Some("wo3HUD"),
+        art: Some(&RETRO_ART),
+        loyalty: 10000,
+        grid: Some(oag_disc::Platform::Ps3),
+        font_file: Some(oag_title::hud::SkinFontFile {
+            latin: r"Data\XML\wo3_hud\font\wo3.fnt",
+            japanese: r"Data\XML\wo3_hud\font\wo3_jap.fnt",
+            russian: r"Data\XML\wo3_hud\font\wo3_russian.fnt",
+        }),
+        default_where_shared: true,
+    },
+];
+
+/// The retro sets' art: HD's rules for its own retro layouts, with 2048's font role for the
+/// labels that name `HUD`/`HUDSmall` (its plugins declare neither) and its safe area.
+const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
+    hud_font_role: "2048HUD",
+    hud_small_font_role: None,
+    safe_area: ART.safe_area,
+    ..oag_hd::hud::RETRO_ART
+};
+
+/// The retro sets' authored split-screen pairs, HD's shape.
+const fn retro_split(
+    arcade: [&'static str; 2],
+    elimination: [&'static str; 2],
+    vertical_arcade: [&'static str; 2],
+    vertical_elimination: [&'static str; 2],
+) -> oag_title::hud::SplitLayouts {
+    oag_title::hud::SplitLayouts {
+        arcade,
+        elimination,
+        view_height: 540,
+        vertical: Some(oag_title::hud::VerticalLayouts {
+            arcade: vertical_arcade,
+            elimination: vertical_elimination,
+            view_width: 960,
+        }),
+    }
+}
+
+const SPLIT_2097: oag_title::hud::SplitLayouts = retro_split(
+    [
+        r"Data\XML\2097_hud\SplitScreen_hud\SplitScreen_HUD_0.xml",
+        r"Data\XML\2097_hud\SplitScreen_hud\SplitScreen_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\2097_hud\SplitScreen_hud\SplitScreen_Elimination_HUD_0.xml",
+        r"Data\XML\2097_hud\SplitScreen_hud\SplitScreen_Elimination_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\2097_hud\SplitScreen_hud\Vert_SplitScreen_HUD_0.xml",
+        r"Data\XML\2097_hud\SplitScreen_hud\Vert_SplitScreen_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\2097_hud\SplitScreen_hud\Vert_SplitScreen_Elimination_HUD_0.xml",
+        r"Data\XML\2097_hud\SplitScreen_hud\Vert_SplitScreen_Elimination_HUD_1.xml",
+    ],
+);
+
+const SPLIT_WO3: oag_title::hud::SplitLayouts = retro_split(
+    [
+        r"Data\XML\wo3_hud\SplitScreen_hud\SplitScreen_HUD_0.xml",
+        r"Data\XML\wo3_hud\SplitScreen_hud\SplitScreen_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\wo3_hud\SplitScreen_hud\SplitScreen_Elimination_HUD_0.xml",
+        r"Data\XML\wo3_hud\SplitScreen_hud\SplitScreen_Elimination_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\wo3_hud\SplitScreen_hud\Vert_SplitScreen_HUD_0.xml",
+        r"Data\XML\wo3_hud\SplitScreen_hud\Vert_SplitScreen_HUD_1.xml",
+    ],
+    [
+        r"Data\XML\wo3_hud\SplitScreen_hud\Vert_SplitScreen_Elimination_HUD_0.xml",
+        r"Data\XML\wo3_hud\SplitScreen_hud\Vert_SplitScreen_Elimination_HUD_1.xml",
+    ],
+);
+
+/// The played roots with no skin list, what [`SKINS`] overrides.
+const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     arcade: skins::played::ARCADE,
     time_trial: skins::played::TIME_TRIAL,
     speed_lap: skins::played::SPEED_LAP,
