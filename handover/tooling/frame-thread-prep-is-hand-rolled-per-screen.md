@@ -23,8 +23,7 @@ the measurements; `just check-frame-thread-reads` froze 260 calls in 110 files, 
 - **The launcher placeholder** (`session/placeholder.rs`), after a failed launch.
 - **The PLAYER TAG screen** (`session/pilot_editor.rs`, two reads of the front end's root and
   the input screens). Found after the hit list.
-- **`std::fs` calls the counter does not hook**: KEEP's copy and DELETE on the REPLAYS page, the
-  mods search path `menu_tree::rebuilt` reads on the frame a language or mod reload lands.
+- **`std::fs` calls the counter does not hook**: KEEP's copy and DELETE on the REPLAYS page.
 - **Shape-A rows of the step 2 inventory not yet on `Prepared`** (they poll a `Task` of their
   own, so they are not frame reads): hud vector icons, the movie player, the VPK index and
   launcher art, `picker_stage/read.rs` (`finished_within`), the menu source, foliage builds, the

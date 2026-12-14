@@ -108,7 +108,9 @@ A landing frame still does the GPU half (a sheet upload, the new screen's render
 
 A return to a campaign (`RETURN TO GRID`) takes a read started when the race finished, so it
 does not wait for the disc. The read is dropped as a race loads, so no race holds a second copy
-of the screens' sheet. Its longest frame is the race's own teardown.
+of the screens' sheet. The frame that returns is still long (HD, release, about 470 ms at load 50,
+before and after): the race's teardown is about 160 ms of it, showing the screen about 50 ms,
+the rest unattributed.
 
 ## Still on the frame
 
