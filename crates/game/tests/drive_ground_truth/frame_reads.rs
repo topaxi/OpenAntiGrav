@@ -108,7 +108,6 @@ fn pures_chain_and_race_read_nothing_on_the_frame() {
     assert_reads_nothing(pure(), "frame-reads-pure", PURE);
 }
 
-
 #[test]
 #[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
 fn vitas_race_and_map_read_nothing_on_the_frame() {
