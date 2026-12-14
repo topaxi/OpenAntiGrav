@@ -58,9 +58,11 @@ impl Session {
         });
         let roster = stage.race.core.slot_teams().to_vec();
         let observation = stage.observation();
+        let teams = shell.team_details.clone();
         let facts = Facts {
             board: board.as_ref(),
             roster: &roster,
+            teams: &teams,
             laps: &laps,
             zone: zone.clone(),
             tournament: stage.run.tournament.as_ref(),
@@ -73,6 +75,7 @@ impl Session {
         let rebuild = Rebuild {
             title,
             roster: roster.clone(),
+            teams: teams.clone(),
             laps: laps.clone(),
             zone,
             tournament: stage.run.tournament.clone(),

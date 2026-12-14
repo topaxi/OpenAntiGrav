@@ -48,8 +48,16 @@ pub fn load(archives: &mut oag_assets::Archives, title: &oag_title::Title) -> Re
     let blob = archives
         .read_name(entry)
         .with_context(|| format!("reading {entry}"))?;
-    let definition = pure_campaign::parse(&oag_tables::fexml::text(&blob)?)
+    let mut definition = pure_campaign::parse(&oag_tables::fexml::text(&blob)?)
         .with_context(|| format!("reading {entry}"))?;
+    // A mounted pack declares its circuits, leagues, tournaments and teams as a fragment of the
+    // same file, and the chain lists them as the original does.
+    for manifest in &archives.manifests {
+        match pure_campaign::parse(manifest) {
+            Ok(pack) => definition.extend_with(pack),
+            Err(error) => log::warn!("{error:#} - that pack adds nothing to SINGLE PLAYER"),
+        }
+    }
     let mut stats = BTreeMap::new();
     for track in &definition.tracks {
         let file = format!(r"{}\{}", track.location, pure_campaign::STATS_FILE);

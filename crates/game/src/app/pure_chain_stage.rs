@@ -130,3 +130,12 @@ pub(crate) struct PureRevealStage {
     /// The front end's sheet, which holds the screen's picture.
     pub(crate) sprites: Arc<oag_hud::sprite::Sheet>,
 }
+
+impl PureRevealStage {
+    /// The page on show.
+    pub(crate) fn draws(&self) -> Vec<oag_ui::frontend::Draw> {
+        oag_ui_screens::endrace::pure::reveal::draw_list(&self.reveal, &self.layout, &|src| {
+            self.sprites.get(src)
+        })
+    }
+}

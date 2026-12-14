@@ -21,6 +21,7 @@ const CONFIRM_AFTER_TICKS: u32 = 60;
 pub(crate) struct Rebuild {
     pub(crate) title: &'static oag_title::Title,
     pub(crate) roster: Vec<String>,
+    pub(crate) teams: Vec<oag_raceplay::catalogue::Team>,
     pub(crate) laps: Vec<u32>,
     pub(crate) zone: Option<oag_ui_screens::endrace::ZoneResults>,
     pub(crate) tournament: Option<oag_raceplay::tournament::Progress>,
@@ -121,6 +122,7 @@ impl PureRuntime {
         let facts = crate::endrace::pure::Facts {
             board: Some(board),
             roster: &self.rebuild.roster,
+            teams: &self.rebuild.teams,
             laps: &self.rebuild.laps,
             zone: self.rebuild.zone.clone(),
             tournament: self.rebuild.tournament.as_ref(),
