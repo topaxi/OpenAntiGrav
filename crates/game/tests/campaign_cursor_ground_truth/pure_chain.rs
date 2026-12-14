@@ -132,6 +132,26 @@ fn quitting_a_tournament_race_lands_on_the_main_menu() {
     run(&profile, &script, "a.jsonl", &[]);
 }
 
+/// A race quit from the pause menu whose profile gained a gate runs `Show Unlocks` first, as the
+/// original does on every way out of a race (`ShowUnlocks_Build` against
+/// `Unlocks_SnapshotBeforeRace`), and then `Main Menu`. The medal is written mid-race, as the
+/// original's was (`docs/formats/pure-campaign.md`, "What the original reveals after a race"): a
+/// Championship medal at Venom opens Flash.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn quitting_a_race_shows_what_it_opened_before_the_main_menu() {
+    let profile = Profile::fresh("pure-quit-reveal");
+    let script = format!(
+        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 10; \
+         medal tournament/Championship/Venom bronze; escape; until stage=menu; \
+         select pause_quit; press cross; ticks 10; expect screen.id=pure-reveal; \
+         expect \"title=Flash Class\"; press cross; {}",
+        to_tournament_team(),
+        reopens_on_the_first_row(),
+    );
+    run(&profile, &script, "a.jsonl", &[]);
+}
+
 /// A finished tournament race, left before the next leg, lands on `Main Menu`.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]

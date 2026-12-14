@@ -501,6 +501,16 @@ impl Driver {
                 self.session.gpu.lose_device();
                 self.frame(None)?;
             }
+            Step::Medal { event, medal } => {
+                let Some(shell) = self.session.shell.as_ref() else {
+                    bail!("no disc is open to record a medal against");
+                };
+                let title = crate::records::campaign_title(shell.title, shell.platform);
+                self.session
+                    .records
+                    .record_campaign(&title, event, Some(*medal), None);
+                self.frame(None)?;
+            }
             Step::Quit => {}
         }
         Ok(())
@@ -1008,6 +1018,10 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
                 screen
             }
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
+            crate::app::screen_stage::Screen::PureReveal(open) => Screen {
+                title: open.reveal.page().to_string(),
+                ..overlay("pure-reveal")
+            },
             crate::app::screen_stage::Screen::Join(open) => Screen {
                 busy: stage.change.is_some(),
                 ..join_screen(open.screen())
