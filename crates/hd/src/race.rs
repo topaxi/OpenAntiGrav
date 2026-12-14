@@ -926,10 +926,12 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // texture is `hd_rockettrail.rcsmaterial`'s `Texture2`, the one its
     // program samples once the frame clock passes 3.3 s, which is all of a
     // race. See `docs/ghidra/functions/ps3-hdfury-eu/rocket-trail.md`. Omega
-    // ships the textures but no ramp, so it stays unwired.
+    // computes its own table instead.
     rocket_trail: Some(oag_title::weapons::RocketTrail {
         texture: "Data/RibbonEffects/textures/smoke_trails_frame2_alpha.gtf",
-        opacity_ramp: "Data/RibbonEffects/textures/smoke_trails_opacity_ramp.tga",
+        opacity_ramp: oag_title::weapons::OpacityRampSource::Entry(
+            "Data/RibbonEffects/textures/smoke_trails_opacity_ramp.tga",
+        ),
     }),
     // The Missile's four `FatLine` elements: `Missile_Init_q` (`0x0011c5d0`)
     // takes two of `RibbonEffects` pool `+0x50` (the stub) and two of pool `+0x68`
@@ -976,7 +978,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
                 ramp: false,
             },
             pool: 20,
+            count: 16,
         }),
+        head_orbit: None,
     }),
     // `leachbeam_triangle.rcsmodel`'s material names the glow and the noise;
     // the live draw binds a 128x128 on unit 0 and a 256x256 on unit 1. See

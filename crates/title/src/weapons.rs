@@ -493,13 +493,13 @@ pub struct WeaponModels {
     pub magstrip_pob: bool,
     /// The Rocket's smoke ribbon: `RibbonEffects` pool 4, its texture and the opacity
     /// ramp its nodes age through (`oag_fx::rocket_smoke`). `None` where the ribbon
-    /// law is unread, every title but HD.
+    /// law is unread: Pulse and Pure.
     pub rocket_trail: Option<RocketTrail>,
     /// The flying Missile's own ribbons: per head a short stub and a helix, both
     /// `FatLine` elements (`oag_fx::fat_line`). `None` where the Missile's ribbons
-    /// are unread, every title but HD.
+    /// are unread: Pulse and Pure.
     pub missile_trail: Option<MissileTrail>,
-    /// HD's LeachBeam strip: the ribbon `LeachBeam_DrawStrip` builds from the
+    /// The HD lineage's LeachBeam strip: the ribbon `LeachBeam_DrawStrip` builds from the
     /// target's anchor trail and its two textures (`oag_fx::leach_strip`). `None`
     /// where Pulse's ribbon is drawn instead.
     pub leach_strip: Option<LeachStrip>,
@@ -586,8 +586,20 @@ pub struct MagstripWake {
 pub struct RocketTrail {
     /// The texture the ribbon's material samples in a race.
     pub texture: &'static str,
-    /// The 256-entry alpha table, as the executable names it.
-    pub opacity_ramp: &'static str,
+    /// The 256-entry alpha table a node's age indexes.
+    pub opacity_ramp: OpacityRampSource,
+}
+
+/// Where the ribbons' alpha table comes from. One table serves the Rocket's ribbon
+/// and the Missile's helices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpacityRampSource {
+    /// An archive entry the executable reads: HD's `smoke_trails_opacity_ramp.tga`.
+    Entry(&'static str),
+    /// Computed by the executable at start-up, `trunc(255 (1 - i/255)^3)`: 2048's and
+    /// Omega's, which ship no ramp file
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`).
+    Cubed,
 }
 
 /// One `FatLine` element's config block: the numbers the engine copies out of its
@@ -623,12 +635,26 @@ pub struct MissileTrail {
     pub stub: FatLineSpec,
     /// The winding element (pool `+0x68`).
     pub helix: FatLineSpec,
-    /// The Missile explosion's sixteen streaks, drawn with the same element class from a
+    /// The Missile explosion's streaks, drawn with the same element class from a
     /// pool of their own. `None` where the explosion's streaks are unread.
     pub blast_streak: Option<BlastStreak>,
+    /// Where each head's ribbons are laid. `None` lays them at the two flare anchors.
+    pub head_orbit: Option<HeadOrbit>,
 }
 
-/// The Missile explosion's streak element: `RibbonEffects` pool `+0x5c`, twenty elements
+/// The two heads' orbit of the Missile's flight path: one at `+`, one at `-`
+/// `radius * min(age / ramp, 1)` of `sin(rate age)` across and `cos(rate age)` up.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeadOrbit {
+    /// The full radius, world units.
+    pub radius: f32,
+    /// Seconds the radius takes to grow from zero.
+    pub ramp: f32,
+    /// Radians per second.
+    pub rate: f32,
+}
+
+/// The Missile explosion's streak element: HD's `RibbonEffects` pool `+0x5c`, twenty elements
 /// shared by every live explosion (`docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`,
 /// "The sixteen entries").
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -639,6 +665,8 @@ pub struct BlastStreak {
     pub line: FatLineSpec,
     /// Elements in the pool.
     pub pool: usize,
+    /// Streaks one blast takes from the pool.
+    pub count: usize,
 }
 
 /// What HD's LeachBeam strip draws with - see [`WeaponModels::leach_strip`].
@@ -648,7 +676,8 @@ pub struct BlastStreak {
 /// `leachbeam_triangle.rcsmodel`'s material).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeachStrip {
-    /// `hd_leechbeam_glow`: 256x256, unit 1.
+    /// Unit 1: HD's `hd_leechbeam_glow` (256x256); 2048's and Omega's `hd_leechbeam`
+    /// (128x32), which their strip model names.
     pub glow: &'static str,
     /// `hd_waketrail_clouds`: 128x128, unit 0.
     pub noise: &'static str,

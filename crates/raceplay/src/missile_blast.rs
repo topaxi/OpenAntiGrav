@@ -15,8 +15,9 @@
 //!   `bloom` and `rays` scaled 1 to 18 over 60 frames) run on that age, and so do
 //!   the `UV_offset` and `Shockwave_scalar` the three materials read.
 //! - **The pool.** Sixteen entries, taken while the count is below sixteen.
-//! - **The streaks.** Each entry starts sixteen `ThickLine_bighalo` streaks from a
-//!   pool of twenty shared by all blasts (confidence 80); see [`streaks`].
+//! - **The streaks.** Each entry starts the title's count of `ThickLine_bighalo` streaks
+//!   (HD 16, 2048 and Omega 10) from a pool of twenty shared by all blasts (HD
+//!   confidence 80); see [`streaks`].
 //!
 //! # What is chosen, not measured
 //!
