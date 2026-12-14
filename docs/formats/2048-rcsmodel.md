@@ -634,7 +634,7 @@ nothing. Read by `oag_rcs::rcsmodel::psp2::nodes::Scene::inverse_binds`. The mat
 whole placement: Queens Mall's first is a half turn about `y` with the translation
 `(3.5, -52.5, 0)`, which puts the mesh's top row at its post (y 309.7).
 
-A vertex draws through `p * inverse_bind[j] * world[j](t)`, blended by its weights
+A vertex draws through `p * inverse_bind[j] * world[j]` at time t, blended by its weights
 (`oag_mesh::mesh::rcs::psp2`'s `banner_skin`). Evidence that it is the original's placement
 (confidence 95, a capture): on the grid capture the six banners in view are Piranha, Feisar and
 Auricom on the left and Qirex, AG-R and AG Systems on the right, each on the pole the original
