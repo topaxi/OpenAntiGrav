@@ -355,42 +355,19 @@ pub(super) fn envsettings_name(vex_name: &str) -> Option<String> {
 /// searched ahead of the DLC one, per `oag_assets::source::Archives::holder_of`.
 const FRONT_END_ENVSETTINGS: &str = "/data/fe/fe.track.envsettings";
 
-/// The circuit's `.envsettings` blob and the label of the archive it came
-/// from, **an add-on pack's copy first**, else the first copy any archive holds.
+/// The circuit's `.envsettings` blob and the label of the archive it came from.
 ///
-/// The base `data.psarc` of 2048 ships the HD Campaign circuits' paths too and
-/// its copies disagree with the pack's (Vineta K's sun diffuse is half of the
-/// pack's); the original's setters read the pack's live on that circuit
-/// (exposure.md, "The setters carry the circuit's own file"). The one lookup
-/// every circuit-file reader here shares, so light, fog and exposure cannot
-/// read different copies of one circuit.
+/// The one lookup every circuit-file reader here shares, so light, fog and exposure cannot
+/// read different copies of one circuit. Which copy a name resolves to is the archive set's
+/// rule, an add-on package's circuits over the bulk archive's included
+/// (`oag_title::AddOn::shadows_base`; the original's setters read the pack's live,
+/// exposure.md, "The setters carry the circuit's own file").
 pub(super) fn read_circuit_envsettings(
     archives: &mut oag_assets::Archives,
     name: &str,
 ) -> Option<(String, Vec<u8>)> {
-    let copies = archives.read_every_name(name);
-    let from_pack = |label: &str| {
-        let file = pack_file_name(label);
-        archives
-            .add_ons
-            .iter()
-            .any(|add_on| file.eq_ignore_ascii_case(pack_file_name(add_on.archive)))
-    };
-    let at = copies
-        .iter()
-        .position(|(label, _)| from_pack(label))
-        .unwrap_or(0);
-    // A name only a loose layer (override or fallback) holds is no archive's
-    // copy, so `read_every_name` lists none of it; `read_name` still finds it.
-    copies.into_iter().nth(at).or_else(|| {
-        let blob = archives.read_name(name).ok()?;
-        Some((String::new(), blob))
-    })
-}
-
-/// The last path component of an archive label or name, either separator.
-fn pack_file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\']).next().unwrap_or(path)
+    let blob = archives.read_name(name).ok()?;
+    Some((archives.holder_label(name).to_string(), blob))
 }
 
 /// Reads and parses one `.envsettings` file off the archive set, or `None`
