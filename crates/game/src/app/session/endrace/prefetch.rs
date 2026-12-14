@@ -7,6 +7,7 @@
 //! frame"). Here it starts on the race's first frame and the finish only assembles the result.
 
 use log::warn;
+use oag_thread::prepared::Prepared;
 
 use crate::app::race_stage::endrace::EndRacePrep;
 use crate::app::race_stage::endrace_touch::TouchPrep;
@@ -15,7 +16,7 @@ use crate::app::stage::Stage;
 use super::super::Session;
 
 /// What the worker built, in the dialect of the title's own end-of-race pages.
-pub(crate) enum Prepared {
+pub(crate) enum EndRaceBuilt {
     /// Pulse's and HD's screens.
     Disc(Box<EndRacePrep>),
     /// 2048's `RaceSummary` pages.
@@ -29,26 +30,9 @@ struct TouchArgs {
     scales: Vec<(String, f32)>,
 }
 
-/// The worker building a race's EndRace screens. Natively an [`oag_thread::Task`]; on the web
-/// nothing is ever started (wgpu's web types are not `Send`), so the type is uninhabited there
-/// and every `Option` of it is `None`.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) type Prefetch = oag_thread::Task<Option<Prepared>>;
-
-/// See the native alias above.
-#[cfg(target_arch = "wasm32")]
-pub(crate) enum Prefetch {}
-
-#[cfg(target_arch = "wasm32")]
-impl Prefetch {
-    pub(crate) fn is_finished(&self) -> bool {
-        match *self {}
-    }
-
-    pub(crate) fn join(&mut self) -> Option<Result<Option<Prepared>, oag_thread::Panicked>> {
-        match *self {}
-    }
-}
+/// The worker building a race's EndRace screens. Nothing is ever started on the web (wgpu's web
+/// types are not `Send`), so every `Option` of it is `None` there.
+pub(crate) type Prefetch = Prepared<Option<EndRaceBuilt>>;
 
 /// What the build needs, all owned so the closure can leave the frame thread.
 pub(crate) struct EndRacePrepArgs {
@@ -85,7 +69,7 @@ impl EndRacePrepArgs {
 
     /// Opens the source, reads the screens and builds the GPU side. `None` after saying why:
     /// the caller then keeps the built-in results table for this race.
-    pub(crate) fn run(mut self) -> Option<Prepared> {
+    pub(crate) fn run(mut self) -> Option<EndRaceBuilt> {
         // Between its phases the worker looks at whether the process is leaving, so an exit
         // does not wait out a disc read and a GPU build nobody will see.
         // Debug builds only: the exit-while-prefetching test holds the worker up so the process
@@ -180,7 +164,7 @@ impl EndRacePrepArgs {
                         self.buttons_font,
                     );
                 }
-                Some(Prepared::Disc(Box::new(prep)))
+                Some(EndRaceBuilt::Disc(Box::new(prep)))
             }
             Err(error) => {
                 warn!("cannot build the EndRace screens' own renderer: {error:#}");
@@ -190,7 +174,11 @@ impl EndRacePrepArgs {
     }
 
     /// 2048's half of [`Self::run`]: the pages' layout, their sheet and their renderer.
-    fn run_touch(self, archives: &mut oag_assets::Archives, touch: TouchArgs) -> Option<Prepared> {
+    fn run_touch(
+        self,
+        archives: &mut oag_assets::Archives,
+        touch: TouchArgs,
+    ) -> Option<EndRaceBuilt> {
         let global_refs: Vec<(&str, &str)> = self
             .globals
             .iter()
@@ -225,7 +213,7 @@ impl EndRacePrepArgs {
         ) {
             Ok(prep) => {
                 log::debug!("endrace: the touch pages are built");
-                Some(Prepared::Touch(Box::new(prep)))
+                Some(EndRaceBuilt::Touch(Box::new(prep)))
             }
             Err(error) => {
                 warn!("cannot build the EndRace pages' renderer: {error:#}");
@@ -324,13 +312,8 @@ impl Session {
             let Stage::Race(stage) = self.stack.top_mut() else {
                 return;
             };
-            stage.endrace_prefetch = args.map(|args| {
-                let guard = oag_thread::gpu_workers::Guard::enter("endrace-prefetch");
-                oag_thread::Task::spawn("endrace-prefetch", move || {
-                    guard.hold_to_thread_end();
-                    args.run()
-                })
-            });
+            stage.endrace_prefetch =
+                args.map(|args| Prepared::spawn_gpu("endrace-prefetch", move || args.run()));
         }
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
@@ -340,19 +323,16 @@ impl Session {
 
     /// The prepared screens: the worker's when it ran and succeeded, else built here. `None`
     /// when they cannot be built, which has been said already.
-    pub(super) fn take_endrace_prep(&mut self) -> Option<Prepared> {
-        let task = match self.stack.top_mut() {
+    pub(super) fn take_endrace_prep(&mut self) -> Option<EndRaceBuilt> {
+        let prefetch = match self.stack.top_mut() {
             Stage::Race(stage) => stage.endrace_prefetch.take(),
             _ => None,
         };
-        if let Some(mut task) = task {
-            match task.join() {
-                Some(Ok(prep)) => return prep,
-                Some(Err(_)) => warn!("the EndRace prefetch panicked; building the screens now"),
-                None => {}
-            }
+        let build_now = || self.endrace_prep_args()?.run();
+        match prefetch {
+            Some(prefetch) => prefetch.take_or_else(build_now),
+            None => build_now(),
         }
-        self.endrace_prep_args()?.run()
     }
 }
 

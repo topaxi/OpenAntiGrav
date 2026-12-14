@@ -222,8 +222,8 @@ impl Drop for RaceStage {
         self.write_auto_replay();
         self.endrace_cancel
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        if let Some(mut task) = self.endrace_prefetch.take() {
-            drop(task.join());
+        if let Some(mut prefetch) = self.endrace_prefetch.take() {
+            drop(prefetch.take());
         }
     }
 }

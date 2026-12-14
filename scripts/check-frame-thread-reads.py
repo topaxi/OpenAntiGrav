@@ -17,7 +17,8 @@ What does not count, one rule each:
 - **test code**: `#[cfg(test)]` items, `tests/` directories, `tests.rs`,
   `*_tests.rs` and files declared `#[cfg(test)] mod x;`;
 - **worker argument**: anything between the parentheses of `spawn(`,
-  `spawn_scoped(`, `on_big_stack(` or `par_map(` (`Task::spawn` included);
+  `spawn_gpu(`, `spawn_scoped(`, `on_big_stack(` or `par_map(` (`Task::spawn` and
+  `Prepared::spawn` included);
 - **worker file**: `WORKER_FILES`, directories that run wholly on a worker;
 - **worker function**: `WORKER_FNS`, a named function a worker calls, in a file
   that mixes worker and frame code.
@@ -80,7 +81,7 @@ WORKER_FILES = ("crates/raceplay/src/load/",)
 WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `open`: the closure of the `clip::Player::spawn` in `UnlockMovie::pump`.
     "crates/game/src/unlock_movie.rs": ("open",),
-    # `Reader::model`: from `build`, inside `HullCraft::start`'s `team-hull` task
+    # `Reader::model`: from `build`, inside `TeamHull::start`'s `team-hull` job
     # (the web build's inline `start` has one thread).
     "crates/game/src/team_hull.rs": ("model",),
     # `Disk`'s reads: only `Scan::start_within`'s `music-folder` task and the
@@ -239,7 +240,7 @@ TOKEN = re.compile(
     )
 )
 DEFINITION = re.compile(r"\bfn\s+$")
-WORKER_CALL = re.compile(r"\b(?:spawn|spawn_scoped|on_big_stack|par_map)\s*(?:::\s*<[^()]*>)?\(")
+WORKER_CALL = re.compile(r"\b(?:spawn|spawn_gpu|spawn_scoped|on_big_stack|par_map)\s*(?:::\s*<[^()]*>)?\(")
 TEST_ATTR = re.compile(r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*)?test\b[^\]]*\]")
 TEST_MOD = re.compile(
     r"#\s*\[\s*cfg\s*\(\s*(?:all\s*\(\s*)?test\b[^\]]*\]\s*"
@@ -424,6 +425,7 @@ def selftest() -> None:
         'fn f() { Task::spawn("a", move || open_source(a)); }',
         'fn f() { oag_thread::Task::spawn("a", move || { let x = open_source(a); }); }',
         "fn f() { std::thread::spawn(|| File::open(p)); }",
+        'fn f() { Prepared::spawn_gpu("a", move || open_source(a)); }',
         "fn f() { scope.spawn_scoped(s, move || read_dir(p)); }",
         'fn f() { on_big_stack("a", || Archive::open(p)); }',
         "fn f() { oag_thread::par_map(&items, |i| archives.read_name(i)); }",
