@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-01
+updated: 2026-12-14
 summary: "Water: Omega/2048 planar reflection, borrowed laws on Pulse and Pure (lane 8), Omega Zone model and several frame checks open"
 categories: [rendering, frontend]
 size: XL (60)
@@ -84,7 +84,8 @@ Pulse and Pure author no reflect set and no sky paraboloid. Under `HD` or
 `Omega` they reflect the title's own sky cube only, resampled to the dual
 paraboloid `mesh::sky_paraboloid` builds (chosen, not measured; Amphiseum's
 `water` is the HD precedent for a sea that reflects only the sky). A planar
-pass over Pulse geometry is the own-design section's question, not this one's.
+pass over Pulse geometry is `enhanced`'s alone (water.md, "Enhanced: the planar reflection");
+a borrowed law has none.
 
 ## Left over from the own-design water
 
@@ -145,6 +146,12 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
 - `enhanced` has its own look from below since 2026-12-01
   ([water.md](../../docs/rendering/water.md), "Enhanced: from below"); Pulse's listed seas lie
   below their racing lines, so only Vineta K shows it in a race. Not judged by the maintainer yet.
+
+- **`enhanced` water's planar reflection** (water.md, "Enhanced: the planar reflection"). Not
+  captured: the `16_Track` river and a reversed circuit (their load tests assert the pass). Craft
+  are not mirrored. No frame cost on the Deck, a phone, at 4K or in split screen. On Pulse's menu
+  skin the REFLECTION RESOLUTION label runs into the row's arrows, as SCREEN FILTER STRENGTH's does
+  there: a label-fit question for the skin.
 
 ## Next Steps
 
