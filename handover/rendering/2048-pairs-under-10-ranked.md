@@ -149,10 +149,22 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    `diffuse_normal_specular` #16"). Mean grey main -> now: `amphiseum` 20.79 -> 11.61, `moa-therma` 20.68 -> 12.88,
    `sol-2` 16.30 -> 10.65, `metropia` 13.40 -> 10.43, `talons-junction` 10.85 -> 8.80, `sebenco-climb` 17.83 -> 14.59,
    `modesto-heights` 17.04 -> 14.60, `ubermall` 16.04 -> 15.55, `anulpha-pass` 13.61 -> 13.17, `dlc-vineta-k` 13.71 ->
-   13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main. Moa's `road` +
-   `sides` 7.50 -> 4.38 (target 3: **not met**). Audit items not touched: the fog curve (Moa density 0.0004; the
-   2026-11-09 sweep moved no band by 0.6), the constant-colour products' sRGB step and the sea's specular (neither on
-   Moa's box), HD's blend factors. **Moa permutation read (2026-12-14, `2048-moa-wall-light`): clean negative.** The circuit picker sends a track-bit lightmapped draw to #14/#20 (craft shadow) and any other to #16/#22, the `VLn` program when a light is selected; ours draws both axes already, so nothing to wire. Moa's `road` + `sides` stays 4.38: about 0.7 of it is a horizontal parallax offset (best shift +5 px, near left +7, far 0; a pose/capture term for lane 8), the rest a grey deficit that grows with distance (far road -10 levels, right wall -4; ours' fog is near zero there, the original's is unread). **Moa live read done (2026-12-14, `2048-moa-live-read`): fog and Nova are ours' values (clean negative, nothing to wire).** Zeroing the original's fog density moves nothing; its grid craft is 0.099 units to the side of ours (the parallax share: `road` + `sides` 4.53 -> 3.47 between two rival-less posed renders, lane 8); and most of the far road's -10 is the rival craft inside the box (ours dark, theirs glowing red, lane 6). **Left (Moa):** right wall -4 and 2 to 3 levels of far road, unexplained; only the lightmap texel there is unread. Posed and with no rivals, Moa's `road` + `sides` is 3.47, still above the target of 3 (4.38 as drawn). Evidence: `2048-material-params.md`, "Moa's live values". Amphiseum's blue pit panels and black right wall are still unread.
+   13.52, `dlc-vineta-k-speed-pad` 22.48 -> 21.18; the other five unchanged; none rose against main.
+   (c) Moa's right wall and the grid offset: **closed (2026-12-14, `2048-moa-wall-lightmap`)**. Ours lit the DLC circuits
+   that `data.psarc` also ships (Moa, Vineta K, Anulpha, Chenghou) with the base bake; the original draws the pack's
+   ([archive-mount.md](../../docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
+   base"). And 2048's grid walk had PSP's 8190/8192 blend
+   ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's weights are a whole
+   sixth"). Mean grey before -> after: `sol-2` 10.65 -> 8.52, `moa-therma` 12.88 -> 10.82, `metropia` 10.43 -> 8.80,
+   `dlc-vineta-k` 13.52 -> 12.16, `amphiseum` 11.61 -> 10.26, `ubermall` 15.55 -> 14.29, `empire-climb` 13.79 -> 12.85,
+   `talons-junction` 8.80 -> 9.08, `modesto-heights` 14.60 -> 15.54 (**over the 0.5 limit**, open below).
+   **Open:** (1) Modesto's rise: read its grid pose (the Vita3K walk to the Fury node `grid8_4_1` with `--read-pose`
+   stalled at the title on 6 of 8 boots); if ours' slot matches, the rise is something the old offset compensated.
+   (2) `dlc-vineta-k-speed-pad`: theirs has a sunlit patch at the tunnel's far end and ours never did; the pack's bake
+   darkens ours' road by 3 to 5 levels there (pair still 21.18 -> 20.86). (3) Pack against patch order is unmeasured.
+   (4) `Spline::project` still blends with PSP's factor on 2048. Audit items not touched: the fog curve, the
+   constant-colour products' sRGB step, the sea's specular, HD's blend factors, Amphiseum's blue pit panels and black
+   right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
 4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
@@ -175,7 +187,7 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
 8. **Capture fixes (status measure; capture; size M (50)).** Not render lanes: (a) `2048-pickup-missile` is a mid-lap
    original against ours at the start; score the pickup disc box only or recapture at the same state; (b) `mall`'s scene
    sits 9 px higher in ours' alignment search (edge correlation 0.18 to 0.33), `mall-speed-pad` 5 px; (c) substituted
-   grids' rival roster; (d) the Zone pairs' camera (below); (e) Moa Therma's grid slot: ours spawns 0.099 units to the side of the original's (x -385.552 against -385.651, heading equal), worth about 1 of `road` + `sides`; the spawn law behind it is not read.
+   grids' rival roster; (d) the Zone pairs' camera (below).
 
 **Cheap lanes alone do not reach the target.** Lanes 1, 2, 6 and 7 and the tunnel glass remove at most about 25 of the
 summed net, and no grid pair needing more than about 5 grey gets under 10 without lanes 3 and 4.

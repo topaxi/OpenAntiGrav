@@ -392,8 +392,9 @@ four siblings), see
 [exposure.md](../ghidra/functions/vita-2048-eu-v104/exposure.md). A DLC
 circuit's values come from the pack's copy of the file, not the one inside
 `data.psarc` (Vineta K: 0.5 / 8 / 0.05 against 0.6 / 12 / 0.05, read live), and
-ours reads them so; the light and fog keys still take the base copy (exposure.md,
-"Open"). Pinned per base circuit by
+ours reads them so, as it does every file of a pack's circuit
+([archive-mount.md](../ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
+base"). Pinned per base circuit by
 [psp2_sky_fog_ground_truth.rs](../../crates/raceplay/tests/psp2_sky_fog_ground_truth.rs);
 the drawn values by `vita_2048_lighting_ground_truth.rs` (Altima) and
 `vita_2048_hud_event_ground_truth.rs` (Vineta K, the pack's copy).

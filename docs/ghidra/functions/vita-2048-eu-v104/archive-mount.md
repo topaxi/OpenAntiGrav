@@ -66,10 +66,33 @@ experiment cannot say which wins a collision. The dependence is a fact about
 
 What is chosen, not measured: `data2` ahead of `data1`, because it is the later
 mount and the later revision (the three-way text paths grow with every
-archive). The DLC packs are mounted last, so by the same reading they would also
-shadow the patch; this project keeps them behind the base, as it did before,
-because their order against the patch is untested and the four circuits both
-carry are byte-different in 290 of 312 shared paths.
+archive).
+
+## A DLC pack's circuits shadow the base (2026-12-14, `2048-moa-wall-lightmap`)
+
+**Confidence: 90** for the DLC pack over `data.psarc`; the pack against the patch is untested.
+
+`data.psarc` and `dlc1.psarc` both ship the model, lightmaps, collision, PVS and `track.EnvSettings` of Moa Therma,
+Vineta K, Anulpha Pass and Chenghou Project, as different bakes (`dlc1`'s Moa authors a sun diffuse of
+`3.0 2.78 1.95` and `ShadowLight diffuse nova scale` 0.0, `data`'s `1.5 1.41 0.98` and 0.3). Two observations say the
+pack answers:
+
+- **The setters read the pack's `EnvSettings` live** on Vineta K ([exposure.md](exposure.md), "The setters carry the
+  circuit's own file").
+- **The pixels.** Moa's right wall is lit by the lightmap alone (switching off our sun and specular terms does not
+  move it). With `data.psarc`'s lightmap it averages `25.2 26.3 25.1` against the original's `29.3 30.4 28.5`; with
+  `dlc1.psarc`'s it averages `29.3 30.4 28.5`, and every luminance band of the box agrees to 0.4 (box
+  `620,175,960,340` of the `2048-vita/moa-therma` pair). The two copies of `nova_mesh_combine_track_34-lmap.gxt`
+  differ in bytes, not in size.
+
+So `oag_2048` serves a path under `Data/art/published/DLC1/environments/` from the pack that holds it
+(`oag_title::AddOn::shadows_base`). The update archives stay searched ahead of the pack: `data1.psarc` carries the
+four circuits' materials, and no experiment has set it against the pack. The sound banks and
+`DLC1/plugins/tracks/Definition.xml` the base also ships are left to the base, unmeasured.
+
+The change reaches collision and spline data too, because a circuit is one bake. All four circuits' forward
+directions trace identically over 3,600 Autopilot ticks before and after; Moa Therma reversed and Chenghou Project
+reversed, whose base `.vex` decodes to no triangles, now load and drive.
 
 The numbers behind it, from `overlap.txt` (SHA-1 of
 the inflated entry): `data1` and `data` share 753 paths and 734 differ; `data2`
