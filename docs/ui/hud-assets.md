@@ -186,7 +186,7 @@ there, from the cited evidence.
 | --- | --- | --- |
 | `2048_hud` (5 roots wired: `arcade`, `elimination`, `speedlap`, `speedlap_timetrial`, `zone`; + `zombie`, `mptag`, `checkpoint`, `detonator` ...) | five wired (`oag_2048::hud::LAYOUTS`), the rest named in `ROOTS` | default: the race managers hard-code `2048_hud\` ([2048-hud.md](../formats/2048-hud.md)) |
 | Bare root (8 files) | wired only for the attract demo (`skins::demo`) | the demo manager |
-| `2097_hud`, `wo3_hud` (58 files each across subfolders) | unwired | **no way in found**: no `HUD Style` list, no `PI_HUD` rows (`PI_HUD` appears in 0 plugin files, against 1 on HD/Omega), the executable holds no `wo3_hud`/`2097_hud` string; stats strings `STATS_WON_*_HUD` say a choice once existed. Treat as unreachable (confidence 70) |
+| `2097_hud`, `wo3_hud` (58 files each across subfolders) | wired by us (`oag_2048::hud::SKINS`, [hud-skins.md](hud-skins.md), part F); HD's layouts on the 1920x1080 grid | the original offers **no way in**: no `HUD Style` list, no `PI_HUD` rows (`PI_HUD` appears in 0 plugin files, against 1 on HD/Omega), the executable holds no `wo3_hud`/`2097_hud` string; stats strings `STATS_WON_*_HUD` say a choice once existed (confidence 70). Ours: `HUD STYLE` |
 | `splitscreen_hud` (31), `splitscreenzone_hud` (16), `duel_hud` (5 + 5) | unwired: `split: None`, own `SplitHud_2048.toml` is drawn instead | two-player split / Duel in the original; confidence 60 |
 | `hud/models` (44), `hud/materials` (6) | unwired | `nitro_bars_*`, `zone_battle_hud_*`, VR panels; not determined |
 | `hud/debug/test_hud{1,2,3}.gxt` | never | debug textures, nothing names them |
@@ -196,7 +196,7 @@ there, from the cited evidence.
 | Family | Finding |
 | --- | --- |
 | Default / bare root skin | **ported**: Omega carries HD's roots at HD's paths and draws them; 2048 ships the bare root and plays it only as the demo. |
-| `2097_hud`, `wo3_hud` | **ported** on Omega (`oag_omega::hud::SKINS`, own ground-truth test `hud_style_ground_truth`); **checked, differs** on 2048 (files present, no selector or unlock rows). |
+| `2097_hud`, `wo3_hud` | **ported** on Omega (`oag_omega::hud::SKINS`, own ground-truth test `hud_style_ground_truth`); **checked, differs** on 2048 (files present, no selector or unlock rows in the original; offered by ours since 2026-12-14). |
 | `2048_hud` | 2048 plays it; **checked, applies, not wired** on Omega (119 files, `_vr`/`_split_h/_v` extras, selector in the executable not read). |
 | `splitscreen_hud` | HD **wired**, Omega **ported**; **checked, applies, not wired** on 2048 (31 authored files, 2048 draws our own TOML). |
 | `splitscreenzone_hud`, `duel_hud` | **checked, applies, not wired** on HD, Omega and 2048 (no Zone-split or Duel mode here). |

@@ -3012,6 +3012,7 @@ name = "oag-2048"
 version = "0.1.0"
 dependencies = [
  "oag-assets",
+ "oag-disc",
  "oag-hd",
  "oag-tables",
  "oag-testdata",

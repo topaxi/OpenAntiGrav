@@ -72,13 +72,18 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
 pub const SKINS: &[oag_title::HudSkin] = &[
     oag_title::HudSkin {
         name: "HD",
+        label_id: None,
         layouts: &BASE,
         font_role: None,
         art: None,
         loyalty: 0,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
     oag_title::HudSkin {
         name: "2097",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: "/data/xml/2097_hud/arcade_hud.xml",
             time_trial: "/data/xml/2097_hud/timetrial_hud.xml",
@@ -90,9 +95,13 @@ pub const SKINS: &[oag_title::HudSkin] = &[
         font_role: Some("2097HUD"),
         art: Some(&RETRO_ART),
         loyalty: 6000,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
     oag_title::HudSkin {
         name: "WIP3OUT",
+        label_id: None,
         layouts: &oag_title::HudLayouts {
             arcade: "/data/xml/wo3_hud/arcade_hud.xml",
             time_trial: "/data/xml/wo3_hud/timetrial_hud.xml",
@@ -104,13 +113,16 @@ pub const SKINS: &[oag_title::HudSkin] = &[
         font_role: Some("wo3HUD"),
         art: Some(&RETRO_ART),
         loyalty: 10000,
+        grid: None,
+        font_file: None,
+        default_where_shared: false,
     },
 ];
 
 /// [`ART`] for the retro skins: the same sprite, font and sight rules, without the default
 /// skin's runtime shield and lap-arc readings, which the retro layouts do not author
 /// (`oag_title::HudSkin::art`).
-const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
+pub const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     incoming_warnings: false,
     runtime: None,
     lap_one_shift: None,

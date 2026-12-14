@@ -697,7 +697,13 @@ fn the_shipped_split_files_name_only_widgets_their_titles_author() {
         ];
         // Every `HUD Style` skin's roots too: the retro bars the file groups are authored
         // by those layouts alone.
-        let skinned = title.hud.skins.iter().flat_map(|skin| {
+        // A skin with an authored split of its own (2048's retro sets) reads no split file.
+        let filed = title
+            .hud
+            .skins
+            .iter()
+            .filter(|skin| skin.layouts.split_layout.is_some());
+        let skinned = filed.flat_map(|skin| {
             let h = skin.layouts;
             [h.arcade, h.time_trial, h.speed_lap, h.zone, h.elimination]
         });

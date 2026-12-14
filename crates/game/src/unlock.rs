@@ -384,14 +384,16 @@ mod tests {
             Some("HD")
         );
         let locked = |s: &Store| {
-            oag_ui::menu::hud_style_choices(hd, |skin| hud_skin_unlocked(skin, s, hd))
-                .iter()
-                .map(|c| c.value.clone())
-                .collect::<Vec<_>>()
+            oag_ui::menu::hud_style_choices(hd, &oag_ui::language::StringTable::default(), |skin| {
+                hud_skin_unlocked(skin, s, hd)
+            })
+            .iter()
+            .map(|c| c.value.clone())
+            .collect::<Vec<_>>()
         };
-        assert_eq!(locked(&store), ["HD"]);
+        assert_eq!(locked(&store), ["HD", "OFF"]);
         store.record_loyalty(hd, "Feisar", 6000);
-        assert_eq!(locked(&store), ["HD", "2097"]);
+        assert_eq!(locked(&store), ["HD", "2097", "OFF"]);
         assert_eq!(
             available_hud_style(Some("2097".into()), &store, hd).as_deref(),
             Some("2097")
@@ -403,7 +405,7 @@ mod tests {
         store.record_loyalty(oag_pulse::TITLE, "Qirex", 10_000);
         assert_eq!(
             locked(&store),
-            ["HD", "2097", "WIP3OUT"],
+            ["HD", "2097", "WIP3OUT", "OFF"],
             "Qirex's loyalty earned in Pulse opens HD's last skin"
         );
     }

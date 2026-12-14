@@ -200,6 +200,9 @@ pub struct Overlay {
     /// Whether the HUD is drawn: `false` under Pulse's `Dynamic HUD` set to off
     /// ([`Self::set_dynamic_hud`]). The resume countdown is the host's own and still draws.
     hud_shown: bool,
+    /// The race was loaded with `HUD STYLE` off ([`Assets::hidden`]); wins over
+    /// [`Self::set_dynamic_hud`].
+    style_off: bool,
     /// Whether the song-name marquee is left out of the HUD: under a pause screen, where the disc's
     /// widgets for it belong to `InGame` and the pause screens are siblings of that screen
     /// (`docs/ui/pause-menu.md`, "Pure").
@@ -337,7 +340,8 @@ impl Overlay {
             split_hud: assets.split_hud.clone(),
             tag_label: assets.tag_label.clone(),
             safe_area_scale: assets.art.safe_area_scale(None),
-            hud_shown: true,
+            hud_shown: !assets.hidden,
+            style_off: assets.hidden,
             song_line_held: false,
             bent: false,
             vector: assets
@@ -394,7 +398,9 @@ impl Overlay {
     /// bends it where the title's own default does (Pulse: in the cockpit view). Idempotent, so
     /// the frame loop sets it every frame and both the menu row and a camera change apply live.
     pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud, cockpit: bool) {
-        (self.hud_shown, self.bent) = dynamic_hud(self.art, choice, cockpit);
+        let (shown, bent) = dynamic_hud(self.art, choice, cockpit);
+        self.hud_shown = shown && !self.style_off;
+        self.bent = bent && !self.style_off;
     }
 
     /// Whether the HUD is drawn bent, [`Self::set_dynamic_hud`].
@@ -585,6 +591,40 @@ impl Overlay {
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
         oag_gpu::perfprobe::mark("hud-readout");
+        let (frame, flat) = self.build_frame(readout, countdown, viewport);
+        let mut glow = frame.glow.clone();
+        if self.bent {
+            // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp
+            // follows it column by column.
+            let size = self.space.size;
+            let amplitude = oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), size.1);
+            glow = glow
+                .iter()
+                .flat_map(|stamp| {
+                    oag_hud::concave::bent_columns(stamp.rect, size, amplitude).map(|rect| {
+                        oag_hud::boost_smear::GlowStamp {
+                            rect,
+                            value: stamp.value,
+                        }
+                    })
+                })
+                .collect();
+        }
+        oag_gpu::perfprobe::mark("hud-frame");
+        let bent = self.bent.then_some(flat);
+        self.paint(device, queue, encoder, view, frame, viewport, bent);
+        oag_gpu::perfprobe::mark("hud-paint");
+        glow
+    }
+
+    /// What [`Self::draw`] paints: the HUD, the countdown and the song marquee, and the draws
+    /// a bent HUD keeps flat over it.
+    fn build_frame(
+        &mut self,
+        readout: &Readout,
+        countdown: Option<crate::hud_views::HudCount<'_>>,
+        viewport: (f32, f32, f32, f32),
+    ) -> (Frame, Vec<oag_ui::frontend::Draw>) {
         let mut flat = Vec::new();
         let mut frame = if self.hud_shown {
             let cx = self.context();
@@ -636,29 +676,7 @@ impl Overlay {
                 &self.sheet,
             );
         }
-        let mut glow = frame.glow.clone();
-        if self.bent {
-            // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp
-            // follows it column by column.
-            let size = self.space.size;
-            let amplitude = oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), size.1);
-            glow = glow
-                .iter()
-                .flat_map(|stamp| {
-                    oag_hud::concave::bent_columns(stamp.rect, size, amplitude).map(|rect| {
-                        oag_hud::boost_smear::GlowStamp {
-                            rect,
-                            value: stamp.value,
-                        }
-                    })
-                })
-                .collect();
-        }
-        oag_gpu::perfprobe::mark("hud-frame");
-        let bent = self.bent.then_some(flat);
-        self.paint(device, queue, encoder, view, frame, viewport, bent);
-        oag_gpu::perfprobe::mark("hud-paint");
-        glow
+        (frame, flat)
     }
 
     /// Draws one HUD per split-screen view, `readouts[i]` into view `i` - see

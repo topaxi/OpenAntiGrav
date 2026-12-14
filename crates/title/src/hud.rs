@@ -70,22 +70,42 @@ pub struct HudLayouts {
     /// The layout whose `PlrTag` text is the face of a multiplayer race's player tags
     /// (Pulse's `MPTag_HUD.xml`; `Multiplayer Tags`). `None` where the tags are not wired.
     pub player_tags: Option<&'static str>,
-    /// The disc's `HUD Style` list, one entry per skin, default first. Empty
-    /// where the title authors none (Pulse, Pure, 2048). A skin's own
-    /// [`HudSkin::layouts`] carries an empty list, so the lookup never recurses.
+    /// The `HUD STYLE` list, one entry per skin, default first: the disc's own where it
+    /// authors one (HD, Omega), ours otherwise (Pure's one skin, 2048's three). The row
+    /// adds [`HUD_STYLE_OFF`] after it. Empty drops the row (Pulse, whose `DYNAMIC HUD`
+    /// already hides the HUD). A skin's own [`HudSkin::layouts`] carries an empty list,
+    /// so the lookup never recurses.
     pub skins: &'static [HudSkin],
 }
 
-/// One entry of the disc's `HUD Style` list (`additional_definition.xml`: `HD`,
-/// `2097`, `WIP3OUT`) and the roots the executable's race managers load for it.
+/// The `HUD STYLE` value that draws no race HUD, the song marquee included. Ours, offered
+/// beside every non-empty [`HudLayouts::skins`] list.
+pub const HUD_STYLE_OFF: &str = "OFF";
+
+/// A skin's typeface read by entry name, for a title whose language plugins declare no slot
+/// for it ([`HudSkin::font_file`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SkinFontFile {
+    /// Every language not named below.
+    pub latin: &'static str,
+    /// The Japanese plugin's copy.
+    pub japanese: &'static str,
+    /// The Russian plugin's copy.
+    pub russian: &'static str,
+}
+
+/// One entry of a `HUD STYLE` list and the roots it loads.
 ///
 /// A mode the executable names no skinned file for keeps the default skin's
 /// root in [`Self::layouts`], as the original does (HD's Eliminator has no
 /// `2097_HUD\` or `wo3_HUD\` literal, although the disc ships one).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HudSkin {
-    /// The list entry as the disc spells it, which is also what the setting stores.
+    /// The list entry (the disc's own spelling where it authors one), which is also what
+    /// the setting stores.
     pub name: &'static str,
+    /// Our string id for the row's text, on an entry no disc lists; `None` shows [`Self::name`].
+    pub label_id: Option<&'static str>,
     /// The roots a race of this skin reads.
     pub layouts: &'static HudLayouts,
     /// The language-plugin font slot of this skin's own typeface (`2097HUD`,
@@ -100,6 +120,15 @@ pub struct HudSkin {
     /// Loyalty the disc's `PI_HUD` row asks before the skin is offered (`Unlock
     /// loyalty=`); `0` where not locked.
     pub loyalty: u32,
+    /// The platform whose layout grid the skin's files are authored in, where it is not
+    /// the mounted source's (`CircuitLineage::grid`'s rule).
+    pub grid: Option<oag_disc::Platform>,
+    /// The face read by name when no language plugin declares [`Self::font_role`].
+    pub font_file: Option<SkinFontFile>,
+    /// Whether a mode whose root this skin shares with the default skin draws the default
+    /// skin whole (art, font and grid too): 2048's retro sets cover five modes and the
+    /// rest of its race modes keep its own HUD.
+    pub default_where_shared: bool,
 }
 
 impl HudLayouts {

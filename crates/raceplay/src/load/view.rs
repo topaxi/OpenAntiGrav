@@ -986,20 +986,26 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let psp_glow_mask = vex_geometry && title.looks.psp_glow_mask.applies(archives.layout.platform);
     let track_module = modules.has_track_module();
     let sight = super::Sighting::of(&hud);
+    // The simulation's lock grid is the title's and never the HUD STYLE's: a skin authored on
+    // another grid (`oag_title::HudSkin::grid`) moves only the drawn reticle.
+    let title_grid = title
+        .race
+        .circuit_lineage(&track)
+        .and_then(|lineage| lineage.grid)
+        .unwrap_or(archives.layout.platform);
+    debug_assert!(
+        hud.space != oag_display::space::Space::of(title_grid)
+            || sight.lock_screen == setup.sight.lock_screen,
+        "the HUD's lock grid is the one the simulation was given"
+    );
     debug_assert_eq!(
+        (sight.leach_law, sight.chase_gain, sight.span),
         (
-            sight.lock_screen,
-            sight.leach_law,
-            sight.chase_gain,
-            sight.span
-        ),
-        (
-            setup.sight.lock_screen,
             setup.sight.leach_law,
             setup.sight.chase_gain,
             setup.sight.span
         ),
-        "the HUD's lock grid and law are the ones the simulation was given"
+        "the HUD's lock law is the one the simulation was given"
     );
 
     seams.mark(Seam::Flyby, &report);

@@ -461,10 +461,10 @@ fn the_rumble_row_offers_original_only_where_the_original_plays_patterns() {
     }
 }
 
-/// The HUD STYLE row is offered where the disc authors a `HUD Style` list (HD and Omega)
-/// and dropped on the titles that author none, and what it offers is that list.
+/// The HUD STYLE row is offered on every title but Pulse, whose DYNAMIC HUD already hides
+/// the HUD, and holds the title's skins and then `OFF`.
 #[test]
-fn the_hud_style_row_is_offered_only_where_the_disc_lists_one() {
+fn the_hud_style_row_offers_each_titles_skins_and_off() {
     let rows = |definition: &Definition| {
         definition
             .pages
@@ -473,28 +473,28 @@ fn the_hud_style_row_is_offered_only_where_the_disc_lists_one() {
             .filter(|entry| entry.setting() == Some("display.hud_style"))
             .count()
     };
+    let retro = ["2097", "WIP3OUT", "OFF"];
     for (title, offered) in [
-        (oag_pulse::TITLE, 0),
-        (oag_pure::TITLE, 0),
-        (oag_2048::TITLE, 0),
-        (oag_hd::TITLE, 1),
-        (oag_omega::TITLE, 1),
+        (oag_pulse::TITLE, vec![]),
+        (oag_pure::TITLE, vec!["PURE", "OFF"]),
+        (oag_2048::TITLE, [&["2048"][..], &retro].concat()),
+        (oag_hd::TITLE, [&["HD"][..], &retro].concat()),
+        (oag_omega::TITLE, [&["HD"][..], &retro].concat()),
     ] {
         let mut definition = built_in();
         assert_eq!(rows(&definition), 1, "the definition ships the row");
         definition.drop_unavailable_hud_style(title);
-        assert_eq!(rows(&definition), offered, "{}", title.name);
-        let names: Vec<_> = title.hud.skins.iter().map(|skin| skin.name).collect();
         assert_eq!(
-            names,
-            if offered == 1 {
-                vec!["HD", "2097", "WIP3OUT"]
-            } else {
-                vec![]
-            },
+            rows(&definition),
+            usize::from(!offered.is_empty()),
             "{}",
             title.name
         );
+        let values: Vec<_> = oag_ui::menu::hud_style_choices(title, &Default::default(), |_| true)
+            .into_iter()
+            .map(|choice| choice.value)
+            .collect();
+        assert_eq!(values, offered, "{}", title.name);
     }
 }
 

@@ -125,8 +125,8 @@ impl Definition {
         self.drop_setting_row("graphics.own_shield");
     }
 
-    /// Drops the HUD STYLE row on a title whose disc authors no `HUD Style` list
-    /// (`oag_title::HudLayouts::skins`): Pulse, Pure and 2048. Same once-before-read
+    /// Drops the HUD STYLE row on a title that lists no skin
+    /// (`oag_title::HudLayouts::skins`): Pulse, whose DYNAMIC HUD already hides the HUD. Same once-before-read
     /// timing as [`Self::drop_unavailable_boost_zoom`].
     pub fn drop_unavailable_hud_style(&mut self, title: &oag_title::Title) {
         if !title.hud.skins.is_empty() {
