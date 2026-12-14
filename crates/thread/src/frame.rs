@@ -30,12 +30,18 @@ pub fn is_frame_thread() -> bool {
 
 /// The calling thread has started drawing frames: reads on it from now on are reported. What a
 /// boot reads before the first frame stalls none.
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 pub fn frame_began() {
     if !DRAWING.with(|drawing| drawing.replace(true)) {
         mark_frame_thread();
         log::debug!("frame-thread reads are reported from here");
     }
 }
+
+/// Release and browser builds report nothing.
+#[cfg(not(all(debug_assertions, not(target_arch = "wasm32"))))]
+#[inline(always)]
+pub fn frame_began() {}
 
 /// The reads [`note_read`] reported on the calling thread.
 #[must_use]

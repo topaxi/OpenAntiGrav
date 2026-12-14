@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [all]
-updated: 2026-12-13
-summary: "41 worker spawns each hand-roll prepare, poll and fallback; 11 disc opens and 4 file reads still run on the frame. Ratchet, then one interface."
+updated: 2026-12-14
+summary: "Ratchet and runtime counter landed; frame reads confirmed at runtime (F1, F14, language, hosted_map) wait to move off the frame."
 size: M (50)
 difficulty: medium (60)
 ---
@@ -288,14 +288,27 @@ Each step is one lane, in this order, each with its acceptance.
 6. **Extract the interface (a)** after steps 2 and 3 have used it twice. Size M (50), confidence 60.
    Doing it first would be a speculative abstraction over one user.
 
+## Step 1 done: ratchet and runtime counter
+
+`just check-frame-thread-reads` and the debug-build counter `oag_thread::frame` are in; the design,
+rules, blind spots and the 2026-12-14 runtime table are in
+`docs/architecture/frame-thread-reads.md`. Rank of what the runtime counter shows, most reads
+first: F11 language switch (dozens of reads), F14 `queries.rs` opening every disc image on the
+search path (the biggest surprise, and it happens on menu queries), F1 Pure end of race (five
+title sources, not one), F3 campaign screens, 2048 `hosted_map.rs:244-245` (new), the Pure chain
+pages (new), `load.rs:416` after a language switch (new), `auto_replay.rs:100` at race finish
+(new). F2 is closed on main: no finishing-frame read on Pulse, HD or 2048.
+
+Static count false positives, stated: most `oag-raceplay` rows run on the race-load worker, and
+`endrace/prefetch.rs` `run` is both a worker body and the frame's fallback.
+
 ## Open
 
 - Inventory rows whose consumer or fallback was not traced: 3, 9, 11, 15, 17, 20, 21, 22, 24, 25,
   42 (and 12 and 35 only partly). Each says so in its cell. None is confirmed as a frame-thread disc
   read; check each before a migration that touches it.
-- F14 and F15 hinge on which thread calls `title_lists::catalogue` and `finish_loading`. Not traced.
-- The ratchet's false-positive rate is not measured. The 354 raw lines are not a baseline; the
-  exclusions in section 4(b) must be run over `main` to get one, and the hits reviewed by hand.
+- F15 hinges on which thread calls `finish_loading`; no walk reached it. F9, F12, F4, F5 and F6 were
+  not exercised either.
 - No number is measured on this page. The 2 ms bar and the 8 ms bound (row 10) are targets and a
   chosen bound, not observations.
 - `preview.rs:746` is capture-only through `capture/preview_pass.rs:74`; that file was not traced
@@ -303,9 +316,7 @@ Each step is one lane, in this order, each with its acceptance.
 
 ## Next Steps
 
-1. After the branch `2048-endrace-hitch` lands (the lead's merge), its Touch prefetch closes F2;
-   Pure stays open (F1) until step 2 of the migration order.
-2. Write `scripts/check-frame-thread-reads.py` in observe mode with the runtime counter (step 1).
-   Estimate: one member, about half a day. Decide whether the counter goes in the same lane.
-3. Decide with the drive lead whether step 2 gives Pure its archive open on the worker (proposed)
-   or moves the whole page, which needs the race results on the worker and is larger.
+1. Lane `prepared-type`: the `Prepared` interface (section 4(a)), shaped by the F1 and F14 moves.
+2. Lane `frame-reads-fix`: move the reads off the frame, in the order of "Step 1 done" above; lower
+   each file's `BASELINE` row as its read goes. Acceptance is the runtime counter reading nothing on
+   the press or frame in question (`oag-game <image> --no-audio --drive "..."`).
