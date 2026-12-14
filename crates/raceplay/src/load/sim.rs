@@ -81,6 +81,8 @@ pub struct SimLoad {
     pub title: &'static oag_title::Title,
     /// Which title the craft are from: `title`, or [`Options::craft_source`]'s.
     pub craft_title: &'static oag_title::Title,
+    /// The `+N` a score Eliminator floats, for the view ([`crate::score_law`]).
+    pub eliminator_popups: Option<oag_title::eliminator::PopupScale>,
     /// The archive entry of the circuit. See [`Loaded::circuit`].
     pub circuit: String,
     /// The sim phase's report lines.
@@ -859,6 +861,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         modules,
         title,
         craft_title,
+        eliminator_popups: rule.popups,
         circuit: track,
         report,
         seams,

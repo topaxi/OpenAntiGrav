@@ -40,6 +40,45 @@ pub struct ScoreRule {
     pub death: f32,
     /// The target a race starts on when no event authors one.
     pub target: ScoreTarget,
+    /// The floating `+N` a person's damage and kill awards raise at the victim, `None` where the
+    /// title raises none.
+    pub popups: Option<PopupScale>,
+}
+
+/// The size of the floating `+N` (`ScoreFeedBack0`-`15`) the executable writes over the
+/// layout's authored one, `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The
+/// popup".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PopupScale {
+    /// Under [`Self::LARGE_FROM`] points.
+    pub small: f32,
+    /// From it.
+    pub large: f32,
+}
+
+impl PopupScale {
+    /// The points from which a popup takes [`Self::large`].
+    pub const LARGE_FROM: f32 = 1000.0;
+    /// HD and Fury's.
+    pub const HD: Self = Self {
+        small: 1.2,
+        large: 2.0,
+    };
+    /// 2048's and Omega's, in the `HD_LINEAGE` game modes their Eliminator runs in.
+    pub const VITA: Self = Self {
+        small: 0.6,
+        large: 1.0,
+    };
+
+    /// The size of a popup of `points`.
+    #[must_use]
+    pub fn of(&self, points: f32) -> f32 {
+        if points < Self::LARGE_FROM {
+            self.small
+        } else {
+            self.large
+        }
+    }
 }
 
 impl ScoreRule {
@@ -53,6 +92,7 @@ impl ScoreRule {
             lap: 5.0,
             death: 5.0,
             target,
+            popups: None,
         }
     }
 }

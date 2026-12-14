@@ -22,6 +22,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         modules,
         title,
         craft_title,
+        eliminator_popups,
         circuit: track,
         report: sim_report,
         seams: sim_seams,
@@ -1069,11 +1070,13 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .race
                 .detonator
                 .is_some_and(|detonator| detonator.emp_borrows_repulsor),
-        detonator_score_popups: options.mode == Mode::Detonator
-            && craft_title
+        score_popup_scale: match options.mode {
+            Mode::Detonator => craft_title
                 .race
                 .detonator
-                .is_some_and(|detonator| detonator.floats_score.value),
+                .and_then(|detonator| detonator.floats_score.value),
+            _ => eliminator_popups,
+        },
         detonator_emp_light: options.mode == Mode::Detonator
             && craft_title
                 .race

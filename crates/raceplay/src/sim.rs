@@ -618,6 +618,9 @@ pub struct RaceSim {
     /// What Detonator's last tick did (mines and bombs set off, volleys, rounds on walls), for
     /// the effects and sounds. Output, never read back by the simulation.
     pub(super) detonator_events: Vec<oag_weapons::detonator::Event>,
+    /// This tick's Eliminator awards to a person's craft, what its floating `+N` is raised
+    /// from: per-tick output, cleared at the start of every tick.
+    pub(super) score_awards: Vec<crate::eliminator::ScoreAward>,
     /// This race's weapon table - see [`SimSetup::weapons`].
     pub(super) weapons: Option<Arc<oag_tables::weapons::WeaponStats>>,
     /// Restricts what a `Weapon Pad` hands out - see

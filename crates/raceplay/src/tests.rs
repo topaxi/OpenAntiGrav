@@ -156,6 +156,7 @@ mod run_stats;
 mod scene;
 mod scene_blocks;
 mod scene_build;
+mod score_popups;
 mod seat_view;
 mod second_person;
 mod shared_half;
@@ -488,7 +489,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         detonator_emp_light: false,
         detonator_emp_repulsor: false,
         detonator_rounds_as_cannon: false,
-        detonator_score_popups: false,
+        score_popup_scale: None,
         detonator_mine_spin: None,
         detonator_mine_reach: None,
         detonator_ammo_gauge: None,
