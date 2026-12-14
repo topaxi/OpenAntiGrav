@@ -131,10 +131,16 @@ v3 copies gave 49 (those parse as v3 banks with no name table). Pinned by
 | modesto_heights | 23 | 19 | `DLC1` |
 | talons_junction | 57 | 54 | `DLC1` |
 | tech_de_ra | 32 | 29 | `DLC1` |
-| Vineta_K | 48 | 0 | `sound` (nodes spell the Pulse-era `VINETTA` and `GENTRAK`) |
+| Vineta_K | 7 | 7 | `sound` (the `.vex` of `dlc1.psarc`; see below) |
 | Anulpha_Pass | 52 | 18 | `sound` |
 | Chenghou_Project | 13 | 12 | `sound` |
 | Moa_Therma | 17 | 5 | `sound` |
+
+The emitters of the four circuits the base also ships come from the package's `.vex`
+([archive-mount.md](../ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
+base"). Vineta K's base copy holds 48 that spell the Pulse-era `VINETTA` and `GENTRAK` and resolve none. The
+other rows' resolved counts and the total were counted before the hashed lookup returned the record's cue; the
+test holds the current ones.
 
 Most of the gap to 100% is cues with **no command at all**: six of the 63 cues in
 each `DLC1` 63-cue bank (`~neoon_small`, `~eleccarrier`, `~ind_factory_1`, ...)

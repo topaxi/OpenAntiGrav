@@ -249,8 +249,7 @@ fn a_dlc_circuit_lights_and_fogs_with_the_packs_copy() {
         "Vineta K's pack and base copies differ: {differing:?}"
     );
     // A reversed circuit reads the same `track.EnvSettings` as its forward twin
-    // (the census above lists both); Moa Therma reversed does not decode at all
-    // today, so the forward races stand for them.
+    // (the census above lists both), so the forward races stand for them.
     for (entry, base, pack) in differing
         .iter()
         .filter(|(entry, ..)| !entry.contains("reversed"))

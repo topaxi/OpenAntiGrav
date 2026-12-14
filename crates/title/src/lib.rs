@@ -1174,6 +1174,12 @@ pub struct AddOn {
     /// The archive's file name, matched case-insensitively against the end of a
     /// mounted extra archive's specifier.
     pub archive: &'static str,
+    /// The folder, lower case with forward slashes, under which this package's copy of a
+    /// path wins over the bulk archive's: the package's circuits, which the bulk archive
+    /// also ships some of as a different bake (2048's `data.psarc` and `dlc1.psarc`; the
+    /// evidence is `docs/ghidra/functions/vita-2048-eu-v104/archive-mount.md`). The title's
+    /// own update archives still win over it. Empty where the package shadows nothing.
+    pub shadows_base: &'static str,
     /// The entry the package declares its circuits in: `PI_Track` nodes in the
     /// schema [`Title::track_plugin_definition`] names, read from this archive alone.
     /// alone.
