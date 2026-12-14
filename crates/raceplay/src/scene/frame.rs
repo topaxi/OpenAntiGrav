@@ -1173,7 +1173,9 @@ impl Scene {
             // HD's sprite flare - Engine_Flare_Rich.gtf, enabled by the
             // disc's own tuning file - is the bright core the exhaust's
             // "solidity" comes from; the flare texture slot holds it on HD.
-            vertices.extend_from_slice(&race.hd_sprite_quad(slot, right, up));
+            if !(race.sprite_hidden_on_a_wreck() && self.is_wrecked(race, slot)) {
+                vertices.extend_from_slice(&race.hd_sprite_quad(slot, right, up));
+            }
             // Wipeout HD draws its own measured tube - three fins over a
             // 54-sample ring, extruded in the craft's frame rather than the
             // camera's - and every other source the PSP preset's ribbon.

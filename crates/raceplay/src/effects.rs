@@ -255,6 +255,12 @@ impl Race {
         .into()
     }
 
+    /// Whether this title's sprite flare skips a destroyed craft.
+    #[must_use]
+    pub fn sprite_hidden_on_a_wreck(&self) -> bool {
+        self.view.hd_sprite[0].tuning().hidden_on_a_wreck()
+    }
+
     /// One craft's shield shell, by slot.
     #[must_use]
     pub fn shield_of(&self, slot: usize) -> &ShipShield {
