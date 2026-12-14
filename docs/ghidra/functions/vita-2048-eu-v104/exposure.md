@@ -473,10 +473,6 @@ there is no Omega pair to fit a factor against. Recipe: `cargo run -p oag-rcs --
 - `bloomScaleBias` and `mainScaleBias` (ours maps the bloom over the scene's
   own rectangle); `wo_blur_ds_fp`, registered and not in the race chain.
 - The Zone race's composites (`0x816a4d80`, `0x816a4d84`).
-- **The light and fog keys of a DLC circuit still come from the base copy.**
-  Only these five keys prefer the pack's copy (`envsettings_exposure`); on
-  Vineta K the pack's copy authors a sun diffuse twice the base copy's, and
-  ours lights it with the base's.
 - Every number above on a real Vita: the readback is the one step Vita3K does
   not perform.
 - **The original's craft box is brighter than ours by more than the authored ambient explains** (2026-11-09, section above):
