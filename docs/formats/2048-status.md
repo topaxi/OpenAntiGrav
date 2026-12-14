@@ -415,23 +415,40 @@ its vertices, and ships its main track model with 3.0-14.2x the triangles. The
 base circuits keep their texture dimensions; the DLC textures are half the width. The table is in
 [omega-status.md](omega-status.md#re-cooked-measured-2026-10-19-asset-lineage-census).
 
-## Video screens: the track screens show `videobillboardN` stubs (2026-12-13)
+## Video screens: the track screens play `bb2048.mp4` (2026-12-14)
 
 Every one of the ten native circuits draws its large ad screens (`videoscreen_*`,
-`fc01_video_emissive`) with a stub texture, `videobillboardN.gxt`: 12 to 97 draws a circuit
-(the loader reports the count). A player sees the stub: a number and a two-letter tag on a panel
-("5 Q", "4 P"). The HD-lineage circuits have none. Park's start-grid panel is one of these screens
+`fc01_video_emissive`) with a stub texture, `videobillboardN.gxt` (32x16, UBC1: a number and a
+two-letter tag, "5 Q"): 12 to 97 draws a circuit. Park's start-grid panel is one of these screens
 (`videobillboard8`), which is why Park stands no countdown card: it authors no `billboard8` quad.
 
 **The original plays a video on them (confidence 80 that it is the screens' picture).** The
 executable's track load (`FUN_8121bce2`) calls `FUN_8102f41c`, which opens
-`data/Videos/bb2048.mp4` (`bb2048Zone8.mp4` in Zone). The base package ships both.
-`bb2048.mp4` is 768x512, 360 s, a 3x4 grid of 256x128 cells; its first column is the team
-interviews in the order Feisar, Auricom, AG Systems, Piranha, then Qirex, matching the stubs' tags
-F, AU, AG, P, Q. So `videobillboardN` is cell N read column by column (inferred from the tags,
-confidence 75; the bind and the UV remap are unread).
+`data/Videos/bb2048.mp4`, or `data/Videos/bb2048Zone8.mp4` when `DAT_816a4d80` is set (Zone).
+`bb2048.mp4` is H.264, 768x512, 30000/1001 fps, 360 s; the Zone movie is 768x512, 2997/100 fps,
+120 s. Both are a 3x4 grid of 256x128 cells.
 
-Not played here. Omega: its executable holds no `bb2048` or `videobillboard` string, none of its
-archives lists an `.mp4`, and the loader finds no draw that binds a `videobillboard` stub on its
-2048 circuits (**checked, differs**: what its screens show, and from where, is unread), though the
-circuits ship the stub textures.
+**`videobillboardN` is cell N, counting from 1 down each column** (confidence 85). The five
+tagged stubs (F, AU, AG, P, Q for 1 to 5) name the team whose interviews play in that cell: the
+first column is Feisar, Auricom, AG Systems and Piranha, and Qirex is at the top of the second
+column (checked on frames at 3, 30, 100 and 200 s). A row-by-row order would put cell 5 on a
+different picture. Cells 6 to 12 carry no tag, so they follow the same order unchecked.
+
+Unread: how the executable binds the frames to the screens (the stub UVs span the whole stub, so
+a UV remap or a texture per cell are both possible), and what `vtable+0x1c(1)` on the player
+object after construction does (probably the loop flag).
+
+**Here**: each stub is replaced by one 256x128 texture per cell (`oag_raceplay::video_screens`),
+filled from the movie the title names (`oag_title::Title::video_screens`). The movie decodes on
+the movie feed's worker, converted to RGBA there (BT.601 limited range), and follows the scenery
+clock, looping (**chosen**: the loop is not read; 360 s outlasts a race). `graphics.advert_cards`
+applies as it does to the advert boards ([advert-cards.md](../rendering/advert-cards.md)).
+A movie that cannot be opened or decoded removes the screen draws and the loader says why.
+
+A still picture (`--screenshot`) decodes its frame synchronously, so it is the frame of its tick.
+
+**Omega: checked, differs.** No archive of the base package or the patch holds a movie file
+(no `.mp4`, `.bik`, `.usm` or `.webm` entry), and its executable holds no `bb2048` or
+`videobillboard` string. Of its ten 2048 circuits, Subway (4 draws) and Square (1) do bind a
+`videobillboard` stub; the other eight bind none. Those five draws keep showing the stub: what
+Omega puts on them is unread.
