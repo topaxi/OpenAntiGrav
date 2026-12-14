@@ -27,7 +27,8 @@ Chromatic Dispersion, `+0x49c` Enable Flare Sprite, `+0x4a0` Slow Alpha Noise Ti
 
 ```text
 return unless ship+0x5638 not in {4, 5, 6} and Enable Flare Sprite
-occlusion = VisQuery_GetRatio(flare+0x1a8); return if <= 0.1            (skipped in split screen or photo mode)
+occlusion = VisQuery_GetRatio(flare+0x1a8); return if <= 0.1            (skipped when FUN_81021ef6 or FUN_81022d48
+                                                                         is non-zero; what they test is not read)
 show = ship+0x5578                                                      ; the AI flag, 0 on the player
 if a camera is active on this ship:   show = mode not in {2, 6, 7, 9, 12}   ; camera+0x3c
 full_walk = camera mode 3 or 4
@@ -105,9 +106,10 @@ their alpha at `+0x190` is unread.
 - Whether a RAM patch over the submit at `0x8127260c` removes the glow: the A/B that would take this past static reading.
 - The batch's fragment program (class 6 of the quad batcher): whether it squares the texel the way `LensFlare_fp` does
   ([lens-flare.md](lens-flare.md)).
-- The camera modes in the skip set are the HD draw's set moved by one; which of them is the race chase camera is not
-  read. The followed craft is hidden here as on HD (inherited, confidence 70). At the chase distance its window is 0
-  anyway below 12 units.
+- Which camera modes are which. The draw hides the followed craft only in modes {2, 6, 7, 9, 12} and shows it in every
+  other; the AI flag only hides non-followed human craft. Ours always skips the followed craft (chosen). In a chase view
+  its window is 0 below 12 units either way; finish, replay and photo cameras could differ.
+- Whether the camera rows (`FUN_81018768`) are unit: ours keeps HD's 0.75 craft scale on the half-height (chosen).
 - `flare+0x248.w`'s range (the radius jitter); ours draws 0..1 as HD's.
 
 ## What ours does, and the pairs (2026-12-14)
@@ -115,8 +117,8 @@ their alpha at `+0x190` is unread.
 `Title::flare`'s `sprite_law` is `Window` on 2048 (`crates/raceplay/src/load/flare_sprite.rs`) and `Falloff`
 on HD and Omega; `oag_fx::exhaust::hd::SpriteTuning` reads the constants off the disc. Pinned by
 `vita_2048_sprite_flare_ground_truth` and the window-law unit tests; reverting 2048 to `Falloff` turns the first red.
-Not implemented: the occlusion ratio, `Flare Size Clamp`, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and
-the depth bias.
+Not implemented: the occlusion ratio, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and the depth bias.
+`Flare Size Clamp` is drawn (the bottom edge's NDC length, `0x812724c6`..`0x8127265e`).
 
 Sixteen race pairs re-rendered on a copy of the set, main against this change, mean grey: moves of -0.14 to +0.32
 (`mall` +0.32, the open centre glow; `talons-junction` +0.17; `amphiseum` -0.15). The `flares` column of the ranked

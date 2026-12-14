@@ -450,6 +450,7 @@ fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
             ("Slow Alpha Noise Chase Speed", "0.100000"),
             ("Slow Alpha Noise Timer", "10"),
             ("Flare Opacity Max", "0.750000"),
+            ("Flare Size Clamp", "0.550000"),
             ("Flare Start Dist", "12.000000"),
             ("Flare Fade In Dist", "20.000000"),
             ("Flare Range", "100.000000"),
@@ -467,4 +468,22 @@ fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
     assert!(tuning.hidden_on_a_wreck());
     assert!(!SpriteTuning::HD.hidden_on_a_wreck());
     assert!(SpriteTuning::from_window_tweaks(&text(0)).is_err());
+}
+
+#[test]
+fn the_size_clamp_shrinks_both_axes_to_the_authored_screen_width() {
+    let clamped = SpriteTuning {
+        size_clamp: Some(0.55),
+        ..SpriteTuning::HD
+    };
+    assert_eq!(clamped.clamped_half_height(3.0, 0.5), 3.0);
+    assert!((clamped.clamped_half_height(3.0, 1.1) - 1.5).abs() < 1e-6);
+    assert_eq!(SpriteTuning::HD.clamped_half_height(3.0, 1.1), 3.0);
+}
+
+#[test]
+fn a_sprite_whose_tuning_did_not_read_never_draws() {
+    let mut sprite = Sprite::with(SpriteTuning::NONE);
+    sprite.advance(|| 0.5);
+    assert_eq!(sprite.fade(1.0, 1.0), None);
 }

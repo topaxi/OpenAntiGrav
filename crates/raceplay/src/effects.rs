@@ -217,7 +217,13 @@ impl Race {
     /// [`SimRace::ship`], which is `ships[0]`, and a `CameraOverride` pose is
     /// still that player's view, so slot 0 is skipped under one too.
     #[must_use]
-    pub fn hd_sprite_quad(&self, slot: usize, right: Vec3, up: Vec3) -> SpriteQuad {
+    pub fn hd_sprite_quad(
+        &self,
+        slot: usize,
+        right: Vec3,
+        up: Vec3,
+        view_projection: Mat4,
+    ) -> SpriteQuad {
         if !self.view.hd_trail_active || slot == FOLLOWED_SLOT {
             return SpriteQuad::default();
         }
@@ -245,14 +251,16 @@ impl Race {
         // through `model_matrix_of`, so the size needs the same factor or it
         // draws larger than the hull it sits on (engine-trail.md, "Eighth
         // session").
-        exhaust::hd::sprite_quad(
-            nozzle,
-            right,
-            up,
-            sprite.half_height(fade) * exhaust::CRAFT_ROW_SCALE,
-            fade,
-        )
-        .into()
+        let mut half_height = sprite.half_height(fade) * exhaust::CRAFT_ROW_SCALE;
+        // 2048 clamps the bottom edge's length on screen, after the divide.
+        let edge = right * (half_height * exhaust::hd::SPRITE_ASPECT);
+        let corner = |side: f32| {
+            let clip = view_projection * (nozzle + edge * side - up * half_height).extend(1.0);
+            clip.truncate() / clip.w
+        };
+        let edge_ndc = (corner(1.0) - corner(-1.0)).truncate().length();
+        half_height = sprite.tuning().clamped_half_height(half_height, edge_ndc);
+        exhaust::hd::sprite_quad(nozzle, right, up, half_height, fade).into()
     }
 
     /// Whether this title's sprite flare skips a destroyed craft.

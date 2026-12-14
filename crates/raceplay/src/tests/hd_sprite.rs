@@ -47,10 +47,11 @@ fn the_players_own_craft_gets_no_sprite_and_an_opponent_ahead_does() {
         race.core.ship().physics.body.orientation;
     let (right, up) = camera_axes(&race);
     assert!(
-        race.hd_sprite_quad(FOLLOWED_SLOT, right, up).is_empty(),
+        race.hd_sprite_quad(FOLLOWED_SLOT, right, up, Mat4::ZERO)
+            .is_empty(),
         "the original turns the viewing player's craft away at 0x002a0bb4"
     );
-    let quad = race.hd_sprite_quad(1, right, up);
+    let quad = race.hd_sprite_quad(1, right, up, Mat4::ZERO);
     assert_eq!(quad.len(), 6, "an opponent ahead is one quad");
     // Its alpha is the fade, and on axis inside the fadeout the fade is the
     // walk itself - not the walk ceilinged or the walk squared.
@@ -62,7 +63,7 @@ fn the_players_own_craft_gets_no_sprite_and_an_opponent_ahead_does() {
     );
     // Off HD nothing draws at all, whatever the slot.
     race.view.hd_trail_active = false;
-    assert!(race.hd_sprite_quad(1, right, up).is_empty());
+    assert!(race.hd_sprite_quad(1, right, up, Mat4::ZERO).is_empty());
 }
 
 /// The hemisphere and the range, through the race's own camera: an opponent
@@ -78,7 +79,7 @@ fn an_opponent_facing_the_camera_or_beyond_the_fadeout_range_draws_nothing() {
     race.core.sim.world.ships[1].physics.body.orientation =
         race.core.ship().physics.body.orientation * Quat::from_rotation_y(std::f32::consts::PI);
     assert!(
-        race.hd_sprite_quad(1, right, up).is_empty(),
+        race.hd_sprite_quad(1, right, up, Mat4::ZERO).is_empty(),
         "a non-positive view dot is the original's early-out, no quad"
     );
     // Facing the right way but past `Dist + Range` from the eye.
@@ -86,7 +87,7 @@ fn an_opponent_facing_the_camera_or_beyond_the_fadeout_range_draws_nothing() {
         race.core.ship().physics.body.orientation;
     race.core.sim.world.ships[1].physics.body.position = player + Vec3::X * 200.0;
     assert!(
-        race.hd_sprite_quad(1, right, up).is_empty(),
+        race.hd_sprite_quad(1, right, up, Mat4::ZERO).is_empty(),
         "past Dist + Range the fade is 0 and no quad is built"
     );
 }

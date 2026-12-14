@@ -27,6 +27,7 @@
 
 use std::path::PathBuf;
 
+use oag_core::math::Mat4;
 use oag_gameplay::PlayerInputs;
 use oag_raceplay as race;
 
@@ -753,7 +754,7 @@ fn the_sprite_flare_skips_the_players_craft_and_fades_the_rest_by_the_law() {
     let eye = race.view_state().camera_position(&race.core);
 
     assert!(
-        race.hd_sprite_quad(0, right, up).is_empty(),
+        race.hd_sprite_quad(0, right, up, Mat4::ZERO).is_empty(),
         "the viewing player's craft never gets the sprite"
     );
     let far = hd::SPRITE_FADEOUT_DIST + hd::SPRITE_FADEOUT_RANGE;
@@ -766,7 +767,7 @@ fn the_sprite_flare_skips_the_players_craft_and_fades_the_rest_by_the_law() {
         let distance = (nozzle - eye).length();
         let view_dot = hd::sprite_view_dot(forward, -body.forward());
         let fade = hd::sprite_fade(distance * hd::SPRITE_DISTANCE_SCALE, view_dot, 1.0);
-        let quad = race.hd_sprite_quad(slot, right, up);
+        let quad = race.hd_sprite_quad(slot, right, up, Mat4::ZERO);
         println!(
             "slot {slot}: {distance:6.1} units, view dot {view_dot:+.3}, fade {fade:.4} at walk \
              1.0, {} - nozzle {nozzle:.1?}, forward {:.3?}, up {:.3?}",
@@ -797,7 +798,7 @@ fn the_sprite_flare_skips_the_players_craft_and_fades_the_rest_by_the_law() {
         .view_state()
         .nozzle_of(&race.core, 1)
         .expect("slot 1's nozzle");
-    let quad = race.hd_sprite_quad(1, right, up);
+    let quad = race.hd_sprite_quad(1, right, up, Mat4::ZERO);
     assert_eq!(quad.len(), 6, "an opponent 8 units ahead is one quad");
     let alpha = quad[0].colour[3];
     println!("slot 1 moved 8 units ahead: fade {alpha:.4}");

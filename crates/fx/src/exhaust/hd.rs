@@ -682,6 +682,10 @@ pub struct SpriteTuning {
     pub opacity_max: f32,
     /// The distance and view terms of the fade.
     pub shape: SpriteShape,
+    /// `Flare Size Clamp`: the widest the quad's bottom edge may be, in NDC
+    /// units, both axes shrinking together past it. `None` where the draw
+    /// does not load it (HD).
+    pub size_clamp: Option<f32>,
 }
 
 /// The fade's distance and view terms.
@@ -717,6 +721,14 @@ impl SpriteTuning {
             range: SPRITE_FADEOUT_RANGE,
             power: SPRITE_HIGHLIGHT_POWER,
         },
+        size_clamp: None,
+    };
+
+    /// A sprite that never draws: an opacity ceiling of 0 keeps every fade at 0.
+    /// What a title whose tuning file does not read gets.
+    pub const NONE: Self = Self {
+        opacity_max: 0.0,
+        ..Self::HD
     };
 
     /// 2048's window law, its constants parsed from the disc's
@@ -753,6 +765,7 @@ impl SpriteTuning {
             chase: value("Slow Alpha Noise Chase Speed")?,
             retarget_ticks: (value("Slow Alpha Noise Timer")? * 2.0) as u32,
             opacity_max: value("Flare Opacity Max")?,
+            size_clamp: Some(value("Flare Size Clamp")?),
             shape: SpriteShape::Window {
                 start: value("Flare Start Dist")?,
                 fade_in: value("Flare Fade In Dist")?,
@@ -798,8 +811,19 @@ impl SpriteTuning {
         self.radius_min + self.radius * fade.clamp(0.0, 1.0) + self.radius_jitter * jitter01
     }
 
-    /// Whether a destroyed craft's sprite is not drawn. Read for 2048 (the
-    /// craft state is one of the three the draw skips); HD's is unread.
+    /// The half-height after the size clamp, given the quad's bottom edge
+    /// length in NDC at `half_height`.
+    #[must_use]
+    pub fn clamped_half_height(&self, half_height: f32, edge_ndc: f32) -> f32 {
+        match self.size_clamp {
+            Some(clamp) if edge_ndc > clamp => half_height * clamp / edge_ndc,
+            _ => half_height,
+        }
+    }
+
+    /// Whether a craft the scene treats as wrecked gets no sprite. 2048's draw
+    /// skips craft states 4, 5 and 6; reading them as "wrecked" is chosen, and
+    /// HD's gate is unread.
     #[must_use]
     pub fn hidden_on_a_wreck(&self) -> bool {
         matches!(self.shape, SpriteShape::Window { .. })

@@ -1174,7 +1174,7 @@ impl Scene {
             // disc's own tuning file - is the bright core the exhaust's
             // "solidity" comes from; the flare texture slot holds it on HD.
             if !(race.sprite_hidden_on_a_wreck() && self.is_wrecked(race, slot)) {
-                vertices.extend_from_slice(&race.hd_sprite_quad(slot, right, up));
+                vertices.extend_from_slice(&race.hd_sprite_quad(slot, right, up, section_view));
             }
             // Wipeout HD draws its own measured tube - three fins over a
             // 54-sample ring, extruded in the craft's frame rather than the
