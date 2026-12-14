@@ -831,9 +831,31 @@ The Nova reader is the four-number `Lighting.Nova prelit scale bias power` line 
 pair 12.88 to 14.37 (`road` 2.56 to 3.32): live, and towards the original.
 
 **Left on Moa** (`road` + `sides` 4.38 against the lane's target 3): the right-hand wall's dark panels and the road's
-shadowed half are still darker than the original's (bias `sides` -2.4, `road` -0.6). Not read: whether the race takes
-#14/#20 (occlusion and shadow map, `s.w y lm.rgb` unsquared) or #22 (the vertex light) per draw; ours' program 40 adds
-`s.w * y * lm.rgb` unsquared where #16 squares it (zero on Moa, `s.w` 0). Omega: **checked, differs**. Omega's Moa Therma
+shadowed half are still darker than the original's (bias `sides` -2.4, `road` -0.6). Ours' program 40 adds
+`s.w * y * lm.rgb` unsquared where #16 squares it (zero on Moa, `s.w` 0).
+
+**The permutation is not the cause (2026-12-14, `2048-moa-wall-light`; confidence 80).** `TrackPass_FilterSubmesh` picks
+`DirectionalNovaTexture{,VLn}` (#14, #20: the craft-shadow test on `lm.a`) for a lightmapped draw whose material carries the
+track bit and `DirectionalNovaTextureNoShadow{,VLn}` (#16, #22) otherwise, the `VLn` program whenever the per-draw selection keeps a
+light ([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Which lightmapped program a circuit draw
+takes"). Ours already draws both axes (the craft shadow maps and the selected engine lights), so the falsifier holds: a road or wall
+draw takes a permutation ours draws. Two more measurements say the same:
+
+- **The residual is neutral, where both axes are coloured or one-signed.** The craft-shadow test can only darken; the vertex light is
+  red-orange (hue about 1 : 0.25 : 0.1). Ours against the original (RGB levels, box `x0,y0,x1,y1`): right wall `620,175,960,340`
+  25.2/26.3/25.1 against 29.3/30.4/28.5; far road `300,175,660,255` 72.0/72.8/64.3 against 81.7/80.8/73.6; near left
+  `0,300,300,544` 124.3/125.7/124.6 against 123.8/125.1/124.1; near right `665,340,960,544` 59.0/59.4/59.4 against
+  60.6/61.0/60.9. The deficit is grey and grows with distance (the near boxes agree), so it is not a light colour and not exposure.
+- **Not the fog** (a scratch build with the fog lerp removed: `road` + `sides` 4.38 unchanged, pair 12.88 to 12.92).
+- **About a fifth of the box is alignment, not shading.** Shifting ours horizontally (whole box, 12 px borders cropped) lowers
+  `road` + `sides` from 3.88 to 3.18 at `+5` px; per region the best shift is `+7` px on the near left road (`0.74` against `2.26`
+  of the box), `+4` on the middle left, `+2` near right, `0` to `+1` on the far road and right wall, 0 on the sky. A shift that
+  grows towards the camera is parallax: ours' eye sits a little to the side of the original's (or the near geometry differs),
+  which is a capture term for the pose (lane 8 of the 2048 pairs thread), not a light law. The brief's box is scored unshifted.
+
+Open: the far, neutral deficit (about -10 levels on the far road, -4 on the right wall). Not probed on Moa: the lightmap texel
+itself at those chunks and `novaScaleBiasPower` in RAM (the live-poke recipe of the Empire Climb section below, with Moa's grid).
+Omega: **checked, differs**. Omega's Moa Therma
 is HD's own `03_moa_therma` re-cooked; its lightmapped `Diffuse_Normal_Specular` pixel program (`data01.psarc`,
 `gcn_dump --at 0xad04`, 183 instructions) also reads `shadowLightDirection` and `reflectiveBlurCoeffs`, which 2048's #16
 does not, and is not read. Ours admits neither change on PS4 (both return early there): `omega/moa-therma` re-renders
