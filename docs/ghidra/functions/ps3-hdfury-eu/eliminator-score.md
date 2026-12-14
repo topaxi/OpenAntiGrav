@@ -129,11 +129,36 @@ table off `FieldRow::score`. Walked through the menus on an HD Racebox Eliminato
 clears their visible bits (`0x0009d988..`); no frame of four runs shows one. That half of the brief's
 claim is false for single player.
 
-**`ScoreFeedBack0`-`15` are authored (`hud_scoring_feedback.xml`, loaded by `elimination_hud.xml`)
-and were never caught.** `Hud_RaiseScoreFeedback` is called for the person's damage and kill awards
-(`0x000e7c2c`, `0x000e8458`). Frames 0.05 to 1.3 s after six of the person's awards show no popup, so
-either it is shorter than that or it draws somewhere the sampling missed. Not drawn by ours, 75 for
-the name. Next: a frame burst across one of the person's hits, reading `hud+0x3d0 + 12 * i`.
+`ScoreFeedBack0`-`15` are authored (`hud_scoring_feedback.xml`, loaded by `elimination_hud.xml`),
+and `Hud_RaiseScoreFeedback` draws them in the Eliminator: "The popup".
+
+## The popup (2026-12-13, `eliminator-score-popups`)
+
+Read static off both call sites in `Ship_ApplyDamage_q`, then seen live (below).
+
+| Call | When | Text | Confidence |
+| --- | --- | --- | ---: |
+| `0x000e7c2c` | a weapon damages another craft, **the attacker being a person** (`+0x628c == 0`) | `damage * 0.1` (`fmr f1, f31` with `f31 = f30 * 0.1`), unscaled | 92 |
+| `0x000e8458` | a weapon kills another craft in mode `8`, the attacker a person | a flat `20.0` (TOC `-0x47a4`); the fatal blow raised its own `damage * 0.1` first, which this dims | 92 |
+
+Opponents' awards raise nothing, and neither does a lap or a death. Both pass `r5 = *(victim+0x6944)
++ 0x200`, a **pointer to the victim's body position**, so the popup follows the craft it was raised
+over, and the HUD of the attacker's viewport (`+0x7a60`). The raise is the Detonator's
+([detonator-hud.md](detonator-hud.md), "The floating score"): `+%3.0f` under `1.0` `+%3.2f` (a
+LeachBeam tick reads `+0.70`), scale `1.2` under `1000` and `2.0` from it, alpha dimming, fade
+and 5 unit rise. `Hud_UpdateScoreFeedback` runs for modes `8`, `14` and `20` and sets the widget's
+visible bit every update, so the original does show these in an Eliminator.
+
+**Live** (2026-12-14, RPCS3, Racebox Eliminator, Venom, Novice; the person drove and fired the
+Quake, no Autopilot): each `+3.0` hit filled a slot (`hud+0x3d0 + 12k`) with the widget visible
+(`+0x34 & 4`), scale `1.2`, text colour `0xffffffff` and second colour `0xffff0000`, at the
+victim's position, and the frames read `+  3` in red over the struck craft; a kill's `+23` showed
+as two popups, `+  3` and `+ 20`. Frames: `data/reference/hd-eliminator-popup/` (local,
+gitignored). Confidence 92. The six awards of the earlier runs, all flown under Autopilot, showed
+no popup; why is unexplained and was not re-run.
+
+The other call sites of `0x00083ba0` are the Detonator's score adds and `0x000d20c4` (the online
+record).
 
 ## What ours does
 
@@ -166,9 +191,17 @@ It is tuned so a Novice race lasts about the original's nine completed laps; our
 over twelve seeds ([race-modes.md](../../../gameplay/race-modes.md#the-pace-of-a-score-eliminator-2026-11-09)).
 The awards above are untouched. Run 4's leader reached 200 on lap 10, which is the reference.
 
+**The popup** is drawn: `oag_hud::ScoreFeedback`, one set of sixteen slots per screen, fed by
+`oag_raceplay::score_popups` from the awards the simulation notes for a person's craft
+(`ScoreRule::popups` carries the title's sizes). It follows the victim. Departures: a kill's `+20`
+comes when ours first sees the wreck, about half a second after the original's tick, so it does
+not dim the fatal blow's popup in the same frame; a Racebox Eliminator awarded off ours' blast
+attribution floats where that attribution lands. Guarded by
+`crates/raceplay/src/tests/score_popups.rs`.
+
 **Open:** the lap refill for an opponent:
 ours refills every craft, HD's reads as the person's alone (an AI's shield did not move on any lap);
-`ScoreFeedBack` above; the person's name in a row is the team's, not a profile's, and `--race` with
+the person's name in a row is the team's, not a profile's, and `--race` with
 no `--team` keeps the lowercase default id, upper-cased, because the HUD has no roster to look it up
 in.
 
@@ -183,6 +216,10 @@ in.
   the two tables a race reads (`+0x114b4` or `+0x11b30`, picked through `0x81000930`) is not
   confirmed. The 2048 HD and Fury campaign cells author the `NitroElim*` targets HD's do and now
   race to them.
+- **2048's popup:** **ported** (wired 2026-12-13,
+  [score-popup.md](../vita-2048-eu-v104/score-popup.md), 85 static): the same raise, at the same two
+  awards, sizes `0.6` and `1.0`.
+- **Omega's popup:** **ported** (same page, 85 static).
 - **2048's targets:** the Elimination manager's constructor (`0x812be628`) writes `200` at `+0x424`,
   the default `oag_2048::TITLE` states. `0x812bf3f0` replaces it from the event's first objective
   when that is a `BEAT_VALUE` (type `2`). The disc authors no Racebox, so there is no slider and no

@@ -291,6 +291,10 @@ rise off the untruncated product (decompiled again 2026-11-27, `det-score-popup`
 tick the first values are `255, 249, 243, 237, 231`. The raise's dimming reads the same
 byte, truncates and writes both colours the same way (`255 -> 178`; `0x00083ba0` decompiled).
 
+(`+0x6944` is the craft's rigid body, [physics.md](physics.md), 88, so `+0x1e0` is the viewing
+craft's up row and not a camera's; ours rises along the camera's up, which the chase camera keeps
+close to it.)
+
 So the `+N` stands at the scored object, rises 5 units along the camera's row (`+0x1e0`, read as up: the frame's popup
 sits above the blast) as it fades, and fades by a factor `(1 - dt) * 0.995` per update: at one update a tick
 `0.978`, about 32 ticks to half (the `cannon-volley` frame's `+100`, about 27 ticks after the hit, reads about half
@@ -323,8 +327,9 @@ and the same box reads 18.27 with the popup off, 21.83 with it on: strokes this 
 the age matches to the tick. The other five Detonator pairs are pixel-identical (none scores).
 
 **2048 and Omega: checked, applies, not wired.** Both author the sixteen widgets (Omega as HD's, scale 1.2;
-2048's skin in the `HUD` font at 0.6, same colours), so only the title flag holds them off: neither title's
-caller of them is located and no frame of either shows one.
+2048's skin in the `HUD` font at 0.6, same colours), so only the title value holds them off. Their raise is
+located and its sizes read (`0.6`/`1.0`, [score-popup.md](../vita-2048-eu-v104/score-popup.md)); their
+Detonator's calls of it are not read and no frame of either shows one.
 
 ## What stays open
 
