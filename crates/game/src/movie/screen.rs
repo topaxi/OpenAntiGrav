@@ -6,33 +6,70 @@ use std::path::PathBuf;
 use anyhow::Result;
 use log::debug;
 use oag_raceplay::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
+use oag_video::mp4::{Index, ReadAt};
+#[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
+use oag_video::packets::{Codec, Mp4Stream};
 
 use crate::launcher::backdrop::{box_average, i420_rgba};
 
-use super::{
-    Decode, Extent, Feed, FrameStore, Geometry, PixelFormat, VideoDecoder, VideoFrame, open,
-};
+#[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
+use super::libav;
+use super::{Feed, FrameStore, Geometry, PixelFormat, VideoDecoder, VideoFrame};
 
 /// The opener every race load is handed. `exact` forces [`Pace::Exact`], for a capture,
 /// which draws one frame and must have the picture of its tick.
 #[must_use]
 pub fn opener(exact: bool) -> ScreenOpener {
-    ScreenOpener::new(move |blob, name, size, pace| {
+    ScreenOpener::new(move |name, index, reader, size, pace| {
         let pace = if exact { Pace::Exact } else { pace };
-        decoder(blob, name, size, pace).map_err(|e| format!("{e:#}"))
+        decoder(name, index, reader, size, pace).map_err(|e| format!("{e:#}"))
     })
 }
 
-fn decoder(blob: &[u8], name: &str, size: (u32, u32), pace: Pace) -> Result<Box<dyn ScreenVideo>> {
-    let movie = open(blob, name, Extent::Whole, Decode::default(), None)?;
-    let store = movie.frames.ok_or_else(|| {
+/// The movie's frames, read from `reader` a sample at a time.
+#[cfg(all(oag_libavcodec, not(target_arch = "wasm32")))]
+fn store(name: &str, index: Index, reader: Box<dyn ReadAt>) -> Result<FrameStore> {
+    let setup = libav::Setup {
+        codec: Codec::H264,
+        width: index.header.width,
+        height: index.header.height,
+        codec_tag: 0,
+        extradata: index.avcc,
+    };
+    let frames = index.samples.len();
+    let packets = Box::new(Mp4Stream::new(reader, index.samples));
+    libav::frame_store_from(packets, &setup, name, frames)
+}
+
+/// The web decodes H.264 with the browser's own decoder, which takes the whole file.
+#[cfg(not(all(oag_libavcodec, not(target_arch = "wasm32"))))]
+fn store(name: &str, _: Index, mut reader: Box<dyn ReadAt>) -> Result<FrameStore> {
+    let len = usize::try_from(reader.len())?;
+    let blob = reader.read_at(0, len).map_err(|e| anyhow::anyhow!(e))?;
+    let movie = super::open(
+        &blob,
+        name,
+        super::Extent::Whole,
+        super::Decode::default(),
+        None,
+    )?;
+    movie.frames.ok_or_else(|| {
         anyhow::anyhow!(
             movie
                 .no_picture_reason
                 .unwrap_or_else(|| format!("{name} has no picture"))
         )
-    })?;
-    let store = as_rgba(store, size);
+    })
+}
+
+fn decoder(
+    name: &str,
+    index: Index,
+    reader: Box<dyn ReadAt>,
+    size: (u32, u32),
+    pace: Pace,
+) -> Result<Box<dyn ScreenVideo>> {
+    let store = as_rgba(store(name, index, reader)?, size);
     debug!("video screens: {name} at {}x{}, {pace:?}", size.0, size.1);
     Ok(match pace {
         Pace::Live => Box::new(Live(Feed::spawn(store, true, size.0, size.1))),

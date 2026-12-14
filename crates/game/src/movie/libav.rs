@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, anyhow, bail};
 use log::debug;
 use oag_avcodec::{Picture, Received, VideoCodec, VideoParams};
-use oag_video::packets::{self, Codec, Packets};
+use oag_video::packets::{self, Codec, PacketSource};
 
 use super::{FrameStore, Geometry, PixelFormat, VideoDecoder, VideoFrame};
 
@@ -24,7 +24,7 @@ pub const LABEL: &str = "libavcodec";
 #[derive(Debug)]
 struct Libav {
     key: String,
-    packets: Packets,
+    packets: Box<dyn PacketSource>,
     decoder: oag_avcodec::VideoDecoder,
     geometry: Geometry,
     /// Pictures this movie plays: at most as many as it has packets.
@@ -64,7 +64,11 @@ impl Libav {
                 ),
                 Received::NeedsInput => {}
             }
-            if let Some((packet, key)) = self.packets.packet(self.next_packet) {
+            if let Some((packet, key)) = self
+                .packets
+                .packet(self.next_packet)
+                .map_err(|e| anyhow!("{}: {e}", self.key))?
+            {
                 // `false` is a full decoder: the picture it holds comes out on
                 // the next turn round, and this packet goes again.
                 if self.decoder.send(packet, key)? {
@@ -143,25 +147,56 @@ impl VideoDecoder for Libav {
 /// A container [`packets::demux`] cannot cut, or a decoder that will not open.
 pub fn frame_store(blob: &[u8], key: &str, wanted: usize) -> Result<FrameStore> {
     let packets = packets::demux(blob).with_context(|| format!("cutting {key} into packets"))?;
+    let setup = Setup {
+        codec: packets.codec,
+        width: packets.width,
+        height: packets.height,
+        codec_tag: packets.codec_tag,
+        extradata: packets.extradata.clone(),
+    };
+    frame_store_from(Box::new(packets), &setup, key, wanted)
+}
+
+/// What a decoder is opened with.
+#[derive(Debug)]
+pub struct Setup {
+    pub codec: Codec,
+    pub width: u32,
+    pub height: u32,
+    pub codec_tag: u32,
+    pub extradata: Vec<u8>,
+}
+
+/// [`frame_store`] over packets from wherever `packets` takes them.
+///
+/// # Errors
+///
+/// A decoder that will not open, or no pictures.
+pub fn frame_store_from(
+    packets: Box<dyn PacketSource>,
+    setup: &Setup,
+    key: &str,
+    wanted: usize,
+) -> Result<FrameStore> {
     let decoder = oag_avcodec::VideoDecoder::open(
-        codec(packets.codec),
+        codec(setup.codec),
         &VideoParams {
-            width: packets.width,
-            height: packets.height,
-            codec_tag: packets.codec_tag,
-            extradata: &packets.extradata,
+            width: setup.width,
+            height: setup.height,
+            codec_tag: setup.codec_tag,
+            extradata: &setup.extradata,
             threads: 1,
         },
     )
     .map_err(|e| anyhow!("{key}: {e}"))?;
-    let len = wanted.min(packets.packets.len());
+    let len = wanted.min(packets.len());
     if len == 0 {
         bail!("{key} holds no pictures");
     }
-    let geometry = Geometry::new(packets.width, packets.height);
+    let geometry = Geometry::new(setup.width, setup.height);
     debug!(
         "movie: {key} ({:?}, {}x{}, {len} picture(s)) decodes in process",
-        packets.codec, packets.width, packets.height
+        setup.codec, setup.width, setup.height
     );
     Ok(FrameStore {
         path: PathBuf::from(format!("{key}-{LABEL}")),

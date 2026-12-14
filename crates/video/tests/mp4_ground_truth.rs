@@ -23,10 +23,13 @@
 //! measured before this module existed - see `docs/formats/mp4.md`.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use oag_video::chunks::Stream;
 use oag_video::mp4;
+use oag_video::packets::{Mp4Stream, PacketSource, demux};
 
 /// The decrypted Vita package's base directory, if it is there.
 fn source() -> Option<PathBuf> {
@@ -144,6 +147,7 @@ fn every_mp4_on_the_disc_reads_its_own_header() {
         );
 
         check_chunk_list(path, &blob, &header);
+        check_stream(&mut archive, path, &blob, &header);
 
         if let Some(audio) = &header.audio {
             with_audio += 1;
@@ -161,6 +165,63 @@ fn every_mp4_on_the_disc_reads_its_own_header() {
     // Only `intro.mp4` carries an audio track - every shipunlocks clip and
     // every recap/best-bits reel is silent by construction.
     assert_eq!(with_audio, 1, "only intro.mp4 should carry an audio track");
+}
+
+/// The index read piece by piece out of the archive ([`mp4::index`]) is the whole-blob one,
+/// reads under 2 MiB of the file, and [`Mp4Stream`] hands out [`demux`]'s packets.
+fn check_stream(
+    archive: &mut oag_assets::psarc::Archive,
+    path: &str,
+    blob: &[u8],
+    header: &mp4::Header,
+) {
+    let entry = archive.index_of_path(path).expect("listed");
+    let read = Arc::new(AtomicU64::new(0));
+    let mut reader = Counted(
+        archive.entry_reader(entry).expect("an entry reader"),
+        Arc::clone(&read),
+    );
+    let index = mp4::index(&mut reader).unwrap_or_else(|e| panic!("{path}: {e}"));
+    assert_eq!(&index.header, header, "{path}");
+    let samples = mp4::video_samples(blob).expect("samples");
+    assert_eq!(index.avcc, samples.avcc, "{path}");
+    let ranges: Vec<_> = samples
+        .samples
+        .iter()
+        .map(|r| r.start as u64..r.end as u64)
+        .collect();
+    assert_eq!(index.samples, ranges, "{path}");
+    let index_read = read.load(Ordering::Relaxed);
+    assert!(
+        index_read < 2 << 20,
+        "{path}: the index read {index_read} bytes"
+    );
+
+    let whole = demux(blob).expect("packets");
+    let mut stream = Mp4Stream::new(Box::new(reader), index.samples);
+    for n in (0..whole.packets.len().min(120)).chain([0, whole.packets.len() - 1]) {
+        let (bytes, _) = stream.packet(n).expect("reads").expect("a packet");
+        assert_eq!(
+            bytes,
+            whole.packet(n).expect("a packet").0,
+            "{path} packet {n}"
+        );
+    }
+}
+
+/// A reader that totals the bytes asked of it.
+#[derive(Debug)]
+struct Counted<R>(R, Arc<AtomicU64>);
+
+impl<R: mp4::ReadAt> mp4::ReadAt for Counted<R> {
+    fn len(&self) -> u64 {
+        self.0.len()
+    }
+
+    fn read_at(&mut self, offset: u64, len: usize) -> Result<Vec<u8>, String> {
+        self.1.fetch_add(len as u64, Ordering::Relaxed);
+        self.0.read_at(offset, len)
+    }
 }
 
 /// The chunk list a browser's WebCodecs decoder is fed

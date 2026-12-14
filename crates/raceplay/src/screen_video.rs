@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+pub use oag_video::mp4::{Index, ReadAt};
+
 /// One decoded picture of the movie, `width * height` RGBA8 texels, row by row.
 #[derive(Debug, Clone)]
 pub struct ScreenFrame {
@@ -34,9 +36,11 @@ pub enum Pace {
     Exact,
 }
 
-/// Opens the movie in `blob` (named `name` in logs), its pictures scaled to `size`.
-type Open =
-    dyn Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String> + Send + Sync;
+/// Opens the movie `reader` reads, whose index is `index` (named `name` in logs), its
+/// pictures scaled to `size`.
+type Open = dyn Fn(&str, Index, Box<dyn ReadAt>, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
+    + Send
+    + Sync;
 
 /// The composition root's movie decoder, as [`crate::Options`] carries it.
 #[derive(Clone)]
@@ -44,7 +48,13 @@ pub struct ScreenOpener(Arc<Open>);
 
 impl ScreenOpener {
     pub fn new(
-        open: impl Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
+        open: impl Fn(
+            &str,
+            Index,
+            Box<dyn ReadAt>,
+            (u32, u32),
+            Pace,
+        ) -> Result<Box<dyn ScreenVideo>, String>
         + Send
         + Sync
         + 'static,
@@ -59,12 +69,13 @@ impl ScreenOpener {
     /// A movie this build cannot decode, with why.
     pub fn open(
         &self,
-        blob: &[u8],
         name: &str,
+        index: Index,
+        reader: Box<dyn ReadAt>,
         size: (u32, u32),
         pace: Pace,
     ) -> Result<Box<dyn ScreenVideo>, String> {
-        (self.0)(blob, name, size, pace)
+        (self.0)(name, index, reader, size, pace)
     }
 }
 
