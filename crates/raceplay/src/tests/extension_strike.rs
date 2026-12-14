@@ -119,3 +119,60 @@ fn a_fire_effect_at_queues_the_mods_effect_at_its_point() {
     quiet.tick_sim_only(&PlayerInputs::none());
     assert_eq!(quiet.core.sim.state_hash(), race.core.sim.state_hash());
 }
+
+/// What a `fire-mod-effect-at` queues is drawn: the mod's effect plays at the point, nowhere
+/// near the craft that sent it.
+#[test]
+fn a_fire_effect_at_draws_the_mods_effect_at_its_point() {
+    use std::sync::Arc;
+
+    use crate::extension_effects::{ModEffects, OwnEffect};
+    use oag_core::math::Vec3;
+
+    let file = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }\n[[emitter]]\nduration = 1\nlifetime = [30, 0]\nspeed = [0.0, 0.0]\nspread = 0\nsize = 0.5\nalpha = 1.0\ncolour = \"#ffffff\"\n";
+    let parsed =
+        oag_fx::psys::parametric::parse(file, &mut |_| Err("no textures".to_string()), &mut |_| {
+            Err("no shaders".to_string())
+        })
+        .unwrap();
+    let own = OwnEffect {
+        effect: Arc::new(parsed.effect),
+        axis: parsed.axis,
+        trail_tinted: parsed.trail_tinted,
+    };
+    let quiet = grid(crate::extensions::Prepared::default());
+    let point = quiet.core.sim.world.ships[1].physics.body.position + Vec3::new(0.0, 40.0, 0.0);
+    let at = Command::FireModEffectAt {
+        slot: slot(1),
+        effect: oag_ext_abi::ModName::new("rocket").unwrap(),
+        at: WorldPoint::new(point.to_array()).unwrap(),
+    };
+    let mut source = scripted("test.rockets", "", &[at], &[]);
+    source.effects = vec![("rocket".to_string(), "fx/rocket.toml".to_string())];
+    let mut race = grid(prepared(&[source]));
+    race.view.handles = std::mem::take(&mut race.view.handles).with_own(ModEffects(vec![(
+        "test.rockets".to_string(),
+        vec![Some(own)],
+    )]));
+    for _ in 0..3 {
+        race.tick(&PlayerInputs::none());
+    }
+    let (mut additive, mut alpha) = (Vec::new(), Vec::new());
+    race.view.stage.extend_vertices(
+        &mut additive,
+        &mut alpha,
+        Vec3::X,
+        Vec3::Y,
+        oag_fx::psys::Cull::NONE,
+    );
+    let all = [additive, alpha].concat();
+    assert!(!all.is_empty(), "nothing was drawn");
+    let centre = all
+        .iter()
+        .fold(Vec3::ZERO, |sum, v| sum + Vec3::from_array(v.position))
+        / all.len() as f32;
+    assert!(
+        (centre - point).length() < 1.0,
+        "drawn about {centre:?}, sent at {point:?}"
+    );
+}

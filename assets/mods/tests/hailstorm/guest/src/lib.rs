@@ -150,8 +150,8 @@ fn race_distance(obs: &Observation<'_>, craft: &Craft<'_>) -> Option<f32> {
 }
 
 /// Spends `firer`'s Hailstorm: one rocket for every other racing craft, fanned across the
-/// firer's right axis about its up axis, in free places of `sky`.
-fn fire(obs: &Observation<'_>, firer: &Craft<'_>, sky: &mut Sky) {
+/// firer's right axis about its up axis, in free places of `sky`. Returns how many flew.
+fn fire(obs: &Observation<'_>, firer: &Craft<'_>, sky: &mut Sky) -> usize {
     let up = firer.up();
     let right = unit(cross(firer.forward(), up), [1.0, 0.0, 0.0]);
     let from = race_distance(obs, firer);
@@ -164,8 +164,10 @@ fn fire(obs: &Observation<'_>, firer: &Craft<'_>, sky: &mut Sky) {
         }
     }
     let mut places = sky.rockets.iter_mut().filter(|rocket| rocket.live == 0);
+    let mut launched = 0;
     for (k, &target) in targets[..n].iter().enumerate() {
-        let Some(place) = places.next() else { return };
+        let Some(place) = places.next() else { break };
+        launched += 1;
         let across = if n > 1 {
             (k as f32 / (n - 1) as f32) * 2.0 - 1.0
         } else {
@@ -190,6 +192,7 @@ fn fire(obs: &Observation<'_>, firer: &Craft<'_>, sky: &mut Sky) {
             velocity: add(scale(heading, CLIMB_SPEED), firer.velocity()),
         };
     }
+    launched
 }
 
 /// What the rockets that struck this tick hand each slot, summed: one `shield_delta` and one
@@ -235,8 +238,10 @@ impl Extension for Hailstorm {
                 && let Some(firer) = obs.craft(slot)
                 && firer.pickup() == Pickup::Ours
             {
-                let _ = reply.clear_pickup(&firer);
-                fire(obs, &firer, sky);
+                // Kept with no rival racing yet (a press on the start tick): nothing flew.
+                if fire(obs, &firer, sky) > 0 {
+                    let _ = reply.clear_pickup(&firer);
+                }
             }
         }
         let mut hits = [Hits::default(); SLOTS];
