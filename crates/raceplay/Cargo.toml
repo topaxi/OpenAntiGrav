@@ -63,6 +63,7 @@ oag-trackfile.workspace = true
 oag-ui = { workspace = true, optional = true }
 oag-ui-screens = { workspace = true, optional = true }
 oag-vex.workspace = true
+oag-video = { workspace = true, optional = true }
 oag-weapons.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
@@ -100,6 +101,7 @@ view = [
     "dep:oag-sound",
     "dep:oag-ui",
     "dep:oag-ui-screens",
+    "dep:oag-video",
     "dep:png",
     "dep:wgpu",
     "dep:winit",

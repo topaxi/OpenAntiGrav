@@ -285,22 +285,31 @@ pub fn placeholder_texture_slots(model: &Model) -> Vec<(usize, u32)> {
         .collect()
 }
 
-/// The draws of `model` that show a `videobillboardN` stub: a screen the original plays a video
-/// on (2048 opens `data/Videos/bb2048.mp4` at track load, `FUN_8102f41c`), which this engine does
-/// not (`docs/formats/2048-status.md`, "Video screens").
+/// The `N` of a `videobillboardN` stub's label, on any platform's spelling.
+fn screen_number(label: &str) -> Option<u32> {
+    let stem = oag_assets::texture_name::stem(label);
+    stem.get(..14)
+        .filter(|head| head.eq_ignore_ascii_case("videobillboard"))?;
+    stem[14..].parse().ok()
+}
+
+/// Every texture slot of `model` that is a video screen's stub, with the screen number its
+/// label names, in texture-slot order.
 #[must_use]
-pub fn video_screen_draws(model: &Model) -> usize {
-    let screen: Vec<bool> = model
+pub fn video_screen_slots(model: &Model) -> Vec<(usize, u32)> {
+    model
         .textures
         .iter()
-        .map(|t| {
-            t.as_ref().is_some_and(|t| {
-                let stem = oag_assets::texture_name::stem(&t.label);
-                stem.get(..14)
-                    .is_some_and(|head| head.eq_ignore_ascii_case("videobillboard"))
-            })
-        })
-        .collect();
+        .enumerate()
+        .filter_map(|(slot, t)| Some((slot, screen_number(&t.as_ref()?.label)?)))
+        .collect()
+}
+
+/// The draws of `model` that show a `videobillboardN` stub: a screen the original plays a video
+/// on (`docs/formats/2048-status.md`, "Video screens").
+#[must_use]
+pub fn video_screen_draws(model: &Model) -> usize {
+    let screen = video_screen_slots(model);
     model
         .draws
         .iter()
@@ -308,9 +317,14 @@ pub fn video_screen_draws(model: &Model) -> usize {
         .chain(&model.transparent_draws)
         .filter(|d| {
             d.texture
-                .is_some_and(|t| screen.get(t).copied().unwrap_or(false))
+                .is_some_and(|t| screen.iter().any(|&(slot, _)| slot == t))
         })
         .count()
+}
+
+/// Drops every video screen's draw, and says how many.
+pub fn strip_video_screens(model: &mut Model) -> usize {
+    strip_texture(model, |label| screen_number(label).is_some())
 }
 
 /// Drops every draw bound to slot `number`'s placeholder, and says how many:

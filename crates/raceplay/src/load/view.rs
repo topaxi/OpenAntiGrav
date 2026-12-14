@@ -720,6 +720,17 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     }
 
     oag_assets::load_trace::phase("gantry and visibility");
+    // Before the visibility build, as the billboard placeholders' strip is: a screen with
+    // nothing to show leaves the draw list.
+    let screens = crate::video_screens::load(
+        &mut archives,
+        title,
+        options.mode,
+        &mut track_model,
+        options.screen_video.as_ref(),
+        options.advert_cards,
+        &mut report,
+    );
     let (gantry, visibility, adverts, zone_equaliser) = gantry_visibility::build(
         &mut archives,
         &track,
@@ -1208,6 +1219,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         billboards: crate::adverts::Billboards {
             gantry,
             adverts,
+            screens,
             zone_equaliser,
             zone_equaliser_bars: title.adverts.is_some_and(|spec| spec.zone_equaliser_bars),
             quality: options.advert_cards,

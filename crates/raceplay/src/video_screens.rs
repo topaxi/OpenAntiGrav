@@ -1,0 +1,270 @@
+//! The track screens that play a movie (`docs/formats/2048-status.md`, "Video screens").
+//!
+//! Each screen's `videobillboardN` stub is replaced by one texture per atlas cell, holding
+//! cell N of the movie's picture; the screen's UVs are untouched. [`load`] decides on the load
+//! worker what the screens show, [`Bound`] uploads it.
+
+use std::cell::{Cell, RefCell};
+
+use oag_display::display::AdvertCards;
+use oag_title::video_screens::VideoScreens;
+
+use super::*;
+use crate::adverts::{HELD_SECONDS, texture_2d};
+use crate::screen_video::{Pace, ScreenFrame, ScreenOpener, ScreenVideo};
+
+/// What the load found for a circuit's screens.
+pub struct Screens {
+    atlas: VideoScreens,
+    /// The track's texture slots holding a stub, with the atlas cell each shows.
+    slots: Vec<(usize, (u32, u32))>,
+    /// The picture's size as decoded, `graphics.advert_cards` applied.
+    size: (u32, u32),
+    /// Frames per second, as `(numerator, denominator)`.
+    rate: (u32, u32),
+    quality: AdvertCards,
+    source: Source,
+}
+
+enum Source {
+    /// Playing.
+    Live(Box<dyn ScreenVideo>),
+    /// `graphics.advert_cards = off`: one picture, drawn once.
+    Still(ScreenFrame),
+}
+
+impl std::fmt::Debug for Screens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Screens")
+            .field("movie", &self.atlas.movie)
+            .field("slots", &self.slots.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The movie frame at `seconds` on the scenery clock.
+fn position_at(seconds: f32, (num, den): (u32, u32)) -> u64 {
+    (f64::from(seconds.max(0.0)) * f64::from(num) / f64::from(den.max(1))) as u64
+}
+
+/// Finds the movie for `track_model`'s screens and opens it. With none to show, the screen
+/// draws are removed from `track_model` and a report line says why.
+pub(super) fn load(
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    mode: Mode,
+    track_model: &mut Model,
+    opener: Option<&ScreenOpener>,
+    quality: AdvertCards,
+    report: &mut Vec<String>,
+) -> Option<Screens> {
+    let numbered = oag_render::gantry::video_screen_slots(track_model);
+    let draws = oag_render::gantry::video_screen_draws(track_model);
+    if draws == 0 {
+        return None;
+    }
+    let found = open(archives, title, mode, &numbered, opener, quality);
+    match found {
+        Ok((screens, line)) => {
+            report.push(format!("{draws} video-screen draw(s) play {line}"));
+            Some(screens)
+        }
+        Err(why) => {
+            oag_render::gantry::strip_video_screens(track_model);
+            report.push(format!("{draws} video-screen draw(s) drawn as nothing: {why}"));
+            None
+        }
+    }
+}
+
+fn open(
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    mode: Mode,
+    numbered: &[(usize, u32)],
+    opener: Option<&ScreenOpener>,
+    quality: AdvertCards,
+) -> Result<(Screens, String), String> {
+    let atlas = *title
+        .video_screens
+        .ok_or("this title's screen movie is not known")?;
+    let opener = opener.ok_or("this run has no movie decoder")?;
+    let name = if mode == Mode::Zone {
+        atlas.zone_movie
+    } else {
+        atlas.movie
+    };
+    let slots: Vec<(usize, (u32, u32))> = numbered
+        .iter()
+        .filter_map(|&(slot, number)| Some((slot, atlas.cell(number)?)))
+        .collect();
+    let blob = archives.read_name(name).map_err(|e| format!("{e:#}"))?;
+    let header = oag_video::mp4::parse(&blob).map_err(|e| format!("{name}: {e}"))?;
+    let (width, height) = (header.width, header.height);
+    if !width.is_multiple_of(atlas.columns * 2) || !height.is_multiple_of(atlas.rows * 2) {
+        return Err(format!(
+            "{name} is {width}x{height}, which does not cut into {}x{} cells",
+            atlas.columns, atlas.rows
+        ));
+    }
+    let size = quality.target((width, height));
+    let pace = if quality == AdvertCards::Off {
+        Pace::Exact
+    } else {
+        Pace::Live
+    };
+    let mut video = opener.open(&blob, name, size, pace)?;
+    let source = if quality == AdvertCards::Off {
+        let held = position_at(HELD_SECONDS, header.frame_rate) % header.frame_count.max(1) as u64;
+        Source::Still(video.frame(held).ok_or_else(|| {
+            video
+                .take_error()
+                .unwrap_or_else(|| format!("{name} gave no picture"))
+        })?)
+    } else {
+        Source::Live(video)
+    };
+    let (num, den) = header.frame_rate;
+    let line = format!(
+        "cell 1-{} of {name} ({width}x{height} as {}x{}, {}x{}, {:.2} fps, {:.0} s), \
+         graphics.advert_cards={}",
+        atlas.columns * atlas.rows,
+        atlas.columns,
+        atlas.rows,
+        size.0,
+        size.1,
+        f64::from(num) / f64::from(den),
+        header.seconds(),
+        quality.name(),
+    );
+    Ok((
+        Screens {
+            atlas,
+            slots,
+            size,
+            rate: header.frame_rate,
+            quality,
+            source,
+        },
+        line,
+    ))
+}
+
+/// The screens' textures, and what fills them.
+pub(super) struct Bound {
+    /// One per atlas cell a screen shows.
+    cells: Vec<((u32, u32), wgpu::Texture)>,
+    cell: (u32, u32),
+    rate: (u32, u32),
+    quality: AdvertCards,
+    video: Option<RefCell<Box<dyn ScreenVideo>>>,
+    last: Cell<Option<u64>>,
+    /// Pictures uploaded, for the tests.
+    uploads: Cell<usize>,
+}
+
+impl std::fmt::Debug for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Bound")
+            .field("cells", &self.cells.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Screens {
+    /// Creates the cell textures and points `track`'s stub materials at them.
+    pub(super) fn bind_into(
+        self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        track: &mut crate::drawable::Drawable,
+    ) -> Bound {
+        let cell = (
+            self.size.0 / self.atlas.columns,
+            self.size.1 / self.atlas.rows,
+        );
+        let mut cells: Vec<((u32, u32), wgpu::Texture)> = Vec::new();
+        for &(slot, at) in &self.slots {
+            let index = cells.iter().position(|(c, _)| *c == at).unwrap_or_else(|| {
+                let texture = texture_2d(
+                    device,
+                    "video screen",
+                    cell,
+                    crate::adverts::FORMAT,
+                    wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::COPY_DST
+                        | wgpu::TextureUsages::COPY_SRC,
+                );
+                cells.push((at, texture));
+                cells.len() - 1
+            });
+            let view = cells[index].1.create_view(&Default::default());
+            track.set_albedo(device, queue, slot, &view, false);
+        }
+        let (video, still) = match self.source {
+            Source::Live(video) => (Some(RefCell::new(video)), None),
+            Source::Still(frame) => (None, Some(frame)),
+        };
+        let bound = Bound {
+            cells,
+            cell,
+            rate: self.rate,
+            quality: self.quality,
+            video,
+            last: Cell::new(None),
+            uploads: Cell::new(0),
+        };
+        if let Some(frame) = still {
+            bound.write(queue, &frame);
+        }
+        bound
+    }
+}
+
+impl Bound {
+    /// Uploads the picture the movie has reached at `seconds` on the scenery clock.
+    pub(super) fn upload(&self, queue: &wgpu::Queue, seconds: f32) {
+        let Some(video) = &self.video else {
+            return;
+        };
+        let position = position_at(seconds, self.rate);
+        let mut video = video.borrow_mut();
+        if self.last.replace(Some(position)) > Some(position) {
+            video.restart();
+        }
+        // A skipped position is never asked for, so the next one drops it.
+        if !self.quality.redraws(position as u32, 0) {
+            return;
+        }
+        if let Some(frame) = video.frame(position) {
+            self.write(queue, &frame);
+        }
+        if let Some(why) = video.take_error() {
+            log::warn!("the track screens stop on their last picture: {why}");
+        }
+    }
+
+    fn write(&self, queue: &wgpu::Queue, frame: &ScreenFrame) {
+        let stride = frame.width * 4;
+        for ((column, row), texture) in &self.cells {
+            let offset = row * self.cell.1 * stride + column * self.cell.0 * 4;
+            queue.write_texture(
+                texture.as_image_copy(),
+                &frame.rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: u64::from(offset),
+                    bytes_per_row: Some(stride),
+                    rows_per_image: None,
+                },
+                texture.size(),
+            );
+        }
+        self.uploads.set(self.uploads.get() + 1);
+    }
+
+    /// How many pictures have been uploaded.
+    #[cfg(test)]
+    pub(super) fn uploads(&self) -> usize {
+        self.uploads.get()
+    }
+}
