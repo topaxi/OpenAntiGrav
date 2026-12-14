@@ -2,7 +2,7 @@
 status: re-first
 titles: [all]
 updated: 2026-12-14
-summary: "Ratchet and runtime counter landed; frame reads confirmed at runtime (F1, F14, language, hosted_map) wait to move off the frame."
+summary: "Ratchet, runtime counter and Prepared<T> landed; frame reads confirmed at runtime (F1, F14, language, hosted_map) wait to move off the frame."
 size: M (50)
 difficulty: medium (60)
 ---
@@ -288,6 +288,20 @@ Each step is one lane, in this order, each with its acceptance.
 6. **Extract the interface (a)** after steps 2 and 3 have used it twice. Size M (50), confidence 60.
    Doing it first would be a speculative abstraction over one user.
 
+## Step 2 done: `Prepared<T>`
+
+`oag_thread::prepared::Prepared` covers shape A (`docs/architecture/frame-thread-reads.md`,
+"Moving a read off the frame"). Rows 2 (`team-hull`) and 23 (`endrace-prefetch`) use it; the
+source scans of row 23 stay. Frame times at both sites were unchanged (2026-12-14, release, headless,
+three interleaved runs each).
+
+Not built: the budgeted per-frame GPU warm-up spread of section 4(a). Neither migrated site
+does GPU work on the frame, so it has no caller. Build it with the first site that does, and
+measure the per-item cost before choosing the number per frame.
+
+Remaining shape-A rows for later moves: 3, 5, 7 to 11, 13 to 15, 20, 25, 35 to 40, 42. Row 10
+(`picker_stage/read.rs`) has its own `finished_within`, which `Prepared::wait_within` replaces.
+
 ## Step 1 done: ratchet and runtime counter
 
 `just check-frame-thread-reads` and the debug-build counter `oag_thread::frame` are in; the design,
@@ -316,7 +330,6 @@ Static count false positives, stated: most `oag-raceplay` rows run on the race-l
 
 ## Next Steps
 
-1. Lane `prepared-type`: the `Prepared` interface (section 4(a)), shaped by the F1 and F14 moves.
-2. Lane `frame-reads-fix`: move the reads off the frame, in the order of "Step 1 done" above; lower
+1. Lane `frame-reads-fix`: move the reads off the frame onto `Prepared`, in the order of "Step 1 done" above; lower
    each file's `BASELINE` row as its read goes. Acceptance is the runtime counter reading nothing on
    the press or frame in question (`oag-game <image> --no-audio --drive "..."`).

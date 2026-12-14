@@ -9,8 +9,8 @@ a run really makes. Neither is a proof; each covers the other's blind spot.
 `scripts/check-frame-thread-reads.py` counts read calls (its `TOKENS`) in `oag-game`,
 `oag-raceplay`, `oag-sound`, `oag-ui`, `oag-ui-screens`, `oag-hud` and `oag-mesh`, and freezes the
 count per file in `BASELINE`. A count may fall, never rise. What is left out is one named rule
-each: function definitions, test code, the arguments of `spawn`, `spawn_scoped`, `on_big_stack`
-and `par_map`, `WORKER_FILES` (`crates/raceplay/src/load/`) and `WORKER_FNS` (named functions a
+each: function definitions, test code, the arguments of `spawn`, `spawn_gpu`, `spawn_scoped`,
+`on_big_stack` and `par_map`, `WORKER_FILES` (`crates/raceplay/src/load/`) and `WORKER_FNS` (named functions a
 worker calls, in files that mix both).
 
 It cannot know which thread runs a function, so much of the baseline is read off the frame: most of
@@ -47,6 +47,20 @@ oag-game <image> --no-audio --drive "boot; select racebox; press cross; ..." 2>&
 
 Blind spots: `std::fs` reads outside the hooked sites, reads inside a crate that does its own file
 access (a music file, a movie), and a frame that only waits on a worker (`Task::join`).
+
+## Moving a read off the frame: `oag_thread::prepared::Prepared`
+
+Work that is started ahead and taken by a later frame goes through `Prepared<T>`: `spawn` (or
+`spawn_gpu` for a job that holds `wgpu` handles, which registers it with `gpu_workers`),
+`is_ready` for a frame that must not wait, `wait_within` for one that would rather wait a few
+milliseconds than show nothing (no wait in the browser), and `take_or_else`, which names the
+fallback at the point the value is needed. A panic is logged once, under the job's name. A
+build that must happen in place (the web, where `wgpu` types are not `Send`) is
+`Prepared::ready`. The end-of-race pages (`session/endrace/prefetch.rs`) and 2048's Select Team
+hull (`team_hull.rs`) use it. The ratchet counts `spawn_gpu(` closures as worker code.
+
+A detached write, a join that a load owns and a network state machine are not this shape; they
+use `oag_thread::Task` directly.
 
 ## What a run showed, 2026-12-14
 

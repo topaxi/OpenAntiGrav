@@ -13,7 +13,8 @@
 //! Below every crate that moves work off the frame loop (the race load, the
 //! music fetch, the audio render-ahead loop) and above nothing of this
 //! project's, so each of them reaches the same worker mechanism. [`par_map`] is
-//! the short-lived case: a few independent items at once, waited for.
+//! the short-lived case: a few independent items at once, waited for, and
+//! [`prepared::Prepared`] the prepare-ahead one: start, poll, take or fall back.
 
 use std::sync::{LockResult, Mutex, MutexGuard};
 
@@ -21,6 +22,7 @@ pub mod frame;
 pub mod gpu_workers;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod poller;
+pub mod prepared;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
@@ -175,7 +177,9 @@ impl<T: Send + 'static> Task<T> {
             }
         }
     }
+}
 
+impl<T> Task<T> {
     /// Whether the closure has returned, or never started.
     #[must_use]
     pub fn is_finished(&self) -> bool {
