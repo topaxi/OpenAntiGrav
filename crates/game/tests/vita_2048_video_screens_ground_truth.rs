@@ -28,6 +28,18 @@ fn source() -> Option<PathBuf> {
 
 /// The frame `ticks` into `circuit`'s grid at 960x544, under `graphics.advert_cards = cards`.
 fn frame(source: &Path, circuit: &str, ticks: u32, cards: &str) -> oag_texture::replacer::Image {
+    let track = format!(r"Data\art\published\environments\{circuit}\track.vex");
+    race_frame(source, ["--track", &track], ticks, cards)
+}
+
+/// [`frame`] of the race `what` picks, a flag and its value.
+fn race_frame(
+    source: &Path,
+    what: [&str; 2],
+    ticks: u32,
+    cards: &str,
+) -> oag_texture::replacer::Image {
+    let circuit = what[0].trim_start_matches('-');
     let scratch = oag_testdata::scratch::dir(&format!("2048-screens-{circuit}-{cards}-{ticks}"));
     let config = scratch.path().join("config");
     std::fs::create_dir_all(config.join("oag")).expect("the config directory");
@@ -39,10 +51,8 @@ fn frame(source: &Path, circuit: &str, ticks: u32, cards: &str) -> oag_texture::
     let frame = scratch.path().join("frame.png");
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(source)
-        .args(["--race", "--track"])
-        .arg(format!(
-            r"Data\art\published\environments\{circuit}\track.vex"
-        ))
+        .arg("--race")
+        .args(what)
         .args(["--ticks", &ticks.to_string(), "--size", "960x544"])
         .args([
             "--no-audio",
@@ -155,4 +165,20 @@ fn a_screen_keeps_its_cell_overlay() {
         blue < 1.25 * red,
         "the screen is tinted: red {red}, blue {blue}"
     );
+}
+
+/// The `billboard2` quad beside Empire Climb's grid is a screen: the original plays movie cell 2
+/// on it. Left a placeholder the draw is stripped and the dark wall behind shows, and without the
+/// atlas's brightness the white wall in the picture washes out. The crop reads 127 red.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_billboard_stub_plays_the_movie() {
+    let Some(source) = source() else {
+        return;
+    };
+    let image = race_frame(&source, ["--event", "2048 - Event 1"], 183, "off");
+    let pixels = crop(&image, 750..762, 60..68);
+    let red = pixels.iter().map(|p| f32::from(p[0])).sum::<f32>() / pixels.len() as f32;
+    println!("billboard2 red {red}");
+    assert!((90.0..170.0).contains(&red), "billboard2 reads {red}");
 }

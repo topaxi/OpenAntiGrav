@@ -13,7 +13,6 @@ import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
 import package::own_shield::{own_shield, own_shield_shading};
 import package::panel::{panel_march};
 import package::pad::{pad_normal};
-import oag_shaders::colour::{srgb_encode};
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
@@ -957,14 +956,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // `oag_mesh::mesh::rcs::psp2::emissive_add`): the fragment program is
     // `fog(screen^2 * cell^2)`, the cell third at the second coordinate pair, whose `v` the
     // scrolling variant's vertex program moves by `-time * TimeScaler` (the entry's `scale`).
-    // `tint` is the circuit's `Lighting.Billboard brightness`, the colour the original draws the
-    // movie into its atlas with. The atlas surface encodes sRGB on write and the screen samples
-    // it raw, so the picture is `srgb(movie * tint)`
-    // (`docs/formats/2048-material-params.md`, "The video screens' brightness").
+    // The movie's atlas law (brightness, sRGB) is already in the picture's texels
+    // (`oag_raceplay::video_screens`).
     if blend_entry != 0u && program_in(row_scale.z, 43u, 43u) {
         let cell = material_sample(MATERIAL_PAD_MASK,
             in.lightmap_texcoord.zw - vec2<f32>(0.0, scene.time.x * row_scale.x));
-        picture = vec4<f32>(srgb_encode(picture.rgb * row_tint.rgb) * cell.rgb, picture.a);
+        picture = vec4<f32>(picture.rgb * cell.rgb, picture.a);
     }
     // **Omega's `tarmac_markings_dirt_markingsnormal[_emis]` roads** (`Emissive::program` mode 14,
     // `oag_mesh::mesh::rcs::psp2::tarmac`), read off the pixel programs:
