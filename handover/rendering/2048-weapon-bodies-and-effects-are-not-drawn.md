@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-14
-summary: "2048 bodies and ribbons draw; open: rim-glow set (with Omega), unread triggers, Missile explosion model, Omega leach strip"
+summary: "2048 bodies and ribbons draw; open: rim-glow set (with Omega), unread triggers, Missile explosion model, red ribbon colour"
 categories: [gameplay]
 size: L (55)
 difficulty: medium (50)
@@ -42,8 +42,10 @@ Lanes in order. Sizes are estimates, confidence in brackets.
 3. **Missile explosion model** (S (50), easy (60)). The executable loads `HD_missile_explosion`
    only below mode `0x17` (`0x811f6e82`), so 2048's own events never draw it; `oag_2048` still
    names `Data\Weapons2048`'s. Dropping it needs a look at what the explosion then shows.
-4. **Omega's LeachBeam strip** (M (30), hard (40)). Its textures are 2048's; its GCN program is
-   unread, so whether it carries 2048's alpha gain is unknown.
+4. **The red pool colour** (S (40), medium (40)). The config colour is read
+   ([weapon-ribbons.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md), "The pool
+   colour") and wired for the streaks only: HD's and Omega's Missile pair and HD's streaks are
+   still drawn white. Omega's vectors run above 1 (HDR). Judge against HD frames.
 5. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element on
    `data/Tex/LeachBeam.gxt` (`0x811e9984`) is not drawn; the Rocket smoke's frame 2 and the strip's
    motion are inherited from HD, not read off 2048's GXP; the cockpit shield sphere was not seen

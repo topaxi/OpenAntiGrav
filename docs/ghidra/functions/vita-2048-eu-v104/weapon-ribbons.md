@@ -22,8 +22,8 @@ builds nine pools of one element class and loads the four ribbon models HD's
 | `+0x7c` | 20 | `0x81521d80` | `ThickLine_bighalo` | Missile explosion streaks |
 | `+0x88` | 18 | `0x81521db8` | `smoke_trails_frame1_ALPHA` | wingtip contrails (HD's pool `+0x74`) |
 | `+0x94` | 9 x 0x190 | `0x814ca610` | (the ribbon model) | Rocket smoke |
-| `+0xa0` | 1 | `0x81521df0` | `ThickLine.gxt` | LeachBeam ball, HD-lineage modes |
-| `+0xac` | 1 | `0x81521e28` | `data/Tex/LeachBeam.gxt` | LeachBeam ball, 2048's modes |
+| `+0xa0` | 1 | `0x81521df0` | `ThickLine.gxt` | LeachBeam launch element, HD-lineage modes |
+| `+0xac` | 1 | `0x81521e28` | `data/Tex/LeachBeam.gxt` | LeachBeam launch element, 2048's modes |
 
 Offsets are the pool's element count word; elements and flags follow. The blocks use HD's
 `FatLine` layout ([missile-ribbon.md](../ps3-hdfury-eu/missile-ribbon.md)): width at birth
@@ -32,6 +32,29 @@ and death, lifetime, `u` per unit, texture, chains, capacity, phase step, radius
 yellow helix differs from the red one only in its texture and **one chain instead of three**.
 The Rocket block at `0x814ca610` reads 1.85 / 0.03 / 0.4 / 2.0 / 140 / 3, HD's
 `0x00766c4c`.
+
+## The pool colour
+
+A block's first 16 bytes are zero in the image. A static initialiser (`0x81276a00`..`0x81276a90`)
+writes them at boot:
+
+| pool | 2048 | Omega (`0x01744120`) |
+| --- | --- | --- |
+| Missile stub, red | `(1, 0.2, 0, 1)` | `(2, 0.4, 0, 2)` |
+| Missile helix, red | `(1, 0.2, 0.1, 1)` | `(2, 0.4, 0.2, 2)` |
+| Missile stub and helix, yellow | `(1, 1, 1, 1)` | `(6, 6, 6, 6)` |
+| explosion streaks | `(1, 0.25, 0.1, 1)` | same |
+| wingtip smoke | `(1, 1, 1, 0.3)` | same |
+| `ThickLine` | `(0.729, 1, 1, 1)` | same |
+| `LeachBeam` | `(1, 1, 1, 1)` | same |
+
+`FatLine_Init` (`0x8127a650`) copies the block into the element, the line builder keeps the
+vector at `+0x30` (`0x81276d3e`) and the flush uploads it (`0x81277074`) as `vBaseColour`, HD's
+law ([wingtip-vortices.md](../ps3-hdfury-eu/wingtip-vortices.md), "The colour"). Confidence **85**.
+
+Wired: the explosion streaks on 2048 and Omega. 2048's yellow pair is white, which is what was
+drawn. **Not wired:** the red pair's colour (Omega's races and HD's, drawn white with the red
+texture), Omega's values above 1, and HD's streaks.
 
 ## The ramp
 
@@ -75,13 +98,17 @@ it reads as a wavy white-cyan line from the firer to the target.
 
 ## Omega
 
-**Ported** for the Rocket and the Missile: `eboot-ps4-omega-eu-v107.bin` builds the same nine
-pools (`0x017445d0`; configs at `0x01744120`, `.gnf` names), the same ramp loop, the same
-Rocket block (`0x018a46d4`) and ten explosion streaks (`cmp rcx, 0xa` at `0x0138081a`).
-Every mode this project launches on Omega is HD-lineage, so it takes the red pair; the
-Missile's ball heads stay held back on their rim-glow program. Omega's head orbit was not
-read. **The LeachBeam strip: checked, not wired**: the material names the same two textures,
-but its GCN program is unread, so whether it carries the gain is unknown.
+**Ported** for the Rocket, the Missile and the LeachBeam strip: `eboot-ps4-omega-eu-v107.bin`
+builds the same nine pools (`0x017445d0`; configs at `0x01744120`, `.gnf` names), the same ramp
+loop, the same Rocket block (`0x018a46d4`) and ten explosion streaks (`cmp rcx, 0xa` at
+`0x0138081a`). Every mode this project launches on Omega is HD-lineage, so it takes the red
+pair; the Missile's ball heads stay held back on their rim-glow program. Omega's head orbit was
+not read.
+
+**The strip's gain is Omega's own.** `HD_Leachbeam`'s GCN (`cargo run -p oag-rcs --example
+gcn_dump -- <data00|data08>.psarc data/ribboneffects/materials/hd_leachbeam.rcsmaterial`)
+multiplies alpha by the literal `0x41000000` (`8.0`) in every pixel program, in the base and the
+patch copy: the unlit one is `tex.a * |n . v| * vertex.a * 8`. Confidence 85.
 
 ## Names
 

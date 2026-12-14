@@ -87,7 +87,7 @@ fn every_body_omega_names_builds_from_its_own_archives() {
     );
 }
 
-/// The four bodies held back stay held back until their programs are read: a
+/// The three bodies held back stay held back until their programs are read: a
 /// table that names one again must also change this test, which is the point.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
@@ -104,10 +104,6 @@ fn the_bodies_held_back_for_want_of_their_programs_are_not_drawn() {
         loaded.bomb_blast_models.hd[..5].iter().all(Option::is_none),
         "the bomb's blast set and its halo"
     );
-    assert!(
-        loaded.ribbon_textures.leach_strip.is_none(),
-        "the leach strip"
-    );
 }
 
 /// The Rocket's smoke and the Missile's ribbons load from Omega's own files, on the
@@ -115,7 +111,7 @@ fn the_bodies_held_back_for_want_of_their_programs_are_not_drawn() {
 /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "Omega").
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn omegas_rocket_and_missile_ribbons_load() {
+fn omegas_weapon_ribbons_load() {
     let Some(loaded) = loaded() else {
         return;
     };
@@ -128,6 +124,9 @@ fn omegas_rocket_and_missile_ribbons_load() {
         .expect("the Missile's ribbons");
     assert_eq!(missile.trail.helix.chains, 3, "the red helix");
     assert!(missile.streak_texture.is_some(), "the explosion's streaks");
+    let leach = textures.leach_strip.as_ref().expect("the LeachBeam strip");
+    assert_eq!(leach.alpha_gain, Some(8.0));
+    assert_eq!((leach.glow.width, leach.glow.height), (128, 32));
 }
 
 /// An HD-lineage mode builds the arc wake, and a craft that meets a magstrip
