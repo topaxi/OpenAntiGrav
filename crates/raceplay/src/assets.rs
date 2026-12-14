@@ -626,9 +626,7 @@ pub(super) fn flare_sprite_tuning(
     let read = archives
         .read_name(tuning)
         .map_err(|e| e.to_string())
-        .and_then(|blob| {
-            SpriteTuning::from_window_tweaks(&String::from_utf8_lossy(&blob))
-        });
+        .and_then(|blob| SpriteTuning::from_window_tweaks(&String::from_utf8_lossy(&blob)));
     match read {
         Ok(read) => {
             report.push(format!("{tuning}: the sprite flare's window and size"));
