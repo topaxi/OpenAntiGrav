@@ -376,7 +376,10 @@ matches HD's own finding that its fog is near imperceptible.
 
 Authored and **left unread**: the `Fog Region Colour Override 0..11` and
 `Fog Region Transition Distance 0..11` ladder and `Fog Default Transition
-Distance` (what selects a region is unlocated), `Fog Alternate Color`,
+Distance` (the original picks a region by placed box volumes and blends over the
+transition distance,
+[lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md),
+"The fog table is `FogController`'s"; ours draws the default only), `Fog Alternate Color`,
 `Fog sun colour`/`direction` and `Depth Fog Offset RecipRange` (0, 0.01 on every
 circuit). The `HDR and Bloom`-shaped keys (`BloomFactor`, `BloomGate`,
 `Exposure*`) were read off the executable on 2026-10-26 and are **drawn since

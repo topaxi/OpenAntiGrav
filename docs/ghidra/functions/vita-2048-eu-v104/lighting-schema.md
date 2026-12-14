@@ -138,6 +138,28 @@ literal strings at each call, and every name a 2048 GXP program declares as an e
 the record before the program, [gxp.md](../../../formats/gxp.md), "Which instance entry a program's uniform takes") is one
 of them.
 
+### The fog table is `FogController`'s
+
+`DAT_815202e4` points at a `FogController` object (its constructor `FUN_812125b0` passes the string
+`Backend/World/FogController.cpp`), not at a table of circuit regions. From `+0xa8` it holds one `0x48`-byte entry per local view
+(the constructor initialises two; `DAT_815192b4`, clamped to 0 from below, picks one for the upload):
+
+| Offset | Content |
+| --- | --- |
+| `+0x00` | the current `fogColour` `float4` (the upload copies these 16 bytes, in `FUN_81018792` and `FUN_8101bc7a`) |
+| `+0x10` | the colour the current blend started from |
+| `+0x20` | pointer to the target: the default `0x815cbba8`, or `0x815cbbc8 + 0x10 * region` |
+| `+0x24`, `+0x28` | the blend's transition distance (`0x81519598`, or `0x8151959c + 4 * region`) and what is left of it |
+| `+0x2c` | the region the viewer is in, -1 for none |
+
+`FUN_81212794` (the vtable's update, at `0x81512f64 + 0xc`) recomputes every entry each frame: `FUN_812126dc` tests the viewer's
+position against the scene's region volumes (each a box, inside when all three local coordinates are in [-1, 1]; the volume names
+the region index), a new region restarts the blend, and `+0x00` is interpolated from `+0x10` towards `*(+0x20)` by the distance
+travelled. So a RAM poke of `+0x00` lasts no frame; poke the source. Evidence: the three decompiles, and live on Moa Therma's grid
+([2048-material-params.md](../../../formats/2048-material-params.md), "Moa's live values"), where a poke of `0x815cbbb4` reaches
+entry `+0x0c` on the next grab. Confidence 85 for the layout, 80 for the region test (read, never exercised: Moa has no region at
+the grid). The functions are not renamed in Ghidra.
+
 ### `Environment_UploadLightingParams` - `0x81018792`
 
 **Confidence: 75**
