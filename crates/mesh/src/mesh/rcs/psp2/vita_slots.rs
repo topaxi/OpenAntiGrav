@@ -2,8 +2,32 @@
 
 use oag_rcs::rcsmodel::psp2;
 
-/// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to 2048's
-/// `fc16_phong_Alpha_normal_SpecPow` materials, deduplicated by `SpecPower`.
+/// The specular exponent of a Vita material drawn by `PROGRAM_VITA_PHONG_SPEC_POW`, or `None` for
+/// a material of another program.
+///
+/// Two families run the one lightmapped program (#16, the same instructions but for register
+/// allocation): `fc16_phong_Alpha_normal_SpecPow`, whose exponent is the instance's `SpecPower`,
+/// and the HD-lineage circuits' `diffuse_normal_specular`, whose exponent is the instance's
+/// `Constant1` where the program declares it (Moa Therma: 70, or 1 on the pit and stripe
+/// instances) and the program's own literal 32 elsewhere (the other seven DLC circuits)
+/// (`docs/formats/2048-material-params.md`, "Moa Therma's road").
+pub(super) fn phong_spec_pow_exponent(material: &psp2::material::Material) -> Option<f32> {
+    const SPEC_POWER_HASH: u32 = 0x05fe_c07d;
+    const CONSTANT1_HASH: u32 = 0x7611_a2d8;
+    const DIFFUSE_NORMAL_SPECULAR_LITERAL: f32 = 32.0;
+    let file = material.name.rsplit(['/', '\\']).next()?;
+    let first = |hash| material.param(hash).and_then(|v| v.first().copied());
+    if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
+        Some(first(SPEC_POWER_HASH).unwrap_or(70.0))
+    } else if file.eq_ignore_ascii_case("diffuse_normal_specular.rcsmaterial") {
+        Some(first(CONSTANT1_HASH).unwrap_or(DIFFUSE_NORMAL_SPECULAR_LITERAL))
+    } else {
+        None
+    }
+}
+
+/// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to the materials
+/// [`phong_spec_pow_exponent`] admits, deduplicated by exponent.
 pub(super) fn vita_phong_spec_pow_slots(
     decoded: &psp2::Model,
     ps4: bool,
@@ -12,21 +36,13 @@ pub(super) fn vita_phong_spec_pow_slots(
     if ps4 {
         return Vec::new();
     }
-    const SPEC_POWER_HASH: u32 = 0x05fe_c07d;
     decoded
         .materials
         .iter()
         .map(|material| {
-            let Some(file) = material.name.rsplit(['/', '\\']).next() else {
+            let Some(spec_power) = phong_spec_pow_exponent(material) else {
                 return 0;
             };
-            if !file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
-                return 0;
-            }
-            let spec_power = material
-                .param(SPEC_POWER_HASH)
-                .and_then(|v| v.first().copied())
-                .unwrap_or(70.0);
             let slot = if let Some(idx) = emissive.iter().position(|e| {
                 (e.program[0] - crate::mesh::emissive::PROGRAM_VITA_PHONG_SPEC_POW).abs() < 0.1
                     && (e.tint[0] - spec_power).abs() < 1e-3
@@ -197,4 +213,48 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
+}
+
+#[cfg(test)]
+mod tests {
+    use oag_rcs::rcsmaterial::name_hash;
+    use oag_rcs::rcsmodel::psp2::material::{Material, Param};
+
+    use super::*;
+
+    fn material(file: &str, params: &[(&str, f32)]) -> Material {
+        Material {
+            name: format!("data/art/published/dlc1/environments/moa_therma/materials/{file}"),
+            technique: None,
+            textures: Vec::new(),
+            lightmap: None,
+            params: params
+                .iter()
+                .map(|&(n, v)| Param {
+                    hash: name_hash(n),
+                    bits: vec![v.to_bits()],
+                })
+                .collect(),
+            samplers: Vec::new(),
+            state: Some(124),
+        }
+    }
+
+    #[test]
+    fn diffuse_normal_specular_runs_program_40_with_constant1_or_the_literal() {
+        let moa = material(
+            "diffuse_normal_specular.rcsmaterial",
+            &[("Constant1", 70.0)],
+        );
+        assert_eq!(phong_spec_pow_exponent(&moa), Some(70.0));
+        let sol = material("diffuse_normal_specular.rcsmaterial", &[]);
+        assert_eq!(phong_spec_pow_exponent(&sol), Some(32.0));
+        let fc16 = material(
+            "fc16_phong_Alpha_normal_SpecPow.rcsmaterial",
+            &[("SpecPower", 50.0)],
+        );
+        assert_eq!(phong_spec_pow_exponent(&fc16), Some(50.0));
+        let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
+        assert_eq!(phong_spec_pow_exponent(&other), None);
+    }
 }
