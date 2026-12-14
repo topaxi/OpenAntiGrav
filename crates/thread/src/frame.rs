@@ -95,12 +95,18 @@ mod report {
     /// symbolised backtrace.
     const ATTRIBUTED: u64 = 2000;
 
-    /// The crates that do reading on someone's behalf: a call site is the first frame outside them.
-    const PLUMBING: [&str; 4] = [
+    /// The crates that do reading on someone's behalf, the title packages' openers among them: a
+    /// call site is the first frame outside them.
+    const PLUMBING: [&str; 9] = [
         "crates/thread/",
         "crates/disc/",
         "crates/assets/",
         "crates/source/",
+        "crates/pulse/",
+        "crates/pure/",
+        "crates/hd/",
+        "crates/omega/",
+        "crates/2048/",
     ];
 
     static SEEN: Mutex<BTreeSet<(&'static str, String)>> = Mutex::new(BTreeSet::new());

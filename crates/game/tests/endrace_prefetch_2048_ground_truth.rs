@@ -27,7 +27,7 @@ fn the_2048_pages_are_built_before_the_race_finishes() {
         ])
         .arg("--state-log")
         .arg(&log)
-        .env("RUST_LOG", "oag_game=debug")
+        .env("RUST_LOG", "oag_game=debug,oag_thread=debug")
         .env("XDG_CONFIG_HOME", scratch.join("config"))
         .env("XDG_DATA_HOME", scratch.join("data"))
         .env("XDG_STATE_HOME", scratch.join("state"))
@@ -56,6 +56,21 @@ fn the_2048_pages_are_built_before_the_race_finishes() {
     let texels =
         width.parse::<u64>().expect("a width") * height.trim().parse::<u64>().expect("a height");
     assert!(texels < 4_000_000, "the pages upload {width}x{height}");
+    // A debug build reports the reads of the thread that draws frames; the finishing frame's
+    // screens make none (`docs/architecture/frame-thread-reads.md`).
+    if cfg!(debug_assertions) {
+        assert!(
+            line("frame-thread reads are reported from here").is_some(),
+            "nothing marked the thread that draws frames"
+        );
+        let endrace: Vec<&str> = stderr
+            .lines()
+            // The call site alone: the file named in brackets may sit anywhere.
+            .filter_map(|line| line.split_once("frame-thread read:")?.1.split(" (").next())
+            .filter(|site| site.contains("endrace"))
+            .collect();
+        assert!(endrace.is_empty(), "the finishing frame read: {endrace:#?}");
+    }
     assert!(
         built < finished,
         "the pages were built on the finishing frame (line {built} against {finished})"
