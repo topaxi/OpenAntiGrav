@@ -47,11 +47,12 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         opacity_ramp: OpacityRampSource::Cubed,
     }),
     missile_trail: Some(MISSILE_TRAIL),
-    // `leachbeam_triangle.rcsmodel` names these two. The strip's law is **inherited
-    // from HD**.
+    // `leachbeam_triangle.rcsmodel` names these two. The strip's geometry and motion are
+    // **inherited from HD**; the alpha's gain is 2048's own program's.
     leach_strip: Some(LeachStrip {
         glow: "Data/RibbonEffects/textures/hd_leechbeam.gxt",
         noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gxt",
+        alpha_gain: Some(8.0),
     }),
     // Only the magstrip effect is read, and it is the `.pob` one: every 2048
     // event carries a CRC-id mode (`>= 0x17`), the side of

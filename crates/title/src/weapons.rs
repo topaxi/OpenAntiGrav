@@ -674,13 +674,17 @@ pub struct BlastStreak {
 /// Archive entry names. `hd_leachbeam.rcsmaterial` samples the noise on unit 0 and
 /// the glow on unit 1 (sizes read off the live draw, names off
 /// `leachbeam_triangle.rcsmodel`'s material).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LeachStrip {
     /// Unit 1: HD's `hd_leechbeam_glow` (256x256); 2048's and Omega's `hd_leechbeam`
     /// (128x32), which their strip model names.
     pub glow: &'static str,
     /// `hd_waketrail_clouds`: 128x128, unit 0.
     pub noise: &'static str,
+    /// What the title's `HD_Leachbeam` program does with the alpha: `None` is HD's
+    /// `saturate(window_z * 0.75)`; `Some(gain)` multiplies it by `gain` and has no depth
+    /// term, as 2048's does (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`).
+    pub alpha_gain: Option<f32>,
 }
 
 impl WeaponModels {

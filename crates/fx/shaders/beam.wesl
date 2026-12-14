@@ -64,6 +64,10 @@ override smoke: f32 = 0.0;
 // The glow's colour is left as `decode_source` has it for every HD ribbon.
 override leach: f32 = 0.0;
 
+// The strip's alpha gain in place of the depth fade, 2048's program (a literal `8.0` on
+// `glow.a * abs(dot(n, v))`, no `window_z` term); `0.0` is HD's.
+override leach_gain: f32 = 0.0;
+
 // 1.0 for Wipeout HD's `FatLine` ribbon, whose fragment program (`FatLine_fp`,
 // `docs/ghidra/functions/ps3-hdfury-eu/missile-ribbon.md`) is
 //
@@ -118,7 +122,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let n = 2.0 * srgb_decode_channel(noise);
         let glow = textureSampleBias(beam_texture, beam_sampler, vec2<f32>(u + in.clock + n, v), disc_lod_bias);
         let facing = abs(dot(normalize(in.normal), normalize(in.view)));
-        let alpha = glow.a * facing * in.colour.a * saturate(in.clip.z * 0.75);
+        var alpha = glow.a * facing * in.colour.a * saturate(in.clip.z * 0.75);
+        if leach_gain > 0.0 {
+            alpha = saturate(glow.a * facing * leach_gain * in.colour.a);
+        }
         return vec4<f32>(target_out(gamma_to_target(glow.rgb * in.colour.rgb, linear_out * decode_source)), alpha);
     }
     let texel = textureSampleBias(beam_texture, beam_sampler, in.texcoord, disc_lod_bias);
