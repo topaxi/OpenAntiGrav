@@ -276,6 +276,14 @@ floor: four games at a time. Less of it needs fewer launches or a larger cap; th
 workstation's GPU has 16 GiB, but the cap exists for an 8 GiB card and a cap
 change was not checked there (`nobby` did not answer).
 
+Fewer launches, first one: `render_bench_ground_truth::no_input_changes_an_hd_benchmark`,
+the group's longest test, launched a third game identical to its quiet run only to
+read the stats heading and the flyby length; both are asserted on the quiet run's
+log and result now (same assertions; changing the expected flyby length turns it
+red). Alone, `cargo nextest run -p oag-game --run-ignored only -E
+'test(render_bench_ground_truth::no_input_changes_an_hd_benchmark)'`: 114 s to 76 s
+(load 35 to 56 during both).
+
 ## Still open
 
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
