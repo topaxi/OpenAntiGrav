@@ -307,6 +307,7 @@ pub const TITLE: &Title = &Title {
         leach_strip: None,
         leachbeam_ball: None,
         missile_head: None,
+        cockpit_shield: None,
         shuriken: None,
         // No Cannon on Pure, so no Cannon draw.
         cannon_look: None,

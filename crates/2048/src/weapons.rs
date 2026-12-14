@@ -39,6 +39,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         halo: r"Data\Weapons2048\HD_plasma_halo.vex",
     }),
     missile_blast_hd: Some(r"Data\Weapons2048\HD_missile_explosion.vex"),
+    // `ShipShield_Construct` (`0x81208240`) takes `Data/Weapons2048` for a mode of
+    // `0x17` or more (`shield.md`). It authors `ShieldColour` alpha `0`.
+    cockpit_shield: Some(r"Data\Weapons2048\vr_shield_cockpit.vex"),
     cannon_look: Some(CANNON_LOOK),
     // `rockettrail_triangle.rcsmodel` names both smoke frames; frame 2 is **inherited
     // from HD**, whose program samples it for all of a race.
