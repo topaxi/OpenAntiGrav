@@ -902,9 +902,7 @@ reads and pose.
   `data.psarc`'s bake and the original draws `dlc1.psarc`'s
   ([archive-mount.md](../ghidra/functions/vita-2048-eu-v104/archive-mount.md), "A DLC pack's circuits shadow the
   base"). With the pack's, the wall reads `29.3 30.4 28.5`, the original's figure, and the pair goes 12.88 to 12.24
-  mean grey; with the Vita's blend weights in the grid walk as well
-  ([ai-locate.md](../ghidra/functions/vita-2048-eu-v104/ai-locate.md), "The record's weights are a whole sixth"),
-  10.82. The authored mip chain of a 2048 `.gxt`, which ours replaces by its own box filter, moves that wall by
+  mean grey. The authored mip chain of a 2048 `.gxt`, which ours replaces by its own box filter, moves that wall by
   nothing and the far road by about 1 level; not wired.
 
 Omega (PS4): the fog controller is **checked, applies, not wired** (same law in its executable,
