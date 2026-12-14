@@ -24,6 +24,8 @@ mod engine_light;
 mod environment;
 mod family;
 #[cfg(feature = "view")]
+mod flare_sprite;
+#[cfg(feature = "view")]
 mod gantry_visibility;
 #[cfg(feature = "view")]
 mod geometry;

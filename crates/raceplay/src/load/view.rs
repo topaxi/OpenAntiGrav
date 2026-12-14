@@ -5,6 +5,7 @@
 //! where the sim phase marked its [`Seam`], so the report reads as one pass.
 
 use super::bloom_note::bloom_note;
+use super::flare_sprite;
 use super::seams::{Seam, Seams};
 use super::*;
 use environment::cloud_layer;
@@ -897,7 +898,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
-    let flare_sprite = assets::flare_sprite_tuning(
+    let flare_sprite = flare_sprite::tuning(
         craft_of(&mut craft, &mut archives),
         craft_title,
         &mut report,
