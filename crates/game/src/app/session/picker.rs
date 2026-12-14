@@ -126,9 +126,14 @@ impl Session {
         }
         let offered: Vec<_> = shell.tracks_for(mode).to_vec();
         let campaign_title = records::campaign_title(title, shell.platform);
+        let class = self.pending_race().class;
+        let raced = crate::unlock::Raced {
+            mode,
+            class: class.trim(),
+        };
         let offered: Vec<_> = offered
             .into_iter()
-            .filter(|(track, _)| gate.offers(track, &self.records, &campaign_title))
+            .filter(|(track, _)| gate.offers(track, &self.records, &campaign_title, raced))
             .collect();
         let (listed, columns) = if hd {
             catalogue::direction_rows(title, mode, &offered)
@@ -177,6 +182,9 @@ impl Session {
     /// The circuit gate, read off the source's own archives. Open (nothing
     /// locked) when no source is at hand to read grids from.
     fn unlock_gate(&mut self) -> crate::unlock::Gate {
+        if let Some(disc) = self.shell.as_ref().and_then(|shell| shell.pure.as_ref()) {
+            return crate::unlock::Gate::on_list(Arc::clone(disc));
+        }
         if let Some((_, gate)) = self.menu_source() {
             return gate;
         }

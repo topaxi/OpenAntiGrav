@@ -732,8 +732,20 @@ pub fn run(
                     None => None,
                 };
                 // The live screen's list: locked circuits are absent.
-                let tracks =
-                    crate::unlock::offered_on(kind, archives.as_mut(), title, platform, &tracks);
+                let class =
+                    crate::unlock::open_class(title, &crate::records::load(), &settings.race.class);
+                let raced = crate::unlock::Raced {
+                    mode: oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default(),
+                    class: &class,
+                };
+                let tracks = crate::unlock::offered_on(
+                    kind,
+                    archives.as_mut(),
+                    title,
+                    platform,
+                    &tracks,
+                    raced,
+                );
                 // Pure's gated teams are absent from Team Selection too.
                 let teams = crate::unlock::teams_offered_on(
                     kind,

@@ -450,6 +450,10 @@ impl Session {
             // The row reads what the game is drawn at, which under gamescope is not the stored
             // value until the player picks one.
             let value = match (key, &value) {
+                // A class the profile has not opened reads as the one the race will run.
+                ("race.class", menu::Value::Text(text)) => {
+                    menu::Value::Text(crate::unlock::open_class(title, &self.records, text))
+                }
                 ("graphics.render_scale", _) => {
                     menu::Value::Text(self.render_scale_for(rect).to_string())
                 }
@@ -509,6 +513,11 @@ impl Session {
                 shell.offers_mode(mode)
             });
             pending = crate::pending_race::PendingRace::on_page(mode, &self.settings.race);
+            // The previews, lap counts and circuit gate read the class that will be raced.
+            if mode.fixed_class().is_none() {
+                pending.class =
+                    crate::unlock::open_class(shell.title, &self.records, &pending.class);
+            }
         }
         pending
     }
@@ -906,11 +915,15 @@ impl Session {
         // there (`VECTOR`, offered only in a two-title race) can sit in storage
         // while this page's row was never on it. An empty setting
         // still leaves the previous class in place, as it always did.
-        if let Some(class) = resolve_race_page_class(
-            self.shell.as_ref().map(|shell| shell.title),
-            race_options.mode,
-            self.settings.race.class.trim(),
-        ) {
+        // A class the profile has not opened races as the page's first.
+        let title = self.shell.as_ref().map(|shell| shell.title);
+        let picked = title.map_or_else(
+            || self.settings.race.class.trim().to_string(),
+            |title| {
+                crate::unlock::open_class(title, &self.records, self.settings.race.class.trim())
+            },
+        );
+        if let Some(class) = resolve_race_page_class(title, race_options.mode, &picked) {
             race_options.class = class;
         }
         race_options.no_driver_for_class =
@@ -1274,7 +1287,7 @@ impl Session {
         // rather than lending that title another's measurement.
         model.supply(
             menu::ValueSource::SpeedClasses,
-            &speed_class_choices(shell.title),
+            &crate::unlock::race_page_classes(shell.title, &self.records),
         );
         // Every available title's ladder, for a `speed_classes_union` row. A mod row's
         // saved class is settled against it by `Session::resolve_menu_queries`, which leaves

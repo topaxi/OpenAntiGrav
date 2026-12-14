@@ -815,3 +815,64 @@ fn the_packs_add_their_leagues_teams_names_and_blurbs() {
         );
     }
 }
+
+/// The race box against the shipped definition: a fresh profile is offered the Alpha circuits
+/// and Zone 1 only, the join with the circuit list holding for every circuit the disc declares.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit() {
+    use oag_game::unlock::{Gate, Raced, race_page_classes};
+
+    for image in [
+        "data/images/pure-psp-usa.chd",
+        "data/images/pure-psp-eu.chd",
+    ] {
+        let Some((source, campaign)) = campaign(image) else {
+            continue;
+        };
+        let listed = oag_game::title_lists::catalogue(&source).expect("the catalogue");
+        let tracks = listed.every_track;
+        let declared = |id: &str| campaign.definition.tracks.iter().any(|t| t.name == id);
+        assert!(
+            tracks.iter().all(|track| declared(&track.id)),
+            "{image}: every circuit joins the definition by name"
+        );
+        let mut archives = oag_pure::open(&source).expect("open as Pure");
+        let gate = Gate::read(oag_pure::TITLE, &mut archives);
+        let offered = |mode, store: &Store| {
+            let raced = Raced {
+                mode,
+                class: "venom",
+            };
+            gate.offered(&tracks, store, TITLE, raced)
+                .into_iter()
+                .map(|track| track.id)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let alpha = &campaign
+            .definition
+            .leagues
+            .iter()
+            .find(|league| league.name == "Alpha")
+            .expect("the Alpha league")
+            .tracks;
+        let fresh = Store::default();
+        let got = offered(oag_race::Mode::SingleRace, &fresh);
+        let mut want: std::collections::BTreeSet<String> = alpha.iter().cloned().collect();
+        want.insert("Zone 1".to_string());
+        assert_eq!(got, want, "{image}: a fresh profile's circuits");
+        for locked in ["Karbonis", "Zone 2", "Zone 4"] {
+            assert!(tracks.iter().any(|t| t.id == locked), "{image}: {locked}");
+            assert!(!got.contains(locked), "{image}: {locked} is locked");
+        }
+        let classes: Vec<String> = race_page_classes(oag_pure::TITLE, &fresh)
+            .into_iter()
+            .map(|c| c.label)
+            .collect();
+        assert_eq!(
+            classes,
+            ["VENOM"],
+            "{image}: VECTOR stays off the race page"
+        );
+    }
+}

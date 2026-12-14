@@ -108,3 +108,107 @@ fn a_gated_team_is_locked_until_the_disc_says_otherwise() {
     let gold = |name: &str| (name == "zone/Zone 1").then_some(Medal::Gold);
     assert!(locked_teams(&campaign, &gold, "Venom").is_empty());
 }
+
+/// The race box hides what the chain would not list: a Classic circuit behind a medal total, a
+/// Beta circuit behind a tournament medal at the class being raced, and the classes past Venom.
+#[test]
+fn the_race_box_hides_what_the_profile_has_not_opened() {
+    use crate::unlock::{self, Gate, Raced};
+    use std::sync::Arc;
+
+    let xml = DEFINITION.replace(
+        "<PI_Tournament name=\"Alpha\">",
+        r#"<PI_League name="Beta"><Entry track="Sol 2"></Entry>
+<Unlock Tournament="Alpha" class="asSelected" medal="Any"></Unlock></PI_League>
+<PI_Track name="Sol 2"><Values type="Race" location="Data\Environments\02_Sol"></Values></PI_Track>
+<PI_Tournament name="Alpha">"#,
+    );
+    let campaign = PureCampaign {
+        definition: pure_campaign::parse(&xml).unwrap(),
+        stats: BTreeMap::new(),
+    };
+    let tracks = ["Race", "Classic", "Zone"]
+        .into_iter()
+        .flat_map(|kind| oag_raceplay::catalogue::tracks_of_kind(&xml, kind))
+        .collect::<Vec<_>>();
+    let gate = Gate::on_list(Arc::new(PureDisc {
+        campaign,
+        root_screens: None,
+    }));
+    let title = oag_pure::TITLE;
+    let offered = |store: &crate::records::Store, class| {
+        let raced = Raced {
+            mode: oag_race::Mode::SingleRace,
+            class,
+        };
+        gate.offered(&tracks, store, title.name, raced)
+            .into_iter()
+            .map(|track| track.id)
+            .collect::<Vec<_>>()
+    };
+    let classes = |store: &crate::records::Store| {
+        unlock::race_page_classes(title, store)
+            .into_iter()
+            .map(|choice| choice.label)
+            .collect::<Vec<_>>()
+    };
+
+    let mut store = crate::records::Store::default();
+    assert_eq!(offered(&store, "venom"), ["Vineta K", "Zone 1"]);
+    assert_eq!(classes(&store), ["VENOM"]);
+    assert_eq!(unlock::open_class(title, &store, "phantom"), "venom");
+
+    for cell in [
+        "race/Vineta K/Venom",
+        "tournament/Alpha/Venom",
+        "zone/Zone 1",
+    ] {
+        store.record_campaign(title.name, cell, Some(crate::records::Medal::Gold), None);
+    }
+    assert_eq!(
+        offered(&store, "venom"),
+        ["Vineta K", "Sol 2", "Karbonis", "Zone 1", "Zone 2"]
+    );
+    assert_eq!(
+        offered(&store, "flash"),
+        ["Vineta K", "Karbonis", "Zone 1", "Zone 2"],
+        "Beta's row names the class being raced"
+    );
+    assert_eq!(
+        classes(&store),
+        ["VENOM"],
+        "Championship opens a class, not Alpha"
+    );
+    store.record_campaign(
+        title.name,
+        "tournament/Championship/Venom",
+        Some(crate::records::Medal::Bronze),
+        None,
+    );
+    assert_eq!(classes(&store), ["VENOM", "FLASH"]);
+}
+
+/// Only Pure gates classes: every other title's race page lists its whole ladder.
+#[test]
+fn no_other_title_cuts_its_race_page_classes() {
+    let fresh = crate::records::Store::default();
+    for title in [
+        oag_pulse::TITLE,
+        oag_hd::TITLE,
+        oag_2048::TITLE,
+        oag_omega::TITLE,
+    ] {
+        assert_eq!(
+            crate::unlock::race_page_classes(title, &fresh),
+            crate::scoreboard::speed_class_choices(title),
+            "{}",
+            title.name
+        );
+        assert_eq!(
+            crate::unlock::open_class(title, &fresh, "phantom"),
+            "phantom",
+            "{}",
+            title.name
+        );
+    }
+}

@@ -170,31 +170,14 @@ impl Chain {
         self.flow.modes.get(self.mode).and_then(|m| ModeKind::of(m))
     }
 
-    /// The classes the profile may choose: every class under `--unlock-all` or a
-    /// title that gates none; else those a fresh profile offers, and each later
-    /// class once the one before it holds a medal (any tier) in the gate's
-    /// tournament (`ClassSelection_Build`, `docs/formats/pure-campaign.md`,
-    /// "The class gate").
+    /// The classes the profile may choose ([`pure_list::classes_offered`]).
     #[must_use]
     pub fn classes_offered(&self, profile: &Profile<'_>) -> Vec<PureClass> {
-        let Some(gate) = profile.classes_at_start.filter(|_| !profile.unlock_all) else {
-            return PureClass::ALL.to_vec();
-        };
-        let mut offered: Vec<PureClass> = Vec::new();
-        for class in PureClass::ALL {
-            let starts = gate.at_start.contains(&class.title());
-            let earned = offered.last().is_some_and(|before| {
-                (profile.medal_of)(&pure_campaign::tournament_event_name(
-                    gate.opened_by,
-                    before.title(),
-                ))
-                .is_some()
-            });
-            if starts || earned {
-                offered.push(class);
-            }
-        }
-        offered
+        super::pure_list::classes_offered(
+            profile.classes_at_start,
+            profile.unlock_all,
+            profile.medal_of,
+        )
     }
 
     fn progress<'a>(&self, profile: &'a Profile<'a>) -> Progress<'a> {

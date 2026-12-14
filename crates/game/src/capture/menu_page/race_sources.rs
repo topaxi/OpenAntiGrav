@@ -47,7 +47,7 @@ pub(super) fn supply(
     );
     model.supply(
         oag_ui::menu::ValueSource::SpeedClasses,
-        &crate::scoreboard::speed_class_choices(title),
+        &crate::unlock::race_page_classes(title, &crate::records::load()),
     );
     let rules = race.eliminator_rules(mode);
     let plain = |list: &[String]| {

@@ -310,6 +310,19 @@ fn read_series(node: &Node) -> Result<Series> {
 }
 
 impl Definition {
+    /// Every `<Unlock>` row a circuit answers to: each league listing it, then its own.
+    /// A name this definition does not declare has none.
+    #[must_use]
+    pub fn circuit_unlocks(&self, track: &str) -> Vec<Unlock> {
+        let leagues = self
+            .leagues
+            .iter()
+            .filter(|league| league.tracks.iter().any(|t| t == track))
+            .flat_map(|league| league.unlocks.clone());
+        let own = self.tracks.iter().filter(|t| t.name == track);
+        leagues.chain(own.flat_map(|t| t.unlocks.clone())).collect()
+    }
+
     /// Appends what a downloadable pack's manifest declares (the same schema), keeping this
     /// definition's own entry where both name one: the disc wins a collision.
     pub fn extend_with(&mut self, pack: Definition) {
@@ -590,14 +603,6 @@ pub fn events(
             unlocks: tournament.unlocks.clone(),
         });
     }
-    let league_gate = |track: &str| -> Vec<Unlock> {
-        definition
-            .leagues
-            .iter()
-            .filter(|league| league.tracks.iter().any(|t| t == track))
-            .flat_map(|league| league.unlocks.clone())
-            .collect()
-    };
     let raceable = || {
         definition
             .tracks
@@ -615,7 +620,7 @@ pub fn events(
             subject: track.name.clone(),
             class: Some(class),
             cell,
-            unlocks: [league_gate(&track.name), track.unlocks.clone()].concat(),
+            unlocks: definition.circuit_unlocks(&track.name),
         });
     }
     for track in raceable() {
@@ -638,7 +643,7 @@ pub fn events(
             subject: track.name.clone(),
             class: Some(class),
             cell,
-            unlocks: [league_gate(&track.name), track.unlocks.clone()].concat(),
+            unlocks: definition.circuit_unlocks(&track.name),
         });
     }
     out.extend(zone_events(definition, stats));
@@ -665,7 +670,7 @@ pub fn zone_events(definition: &Definition, stats: &BTreeMap<String, Stats>) -> 
                 subject: track.name.clone(),
                 class: None,
                 cell,
-                unlocks: track.unlocks.clone(),
+                unlocks: definition.circuit_unlocks(&track.name),
             })
         })
         .collect()

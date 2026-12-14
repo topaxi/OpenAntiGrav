@@ -56,7 +56,14 @@ fn disc() -> Option<Disc> {
 fn offered(disc: &Disc, records: &Store) -> Vec<String> {
     disc.tracks
         .iter()
-        .filter(|track| disc.gate.offers(track, records, oag_pulse::TITLE.name))
+        .filter(|track| {
+            let raced = unlock::Raced {
+                mode: oag_race::Mode::SingleRace,
+                class: "venom",
+            };
+            disc.gate
+                .offers(track, records, oag_pulse::TITLE.name, raced)
+        })
         .map(|track| track.id.clone())
         .collect()
 }
