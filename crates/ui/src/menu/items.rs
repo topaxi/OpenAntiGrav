@@ -36,7 +36,8 @@ impl Menu {
 
     /// Whether `row` draws, and answers a click on, step arrows: a value row does, except an
     /// item of a list page that has a single value and so nothing to step to.
-    pub(super) fn offers_arrows(&self, row: usize, entry: &Entry) -> bool {
+    #[must_use]
+    pub fn offers_arrows(&self, row: usize, entry: &Entry) -> bool {
         entry.is_adjustable()
             && !(self.is_item(row)
                 && matches!(entry, Entry::Choice { values, .. } if values.len() < 2))
