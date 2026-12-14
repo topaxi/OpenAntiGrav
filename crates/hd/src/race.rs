@@ -966,6 +966,9 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         // drawn"): width `2 (1 - t)`, node life 1.2 s, alpha `1 - t`. Twenty elements; the
         // explosion takes sixteen.
         blast_streak: Some(oag_title::weapons::BlastStreak {
+            // **Chosen, not measured**: white. HD's pool config holds `(1, 0.25, 0.1)`
+            // (`wingtip-vortices.md`, "The colour"); not compared against HD's picture.
+            colour: [1.0, 1.0, 1.0],
             texture: "Data/Tex/ThickLine_bighalo.gtf",
             line: oag_title::weapons::FatLineSpec {
                 width: [0.0, 2.0],

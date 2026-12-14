@@ -262,3 +262,29 @@ impl RaceView {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The heads ride opposite each other about the path, the radius opening from zero to
+    /// its full value over the orbit's ramp.
+    #[test]
+    fn the_heads_orbit_opens_from_the_path() {
+        let orbit = HeadOrbit {
+            radius: 2.0,
+            ramp: 0.5,
+            rate: 15.0,
+        };
+        let at = |age| orbit_anchors(orbit, Vec3::ONE, Vec3::X, Vec3::Y, age);
+        assert_eq!(at(0.0), (Vec3::ONE, Vec3::ONE));
+        let (a, b) = at(0.25);
+        assert!(((a - Vec3::ONE).length() - 1.0).abs() < 1e-6, "half open");
+        assert!(((a + b) * 0.5 - Vec3::ONE).length() < 1e-6, "opposite");
+        for age in [0.5, 2.0] {
+            let (a, b) = at(age);
+            assert!(((a - Vec3::ONE).length() - 2.0).abs() < 1e-5, "full");
+            assert!((a - b).length() > 3.9);
+        }
+    }
+}

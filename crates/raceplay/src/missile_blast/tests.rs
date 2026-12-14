@@ -93,6 +93,7 @@ fn the_pool_is_sixteen() {
 
 fn streak_pool() -> oag_title::weapons::BlastStreak {
     oag_title::weapons::BlastStreak {
+        colour: [1.0, 1.0, 1.0],
         texture: "ThickLine_bighalo",
         line: oag_title::weapons::FatLineSpec {
             width: [0.0, 2.0],
@@ -125,6 +126,28 @@ fn taken(race: &Race, slot: usize) -> usize {
         .iter()
         .filter(|streak| streak.element.is_some())
         .count()
+}
+
+/// The streaks are drawn in their pool's colour, not the white a FatLine starts with.
+#[test]
+fn streaks_take_their_pools_colour() {
+    let mut race = hd_race();
+    race.view.hd_missile_streaks = Some(streaks::Streaks::new(oag_title::weapons::BlastStreak {
+        colour: [1.0, 0.25, 0.1],
+        ..streak_pool()
+    }));
+    race.view.spawn_hd_missile_blast(Vec3::ZERO, Quat::IDENTITY);
+    for _ in 0..8 {
+        race.view.advance_hd_missile_blasts(1.0 / 60.0);
+    }
+    let ramp = oag_fx::rocket_smoke::OpacityRamp::cubed();
+    let vertices = race.missile_streak_vertices(Vec3::new(0.0, 0.0, 50.0), &ramp);
+    assert!(!vertices.is_empty(), "the streaks laid nothing");
+    assert!(
+        vertices.iter().all(|v| v.colour[..3] == [1.0, 0.25, 0.1]),
+        "{:?}",
+        vertices[0].colour
+    );
 }
 
 /// `fcmpu ... bgt` against 1.0: an entry whose age is exactly a second still lives

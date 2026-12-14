@@ -117,6 +117,8 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         ramp: true,
     },
     blast_streak: Some(BlastStreak {
+        // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
+        colour: [1.0, 0.25, 0.1],
         texture: "Data/Tex/ThickLine_bighalo.gnf",
         line: FatLineSpec {
             width: [0.0, 2.0],
