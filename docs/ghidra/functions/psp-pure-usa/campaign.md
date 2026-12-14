@@ -121,7 +121,8 @@ layout (`+0x381` is the only field of it named here).
 
 Confidence **88** (decompiled headless and through the bridge; the branch was not run live). The
 function `Definition_IsUnlocked` calls for a row carrying a `Medal`: it takes the medal tier the
-row asks (`0x088b5168`: `bronze` and `any` 2, `silver` 1, `gold` 0) and the row's class
+row asks (`0x088b5168`, comparing the four strings at `0x08a5240c` on: `any` and `Bronze` 2, `Silver` 1, `Gold`
+0, anything else 3) and the row's class
 (`0x088b4f88`: `asSelected` is the class being played, no `Class` is `0`, Vector), then:
 
 1. a `Tournament` row (`+0x2c`, `0x088b50f8`) passes when that tournament's record at the class

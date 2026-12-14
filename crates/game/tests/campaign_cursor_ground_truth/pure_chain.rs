@@ -152,9 +152,9 @@ fn quitting_a_race_shows_what_it_opened_before_the_main_menu() {
     run(&profile, &script, "a.jsonl", &[]);
 }
 
-/// A pack league's circuit picked in the chain races with a pack craft: the last row of `League
-/// Selection` is Omega with the packs mounted (debug builds unlock the disc's leagues too), the
-/// last row of `Team Selection` its Haironaut.
+/// A pack league's circuit picked in the chain races with a pack craft. On a fresh, locked
+/// profile `League Selection` lists Alpha, Delta, Gamma, Omega; the last row of `Team Selection`
+/// is the packs' Haironaut.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd and the Pure packs in data/dlc"]
 fn a_pack_leagues_circuit_races_with_a_pack_craft() {
@@ -162,13 +162,23 @@ fn a_pack_leagues_circuit_races_with_a_pack_craft() {
         return;
     }
     let profile = Profile::fresh("pure-pack-race");
+    let config = profile.0.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[dev]\nunlock_everything = false\n",
+    )
+    .expect("settings.toml");
     let down = |count: usize| "press down; ticks 4; ".repeat(count);
     let script = format!(
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
-         {}{}; press cross; until screen.id=track; {}; press cross; until screen=picker; \
+         {}; press down; ticks 4; {}; press down; ticks 4; {}; press down; ticks 4; {}; \
+         press cross; until screen.id=track; {}; press cross; until screen=picker; \
          ticks 3; {}expect \"focus=HAIRONAUT\"; press cross; until stage=race within 3000; \
          ticks 30",
-        down(5),
+        at("league", "ALPHA"),
+        at("league", "DELTA"),
+        at("league", "GAMMA"),
         at("league", "OMEGA"),
         at("track", "BURGERTOWN"),
         down(30),
