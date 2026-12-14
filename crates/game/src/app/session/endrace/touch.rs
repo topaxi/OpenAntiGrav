@@ -8,7 +8,7 @@ use oag_gameplay::input::Button;
 use oag_ui_screens::endrace::touch::Hit;
 
 use crate::app::race_stage::endrace_touch::{Action, EndRace, Press, TouchRuntime};
-use crate::app::session::endrace::prefetch::Prepared;
+use crate::app::session::endrace::prefetch::EndRaceBuilt;
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -59,7 +59,7 @@ impl Session {
             )
             .and_then(|(banked, ranks)| xp_result(banked, ranks, &strings));
         let model = summary(&facts, &strings, xp);
-        let Some(Prepared::Touch(prep)) = self.take_endrace_prep() else {
+        let Some(EndRaceBuilt::Touch(prep)) = self.take_endrace_prep() else {
             self.mark_endrace_unavailable();
             return;
         };
