@@ -51,7 +51,7 @@ BASELINE: dict[str, int] = {
     "oag-game": 1785,
     "oag-fx": 1326,
     "oag-render": 855,
-    "oag-raceplay": 832,
+    "oag-raceplay": 825,
     "oag-gpu": 577,
     "oag-present": 241,
     "oag-view": 156,
