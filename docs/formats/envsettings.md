@@ -415,6 +415,10 @@ executable registers (`FUN_015c1f20`) and this crate now reads:
   executable's `(1.4, 0.2, 1.5)`. 88 of 97 files author it
   ([`NOVA_PRELIT`](../../crates/tables/src/envsettings.rs)). Evidence:
   [lightmap-prelit](../ghidra/functions/ps4-omega-eu/lightmap-prelit.md).
+  **2048 writes the same key as four numbers** (`1.0 0.2 1.0 0.0`), a four-float
+  field whose first three the programs read; ours reads the first two of either
+  shape on 2048 ([lighting-schema](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md),
+  "`Lighting.Nova prelit scale bias power` is four floats").
 - `"Tonemap.*"` and `"TonemapHDR.*"` - ten keys each (exposure
   minimum/maximum/response/time, luminance and source-colour end a/b
   coefficients, start and end angle), read whole by `EnvSettings::tonemap`.

@@ -170,3 +170,40 @@ specular `(2.0, 1.271, 0.322)`, nova `(1, 0, 1)`, `ShadowLight diffuse nova scal
 **Omega: checked, applies, not wired.** Omega's `fc16_phong_Alpha_normal_SpecPow.rcsmaterial` (`data00.psarc`) names the
 same engine uniforms (`liveLighting0*`, `shadowLightSpecularDiffuse`, `novaScaleBiasPower`, `SpecPower`, plus
 `shadowLightDirection`); Omega's own upload is not read.
+
+## `Lighting.Nova prelit scale bias power` is four floats (2026-12-14, `2048-scenery-shading`)
+
+**Confidence: 85** that the field is four floats and the lightmapped programs read its first three as
+`novaScaleBiasPower` `(scale, bias, power)`.
+
+- **The registrar's call.** `Environment_RegisterLightingSchema` registers the key (string `0x81508644`) at
+  `0x81017954`..`0x8101795a` with `FUN_812f9ea4(schema, &DAT_815d1400, "Lighting.Nova prelit scale bias power", 0)`.
+  `FUN_812f9ea4` calls `FUN_812f938a(schema, field, name, 4, 4, 8)`; the next key, `Lighting.ShadowLight direction`
+  (`DAT_815d13c0`, a direction), goes through `FUN_812f9e66`, whose call is `FUN_812f938a(..., 4, 3, 8)`. The two
+  helpers differ only in that count, so the fifth argument is the number of 4-byte floats: four for Nova, three for a
+  direction.
+- **The files agree.** Every 2048 `track.EnvSettings` that carries the key writes four numbers (`psarc.py cat` over
+  `data.psarc`, `data1.psarc`, `data2.psarc`, `dlc1.psarc`, `dlc2.psarc` of `PCSF00007`: 41 files; 9 other
+  `.EnvSettings` omit it). 18 of them are not the identity `1 0 1 0`, among them Moa Therma, Metropia and Sebenco Climb
+  `1.0 0.2 1.0 0.0`, Talons Junction `1.0 0.1`, Anulpha Pass `1.1 0.0`, Vineta K `1.2 0.0`, Amphiseum
+  `0.8 -0.2`, Modesto Heights `0.9 -0.1`.
+- **The uniform reads three.** `Environment_UploadLightingParams` uploads `DAT_815d1400` to slot `0x1f`
+  `novaScaleBiasPower`, which every lightmapped program declares with `comp=3`; `diffuse_normal_specular` #16 adds
+  `sa0.y` (the bias) at word 20 and multiplies the lightmap by `sa0.x` (the scale) at word 23
+  ([2048-material-params.md](../../../formats/2048-material-params.md), "Moa Therma's road"). The live read at the
+  Empire Climb grid (above) found `(1, 0, 1)` at `0x815d1400` for a file line of `1 0 1 0`.
+
+**Ours.** The reader took exactly three numbers and fell back to `(1, 0)` on every 2048 circuit, so the authored
+scale and bias never reached a draw. `oag_raceplay`'s light staging now reads the first two of a four-number line
+(`psp2_nova_scale_bias`). On the 2048 race pairs it was the per-circuit sign the scenery showed: mean grey
+`amphiseum` 20.79 to 11.61, `moa-therma` 18.29 to 12.88, `metropia` 13.40 to 10.43, `sebenco-climb` 15.75 to 14.59,
+`modesto-heights` 17.04 to 14.60, `talons-junction` 10.85 to 8.80, `dlc-vineta-k-speed-pad` 22.48 to 21.18,
+`anulpha-pass` 13.07 to 13.17 (the only rise), the rest unchanged.
+
+**Left open.** A negative bias (Amphiseum, Modesto) can now make a scene texel negative; the original's scene target
+(`U2F10F10F10`, unsigned) clamps it on write, ours (`Rgba16Float`) keeps it until the composite clamps `main`. The bloom
+gate sums four raw taps before its `Rgba8Unorm` target clamps, so a gate texel over a mix of negative and positive
+scene texels differs from the original's; read as an edge effect, not measured.
+
+**Omega: checked, differs.** Omega writes the key as three numbers (26 of the 26 `track.EnvSettings` that carry it in
+`data00`..`data04.psarc`), which its `vec3` reader already takes.
