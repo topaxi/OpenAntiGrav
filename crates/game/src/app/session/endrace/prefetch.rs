@@ -10,6 +10,7 @@ use log::warn;
 use oag_thread::prepared::Prepared;
 
 use crate::app::race_stage::endrace::EndRacePrep;
+use crate::app::race_stage::endrace_pure::{Build as PureBuild, PurePrep};
 use crate::app::race_stage::endrace_touch::TouchPrep;
 use crate::app::stage::Stage;
 
@@ -21,6 +22,8 @@ pub(crate) enum EndRaceBuilt {
     Disc(Box<EndRacePrep>),
     /// 2048's `RaceSummary` pages.
     Touch(Box<TouchPrep>),
+    /// Pure's `Race End *` pages.
+    Pure(Box<PurePrep>),
 }
 
 /// The inputs only 2048's pages need.
@@ -28,6 +31,12 @@ struct TouchArgs {
     entry: &'static str,
     space: oag_display::space::Space,
     scales: Vec<(String, f32)>,
+}
+
+/// The inputs only Pure's pages need.
+struct PureArgs {
+    entry: &'static str,
+    space: oag_display::space::Space,
 }
 
 /// The worker building a race's EndRace screens. Nothing is ever started on the web (wgpu's web
@@ -47,6 +56,8 @@ pub(crate) struct EndRacePrepArgs {
     base_sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
     /// `Some` for 2048, whose pages are read and built apart from the disc screens.
     touch: Option<TouchArgs>,
+    /// `Some` for Pure, likewise.
+    pure: Option<PureArgs>,
     atlas: oag_ui::font::Atlas,
     skin: &'static oag_title::MenuSkin,
     title_font: Option<oag_ui::font::Atlas>,
@@ -106,6 +117,9 @@ impl EndRacePrepArgs {
         }
         if let Some(touch) = self.touch.take() {
             return self.run_touch(&mut archives, touch);
+        }
+        if let Some(pure) = self.pure.take() {
+            return self.run_pure(&mut archives, pure);
         }
         let style = crate::front_end_style::ScreenStyle::new(
             &mut archives,
@@ -173,6 +187,48 @@ impl EndRacePrepArgs {
         }
     }
 
+    /// Pure's half of [`Self::run`]: the pages' layout, their renderer and the trophies.
+    fn run_pure(self, archives: &mut oag_assets::Archives, pure: PureArgs) -> Option<EndRaceBuilt> {
+        let global_refs: Vec<(&str, &str)> = self
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let screens = match crate::endrace::pure::load(
+            archives,
+            pure.entry,
+            &self.strings,
+            self.faces,
+            self.grid,
+            &global_refs,
+        ) {
+            Ok(screens) => screens,
+            Err(error) => {
+                warn!("{error:#} - keeping the built-in results table");
+                return None;
+            }
+        };
+        if self.leaving() {
+            return None;
+        }
+        match PurePrep::build(PureBuild {
+            device: &self.device,
+            queue: &self.queue,
+            format: self.format,
+            anisotropy: self.anisotropy,
+            screens,
+            space: pure.space,
+            atlas: self.atlas,
+            sprites: &self.base_sprites,
+        }) {
+            Ok(prep) => Some(EndRaceBuilt::Pure(Box::new(prep))),
+            Err(error) => {
+                warn!("cannot build Pure's EndRace renderer: {error:#}");
+                None
+            }
+        }
+    }
+
     /// 2048's half of [`Self::run`]: the pages' layout, their sheet and their renderer.
     fn run_touch(
         self,
@@ -225,7 +281,7 @@ impl EndRacePrepArgs {
 
 impl Session {
     /// The inputs of [`EndRacePrepArgs::run`] for the race on screen, `None` when there is no
-    /// shell to read them from (`--race`) or the title's flow is Pure's, which builds in place.
+    /// shell to read them from (`--race`) or the title names no page file.
     pub(crate) fn endrace_prep_args(&self) -> Option<EndRacePrepArgs> {
         let Stage::Race(stage) = self.stack.top() else {
             return None;
@@ -233,8 +289,17 @@ impl Session {
         let shell = self.shell.as_ref()?;
         let race_options = self.race_options.as_ref()?;
         let dialect = crate::endrace::dialect(shell.title);
+        let pure = match dialect {
+            Some(oag_title::EndRaceDialect::Pure) => Some(PureArgs {
+                entry: shell
+                    .title
+                    .front_end
+                    .and_then(|front| front.endrace_entry)?,
+                space: shell.space,
+            }),
+            _ => None,
+        };
         let touch = match dialect {
-            Some(oag_title::EndRaceDialect::Pure) => return None,
             Some(oag_title::EndRaceDialect::Touch) => Some(TouchArgs {
                 entry: shell
                     .title
@@ -252,7 +317,7 @@ impl Session {
             .run
             .campaign_home
             .as_ref()
-            .filter(|_| touch.is_none())
+            .filter(|_| touch.is_none() && pure.is_none())
             .map_or_else(|| race_options.source.clone(), |home| home.source.clone());
         Some(EndRacePrepArgs {
             source,
@@ -280,6 +345,7 @@ impl Session {
                 _ => shell.font.clone(),
             },
             touch,
+            pure,
             skin: shell.menu_skin,
             title_font: shell.title_font.clone(),
             buttons_font: shell.buttons_font.clone(),
@@ -377,6 +443,26 @@ mod tests {
         );
     }
 
+    /// Pure's finishing-frame branch is a file of its own, held to the same rule.
+    #[test]
+    fn pures_finishing_frame_reads_no_disc_either() {
+        let source = include_str!("pure.rs");
+        for forbidden in [
+            "open_source(",
+            "packs_from_defaults(",
+            "pure::load(",
+            "Renderer::new(",
+            "Preview::new(",
+            "std::fs::",
+        ] {
+            assert!(
+                !source.contains(forbidden),
+                "build_endrace_pure runs on the finishing frame and must not call {forbidden}"
+            );
+        }
+        assert!(source.contains("take_endrace_prep()"));
+    }
+
     /// The worker's two functions: from `run` to the `impl Session` after them, so a needle
     /// written in these tests cannot satisfy its own search.
     fn worker_body(source: &str) -> &str {
@@ -395,6 +481,8 @@ mod tests {
             "EndRacePrep::build(",
             "touch::load(",
             "TouchPrep::build(",
+            "endrace::pure::load(",
+            "PurePrep::build(",
         ] {
             assert!(
                 run.contains(needed),

@@ -110,7 +110,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/app/race_cache.rs": 1,
     "crates/game/src/app/session/campaign.rs": 9,
     "crates/game/src/app/session/endrace/prefetch.rs": 2,
-    "crates/game/src/app/session/endrace/pure.rs": 2,
     "crates/game/src/app/session/language.rs": 1,
     "crates/game/src/app/session/launch2048.rs": 1,
     "crates/game/src/app/session/menu_source.rs": 4,
