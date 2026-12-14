@@ -12,6 +12,7 @@ use oag_thread::prepared::Prepared;
 use oag_ui::language::StringTable;
 
 use super::Session;
+use crate::app::stage::Stage;
 
 /// What one read is of: a changed source, DLC set, mod campaign or language is another.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +54,10 @@ pub(crate) enum Loaded {
         strings: StringTable,
         medal_art: oag_ui_screens::campaign::MedalArt,
         stats: Option<TrackTimes>,
+        /// The booted disc's own archives, for a mod campaign whose events race another
+        /// disc's circuits: Ship Select reads the home disc while the event's `source` is the
+        /// other one.
+        home: Option<(String, crate::app::picker_stage::SharedArchives)>,
     },
     /// Pure's chain, with the archives its art is read from as the cursor moves.
     Pure {
@@ -64,25 +69,26 @@ pub(crate) enum Loaded {
     Nothing,
 }
 
+/// Opens `key`'s source with its DLC packs; `None` after saying why.
+fn open(key: &Key) -> Option<oag_assets::Archives> {
+    let (packs, pure_packs, problems) =
+        oag_source::dlc::packs_from_defaults(&key.dlc, &oag_source::cache::default_dlc_cache_dir());
+    for problem in problems {
+        warn!("{problem}");
+    }
+    match oag_source::title::open_source(&key.source, packs, pure_packs) {
+        Ok(opened) => Some(opened.archives),
+        Err(error) => {
+            warn!("cannot open {} for RACE CAMPAIGN: {error:#}", key.source);
+            None
+        }
+    }
+}
+
 impl Inputs {
     fn read(self) -> Loaded {
-        let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
-            &self.key.dlc,
-            &oag_source::cache::default_dlc_cache_dir(),
-        );
-        for problem in problems {
-            warn!("{problem}");
-        }
-        let mut archives = match oag_source::title::open_source(&self.key.source, packs, pure_packs)
-        {
-            Ok(opened) => opened.archives,
-            Err(error) => {
-                warn!(
-                    "cannot open {} for RACE CAMPAIGN: {error:#}",
-                    self.key.source
-                );
-                return Loaded::Nothing;
-            }
+        let Some(mut archives) = open(&self.key) else {
+            return Loaded::Nothing;
         };
         if !self.key.editing && self.title.campaign.list_entry.is_some() {
             let loaded =
@@ -160,7 +166,20 @@ impl Inputs {
                 );
                 let stats =
                     read_stats(&mut archives, &self.key.source, self.title, &self.locations);
+                let home = self
+                    .custom
+                    .as_ref()
+                    .is_some_and(|custom| custom.other_discs(self.title).next().is_some())
+                    .then(|| open(&self.key))
+                    .flatten()
+                    .map(|archives| {
+                        (
+                            self.key.source.clone(),
+                            std::sync::Arc::new(std::sync::Mutex::new(archives)),
+                        )
+                    });
                 Loaded::Grid {
+                    home,
                     stats,
                     campaign: Box::new(campaign),
                     strings,
@@ -218,8 +237,14 @@ pub(crate) struct Read {
 impl Session {
     fn campaign_key(&self, editing: bool) -> Option<Key> {
         let options = self.race_options.as_ref()?;
+        // A cross-disc event swapped `source` for the other disc; the screens are the home
+        // one's, which the run keeps.
+        let home = match self.stack.top() {
+            Stage::Race(stage) => stage.run.campaign_home.as_ref(),
+            _ => None,
+        };
         Some(Key {
-            source: options.source.clone(),
+            source: home.map_or_else(|| options.source.clone(), |home| home.source.clone()),
             dlc: options.dlc.clone(),
             custom: self.custom_campaign.clone(),
             language: self.settings.language.clone(),
@@ -289,6 +314,19 @@ impl Session {
             });
         }
         self.preps.campaign.as_mut()
+    }
+
+    /// Starts the read RETURN TO GRID will take, once the campaign race on screen has finished:
+    /// the one made at the screens' last showing was dropped as the race loaded, so no race
+    /// holds a second copy of the screens' sheet.
+    pub(crate) fn prepare_campaign_return(&mut self) {
+        let campaign_race = matches!(
+            self.stack.top(),
+            Stage::Race(stage) if stage.run.campaign_cell.is_some()
+        );
+        if campaign_race && let Some(key) = self.campaign_key(false) {
+            let _started = self.campaign_read(key);
+        }
     }
 
     /// The menus' RACE CAMPAIGN (and NEW CAMPAIGN, `editing`) press: opens the screens at once

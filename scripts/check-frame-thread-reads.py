@@ -90,8 +90,8 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `read_in`: the `replay-read` job. `files` and `read_head`: from `list` (the
     # `replay-list` job) and from the prune of a `replay-keep` write.
     "crates/game/src/replays.rs": ("read_in", "read_head", "files"),
-    # `Inputs::read` and `read_stats`: the `campaign-read` job.
-    "crates/game/src/app/session/campaign_read.rs": ("read", "read_stats"),
+    # `Inputs::read`, `open` and `read_stats`: the `campaign-read` job.
+    "crates/game/src/app/session/campaign_read.rs": ("read", "read_stats", "open"),
     # `load`, `load_flow` and `PureDisc::read`: the `campaign-read` job and the boot
     # (`load_shell`, which a language reload runs on the `shell-reload` job; a still's capture
     # has no frames).

@@ -36,8 +36,10 @@ impl Session {
                 strings,
                 medal_art,
                 stats,
+                home,
             } => {
                 self.preps.campaign_stats = stats;
+                self.preps.home_archives = home;
                 (*campaign, strings, medal_art)
             }
             Loaded::Pure {

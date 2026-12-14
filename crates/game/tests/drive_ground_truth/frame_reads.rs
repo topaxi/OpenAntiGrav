@@ -30,7 +30,8 @@ fn frame_reads(stderr: &str) -> Vec<&str> {
 }
 
 /// The menu pages, then a race wrecked through to the end screens.
-const PULSE: &str = "boot; \
+const PULSE: &str = "boot; draw; \
+     drop DROPPED; ticks 60; key; ticks 3; \
      select records; press cross; ticks 60; press circle; ticks 30; \
      select replays; press cross; ticks 60; press circle; ticks 30; \
      select options; press cross; until page=options; set language=French; \
@@ -47,10 +48,15 @@ const REMIX: &str = "boot; select remix; press cross; until page=oag.remix/remix
      until background_reads=idle within 3000; ticks 60; \
      select launch_remix; press cross; until stage=race within 6000";
 
-/// HD's campaign screens, opened and returned from.
+/// HD's campaign screens, and a race through to the end screens.
 const HD: &str = "boot; until stage=menu within 3000; \
      select campaign; press cross; until screen=campaign within 3000; ticks 60; press cross; \
-     ticks 120; press cross; ticks 120";
+     ticks 120; press cross; ticks 120; press circle; ticks 60; press circle; ticks 60; \
+     press circle; ticks 60; select racebox; press cross; \
+     until page=race; select launch_race; press cross; until screen=picker within 900; \
+     press cross; until screen.id=ship-select within 900; press cross; \
+     until stage=race within 6000; ticks 600; wreck; until endrace=other within 30000; \
+     ticks 60; press cross; ticks 120";
 
 /// Pure's chain, moving the cursor over its art, and a race to its own end pages.
 const PURE: &str = "boot; select campaign; press cross; until screen=pure-chain within 3000; \
@@ -61,16 +67,27 @@ const PURE: &str = "boot; select campaign; press cross; until screen=pure-chain 
      press cross; until stage=race within 6000; ticks 600; wreck; ticks 900; press cross; \
      ticks 120";
 
-fn assert_reads_nothing(image: Option<std::path::PathBuf>, tag: &str, script: &str) {
+fn assert_reads_nothing(image: Option<PathBuf>, tag: &str, script: &str) {
     let Some(image) = image else { return };
     // No mod campaigns, or RACE CAMPAIGN opens a picker of them first.
     let mods = oag_testdata::scratch::dir(&format!("frame-reads-mods-{tag}"));
+    // A screen filter of the player's, so the folder is read, and a file to drop on the window.
+    let profile = oag_testdata::scratch::dir(&format!("frame-reads-profile-{tag}"));
+    let shaders = profile.join("oag/shaders");
+    std::fs::create_dir_all(&shaders).expect("the profile's shaders folder");
+    std::fs::write(shaders.join("mine.wgsl"), "// not a filter\n").expect("a user file");
+    let dropped = profile.join("dropped.png");
+    std::fs::write(&dropped, b"not a screenshot of ours").expect("a file to drop");
+    let script = script.replace("DROPPED", dropped.to_str().expect("a UTF-8 path"));
     let run = drive_with(
         &image,
         tag,
-        script,
+        &script,
         None,
-        &[("OAG_MODS", mods.to_str().expect("a UTF-8 path"))],
+        &[
+            ("OAG_MODS", mods.to_str().expect("a UTF-8 path")),
+            ("XDG_CONFIG_HOME", profile.to_str().expect("a UTF-8 path")),
+        ],
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     let stderr = run.stderr();

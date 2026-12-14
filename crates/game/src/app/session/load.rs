@@ -784,6 +784,8 @@ impl Session {
         // applies what the worker chose. See `LoadingStage::music` and
         // `oag_sound::MusicFetchWorker`.
         self.resume_race_music();
+        // The campaign screens' read ahead of a return is made again when the race ends.
+        self.preps.campaign = None;
         // Asked for by a styling or language change just made.
         self.settle_loading_assets();
         let music = self.audio.race_music_fetch(

@@ -31,6 +31,8 @@ pub(crate) struct Preps {
     /// The circuits' records the open campaign's cells scale their AI by
     /// (`Session::resolve_campaign_ai_skill_scale`).
     pub(crate) campaign_stats: Option<super::campaign_read::TrackTimes>,
+    /// The home disc's archives, for a cross-disc mod campaign's Ship Select.
+    pub(crate) home_archives: Option<(String, crate::app::picker_stage::SharedArchives)>,
     /// A pressed-for campaign screen waiting on that read: whether it is the editor.
     pub(crate) campaign_wanted: Option<bool>,
 }
