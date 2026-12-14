@@ -1177,11 +1177,12 @@ The screens sample an atlas the executable draws each movie frame into, not the 
 Static reading of `eboot.elf` v1.04, confidence 85 (no live read):
 
 - **The atlas.** `FUN_810159aa` (`0x810159aa`) creates a 256x1536 colour surface at `0x815c3c3c` and
-  cuts 12 linear 256x128 textures out of it, one per cell, at slot `+0x95c` of 12 slots of `0x970`
-  bytes (`0x815c3d88` on). It sets `sceGxmColorSurfaceSetGammaMode` (NID `0xF5C89643`) to `0x1000`
-  (BGR) on that surface: **the surface encodes sRGB on write**. The 12 per-cell textures get two
-  filter calls and no `sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`); only a whole-surface view at
-  `0x815c3c5c` gets the decode, and nothing reads that view.
+  cuts 12 256x128 textures out of it (`SceGxm` NID `0xE6F0DB27`), one per cell, at slot `+0x95c` of
+  12 slots of `0x970` bytes (`0x815c3d88` on). It sets `sceGxmColorSurfaceSetGammaMode` (NID
+  `0xF5C89643`) to `0x1000` (BGR) on that surface: **the surface encodes sRGB on write**. The 12
+  per-cell textures get two more calls (NIDs `0x8699ECF4` and `0xFA22F6CC`), neither of them
+  `sceGxmTextureSetGammaMode` (NID `0xA6D9F4DA`). A whole-surface view at `0x815c3c5c` gets the
+  decode; the screens do not use it (below).
 - **The draw.** When the player has a new frame, `FUN_81015bd6` (`0x81015bd6`) fills a 1x1 2D batch
   with 12 quads, cell `i` at the movie's column `i >> 2`, row `i & 3`, at strip row `i/12`, each with
   vertex colour `(b, b, b, 255)` where `b = trunc(v * 255)` clamped to a byte and `v` is the float
@@ -1189,9 +1190,9 @@ Static reading of `eboot.elf` v1.04, confidence 85 (no live read):
   0.8 from the registrar). `FUN_8103f11e` section 3 binds the atlas (`FUN_81015f90`) and draws the
   batch (`FUN_812f243a`).
 - **The sampling.** `FUN_81015006` rebinds every `videobillboardN` material to slot `N`'s per-cell
-  texture. So a screen samples `srgb(movie * b)`, and its program then squares that with the cell
-  (above). This holds in a Zone race on a native circuit too: the bind and the draw share the same
-  condition.
+  texture, not the decoding view. So a screen samples `srgb(movie * b)`, and its program then
+  squares that with the cell (above). The bind and the draw share the same condition in a Zone race
+  on a native circuit; here a Zone race reads the circuit's own `track.envsettings` (Tower, 0.4).
 
 Authored values: `Lighting.Billboard brightness` is 0.4 on Tower and Altima, 0.6 on Park and Subway,
 0.8 on the other native circuits but Cathedral (1.4, which the byte clamps to 1).

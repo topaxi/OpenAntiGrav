@@ -297,8 +297,8 @@ texture unit, the hull's included, and the loader's `+4` flag is clear for them.
   wide and `0x600` high (`0x81015a3e`, `0x81015a1a`). It is the **video-screen atlas**: twelve 256x128 cells stacked,
   each cut out as its own texture with no gamma mode, which the `videobillboardN` screens sample
   ([2048-material-params.md](../../../formats/2048-material-params.md), "The video screens' brightness"). Its whole-surface view
-  `0x815c3c5c` gets the matching texture decode (`0x81015a68`, `sceGxmTextureSetGammaMode` `0x08000000`) and nothing reads it,
-  so the screens see the encoded values. The advert-card models are drawn into the same surface (`FUN_810152ce`,
+  `0x815c3c5c` gets the matching texture decode (`0x81015a68`, `sceGxmTextureSetGammaMode` `0x08000000`); the screens are
+  bound to the per-cell textures instead (`FUN_81015006`), which set no gamma mode, so they see the encoded values. The advert-card models are drawn into the same surface (`FUN_810152ce`,
   `0x81015352`, 12 slots of `0x970` bytes at `0x815c3d88`). The 16 other calls to `0x812f7016` (`Environment_LoadHDFuryContent`,
   `FUN_81043b1c` and others) set no gamma mode. Confidence 80 (static census of the one import, not live-read).
 - **Next: a term of ours on the hull that is too bright.** With the raw texel, Empire Climb and Mall overshoot ours'
