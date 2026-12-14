@@ -127,7 +127,6 @@ fn read(source: &str) -> Source {
         }
     };
     let held = crate::boot::mode_data_held(&opened.archives, opened.title);
-    let catalogue =
-        crate::title_lists::catalogue_of(source, opened).map_err(|e| format!("{e:#}"));
+    let catalogue = crate::title_lists::catalogue_of(source, opened).map_err(|e| format!("{e:#}"));
     Source { held, catalogue }
 }

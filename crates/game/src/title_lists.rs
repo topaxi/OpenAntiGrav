@@ -86,10 +86,7 @@ pub fn catalogue(source: &str) -> anyhow::Result<Catalogue> {
 /// # Errors
 ///
 /// A plugin definition that will not read or parse.
-pub fn catalogue_of(
-    source: &str,
-    opened: oag_source::title::Opened,
-) -> anyhow::Result<Catalogue> {
+pub fn catalogue_of(source: &str, opened: oag_source::title::Opened) -> anyhow::Result<Catalogue> {
     let title = opened.title;
     let mut archives = opened.archives;
     let mut report = Vec::new();

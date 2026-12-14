@@ -18,8 +18,8 @@ use crate::app::hints;
 use crate::settings::{self, Settings};
 
 use super::Session;
-use super::menus::combine_variant;
 use super::disc_data::DiscData;
+use super::menus::combine_variant;
 use super::queries::{craft_catalogue, resolve_craft_backing};
 
 /// Every input of a launch, read out of the settings. An empty string is an input the

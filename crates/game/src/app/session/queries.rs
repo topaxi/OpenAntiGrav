@@ -130,12 +130,8 @@ fn query_lists(
         }
         menu::Query::TeamsOf => {
             let title = resolve_craft_backing(titles, args.title)?.playable()?;
-            let catalogue = craft_catalogue(
-                titles,
-                modes.data,
-                args.title,
-                args.companion.unwrap_or(""),
-            )?;
+            let catalogue =
+                craft_catalogue(titles, modes.data, args.title, args.companion.unwrap_or(""))?;
             title_lists::query_choices(query, &catalogue, title, None)
         }
         menu::Query::VariantsOf => {

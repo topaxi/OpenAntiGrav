@@ -142,7 +142,6 @@ impl Session {
             Err(e) => error!("replays: could not delete {}: {e:#}", entry.path.display()),
         }
     }
-
 }
 
 /// A recording WATCH asked to open, until the race it is played in is handed over.
@@ -350,9 +349,9 @@ impl Session {
         entry: &replays::Entry,
         read: Result<Replay, String>,
     ) {
-        if let Err(why) = read.and_then(|replay| {
-            self.watch_replay(replay, &entry.path, Origin::Replays, None)
-        }) {
+        if let Err(why) =
+            read.and_then(|replay| self.watch_replay(replay, &entry.path, Origin::Replays, None))
+        {
             error!("replays: {}: {why}", entry.path.display());
             self.replay_refused.insert(entry.path.clone(), why);
             self.refresh_replay_listing(Some(&entry.key()));

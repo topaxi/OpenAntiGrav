@@ -29,9 +29,9 @@ mod custom_tracks;
 mod demo;
 mod device_lost;
 pub(crate) mod devrun;
+pub(crate) mod disc_data;
 mod draw;
 pub(crate) mod endrace;
-pub(crate) mod disc_data;
 // `Session::escape` and `Session::resume_race` - split out of `menus.rs`
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
@@ -83,9 +83,9 @@ mod picker;
 // unaliased above, and a sibling module of the same name would shadow it.
 mod pilot_editor;
 mod placeholder;
-pub(crate) mod preps;
 mod player_name;
 mod pointer;
+pub(crate) mod preps;
 mod pure_chain;
 mod pure_reveal;
 mod queries;
@@ -976,6 +976,8 @@ pub(crate) struct Shell {
     /// open. See `Session::reload_loading_assets`.
     pub(crate) strings: oag_ui::language::StringTable,
     /// The chosen language's table entry, for the same reload. See
+    /// `boot::Shell::map_reads`.
+    pub(crate) map_reads: Option<std::sync::Arc<crate::boot::reveals2048::MapReads>>,
     /// `boot::Shell::entries`.
     pub(crate) entries: Option<String>,
     /// The front-end stylings this source ships art for, valued and labelled by
@@ -1151,6 +1153,7 @@ impl Shell {
             circuit_names: boot_shell.circuit_names.clone(),
             strings: boot_shell.strings.clone(),
             entries: boot_shell.entries.clone(),
+            map_reads: boot_shell.map_reads.clone(),
             modes: menu::mode_choices(&boot_shell.strings, &boot_shell.race_setup.modes(title)),
             mode_data_held: boot_shell.race_setup.mode_data_held.clone(),
             network_modes_withheld: boot_shell.race_setup.network_modes_withheld.clone(),

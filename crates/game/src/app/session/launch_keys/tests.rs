@@ -1,5 +1,5 @@
-use crate::title_lists;
 use super::*;
+use crate::title_lists;
 
 /// The keys the official `oag.remix` page's START row reads, off the mod's own file when the
 /// submodule is checked out, else the same keys written out.
@@ -90,7 +90,13 @@ fn remix_options(track_image: &str, craft_image: &str, class: &str) {
     }
     let inputs = read_inputs(&settings, &keys).unwrap();
     let mut options = Options::default();
-    assert!(apply_two_source(&titles, &mut Default::default(), &mut options, &inputs, None));
+    assert!(apply_two_source(
+        &titles,
+        &mut Default::default(),
+        &mut options,
+        &inputs,
+        None
+    ));
     assert_eq!(options.source, track.source, "the circuit's disc");
     assert_eq!(
         options.craft_source.as_deref(),
