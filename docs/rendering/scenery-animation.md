@@ -503,12 +503,13 @@ Moving nodes per model, over every rig beside a `.rcsmodel` (2026-12-14, `placem
 | Omega | `environments/03_moa_therma` | 385 |
 | Wipeout HD | `modesto_heights/track.vex` (`Anim Transform`s in the file) | 259 |
 | Pulse | `16_Track` | 74 |
+| Pure | busiest `.vex` in `Data.wad` | 69 |
 
 At 384 slots the eight circuits above it froze their last nodes (2048's mall 50, 2048's
 `modesto_heights` 154, Omega's 99). `no_2048_rig_overflows_the_node_table` and
 `no_omega_rig_overflows_the_node_table` (`crates/mesh/tests/psp2_scenery_animation_ground_truth.rs`)
 hold every rig under the limit. **Omega: ported** (same planner, same table, its own test). Pure
-ships no `Anim Transform` circuit count here; the `.vex` path is bounded by HD's busiest file.
+(busiest `.vex` on `Data.wad`, both pressings: 69) and Pulse (74) use the same table and were never near it.
 
 **The binding.** A uniform of 48 KiB. Every device is requested with `wgpu::Limits::default`
 (`mesh_render::required_limits`: 64 KiB `max_uniform_buffer_binding_size`), so an adapter

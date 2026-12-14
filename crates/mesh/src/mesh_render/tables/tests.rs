@@ -52,7 +52,17 @@ fn model_with(nodes: usize) -> Model {
 /// table a full upload writes, over a clock sweep and for a model past the slot ceiling.
 #[test]
 fn the_head_over_the_identity_table_is_the_full_table() {
-    for nodes in [1, 2, 3, 7, 74, 259, 537, crate::mesh::NODE_ANIM_LIMIT - 1, 800] {
+    for nodes in [
+        1,
+        2,
+        3,
+        7,
+        74,
+        259,
+        537,
+        crate::mesh::NODE_ANIM_LIMIT - 1,
+        800,
+    ] {
         let model = model_with(nodes);
         for tick in 0..900 {
             let seconds = tick as f32 / 60.0 * 1.37 - 2.0;
@@ -70,8 +80,8 @@ fn the_head_over_the_identity_table_is_the_full_table() {
     }
 }
 
-/// The shader declares the array the Rust table is sized to (a shorter one clamps the upper
-/// slots, which reads as frozen scenery), every slot fits the skinned vertex's 10 bits, and
+/// The shader declares the array the Rust table is sized to (an index past the declared length
+/// may be clamped, which reads as frozen scenery), every slot fits the skinned vertex's 10 bits, and
 /// the binding is inside the default limit every device is requested with.
 #[test]
 fn the_shader_array_is_the_tables_size_and_the_binding_is_guaranteed() {

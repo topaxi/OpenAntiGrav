@@ -600,7 +600,8 @@ fn no_rig_overflows_the_node_table(dirs: &[&str], busiest: usize) {
                 let decoded = oag_rcs::rcsmodel::psp2::parse(&model).expect("the model parses");
                 let plan = psp2::placement::plan(&decoded.scene, Some(&animation));
                 assert_eq!(
-                    plan.frozen, 0,
+                    plan.frozen,
+                    0,
                     "{stem}: {} node(s) past the {}-slot node table stand still",
                     plan.frozen,
                     oag_mesh::mesh::NODE_ANIM_LIMIT
