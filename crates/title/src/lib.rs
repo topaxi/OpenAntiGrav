@@ -76,6 +76,7 @@ pub mod takeover;
 pub mod team;
 pub mod touch;
 pub mod track_alias;
+pub mod video_screens;
 pub mod water;
 pub mod weapon_pad;
 pub mod weapons;
@@ -339,6 +340,8 @@ pub struct Title {
     /// each carry their own target size and clip planes, and a title with none
     /// draws no advert rather than borrowing another's.
     pub adverts: Option<&'static adverts::Adverts>,
+    /// The movie this title's track screens play, or `None` where none has been read.
+    pub video_screens: Option<&'static video_screens::VideoScreens>,
     /// The mouse pointer drawn over this title's screens, as SVG source.
     ///
     /// Nothing in this lineage was authored for a mouse; each title package draws

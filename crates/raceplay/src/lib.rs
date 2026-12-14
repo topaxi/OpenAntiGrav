@@ -333,6 +333,7 @@ pub mod score_pace;
 #[cfg(feature = "view")]
 mod score_popups;
 pub mod scoreboard;
+pub mod screen_video;
 #[cfg(feature = "view")]
 pub mod sh_probes;
 #[cfg(feature = "view")]
@@ -389,6 +390,8 @@ mod wrong_way_kill;
 mod zone_end;
 #[cfg(feature = "view")]
 pub(crate) use weapons::{CannonAssets, CannonDraw};
+#[cfg(feature = "view")]
+pub mod video_screens;
 #[cfg(feature = "view")]
 mod worker;
 pub mod xp_tally;

@@ -39,6 +39,8 @@ pub struct Billboards {
     pub gantry: Option<crate::gantry::Placed>,
     /// The other slots, see [`Card`].
     pub adverts: Vec<Card>,
+    /// The track screens that play a movie, see [`crate::video_screens`].
+    pub screens: Option<crate::video_screens::Screens>,
     /// The slots a Zone race shows the stage's shared target on, see [`crate::zone_equaliser`].
     pub zone_equaliser: Vec<u32>,
     /// Whether that target draws the equaliser's bars, see `oag_title::Adverts::zone_equaliser_bars`.
@@ -286,12 +288,38 @@ impl std::fmt::Debug for Cards {
 /// which draws it once: a reading well into the loop, where the picture is complete (HD's FX-350
 /// logo is whole at 3.0 s of its 4.5 s loop), not the plain board the clock's zero gives. Chosen,
 /// not measured: the loops differ per advert and their lengths are not read generically.
-const HELD_SECONDS: f32 = 3.0;
+pub(crate) const HELD_SECONDS: f32 = 3.0;
+
+/// A single-level, single-sample 2D texture: what a card's targets and the video screens'
+/// cells are.
+pub(crate) fn texture_2d(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    })
+}
 
 /// A card's colour format: raw, as the capture path draws, because the mesh
 /// shader writes gamma-space values to a target that is not linear and the
 /// track samples this as an ordinary albedo.
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// The one view that samples a frame's cards: the track and the culling its scene pass
 /// draws the track with.
@@ -363,26 +391,16 @@ impl Cards {
         let full = cards.first().map_or((1, 1), |card| card.size);
         debug_assert!(cards.iter().all(|card| card.size == full));
         let reduced = quality.target(full);
-        let scratch_at = |(width, height): (u32, u32)| {
-            let size = wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            };
+        let scratch_at = |size: (u32, u32)| {
             let target = |label: &str, format| {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some(label),
-                        size,
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                        texture_binding_view_dimension: None,
-                    })
-                    .create_view(&wgpu::TextureViewDescriptor::default())
+                texture_2d(
+                    device,
+                    label,
+                    size,
+                    format,
+                    wgpu::TextureUsages::RENDER_ATTACHMENT,
+                )
+                .create_view(&wgpu::TextureViewDescriptor::default())
             };
             Scratch {
                 depth: target("advert depth", mesh_render::DEPTH_FORMAT),
@@ -393,23 +411,14 @@ impl Cards {
         let reduced_scratch = (reduced != full && cards.iter().any(|card| card.timeline.is_none()))
             .then(|| scratch_at(reduced));
         let pass_probe = oag_gpu::skip::named("extra-passes").then(|| {
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some("extra pass"),
-                    size: wgpu::Extent3d {
-                        width: 1,
-                        height: 1,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: FORMAT,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-                .create_view(&wgpu::TextureViewDescriptor::default())
+            texture_2d(
+                device,
+                "extra pass",
+                (1, 1),
+                FORMAT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT,
+            )
+            .create_view(&wgpu::TextureViewDescriptor::default())
         });
         let mut gpu = Vec::with_capacity(cards.len());
         for card in cards {
@@ -441,23 +450,15 @@ impl Cards {
             } else {
                 reduced
             };
-            let target = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("advert"),
-                size: wgpu::Extent3d {
-                    width: size.0,
-                    height: size.1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            let target = texture_2d(
+                device,
+                "advert",
+                size,
+                FORMAT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
+            );
             gpu.push(CardGpu {
                 slot: card.slot,
                 timeline: card.timeline,

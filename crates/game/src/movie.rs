@@ -38,6 +38,7 @@ mod container_audio;
 pub mod libav;
 mod mp4;
 mod mpeg2_ps;
+mod screen;
 #[cfg(any(target_arch = "wasm32", test))]
 mod planes;
 mod track;
@@ -52,6 +53,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use log::{error, warn};
 use oag_video::{bik, ipf, pmf};
 
+pub use screen::opener as screen_opener;
 pub use track::MovieAudio;
 use track::movie_audio;
 // `FRAME_RATE`/`PS2_DISPLAY_ASPECT` moved to `oag_ui::frontend::player` with
@@ -161,6 +163,8 @@ pub enum PixelFormat {
     /// Semi-planar 4:2:0: Y, then interleaved UV, tightly packed. Not
     /// produced by anything in this file yet.
     Nv12,
+    /// Packed RGBA8, what the track screens take (`screen`).
+    Rgba8,
 }
 
 /// One decoded frame: its pixel format, its shape, and its bytes.

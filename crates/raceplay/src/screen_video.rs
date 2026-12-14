@@ -1,0 +1,76 @@
+//! The decoder a race's track screens play their movie through, supplied by the composition
+//! root (`oag-game`, which owns the movie pipeline); this crate only draws the pictures.
+//! See [`crate::Options::screen_video`].
+
+use std::sync::Arc;
+
+/// One decoded picture of the movie, `width * height` RGBA8 texels, row by row.
+#[derive(Debug, Clone)]
+pub struct ScreenFrame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// A movie being decoded for the screens.
+pub trait ScreenVideo: Send {
+    /// The picture at `position`, a frame number counting every loop, when it is not one
+    /// already handed out. `None` means keep what is shown.
+    fn frame(&mut self, position: u64) -> Option<ScreenFrame>;
+
+    /// Puts playback back to position zero.
+    fn restart(&mut self);
+
+    /// Why decoding stopped, once.
+    fn take_error(&mut self) -> Option<String>;
+}
+
+/// How a movie is to be decoded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pace {
+    /// On a worker ahead of the playhead; a late picture is skipped, never waited for.
+    Live,
+    /// The picture at the asked position before [`ScreenVideo::frame`] returns.
+    Exact,
+}
+
+/// Opens the movie in `blob` (named `name` in logs), its pictures scaled to `size`.
+type Open = dyn Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
+    + Send
+    + Sync;
+
+/// The composition root's movie decoder, as [`crate::Options`] carries it.
+#[derive(Clone)]
+pub struct ScreenOpener(Arc<Open>);
+
+impl ScreenOpener {
+    pub fn new(
+        open: impl Fn(&[u8], &str, (u32, u32), Pace) -> Result<Box<dyn ScreenVideo>, String>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        Self(Arc::new(open))
+    }
+
+    /// Opens a movie. See the type.
+    ///
+    /// # Errors
+    ///
+    /// A movie this build cannot decode, with why.
+    pub fn open(
+        &self,
+        blob: &[u8],
+        name: &str,
+        size: (u32, u32),
+        pace: Pace,
+    ) -> Result<Box<dyn ScreenVideo>, String> {
+        (self.0)(blob, name, size, pace)
+    }
+}
+
+impl std::fmt::Debug for ScreenOpener {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ScreenOpener")
+    }
+}

@@ -156,6 +156,8 @@ pub struct Scene {
     /// The billboard adverts, drawn once a frame into the targets the track's
     /// placeholder quads show - see [`crate::adverts`]. `None` with no card.
     adverts: Option<crate::adverts::Cards>,
+    /// The track screens' movie textures, see [`crate::video_screens`].
+    video_screens: Option<crate::video_screens::Bound>,
     /// Vineta K's behind-the-glass target, drawn before the main view - see
     /// [`behind_glass`]. `None` on every other circuit.
     behind_glass: Option<behind_glass::Target>,
@@ -714,6 +716,7 @@ impl Scene {
             gantry,
             adverts,
             zone_equaliser,
+            screens,
             zone_equaliser_bars,
             quality: advert_quality,
         } = billboards;
@@ -949,6 +952,7 @@ impl Scene {
             cards.bind_into(device, queue, &mut track, &placeholders);
             Some(cards)
         };
+        let video_screens = screens.map(|s| s.bind_into(device, queue, &mut track));
         // One per grid slot, each drawing **its own team's hull**. Built up
         // front rather than on demand, because a `Drawable` needs the device
         // and the pass does not have it. A grid shorter than `GRID_SLOTS`
@@ -1336,6 +1340,7 @@ impl Scene {
             weapon_pads,
             gantry,
             adverts,
+            video_screens,
             behind_glass,
             fog_volumes,
             light,
