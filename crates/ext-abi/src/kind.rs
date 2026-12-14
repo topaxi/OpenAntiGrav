@@ -76,11 +76,17 @@ pub enum CommandKind {
     RaiseWarning = 37,
     /// `stop-mod-effect`, code 38.
     StopModEffect = 38,
+    /// `fire-mod-effect-at`, code 39.
+    FireModEffectAt = 39,
+    /// `blast-push`, code 40.
+    BlastPush = 40,
+    /// `stun`, code 41.
+    Stun = 41,
 }
 
 impl CommandKind {
     /// Every kind, in code order.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 38] = [
         Self::ScaleThrust,
         Self::ShieldDelta,
         Self::GivePickup,
@@ -116,6 +122,9 @@ impl CommandKind {
         Self::PortalView,
         Self::RaiseWarning,
         Self::StopModEffect,
+        Self::FireModEffectAt,
+        Self::BlastPush,
+        Self::Stun,
     ];
 
     /// The kind byte.
@@ -169,6 +178,9 @@ impl CommandKind {
             Self::PortalView => "portal-view",
             Self::RaiseWarning => "raise-warning",
             Self::StopModEffect => "stop-mod-effect",
+            Self::FireModEffectAt => "fire-mod-effect-at",
+            Self::BlastPush => "blast-push",
+            Self::Stun => "stun",
         }
     }
 

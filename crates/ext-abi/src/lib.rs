@@ -67,6 +67,10 @@ pub use malformed::Malformed;
 pub use motion::{Distance, MAX_PROBE_RADIUS, MAX_SPEED_FACTOR, MAX_TRANSIT_TICKS};
 pub use name::ModName;
 pub use pickup::{Colour, Icon, Pickup};
+pub use point::{
+    BLAST_RADIUS_STEP, BlastFrom, MAX_BLAST_POWER, MAX_BLAST_RADIUS, MAX_POINT_COORD,
+    MAX_POINT_EFFECTS_PER_TICK, MAX_STUN_SECONDS, POINT_STEP, WorldPoint,
+};
 pub use pose::{POSE_AT, POSE_FORWARD, POSE_LEN, POSE_POSITION, POSE_UP, POSE_VELOCITY, Pose};
 pub use race::{
     RACE_ABI_AT, RACE_CAMPAIGN, RACE_CLASS_AT, RACE_CRAFTS_AT, RACE_FLAGS_AT, RACE_LEN,
@@ -88,7 +92,7 @@ pub use warning::{Warning, WarningSide};
 pub const ABI: u32 = 1;
 /// The layout revision within [`ABI`]: bumped by hand on any edit to the layout. A
 /// module built before revisions existed returns the bare major and is revision 0.
-pub const REVISION: u32 = 8;
+pub const REVISION: u32 = 9;
 const _: () = assert!(REVISION > 0 && REVISION < 256);
 const _: () = assert!(CRAFTS_AT + CRAFT_LEN * MAX_CRAFTS <= IO_LEN);
 const _: () = assert!(MAX_CRAFTS <= MAX_SLOTS as usize);
@@ -797,6 +801,42 @@ pub enum Command {
         /// The effect, by its key in the mod's `[effects]`.
         effect: ModName,
     },
+    /// Play the sending mod's own effect `effect` (its key in `[effects]`) at the world point
+    /// `at`, once, as `fire-mod-effect` plays it at the nozzle: what a guest draws its own
+    /// projectile with, each tick it flies. At most [`MAX_POINT_EFFECTS_PER_TICK`]. Never
+    /// hashed.
+    FireModEffectAt {
+        /// The grid slot whose effect it is: its firer.
+        slot: Slot,
+        /// The effect, by its key in the mod's `[effects]`.
+        effect: ModName,
+        /// Where, in the world.
+        at: WorldPoint,
+    },
+    /// Post a weapon blast's push on the craft in `slot`, as a Rocket's does
+    /// (`oag_physics::wall::post_blast_impulse`): `(1 - d / radius) * power` away from the
+    /// blast, `d` from the craft's nose point, nothing past the radius. The craft's step
+    /// drains it this tick with the blast's own stun, and a running Shield refuses it.
+    /// Hashed through the craft.
+    BlastPush {
+        /// The struck craft.
+        slot: Slot,
+        /// Where the blast goes off, from the craft's position.
+        from: BlastFrom,
+        /// Its reach, units, in [`BLAST_RADIUS_STEP`]s up to [`MAX_BLAST_RADIUS`].
+        radius: f32,
+        /// Its push at the centre, `(0, MAX_BLAST_POWER]`.
+        power: f32,
+    },
+    /// Add `seconds` of collision stun to the craft in `slot` (`ShipState::stun_timer`: no
+    /// thrust and less grip until it runs out); a running Shield refuses it. Hashed through
+    /// the craft.
+    Stun {
+        /// The stunned craft.
+        slot: Slot,
+        /// `(0, MAX_STUN_SECONDS]`.
+        seconds: f32,
+    },
 }
 
 impl Command {
@@ -839,6 +879,9 @@ impl Command {
             Self::SetShaderParam { .. } => CommandKind::SetShaderParam,
             Self::PortalView { .. } => CommandKind::PortalView,
             Self::PlayModSound { .. } => CommandKind::PlayModSound,
+            Self::FireModEffectAt { .. } => CommandKind::FireModEffectAt,
+            Self::BlastPush { .. } => CommandKind::BlastPush,
+            Self::Stun { .. } => CommandKind::Stun,
         }
     }
 
@@ -876,7 +919,10 @@ impl Command {
             | Self::SetShaderParam { slot, .. }
             | Self::PortalView { slot, .. }
             | Self::PlayModSound { slot, .. }
-            | Self::StopModEffect { slot, .. } => Some(slot),
+            | Self::StopModEffect { slot, .. }
+            | Self::FireModEffectAt { slot, .. }
+            | Self::BlastPush { slot, .. }
+            | Self::Stun { slot, .. } => Some(slot),
             Self::PickupRoll { .. }
             | Self::ScalePad { .. }
             | Self::SetWeather { .. }
@@ -909,6 +955,7 @@ impl Command {
             | Self::SetShaderParam { shader: name, .. }
             | Self::FireModEffect { effect: name, .. }
             | Self::FireModEffectAhead { effect: name, .. }
+            | Self::FireModEffectAt { effect: name, .. }
             | Self::StopModEffect { effect: name, .. }
             | Self::PlayModSound { sound: name, .. } => Some(name.as_str()),
             _ => None,
@@ -995,6 +1042,9 @@ impl Command {
             | Self::PortalView { .. } => scene::encode(self, pool_at).unwrap_or_default(),
             Self::PlayModSound { .. } => sound::encode(self, pool_at).unwrap_or_default(),
             Self::StopModEffect { .. } => (pool_at, 0, 0),
+            Self::FireModEffectAt { .. } | Self::BlastPush { .. } | Self::Stun { .. } => {
+                point::encode(self, pool_at).unwrap_or_default()
+            }
         };
         let mut record = [0; COMMAND_LEN];
         record[COMMAND_KIND] = self.kind().code();
@@ -1252,6 +1302,9 @@ impl Command {
                 return scene::decode(kind, slot, (arg, value, word), pool);
             }
             CommandKind::PlayModSound => return sound::decode(slot, arg, word, pool),
+            CommandKind::FireModEffectAt | CommandKind::BlastPush | CommandKind::Stun => {
+                return point::decode(kind, slot, (arg, value, word), pool);
+            }
             CommandKind::StopModEffect => Self::StopModEffect {
                 slot,
                 effect: ModName::from_string(pool_string(pool, arg).ok_or(Malformed::Pool(arg))?),
@@ -1299,6 +1352,7 @@ mod malformed;
 pub mod motion;
 mod name;
 mod pickup;
+mod point;
 mod pose;
 pub mod race;
 mod scene;
