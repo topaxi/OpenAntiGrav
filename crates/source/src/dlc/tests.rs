@@ -345,7 +345,7 @@ fn an_encrypted_zip_logs_one_warning_across_repeated_scans() {
     let dir = temp_dir("pure-encrypted-log");
     pure_zip(&dir, "A Pure Pack.zip", encrypted_looking());
     for _ in 0..3 {
-        packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
+        let _scan = packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
     }
 
     let lines = CAPTURE.0.lock().unwrap();
