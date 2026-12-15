@@ -56,8 +56,32 @@ pub struct Config {
     /// What this server races, per title (its images' own title and platform, no mods): a room
     /// can only be made in one of these, and a person sees it only if theirs matches.
     pub titles: Vec<Edition>,
+    /// Titles no room may be made in, by `Title::name`, whoever would host it: the ones
+    /// [`not_offered_online`] names. Checked on every room, server-run or player-hosted.
+    pub not_offered: Vec<String>,
     /// Mixed with the room id and launch count into the race's seed.
     pub seed: u64,
+}
+
+/// What a room is refused with for a title in [`Config::not_offered`].
+#[must_use]
+pub fn not_offered_text(title: &str) -> String {
+    format!("{title} is not offered online at this time")
+}
+
+/// The names of the titles an online lobby refuses: every title of `titles` whose
+/// `Title::online_by_default` is `false`, none when `opted_in` (the operator's explicit
+/// choice; `docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
+#[must_use]
+pub fn not_offered_online(titles: &[&oag_title::Title], opted_in: bool) -> Vec<String> {
+    if opted_in {
+        return Vec::new();
+    }
+    titles
+        .iter()
+        .filter(|title| !title.online_by_default)
+        .map(|title| title.name.to_string())
+        .collect()
 }
 
 impl Default for Config {
@@ -66,6 +90,7 @@ impl Default for Config {
             min_players: MIN_PLAYERS,
             countdown_ms: 3_000,
             titles: Vec::new(),
+            not_offered: Vec::new(),
             seed: 1,
         }
     }
@@ -466,6 +491,12 @@ impl Rooms {
         settings: &mut RoomSettings,
         hosted: bool,
     ) -> Result<(), Fail> {
+        if self.config.not_offered.contains(&settings.title) {
+            return Err(refuse(
+                Refusal::NotOffered,
+                &not_offered_text(&settings.title),
+            ));
+        }
         if hosted {
             // The host's own edition is the room's reference: it only has to have the title.
             if self.mismatch(id, &settings.title, Some(id)).is_some() {

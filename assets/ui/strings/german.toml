@@ -52,6 +52,7 @@ OAG_ONLINE_LIST_HINT = { text = "SPIEL WÄHLEN ODER EINES ERSTELLEN", human = tr
 OAG_ONLINE_CREATE_ROW = { text = "SPIEL ERSTELLEN", human = true }
 OAG_ONLINE_DEFAULT_TRACK = { text = "STANDARDSTRECKE", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "NICHT BEITRETBAR: VOLL, GESTARTET ODER ANDERER TITEL, ANDERE VERSION ODER MODS", human = true }
+OAG_ONLINE_NOT_OFFERED = { text = "Omega wird derzeit nicht online angeboten. Spiele online mit der offiziellen Wipeout Omega Collection auf PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "SPIEL-LOBBY", human = true }
 OAG_ONLINE_ROOM_HINT = { text = "DER HOST STARTET DAS RENNEN", human = true }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "START DRÜCKEN, WENN ALLE BEREIT SIND", human = true }
@@ -433,7 +434,7 @@ OAG_LAUNCHER_MOVE = { text = "PFEILE WÄHLEN", human = false }
 OAG_LAUNCHER_START = { text = "ENTER ODER X STARTEN", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C ODER QUADRAT NÄCHSTES IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC BEENDEN", human = false }
-OAG_LAUNCHER_ENCRYPTED = { text = "VERSCHLÜSSELT - DISC-SCHLÜSSEL EINGEBEN", human = false }
+OAG_LAUNCHER_ENCRYPTED = { text = "Dieses PS3-Abbild ist verschlüsselt. OpenAntiGrav braucht ein entschlüsseltes Abbild oder einen extrahierten Spieleordner von der eigenen Disc.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "MUSS VORBEREITET WERDEN", human = false }

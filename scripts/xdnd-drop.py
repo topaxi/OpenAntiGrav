@@ -4,7 +4,7 @@ drag-and-drop path (winit's `HoveredFile` / `DroppedFile`) can be driven without
 a pointer. Run it inside the same Xvfb as the window:
 
     DISPLAY=:93 uv run --with python-xlib python3 scripts/xdnd-drop.py \\
-        --window "OpenAntiGrav" /path/to/a.dkey [/path/to/image.iso ...]
+        --window "OpenAntiGrav" /path/to/image.iso [/path/to/other.iso ...]
 
 Finds the window by name with `xdotool`, sends XdndEnter / XdndPosition /
 XdndDrop, answers the target's selection request with a `text/uri-list` of the

@@ -222,7 +222,7 @@ per_title! {
     pulse_psp: "pulse-psp-eu.chd";
     pulse_ps2: "pulse-ps2-eu.chd";
     pure: "pure-psp-eu.chd";
-    hd: "hdfury-ps3-eu.iso";
+    hd: "hdfury-ps3-eu-dec.iso";
     wipeout_2048: "data/extracted/vita";
     omega: "data/extracted/ps4";
 }

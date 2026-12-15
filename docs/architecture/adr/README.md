@@ -123,6 +123,7 @@ out to be wrong.
 | [0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) | A cross-disc race takes its weapons from the craft's title | **Accepted** (2026-12-10); table, odds, code laws, models, effects and cue banks follow the craft; supersedes the weapon-tuning clause of [ADR-0034](0034-a-race-may-open-two-titles-at-once.md) |
 | [0113](0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md) | A cross-disc race flies its craft by the craft's title | **Accepted** (2026-12-12); craft laws, hover, `<Global>` handling values and chase camera follow the craft; extends [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) |
 | [0114](0114-msaa-levels-are-the-adapters.md) | The MSAA levels offered are the adapter's | **Accepted** (2026-12-13); 2x, 8x and 16x where supported; supersedes the 4x-only part of [ADR-0013](0013-anti-aliasing-architecture.md) |
+| [0115](0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md) | Online lobbies do not offer a title whose official servers still run | **Accepted** (2026-12-15); Omega is LAN-only unless a self-hosted lobby opts in |
 
 ## Format
 

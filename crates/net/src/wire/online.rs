@@ -242,10 +242,12 @@ pub enum Refusal {
     Unreachable,
     /// A host's offer is unsigned, wrongly signed, or one too many.
     BadHost,
+    /// The title is one this lobby does not offer online (`Title::online_by_default`).
+    NotOffered,
 }
 
 impl Refusal {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::Full,
         Self::Started,
         Self::Content,
@@ -262,6 +264,7 @@ impl Refusal {
         Self::Banned,
         Self::Unreachable,
         Self::BadHost,
+        Self::NotOffered,
     ];
 
     fn from_byte(byte: u8) -> Result<Self, Malformed> {

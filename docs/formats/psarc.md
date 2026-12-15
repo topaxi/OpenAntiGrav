@@ -25,10 +25,10 @@ same four bytes and is a different container entirely. The
 
 ## It sits behind the disc layer, not beside it
 
-A `.psarc` on the disc lies inside an encrypted region, so
-[PS3 disc decryption](ps3-disc.md) has to happen first. Everything on this page
-assumes an image `scripts/ps3iso.py decrypt` has already written; against an
-encrypted one the header read finds noise instead of `PSAR` and says so.
+A `.psarc` on the disc lies inside an encrypted region, so the image has to be a
+[decrypted one](ps3-disc.md) (this project does not decrypt). Everything on this
+page assumes one; against an encrypted image the header read finds noise instead
+of `PSAR` and says so.
 
 Nothing needs extracting to read an archive. `scripts/psarc.py` walks ISO 9660
 for the archive's LBA and decompresses blocks in place, which is why listing all
@@ -446,7 +446,7 @@ damaged copy.
 ## See also
 
 - [Format index](README.md) - the `.psarc` row, and the PSP `PSAR` row it is not
-- [PS3 disc encryption](ps3-disc.md) - the layer that has to come first
+- [PS3 disc images](ps3-disc.md) - the layer that has to be decrypted first
 - [HD status](hd-status.md) - what is inside, and what already parses
 - [Legal](../overview/legal.md) - why no key and no content is committed
 

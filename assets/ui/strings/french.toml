@@ -91,6 +91,7 @@ OAG_ONLINE_LIST_HINT = { text = "CHOISISSEZ UNE PARTIE OU CRÉEZ-EN UNE", human 
 OAG_ONLINE_CREATE_ROW = { text = "CRÉER UNE PARTIE", human = false }
 OAG_ONLINE_DEFAULT_TRACK = { text = "CIRCUIT PAR DÉFAUT", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "IMPOSSIBLE À REJOINDRE : PLEINE, COMMENCÉE, OU AUTRE TITRE, VERSION OU MODS", human = false }
+OAG_ONLINE_NOT_OFFERED = { text = "Omega n'est pas proposé en ligne pour le moment. Jouez en ligne avec la Wipeout Omega Collection officielle sur PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "SALON DE LA PARTIE", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "L'HÔTE LANCE LA COURSE", human = false }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "APPUYEZ SUR START QUAND TOUT LE MONDE EST PRÊT", human = false }
@@ -341,7 +342,7 @@ OAG_LAUNCHER_MOVE = { text = "FLÈCHES CHOISIR", human = false }
 OAG_LAUNCHER_START = { text = "ENTRÉE OU X LANCER", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
-OAG_LAUNCHER_ENCRYPTED = { text = "CHIFFRÉ - SAISISSEZ SA CLÉ DE DISQUE", human = false }
+OAG_LAUNCHER_ENCRYPTED = { text = "Cette image PS3 est chiffrée. OpenAntiGrav a besoin d'une image déchiffrée ou d'un dossier de jeu extrait de votre propre disque.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "À PRÉPARER", human = false }

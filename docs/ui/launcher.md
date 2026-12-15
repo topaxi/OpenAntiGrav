@@ -36,11 +36,12 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
 - **A source with no picture**, or one that will not decode, is a plain card
   with the title's name. No stand-in art is drawn.
 - **The same pressing twice** (an encrypted PS3 image beside its decrypted copy:
-  one serial) is one variant. A locked copy of a title that already plays gets no
-  card and no note.
+  one serial) is one variant. An encrypted copy of a title that already plays gets
+  no card and no note.
 - **An image that will not open as a title** has a card of its own: one that
-  needs a disc key opens the key prompt, any other cannot be selected, and a line
-  under the cards says why. At most two such lines are drawn; the list shows
+  cannot be selected, and a line under the cards says why (an encrypted PS3
+  image is refused with "This PS3 image is encrypted. OpenAntiGrav needs a
+  decrypted image or extracted game folder from your own disc."). At most two such lines are drawn; the list shows
   them all.
 - Every card fits on the screen at once, so nothing scrolls and a hover only
   moves the focus.
@@ -67,7 +68,7 @@ the view for debugging, and `just launch` uses it. Opt in with
 style = "list"
 ```
 
-The not-found screen and the disc-key prompt look the same in both.
+The not-found screen looks the same in both.
 
 ## Where the art comes from
 

@@ -8,7 +8,7 @@ measured (and where) or estimated. The netcode it builds on is still Proposed
 ([ADR-0069](../architecture/adr/0069-remote-craft-are-predicted-in-one-timeline-and-corrected-on-a-threshold.md),
 [ADR-0071](../architecture/adr/0071-weapons-are-predicted-simulation-with-a-discrete-state-correction-trigger.md));
 the transport is [ADR-0070](../architecture/adr/0070-the-network-transport-is-webtransport.md).
-Background: [networking](README.md), [the online lobby](online-lobby.md).
+Background: [networking](README.md), [the online lobby](online-lobby.md). Which titles a lobby offers: [ADR-0115](../architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md).
 
 ## Decisions to take, ranked
 

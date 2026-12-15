@@ -431,7 +431,7 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   front end's top page, nothing over it) or an **attract demo** (not a wallpaper, which ignores
   input) is up. A demo is left as any input leaves it, then the viewer loads. A drop anywhere else
   (a race being driven, the loading screen, any page below the main menu, a prompt, the launcher
-  but for its own disc-key drop) is ignored. winit's Wayland backend reports no drops, so on a
+  but for its own disc-image drop) is ignored. winit's Wayland backend reports no drops, so on a
   Wayland session a drop needs the X11 backend (the same limit as the launcher's disc drop); the
   command line always works.
 - **A refusal is shown, and nothing leaves the screen.** Everything is decided before the load

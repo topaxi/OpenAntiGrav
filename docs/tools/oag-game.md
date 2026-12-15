@@ -104,8 +104,9 @@ case it exists for is a PS3 disc: `hdfury-ps3-eu.iso` and its decrypted twin
 carry the same serial - the `PS3_DISC.SFB` that answers it is outside the
 encrypted region - so nothing short of opening the archives tells them apart,
 and a chooser that filtered on identity would offer the wrong one. The list's row says
-what to do about it; the terminal says it at more length, with a pointer to
-[the PS3 disc format](../formats/ps3-disc.md). See `oag_game::launcher`.
+why: the encrypted image is refused by name ("This PS3 image is encrypted.
+OpenAntiGrav needs a decrypted image or extracted game folder from your own
+disc."), logged at `warn`; see [the PS3 disc format](../formats/ps3-disc.md). See `oag_game::launcher`.
 
 ```sh
 # No display needed: run the simulation for 45 ticks and write one frame.

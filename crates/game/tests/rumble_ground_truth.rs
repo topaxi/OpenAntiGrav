@@ -16,7 +16,7 @@ use oag_input::rumble::{Mode, Player, StepContext};
 use oag_tables::rumble::{Kind, Library};
 
 fn hd() -> Option<oag_assets::Archives> {
-    let image = oag_testdata::image("hdfury-ps3-eu.iso")?;
+    let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
     Some(
         oag_source::title::open_source(&image.to_string_lossy(), Vec::new(), Vec::new())
             .expect("HD opens")
@@ -25,7 +25,7 @@ fn hd() -> Option<oag_assets::Archives> {
 }
 
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn hd_plays_its_own_missile_pattern_under_the_ps3_law() {
     let Some(mut archives) = hd() else { return };
     let pattern = oag_raceplay::rumble_library::disc_pattern(&mut archives, "Missile_Fired_Rumble")
@@ -60,7 +60,7 @@ fn hd_plays_its_own_missile_pattern_under_the_ps3_law() {
 }
 
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn a_name_the_disc_does_not_have_is_refused_by_name() {
     let Some(mut archives) = hd() else { return };
     let err = oag_raceplay::rumble_library::disc_pattern(&mut archives, "No_Such_Pattern")
@@ -88,7 +88,7 @@ fn pulse_has_no_patterns_and_its_original_offers_none() {
 }
 
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn every_pattern_the_disc_numbers_is_fired_or_unfired_with_a_reason() {
     use oag_input::rumble::map::{UNFIRED, pattern_names};
     let Some(mut archives) = hd() else { return };
@@ -201,9 +201,9 @@ mod library {
 
     /// The fallback answers only a name the disc lacks: on HD every mapped name is the disc's.
     #[test]
-    #[ignore = "needs data/images/hdfury-ps3-eu.iso"]
+    #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
     fn hd_keeps_its_own_patterns_over_ours() {
-        let Some((_, report)) = load("hdfury-ps3-eu.iso") else {
+        let Some((_, report)) = load("hdfury-ps3-eu-dec.iso") else {
             return;
         };
         assert!(report[0].contains("from the disc"), "{report:?}");

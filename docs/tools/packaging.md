@@ -591,8 +591,7 @@ picker for a phone ([android.md](android.md)).
 
 Only what `oag-game` reads is offered, because a Deck's disk is small. Raw
 packages (`*.pkg`, and their `*.sha256`) are never offered, since the game reads
-the extracts and never a package; nor are the encrypted `hdfury-ps3-eu.iso` and
-its `.dkey`. A Deck that has none of Omega's archives does not list Omega in the
+the extracts and never a package; nor is the encrypted `hdfury-ps3-eu.iso`, which the game refuses. A Deck that has none of Omega's archives does not list Omega in the
 launcher: `ps4_search_path()` in `crates/source/src/source.rs` offers it only
 when `extracted/ps4/omega-eu-patch/uroot/data09.psarc` exists.
 

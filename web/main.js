@@ -207,103 +207,11 @@ async function slicesWork(file) {
   }
 }
 
-// Disc keys: an encrypted PS3 image needs its key, which the page cannot find
-// beside the picked file. The key is read here, checked by the game module
-// (`inspect`), and kept in this browser's localStorage by the disc's serial
-// (never by file name) so the next visit does not ask. It is never sent
-// anywhere and never logged.
-const KEY_PREFIX = "oag:diskey:";
-const KEY_MAX_BYTES = 256;
-const keybox = document.getElementById("keybox");
-const keyFileInput = document.getElementById("keyfile");
-const keyHex = document.getElementById("keyhex");
-const keyGo = document.getElementById("keygo");
-const keyRemember = document.getElementById("keyremember");
-const savedBox = document.getElementById("saved");
-const savedList = document.getElementById("saved-keys");
-
-function savedKeys() {
-  const out = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const name = localStorage.key(i);
-      if (name?.startsWith(KEY_PREFIX)) out.push(name.slice(KEY_PREFIX.length));
-    }
-  } catch { /* storage refused: no saved keys */ }
-  return out.sort();
-}
-
-function renderSaved() {
-  savedList.replaceChildren();
-  const serials = savedKeys();
-  savedBox.hidden = serials.length === 0;
-  for (const serial of serials) {
-    const item = document.createElement("li");
-    const label = document.createElement("span");
-    label.textContent = `Disc ${serial}`;
-    const forget = document.createElement("button");
-    forget.type = "button";
-    forget.className = "button";
-    forget.textContent = "Forget";
-    forget.setAttribute("aria-label", `Forget the saved key for disc ${serial}`);
-    forget.addEventListener("click", () => {
-      try { localStorage.removeItem(KEY_PREFIX + serial); } catch { /* nothing kept */ }
-      renderSaved();
-      say(`Forgot the key for ${serial}.`);
-    });
-    item.append(label, forget);
-    savedList.append(item);
-  }
-}
-
-function saveKey(serial, hex) {
-  try { localStorage.setItem(KEY_PREFIX + serial, hex); } catch { /* not kept */ }
-  renderSaved();
-}
-
-function storedKey(serial) {
-  try {
-    const hex = serial && localStorage.getItem(KEY_PREFIX + serial);
-    return hex ? new TextEncoder().encode(hex) : null;
-  } catch {
-    return null;
-  }
-}
-
-const hexBytes = (text) => new TextEncoder().encode(text.trim());
-
-// The image waiting for a key, and a key waiting for an image.
-let staged = null;
-let heldKey = null;
-
-async function readKeyFile(file) {
-  if (file.size > KEY_MAX_BYTES) {
-    throw new Error(`${file.name} is too big to be a key file (a key is 16 bytes, or 32 hex digits).`);
-  }
-  return new Uint8Array(await file.arrayBuffer());
-}
-
-// A dropped or picked set of files: a small one is a key, the larger ones are
-// the game: a disc image, or a package with its patch or DLC. Both may arrive
-// together, in any order.
+// A dropped or picked set of files: the game, a disc image or a package with
+// its patch or DLC, which may arrive together, in any order.
 async function receive(files) {
   if (booted || blocked) return;
-  const images = [];
-  for (const file of files) {
-    if (file.size <= KEY_MAX_BYTES || /\.(dkey|key)$/i.test(file.name)) {
-      try {
-        heldKey = await readKeyFile(file);
-      } catch (error) {
-        say(`${error.message}`);
-        return;
-      }
-    } else {
-      images.push(file);
-    }
-  }
-  if (images.length) await stage(images, heldKey);
-  else if (staged) await stage(staged.images, heldKey, staged);
-  else if (heldKey) say("Key received. Now choose the disc image it belongs to.");
+  if (files.length) await stage([...files]);
 }
 
 // Reads `file` into whatever the module's mount takes: slices where the
@@ -339,16 +247,10 @@ function fail(error, started) {
   window.oagReport(kindOfFailure(error), failureText(error), undefined, { reload: started });
 }
 
-const KEY_WORDS = {
-  malformed: "That is not a disc key. A key is a 16-byte .dkey file, or 32 hex digits (0-9, a-f).",
-  wrong: "That key does not open this disc. It has to be the key for this exact disc.",
-  missing: "This disc image is encrypted. Add its key (a .dkey file, or its 32 hex digits) to go on.",
-};
-
 // Hands the module the files it does not have yet, asks it which one to open
-// (`pick`), whether that one needs a key and whether `key` is it, and boots or
-// shows what is missing.
-async function stage(images, key, already) {
+// (`pick`) and whether it can boot, and boots or says why not (an encrypted PS3
+// image is refused by name).
+async function stage(images) {
   if (booted || blocked) return;
   try {
     await init();
@@ -359,44 +261,16 @@ async function stage(images, key, already) {
       mount(file.name, await makeImage(file));
       mounted.set(file.name, file);
     }
-    const name = already?.name ?? pick(images.map((file) => file.name));
+    const name = pick(images.map((file) => file.name));
     const file = mounted.get(name);
     window.oagImageName(name);
-    staged = { images, name };
-    let supplied = key;
-    let stored = false;
-    let result = inspect(name, supplied ?? undefined);
-    // A remembered key, found by the disc's serial and not its file name.
-    if (result.state === "missing" && result.serial) {
-      const remembered = storedKey(result.serial);
-      if (remembered) {
-        const again = inspect(name, remembered);
-        if (again.state === "ready") {
-          result = again;
-          supplied = remembered;
-          stored = true;
-        } else {
-          // Stale: it no longer opens the disc it was saved for.
-          try { localStorage.removeItem(KEY_PREFIX + result.serial); } catch { /* nothing kept */ }
-          renderSaved();
-        }
-      }
-    }
-    if (result.state !== "ready") {
-      keybox.hidden = false;
-      keyHex.value = "";
-      say(supplied && result.state !== "missing" ? KEY_WORDS[result.state] : KEY_WORDS.missing);
-      if (supplied && result.state !== "missing") heldKey = null;
-      (supplied ? keyHex : keyFileInput).focus();
+    const result = inspect(name);
+    if (result.state === "encrypted") {
+      say(result.message);
       return;
     }
-    keybox.hidden = true;
-    heldKey = null;
-    if (result.keyHex && !stored && result.serial && keyRemember.checked) {
-      saveKey(result.serial, result.keyHex);
-    }
     if (!await prepareImage(name)) return;
-    await boot(file, supplied);
+    await boot(file);
   } catch (error) {
     say("");
     fail(error);
@@ -478,7 +352,6 @@ async function prepareImage(name) {
   } catch (error) {
     if (!cancelled) throw error;
     say("Cancelled. Choose the files again to restart.");
-    staged = null;
     return false;
   } finally {
     cancelPrepare.hidden = true;
@@ -517,7 +390,7 @@ async function fetchMods() {
 let modsAdded = null;
 
 let booted = false;
-async function boot(file, key) {
+async function boot(file) {
   if (booted) return;
   booted = true;
   try {
@@ -528,7 +401,7 @@ async function boot(file, key) {
     canvas.focus();
     // `?log=debug` (or `trace`) widens what reaches the console.
     const log = new URLSearchParams(location.search).get("log") ?? undefined;
-    await start(file.name, log, key ?? undefined);
+    await start(file.name, log);
   } catch (error) {
     booted = false;
     picker.hidden = false;
@@ -542,28 +415,6 @@ fileInput.addEventListener("change", () => {
   const files = [...(fileInput.files ?? [])];
   fileInput.value = "";
   if (files.length) receive(files);
-});
-
-keyFileInput.addEventListener("change", async () => {
-  const file = keyFileInput.files?.[0];
-  keyFileInput.value = "";
-  if (file) await receive([file]);
-});
-
-async function useTypedKey() {
-  const text = keyHex.value;
-  keyHex.value = "";
-  if (!text.trim()) {
-    say("Type or paste the key's 32 hex digits first.");
-    return;
-  }
-  heldKey = hexBytes(text);
-  if (staged) await stage(staged.images, heldKey, staged);
-  else say("Key received. Now choose the disc image it belongs to.");
-}
-keyGo.addEventListener("click", useTypedKey);
-keyHex.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") useTypedKey();
 });
 
 // Dropping files anywhere on the page. `dragenter`/`dragleave` pair up per
@@ -591,8 +442,6 @@ window.addEventListener("drop", (event) => {
   document.body.classList.remove("dragging");
   receive([...event.dataTransfer.files]);
 });
-
-renderSaved();
 
 if (canRemember) {
   openHandle.hidden = false;

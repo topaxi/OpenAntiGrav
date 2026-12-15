@@ -764,13 +764,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         launcher::package::ensure_indexed(source)?;
     }
     let launcher = match &chosen {
-        // A stated source that would not boot (an encrypted image with no key, a
-        // refused or compressed `.vpk`) still gets the screen, which says why
-        // and holds the fix.
+        // A stated source that would not boot (an encrypted image, a
+        // refused or compressed `.vpk`) still gets the screen, which says why.
         Some(source) if !cli.boot.launcher && (scripted || !launcher::needs_screen(source)) => None,
         Some(source) if !cli.boot.launcher => {
             let rows = launcher::survey(&[std::path::PathBuf::from(source)]);
-            Some(launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE))
+            Some(launcher::Launcher::new(rows))
         }
         _ => {
             let paths = source::candidates();
@@ -805,7 +804,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             // terminal message from `resolve`), and the same message still goes to the
             // log.
             if launcher::shows_chooser(&rows, cli.boot.launcher) {
-                Some(launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE))
+                Some(launcher::Launcher::new(rows))
             } else if rows.is_empty() && cfg!(target_os = "android") {
                 // A phone has no terminal for `resolve`'s message and its
                 // window would only close, so the chooser's own screen says it.
@@ -849,8 +848,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         }
     };
 
-    // Cards unless the list was asked for. The not-found screen and the disc-key
-    // prompt look the same either way.
+    // Cards unless the list was asked for. The not-found screen looks the same
+    // either way.
     let cards = launcher::wants_cards(cli.boot.launcher_list, settings.launcher.style);
     let dress = |chooser: launcher::Launcher| {
         let table = oag_ui::strings::project_table(settings.language.as_deref());
@@ -883,8 +882,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 Err(e) if !scripted && oag_source::title::is_vpk(&source) => {
                     log::error!("cannot boot {source}: {e:#}");
                     let rows = launcher::survey(&[std::path::PathBuf::from(&source)]);
-                    let mut chooser =
-                        launcher::Launcher::new(rows).with_paste(crate::app::clipboard::AVAILABLE);
+                    let mut chooser = launcher::Launcher::new(rows);
                     chooser.mark_failed(&source);
                     launcher = Some(dress(chooser));
                     None

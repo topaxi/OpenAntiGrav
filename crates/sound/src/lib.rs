@@ -602,6 +602,8 @@ pub struct Audio {
     /// [`Audio::race_tick`] creates: `0` for a race that is starting, the playhead for a rebuild
     /// after a seek ([`Audio::rebuild_race_sfx`]).
     engine_warm_ticks: u64,
+    /// What a pause screen keeps of the race's continuous voices ([`Audio::park_race_sfx`]).
+    parked: sfx::Parked,
     /// What [`Audio::start_race_music`] was last called with, so the
     /// advance-on-finish check in [`Audio::tick`] can fetch the next track
     /// without threading arguments through every caller. `None` outside a race.
@@ -752,6 +754,7 @@ impl Audio {
             source_switch: None,
             sfx: None,
             engine_warm_ticks: 0,
+            parked: Default::default(),
         };
         audio.apply(settings);
         audio

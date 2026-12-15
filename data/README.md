@@ -82,19 +82,19 @@ The tooling looks for these names **first**; any other `.chd`, `.iso` or `.vpk` 
 
 `.iso` works anywhere `.chd` does; the tools sniff the container. **The two Omega `.pkg` files are read in place** as one title when they sit in the same folder (`data/images/`): no extraction needed, see [ps4-package.md](../docs/formats/ps4-package.md). An unpacked `data/extracted/ps4` folder, when present, is still what the chooser lists and boots by default. **When a title has both a Europe and a USA image, `oag-game` opens the Europe one**; name the USA one to play it.
 
-### The PS3 image is encrypted, and is read that way
+### The PS3 image must be decrypted
 
 `hdfury-ps3-eu.iso` is a standard redump encrypted image: the ISO 9660
 filesystem is plaintext (`PS3_DISC.SFB`, `PARAM.SFO` and `ICON0.PNG` all read
 normally, and `oag-unpack list` walks it fine), while everything under
 `PS3_GAME/USRDIR/` - `DATA00..06.PSARC`, `EBOOT.BIN`, `DFENGINE.SPRX` - is
-AES-encrypted under the disc key. `oag-disc` decrypts sector by sector as it
-reads, with the key from `hdfury-ps3-eu.dkey` beside the image (this pressing's
-redump `.dkey`, git-ignored and never committed), from `~/.config/oag/keys/`, or
-entered in the chooser. `hdfury-ps3-eu-dec.iso` is a decrypted copy kept for
-tests that compare the two. For Ghidra the SELF still needs `scetool` (or
-`rpcs3 --decrypt`) and [Ps3GhidraScripts](https://github.com/clienthax/Ps3GhidraScripts)
-for the PPC64/PRX side; that is layer 2 and is not touched here.
+encrypted. OpenAntiGrav does not decrypt anything (`docs/overview/legal.md`):
+it recognises that image and refuses it by name. The engine reads
+`hdfury-ps3-eu-dec.iso`, a decrypted image of your own disc, or an extracted
+game folder; the encrypted file is kept only so tests can check the refusal. For
+Ghidra the SELF still needs its own tooling and
+[Ps3GhidraScripts](https://github.com/clienthax/Ps3GhidraScripts) for the
+PPC64/PRX side; that is layer 2 and is not touched here.
 
 ### The PSN Wipeout HD download is read from its installed folder
 

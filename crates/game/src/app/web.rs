@@ -86,47 +86,40 @@ pub fn pick(names: &[String]) -> Result<String, wasm_bindgen::JsValue> {
     }
 }
 
-/// What an encrypted PS3 image is waiting for, asked before anything boots so
-/// the page can show a key field and look up a remembered key. `name` is a file
-/// [`mount`] registered.
+/// Whether a picked image can boot, asked before anything does so the page can
+/// refuse an encrypted PS3 image by name. `name` is a file [`mount`] registered.
 ///
-/// `key` is what the player supplied, if anything: a `.dkey`'s bytes or the
-/// key's hex text. Resolves to `{ state, serial, keyHex }`: `state` is
-/// `"ready"` (no key needed, or the key opens it), `"missing"`, `"malformed"`
-/// or `"wrong"`; `serial` the disc's serial when it reads; `keyHex` the
-/// accepted key as hex, for the page to remember in this browser and nowhere
-/// else. The key is never logged.
-pub fn inspect(
-    name: String,
-    key: Option<Vec<u8>>,
-) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
-    use oag_disc::ps3_probe::{KeyCheck, probe};
+/// Resolves to `{ state, serial, message }`: `state` is `"ready"` or
+/// `"encrypted"` (this project does not decrypt: `message` is the refusal the
+/// player reads), `serial` the disc's serial when it reads.
+pub fn inspect(name: String) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
     let path = mount_path(&name);
-    let probed = probe(std::path::Path::new(&path), key.as_deref()).map_err(|why| {
+    let mut disc = oag_disc::DiscImage::open(&path).map_err(|why| {
         let why = anyhow::Error::from(why);
         rejection(&why, crate::web_fault::classify(&why))
     })?;
-    let (state, key_hex) = match &probed.check {
-        KeyCheck::NotNeeded => ("ready", None),
-        KeyCheck::Accepted(key) => ("ready", Some(key.to_hex())),
-        KeyCheck::Missing => ("missing", None),
-        KeyCheck::Malformed => ("malformed", None),
-        KeyCheck::Wrong => ("wrong", None),
-    };
+    let serial = disc.identify().ok().and_then(|info| info.serial);
+    let encrypted = disc.ps3_state() == oag_disc::Ps3State::Encrypted;
+    let message = encrypted.then(|| {
+        let message = oag_assets::Error::EncryptedDisc { looked_in: name }.to_string();
+        log::warn!("{message}");
+        message
+    });
     let out = js_sys::Object::new();
     let set = |field: &str, value: wasm_bindgen::JsValue| {
         let _ = js_sys::Reflect::set(&out, &field.into(), &value);
     };
-    set("state", state.into());
     set(
-        "serial",
-        probed
-            .serial
-            .map_or(wasm_bindgen::JsValue::NULL, Into::into),
+        "state",
+        if encrypted { "encrypted" } else { "ready" }.into(),
     );
     set(
-        "keyHex",
-        key_hex.map_or(wasm_bindgen::JsValue::NULL, Into::into),
+        "serial",
+        serial.map_or(wasm_bindgen::JsValue::NULL, Into::into),
+    );
+    set(
+        "message",
+        message.map_or(wasm_bindgen::JsValue::NULL, Into::into),
     );
     Ok(out.into())
 }
@@ -139,43 +132,14 @@ pub fn add_mod(name: &str, bytes: Vec<u8>) {
 
 /// Boots the game on the image the page picked: `name` is the file's own name,
 /// as [`mount`] registered it, `log` the page's `?log=` parameter (`debug`, `trace`; absent is `info` for this project's own lines
-/// and `warn` for the rest) and `key` the disc key of an encrypted PS3 image,
-/// as `inspect` takes it.
-///
-/// The key is mounted as a file beside the image (`<stem>.dkey`), which is
-/// where `DiscImage::open` looks for one natively, so the race load's worker
-/// finds it through the shared mount table with no message of its own.
+/// and `warn` for the rest).
 ///
 /// The promise resolves once the event loop has been handed to the browser,
 /// which then drives every frame, and rejects with the reason when there is no
 /// WebGPU or the image does not open (a file that is not a disc image, say).
-pub fn start(name: String, log: Option<String>, key: Option<Vec<u8>>) -> js_sys::Promise {
+pub fn start(name: String, log: Option<String>) -> js_sys::Promise {
     web_log::install(log.as_deref().and_then(|level| level.parse().ok()));
     let path = mount_path(&name);
-    if let Some(key) = key {
-        use oag_disc::ps3_probe::{KeyCheck, probe};
-        let sibling = std::path::Path::new(&path).with_extension("dkey");
-        match probe(std::path::Path::new(&path), Some(&key)) {
-            Ok(probed) => match probed.check {
-                KeyCheck::Accepted(key) => {
-                    oag_disc::mount::register(
-                        sibling,
-                        std::sync::Arc::new(key.to_hex().into_bytes()),
-                    );
-                }
-                KeyCheck::NotNeeded => {}
-                _ => {
-                    return js_sys::Promise::reject(&wasm_bindgen::JsValue::from_str(
-                        "that key does not open this disc",
-                    ));
-                }
-            },
-            Err(why) => {
-                let why = anyhow::Error::from(why);
-                return js_sys::Promise::reject(&rejection(&why, crate::web_fault::classify(&why)));
-            }
-        }
-    }
     wasm_bindgen_futures::future_to_promise(async move {
         let started = match crate::app::gpu::web::prepare().await {
             Ok(()) => crate::app::run(crate::app::cli::Cli::parse_from(["oag-game", &path])),

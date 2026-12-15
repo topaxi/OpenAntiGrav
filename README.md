@@ -74,7 +74,7 @@ names do not matter; the game reads the ID out of the file.
 | Title | What to put in the folder |
 | --- | --- |
 | Pulse (PSP, PS2) and Pure (PSP) | the disc image, `.chd` or `.iso` |
-| Wipeout HD / Fury (PS3) | the **encrypted** disc image, `.iso`, with your disc key beside it (`.dkey`) or typed in the game. Nothing to decrypt |
+| Wipeout HD / Fury (PS3) | a **decrypted** disc image, `.iso`, or an extracted game folder, from your own disc. An encrypted image is refused |
 | Wipeout 2048 (Vita) | a `.vpk` (a Vita `.pkg` is not read yet) |
 | Omega Collection (PS4) | the base `.pkg` **and** its update `.pkg`, in the same folder |
 

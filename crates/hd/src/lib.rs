@@ -82,6 +82,7 @@ pub const TITLE: &Title = &Title {
         base_only: None,
     },
     other_serials: &[],
+    online_by_default: true,
     foreign_serials: FOREIGN_SERIALS,
     // **A watched order since 2026-09-05.** See `frontend::BOOT`'s provenance
     // and ADR-0025. This field held `None` until the type could carry the

@@ -228,8 +228,8 @@ races from the maintainer's own play, 2026-10-10) and listed on the
 page's own picker (`web/index.html`). A test
 ([web_picker_table.rs](../../crates/bytes/tests/web_picker_table.rs)) compares
 this table with the page's, row for row, so neither can change alone. `.chd`
-and plain `.iso` open on the web, an encrypted PS3 image with its key (a dropped
-`.dkey`, a picked one or pasted hex digits) among them, as do a Vita `.vpk` and
+and plain `.iso` open on the web, a decrypted PS3 image among them (an encrypted
+one is refused), as do a Vita `.vpk` and
 the PS4 base and patch `.pkg` picked together
 ([web.md, "Packages"](../tools/web.md#packages), headless Chromium, 2026-11-28);
 a Vita `.pkg` stays encrypted and is refused.
@@ -239,7 +239,7 @@ a Vita `.pkg` stays encrypted and is refused.
 | Wipeout Pulse | PSP | Europe, USA | .chd, .iso | Races |
 | Wipeout Pulse | PS2 | Europe | .chd, .iso | Races |
 | Wipeout Pure | PSP | Europe, USA | .chd, .iso | Races |
-| WipEout HD / Fury | PS3 | Europe | .iso, with its key if encrypted | Races |
+| WipEout HD / Fury | PS3 | Europe | .iso, decrypted | Races |
 | WipEout 2048 | Vita | Europe, USA | .vpk | Races |
 | WipEout: Omega Collection | PS4 | Europe | base .pkg, patch .pkg optional | Races |
 

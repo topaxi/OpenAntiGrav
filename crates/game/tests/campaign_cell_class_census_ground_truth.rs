@@ -92,7 +92,7 @@ fn every_shipped_cell_class_is_a_speed_class_or_zone() {
         assert_known(image, &found);
         read += 1;
     }
-    if let Some(path) = oag_testdata::image("data/images/hdfury-ps3-eu.iso") {
+    if let Some(path) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") {
         let mut archives = oag_hd::open(&path.display().to_string()).expect("open as HD");
         let title = oag_hd::TITLE.campaign;
         let found = classes(

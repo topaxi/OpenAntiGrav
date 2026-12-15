@@ -48,6 +48,7 @@ pub const TITLE: &Title = &Title {
         base_only: None,
     },
     other_serials: &[],
+    online_by_default: true,
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
     hud: hud::LAYOUTS,
