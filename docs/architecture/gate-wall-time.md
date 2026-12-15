@@ -309,26 +309,63 @@ The other tests of `drive` and `photo_mode` with two or more launches compare th
 processes (a control race against a visit, quality profiles, two exit paths), so
 one launch would drop what they assert.
 
+## The cap follows the card
+
+Measured 2026-12-15 on the 16 GiB workstation card (AMD, 16,368 MiB; the processor's
+512 MiB integrated GPU sits beside it). Selection: 276 `oag-game` tests, the `pause_menu`,
+`drive`, `photo_mode`, `campaign_cursor`, `render_bench`, `split_screen`,
+`omega_campaign_screens`, `shield_shell_scroll`, `net_rejoin` and `net_hosted` modules
+plus the two other Omega families that hold four slots (`omega_hull_sh_ambient`,
+`campaign_return_2048::omegas`). Each arm is one `cargo nextest run --config-file COPY -p oag-game
+--tests --run-ignored all` under its own hold of the gate lock, the cap set in a copy of
+`.config/nextest.toml`, the arms interleaved (4, 6, 8, 4, 6, 8), the card's
+`mem_info_vram_used` sampled each second. All passed; no log holds `Out of Memory`.
+
+| cap | run | wall | load at start | peak VRAM (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 1 | 617 s | 23 | 7,884 |
+| 4 | 2 | 526 s | 37 | 11,469 |
+| 6 | 1 | 359 s | 40 | 9,070 |
+| 6 | 2 | 313 s | 42 | 7,823 |
+| 8 | 1 | 271 s | 4 | 13,449 |
+| 8 | 2 | 248 s | 54 | 8,358 |
+
+The machine was shared (other members' builds, a power profile switch from power-saver to
+balanced between the first and later arms), so read the ratio, not a second: cap 6 is
+0.58 and 0.60 of cap 4's wall clock, cap 8 0.44 and 0.47. The peak is the whole card, other
+processes included, and moves by 5 GiB between two runs of one cap, so it bounds nothing
+by itself; the worst seen at 6 is 9,070 MiB, at 8 13,449 MiB (2.9 GiB below the card).
+**6 is the cap for a card of 12 GiB or more**: it leaves 7 GiB for a desktop or an emulator
+beside the run. 8 was faster by a further fifth and passed, and stays open
+(`GPU_VRAM_CAP=8` runs it).
+
+How it is wired. nextest cannot make a group's size conditional and takes test groups only
+at the top of the config, so `scripts/gpu_vram_cap.py` writes `target/nextest-gpu-vram.toml`,
+a copy of `.config/nextest.toml` whose one `gpu-vram = { max-threads = N }` line is changed,
+and hands it over with `--config-file`. `scripts/test-data.py` (so `just test-data`, every
+`lead-test-data` slice) and `just test-data-affected` call it; CI and `just test` run
+`cargo nextest` directly and keep 4. The probe reads, on Linux only:
+
+- AMD cards: `/sys/class/drm/card*/device/mem_info_vram_total` (an AMD reading under 2 GiB is the
+  integrated GPU's carve-out and is ignored);
+- NVIDIA cards: `nvidia-smi --query-gpu=memory.total` (10 s timeout);
+- an Intel card at PCI `0000:00:02.0` (the processor's graphics) is ignored.
+
+The cap is 6 only when at least one dedicated GPU is read and every one holds 11,776 MiB or
+more (a "12 GiB" card reports a little under). Any other card, an unreadable or garbled
+value, a missing `nvidia-smi`, a discrete Intel card, another OS: 4. `GPU_VRAM_CAP=N`
+forces a cap (not an `OAG_` name, which `test-data.py` hashes into its pass record).
+`just check-gpu-vram-cap` (in both gates) runs the probe on made-up sysfs trees and a
+stand-in `nvidia-smi`: nothing found, integrated only, 8 and 11 GiB, 16 beside 8, garbage,
+and an NVIDIA tool that fails, prints junk or reports 8,192 or 16,384; with the threshold
+lowered to 7,000 MiB the 8 GiB cases go red. The 8 GiB notebook (`ssh nobby`) could not be
+reached (connection timed out, 2026-12-15), so its 4 rests on the fallback, not on a run.
+
+An Omega race load still asks for four slots; at 6 it leaves two, and the runs above
+included those loads beside other games.
+
 ## Still open
 
-- **The `gpu-vram` cap on a 16 GiB card** (measured 2026-12-15, not changed).
-  274 group tests (the `pause_menu`, `drive`, `photo_mode`, `campaign_cursor`,
-  `render_bench`, `split_screen`, `omega_campaign_screens`, `shield_shell_scroll`,
-  `net_rejoin` and `net_hosted` modules), both arms under one hold of the gate
-  lock, the cap set by a copy of `.config/nextest.toml` passed with
-  `--config-file`, the discrete card's `mem_info_vram_used` sampled each second:
-
-  | cap | wall | summed test seconds | peak VRAM (1.6 GiB of it idle) | load at start |
-  | ---: | ---: | ---: | ---: | ---: |
-  | 4 | 523 s | 1,664 | 7,384 MiB | 54 |
-  | 6 | 354 s | 1,683 | 8,526 MiB | 4 |
-
-  All passed in both. One run per arm, and the cap-4 arm started on a loaded
-  machine, so read the flat summed seconds (no contention at 6) rather than the
-  wall ratio. A cap of 6 only where the card has 12 GiB or more would leave 8 GiB
-  cards as they are; nextest cannot make a group's size conditional, so it needs
-  a second group and profile or a generated config, and a check of the detection
-  on an 8 GiB card.
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
   run first in the same worktree (the `full` scope prebuilds the same debug
   workspace build); a lead who starts it cold pays the build there.

@@ -386,6 +386,9 @@ calls `capture_pixels_from`, `capture_pixels_through` or `capture_from` in `oag-
 nextest run and nothing else: it does not see a second run (the `gate.lock`
 covers that) or a game on the desktop.
 
+The 4 is for an 8 GiB card. On a card of 12 GiB or more the test-data runs raise it to 6
+(`scripts/gpu_vram_cap.py`; `gate-wall-time.md`, "The cap follows the card").
+
 **Why.** On a machine whose discrete GPU does not spill device memory into system
 memory (this notebook's 8 GiB NVIDIA RTX PRO 2000 on Linux), sixteen test threads
 put a dozen games on the GPU together. A full `test-data` run before the group
