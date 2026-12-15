@@ -103,8 +103,10 @@ from `FatEffectManager`'s pool `+0xac` (one element, `0x811e9b88`) where `GameMo
 (`0x81000930`) is clear and from `+0xa0` where it is set (`0x811e9ec4`), a basis is built from the
 ball's step (`0x812735f8`) and `FatLine_PushChains` (`0x8127a952`) runs with `f1 = 0.4`
 (`0x811e9bec`). Confidence 75 for the trigger and the cadence (disassembled with capstone over
-the raw bytes, not traced live), 60 for the node sitting on the ball's own point (the basis
-routine was not read; the config's radius is 0, so only the origin matters).
+the raw bytes, not traced live), 80 for the node sitting on the ball's own point: the basis
+routine `0x812735f8` stores its first argument (the ball's point) at `out+0x30`, the matrix's
+translation row, and its second (the step) at `out+0x20` (`0x81273602..0x8127361a`); the
+config's radius is 0, so only the origin matters.
 
 The block `0x81521e28` (raw read): colour `(1, 1, 1, 1)`, widths 0.34 and 0.1, life 0.67, `u` 0.2,
 `data/Tex/LeachBeam.gxt`, one chain, 30 nodes, phase step 0, radius 0, ramp flag clear. HD's
