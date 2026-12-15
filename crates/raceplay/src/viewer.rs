@@ -323,6 +323,12 @@ impl Viewer {
     /// speed it plays.
     pub fn update(&mut self, race: &mut Race) -> Moved {
         if !self.started {
+            // The pass first, then its prefix: the pass publishes its last prefix before it
+            // says it has ended, so a pass read as ended has a prefix that is final. Read the
+            // other way round, a pass that ends between the two reads leaves a stale prefix
+            // short of the start, and the open falls back on a keyframe seek, whose 60 ticks
+            // do not remember an engine plume.
+            let running = self.timeline.pass() == Pass::Running;
             let Some(built) = self.timeline.prefix() else {
                 return Moved::Still;
             };
@@ -332,7 +338,7 @@ impl Viewer {
             if self.whole && !self.run_up(race, wanted.min(built)) {
                 return Moved::Still;
             }
-            if built < wanted && self.timeline.pass() == Pass::Running {
+            if built < wanted && running {
                 return Moved::Still;
             }
             let ran = self.whole && self.at == wanted;

@@ -1100,7 +1100,9 @@ fn photo_and_viewer_leave_on_the_resolved_button(
     // The viewer: the recording opens, the button that is not Back changes nothing, Back leaves
     // for the REPLAYS page (`stage=menu`). This launch boots under the choice the first one
     // saved last, so it takes the choices in reverse.
-    let mut viewer = String::from("boot; select replays; press cross; until page=replays; ");
+    let mut viewer = String::from(
+        "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ",
+    );
     for (number, choice) in choices.iter().rev().enumerate() {
         let (back, other) = buttons(original, choice);
         println!("the viewer, MENU BACK {choice}: {back} leaves, {other} does not");
