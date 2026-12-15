@@ -183,11 +183,19 @@ fn a_zip_of_the_folder_itself_reads_like_one_of_its_contents() {
         let path = put(&dir, file, bytes);
         let set = VpkSet::open(&path).unwrap();
         assert_eq!(category(&path), None);
-        assert_eq!(check(&path).unwrap().title_id.as_deref(), Some("PCSF-00007"));
+        assert_eq!(
+            check(&path).unwrap().title_id.as_deref(),
+            Some("PCSF-00007")
+        );
         let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
         set.files()
             .iter()
-            .map(|f| f.path.strip_prefix(&format!("{stem}/")).unwrap().to_string())
+            .map(|f| {
+                f.path
+                    .strip_prefix(&format!("{stem}/"))
+                    .unwrap()
+                    .to_string()
+            })
             .collect::<Vec<_>>()
     };
     assert_eq!(names(&inside, "a.vpk"), names(&wrapped, "b.vpk.zip"));

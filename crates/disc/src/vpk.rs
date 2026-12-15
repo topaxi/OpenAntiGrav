@@ -408,6 +408,23 @@ pub fn category(path: &Path) -> Option<String> {
     crate::sfo::text_field(&bytes, "CATEGORY")
 }
 
+/// Whether `path` is a Vita package by what it is: a `.vpk`, or a plain `.zip` (a file manager's
+/// `name.vpk.zip` included) holding a `sce_sys/param.sfo`.
+#[must_use]
+pub fn is_package(path: &Path) -> bool {
+    let Some(ext) = path.extension() else {
+        return false;
+    };
+    ext.eq_ignore_ascii_case("vpk")
+        || (ext.eq_ignore_ascii_case("zip")
+            && Member::open(path).is_ok_and(|member| {
+                member
+                    .entries
+                    .iter()
+                    .any(|e| e.name.eq_ignore_ascii_case("sce_sys/param.sfo"))
+            }))
+}
+
 impl VpkSet {
     /// Opens `path` and every `.vpk` beside it with the same `TITLE_ID`.
     pub fn open(path: &Path) -> Result<Self> {

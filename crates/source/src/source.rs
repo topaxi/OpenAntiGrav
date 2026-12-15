@@ -818,9 +818,7 @@ fn images_in(directory: &Path) -> Vec<PathBuf> {
 /// the files handed to it by the same rule.
 #[must_use]
 pub fn is_listed(path: &Path) -> bool {
-    let is_vpk = path
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("vpk"));
+    let is_vpk = oag_disc::vpk::is_package(path);
     !is_vpk || oag_disc::vpk::category(path).is_none_or(|category| category == "gd")
 }
 
@@ -853,6 +851,9 @@ pub fn is_container(path: &Path) -> bool {
             let lowercase = extension.to_ascii_lowercase();
             EXTENSIONS.contains(&lowercase.as_str())
         })
+        // A plain zip is a game only when it holds one: Pulse's and Pure's DLC zips are not.
+        || path.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip"))
+            && oag_disc::vpk::is_package(path)
 }
 
 /// A path as the rest of the game spells a source: a string.

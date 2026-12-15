@@ -432,7 +432,11 @@ fn is_root(name: &str) -> bool {
 fn wrapper(entries: &[String]) -> String {
     // What a file manager adds beside a mod is not the mod's: it neither counts as a root nor
     // breaks "everything is under one folder".
-    let entries: Vec<String> = entries.iter().filter(|name| !is_junk(name)).cloned().collect();
+    let entries: Vec<String> = entries
+        .iter()
+        .filter(|name| !is_junk(name))
+        .cloned()
+        .collect();
     let entries = entries.as_slice();
     if entries.iter().any(|name| is_root(name)) {
         return String::new();

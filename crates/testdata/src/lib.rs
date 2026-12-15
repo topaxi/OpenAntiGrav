@@ -156,7 +156,11 @@ fn holds_plain_pure_zip(dir: &Path) -> bool {
             let Ok(mut member) = zip.by_index(index) else {
                 return false;
             };
-            let is_pi = member.name().unwrap_or_default().to_ascii_lowercase().ends_with("pi.wad");
+            let is_pi = member
+                .name()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .ends_with("pi.wad");
             let mut header = [0u8; 4];
             is_pi && member.read_exact(&mut header).is_ok() && u32::from_le_bytes(header) == 1
         })
