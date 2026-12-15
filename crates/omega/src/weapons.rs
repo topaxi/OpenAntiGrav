@@ -120,6 +120,8 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         radius: 0.6,
         ramp: true,
     },
+    // The red blocks' vectors at `0x01744120`; the eboot writes twice HD's, so they run above 1.
+    colours: [[2.0, 0.4, 0.0], [2.0, 0.4, 0.2]],
     blast_streak: Some(BlastStreak {
         // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
         colour: [1.0, 0.25, 0.1],
@@ -138,6 +140,7 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         count: 10,
     }),
     head_orbit: None,
+    leach_launch: None,
 };
 
 /// How a Cannon round draws on Omega: **HD's, inherited**, with Omega's `.gnf`
@@ -161,3 +164,17 @@ pub const CANNON_LOOK: CannonLook = CannonLook {
         stretch_range: (0.7, 1.3),
     },
 };
+
+#[cfg(test)]
+mod tests {
+    use super::MISSILE_TRAIL;
+
+    /// The red pair and the streaks take the pool configs' vectors; the pair's run above 1
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The pool colour").
+    #[test]
+    fn the_missile_pools_carry_the_configs_colours() {
+        assert_eq!(MISSILE_TRAIL.colours, [[2.0, 0.4, 0.0], [2.0, 0.4, 0.2]]);
+        let streak = MISSILE_TRAIL.blast_streak.expect("the explosion's streaks");
+        assert_eq!(streak.colour, [1.0, 0.25, 0.1]);
+    }
+}

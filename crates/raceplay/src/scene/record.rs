@@ -134,8 +134,8 @@ pub(super) struct EffectsDrawn {
 
 /// The strip pipelines, in the order the effects draw them: the Leach beam, the magstrip wake's
 /// contact quads and arcs, the Missile's ribbons and explosion streaks, the wingtip contrails,
-/// the Rocket smoke and HD's Leach strip.
-const BEAMS: usize = 8;
+/// the Rocket smoke, HD's Leach strip and the LeachBeam's launch element.
+const BEAMS: usize = 9;
 
 /// The strip pipelines of [`BEAMS`], by name, in [`Strip::ALL`]'s order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +148,7 @@ enum Strip {
     Wingtip,
     RocketSmoke,
     LeachRibbon,
+    LeachLaunch,
 }
 
 impl Strip {
@@ -160,6 +161,7 @@ impl Strip {
         Self::Wingtip,
         Self::RocketSmoke,
         Self::LeachRibbon,
+        Self::LeachLaunch,
     ];
 
     /// The strips HD's `RibbonEffects_Render` draws (pools 0, 2, 1 and 5, then 3 and 4) go before
@@ -259,7 +261,7 @@ pub(super) struct ViewLists {
 impl Scene {
     /// The strip pipelines, in [`Strip::ALL`]'s order; `None` where the title builds none.
     fn beams(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; BEAMS] {
-        let [contact, atlas, fat, streaks, vortex, smoke, leach] = self.ribbons.cells();
+        let [contact, atlas, fat, streaks, vortex, smoke, leach, launch] = self.ribbons.cells();
         Strip::ALL.map(|strip| match strip {
             Strip::LeachBeam => self.beam.as_ref(),
             Strip::MagstripContact => contact,
@@ -269,6 +271,7 @@ impl Scene {
             Strip::Wingtip => vortex,
             Strip::RocketSmoke => smoke,
             Strip::LeachRibbon => leach,
+            Strip::LeachLaunch => launch,
         })
     }
 
@@ -880,6 +883,7 @@ mod tests {
             Strip::MagstripContact,
             Strip::MagstripArcs,
             Strip::LeachRibbon,
+            Strip::LeachLaunch,
         ] {
             assert!(at(EffectStep::Strip(strip)) > particles, "{strip:?}");
         }

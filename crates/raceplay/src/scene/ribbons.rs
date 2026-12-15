@@ -33,6 +33,12 @@ fn streak_vertices(streak: &oag_title::weapons::BlastStreak) -> usize {
         * 6
 }
 
+/// Vertices the LeachBeam launch element's buffer holds: one element at its capacity, six
+/// vertices a segment.
+fn launch_vertices(launch: &oag_title::weapons::LeachLaunch) -> usize {
+    launch.line.chains as usize * (launch.line.capacity as usize).saturating_sub(1) * 6
+}
+
 /// Vertices the wingtip contrails' buffer holds: the pool full, every element at its builder's
 /// capacity, six vertices a segment.
 fn wingtip_vertices(config: &oag_title::wingtip::Wingtip) -> usize {
@@ -48,6 +54,7 @@ pub(super) struct Ribbons {
     rocket_smoke: Option<RocketSmoke>,
     missile_smoke: Option<MissileSmoke>,
     missile_streaks: Option<MissileSmoke>,
+    leach_launch: Option<MissileSmoke>,
     leach_strip: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
     wingtip: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
 }
@@ -125,6 +132,25 @@ pub(super) fn build(
             ramp: assets.ramp.clone(),
         })
     });
+    let leach_launch = textures.missile_smoke.as_ref().and_then(|assets| {
+        let (texture, launch) = assets
+            .launch_texture
+            .as_ref()
+            .zip(assets.trail.leach_launch)?;
+        Some(MissileSmoke {
+            pipeline: std::cell::RefCell::new(oag_fx::beam::Pipeline::with_style(
+                device,
+                queue,
+                format,
+                store,
+                texture,
+                sample_count,
+                super::mesh_render::Velocity::Write,
+                Style::fat_line(launch_vertices(&launch)),
+            )),
+            ramp: assets.ramp.clone(),
+        })
+    });
     let leach_strip = textures.leach_strip.as_ref().map(|assets| {
         std::cell::RefCell::new(oag_fx::beam::Pipeline::with_noise(
             device,
@@ -155,6 +181,7 @@ pub(super) fn build(
         rocket_smoke,
         missile_smoke,
         missile_streaks,
+        leach_launch,
         leach_strip,
         wingtip,
     }
@@ -167,7 +194,7 @@ impl Ribbons {
     /// (`RibbonEffects_Render` blends pools 0, 2, 1, 5 additively before 3 and 4), the wingtip
     /// contrails (pool `+0x74`, the first of the alpha-blended pools), then the Rocket smoke
     /// and HD's Leach strip.
-    pub(super) fn cells(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; 7] {
+    pub(super) fn cells(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; 8] {
         let (contact, atlas) = self
             .magstrip
             .as_ref()
@@ -180,6 +207,7 @@ impl Ribbons {
             self.wingtip.as_ref(),
             self.rocket_smoke.as_ref().map(|smoke| &smoke.pipeline),
             self.leach_strip.as_ref(),
+            self.leach_launch.as_ref().map(|launch| &launch.pipeline),
         ]
     }
 }
@@ -214,6 +242,14 @@ impl super::Scene {
             let eye = race.view.view(&race.core).inverse().w_axis.truncate();
             let vertices = race.missile_streak_vertices(eye, &streaks.ramp);
             streaks
+                .pipeline
+                .borrow_mut()
+                .upload_with_eye(queue, vp, eye.to_array(), &vertices);
+        }
+        if let Some(launch) = &self.ribbons.leach_launch {
+            let eye = race.view.view(&race.core).inverse().w_axis.truncate();
+            let vertices = race.leach_launch_vertices(eye, &launch.ramp);
+            launch
                 .pipeline
                 .borrow_mut()
                 .upload_with_eye(queue, vp, eye.to_array(), &vertices);

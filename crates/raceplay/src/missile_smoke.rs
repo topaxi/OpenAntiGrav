@@ -15,6 +15,8 @@ use crate::SimRace;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::fat_line::{Ribbon, Spec};
+#[cfg(feature = "view")]
+use oag_fx::leach_strip::Phase;
 use oag_fx::rocket_smoke::OpacityRamp;
 use oag_mesh::mesh::GpuVertex;
 use oag_title::weapons::{FatLineSpec, HeadOrbit, MissileTrail, WeaponModels};
@@ -44,6 +46,8 @@ pub struct MissileSmokeAssets {
     /// The explosion's streak texture ([`MissileTrail::blast_streak`]); it loads, or
     /// fails, apart from the ribbons' own.
     pub streak_texture: Option<FlareTexture>,
+    /// The LeachBeam launch element's texture ([`MissileTrail::leach_launch`]).
+    pub launch_texture: Option<FlareTexture>,
 }
 
 /// Reads the title's [`WeaponModels::missile_trail`] texture, taking the ramp the
@@ -57,10 +61,13 @@ pub(crate) fn load(
 ) -> Option<MissileSmokeAssets> {
     let mut trail = models.missile_trail?;
     let platform = archives.layout.platform;
-    let texture = archives
-        .read_name(trail.texture)
-        .ok()
-        .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
+    let mut decode = |name: &str| {
+        archives
+            .read_name(name)
+            .ok()
+            .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform))
+    };
+    let texture = decode(trail.texture);
     let Some((texture, ramp)) = texture.zip(ramp.cloned()) else {
         report.push(format!(
             "missile ribbons: {} or the opacity ramp missing or unreadable - nothing draws",
@@ -73,10 +80,7 @@ pub(crate) fn load(
         trail.texture, texture.width, texture.height
     ));
     let streak_texture = trail.blast_streak.and_then(|streak| {
-        let decoded = archives
-            .read_name(streak.texture)
-            .ok()
-            .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
+        let decoded = decode(streak.texture);
         match &decoded {
             Some(texture) => report.push(format!(
                 "missile explosion streaks: {} {}x{}, {} elements",
@@ -92,11 +96,29 @@ pub(crate) fn load(
     if streak_texture.is_none() {
         trail.blast_streak = None;
     }
+    let launch_texture = trail.leach_launch.and_then(|launch| {
+        let decoded = decode(launch.texture);
+        match &decoded {
+            Some(texture) => report.push(format!(
+                "leach launch element: {} {}x{}",
+                launch.texture, texture.width, texture.height
+            )),
+            None => report.push(format!(
+                "leach launch element: {} missing or unreadable - it does not draw",
+                launch.texture
+            )),
+        }
+        decoded
+    });
+    if launch_texture.is_none() {
+        trail.leach_launch = None;
+    }
     Some(MissileSmokeAssets {
         texture,
         ramp,
         trail,
         streak_texture,
+        launch_texture,
     })
 }
 
@@ -146,11 +168,14 @@ pub(crate) struct Smoke {
     stubs: [Option<Ribbon>; POOL],
     helices: [Option<Ribbon>; POOL],
     owners: [Option<Owner>; MAX_PROJECTILES],
+    /// The LeachBeam's launch element, the pool of one
+    /// ([`MissileTrail::leach_launch`]).
+    launch: Option<Ribbon>,
 }
 
-fn acquire(pool: &mut [Option<Ribbon>; POOL], spec: Spec) -> Option<usize> {
+fn acquire(pool: &mut [Option<Ribbon>; POOL], spec: Spec, colour: [f32; 3]) -> Option<usize> {
     let free = pool.iter().position(Option::is_none)?;
-    pool[free] = Some(Ribbon::new(spec));
+    pool[free] = Some(Ribbon::new(spec).tinted(colour));
     Some(free)
 }
 
@@ -161,6 +186,7 @@ impl Smoke {
             stubs: std::array::from_fn(|_| None),
             helices: std::array::from_fn(|_| None),
             owners: [None; MAX_PROJECTILES],
+            launch: None,
         }
     }
 
@@ -168,6 +194,12 @@ impl Smoke {
     #[must_use]
     pub(crate) fn live(&self) -> usize {
         self.stubs.iter().flatten().count() + self.helices.iter().flatten().count()
+    }
+
+    /// Whether the launch element is alive, owned or ageing out.
+    #[must_use]
+    pub(crate) fn launch_live(&self) -> bool {
+        self.launch.is_some()
     }
 }
 
@@ -185,10 +217,71 @@ impl Race {
         out
     }
 
+    /// The LeachBeam launch element's triangle list for a camera at `eye`. Empty where the
+    /// title draws none.
+    #[must_use]
+    pub(crate) fn leach_launch_vertices(&self, eye: Vec3, ramp: &OpacityRamp) -> Vec<GpuVertex> {
+        let mut out = Vec::new();
+        if let Some(ribbon) = self
+            .view
+            .missile_smoke
+            .as_ref()
+            .and_then(|s| s.launch.as_ref())
+        {
+            ribbon.extend_vertices(&mut out, eye, ramp);
+        }
+        out
+    }
+
+    /// Whether the LeachBeam launch element is alive.
+    #[must_use]
+    pub fn leach_launch_live(&self) -> bool {
+        self.view
+            .missile_smoke
+            .as_ref()
+            .is_some_and(Smoke::launch_live)
+    }
+
     /// How many elements are alive, owned or ageing out.
     #[must_use]
     pub fn missile_smoke_live(&self) -> usize {
         self.view.missile_smoke.as_ref().map_or(0, Smoke::live)
+    }
+}
+
+#[cfg(feature = "view")]
+impl Race {
+    /// `LeachBeam_Update`'s state 2 (`0x811e9984`): while the ball flies, the first
+    /// [`oag_fx::leach_strip::BALL_SECONDS`] of a beam, a node at the ball's place, which
+    /// is `1 - 2.5 age` of the way along the strip from the target (0) to the shooter (1).
+    /// Nothing is laid where the title draws no strip to put the ball on.
+    pub(crate) fn push_leach_launch(&mut self) {
+        let Some(launch) = self
+            .view
+            .missile_smoke
+            .as_ref()
+            .and_then(|smoke| smoke.trail.leach_launch)
+        else {
+            return;
+        };
+        let mut points = Vec::new();
+        for beam in self.core.sim.world.leach_beams.iter().flatten() {
+            if beam.kind == oag_weapons::projectile::leach_beam::Kind::Locked
+                && matches!(oag_fx::leach_strip::Phase::at(beam.age), Phase::Ball)
+            {
+                let fraction = 1.0 - beam.age / oag_fx::leach_strip::BALL_SECONDS;
+                points.extend(self.leach_ball_on_strip(*beam, fraction));
+            }
+        }
+        let Some(smoke) = self.view.missile_smoke.as_mut() else {
+            return;
+        };
+        for point in points {
+            let ribbon = smoke
+                .launch
+                .get_or_insert_with(|| Ribbon::new(spec(launch.line)));
+            ribbon.push(point, Vec3::Z, Vec3::Y, launch.scale);
+        }
     }
 }
 
@@ -218,8 +311,8 @@ impl RaceView {
                 let mut heads: HeadRibbons = [(None, None); 2];
                 for head in &mut heads {
                     *head = (
-                        acquire(&mut smoke.stubs, stub),
-                        acquire(&mut smoke.helices, helix),
+                        acquire(&mut smoke.stubs, stub, smoke.trail.colours[0]),
+                        acquire(&mut smoke.helices, helix, smoke.trail.colours[1]),
                     );
                 }
                 smoke.owners[slot] = Some(Owner {
@@ -248,6 +341,12 @@ impl RaceView {
                 if let Some(ribbon) = helix.and_then(|i| smoke.helices[i].as_mut()) {
                     ribbon.push(anchor, forward, up, 1.0);
                 }
+            }
+        }
+        if let Some(live) = smoke.launch.as_mut() {
+            live.advance(dt);
+            if live.is_empty() {
+                smoke.launch = None;
             }
         }
         for pool in [&mut smoke.stubs, &mut smoke.helices] {

@@ -167,30 +167,30 @@ fn side_camera() -> String {
     )
 }
 
-/// Near-white pixels: the streaks are thin additive lines that burn out to white on the
-/// road and the walls behind them.
-fn white(&[r, g, b]: &[u8; 3]) -> bool {
-    r > 240 && g > 240 && b > 240
+/// Streak-coloured pixels: the streaks are thin additive lines in the pool's `(1, 0.25, 0.1)`,
+/// so they leave the road and the walls behind them reading red over green by a wide margin.
+fn orange(&[r, g, _]: &[u8; 3]) -> bool {
+    i16::from(r) - i16::from(g) > 40
 }
 
-/// White pixels of the side camera's frame at `ticks`.
+/// Streak-coloured pixels of the side camera's frame at `ticks`.
 fn streak_pixels(ticks: u32) -> Option<usize> {
-    frame_with(ticks, &[side_camera()]).map(|frame| frame.iter().filter(|p| white(p)).count())
+    frame_with(ticks, &[side_camera()]).map(|frame| frame.iter().filter(|p| orange(p)).count())
 }
 
 /// The sixteen `ThickLine_bighalo` streaks draw, and outlive the blast: three frames, one
-/// test each, near-white pixels of 522,240 from the side camera. With the streak draw
-/// dropped the frame reads 3,635 at tick 335 and 2,548 at tick 365; drawn, 13,658 and
-/// 9,524. At tick 410, a second after the blast retired (age 1.0 at tick 350) and past the
-/// 1.2 s of its last node, 2,567: every streak has died.
+/// test each, red-over-green pixels (`r > g + 40`) of 522,240 from the side camera. With the
+/// streak draw dropped the frame reads 902 at tick 335 and 511 at tick 365; drawn, 4,864 and
+/// 2,549. At tick 410, a second after the blast retired (age 1.0 at tick 350) and past the
+/// 1.2 s of its last node, 405: every streak has died.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn the_explosions_streaks_draw_at_0_75_s() {
     let Some(burst) = streak_pixels(335) else {
         return;
     };
-    println!("white pixels: burst {burst}");
-    assert!(burst > 9_000, "the streaks are missing at 0.75 s: {burst}");
+    println!("streak pixels: burst {burst}");
+    assert!(burst > 2_500, "the streaks are missing at 0.75 s: {burst}");
 }
 
 #[test]
@@ -199,9 +199,9 @@ fn the_explosions_streaks_outlive_the_blast() {
     let Some(after) = streak_pixels(365) else {
         return;
     };
-    println!("white pixels: after the blast {after}");
+    println!("streak pixels: after the blast {after}");
     assert!(
-        after > 6_000,
+        after > 1_500,
         "the streaks died with the blast instead of outliving it: {after}"
     );
 }
@@ -212,8 +212,8 @@ fn the_explosions_streaks_all_die() {
     let Some(gone) = streak_pixels(410) else {
         return;
     };
-    println!("white pixels: all dead {gone}");
-    assert!(gone < 4_500, "a streak never dies: {gone}");
+    println!("streak pixels: all dead {gone}");
+    assert!(gone < 800, "a streak never dies: {gone}");
 }
 
 /// The log's own count for the frame at `ticks`: `(draws submitted, triangles)`,

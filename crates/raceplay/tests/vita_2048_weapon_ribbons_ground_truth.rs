@@ -87,6 +87,10 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
         "the yellow helix, not HD's three"
     );
     assert!(missile.streak_texture.is_some(), "the explosion's streaks");
+    assert_eq!(
+        missile.trail.colours, [[1.0; 3]; 2],
+        "the yellow pair's pool vectors are white"
+    );
     assert!(
         missile.trail.head_orbit.is_some(),
         "2048's heads circle the path"
@@ -99,6 +103,14 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
     assert_eq!(leach.alpha_gain, Some(8.0));
     assert_eq!((leach.glow.width, leach.glow.height), (128, 32));
 
+    assert!(
+        !loaded
+            .report
+            .iter()
+            .any(|line| line.contains("HD_missile_explosion")),
+        "2048's own events build no Missile explosion model: {:#?}",
+        loaded.report
+    );
     for named in [
         "rocket smoke ribbon: Data/RibbonEffects/textures/smoke_trails_frame2_ALPHA.gxt",
         "missile ribbons: Data/Tex/ThickLine_Yellow.gxt",
@@ -128,4 +140,51 @@ fn the_cockpit_shield_loads_from_the_2048_folder(loaded: &race::Loaded) {
         targets.iter().all(|colour| colour[3] == 1.0),
         "a shield settles invisible: {targets:?}"
     );
+}
+
+/// A LeachBeam's ball flies for 0.4 s and lays the launch element at its place, one node a
+/// tick along the strip from the shooter out to the target; the node ages out after the ball.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        seed: Some(1),
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.starts_with("leach launch element: Data/Tex/LeachBeam.gxt")),
+        "the launch element's texture is not named: {:#?}",
+        loaded.report
+    );
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..oag_race::COUNTDOWN_TICKS + 60 {
+        race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+    }
+    assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
+    let (mut laid_ticks, mut after_ball) = (0, false);
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+        let Some(beam) = race.core.sim.world.leach_beams.iter().flatten().next() else {
+            continue;
+        };
+        if beam.age < 0.4 && race.leach_launch_live() {
+            laid_ticks += 1;
+        }
+        after_ball |= beam.age > 0.45 && race.leach_launch_live();
+    }
+    assert!(
+        laid_ticks > 10,
+        "the ball laid the element on {laid_ticks} ticks"
+    );
+    assert!(after_ball, "the element is gone when the ball lands");
 }

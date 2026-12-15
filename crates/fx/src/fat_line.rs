@@ -53,7 +53,8 @@ pub struct Spec {
 /// pool config's first vector
 /// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`, "The pool colour").
 ///
-/// **Chosen, not measured** for a pool drawn with it whose vector is not white.
+/// White is the vector of 2048's yellow pair, the LeachBeam launch element and the wingtip
+/// contrails; every pool whose vector is not white takes its own.
 pub const TINT: [f32; 3] = [1.0, 1.0, 1.0];
 
 /// What turns a [`Ribbon`] into HD's `VortexLine` (the wingtip contrail's element): its nodes are

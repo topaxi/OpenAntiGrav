@@ -140,7 +140,6 @@ fn check_weapon_bodies(report: &[String]) {
         ("HD_plasma_ring", 512),
         ("HD_plasma_sphere", 1520),
         ("HD_plasma_halo", 320),
-        ("HD_missile_explosion", 6724),
     ] {
         let start = format!(r"Data\Weapons2048\{name}.vex: {triangles} triangle(s)");
         assert!(

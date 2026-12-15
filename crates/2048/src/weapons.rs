@@ -17,12 +17,13 @@
 //! **Held back** (`None` below): the plasma bolt's head and the bomb's blast set,
 //! which build and then draw the wrong picture because their rim-glow programs are
 //! recognised on PS3 code only. **Absent** in 2048's own events: the Missile's ball
-//! heads and the LeachBeam's ball, which the executable builds only below mode `0x17`.
+//! heads, the LeachBeam's ball and the Missile explosion's model, which the executable
+//! builds only below mode `0x17`.
 //! See `docs/gameplay/weapon-lineage.md`.
 
 use oag_title::weapons::{
-    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, HeadOrbit, LeachStrip,
-    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, HeadOrbit, LeachLaunch,
+    LeachStrip, MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
 };
 
 /// 2048's weapon bodies and Cannon look.
@@ -38,7 +39,10 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         sphere: r"Data\Weapons2048\HD_plasma_sphere.vex",
         halo: r"Data\Weapons2048\HD_plasma_halo.vex",
     }),
-    missile_blast_hd: Some(r"Data\Weapons2048\HD_missile_explosion.vex"),
+    // `Missile`'s explosion constructor (`0x811f6e82`) loads `HD_missile_explosion` only below
+    // mode `0x17`; 2048's own events keep the streaks and the light and draw no model
+    // (`weapon-ribbons.md`, "The mode gates").
+    missile_blast_hd: None,
     // `ShipShield_Construct` (`0x81208240`) takes `Data/Weapons2048` for a mode of
     // `0x17` or more (`shield.md`). It authors `ShieldColour` alpha `0`.
     cockpit_shield: Some(r"Data\Weapons2048\vr_shield_cockpit.vex"),
@@ -99,6 +103,8 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         radius: 0.6,
         ramp: true,
     },
+    // The yellow blocks' vectors are white (`weapon-ribbons.md`, "The pool colour").
+    colours: [[1.0, 1.0, 1.0]; 2],
     blast_streak: Some(BlastStreak {
         // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
         colour: [1.0, 0.25, 0.1],
@@ -120,6 +126,23 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         radius: 2.0,
         ramp: 0.5,
         rate: 15.0,
+    }),
+    // Pool `+0xac`, block `0x81521e28`: widths 0.34 and 0.1, life 0.67, `u` 0.2, one chain
+    // of 30 nodes, white. `LeachBeam_Update` pushes it at the ball's place at `f1 = 0.4`
+    // while the ball flies (`weapon-ribbons.md`, "The LeachBeam launch element").
+    leach_launch: Some(LeachLaunch {
+        texture: "Data/Tex/LeachBeam.gxt",
+        line: FatLineSpec {
+            width: [0.34, 0.1],
+            lifetime: 0.67,
+            u_per_unit: 0.2,
+            chains: 1,
+            capacity: 30,
+            phase_step: 0.0,
+            radius: 0.0,
+            ramp: false,
+        },
+        scale: 0.4,
     }),
 };
 

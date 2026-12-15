@@ -465,7 +465,9 @@ pub struct WeaponModels {
     /// HD's Missile detonation model, `Data\Weapons\HD_missile_explosion.vex`
     /// (`MissileManager`'s pool of sixteen, `0x00154cf0` loads it): played when a
     /// Missile reaches a craft, on its own keys over one second
-    /// (`oag_raceplay::missile_blast`; `weapons.md`, "2026-10-07").
+    /// (`oag_raceplay::missile_blast`; `weapons.md`, "2026-10-07"). `None` where the model is
+    /// not built: 2048's own events (mode `0x17` and up) still start the blast's streaks
+    /// and light.
     pub missile_blast_hd: Option<&'static str>,
     /// The Repulser's field model: a flat ring around the firer that shrinks, then
     /// widens and fades. `Repulser_Construct` (`0x08875008`) loads it and
@@ -639,11 +641,30 @@ pub struct MissileTrail {
     pub stub: FatLineSpec,
     /// The winding element (pool `+0x68`).
     pub helix: FatLineSpec,
+    /// The pool configs' colours, `[stub, helix]`: the first vector of each block, the
+    /// elements' `vBaseColour` (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`,
+    /// "The pool colour"). Omega's run above 1.
+    pub colours: [[f32; 3]; 2],
     /// The Missile explosion's streaks, drawn with the same element class from a
     /// pool of their own. `None` where the explosion's streaks are unread.
     pub blast_streak: Option<BlastStreak>,
     /// Where each head's ribbons are laid. `None` lays them at the two flare anchors.
     pub head_orbit: Option<HeadOrbit>,
+    /// The LeachBeam's launch element, which `FatEffectManager` builds beside the Missile's
+    /// pools. `None` where it is unread.
+    pub leach_launch: Option<LeachLaunch>,
+}
+
+/// The element a LeachBeam lays while its ball flies (`LeachBeam_Update`, 2048 `0x811e9984`):
+/// one node a tick at the ball's place, for the ball's first 0.4 s.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LeachLaunch {
+    /// The pool config's texture, an archive entry name.
+    pub texture: &'static str,
+    /// The pool config block.
+    pub line: FatLineSpec,
+    /// `FatLine_PushChains`' `f1`: a node lives this fraction of the config's lifetime.
+    pub scale: f32,
 }
 
 /// The two heads' orbit of the Missile's flight path: one at `+`, one at `-`
