@@ -146,8 +146,7 @@ fn the_lattice_backdrop_has_no_line_along_its_edges() {
         "lattice-edges",
         "until frontend=\"Boot Intro Movie\" within 600; press start; \
          until frontend=TitleScreen within 600; press cross; \
-         until frontend=GameModeChoice within 600; press cross; \
-         until frontend=newFEshell within 600; ticks 200; draw; screenshot SHOTS/modes.png",
+         until frontend=GameModeChoice within 600; ticks 200; draw; screenshot SHOTS/modes.png",
         &shots,
         &[],
     );
