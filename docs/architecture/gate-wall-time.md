@@ -302,6 +302,24 @@ slowest tests launch once per quality profile, which is what they compare.
 
 ## Still open
 
+- **The `gpu-vram` cap on a 16 GiB card** (measured 2026-12-15, not changed).
+  274 group tests (the `pause_menu`, `drive`, `photo_mode`, `campaign_cursor`,
+  `render_bench`, `split_screen`, `omega_campaign_screens`, `shield_shell_scroll`,
+  `net_rejoin` and `net_hosted` modules), both arms under one hold of the gate
+  lock, the cap set by a copy of `.config/nextest.toml` passed with
+  `--config-file`, the discrete card's `mem_info_vram_used` sampled each second:
+
+  | cap | wall | summed test seconds | peak VRAM (1.6 GiB of it idle) | load at start |
+  | ---: | ---: | ---: | ---: | ---: |
+  | 4 | 523 s | 1,664 | 7,384 MiB | 54 |
+  | 6 | 354 s | 1,683 | 8,526 MiB | 4 |
+
+  All passed in both. One run per arm, and the cap-4 arm started on a loaded
+  machine, so read the flat summed seconds (no contention at 6) rather than the
+  wall ratio. A cap of 6 only where the card has 12 GiB or more would leave 8 GiB
+  cards as they are; nextest cannot make a group's size conditional, so it needs
+  a second group and profile or a generated config, and a check of the detection
+  on an 8 GiB card.
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
   run first in the same worktree (the `full` scope prebuilds the same debug
   workspace build); a lead who starts it cold pays the build there.
