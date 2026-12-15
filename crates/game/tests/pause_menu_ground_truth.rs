@@ -83,12 +83,39 @@ fn on_page<'a>(run: &'a Run, page: &str) -> Vec<&'a Value> {
         .collect()
 }
 
+/// Where a run that pauses one race twice reaches its second pause: what comes before is the
+/// first pause and its resume, what comes after the second.
+fn second_pause(states: &[Value]) -> usize {
+    let paused = |state: &Value| state["screen"]["id"].as_str() == Some("pause");
+    let first = states.iter().position(paused).expect("a first pause");
+    let resumed = first
+        + states[first..]
+            .iter()
+            .position(|state| state["stage"] == "race")
+            .expect("the race resumed");
+    resumed
+        + states[resumed..]
+            .iter()
+            .position(paused)
+            .expect("a second pause")
+}
+
+/// The last value `key` had in `states`.
+fn last_of<'a>(states: &'a [Value], key: &str) -> Option<&'a Value> {
+    states.iter().rev().find_map(|state| state.get(key))
+}
+
 /// `(label, action or kind)` of the rows the pause page showed last.
 fn rows(run: &Run) -> Vec<(String, String)> {
-    let state = on_page(run, "pause")
-        .into_iter()
-        .next()
-        .expect("the pause page was on screen");
+    rows_of_state(
+        on_page(run, "pause")
+            .into_iter()
+            .next()
+            .expect("the pause page was on screen"),
+    )
+}
+
+fn rows_of_state(state: &Value) -> Vec<(String, String)> {
     state["screen"]["rows"]
         .as_array()
         .expect("rows")
@@ -642,43 +669,29 @@ mod hd_screens {
         if hd().is_none() {
             return;
         }
-        let level = |run: &Run| -> String {
-            run.states
-                .iter()
-                .rev()
-                .find_map(|state| state.get("pilot_assist")?.as_str().map(str::to_string))
-                .expect("a race state")
-        };
         let race = to_the_race("time_trial");
-        let plain = run_hd(
-            "assist-off",
-            &format!("{race} {OPEN} press cross; until stage=race; ticks 30"),
-        );
-        assert_eq!(level(&plain), "off", "the list opens on OFF");
-        let on = run_hd(
-            "assist-on",
+        let run = run_hd(
+            "assist",
             &format!(
-                "{race} {OPEN} select pause_pilot_assist; press right; \
+                "{race} {OPEN} press cross; until stage=race; ticks 30; \
+                 {OPEN} select pause_pilot_assist; press right; \
                  select pause_resume; press cross; until stage=race; ticks 30"
             ),
         );
-        assert_eq!(level(&on), "extreme", "ON is Extreme");
+        let (plain, on) = run.states.split_at(second_pause(&run.states));
+        let level = |states: &[Value]| last_of(states, "pilot_assist").cloned();
+        assert_eq!(level(plain), Some("off".into()), "the list opens on OFF");
+        assert_eq!(level(on), Some("extreme".into()), "ON is Extreme");
 
         // The change is recorded as an event and the recording goes on, so the run still
         // reproduces (the replay ground truth proves the file); dropping the call that records
         // it leaves the count at zero.
-        let events = |run: &Run| -> Option<u64> {
-            run.states
-                .iter()
-                .rev()
-                .find_map(|state| state.get("recorded_events"))
-                .and_then(serde_json::Value::as_u64)
-        };
-        assert_eq!(events(&plain), Some(0), "a recorded race with no change");
+        let events = |states: &[Value]| last_of(states, "recorded_events").and_then(Value::as_u64);
+        assert_eq!(events(plain), Some(0), "a recorded race with no change");
         assert!(
-            events(&on).is_some_and(|n| n >= 1),
+            events(on).is_some_and(|n| n >= 1),
             "the switch is an event in a recording that went on: {:?}",
-            events(&on)
+            events(on)
         );
     }
 
@@ -690,27 +703,19 @@ mod hd_screens {
         if hd().is_none() {
             return;
         }
-        let shown = |run: &Run| -> bool {
-            run.states
-                .iter()
-                .rev()
-                .find_map(|state| state.get("ghost_visible")?.as_bool())
-                .expect("a race state")
-        };
         let race = to_the_race("time_trial");
-        let plain = run_hd(
-            "ghost-on",
-            &format!("{race} {OPEN} press cross; until stage=race; ticks 30"),
-        );
-        assert!(shown(&plain), "the list opens on ON");
-        let off = run_hd(
-            "ghost-off",
+        let run = run_hd(
+            "ghost",
             &format!(
-                "{race} {OPEN} select pause_ghost; press left; \
+                "{race} {OPEN} press cross; until stage=race; ticks 30; \
+                 {OPEN} select pause_ghost; press left; \
                  select pause_resume; press cross; until stage=race; ticks 30"
             ),
         );
-        assert!(!shown(&off), "OFF hides it");
+        let (plain, off) = run.states.split_at(second_pause(&run.states));
+        let shown = |states: &[Value]| last_of(states, "ghost_visible").and_then(Value::as_bool);
+        assert_eq!(shown(plain), Some(true), "the list opens on ON");
+        assert_eq!(shown(off), Some(false), "OFF hides it");
     }
 
     /// An Eliminator race pauses into the default screen, and a pause and resume leaves the race
@@ -833,31 +838,25 @@ mod omega_screens {
         if omega().is_none() {
             return;
         }
-        let last = |run: &Run, key: &str| -> Value {
-            run.states
-                .iter()
-                .rev()
-                .find_map(|state| state.get(key).cloned())
-                .expect("a race state")
-        };
         let race = to_the_race("time_trial");
-        let plain = run_omega(
-            "lists-opening",
-            &format!("{race} {OPEN} press start; until stage=race; ticks 30"),
-        );
-        assert_eq!(last(&plain, "pilot_assist"), "off", "the list opens on OFF");
-        assert_eq!(last(&plain, "ghost_visible"), true, "the list opens on ON");
-        let set = run_omega(
-            "lists-set",
+        let run = run_omega(
+            "lists",
             &format!(
-                "{race} {OPEN} select pause_pilot_assist; press right; \
+                "{race} {OPEN} press start; until stage=race; ticks 30; \
+                 {OPEN} select pause_pilot_assist; press right; \
                  select pause_ghost; press left; \
                  select pause_resume; press cross; until stage=race; ticks 30"
             ),
         );
-        assert_eq!(last(&set, "pilot_assist"), "extreme", "ON is Extreme");
+        let (plain, set) = run.states.split_at(second_pause(&run.states));
+        let last = |states: &[Value], key: &str| -> Value {
+            last_of(states, key).cloned().expect("a race state")
+        };
+        assert_eq!(last(plain, "pilot_assist"), "off", "the list opens on OFF");
+        assert_eq!(last(plain, "ghost_visible"), true, "the list opens on ON");
+        assert_eq!(last(set, "pilot_assist"), "extreme", "ON is Extreme");
         assert_eq!(
-            last(&set, "ghost_visible"),
+            last(set, "ghost_visible"),
             false,
             "OFF hides the ghost ship"
         );
@@ -1227,9 +1226,6 @@ mod y2048_screens {
         if y2048().is_none() {
             return;
         }
-        let opened = run_2048("rows", PAUSED);
-        assert_eq!(rows(&opened), the_rows());
-
         let asked = run_2048(
             "quit",
             &format!(
@@ -1242,6 +1238,11 @@ mod y2048_screens {
                  expect stage=frontend frontend=newFEshell"
             ),
         );
+        // The first pause, before anything was pressed on it.
+        let opened = on_page(&asked, "pause")
+            .pop()
+            .expect("the pause page was on screen");
+        assert_eq!(rows_of_state(opened), the_rows());
         let confirm = on_page(&asked, "pause_screen:PauseQuitConfirm");
         let state = confirm.first().expect("the question was on screen");
         let ids: Vec<&str> = state["screen"]["rows"]
@@ -1265,36 +1266,27 @@ mod y2048_screens {
         if y2048().is_none() {
             return;
         }
-        let restart = run_2048(
+        let run = run_2048(
             "restart",
             &format!(
-                "{PAUSED} select pause_restart; press cross; ticks 30; \
+                "{PAUSED} touch tap 1320 716; until stage=race within 200; ticks 10; \
+                 press start; until stage=menu; expect page=pause; ticks 5; \
+                 select pause_restart; press cross; ticks 30; \
                  expect page=pause_screen:PauseRetryConfirm; press up; press cross; \
                  until stage=race within 4000; ticks 20"
             ),
         );
-        let sims: Vec<u64> = restart
-            .states
-            .iter()
-            .filter_map(|state| state.get("sim_tick")?.as_u64())
-            .collect();
+        let (resumed, restarted) = run.states.split_at(second_pause(&run.states));
+        let sim = |states: &[Value]| last_of(states, "sim_tick").and_then(Value::as_u64);
         assert!(
-            sims.last().copied().unwrap_or(u64::MAX) < 100,
-            "the tick starts the race again: {sims:?}"
+            sim(resumed).unwrap_or(0) > 100,
+            "the race went on from where it stood: {:?}",
+            sim(resumed)
         );
-
-        let resumed = run_2048(
-            "resume",
-            &format!("{PAUSED} touch tap 1320 716; until stage=race within 200; ticks 10"),
-        );
-        let ticks: Vec<u64> = resumed
-            .states
-            .iter()
-            .filter_map(|state| state.get("sim_tick")?.as_u64())
-            .collect();
         assert!(
-            ticks.last().copied().unwrap_or(0) > 100,
-            "the race went on from where it stood: {ticks:?}"
+            sim(restarted).unwrap_or(u64::MAX) < 100,
+            "the tick starts the race again: {:?}",
+            sim(restarted)
         );
     }
 
