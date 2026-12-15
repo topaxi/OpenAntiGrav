@@ -387,23 +387,53 @@ pub fn gates_variants(title: &oag_title::Title) -> bool {
 
 /// `tracks` as Track Select lists them from `archives`: gated when `kind` is Track
 /// and a source is at hand, whole otherwise. The records are read from disk
-/// the way every capture reads them.
+/// the way every capture reads them. As the live screen does
+/// (`Session::open_track_picker`), a stored circuit that is not listed moves `race` to the
+/// first one.
 #[must_use]
 pub fn offered_on(
     kind: oag_ui_screens::picker::Kind,
     archives: Option<&mut oag_assets::Archives>,
-    title: &oag_title::Title,
+    title: &'static oag_title::Title,
     platform: oag_disc::Platform,
     tracks: &[Track],
-    raced: Raced<'_>,
+    race: &mut crate::settings::Race,
 ) -> Vec<Track> {
     match archives {
         Some(archives) if kind == oag_ui_screens::picker::Kind::Track => {
             let campaign_title = records::campaign_title(title, platform);
-            Gate::read(title, archives).offered(tracks, &records::load(), &campaign_title, raced)
+            let store = records::load();
+            let class = open_class(title, &store, &race.class);
+            let raced = Raced {
+                mode: oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
+                class: &class,
+            };
+            let offered =
+                Gate::read(title, archives).offered(tracks, &store, &campaign_title, raced);
+            if !offered.iter().any(|track| track.id == race.track)
+                && let Some(first) = offered.first()
+            {
+                race.track.clone_from(&first.id);
+            }
+            offered
         }
         _ => tracks.to_vec(),
     }
+}
+
+/// [`offered_on`] and [`teams_offered_on`] as a still of either selection screen lists them.
+#[must_use]
+pub fn picker_lists(
+    kind: oag_ui_screens::picker::Kind,
+    mut archives: Option<&mut oag_assets::Archives>,
+    title: &'static oag_title::Title,
+    platform: oag_disc::Platform,
+    (tracks, teams): (&[Track], &[oag_raceplay::catalogue::Team]),
+    race: &mut crate::settings::Race,
+) -> (Vec<Track>, Vec<oag_raceplay::catalogue::Team>) {
+    let tracks = offered_on(kind, archives.as_deref_mut(), title, platform, tracks, race);
+    let teams = teams_offered_on(kind, archives, title, &records::load(), teams);
+    (tracks, teams)
 }
 
 /// `teams` as Team Selection lists them from `archives`: Pure's disc-gated teams dropped

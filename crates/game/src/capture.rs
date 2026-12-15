@@ -731,28 +731,14 @@ pub fn run(
                     }
                     None => None,
                 };
-                // The live screen's list: locked circuits are absent.
-                let class =
-                    crate::unlock::open_class(title, &crate::records::load(), &settings.race.class);
-                let raced = crate::unlock::Raced {
-                    mode: oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default(),
-                    class: &class,
-                };
-                let tracks = crate::unlock::offered_on(
+                // The live screens' lists: locked circuits and teams are absent.
+                let (tracks, teams) = crate::unlock::picker_lists(
                     kind,
                     archives.as_mut(),
                     title,
                     platform,
-                    &tracks,
-                    raced,
-                );
-                // Pure's gated teams are absent from Team Selection too.
-                let teams = crate::unlock::teams_offered_on(
-                    kind,
-                    archives.as_mut(),
-                    title,
-                    &crate::records::load(),
-                    &teams,
+                    (&tracks, &teams),
+                    &mut settings.race,
                 );
                 // The shared two-person page opens both halves on the first row, as a fresh
                 // session's does (`picker::seat`), not on the settings' team.
@@ -761,14 +747,6 @@ pub fn run(
                     && let Some(first) = teams.first()
                 {
                     settings.race.team.clone_from(&first.id);
-                }
-                // The live Track Select lands on its first entry when the stored circuit is not
-                // listed, and writes it into the setting (`Session::open_track_picker`).
-                if kind == oag_ui_screens::picker::Kind::Track
-                    && !tracks.iter().any(|track| track.id == settings.race.track)
-                    && let Some(first) = tracks.first()
-                {
-                    settings.race.track.clone_from(&first.id);
                 }
                 let selected = tracks.iter().find(|track| track.id == settings.race.track);
                 let distance = match (kind, archives.as_mut(), selected) {
