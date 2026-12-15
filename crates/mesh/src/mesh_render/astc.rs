@@ -17,7 +17,7 @@
 //! and queues the texture for the one background encoder thread, so the cache
 //! fills while the player races and the next load of that circuit finds it. An
 //! entry is keyed by the source blocks and every encoder setting
-//! ([`Key::of`]), written whole or not at all (`oag_io::write_bytes`), and is
+//! ([`Key::of`]), written whole or not at all (`oag_io::write_shared`), and is
 //! always safe to delete.
 
 use std::collections::HashSet;
@@ -350,7 +350,7 @@ impl Cache {
             match encode_job(&job, self.encoder.encode) {
                 Some(entry) => {
                     let path = self.dir.join(key.file_name());
-                    if let Err(why) = oag_io::write_bytes(&path, &entry) {
+                    if let Err(why) = oag_io::write_shared(&path, &self.dir, &entry) {
                         log::warn!("astc: writing {}: {why}", path.display());
                     } else {
                         done += 1;
