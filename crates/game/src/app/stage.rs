@@ -222,6 +222,7 @@ impl Stage {
             built_race: None,
             music: None,
             trace,
+            notice: Vec::new(),
             icon: None,
         })))
     }
@@ -319,6 +320,7 @@ impl Stage {
             built_race: None,
             music,
             trace,
+            notice: Vec::new(),
             icon: clip
                 .filter(|clip| loading::icon::format(clip).is_some())
                 .map(|clip| {
@@ -428,6 +430,7 @@ impl Stage {
             held_backdrop: None,
             backdrop_in_planes: false,
             trace,
+            notice: Vec::new(),
             team_hull: None,
         };
         // The boot screen gets no `Enter` event - it is where the machine starts -
