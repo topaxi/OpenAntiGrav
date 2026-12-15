@@ -105,23 +105,31 @@ pub fn exact(name: &str) -> Option<PathBuf> {
     None
 }
 
-/// A folder of Wipeout Pure DLC packs the player already decrypted, from their own
-/// copy: `data/dlc-decrypted/`, else `data/cache/pure-dlc-ground-truth/pure/`, where
-/// an earlier version cached them. The engine does not decrypt a pack itself
+/// A folder holding Wipeout Pure DLC packs the player already decrypted, from their
+/// own copy. The engine does not decrypt a pack itself
 /// (`docs/architecture/adr/0116-no-decryption-of-pure-dlc.md`), so a test that reads
 /// Pure's DLC content needs this folder and follows the same skip contract as
 /// [`exact`].
+///
+/// In order: `$OAG_PURE_DLC_PLAIN`, `data/dlc-decrypted/`, `data/dlc/` when a zip in
+/// it holds a plain `pi.wad` (told from an encrypted one by its WAD header, not its
+/// name), and `data/cache/pure-dlc-ground-truth/pure/`, where an earlier version
+/// cached them.
 #[must_use]
 pub fn decrypted_pure_dlc() -> Option<PathBuf> {
     let root = repo_root();
-    for relative in [
-        "data/dlc-decrypted",
-        "data/cache/pure-dlc-ground-truth/pure",
-    ] {
-        let path = root.join(relative);
-        if path.is_dir() {
-            return Some(path);
-        }
+    let mut candidates: Vec<PathBuf> = std::env::var_os("OAG_PURE_DLC_PLAIN")
+        .map(PathBuf::from)
+        .into_iter()
+        .collect();
+    candidates.push(root.join("data/dlc-decrypted"));
+    let dlc = root.join("data/dlc");
+    if holds_plain_pure_zip(&dlc) {
+        candidates.push(dlc);
+    }
+    candidates.push(root.join("data/cache/pure-dlc-ground-truth/pure"));
+    if let Some(path) = candidates.into_iter().find(|path| path.is_dir()) {
+        return Some(path);
     }
     assert!(
         std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
@@ -129,6 +137,30 @@ pub fn decrypted_pure_dlc() -> Option<PathBuf> {
     );
     println!("skipping: no folder of decrypted Pure DLC packs");
     None
+}
+
+/// Whether a zip directly in `dir` has a `pi.wad` member that opens as a WAD.
+fn holds_plain_pure_zip(dir: &Path) -> bool {
+    use std::io::Read as _;
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let Ok(file) = std::fs::File::open(entry.path()) else {
+            return false;
+        };
+        let Ok(mut zip) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+            return false;
+        };
+        (0..zip.len()).any(|index| {
+            let Ok(mut member) = zip.by_index(index) else {
+                return false;
+            };
+            let is_pi = member.name().unwrap_or_default().to_ascii_lowercase().ends_with("pi.wad");
+            let mut header = [0u8; 4];
+            is_pi && member.read_exact(&mut header).is_ok() && u32::from_le_bytes(header) == 1
+        })
+    })
 }
 
 /// `data/cache/<stem>.iso`, if it is there and is newer than `image`.
