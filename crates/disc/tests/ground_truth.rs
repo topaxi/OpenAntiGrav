@@ -272,7 +272,9 @@ fn the_real_vita_packages_are_refused_by_name() {
         ("2048-vita-eu.pkg", "Vita .pkg"),
         ("2048-vita-eu-patch.pkg", "Vita .pkg"),
     ] {
-        let Some(path) = image(name) else { continue };
+        let Some(path) = oag_testdata::encrypted(oag_testdata::Encrypted::Package, name) else {
+            continue;
+        };
         let error = DiscImage::open(&path)
             .expect_err("a package is not a disc")
             .to_string();

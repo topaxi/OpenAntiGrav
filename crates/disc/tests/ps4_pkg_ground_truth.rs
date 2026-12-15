@@ -221,7 +221,9 @@ fn category_and_siblings_come_from_the_plaintext_param_sfo() {
         oag_disc::ps4_pkg::set::siblings(&patch),
         vec![base.clone(), patch.clone()]
     );
-    if let Some(vita) = oag_testdata::exact("2048-vita-eu.pkg") {
+    if let Some(vita) =
+        oag_testdata::encrypted(oag_testdata::Encrypted::Package, "2048-vita-eu.pkg")
+    {
         assert_eq!(oag_disc::ps4_pkg::category(&vita), None);
     }
 }
