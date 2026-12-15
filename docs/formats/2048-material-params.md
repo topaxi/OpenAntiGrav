@@ -1242,6 +1242,17 @@ each, against ours rendered at every 20 ticks from 0 to 960 (`--ticks`, the pair
   and no shipped texel uses the punch-through mode, so a two-colour pattern this narrow is the case least
   tested.
 
+**The cell's file decodes correctly by the published rule** (2026-12-15, `2048-movie-position`, confidence 90): all 256
+level-0 words of `videoCell_scanlines.gxt` are the one word `0xfbde6316aaffaa00` (`Op` 1, `H` 0, `M` 0, colour A
+198,198,187, colour B 247,247,247, modulation rows 0, 2, 3, 2). Read by hand from the Khronos rules (standard
+bilinear, weights 0, 3, 5, 8), the rows are 198, 228, 247, 228, which is what `oag_texture` returns (to 2 levels in blue,
+the 4-bit expansion); with every word equal there is no neighbour to blend, so no mode or word-order choice can
+move it. So the file's texture is not wrong in ours. What stays unread is Vita3K's own decode of the same word (it
+decodes PVRTC-II on the CPU) and the draw's real binding: a RenderDoc capture was tried on one boot and stalled
+on the campaign map at 1 fps (host load 46), the known failure of `vita3k-capture.md`, "RenderDoc: the passes of
+one frame". The 0.83 gain is **not** explained yet: the cell's mean through the square is 0.78, and what Vita3K
+would have to return for 0.83 on top is not known.
+
 **Open:**
 
 - About 1.2x is left on that box and it is **not the movie's frame** (2026-12-15, `2048-movie-position`, below).
