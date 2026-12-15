@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -241,6 +241,11 @@ check-test-data-script:
 check-gate-run:
     bash scripts/check-gate-run.sh
 
+# The VRAM probe that sizes the `gpu-vram` group: every unreadable card keeps the
+# committed cap. Made-up sysfs trees and a stand-in `nvidia-smi`, no GPU, no build.
+check-gpu-vram-cap:
+    python3 scripts/gpu_vram_cap.py selftest
+
 # `scripts/xvfb-own.sh` against a stand-in `Xvfb` and private socket, lock and
 # scratch directories: `start` records its pid and refuses a taken display, `stop`
 # signals only the recorded pid while it is still an `Xvfb` for that `:N`. Starts no
@@ -278,7 +283,7 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -311,7 +316,9 @@ test-data-affected:
     esac
     mapfile -t args <<<"$selection"
     mkdir -p target
-    cargo nextest run "${args[@]}" --tests --run-ignored only --no-fail-fast --no-tests=pass 2>&1 \
+    # More games at once where the card has the memory (`scripts/gpu_vram_cap.py`).
+    mapfile -t cap < <(python3 scripts/gpu_vram_cap.py)
+    cargo nextest run "${args[@]}" "${cap[@]}" --tests --run-ignored only --no-fail-fast --no-tests=pass 2>&1 \
         | tee target/test-data-affected.log
     tests=${PIPESTATUS[0]}
     budget=0

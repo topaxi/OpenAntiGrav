@@ -102,6 +102,8 @@ import sys
 import time
 from pathlib import Path
 
+import gpu_vram_cap
+
 ROOT = Path(__file__).resolve().parent.parent
 RECORD = ROOT / "target" / "test-data-pass.json"
 LOG = ROOT / "target" / "test-data.log"
@@ -600,7 +602,7 @@ def main() -> int:
         out.say("test-data: every test binary is skipped, nothing to run")
         tests = 0
     else:
-        tests = out.run(nextest_run(skipped, part))
+        tests = out.run(nextest_run(skipped, part) + gpu_vram_cap.nextest_args())
 
     passed, other = green_binaries(log_path.read_text(errors="replace"))
     stamp = time.strftime("%Y-%m-%d %H:%M")
