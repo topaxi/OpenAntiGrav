@@ -1257,7 +1257,10 @@ installed on the server's host.
 
    A server restart is a new certificate and a new hash.
 5. **When it is over**, the server exits by itself once every person has finished;
-   stop it by its process id otherwise, and delete the binary and the image.
+   stop it by its process id otherwise, and delete the binary and the image. When every seat has
+   gone silent or left at once nobody has finished: the race runs on for `SEAT_GRACE` (30 s) so a
+   seat can return, then ends with "every person has left" (`Host::finished` is false while every
+   seat has left; `loopback.rs`, `every_seat_going_silent_does_not_finish_the_race_before_the_grace`).
 
 **Blocked ports.** UDP is filtered on many hosts. The test host let through port
 60000 and dropped 4433, 4434, 8443, 27015 and 44330 (checked with a one-line UDP

@@ -852,9 +852,15 @@ impl Host {
     }
 
     /// Whether every person's craft has finished ([`RaceSim::finished`](oag_raceplay::RaceSim::finished)).
+    ///
+    /// Never while seats exist and every one has left: a retired seat is flown by the AI, so
+    /// the check over person-flown craft would hold vacuously and end the race before
+    /// [`SEAT_GRACE`] gave anyone the time to come back. [`Self::deserted`] ends that race.
     #[must_use]
     pub fn finished(&self) -> bool {
-        self.race.core.sim.finished()
+        let mut seated = self.seats.iter().flatten().peekable();
+        let everyone_away = seated.peek().is_some() && seated.all(|seat| seat.left.is_some());
+        !everyone_away && self.race.core.sim.finished()
     }
 
     /// Whether a seat that was seated has left (a refused or closed connection, an end).
