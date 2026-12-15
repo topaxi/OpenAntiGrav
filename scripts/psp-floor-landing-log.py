@@ -91,6 +91,11 @@ def run(args):
     print("craft %#x body %#x placed %s -> %s" % (craft, body, pos, new_pos), file=sys.stderr)
     out = args.out.open("w")
     address = BPS[args.bp]
+    import subprocess
+    import time
+    spawn_row = None
+    shot_pose = None
+    shot_clock = None
     n = 0
     start = dbg.read_f32(CLOCK)
     cond = "a0 == 0x%x" % body if args.bp == "contact" else None
@@ -125,7 +130,15 @@ def run(args):
                             "spawns": None if gate is None else bool(g["a1"] > 1 or gate <= now)})
             out.write(json.dumps(row, separators=(",", ":")) + "\n")
             n += 1
+            if args.shot:
+                row["rows"] = {"left": f3(b, 0x00), "up": f3(b, 0x10), "fwd": f3(b, 0x20)}
+                row["a0"] = g["a0"]
             if args.shot and row.get("damaged") == 0 and row.get("spawns"):
+                spawn_row = row
+                if args.shot_wait <= 0:
+                    subprocess.run(["import", "-window", "root", str(args.shot)], check=True)
+                    shot_clock = dbg.read_f32(CLOCK)
+                    args.shot = None
                 break
             if n % 50 == 0:
                 out.flush()
@@ -135,12 +148,17 @@ def run(args):
     out.close()
     dbg.resume()
     if args.shot:
-        import subprocess
-        import time
         time.sleep(args.shot_wait)
         dbg.brk()
         subprocess.run(["import", "-window", "root", str(args.shot)], check=True)
+        shot_clock = dbg.read_f32(CLOCK)
+        sb = dbg.read(body, 0x400)
+        shot_pose = {"left": f3(sb, 0), "up": f3(sb, 0x10), "fwd": f3(sb, 0x20), "pos": f3(sb, 0x30), "vel": f3(sb, 0x140)}
         dbg.resume()
+    if spawn_row is not None:
+        spawn_row["shot_clock"] = shot_clock
+        spawn_row["shot_pose"] = shot_pose
+        args.out.with_suffix(".spawn.json").write_text(json.dumps(spawn_row))
     print("wrote %s: %d rows" % (args.out, n))
 
 

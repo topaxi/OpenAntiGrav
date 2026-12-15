@@ -174,9 +174,9 @@ names that 2048 and Omega never authors") and no longer load there.
   climb, to score the pitch term live.
 - `NODAMAGE` wired for Pulse 2026-12-15 (`Title::floor_contact_sparks`, `RaceView::throw_floor_sparks`; measured on
   Talon's and De Konstruct, [contact-response.md](../../docs/ghidra/functions/psp-pulse-usa/contact-response.md), "A hard
-  landing does not fire it"). Open: ours' frame beside the original's (the original's frame is taken at the Talon's
-  h10 s60 pose, `scripts/psp-floor-landing-log.py --shot`), the Talon's vertical face (`Wall` in ours, frictionless in
-  the original), the collider class of each, severity (Pulse scales only the damaged variants). Pure: run
+  landing does not fire it"). Open: the large green ring the original shows at the Talon's h10 s60 contact (not our spark; which effect, which trigger),
+  the Talon's vertical face (`Wall` in ours, frictionless in
+  the original), the collider class of each, the node the original's spark rides (the locator choice was not matched frame for frame). Pure: run
   `scripts/psp-floor-landing-log.py` with Pure's trigger `0x0888e340` on a Pure PSP Time Trial state and read `a2`; wire
   by setting `floor_contact_sparks` on `oag_pure::TITLE` once a friction-0 call shows `a2 == 0` there.
 - Read the welder's streak law (render class `Streak`, `Capped`) against one

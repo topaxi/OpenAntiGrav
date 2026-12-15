@@ -98,6 +98,17 @@ pub struct ContactSeed {
     pub trigger: Trigger,
 }
 
+/// The scale `ShipCollisionFx_Trigger` spawns a contact spark at: `intensity * 2 + 0.4` for the damaged
+/// variant only; the no-damage spark spawns without it, at the file's own scale `1.0`
+/// (`docs/ghidra/functions/psp-pulse-usa/contact-response.md`, "`ShipCollisionFx_Trigger`", point 3).
+pub(super) fn spark_severity(damaged: bool, impulse: f32) -> f32 {
+    if damaged {
+        oag_fx::sparks::severity(impulse)
+    } else {
+        1.0
+    }
+}
+
 /// The loop bound `Ship_GatherCollisionFxNodes` collects up to.
 const MAX_NODES: usize = 10;
 
@@ -548,7 +559,7 @@ impl Stage<'_> {
         else {
             return;
         };
-        let severity = oag_fx::sparks::severity(impulse);
+        let severity = spark_severity(damaged, impulse);
         let trigger = if damaged {
             Trigger::HitSpark
         } else {

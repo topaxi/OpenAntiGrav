@@ -509,10 +509,19 @@ above.
 `WallResponse::frictionless` record to `throw_contact_spark(.., damaged = false)`: the locator nearest the record, its
 0.8 s gate (`COLLISION_COOLDOWN`), the `.COLLISIONS` cue inside the gate, nothing for a shielded craft. Only the effect
 stage and the cue leave the simulation; `reacts()`, the record array, craft movement and the state hash are unchanged.
-The severity passed is the cage's `intensity * 2 + 0.4` (the trigger above scales only the damaged variants in Pulse:
-open, same as the cage spark). Counts, `oag-raceplay` `pulse_floor_contacts_ground_truth`: straight landings 0 records and
+The no-damage spark spawns at scale `1.0`: the trigger writes `intensity * 2 + 0.4` only after the damaged spawns (point 3
+below, read at instruction level), so `throw_contact_spark` passes `1.0` when `damaged` is clear (`spark_severity`; this also
+corrects the cage's spark, which had passed the impact scale), and Pure's live force of `a2 = 0` matched `1.0` and not `1.66`
+(`psp-pure-usa/rocket-and-collision-fx.md`). Counts, `oag-raceplay` `pulse_floor_contacts_ground_truth`: straight landings 0 records and
 0 sparks; 12000-tick Ace fields on `03_Track` 0 / 0, `05_Track` 37 records and 26 sparks, `16_Track` 0 / 0 (before the
-change: 0 sparks everywhere). Pure stays unwired (its `a2` source is unread): live recipe in the thread. HD, 2048 and
+change: 0 sparks everywhere). **Frame pair** (`scripts/psp-floor-landing-log.py --shot`, Talon's grid, drop 10 units at 60 u/s, spawn at race clock 215.760,
+shot at 215.894): the frame at the call shows no glow; 0.134 s later it shows a large green ring on the wall left of the
+craft and a cluster of small orange sparks just ahead of the nose. The orange dots are the no-damage spark: ours' effect
+(`--pose-spark 0:1:0.134:1.0:nodamage`) draws the same orange sparks and a warm glow and has no ring at any age (0.01, 0.05,
+0.134 s), and the ring stands where the contact was, in the world, 5 units ahead of the craft. **The ring is another
+effect of the same contact, not read** (candidates: a Reset-class contact's own effect, the Talon's face being frictionless
+in the original and `Wall` in ours). Colours match (orange, white core); place differs because the locator ours picks
+(node 1) and the camera (ours is the chase camera, the original's is sprung) are not the original's. Pure stays unwired (its `a2` source is unread): live recipe in the thread. HD, 2048 and
 Omega keep their own kind 2 spark (`floor_sparks`).
 
 ## `ShipCollisionFx_Trigger` (`0x089246b4`) is the actual spark-spawn function
