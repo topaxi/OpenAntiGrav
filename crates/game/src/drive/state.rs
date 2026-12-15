@@ -164,6 +164,9 @@ pub struct State {
     /// The event the campaign map's cursor is on (Wipeout 2048), on `stage=frontend`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub map_event: Option<String>,
+    /// The page of the event card open over the campaign map (Wipeout 2048), on `stage=frontend`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_card: Option<String>,
     /// The menu page under whatever overlay is open, on `stage=menu`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
@@ -344,7 +347,7 @@ impl State {
     /// The texts a script condition may compare for `key`. Most keys have one; `focus` is the
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
-    /// Keys: `stage`, `frontend`, `map_event`, `page`, `screen` (the overlay kind, `page` when none),
+    /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
     /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `count` (the countdown the last frame drew: `art`, the word, or `none`), `background_reads` (`busy` or `idle`), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
@@ -354,6 +357,7 @@ impl State {
             "stage" => vec![self.stage.clone()],
             "frontend" => one(self.frontend.clone()),
             "map_event" => one(self.map_event.clone()),
+            "event_card" => one(self.event_card.clone()),
             "page" => one(self.page.clone()),
             "opening_reads" => one(self.opening_reads.clone()),
             "screen" => one(screen.map(|s| s.kind.clone())),
@@ -455,6 +459,7 @@ impl State {
             "stage"
                 | "frontend"
                 | "map_event"
+                | "event_card"
                 | "page"
                 | "screen"
                 | "screen.id"
