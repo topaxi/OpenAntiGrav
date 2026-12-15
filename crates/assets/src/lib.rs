@@ -65,12 +65,12 @@ pub enum Error {
     },
 
     /// A PS3 disc image whose archives will not read because its encrypted
-    /// regions are still encrypted.
+    /// regions are still encrypted. This project does not decrypt: the image is
+    /// refused by name. The text is `OAG_LAUNCHER_ENCRYPTED` in
+    /// `assets/ui/strings/english.toml`, which a test keeps in step.
     #[error(
-        "{looked_in} is an encrypted PS3 disc image and no disc key opens it. Put your own \
-         disc key in a file beside the image with the same name and a .dkey extension \
-         (hdfury-ps3-eu.dkey), or enter it when the chooser asks. The image is read \
-         encrypted in place; nothing is decrypted to disk."
+        "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game \
+         folder from your own disc."
     )]
     EncryptedDisc {
         /// The disc image that would not read.

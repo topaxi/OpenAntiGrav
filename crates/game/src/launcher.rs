@@ -41,7 +41,6 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_disc::ps3_crypt::{self, DiscKey};
 use oag_disc::{DiscImage, Platform, Ps3State};
 use oag_gameplay::input::{Button, Input};
 use oag_title::Title;
@@ -54,10 +53,8 @@ use oag_display::space::SCREEN;
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
-pub mod key_entry;
 pub mod package;
 pub mod steam;
-use key_entry::KeyEntry;
 
 /// One disc image the chooser offers.
 #[derive(Debug, Clone)]
@@ -81,9 +78,6 @@ pub struct Candidate {
 pub enum State {
     /// It opened, as this title.
     Playable(&'static Title),
-    /// An encrypted PS3 image that no key found opens. Selecting the row opens
-    /// the disc-key prompt ([`key_entry`]).
-    NeedsKey,
     /// It did not open. The string is for the player, and names the fix when
     /// there is one to name.
     Unavailable(String),
@@ -111,10 +105,7 @@ impl Candidate {
     pub fn playable(&self) -> Option<&'static Title> {
         match &self.state {
             State::Playable(title) => Some(title),
-            State::Unavailable(_)
-            | State::NeedsKey
-            | State::NeedsIndex { .. }
-            | State::Refused(_) => None,
+            State::Unavailable(_) | State::NeedsIndex { .. } | State::Refused(_) => None,
         }
     }
 
@@ -122,10 +113,7 @@ impl Candidate {
     /// unlocked from here.
     #[must_use]
     pub fn is_selectable(&self) -> bool {
-        matches!(
-            self.state,
-            State::Playable(_) | State::NeedsKey | State::NeedsIndex { .. }
-        )
+        matches!(self.state, State::Playable(_) | State::NeedsIndex { .. })
     }
 
     /// The title's name, or the reason it has none.
@@ -133,7 +121,6 @@ impl Candidate {
     pub fn title(&self) -> &str {
         match &self.state {
             State::Playable(title) => title.name,
-            State::NeedsKey => NEEDS_KEY,
             State::Unavailable(_) | State::Refused(_) => UNAVAILABLE,
             State::NeedsIndex { .. } => NEEDS_INDEX,
         }
@@ -154,9 +141,6 @@ const UNAVAILABLE: &str = "WILL NOT OPEN";
 
 /// What a compressed `.vpk` row is headed in the console's report.
 const NEEDS_INDEX: &str = "NEEDS PREPARING";
-
-/// What an encrypted PS3 row is headed instead of a title.
-const NEEDS_KEY: &str = "NEEDS DISC KEY";
 
 /// Opens every candidate far enough to say what it is.
 ///
@@ -234,8 +218,8 @@ pub fn wingtip_contrails(on: bool) -> oag_raceplay::WingtipContrails {
 }
 
 /// Whether a stated source gets the chooser instead of a boot that would fail
-/// or stall: a `.vpk` that is refused or still has to be indexed, or a disc
-/// [`needs_key`] names.
+/// or stall: a `.vpk` that is refused or still has to be indexed, or an
+/// encrypted PS3 disc (refused by name).
 #[must_use]
 pub fn needs_screen(source: &str) -> bool {
     if oag_source::title::is_vpk(source) {
@@ -246,7 +230,7 @@ pub fn needs_screen(source: &str) -> bool {
             Ok(checked) if checked.index == 0
         );
     }
-    needs_key(source)
+    is_encrypted_ps3(source)
 }
 
 /// Whether a run that named no source shows the chooser over these rows: with a
@@ -258,14 +242,14 @@ pub fn shows_chooser(rows: &[Candidate], forced: bool) -> bool {
     rows.len() > 1 || (forced && !rows.is_empty()) || rows.iter().any(|row| !row.is_playable())
 }
 
-/// Whether `source` is an encrypted PS3 image no key opens, which a stated
-/// source gets the chooser's key prompt for instead of a bare error.
+/// Whether `source` is an encrypted PS3 image, which a stated source gets the
+/// chooser's refusal for instead of a bare error.
 ///
 /// Cheap by design: one open, which reads sector 0 and, only for an image that
 /// declares encrypted regions, checks the oracle.
 #[must_use]
-pub fn needs_key(source: &str) -> bool {
-    DiscImage::open(source).is_ok_and(|disc| disc.ps3_state() == Ps3State::Locked)
+pub fn is_encrypted_ps3(source: &str) -> bool {
+    DiscImage::open(source).is_ok_and(|disc| disc.ps3_state() == Ps3State::Encrypted)
 }
 
 /// One candidate, opened.
@@ -283,10 +267,10 @@ fn examine(path: &Path) -> Candidate {
     // Deliberately tolerant: an image whose identity block will not read is
     // still worth listing under its file name, because the title open below is
     // what decides whether it plays and it may well succeed anyway.
-    let mut locked = false;
+    let mut encrypted = false;
     let info = DiscImage::open(path)
         .and_then(|mut disc| {
-            locked = disc.ps3_state() == Ps3State::Locked;
+            encrypted = disc.ps3_state() == Ps3State::Encrypted;
             disc.identify()
         })
         .ok();
@@ -297,8 +281,14 @@ fn examine(path: &Path) -> Candidate {
 
     let state = match oag_source::title::identify(&source) {
         Some(title) => State::Playable(title),
-        None if locked => State::NeedsKey,
-        None => State::Unavailable(why_not(platform)),
+        None if encrypted => {
+            log::warn!(
+                "{name}: {}",
+                package::Words::default().say("OAG_LAUNCHER_ENCRYPTED")
+            );
+            State::Refused(package::Refusal::Encrypted)
+        }
+        None => State::Unavailable(why_not()),
     };
 
     Candidate {
@@ -310,30 +300,17 @@ fn examine(path: &Path) -> Candidate {
     }
 }
 
-/// What to tell a player about a source that would not open.
+/// What to tell a player about a source that would not open: the honest short
+/// answer rather than a guess. A source can fail to open for reasons this cannot
+/// see - a truncated dump, a disc from a title nothing here knows - and naming
+/// one of them would be inventing a diagnosis.
 ///
-/// Only the PS3 case is specific, and it is specific because it is the one
-/// where the failure has a known cause and a known fix: a PS3 disc image is
-/// layer-1 encrypted until it is decrypted with the disc's own `.dkey`, and its
-/// ISO 9660 directory reads perfectly either way - so "the archives are not in
-/// here" is what an encrypted image looks like from the inside. The wording
-/// follows `just play hd`, which already prints this.
-///
-/// Everything else gets the honest short answer rather than a guess. A source
-/// can fail to open for reasons this cannot see - a truncated dump, a disc from
-/// a title nothing here knows - and naming one of them would be inventing a
-/// diagnosis.
-///
-/// **Short enough to draw**, which is why the pointer at
-/// `docs/formats/ps3-disc.md` is not in it: the screen is 480 units wide in the
-/// engine's own 5x7 face and a line that runs off the right edge tells a player
-/// less than a shorter one that fits. `fits_on_screen` in this module's tests
-/// is what keeps that true.
-fn why_not(platform: Platform) -> String {
-    match platform {
-        Platform::Ps3 => "no archives here: needs a .dkey beside it".to_string(),
-        _ => "no archives this engine recognises".to_string(),
-    }
+/// **Short enough to draw**: the screen is 480 units wide in the engine's own
+/// 5x7 face and a line that runs off the right edge tells a player less than a
+/// shorter one that fits. `fits_on_screen` in this module's tests is what keeps
+/// that true.
+fn why_not() -> String {
+    "no archives this engine recognises".to_string()
 }
 
 /// The long form of [`State::Unavailable`]'s reason, for the boot report.
@@ -350,13 +327,9 @@ pub fn advice(row: &Candidate) -> Option<String> {
         State::Refused(_) | State::NeedsIndex { .. } => {
             return Some(Launcher::new(Vec::new()).package_lines(row).join(" "));
         }
-        State::Playable(_) | State::NeedsKey => return None,
+        State::Playable(_) => return None,
     };
-    let mut line = format!("{} will not open: {why}", row.name);
-    if row.platform == Platform::Ps3 {
-        line.push_str(" (a PS3 image is read encrypted in place; see docs/formats/ps3-disc.md)");
-    }
-    Some(line)
+    Some(format!("{} will not open: {why}", row.name))
 }
 
 /// The chooser: a list of candidates and a cursor over the playable ones.
@@ -367,12 +340,6 @@ pub struct Launcher {
     /// What to say instead of a list when there is no disc image to list, from
     /// [`Self::not_found`]. `None` for an ordinary chooser.
     notice: Option<Vec<String>>,
-    /// The disc-key prompt, while one is open.
-    entry: Option<KeyEntry>,
-    /// Whether this build can read a clipboard, for the prompt's PASTE cell.
-    can_paste: bool,
-    /// The prompt asked for a paste and nothing has serviced it yet.
-    paste_requested: bool,
     /// A file is being dragged over the window, not yet dropped.
     hovering: bool,
     /// The card view's state, `None` for the list.
@@ -397,22 +364,11 @@ impl Launcher {
             rows,
             cursor,
             notice: None,
-            entry: None,
-            can_paste: false,
-            paste_requested: false,
             hovering: false,
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
         }
-    }
-
-    /// Says whether this build can read a clipboard, which decides whether the
-    /// key prompt offers PASTE.
-    #[must_use]
-    pub fn with_paste(mut self, can_paste: bool) -> Self {
-        self.can_paste = can_paste;
-        self
     }
 
     /// A chooser with nothing to choose, which says why instead.
@@ -426,9 +382,6 @@ impl Launcher {
             rows: Vec::new(),
             cursor: 0,
             notice: Some(notice),
-            entry: None,
-            can_paste: false,
-            paste_requested: false,
             hovering: false,
             cards: None,
             steam: None,
@@ -466,111 +419,17 @@ impl Launcher {
         self.rows.iter().any(Candidate::is_selectable)
     }
 
-    /// The disc-key prompt, while one is open.
-    #[must_use]
-    pub fn entry(&self) -> Option<&KeyEntry> {
-        self.entry.as_ref()
-    }
-
-    /// Whether the disc-key prompt is open, so a desk keyboard's keys go to it.
-    #[must_use]
-    pub fn typing_is_open(&self) -> bool {
-        self.entry.is_some()
-    }
-
-    /// A desk-keyboard digit, while the prompt is open.
-    pub fn type_digit(&mut self, c: char) {
-        if let Some(entry) = &mut self.entry {
-            entry.type_digit(c);
-        }
-    }
-
-    /// A desk-keyboard backspace, while the prompt is open.
-    pub fn delete_digit(&mut self) {
-        if let Some(entry) = &mut self.entry {
-            entry.delete();
-        }
-    }
-
-    /// A desk-keyboard Enter, while the prompt is open.
-    pub fn accept_entry(&mut self) {
-        if let Some(entry) = &mut self.entry {
-            let outcome = entry.accept();
-            self.settle(outcome);
-        }
-    }
-
-    /// Escape, while the prompt is open: closes it and says whether it did.
-    pub fn cancel_entry(&mut self) -> bool {
-        self.entry.take().is_some()
-    }
-
-    /// Asks for a paste into the prompt (Ctrl+V); the stage services it.
-    pub fn request_paste(&mut self) {
-        if self.entry.is_some() && self.can_paste {
-            self.paste_requested = true;
-        }
-    }
-
-    /// Whether a paste is waiting to be serviced, clearing the request.
-    pub fn take_paste_request(&mut self) -> bool {
-        std::mem::take(&mut self.paste_requested)
-    }
-
-    /// Hands the clipboard's text to the prompt.
-    pub fn paste(&mut self, clipboard: &str) {
-        if let Some(entry) = &mut self.entry {
-            entry.paste(clipboard);
-        }
-    }
-
-    /// Acts on what the prompt reported: closes it on cancel, closes it and
-    /// re-reads the row on a stored key (so the image now opens as its title),
-    /// queues a paste on request.
-    fn settle(&mut self, outcome: key_entry::Outcome) {
-        use key_entry::Outcome;
-        match outcome {
-            Outcome::Pending => {}
-            Outcome::Cancelled => self.entry = None,
-            Outcome::WantsPaste => self.paste_requested = self.can_paste,
-            Outcome::Stored => {
-                self.entry = None;
-                if let Some(row) = self.rows.get_mut(self.cursor) {
-                    *row = examine(Path::new(&row.source));
-                }
-                self.follow_row(self.cursor, true);
-            }
-        }
-    }
-
     /// Whether a file is being dragged over the window, for the screen to say
     /// it will be used.
     pub fn set_hovering(&mut self, hovering: bool) {
         self.hovering = hovering;
     }
 
-    /// A file dropped on the window: a small one is a disc key, a larger one a
-    /// disc image. Returns the source to boot when the drop was a playable
-    /// image, which the stage treats as the row picked.
+    /// A disc image dropped on the window: listed if it is not yet, the cursor
+    /// put on it, and returned when it plays, which the stage treats as the row
+    /// picked. An encrypted one is listed as refused.
     pub fn dropped(&mut self, path: &Path) -> Option<String> {
         self.hovering = false;
-        let size = std::fs::metadata(path).ok()?.len();
-        if size > KEY_FILE_MAX {
-            return self.dropped_image(path);
-        }
-        let key = std::fs::read(path).ok()?;
-        self.dropped_key_with(
-            &key,
-            |image, key| ps3_crypt::key_opens(image, key).unwrap_or(false),
-            |key, name| ps3_crypt::store_key(key, name).map(drop),
-        );
-        None
-    }
-
-    /// A dropped disc image: listed if it is not yet, the cursor put on it,
-    /// and returned when it plays. An encrypted one gets the key prompt, which
-    /// a key dropped next fills.
-    fn dropped_image(&mut self, path: &Path) -> Option<String> {
         let row = examine(path);
         let source = row.source.clone();
         let at = match self.rows.iter().position(|r| r.source == source) {
@@ -589,85 +448,8 @@ impl Launcher {
             self.follow_row(at, true);
             return Some(source);
         }
-        if !self.request_index() {
-            self.open_entry();
-        }
+        self.request_index();
         None
-    }
-
-    /// A dropped file that holds a key. With the prompt open it fills and
-    /// submits it, as a paste then ENTER would; without, it is tried on every
-    /// row that needs a key and stored for each one it opens, and a key that
-    /// opens none opens the prompt on the first such row, with the reason.
-    /// `opens` and `store` are the seams a test fills in.
-    pub fn dropped_key_with(
-        &mut self,
-        bytes: &[u8],
-        opens: impl Fn(&Path, &DiscKey) -> bool,
-        store: impl Fn(&DiscKey, &str) -> std::io::Result<()>,
-    ) {
-        let name_of = |source: &str| {
-            Path::new(source)
-                .file_stem()
-                .map_or_else(|| "disc".to_string(), |s| s.to_string_lossy().into_owned())
-        };
-        let Some(key) = DiscKey::parse(bytes) else {
-            if self.entry.is_none() {
-                self.open_first_locked();
-            }
-            if let Some(entry) = &mut self.entry {
-                entry.say("THAT FILE IS NOT A DISC KEY");
-            }
-            return;
-        };
-        if let Some(entry) = &mut self.entry {
-            let image = entry.image().to_path_buf();
-            let name = name_of(&image.to_string_lossy());
-            let outcome = entry.offer(&key, |k| opens(&image, k), |k| store(k, &name));
-            self.settle(outcome);
-            return;
-        }
-        let mut opened = false;
-        for at in 0..self.rows.len() {
-            if !matches!(self.rows[at].state, State::NeedsKey) {
-                continue;
-            }
-            let source = self.rows[at].source.clone();
-            if opens(Path::new(&source), &key) && store(&key, &name_of(&source)).is_ok() {
-                self.rows[at] = examine(Path::new(&source));
-                opened = true;
-            }
-        }
-        if !opened
-            && self.open_first_locked()
-            && let Some(entry) = &mut self.entry
-        {
-            entry.say("THAT KEY DOES NOT OPEN THIS DISC");
-        }
-    }
-
-    /// Puts the cursor on the first row that needs a key and opens the prompt.
-    fn open_first_locked(&mut self) -> bool {
-        let Some(at) = self
-            .rows
-            .iter()
-            .position(|r| matches!(r.state, State::NeedsKey))
-        else {
-            return false;
-        };
-        self.cursor = at;
-        self.open_entry()
-    }
-
-    /// Opens the prompt on the row under the cursor, if it needs a key.
-    fn open_entry(&mut self) -> bool {
-        match self.rows.get(self.cursor) {
-            Some(row) if matches!(row.state, State::NeedsKey) => {
-                self.entry = Some(KeyEntry::new(Path::new(&row.source), self.can_paste));
-                true
-            }
-            _ => false,
-        }
     }
 
     /// Moves and selects, returning the source picked when one is.
@@ -676,11 +458,6 @@ impl Launcher {
     /// and for the same reason: one press is one press whichever device saw it,
     /// and a held key must not walk the list.
     pub fn update(&mut self, input: &mut Input, back: Button) -> Option<String> {
-        if let Some(entry) = &mut self.entry {
-            let outcome = entry.update(input, back);
-            self.settle(outcome);
-            return None;
-        }
         if self.indexing().is_some() {
             // Nothing else moves while the archive is written out.
             if input.take(back) {
@@ -700,7 +477,7 @@ impl Launcher {
 
         let confirmed = input.take(Button::Cross) | input.take(Button::Start);
         if confirmed {
-            if self.open_entry() || self.request_index() {
+            if self.request_index() {
                 return None;
             }
             self.pick()
@@ -720,11 +497,6 @@ impl Launcher {
     /// the d-pad refuses to. The rows are tested where [`draw_list`] puts
     /// them: [`row_at`] is the one place that arithmetic is written.
     pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
-        if let Some(entry) = &mut self.entry {
-            let outcome = entry.pointer(pointer);
-            self.settle(outcome);
-            return None;
-        }
         if pointer.is_idle() {
             return None;
         }
@@ -756,7 +528,7 @@ impl Launcher {
             && let Some(row) = row
         {
             self.cursor = row;
-            if self.open_entry() || self.request_index() {
+            if self.request_index() {
                 return None;
             }
             return self.pick();
@@ -877,11 +649,11 @@ pub fn wants_cards(list_flag: bool, style: crate::settings::launcher::LauncherSt
 }
 
 /// What the stage draws: the cards, or [`draw_list`]'s list. `sheet` is the one
-/// [`art`] builds, which the list needs none of. The not-found text and the
-/// disc-key prompt are the list's either way.
+/// [`art`] builds, which the list needs none of. The not-found text is the
+/// list's either way.
 #[must_use]
 pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
-    if launcher.is_cards() && launcher.entry().is_none() && launcher.notice().is_none() {
+    if launcher.is_cards() && launcher.notice().is_none() {
         // Under the heading: the foot of the screen is the captions'.
         let mut out = launcher.draw_cards(sheet);
         launcher.draw_cancel(&mut out);
@@ -909,9 +681,6 @@ fn with_drop_note(launcher: &Launcher, mut out: Vec<Draw>, y: f32) -> Vec<Draw> 
 }
 
 fn list_draw(launcher: &Launcher) -> Vec<Draw> {
-    if let Some(entry) = launcher.entry() {
-        return entry.draw();
-    }
     let mut out = vec![Draw::Fill {
         rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
         color: BACKDROP,
@@ -970,7 +739,6 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
     for row in launcher.rows() {
         let why = match &row.state {
             State::Unavailable(why) => why.as_str(),
-            State::NeedsKey => "ENCRYPTED - PRESS X TO ENTER THE DISC KEY",
             State::Playable(_) => continue,
             State::NeedsIndex { .. } | State::Refused(_) => {
                 for line in launcher.package_lines(row) {
@@ -1079,10 +847,6 @@ const SELECTED: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 const DIM: [f32; 4] = [0.48, 0.53, 0.60, 1.0];
 const UNAVAILABLE_COLOUR: [f32; 4] = [0.55, 0.36, 0.36, 1.0];
 
-/// The largest file taken for a disc key when dropped: a key is 16 bytes, or
-/// 32 hex digits and a line ending. Anything bigger is a disc image.
-const KEY_FILE_MAX: u64 = 256;
-
 /// How tall a footer hint is: the engine's own 5x7 face is 7 rows at scale 1, and a row of
 /// the list is [`ROW`].
 const HINT_HEIGHT: f32 = ROW;
@@ -1096,12 +860,9 @@ fn hint_entries() -> Vec<Entry> {
     ]
 }
 
-/// The key hints [`draw_list`] puts on screen: the footer's, or the disc-key prompt's.
+/// The key hints [`draw_list`] puts on screen: the footer's.
 #[must_use]
 pub fn hints(launcher: &Launcher) -> Vec<Hint> {
-    if let Some(entry) = launcher.entry() {
-        return entry.hints();
-    }
     if launcher.notice().is_some() {
         return Vec::new();
     }

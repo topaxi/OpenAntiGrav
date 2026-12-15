@@ -22,7 +22,7 @@ fn broken(name: &str) -> Candidate {
         name: name.to_string(),
         platform: Platform::Ps3,
         serial: Some("BCES-00664".to_string()),
-        state: State::Unavailable(why_not(Platform::Ps3)),
+        state: State::Unavailable(why_not()),
     }
 }
 
@@ -144,14 +144,6 @@ fn a_row_reads_as_its_title_platform_and_serial() {
     assert_eq!(quiet.provenance(), "unknown");
 }
 
-/// The PS3 message names the fix, because that failure has one. Everything
-/// else gets the short honest answer rather than a guessed diagnosis.
-#[test]
-fn only_the_ps3_reason_names_a_fix() {
-    assert!(why_not(Platform::Ps3).contains(".dkey"));
-    assert!(!why_not(Platform::Psp).contains(".dkey"));
-}
-
 #[test]
 fn the_draw_list_has_a_line_for_every_row() {
     let launcher = Launcher::new(vec![playable("a.chd"), broken("enc.iso")]);
@@ -170,7 +162,7 @@ fn the_draw_list_has_a_line_for_every_row() {
     assert!(texts.contains(&"enc.iso"));
     assert!(texts.contains(&UNAVAILABLE));
     assert!(
-        texts.iter().any(|line| line.contains(".dkey")),
+        texts.iter().any(|line| line.contains("no archives")),
         "the reason a row will not open is on screen: {texts:?}"
     );
 }
@@ -281,7 +273,7 @@ fn the_notes_sit_below_the_last_row() {
     let notes: Vec<f32> = draw_list(&launcher)
         .iter()
         .filter_map(|draw| match draw {
-            Draw::Text { y, text, .. } if text.contains(".dkey") => Some(*y),
+            Draw::Text { y, text, .. } if text.contains("no archives") => Some(*y),
             _ => None,
         })
         .collect();
@@ -406,45 +398,26 @@ fn the_not_found_screen_names_the_adb_push_and_fits() {
     );
 }
 
-fn locked(name: &str) -> Candidate {
+fn encrypted(name: &str) -> Candidate {
     Candidate {
-        state: State::NeedsKey,
+        state: State::Refused(package::Refusal::Encrypted),
         ..broken(name)
     }
 }
 
-/// A locked image is a row the cursor lands on - it is the only way into the
-/// prompt - but it is never offered to play.
-#[test]
-fn a_locked_row_is_selectable_and_never_picked() {
-    let l = Launcher::new(vec![locked("enc.iso")]);
-    assert_eq!(l.cursor(), 0);
-    assert!(l.rows()[0].is_selectable());
-    assert!(!l.rows()[0].is_playable());
-    assert_eq!(l.pick(), None);
-    assert_eq!(l.rows()[0].title(), NEEDS_KEY);
-}
+/// The approved refusal, word for word, as the string table and the direct-boot
+/// error both say it.
+const REFUSAL: &str = "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or \
+                       extracted game folder from your own disc.";
 
+/// An encrypted image is a row the cursor skips and nothing picks, and it is
+/// refused by name: a click or ENTER does nothing but the text is on screen.
 #[test]
-fn confirming_a_locked_row_opens_the_prompt_and_circle_closes_it() {
-    let mut l = Launcher::new(vec![locked("enc.iso")]);
-    let mut input = Input::new();
-    press(&mut input, Button::Cross);
-    assert_eq!(
-        l.update(&mut input, Button::Circle),
-        None,
-        "opening the prompt picks nothing"
-    );
-    assert!(l.typing_is_open());
-    // The prompt owns the d-pad now: it does not move the list cursor.
-    press(&mut input, Button::Circle);
-    assert_eq!(l.update(&mut input, Button::Circle), None);
-    assert!(!l.typing_is_open());
-}
-
-#[test]
-fn a_click_on_a_locked_row_opens_the_prompt() {
-    let mut l = Launcher::new(vec![playable("a.chd"), locked("enc.iso")]);
+fn an_encrypted_row_is_refused_by_name_and_never_picked() {
+    let mut l = Launcher::new(vec![playable("a.chd"), encrypted("enc.iso")]);
+    assert!(!l.rows()[1].is_selectable());
+    assert!(!l.rows()[1].is_playable());
+    assert_eq!(l.rows()[1].title(), UNAVAILABLE);
     let at = (SCREEN.0 / 2.0, FIRST_ROW + ROW + 4.0);
     let click = oag_ui::pointer::Pointer {
         at: Some(at),
@@ -452,48 +425,48 @@ fn a_click_on_a_locked_row_opens_the_prompt() {
         clicked: true,
         ..Default::default()
     };
-    assert_eq!(l.pointer(&click), None);
-    assert!(l.typing_is_open());
+    assert_eq!(l.pointer(&click), Some("data/images/a.chd".to_string()));
+    assert_eq!(l.cursor(), 0, "the cursor never lands on the refused row");
+
+    let only = Launcher::new(vec![encrypted("enc.iso")]);
+    assert_eq!(only.pick(), None);
+    let mut input = Input::new();
+    press(&mut input, Button::Cross);
+    let mut only = only;
+    assert_eq!(only.update(&mut input, Button::Circle), None);
 }
 
 #[test]
-fn the_prompt_replaces_the_list_and_a_desk_keyboard_types_into_it() {
-    let mut l = Launcher::new(vec![locked("enc.iso")]);
-    let mut input = Input::new();
-    press(&mut input, Button::Cross);
-    l.update(&mut input, Button::Circle);
-    l.type_digit('a');
-    l.type_digit('Z');
-    l.type_digit('0');
-    assert_eq!(l.entry().unwrap().len(), 2);
-    let texts: Vec<String> = draw_list(&l)
-        .into_iter()
-        .filter_map(|d| match d {
-            Draw::Text { text, .. } => Some(text),
-            _ => None,
-        })
-        .collect();
-    assert!(texts.iter().any(|t| t == "DISC KEY"));
-    assert!(!texts.iter().any(|t| t == "SELECT A DISC IMAGE"));
+fn the_refusal_text_is_on_screen_and_fits_it() {
+    let atlas = oag_ui::font::Atlas::build();
+    let launcher = Launcher::new(vec![encrypted("enc.iso")]);
+    let mut drawn = Vec::new();
+    for draw in draw_list(&launcher) {
+        if let Draw::Text { x, text, .. } = draw {
+            assert!(
+                x + oag_ui::font::measure(&atlas, &text) <= SCREEN.0 - MARGIN,
+                "{text:?} runs off the screen"
+            );
+            drawn.push(text);
+        }
+    }
+    let said = drawn
+        .iter()
+        .skip_while(|line| !line.starts_with("enc.iso:"))
+        .map(|line| line.trim_start().trim_start_matches("enc.iso:").trim())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(said.starts_with(REFUSAL), "{said:?}");
 }
 
 #[test]
-fn a_paste_request_is_serviced_once_and_only_where_a_clipboard_exists() {
-    let mut l = Launcher::new(vec![locked("enc.iso")]).with_paste(true);
-    let mut input = Input::new();
-    press(&mut input, Button::Cross);
-    l.update(&mut input, Button::Circle);
-    l.request_paste();
-    assert!(l.take_paste_request());
-    assert!(!l.take_paste_request());
-    l.paste("00112233445566778899aabbccddeeff");
-    assert_eq!(l.entry().unwrap().len(), 32);
-
-    let mut none = Launcher::new(vec![locked("enc.iso")]);
-    press(&mut input, Button::Cross);
-    none.update(&mut input, Button::Circle);
-    none.request_paste();
-    assert!(!none.take_paste_request());
+fn the_refusal_text_is_the_string_tables_and_the_direct_boot_errors() {
+    let table = oag_ui::strings::project_table(None);
+    assert_eq!(table.get("OAG_LAUNCHER_ENCRYPTED"), Some(REFUSAL));
+    let error = oag_assets::Error::EncryptedDisc {
+        looked_in: "x.iso".into(),
+    };
+    assert_eq!(error.to_string(), REFUSAL);
 }
 
 /// The desktop not-found screen names the folder and fits the screen, even for
@@ -526,72 +499,6 @@ fn the_desktop_not_found_screen_names_its_folder_and_fits() {
     }
 }
 
-const GOOD_KEY: &[u8] = b"00112233445566778899aabbccddeeff\n";
-
-/// A key dropped with no prompt open is tried on every locked row, stored
-/// for each it opens, and those rows are re-read; the ones it does not open
-/// stay locked.
-#[test]
-fn a_dropped_key_opens_the_locked_rows_it_fits() {
-    use std::cell::RefCell;
-    let stored = RefCell::new(Vec::new());
-    let mut l = Launcher::new(vec![locked("a.iso"), locked("b.iso")]);
-    l.dropped_key_with(
-        GOOD_KEY,
-        |image, _| image.ends_with("b.iso"),
-        |_, name| {
-            stored.borrow_mut().push(name.to_string());
-            Ok(())
-        },
-    );
-    assert_eq!(*stored.borrow(), ["b"], "only the disc it opens is stored");
-    assert!(l.entry().is_none(), "a key that fit asks nothing further");
-}
-
-#[test]
-fn a_dropped_key_that_fits_nothing_opens_the_prompt_with_the_reason() {
-    let mut l = Launcher::new(vec![locked("a.iso")]);
-    l.dropped_key_with(GOOD_KEY, |_, _| false, |_, _| panic!("nothing to store"));
-    let entry = l.entry().expect("the prompt opens on the locked row");
-    assert_eq!(entry.message(), Some("THAT KEY DOES NOT OPEN THIS DISC"));
-}
-
-#[test]
-fn a_dropped_file_that_is_no_key_says_so_and_stores_nothing() {
-    let mut l = Launcher::new(vec![locked("a.iso")]);
-    l.dropped_key_with(b"hello", |_, _| true, |_, _| panic!("nothing to store"));
-    assert_eq!(
-        l.entry().and_then(|e| e.message()),
-        Some("THAT FILE IS NOT A DISC KEY")
-    );
-    let mut plain = Launcher::new(vec![broken("x.iso")]);
-    plain.dropped_key_with(b"hello", |_, _| true, |_, _| panic!("nothing to store"));
-    assert!(plain.entry().is_none(), "no locked row, no prompt to open");
-}
-
-/// With the prompt open the key lands in it and is submitted as ENTER would:
-/// stored, the prompt closed, the row re-read.
-#[test]
-fn a_dropped_key_with_the_prompt_open_is_submitted_through_it() {
-    let mut l = Launcher::new(vec![locked("a.iso")]);
-    let mut input = Input::new();
-    press(&mut input, Button::Cross);
-    l.update(&mut input, Button::Circle);
-    assert!(l.typing_is_open());
-    l.dropped_key_with(
-        GOOD_KEY,
-        |_, _| false,
-        |_, _| panic!("a wrong key is not stored"),
-    );
-    assert_eq!(
-        l.entry().and_then(|e| e.message()),
-        Some("THAT KEY DOES NOT OPEN THIS DISC")
-    );
-    assert_eq!(l.entry().map(key_entry::KeyEntry::len), Some(32));
-    l.dropped_key_with(GOOD_KEY, |_, _| true, |_, _| Ok(()));
-    assert!(!l.typing_is_open(), "an accepted key closes the prompt");
-}
-
 #[test]
 fn hovering_a_file_says_it_will_be_used() {
     let mut l = Launcher::new(vec![broken("x.iso")]);
@@ -607,7 +514,7 @@ fn hovering_a_file_says_it_will_be_used() {
     assert!(!says(&l));
 }
 
-/// A dropped file bigger than a key is an image: listed, the cursor on it,
+/// A dropped file is an image: listed, the cursor on it,
 /// and not played when it will not open.
 #[test]
 fn a_dropped_non_image_is_listed_as_one_that_will_not_open() {

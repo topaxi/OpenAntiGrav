@@ -16,7 +16,7 @@ behaviour only; what lands here is written by hand.
 
 - [PPSSPP](https://www.ppsspp.org/) (GPL-2.0+): PSP. The software renderer is the picture reference for Pulse and Pure, and its debugger and symbol export drive the memory and trace captures.
 - [PCSX2](https://pcsx2.net/) (GPL-3.0): PS2. Frames and memory traces for the PS2 pressing of Pulse.
-- [RPCS3](https://rpcs3.net/) (GPL-2.0): PS3. Frames, GDB watchpoints (we build a patched copy) and the PS3 disc key layer, for HD/Fury and Pure's PS3 data.
+- [RPCS3](https://rpcs3.net/) (GPL-2.0): PS3. Frames, GDB watchpoints (we build a patched copy), for HD/Fury and Pure's PS3 data.
 - [Vita3K](https://vita3k.org/) ([source](https://github.com/Vita3K/Vita3K), GPL-2.0): Vita. Runs 2048 for frame pairs and memory reads. Its source was also read for behaviour: the `gxm` type definitions behind our GXP notes ([GXP](docs/formats/gxp.md)) and the package and zRIF handling.
 - [shadPS4](https://shadps4.net/) ([source](https://github.com/shadps4-emu/shadPS4), GPL-2.0): PS4. Ran Omega for the first frame pairs, and its `AmdGpu::Image` was read for the GNF texture layout ([GNF](docs/formats/gnf.md)).
 - [wipeout_pc](https://github.com/AbdelmoumenDeghbouche/wipeout_pc) (GPL-2.0): a native PC port of the Omega executable. It runs the PS4 code natively and vendors part of shadPS4's video core. Since 2026-11-01 it is the original we compare Omega race frames against, and its live process memory confirmed addresses in our Omega Ghidra pages ([compare page](docs/tools/compare-page.md), [patch addresses](docs/ghidra/functions/ps4-omega-eu/patch-v107-addresses.md)).

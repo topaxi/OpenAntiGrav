@@ -790,7 +790,7 @@ OAG_LAUNCHER_MOVE = { text = "ARROWS CHOOSE", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OR X START", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OR SQUARE NEXT IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESCAPE QUIT", human = false }
-OAG_LAUNCHER_ENCRYPTED = { text = "ENCRYPTED - ENTER ITS DISC KEY", human = false }
+OAG_LAUNCHER_ENCRYPTED = { text = "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.", human = true }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }

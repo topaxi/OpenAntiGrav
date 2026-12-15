@@ -29,6 +29,8 @@ pub enum Refusal {
     Unknown(String),
     /// A known game's ID with no game files this engine reads.
     NoFiles(String),
+    /// A PS3 disc image that is encrypted. This project does not decrypt.
+    Encrypted,
     /// It opened and then would not start.
     Boot,
 }
@@ -51,6 +53,7 @@ impl Refusal {
             Self::Locked => "OAG_VPK_LOCKED",
             Self::Unknown(_) => "OAG_VPK_UNKNOWN",
             Self::NoFiles(_) => "OAG_VPK_NO_FILES",
+            Self::Encrypted => "OAG_LAUNCHER_ENCRYPTED",
             Self::Boot => "OAG_VPK_BOOT",
         }
     }
@@ -102,7 +105,7 @@ impl Default for Words {
 }
 
 impl Words {
-    fn say(&self, id: &str) -> String {
+    pub(super) fn say(&self, id: &str) -> String {
         self.0.get(id).unwrap_or(id).to_string()
     }
 }
@@ -116,6 +119,26 @@ fn short_name(name: &str) -> String {
     }
     let kept: String = name.chars().take(NAME - 3).collect();
     format!("{kept}...")
+}
+
+/// The most characters of the engine's 5x7 face a line holds on the 480-unit screen.
+const LINE: usize = 76;
+
+/// `text` broken at spaces into lines of at most [`LINE`] characters, the
+/// continuation lines indented.
+fn wrap(text: &str) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(last) if last.chars().count() + 1 + word.chars().count() <= LINE => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            Some(_) => lines.push(format!("  {word}")),
+            None => lines.push(word.to_string()),
+        }
+    }
+    lines
 }
 
 fn gigabytes(bytes: u64) -> String {
@@ -340,6 +363,9 @@ impl Launcher {
         let words = &self.indexes.words;
         let name = short_name(&row.name);
         let (what, fix) = match &row.state {
+            State::Refused(Refusal::Encrypted) => {
+                return wrap(&format!("{name}: {}", words.say("OAG_LAUNCHER_ENCRYPTED")));
+            }
             State::Refused(refusal) => {
                 let id = refusal.title_id();
                 (

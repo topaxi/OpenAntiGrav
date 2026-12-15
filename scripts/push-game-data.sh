@@ -36,8 +36,8 @@
 #
 # Only files that are missing or differ in size are copied. Nothing on the
 # device is deleted. Left out on purpose, as deploy-to-deck.sh always did: the
-# still-encrypted HD image and its .dkey (only -dec.iso opens), every .pkg and
-# .sha256 (oag-game never reads a package), and every other key file.
+# still-encrypted HD image (only -dec.iso opens), every .pkg and
+# .sha256 (oag-game never reads a package), and every key file.
 
 set -euo pipefail
 

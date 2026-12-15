@@ -31,13 +31,13 @@ fn row_on(
     }
 }
 
-fn locked(name: &str, serial: &str) -> Candidate {
+fn encrypted(name: &str, serial: &str) -> Candidate {
     Candidate {
         source: format!("data/images/{name}"),
         name: name.to_string(),
         platform: Platform::Ps3,
         serial: Some(serial.to_string()),
-        state: State::NeedsKey,
+        state: State::Refused(crate::launcher::package::Refusal::Encrypted),
     }
 }
 
@@ -106,8 +106,7 @@ fn texts(draws: &[Draw]) -> Vec<String> {
 #[test]
 fn every_title_gets_one_card_however_many_images_it_has() {
     let mut rows = library();
-    // HD twice with one serial (an encrypted copy that a key opens beside its
-    // decrypted twin), a PS2 Pulse, and a locked copy of HD.
+    // HD twice with one serial (an encrypted copy beside its decrypted twin), a PS2 Pulse, and an encrypted copy of HD.
     rows.push(row_on(
         "dec.iso",
         oag_hd::TITLE,
@@ -126,7 +125,7 @@ fn every_title_gets_one_card_however_many_images_it_has() {
         Platform::Ps2,
         Some("SCES-54748"),
     ));
-    rows.push(locked("locked.iso", "BCES-00664"));
+    rows.push(encrypted("locked.iso", "BCES-00664"));
     let list = chooser(rows, &[]).card_list();
 
     let keys: Vec<&str> = list.iter().map(|card| card.key.as_str()).collect();
@@ -177,23 +176,28 @@ fn only_a_title_on_two_platforms_carries_a_platform_badge() {
 }
 
 #[test]
-fn a_locked_disc_with_no_playing_copy_has_a_card_that_asks_for_its_key() {
-    let mut launcher = chooser(vec![locked("enc.iso", "BCES-00664")], &[]);
+fn an_encrypted_disc_with_no_playing_copy_has_a_card_and_says_it_is_refused() {
+    let mut launcher = chooser(vec![encrypted("enc.iso", "BCES-00664")], &[]);
     assert_eq!(launcher.card_list().len(), 1);
     let drawn = texts(&draw(&launcher, &Sheet::default()));
     assert!(
-        drawn.iter().any(|t| t.contains("enc.iso: ENCRYPTED")),
+        drawn
+            .iter()
+            .any(|t| t.contains("enc.iso: This PS3 image is encrypted.")),
         "{drawn:?}"
     );
-    assert_eq!(press(&mut launcher, Button::Cross), None);
-    assert!(launcher.entry().is_some(), "the key prompt opens");
+    assert_eq!(
+        press(&mut launcher, Button::Cross),
+        None,
+        "nothing to start"
+    );
 }
 
 #[test]
-fn a_locked_copy_listed_first_leaves_the_card_on_the_one_that_plays() {
+fn an_encrypted_copy_listed_first_leaves_the_card_on_the_one_that_plays() {
     let mut launcher = chooser(
         vec![
-            locked("enc.iso", "BCES-00664"),
+            encrypted("enc.iso", "BCES-00664"),
             row("dec.iso", oag_hd::TITLE, Some("BCES-00664")),
         ],
         &[],
@@ -203,19 +207,18 @@ fn a_locked_copy_listed_first_leaves_the_card_on_the_one_that_plays() {
         press(&mut launcher, Button::Cross).as_deref(),
         Some("data/images/dec.iso")
     );
-    assert!(launcher.entry().is_none());
 }
 
 #[test]
 fn art_is_asked_for_only_from_discs_that_open() {
     let launcher = chooser(
         vec![
-            locked("enc.iso", "BCES-00664"),
+            encrypted("enc.iso", "BCES-00664"),
             row("eu.chd", oag_pulse::TITLE, Some("UCES-00465")),
         ],
         &[],
     );
-    // A locked disc is left out, so unlocking it is a source not yet asked for.
+    // An encrypted disc is left out.
     assert_eq!(
         launcher.art_sources().collect::<Vec<_>>(),
         ["data/images/eu.chd"]

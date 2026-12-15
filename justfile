@@ -518,10 +518,10 @@ hash-images:
 #     just play hd
 #
 # **Only the decrypted image works**, so the keyword names
-# `hdfury-ps3-eu-dec.iso` and never the `.iso` beside it; a PS3 disc has to be
-# layer-1 decrypted before a single `.psarc` header reads. `just ps3iso decrypt`
-# does it, and docs/formats/ps3-disc.md is why. The recipe says so rather than
-# letting the archive open fail with something obscure.
+# `hdfury-ps3-eu-dec.iso` and never the `.iso` beside it; this project does not
+# decrypt (docs/overview/legal.md), and docs/formats/ps3-disc.md says what an
+# encrypted image is. The recipe says so rather than letting the archive open
+# fail with something obscure.
 #
 # **`--race` is no longer needed**, and this paragraph used to say the opposite
 # twice over. The front end refused HD by name while `oag_hd::TITLE` set
@@ -687,18 +687,16 @@ play *ARGS: rebuild-guests
             ;;
         hd|fury|hd-ps3-eu)
             img="data/images/hdfury-ps3-eu-dec.iso"
-            # A PS3 disc reads as noise until it is layer-1 decrypted, and the
-            # encrypted image sits right beside the decrypted one under the same
-            # stem - so the likely mistake is having only the wrong one. Name the
-            # fix rather than letting the archive open fail on a bad header.
+            # An encrypted PS3 image reads as noise, and sits right beside the
+            # decrypted one under the same stem - so the likely mistake is having
+            # only the wrong one. Say so rather than letting the archive open
+            # fail on a bad header.
             if [ ! -f "$img" ]; then
                 echo "$img is missing." >&2
                 if [ -f "data/images/hdfury-ps3-eu.iso" ]; then
-                    echo "The encrypted image is there. Decrypt it first, with" >&2
-                    echo "the disc's own .dkey as the key:" >&2
-                    echo "  just ps3iso decrypt data/images/hdfury-ps3-eu.iso \\" >&2
-                    echo "      \"\$(cat data/images/hdfury-ps3-eu.dkey)\" $img" >&2
-                    echo "See docs/formats/ps3-disc.md." >&2
+                    echo "The encrypted image is there, and OpenAntiGrav does not decrypt." >&2
+                    echo "It needs a decrypted image or extracted game folder from your" >&2
+                    echo "own disc. See docs/formats/ps3-disc.md." >&2
                 else
                     echo "No HD image at all under data/images/; this recipe reads" >&2
                     echo "your own disc and none is shipped. See data/README.md." >&2
@@ -749,7 +747,7 @@ bench-compare A B:
 #
 # An image that will not open is listed and marked rather than hidden - the
 # encrypted `hdfury-ps3-eu.iso` sitting beside its decrypted twin is what that
-# is for; see `just ps3iso decrypt` and docs/formats/ps3-disc.md.
+# is for; see docs/formats/ps3-disc.md.
 launch *ARGS:
     cargo run --release -p oag-game -- --launcher --launcher-list "$@"
 
@@ -941,9 +939,8 @@ mods-list *DIRS:
 mine-names image:
     python3 scripts/mine-names.py {{image}}
 
-# Inspect or decrypt a PS3 disc image: map|extract|oracle|decrypt. `map` and a
-# plain-region `extract` need no key; `decrypt` needs the disc's own .dkey,
-# which is never committed. See docs/formats/ps3-disc.md.
+# Inspect a PS3 disc image: map|extract. `extract` writes the plain files only;
+# nothing is decrypted. See docs/formats/ps3-disc.md.
 ps3iso *ARGS:
     python3 scripts/ps3iso.py "$@"
 
@@ -1013,9 +1010,9 @@ launch-pulse-ps2 image="data/images/pulse-ps2-eu.chd" *ARGS:
 launch-pure-psp image="data/images/pure-psp-eu.chd" *ARGS:
     {{ppsspp_bin}} {{image}} {{ARGS}}
 
-# WipEout HD / Fury (PS3) in RPCS3. It has to be the layer-1 DECRYPTED image -
-# the encrypted twin beside it reads as noise and RPCS3 will not boot it; see
-# `just ps3iso decrypt` and docs/formats/ps3-disc.md.
+# WipEout HD / Fury (PS3) in RPCS3. It has to be the DECRYPTED image - the
+# encrypted twin beside it reads as noise and RPCS3 will not boot it; see
+# docs/formats/ps3-disc.md.
 launch-hdfury-ps3 image="data/images/hdfury-ps3-eu-dec.iso" *ARGS:
     {{rpcs3_bin}} {{image}} {{ARGS}}
 

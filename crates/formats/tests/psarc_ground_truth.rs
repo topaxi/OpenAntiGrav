@@ -7,11 +7,8 @@
 //!
 //! # Which image
 //!
-//! `hdfury-ps3-eu.iso` is per-sector AES-128-CBC; `oag_disc` reads it in place
-//! when the disc key sits beside it, and `ps3_crypt_ground_truth` proves that
-//! byte-identical. These tests keep reading `hdfury-ps3-eu-dec.iso` (made by
-//! `scripts/ps3iso.py decrypt`) so a machine without the key still runs them
-//! (see `docs/formats/ps3-disc.md`); neither key nor image is committed.
+//! `hdfury-ps3-eu-dec.iso`, the decrypted copy of the HD disc
+//! (`docs/formats/ps3-disc.md`); the image is not committed.
 //!
 //! # What these are for
 //!

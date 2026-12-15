@@ -584,19 +584,6 @@ fn an_oag_image_naming_an_unpacked_folder_is_used() {
     std::fs::remove_dir_all(&vita).unwrap();
 }
 
-/// The decrypted HD image is tried before the encrypted one beside it.
-#[test]
-fn the_decrypted_hd_image_wins_over_the_encrypted_one() {
-    let directory = temp_dir("hd-dec");
-    std::fs::write(directory.join("hdfury-ps3-eu.iso"), b"").unwrap();
-    std::fs::write(directory.join("hdfury-ps3-eu-dec.iso"), b"").unwrap();
-    assert_eq!(
-        first_image(&directory),
-        Some(directory.join("hdfury-ps3-eu-dec.iso"))
-    );
-    std::fs::remove_dir_all(&directory).unwrap();
-}
-
 /// The not-found text names every form and place it looked, `.pkg` included,
 /// and gives the beside-the-executable advice only for an AppImage.
 #[test]
@@ -608,7 +595,7 @@ fn the_not_found_error_names_every_place_and_form() {
         "data/extracted/ps4",
         ".pkg",
         "installing.md",
-        ".dkey",
+        "decrypted",
     ] {
         assert!(text.contains(needle), "missing {needle}: {text}");
     }

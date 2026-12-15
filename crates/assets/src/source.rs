@@ -413,11 +413,8 @@ impl Archives {
             Err(error) => {
                 return Err(match &disc {
                     Some(disc) if layout.platform == Platform::Ps3 => {
-                        let encrypted = disc
-                            .lock()
-                            .expect(POISONED)
-                            .ps3_declares_encrypted_regions()
-                            .unwrap_or(false);
+                        let encrypted = disc.lock().expect(POISONED).ps3_state()
+                            == oag_disc::Ps3State::Encrypted;
                         if encrypted {
                             Error::EncryptedDisc {
                                 looked_in: source.to_string(),

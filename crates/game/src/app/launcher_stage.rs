@@ -217,11 +217,6 @@ impl LauncherStage {
             return;
         }
         self.picked = self.launcher.update(input, back);
-        if self.launcher.take_paste_request()
-            && let Some(text) = crate::app::clipboard::read()
-        {
-            self.launcher.paste(&text);
-        }
     }
 
     /// The same tick's pointer, on the same terms as [`Self::update`].
@@ -246,10 +241,7 @@ impl LauncherStage {
         }
         let mut list = launcher::draw(&self.launcher, &self.sheet);
         // The chooser's header and footer reach the edges of a window taller than its grid.
-        // The on-screen keyboard fills the grid itself and is left whole.
-        if self.launcher.entry().is_none() {
-            reach(viewport).appended(&mut list);
-        }
+        reach(viewport).appended(&mut list);
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

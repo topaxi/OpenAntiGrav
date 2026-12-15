@@ -59,7 +59,10 @@ fn a_lone_row_that_cannot_be_booted_shows_the_chooser() {
         ));
     }
     assert!(shows_chooser(&[compressed("a.vpk")], false));
-    assert!(shows_chooser(&[row("a.iso", State::NeedsKey)], false));
+    assert!(shows_chooser(
+        &[row("a.iso", State::Refused(Refusal::Encrypted))],
+        false
+    ));
     assert!(shows_chooser(
         &[row("a.iso", State::Unavailable("no".into()))],
         false

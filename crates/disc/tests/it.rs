@@ -10,7 +10,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod ground_truth;
-mod ps3_crypt_ground_truth;
+mod ps3_refusal_ground_truth;
 mod ps4_pkg_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

@@ -38,30 +38,9 @@ window.addEventListener("error", function (event) {
   </label>
   <button id="open-handle" class="button" hidden>Choose, and remember it</button>
   <button id="resume" class="button" hidden></button>
-  <p class="small">You can also drop the files, and a PS3 disc's key file, anywhere on this page.</p>
+  <p class="small">You can also drop the files anywhere on this page.</p>
   <p id="status" role="status"></p>
   <button id="cancel-prepare" class="button" type="button" hidden>Cancel</button>
-  <section id="keybox" aria-labelledby="keybox-title" hidden>
-    <h2 id="keybox-title">This disc needs its key</h2>
-    <p class="small">A PS3 disc image is encrypted. Its key is a small <code>.dkey</code>
-    or <code>.key</code> file, or 32 hex digits. It is used in this tab only and is never
-    uploaded.</p>
-    <label class="button" for="keyfile">Choose the key file
-      <input id="keyfile" type="file" accept=".dkey,.key,.txt">
-    </label>
-    <div class="keyrow">
-      <label for="keyhex">Or paste the key</label>
-      <input id="keyhex" type="text" autocomplete="off" autocapitalize="off"
-        spellcheck="false" maxlength="80" placeholder="32 hex digits">
-      <button id="keygo" class="button" type="button">Use this key</button>
-    </div>
-    <label class="small"><input id="keyremember" type="checkbox" checked>
-      Remember this key in this browser, for this disc</label>
-  </section>
-  <section id="saved" aria-labelledby="saved-title" hidden>
-    <h2 id="saved-title">Keys saved in this browser</h2>
-    <ul id="saved-keys"></ul>
-  </section>
   <table id="images">
     <caption>Disc images, and how far each gets in the browser</caption>
     <thead><tr><th>Game</th><th>Console</th><th>Region</th><th>Accepts</th><th>Today</th><th>Note</th></tr></thead>
@@ -69,7 +48,7 @@ window.addEventListener("error", function (event) {
     <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Races on Moa Therma White (Europe: Chromium and Firefox; USA: Chromium).</td></tr>
     <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PS2</td><td data-label="Region">Europe</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races, with its movies and music.</td></tr>
     <tr><td data-label="Game">Wipeout Pure</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races, with its movies and music.</td></tr>
-    <tr><td data-label="Game">WipEout HD / Fury</td><td data-label="Console">PS3</td><td data-label="Region">Europe</td><td data-label="Accepts">.iso, with its key if encrypted</td><td data-label="Today" class="races">Races</td><td data-label="Note">An encrypted .iso opens with its .dkey (or the key typed in); a decrypted one needs none.</td></tr>
+    <tr><td data-label="Game">WipEout HD / Fury</td><td data-label="Console">PS3</td><td data-label="Region">Europe</td><td data-label="Accepts">.iso, decrypted</td><td data-label="Today" class="races">Races</td><td data-label="Note">A decrypted .iso from your own disc. An encrypted one is refused.</td></tr>
     <tr><td data-label="Game">WipEout 2048</td><td data-label="Console">Vita</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.vpk</td><td data-label="Today" class="front">Races</td><td data-label="Note">Races from a .vpk (a .pkg from the store stays encrypted), but 2048's racing is incomplete. Its movies play in Chromium only.</td></tr>
     <tr><td data-label="Game">WipEout: Omega Collection</td><td data-label="Console">PS4</td><td data-label="Region">Europe</td><td data-label="Accepts">base .pkg, patch .pkg optional</td><td data-label="Today" class="front">Races</td><td data-label="Note">Pick both .pkg files at once; the base alone runs as an older build. A race runs in the browser, but Omega's racing is incomplete. The game ships no movies.</td></tr>
     </tbody>

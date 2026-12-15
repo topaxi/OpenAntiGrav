@@ -647,9 +647,6 @@ impl Session {
     /// Read by `app.rs` before it decides whether a raw key event is text or
     /// a game button. See [`crate::app::typing`].
     pub(crate) fn typing_is_open(&self) -> bool {
-        if let Stage::Launcher(stage) = self.stack.top() {
-            return stage.launcher.typing_is_open();
-        }
         let Some(stage) = self.stack.menus() else {
             return false;
         };
@@ -667,8 +664,7 @@ impl Session {
         }
     }
 
-    /// A file dropped on the window. The chooser takes a disc key or a disc
-    /// image; the main menu and the attract demo take a screenshot of ours
+    /// A file dropped on the window. The chooser takes a disc image; the main menu and the attract demo take a screenshot of ours
     /// (`session::shot_open`); every other stage leaves it alone.
     pub(crate) fn file_dropped(&mut self, path: &std::path::Path) {
         if let Stage::Launcher(stage) = self.stack.top_mut() {
@@ -680,13 +676,6 @@ impl Session {
         self.shot_dropped(path);
     }
 
-    /// Ctrl+V while the chooser's disc-key prompt is open: asks it to paste.
-    pub(crate) fn request_paste(&mut self) {
-        if let Stage::Launcher(stage) = self.stack.top_mut() {
-            stage.launcher.request_paste();
-        }
-    }
-
     /// Applies one decision off a desk keyboard, and says whether it was
     /// used.
     ///
@@ -694,23 +683,6 @@ impl Session {
     /// call site in `app.rs` for why that distinction is what keeps the arrow
     /// keys navigating the grid.
     pub(crate) fn typed(&mut self, typed: crate::app::typing::Typed) -> bool {
-        if let Stage::Launcher(stage) = self.stack.top_mut() {
-            return match typed {
-                crate::app::typing::Typed::Edit(oag_ui_screens::prompt::Edit::Type(c)) => {
-                    stage.launcher.type_digit(c);
-                    true
-                }
-                crate::app::typing::Typed::Edit(oag_ui_screens::prompt::Edit::Delete) => {
-                    stage.launcher.delete_digit();
-                    true
-                }
-                crate::app::typing::Typed::Accept => {
-                    stage.launcher.accept_entry();
-                    true
-                }
-                crate::app::typing::Typed::Ignore => false,
-            };
-        }
         let Some(stage) = self.stack.menus_mut() else {
             return false;
         };

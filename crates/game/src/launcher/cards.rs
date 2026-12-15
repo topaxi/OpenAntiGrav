@@ -3,7 +3,7 @@
 //!
 //! A card is a view over [`Launcher::rows`]: every row of a title is one of the
 //! card's *variants*, each drawn with that image's one picture. The cursor
-//! stays a row index, so what picking, the disc-key prompt and a dropped file do
+//! stays a row index, so what picking and a dropped file do
 //! is the list's own code. The focused card's shown variant is what the cursor
 //! sits on.
 //!
@@ -24,6 +24,7 @@ use oag_disc::Platform;
 use oag_display::space::SCREEN;
 use oag_gameplay::input::{Button, Input};
 
+use super::package::Refusal;
 use super::{Candidate, Launcher, State};
 
 /// The sheet key of `source`'s picture `name`.
@@ -68,7 +69,6 @@ pub struct Words {
     start: String,
     picture: String,
     quit: String,
-    encrypted: String,
 }
 
 impl Words {
@@ -83,7 +83,6 @@ impl Words {
             start: say("OAG_LAUNCHER_START"),
             picture: say("OAG_LAUNCHER_PICTURE"),
             quit: say("OAG_LAUNCHER_QUIT"),
-            encrypted: say("OAG_LAUNCHER_ENCRYPTED"),
         }
     }
 }
@@ -224,11 +223,7 @@ impl Launcher {
     }
 
     fn note_lines(&self) -> Vec<String> {
-        let encrypted = self
-            .cards
-            .as_ref()
-            .map_or("", |c| c.words.encrypted.as_str());
-        notes(self, encrypted)
+        notes(self)
     }
 
     fn selectable_card(&self, card: &Card) -> bool {
@@ -295,9 +290,9 @@ impl Launcher {
         self.sync();
     }
 
-    /// Confirms the focused card: boots it, or opens the key prompt.
+    /// Confirms the focused card: boots it, or starts its indexing.
     fn confirm_card(&mut self) -> Option<String> {
-        if self.open_entry() || self.request_index() {
+        if self.request_index() {
             return None;
         }
         self.pick()
@@ -654,19 +649,17 @@ fn released(row: &Candidate) -> (u16, u8) {
 }
 
 /// Why each row that will not open will not, for the lines under the cards.
-fn notes(launcher: &Launcher, encrypted: &str) -> Vec<String> {
+fn notes(launcher: &Launcher) -> Vec<String> {
     let rows = &launcher.rows;
     let mut out = Vec::new();
     for row in rows {
         match &row.state {
             State::Unavailable(why) => out.push(format!("{}: {why}", row.name)),
-            State::NeedsKey if !has_playable_copy(rows, row) => {
-                out.push(format!("{}: {encrypted}", row.name));
-            }
+            State::Refused(Refusal::Encrypted) if has_playable_copy(rows, row) => {}
             State::NeedsIndex { .. } | State::Refused(_) => {
                 out.extend(launcher.package_lines(row));
             }
-            State::NeedsKey | State::Playable(_) => {}
+            State::Playable(_) => {}
         }
         if out.len() >= MAX_NOTES {
             break;
@@ -716,7 +709,8 @@ pub fn build(rows: &[Candidate], pictures: &BTreeMap<String, String>) -> Vec<Car
                     None => titles.push((slug, vec![index])),
                 }
             }
-            None if matches!(row.state, State::NeedsKey) && has_playable_copy(rows, row) => {}
+            None if matches!(row.state, State::Refused(Refusal::Encrypted))
+                && has_playable_copy(rows, row) => {}
             None => closed.push(index),
         }
     }

@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
-"""Inspect / decrypt a PS3 BD-ROM image (redump-style .iso).
+"""Inspect a PS3 BD-ROM image (redump-style .iso).
 
-Layer 1 of PS3 disc protection only: the per-sector AES-128-CBC encryption of
-the disc's "encrypted regions". It does not touch SELF/SPRX/EDAT (layer 2), so
-an `EBOOT.BIN` this writes out is a readable SELF container and still encrypted
-code. See docs/formats/ps3-disc.md.
+Reads the region table and the plain files of an image; it does not decrypt
+anything (`docs/overview/legal.md`). An encrypted image's encrypted regions
+stay encrypted: `extract` writes only the files wholly in plain regions, or
+every file of an image that was already decrypted by other means. See
+docs/formats/ps3-disc.md.
 
-  ps3iso.py map     <iso>                 region table + which file lands where
-  ps3iso.py extract <iso> <outdir>        pull the files out (see below)
-  ps3iso.py oracle  <iso> <keyhex>        test a candidate key against known magic
-  ps3iso.py decrypt <iso> <keyhex> <out>  whole-image decrypt (needs a valid key)
+  ps3iso.py map     <iso>            region table + which file lands where
+  ps3iso.py extract <iso> <outdir>   pull the readable files out
 
-`extract` writes every file if the image is already decrypted, and only the
-files lying wholly in plain regions if it is not - the region table survives
-decryption unchanged, so the two cases are told apart by the oracle rather than
-by the table.
-
-<keyhex> is 32 hex chars. It is tried both as the sector key directly and as
-`data1` run through the documented secret, whichever the oracle accepts; a
-redump `.dkey` is the former. No key is stored in this repository.
+The region table survives decryption unchanged, so an already-decrypted image
+is told apart from an encrypted one by checking that files starting inside an
+encrypted region read as their format's magic, not by the table.
 """
 
 import argparse
@@ -26,22 +20,9 @@ import os
 import struct
 import sys
 
-try:
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-except ImportError:
-    sys.exit(
-        "ps3iso.py needs the Python package `cryptography`. Either run it as\n"
-        "  uv run --with cryptography python3 scripts/ps3iso.py ...\n"
-        "or install it first: `pip install cryptography`."
-    )
-
 SECTOR = 2048
-DATA1_SECRET = bytes.fromhex("REMOVED")
-# RPCS3 rpcs3/Loader/ISO.cpp, iso_file_decryption::set_key_from_d1: key_d1 and iv_d1.
-DATA1_IV = bytes.fromhex("REMOVED")
-
-# Magic bytes expected at the head of a file, keyed by extension. The oracle
-# turns "is this key right" into one AES call against a sector we can predict.
+# Magic bytes expected at the head of a file, keyed by extension. Used to tell
+# an already-decrypted image from an encrypted one.
 MAGIC_BY_EXT = {
     ".PSARC": b"PSAR",
     ".PNG": b"\x89PNG",
@@ -84,18 +65,6 @@ def region_of(regions, lba):
         if start <= lba <= end:
             return (start, end, enc)
     return None
-
-
-def decrypt_sector(key, lba, data):
-    iv = b"\x00" * 12 + struct.pack(">I", lba)
-    dec = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
-    return dec.update(data) + dec.finalize()
-
-
-def derive_from_data1(data1):
-    """disc key = AES-128-CBC(data1) under the documented secret and IV (RPCS3's)."""
-    enc = Cipher(algorithms.AES(DATA1_SECRET), modes.CBC(DATA1_IV)).encryptor()
-    return enc.update(data1) + enc.finalize()
 
 
 def walk_iso9660(f):
@@ -219,12 +188,6 @@ def cmd_extract(iso, outdir):
             print("write %-34s %d bytes" % (path, fsize))
 
 
-def candidate_keys(keyhex):
-    raw = bytes.fromhex(keyhex)
-    assert len(raw) == 16, "key must be 16 bytes / 32 hex chars"
-    return [("as-is (disc key)", raw), ("derived from data1", derive_from_data1(raw))]
-
-
 def oracle_targets(f, regions):
     """Files starting in an encrypted region whose first bytes we can predict.
 
@@ -233,9 +196,7 @@ def oracle_targets(f, regions):
     (encrypted region) - so the plain twin gives a full 2048-byte crib. Anything
     else falls back to its format's magic.
 
-    The twin crib assumes same-name same-size copies are byte-identical, which
-    is unverified (the second copy is the encrypted one). If that assumption is
-    wrong the oracle rejects a correct key; it can never accept a wrong one.
+    The twin crib assumes same-name same-size copies are byte-identical.
     """
     files = list(walk_iso9660(f))
     plain_by_name = {}
@@ -258,81 +219,15 @@ def oracle_targets(f, regions):
     return out
 
 
-def cmd_oracle(iso, keyhex):
-    with open(iso, "rb") as f:
-        regions = read_regions(f)
-        targets = oracle_targets(f, regions)
-        if not targets:
-            print("no known-magic file starts inside an encrypted region")
-            return 2
-        ok = False
-        for label, key in candidate_keys(keyhex):
-            hits = 0
-            for path, lba, magic in targets:
-                f.seek(lba * SECTOR)
-                plain = decrypt_sector(key, lba, f.read(SECTOR))
-                good = plain[: len(magic)] == magic
-                hits += good
-                print(
-                    "  %-20s %-40s lba=%-9s got %-14r %s"
-                    % (label, path, hex(lba), plain[:8], "OK" if good else "no")
-                )
-            if hits == len(targets):
-                print("\nKEY ACCEPTED (%s): %s" % (label, key.hex()))
-                ok = True
-        return 0 if ok else 1
-
-
-def cmd_decrypt(iso, keyhex, out):
-    with open(iso, "rb") as f:
-        regions = read_regions(f)
-        targets = oracle_targets(f, regions)
-        key = chosen = None
-        for label, cand in candidate_keys(keyhex):
-            good = True
-            for path, lba, magic in targets:
-                f.seek(lba * SECTOR)
-                if decrypt_sector(cand, lba, f.read(SECTOR))[: len(magic)] != magic:
-                    good = False
-                    break
-            if good:
-                key, chosen = cand, label
-                break
-        if key is None:
-            print("key rejected by the oracle; refusing to write garbage")
-            return 1
-        print("using key %s (%s)" % (key.hex(), chosen))
-        total = os.path.getsize(iso) // SECTOR
-        with open(out, "wb") as o:
-            for start, end, enc in regions:
-                f.seek(start * SECTOR)
-                for lba in range(start, min(end, total - 1) + 1):
-                    data = f.read(SECTOR)
-                    o.write(decrypt_sector(key, lba, data) if enc else data)
-                    if lba % 0x10000 == 0:
-                        print("  %d / %d sectors" % (lba, total), flush=True)
-        print("wrote %s" % out)
-        return 0
-
-
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="ps3iso.py",
         description=__doc__.split("\n\n")[0],
-        epilog="Needs the Python package `cryptography` "
-        "(`uv run --with cryptography python3 scripts/ps3iso.py ...`).",
     )
     commands = parser.add_subparsers(dest="cmd", required=True, metavar="command")
     for name, handler, arguments, help_text in (
         ("map", cmd_map, ["iso"], "print the region table and which file lands where"),
         ("extract", cmd_extract, ["iso", "outdir"], "pull the readable files out"),
-        ("oracle", cmd_oracle, ["iso", "keyhex"], "test a candidate key"),
-        (
-            "decrypt",
-            cmd_decrypt,
-            ["iso", "keyhex", "out"],
-            "write a whole-image decrypted copy (keyhex: 32 hex chars, your disc's own key)",
-        ),
     ):
         sub = commands.add_parser(name, help=help_text, description=help_text)
         for argument in arguments:

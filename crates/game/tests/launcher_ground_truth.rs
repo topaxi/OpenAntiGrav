@@ -11,6 +11,7 @@
 
 use std::path::PathBuf;
 
+use oag_game::launcher::package::Refusal;
 use oag_game::launcher::{self, State};
 
 /// **`exact`, not `image`.** Every test here is about the image *files* rather
@@ -52,27 +53,20 @@ fn each_pressing_identifies_as_its_own_title() {
     }
 }
 
-/// The reason the unavailable row exists at all.
+/// The reason the refused row exists at all.
 ///
 /// The encrypted image and the decrypted one carry the same serial - the
 /// `PS3_DISC.SFB` that answers it is outside the encrypted region - so nothing
 /// short of trying to open the archives can tell them apart, and a chooser that
-/// filtered on identity alone would offer the wrong one.
-#[cfg(unix)]
+/// filtered on identity alone would offer the wrong one. The encrypted one is
+/// refused by name and never offered to play.
 #[test]
 #[ignore = "needs a disc image under data/images/"]
-fn an_encrypted_ps3_image_is_listed_with_the_fix_rather_than_hidden() {
+fn an_encrypted_ps3_image_is_listed_and_refused_rather_than_hidden() {
     let Some(encrypted) = image("hdfury-ps3-eu.iso") else {
         return;
     };
-    // A symlink in a directory of its own, so the `.dkey` that sits beside the
-    // real image is not beside this one.
-    let dir = oag_testdata::scratch::dir("launcher-locked");
-    let link = dir.join("hdfury-ps3-eu.iso");
-    let _ = std::fs::remove_file(&link);
-    std::os::unix::fs::symlink(&encrypted, &link).unwrap();
-
-    let rows = launcher::survey(std::slice::from_ref(&link));
+    let rows = launcher::survey(std::slice::from_ref(&encrypted));
     let row = rows.first().expect("one path in, one row out");
     assert_eq!(row.platform.to_string(), "PS3");
     assert_eq!(
@@ -80,69 +74,16 @@ fn an_encrypted_ps3_image_is_listed_with_the_fix_rather_than_hidden() {
         Some("BCES-00664"),
         "the identity block reads through the encryption"
     );
-    let keys_stored = oag_disc::ps3_crypt::keys_dir()
-        .and_then(|d| std::fs::read_dir(d).ok())
-        .is_some_and(|mut d| d.next().is_some());
-    if keys_stored {
-        // This machine's own keys directory unlocked it; that path is the
-        // `ps3_crypt_ground_truth` suite's, not this one's.
-        std::fs::remove_dir_all(&dir).ok();
-        return;
-    }
     assert!(
         !row.is_playable(),
-        "a locked image must not be offered to play"
+        "an encrypted image must not be offered to play"
     );
-    assert!(row.is_selectable(), "a locked image offers the key prompt");
-    assert!(matches!(row.state, State::NeedsKey), "{:?}", row.state);
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-/// A key file dropped on the chooser, judged by the real disc: the key beside
-/// the image opens it, another does not, and neither is written anywhere (the
-/// store seam only records).
-#[cfg(unix)]
-#[test]
-#[ignore = "needs the encrypted HD image and its key"]
-fn a_dropped_key_file_unlocks_the_encrypted_image_it_belongs_to() {
-    use std::cell::RefCell;
-    let (Some(encrypted), Some(key_file)) =
-        (image("hdfury-ps3-eu.iso"), image("hdfury-ps3-eu.dkey"))
-    else {
-        return;
-    };
-    let dir = oag_testdata::scratch::dir("launcher-drop");
-    let link = dir.join("hdfury-ps3-eu.iso");
-    let _ = std::fs::remove_file(&link);
-    std::os::unix::fs::symlink(&encrypted, &link).unwrap();
-    let rows = launcher::survey(std::slice::from_ref(&link));
-    if !matches!(rows[0].state, State::NeedsKey) {
-        // This machine's own keys directory already unlocks it.
-        std::fs::remove_dir_all(&dir).ok();
-        return;
-    }
-    let key = std::fs::read(key_file).unwrap();
-    let opens = |image: &std::path::Path, key: &oag_disc::ps3_crypt::DiscKey| {
-        oag_disc::ps3_crypt::key_opens(image, key).unwrap()
-    };
-
-    let stored = RefCell::new(0);
-    let mut chooser = launcher::Launcher::new(rows.clone());
-    chooser.dropped_key_with(&[7u8; 16], opens, |_, _| {
-        *stored.borrow_mut() += 1;
-        Ok(())
-    });
-    assert_eq!(*stored.borrow(), 0, "a key for another disc is not stored");
-    assert!(chooser.entry().is_some(), "and the prompt says why");
-
-    let mut chooser = launcher::Launcher::new(rows);
-    chooser.dropped_key_with(&key, opens, |_, name| {
-        assert_eq!(name, "hdfury-ps3-eu", "stored under the image's own stem");
-        *stored.borrow_mut() += 1;
-        Ok(())
-    });
-    assert_eq!(*stored.borrow(), 1, "the disc's own key is stored once");
-    std::fs::remove_dir_all(&dir).ok();
+    assert!(!row.is_selectable());
+    assert!(
+        matches!(row.state, State::Refused(Refusal::Encrypted)),
+        "{:?}",
+        row.state
+    );
 }
 
 /// The PS4 extract is a directory rather than a disc image, so
