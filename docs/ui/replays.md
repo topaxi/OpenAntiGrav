@@ -416,6 +416,12 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   and 4. The run itself took 6.5 ms (Pulse) and 4.5 ms (HD) for 402 ticks, 116 ms (Pulse) and
   151 ms (HD) for 6002, headless, load average 10 to 16; at about 20 to 25 us a tick, an hour-long
   race would be some 5 s of it (extrapolated, not run). A phone and the web were not measured.
+  The run goes as far as the opening pass has vouched for and waits for the rest; the pass is read
+  before its prefix, because it publishes its last prefix before it says it has ended: read the other
+  way round, a pass that ended between the two reads paired an ended pass with a prefix short of the
+  shot, and the open fell back on a keyframe seek (a craft-in-frame Pure shot 5,473 pixels off under
+  a load average of 80, 25 when the run is whole; found with a delay injected on both sides of the
+  race, which turns the old order red every time).
 - **The way in, on the command line:** `oag-game --replay-png FILE.png [DISC]` starts the game
   with no boot movie and no intro screen (the logos, language and title screens: the menus open on the
   first frame, as `--demo`'s do, and the intro movies are not read) and opens the file as soon as the
