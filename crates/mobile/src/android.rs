@@ -9,6 +9,12 @@ use winit::platform::android::activity::AndroidApp;
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 
+/// The app's internal files directory: real storage that takes symbolic links, which the shared
+/// storage under [`prepare`]'s roots does not.
+pub(crate) fn internal_dir() -> Option<std::path::PathBuf> {
+    APP.get().and_then(AndroidApp::internal_data_path)
+}
+
 /// Points the working directory and the XDG roots at the app's files directory,
 /// then keeps `app` for [`event_loop`].
 ///

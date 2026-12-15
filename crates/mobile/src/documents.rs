@@ -34,6 +34,13 @@ pub const fn available() -> bool {
     cfg!(target_os = "android")
 }
 
+/// Where the links to picked documents live: the app's internal storage, which takes symbolic
+/// links (the shared storage the games folder is on does not), else `fallback`.
+#[must_use]
+pub fn link_dir(fallback: &Path) -> PathBuf {
+    imp::internal_dir().map_or_else(|| fallback.to_path_buf(), |dir| dir.join("picked"))
+}
+
 /// A name safe to give a link in one folder: no separator or control character, never empty,
 /// never `.` or `..`, never hidden.
 #[must_use]
@@ -145,7 +152,11 @@ pub fn take_picked() -> Result<Option<Vec<String>>, Error> {
 pub fn open(uri: &str, dir: &Path) -> Result<(Document, PathBuf), Error> {
     let doc = imp::describe(uri)?;
     let fd = imp::open(uri)?;
-    let link = make_link(dir, &doc.name, &fd_path(fd)).map_err(|e| Error::System(e.to_string()))?;
+    let link = make_link(dir, &doc.name, &fd_path(fd))
+        .map_err(|e| Error::System(format!("cannot link the document: {e}")))?;
+    // Reading the link is reading the document, or the add cannot start: say why, here.
+    std::fs::File::open(&link)
+        .map_err(|e| Error::System(format!("cannot read the document through its link: {e}")))?;
     Ok((doc, link))
 }
 
@@ -168,6 +179,10 @@ mod imp {
 
     fn sys(e: jni::errors::Error) -> Error {
         Error::System(e.to_string())
+    }
+
+    pub(super) fn internal_dir() -> Option<std::path::PathBuf> {
+        crate::android::internal_dir()
     }
 
     pub(super) fn begin_pick() -> Result<(), Error> {
@@ -275,6 +290,10 @@ mod imp {
     use super::{Document, Error};
 
     const NO: Error = Error::Unsupported("the document picker is Android's");
+
+    pub(super) fn internal_dir() -> Option<std::path::PathBuf> {
+        None
+    }
 
     pub(super) fn begin_pick() -> Result<(), Error> {
         Err(NO)

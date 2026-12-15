@@ -71,13 +71,15 @@ pub fn pick_files(_title: &str) -> Picked {
     Picked::Unavailable
 }
 
-/// Where the picked documents' links live: under the app's cache, never in the games folder.
+/// Where the picked documents' links live: never in the games folder.
 #[must_use]
 pub fn picked_links() -> PathBuf {
-    dirs::cache_dir()
-        .unwrap_or_else(|| PathBuf::from("cache"))
-        .join("oag")
-        .join("picked")
+    oag_mobile::documents::link_dir(
+        &dirs::cache_dir()
+            .unwrap_or_else(|| PathBuf::from("cache"))
+            .join("oag")
+            .join("picked"),
+    )
 }
 
 /// Waits for the phone's picker and opens what it returns: `poll` says `None` while the picker is

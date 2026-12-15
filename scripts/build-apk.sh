@@ -157,7 +157,9 @@ cat > "$stage/AndroidManifest.xml" <<MANIFEST
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity-alias android:name="android.app.NativeActivity" android:targetActivity="org.openantigrav.game.OagActivity" android:exported="true" />
+        <activity-alias android:name="android.app.NativeActivity" android:targetActivity="org.openantigrav.game.OagActivity" android:exported="true">
+            <meta-data android:name="android.app.lib_name" android:value="oag_android" />
+        </activity-alias>
         $profileable
     </application>
 </manifest>
