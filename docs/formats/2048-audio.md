@@ -194,8 +194,7 @@ has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, 
 `SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). Held cues play one waveform, except the Missile's three (below). `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
-Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` parses, but which cue a collision plays is
-unread), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
+Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` holds no `.COLLISIONS`; the contact cues play from `shipHD.bnk`, "Contact cues"), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
 `MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the craft-death, mine and bomb explosions stay
 unwired (their triggers are unread).
 
@@ -275,3 +274,23 @@ location only): its load report now names the real cause, `env12_techdera.bnk is
 not a sound bank: unsupported bank version 1145588546` (`BKHD`), as one WARN
 line instead of a missing-file one. Nothing resolves on Omega. 2048's three shared labels (`crowd`, `gentrak`) exist on
 Omega as `crowd.bnk`, `crowd_NGP.bnk` and `generaltrack.bnk`.
+
+## Contact cues (2026-12-15)
+
+`.COLLISIONS`, `.COLLISIONS_1`, `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD` are cues of `shipHD.bnk`
+(`SBlk` version 5, found by hash: `oag_2048::race::contact_cues::SHIP_CONTACT_CUES`). The race
+asked for them by spelled name until this date and played none. `FUN_811c5c3a` hands the cue
+`[severity, other == 0, perspective, 0]`
+([collision-cues.md](../ghidra/functions/ps3-hdfury-eu/collision-cues.md), "Lineage"). What the Vita
+walk needed, each proven on the disc (`a_2048_contact_plays_the_child_its_severity_and_surface_select`,
+`sfx_2048_weapon_cues_ground_truth.rs`):
+
+| Fact | Evidence |
+| --- | --- |
+| A version 5 child record (`0x05`, `0x08`) names its child by hash: `+0x0c` is `0xffffffff`, `+0x10` the FNV-1 hash, `+0x14` the spelled name (12 bytes, so `c_CShipShip_1` is cut) | the records of `.COLLISIONS` (`c_CShipShip` `0x71fdb761`, `c_CShipWall` `0x474d708b`) |
+| A guard on a non-negative variable reads the handler's parameter byte, which for a posted cue is the caller's variable | the walk at `[severity, surface, 1, 0]` reaches `Collide_S_1`, `_M_1`, `_L_1` and `c_CShipWallS/M/L`, never another |
+| `0x30` is the alternate group: `FUN_8134f1b4`, record `[count, stride, mode, history]` at the operand's parameter offset | the walk completes with it and does not without |
+
+Which sound the event cue picks: small for severity 0, medium for 1, a ship's large is the medium and
+a wall's the large (`Collide_L_1`). Perspective 1 and 2 pick the same child. Omega: checked,
+applies, not wired (its events are Wwise switches set once per race).

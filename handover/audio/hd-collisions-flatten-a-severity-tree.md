@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega]
-updated: 2026-11-16
+updated: 2026-12-15
 summary: "HD .COLLISIONS plays from the impulse law; .GRIND held back until wall contacts match the original; open: pair normal, pan, cage, 2048, Omega"
 size: M (50)
 difficulty: medium (55)
@@ -118,7 +118,7 @@ and the text under it describe the state before. What is left:
 | 3 | The player's cues are placed on the craft, not panned | the original plays them unplaced with a pan of `-31.5` (cockpit `-90`) times the impulse direction's listener-space x | `0x000d8c98`..`0x000d8d6c`; how `Sound_PlayBankCue` applies the pan argument is unread | read the pan argument's consumer, then a per-event pan on `CueEvent` |
 | 4 | The collision cage's contacts are not heard | `CageResponse` carries no normal | `crates/physics/src/cage.rs` | report the normal, feed `note_contact_impulse` |
 | 5 | No race-state gate, no Detonator branch (mode 14 plays the shield names from another bank), no cockpit perspective | read, not wired | `0x000d9174`, `0x000d925c` | small, once a mode map exists |
-| 6 | 2048 and Omega keep the re-armed cue | 2048's race cues are a flat pick; Omega's are Wwise switches (`CollisionSize*`, `CollisionType*`), player only | collision-cues.md, "Lineage" | 2048 after its cue walk; Omega: set the two switches on `_COLLISIONS_1`, `_GRIND` |
+| 6 | Omega keeps the re-armed cue (2048 landed 2026-12-15: its contact cues walk per severity and surface from `shipHD.bnk`, grind held back as on HD; the settings test is `GameMode_IsHdLineage`, so the event cue `.COLLISIONS_1` plays) | Omega's are Wwise switches (`CollisionSize*`, `CollisionType*`), player only; its path sets states once per race | collision-cues.md, "Lineage" | Omega after a 2048 wiring reaches it: a per-play switch on `_COLLISIONS_1`, `_GRIND` |
 
 
 **2026-11-15 (lane `hd-sound-audit`): the selection mechanism is recovered, the severity's input

@@ -31,16 +31,17 @@ pub const IMPULSE_LAW: ImpulseLaw = ImpulseLaw {
 
 /// The contact cues in `shipHD.bnk`, found by hash and walked per block of cue variables.
 ///
-/// `.COLLISIONS` is the cue the executable posts when its settings test passes and
-/// `.COLLISIONS_1` (quieter children `c_CShipShip_1`, `c_CShipWall_1`) when it fails
-/// (`FUN_81000930(&DAT_8153fc40, -1)`: a stored value at `+0xe4` under `0x17`); what that value
-/// is, is unread, so the first is taken.
+/// The executable posts `.COLLISIONS` for a named mode and `.COLLISIONS_1` otherwise
+/// (`FUN_81000930`, `GameMode_IsHdLineage`: mode id below `0x17`), as it posts the legacy or the
+/// `NGP_` weapon names (`docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`). Every race
+/// 2048's own front end starts is an event, and this port's race box takes the event path, so the
+/// collision cue is `.COLLISIONS_1` (children `c_CShipShip_1`, `c_CShipWall_1`).
 pub const SHIP_CONTACT_CUES: &HashedCues = &HashedCues {
     bank: r"Data\audio\sound\shipHD.bnk",
     // 240 Hz, `Scream_RunMasterTicks`.
     list_tick: oag_title::SequenceTick::Vita,
     cues: &[
-        (".COLLISIONS", Plays(".COLLISIONS")),
+        (".COLLISIONS", Plays(".COLLISIONS_1")),
         (".COLLSHIELD", Plays(".COLLSHIELD")),
         (".GRIND", Plays(".GRIND")),
         (".GRINDSHIELD", Plays(".GRINDSHIELD")),

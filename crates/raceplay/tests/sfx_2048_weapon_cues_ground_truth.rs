@@ -293,8 +293,8 @@ fn tree_waveforms(
 
 /// 2048's contact cues pick the child their severity and surface select, as HD's do
 /// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Lineage"): `FUN_811c5c3a` hands
-/// `.COLLISIONS` `[severity, other == 0, perspective]`, and the cue's guards read them as the
-/// handler's parameters. A light scrape plays a small child and a hard wall hit a large one.
+/// `.COLLISIONS_1` `[severity, other == 0, perspective]`, and the cue's guards read them as the
+/// handler's parameters. A light scrape plays a small take and a hard wall hit a large one.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn a_2048_contact_plays_the_child_its_severity_and_surface_select() {
@@ -333,36 +333,29 @@ fn a_2048_contact_plays_the_child_its_severity_and_surface_select() {
         }
         heard
     };
-    // The child the bank authors for each block, ship against wall (M, L, L and S, M, L).
+    // The sound the bank authors for each block of `.COLLISIONS_1` (the event path's cue: its
+    // `c_CShipShip_1` and `c_CShipWall_1` choose among the small, medium and large `c_CS_*`
+    // takes by severity; a ship hit's large is the medium).
     for (variables, child) in [
-        ([0, 0, 1, 0], "c_CShipShipM"),
-        ([1, 0, 2, 0], "c_CShipShipL"),
-        ([2, 0, 1, 0], "c_CShipShipL"),
-        ([0, 1, 1, 0], "c_CShipWallS"),
-        ([1, 1, 2, 0], "c_CShipWallM"),
-        ([2, 1, 1, 0], "c_CShipWallL"),
+        ([0, 0, 1, 0], "Collide_S_1"),
+        ([0, 1, 2, 0], "Collide_S_1"),
+        ([1, 0, 1, 0], "Collide_M_1"),
+        ([1, 1, 2, 0], "Collide_M_1"),
+        ([2, 0, 1, 0], "Collide_M_1"),
+        ([2, 1, 1, 0], "Collide_L_1"),
     ] {
         let heard = plays(Cue::Collision, variables);
         let authored = tree_waveforms(&ship, child);
         assert!(
-            heard.is_subset(&authored),
+            !heard.is_empty() && heard.is_subset(&authored),
             "{variables:?} plays waveforms outside {child}: {heard:?}"
         );
     }
-    // The wall's small and large children share waveform data and differ in the layers they
-    // stack: three voices against six.
-    let voices = |variables| {
-        loaded
-            .view
-            .sounds
-            .contact_voices(Cue::Collision, variables, &mut oag_core::Rng::new(3))
-            .expect("the block builds")
-            .len()
-    };
-    assert_eq!(
-        (voices([0, 1, 1, 0]), voices([2, 1, 1, 0])),
-        (3, 6),
-        "a scrape and a hard wall hit sound alike"
+    let light = plays(Cue::Collision, [0, 1, 1, 0]);
+    let hard = plays(Cue::Collision, [2, 1, 1, 0]);
+    assert!(
+        light.is_disjoint(&hard),
+        "a scrape and a hard wall hit share a sound: {light:?} {hard:?}"
     );
     // The shield's twin and the grind pair build every block as well.
     for (cue, severity) in [
