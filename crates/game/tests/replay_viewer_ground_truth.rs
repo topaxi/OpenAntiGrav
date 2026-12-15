@@ -162,8 +162,7 @@ const TO_THE_FIELD: &str = "boot; select racebox; press cross; until page=race; 
 
 /// The REPLAYS page, with the list of recordings landed: it is read on a worker, and a WATCH
 /// pressed before it lands has no recording under the cursor and does nothing.
-const TO_THE_LIST: &str =
-    "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ";
+const TO_THE_LIST: &str = "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ";
 
 fn text<'a>(state: &'a Value, key: &str) -> Option<&'a str> {
     state.get(key).and_then(Value::as_str)
