@@ -6,9 +6,8 @@ byte-scanning for a `lui`/`addiu` pair, by following a jump table by hand, by
 reading the decompiler instead of the xref tool - before anyone measured the
 cause. The cause is that `ghidra-emotionengine-reloaded`'s `EE_ElfExtension`
 wins ELF adapter selection for PSP files, so `Allegrex_ElfExtension`'s
-relocation pass never runs and the relocation table stays empty. See
-docs/ghidra/workflow.md and
-scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch.
+relocation pass never runs and the relocation table stays empty (an
+Allegrex built before upstream's 7ec7419). See docs/ghidra/workflow.md.
 
 The primary check is one number: a PSP program whose relocation table has zero
 entries did not have its relocations applied, full stop. That is unambiguous,

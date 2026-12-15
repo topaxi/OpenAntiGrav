@@ -12,50 +12,36 @@
 # buildExtension.gradle stamps the version from the installation being built
 # against, so a source build always declares the right one.
 #
-# One local patch is applied before building:
-# scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch. Without it
-# a PSP import silently loads with **no relocations applied at all** whenever
-# ghidra-emotionengine-reloaded is installed alongside - that module's
-# EE_ElfExtension declares a higher extension-point priority and inherits stock
-# MIPS_ElfExtension's "any EM_MIPS" claim, so it wins adapter selection for PSP
-# files and Allegrex's own relocation pass never runs. The patch file's header
-# has the full mechanism; docs/ghidra/workflow.md has the measurements.
-#
-# Because a patch has to apply, --ref defaults to the exact commit it was
-# written against rather than to master. Moving to a newer upstream means
-# re-verifying the patch applies and re-measuring the import.
+# --ref defaults to a pinned commit that has been built against Ghidra 12.2. It must not be older
+# than upstream's 7ec7419: before that a PSP import silently loaded with no relocations applied
+# whenever ghidra-emotionengine-reloaded was installed too (docs/ghidra/workflow.md, "Why a PSP
+# import silently loses every relocation").
 #
 # Usage:
-#   scripts/build-ghidra-allegrex.sh [--ref <git-ref>] [--clean] [--no-patch]
+#   scripts/build-ghidra-allegrex.sh [--ref <git-ref>] [--clean]
 #
 # Environment:
 #   GHIDRA_INSTALL_DIR   Ghidra root. Default: /opt/ghidra
-#   JAVA_21_HOME         JDK 21 home. Default: autodetected.
+#   GHIDRA_JAVA_HOME   JDK home. Default: the oldest installed one this Ghidra accepts.
 
 set -euo pipefail
 
 REPO_URL="https://github.com/kotcrab/ghidra-allegrex.git"
 GHIDRA_INSTALL_DIR="${GHIDRA_INSTALL_DIR:-/opt/ghidra}"
 
-# The exact commit the patch in scripts/patches/ was written and verified
-# against.
-BASE_COMMIT="aec4265"
+BASE_COMMIT="4e46aa1"
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checkout_dir="$project_root/data/tools/ghidra-allegrex"
 output_dir="$project_root/data/tools"
 
-patch_path="$project_root/scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch"
-
 ref="$BASE_COMMIT"
 clean=0
-apply_patch=1
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --ref)   ref="${2:?--ref needs a value}"; shift 2 ;;
         --clean) clean=1; shift ;;
-        --no-patch) apply_patch=0; shift ;;
         # Print the header comment block, however long it happens to be.
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/,""); print; next} NR>2 {exit}' \
                        "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -83,30 +69,12 @@ ghidra_version="$(sed -n 's/^application\.version=//p' "$app_props" | tr -d '\r[
 [[ -n $ghidra_version ]] || die "could not read application.version from $app_props"
 echo "Ghidra $ghidra_version at $GHIDRA_INSTALL_DIR"
 
-# JDK 21 specifically. The upstream Gradle wrapper is 8.10.2, which does not
-# support JDK 23 or newer, and Kotlin here declares jvmToolchain(21). Building
-# with a newer default JDK fails with an unhelpful Gradle error.
-step "Locating JDK 21"
+step "Locating a JDK"
 
-if [[ -n ${JAVA_21_HOME:-} ]]; then
-    java_home="$JAVA_21_HOME"
-else
-    java_home=""
-    for candidate in \
-        /usr/lib/jvm/java-21-openjdk \
-        /usr/lib/jvm/java-21-openjdk-amd64 \
-        /usr/lib/jvm/temurin-21-jdk \
-        /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
-    do
-        [[ -x $candidate/bin/javac ]] && { java_home="$candidate"; break; }
-    done
-fi
+# shellcheck source=scripts/ghidra-java.sh
+source "$project_root/scripts/ghidra-java.sh"
+java_home="$(ghidra_java_home "$app_props")" || exit 1
 
-[[ -n $java_home && -x $java_home/bin/javac ]] || die \
-    "no JDK 21 found. Install it (Arch: sudo pacman -S jdk21-openjdk) or set JAVA_21_HOME.
-   The Gradle wrapper this project uses does not support newer JDKs."
-
-echo "JDK 21 at $java_home"
 "$java_home/bin/java" -version 2>&1 | head -1
 
 step "Fetching ghidra-allegrex ($ref)"
@@ -126,41 +94,32 @@ fi
 # Resolve the ref locally so a branch name and a tag both work, and so the
 # build is reproducible from the printed commit.
 if git -C "$checkout_dir" rev-parse --verify --quiet "origin/$ref" >/dev/null; then
-    git -C "$checkout_dir" checkout --quiet --detach "origin/$ref"
+    git -C "$checkout_dir" checkout --quiet --force --detach "origin/$ref"
 else
-    git -C "$checkout_dir" checkout --quiet --detach "$ref"
+    git -C "$checkout_dir" checkout --quiet --force --detach "$ref"
 fi
 git -C "$checkout_dir" clean -qfd
 
 echo "at $(git -C "$checkout_dir" rev-parse --short HEAD) ($(git -C "$checkout_dir" log -1 --format=%cs))"
 
-if [[ $apply_patch -eq 1 ]]; then
-    step "Applying $(basename "$patch_path")"
+step "Building with the JDK found above"
 
-    [[ -f $patch_path ]] || die "$patch_path not found."
+# Upstream asks Gradle for a toolchain of exactly one Java release. Any newer compiler can target
+# that release, so ask for the bytecode level instead.
+sed -i -E 's/^( *)jvmToolchain\(([0-9]+)\)$/\1compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget("\2") }/' \
+    "$checkout_dir/build.gradle"
+! grep -q jvmToolchain "$checkout_dir/build.gradle" \
+    || die "could not replace the jvmToolchain line in $checkout_dir/build.gradle"
 
-    # `git clean -qfd` above resets the tree, so this always applies to a
-    # pristine checkout. A failure here means the ref moved away from the
-    # commit the patch was written against - see the patch file's header.
-    if ! patch -d "$checkout_dir" -p1 --dry-run -i "$patch_path" >/dev/null 2>&1; then
-        die "$(basename "$patch_path") does not apply to $ref.
-   It was written against $BASE_COMMIT. Either build that ref, rebase the patch
-   and re-measure a PSP import, or pass --no-patch to build without the fix
-   (which leaves PSP imports with no relocations applied - see the patch header)."
-    fi
-    patch -d "$checkout_dir" -p1 -i "$patch_path"
-else
-    step "Skipping the local patch (--no-patch)"
-fi
-
-step "Building"
+# The system Gradle when there is one: a wrapper pins a version that may refuse a newer JDK.
+gradle="$(command -v gradle || echo "$checkout_dir/gradlew")"
 
 # GHIDRA_INSTALL_DIR is what build.gradle reads to locate buildExtension.gradle,
 # which is also what stamps the extension version.
 env -u JAVA_TOOL_OPTIONS \
     JAVA_HOME="$java_home" \
     GHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR" \
-    "$checkout_dir/gradlew" \
+    "$gradle" \
         --project-dir "$checkout_dir" \
         --no-daemon \
         buildExtension
@@ -188,19 +147,10 @@ cp -f "$zip_path" "$final"
 
 step "Done"
 
-if [[ $apply_patch -eq 1 ]]; then
-    patch_state="with $(basename "$patch_path")"
-else
-    patch_state="WITHOUT the local patch - PSP imports will load with no
-            relocations applied if ghidra-emotionengine-reloaded is also
-            installed. See docs/ghidra/workflow.md."
-fi
-
 cat <<EOF
 Extension: $final
 Declares:  version=$declared  (matches Ghidra $ghidra_version)
 Built from: $(git -C "$checkout_dir" rev-parse --short HEAD)
-Patched:   $patch_state
 
 Install it:
   1. Ghidra: File > Install Extensions > + > select the zip above

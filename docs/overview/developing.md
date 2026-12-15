@@ -87,11 +87,10 @@ MSVC target (`cl.exe` needs none, `clang-cl` does).
 All of it is in [toolchain](../reverse-engineering/toolchain.md); this is the short
 list.
 
-- **[Ghidra](https://ghidra-sre.org)** 11 or newer with a JDK 21 or newer, and the
+- **[Ghidra](https://ghidra-sre.org)** 11 or newer with the JDK it asks for (21 for 12.1, 25 for 12.2), and the
   GhidraMCP bridge the repository's `.mcp.json` starts
   ([setup](../reverse-engineering/toolchain.md#ghidramcp)).
-- **The Allegrex processor module** for PSP code (`just build-allegrex`, needs
-  JDK 21). Stock Ghidra silently mis-decodes PSP vector instructions, so this is
+- **The Allegrex processor module** for PSP code (`just build-allegrex`). Stock Ghidra silently mis-decodes PSP vector instructions, so this is
   required for PSP work, not optional. See
   [Allegrex and the VFPU](../psp/allegrex-vfpu.md).
 - **Emulators**, which behavioural verification is measured against: PPSSPP

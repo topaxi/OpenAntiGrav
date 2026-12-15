@@ -101,13 +101,10 @@ of differing scope. They are **one bug, seen four times**, and
 `real = pseudo + 0x08804000` is the right correction for every one of them
 because the image base is precisely what was never added.
 
-The fix is
-[`scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch`](../../scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch),
-applied by `just build-allegrex`: it raises Allegrex's extension-point priority
-above EE's and narrows its predicate to PSP files, so the mirror-image bug
-cannot appear on PS2 imports instead. **Written and compile-checked, not
-installed** - installing it and reimporting the databases is a maintainer
-action, and until it happens every PSP database still has this.
+The fix is upstream's since 2026-08-25 (`7ec7419`, ghidra-allegrex issue 49): Allegrex's
+extension-point priority is above EE's and its predicate accepts PSP files only, so the mirror-image
+bug cannot appear on PS2 imports instead. `just build-allegrex` pins a newer commit. A database
+imported before the fix still has no relocations until it is imported again.
 
 #### The import order, and why it flips with the patch
 

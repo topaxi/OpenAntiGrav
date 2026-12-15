@@ -31,7 +31,7 @@
 #
 # Environment:
 #   GHIDRA_INSTALL_DIR      Ghidra root. Default: /opt/ghidra
-#   JAVA_21_HOME            JDK 21 home. Default: autodetected.
+#   GHIDRA_JAVA_HOME   JDK home. Default: the oldest installed one this Ghidra accepts.
 #   VITA_LOADER_REDUX_DIR   Checkout + build location. Default: data/tools/VitaLoaderRedux
 
 set -euo pipefail
@@ -85,29 +85,12 @@ if [[ $ghidra_major -lt 12 ]]; then
     echo "warning: VitaLoaderRedux requires Ghidra 12.0+; $ghidra_version may not build or load." >&2
 fi
 
-# JDK 21 specifically - same wrapper constraint as Allegrex, since this
-# project borrows that wrapper.
-step "Locating JDK 21"
+step "Locating a JDK"
 
-if [[ -n ${JAVA_21_HOME:-} ]]; then
-    java_home="$JAVA_21_HOME"
-else
-    java_home=""
-    for candidate in \
-        /usr/lib/jvm/java-21-openjdk \
-        /usr/lib/jvm/java-21-openjdk-amd64 \
-        /usr/lib/jvm/temurin-21-jdk \
-        /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
-    do
-        [[ -x $candidate/bin/javac ]] && { java_home="$candidate"; break; }
-    done
-fi
+# shellcheck source=scripts/ghidra-java.sh
+source "$project_root/scripts/ghidra-java.sh"
+java_home="$(ghidra_java_home "$app_props")" || exit 1
 
-[[ -n $java_home && -x $java_home/bin/javac ]] || die \
-    "no JDK 21 found. Install it (Arch: sudo pacman -S jdk21-openjdk) or set JAVA_21_HOME.
-   The Gradle wrapper this project borrows does not support newer JDKs."
-
-echo "JDK 21 at $java_home"
 "$java_home/bin/java" -version 2>&1 | head -1
 
 step "Locating a Gradle wrapper (borrowed from ghidra-allegrex)"
@@ -135,9 +118,9 @@ else
 fi
 
 if git -C "$checkout_dir" rev-parse --verify --quiet "origin/$ref" >/dev/null; then
-    git -C "$checkout_dir" checkout --quiet --detach "origin/$ref"
+    git -C "$checkout_dir" checkout --quiet --force --detach "origin/$ref"
 else
-    git -C "$checkout_dir" checkout --quiet --detach "$ref"
+    git -C "$checkout_dir" checkout --quiet --force --detach "$ref"
 fi
 git -C "$checkout_dir" clean -qfd
 
@@ -145,10 +128,13 @@ echo "at $(git -C "$checkout_dir" rev-parse --short HEAD) ($(git -C "$checkout_d
 
 step "Building"
 
+# The system Gradle when there is one: a wrapper pins a version that may refuse a newer JDK.
+gradle="$(command -v gradle || echo "$allegrex_dir/gradlew")"
+
 env -u JAVA_TOOL_OPTIONS \
     JAVA_HOME="$java_home" \
     GHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR" \
-    "$allegrex_dir/gradlew" \
+    "$gradle" \
         --project-dir "$checkout_dir" \
         --no-daemon \
         buildExtension

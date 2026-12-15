@@ -112,35 +112,32 @@ extension without any obvious complaint.
 
 | Requirement | Why |
 | --- | --- |
-| **JDK 21** | The upstream Gradle wrapper is 8.10.2, which does not support JDK 23+, and the build declares `jvmToolchain(21)`. A newer default JDK fails with an unhelpful Gradle error. |
-| Ghidra install | Read via `GHIDRA_INSTALL_DIR`, default `/opt/ghidra`. Ghidra's `application.gradle.min` is 8.5 with no maximum, so the bundled wrapper is in range. |
+| **A JDK at least as new as Ghidra's** | An extension compiles against Ghidra's own classes, so the compiler must reach `application.java.compiler` in `Ghidra/application.properties`: 21 for Ghidra 12.1, 25 for 12.2. Upstream asks Gradle for a toolchain of exactly that release; the script asks for the bytecode level instead, so a newer JDK does too. |
+| Ghidra install | Read via `GHIDRA_INSTALL_DIR`, default `/opt/ghidra`. |
+| Gradle | The system `gradle` when there is one, else the checkout's wrapper. |
 | Network | Gradle wrapper and Maven dependencies are downloaded on first build. |
 
-The script finds JDK 21 itself on common paths; override with `JAVA_21_HOME`.
-On Arch: `sudo pacman -S jdk21-openjdk`, which coexists with a newer default.
+`scripts/ghidra-java.sh` picks the oldest installed JDK that is new enough, for this and the other
+four extension builds; override with `GHIDRA_JAVA_HOME`. It does not change the system's default Java.
 
 ```sh
 just build-allegrex --ref v21.3     # build a specific tag instead of the pinned commit
 just build-allegrex --clean         # discard the checkout and start over
-just build-allegrex --no-patch      # build upstream unmodified (see below)
 ```
 
-`--ref` defaults to the exact commit
-[`scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch`](../../scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch)
-was written against, rather than to `master`, because that patch has to apply.
-It is what makes Allegrex win ELF adapter selection over the Emotion Engine
-extension; without it a PSP import loads with **no relocations applied at
-all**, which is not an error anywhere - see
-[the Ghidra workflow](../ghidra/workflow.md#why-a-psp-import-silently-loses-every-relocation).
+`--ref` defaults to a pinned commit. It must not be older than upstream's `7ec7419`
+(2026-08-25), which makes Allegrex win ELF adapter selection over the Emotion Engine extension;
+without it a PSP import loads with **no relocations applied at all**, which is not an error
+anywhere - see [the Ghidra workflow](../ghidra/workflow.md#why-a-psp-import-silently-loses-every-relocation).
 
 ### Verified build
 
 | | |
 | --- | --- |
-| Output | `data/tools/ghidra_12.1.2_DEV_20260726_ghidra-allegrex.zip`, 1.9 MiB |
-| Declares | `version=12.1.2` |
+| Output | `data/tools/ghidra_12.2_DEV_20261215_ghidra-allegrex.zip` |
+| Declares | `version=12.2` |
 | Registers | language ID `Allegrex:LE:32:default` |
-| Source | `aec4265`, master |
+| Source | `4e46aa1`, master |
 
 The build emits `WARN 16 NOP constructors found` while compiling
 `allegrex.slaspec`. That is normal SLEIGH output, not a problem.

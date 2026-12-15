@@ -73,7 +73,6 @@ HANDOVER_CITATION = re.compile(r"handover/[A-Za-z0-9_./-]+\.md")
 HANDOVER_CITATION_EXEMPT = {
     "scripts/check-doc-links.py",
     "scripts/check-ghidra-captures.py",
-    "scripts/patches/ghidra-allegrex-psp-elf-extension-priority.patch",
 }
 # Rule 3: a path into a `data/` subdirectory. It must start the path (nothing
 # path-like before `data/`), because 2048's and Omega's own archive paths begin

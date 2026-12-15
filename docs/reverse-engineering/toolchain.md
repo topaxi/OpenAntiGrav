@@ -2,7 +2,11 @@
 
 ## Ghidra
 
-Ghidra 11+ with a JDK 21+.
+Ghidra 11+ with the JDK it asks for (`application.java.min` in its `application.properties`: 21 for 12.1, 25 for
+12.2). **After a Ghidra upgrade, build and install all five extensions again** (`just build-allegrex`,
+`scripts/build-ghidra-emotionengine.sh`, `just build-ps3-scripts`, `just build-vita-loader-redux`,
+`just build-ghidra-orbis`): Ghidra loads only an extension of its exact version. Copy the project first, since a
+program the newer Ghidra has saved may not open in the older one.
 
 ```sh
 sudo pacman -S ghidra
@@ -14,7 +18,6 @@ them. Build and install the Allegrex processor module before importing
 anything:
 
 ```sh
-sudo pacman -S jdk21-openjdk    # the build needs JDK 21 specifically
 just build-allegrex             # leaves an installable zip in data/tools/
 ```
 
@@ -43,28 +46,8 @@ Ghidra's exactly and upstream does not publish a build for every point
 release:
 
 ```sh
-git clone https://github.com/chaoticgd/ghidra-emotionengine-reloaded.git \
-    data/tools/ghidra-emotionengine-reloaded
-# Optional, and irrelevant for SCES_547.48, which is stripped: fetches the
-# stdump helpers the extension uses to import MIPS .mdebug symbols.
-bash data/tools/ghidra-emotionengine-reloaded/os/download.sh
-
-# No system gradle needed - Allegrex's wrapper drives any project via
-# --project-dir, and its distribution is already cached from that build.
-env -u JAVA_TOOL_OPTIONS \
-    JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
-    GHIDRA_INSTALL_DIR=/opt/ghidra \
-    data/tools/ghidra-allegrex/gradlew \
-        --project-dir data/tools/ghidra-emotionengine-reloaded \
-        --no-daemon buildExtension
-# zip lands in data/tools/ghidra-emotionengine-reloaded/dist/
+scripts/build-ghidra-emotionengine.sh    # leaves an installable zip in data/tools/
 ```
-
-This project has no Gradle wrapper of its own and no Kotlin toolchain
-declaration, so it builds under any JDK Gradle itself supports. The pin above
-is the *wrapper's* constraint, not the project's: Allegrex ships Gradle 8.10.2,
-which refuses JDK 23+, and this machine's system JDK is 26. Ghidra wants Gradle
-8.5 or newer (`application.gradle.min`), so 8.10.2 satisfies both ends.
 
 Verify the zip before installing it - a version mismatch is not reported as an
 error, Ghidra just never loads the extension:
@@ -557,15 +540,9 @@ Same borrowed-wrapper pattern as `build-vita-loader-redux` and
 first. Installation is manual: `File > Install Extensions > +` in Ghidra,
 select the built zip, restart.
 
-**Default build ref is the tag `1.0144`, not `master` - a real, dated build
-break, not a policy choice.** Building `master`'s HEAD as of 2026-06-24 (PR
-#29, "fix/28-null-function-npe") fails to compile: `StackChkFailAnalyzer
-.java`'s `defineFunction`, a `private static` method, calls the non-static
-`getName()` for a log message, which javac rejects regardless of Ghidra
-version (confirmed by building both refs against the same Ghidra 12.1.2 -
-`1.0144` produces `ghidra_12.1.2_DEV_*_GhidraOrbis.zip` cleanly, `master`
-does not get past `compileJava`). `scripts/build-ghidra-orbis.sh --ref
-master` re-tries the upstream default once that lands a fix.
+**The default build ref is a pinned `master` commit (`cca221c`), built against Ghidra 12.2 (2026-12-16).** The last
+tagged release, `1.0144`, does not implement 12.2's `Exporter`. One method of the pinned commit lacks a `throws`
+clause 12.2 needs; the script adds it before it builds.
 
 **[Ghidra-Cpp-Class-Analyzer](https://github.com/astrelsky/Ghidra-Cpp-Class-Analyzer)
 (also astrelsky) is not built by `build-ghidra-orbis.sh`.** Upstream's README
