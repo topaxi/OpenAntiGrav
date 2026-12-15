@@ -123,7 +123,12 @@ fn an_hd_eliminator_floats_the_persons_awards() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(image.display().to_string(), RuleSet::Native, 1.2, "+  4");
+    check_a_persons_awards_float_over_their_victim(
+        image.display().to_string(),
+        RuleSet::Native,
+        1.2,
+        "+  4",
+    );
 }
 
 #[test]
@@ -132,7 +137,12 @@ fn a_2048_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), RuleSet::Native, 0.6, "+3.50");
+    check_a_persons_awards_float_over_their_victim(
+        source.display().to_string(),
+        RuleSet::Native,
+        0.6,
+        "+3.50",
+    );
 }
 
 #[test]
@@ -141,7 +151,12 @@ fn an_omega_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), RuleSet::Native, 0.6, "+3.50");
+    check_a_persons_awards_float_over_their_victim(
+        source.display().to_string(),
+        RuleSet::Native,
+        0.6,
+        "+3.50",
+    );
 }
 
 /// Pulse's FURY rules score as HD does, and float it the same way through the field strip

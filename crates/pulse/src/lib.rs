@@ -72,11 +72,13 @@ pub const TITLE: &Title = &Title {
             rule: oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {
                 // HD's `+N` too, over the field strip's widgets.
                 popups: Some(oag_title::eliminator::PopupStyle::HD),
-                ..oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Range {
-                    min: 200,
-                    max: 600,
-                    step: 20,
-                })
+                ..oag_title::eliminator::ScoreRule::fury(
+                    oag_title::eliminator::ScoreTarget::Range {
+                        min: 200,
+                        max: 600,
+                        step: 20,
+                    },
+                )
             }),
             flip: Some(oag_title::eliminator::FlipRule::FURY),
             score_pace: oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,

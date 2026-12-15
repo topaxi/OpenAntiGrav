@@ -375,9 +375,11 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets, on
                 && text != "+0"
             {
                 // A title's text shadow draws each string first, just off the face.
-                shown.retain(|(t, sx, sy, ..): &(String, f32, f32, f32, f32, Option<f32>)| {
-                    !(*t == text && (sx - x).abs() < 5.0 && (sy - y).abs() < 5.0)
-                });
+                shown.retain(
+                    |(t, sx, sy, ..): &(String, f32, f32, f32, f32, Option<f32>)| {
+                        !(*t == text && (sx - x).abs() < 5.0 && (sy - y).abs() < 5.0)
+                    },
+                );
                 shown.push((text, x, y, scale, color[3], border.map(|b| b[3])));
             }
         }
@@ -397,8 +399,7 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets, on
     };
     assert_eq!((text.as_str(), *scale), ("+100", 1.2));
     assert_eq!(
-        *alpha,
-        on.first_alpha,
+        *alpha, on.first_alpha,
         "faded once by the update after the add"
     );
     assert_eq!(*border, Some(249.0 / 255.0), "the border fades with it");

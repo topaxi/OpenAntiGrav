@@ -1392,7 +1392,8 @@ the player/racer field, like Fury has on the bottom horizontally), and the layou
 authored in the PSP's 480x272 grid, scaled onto the PS2's). It carries HD's widget names (`EliminatorPositions`,
 `ShipLinePos0`-`7`), so `oag_hud::race_line` draws it: a bar taller than it is wide stands the placement on its end
 (`bar_y + (1 - fraction) * bar_height`), the fractions are the same as HD's bottom line. No count labels (HD's
-`ShipsInFront`/`ShipsBehind`). The fragment is spliced into the title's own layout (`splice_field_strip`, the
+`ShipsInFront`/`ShipsBehind`). The fragment also authors the sixteen `ScoreFeedBack` widgets the
+floating `+N` draws through ([detonator-pulse.md](../gameplay/detonator-pulse.md), "The floating score"). The fragment is spliced into the title's own layout (`splice_field_strip`, the
 assist indicator's mechanism) only for an Eliminator under FURY, so Pulse's own Eliminator HUD is unchanged. **Not in a split-screen race:** the split views draw the title's other layouts (`oag_hud::split_hud`, `SplitHud_Pulse.toml`) and the fragment is not spliced into them, so a two-player FURY race shows the scores and `TARGET ( 200 )` but no strip (open).
 Frame cost: one more bar and at most eight markers in a draw list that already holds about 130 sprites, no pass and no
 extra texture beyond a 48x24 mask (`oag_hud` tests, `rule_sets` in `eliminator_finish_ground_truth.rs`).
