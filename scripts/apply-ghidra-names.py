@@ -87,8 +87,8 @@ BINARY_PROGRAMS = {
     "ps2-pulse-eu": "/pulse/SCES_547.48-ps2-pulse-eu",
     "ps4-omega-eu": "/omega/eboot-ps4-omega-eu.bin",
     # The only entry naming a file that does not exist on its disc: a PS3
-    # `EBOOT.BIN` is an encrypted SELF, and what gets imported is the ELF
-    # `rpcs3 --decrypt` writes beside it. See
+    # `EBOOT.BIN` is an encrypted SELF, and what gets imported is its
+    # decrypted ELF. See
     # docs/reverse-engineering/toolchain.md#ps3.
     "ps3-hdfury-eu": "/hdfury/EBOOT-ps3-hdfury-eu.elf",
     # Vita `eboot.elf` is likewise not what ships on disc/in the PKG: it is

@@ -58,6 +58,9 @@ impl Preps {
         running(self.shell.as_ref().map(Prepared::is_ready))
             || running(self.loading.as_ref().map(Prepared::is_ready))
             || self.campaign_wanted.is_some()
+            // Until it is taken in, not merely until it has landed: a WATCH pressed before then
+            // has no recording under the cursor.
+            || self.listing.is_some()
     }
 }
 

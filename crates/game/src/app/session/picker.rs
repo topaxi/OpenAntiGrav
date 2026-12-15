@@ -190,11 +190,11 @@ impl Session {
         }
         let title = self.shell.as_ref().map(|shell| shell.title);
         let opened = self.race_options.as_ref().and_then(|options| {
-            let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+            let scan = oag_source::dlc::packs_from_defaults(
                 &options.dlc,
                 &oag_source::cache::default_dlc_cache_dir(),
             );
-            oag_source::title::open_source(&options.source, packs, pure_packs)
+            oag_source::title::open_source(&options.source, scan.pulse, scan.pure)
                 .map_err(|error| warn!("cannot open the source to read its unlocks: {error:#}"))
                 .ok()
         });
@@ -223,7 +223,11 @@ impl Session {
         let spawned = std::thread::Builder::new()
             .name("circuit-lengths".into())
             .spawn(move || {
-                let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+                let oag_source::dlc::Scan {
+                    pulse: packs,
+                    pure: pure_packs,
+                    ..
+                } = oag_source::dlc::packs_from_defaults(
                     &dlc,
                     &oag_source::cache::default_dlc_cache_dir(),
                 );
@@ -600,7 +604,12 @@ impl Session {
                 let Some(options) = self.race_options.as_ref() else {
                     return false;
                 };
-                let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
+                let oag_source::dlc::Scan {
+                    pulse: packs,
+                    pure: pure_packs,
+                    problems,
+                    ..
+                } = oag_source::dlc::packs_from_defaults(
                     &options.dlc,
                     &oag_source::cache::default_dlc_cache_dir(),
                 );

@@ -738,12 +738,12 @@ pub fn model_light(
 ///
 /// The source will not open.
 pub fn open_archives(source: &str, dlc: &[std::path::PathBuf]) -> Result<oag_assets::Archives> {
-    let (packs, pure_packs, problems) =
+    let scan =
         oag_source::dlc::packs_from_defaults(dlc, &oag_source::cache::default_dlc_cache_dir());
-    for problem in problems {
+    for problem in scan.problems {
         log::warn!("{problem}");
     }
-    Ok(oag_source::title::open_source(source, packs, pure_packs)?.archives)
+    Ok(oag_source::title::open_source(source, scan.pulse, scan.pure)?.archives)
 }
 
 /// Paints the skin file `entry` onto a preview `model` built from

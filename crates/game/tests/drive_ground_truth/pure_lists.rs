@@ -64,14 +64,15 @@ fn ups(count: usize) -> String {
 }
 
 #[test]
-#[ignore = "needs data/images/pure-psp-eu.chd and the Pure packs in data/dlc"]
+#[ignore = "needs data/images/pure-psp-eu.chd and decrypted Pure packs under data/ (oag_testdata::decrypted_pure_dlc)"]
 fn pure_selection_lists_scroll_the_originals_way_with_every_pack() {
     let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
         return;
     };
-    if oag_testdata::exact("data/dlc/WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip").is_none() {
+    let Some(decrypted) = oag_testdata::decrypted_pure_dlc() else {
         return;
-    }
+    };
+    let decrypted = decrypted.to_string_lossy().into_owned();
     let mods = oag_testdata::scratch::dir("drive-pure-lists-mods");
     let mods = mods.to_string_lossy().into_owned();
     let (hover_x, hover_y) = row_pixel(2);
@@ -110,7 +111,7 @@ fn pure_selection_lists_scroll_the_originals_way_with_every_pack() {
         &image,
         &script,
         None,
-        &[("OAG_MODS", &mods)],
+        &[("OAG_MODS", &mods), ("OAG_DLC", &decrypted)],
         &[],
         &["--no-audio", "--no-effects", "--no-intro"],
         false,

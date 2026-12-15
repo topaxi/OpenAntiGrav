@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Superseded by [ADR-0116](0116-no-decryption-of-pure-dlc.md) (2026-12-15).
 
 ## Context
 

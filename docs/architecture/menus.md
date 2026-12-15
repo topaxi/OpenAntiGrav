@@ -1098,7 +1098,7 @@ whether the HD and Fury tiles hide without them (`docs/formats/2048-frontend.md`
 changes the grid on disc is the patch, read from whether the update archives are mounted
 (`MainMenu::rows_for`); the base list is kept otherwise. HD: the five copies are
 identical and no HD pack is on this machine (not checkable beyond that). Pure's packs are
-encrypted and no key table is in the checkout (not checkable). Where a DLC menu cannot be
+encrypted and the engine does not decrypt them (not checkable). Where a DLC menu cannot be
 read, the base list is kept.
 
 ### Rows a title adds to its own menu

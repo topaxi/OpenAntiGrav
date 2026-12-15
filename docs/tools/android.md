@@ -64,7 +64,7 @@ manifest, one library and the signature, nothing else.
 From a checkout, `just deploy android` does step 2 (it builds the APK first, arm64 only when the picked device is arm64 - the x86_64 library is for Waydroid alone;
 `--skip-build`, `--serial S`, `--dry-run`), and `just push-data android` does
 step 3: an fzf multiselect over every disc image, DLC zip, unpacked 2048 or
-Omega package and Pure's DLC key table, each row marked `on device`, `partial`
+Omega package, each row marked `on device`, `partial`
 or `-`, copied into `files/data/oag/`, the app's `XDG_DATA_HOME` (both that and
 `files/data/images` are searched). Only missing or changed files go over; globs
 skip the picker (`just push-data android 'images/pulse-psp-*'`). See

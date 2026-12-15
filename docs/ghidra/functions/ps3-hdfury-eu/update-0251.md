@@ -6,7 +6,7 @@ is that map checked against both ELFs; every other project page stays on the dis
 Packages and archives: [hd-updates.md](../../../formats/hd-updates.md).
 
 **02.51 is in the Ghidra project** as `/hdfury/EBOOT-ps3-hdfury-eu-0251` (name `EBOOT.elf`, the
-same as 02.00's, so address it **by path**), decrypted with `rpcs3 --decrypt`, imported through
+same as 02.00's, so address it **by path**), decrypted ELF, imported through
 the steps of [toolchain.md](../../../reverse-engineering/toolchain.md#ps3): 16,133 functions.
 
 ## The executable was rebuilt, not patched

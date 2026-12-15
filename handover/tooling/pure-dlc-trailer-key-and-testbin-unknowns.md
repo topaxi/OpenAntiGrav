@@ -1,73 +1,29 @@
 ---
 status: re-first
 titles: [pure]
-updated: 2026-09-15
-summary: "The 256-byte DLC trailer's own key is unlocated in BOOT.BIN; not needed to read a pack"
+updated: 2026-12-15
+summary: "Pure DLC is no longer decrypted (2026-12-15); the trailer-key work is stopped, TEST.bin and the download check stay open"
 ---
 
-# Pure's DLC packs decrypt and mount
+# Pure's DLC packs: encrypted, skipped, decrypted ones mount
 
-2026-09-01. Follow-up to the closed `pures-dlc-packs-are-genuinely-encrypted`
-thread: Wipeout Pure's seven PSN packs (`A7`, `Delta Pack`, `Gamma Pack 1`,
-`GamesRadar Pack`, `Oblivion`, `Omega Pack`, `Voice of Cod`, in `data/dlc/`)
-decrypt with a public, external algorithm and key table, and are now wired
-all the way through to the boot path. Full writeup, evidence and confidence:
-[`docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table`](../../docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table).
-
-**Decryption** is `oag_formats::pure_dlc` (`crypt_with_key`/`xtea8`, plus the
-key-table parser). **Mounting** is `oag_source::dlc::ensure_extracted` trying
-`pure_dlc::decrypt_pack` on anything that fails the plain-WAD sniff, and
-`oag_pure::open_with_packs` mounting the result the way
-`oag_pulse::open_with_packs` mounts Pulse's own - see
-[ADR-0033](../../docs/architecture/adr/0033-external-key-material-for-decryption.md)
-for the decrypt-in-process decision this needed, and
-`crates/game/tests/pure_dlc_ground_truth.rs` for ground-truth coverage
-(needs `data/dlc/` and `data/keys/pure-dlc-keys.txt`, so `#[ignore]`d).
-Confirmed live: `just play pure --team Vanuber` races on the Gamma pack's
-`Vanuber` team, ship and handling stats both loaded from the decrypted pack.
-
-**The one thing this took that Pulse's own DLC path never needed**: Pure's
-packs and Pulse's packs are discovered from two separate subtrees of the DLC
-cache (`<cache>/pure/` vs `<cache>/`, decided in
-`oag_source::dlc::ensure_extracted` per member, by whether it needed decrypting)
-rather than one shared `oag_assets::dlc::discover` walk. Before that split, a
-run that had decrypted Pure's packs once left them on disk as ordinary WADs,
-indistinguishable from Pulse's own to a later walk with no key table at all -
-so they mounted behind *Wipeout Pulse* on every later boot, keys or not. See
-`oag_source::dlc`'s module docs and `crate::title::open_source`'s.
+2026-12-15. Wipeout Pure's seven PSN packs ship encrypted and the engine no
+longer decrypts them (project decision: we do not break or decrypt any copy
+protection or DRM; [ADR-0116](../../docs/architecture/adr/0116-no-decryption-of-pure-dlc.md)).
+`oag_formats::pure_dlc`, the key table and the `keys` parameters are gone. A pack
+the player supplies already decrypted mounts for Pure only (`pi.wad` routes it);
+an encrypted zip is skipped with one warning and listed as data
+(`oag_source::dlc::Scan::encrypted`). Evidence and routing:
+[`docs/formats/dlc-pack.md#pures-packs-are-encrypted`](../../docs/formats/dlc-pack.md#pures-packs-are-encrypted).
+A later lane adds a notice screen from that data.
 
 ## Open
 
-- **The 256-byte trailer's own key** (`keys.txt`'s comment: "encrypted with a
-  region-specific key embedded in BOOT.BIN") is still unlocated - a direct
-  byte-pattern search in both `BOOT.BIN`s came back empty, and MIPS can
-  synthesise a 32-bit constant from split immediates rather than storing it as
-  a literal, so this does not rule the routine out. Not needed for reading a
-  pack's content (`oag-wad` never touches the trailer), only for round-
-  tripping a pack the way the upstream region-converter tool does - out of
-  scope unless region conversion becomes a goal. **2026-09-15, substantially
-  resolved in structure, not yet runnable end-to-end.** The per-pack key
-  `Xtea_CryptBuffer` uses to decrypt a pack's payload is not a second BOOT.BIN
-  constant at all - `DlcTrailer_ExtractKey` reads it straight out of the
-  pack's own trailer, at a fixed offset (`0xb4`), once `DlcTrailer_Validate`'s
-  checks pass (a literal `"WipeoutPure_____"` magic string, an `"SDRM"` tail,
-  `0xFF` padding, and a 20-byte digest over the last 140 bytes). Recovering
-  that plaintext from the encrypted-on-disk trailer is RSA-shaped bignum
-  modular exponentiation (`Bignum_ModExp`/`Bignum_Compare`, public exponent
-  65537 at `DAT_08aa63fc`, modulus candidate `DAT_08aa64fc`) - **this is
-  exactly `keys.txt`'s own comment**, structurally confirmed rather than
-  guessed at. What's not resolved: the exact operand width (a 128-byte
-  reversal and a 256-byte modexp operand count disagree) and exact memory
-  layout, so two exhaustive offline arithmetic sweeps against a real pack's
-  trailer both came back negative - inconclusive, not disconfirming, since
-  neither had a known-good positive control the way the original
-  XTEA-as-trailer-key test did. Full trace, every address, and the concrete
-  unblock (a live memory dump, not more decompiling) all in
-  [dlc-download-check.md](../../docs/ghidra/functions/psp-pure-eu/dlc-download-check.md).
-  The `sceUtilitySavedataInitStart` chain mentioned in earlier versions of
-  this bullet *was* a dead end (ghost-replay/profile savedata, not DLC) and
-  stays one - the productive lead was always `DlcPack_Load`, reached from the
-  same string-table evidence as `WowDownload_VerifyPackFiles` below.
+- **The 256-byte trailer's own key**: closed by the 2026-12-15 decision. The
+  structure recovered (`DlcPack_Load`, `DlcTrailer_Validate`,
+  `DlcTrailer_ExtractKey`, an RSA-shaped step) is on
+  [dlc-download-check.md](../../docs/ghidra/functions/psp-pure-eu/dlc-download-check.md);
+  no work is planned to recover the trailer's plaintext.
 - **`TEST.bin`**'s actual role: **narrowed, 2026-09-15, not fully closed.**
   `BOOT.BIN`'s own `WowDownload_VerifyPackFiles`
   (`psp-pure-eu` `0x08955494`, `psp-pure-usa` `0x08955b44`) checks that
@@ -140,7 +96,7 @@ so they mounted behind *Wipeout Pulse* on every later boot, keys or not. See
   protection are all now found in code**, confirmed on both `pure-eu` (this
   project's preferred RE target for Pure) and `pure-usa`, all in
   dlc-download-check.md: `Xtea_EncryptBlock`/`Xtea_CryptBuffer` (the payload
-  cipher, matching `oag_formats::pure_dlc::crypt_with_key` structurally),
+  cipher, matching the cipher this project removed on 2026-12-15 structurally),
   `DlcPack_Load` (splits `[payload][trailer]`, was `FUN_088a3118`/
   `FUN_088a3ba8`), `DlcTrailer_Validate` (magic string / `SDRM` tail / digest
   checks, was `FUN_088a9818`/`FUN_088aa008`), `DlcTrailer_ExtractKey` (reads

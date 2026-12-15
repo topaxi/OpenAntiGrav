@@ -124,6 +124,8 @@ pub(crate) fn run(
     crate::records::finish_background_saves();
     oag_thread::frame::flush();
     driver.out.flush()?;
+    // `--dump-audio` writes its WAV when the run ends, as a window closing does.
+    driver.session.audio.finish()?;
     Ok(())
 }
 

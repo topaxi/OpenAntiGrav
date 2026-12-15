@@ -12,8 +12,7 @@ HD opens exactly as it did.
 
 ## What a package holds
 
-A package is a PS3 retail `.pkg`; `rpcs3 --headless --installpkg` installs one (it aborts on exit
-after installing, on RPCS3 0.0.42-19980; the files land), `rpcs3 --decrypt` opens its `EBOOT.BIN`.
+A package is a PS3 retail `.pkg`; the engine reads the install folder it leaves, never the package.
 **A chain is not cumulative:** each package overwrites its own files in one install folder,
 `dev_hdd0/game/<serial>`, so a complete install is every package in order.
 
@@ -81,9 +80,9 @@ where the console loads them later); that is the open question in
 
 ## How the engine finds a chain
 
-**Folders, no `.pkg` reader.** A player needs RPCS3's installer or a console, as for the PSN base
-([hd-psn.md](hd-psn.md#how-a-player-gets-the-folder)), and no key enters this project. Chosen over
-decrypting `.pkg` in place, which would carry PS3's package key for a step an established tool does.
+**Folders, no `.pkg` reader.** The player supplies the installed folder, as for the PSN base
+([hd-psn.md](hd-psn.md#how-a-player-gets-the-folder)), and no key enters this project (project
+decision, 2026-12-15: we do not break or decrypt copy protection or DRM).
 
 - **PSN:** installing updates patches the install in place, so the folder the game is read from
   already holds them and the tail-matched candidates find them. `data05`, `data06` join `extra`,

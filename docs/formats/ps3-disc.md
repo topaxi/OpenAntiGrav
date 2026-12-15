@@ -119,9 +119,8 @@ What is still closed on the asset side is the PS3-specific half: `.rcsmodel`
 (all the render geometry), `.rcsmaterial`, and `.gtf` textures. Everything below
 is about the executable, which is a separate half of the layer-2 problem.
 
-**Layer 2 on `EBOOT.BIN` turned out to be free.** `rpcs3 --decrypt` writes a real
-PPC64 ELF using keys RPCS3 carries, with no firmware install - it prints
-`Missing Firmware` and works. That ELF is imported, analysed and partly named:
+**`EBOOT.BIN` is a SELF.** The engine does not decrypt it. The PPC64 ELF of a
+decrypted copy is imported, analysed and partly named:
 see [`docs/ghidra/functions/ps3-hdfury-eu/`](../ghidra/functions/ps3-hdfury-eu/)
 and, for the import procedure, [toolchain.md](../reverse-engineering/toolchain.md#ps3).
 

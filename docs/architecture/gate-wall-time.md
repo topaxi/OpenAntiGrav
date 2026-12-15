@@ -383,3 +383,10 @@ included those loads beside other games.
   wait is unchanged by order; its spread is not.
 - A `gate-run.sh` killed with `SIGKILL` leaves its idle-priority prebuild to
   finish on its own.
+
+## A flake's text survives the next run
+
+`scripts/test-data.py` writes `target/test-data.log` (or the slice's log) afresh on every run, so
+a rerun erased the output of the test that had just failed. Every run now also writes a
+timestamped copy, `target/test-data-logs/<log name>-<YYYYmmdd-HHMMSS>.log`, and keeps the newest
+40 (`KEEP_LOGS`). Read a flake's failure block there before rerunning.

@@ -177,6 +177,8 @@ pub struct Machine {
     shifted: f32,
     /// The size of the lean at the last tick it moved (`+0x7688`).
     last_lean: f32,
+    /// The next pair starts without the gear-change one-shots ([`Self::resume`]).
+    resumed: bool,
 }
 
 impl Default for Machine {
@@ -192,11 +194,20 @@ impl Default for Machine {
             plain: 1.0,
             shifted: 0.0,
             last_lean: 0.0,
+            resumed: false,
         }
     }
 }
 
 impl Machine {
+    /// Picks the box up after a pause ended its voices: the gear's pair is due again, started
+    /// without the gear-change one-shots, which no unpaused race plays there.
+    pub fn resume(&mut self) {
+        self.retry(true);
+        self.retry(false);
+        self.resumed = true;
+    }
+
     /// The gains the plain and `_G_` voices hold now.
     #[must_use]
     pub fn gains(&self) -> (f32, f32) {
@@ -258,6 +269,7 @@ impl Machine {
         if self.gear != 0 && self.accel_due {
             self.accel_due = false;
             self.start(i, true, draw(), out);
+            self.resumed = false;
             started = true;
         }
         // The pair just started cannot have ended.
@@ -276,6 +288,7 @@ impl Machine {
         if self.gear != 0 && self.decel_due {
             self.decel_due = false;
             self.start(i, false, draw(), out);
+            self.resumed = false;
             started = true;
         }
         if !started && i.decel_over {
@@ -286,7 +299,7 @@ impl Machine {
 
     fn start(&self, i: Inputs, accel: bool, variant: u8, out: &mut Vec<Action>) {
         out.push(Action::StopAll);
-        if i.player {
+        if i.player && !self.resumed {
             if i.internal {
                 out.push(Action::Shot(Shot::GearChange));
             }
@@ -563,6 +576,14 @@ impl Craft {
             ranges: [(0, 0); 4],
             gear_bag: Bag::default(),
         })
+    }
+
+    /// The craft with its box in `machine`'s state, as a pause kept it, resumed.
+    #[must_use]
+    pub fn with_machine(mut self, mut machine: Machine) -> Self {
+        machine.resume();
+        self.machine = machine;
+        self
     }
 
     /// The box's state.

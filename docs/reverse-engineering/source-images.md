@@ -201,9 +201,8 @@ committed, and does not belong in the table above; it hashes to
 container and the archives parse, but no `oag-formats` reader exists for it, so
 no texture, model or table has come off this disc.
 
-**The executable is a different story.** `rpcs3 --decrypt` turns `EBOOT.BIN`
-into a PPC64 ELF with no firmware install needed, and that ELF is imported and
-analysed - 26,100 functions, with a first pass of names under
+**The executable is a different story.** The decrypted PPC64 ELF of `EBOOT.BIN`
+is imported and analysed - 26,100 functions, with a first pass of names under
 [`docs/ghidra/functions/ps3-hdfury-eu/`](../ghidra/functions/ps3-hdfury-eu/).
 Reproduce the whole import with `scripts/import-ps3-eboot.sh`; the procedure and
 its traps are in [toolchain.md](toolchain.md#ps3). Neither the decrypted ELF nor
