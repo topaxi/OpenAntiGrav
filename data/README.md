@@ -49,9 +49,7 @@ keep only as an encrypted original sits under `data/encrypted/` and nothing in
 Omega's two `.pkg` files are not here: the engine reads them in place from `images/`.
 What `images/` and `dlc/` hold is what `just push-data` offers; it never looks in
 `encrypted/`. Tests that check the refusal of an encrypted file look in `encrypted/`
-first and fall back to the old place. A checkout that still has its encrypted files in
-`images/` or `dlc/` moves them with a script that prints its plan first and renames,
-never copies or deletes.
+first and fall back to the old place.
 
 ### In a git worktree, run `just link-data` first
 
