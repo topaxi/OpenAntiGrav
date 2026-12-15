@@ -52,9 +52,18 @@ writes them at boot:
 vector at `+0x30` (`0x81276d3e`) and the flush uploads it (`0x81277074`) as `vBaseColour`, HD's
 law ([wingtip-vortices.md](../ps3-hdfury-eu/wingtip-vortices.md), "The colour"). Confidence **85**.
 
-Wired: the explosion streaks on 2048 and Omega. 2048's yellow pair is white, which is what was
-drawn. **Not wired:** the red pair's colour (Omega's races and HD's, drawn white with the red
-texture), Omega's values above 1, and HD's streaks.
+Wired (2026-12-15): every pool's vector, as `MissileTrail::colours` (`[stub, helix]`) and
+`BlastStreak::colour`: 2048's yellow pair is white, HD's red pair `(1, 0.2, 0)` and
+`(1, 0.2, 0.1)`, Omega's twice that, and the explosion streaks `(1, 0.25, 0.1)` on all three
+(HD's were white). Omega's values above 1 pass through: the beam vertex colour is `Float32x4`
+and the scene target `Rgba16Float`; only HD's encoded store clamps (`target_out`), and HD's
+vectors are inside 0..1. Alpha (`w`) is never read: the element writes its own.
+
+**Against HD's picture.** A headless HD Missile in flight (Talon's Junction, `--give missile`,
+fired at tick 421, frames at 450 and 480) draws the red wavy ribbon, more saturated red than the
+white-tinted one it replaces; `missile-ribbon.md` names the original's pair "thin red sinuous
+ribbons". No original frame of the in-flight pair is kept (the `hd-weapons-2` pair is gone), and
+no RPCS3 grab was taken, so the match is the doc's description, not a paired measurement.
 
 ## The ramp
 
@@ -72,7 +81,7 @@ of 256 entries, so HD keeps its file.
 | --- | --- | --- |
 | `Missile` ctor `0x811f547e` | loads two `HD_missile_ball_bloomring` heads | **no heads** |
 | launch, `0x811f5992` | pools `+0x4c`/`+0x58` (red) | pools `+0x64`/`+0x70` (yellow) |
-| explosion ctor `0x811f6e82` | loads `HD_missile_explosion` | **no model** |
+| explosion ctor `0x811f6e82` | loads `HD_missile_explosion` | **no model** (wired 2026-12-15: 2048 names none; the streaks and the blast's light stay) |
 | explosion spawn, `0x811f7ac8` | ten streaks from `+0x7c` | ten streaks from `+0x7c` |
 | LeachBeam launch, `0x811e9984` | element of `+0xa0`, pushed at `0.4` | element of `+0xac`, pushed at `0.4` |
 | LeachBeam ball, `0x811ebda8` | the ball model | `WO_LEACHBEAM_BALL` |
@@ -85,6 +94,31 @@ in its update (`0x812046f8`) has no mode gate. **HD takes 16 streaks per explosi
 **The head orbit.** The same update lays head `A` at `+` and head `B` at `-`
 `r (right sin(15 age) + up cos(15 age))`, `r = 2 min(age / 0.5, 1)` (`0x815200b8` = `0.5`,
 `0x815200bc` = `2.0`). This is not Pulse's two anchors, which HD's ribbons use here.
+
+## The LeachBeam launch element
+
+`LeachBeam_Update` (`0x811e9984`), state 2 (the ball's flight, clock under `0x3ecccccd` = 0.4):
+the ball's place is `0x811ef50a` at `1 - 2.5 clock` (target 0, shooter 1), the element is taken
+from `FatEffectManager`'s pool `+0xac` (one element, `0x811e9b88`) where `GameMode_IsHdLineage`
+(`0x81000930`) is clear and from `+0xa0` where it is set (`0x811e9ec4`), a basis is built from the
+ball's step (`0x812735f8`) and `FatLine_PushChains` (`0x8127a952`) runs with `f1 = 0.4`
+(`0x811e9bec`). Confidence 75 for the trigger and the cadence (disassembled with capstone over
+the raw bytes, not traced live), 60 for the node sitting on the ball's own point (the basis
+routine was not read; the config's radius is 0, so only the origin matters).
+
+The block `0x81521e28` (raw read): colour `(1, 1, 1, 1)`, widths 0.34 and 0.1, life 0.67, `u` 0.2,
+`data/Tex/LeachBeam.gxt`, one chain, 30 nodes, phase step 0, radius 0, ramp flag clear. HD's
+`+0xa0` block (`0x81521df0`, `ThickLine.gxt`) carries the same numbers.
+
+Wired for 2048 only: `MissileTrail::leach_launch`, `Race::push_leach_launch`, a pipeline
+beside the Missile's. The blend is **chosen** (additive, as the other `FatLine` pools; the
+pool's state was not read). Where the title draws no strip, no ball point exists and nothing
+is laid. A headless capture (`--force-leach-lock`) shows a thin white streak near the rival,
+small against a 960x544 frame: the element is 0.34 units wide at birth.
+
+**Omega and HD: checked, applies, not wired.** Omega builds the same nine pools (`0x017445d0`),
+and HD-lineage modes take the `+0xa0` element; their push in `LeachBeam_Update` was not read
+(`0x001535f8` and Omega's), and HD's own ball model rides the same flight.
 
 ## The LeachBeam strip's program
 
