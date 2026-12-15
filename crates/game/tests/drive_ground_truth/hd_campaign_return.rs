@@ -11,8 +11,8 @@ const RECORDS: &str = "[[campaign]]\ntitle = \"wipeout hd\"\ncell = \"grid8_3_1\
 /// From the menus to a race on `grid8_4_1`.
 const RACE_THE_CELL: &str = "boot; until stage=menu within 3000; \
      select campaign; press cross; until screen=campaign within 900; ticks 30; press cross; \
-     ticks 60; press cross; ticks 60; press right; ticks 60; \
-     expect screen.id=cell focus=grid8_4_1; press cross; until screen.id=ship-select within 900; \
+     ticks 60; press cross; ticks 60; press right; \
+     until screen.id=cell focus=grid8_4_1; press cross; until screen.id=ship-select within 900; \
      press cross; until stage=race within 6000";
 
 /// `ticks` runs unpaced, `until` holds each tick to real time: all but the end of the race (which
