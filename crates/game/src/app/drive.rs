@@ -121,6 +121,9 @@ pub(crate) fn run(
         }
     }
     driver.session.keep_campaign_position();
+    // A race still on screen writes its recording when its stage is dropped, which is after the
+    // wait below; the window's wind-down writes it first, and so does a drive.
+    driver.session.keep_replays();
     crate::records::finish_background_saves();
     oag_thread::frame::flush();
     driver.out.flush()?;
