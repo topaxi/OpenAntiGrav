@@ -508,11 +508,11 @@ fn the_psp_pulse_pressing_carries_no_stale_slot() {
     a_source_is_swept_for_stale_slots("pulse-psp-eu.chd", 24, &[], None);
 }
 
-/// Pure's eight, none of them stale - see [`a_source_is_swept_for_stale_slots`].
+/// Pure's eight race circuits and four Classic ones, none of them stale - see [`a_source_is_swept_for_stale_slots`].
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_pure_pressing_carries_no_stale_slot() {
-    a_source_is_swept_for_stale_slots("pure-psp-eu.chd", 8, &[], None);
+    a_source_is_swept_for_stale_slots("pure-psp-eu.chd", 12, &[], None);
 }
 
 /// The PS2 pressing's 32, one of which is the stale slot that corroborates the
