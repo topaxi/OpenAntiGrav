@@ -57,6 +57,43 @@ On Linux, where a Steam install with an account is found, **V** or **Triangle** 
 
 The disc's hit area (24x24 of the 480x272 grid) is larger than the glyph.
 
+## Adding a game
+
+With nothing on the search path a desktop run opens the first screen (NO GAME YET):
+**ADD A GAME**, **OPEN GAMES FOLDER**, **QUIT**, each by pointer, touch, keyboard
+(up and down, Enter) and pad (d-pad, cross). A file dropped on the window, on this
+screen or on the chooser, starts the same flow; on native Wayland no drop event
+arrives, so ADD A GAME (the system's file window: the desktop portal on Linux, no
+GTK) is enough on its own. The games folder is the per-user `<data dir>/oag/images`
+that the search path always reads, made before the window opens.
+
+The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.rs`
+(the workers) and the `oag-install` crate (the copy):
+
+1. **Checked before anything is written**, on a worker, as one batch with the
+   launcher's own `examine`: a file that is not a game, an encrypted PS3 image, a damaged
+   or unknown `.vpk` is refused with the reason the chooser already gives, and nothing
+   is copied. A compressed `.vpk` is a game (it is prepared when started, as before). An
+   Omega update `.pkg` is accepted beside its game or when the folder holds one, and
+   refused alone. A file already in the games folder is not copied: it is listed.
+2. **The question**: the game's name, the file and its size, the space needed and the space
+   free, then COPY (the original stays) or MOVE (the original is removed). Where the file is
+   on the same volume a move is a rename and needs no space. Without room for a copy the
+   screen says so before starting and offers the move only if it fits.
+3. **The copy** shows its percentage and CANCEL (Escape, the pad's back or a click).
+   `oag_install::add` stages each file under `.oag-adding/` in the games folder, which
+   no scan lists; hands the staged files to the same judge again; renames them into place
+   (a `game.vpk.zip` becomes `game.vpk`; a name in use gets ` (2)`); and only then, for a
+   move, removes the original. A cancel, a failure or a refusal removes the staging folder
+   and leaves the original as it was.
+4. **Done**: PLAY starts the game when it plays, else OK returns to the chooser.
+
+Nothing here reads or writes a file on the frame thread (`just check-frame-thread-reads`).
+A `Source` trait in `oag-install` stands for the file, so a platform whose files are not
+paths can add its own. Scripts reach each step with `--launcher --drive`: pages
+`launcher-add`, `-picking`, `-checking`, `-ask`, `-working` and `-report`, and the
+`drop <path>` step.
+
 ## The list
 
 One row per disc image, with its title, platform, serial and file name. It is

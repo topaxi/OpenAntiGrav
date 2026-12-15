@@ -60,6 +60,8 @@ oag-formats.workspace = true
 oag-video.workspace = true
 oag-gameplay.workspace = true
 oag-hud.workspace = true
+# What adding a game costs, and the copy (`crate::launcher`'s add flow).
+oag-install.workspace = true
 oag-input.workspace = true
 oag-livery.workspace = true
 oag-physics.workspace = true
@@ -137,7 +139,6 @@ rfd = "0.18"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 oag-io.workspace = true
-oag-install.workspace = true
 
 # Every movie's picture in process (ADR-0101): the targets `oag-music` links it on,
 # the same `cfg` (`build.rs` sets `cfg(oag_libavcodec)` from the dependency itself).

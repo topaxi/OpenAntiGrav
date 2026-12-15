@@ -8,8 +8,9 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
-[dependencies]
-# Free space on the target's volume. MIT OR Apache-2.0; rustix on Unix, windows-sys on Windows.
+# Free space on the target's volume. MIT OR Apache-2.0; rustix on Unix, windows-sys on Windows. The
+# browser has no volume to ask.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 fs4 = { version = "1", default-features = false, features = ["sync"] }
 
 [dev-dependencies]

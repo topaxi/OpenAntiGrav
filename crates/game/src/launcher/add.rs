@@ -259,6 +259,19 @@ impl Launcher {
         self.add.first && self.rows.is_empty() || !matches!(self.add.step, Step::Idle)
     }
 
+    /// The state a script waits on while the add flow is the screen.
+    #[must_use]
+    pub fn add_page(&self) -> Option<&'static str> {
+        self.add_screen().then(|| match self.add.step {
+            Step::Idle => "launcher-add",
+            Step::Picking => "launcher-add-picking",
+            Step::Checking => "launcher-add-checking",
+            Step::Ask { .. } => "launcher-add-ask",
+            Step::Working { .. } => "launcher-add-working",
+            Step::Report { .. } => "launcher-add-report",
+        })
+    }
+
     /// A file dropped on the window: judged and added, on the same terms as one picked.
     pub fn dropped(&mut self, path: &Path) {
         self.hovering = false;
@@ -631,7 +644,7 @@ impl Launcher {
                     ],
                 )
             }
-            Step::Report { lines, .. } => (say("OAG_ADD_HEADING"), lines.clone()),
+            Step::Report { lines, .. } => (String::new(), lines.clone()),
         }
     }
 

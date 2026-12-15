@@ -131,12 +131,22 @@ pub fn plan(sources: &[&dyn Source], target: &Path) -> Plan {
     Plan {
         names: sources.iter().map(|s| stored_name(&s.name())).collect(),
         total: sources.iter().map(|s| s.len()).sum(),
-        free: fs4::available_space(&probe).ok(),
+        free: free_space(&probe),
         same_volume: !sources.is_empty()
             && sources
                 .iter()
                 .all(|s| s.path().is_some_and(|p| same_volume(p, &probe))),
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn free_space(dir: &Path) -> Option<u64> {
+    fs4::available_space(dir).ok()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn free_space(_dir: &Path) -> Option<u64> {
+    None
 }
 
 fn existing_ancestor(path: &Path) -> PathBuf {
