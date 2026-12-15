@@ -9,6 +9,7 @@ fn inputs(speed_field: f32, pedal: f32) -> Inputs {
     Inputs {
         speed_field,
         pedal,
+        lean: 0.0,
         player: false,
         racing: true,
         internal: false,
@@ -100,18 +101,30 @@ fn a_release_plays_the_dec_of_the_gear_and_walks_down_to_one() {
 }
 
 #[test]
-fn the_shifted_voice_rises_as_the_pedal_falls_and_the_plain_one_as_it_rises() {
-    let mut machine = Machine::default();
-    assert_eq!(machine.gains(), (1.0, 0.0));
-    for pedal in [100.0, 80.0, 60.0, 40.0] {
-        step(&mut machine, inputs(field(200.0), pedal));
+fn the_shifted_voice_comes_in_with_the_lean_to_either_side_and_goes_as_it_levels() {
+    for side in [1.0, -1.0] {
+        let mut machine = Machine::default();
+        let mut lean = |size: f32| {
+            let mut i = inputs(field(200.0), 100.0);
+            i.lean = side * size;
+            step(&mut machine, i);
+            (machine.gains(), machine.bend())
+        };
+        let near = |(plain, shifted): (f32, f32), want: f32| {
+            assert!((shifted - want).abs() < 1e-6, "{shifted} for {want}");
+            assert!((plain - (1.0 - want)).abs() < 1e-6, "{plain} for {want}");
+        };
+        assert_eq!(lean(0.0), ((1.0, 0.0), 0));
+        lean(0.2);
+        lean(0.6);
+        let (gains, bend) = lean(1.0);
+        near(gains, 0.075);
+        // A fifth of the full range down, whichever side.
+        assert_eq!(bend, -6553);
+        // A lean held still moves neither, and the pedal has no say.
+        assert_eq!(lean(1.0), (gains, bend));
+        near(lean(0.5).0, 0.05);
     }
-    let (plain, shifted) = machine.gains();
-    assert!((plain - 0.85).abs() < 1e-6, "{plain}");
-    assert!((shifted - 0.15).abs() < 1e-6, "{shifted}");
-    // A pedal held still moves neither.
-    step(&mut machine, inputs(field(200.0), 40.0));
-    assert_eq!(machine.gains(), (plain, shifted));
 }
 
 #[test]
@@ -182,4 +195,48 @@ fn only_the_five_2048_teams_have_a_ship_number() {
         cue_name(3, 4, true, true, 2),
         "~Ship3_HighAcc_G_2".to_string()
     );
+}
+
+#[test]
+fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 22_050], 1, 22_050).expect("a sound"));
+    let mut bands = Bands::new();
+    for (shifted, down) in [(false, 4), (true, 12)] {
+        let sound = Arc::clone(&sound);
+        bands.insert(("Low", true, shifted, 1), BandSound { sound, down, up: 0 });
+    }
+    for variant in [2, 3] {
+        for shifted in [false, true] {
+            let copy = bands[&("Low", true, shifted, 1)].clone();
+            bands.insert(("Low", true, shifted, variant), copy);
+        }
+    }
+    let set = Set {
+        ships: BTreeMap::from([(1, Arc::new(bands))]),
+        shots: BTreeMap::new(),
+    };
+    let mut craft = Craft::new(Arc::new(set), 1).expect("a craft");
+    let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(1));
+    let mut tick = |i: Inputs| {
+        craft.tick(
+            &mut mixer,
+            &mut rng,
+            i,
+            true,
+            Place {
+                position: [0.0; 3],
+                bus: Bus::Sfx,
+            },
+            &oag_audio::Listener::at_origin(),
+        );
+        [ACCEL_PLAIN, ACCEL_SHIFTED].map(|slot| craft.voices[slot].and_then(|id| mixer.pitch(id)))
+    };
+    tick(inputs(0.0, 0.0));
+    assert_eq!(tick(inputs(field(200.0), 100.0)), [Some(1.0), Some(1.0)]);
+    let mut leaning = inputs(field(200.0), 100.0);
+    leaning.lean = -1.0;
+    let semitones = tick(leaning).map(|pitch| pitch.expect("a playing voice").log2() * 12.0);
+    for (got, want) in semitones.into_iter().zip([-0.8, -2.4]) {
+        assert!((got - want).abs() < 1e-3, "{got} semitones for {want}");
+    }
 }

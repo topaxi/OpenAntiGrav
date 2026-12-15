@@ -789,9 +789,9 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     code_pitch: None,
     code_sideshift: None,
     code_start_boost: None,
-    // 2048's teams author `<Tilt>` and its parser reads `shipAmount`/`shipSpeed`; the consumer
-    // was not located, so HD's law is inherited (through Omega).
-    tilt_steer_lean: Some(oag_title::pre_race::Sourced::inherited(10.0, "Wipeout HD")),
+    // `FUN_811c082a` runs HD's lean filter on the two `<Tilt>` gains and smooths it at 10.
+    tilt_steer_lean: Some(oag_title::pre_race::Sourced::measured(10.0)),
+    // The cockpit's own lean was not located, so HD's law is inherited (through Omega).
     tilt_camera_lean: Some(oag_title::pre_race::Sourced::inherited(
         oag_title::craft_laws::TiltCameraLean {
             smooth_rate: 6.0,

@@ -70,6 +70,7 @@ fn channel_inputs_follow_the_per_tick_law_and_only_the_player_has_a_throttle() {
         Inputs {
             speed_field: 400.0,
             throttle: Some(100.0),
+            ..Inputs::default()
         },
         Law::Hd,
     );
@@ -80,6 +81,7 @@ fn channel_inputs_follow_the_per_tick_law_and_only_the_player_has_a_throttle() {
         Inputs {
             speed_field: 1100.0,
             throttle: None,
+            ..Inputs::default()
         },
         Law::Hd,
     );
@@ -89,6 +91,7 @@ fn channel_inputs_follow_the_per_tick_law_and_only_the_player_has_a_throttle() {
         Inputs {
             speed_field: 0.0,
             throttle: Some(0.0),
+            ..Inputs::default()
         },
         Law::Hd,
     );
@@ -210,6 +213,7 @@ fn run(craft: &mut Craft, mixer: &mut Mixer, speed_field: f32, ticks: usize) {
             Inputs {
                 speed_field,
                 throttle: None,
+                ..Inputs::default()
             },
             true,
             [0.0; 3],
@@ -256,6 +260,7 @@ fn a_silent_layer_releases_its_voice_and_a_stopped_craft_releases_all() {
         Inputs {
             speed_field: 0.0,
             throttle: None,
+            ..Inputs::default()
         },
         false,
         [0.0; 3],
@@ -305,24 +310,35 @@ fn an_engine_layer_is_louder_by_the_square_of_its_volume() {
 
 #[test]
 fn the_vita_class_writes_five_channels_and_clamps_at_510() {
-    let player = Craft::channel_inputs(
-        Inputs {
-            speed_field: 400.0,
-            throttle: Some(75.0),
-        },
-        Law::Vita2048,
+    let inputs = |speed_field, lean, class| Inputs {
+        speed_field,
+        throttle: None,
+        lean,
+        class,
+    };
+    let leaning =
+        |lean| Craft::channel_inputs(inputs(400.0, lean, Some(SpeedClass::RAPIER)), Law::Vita2048);
+    // 0.5 * 400 * 1.15, three zeros, trunc(|70 * 1.3|), whichever side it leans to.
+    assert_eq!(
+        leaning(1.3),
+        [Some(230), Some(0), Some(0), Some(0), Some(91)]
     );
-    // trunc(0.5 * 400 * 1.0), three zeros, trunc(70 * 0.75 / 0.75).
-    assert_eq!(player, [Some(200), Some(0), Some(0), Some(0), Some(70)]);
-    let rival = Craft::channel_inputs(
-        Inputs {
-            speed_field: 2000.0,
-            throttle: None,
-        },
-        Law::Vita2048,
+    assert_eq!(leaning(-1.3), leaning(1.3));
+    let fast = Craft::channel_inputs(inputs(2000.0, 0.0, None), Law::Vita2048);
+    assert_eq!(fast[0], Some(510), "the Vita classes clamp at 510.0");
+    let speed_channel = |class| {
+        Craft::channel_inputs(inputs(400.0, 0.0, class), Law::Vita2048)[0].expect("channel 0")
+    };
+    assert_eq!(
+        [
+            SpeedClass::FLASH,
+            SpeedClass::RAPIER,
+            SpeedClass::PHANTOM,
+            SpeedClass::SUPER_PHANTOM
+        ]
+        .map(|class| speed_channel(Some(class))),
+        [250, 230, 190, 160]
     );
-    assert_eq!(rival[0], Some(510), "the Vita classes clamp at 510.0");
-    assert_eq!(rival[4], None, "an opponent writes no pedal in this port");
 }
 
 #[test]
@@ -373,6 +389,7 @@ fn a_kind_two_layer_scales_and_bends_the_layer_it_links_to_and_plays_nothing_its
         Inputs {
             speed_field: 0.0,
             throttle: None,
+            ..Inputs::default()
         },
         true,
         [0.0; 3],

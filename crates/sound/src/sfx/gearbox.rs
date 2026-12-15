@@ -16,7 +16,7 @@ use oag_title::SequenceTick;
 
 use super::banks::load_cue_record;
 use super::layers::{self, CueVoice, Where, start as start_voices};
-use super::xfade::{ENGINE_BUS_RATIO, distance_factor, table_name};
+use super::xfade::{ENGINE_BUS_RATIO, bend_ratio, distance_factor, table_name};
 
 /// The speed field below which the pedal does nothing and, released, the box
 /// resets to gear one.
@@ -25,8 +25,15 @@ const ENGAGE_FIELD: f32 = 30.0;
 const XPRESS_HIGH_FIELD: f32 = 300.0;
 /// The pedal's full value, which the press sound waits for.
 const PEDAL_FULL: f32 = 100.0;
-/// What the shifted voice and the plain voice move by, per tick the pedal moved.
-const VOICE_STEP: f32 = 0.05;
+/// What the shifted voice and the plain voice move by, per tick the lean moved. The
+/// original steps by 0.05 an update; half of it a 60 Hz tick assumes the 30 updates a
+/// second 2048 draws at (chosen, not measured).
+const VOICE_STEP: f32 = 0.05 / 2.0;
+/// The bend a band voice takes per unit of lean, as a share of its waveform's own bend
+/// range (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "Gains and pitch").
+const LEAN_BEND: f32 = -0.2;
+/// A full bend down, as [`bend_ratio`] reads it.
+const FULL_BEND: f32 = 32768.0;
 /// The gear the box falls back to after the top one ends.
 const AFTER_TOP_GEAR: u8 = 4;
 const TOP_GEAR: u8 = 5;
@@ -136,6 +143,8 @@ pub struct Inputs {
     pub speed_field: f32,
     /// The pedal, `0..=100`.
     pub pedal: f32,
+    /// The craft's steer lean, as [`super::xfade::Inputs::lean`].
+    pub lean: f32,
     /// Whether the craft is the local player's, which alone plays the one-shots.
     pub player: bool,
     /// Whether the countdown is over and the race still running.
@@ -166,8 +175,8 @@ pub struct Machine {
     /// The plain voice's gain (`+0x1d92`) and the `_G_` voice's (`+0x1d93`).
     plain: f32,
     shifted: f32,
-    /// The pedal at the last tick it moved.
-    last_pedal: f32,
+    /// The size of the lean at the last tick it moved (`+0x7688`).
+    last_lean: f32,
 }
 
 impl Default for Machine {
@@ -182,7 +191,7 @@ impl Default for Machine {
             release_armed: false,
             plain: 1.0,
             shifted: 0.0,
-            last_pedal: 0.0,
+            last_lean: 0.0,
         }
     }
 }
@@ -237,7 +246,7 @@ impl Machine {
                 self.decel_step(i, &mut draw, &mut out);
             }
         }
-        self.voice_step(i.pedal);
+        self.voice_step(i.lean.abs());
         self.pedal_shots(i, &mut out);
         out
     }
@@ -290,18 +299,23 @@ impl Machine {
         }));
     }
 
-    /// The `_G_` voice comes in as the pedal falls and goes as it rises.
-    fn voice_step(&mut self, pedal: f32) {
-        let step = if pedal > self.last_pedal {
+    /// The `_G_` voice comes in as the craft leans into a turn and goes as it levels.
+    fn voice_step(&mut self, lean: f32) {
+        let step = if lean > self.last_lean {
             VOICE_STEP
-        } else if pedal < self.last_pedal {
+        } else if lean < self.last_lean {
             -VOICE_STEP
         } else {
             return;
         };
-        self.last_pedal = pedal;
-        self.plain = (self.plain + step).clamp(0.0, 1.0);
-        self.shifted = (self.shifted - step).clamp(0.0, 1.0);
+        self.last_lean = lean;
+        self.plain = (self.plain - step).clamp(0.0, 1.0);
+        self.shifted = (self.shifted + step).clamp(0.0, 1.0);
+    }
+
+    /// The bend word the band voices hold now: a lean of either side lowers them.
+    fn bend(&self) -> i32 {
+        ((LEAN_BEND * self.last_lean).max(-1.0) * FULL_BEND) as i32
     }
 
     fn pedal_shots(&mut self, i: Inputs, out: &mut Vec<Action>) {
@@ -325,8 +339,16 @@ impl Machine {
     }
 }
 
+/// One band cue: its waveform and the semitones a full bend moves it.
+#[derive(Debug, Clone)]
+struct BandSound {
+    sound: Arc<oag_audio::Sound>,
+    down: i8,
+    up: i8,
+}
+
 /// One ship number's band cues, decoded: `[gear][accel][shifted][variant]`.
-type Bands = BTreeMap<(&'static str, bool, bool, u8), Arc<oag_audio::Sound>>;
+type Bands = BTreeMap<(&'static str, bool, bool, u8), BandSound>;
 
 /// The decoded gearbox cues of a race's grid.
 #[derive(Debug, Clone, Default)]
@@ -403,15 +425,11 @@ pub(super) fn load(
                             continue;
                         }
                         let name = cue_name(n, gear, accel, shifted, variant);
-                        let sound = bank
-                            .cue_named_or_hashed(&name)
-                            .and_then(|record| load_cue_record(bank, &record, &name).ok())
-                            .and_then(|(loaded, _)| loaded.waveforms.into_iter().next());
-                        match sound {
-                            Some((sound, false)) => {
+                        match band_sound(bank, &name) {
+                            Some(sound) => {
                                 bands.insert(key, sound);
                             }
-                            _ => missing += 1,
+                            None => missing += 1,
                         }
                     }
                 }
@@ -441,6 +459,19 @@ pub(super) fn load(
         }
     }
     set
+}
+
+/// A band cue's waveform, or `None` when the bank does not hold it as a one-shot.
+fn band_sound(bank: &sblk::Bank, name: &str) -> Option<BandSound> {
+    let record = bank.cue_named_or_hashed(name)?;
+    let descriptor = bank.cue_tree_sounds(&record).into_iter().next()?;
+    let (loaded, _) = load_cue_record(bank, &record, name).ok()?;
+    let (sound, looping) = loaded.waveforms.into_iter().next()?;
+    (!looping).then_some(BandSound {
+        sound,
+        down: descriptor.bend_down,
+        up: descriptor.bend_up,
+    })
 }
 
 /// A one-shot's alternates: its timelines where the walk is complete, else each
@@ -485,6 +516,8 @@ pub struct Craft {
     ship: u8,
     machine: Machine,
     voices: [Option<VoiceId>; 4],
+    /// The semitones a full bend down and up moves each of `voices`.
+    ranges: [(i8, i8); 4],
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -505,6 +538,7 @@ impl Craft {
             ship: n,
             machine: Machine::default(),
             voices: [None; 4],
+            ranges: [(0, 0); 4],
         })
     }
 
@@ -597,7 +631,9 @@ impl Craft {
             (DECEL_SHIFTED, shifted),
         ] {
             if let Some(id) = self.voices[slot] {
+                let (down, up) = self.ranges[slot];
                 mixer.set_gain(id, level * gain);
+                mixer.set_pitch(id, bend_ratio(self.machine.bend(), down, up));
                 mixer.set_pan(id, pan);
                 mixer.set_front(id, front);
             }
@@ -621,13 +657,17 @@ impl Craft {
         let (plain, shifted) = self.machine.gains();
         let first = if band.accel { ACCEL_PLAIN } else { DECEL_PLAIN };
         for (offset, shift, gain) in [(0, false, plain), (1, true, shifted)] {
-            let Some(sound) = bands.get(&(name, band.accel, shift, band.variant)) else {
+            let Some(BandSound { sound, down, up }) =
+                bands.get(&(name, band.accel, shift, band.variant))
+            else {
                 continue;
             };
+            self.ranges[first + offset] = (*down, *up);
             self.voices[first + offset] = mixer.play(oag_audio::Play {
                 gain: level * gain,
                 pan,
                 front,
+                pitch: bend_ratio(self.machine.bend(), *down, *up),
                 ..oag_audio::Play::once(Arc::clone(sound), bus)
             });
         }

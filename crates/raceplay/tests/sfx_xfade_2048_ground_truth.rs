@@ -26,6 +26,7 @@ use oag_sound::sfx::{
     Banks, GearboxAction, GearboxCraft, GearboxInputs, GearboxPlace, GearboxShot, XfadeCraft,
     XfadeInputs, XfadeSource, gearbox_ship_number,
 };
+use oag_tables::handling::SpeedClass;
 
 const SAMPLE_RATE: u32 = 48_000;
 const TICK_HZ: u32 = 60;
@@ -83,14 +84,16 @@ fn tick(
     craft: &mut XfadeCraft,
     mixer: &mut Mixer,
     speed_field: f32,
-    throttle: f32,
+    lean: f32,
     out: &mut Vec<f32>,
 ) {
     craft.tick(
         mixer,
         XfadeInputs {
             speed_field,
-            throttle: Some(throttle),
+            throttle: None,
+            lean,
+            class: Some(SpeedClass::FLASH),
         },
         true,
         [0.0; 3],
@@ -122,7 +125,7 @@ fn every_team_table_loads_with_its_looping_layers_in_both_modes() {
 
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulator() {
+fn a_craft_at_rest_sounds_and_a_lean_bends_the_idle_layer_through_the_modulator() {
     let Some((banks, _)) = load(false) else {
         return;
     };
@@ -150,13 +153,13 @@ fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulat
     // it by its pitch curve at channel 4's value, which is zero at rest.
     assert!((idle.gain - 646.0 / 1024.0).abs() < 1e-4, "{idle:?}");
     for _ in 0..120 {
-        tick(&mut craft, &mut mixer, 0.0, 100.0, &mut out);
+        tick(&mut craft, &mut mixer, 0.0, -1.3, &mut out);
     }
-    let pressed = craft.level(0).expect("layer 0");
-    println!("idle layer: rest {idle:?}, pedal down {pressed:?}");
+    let leaning = craft.level(0).expect("layer 0");
+    println!("idle layer: rest {idle:?}, leaning {leaning:?}");
     assert!(
-        pressed.bend > idle.bend,
-        "the pedal did not bend the idle layer"
+        leaning.bend > idle.bend,
+        "the lean did not bend the idle layer"
     );
 }
 
@@ -228,7 +231,8 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
             &mut mixer,
             XfadeInputs {
                 speed_field,
-                throttle: Some(pedal),
+                class: Some(SpeedClass::FLASH),
+                ..XfadeInputs::default()
             },
             true,
             [0.0; 3],
@@ -243,6 +247,7 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
                 GearboxInputs {
                     speed_field,
                     pedal,
+                    lean: 0.0,
                     player: true,
                     racing: true,
                     internal: false,
@@ -310,6 +315,7 @@ fn lift_off(gearbox: &Arc<oag_sound::sfx::GearboxSet>) -> (Vec<f32>, usize) {
             GearboxInputs {
                 speed_field: if n < 60 { 0.0 } else { 900.0 },
                 pedal: if held { 100.0 } else { 0.0 },
+                lean: 0.0,
                 player: true,
                 racing: true,
                 internal: false,

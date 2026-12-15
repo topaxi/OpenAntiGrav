@@ -724,6 +724,14 @@ impl RaceSim {
         )
     }
 
+    /// The speed class the race runs at, `None` in Zone, which has none.
+    #[must_use]
+    pub fn speed_class(&self) -> Option<SpeedClass> {
+        (self.world.mode() != Mode::Zone)
+            .then(|| SpeedClass::named(&self.class))
+            .flatten()
+    }
+
     /// The Zone end this race plays, `None` outside Zone and on a title that wrecks the craft.
     pub(crate) fn zone_end(&self) -> Option<oag_title::destroyed::ZoneEnd> {
         (self.world.mode() == Mode::Zone)

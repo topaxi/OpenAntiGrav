@@ -57,6 +57,7 @@ use oag_assets::source::Archives;
 use oag_audio::{Bus, Mixer, Play, Sound, VoiceId};
 use oag_formats::sblk;
 use oag_formats::xfx::Xfx;
+use oag_tables::handling::SpeedClass;
 
 use super::Cue;
 use super::CueTables;
@@ -108,16 +109,24 @@ const CHANNELS: usize = 5;
 /// 510.0, where HD's is [`TOP`].
 const TOP_2048: i32 = 510;
 
-/// The scale the Vita ship classes divide the pedal by before channel 4
-/// (`DAT_8151fdd0`: 0.75 outside the Detonator mode, 0.7 in it).
-const PEDAL_SCALE_2048: f32 = 0.75;
+/// What the Vita ship classes multiply the size of the steer lean by for channel 4.
+const LEAN_SCALE_2048: f32 = 70.0;
 
-/// The speed-class factor channel 0 is multiplied by on the Vita ship classes,
-/// held. The executable picks `1.25`, `1.15`, `0.95` or `0.8` by the race's
-/// class word (`DAT_8153fd18` 1, 2, 3, 4) and leaves it untouched for any
-/// other; this port does not carry that word to the sound frame, so the table
-/// stands at neutral. **Chosen, not measured.**
-const CLASS_FACTOR_2048: f32 = 1.0;
+/// The speed-class factor the Vita ship classes multiply channel 0 by
+/// (`docs/formats/2048-xfx.md`, "The per-tick law").
+///
+/// **Chosen, not measured, for two cases**: Venom, which the executable's switch
+/// has no case for and no shipped event races, takes Flash's, the next rung up;
+/// and a race with no class (Zone, whose events author none) is neutral.
+fn class_factor_2048(class: Option<SpeedClass>) -> f32 {
+    match class {
+        None => 1.0,
+        Some(SpeedClass::SUPER_PHANTOM) => 0.8,
+        Some(SpeedClass::PHANTOM) => 0.95,
+        Some(SpeedClass::RAPIER) => 1.15,
+        Some(_) => 1.25,
+    }
+}
 
 const GAIN_UNITY: f32 = 1024.0;
 
@@ -540,7 +549,7 @@ fn resolve(
 }
 
 /// What the craft feeds the crossfade this tick.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Inputs {
     /// `speed_field`: the craft's speed in HD's own unit, `km/h * 1.5`
     /// ([`oag_fx::exhaust::hd::SPEED_FIELD_GAIN`]).
@@ -548,6 +557,11 @@ pub struct Inputs {
     /// The throttle, `0..=100`, for the local player only. Opponents never
     /// write channel 3.
     pub throttle: Option<f32>,
+    /// The craft's steer lean (`oag_physics::ShipState::steer_lean_follower`), which
+    /// [`Law::Vita2048`] reads for every craft.
+    pub lean: f32,
+    /// The race's speed class, `None` for a race that has none (Zone).
+    pub class: Option<SpeedClass>,
 }
 
 /// One craft's crossfaded engine: four smoothers and one voice per layer.
@@ -606,11 +620,8 @@ impl Craft {
     /// and 2 held at zero (chosen, not measured); no channel 4.
     ///
     /// [`Law::Vita2048`], `FUN_812cd154`: `trunc(0.5 * speed_field * class)`
-    /// clamped to `0..=510` on channel 0, zero on channels 1 to 3, as read.
-    /// Channel 4 is `70 * pedal / 0.75` in the original, `pedal` being a ship
-    /// field (`+0x6098`) whose writer was not found; this port feeds it the
-    /// throttle (`0.7 * throttle / 0.75` of `0..=100`) and nothing for an
-    /// opponent: chosen, not measured.
+    /// clamped to `0..=510` on channel 0 ([`class_factor_2048`]), zero on channels
+    /// 1 to 3, and `trunc(|70 * lean|)` on channel 4 for every craft.
     #[must_use]
     pub fn channel_inputs(inputs: Inputs, law: Law) -> [Option<i32>; CHANNELS] {
         match law {
@@ -627,13 +638,13 @@ impl Craft {
             Law::Vita2048 => {
                 let clamp = |v: f32| (v as i32).clamp(0, TOP_2048);
                 [
-                    Some(clamp(0.5 * inputs.speed_field * CLASS_FACTOR_2048)),
+                    Some(clamp(
+                        0.5 * inputs.speed_field * class_factor_2048(inputs.class),
+                    )),
                     Some(0),
                     Some(0),
                     Some(0),
-                    inputs
-                        .throttle
-                        .map(|t| clamp(70.0 * (t / 100.0) / PEDAL_SCALE_2048)),
+                    Some(clamp((LEAN_SCALE_2048 * inputs.lean).abs())),
                 ]
             }
         }

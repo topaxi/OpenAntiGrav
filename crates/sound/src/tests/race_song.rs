@@ -43,6 +43,8 @@ fn step(audio: &mut Audio, gated: bool) {
         player_slot: 0,
         throttle: 0.0,
         thrusts: Default::default(),
+        leans: Default::default(),
+        speed_class: None,
         internal_view: false,
         projectiles: oag_weapons::projectile::Projectiles::new().slots,
         running: true,

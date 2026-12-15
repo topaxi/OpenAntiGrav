@@ -105,6 +105,7 @@ fn render(team: Arc<XfadeTeam>, speeds_kmh: &[f32], throttle: &[f32]) -> (Vec<f3
             XfadeInputs {
                 speed_field: speed * 1.5,
                 throttle: Some(throttle[tick]),
+                ..XfadeInputs::default()
             },
             true,
             [0.0, 0.0, 0.0],
@@ -200,6 +201,7 @@ fn a_craft_at_speed_sounds_different_from_one_at_rest() {
                 XfadeInputs {
                     speed_field: speed * 1.5,
                     throttle: Some(thr),
+                    ..XfadeInputs::default()
                 },
                 true,
                 [0.0; 3],
@@ -282,6 +284,7 @@ fn the_afterburner_layer_follows_the_throttle() {
                 XfadeInputs {
                     speed_field: 300.0,
                     throttle: Some(throttle),
+                    ..XfadeInputs::default()
                 },
                 true,
                 [0.0, 0.0, 0.0],
@@ -333,6 +336,7 @@ fn a_full_grid_neither_clips_nor_starves_the_voice_pool() {
                     XfadeInputs {
                         speed_field: speed * 1.5,
                         throttle: (slot == 0).then_some(throttle),
+                        ..XfadeInputs::default()
                     },
                     true,
                     [distances[slot], 0.0, 0.0],
