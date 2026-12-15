@@ -183,3 +183,111 @@ fn only_the_five_2048_teams_have_a_ship_number() {
         "~Ship3_HighAcc_G_2".to_string()
     );
 }
+
+mod pause {
+    use super::*;
+    use crate::sfx::{Banks, Cue, Loaded, RaceFrame};
+    use crate::tests::psp_boot_fixture;
+
+    const TEAM: &str = r"Feisar2048\3";
+
+    fn banks() -> Banks {
+        let sound =
+            Arc::new(oag_audio::Sound::new(vec![1_000; 44_100 * 4], 1, 44_100).expect("a sound"));
+        let mut bands = Bands::new();
+        for band in BANDS {
+            for accel in [true, false] {
+                for shifted in [false, true] {
+                    for variant in 1..=VARIANTS as u8 {
+                        bands.insert((band, accel, shifted, variant), Arc::clone(&sound));
+                    }
+                }
+            }
+        }
+        let mut set = Set::default();
+        set.ships.insert(1, Arc::new(bands));
+        Banks {
+            // `race_tick` returns early on banks with no sounds.
+            sounds: [(
+                Cue::LeachAttach,
+                Loaded {
+                    waveforms: vec![(Arc::clone(&sound), false)],
+                },
+            )]
+            .into_iter()
+            .collect(),
+            gearbox: Arc::new(set),
+            ..Default::default()
+        }
+    }
+
+    fn frame(banks: &Banks, kmh: f32, pedal: f32) -> RaceFrame<'_> {
+        let mut craft = [None; oag_gameplay::MAX_SHIPS];
+        craft[0] = Some((
+            oag_core::math::Vec3::ZERO,
+            kmh / oag_core::math::SPEED_TO_KMH,
+        ));
+        let mut slot_teams = [None; oag_gameplay::MAX_SHIPS];
+        slot_teams[0] = Some(TEAM);
+        let mut thrusts = [0.0; oag_gameplay::MAX_SHIPS];
+        thrusts[0] = pedal;
+        let (emitters, announcer, class_announcer) = Default::default();
+        RaceFrame {
+            banks,
+            emitters: Box::leak(Box::new(emitters)),
+            announcer: Box::leak(Box::new(announcer)),
+            class_announcer: Box::leak(Box::new(class_announcer)),
+            cues: Vec::new(),
+            mod_sounds: Vec::new(),
+            mod_loops: Vec::new(),
+            announcements: Vec::new(),
+            class_announcements: Vec::new(),
+            listener: oag_audio::Listener::at_origin(),
+            craft,
+            mod_craft: craft,
+            slot_teams,
+            player_slot: 0,
+            throttle: pedal,
+            thrusts,
+            internal_view: false,
+            projectiles: oag_weapons::projectile::Projectiles::new().slots,
+            running: true,
+            shielded: Default::default(),
+            exploding: false,
+            autopilot_active: false,
+            thrust_gated: false,
+            sight: oag_race::sight::State::Absent,
+            quake_point: None,
+            leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
+        }
+    }
+
+    fn sounding(audio: &crate::Audio) -> usize {
+        let voices = audio.sfx.as_ref().expect("a race");
+        let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
+        audio.output().with_mixer(|mixer| craft.open_voices(mixer))
+    }
+
+    /// A box built from nothing sits in no gear until the craft stands still with the pedal up,
+    /// so a craft cruising at speed was silent after a pause: the voices end with the pause and
+    /// the box has to come back as it was.
+    #[test]
+    fn a_craft_cruising_through_a_pause_sounds_again_on_the_resume() {
+        let banks = banks();
+        let (mut audio, ..) = psp_boot_fixture();
+        audio.race_tick(frame(&banks, 0.0, 0.0));
+        for _ in 0..30 {
+            audio.race_tick(frame(&banks, 300.0, 100.0));
+            audio.tick();
+        }
+        assert!(sounding(&audio) > 0, "cruising, the box sounds");
+
+        audio.park_race_sfx();
+        audio.rebuild_race_sfx(frame(&banks, 300.0, 100.0), 300);
+        for _ in 0..30 {
+            audio.race_tick(frame(&banks, 300.0, 100.0));
+            audio.tick();
+        }
+        assert!(sounding(&audio) > 0, "and it sounds after the resume");
+    }
+}

@@ -487,6 +487,16 @@ impl Craft {
         })
     }
 
+    /// The craft with its box in `machine`'s state, as a pause kept it. The pair that was
+    /// playing ended with the pause, so the gear's pair is due again.
+    #[must_use]
+    pub fn with_machine(mut self, machine: Machine) -> Self {
+        self.machine = machine;
+        self.machine.retry(true);
+        self.machine.retry(false);
+        self
+    }
+
     /// The box's state.
     #[must_use]
     pub fn machine(&self) -> &Machine {

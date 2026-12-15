@@ -281,6 +281,7 @@ impl Audio {
             return;
         }
         let warm = std::mem::take(&mut self.engine_warm_ticks);
+        let mut parked_gearbox = std::mem::take(&mut self.parked_gearbox);
         let wav_frame = self.dump_frames();
         let voices = self.sfx.get_or_insert_with(|| {
             let mut rng = Rng::new(SFX_SEED);
@@ -295,6 +296,10 @@ impl Audio {
                     slot_teams[slot]
                         .and_then(gearbox_ship_number)
                         .and_then(|n| GearboxCraft::new(banks.gearbox(), n))
+                        .map(|craft| match parked_gearbox[slot].take() {
+                            Some(machine) => craft.with_machine(machine),
+                            None => craft,
+                        })
                 }),
                 gearbox_rng: Rng::new(GEARBOX_SEED),
                 last_listener: None,
@@ -843,6 +848,13 @@ impl Audio {
     /// voice-over, which belongs to the music player, freezes. A sound started after this call,
     /// such as the pause screen's own, plays (`docs/ui/pause-menu.md`, "Sound").
     pub fn park_race_sfx(&mut self) {
+        // A box that is rebuilt from nothing sits in no gear until the craft next stands still
+        // with the pedal up, so the cruising craft would stay silent after the resume.
+        if let Some(voices) = &self.sfx {
+            for (kept, craft) in self.parked_gearbox.iter_mut().zip(&voices.gearbox) {
+                *kept = craft.as_ref().map(|craft| craft.machine().clone());
+            }
+        }
         self.stop_continuous_race_sfx();
         self.hold_race_voices();
     }
@@ -880,6 +892,7 @@ impl Audio {
     /// carried-over [`SfxVoices`] would hold a `VoiceId` into a reused pool and
     /// an engine past its rising-edge snap.
     pub fn stop_race_sfx(&mut self) {
+        self.parked_gearbox = Default::default();
         self.stop_held_race_voices();
         // The flyby's voice-over is a race voice too: quitting from the pause menu mid-flyby
         // must not leave it over the front end.
