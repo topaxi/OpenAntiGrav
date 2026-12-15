@@ -162,7 +162,7 @@ fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulat
 
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
+fn every_team_has_its_48_band_cues_and_every_one_shot() {
     let Some((banks, report)) = load(false) else {
         return;
     };
@@ -173,6 +173,7 @@ fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
     }
     for shot in [
         GearboxShot::GearUp,
+        GearboxShot::Gear,
         GearboxShot::GearChange,
         GearboxShot::Press,
         GearboxShot::PressLow,
@@ -180,14 +181,14 @@ fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
     ] {
         assert!(gearbox.has_shot(shot), "{shot:?} did not load: {report:#?}");
     }
-    // `Ship_Gear` binds no waveform in the bank, and the report says so.
-    assert!(!gearbox.has_shot(GearboxShot::Gear));
-    assert!(
-        report
-            .iter()
-            .any(|l| l.starts_with("gearbox: Ship_Gear not loaded")),
-        "{report:#?}"
-    );
+    // `Ship_Gear` authors seven child cues, named by hash alone, each a stereo pair
+    // whose second voice starts five 240 Hz sequence ticks after its first.
+    let gear = gearbox.alternates(GearboxShot::Gear);
+    assert_eq!(gear.len(), 7, "{report:#?}");
+    for voices in gear {
+        let heard: Vec<(i32, f64)> = voices.iter().map(|v| (v.angle, v.delay)).collect();
+        assert_eq!(heard, [(90, 0.0), (270, 5.0 / 240.0)]);
+    }
 
     // The Zone bank authors no band cue, so a Zone race has no gearbox.
     let Some((zone, report)) = load(true) else {
@@ -290,4 +291,61 @@ fn at_cruise_the_gearbox_sounds_where_the_crossfade_alone_does_not() {
     println!("acc gears posted: {gears:?}");
     // Low, Mid, High, High, vHigh, then High and vHigh alternate.
     assert!(gears.starts_with(&[1, 2, 3, 4, 5, 4, 5]), "{gears:?}");
+}
+
+/// Two renders of one lift-off, with and without the cue the box posts on a Dec start, and
+/// the frame that start fell on. The craft holds the pedal for three seconds, then lets go.
+fn lift_off(gearbox: &Arc<oag_sound::sfx::GearboxSet>) -> (Vec<f32>, usize) {
+    let mut mixer = Mixer::new(SAMPLE_RATE);
+    mixer.grow_pool(oag_audio::mixer::HD_VOICES);
+    let mut craft = GearboxCraft::new(Arc::clone(gearbox), 1).expect("the feisar gearbox");
+    let mut rng = Rng::new(1);
+    let mut out = Vec::new();
+    let mut dec = None;
+    for n in 0..5 * TICK_HZ {
+        let held = (60..240).contains(&n);
+        let posted = craft.tick(
+            &mut mixer,
+            &mut rng,
+            GearboxInputs {
+                speed_field: if n < 60 { 0.0 } else { 900.0 },
+                pedal: if held { 100.0 } else { 0.0 },
+                player: true,
+                racing: true,
+                internal: false,
+                accel_over: false,
+                decel_over: false,
+            },
+            true,
+            GearboxPlace {
+                position: [0.0; 3],
+                bus: oag_audio::Bus::Sfx,
+            },
+            &ears(),
+        );
+        if dec.is_none() && posted.contains(&GearboxAction::Shot(GearboxShot::Gear)) {
+            dec = Some(out.len());
+        }
+        mixer.render_tick(TICK_HZ, &mut out);
+    }
+    (out, dec.expect("the lift-off started no Dec pair"))
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_lift_off_is_heard_through_ship_gear_and_nothing_before_it_changes() {
+    let Some((banks, _)) = load(false) else {
+        return;
+    };
+    let with = banks.gearbox();
+    let without = Arc::new(with.without(GearboxShot::Gear));
+    let ((heard, dec), (muted, _)) = (lift_off(&with), lift_off(&without));
+    let diff: Vec<f32> = heard.iter().zip(&muted).map(|(a, b)| a - b).collect();
+    let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+    assert!(dec > 0 && diff[..dec].iter().all(|&d| d == 0.0));
+    // A tenth of a second of two output channels: the cue is about as long.
+    let window = dec..dec + SAMPLE_RATE as usize / 5;
+    let (cue, rest) = (rms(&diff[window.clone()]), rms(&muted[window]));
+    println!("Ship_Gear at the Dec start: rms {cue:.5} over {rest:.5} without it");
+    assert!(cue > 0.002, "Ship_Gear is silent on a Dec start: {cue}");
 }

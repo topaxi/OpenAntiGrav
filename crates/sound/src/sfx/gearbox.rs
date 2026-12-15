@@ -67,7 +67,8 @@ fn cue_name(ship: u8, gear: u8, accel: bool, shifted: bool, variant: u8) -> Stri
 pub enum Shot {
     /// `Ship_Gear_up`, on every Acc pair the player's box starts.
     GearUp,
-    /// `Ship_Gear`, on every Dec pair. The bank binds no waveform to it.
+    /// `Ship_Gear`, on every Dec pair. Its seven alternates are child cues named by
+    /// hash alone ([`shot_voices`]).
     Gear,
     /// `INT_gearchange`, before either, from the internal view.
     GearChange,
@@ -328,7 +329,7 @@ impl Machine {
 type Bands = BTreeMap<(&'static str, bool, bool, u8), Arc<oag_audio::Sound>>;
 
 /// The decoded gearbox cues of a race's grid.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Set {
     /// By ship number.
     ships: BTreeMap<u8, Arc<Bands>>,
@@ -353,6 +354,21 @@ impl Set {
     #[must_use]
     pub fn has_shot(&self, shot: Shot) -> bool {
         self.shots.contains_key(&shot)
+    }
+
+    /// The alternates a play of `shot` picks from, empty when it did not load.
+    #[must_use]
+    pub fn alternates(&self, shot: Shot) -> &[Vec<CueVoice>] {
+        self.shots.get(&shot).map_or(&[], Vec::as_slice)
+    }
+
+    /// This set with `shot` left out. A verification aid: a test renders a craft with and
+    /// without one cue and subtracts, to show what that cue added.
+    #[must_use]
+    pub fn without(&self, shot: Shot) -> Self {
+        let mut set = self.clone();
+        set.shots.remove(&shot);
+        set
     }
 }
 
@@ -429,6 +445,10 @@ pub(super) fn load(
 
 /// A one-shot's alternates: its timelines where the walk is complete, else each
 /// waveform alone.
+///
+/// `Ship_Gear` alone is walked with the caller's parameter bytes (all zero, as this
+/// caller passes none): that walk reads opcode `0x08`, which is how its list reaches
+/// the child cues that hold its waveforms. The other shots have no `0x08`.
 fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice>>> {
     let name = shot.name();
     let record = bank
@@ -436,6 +456,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
     let walking = layers::Walking {
         hashed: true,
+        parameters: (shot == Shot::Gear).then_some([0; 4]),
         ..layers::Walking::default()
     };
     if let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? {
