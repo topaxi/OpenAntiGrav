@@ -257,3 +257,50 @@ fn every_alternate_of_a_bag_plays_once_before_any_plays_again() {
         "the order never changes"
     );
 }
+
+#[test]
+fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 2_205], 1, 22_050).expect("a sound"));
+    let gear = vec![vec![CueVoice::plain(sound, false)]; 7];
+    let set = Set {
+        ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
+        shots: BTreeMap::from([(Shot::Gear, gear)]),
+    };
+    for seed in 1..4 {
+        let mut craft = Craft::new(Arc::new(set.clone()), 1).expect("a craft");
+        let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(seed));
+        let mut posted = 0;
+        for n in 0..2_000 {
+            // At rest first, which puts the box in gear; then the pedal pumped at speed.
+            let (speed, pedal) = match n {
+                0..10 => (0.0, 0.0),
+                n if n % 20 < 10 => (field(200.0), 100.0),
+                _ => (field(200.0), 0.0),
+            };
+            let mut i = inputs(speed, pedal);
+            i.player = true;
+            let actions = craft.tick(
+                &mut mixer,
+                &mut rng,
+                i,
+                true,
+                Place {
+                    position: [0.0; 3],
+                    bus: Bus::Sfx,
+                },
+                &oag_audio::Listener::at_origin(),
+            );
+            posted += actions
+                .iter()
+                .filter(|a| **a == Action::Shot(Shot::Gear))
+                .count();
+            if posted >= 7 {
+                break;
+            }
+        }
+        assert_eq!(posted, 7, "the box posted too few gear-downs");
+        let mut played = craft.gear_bag.played.clone();
+        played.sort_unstable();
+        assert_eq!(played, [0, 1, 2, 3, 4, 5, 6], "seed {seed}");
+    }
+}

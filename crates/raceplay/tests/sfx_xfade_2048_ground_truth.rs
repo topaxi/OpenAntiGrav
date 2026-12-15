@@ -184,13 +184,15 @@ fn every_team_has_its_48_band_cues_and_every_one_shot() {
     ] {
         assert!(gearbox.has_shot(shot), "{shot:?} did not load: {report:#?}");
     }
-    // `Ship_Gear` authors seven child cues, named by hash alone, each a stereo pair
-    // whose second voice starts five 240 Hz sequence ticks after its first.
-    let gear = gearbox.alternates(GearboxShot::Gear);
-    assert_eq!(gear.len(), 7, "{report:#?}");
-    for voices in gear {
-        let heard: Vec<(i32, f64)> = voices.iter().map(|v| (v.angle, v.delay)).collect();
-        assert_eq!(heard, [(90, 0.0), (270, 5.0 / 240.0)]);
+    // Each alternate of the two gear cues authors a wide pair, a narrow pair and one
+    // centred voice, by cue variable 2. Their emitter holds 2, the centred voice.
+    for (shot, count) in [(GearboxShot::Gear, 7), (GearboxShot::GearUp, 3)] {
+        let alternates = gearbox.alternates(shot);
+        assert_eq!(alternates.len(), count, "{shot:?}: {report:#?}");
+        for voices in alternates {
+            let heard: Vec<(i32, f64)> = voices.iter().map(|v| (v.angle, v.delay)).collect();
+            assert_eq!(heard, [(0, 0.0)], "{shot:?}");
+        }
     }
 
     // The Zone bank authors no band cue, so a Zone race has no gearbox.

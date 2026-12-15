@@ -462,5 +462,12 @@ fn a_2048_engine_sounds_by_its_lean_and_its_class() {
     });
     assert!(raced.len() > 11 * 192_000, "a short dump: {}", raced.len());
     assert!(raced != level, "the lean changed nothing");
+    // At race speed the crossfade is past its last layer, so the last two seconds carry the
+    // lean through the gearbox alone.
+    let tail = |wav: &[u8]| wav[wav.len() - 2 * 192_000..].to_vec();
+    assert!(
+        tail(&raced) != tail(&level),
+        "the lean changed nothing in the gearbox"
+    );
     assert!(raced != phantom, "the class changed nothing");
 }

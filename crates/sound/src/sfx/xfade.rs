@@ -115,9 +115,10 @@ const LEAN_SCALE_2048: f32 = 70.0;
 /// The speed-class factor the Vita ship classes multiply channel 0 by
 /// (`docs/formats/2048-xfx.md`, "The per-tick law").
 ///
-/// Venom, and a race with no class (Zone, whose events author none), take `1.0`,
-/// the default of the same switch in the Omega Collection: 2048's own has no case
-/// for them and no shipped event that reaches one.
+/// Venom, and a race with no class (Zone, whose events author none), take `1.0`.
+/// **Chosen, not measured**: 2048's own switch has no case for them and leaves the
+/// factor at `0.0`, which no shipped event reaches; `1.0` is the default of the same
+/// switch in the Omega Collection.
 fn class_factor_2048(class: Option<SpeedClass>) -> f32 {
     match class {
         Some(SpeedClass::FLASH) => 1.25,

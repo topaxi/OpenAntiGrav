@@ -477,9 +477,11 @@ fn band_sound(bank: &sblk::Bank, name: &str) -> Option<BandSound> {
 /// A one-shot's alternates: its timelines where the walk is complete, else each
 /// waveform alone.
 ///
-/// `Ship_Gear` alone is walked with the caller's parameter bytes (all zero, as this
-/// caller passes none): that walk reads opcode `0x08`, which is how its list reaches
-/// the child cues that hold its waveforms. The other shots have no `0x08`.
+/// The two gear cues choose between a wide pair, a narrow pair and one centred voice by
+/// cue variable 2, and their emitter holds `2` there for the whole race
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots"). A walk with
+/// variables also reads opcode `0x08`, which is how `Ship_Gear` reaches the child cues
+/// that hold its waveforms. The other shots have neither.
 fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice>>> {
     let name = shot.name();
     let record = bank
@@ -487,7 +489,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
     let walking = layers::Walking {
         hashed: true,
-        parameters: (shot == Shot::Gear).then_some([0; 4]),
+        parameters: matches!(shot, Shot::Gear | Shot::GearUp).then_some([0, 0, 2, 0]),
         ..layers::Walking::default()
     };
     if let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? {
@@ -504,8 +506,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
 }
 
 /// Alternates drawn without putting one back until all have played, as `Ship_Gear`'s group
-/// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots"). The
-/// other shots' groups draw uniformly.
+/// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots").
 #[derive(Debug, Default)]
 struct Bag {
     played: Vec<usize>,
