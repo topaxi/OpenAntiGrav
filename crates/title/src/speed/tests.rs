@@ -10,8 +10,14 @@ const FOUR: SpeedClasses = SpeedClasses {
     union_only: &[],
 };
 
-/// Wipeout Pure's shape: the same four with `VECTOR` ahead of them.
+/// Wipeout Pure's shape: the same four with `VECTOR` ahead of them, all offered.
 const FIVE: SpeedClasses = SpeedClasses {
+    names: SpeedClasses::PURE_LADDER,
+    union_only: &[],
+};
+
+/// A ladder that confines `VECTOR` to a two-title race page.
+const FIVE_CONFINED: SpeedClasses = SpeedClasses {
     names: SpeedClasses::PURE_LADDER,
     union_only: &[SpeedClasses::VECTOR],
 };
@@ -130,8 +136,9 @@ fn selectable_agrees_with_the_predicate() {
 /// narrower question, layered on top of the engine's own answer.
 #[test]
 fn is_offered_on_race_page_confines_the_ladders_union_only_rungs_and_nothing_else() {
-    assert!(!FIVE.is_offered_on_race_page(SpeedClasses::VECTOR));
-    assert!(!FIVE.is_offered_on_race_page("vector"));
+    assert!(FIVE.is_offered_on_race_page(SpeedClasses::VECTOR));
+    assert!(!FIVE_CONFINED.is_offered_on_race_page(SpeedClasses::VECTOR));
+    assert!(!FIVE_CONFINED.is_offered_on_race_page("vector"));
     assert!(!FIVE_ABOVE.is_offered_on_race_page(SpeedClasses::SUPER_PHANTOM));
     for name in SpeedClasses::PULSE_LADDER {
         assert!(FIVE.is_offered_on_race_page(name), "{name}");
@@ -150,8 +157,8 @@ fn is_offered_on_race_page_confines_the_ladders_union_only_rungs_and_nothing_els
 /// The subset of [`SpeedClasses::selectable`] the ordinary RACE page actually
 /// draws - four even for Pure's five and 2048's five.
 #[test]
-fn a_five_rung_ladders_race_page_row_is_four() {
-    for ladder in [FIVE, FIVE_ABOVE] {
+fn a_five_rung_ladders_race_page_row_is_four_when_confined() {
+    for ladder in [FIVE_CONFINED, FIVE_ABOVE] {
         let race_page: Vec<&'static str> = ladder.race_page().collect();
         assert_eq!(race_page, SpeedClasses::PULSE_LADDER);
     }

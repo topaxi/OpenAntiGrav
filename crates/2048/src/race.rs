@@ -132,7 +132,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // (`oag-tables`' `speed_ladder_ground_truth`). The title ships no race box -
     // racing is entered from the campaign event grid - so no menu authors a
     // ladder; this one is the files'. `SUPERPHANTOM` is confined to a two-title race page
-    // the way Pure's `VECTOR` is (chosen, not measured). The twelve HD teams
+    // (chosen, not measured; 2048 has no race box). The twelve HD teams
     // 2048 reships author four: see `GUEST_ROSTER`.
     //
     // Note that `ZONE_STAGES` below is a *different* ladder and is not

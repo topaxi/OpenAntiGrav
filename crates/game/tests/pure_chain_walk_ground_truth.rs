@@ -903,8 +903,8 @@ fn the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit() {
             .collect();
         assert_eq!(
             classes,
-            ["VENOM"],
-            "{image}: VECTOR stays off the race page"
+            ["VECTOR", "VENOM"],
+            "{image}: a fresh profile's race page offers VECTOR and VENOM"
         );
     }
 }

@@ -114,7 +114,7 @@ the release rather than of this project:
 | TRACK | `Data\Plugins\PI001\Definition.xml`, and the label from the language's string table |
 | LANGUAGE | the language plugins `PI008`-`PI012` |
 | TEAM | `values_from = "teams"` - the roster [`boot::load_teams`](../../crates/game/src/boot/roster.rs) read off the open source's own declared definition plus any mounted pack, not a repository list |
-| SPEED CLASS | `values_from = "speed_classes"` - the booted title's own per-team `handlingstats.xml` ladder, off `oag_title::SpeedClasses`, **narrowed to `is_offered_on_race_page`**: four rungs, even on a Wipeout Pure boot whose own ladder authors five. Pure then cuts it to the classes the profile has opened ([`pure-campaign.md`](../formats/pure-campaign.md), "The class gate"). On the RACE REMIX page (the official mod `oag.remix`, [mods](../tools/mods.md#official-mods-assetsmodsofficial)) it is `values_from = { query = "speed_classes_union" }` instead: the **union** across every title this machine can open a source for, filtered only by `is_selectable`. Four rungs on Pulse and HD, **five on Wipeout Pure**, whose `VECTOR` sits below `VENOM` - so the remix row is five exactly when a Pure source is mounted, and no flag implements that. See [below](#speed-class-vector-is-confined-to-race-remix) for why the two pages disagree |
+| SPEED CLASS | `values_from = "speed_classes"` - the booted title's own per-team `handlingstats.xml` ladder, off `oag_title::SpeedClasses`, **narrowed to `is_offered_on_race_page`**: four rungs on Pulse, HD, 2048 (no `SUPERPHANTOM`) and Omega, **five on Wipeout Pure** (`VECTOR` first). Pure then cuts it to the classes the profile has opened ([`pure-campaign.md`](../formats/pure-campaign.md), "The class gate"). On the RACE REMIX page (the official mod `oag.remix`, [mods](../tools/mods.md#official-mods-assetsmodsofficial)) it is `values_from = { query = "speed_classes_union" }` instead: the **union** across every title this machine can open a source for, filtered only by `is_selectable`. Four rungs on Pulse and HD, **five on Wipeout Pure**, whose `VECTOR` sits below `VENOM` - so the remix row is five exactly when a Pure source is mounted, and no flag implements that. See [below](#speed-class-pures-race-page-offers-vector) for the ordinary page's rule |
 | MONITOR | winit's own monitor list, read every time the menus open |
 | WINDOW MODE / SIZE / ASPECT / RENDER SCALE / RECONSTRUCTION / UPSCALER SHARPNESS / BRIGHTNESS / GAMMA / FIELD OF VIEW | `oag_display::display`, pinned to its own `ALL`/`OFFERED` lists by a test |
 | MSAA | `values_from = "msaa_levels"` - off and 4x everywhere, 2x, 8x and 16x where the adapter takes them ([ADR-0114](adr/0114-msaa-levels-are-the-adapters.md)) |
@@ -204,40 +204,30 @@ of its front-end *screen* definition files, and its `Show Unlocks` subtree is a
 post-race reward reveal rather than a gate. Confidence 94. Its gates are in
 `Definition.xml` instead, 17 rows of a different shape, read since 2026-10-12.
 
-## SPEED CLASS: `VECTOR` is confined to RACE REMIX
+## SPEED CLASS: Pure's RACE page offers `VECTOR`
 
-**This is also a divergence from what the disc does, and it is a decision
-rather than a gap.** Wipeout Pure's own front end authors **five**
-`<Menu name="Class">` entries - `VECTOR`, `VENOM`, `FLASH`, `RAPIER`,
-`PHANTOM` - confidence 94, and this build's engine can name and race every one
-of them: see
+Wipeout Pure's own front end authors **five** `<Menu name="Class">` entries -
+`VECTOR`, `VENOM`, `FLASH`, `RAPIER`, `PHANTOM` - confidence 94, and this
+build's engine can name and race every one of them: see
 [handling-stats.md](../formats/handling-stats.md#a-speed-class-is-a-name-on-one-ladder-2026-10-12)
 for how `Stats::class_named`, `Global::class_named` and
-`WeaponStats::pickups_for` resolve a rung by the name the disc spells,
-with no enum widened to fit it. Despite that, **the ordinary per-title RACE
-page offers four**, even when the booted title is Wipeout Pure - `VECTOR` is
-offered on the RACE REMIX page only.
+`WeaponStats::pickups_for` resolve a rung by the name the disc spells.
 
-Decided 2026-09-05: the ordinary page offers four on every title. 2048's `SUPERPHANTOM` followed on
-2026-10-12 (chosen, not measured), since no ordinary page of that title offers it (it has no race box).
+Decided 2026-12-15: Pure's ordinary RACE page offers `VECTOR`, as the original's
+race box does. This supersedes the 2026-09-05 decision that confined `VECTOR` to
+RACE REMIX (history: that decision kept every title's ordinary page at four rungs).
+Pure's profile gate still cuts the row to the classes the profile has opened
+(`oag_game::unlock::race_page_classes`; Pure's `ClassGate` opens `VECTOR` and `VENOM` at
+start), so a fresh profile sees `VECTOR` and `VENOM`, a fully unlocked one all five.
+Every other title is unchanged: Pulse (PSP and PS2), HD and Omega offer four, and
+2048's `SUPERPHANTOM` stays off its page (2048 has no race box; chosen, not measured).
 
-The mechanism is `oag_title::SpeedClasses::is_offered_on_race_page` (named `is_offered_outside_remix`, with
-the field `remix_only`, until the engine's Remix vocabulary was removed; ADR-0082 and the older ADRs cite the old
-names), which reads the ladder's own `union_only` list (Pure: `VECTOR`; 2048: `SUPERPHANTOM`), layered
-on top of `is_selectable` rather than replacing it: `is_selectable` still says
-`true` for `VECTOR`, which is what keeps RACE REMIX's union, `oag-trace`'s
-`--class` spell-check and every resolution path exactly as they were. Only the
-one menu row - the ordinary RACE page's `speed_classes` supply - asks the
-narrower question and drops the one name that fails it.
-
-**Why offer four when Pure authors five:** asked whether a Pure-only boot
-offering five classes on the ordinary RACE page (a side effect of making
-`VECTOR` selectable at all, wider than what had been asked for) was wanted,
-the answer was **confined to remix.** That is the whole of the
-reasoning - the same kind of call as the unlocks section above, made by the
-person who gets to make it, and it is recorded here for the same reason: so
-the four-rung RACE page reads as this decision to the next contributor and
-not as an unimplemented feature or a bug to "fix" back to five.
+The mechanism is `oag_title::SpeedClasses::is_offered_on_race_page` (named
+`is_offered_outside_remix`, with the field `remix_only`, until the engine's Remix
+vocabulary was removed; ADR-0082 and the older ADRs cite the old names), which
+reads the ladder's own `union_only` list (Pure: empty; 2048: `SUPERPHANTOM`), layered
+on top of `is_selectable`. RACE REMIX's union is built from `is_selectable` and is
+unchanged.
 
 **The row shrinking is not enough by itself, because a stored `race.class` can
 name a rung the row does not list**: a settings file written when RACE REMIX
@@ -433,12 +423,11 @@ A cursor on the row moves to the next one (the previous, if it was last).
 Greyed (`disabled_by`) stays for a choice another setting turned off: that row
 tells the player what took it away, a hidden empty one has nothing to tell.
 
-**SPEED CLASS is the exception, and stays with one value** (2026-12-15). A fresh
-Wipeout Pure profile offers only `VENOM` on the RACE page (`Class Selection`
-opens `Vector` and `Venom`, and `VECTOR` is not offered on this page, see
-[below](#speed-class-vector-is-confined-to-race-remix)). The row still says
-which class will be raced and carries the Zone pin (`ZONE` in Zone and
-Detonator), and it becomes a choice once a later class opens.
+**SPEED CLASS is the exception** (2026-12-15): it hides no row. A fresh
+Wipeout Pure profile offers `VECTOR` and `VENOM` on the RACE page (`Class Selection`
+opens `Vector` and `Venom`, see
+[below](#speed-class-pures-race-page-offers-vector)). The row carries the Zone pin
+(`ZONE` in Zone and Detonator) and gains a choice as later classes open.
 
 ### One row disabling another
 

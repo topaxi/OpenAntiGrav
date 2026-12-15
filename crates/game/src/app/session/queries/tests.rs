@@ -301,7 +301,7 @@ fn an_unread_ladder_adds_nothing_to_the_union() {
 
 /// A two-title race page offers **every class any mounted title authors**: Pure's
 /// `VECTOR` first, 2048's `SUPERPHANTOM` last, in whichever order the survey
-/// lists them, and the ordinary page of each stays at four.
+/// lists them; the ordinary page of Pulse and 2048 stays at four, Pure's offers all five.
 #[test]
 fn the_union_offers_vector_below_and_super_phantom_above_with_both_titles_mounted() {
     let want = vec![
@@ -324,7 +324,7 @@ fn the_union_offers_vector_below_and_super_phantom_above_with_both_titles_mounte
         offered_over(&[oag_pulse::TITLE, oag_2048::TITLE]),
         ["VENOM", "FLASH", "RAPIER", "PHANTOM", "SUPERPHANTOM"]
     );
-    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_2048::TITLE] {
+    for title in [oag_pulse::TITLE, oag_2048::TITLE] {
         assert_eq!(
             crate::scoreboard::speed_class_choices(title).len(),
             4,
@@ -332,6 +332,11 @@ fn the_union_offers_vector_below_and_super_phantom_above_with_both_titles_mounte
             title.name
         );
     }
+    assert_eq!(
+        crate::scoreboard::speed_class_choices(oag_pure::TITLE).len(),
+        5,
+        "Pure's ordinary page offers VECTOR"
+    );
 }
 
 /// **The third arm, and the one that bites**: a machine whose only playable

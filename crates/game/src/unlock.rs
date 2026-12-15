@@ -564,4 +564,33 @@ mod tests {
             oag_omega::TITLE
         ));
     }
+
+    fn race_page_labels(title: &'static oag_title::Title, store: &Store) -> Vec<String> {
+        race_page_classes(title, store)
+            .into_iter()
+            .map(|choice| choice.label)
+            .collect()
+    }
+
+    #[test]
+    fn a_fresh_pure_profile_is_offered_vector_and_venom_on_its_race_page() {
+        assert_eq!(
+            race_page_labels(oag_pure::TITLE, &Store::default()),
+            ["VECTOR", "VENOM"]
+        );
+    }
+
+    #[test]
+    fn every_other_title_keeps_its_four_classes_and_2048_no_superphantom() {
+        let four = ["VENOM", "FLASH", "RAPIER", "PHANTOM"];
+        let store = Store::default();
+        for title in [
+            oag_pulse::TITLE,
+            oag_hd::TITLE,
+            oag_2048::TITLE,
+            oag_omega::TITLE,
+        ] {
+            assert_eq!(race_page_labels(title, &store), four, "{}", title.name);
+        }
+    }
 }

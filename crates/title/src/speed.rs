@@ -40,11 +40,10 @@ pub struct SpeedClasses {
     /// The names among [`Self::names`] only a two-title race page offers; the ordinary
     /// per-title RACE page draws the rest.
     ///
-    /// **Chosen, not measured**, per rung: `VECTOR` is confined to a two-title race page and
-    /// 2048's `SUPERPHANTOM` follows (no ordinary page of that title offers it, it
-    /// has no race box); `docs/architecture/menus.md`, "SPEED CLASS: `VECTOR` is
-    /// confined to RACE REMIX". Data on the ladder so a rung is added or confined
-    /// without a name check in code.
+    /// **Chosen, not measured**, per rung: 2048's `SUPERPHANTOM` (no ordinary page of
+    /// that title offers it, it has no race box); `docs/architecture/menus.md`,
+    /// "SPEED CLASS". Data on the ladder so a rung is added or confined without a
+    /// name check in code.
     pub union_only: &'static [&'static str],
 }
 
@@ -165,11 +164,9 @@ impl SpeedClasses {
     /// Whether `name` belongs on the ordinary per-title RACE page, as opposed to
     /// only a two-title race page: it is on this ladder and not in [`Self::union_only`].
     ///
-    /// **`VECTOR` is confined to a two-title race page** by decision, and 2048's
-    /// `SUPERPHANTOM` follows (chosen, not measured). Making a rung selectable at
-    /// all made a Pure boot's ordinary RACE page offer five classes, wider than
-    /// asked; `docs/architecture/menus.md`, "SPEED CLASS: `VECTOR` is confined to
-    /// RACE REMIX", has the reasoning and the deliberate divergence.
+    /// 2048's `SUPERPHANTOM` is confined to a two-title race page (chosen, not
+    /// measured: 2048 has no race box). Pure lists nothing here: its race page
+    /// offers `VECTOR`; `docs/architecture/menus.md`, "SPEED CLASS", has the decision.
     ///
     /// A **menu-page** rule on top of [`Self::is_selectable`]: a two-title race page's union
     /// still offers the rung, only the ordinary page's row stops listing it.
