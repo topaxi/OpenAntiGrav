@@ -201,6 +201,12 @@ pub(super) struct HitSparks {
     weapon_started: u32,
     /// How many of [`Self::started`] were a collision cage's contact, ever - for tests.
     cage_started: u32,
+    /// Whether a frictionless record throws the no-damage spark ([`Self::with_floor_throws`]).
+    floor_throws: bool,
+    /// How many frictionless records reached the throw, gated or not, ever - for tests.
+    floor_records: u32,
+    /// How many of [`Self::started`] were a frictionless record's, ever - for tests.
+    floor_started: u32,
 }
 
 impl HitSparks {
@@ -214,7 +220,16 @@ impl HitSparks {
             started: 0,
             weapon_started: 0,
             cage_started: 0,
+            floor_throws: false,
+            floor_records: 0,
+            floor_started: 0,
         }
+    }
+
+    /// Lets a frictionless record throw the no-damage spark (`Title::floor_contact_sparks`).
+    pub(super) fn with_floor_throws(mut self, on: bool) -> Self {
+        self.floor_throws = on;
+        self
     }
 
     /// Adds HD's Cannon-hit locators.
@@ -321,6 +336,20 @@ impl Race {
     #[must_use]
     pub fn cage_sparks_started_for_tests(&self) -> u32 {
         self.view.hit_sparks.cage_started
+    }
+
+    /// How many frictionless records have reached the throw, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floor_records_thrown_for_tests(&self) -> u32 {
+        self.view.hit_sparks.floor_records
+    }
+
+    /// How many sparks a frictionless record has ever started, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floor_hit_sparks_started_for_tests(&self) -> u32 {
+        self.view.hit_sparks.floor_started
     }
 
     /// How many hit sparks have ever started, for tests.
@@ -537,6 +566,29 @@ impl Stage<'_> {
             self.throw_contact_spark(core, cues, slot, contact.point, contact.impulse, false);
         }
         self.view.hit_sparks.cage_started += self.view.hit_sparks.started - before;
+    }
+
+    /// The frictionless records (`Floor`, `Mag Floor`) of `slot`'s wall pass this tick, each through
+    /// the ring loop's dispatch ([`Self::throw_contact_spark`]) with `damaged` clear: their
+    /// combined friction is `0.0` (`contact-response.md`, "A hard landing does not fire it").
+    /// Nothing moves: the records are already resolved.
+    pub(super) fn throw_floor_sparks(
+        &mut self,
+        core: &SimRace,
+        cues: &mut Vec<oag_gameplay::cue::CueEvent>,
+        slot: usize,
+        wall: &oag_physics::wall::WallResponse,
+    ) {
+        if !self.draws() || !self.view.hit_sparks.floor_throws {
+            return;
+        }
+        let records = (wall.floor_contacts as usize).min(wall.frictionless.len());
+        let before = self.view.hit_sparks.started;
+        for record in &wall.frictionless[..records] {
+            self.view.hit_sparks.floor_records += 1;
+            self.throw_contact_spark(core, cues, slot, record.point, record.impulse, false);
+        }
+        self.view.hit_sparks.floor_started += self.view.hit_sparks.started - before;
     }
 
     /// `ShipCollisionFx_Trigger` on one locator: the locator's 0.8 s gate (`instance + 100`)

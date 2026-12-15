@@ -1156,6 +1156,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         absorb_anchors,
         hit_spark_anchors: super::hit_sparks::anchors(craft_title, &liveries),
         weapon_spark_anchors: super::hit_sparks::weapon_anchors(craft_title, &liveries),
+        floor_contact_sparks: craft_title.floor_contact_sparks,
         cockpit_hit_noise,
         wreck_anchors: super::wreck_fx::anchors(craft_title, &liveries),
         zone_end: liveries.first().and_then(|livery| livery.zone_end.clone()),

@@ -121,6 +121,7 @@ pub const TITLE: &Title = &Title {
     reset_enables: oag_title::recovery::ResetEnables::PULSE,
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PULSE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
+    floor_contact_sparks: true,
     // `FUN_089957c0` multiplies a voice by its group volume squared; the flyby's fade reads `fade ** 2`
     // (`docs/gameplay/race-intro.md`, "What the original plays under the flyby").
     effects_volume_law: oag_title::pre_race::Sourced::measured(

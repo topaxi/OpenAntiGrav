@@ -223,6 +223,7 @@ pub const TITLE: &Title = &Title {
     contact_cues: oag_title::contact_cue::ContactCues::Impulse(
         oag_title::pre_race::Sourced::measured(HD_IMPULSE_LAW),
     ),
+    floor_contact_sparks: false,
     // HD's authored mix owns the buses.
     effects_volume_law: oag_title::pre_race::Sourced::chosen(
         oag_title::group_volume::GroupVolumeLaw::Linear,

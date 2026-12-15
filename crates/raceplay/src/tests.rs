@@ -506,6 +506,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),
         weapon_spark_anchors: Vec::new(),
+        floor_contact_sparks: false,
         cockpit_hit_noise: None,
         wreck_anchors: Vec::new(),
         zone_end: None,
