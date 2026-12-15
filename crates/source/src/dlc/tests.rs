@@ -265,6 +265,23 @@ fn a_zip_is_reported_once_per_process() {
     assert!(first_sighting("another-once-only.zip"));
 }
 
+/// The cache folder is named after the zip, so it can hold what a decrypted zip of the same
+/// name left there: an encrypted zip must not mount it.
+#[test]
+fn an_encrypted_zip_does_not_mount_what_a_decrypted_one_left_in_the_cache() {
+    let dir = temp_dir("pure-swapped");
+    let cache = dir.join("cache");
+    let zips = dir.join("dlc");
+    std::fs::create_dir_all(&zips).expect("a directory");
+    pure_zip(&zips, "A Pure Pack.zip", tiny_wad(b"pack"));
+    let before = packs_from_defaults(std::slice::from_ref(&zips), &cache);
+    assert_eq!((before.pure.len(), before.encrypted.len()), (1, 0));
+
+    pure_zip(&zips, "A Pure Pack.zip", encrypted_looking());
+    let after = packs_from_defaults(std::slice::from_ref(&zips), &cache);
+    assert_eq!((after.pure.len(), after.encrypted.len()), (0, 1));
+}
+
 #[test]
 fn the_encrypted_warning_text_is_exact() {
     assert_eq!(
