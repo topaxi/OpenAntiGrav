@@ -210,8 +210,7 @@ fn a_mirrored_texture_coordinate_turns_the_flow_with_it() {
 #[test]
 fn the_flow_is_the_ramp_s_rate_in_world_units_a_second() {
     let mut model = sheet(|x, z| [x / 100.0, z / 100.0], Some(ramp((0, 128), 60)));
-    let ranges = [0..6];
-    let (flow, spread) = flow_of(&model, &ranges);
+    let (flow, spread) = flow_of(&model, &[0..6]);
     assert!(
         flow[0].abs() < 1.0e-3 && (flow[1] + 50.0).abs() < 1.0e-3,
         "{flow:?}"
