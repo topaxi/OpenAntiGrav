@@ -159,7 +159,7 @@ fn check(
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     if files.iter().all(|f| documents.contains_key(f)) {
-        return check_documents(files, target, documents);
+        return check_documents(files, target, words, documents);
     }
     let inside = |f: &PathBuf| {
         f.parent()
@@ -215,11 +215,12 @@ fn stand_ins(picked: Vec<Document>) -> (Vec<PathBuf>, HashMap<PathBuf, Document>
 fn check_documents(
     files: &[PathBuf],
     target: &std::path::Path,
+    words: &launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
     let docs: Vec<&Document> = files.iter().filter_map(|f| documents.get(f)).collect();
     let names: Vec<String> = docs.iter().map(|d| d.name.clone()).collect();
-    if let Some(lines) = launcher::name_verdict(&names) {
+    if let Some(lines) = launcher::name_verdict(&names, words) {
         return Checked::Refused(lines);
     }
     let sources = sources_for(files, documents);
@@ -291,7 +292,10 @@ fn copy(
             *named.borrow_mut() = Some(name);
             Ok(())
         }
-        launcher::Verdict::Refused(lines) => Err(lines.join(" ").trim().to_string()),
+        // The sentence this goes into ends with its own full stop.
+        launcher::Verdict::Refused(lines) => {
+            Err(lines.join(" ").trim().trim_end_matches('.').to_string())
+        }
     };
     match oag_install::add(&refs, target, mode, progress, &accept) {
         Outcome::Added { files, left_behind } => {

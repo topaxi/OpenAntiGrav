@@ -625,6 +625,8 @@ OAG_ADD_MOVING = { text = "Movendo... {percent}%", human = false }
 OAG_ADD_CANCELLED = { text = "Cancelado. Seu arquivo original não foi alterado.", human = false }
 OAG_ADD_FAILED = { text = "Não funcionou: {reason}. Seu arquivo original não foi alterado.", human = false }
 OAG_ADD_DONE = { text = "{game} está pronto para jogar.", human = false }
+OAG_ADD_DONE_LEFT = { text = "{game} está pronto para jogar. Não foi possível remover o original: {file}", human = false }
+OAG_ADD_NOT_A_GAME = { text = "Este arquivo não é um jogo que o OpenAntiGrav consiga rodar.", human = false }
 OAG_ADD_ALREADY = { text = "Este jogo já está na sua pasta de jogos.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Isto é só a atualização. Escolha também o arquivo do jogo.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }

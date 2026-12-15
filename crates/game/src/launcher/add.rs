@@ -33,11 +33,10 @@ const KINDS: [&str; 5] = ["chd", "iso", "vpk", "zip", "pkg"];
 /// Refuses by name alone: the reason when one of `names` is not a kind of file a game comes in.
 /// For a document, whose bytes cannot be read before a copy; the copy is judged whole afterwards.
 #[must_use]
-pub fn name_verdict(names: &[String]) -> Option<Vec<String>> {
+pub fn name_verdict(names: &[String], words: &super::package::Words) -> Option<Vec<String>> {
     names.iter().find_map(|name| {
         let kind = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-        (!kind.as_deref().is_some_and(|k| KINDS.contains(&k)))
-            .then(|| vec![format!("{name}: {}", super::why_not())])
+        (!kind.as_deref().is_some_and(|k| KINDS.contains(&k))).then(|| not_a_game(name, words))
     })
 }
 
@@ -57,20 +56,20 @@ pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) 
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
         if !kind.as_deref().is_some_and(|k| KINDS.contains(&k)) {
-            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
+            return Verdict::Refused(not_a_game(&shown, words));
         }
         if kind.as_deref() == Some("pkg") && !oag_source::source::is_listed_ps4_package(file) {
             if oag_disc::ps4_pkg::category(file).as_deref() == Some("gp") {
                 companions += 1;
                 continue;
             }
-            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
+            return Verdict::Refused(not_a_game(&shown, words));
         }
         let row = super::examine(file);
         if row.is_selectable() {
             name.get_or_insert_with(|| game_name(&row));
         } else {
-            return Verdict::Refused(refusal_lines(&row));
+            return Verdict::Refused(refusal_lines(&row, words));
         }
     }
     match name {
@@ -100,16 +99,17 @@ fn game_name(row: &Candidate) -> String {
     }
 }
 
-fn refusal_lines(row: &Candidate) -> Vec<String> {
+/// The file's name, then the sentence for a file that is not a game.
+fn not_a_game(name: &str, words: &super::package::Words) -> Vec<String> {
+    vec![format!("{name}:"), words.say("OAG_ADD_NOT_A_GAME")]
+}
+
+fn refusal_lines(row: &Candidate, words: &super::package::Words) -> Vec<String> {
     let lines = super::Launcher::new(Vec::new()).package_lines(row);
     if !lines.is_empty() {
         return lines;
     }
-    let why = match &row.state {
-        State::Unavailable(_) | State::Playable(_) => super::why_not(),
-        _ => String::new(),
-    };
-    vec![format!("{}: {why}", row.name)]
+    not_a_game(&row.name, words)
 }
 
 /// What the checking worker found.
@@ -531,13 +531,22 @@ impl Launcher {
                     .find(|r| r.is_playable())
                     .map(|r| r.source.clone());
                 self.take_rows(rows);
-                let lines = vec![
-                    self.indexes
-                        .words
-                        .say("OAG_ADD_DONE")
-                        .replace("{game}", &game),
-                ];
-                self.report(lines, play);
+                let kept: Vec<String> = left_behind
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect();
+                let id = if kept.is_empty() {
+                    "OAG_ADD_DONE"
+                } else {
+                    "OAG_ADD_DONE_LEFT"
+                };
+                let line = self
+                    .indexes
+                    .words
+                    .say(id)
+                    .replace("{game}", &game)
+                    .replace("{file}", &kept.join(", "));
+                self.report(vec![line], play);
             }
         }
         None
@@ -660,7 +669,7 @@ impl Launcher {
                     lines.push(say("OAG_ADD_DROP"));
                 }
                 for row in &self.rows {
-                    let why = refusal_lines(row);
+                    let why = refusal_lines(row, &self.indexes.words);
                     if !row.is_selectable() {
                         lines.push(String::new());
                         lines.extend(why);

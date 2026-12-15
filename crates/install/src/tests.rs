@@ -178,6 +178,8 @@ fn a_file_cut_short_is_not_taken_for_a_game() {
 fn a_vpk_zip_is_stored_as_a_vpk_and_a_name_in_use_is_not_overwritten() {
     assert_eq!(stored_name("2048.VPK.ZIP"), "2048.VPK");
     assert_eq!(stored_name("2048.zip"), "2048.zip");
+    assert_eq!(stored_name("../../g.iso"), "..-..-g.iso");
+    assert_eq!(stored_name(".."), "game");
     let from = scratch("name-from");
     let to = scratch("name-to");
     std::fs::write(to.join("g.vpk"), b"mine").unwrap();

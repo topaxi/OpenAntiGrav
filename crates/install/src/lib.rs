@@ -161,9 +161,14 @@ impl Plan {
     }
 }
 
-/// The name `name` has in the games folder: a file manager's `game.vpk.zip` is `game.vpk`.
+/// The name `name` has in the games folder: a file manager's `game.vpk.zip` is `game.vpk`, and a
+/// name another app reported never leads out of the folder.
 #[must_use]
 pub fn stored_name(name: &str) -> String {
+    let name = &name.replace(['/', '\\', '\0'], "-");
+    if matches!(name.as_str(), "" | "." | "..") {
+        return "game".to_string();
+    }
     let lower = name.to_ascii_lowercase();
     if lower.ends_with(".vpk.zip") {
         return name[..name.len() - ".zip".len()].to_string();

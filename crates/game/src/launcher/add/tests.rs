@@ -138,7 +138,7 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     let shown = labels(&l.draw_add()).join("\n");
     assert!(shown.contains("notes.txt"), "{shown}");
     assert!(
-        shown.contains("no archives this engine recognises"),
+        shown.contains("This file is not a game OpenAntiGrav can play."),
         "{shown}"
     );
     press(&mut l, Button::Cross);
@@ -254,6 +254,25 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
     assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
     assert!(!l.add_screen(), "the chooser is the screen now");
+}
+
+#[test]
+fn a_move_that_left_the_original_says_the_game_plays_and_names_the_file() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.finish_add(Added::Done {
+        game: "Wipeout Pulse".into(),
+        rows: Vec::new(),
+        left_behind: vec!["old/g.iso".into()],
+    });
+    let shown = labels(&l.draw_add()).join(" ");
+    assert!(
+        shown.contains(
+            "Wipeout Pulse is ready to play. The original could not be removed: old/g.iso"
+        ),
+        "{shown}"
+    );
 }
 
 #[test]
