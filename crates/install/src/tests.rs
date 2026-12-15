@@ -92,9 +92,10 @@ fn a_move_removes_the_original_only_after_the_file_is_accepted() {
     let source = file(&from, "g.iso", 100);
     let seen = std::sync::Mutex::new(Vec::new());
     let accept = |staged: &[PathBuf]| {
-        // The original is still there while the caller looks, and the games folder shows nothing.
+        // The original is where the player left it while the caller looks, and the games folder
+        // shows nothing.
         seen.lock().unwrap().push((
-            from.join("g.iso").exists() || source.path().is_none(),
+            from.join("g.iso").exists(),
             listing(to.path()),
             staged[0].exists(),
         ));
@@ -111,11 +112,8 @@ fn a_move_removes_the_original_only_after_the_file_is_accepted() {
     assert!(!from.join("g.iso").exists());
     assert_eq!(listing(to.path()), ["g.iso"]);
     let seen = seen.lock().unwrap();
-    assert_eq!(
-        seen[0].1,
-        [STAGING],
-        "the folder lists no game while it is staged"
-    );
+    assert!(seen[0].0, "the original is untouched while it is judged");
+    assert!(seen[0].1.is_empty(), "no game is listed while it is judged");
     assert!(seen[0].2);
 }
 
@@ -260,4 +258,36 @@ fn a_target_that_does_not_exist_yet_is_planned_from_its_nearest_folder() {
     let source = file(&from, "g.iso", 10);
     let plan = plan(&[&source], &from.join("a/b/c"));
     assert!(plan.free.is_some() && plan.same_volume);
+}
+
+/// Not renamed, so copied: a move whose file is not a path, or is on another volume, removes the
+/// original only after the copy is placed.
+#[test]
+fn a_move_that_has_to_copy_judges_a_staged_copy_and_removes_the_original_last() {
+    let from = scratch("copy-move-from");
+    let to = scratch("copy-move-to");
+    let source = file(&from, "g.iso", 64);
+    let seen = std::sync::Mutex::new(Vec::new());
+    let out = add_with(
+        &[&source],
+        to.path(),
+        Mode::Move,
+        &Progress::default(),
+        &|staged: &[PathBuf]| {
+            seen.lock().unwrap().push((
+                staged[0].starts_with(to.join(STAGING)),
+                from.join("g.iso").exists(),
+            ));
+            Ok(())
+        },
+        false,
+    );
+    assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [(true, true)],
+        "staged, original still there"
+    );
+    assert!(!from.join("g.iso").exists(), "removed after it was placed");
+    assert_eq!(listing(to.path()), ["g.iso"]);
 }
