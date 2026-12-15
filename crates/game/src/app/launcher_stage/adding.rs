@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use oag_install::{FileSource, Mode, Outcome, Progress, Source, StreamSource};
-use oag_mobile::documents::{self, Document};
+use oag_mobile::documents::{self, Document, Trouble};
 use oag_thread::Task;
 
 use super::LauncherStage;
@@ -223,7 +223,7 @@ fn check_documents(
     if let Some(lines) = launcher::name_verdict(&names, words) {
         return Checked::Refused(lines);
     }
-    let sources = sources_for(files, documents);
+    let sources = sources_for(files, documents, words);
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
     let game = names
         .first()
@@ -240,20 +240,47 @@ fn check_documents(
     }
 }
 
+/// `trouble` as the error whose text ends up in the player's failure line.
+fn spoken(trouble: Trouble, words: &launcher::package::Words) -> std::io::Error {
+    std::io::Error::other(launcher::trouble_reason(trouble, words))
+}
+
+/// A document's stream, its failures in the player's words and the system's in the log.
+struct Spoken<R> {
+    reader: R,
+    words: launcher::package::Words,
+}
+
+impl<R: std::io::Read> std::io::Read for Spoken<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.reader.read(buf).map_err(|why| {
+            log::warn!("a picked document stopped before its end: {why}");
+            spoken(Trouble::Read, &self.words)
+        })
+    }
+}
+
 /// A source for each path: a picked document is read as a stream, anything else is a file.
-fn sources_for(files: &[PathBuf], documents: &HashMap<PathBuf, Document>) -> Vec<Box<dyn Source>> {
+fn sources_for(
+    files: &[PathBuf],
+    documents: &HashMap<PathBuf, Document>,
+    words: &launcher::package::Words,
+) -> Vec<Box<dyn Source>> {
     files
         .iter()
         .filter_map(|f| {
             if let Some(document) = documents.get(f) {
-                let uri = document.uri.clone();
+                let (uri, words) = (document.uri.clone(), words.clone());
                 Some(Box::new(StreamSource::new(
                     document.name.clone(),
                     document.len,
                     move || {
                         let reader = documents::open_reader(&uri)
-                            .map_err(|e| std::io::Error::other(documents::reason(&e)))?;
-                        Ok(Box::new(reader) as Box<dyn std::io::Read + Send>)
+                            .map_err(|trouble| spoken(trouble, &words))?;
+                        Ok(Box::new(Spoken {
+                            reader,
+                            words: words.clone(),
+                        }) as Box<dyn std::io::Read + Send>)
                     },
                 )) as Box<dyn Source>)
             } else {
@@ -280,7 +307,7 @@ fn copy(
     game: &str,
     documents: &HashMap<PathBuf, Document>,
 ) -> Added {
-    let sources = sources_for(files, documents);
+    let sources = sources_for(files, documents, words);
     if sources.len() != files.len() {
         return Added::Failed("a file cannot be read".to_string());
     }

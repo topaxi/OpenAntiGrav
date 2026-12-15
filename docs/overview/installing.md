@@ -140,7 +140,7 @@ No computer is needed. Install the app (step 1) and start it. With no game on th
 phone it opens a screen headed NO GAME YET with one button, ADD A GAME:
 
 1. Tap **ADD A GAME**. Android's own file picker opens.
-2. Browse to your game file (`.chd`, `.iso`, `.vpk`, `.zip`, or for Omega both `.pkg`
+2. Browse to your game file (`.chd`, `.iso`, `.vpk`, `.zip`, or for Omega its `.pkg`
    files, chosen together) and tap it. Pick from Downloads or any folder or app the
    picker offers. The app asks for no storage permission: the picker hands it just
    the files you choose.

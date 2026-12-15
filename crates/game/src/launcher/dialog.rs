@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_mobile::documents::Document;
+use oag_mobile::documents::{Document, Trouble};
 
 /// How a file window ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -13,8 +13,8 @@ pub enum Picked {
     /// The player chose these documents (the phone's picker): to be read as streams and
     /// copied, never moved.
     Documents(Vec<Document>),
-    /// The documents chosen could not be opened, in words.
-    Failed(String),
+    /// A document chosen cannot be used.
+    Failed(Trouble),
     /// The player closed it.
     Nothing,
     /// There is no file window on this system.
@@ -71,7 +71,7 @@ pub fn pick_files(_title: &str) -> Picked {
 /// lot.
 pub fn await_documents(
     mut poll: impl FnMut() -> Result<Option<Vec<String>>, oag_mobile::export::Error>,
-    describe: impl Fn(&str) -> Result<Document, oag_mobile::export::Error>,
+    describe: impl Fn(&str) -> Result<Document, Trouble>,
     mut wait: impl FnMut(),
 ) -> Picked {
     let uris = loop {
@@ -88,7 +88,7 @@ pub fn await_documents(
     for uri in &uris {
         match describe(uri) {
             Ok(document) => documents.push(document),
-            Err(error) => return Picked::Failed(oag_mobile::documents::reason(&error)),
+            Err(trouble) => return Picked::Failed(trouble),
         }
     }
     Picked::Documents(documents)
@@ -178,13 +178,13 @@ mod tests {
             || Ok(Some(vec!["a".to_string(), "gone".to_string()])),
             |uri| {
                 if uri == "gone" {
-                    Err(Error::System("the document cannot be read".into()))
+                    Err(Trouble::Describe)
                 } else {
                     Ok(document(uri))
                 }
             },
             || {},
         );
-        assert!(matches!(picked, Picked::Failed(why) if why.contains("cannot be read")));
+        assert_eq!(picked, Picked::Failed(Trouble::Describe));
     }
 }

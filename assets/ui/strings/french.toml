@@ -348,7 +348,7 @@ OAG_ADD_INTRO = { text = "Ajoute ta propre copie d'un jeu Wipeout pour y jouer."
 OAG_ADD_BUTTON_ADD = { text = "AJOUTER UN JEU", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "OUVRIR LE DOSSIER DES JEUX", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : choisis les deux fichiers .pkg ensemble.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si tu l'as.", human = false }
 OAG_ADD_DROP = { text = "Tu peux aussi déposer un fichier de jeu ici.", human = false }
 OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilise OUVRIR LE DOSSIER DES JEUX et mets ton jeu dedans.", human = false }
 OAG_ADD_NO_PICKER = { text = "Le sélecteur de fichiers ne s'est pas ouvert. Essaie AJOUTER UN JEU de nouveau.", human = false }
@@ -367,6 +367,10 @@ OAG_ADD_FAILED = { text = "Ça n'a pas marché : {reason}. Ton fichier d'origine
 OAG_ADD_DONE = { text = "{game} est prêt à jouer.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} est prêt à jouer. L'original n'a pas pu être supprimé : {file}", human = false }
 OAG_ADD_NOT_A_GAME = { text = "Ce fichier n'est pas un jeu qu'OpenAntiGrav peut lancer.", human = false }
+OAG_ADD_FILE_WONT_OPEN = { text = "Le fichier n'a pas pu être ouvert. Il a peut-être été déplacé ou supprimé.", human = false }
+OAG_ADD_FILE_CUT_SHORT = { text = "Le fichier n'a pas pu être lu jusqu'au bout. Il a peut-être été déplacé ou supprimé.", human = false }
+OAG_ADD_FILE_UNREADABLE = { text = "Le fichier n'a pas pu être lu.", human = false }
+OAG_ADD_FILE_NO_SIZE = { text = "La taille de ce fichier est inconnue.", human = false }
 OAG_ADD_ALREADY = { text = "Ce jeu est déjà dans ton dossier des jeux.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Ceci n'est que la mise à jour. Choisis aussi le fichier du jeu.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }

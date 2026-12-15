@@ -608,7 +608,7 @@ OAG_ADD_INTRO = { text = "Adicione sua própria cópia de um jogo Wipeout para j
 OAG_ADD_BUTTON_ADD = { text = "ADICIONAR JOGO", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "ABRIR PASTA DE JOGOS", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "SAIR", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: escolha os dois arquivos .pkg juntos.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver.", human = false }
 OAG_ADD_DROP = { text = "Você também pode soltar um arquivo de jogo aqui.", human = false }
 OAG_ADD_NO_DIALOG = { text = "A janela de arquivos não abriu. Use ABRIR PASTA DE JOGOS e coloque seu jogo lá.", human = false }
 OAG_ADD_NO_PICKER = { text = "O seletor de arquivos não abriu. Tente ADICIONAR JOGO de novo.", human = false }
@@ -627,6 +627,10 @@ OAG_ADD_FAILED = { text = "Não funcionou: {reason}. Seu arquivo original não f
 OAG_ADD_DONE = { text = "{game} está pronto para jogar.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} está pronto para jogar. Não foi possível remover o original: {file}", human = false }
 OAG_ADD_NOT_A_GAME = { text = "Este arquivo não é um jogo que o OpenAntiGrav consiga rodar.", human = false }
+OAG_ADD_FILE_WONT_OPEN = { text = "Não foi possível abrir o arquivo. Ele pode ter sido movido ou removido.", human = false }
+OAG_ADD_FILE_CUT_SHORT = { text = "Não foi possível ler o arquivo até o fim. Ele pode ter sido movido ou removido.", human = false }
+OAG_ADD_FILE_UNREADABLE = { text = "Não foi possível ler o arquivo.", human = false }
+OAG_ADD_FILE_NO_SIZE = { text = "O tamanho deste arquivo é desconhecido.", human = false }
 OAG_ADD_ALREADY = { text = "Este jogo já está na sua pasta de jogos.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Isto é só a atualização. Escolha também o arquivo do jogo.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }

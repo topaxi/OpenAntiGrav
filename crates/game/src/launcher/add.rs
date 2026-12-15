@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use oag_gameplay::input::{Button, Input};
 use oag_install::{Mode, Plan};
+use oag_mobile::documents::Trouble;
 use oag_ui::frontend::Draw;
 use oag_ui::pointer::Pointer;
 
@@ -262,6 +263,12 @@ pub(super) const BUTTON_HEIGHT: f32 = 16.0;
 const PHONE_SCALE: f32 = 1.5;
 
 /// `heading` cut to `columns` characters with `...`: a file name has no length of its own.
+/// `trouble` as `OAG_ADD_FAILED` carries it: that sentence ends with its own full stop.
+pub fn trouble_reason(trouble: Trouble, words: &super::package::Words) -> String {
+    let sentence = words.say(trouble.string_id());
+    sentence.trim_end_matches('.').to_string()
+}
+
 fn shorten(heading: &str, columns: usize) -> String {
     if heading.chars().count() <= columns {
         return heading.to_string();
@@ -391,10 +398,10 @@ impl Launcher {
         self.add.note = Some(self.indexes.words.say(id));
     }
 
-    /// The picked documents could not be opened: reported as a copy that failed, in words.
-    pub fn set_pick_failed(&mut self, why: String) {
+    /// A picked document cannot be used: reported as a copy that failed.
+    pub fn set_pick_failed(&mut self, trouble: Trouble) {
         self.add.documents = false;
-        self.finish_add(Added::Failed(why));
+        self.finish_add(Added::Failed(trouble_reason(trouble, &self.indexes.words)));
     }
 
     /// Whether the player pressed OPEN GAMES FOLDER: the stage opens it.

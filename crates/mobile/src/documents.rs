@@ -27,13 +27,30 @@ pub struct Document {
     pub len: u64,
 }
 
-/// An error in the words a player's failure line carries: the cause alone, with no "the system
-/// refused" in front of it.
-#[must_use]
-pub fn reason(error: &Error) -> String {
-    match error {
-        Error::System(why) => why.clone(),
-        other => other.to_string(),
+/// Why a picked document cannot be used, in the four ways a player can act on. The system's own
+/// words go to the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trouble {
+    /// It would not open: gone, or no longer ours to read.
+    Open,
+    /// It opened, then stopped before its end.
+    Read,
+    /// The system would not say what it is.
+    Describe,
+    /// Its provider does not say how big it is.
+    Size,
+}
+
+impl Trouble {
+    /// The id of the sentence that tells the player.
+    #[must_use]
+    pub const fn string_id(self) -> &'static str {
+        match self {
+            Self::Open => "OAG_ADD_FILE_WONT_OPEN",
+            Self::Read => "OAG_ADD_FILE_CUT_SHORT",
+            Self::Describe => "OAG_ADD_FILE_UNREADABLE",
+            Self::Size => "OAG_ADD_FILE_NO_SIZE",
+        }
     }
 }
 
@@ -48,16 +65,10 @@ pub const fn available() -> bool {
 ///
 /// # Errors
 ///
-/// [`Error::System`] for a report that is not that shape or has no size.
-pub fn parse_info(uri: &str, report: &str) -> Result<Document, Error> {
-    let (name, size) = report
-        .rsplit_once('\n')
-        .ok_or_else(|| Error::System(format!("unreadable report for {uri}")))?;
-    let len: i64 = size
-        .trim()
-        .parse()
-        .map_err(|_| Error::System(format!("no size for {uri}")))?;
-    let len = u64::try_from(len).map_err(|_| Error::System(format!("no size for {uri}")))?;
+/// [`Trouble::Describe`] for a report that is not that shape, [`Trouble::Size`] for no size.
+pub fn parse_info(uri: &str, report: &str) -> Result<Document, Trouble> {
+    let (name, size) = report.rsplit_once('\n').ok_or(Trouble::Describe)?;
+    let len = size.trim().parse().map_err(|_| Trouble::Size)?;
     Ok(Document {
         uri: uri.to_string(),
         name: name.to_string(),
@@ -89,8 +100,14 @@ pub fn take_picked() -> Result<Option<Vec<String>>, Error> {
 /// # Errors
 ///
 /// The document is gone or unreadable, or the provider would not say its size.
-pub fn describe(uri: &str) -> Result<Document, Error> {
-    imp::describe(uri)
+pub fn describe(uri: &str) -> Result<Document, Trouble> {
+    match imp::describe(uri) {
+        Ok(report) => parse_info(uri, &report),
+        Err(why) => {
+            log::warn!("a picked document would not describe itself: {why}");
+            Err(Trouble::Describe)
+        }
+    }
 }
 
 /// The most one read asks of the activity: a Java array is made for each.
@@ -107,8 +124,13 @@ pub struct DocumentReader {
 /// # Errors
 ///
 /// The document is gone, or the provider would not open it.
-pub fn open_reader(uri: &str) -> Result<DocumentReader, Error> {
-    imp::open(uri).map(|id| DocumentReader { id })
+pub fn open_reader(uri: &str) -> Result<DocumentReader, Trouble> {
+    imp::open(uri)
+        .map(|id| DocumentReader { id })
+        .map_err(|why| {
+            log::warn!("a picked document would not open: {why}");
+            Trouble::Open
+        })
 }
 
 impl Read for DocumentReader {
@@ -139,7 +161,7 @@ pub fn keep_awake(on: bool) {
 
 #[cfg(target_os = "android")]
 mod imp {
-    use super::{Document, Error, parse_info};
+    use super::Error;
     use jni::objects::{JByteArray, JObjectArray, JString, JValue};
     use jni::{jni_sig, jni_str};
     use std::io;
@@ -187,7 +209,7 @@ mod imp {
         })
     }
 
-    pub(super) fn describe(uri: &str) -> Result<Document, Error> {
+    pub(super) fn describe(uri: &str) -> Result<String, Error> {
         crate::android::with_activity(|env, activity| {
             let text = env.new_string(uri).map_err(sys)?;
             let report = env
@@ -203,7 +225,7 @@ mod imp {
                 return Err(Error::System("the document cannot be read".into()));
             }
             let report = env.cast_local::<JString>(report).map_err(sys)?;
-            parse_info(uri, &report.to_string())
+            Ok(report.to_string())
         })
     }
 
@@ -239,10 +261,7 @@ mod imp {
                 .and_then(|v| v.l());
             let chunk = match chunk {
                 Ok(chunk) => chunk,
-                Err(e) => {
-                    // The Java exception's own text is in the log; the player's is the cause.
-                    return Err(Error::System(e.to_string()));
-                }
+                Err(e) => return Err(sys(e)),
             };
             if chunk.is_null() {
                 return Ok(0);
@@ -256,12 +275,7 @@ mod imp {
             }
             Ok(len)
         });
-        read.map_err(|e| {
-            io::Error::other(format!(
-                "the document could not be read: {}",
-                super::reason(&e)
-            ))
-        })
+        read.map_err(io::Error::other)
     }
 
     pub(super) fn close(id: i32) {
@@ -301,7 +315,7 @@ mod imp {
 
 #[cfg(not(target_os = "android"))]
 mod imp {
-    use super::{Document, Error};
+    use super::Error;
     use std::io;
 
     const NO: Error = Error::Unsupported("the document picker is Android's");
@@ -312,7 +326,7 @@ mod imp {
     pub(super) fn take_picked() -> Result<Option<Vec<String>>, Error> {
         Err(NO)
     }
-    pub(super) fn describe(_: &str) -> Result<Document, Error> {
+    pub(super) fn describe(_: &str) -> Result<String, Error> {
         Err(NO)
     }
     pub(super) fn open(_: &str) -> Result<i32, Error> {

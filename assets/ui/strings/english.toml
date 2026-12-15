@@ -800,10 +800,10 @@ OAG_ADD_INTRO = { text = "Add your own copy of a Wipeout game to play it.", huma
 OAG_ADD_BUTTON_ADD = { text = "ADD A GAME", human = true }
 OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = true }
 OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = true }
-OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: pick both .pkg files together.", human = true }
+OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it.", human = true }
 OAG_ADD_DROP = { text = "You can also drop a game file here.", human = true }
 OAG_ADD_NO_DIALOG = { text = "The file window did not open. Use OPEN GAMES FOLDER and put your game there.", human = true }
-OAG_ADD_NO_PICKER = { text = "The file picker did not open. Try ADD A GAME again.", human = false }
+OAG_ADD_NO_PICKER = { text = "The file picker did not open. Try ADD A GAME again.", human = true }
 OAG_ADD_ASK_HEAD = { text = "ADD {game}", human = true }
 OAG_ADD_ASK_SPACE = { text = "Space needed: {need}. Space free: {free}.", human = true }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Moving needs no extra space.", human = true }
@@ -819,6 +819,10 @@ OAG_ADD_FAILED = { text = "That did not work: {reason}. Your original file was n
 OAG_ADD_DONE = { text = "{game} is ready to play.", human = true }
 OAG_ADD_DONE_LEFT = { text = "{game} is ready to play. The original could not be removed: {file}", human = true }
 OAG_ADD_NOT_A_GAME = { text = "This file is not a game OpenAntiGrav can play.", human = true }
+OAG_ADD_FILE_WONT_OPEN = { text = "The file could not be opened. It may have been moved or removed.", human = true }
+OAG_ADD_FILE_CUT_SHORT = { text = "The file could not be read to the end. It may have been moved or removed.", human = true }
+OAG_ADD_FILE_UNREADABLE = { text = "The file could not be read.", human = true }
+OAG_ADD_FILE_NO_SIZE = { text = "The size of this file is unknown.", human = true }
 OAG_ADD_ALREADY = { text = "This game is already in your games folder.", human = true }
 OAG_ADD_NEEDS_BASE = { text = "This is only the update. Pick the game file as well.", human = true }
 OAG_ADD_BUTTON_OK = { text = "OK", human = true }

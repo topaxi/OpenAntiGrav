@@ -440,7 +440,7 @@ OAG_ADD_INTRO = { text = "Füge deine eigene Kopie eines Wipeout-Spiels hinzu, u
 OAG_ADD_BUTTON_ADD = { text = "SPIEL HINZUFÜGEN", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "SPIELEORDNER ÖFFNEN", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: beide .pkg-Dateien zusammen wählen.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast.", human = false }
 OAG_ADD_DROP = { text = "Du kannst eine Spieldatei auch hierher ziehen.", human = false }
 OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
 OAG_ADD_NO_PICKER = { text = "Die Dateiauswahl ließ sich nicht öffnen. Versuche SPIEL HINZUFÜGEN noch einmal.", human = false }
@@ -459,6 +459,10 @@ OAG_ADD_FAILED = { text = "Das hat nicht geklappt: {reason}. Deine Originaldatei
 OAG_ADD_DONE = { text = "{game} ist bereit zum Spielen.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} ist bereit zum Spielen. Das Original ließ sich nicht entfernen: {file}", human = false }
 OAG_ADD_NOT_A_GAME = { text = "Diese Datei ist kein Spiel, das OpenAntiGrav abspielen kann.", human = false }
+OAG_ADD_FILE_WONT_OPEN = { text = "Die Datei ließ sich nicht öffnen. Vielleicht wurde sie verschoben oder gelöscht.", human = false }
+OAG_ADD_FILE_CUT_SHORT = { text = "Die Datei ließ sich nicht bis zum Ende lesen. Vielleicht wurde sie verschoben oder gelöscht.", human = false }
+OAG_ADD_FILE_UNREADABLE = { text = "Die Datei ließ sich nicht lesen.", human = false }
+OAG_ADD_FILE_NO_SIZE = { text = "Die Größe dieser Datei ist unbekannt.", human = false }
 OAG_ADD_ALREADY = { text = "Dieses Spiel ist schon in deinem Spieleordner.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Das ist nur das Update. Wähle auch die Spieldatei aus.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }

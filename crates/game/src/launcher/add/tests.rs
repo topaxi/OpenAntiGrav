@@ -451,9 +451,15 @@ fn a_picked_document_is_copied_never_moved() {
 #[test]
 fn a_document_that_will_not_open_is_reported_as_a_failure() {
     let mut launcher = phone();
-    launcher.set_pick_failed("the document cannot be opened".into());
-    let shown = labels(&launcher.draw_add()).join("\n");
-    assert!(shown.contains("That did not work"), "{shown}");
+    launcher.set_pick_failed(Trouble::Size);
+    let shown = labels(&launcher.draw_add()).join(" ");
+    let one_line = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        one_line.contains(
+            "That did not work: The size of this file is unknown. Your original file was not changed."
+        ),
+        "{one_line}"
+    );
     assert!(!launcher.add.documents);
 }
 
@@ -486,9 +492,13 @@ fn the_phones_screens_fit_the_screen_at_their_larger_size() {
         plan: plan(3_700_000_000, 13_800_000_000, false),
     });
     fits(&ask);
-    ask.finish_add(Added::Failed(
-        "the document could not be read: the system refused: a long reason that wraps over lines"
-            .into(),
-    ));
-    fits(&ask);
+    for trouble in [
+        Trouble::Open,
+        Trouble::Read,
+        Trouble::Describe,
+        Trouble::Size,
+    ] {
+        ask.set_pick_failed(trouble);
+        fits(&ask);
+    }
 }
