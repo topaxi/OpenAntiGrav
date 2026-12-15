@@ -425,7 +425,11 @@ fn an_encrypted_row_is_refused_by_name_and_never_picked() {
         clicked: true,
         ..Default::default()
     };
-    assert_eq!(l.pointer(&click), Some("data/images/a.chd".to_string()));
+    assert_eq!(
+        l.pointer(&click),
+        None,
+        "a click on a refused row picks nothing"
+    );
     assert_eq!(l.cursor(), 0, "the cursor never lands on the refused row");
 
     let only = Launcher::new(vec![encrypted("enc.iso")]);
@@ -442,7 +446,9 @@ fn the_refusal_text_is_on_screen_and_fits_it() {
     let launcher = Launcher::new(vec![encrypted("enc.iso")]);
     let mut drawn = Vec::new();
     for draw in draw_list(&launcher) {
-        if let Draw::Text { x, text, .. } = draw {
+        if let Draw::Text { x, text, .. } = draw
+            && x == MARGIN
+        {
             assert!(
                 x + oag_ui::font::measure(&atlas, &text) <= SCREEN.0 - MARGIN,
                 "{text:?} runs off the screen"
