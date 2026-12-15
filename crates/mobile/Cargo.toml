@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
-# Android: NativeActivity (no Java in the APK), winit's backend over
+# Android: NativeActivity (one small Java class in the APK, the document picker), winit's backend over
 # `android-activity`. See docs/tools/android.md.
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, features = ["android-native-activity"] }
