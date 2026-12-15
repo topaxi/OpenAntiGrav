@@ -549,6 +549,14 @@ fn sweep_offset_tracks_on_water() {
                 );
                 seen.entry(key).or_default().0 += 1;
             }
+            let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+            for v in m.vertices.iter().filter(|v| water(v)) {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(v.position[k]);
+                    hi[k] = hi[k].max(v.position[k]);
+                }
+            }
+            println!("SWEEP {image} {dir}/{file} bbox lo={lo:?} hi={hi:?}");
             for (k, (n, _)) in &seen {
                 println!("SWEEP {image} {dir}/{file} draws={n} {k}");
             }
