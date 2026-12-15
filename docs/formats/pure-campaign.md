@@ -68,7 +68,24 @@ the ground truth: a league and a tournament of one name carry different gates
 its own rows **and** its league's.
 
 A gated event is not listed until it opens (the original lists none it has not opened);
-the Team Selection screen drops a gated team the same way. `--unlock-all` lifts every gate
+the Team Selection screen drops a gated team the same way.
+
+### The race box
+
+The race page's own screens answer to the same rows (2026-12-15, `oag_game::unlock`). The
+circuit list is `Track Selection`'s (`PureCampaign::circuit_open`: the circuit's own rows and
+its leagues', at the class being raced) and the Zone list is `Zone Track Selection`'s; a
+locked circuit is absent. It lists the `Race` and the `Classic` circuits
+(`RaceDefaults::circuit_kinds`), so a fully opened profile sees every one. The SPEED CLASS row
+offers only the classes [the class gate](#the-class-gate) opens, minus `VECTOR`
+([`menus.md`](../architecture/menus.md), "SPEED CLASS"), and a stored class that is not
+offered races the row's first. A fresh profile therefore gets the Alpha and pack circuits,
+`Zone 1` and `VENOM`. Ground truth: `pure_chain_walk_ground_truth`
+(`the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit`, both pressings).
+The original has no separate race box (its `Single Player` chain is the whole of it); its
+fresh-profile rows are [captured above](#the-chain). RACE REMIX's lists are not gated.
+
+`--unlock-all` lifts every gate
 (ours). The original has a dev byte that lifts every gate too
 (`*(*0x08b17794 + 0x381)`, [campaign.md](../ghidra/functions/psp-pure-usa/campaign.md), "Definition_IsUnlocked"); it is how the Beta and Classic circuits were reached for the compare pairs.
 
