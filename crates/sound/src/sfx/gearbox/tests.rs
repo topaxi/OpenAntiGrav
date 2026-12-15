@@ -39,6 +39,28 @@ fn a_box_that_never_stood_still_stays_in_no_gear_and_silent() {
 }
 
 #[test]
+fn a_resumed_box_starts_its_pair_without_the_gear_change_shots_and_only_once() {
+    let mut machine = Machine::default();
+    step(&mut machine, inputs(field(0.0), 0.0));
+    let mut i = inputs(field(200.0), 100.0);
+    i.player = true;
+    i.internal = true;
+    let first = step(&mut machine, i);
+    assert!(first.contains(&Action::Shot(Shot::GearChange)), "{first:?}");
+    let first = step(&mut machine, i);
+    assert_eq!(starts(&first), None, "a pair is playing");
+
+    machine.resume();
+    let resumed = step(&mut machine, i);
+    assert!(starts(&resumed).is_some(), "the pair is due: {resumed:?}");
+    assert!(
+        resumed.iter().all(|a| !matches!(a, Action::Shot(_))),
+        "{resumed:?}"
+    );
+    assert_eq!(starts(&step(&mut machine, i)), None);
+}
+
+#[test]
 fn the_gears_climb_as_each_acc_pair_ends_and_the_top_two_alternate() {
     let mut machine = Machine::default();
     step(&mut machine, inputs(field(0.0), 0.0));
@@ -281,13 +303,20 @@ mod pause {
             audio.tick();
         }
         assert!(sounding(&audio) > 0, "cruising, the box sounds");
+        let risen = audio.sfx.as_ref().expect("a race").engines[0].intensity();
+        assert!(risen > 0.1, "the engine's volume has risen: {risen}");
 
         audio.park_race_sfx();
-        audio.rebuild_race_sfx(frame(&banks, 300.0, 100.0), 300);
+        audio.race_tick(frame(&banks, 300.0, 100.0));
+        let back = audio.sfx.as_ref().expect("a race").engines[0].intensity();
+        assert!(
+            back >= risen,
+            "the engine comes back at its volume, not from its floor: {back} against {risen}"
+        );
         for _ in 0..30 {
             audio.race_tick(frame(&banks, 300.0, 100.0));
             audio.tick();
         }
-        assert!(sounding(&audio) > 0, "and it sounds after the resume");
+        assert!(sounding(&audio) > 0, "and the box sounds after the resume");
     }
 }

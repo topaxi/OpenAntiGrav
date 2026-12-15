@@ -136,6 +136,19 @@ impl Engine {
         self
     }
 
+    /// This engine with its volume rise at `intensity`, as a pause kept it.
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    /// The volume rise now, `0..=1`.
+    #[must_use]
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
     /// Advances the law one tick and writes the result to the voice.
     ///
     /// `on` is the original's `engine_on`, mapped to "the race is still

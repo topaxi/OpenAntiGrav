@@ -602,10 +602,8 @@ pub struct Audio {
     /// [`Audio::race_tick`] creates: `0` for a race that is starting, the playhead for a rebuild
     /// after a seek ([`Audio::rebuild_race_sfx`]).
     engine_warm_ticks: u64,
-    /// Each craft's gearbox as a pause screen left it ([`Audio::park_race_sfx`]): the voices end,
-    /// the box keeps its gear, and the voices the next [`Audio::race_tick`] creates take it back,
-    /// so a craft cruising at speed goes on from the gear it was in.
-    parked_gearbox: [Option<sfx::GearboxMachine>; oag_gameplay::MAX_SHIPS],
+    /// What a pause screen keeps of the race's continuous voices ([`Audio::park_race_sfx`]).
+    parked: sfx::Parked,
     /// What [`Audio::start_race_music`] was last called with, so the
     /// advance-on-finish check in [`Audio::tick`] can fetch the next track
     /// without threading arguments through every caller. `None` outside a race.
@@ -756,7 +754,7 @@ impl Audio {
             source_switch: None,
             sfx: None,
             engine_warm_ticks: 0,
-            parked_gearbox: Default::default(),
+            parked: Default::default(),
         };
         audio.apply(settings);
         audio
