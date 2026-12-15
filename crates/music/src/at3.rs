@@ -532,8 +532,7 @@ pub fn write_cache(out: &Path, pcm: &Pcm) -> Result<()> {
     }
     let bytes: Vec<u8> = pcm.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
     let staging = out.parent().unwrap_or_else(|| Path::new("."));
-    oag_io::write_shared(out, staging, bytes)
-        .with_context(|| format!("writing {}", out.display()))
+    oag_io::write_shared(out, staging, bytes).with_context(|| format!("writing {}", out.display()))
 }
 
 /// Whether the `fmt ` chunk's subformat says ATRAC3+: [`describe`] takes any
