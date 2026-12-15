@@ -429,7 +429,11 @@ impl Frontend {
 
     /// Opens Select Team for a launch the event's bar refused: the cursor starts on an allowed,
     /// open craft (the refused team's own first), and the screen hides what the event bars.
-    pub(super) fn open_team_pick(&mut self) {
+    /// Returns `false` and changes nothing where the front end has no Select Team (Omega's).
+    pub(super) fn open_team_pick(&mut self) -> bool {
+        if self.screens.by_name(w2048::TEAM).is_none() {
+            return false;
+        }
         self.touch.team_pick = Some(TeamPick {
             prior: self.touch.team_choice,
         });
@@ -447,6 +451,7 @@ impl Frontend {
             }
         }
         self.redirect_touch(w2048::NEW_FE_SHELL, "change craft", w2048::TEAM);
+        true
     }
 
     /// Replays the shown craft's unlock movie, `team_unlock_video`: only an open craft has
