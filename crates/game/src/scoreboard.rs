@@ -187,10 +187,9 @@ pub fn class_table(
 /// list rather than some other title's measurement.
 ///
 /// **Confined to `oag_title::SpeedClasses::is_offered_on_race_page`, not
-/// `selectable()` alone.** A Pure boot's own ladder carries `VECTOR`, and
-/// this build can race it - but only a two-title race page offers it, by choice. See that function's doc comment and
-/// `docs/architecture/menus.md` for why offering it here too would diverge
-/// wider than asked, even though it is what Pure's own front end does.
+/// `selectable()` alone.** A ladder's `union_only` rungs (2048's `SUPERPHANTOM`)
+/// are left to a two-title race page; Pure's `VECTOR` is on this row. See
+/// `docs/architecture/menus.md`, "SPEED CLASS".
 ///
 /// Moved here from `crate::app::session::menus` - which re-exports it under
 /// its own name, so every existing call site there keeps working unchanged -

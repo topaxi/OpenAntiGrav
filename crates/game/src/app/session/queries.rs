@@ -317,13 +317,11 @@ impl Session {
     /// filters nothing here: with a Pure image present the *union* genuinely
     /// contains five names and this row offers all five.
     ///
-    /// **This row is not where `VECTOR` is confined to the union - it is the
-    /// union row.** `oag_title::SpeedClasses::is_offered_on_race_page` is a
+    /// **This is the union row.** `oag_title::SpeedClasses::is_offered_on_race_page` is a
     /// *different*, narrower filter the ordinary RACE page's own row applies
-    /// instead (`super::menus::speed_class_choices`), so a Pure-only boot's
-    /// RACE page still offers four while this one offers five. See
-    /// `docs/architecture/menus.md`'s "SPEED CLASS: `VECTOR` is confined to
-    /// RACE REMIX" section for why the two pages disagree.
+    /// instead (`super::menus::speed_class_choices`): it drops a ladder's
+    /// `union_only` rungs (2048's `SUPERPHANTOM`). See `docs/architecture/menus.md`,
+    /// "SPEED CLASS".
     pub(super) fn speed_classes_union(&self) -> Vec<menu::Choice> {
         let ladders = self
             .titles

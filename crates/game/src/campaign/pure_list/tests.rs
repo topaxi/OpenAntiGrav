@@ -155,8 +155,8 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
 
     let mut store = crate::records::Store::default();
     assert_eq!(offered(&store, "venom"), ["Vineta K", "Zone 1"]);
-    assert_eq!(classes(&store), ["VENOM"]);
-    assert_eq!(unlock::open_class(title, &store, "phantom"), "venom");
+    assert_eq!(classes(&store), ["VECTOR", "VENOM"]);
+    assert_eq!(unlock::open_class(title, &store, "phantom"), "vector");
 
     for cell in [
         "race/Vineta K/Venom",
@@ -176,7 +176,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
     );
     assert_eq!(
         classes(&store),
-        ["VENOM"],
+        ["VECTOR", "VENOM"],
         "Championship opens a class, not Alpha"
     );
     store.record_campaign(
@@ -185,7 +185,7 @@ fn the_race_box_hides_what_the_profile_has_not_opened() {
         Some(crate::records::Medal::Bronze),
         None,
     );
-    assert_eq!(classes(&store), ["VENOM", "FLASH"]);
+    assert_eq!(classes(&store), ["VECTOR", "VENOM", "FLASH"]);
 }
 
 /// Only Pure gates classes: every other title's race page lists its whole ladder.

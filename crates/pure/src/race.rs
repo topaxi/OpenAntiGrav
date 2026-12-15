@@ -150,10 +150,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `<Menu name="Class">` entries on its own `Class Selection` screen, with
     // a per-class stat graph for each. See `docs/formats/race-setup.md`.
     //
-    // `VECTOR` is listed because Pure authors it; it is not *offered* yet,
-    // because nothing downstream can name it. See
-    // `oag_title::SpeedClasses::VECTOR`, which is where that is explained and
-    // where the filter lives.
+    // `VECTOR` is offered on the ordinary RACE page, as the original's race box
+    // does (`docs/architecture/menus.md`, "SPEED CLASS"); the unlock gate cuts
+    // the row to the classes a profile has opened.
     fresh_variant: None,
     // A fresh memory stick's `Team Selection` rests on the definition's first
     // row, Feisar, not on `DEFAULT_TEAM` (`docs/ui/selection-screens.md`,
@@ -164,7 +163,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     }),
     speed_classes: Some(oag_title::SpeedClasses {
         names: oag_title::SpeedClasses::PURE_LADDER,
-        union_only: &[oag_title::SpeedClasses::VECTOR],
+        union_only: &[],
     }),
 };
 

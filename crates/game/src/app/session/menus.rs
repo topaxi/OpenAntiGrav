@@ -1052,21 +1052,19 @@ mod tests {
             .collect()
     }
 
-    /// **The confinement, on the title that made it matter.** Wipeout Pure's
-    /// own ladder carries `VECTOR`, and this build can race it - but the
-    /// ordinary RACE page is not where that is offered. See
-    /// `oag_title::SpeedClasses::is_offered_on_race_page` and
-    /// `docs/architecture/menus.md` for why.
+    /// Wipeout Pure's own ladder carries `VECTOR`, and its race page offers it
+    /// (`docs/architecture/menus.md`, "SPEED CLASS"), before the profile's unlock gate
+    /// cuts the row (`crate::unlock::race_page_classes`).
     #[test]
-    fn a_pure_boots_race_page_offers_four_and_not_vector() {
+    fn a_pure_boots_race_page_offers_all_five_before_the_unlock_gate() {
         let names = offered(oag_pure::TITLE);
 
-        assert_eq!(names.len(), 4);
+        assert_eq!(names.len(), 5);
         assert!(
-            !names
+            names
                 .iter()
                 .any(|name| name.eq_ignore_ascii_case(oag_title::SpeedClasses::VECTOR)),
-            "VECTOR is a two-title race page offering, not this page's: {names:?}"
+            "VECTOR is on Pure's race page: {names:?}"
         );
     }
 
@@ -1079,23 +1077,35 @@ mod tests {
     }
 
     /// **The hazard `resolve_race_page_class` exists for.** `race.class` is
-    /// shared with a two-title race page, whose own row can settle it to `"vector"` -
-    /// this page's row cannot, since the confinement above took it out. A
-    /// stored `"vector"` reaching this page's own launch must not survive
-    /// unclamped: it must fall back to the same first entry the row itself
-    /// would show, not launch a class the row never displayed.
+    /// shared with a two-title race page, whose own row can settle it to a rung
+    /// this page does not list (2048's `superphantom`). Such a stored value
+    /// must fall back to the same first entry the row itself would show, not
+    /// launch a class the row never displayed.
     #[test]
-    fn a_stored_vector_on_a_pure_boot_clamps_to_the_race_pages_own_first_entry() {
-        let resolved =
-            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, "vector")
-                .expect("a non-empty stored class always resolves to something");
+    fn a_stored_class_the_page_does_not_list_clamps_to_the_race_pages_own_first_entry() {
+        let resolved = resolve_race_page_class(
+            Some(oag_2048::TITLE),
+            oag_race::Mode::SingleRace,
+            "superphantom",
+        )
+        .expect("a non-empty stored class always resolves to something");
 
-        assert_eq!(resolved, "venom", "the row's own first entry, not vector");
+        assert_eq!(resolved, "venom", "the row's own first entry");
         assert!(
-            offered(oag_pure::TITLE)
+            offered(oag_2048::TITLE)
                 .iter()
                 .any(|name| name.eq_ignore_ascii_case(&resolved)),
             "whatever this launches must be a name the row actually shows"
+        );
+    }
+
+    /// A stored `vector` on a Pure boot is on the row, so it resolves to itself.
+    #[test]
+    fn a_stored_vector_on_a_pure_boot_resolves_unchanged() {
+        assert_eq!(
+            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, "vector")
+                .as_deref(),
+            Some("vector")
         );
     }
 

@@ -77,10 +77,10 @@ circuit list is `Track Selection`'s (`PureCampaign::circuit_open`: the circuit's
 its leagues', at the class being raced) and the Zone list is `Zone Track Selection`'s; a
 locked circuit is absent. It lists the `Race` and the `Classic` circuits
 (`RaceDefaults::circuit_kinds`), so a fully opened profile sees every one. The SPEED CLASS row
-offers only the classes [the class gate](#the-class-gate) opens, minus `VECTOR`
+offers only the classes [the class gate](#the-class-gate) opens, `VECTOR` included
 ([`menus.md`](../architecture/menus.md), "SPEED CLASS"), and a stored class that is not
 offered races the row's first. A fresh profile therefore gets the Alpha and pack circuits,
-`Zone 1` and `VENOM`. Ground truth: `pure_chain_walk_ground_truth`
+`Zone 1`, `VECTOR` and `VENOM`. Ground truth: `pure_chain_walk_ground_truth`
 (`the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit`, both pressings).
 The original has no separate race box (its `Single Player` chain is the whole of it); its
 fresh-profile rows are [captured above](#the-chain). RACE REMIX's lists are not gated.
