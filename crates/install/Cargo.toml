@@ -1,0 +1,19 @@
+[package]
+name = "oag-install"
+description = "Adding a game file to the games folder: what it costs, copy or move, and a copy that is never half there"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+# Free space on the target's volume. MIT OR Apache-2.0; rustix on Unix, windows-sys on Windows.
+fs4 = { version = "1", default-features = false, features = ["sync"] }
+
+[dev-dependencies]
+oag-testdata.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,263 @@
+use super::*;
+use std::sync::Arc;
+
+fn scratch(name: &str) -> oag_testdata::scratch::TempDir {
+    oag_testdata::scratch::dir(&format!("install-{name}"))
+}
+
+fn file(dir: &Path, name: &str, len: usize) -> FileSource {
+    let path = dir.join(name);
+    std::fs::write(&path, vec![7u8; len]).unwrap();
+    FileSource::new(path).unwrap()
+}
+
+fn always(_: &[PathBuf]) -> Result<(), String> {
+    Ok(())
+}
+
+fn listing(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A source that raises the cancel flag part way through its bytes.
+struct Cancelling {
+    progress: Arc<Progress>,
+}
+struct Reader {
+    sent: usize,
+    progress: Arc<Progress>,
+}
+impl Read for Reader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.sent >= 3 {
+            self.progress.cancel.store(true, Ordering::Relaxed);
+        }
+        self.sent += 1;
+        buf[..10].fill(1);
+        Ok(10)
+    }
+}
+impl Source for Cancelling {
+    fn name(&self) -> String {
+        "big.iso".into()
+    }
+    fn len(&self) -> u64 {
+        1 << 40
+    }
+    fn open(&self) -> io::Result<Box<dyn Read + Send>> {
+        Ok(Box::new(Reader {
+            sent: 0,
+            progress: self.progress.clone(),
+        }))
+    }
+}
+
+#[test]
+fn a_copy_keeps_the_original_and_leaves_only_the_new_file() {
+    let from = scratch("copy-from");
+    let to = scratch("copy-to");
+    let source = file(&from, "pulse.chd", 5000);
+    let progress = Progress::default();
+    let out = add(
+        &[&source],
+        &to.join("images"),
+        Mode::Copy,
+        &progress,
+        &always,
+    );
+    let Outcome::Added { files, left_behind } = out else {
+        panic!("{out:?}")
+    };
+    assert!(left_behind.is_empty());
+    assert_eq!(files, [to.join("images").join("pulse.chd")]);
+    assert_eq!(std::fs::read(&files[0]).unwrap().len(), 5000);
+    assert!(from.join("pulse.chd").exists(), "a copy keeps the original");
+    assert_eq!(
+        listing(&to.join("images")),
+        ["pulse.chd"],
+        "no staging left"
+    );
+    assert_eq!(progress.done.load(Ordering::Relaxed), 5000);
+}
+
+#[test]
+fn a_move_removes_the_original_only_after_the_file_is_accepted() {
+    let from = scratch("move-from");
+    let to = scratch("move-to");
+    let source = file(&from, "g.iso", 100);
+    let seen = std::sync::Mutex::new(Vec::new());
+    let accept = |staged: &[PathBuf]| {
+        // The original is still there while the caller looks, and the games folder shows nothing.
+        seen.lock().unwrap().push((
+            from.join("g.iso").exists() || source.path().is_none(),
+            listing(to.path()),
+            staged[0].exists(),
+        ));
+        Ok(())
+    };
+    let out = add(
+        &[&source],
+        to.path(),
+        Mode::Move,
+        &Progress::default(),
+        &accept,
+    );
+    assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
+    assert!(!from.join("g.iso").exists());
+    assert_eq!(listing(to.path()), ["g.iso"]);
+    let seen = seen.lock().unwrap();
+    assert_eq!(
+        seen[0].1,
+        [STAGING],
+        "the folder lists no game while it is staged"
+    );
+    assert!(seen[0].2);
+}
+
+#[test]
+fn a_refused_file_leaves_the_original_and_nothing_in_the_folder() {
+    for mode in [Mode::Copy, Mode::Move] {
+        let from = scratch("refuse-from");
+        let to = scratch("refuse-to");
+        let source = file(&from, "x.iso", 100);
+        let out = add(&[&source], to.path(), mode, &Progress::default(), &|_| {
+            Err("not a game".into())
+        });
+        assert_eq!(out, Outcome::Failed("not a game".into()));
+        assert_eq!(
+            std::fs::read(from.join("x.iso")).unwrap().len(),
+            100,
+            "{mode:?}"
+        );
+        assert!(listing(to.path()).is_empty(), "{mode:?}");
+    }
+}
+
+#[test]
+fn a_cancelled_copy_leaves_the_original_and_no_partial_file() {
+    let to = scratch("cancel-to");
+    let progress = Arc::new(Progress::default());
+    let source = Cancelling {
+        progress: progress.clone(),
+    };
+    let out = add(&[&source], to.path(), Mode::Copy, &progress, &always);
+    assert_eq!(out, Outcome::Cancelled);
+    assert!(listing(to.path()).is_empty(), "{:?}", listing(to.path()));
+}
+
+#[test]
+fn a_file_cut_short_is_not_taken_for_a_game() {
+    struct Liar;
+    impl Source for Liar {
+        fn name(&self) -> String {
+            "a.chd".into()
+        }
+        fn len(&self) -> u64 {
+            100
+        }
+        fn open(&self) -> io::Result<Box<dyn Read + Send>> {
+            Ok(Box::new(&[1u8; 40][..]))
+        }
+    }
+    let to = scratch("short-to");
+    let out = add(
+        &[&Liar],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &always,
+    );
+    assert!(matches!(out, Outcome::Failed(_)), "{out:?}");
+    assert!(listing(to.path()).is_empty());
+}
+
+#[test]
+fn a_vpk_zip_is_stored_as_a_vpk_and_a_name_in_use_is_not_overwritten() {
+    assert_eq!(stored_name("2048.VPK.ZIP"), "2048.VPK");
+    assert_eq!(stored_name("2048.zip"), "2048.zip");
+    let from = scratch("name-from");
+    let to = scratch("name-to");
+    std::fs::write(to.join("g.vpk"), b"mine").unwrap();
+    let source = file(&from, "g.vpk.zip", 10);
+    let out = add(
+        &[&source],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &always,
+    );
+    let Outcome::Added { files, .. } = out else {
+        panic!()
+    };
+    assert_eq!(files, [to.join("g (2).vpk")]);
+    assert_eq!(std::fs::read(to.join("g.vpk")).unwrap(), b"mine");
+}
+
+#[test]
+fn several_files_are_added_as_one_batch_and_one_refusal_places_none() {
+    let from = scratch("batch-from");
+    let to = scratch("batch-to");
+    let a = file(&from, "base.pkg", 10);
+    let b = file(&from, "patch.pkg", 20);
+    let out = add(
+        &[&a, &b],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &|staged| {
+            assert_eq!(staged.len(), 2, "the recogniser sees the pair together");
+            Err("no".into())
+        },
+    );
+    assert!(matches!(out, Outcome::Failed(_)));
+    assert!(listing(to.path()).is_empty());
+    let out = add(
+        &[&a, &b],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &always,
+    );
+    assert!(matches!(out, Outcome::Added { ref files, .. } if files.len() == 2));
+    assert_eq!(listing(to.path()), ["base.pkg", "patch.pkg"]);
+}
+
+#[test]
+fn a_move_on_the_same_volume_costs_no_space_and_a_copy_costs_all_of_it() {
+    let from = scratch("plan-from");
+    let source = file(&from, "g.iso", 1000);
+    let plan = plan(&[&source], from.path());
+    assert!(plan.same_volume);
+    assert_eq!(
+        (plan.needed(Mode::Move), plan.needed(Mode::Copy)),
+        (0, 1000)
+    );
+    let tight = Plan {
+        free: Some(500),
+        ..plan.clone()
+    };
+    assert!(tight.fits(Mode::Move) && !tight.fits(Mode::Copy));
+    let elsewhere = Plan {
+        same_volume: false,
+        ..tight
+    };
+    assert!(
+        !elsewhere.fits(Mode::Move),
+        "a move across volumes copies first"
+    );
+    assert!(plan.free.is_some(), "the system answers for this folder");
+    assert!(Plan { free: None, ..plan }.fits(Mode::Copy));
+}
+
+#[test]
+fn a_target_that_does_not_exist_yet_is_planned_from_its_nearest_folder() {
+    let from = scratch("ghost-from");
+    let source = file(&from, "g.iso", 10);
+    let plan = plan(&[&source], &from.join("a/b/c"));
+    assert!(plan.free.is_some() && plan.same_volume);
+}

@@ -1,0 +1,391 @@
+//! Adding a game file to the games folder (`docs/overview/installing.md`, "Adding a game").
+//!
+//! [`plan`] says what an add costs before anything is written; [`add`] does it. The order inside
+//! [`add`] is the rule: every file is staged under [`STAGING`] in the target folder, the caller's
+//! `accept` looks at the staged files, they are renamed into place, and only then is an original
+//! removed, and only for [`Mode::Move`]. Nothing in the target folder is ever a half-written game,
+//! because the folder's own listing never sees the staging folder's files.
+
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+/// The folder inside the target where files are written until they are whole and recognised. A
+/// folder, not a name: the search path lists files, never the folders under it.
+pub const STAGING: &str = ".oag-adding";
+
+const CHUNK: usize = 4 << 20;
+
+/// A file to add. A path on a file system is [`FileSource`]; a platform whose files are not
+/// paths (a document picker) supplies its own reader, and cannot be moved by rename.
+pub trait Source: Send + Sync {
+    /// The file's name as the player knows it.
+    fn name(&self) -> String;
+    /// Its size in bytes.
+    fn len(&self) -> u64;
+    /// A reader over the whole file.
+    ///
+    /// # Errors
+    /// The file cannot be opened.
+    fn open(&self) -> io::Result<Box<dyn Read + Send>>;
+    /// The file's own path, when it is one on a file system: only such a file can be renamed.
+    fn path(&self) -> Option<&Path> {
+        None
+    }
+}
+
+/// A file on a file system.
+#[derive(Debug, Clone)]
+pub struct FileSource {
+    path: PathBuf,
+    len: u64,
+}
+
+impl FileSource {
+    /// # Errors
+    /// The path is not a readable file.
+    pub fn new(path: impl Into<PathBuf>) -> io::Result<Self> {
+        let path = path.into();
+        let meta = std::fs::metadata(&path)?;
+        if !meta.is_file() {
+            return Err(io::Error::other("not a file"));
+        }
+        Ok(Self {
+            path,
+            len: meta.len(),
+        })
+    }
+}
+
+impl Source for FileSource {
+    fn name(&self) -> String {
+        self.path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+    }
+    fn len(&self) -> u64 {
+        self.len
+    }
+    fn open(&self) -> io::Result<Box<dyn Read + Send>> {
+        Ok(Box::new(std::fs::File::open(&self.path)?))
+    }
+    fn path(&self) -> Option<&Path> {
+        Some(&self.path)
+    }
+}
+
+/// What the player chooses between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// The original stays where it is.
+    Copy,
+    /// The original is removed once the new file is whole and recognised.
+    Move,
+}
+
+/// What an add costs, before anything is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// The names the files will have in the games folder.
+    pub names: Vec<String>,
+    /// Bytes in all.
+    pub total: u64,
+    /// Free bytes at the target, `None` when the system would not say.
+    pub free: Option<u64>,
+    /// Every file can be renamed into the target: a move on this volume writes nothing.
+    pub same_volume: bool,
+}
+
+impl Plan {
+    /// Bytes this mode writes.
+    #[must_use]
+    pub fn needed(&self, mode: Mode) -> u64 {
+        match mode {
+            Mode::Move if self.same_volume => 0,
+            _ => self.total,
+        }
+    }
+
+    /// Whether the room is there. An answer the system would not give counts as room: the
+    /// copy itself then says if the disk fills.
+    #[must_use]
+    pub fn fits(&self, mode: Mode) -> bool {
+        self.free.is_none_or(|free| free >= self.needed(mode))
+    }
+}
+
+/// The name `name` has in the games folder: a file manager's `game.vpk.zip` is `game.vpk`.
+#[must_use]
+pub fn stored_name(name: &str) -> String {
+    let lower = name.to_ascii_lowercase();
+    if lower.ends_with(".vpk.zip") {
+        return name[..name.len() - ".zip".len()].to_string();
+    }
+    name.to_string()
+}
+
+/// The cost of adding `sources` to `target`, which need not exist yet.
+#[must_use]
+pub fn plan(sources: &[&dyn Source], target: &Path) -> Plan {
+    let probe = existing_ancestor(target);
+    Plan {
+        names: sources.iter().map(|s| stored_name(&s.name())).collect(),
+        total: sources.iter().map(|s| s.len()).sum(),
+        free: fs4::available_space(&probe).ok(),
+        same_volume: !sources.is_empty()
+            && sources
+                .iter()
+                .all(|s| s.path().is_some_and(|p| same_volume(p, &probe))),
+    }
+}
+
+fn existing_ancestor(path: &Path) -> PathBuf {
+    path.ancestors()
+        .find(|p| p.exists())
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+}
+
+/// Whether `file` and `dir` are on one volume, so a rename between them is a rename.
+#[must_use]
+pub fn same_volume(file: &Path, dir: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(file), std::fs::metadata(dir)) {
+            (Ok(a), Ok(b)) => a.dev() == b.dev(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        use std::path::Component;
+        let root = |p: &Path| {
+            std::fs::canonicalize(p)
+                .ok()
+                .and_then(|p| match p.components().next() {
+                    Some(Component::Prefix(prefix)) => {
+                        Some(prefix.as_os_str().to_ascii_lowercase())
+                    }
+                    _ => None,
+                })
+        };
+        matches!((root(file), root(dir)), (Some(a), Some(b)) if a == b)
+    }
+}
+
+/// How far a running add is, and the player's way to stop it. Shared with the thread that draws.
+#[derive(Debug, Default)]
+pub struct Progress {
+    /// Bytes written (or, for a rename, counted as written when it is done).
+    pub done: AtomicU64,
+    /// Set to stop at the next chunk.
+    pub cancel: AtomicBool,
+}
+
+/// How an add ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// The files are in the games folder.
+    Added {
+        /// Where each one is now.
+        files: Vec<PathBuf>,
+        /// Originals a move could not remove; the game is added all the same.
+        left_behind: Vec<PathBuf>,
+    },
+    /// The player stopped it. Nothing changed.
+    Cancelled,
+    /// It did not work, in words for the player. Nothing changed.
+    Failed(String),
+}
+
+/// Adds `sources` to `target`.
+///
+/// `accept` is shown the staged files (whole, under their final names, in [`STAGING`]) and says
+/// `Err(reason)` for a set that is not a game; nothing is placed then. The caller must treat the
+/// staged paths as temporary: only [`Outcome::Added`]'s paths are the files.
+pub fn add(
+    sources: &[&dyn Source],
+    target: &Path,
+    mode: Mode,
+    progress: &Progress,
+    accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+) -> Outcome {
+    let mut run = Run {
+        staging: target.join(STAGING),
+        moved: Vec::new(),
+    };
+    let outcome = run.go(sources, target, mode, progress, accept);
+    run.clean();
+    outcome
+}
+
+struct Run {
+    staging: PathBuf,
+    /// `(original, staged)` of every file moved by rename, to put back on any failure.
+    moved: Vec<(PathBuf, PathBuf)>,
+}
+
+enum Stop {
+    Cancelled,
+    Failed(String),
+}
+
+impl From<io::Error> for Stop {
+    fn from(error: io::Error) -> Self {
+        Stop::Failed(error.to_string())
+    }
+}
+
+impl Run {
+    fn go(
+        &mut self,
+        sources: &[&dyn Source],
+        target: &Path,
+        mode: Mode,
+        progress: &Progress,
+        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+    ) -> Outcome {
+        match self.stage_and_place(sources, target, mode, progress, accept) {
+            Ok(outcome) => outcome,
+            Err(stop) => {
+                self.put_back();
+                match stop {
+                    Stop::Cancelled => Outcome::Cancelled,
+                    Stop::Failed(why) => Outcome::Failed(why),
+                }
+            }
+        }
+    }
+
+    fn stage_and_place(
+        &mut self,
+        sources: &[&dyn Source],
+        target: &Path,
+        mode: Mode,
+        progress: &Progress,
+        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+    ) -> Result<Outcome, Stop> {
+        std::fs::create_dir_all(target)?;
+        // What an earlier run left: ours alone, never a game.
+        let _ = std::fs::remove_dir_all(&self.staging);
+        std::fs::create_dir_all(&self.staging)?;
+        progress.done.store(0, Ordering::Relaxed);
+
+        let plan = plan(sources, target);
+        let mut staged = Vec::new();
+        for (source, name) in sources.iter().zip(&plan.names) {
+            let to = self.staging.join(name);
+            match (mode, source.path()) {
+                (Mode::Move, Some(from)) if same_volume(from, target) => {
+                    std::fs::rename(from, &to)?;
+                    self.moved.push((from.to_path_buf(), to.clone()));
+                    progress.done.fetch_add(source.len(), Ordering::Relaxed);
+                }
+                _ => copy(*source, &to, progress)?,
+            }
+            staged.push(to);
+        }
+
+        accept(&staged).map_err(Stop::Failed)?;
+
+        let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for (from, name) in staged.iter().zip(&plan.names) {
+            let to = free_name(target, name);
+            if let Err(error) = std::fs::rename(from, &to) {
+                for (to, from) in placed.iter().rev() {
+                    let _ = std::fs::rename(to, from);
+                }
+                return Err(error.into());
+            }
+            placed.push((to, from.clone()));
+        }
+        // Whole and in place: an original that was renamed is already gone, a copied one goes now.
+        let mut left_behind = Vec::new();
+        if mode == Mode::Move {
+            for source in sources {
+                let renamed = self
+                    .moved
+                    .iter()
+                    .any(|(from, _)| Some(from.as_path()) == source.path());
+                if let Some(path) = source.path().filter(|_| !renamed)
+                    && std::fs::remove_file(path).is_err()
+                {
+                    left_behind.push(path.to_path_buf());
+                }
+            }
+        }
+        self.moved.clear();
+        Ok(Outcome::Added {
+            files: placed.into_iter().map(|(to, _)| to).collect(),
+            left_behind,
+        })
+    }
+
+    fn put_back(&mut self) {
+        for (from, staged) in self.moved.drain(..) {
+            let _ = std::fs::rename(staged, from);
+        }
+    }
+
+    fn clean(&self) {
+        let _ = std::fs::remove_dir_all(&self.staging);
+    }
+}
+
+/// `name` in `dir`, or `name (2)`, `name (3)`... when the folder already has one.
+fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = name.rsplit_once('.').map_or((name, ""), |(s, e)| (s, e));
+    (2..)
+        .map(|n| {
+            if ext.is_empty() {
+                dir.join(format!("{stem} ({n})"))
+            } else {
+                dir.join(format!("{stem} ({n}).{ext}"))
+            }
+        })
+        .find(|p| !p.exists())
+        .unwrap_or(first)
+}
+
+fn copy(source: &dyn Source, to: &Path, progress: &Progress) -> Result<(), Stop> {
+    let mut input = source.open()?;
+    let mut out = std::fs::File::create(to)?;
+    let mut buffer = vec![0u8; CHUNK];
+    let mut written = 0u64;
+    loop {
+        if progress.cancel.load(Ordering::Relaxed) {
+            return Err(Stop::Cancelled);
+        }
+        let n = input.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        out.write_all(&buffer[..n]).map_err(no_room)?;
+        written += n as u64;
+        progress.done.fetch_add(n as u64, Ordering::Relaxed);
+    }
+    out.sync_all().map_err(no_room)?;
+    if written != source.len() {
+        return Err(Stop::Failed(format!(
+            "{} was cut short ({written} of {} bytes)",
+            source.name(),
+            source.len()
+        )));
+    }
+    Ok(())
+}
+
+fn no_room(error: io::Error) -> Stop {
+    if error.kind() == io::ErrorKind::StorageFull || error.raw_os_error() == Some(28) {
+        Stop::Failed("the disk is full".to_string())
+    } else {
+        Stop::Failed(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests;
