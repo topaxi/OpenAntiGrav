@@ -430,6 +430,10 @@ fn is_root(name: &str) -> bool {
 /// The one directory every entry sits under, when the manifest or a pack is under it and
 /// not at the root: what zipping a mod's folder (rather than its contents) makes.
 fn wrapper(entries: &[String]) -> String {
+    // What a file manager adds beside a mod is not the mod's: it neither counts as a root nor
+    // breaks "everything is under one folder".
+    let entries: Vec<String> = entries.iter().filter(|name| !is_junk(name)).cloned().collect();
+    let entries = entries.as_slice();
     if entries.iter().any(|name| is_root(name)) {
         return String::new();
     }
@@ -447,6 +451,14 @@ fn wrapper(entries: &[String]) -> String {
     } else {
         String::new()
     }
+}
+
+/// An entry a file manager adds to a zip: macOS's `__MACOSX/` tree, `.DS_Store`, `Thumbs.db`.
+fn is_junk(name: &str) -> bool {
+    let base = name.rsplit('/').next().unwrap_or(name);
+    name.starts_with("__MACOSX/")
+        || base.eq_ignore_ascii_case(".DS_Store")
+        || base.eq_ignore_ascii_case("Thumbs.db")
 }
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
