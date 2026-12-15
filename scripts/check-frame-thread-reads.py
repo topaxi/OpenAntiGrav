@@ -156,7 +156,6 @@ BASELINE: dict[str, int] = {
     "crates/game/src/front_end_style.rs": 2,
     "crates/game/src/ghosts.rs": 1,
     "crates/game/src/identity.rs": 1,
-    "crates/game/src/launcher.rs": 1,
     "crates/game/src/loading/assets.rs": 7,
     "crates/game/src/loading/track.rs": 2,
     "crates/game/src/mod_extensions.rs": 1,
