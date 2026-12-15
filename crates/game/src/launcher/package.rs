@@ -91,12 +91,12 @@ pub(super) struct Indexes {
     wanted: Option<String>,
     running: Option<Indexing>,
     cancel: bool,
-    words: Words,
+    pub(super) words: Words,
 }
 
 /// What the refusals say, from the project's string table.
-#[derive(Debug)]
-pub(super) struct Words(StringTable);
+#[derive(Debug, Clone)]
+pub struct Words(StringTable);
 
 impl Default for Words {
     fn default() -> Self {
@@ -105,7 +105,8 @@ impl Default for Words {
 }
 
 impl Words {
-    pub(super) fn say(&self, id: &str) -> String {
+    #[must_use]
+    pub fn say(&self, id: &str) -> String {
         self.0.get(id).unwrap_or(id).to_string()
     }
 }
@@ -126,7 +127,7 @@ const LINE: usize = 76;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
-fn wrap(text: &str) -> Vec<String> {
+pub(super) fn wrap(text: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {

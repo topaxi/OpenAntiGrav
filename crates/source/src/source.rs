@@ -743,11 +743,18 @@ pub fn search_path() -> Vec<PathBuf> {
         push(directory.join("images"));
     }
 
-    if let Some(data) = dirs::data_dir() {
-        push(data.join("oag").join("images"));
-    }
+    push(games_folder());
 
     paths
+}
+
+/// The folder a game added from the screen goes in: the per-user one, always on [`search_path`].
+#[must_use]
+pub fn games_folder() -> PathBuf {
+    dirs::data_dir().map_or_else(
+        || PathBuf::from("data/images"),
+        |data| data.join("oag").join("images"),
+    )
 }
 
 /// The first image in a directory: a known name if there is one, otherwise the

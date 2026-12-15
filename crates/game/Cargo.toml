@@ -131,9 +131,13 @@ x11rb.workspace = true
 # The desktop clipboard, for the benchmark's COPY TO CLIPBOARD. MIT OR Apache-2.0.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# The system's own file window for ADD A GAME: the desktop portal on Linux (no GTK), the common
+# dialog on Windows, the open panel on macOS. MIT.
+rfd = "0.18"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 oag-io.workspace = true
+oag-install.workspace = true
 
 # Every movie's picture in process (ADR-0101): the targets `oag-music` links it on,
 # the same `cfg` (`build.rs` sets `cfg(oag_libavcodec)` from the dependency itself).

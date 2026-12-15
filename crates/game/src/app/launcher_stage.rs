@@ -9,6 +9,8 @@
 //! grid the renderer defaults to. The art is read on a worker
 //! ([`crate::launcher::art`]) and swapped in when it lands.
 
+mod adding;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -46,6 +48,10 @@ pub(crate) struct LauncherStage {
     steam: Option<(String, Task<Report>)>,
     /// The `.vpk` indexing in flight.
     index: Option<Index>,
+    /// The add flow's workers.
+    adding: adding::Jobs,
+    /// The player pressed QUIT.
+    pub(crate) quit: bool,
 }
 
 /// A worker indexing a `.vpk`'s archives, and what it is watched by.
@@ -61,6 +67,7 @@ impl Drop for LauncherStage {
         if let Some(running) = &self.index {
             running.cancel.store(true, Ordering::Relaxed);
         }
+        self.adding.stop();
     }
 }
 
@@ -81,12 +88,18 @@ impl LauncherStage {
             upload: false,
             steam: None,
             index: None,
+            adding: adding::Jobs::default(),
+            quit: false,
         }
     }
 
     /// Whether a card's art is still being read.
     pub(crate) fn reading_art(&self) -> bool {
-        self.art.is_some() || self.wants_art() || self.steam.is_some() || self.index.is_some()
+        self.art.is_some()
+            || self.wants_art()
+            || self.steam.is_some()
+            || self.index.is_some()
+            || self.adding.busy()
     }
 
     /// Takes a finished Steam change, and starts the one the player asked for.
@@ -189,6 +202,7 @@ impl LauncherStage {
     pub(crate) fn poll_art(&mut self) {
         self.poll_steam();
         self.poll_index();
+        self.poll_add();
         if let Some(task) = &mut self.art
             && task.is_finished()
         {

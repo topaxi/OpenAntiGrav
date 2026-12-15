@@ -835,13 +835,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 if let Err(error) = source::resolve(None, None) {
                     log::error!("{error}");
                 }
-                let folder = dirs::data_dir().map_or_else(
-                    || "data/images".to_string(),
-                    |dir| dir.join("oag").join("images").display().to_string(),
-                );
-                Some(launcher::Launcher::not_found(
-                    launcher::not_found_notice_desktop(&folder),
-                ))
+                let folder = source::games_folder();
+                if let Err(error) = std::fs::create_dir_all(&folder) {
+                    log::warn!("cannot make the games folder {}: {error}", folder.display());
+                }
+                Some(launcher::Launcher::first_screen(folder))
             } else {
                 None
             }

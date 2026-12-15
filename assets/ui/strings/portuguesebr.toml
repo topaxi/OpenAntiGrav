@@ -9,8 +9,8 @@
 #
 # The file is named after the language's own name, `PortugueseBR`, which is
 # what Omega's disc plugin calls itself (`portuguesebr`) - one name, one saved
-# setting, on every title. Every id of `english.toml` is translated, so there
-# is no `[untranslated]` table here.
+# setting, on every title. Every id of `english.toml` is translated except those
+# named in the `[untranslated]` table at the end.
 #
 # The disc's own text (idstrings) is not in this file: the per-title
 # translations of it live under `assets/ui/strings/disc/`.
@@ -642,3 +642,42 @@ OAG_STEAM_REMOVED = { text = "REMOVIDO DA STEAM - REINICIE A STEAM", human = fal
 OAG_STEAM_NOT_ADDED = { text = "NÃO ESTÁ NA STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "A STEAM ESTÁ ABERTA - FECHE A STEAM ANTES", human = false }
 OAG_STEAM_FAILED = { text = "FALHA NO ATALHO DA STEAM - VEJA O LOG", human = false }
+
+[untranslated]
+ids = [
+    # Adding a game from the chooser; English is awaiting approval.
+    "OAG_ADD_HEADING",
+    "OAG_ADD_INTRO_1",
+    "OAG_ADD_INTRO_2",
+    "OAG_ADD_BUTTON_ADD",
+    "OAG_ADD_BUTTON_FOLDER",
+    "OAG_ADD_BUTTON_QUIT",
+    "OAG_ADD_KINDS_1",
+    "OAG_ADD_KINDS_2",
+    "OAG_ADD_DROP",
+    "OAG_ADD_PICK_TITLE",
+    "OAG_ADD_WAITING",
+    "OAG_ADD_NO_DIALOG",
+    "OAG_ADD_FOLDER_FAILED",
+    "OAG_ADD_CHECKING",
+    "OAG_ADD_ASK_HEAD",
+    "OAG_ADD_ASK_FILE",
+    "OAG_ADD_ASK_KEPT",
+    "OAG_ADD_ASK_SPACE",
+    "OAG_ADD_ASK_SAME_DRIVE",
+    "OAG_ADD_BUTTON_COPY",
+    "OAG_ADD_BUTTON_MOVE",
+    "OAG_ADD_BUTTON_CANCEL",
+    "OAG_ADD_NO_ROOM",
+    "OAG_ADD_NO_ROOM_AT_ALL",
+    "OAG_ADD_COPYING",
+    "OAG_ADD_MOVING",
+    "OAG_ADD_UNTOUCHED",
+    "OAG_ADD_CANCELLED",
+    "OAG_ADD_FAILED",
+    "OAG_ADD_DONE",
+    "OAG_ADD_NEEDS_BASE",
+    "OAG_ADD_BUTTON_OK",
+    "OAG_ADD_BUTTON_PLAY",
+    "OAG_ADD_NOT_GAME",
+]
