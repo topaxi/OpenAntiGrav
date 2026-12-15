@@ -604,6 +604,7 @@ impl Race {
                 .lending_cues(|core, cues| self.view.advance_leach_beam_ribbon(core, cues));
             self.view.advance_leach_strip(&self.core);
             self.view.advance_rocket_smoke(&self.core);
+            self.push_leach_launch();
             self.view.advance_missile_smoke(&self.core);
             self.view.advance_wingtip(&self.core);
         }

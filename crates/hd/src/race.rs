@@ -988,6 +988,7 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
             count: 16,
         }),
         head_orbit: None,
+        leach_launch: None,
     }),
     // `leachbeam_triangle.rcsmodel`'s material names the glow and the noise;
     // the live draw binds a 128x128 on unit 0 and a 256x256 on unit 1. See

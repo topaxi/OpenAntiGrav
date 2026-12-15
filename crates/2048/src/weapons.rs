@@ -22,8 +22,8 @@
 //! See `docs/gameplay/weapon-lineage.md`.
 
 use oag_title::weapons::{
-    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, HeadOrbit, LeachStrip,
-    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, HeadOrbit, LeachLaunch,
+    LeachStrip, MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
 };
 
 /// 2048's weapon bodies and Cannon look.
@@ -126,6 +126,23 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         radius: 2.0,
         ramp: 0.5,
         rate: 15.0,
+    }),
+    // Pool `+0xac`, block `0x81521e28`: widths 0.34 and 0.1, life 0.67, `u` 0.2, one chain
+    // of 30 nodes, white. `LeachBeam_Update` pushes it at the ball's place at `f1 = 0.4`
+    // while the ball flies (`weapon-ribbons.md`, "The LeachBeam launch element").
+    leach_launch: Some(LeachLaunch {
+        texture: "Data/Tex/LeachBeam.gxt",
+        line: FatLineSpec {
+            width: [0.34, 0.1],
+            lifetime: 0.67,
+            u_per_unit: 0.2,
+            chains: 1,
+            capacity: 30,
+            phase_step: 0.0,
+            radius: 0.0,
+            ramp: false,
+        },
+        scale: 0.4,
     }),
 };
 

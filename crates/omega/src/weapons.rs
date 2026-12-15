@@ -140,6 +140,7 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         count: 10,
     }),
     head_orbit: None,
+    leach_launch: None,
 };
 
 /// How a Cannon round draws on Omega: **HD's, inherited**, with Omega's `.gnf`

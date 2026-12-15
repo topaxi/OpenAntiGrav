@@ -650,6 +650,21 @@ pub struct MissileTrail {
     pub blast_streak: Option<BlastStreak>,
     /// Where each head's ribbons are laid. `None` lays them at the two flare anchors.
     pub head_orbit: Option<HeadOrbit>,
+    /// The LeachBeam's launch element, which `FatEffectManager` builds beside the Missile's
+    /// pools. `None` where it is unread.
+    pub leach_launch: Option<LeachLaunch>,
+}
+
+/// The element a LeachBeam lays while its ball flies (`LeachBeam_Update`, 2048 `0x811e9984`):
+/// one node a tick at the ball's place, for the ball's first 0.4 s.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LeachLaunch {
+    /// The pool config's texture, an archive entry name.
+    pub texture: &'static str,
+    /// The pool config block.
+    pub line: FatLineSpec,
+    /// `FatLine_PushChains`' `f1`: a node lives this fraction of the config's lifetime.
+    pub scale: f32,
 }
 
 /// The two heads' orbit of the Missile's flight path: one at `+`, one at `-`
