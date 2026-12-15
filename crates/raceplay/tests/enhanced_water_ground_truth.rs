@@ -563,3 +563,91 @@ fn sweep_offset_tracks_on_water() {
         }
     }
 }
+
+/// What each listed surface's authored texture-offset track makes of its waves: the world
+/// velocity (`x`, `z`, units a second) per circuit and texture, `None` where the surface has no
+/// steady track (`docs/rendering/water.md`, "Enhanced: the water flows"). A river runs one way
+/// whichever way the circuit is raced, so the reversed file must give the same numbers.
+const FLOWS: &[(&str, &str, &str, Option<[f32; 2]>)] = &[
+    (PULSE, "03_Track", "NewSeaTest", Some([15.94, 0.0])),
+    (PULSE, "06_Track", "sea", Some([-5.05, 5.05])),
+    (PULSE, "14_Track", "NewSeaTest", None),
+    (PULSE, "16_Track", "water", Some([-11.79, -23.14])),
+    (
+        "pulse-ps2-eu.chd",
+        "03_Track",
+        "NewSeaTest",
+        Some([-15.21, 0.0]),
+    ),
+    ("pulse-ps2-eu.chd", "06_Track", "sea", Some([-5.05, 5.05])),
+    ("pulse-ps2-eu.chd", "14_Track", "NewSeaTest", None),
+    (PURE, "01_Vineta_K", "AAdc_Water", None),
+    (PURE, "01_Vineta_K", "AAdc_WaterDark", None),
+];
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd, pulse-ps2-eu.chd and pure-psp-eu.chd"]
+fn the_waves_of_every_listed_surface_flow_as_its_authored_offset_does() {
+    let mut velocities = Vec::new();
+    for &(image, dir, texture, expected) in FLOWS {
+        let class = if image == PURE { "VECTOR" } else { "VENOM" };
+        for file in ["track.vex", "track_reversed.vex"] {
+            let track = format!(r"Data\Environments\{dir}\{file}");
+            let Some(loaded) = oag_testdata::image(image).and_then(|path| {
+                oag_raceplay::load(&oag_raceplay::Options {
+                    source: path.display().to_string(),
+                    class: class.to_string(),
+                    mode: oag_race::Mode::TimeTrial,
+                    track: Some(track.clone()),
+                    seed: Some(1),
+                    water: Water::Enhanced,
+                    ..oag_raceplay::Options::default()
+                })
+                .ok()
+            }) else {
+                continue;
+            };
+            let m = &loaded.track_model;
+            let slot = m
+                .textures
+                .iter()
+                .position(|t| t.as_ref().is_some_and(|t| t.label.starts_with(texture)))
+                .unwrap_or_else(|| panic!("{dir}/{file}: no {texture}"));
+            let ranges: Vec<_> = m
+                .draws
+                .iter()
+                .filter(|d| d.texture == Some(slot))
+                .map(|d| d.range.clone())
+                .collect();
+            let (flow, _) = vex_water::flow_of(m, &ranges);
+            // What the draw's own glow entry holds: the first tap's scroll is the sea's drift
+            // less the scale times the flow.
+            let entry = m.vertices[m.indices[ranges[0].start as usize] as usize].slots
+                >> slots::MATERIAL_SHIFT;
+            let tap = &m.emissive[entry as usize];
+            let [sea, _] = oag_mesh::mesh::rcs::Tap::sea();
+            let k = 1.0 / vex_water::WAVE_SIZE;
+            let drift = [sea.scroll[0] - k * flow[0], sea.scroll[1] - k * flow[1]];
+            assert!(
+                (tap.tint[2] - drift[0]).abs() < 1.0e-6 && (tap.offset - drift[1]).abs() < 1.0e-6,
+                "{image} {dir}/{file}: the laid scroll is the drift less the flow"
+            );
+            match expected {
+                None => assert_eq!(flow, [0.0, 0.0], "{image} {dir}/{file} {texture}"),
+                Some(want) => assert!(
+                    (flow[0] - want[0]).abs() < 0.05 && (flow[1] - want[1]).abs() < 0.05,
+                    "{image} {dir}/{file} {texture}: {flow:?} against {want:?}"
+                ),
+            }
+            velocities.push((image, dir, texture, file, flow));
+        }
+    }
+    for (image, dir, texture, file, flow) in &velocities {
+        if *file == "track_reversed.vex" {
+            let forward = velocities
+                .iter()
+                .find(|v| (v.0, v.1, v.2, v.3) == (*image, *dir, *texture, "track.vex"));
+            assert_eq!(forward.map(|v| v.4), Some(*flow), "{dir} {texture}");
+        }
+    }
+}

@@ -122,7 +122,11 @@ pub fn steady_rate(track: &super::AnimTrack) -> Option<[f32; 2]> {
         1.0 / 60.0
     };
     let scaled = transform.scale.values.iter().any(|&v| v != (256, 256));
-    if transform.step || scaled || offset.times.len() < 2 || offset.times.len() != offset.values.len() {
+    if transform.step
+        || scaled
+        || offset.times.len() < 2
+        || offset.times.len() != offset.values.len()
+    {
         return None;
     }
     let rates: Vec<[f32; 2]> = offset

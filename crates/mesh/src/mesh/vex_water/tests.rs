@@ -146,10 +146,7 @@ fn laid_taps(model: &Model) -> [Tap; 2] {
         scroll: [e.tint[2], e.offset],
         weight: e.scale,
     };
-    [
-        tap(&model.emissive[entry]),
-        tap(&model.emissive[entry + 1]),
-    ]
+    [tap(&model.emissive[entry]), tap(&model.emissive[entry + 1])]
 }
 
 /// The wave pattern moves by what the original's own texture does. The expectation is worked
@@ -215,12 +212,19 @@ fn the_flow_is_the_ramp_s_rate_in_world_units_a_second() {
     let mut model = sheet(|x, z| [x / 100.0, z / 100.0], Some(ramp((0, 128), 60)));
     let ranges = vec![0..6];
     let (flow, spread) = flow_of(&model, &ranges);
-    assert!(flow[0].abs() < 1.0e-3 && (flow[1] + 50.0).abs() < 1.0e-3, "{flow:?}");
+    assert!(
+        flow[0].abs() < 1.0e-3 && (flow[1] + 50.0).abs() < 1.0e-3,
+        "{flow:?}"
+    );
     assert!(spread < 1.0e-3);
     enhanced(&mut model, &["sea"]);
     let [first, _] = laid_taps(&model);
     let k = 1.0 / WAVE_SIZE;
-    assert!((first.scroll[1] - 50.0 * k).abs() < 1.0e-6, "{:?}", first.scroll);
+    assert!(
+        (first.scroll[1] - 50.0 * k).abs() < 1.0e-6,
+        "{:?}",
+        first.scroll
+    );
 }
 
 /// A surface with no authored track, or a track that does not run steadily, keeps the taps the
