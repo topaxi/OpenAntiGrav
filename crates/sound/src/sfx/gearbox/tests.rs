@@ -240,3 +240,20 @@ fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
         assert!((got - want).abs() < 1e-3, "{got} semitones for {want}");
     }
 }
+
+#[test]
+fn every_alternate_of_a_bag_plays_once_before_any_plays_again() {
+    let (mut bag, mut rng) = (Bag::default(), Rng::new(7));
+    let rounds: Vec<Vec<usize>> = (0..20)
+        .map(|_| (0..7).map(|_| bag.draw(7, &mut rng)).collect())
+        .collect();
+    for round in &rounds {
+        let mut seen = round.clone();
+        seen.sort_unstable();
+        assert_eq!(seen, [0, 1, 2, 3, 4, 5, 6], "{round:?}");
+    }
+    assert!(
+        rounds.windows(2).any(|w| w[0] != w[1]),
+        "the order never changes"
+    );
+}

@@ -22,6 +22,9 @@ the bank choice against every layer of the 23 tables).
 | `0x81352b9c` | `Scream_FindCueByName` | 85 |
 | `0x8134bb9e` | `Scream_StartCueByIndex` | 72 |
 | `0x8134bca8` | `Scream_StartCueByName` | 72 |
+| `0x8135718a` | `Scream_ComputePitchRatio` | 85 |
+| `0x811c082a` | `Ship_UpdateLean` | 90 |
+| `0x8100160a` | `SpeedClass_FromName` | 85 |
 
 Below 70 the name carries `_q` in Ghidra; the rows in `names.tsv` are the bare
 names.
@@ -77,7 +80,7 @@ base class, vtable `0x81511d00`, whose update slot is `Ship_UpdateEngineCrossfad
 `ShipTeam_UpdateEngineCrossfade` instead (five `SetInput` calls, channels 0 to
 4); it compares the team name against `Feisar2048`, `Qirex2048`,
 `AG_Systems2048`, `Auricom2048`, `Piranha2048`. The laws are in
-[2048-xfx.md](../../../formats/2048-xfx.md#the-per-tick-law-82-for-the-read-terms).
+[2048-xfx.md](../../../formats/2048-xfx.md#the-per-tick-law).
 
 ## The bank loader (72)
 
@@ -89,6 +92,8 @@ object's field `+400` (0 to 4) and, with no selection, by the mode id
 
 ## What is not recovered
 
-`ship[+0x6098]` (channel 4's source) and the class word `DAT_8153fd18`'s
-writer. The gear state machine that plays the `~Ship<N>_*` cues is on
+The class word of a Zone race. Channel 4's source (`Ship_UpdateLean`) and the class
+word's writer are in
+[2048-xfx.md](../../../formats/2048-xfx.md#the-per-tick-law), and the pitch word
+(`Scream_ComputePitchRatio`) is on [gearbox.md](gearbox.md#gains-and-pitch). The gear state machine that plays the `~Ship<N>_*` cues is on
 [gearbox.md](gearbox.md).

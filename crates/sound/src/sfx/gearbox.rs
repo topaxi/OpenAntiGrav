@@ -503,6 +503,26 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .collect())
 }
 
+/// Alternates drawn without putting one back until all have played, as `Ship_Gear`'s group
+/// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots"). The
+/// other shots' groups draw uniformly.
+#[derive(Debug, Default)]
+struct Bag {
+    played: Vec<usize>,
+}
+
+impl Bag {
+    fn draw(&mut self, count: usize, rng: &mut Rng) -> usize {
+        if self.played.len() >= count {
+            self.played.clear();
+        }
+        let left: Vec<usize> = (0..count).filter(|i| !self.played.contains(i)).collect();
+        let pick = left[rng.below(left.len() as u32) as usize];
+        self.played.push(pick);
+        pick
+    }
+}
+
 /// The four band voice slots.
 const ACCEL_PLAIN: usize = 0;
 const ACCEL_SHIFTED: usize = 1;
@@ -518,6 +538,7 @@ pub struct Craft {
     voices: [Option<VoiceId>; 4],
     /// The semitones a full bend down and up moves each of `voices`.
     ranges: [(i8, i8); 4],
+    gear_bag: Bag,
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -539,6 +560,7 @@ impl Craft {
             machine: Machine::default(),
             voices: [None; 4],
             ranges: [(0, 0); 4],
+            gear_bag: Bag::default(),
         })
     }
 
@@ -608,7 +630,11 @@ impl Craft {
                     let Some(alternates) = self.set.shots.get(&shot) else {
                         continue;
                     };
-                    let pick = rng.below(alternates.len() as u32) as usize;
+                    let pick = if shot == Shot::Gear {
+                        self.gear_bag.draw(alternates.len(), rng)
+                    } else {
+                        rng.below(alternates.len() as u32) as usize
+                    };
                     start_voices(
                         mixer,
                         &alternates[pick],

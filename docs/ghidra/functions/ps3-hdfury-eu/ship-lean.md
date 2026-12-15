@@ -269,15 +269,15 @@ from `ship.physics.steer_lean_follower`, the number the hull is drawn with. Disp
 
 ## 2048 and Omega
 
-- **Cockpit lean (`<Tilt internalAmount internalSpeed>`)**: both ship the attributes (Omega's
-  teams author `<Tilt>`, 2048's at `1.3`/`5`); the consumer is the same unlocated code as above,
-  so both inherit HD's gains, smooth `6.0`, sideshift `0.5` and step bound, labelled inherited
-  (`oag_omega::race::CRAFT_LAWS`, `oag_2048::race::CRAFT_LAWS`). Not checkable live.
-- **Omega: checked, applies, inherited.** Its teams author `<Tilt>` and its parser reads the
-  four names (`shipAmount` at `0x018145aa`, referenced from `FUN_012d8e30`, which stores the
-  previous one at `+0x1c`). The consumer was not located: the two `-0.005` constants' readers
-  (`0x01261f2c`, `0x012bbfd7`) are other code. Live: not checkable (no PS4 emulator).
-  `oag_omega::race::CRAFT_LAWS` inherits HD's law.
+- **Both leans, both titles: ported, measured (2026-12-15).** The consumer is located on each:
+  2048's `Ship_UpdateLean` (`0x811c082a`, follower `ship+0x6098`, drawn `+0x6094`, cockpit
+  `+0x6088`/`+0x6084`; [2048-xfx.md](../../../formats/2048-xfx.md#the-steer-lean)) and Omega's
+  (`0x01328480`, `ship+0x76e8`, `+0x76e4`, `+0x76d8`/`+0x76d4`;
+  [wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)). Each is HD's filter term for term:
+  the `0.01`, `0.005` and `0.015` scales, the `0.5`/`0.3` and `0.6`/`0.3` step bounds, the `0.5`
+  sideshift offset and the smooths of `10` and `6`. Confidence 90, read and not run.
+  `oag_omega::race::CRAFT_LAWS` and `oag_2048::race::CRAFT_LAWS` carry both as measured. The data
+  differs: HD ships `<Tilt>` at `1.4`/`6`, 2048's own teams at `1.3`/`5`.
 - **The HUD sway: checked, applies, inherited, not wired against a consumer.** Omega's in-race HUD
   is HD's own files (`Data/xml/timetrial_hud.xml` read out of `data00.psarc` is HD's, the same
   `<Screen name="HUD">` root and fragment list), and its `2048_hud` set carries the same root;
@@ -287,6 +287,3 @@ from `ship.physics.steer_lean_follower`, the number the hull is drawn with. Disp
   1920x1080, so the same on-screen slide; 2048's `setResolution="544"` HUD is 960x544, so the same
   literal slides it **twice HD's fraction of the screen** (15/960 against 15/1920). If the Vita
   code scales for the smaller grid the right number is about `-7.5`; unread.
-- **2048: checked, applies, inherited.** The data ships `<Tilt>` in every team file (HD ships at
-  `1.4`/`6`, 2048's own at `1.3`/`5`) and the executable carries both strings (`0x814900d8`,
-  `0x814900e4`); the consumer was not located. `oag_2048::race::CRAFT_LAWS` inherits HD's law.
