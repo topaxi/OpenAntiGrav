@@ -404,7 +404,8 @@ fn a_wait_on_the_races_own_state_needs_no_pace_and_one_on_a_worker_does() {
         waits_on_the_race_alone(conds)
     };
     assert!(waits("sim_tick=3000"));
-    assert!(waits("endrace=photo endrace_option=ER_RETURN_GRID"));
+    assert!(waits("endrace=photo"));
+    assert!(!waits("endrace_option=ER_RETURN_GRID"));
     assert!(!waits("background_reads=idle"));
     assert!(!waits("sim_tick=3000 foliage_pending=0"));
     assert!(!waits("replay=playing"));

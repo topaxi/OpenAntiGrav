@@ -198,6 +198,7 @@ impl Driver {
         framed?;
         let own = !conds.is_empty()
             && self.last.sim_tick.is_some_and(|now| ticked != Some(now))
+            && self.last.endrace.is_none()
             && crate::drive::waits_on_the_race_alone(conds);
         if self.last.stage != "loading" && !own {
             std::thread::sleep(WAIT_FRAME.saturating_sub(began.elapsed()));
