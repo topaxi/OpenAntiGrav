@@ -327,7 +327,7 @@ alone, `QuakeLaunch` reached peak 2.60 and gain 0.365, and held the master limit
 group out of a pool of eight made at `Mixer::new`) to `GROUP_CEILING`, **0.85, chosen, not measured**: the lowest ceiling at which
 every walked cue's RMS stays within 1 dB of its ungrouped sum (worst -0.87 dB, `PlasmaTravel`; a ceiling of 0.7 lost up to 2.4 dB, one
 of 1.0 left the race's Quake at gain 0.396). It limits peaks and leaves the body, so the cue keeps every authored voice, and the
-master limiter then sees a sum no hotter than one flat voice did. A group that finds the pool full plays ungrouped; a
+master limiter then sees a sum no hotter than one flat voice did. A group's limiter looks 2 ms ahead (95 frames at 48 kHz), so a grouped cue sounds 2 ms late, and its slot is given back only once no voice holds it and the delay line has drained (a stopped held loop frees it after its release fade). Eight is a size picked for the few cues sounding at once (a launch, a travel loop or two); a group that finds the pool full plays ungrouped, every voice still sounding (a test starts ten); a
 voice with no mark never enters one, so the other titles' mix is the code path it was.
 Cost: nothing per tick for a mixer with no group open (a pass over eight flags); per open group one 96-frame delay line and a
 sum buffer, both made when the group first opens, no allocation after. Mixer time per 800-frame block, 24 looping voices, release build, under a

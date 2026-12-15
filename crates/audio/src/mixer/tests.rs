@@ -1233,3 +1233,44 @@ fn a_finished_group_frees_its_limiter_and_the_pool_never_grows() {
     );
     assert_eq!(mixer.groups.len(), LIMIT_GROUPS);
 }
+
+#[test]
+fn a_full_group_pool_plays_the_next_cue_ungrouped_and_drops_nothing() {
+    let mut mixer = Mixer::new(48_000);
+    let mut all = Vec::new();
+    for _ in 0..(LIMIT_GROUPS + 2) {
+        let voices: Vec<VoiceId> = (0..2)
+            .filter_map(|_| mixer.play(Play::looping(loud(4_800), Bus::Sfx)))
+            .collect();
+        mixer.group(&voices);
+        all.extend(voices);
+    }
+    assert_eq!(all.len(), 2 * (LIMIT_GROUPS + 2), "every voice started");
+    let grouped = mixer.voices.iter().filter(|v| v.group.is_some()).count();
+    assert_eq!(grouped, 2 * LIMIT_GROUPS, "the pool's worth are grouped");
+    assert!(
+        all.iter().all(|&id| mixer.is_playing(id)),
+        "the cues past the pool still sound, ungrouped"
+    );
+}
+
+#[test]
+fn a_stopped_held_group_gives_its_slot_back_after_its_tail() {
+    let mut mixer = Mixer::new(48_000);
+    let voices: Vec<VoiceId> = (0..2)
+        .filter_map(|_| mixer.play(Play::looping(loud(4_800), Bus::Sfx)))
+        .collect();
+    mixer.group(&voices);
+    out_peak(&mut mixer, 4_800);
+    assert!(mixer.groups.iter().any(|g| g.open));
+    for id in voices {
+        mixer.stop(id);
+    }
+    for _ in 0..8 {
+        out_peak(&mut mixer, 480);
+    }
+    assert!(
+        mixer.groups.iter().all(|g| !g.open),
+        "the slot is free after the loop ends"
+    );
+}
