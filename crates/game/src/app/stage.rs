@@ -222,6 +222,7 @@ impl Stage {
             built_race: None,
             music: None,
             trace,
+            notice: Vec::new(),
             icon: None,
         })))
     }
@@ -319,6 +320,7 @@ impl Stage {
             built_race: None,
             music,
             trace,
+            notice: Vec::new(),
             icon: clip
                 .filter(|clip| loading::icon::format(clip).is_some())
                 .map(|clip| {

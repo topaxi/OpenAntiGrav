@@ -953,6 +953,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         media,
         boot_overlay,
         pick_language,
+        boot_notice: cli.diagnostics.boot_notice,
         measure_race_load: cli.measure.measure_race_load,
         demo: cli.demo.mode(),
         demo_limit: cli.demo.limit(),

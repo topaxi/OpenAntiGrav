@@ -82,6 +82,9 @@ pub(crate) struct LoadingStage {
     /// screen.
     pub(crate) music: Option<oag_sound::MusicFetchWorker>,
     pub(crate) trace: bool,
+    /// The boot notice drawn over the screen this frame (`session::boot_notice`); empty when
+    /// none is open.
+    pub(crate) notice: Vec<oag_ui::frontend::Draw>,
     /// The mode icon's clip, on a race load of a mode the title maps one for.
     pub(crate) icon: Option<crate::clip::Player>,
 }
@@ -160,9 +163,10 @@ impl LoadingStage {
             [1.0, 1.0, 1.0, self.screen.opacity()],
             &vertices,
         );
-        let list = self
+        let mut list = self
             .screen
             .draw_list_in(viewport, phase, progress, &self.atlas);
+        list.extend(self.notice.iter().cloned());
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

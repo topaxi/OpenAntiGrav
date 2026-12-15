@@ -159,6 +159,10 @@ pub struct Title {
     /// official service or split its community. LAN and direct play ignore it (private
     /// play). Revisited when the official servers close (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     pub online_by_default: bool,
+    /// Whether a Pure DLC pack mounts behind this title (`oag_source::dlc::Scan::pure`), so a
+    /// pack the engine cannot read is news to its player. Only Pure's own: the scan is
+    /// title-agnostic and finds the same zips for every start.
+    pub mounts_pure_dlc: bool,
     /// This title's front end, or `None` when none of it has been recovered. See
     /// [`FrontEnd`] for why layout and boot chain are one field and why `None` is
     /// a measurement.

@@ -475,6 +475,13 @@ OAG_STEAM_NOT_ADDED = { text = "NICHT IN STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "STEAM LÄUFT - STEAM ZUERST BEENDEN", human = false }
 OAG_STEAM_FAILED = { text = "STEAM-VERKNÜPFUNG FEHLGESCHLAGEN - SIEHE LOG", human = false }
 
+# The boot notice (`crates/game/src/notice.rs`).
+OAG_NOTICE_TITLE = { text = "HINWEIS", human = false }
+OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "Dieses Pure-DLC-Paket ist verschlüsselt. OpenAntiGrav braucht ein entschlüsseltes Paket aus deiner eigenen Kopie.", human = false }
+OAG_NOTICE_OK = { text = "OK", human = false }
+OAG_NOTICE_MORE = { text = "UND %d WEITERE", human = false }
+OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, NICHT MEHR ANZEIGEN", human = false }
+
 [untranslated]
 ids = [
     # ADVERT BOARDS; no translation pass yet.

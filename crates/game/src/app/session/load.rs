@@ -116,6 +116,7 @@ impl Session {
             self.settings.graphics.hud_safe_area,
         )?;
         self.stack.replace(loading, None);
+        self.arm_boot_notice();
         // Kept rather than dropped with the stage: the same screen goes up
         // again for every race this run launches. See `Session::loading_assets`.
         self.loading_assets = assets;

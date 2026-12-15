@@ -401,7 +401,9 @@ letter off.
   `warn` line per zip per start: "`<zip name>`: This Pure DLC pack is
   encrypted. OpenAntiGrav needs a decrypted pack from your own copy." The same
   zip names are returned as data (`oag_source::dlc::Scan::encrypted`,
-  `oag_game::boot::Shell::encrypted_dlc`).
+  `oag_game::boot::Shell::encrypted_dlc`), and a Pure start shows them on a NOTICE screen
+  before the boot movies ([menus](../architecture/menus.md#boot-notices)); OK, DON'T SHOW AGAIN
+  keeps that message about those zips away on later starts.
 - **Packs a player already decrypted** from their own copy and unzipped (or
   zipped) into the DLC folder are read like any WAD; the entries below were
   measured on such copies.

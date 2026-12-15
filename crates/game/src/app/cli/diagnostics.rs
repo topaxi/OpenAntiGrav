@@ -11,6 +11,15 @@ pub(crate) struct DiagnosticsArgs {
     #[arg(long)]
     pub(crate) pick_language: bool,
 
+    /// Show the boot notices (an encrypted Pure DLC pack, for one) in a run that skips them.
+    ///
+    /// A run nobody answers (`--drive`, `--script`, `--benchmark`, `--demo`,
+    /// `--replay-png`, `--measure-race-load`) never waits on a notice; a drive script that tests
+    /// one turns it on with this and presses its buttons (`docs/architecture/menus.md`, "Boot
+    /// notices").
+    #[arg(long)]
+    pub(crate) boot_notice: bool,
+
     /// Print every state transition as it happens, exits included.
     #[arg(long)]
     pub(crate) trace: bool,

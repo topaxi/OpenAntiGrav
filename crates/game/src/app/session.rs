@@ -22,6 +22,7 @@ use crate::app::stage::Stage;
 mod apply;
 mod arrange;
 mod benchmark;
+mod boot_notice;
 mod campaign;
 mod campaign_editor;
 pub(crate) mod campaign_read;
@@ -454,6 +455,11 @@ pub(crate) struct Session {
     /// The line over the screen that says why a dropped screenshot did not open
     /// (`session::shot_open`).
     pub(crate) notice: Option<shot_open::Notice>,
+    /// Whether this run has a player to answer a boot notice: every run but a scripted or
+    /// timed one, unless `--boot-notice` asks (`session::boot_notice`).
+    pub(crate) boot_notice_answerable: bool,
+    /// The boot notices still to show over the loading screen (`session::boot_notice`).
+    pub(crate) boot_notice: Option<boot_notice::BootNotice>,
     /// The screenshot `--replay-png` names, until the main menu is up to open it.
     pub(crate) shot_cli: Option<std::path::PathBuf>,
     /// A screenshot's viewer is loading: a failure then is told to the player, not listed.
