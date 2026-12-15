@@ -124,23 +124,24 @@ pub use xfade::{
     Team as XfadeTeam,
 };
 
-/// What a pause keeps of each craft's continuous voices: the gearbox's state and the engine's
-/// volume rise, which the voices the resume creates take back.
+/// What a pause keeps of each craft's continuous voices: the gearbox's state and where its voices
+/// stood, the engine's volume rise and the generator that draws the gearboxes' alternates, which
+/// the voices the resume creates take back.
 #[derive(Debug, Default)]
 pub(crate) struct Parked {
-    gearbox: [Option<GearboxMachine>; oag_gameplay::MAX_SHIPS],
+    gearbox: [Option<gearbox::Kept>; oag_gameplay::MAX_SHIPS],
     intensity: [Option<f32>; oag_gameplay::MAX_SHIPS],
+    gearbox_rng: Option<Rng>,
 }
 
 impl Parked {
-    fn of(voices: &SfxVoices) -> Self {
+    fn of(voices: &SfxVoices, mixer: &Mixer) -> Self {
         Self {
             gearbox: std::array::from_fn(|slot| {
-                voices.gearbox[slot]
-                    .as_ref()
-                    .map(|craft| craft.machine().clone())
+                voices.gearbox[slot].as_ref().map(|craft| craft.keep(mixer))
             }),
             intensity: std::array::from_fn(|slot| Some(voices.engines[slot].intensity())),
+            gearbox_rng: Some(voices.gearbox_rng.clone()),
         }
     }
 }
@@ -326,11 +327,14 @@ impl Audio {
                         .and_then(gearbox_ship_number)
                         .and_then(|n| GearboxCraft::new(banks.gearbox(), n))
                         .map(|craft| match parked.gearbox[slot].take() {
-                            Some(machine) => craft.with_machine(machine),
+                            Some(kept) => craft.with_kept(kept),
                             None => craft,
                         })
                 }),
-                gearbox_rng: Rng::new(GEARBOX_SEED),
+                gearbox_rng: parked
+                    .gearbox_rng
+                    .take()
+                    .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
                 last_listener: None,
                 repeating: repeating::Held::default(),
                 shield: Vec::new(),
@@ -884,7 +888,7 @@ impl Audio {
         // sits in no gear until the craft next stands still with the pedal up, so a cruising
         // craft would stay silent; an engine made from nothing rises from its floor again.
         if let Some(voices) = &self.sfx {
-            self.parked = Parked::of(voices);
+            self.parked = self.output.with_mixer(|mixer| Parked::of(voices, mixer));
         }
         self.stop_continuous_race_sfx();
         self.hold_race_voices();

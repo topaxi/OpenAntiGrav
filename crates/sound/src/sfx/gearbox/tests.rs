@@ -335,6 +335,12 @@ mod pause {
     const TEAM: &str = r"Feisar2048\3";
 
     fn banks() -> Banks {
+        banks_of_lengths([4.0; VARIANTS])
+    }
+
+    /// Banks whose alternate `n` plays for `seconds[n - 1]`, so which alternate a pair drew
+    /// decides when its gear ends.
+    fn banks_of_lengths(seconds: [f32; VARIANTS]) -> Banks {
         let sound =
             Arc::new(oag_audio::Sound::new(vec![1_000; 44_100 * 4], 1, 44_100).expect("a sound"));
         let mut bands = Bands::new();
@@ -342,7 +348,10 @@ mod pause {
             for accel in [true, false] {
                 for shifted in [false, true] {
                     for variant in 1..=VARIANTS as u8 {
-                        let sound = Arc::clone(&sound);
+                        let length = (44_100.0 * seconds[usize::from(variant) - 1]) as usize;
+                        let sound = Arc::new(
+                            oag_audio::Sound::new(vec![1_000; length], 1, 44_100).expect("a sound"),
+                        );
                         let band_sound = BandSound {
                             sound,
                             down: 0,
@@ -442,7 +451,10 @@ mod pause {
         };
         let mut resumed = Craft::new(Arc::new(set), 1)
             .expect("a craft")
-            .with_machine(machine)
+            .with_kept(Kept {
+                machine,
+                playheads: [None; 4],
+            })
             .machine;
         assert_eq!(
             resumed.gear_bag.played,
@@ -493,5 +505,76 @@ mod pause {
             audio.tick();
         }
         assert!(sounding(&audio) > 0, "and the box sounds after the resume");
+    }
+
+    /// Each band voice's gain, pitch and how far into its waveform it stands.
+    fn band_voices(audio: &crate::Audio) -> [Option<(f32, f32, f64)>; 4] {
+        let voices = audio.sfx.as_ref().expect("a race");
+        let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
+        audio.output().with_mixer(|mixer| {
+            craft.voices.map(|slot| {
+                let id = slot?;
+                Some((mixer.gain(id)?, mixer.pitch(id)?, mixer.position(id)?))
+            })
+        })
+    }
+
+    /// A pause ends the gearbox's voices and the resume makes them again, so the pair that was
+    /// sounding has to start again where it stood and the alternates drawn after it have to be
+    /// the ones an unpaused race draws: a pair of another length ends on another tick, and the
+    /// gear climb, and with it which waveform sounds, drifts from the race that never paused.
+    /// The gains and pitches come from the kept box and agree; the positions are what the
+    /// restart has to keep, to 0.1 ms, which is two frames of the shortest bank.
+    #[test]
+    fn a_craft_sounds_the_same_through_a_pause_as_it_does_unpaused() {
+        let banks = banks_of_lengths([1.0, 1.7, 2.9]);
+        let (mut control, ..) = psp_boot_fixture();
+        let (mut paused, ..) = psp_boot_fixture();
+        for audio in [&mut control, &mut paused] {
+            audio.race_tick(frame(&banks, 0.0, 0.0));
+            for _ in 0..40 {
+                audio.race_tick(frame(&banks, 300.0, 100.0));
+                audio.tick();
+            }
+        }
+        paused.park_race_sfx();
+        let mut restarts = 0;
+        let mut was = band_voices(&control)[0].map(|(_, _, at)| at);
+        for tick in 0..600 {
+            for audio in [&mut control, &mut paused] {
+                audio.race_tick(frame(&banks, 300.0, 100.0));
+                audio.tick();
+            }
+            let (a, b) = (band_voices(&control), band_voices(&paused));
+            for (slot, (a, b)) in a.into_iter().zip(b).enumerate() {
+                match (a, b) {
+                    (None, None) => {}
+                    (Some(a), Some(b)) => {
+                        assert!(
+                            (a.0 - b.0).abs() < 1e-6,
+                            "tick {tick} voice {slot}: gain {a:?} {b:?}"
+                        );
+                        assert!(
+                            (a.1 - b.1).abs() < 1e-6,
+                            "tick {tick} voice {slot}: pitch {a:?} {b:?}"
+                        );
+                        assert!(
+                            (a.2 - b.2).abs() < 1e-4,
+                            "tick {tick} voice {slot}: position {a:?} {b:?}"
+                        );
+                    }
+                    _ => panic!("tick {tick} voice {slot}: {a:?} against {b:?}"),
+                }
+            }
+            let now = a[0].map(|(_, _, at)| at);
+            if now < was {
+                restarts += 1;
+            }
+            was = now;
+        }
+        assert!(
+            restarts >= 2,
+            "the run saw {restarts} pairs end; it must cover the gear climb"
+        );
     }
 }
