@@ -561,6 +561,19 @@ impl Banks {
         hashed: bool,
         named: &[(Cue, &str)],
     ) {
+        self.load_named_in(archives, entry, tick, (hashed, false), named);
+    }
+
+    /// [`Self::load_named_as`] with `(hashed, contact)`: `contact` walks each cue per block of
+    /// cue variables ([`Self::contact_voices`]).
+    fn load_named_in(
+        &mut self,
+        archives: &mut Archives,
+        entry: &str,
+        tick: oag_title::SequenceTick,
+        (hashed, contact): (bool, bool),
+        named: &[(Cue, &str)],
+    ) {
         let blob = match archives.read_name(entry) {
             Ok(blob) => blob,
             Err(e) => {
@@ -577,7 +590,7 @@ impl Banks {
                 Reading {
                     tick,
                     hashed,
-                    contact: false,
+                    contact,
                 },
                 &mut self.sounds,
                 Tables {
@@ -585,7 +598,7 @@ impl Banks {
                     programs: &mut self.programs,
                     others_programs: None,
                     players: None,
-                    contacts: None,
+                    contacts: contact.then_some(&mut self.contacts),
                 },
                 &mut report,
             );
@@ -601,43 +614,17 @@ impl Banks {
         archives: &mut Archives,
         table: &oag_title::HashedCues,
     ) {
-        let blob = match archives.read_name(table.bank) {
-            Ok(blob) => blob,
-            Err(e) => {
-                self.report
-                    .push(format!("sfx: {} not read: {e}", table.bank));
-                return;
-            }
-        };
-        let mut report = Vec::new();
+        let mut named = Vec::new();
         for cue in Cue::CONTACT {
             match table.get(cue.name()) {
-                Some(oag_title::HashedCue::Plays(name)) => load_one(
-                    &blob,
-                    table.bank,
-                    (cue, name),
-                    Reading {
-                        tick: table.list_tick,
-                        hashed: true,
-                        contact: true,
-                    },
-                    &mut self.sounds,
-                    Tables {
-                        timelines: &mut self.timelines,
-                        programs: &mut self.programs,
-                        others_programs: None,
-                        players: None,
-                        contacts: Some(&mut self.contacts),
-                    },
-                    &mut report,
-                ),
-                Some(oag_title::HashedCue::Unplayed { why }) => {
-                    report.push(format!("sfx: {} not played: {why}", cue.name()));
-                }
+                Some(oag_title::HashedCue::Plays(name)) => named.push((cue, name)),
+                Some(oag_title::HashedCue::Unplayed { why }) => self
+                    .report
+                    .push(format!("sfx: {} not played: {why}", cue.name())),
                 None => {}
             }
         }
-        self.report.extend(report);
+        self.load_named_in(archives, table.bank, table.list_tick, (true, true), &named);
     }
 
     /// Loads the crossfaded engine tables a grid needs, when this title's ship
