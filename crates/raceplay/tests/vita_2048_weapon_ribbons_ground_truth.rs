@@ -99,6 +99,14 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
     assert_eq!(leach.alpha_gain, Some(8.0));
     assert_eq!((leach.glow.width, leach.glow.height), (128, 32));
 
+    assert!(
+        !loaded
+            .report
+            .iter()
+            .any(|line| line.contains("HD_missile_explosion")),
+        "2048's own events build no Missile explosion model: {:#?}",
+        loaded.report
+    );
     for named in [
         "rocket smoke ribbon: Data/RibbonEffects/textures/smoke_trails_frame2_ALPHA.gxt",
         "missile ribbons: Data/Tex/ThickLine_Yellow.gxt",

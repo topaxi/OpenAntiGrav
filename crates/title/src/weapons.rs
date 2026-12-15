@@ -465,7 +465,9 @@ pub struct WeaponModels {
     /// HD's Missile detonation model, `Data\Weapons\HD_missile_explosion.vex`
     /// (`MissileManager`'s pool of sixteen, `0x00154cf0` loads it): played when a
     /// Missile reaches a craft, on its own keys over one second
-    /// (`oag_raceplay::missile_blast`; `weapons.md`, "2026-10-07").
+    /// (`oag_raceplay::missile_blast`; `weapons.md`, "2026-10-07"). `None` where the model is
+    /// not built: 2048's own events (mode `0x17` and up) still start the blast's streaks
+    /// and light.
     pub missile_blast_hd: Option<&'static str>,
     /// The Repulser's field model: a flat ring around the firer that shrinks, then
     /// widens and fades. `Repulser_Construct` (`0x08875008`) loads it and
