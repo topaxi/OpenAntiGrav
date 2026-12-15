@@ -636,7 +636,12 @@ fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    let lab = Lab::with_lobby_args("omega-target", source, 300, &["--min-players", "1"]);
+    let lab = Lab::with_lobby_args(
+        "omega-target",
+        source,
+        300,
+        &["--min-players", "1", "--offer-titles-with-official-servers"],
+    );
     lab.remember_lobby("c");
     // Omega's main page is columns, which `select` does not cross: MULTIPLAYER is two RIGHTs.
     let script = "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
