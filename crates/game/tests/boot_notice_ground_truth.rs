@@ -243,3 +243,35 @@ fn a_pulse_start_says_nothing_about_a_pure_pack() {
         stages(&states)
     );
 }
+
+/// The answers' places in the 1440x816 window a drive runs in, read off a screenshot of the
+/// notice (`docs/architecture/menus.md`, "Boot notices").
+const OK_AT: &str = "mouse 200 718";
+const REMEMBER_AT: &str = "mouse 945 718";
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn a_click_answers_where_it_lands() {
+    let Some(image) = pure() else { return };
+    let profile = Profile::fresh("pointer");
+    profile.pack("A Pure Pack.zip");
+
+    profile.drive(
+        &image,
+        true,
+        &format!("until stage=notice within 600; {OK_AT}; click; until stage=frontend within 900"),
+    );
+    assert!(
+        !profile.settings().contains("[notices]"),
+        "OK keeps nothing"
+    );
+
+    profile.drive(
+        &image,
+        true,
+        &format!(
+            "until stage=notice within 600; {REMEMBER_AT}; click; until stage=frontend within 900"
+        ),
+    );
+    assert!(profile.settings().contains(&key("A Pure Pack.zip")));
+}
