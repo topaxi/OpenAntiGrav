@@ -23,6 +23,10 @@ pub trait Source: Send + Sync {
     fn name(&self) -> String;
     /// Its size in bytes.
     fn len(&self) -> u64;
+    /// Whether it has no bytes.
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     /// A reader over the whole file.
     ///
     /// # Errors
