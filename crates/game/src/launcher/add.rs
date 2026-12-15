@@ -262,7 +262,7 @@ impl Launcher {
     /// The state a script waits on while the add flow is the screen.
     #[must_use]
     pub fn add_page(&self) -> Option<&'static str> {
-        self.add_screen().then(|| match self.add.step {
+        self.add_screen().then_some(match self.add.step {
             Step::Idle => "launcher-add",
             Step::Picking => "launcher-add-picking",
             Step::Checking => "launcher-add-checking",

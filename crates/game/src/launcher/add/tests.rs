@@ -130,7 +130,7 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     let mut l = first();
     l.dropped(&file);
     let files = l.take_check_request().expect("the drop is checked");
-    assert_eq!(files, [file.clone()]);
+    assert_eq!(files, std::slice::from_ref(&file));
     assert!(l.take_check_request().is_none(), "once");
     let Verdict::Refused(lines) = verdict(&files, dir.path(), &words()) else {
         panic!("a text file is not a game")

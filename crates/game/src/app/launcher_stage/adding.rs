@@ -48,10 +48,10 @@ impl LauncherStage {
         let launcher = &mut self.launcher;
         let jobs = &mut self.adding;
 
-        if let Some(mut task) = jobs.folder.take_if(|t| t.is_finished()) {
-            if task.join().and_then(Result::ok) != Some(true) {
-                launcher.set_no_folder();
-            }
+        if let Some(mut task) = jobs.folder.take_if(|t| t.is_finished())
+            && task.join().and_then(Result::ok) != Some(true)
+        {
+            launcher.set_no_folder();
         }
         if jobs.folder.is_none()
             && let Some(folder) = launcher.take_folder_request()
