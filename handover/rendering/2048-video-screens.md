@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-15
-summary: "2048 videoscreen box reads 1.2x at every movie frame (a gain, not a phase); faulty distortions undrawn; Omega overlay unwired, stubs on Subway and Square"
+summary: "2048 videoscreen box reads 1.2x at every movie frame (a gain, not a phase); faulty distortions undrawn; Omega overlay unwired, Subway and Square stubs"
 size: S (60)
 difficulty: medium (50)
 ---
