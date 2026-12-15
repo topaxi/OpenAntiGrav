@@ -164,7 +164,6 @@ fn what_cannot_be_read_is_refused_by_name() {
 
 #[test]
 fn a_zip_of_the_folder_itself_reads_like_one_of_its_contents() {
-    let dir = scratch("wrapped");
     let param = sfo("PCSF00007");
     let data = b"PSAR archive".to_vec();
     let inside = zip(&[
@@ -180,6 +179,7 @@ fn a_zip_of_the_folder_itself_reads_like_one_of_its_contents() {
         ("Thumbs.db", 0, b"x", b"x".to_vec()),
     ]);
     let names = |bytes: &[u8], file: &str| {
+        let dir = scratch(file);
         let path = put(&dir, file, bytes);
         let set = VpkSet::open(&path).unwrap();
         assert_eq!(category(&path), None);
