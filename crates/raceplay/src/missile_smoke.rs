@@ -61,10 +61,13 @@ pub(crate) fn load(
 ) -> Option<MissileSmokeAssets> {
     let mut trail = models.missile_trail?;
     let platform = archives.layout.platform;
-    let texture = archives
-        .read_name(trail.texture)
-        .ok()
-        .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
+    let mut decode = |name: &str| {
+        archives
+            .read_name(name)
+            .ok()
+            .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform))
+    };
+    let texture = decode(trail.texture);
     let Some((texture, ramp)) = texture.zip(ramp.cloned()) else {
         report.push(format!(
             "missile ribbons: {} or the opacity ramp missing or unreadable - nothing draws",
@@ -77,10 +80,7 @@ pub(crate) fn load(
         trail.texture, texture.width, texture.height
     ));
     let streak_texture = trail.blast_streak.and_then(|streak| {
-        let decoded = archives
-            .read_name(streak.texture)
-            .ok()
-            .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
+        let decoded = decode(streak.texture);
         match &decoded {
             Some(texture) => report.push(format!(
                 "missile explosion streaks: {} {}x{}, {} elements",
@@ -97,10 +97,7 @@ pub(crate) fn load(
         trail.blast_streak = None;
     }
     let launch_texture = trail.leach_launch.and_then(|launch| {
-        let decoded = archives
-            .read_name(launch.texture)
-            .ok()
-            .and_then(|blob| crate::load::magstrip_wake::decode(&blob, platform));
+        let decoded = decode(launch.texture);
         match &decoded {
             Some(texture) => report.push(format!(
                 "leach launch element: {} {}x{}",
