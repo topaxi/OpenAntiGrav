@@ -58,16 +58,14 @@ threads).
    the song selection (the marquee) and advances a song by the `Sound`'s length, so
    skipping the read changes what is drawn unless a length-only `Sound` comes from
    the WAD's index: a decision for the audio owner, not a quiet change.
-4. A larger cap where VRAM allows. Measured 2026-12-15 on a 16 GiB card
-   (`docs/architecture/gate-wall-time.md`, "Still open"): cap 6 runs 274 group
-   tests in 354 s against 523 s at 4, summed test seconds flat. Its peak of
-   8,526 MiB rules out 6 on an 8 GiB card, so the size has to depend on the
-   card: a second test group and profile, or a generated config, plus a check of
-   the detection on an 8 GiB machine. To repeat a cap, copy
-   `.config/nextest.toml`, set `gpu-vram`'s `max-threads`, and under
-   `flock -o ~/.cache/oag/gate.lock` run `cargo nextest run --config-file COPY
-   -p oag-game --run-ignored all` while sampling
-   `/sys/class/drm/card*/device/mem_info_vram_used` (AMD).
+4. **Cap 8 on a card of 12 GiB or more.** Cap 6 is wired
+   (`scripts/gpu_vram_cap.py`, `docs/architecture/gate-wall-time.md`, "The cap follows the
+   card"); 8 ran a further fifth faster (271 and 248 s against 359 and 313 s) with a worst
+   card peak of 13,449 MiB of 16,368. Decide on a margin for an emulator beside the run, or
+   probe the card's free memory at the start and pick 8 only above a floor. Measure with
+   `GPU_VRAM_CAP=8 just test-data-affected`. The detection is untested on the 8 GiB notebook
+   (`ssh nobby` timed out): run `python3 scripts/gpu_vram_cap.py` there, it must print nothing
+   and say `4 at once`.
 
 Measure with `just test-data-affected` on a branch that touches `oag-render`
 through `scripts/gate-run.sh` (`gate-times.tsv` holds the hold) and the

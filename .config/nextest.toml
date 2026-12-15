@@ -34,6 +34,9 @@ experimental = ["wrapper-scripts"]
 #
 # An Omega race load holds more than the 1.05 GiB the group's cap assumes, so even two at once
 # beside an emulator run out of the 8 GiB (`wgpu error: Out of Memory`): each takes the whole group.
+# Where the card has 12 GiB or more the cap is 6 (`scripts/gpu_vram_cap.py`), and such a load
+# then leaves two slots; that was measured with these loads in the run (`gate-wall-time.md`,
+# "The cap follows the card").
 [[profile.default.overrides]]
 filter = 'package(oag-game) & test(/(pause_menu_ground_truth::omega_screens|omega_hull_sh_ambient_ground_truth::|campaign_return_2048_ground_truth::omegas)/)'
 priority = 100
@@ -78,7 +81,10 @@ priority = 50
 # scene tests failed. A spawned game peaks at 0.5 to 1.05 GiB (one Omega split
 # screen test at 2.6 GiB), so 4 of them stay under 6 GiB with the desktop and the
 # small in-process GPU tests beside them. Measurements and the cost in wall
-# clock: `docs/architecture/workspace-layout.md`, "Test groups".
+# clock: `docs/architecture/workspace-layout.md`, "Test groups". The 4 below is what an
+# 8 GiB card, or one whose memory cannot be read, runs; `scripts/gpu_vram_cap.py` hands
+# nextest a copy of this file with the number raised on a card of 12 GiB or more
+# (`test-data.py`, `just test-data-affected`), so it must stay one `gpu-vram = { max-threads = N }` line.
 #
 # The modules below are exactly the test modules that spawn the game or call
 # `capture_pixels_from`/`capture_from`; `scripts/check-test-groups.py` (in the
