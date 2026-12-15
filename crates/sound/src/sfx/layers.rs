@@ -181,6 +181,10 @@ pub(super) struct Walking {
     /// Walk a `0x22` guard on the handler's four parameter bytes: zero for a cue whose
     /// caller supplies none, `[severity, surface, perspective, 0]` for 2048's contact cues.
     pub parameters: Option<[i8; 4]>,
+    /// Keep a walk that comes to one centred voice at tick zero as a timeline: the list chose
+    /// that voice for these parameters, where the flat pick would draw among every waveform the
+    /// cue binds (2048's weapon cues at another craft's perspective).
+    pub keep_flat: bool,
 }
 
 /// Every alternate combination of `name` as a timeline, when it is worth one.
@@ -219,6 +223,7 @@ pub(super) fn timelines(
         zero_waits,
         cue_variables,
         parameters,
+        keep_flat,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -269,7 +274,7 @@ pub(super) fn timelines(
             && t.grains[0].scale == 1.0
             && !audible_bend(&t.grains[0])
     });
-    if flat && cue_variables.is_none() {
+    if flat && cue_variables.is_none() && !keep_flat {
         return Ok(None);
     }
     // HD's `navUp` and `navDown` key `whooshUp`/`whooshDown` at 180 degrees

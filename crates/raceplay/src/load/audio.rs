@@ -223,7 +223,7 @@ pub(super) fn banks_and_announcers(
         sounds.load_hashed_contact_cues(archives, table);
     }
     if let Some(table) = race.sounds.hashed_cues {
-        sounds.load_hashed_cues(archives, table, tick);
+        sounds.load_hashed_cues(archives, table);
     }
     match race.sounds.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {

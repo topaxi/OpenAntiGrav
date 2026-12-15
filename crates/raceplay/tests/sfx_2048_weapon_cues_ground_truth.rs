@@ -383,3 +383,357 @@ fn a_2048_contact_plays_the_child_its_severity_and_surface_select() {
         );
     }
 }
+
+/// One voice of a play: its pan angle, whether it loops and its start delay in milliseconds.
+type Shape = (i32, bool, i64);
+
+/// Every voice a play of `cue` starts for one seat, sorted. Panics when two draws of the
+/// cue's alternates key a different set of voices: the alternates of a list share one shape.
+fn shape_of(sounds: &oag_sound::sfx::Banks, cue: Cue, player: bool) -> Vec<Shape> {
+    let mut rng = oag_core::Rng::new(3);
+    let mut seen: Option<Vec<Shape>> = None;
+    for _ in 0..100 {
+        let voices = sounds
+            .voices_for(cue, player, &mut rng)
+            .unwrap_or_else(|| panic!("{cue:?} did not load"));
+        let mut shape: Vec<Shape> = voices
+            .iter()
+            .map(|v| (v.angle, v.looping, (v.delay * 1000.0).round() as i64))
+            .collect();
+        shape.sort_unstable();
+        match &seen {
+            Some(first) => assert_eq!(first, &shape, "{cue:?}: alternates differ in shape"),
+            None => seen = Some(shape),
+        }
+    }
+    seen.expect("a play")
+}
+
+/// What a list authors, per listener: another craft's (perspective 2) and the player's own.
+/// The Missile's pair is the projectile's emitter, perspective 0 for everyone.
+const WALKED: &[(Cue, &[Shape], &[Shape])] = &[
+    (
+        Cue::PadRefused,
+        &[(90, false, 0), (270, false, 8)],
+        &[(90, false, 0), (270, false, 8)],
+    ),
+    (
+        Cue::Turbo,
+        &[(0, false, 0)],
+        &[(90, false, 0), (270, false, 0)],
+    ),
+    (
+        Cue::Plasma,
+        &[(90, false, 0), (270, false, 0)],
+        &[(90, false, 0), (270, false, 0)],
+    ),
+    (
+        Cue::PlasmaTravel,
+        &[(0, true, 0), (0, true, 0)],
+        &[(0, true, 0), (0, true, 0)],
+    ),
+    (
+        Cue::Rocket,
+        &[(90, false, 0), (270, false, 0)],
+        &[(90, false, 0), (270, false, 0)],
+    ),
+    (
+        Cue::RocketHitShip,
+        &[
+            (0, false, 0),
+            (0, false, 208),
+            (90, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+            (270, false, 0),
+        ],
+        &[
+            (0, false, 0),
+            (0, false, 208),
+            (90, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+            (270, false, 0),
+        ],
+    ),
+    (
+        Cue::Missile,
+        &[(90, false, 0), (270, false, 0)],
+        &[(90, false, 0), (270, false, 0)],
+    ),
+    (
+        Cue::MissileTravel,
+        &[(90, true, 0), (270, true, 0)],
+        &[(90, true, 0), (270, true, 0)],
+    ),
+    (
+        Cue::Cannon,
+        &[(0, false, 0)],
+        &[(30, false, 0), (330, false, 42)],
+    ),
+    (
+        Cue::CannonHeavy,
+        &[(0, false, 0)],
+        &[(30, false, 0), (330, false, 0)],
+    ),
+    (
+        Cue::CannonHitWall,
+        &[(0, false, 0), (0, false, 0)],
+        &[(0, false, 0), (0, false, 0)],
+    ),
+    (Cue::QuakeLaunch, &[(0, false, 0); 3], &[(0, false, 0); 3]),
+    (
+        Cue::QuakeTravel,
+        &[(90, true, 63), (270, true, 0)],
+        &[(90, true, 63), (270, true, 0)],
+    ),
+    (
+        Cue::LeachFail,
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+        ],
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+        ],
+    ),
+    (
+        Cue::LeachEnergy,
+        &[
+            (0, false, 42),
+            (30, false, 0),
+            (90, false, 458),
+            (90, false, 583),
+            (270, false, 458),
+            (270, false, 592),
+            (330, false, 42),
+        ],
+        &[
+            (0, false, 42),
+            (30, false, 0),
+            (90, false, 458),
+            (90, false, 583),
+            (270, false, 458),
+            (270, false, 592),
+            (330, false, 42),
+        ],
+    ),
+    (
+        Cue::Repulsor,
+        &[
+            (30, false, 0),
+            (30, false, 63),
+            (30, false, 125),
+            (90, false, 813),
+            (270, false, 875),
+            (330, false, 63),
+            (330, false, 125),
+            (330, false, 188),
+        ],
+        &[
+            (30, false, 0),
+            (30, false, 63),
+            (30, false, 125),
+            (90, false, 813),
+            (270, false, 875),
+            (330, false, 63),
+            (330, false, 125),
+            (330, false, 188),
+        ],
+    ),
+    (
+        Cue::MineLaunch,
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 83),
+            (0, false, 396),
+            (0, false, 396),
+        ],
+        &[
+            (0, false, 0),
+            (0, false, 83),
+            (60, false, 0),
+            (60, false, 0),
+            (60, false, 396),
+            (300, false, 0),
+            (300, false, 0),
+            (300, false, 396),
+        ],
+    ),
+];
+
+/// The weapon cues whose list this port does not run to the end, each with the opcodes the walk
+/// leaves unread: `0x1b` re-pitches voices already keyed, `0x04` starts a modulator. They play
+/// one waveform, as before (`docs/formats/2048-audio.md`, "Weapon cues' voices").
+const ONE_WAVEFORM: &[(Cue, &str, &[u8])] = &[
+    (Cue::Absorb, "NGP_Absorb", &[0x1b]),
+    (Cue::Shield, "~SHIELD", &[0x04]),
+    (Cue::PlasmaHitShip, "NGP_PlasmaHitShip", &[0x1b]),
+    (Cue::RocketHitWall, "ROCKEXPLWALL", &[0x1b]),
+    (Cue::CannonHitShip, "CANNONEXPLSHIP", &[0x1b]),
+    (Cue::QuakeHit, "QUAKEHIT", &[0x1b]),
+    (Cue::Leach, "NGP_LEACH", &[0x04]),
+    (Cue::LeachAttach, "~NGP_LEACHATTACH", &[0x04]),
+];
+
+fn walked_with_zeros(
+    bank: &oag_formats::sblk::Bank,
+    name: &str,
+) -> Vec<oag_formats::sblk::timeline::Timeline> {
+    let cue = bank
+        .cue_named_or_hashed(name)
+        .expect("the cue is in the bank");
+    let model = oag_formats::sblk::timeline::WalkModel {
+        vita: true,
+        goto_markers: true,
+        globals: Some([0; oag_formats::sblk::timeline::GLOBAL_SLOTS]),
+        ..Default::default()
+    };
+    bank.cue_timelines_sampled(&cue, model, u64::from(cue.index))
+        .expect("the walk enumerates")
+}
+
+/// A cue whose list keys several voices plays all of them, at the angles and delays it authors
+/// for the listener (`docs/formats/2048-audio.md`, "Weapon cues' voices"). Before this, each of
+/// these played one waveform picked at random from everything the cue binds.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_weapon_cue_whose_list_keys_several_voices_plays_all_of_them() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    for &(cue, anyone, player) in WALKED {
+        assert_eq!(
+            shape_of(sounds, cue, false),
+            anyone,
+            "{cue:?}, another craft's"
+        );
+        assert_eq!(
+            shape_of(sounds, cue, true),
+            player,
+            "{cue:?}, the player's own"
+        );
+    }
+}
+
+/// The cues the walk cannot finish keep one waveform, and the census names why: the opcodes the
+/// walk leaves unread are exactly the two it does not model.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_weapon_cues_whose_list_is_not_modelled_play_one_waveform() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let source = oag_testdata::exact(SOURCE).expect("loaded above");
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let blob = archives.read_name(NGP).expect("reads");
+    let bank = oag_formats::sblk::Bank::parse(&blob).expect("parses");
+    for &(cue, name, unread) in ONE_WAVEFORM {
+        let mut named: Vec<u8> = walked_with_zeros(&bank, name)
+            .iter()
+            .flat_map(|t| t.unread.iter().copied())
+            .collect();
+        named.sort_unstable();
+        named.dedup();
+        assert_eq!(named, unread, "{name}: the unread opcodes");
+        let mut rng = oag_core::Rng::new(5);
+        for player in [false, true] {
+            for _ in 0..50 {
+                let voices = loaded.view.sounds.voices_for(cue, player, &mut rng);
+                assert_eq!(
+                    voices.map(|v| v.len()),
+                    Some(1),
+                    "{cue:?} keys one waveform"
+                );
+            }
+        }
+    }
+}
+
+/// A held loop holds every voice its list keys: the Plasma bolt's pair and the Quake wave's
+/// two sides, as the Missile's travel already does; the Shuriken's travel runs its list.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_held_weapon_cue_holds_every_voice_its_list_keys() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let mut rng = oag_core::Rng::new(1);
+    for (cue, voices) in [
+        (Cue::PlasmaTravel, 2),
+        (Cue::MissileTravel, 2),
+        (Cue::QuakeTravel, 2),
+    ] {
+        let held = sounds
+            .held_voices(cue, &mut rng)
+            .unwrap_or_else(|| panic!("{cue:?} is not held as a layered event"));
+        assert_eq!(held.len(), voices, "{cue:?}");
+        assert!(held.iter().all(|v| v.looping), "{cue:?}");
+    }
+    assert!(
+        sounds.held_voices(Cue::RocketTravel, &mut rng).is_none(),
+        "one voice stays on the single-voice path"
+    );
+    assert!(
+        sounds.program(Cue::ShurikenTravel).is_some(),
+        "~SHURIKENTRAVEL's loop runs as its list"
+    );
+}
+
+/// What a walked cue adds to the mix: through the title's own trim and the limiter, the cue's
+/// voices together are never hotter than the sum of each alone (nothing doubled or leaked), and
+/// nothing reaches the hard clamp. The levels each cue reaches are in
+/// `docs/formats/2048-audio.md`, "Weapon cues' voices".
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_walked_weapon_cue_is_no_hotter_than_its_voices_sum() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let trim = 10f32.powf(oag_2048::TITLE.master_trim_db.value / 20.0);
+    let render = |voices: &[oag_sound::sfx::CueVoice]| {
+        let mut mixer = oag_audio::Mixer::new(48_000);
+        mixer.set_master_trim(trim);
+        oag_sound::sfx::start_voices(
+            &mut mixer,
+            voices,
+            oag_audio::Bus::Sfx,
+            oag_sound::sfx::VoicePlace::DRY,
+        );
+        mixer.render(&mut vec![0.0f32; 48_000 * 2]);
+        mixer
+    };
+    for &(cue, _, _) in WALKED {
+        for player in [false, true] {
+            let mut rng = oag_core::Rng::new(7);
+            for _ in 0..4 {
+                let voices = loaded
+                    .view
+                    .sounds
+                    .voices_for(cue, player, &mut rng)
+                    .expect("loaded");
+                let together = render(&voices);
+                let alone: f32 = (0..voices.len())
+                    .map(|i| render(&voices[i..=i]).peak())
+                    .sum();
+                assert!(
+                    together.peak() <= alone + 1e-4,
+                    "{cue:?}: {} together against {alone} apart",
+                    together.peak()
+                );
+                assert_eq!(together.clipped(), 0, "{cue:?} reached the hard clamp");
+            }
+        }
+    }
+}
