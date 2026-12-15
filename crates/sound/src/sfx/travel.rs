@@ -159,6 +159,10 @@ impl TravelVoices {
                             rear: voice.rear,
                         }));
                     }
+                    if event.iter().filter(|v| v.sound.group_limited()).count() > 1 {
+                        let ids: Vec<VoiceId> = held.iter().map(|v| v.id).collect();
+                        mixer.group(&ids);
+                    }
                     if !held.is_empty() {
                         log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
                     }

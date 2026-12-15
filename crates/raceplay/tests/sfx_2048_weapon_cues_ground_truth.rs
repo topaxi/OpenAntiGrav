@@ -737,3 +737,47 @@ fn a_walked_weapon_cue_is_no_hotter_than_its_voices_sum() {
         }
     }
 }
+
+/// Only 2048's walked weapon cues are limited as a group: no voice of Pulse's, Pure's or HD's
+/// weapon cues is marked, so their mix is the one they always had. (Omega's cues are Wwise events
+/// and never pass the walk.)
+#[test]
+#[ignore = "needs the Pulse, Pure and HD images in data/images/"]
+fn no_other_title_limits_a_cues_voices_as_a_group() {
+    let mut checked = 0;
+    for name in [
+        "pulse-psp-eu.chd",
+        "pulse-ps2-eu.chd",
+        "pure-psp-eu.chd",
+        "hdfury-ps3-eu-dec.iso",
+    ] {
+        let Some(path) = oag_testdata::image(name) else {
+            continue;
+        };
+        let opened =
+            oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+                .expect("opening the source");
+        let tick = opened
+            .title
+            .race
+            .zone_announcer
+            .map_or(oag_title::SequenceTick::Unknown, |z| z.tick);
+        let sounds = opened.title.race.sounds;
+        let mut archives = opened.archives;
+        let banks = oag_sound::sfx::Banks::load(&mut archives, sounds, false, tick);
+        let mut rng = oag_core::Rng::new(1);
+        for cue in weapon_cues() {
+            for player in [false, true] {
+                for _ in 0..20 {
+                    let voices = banks.voices_for(cue, player, &mut rng).unwrap_or_default();
+                    assert!(
+                        voices.iter().all(|v| !v.sound.group_limited()),
+                        "{name}: {cue:?} is limited as a group"
+                    );
+                    checked += voices.len();
+                }
+            }
+        }
+    }
+    assert!(checked > 0, "no image was found to check");
+}

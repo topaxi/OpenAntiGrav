@@ -78,6 +78,23 @@ impl Limiter {
         }
     }
 
+    /// Back to unity gain with an empty delay line, as [`Self::new`] left it, without allocating.
+    pub fn reset(&mut self) {
+        self.delay.fill([0.0; CHANNELS]);
+        self.required.fill(1.0);
+        self.floor.fill(1.0);
+        self.pos = 0;
+        self.hot = 0;
+        self.floor_hot = 0;
+        self.average = self.len as f64;
+        self.hold = 0;
+        self.released = 1.0;
+        self.limited = 0;
+        self.depth = [0; 3];
+        self.deepest = 1.0;
+        self.peak = 0.0;
+    }
+
     /// Frames the output trails the input by.
     #[must_use]
     pub fn latency(&self) -> usize {

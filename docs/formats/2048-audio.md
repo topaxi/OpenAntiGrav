@@ -293,49 +293,63 @@ holds them all (`~NGP_Plasmatvl`, `~QUAKETRAVEL`, `~NGP_MissileTravel`).
 | `NGP_Absorb`, `NGP_PlasmaHitShip`, `ROCKEXPLWALL`, `CANNONEXPLSHIP`, `QUAKEHIT` | `0x1b` | a random bend after a key-on re-pitches the voices already keyed; HD's handler is read (`Scream_DoGrainRandomBend`), the Vita's is not, so the port does not borrow it (`QUAKEHIT` also names a child that is no cue of the bank) |
 | `~SHIELD`, `NGP_LEACH`, `~NGP_LEACHATTACH` | `0x04` | a modulator (`Scream_OpLfo`, volume, pan or pitch driven by a wave, [countdown-voice.md](../ghidra/functions/vita-2048-eu-v104/countdown-voice.md)), which the mixer has no engine for |
 
-**Levels, before and after** (`--dump-audio`'s mixer, through 2048's trim of -4 dB, one cue alone in a fresh mixer, the loudest
-of 48 draws and both listeners; peak is before the limiter, gain the deepest the limiter went; cues whose voices did not change are
-left out):
+**Levels, before and after** (`--dump-audio`'s mixer, through 2048's trim of -4 dB, one cue alone in a fresh mixer, the
+loudest of 48 draws and both listeners; peak is before the master limiter, gain the deepest the master limiter went; cues
+whose voices did not change are left out). "Ungrouped" is these voices summed with nothing between them and the mix, as the
+first version of this change shipped them; "grouped" is what ships:
 
-| Cue | Voices | Peak | RMS | Limiter gain |
+| Cue | Voices | Before the lane (peak / RMS / gain) | Voices summed ungrouped | Grouped (shipped) |
 | --- | --- | --- | --- | --- |
-| `Turbo` | 1 to 2 | 0.62 to 0.62 | 0.185 to 0.183 | 1.000 to 1.000 |
-| `MineLaunch` | 1 to 8 | 0.46 to 1.27 | 0.045 to 0.090 | 1.000 to 0.746 |
-| `Plasma` | 1 to 2 | 1.10 to 1.10 | 0.300 to 0.295 | 0.863 to 0.863 |
-| `PlasmaTravel` (one bolt) | 1 to 2 | 0.91 to 1.76 | 0.243 to 0.358 | 1.000 to 0.540 |
-| `Rocket` | 1 to 2 | 0.83 to 0.83 | 0.153 to 0.147 | 1.000 to 1.000 |
-| `RocketHitShip` | 1 to 6 | 0.55 to 1.32 | 0.241 to 0.266 | 1.000 to 0.718 |
-| `Cannon` | 1 to 2 | 0.52 to 0.57 | 0.045 to 0.045 | 1.000 to 1.000 |
-| `CannonHeavy` | 1 to 2 | 0.84 to 1.09 | 0.172 to 0.197 | 1.000 to 0.869 |
-| `CannonHitWall` | 1 to 2 | 0.94 to 1.63 | 0.084 to 0.092 | 1.000 to 0.582 |
-| `QuakeLaunch` | 1 to 3 | 1.10 to 2.60 | 0.327 to 0.314 | 0.863 to 0.365 |
-| `QuakeTravel` | 1 to 2 | 0.87 to 0.88 | 0.287 to 0.285 | 1.000 to 1.000 |
-| `LeachFail` | 1 to 4 | 0.81 to 0.80 | 0.103 to 0.121 | 1.000 to 1.000 |
-| `LeachEnergy` | 1 to 7 | 0.54 to 0.74 | 0.093 to 0.111 | 1.000 to 1.000 |
-| `Repulsor` | 1 to 8 | 1.21 to 1.85 | 0.218 to 0.299 | 0.784 to 0.514 |
-| `PadRefused` | 1 to 2 | 0.80 to 0.80 | 0.084 to 0.084 | 1.000 to 1.000 |
+| `Turbo` | 1 to 2 | 0.62 / 0.185 / 1.000 | 0.62 / 0.183 / 1.000 | 0.62 / 0.183 / 1.000 |
+| `MineLaunch` | 1 to 8 | 0.46 / 0.045 / 1.000 | 1.27 / 0.090 / 0.746 | 0.85 / 0.085 / 1.000 |
+| `Plasma` | 1 to 2 | 1.10 / 0.300 / 0.863 | 1.10 / 0.295 / 0.863 | 0.85 / 0.275 / 1.000 |
+| `PlasmaTravel` | 1 to 2 | 0.91 / 0.243 / 1.000 | 1.76 / 0.358 / 0.540 | 0.85 / 0.324 / 1.000 |
+| `Rocket` | 1 to 2 | 0.83 / 0.153 / 1.000 | 0.83 / 0.147 / 1.000 | 0.83 / 0.147 / 1.000 |
+| `RocketHitShip` | 1 to 6 | 0.55 / 0.241 / 1.000 | 1.32 / 0.266 / 0.718 | 0.85 / 0.257 / 1.000 |
+| `MissileTravel` | 2 to 2 | 0.51 / 0.114 / 1.000 | 0.51 / 0.114 / 1.000 | 0.51 / 0.114 / 1.000 |
+| `Cannon` | 1 to 2 | 0.52 / 0.045 / 1.000 | 0.57 / 0.045 / 1.000 | 0.57 / 0.045 / 1.000 |
+| `CannonHitWall` | 1 to 2 | 0.94 / 0.084 / 1.000 | 1.63 / 0.092 / 0.582 | 0.85 / 0.084 / 1.000 |
+| `QuakeLaunch` | 1 to 3 | 1.10 / 0.327 / 0.863 | 2.60 / 0.314 / 0.365 | 0.85 / 0.287 / 1.000 |
+| `QuakeTravel` | 1 to 2 | 0.87 / 0.287 / 1.000 | 0.88 / 0.285 / 1.000 | 0.85 / 0.284 / 1.000 |
+| `LeachFail` | 1 to 4 | 0.81 / 0.103 / 1.000 | 0.80 / 0.121 / 1.000 | 0.80 / 0.121 / 1.000 |
+| `LeachEnergy` | 1 to 7 | 0.54 / 0.093 / 1.000 | 0.74 / 0.111 / 1.000 | 0.74 / 0.111 / 1.000 |
+| `Repulsor` | 1 to 8 | 1.21 / 0.218 / 0.784 | 1.85 / 0.299 / 0.514 | 0.85 / 0.271 / 1.000 |
+| `PadRefused` | 1 to 2 | 0.80 / 0.084 / 1.000 | 0.80 / 0.084 / 1.000 | 0.80 / 0.084 / 1.000 |
+| `CannonHeavy` | 1 to 2 | 0.84 / 0.172 / 1.000 | 1.09 / 0.197 / 0.869 | 0.85 / 0.181 / 1.000 |
 
-The voices are authored hot (a single voice of `QuakeLaunch` peaks 1.09 after the trim), and each stacks to the sum
-of its voices' own peaks, no higher (`a_walked_weapon_cue_is_no_hotter_than_its_voices_sum`; nothing reaches the hard clamp).
-**The outlier is `QuakeLaunch`**: three voices at 0 degrees, peak 2.60, limiter gain 0.365, the depth the Missile's stacking
-once reached (0.357). In a race (headless, `--autopilot --give <weapon> --give-once --press square`, 25 s, the mix report):
+The voices are authored hot (a single voice of `QuakeLaunch` peaks 1.09 after the trim), and summed they stack to the sum
+of their own peaks, no higher (`a_walked_weapon_cue_is_no_hotter_than_its_voices_sum`; nothing reaches the hard clamp). Left
+alone, `QuakeLaunch` reached peak 2.60 and gain 0.365, and held the master limiter under 0.7 gain for 873 ms (under 0.5 for
+148 ms), pulling the engine and music down at least 3.1 dB for that time.
 
-| Weapon given | Pre-limiter peak | Deepest gain | Frames under 0.5 gain |
+**The group limiter.** A cue's voices that the Vita walk keys together (`Sound::with_group_limit`, set only for the walked
+2048 weapon cues) are summed apart and limited as one group (`Mixer::group`, the master's own `Limiter` code, one instance per
+group out of a pool of eight made at `Mixer::new`) to `GROUP_CEILING`, **0.85, chosen, not measured**: the lowest ceiling at which
+every walked cue's RMS stays within 1 dB of its ungrouped sum (worst -0.87 dB, `PlasmaTravel`; a ceiling of 0.7 lost up to 2.4 dB, one
+of 1.0 left the race's Quake at gain 0.396). It limits peaks and leaves the body, so the cue keeps every authored voice, and the
+master limiter then sees a sum no hotter than one flat voice did. A group that finds the pool full plays ungrouped; a
+voice with no mark never enters one, so the other titles' mix is the code path it was.
+Cost: nothing per tick for a mixer with no group open (a pass over eight flags); per open group one 96-frame delay line and a
+sum buffer, both made when the group first opens, no allocation after. Mixer time per 800-frame block, 24 looping voices, release build, under a
+loaded machine (three runs each): before 290 to 505 us, after 342 to 380 us, inside the noise.
+
+In a race (headless, `--autopilot --give <weapon> --give-once --press square`, 25 s, the mix report; the Quake launches twice):
+
+| Weapon given | Pre-limiter peak | Deepest gain | Frames under 0.7 / under 0.5 |
 | --- | --- | --- | --- |
-| none | 1.86 / 1.86 | 0.511 / 0.511 | 0 / 0 |
-| Quake | 1.86 to 2.70 | 0.511 to 0.351 | 0 to 27,802 (0.58 s) |
-| Repulser | 1.86 to 1.90 | 0.511 to 0.499 | 0 to 1,213 |
-| Plasma | 1.86 to 1.86 | 0.511 to 0.511 | 0 to 0 (limited frames 85,843 to 161,814: the bolt's loop pair) |
-| Turbo | 1.52 to 1.58 | 0.624 to 0.602 | 0 to 0 |
-| Rocket, Missile, Cannon, Mine, Shuriken, LeachBeam, Shield | unchanged peak and depth | | |
+| none | 1.86 | 0.511 | 10,492 / 0 |
+| Quake, before the lane | 1.86 | 0.511 | 17,865 / 0 |
+| Quake, ungrouped | 2.70 | 0.351 | 60,328 / 27,802 |
+| Quake, grouped | 2.15 | 0.442 | 50,469 / 3,213 |
+| Repulser, before / ungrouped / grouped | 1.86 / 1.90 / 1.86 | 0.511 / 0.499 / 0.511 | 10,492 / 66k / 13,821 under 0.7; 0 / 1,213 / 0 under 0.5 |
+| Plasma, ungrouped to grouped | 1.86 to 1.86 | 0.511 to 0.511 | limited frames 161,814 to 117,066 (before the lane 85,843) |
 
-**How long the Quake holds the mix down.** `QuakeLaunch` alone in a fresh mixer (trim -4 dB, 3 s): the limiter gain
-is under 0.7 for 41,898 frames, **873 ms**, under 0.94 for 1.07 s and under 0.5 for 148 ms. The race run agrees: frames
-under 0.7 rise by 42,463 (885 ms) against the flat pick. The limiter is the master's, so the engine and the music lose
-at least 3.1 dB for that whole time, and 7.5 dB at the deepest point alone (9.1 dB in the race, gain 0.351).
+Per Quake launch the master limiter spends about 77 ms under 0.7 before the lane, 519 ms ungrouped and 416 ms grouped. That is
+not back to the old figure: the old flat pick played one waveform of three, usually a quieter one than the loudest this table
+takes, while the three authored voices sum to the ceiling every time. Cue alone in a fresh mixer the master limiter does not act at all. A lower ceiling would
+close the rest of the gap at the cost of the cue's body (RMS), which the 1 dB bar rules out.
 
-**HD and Pulse do not move**: every change is gated on `SequenceTick::vita_handlers` and the walked table's `list_tick`; only
-2048 carries it, and `hd_sound_ground_truth` and the Pulse `sfx_ground_truth` tests are unchanged and green.
+**HD, Pulse and Pure do not move**: the walk is gated on `SequenceTick::vita_handlers` and the walked table's `list_tick`, and only a sound the walk marks enters a group; `no_other_title_limits_a_cues_voices_as_a_group` loads each title's weapon cues and finds no marked voice.
 **Omega: checked, differs.** Its cues are Wwise events (one voice set per post), a perspective is a separate authored
 event, and none of these lists is read.
 
