@@ -430,7 +430,6 @@ impl Stage {
             held_backdrop: None,
             backdrop_in_planes: false,
             trace,
-            notice: Vec::new(),
             team_hull: None,
         };
         // The boot screen gets no `Enter` event - it is where the machine starts -
