@@ -208,7 +208,7 @@ byte-identical with and without the change.
 Pulse's FURY Eliminator floats the same popup over a craft the player damages or kills:
 `popups` on its `ScoreRule`, widgets in the field-strip fragment
 ([race-modes.md](race-modes.md), "Pulse's FURY rule set"). Pulse's own Eliminator counts kills and
-raises none. A split-screen race draws neither the strip nor the popups.
+raises none. Headless on PSP (`RULES` FURY, `--race --mode eliminator --give rocket --hold cross --press square`, 960x544), a rocket kill reads `+ 20` and its damage `+  9` in red over the struck craft at ticks 680 to 715, faded by 760. A split-screen race draws neither the strip nor the popups.
 
 ## Why the data is a mod
 
