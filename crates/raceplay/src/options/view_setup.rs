@@ -135,6 +135,9 @@ pub struct ViewSetup {
     /// throws on the craft it hits, or none on every other title. See
     /// `race::hit_sparks::throw_weapon_spark`.
     pub weapon_spark_anchors: Vec<Vec<oag_livery::SparkAnchor>>,
+    /// Whether a frictionless contact record throws the no-damage spark
+    /// (`oag_title::Title::floor_contact_sparks`).
+    pub floor_contact_sparks: bool,
     /// The noise the cockpit view's hit static is drawn from
     /// (`WeaponModels::cockpit_hit`), or `None` on a title that draws none or
     /// whose entry did not load. See `race::cockpit_hit`.
@@ -418,6 +421,7 @@ impl ViewSetup {
             absorb_anchors: Vec::new(),
             hit_spark_anchors: Vec::new(),
             weapon_spark_anchors: Vec::new(),
+            floor_contact_sparks: false,
             cockpit_hit_noise: None,
             wreck_anchors: Vec::new(),
             zone_end: None,

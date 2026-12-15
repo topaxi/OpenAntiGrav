@@ -346,7 +346,8 @@ impl Race {
         self.core.sim.cage_reset[slot] = cage.reset;
         #[cfg(feature = "view")]
         self.core.lending_cues(|core, cues| {
-            crate::stage::stage!(self).throw_cage_sparks(core, cues, slot, &cage)
+            crate::stage::stage!(self).throw_cage_sparks(core, cues, slot, &cage);
+            crate::stage::stage!(self).throw_floor_sparks(core, cues, slot, &evaluated.wall)
         });
         self.core.sim.lay_crumb(slot, crumb_flags);
         self.core

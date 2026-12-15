@@ -38,6 +38,7 @@ mod ps2_shield_ground_truth;
 mod psp2_refraction_only_ground_truth;
 mod psp2_sky_fog_ground_truth;
 mod psys_inventory_ground_truth;
+mod pulse_floor_contacts_ground_truth;
 mod pulse_gantry_circuits_ground_truth;
 mod pulse_variant_titles_ground_truth;
 mod pure_campaign_difficulty_board;

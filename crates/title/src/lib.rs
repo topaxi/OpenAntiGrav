@@ -230,6 +230,11 @@ pub struct Title {
     /// How a craft's contact with the track or another craft is heard. See
     /// [`contact_cue::ContactCues`].
     pub contact_cues: contact_cue::ContactCues,
+    /// Whether a craft's frictionless contact record (floor, mag floor) throws the no-damage
+    /// spark at the hull locator nearest it, through `Ship_DispatchCollisionFx`'s ring loop.
+    /// Pulse only: Pure's `a2` source is unread, HD, 2048 and Omega throw their own kind 2 spark
+    /// (`docs/ghidra/functions/psp-pulse-usa/contact-response.md`, "A hard landing does not fire it").
+    pub floor_contact_sparks: bool,
     /// The curve from the SFX slider and the flyby fade to the effects bus. See
     /// [`group_volume::GroupVolumeLaw`]. A title whose mix is authored (HD and its lineage) keeps
     /// the bus to that mix and reads `Linear`.

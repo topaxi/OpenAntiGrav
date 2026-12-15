@@ -248,6 +248,16 @@ of second-binary corroboration the confidence rubric weighs above a second
 reading of the same file - short of a runtime trace, which neither binary has
 for this function, so it does not clear the rubric's 85+ band.
 
+### Does Pulse's friction-0 rule hold in Pure? (2026-12-15, `pulse-floor-sparks`)
+
+Checked, applies by structure, not run: Pure's contact ring carries the friction at `+0x1e0` and its loop `FUN_08926ae4` damages only
+a positive-friction record ([`craft-physics.md`](craft-physics.md), "The contact loop's shield branch"), the same test Pulse's loop makes,
+and `0x0888e340` picks `SPND` for `param_4 == 0` as Pulse's picks `_NODAMAGE`. Not read in Pure: where its dispatch derives `param_4`
+(Pulse: `friction <= 0` at `0x0883df38`), and the floor colliders' sentinel. Pulse's live result (a landing makes no contact, a friction-0
+contact calls the trigger with `a2 == 0`, [`contact-response.md`](../psp-pulse-usa/contact-response.md), "A hard landing does not fire it")
+is therefore inherited for Pure, confidence 65, with no Pure capture. To run it: `scripts/psp-floor-landing-log.py` with Pure's addresses
+(`0x0888e340` trigger).
+
 ### The severity scale is applied on the damaged branch only (2026-12-03, `pure-streaks`, confidence 88)
 
 Read again off the decompile of `0x0888e340` (`ShipCollisionFx_Trigger(float intensity, int instance, int kind, char damaged)`): the

@@ -190,6 +190,7 @@ impl Race {
             absorb_anchors,
             hit_spark_anchors,
             weapon_spark_anchors,
+            floor_contact_sparks,
             cockpit_hit_noise,
             wreck_anchors,
             zone_end,
@@ -1110,7 +1111,8 @@ impl Race {
                 absorb_bursts: Vec::new(),
                 absorb_started: 0,
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
-                    .with_weapon_anchors(weapon_spark_anchors),
+                    .with_weapon_anchors(weapon_spark_anchors)
+                    .with_floor_throws(floor_contact_sparks),
                 cockpit_hit: cockpit_hit_noise
                     .map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise))),
                 damage_fx: Default::default(),

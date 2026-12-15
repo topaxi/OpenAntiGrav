@@ -94,6 +94,7 @@ pub const TITLE: &Title = &Title {
     reset_enables: oag_title::recovery::ResetEnables::inherited("Wipeout Pulse"),
     destroyed: oag_title::pre_race::Sourced::measured(oag_title::destroyed::DestroyedCraft::PURE),
     contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
+    floor_contact_sparks: false,
     // Pure's effects law is unread; Pulse's commit helper squares the group volume.
     effects_volume_law: oag_title::pre_race::Sourced::inherited(
         oag_title::group_volume::GroupVolumeLaw::Squared,
