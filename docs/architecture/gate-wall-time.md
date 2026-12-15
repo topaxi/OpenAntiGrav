@@ -297,8 +297,17 @@ of the split turns all five red. The module goes from 55 launches to 50 and from
 more than with the change (221 and 353 before, 215 and 179 after), so read the
 gate's wall as about 10 s shorter at most.
 
-The count of launches does not explain the other heavy modules: `photo_mode`'s
-slowest tests launch once per quality profile, which is what they compare.
+Third (2026-12-15): `photo_mode_ground_truth`'s motion-blur test, the module's
+slowest, launched a second game that replayed the first one's race to abandon one
+shot. The first run now ends by starting a shot, expecting it under way,
+abandoning it and still holding six files (without the abandoning input it holds
+seven; without the shot the expectation fails). The test goes from 274.4 G to
+227.4 and 227.5 G user instructions (-17 %) and from 31.5 and 31.0 s to 27.9 and
+27.8 s alone.
+
+The other tests of `drive` and `photo_mode` with two or more launches compare the
+processes (a control race against a visit, quality profiles, two exit paths), so
+one launch would drop what they assert.
 
 ## Still open
 

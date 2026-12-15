@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-11-28
+updated: 2026-12-15
 summary: "gpu-vram group is the gate hold floor; launch CPU is the lever (MENU BACK folding is used up); foliage and masked pipeline sets next"
 size: M (45)
 difficulty: medium (40)
@@ -58,8 +58,16 @@ threads).
    the song selection (the marquee) and advances a song by the `Sound`'s length, so
    skipping the read changes what is drawn unless a length-only `Sound` comes from
    the WAD's index: a decision for the audio owner, not a quiet change.
-4. A larger cap is the maintainer's call (8 GiB card, 0.5 to 1.05 GiB per
-   game); measure the peak with the cap raised before proposing it.
+4. A larger cap where VRAM allows. Measured 2026-12-15 on a 16 GiB card
+   (`docs/architecture/gate-wall-time.md`, "Still open"): cap 6 runs 274 group
+   tests in 354 s against 523 s at 4, summed test seconds flat. Its peak of
+   8,526 MiB rules out 6 on an 8 GiB card, so the size has to depend on the
+   card: a second test group and profile, or a generated config, plus a check of
+   the detection on an 8 GiB machine. To repeat a cap, copy
+   `.config/nextest.toml`, set `gpu-vram`'s `max-threads`, and under
+   `flock -o ~/.cache/oag/gate.lock` run `cargo nextest run --config-file COPY
+   -p oag-game --run-ignored all` while sampling
+   `/sys/class/drm/card*/device/mem_info_vram_used` (AMD).
 
 Measure with `just test-data-affected` on a branch that touches `oag-render`
 through `scripts/gate-run.sh` (`gate-times.tsv` holds the hold) and the
