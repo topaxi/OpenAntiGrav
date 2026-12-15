@@ -121,11 +121,6 @@ DROP_JS = """(names) => {
 }"""
 
 
-def key_hex_text(path: Path) -> str:
-    raw = path.read_bytes()
-    return raw.hex() if len(raw) == 16 else raw.decode().strip()
-
-
 def report_profile(session, path: Path) -> None:
     """Stops a CDP profile, writes it, and prints the heaviest functions by self time."""
     import json
@@ -146,7 +141,7 @@ def report_profile(session, path: Path) -> None:
 
 
 def deliver(page, args) -> None:
-    """Hands the image (and the key, by --key-mode) to the page."""
+    """Hands the image to the page: through its input, or dropped on the page (--drop)."""
     if args.truncate is not None:
         # A cut-short copy of the image under its own name (a damaged download).
         with args.image.open("rb") as f:
@@ -155,36 +150,19 @@ def deliver(page, args) -> None:
             "name": args.image.name, "mimeType": "application/octet-stream", "buffer": cut}])
         print(f"handed {args.truncate} bytes of {args.image.name}", flush=True)
         return
-    mode = args.key_mode if args.key or args.key_mode == "drop-image" else "none"
-    if mode in ("drop", "drop-image", "key-first"):
+    if args.drop:
         # A real drop needs real File objects: a hidden input yields them.
         page.evaluate(
             "() => { const i = document.createElement('input'); i.type = 'file';"
             " i.multiple = true; i.id = 'oag-drop-files'; i.hidden = true;"
             " document.body.append(i); }"
         )
-        files = [args.image] + ([args.key] if mode == "drop" else [])
-        if mode == "key-first":
-            files = [args.key, args.image]
-        page.set_input_files("#oag-drop-files", [str(f) for f in files])
-        # key-first drops one file, waits, then the next.
-        batches = [[f] for f in files] if mode == "key-first" else [files]
-        for batch in batches:
-            page.evaluate(DROP_JS, [f.name for f in batch])
-            print(f"dropped {[f.name for f in batch]}", flush=True)
-            page.wait_for_timeout(1500)
+        page.set_input_files("#oag-drop-files", [str(args.image)])
+        page.evaluate(DROP_JS, [args.image.name])
+        print(f"dropped {[args.image.name]}", flush=True)
+        page.wait_for_timeout(1500)
         return
     page.set_input_files("#file", [str(args.image), *map(str, args.also)])
-    if mode == "pick":
-        page.wait_for_selector("#keybox", state="visible", timeout=60000)
-        page.screenshot(path=str(args.out / "keybox.png"))
-        page.set_input_files("#keyfile", str(args.key))
-    elif mode == "hex":
-        page.wait_for_selector("#keybox", state="visible", timeout=60000)
-        page.screenshot(path=str(args.out / "keybox.png"))
-        page.fill("#keyhex", key_hex_text(args.key))
-        page.screenshot(path=str(args.out / "keybox-filled.png"))
-        page.click("#keygo")
 
 
 def check_fault(page, args, console_errors: list[str], page_errors: list[str]) -> None:
@@ -315,16 +293,7 @@ def main() -> None:
     parser.add_argument("--log", default="", help="the page's ?log= level")
     parser.add_argument("--read", default="", help="the page's ?read= (memory: no slices)")
     parser.add_argument(
-        "--key", type=Path, help="the disc key file of an encrypted PS3 image (data/ only, never committed)"
-    )
-    parser.add_argument(
-        "--key-mode",
-        choices=("pick", "drop", "hex", "drop-image", "key-first", "none"),
-        default="none",
-        help="how --key reaches the page: pick (the key file input after the image), "
-        "drop (both files dropped at once), hex (its digits typed into the field), "
-        "drop-image (the image alone dropped, --key not needed), "
-        "key-first (the key alone dropped, then the image), none (the image alone, through its input)",
+        "--drop", action="store_true", help="drop the image on the page instead of picking it through the input"
     )
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(

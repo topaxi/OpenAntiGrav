@@ -12,6 +12,20 @@ that reconstitutes the original.
 What this project distributes is *code* that reads formats, and *documentation*
 that describes them. Users supply their own legally obtained copies.
 
+## No circumvention
+
+**Decision (2026-12-15): We do not break or decrypt any copy protection or
+DRM.** The engine reads images and folders the player already has in the clear:
+a CHD or ISO of a PSP or PS2 disc, a decrypted PS3 image or an extracted game
+folder, a Vita `.vpk` or folder, an installed PSN HD folder. A PS3 disc image
+that is still encrypted is recognised and refused by name; no code here holds a
+disc key, derives one or runs the cipher.
+
+Reading a PS4 fake package (fPKG) is not that: its container is packaging, it
+opens with the public homebrew keys that every fake package opens with
+([Fixed public keys](#fixed-public-keys)), and a retail PSN package is refused
+([PS4 packages](../formats/ps4-package.md)).
+
 The rule is about distribution. What the project may *show* on its public pages
 is a separate, narrower question, answered in
 [Published screenshots](#published-screenshots) below.
@@ -61,20 +75,16 @@ narrow rule. It covers constants that are the same for every disc or package of
 a kind and are printed in published open-source code. It does **not** cover:
 
 - a per-game licence (a zRIF, `work.bin`, a `.rif`, a Vita klicensee);
-- a per-disc key (a redump `.dkey`, a PS3 disc key typed in the chooser);
+- a per-disc key (a redump `.dkey`): the engine takes none and does not
+  decrypt a PS3 disc;
 - a console-derived key (Vita F00D keys, anything a hardware secure processor
   derives).
 
-Those stay the player's. The engine reads them from a file beside the image,
-from the app's own keys folder, or from the key prompt, and never prints one
-(`DiscKey`'s `Debug` is redacted; no error formats key bytes).
+Those stay the player's, and the engine neither reads nor prints them.
 
-Constants shipped so far, each checked against a local copy of the precedent on
-2026-10-07 rather than recalled:
-
-| Constant | Where it is in this repository | Precedent |
-| --- | --- | --- |
-| PS3 `data1` secret (16 bytes) and its IV | `crates/disc/src/ps3_crypt.rs`, `scripts/ps3iso.py`, `docs/formats/ps3-disc.md` | RPCS3, `rpcs3/Loader/ISO.cpp`, `iso_file_decryption::set_key_from_d1` (`key_d1`, `iv_d1`), GPL-2.0 |
+Constants shipped so far are the PS4 fake-package pair in the second table
+below. (A PS3 `data1` secret and its IV were shipped for the disc reader until
+2026-12-15, when that reader was removed; see "No circumvention".)
 
 Precedents for the package keys this decision lets a reader ship. **The PS4
 fake-package pair is shipped (2026-10-07, `ps4-pkg`)**; the Vita keys are not,
@@ -103,8 +113,10 @@ is merged, so the law where it is published applies to it.
 - **Console-derived keys**: any value a console's secure processor derives
   (Vita F00D results, PS3 or PS4 per-console keys), whether as a constant, a
   cache, a download or a file the engine fetches.
-- **Per-game or per-disc keys** in the repository, tests or fixtures. The player
-  supplies those, and the engine never prints them ("Fixed public keys" above).
+- **Per-game or per-disc keys** in the repository, tests or fixtures
+  ("Fixed public keys" above).
+- **Decryption of copy protection or DRM**: a disc cipher, a licence check
+  bypass, or a reader of an encrypted retail package ("No circumvention").
 - **Pointers to circumvention tools**: links, download steps or a required
   install of a third-party decryptor, in code, docs, messages or the launcher.
 - **Fixed package constants with no published open-source precedent.** A new

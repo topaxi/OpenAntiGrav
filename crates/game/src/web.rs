@@ -21,14 +21,12 @@ pub fn pick(names: Vec<String>) -> Result<String, wasm_bindgen::JsValue> {
     oag_game::app::web::pick(&names)
 }
 
-/// What an encrypted PS3 image is waiting for: resolves to `{ state, serial,
-/// keyHex }`. See `oag_game::app::web::inspect`.
+/// Whether a picked image can boot: resolves to `{ state, serial, message }`,
+/// `state` being `"encrypted"` for a PS3 image this project refuses. See
+/// `oag_game::app::web::inspect`.
 #[wasm_bindgen]
-pub fn inspect(
-    name: String,
-    key: Option<Vec<u8>>,
-) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
-    oag_game::app::web::inspect(name, key)
+pub fn inspect(name: String) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
+    oag_game::app::web::inspect(name)
 }
 
 /// Hands the game one official mod as a `.zip`, before `start`. See
@@ -40,8 +38,8 @@ pub fn add_mod(name: String, bytes: Vec<u8>) {
 
 /// Boots the game on the image the page picked. See `oag_game::app::web::start`.
 #[wasm_bindgen]
-pub fn start(name: String, log: Option<String>, key: Option<Vec<u8>>) -> js_sys::Promise {
-    oag_game::app::web::start(name, log, key)
+pub fn start(name: String, log: Option<String>) -> js_sys::Promise {
+    oag_game::app::web::start(name, log)
 }
 
 /// The names a compressed `.vpk`'s seek indexes are kept under. See

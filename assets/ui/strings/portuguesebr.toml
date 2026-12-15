@@ -602,7 +602,7 @@ OAG_LAUNCHER_MOVE = { text = "SETAS ESCOLHER", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OU X INICIAR", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU QUADRADO PRÓXIMA IMAGEM", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }
-OAG_LAUNCHER_ENCRYPTED = { text = "CRIPTOGRAFADO - DIGITE A CHAVE DO DISCO", human = false }
+OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "PRECISA PREPARAR", human = false }

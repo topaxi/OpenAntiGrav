@@ -107,7 +107,7 @@ title, pressing and choice) and `oag_title::prompts::tests`.
 | The on-screen keyboard, the tag entry, yes/no dialogs | `Keyboard`, `TagEntry`, `Confirm` | `Roles::back` cancels; their hint lines name it (`OAG_KEYBOARD_HINT`, `OAG_TAG_ENTRY_HINT`, below) |
 | Photo mode | `Session::tick_photo` | `Roles::back` leaves; the camera reset is `Roles::help`, the face button Back displaced; the legend names both |
 | The replay viewer | `Session::tick_viewer` | `Roles::back` leaves (inside a title; the viewer has no Help) |
-| The disc chooser's key prompt | `Launcher::update` | `oag_game::prompts::chooser_back`: no title is known, so MENU BACK `circle` or `triangle` as chosen, else the platform-neutral circle |
+| The disc chooser | `Launcher::update` | `oag_game::prompts::chooser_back`: no title is known, so MENU BACK `circle` or `triangle` as chosen, else the platform-neutral circle |
 | Pure's chain, the window layout and seat assignment screens, the LAN and online lobbies and the local join screen | `pure_chain::Choice`, `window_layout::Picker`, `SeatAssign`, `Lobby::set_back` | `Roles::back` |
 | The campaign editor | `Session::tick_campaign_editor` | `Roles::back`; the editor's second face action is `Roles::help` |
 | 2048's touch front end | `oag_ui::frontend::Frontend` | `Roles::back` (`Frontend::set_roles`); `Roles::help` is its Home key |
@@ -179,7 +179,7 @@ How the hints are found (`oag_ui::hints`):
   of race screens on Pulse, Pure, HD and Omega, one mechanism.
 - **Our own legends** are laid out with `oag_ui::hints::Entry`/`Line`/`legend` beside the text they
   draw: photo mode (`CROSS Take`, `SELECT Camera`, `SQUARE HUD`...), the replay viewer's key row, the disc chooser
-  (`ESC QUIT` is `Session::escape`, not a button) and the key entry. The on-screen keyboard's
+  (`ESC QUIT` is `Session::escape`, not a button). The on-screen keyboard's
   and the tag entry's hint lines are wrapped text, so `legend_wrapped` places each entry's rectangle
   on the line the renderer breaks it to; the cell and glyph entries of the tag row name no one
   control and are not targets. While a prompt is up the page's footer under its scrim is not a target.

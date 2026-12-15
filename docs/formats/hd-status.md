@@ -32,7 +32,7 @@ agreement with shipped data, which
 
 The disc is `hdfury-ps3-eu.iso`, serial `BCES-00664`; its SHA-256 is in
 [source images](../reverse-engineering/source-images.md). Reading anything off it
-needs the image [layer-1 decrypted](ps3-disc.md) first, and then the
+needs a [decrypted image](ps3-disc.md) of your own disc, and then the
 [`.psarc` reader](psarc.md).
 
 ## The headline
@@ -1023,8 +1023,7 @@ differs**, both declare no families so they are unchanged.
 ## Reproducing this
 
 ```sh
-python3 scripts/ps3iso.py decrypt data/images/hdfury-ps3-eu.iso <key> \
-    data/images/hdfury-ps3-eu-dec.iso     # once; the key is never committed
+# needs data/images/hdfury-ps3-eu-dec.iso, a decrypted image of your own disc
 just psarc info   data/images/hdfury-ps3-eu-dec.iso
 just psarc verify data/images/hdfury-ps3-eu-dec.iso
 just hd-survey    data/images/hdfury-ps3-eu-dec.iso data/images/pulse-psp-usa.chd

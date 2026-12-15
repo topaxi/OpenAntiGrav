@@ -342,7 +342,7 @@ OAG_LAUNCHER_MOVE = { text = "FLÈCHES CHOISIR", human = false }
 OAG_LAUNCHER_START = { text = "ENTRÉE OU X LANCER", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
-OAG_LAUNCHER_ENCRYPTED = { text = "CHIFFRÉ - SAISISSEZ SA CLÉ DE DISQUE", human = false }
+OAG_LAUNCHER_ENCRYPTED = { text = "Cette image PS3 est chiffrée. OpenAntiGrav a besoin d'une image déchiffrée ou d'un dossier de jeu extrait de votre propre disque.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "À PRÉPARER", human = false }

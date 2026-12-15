@@ -118,14 +118,13 @@ fn portable_directory_of(
 /// naming it on the command line, in `$OAG_IMAGE` or in settings. Pulse PSP
 /// still leads the list as the platform the implementation follows, and
 /// [`IMAGE_NAMES`]`[0]` is the name the not-found hint suggests.
-pub const IMAGE_NAMES: [&str; 7] = [
+pub const IMAGE_NAMES: [&str; 6] = [
     "pulse-psp-eu.chd",
     "pulse-psp-usa.chd",
     "pulse-ps2-eu.chd",
     "pure-psp-eu.chd",
     "pure-psp-usa.chd",
     "hdfury-ps3-eu-dec.iso",
-    "hdfury-ps3-eu.iso",
 ];
 
 /// Container extensions a directory scan will accept, lowercase.
@@ -700,8 +699,8 @@ fn nothing_found(searched: &[PathBuf]) -> anyhow::Error {
          HD) is found by extension. A 2048 .vpk is read in place (a NoNpDrm dump, \
          or an unpacked folder). A PS4 Omega .pkg is read in place, with its patch .pkg \
          beside it. A Vita .pkg is NOT read: unpack and decrypt it into a folder first \
-         (`docs/overview/installing.md`, \"Wipeout 2048 (Vita)\"). An encrypted HD .iso is read \
-         in place with the disc key from a .dkey beside it, or one entered in the chooser.\n\nName a source directly \
+         (`docs/overview/installing.md`, \"Wipeout 2048 (Vita)\"). An HD .iso has to be a decrypted \
+         one: an encrypted PS3 image is refused.\n\nName a source directly \
          (`oag-game path/to/{}`), set {IMAGE_ENV}{beside}.",
         std::env::current_dir().map_or_else(|_| ".".into(), |dir| dir.display().to_string()),
         list(searched, ".chd / .iso / .vpk / Omega .pkg + patch"),

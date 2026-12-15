@@ -162,7 +162,7 @@ fn the_other_pressings_census() {
         ("pulse-psp-eu.chd", oag_pulse::TITLE),
         ("pulse-ps2-eu.chd", oag_pulse::TITLE),
         ("pure-psp-usa.chd", oag_pure::TITLE),
-        ("hdfury-ps3-eu.iso", oag_hd::TITLE),
+        ("hdfury-ps3-eu-dec.iso", oag_hd::TITLE),
     ] {
         let Some(all) = census(image, title) else {
             continue;

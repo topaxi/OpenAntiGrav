@@ -128,9 +128,7 @@ smithay-client-toolkit = { version = "0.21", default-features = false, features 
 libc = "0.2"
 x11rb.workspace = true
 
-# The desktop clipboard, for pasting a disc key into the chooser's key prompt.
-# MIT OR Apache-2.0. Not built for Android or iOS, where the prompt's keypad and a key
-# file beside the image are the ways in (`oag_game::launcher::key_entry`).
+# The desktop clipboard, for the benchmark's COPY TO CLIPBOARD. MIT OR Apache-2.0.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 

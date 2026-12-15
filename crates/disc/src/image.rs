@@ -8,7 +8,7 @@ use crate::error::{Error, Result};
 use crate::iso9660::{self, Entry, VolumeDescriptor};
 use crate::package::PackageSource;
 use crate::platform::{self, Platform, TitleInfo};
-use crate::ps3_crypt::{self, DiscKey, Unlocked};
+use crate::ps3_regions;
 use crate::raw_source::RawSource;
 use crate::source::{SECTOR_SIZE, SectorSource};
 
@@ -39,7 +39,8 @@ impl std::fmt::Display for Container {
     }
 }
 
-/// How a PS3 image's encrypted regions are being read; see [`crate::ps3_crypt`].
+/// Whether a PS3 image is encrypted; see [`crate::ps3_regions`]. An encrypted
+/// image is recognised and refused, never decrypted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ps3State {
     /// Not a PS3 image with encrypted regions (or not a raw ISO at all).
@@ -47,11 +48,9 @@ pub enum Ps3State {
     /// Declares encrypted regions that already read as plaintext (a dump
     /// decrypted by other means).
     AlreadyPlain,
-    /// Decrypting in place, with a key the oracle accepted.
-    Decrypting,
-    /// Encrypted, and no key found passes the oracle: the archives read as
-    /// noise until the player supplies one.
-    Locked,
+    /// Declares encrypted regions and they read as noise: the archives cannot
+    /// be read.
+    Encrypted,
 }
 
 /// An opened disc image.
@@ -90,22 +89,10 @@ impl DiscImage {
     /// Extension-based detection would mislabel a `.iso` that is really a CHD,
     /// which is a common result of renaming a download.
     ///
-    /// A raw ISO that is an encrypted PS3 disc is opened with every key
-    /// [`ps3_crypt::find_keys`] finds (beside the image, then the app's keys
-    /// directory); [`Self::ps3_state`] says whether one worked.
+    /// A raw ISO that is an encrypted PS3 disc opens (its directory reads in
+    /// the plain regions) and reports [`Ps3State::Encrypted`] through
+    /// [`Self::ps3_state`]; its encrypted regions read as they are on the disc.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
-        let path = path.as_ref();
-        let keys = if sniff_container(path)? == Container::RawIso {
-            ps3_crypt::find_keys(path)
-        } else {
-            Vec::new()
-        };
-        Self::open_with_keys(path, &keys)
-    }
-
-    /// As [`Self::open`], with the keys the caller already holds instead of a
-    /// search.
-    pub fn open_with_keys(path: impl AsRef<Path>, keys: &[DiscKey]) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         oag_thread::frame::note_read("disc open", format_args!("{}", path.display()));
         let container = sniff_container(&path)?;
@@ -122,13 +109,9 @@ impl DiscImage {
             }
             Container::Chd => (Box::new(ChdSource::open(&path)?), Ps3State::NotEncrypted),
             Container::RawIso => {
-                let raw = Box::new(RawSource::open(&path)?);
-                match ps3_crypt::unlock(raw, keys)? {
-                    Unlocked::NotEncrypted(s) => (s, Ps3State::NotEncrypted),
-                    Unlocked::AlreadyPlain(s) => (s, Ps3State::AlreadyPlain),
-                    Unlocked::Decrypting(s) => (s, Ps3State::Decrypting),
-                    Unlocked::Locked(s) => (s, Ps3State::Locked),
-                }
+                let mut raw = Box::new(RawSource::open(&path)?);
+                let state = ps3_regions::classify(raw.as_mut())?;
+                (raw as Box<dyn SectorSource>, state)
             }
         };
 
@@ -142,7 +125,7 @@ impl DiscImage {
         })
     }
 
-    /// How this image's PS3 encryption is being handled.
+    /// Whether this image is an encrypted PS3 disc.
     #[must_use]
     pub fn ps3_state(&self) -> Ps3State {
         self.ps3
@@ -229,17 +212,6 @@ impl DiscImage {
             boot_path: None,
             raw: None,
         })
-    }
-
-    /// Whether this image's sector 0 declares PS3 encrypted regions; see
-    /// [`platform::ps3_declares_encrypted_regions`].
-    pub fn ps3_declares_encrypted_regions(&mut self) -> Result<bool> {
-        let mut sector = vec![0u8; crate::source::SECTOR_SIZE];
-        self.source.read_sector(0, &mut sector)?;
-        Ok(platform::ps3_declares_encrypted_regions(
-            &sector,
-            self.source.sector_count(),
-        ))
     }
 
     /// Reads one file by path, case-insensitively.

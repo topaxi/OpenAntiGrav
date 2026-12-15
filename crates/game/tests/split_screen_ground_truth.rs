@@ -303,18 +303,18 @@ fn two_up_draws_two_pictures(source: &Path, tag: &str) {
 /// HD runs its bloom chain over a linear float scene and encodes into the frame:
 /// per view, that wiped every earlier view.
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso and a GPU adapter"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn hd_two_views_each_keep_their_picture() {
-    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu.iso") else {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
     two_up_draws_two_pictures(&image, "hd two");
 }
 
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso and a GPU adapter"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn hd_four_views_each_keep_their_picture() {
-    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu.iso") else {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("split-hd-four");

@@ -66,7 +66,7 @@ BASELINE: dict[str, int] = {
     "assets": 4,
     "audio": 11,
     "core": 1,
-    "disc": 7,
+    "disc": 5,
     "display": 7,
     "formats": 4,
     "fx": 57,

@@ -29,8 +29,9 @@ Android); the program also searches the folder its executable is in (a Windows
 zip works from any folder); a windowed run with nothing found shows a
 `NO DISC IMAGE FOUND` screen naming the per-user folder and the file endings,
 on every desktop OS and not only Android; the README has a "Play" section linking `docs/overview/installing.md`.
-Omega `.pkg` pairs, `.vpk` and the encrypted PS3 `.iso` are read in place, so
-the old item 1 (an unpack command for them) no longer applies.
+Omega `.pkg` pairs and `.vpk` are read in place, so the old item 1 (an unpack
+command for them) no longer applies. (An encrypted PS3 `.iso` is no longer read:
+it is refused since 2026-12-15.)
 
 1. **A Vita `.pkg` is still not readable** (the PFS key is console-derived,
    `docs/formats/vita-package.md`). The guide says so and names `.vpk` as the
@@ -46,11 +47,6 @@ or where one already exists.
 2. **Not walked:** a real Windows PC (only Wine) and macOS (no download exists),
    a clean machine with no system libraries, the unpack chains, Pulse DLC
    mounting (the dry run prints no pack line), and audio.
-3. **A renamed PS3 image loses its `.dkey`**: the key is found beside the image
-   only under the image's own stem, so `Foo.iso` with `hdfury-ps3-eu.dkey`
-   beside it fails (any name works in the keys folder). Trying every `.dkey` or
-   `.key` in the image's folder is safe, each key being checked against the
-   image; it is `oag-disc` code, `sibling_key_paths` in `ps3_crypt.rs`.
 
 ## Next Steps
 

@@ -190,7 +190,7 @@ Same flag, different container. The archive spec is the only thing that changes:
 archive's own magic, a PSARC names its entries by real path rather than by a
 hash, and the `.vex` and `WO Track` payload inside each declare their own byte
 order. The image has to be
-[layer-1 decrypted](../formats/ps3-disc.md) first.
+[decrypted](../formats/ps3-disc.md) first.
 
 **`--mesh` on that same file reads the `.rcsmodel` beside it.** Wipeout HD's
 render geometry left the `.vex`, so a `Mesh` node there is a bounding-box pair

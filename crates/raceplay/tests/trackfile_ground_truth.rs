@@ -639,7 +639,7 @@ fn a_lone_craft_gets_round_the_oval_re_exported_from_blender() {
 fn a_track_file_loads_on_the_disc_it_borrows_from_and_where_its_author_offers_it() {
     let (Some(pulse), Some(hd)) = (
         oag_testdata::image(IMAGES[1]),
-        oag_testdata::image("data/images/hdfury-ps3-eu.iso"),
+        oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso"),
     ) else {
         return;
     };
@@ -760,7 +760,7 @@ fn the_other_titles_default_circuits_round_trip_too() {
     let mut checked = Vec::new();
     for image in [
         "data/images/pure-psp-eu.chd",
-        "data/images/hdfury-ps3-eu.iso",
+        "data/images/hdfury-ps3-eu-dec.iso",
         "data/images/omega-ps4-eu.pkg",
         "data/test-vpk/2048-PCSF00007-dlc1.vpk",
         "data/extracted/vita/PCSF00007",
@@ -862,7 +862,7 @@ fn a_zone_race_on_a_track_file_flies_the_hosts_zone_ramp_round_the_files_loop() 
 #[test]
 #[ignore = "needs an HD image"]
 fn a_zone_race_on_a_track_file_takes_the_hosts_zone_sky_unless_the_file_has_its_own() {
-    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu.iso") else {
+    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
     let fixtures =
@@ -905,7 +905,7 @@ fn a_zone_race_on_a_track_file_loads_and_climbs_on_every_title() {
     let mut checked = Vec::new();
     for image in [
         "data/images/pure-psp-eu.chd",
-        "data/images/hdfury-ps3-eu.iso",
+        "data/images/hdfury-ps3-eu-dec.iso",
         "data/images/omega-ps4-eu.pkg",
         "data/extracted/vita/PCSF00007",
         "data/images/pulse-ps2-eu.chd",

@@ -78,7 +78,7 @@ makes no request after loading itself.
   (`crates/game/src/app/web.rs`, built for wasm32 with the `web` feature), where the
   windowed `App` and the rest of `oag_game::app` are. For the files a player picked the
   page calls `mount(name, image)` for each, `pick(names)` for the one to open
-  ("Packages"), `inspect(name, key)` for a disc key, then `start(name, log, key)`.
+  ("Packages"), `inspect(name)` for whether it can boot, then `start(name, log)`.
 - **The image.** `oag-disc` opens an image through `oag_disc::mount`: on
   native that is `std::fs::File` and nothing changed; on wasm it is a cursor
   over a `Blob` the entry point registered under `/web/<file name>`, which is
@@ -207,10 +207,8 @@ makes no request after loading itself.
   `std::fs`, which returns `Unsupported` here, and each degrades as before:
   nothing kept between reloads. The storage is per origin, so a local serve and
   `play.oag.topaxi.com` keep separate profiles.
-- **A disc key.** An encrypted PS3 `.iso` needs its key, which the page cannot
-  find beside the picked file (see "Disc keys"). It takes the key as a `.dkey`
-  or `.key` file (dropped with the image, dropped alone, or picked in the key
-  box that appears when an image needs one) or as pasted hex digits.
+- **An encrypted PS3 image.** It is refused in the page, before it boots, with
+  the project's refusal sentence (see "Encrypted PS3 images").
 - **The page.** `web/` is plain HTML, CSS and one ES module, no bundler. A plain
   `<input type="file">` is the way in, in every browser. Where
   `showOpenFilePicker` exists (Chromium), a second button keeps the file's handle
@@ -285,62 +283,24 @@ headroom, not a guard, and no worker's real depth was measured (the same hook
 still overruns 8 MiB at 128 such frames). A canary that detects an overflow
 needs a raw pointer write, which this workspace denies (`unsafe_code`); open.
 
-### Disc keys
+### Encrypted PS3 images
 
-The page asks the module, before booting, whether the image needs a key
-(`oag_web::inspect`, which calls `oag_disc::ps3_probe::probe`, the one check the
-desktop launcher's drop path shares). A plain image, a CHD and a decrypted PS3
-dump are `ready` and ignore any key given; an encrypted PS3 image is `missing`,
-`malformed` or `wrong` until a key opens it, and the page says which in plain
-words under the picker. "Opens" is `ps3_crypt::unlock`'s own oracle (every
-target file reads as its magic), not a format check alone.
+The page asks the module, before booting, whether the image can boot
+(`oag_web::inspect`, which opens it through `oag_disc::DiscImage` and reads
+`ps3_state()`). A plain image, a CHD and a decrypted PS3 dump are `ready`; an
+encrypted PS3 image is `encrypted`, and the page shows the module's sentence
+under the picker instead of booting: "This PS3 image is encrypted. OpenAntiGrav
+needs a decrypted image or extracted game folder from your own disc." The module
+logs it at `warn` too. There is no key box: this project does not decrypt PS3
+discs ([legal](../overview/legal.md#no-circumvention)), and the page removed the
+key file input, the hex field and the saved-keys list with the reader they fed.
+A key a browser kept under `oag:diskey:<serial>` in an earlier build stays in its
+`localStorage` until the browser's site data is cleared; nothing reads it.
 
-- **Three ways in** (headless Chromium 153, the encrypted HD image, dev build,
-  2026-10-09; each reached the front end): both files dropped on the page at once
-  (a small file, 256 bytes or fewer or named `.dkey`/`.key`, is the key, the
-  larger one the image; dropped alone either is held until the other comes), the
-  key file input shown when an encrypted image is picked without a key, and the
-  hex typed or pasted into the field beside it (Enter or "Use this key"). The key
-  box, the saved-keys list and the file inputs are real controls: Tab reaches
-  them, the file inputs are visually hidden and not `display: none`, and the page
-  has no horizontal overflow at 390 px.
-- **The key reaches the engine as a file.** `start` mounts it at
-  `<stem>.dkey` beside the image in `oag_disc::mount`, which is the first place
-  `ps3_crypt::find_keys` looks, so `DiscImage::open` finds it with no web branch
-  and the race-load worker finds it through the shared mount table with no
-  message of its own. `find_keys` reads a sibling through
-  `oag_disc::mount::read_all` (a file natively, the blob here); the keys
-  directory is still `std::fs`, which is nothing on the web.
-- **Remembered per disc, never by name.** On a good key the page writes the key's
-  hex to `localStorage` under `oag:diskey:<serial>` (the serial reads through the
-  encryption: `BCES-00664` for HD EU), unless the "Remember" box is cleared. Any
-  later pick of an image with that serial, whatever its file name, finds the key
-  itself (checked: boot, reload, pick again with no key, front end drawn), and a
-  stored key that no longer opens its disc is dropped. The picker lists every
-  saved key by serial with a Forget button. The key stays in this browser's
-  storage for this origin: it is never sent, logged or put in a URL.
-- **Cost.** Decryption is software AES, wherever the read happens. The race
-  load reads on a worker, so the page stays responsive: HD's first event reached
-  `CraftsBuilt` after 5,988 ms on the encrypted image and 2,575 ms on the
-  decrypted one in the same dev build (one run each; the desktop's release build
-  measures no difference, see [installing](../overview/installing.md)). The
-  boot's and the menus' reads still run on the page's thread and decrypt there:
-  the longest gap between animation frames after the pick was 2.0 to 4.0 s on
-  the encrypted image (five runs) and 0.8 to 3.0 s on the decrypted one (two
-  runs) in dev builds on a loaded machine, so the difference is not separated
-  from the noise. Not measured on the `dist` build.
 - **One mount per file.** The page calls `mount` once for each picked file;
-  `inspect`, `start` and a retry after a wrong key name it and reuse it, because
-  an in-memory image (`?read=memory`) is a copy in the module's memory, which
-  never shrinks, and a second registration would hold the image twice.
-- **Also dropped alone, in either order.** The decrypted ISO dropped alone boots
-  to the front end; the encrypted one dropped alone shows the key box; a key
-  dropped first is held and the image dropped 1.5 s later boots (all headless
-  Chromium, dev build). Tab reaches the file inputs, "Choose, and remember it"
-  and each Forget button; Enter on a Forget removes the stored key (checked,
-  `localStorage` read back) and the next pick of that image asks again; Enter in
-  the hex field submits it (a wrong key gives the "does not open" line). At
-  390 px `#picker.scrollWidth` equals its `clientWidth`.
+  `inspect` and `start` name it and reuse it, because an in-memory image
+  (`?read=memory`) is a copy in the module's memory, which never shrinks, and a
+  second registration would hold the image twice.
 
 ### First-run defaults and the options pages
 
@@ -566,8 +526,7 @@ counts animation frames. The browser is muted. It serves `--dist` through
 server already serves instead (`npx wrangler pages dev`), `--read memory`
 forces the in-memory fallback, and the script prints `crossOriginIsolated`.
 `--browser firefox` runs Playwright's Firefox with the two WebGPU prefs above;
-`--key FILE --key-mode pick|drop|hex|drop-image` hands an encrypted image's key
-to the page the way the mode says ("Disc keys"); `--stalls MS` lists every gap between animation frames longer than `MS` once
+`--drop` drops the image on the page instead of picking it; `--stalls MS` lists every gap between animation frames longer than `MS` once
 the run ends, timed from the pick, which is the responsiveness number (a
 screenshot waits for a free page thread, so its timestamp hides a stall);
 `--dpr N` is the browser's real device scale factor; `--grant PERMISSION[@T]`
@@ -600,9 +559,7 @@ The first Enter skips the intro movie, which plays since 2026-10-09
 Select at 72 s and needs the three later presses to race (2026-11-10, a race at
 60.2 fps in Chromium 154).
 
-The encrypted HD image takes its key from the same command with
-`--key data/images/hdfury-ps3-eu.dkey --key-mode drop` (or `pick`, `hex`,
-`key-first`); `--key-mode drop-image` drops the image alone.
+`--drop` drops the image on the page instead of picking it through the input.
 
 And Wipeout HD into the campaign's first event (Blitzed, Talon's Junction,
 Venom, Assegai), the load "Threads" measures:
@@ -877,7 +834,7 @@ page** (the game has stopped) or a button that dismisses it (the game runs
 on). The details text is the build hash (`pkg/<hash>/`), the page's address
 without its query, the browser, whether the page is cross-origin isolated,
 the adapter, the module's memory against its 4 GiB ceiling, the picked
-image's **file name** and the error with its stack; no path, no disc key, no
+image's **file name** and the error with its stack; no path and no
 storage. The console gets one `oag:` error line with the same text.
 
 A fatal report replaces a dialog that lets the game go on (a validation notice,

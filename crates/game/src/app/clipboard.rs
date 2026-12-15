@@ -1,23 +1,11 @@
-//! The system clipboard: pasting a disc key into the chooser, and copying a benchmark result out.
+//! The system clipboard: copying a benchmark result out.
 //!
-//! Desktop builds read and write it through `arboard`. **Android writes it** through JNI
-//! (`oag_mobile::clipboard`) **and reads nothing**: winit's
-//! `NativeActivity` backend has no clipboard and this project carries no JNI
-//! shim, so [`AVAILABLE`] is `false` there and the key prompt offers its keypad
-//! and, beside the image, a `.dkey` file instead. **The web build reads nothing
-//! either**: the browser's clipboard is asynchronous and asks permission, and a
-//! key file beside the image does not exist there; see docs/tools/web.md.
+//! Desktop builds write it through `arboard`. Android writes it through JNI
+//! (`oag_mobile::clipboard`). The web build uses the browser's promise.
 
 /// Whether this build can write a clipboard: every target but iOS, where the benchmark's COPY TO
 /// CLIPBOARD is left off its screen.
 pub(crate) const CAN_WRITE: bool = cfg!(not(target_os = "ios"));
-
-/// Whether this build can read a clipboard.
-pub(crate) const AVAILABLE: bool = cfg!(not(any(
-    target_os = "android",
-    target_os = "ios",
-    target_arch = "wasm32"
-)));
 
 /// How a write went, once the platform knows: at once on a desktop and a phone, when the
 /// browser's promise settles on the web.
@@ -43,30 +31,6 @@ impl Outcome {
     }
 }
 
-static CTRL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Records whether a Control key is down, from the window's modifier events.
-pub(crate) fn set_ctrl_held(held: bool) {
-    CTRL.store(held, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// Whether a Control key is down.
-pub(crate) fn ctrl_held() -> bool {
-    CTRL.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-/// The clipboard's text, or `None` when it holds none or cannot be read.
-#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
-pub(crate) fn read() -> Option<String> {
-    arboard::Clipboard::new().ok()?.get_text().ok()
-}
-
-/// See the module doc.
-#[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
-pub(crate) fn read() -> Option<String> {
-    None
-}
-
 /// Puts `text` on the clipboard as plain text; the [`Outcome`] says whether the system took it.
 ///
 /// The desktop's clipboard object is kept for the life of the process: on Linux the text is served
@@ -86,7 +50,6 @@ pub(crate) fn write(text: &str) -> Outcome {
     )
 }
 
-/// See the module doc.
 #[cfg(target_os = "android")]
 pub(crate) fn write(text: &str) -> Outcome {
     Outcome::known(oag_mobile::clipboard::write(text).is_ok())

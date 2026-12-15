@@ -6,7 +6,7 @@ and raw ISO, detected by magic rather than by file extension, so a CHD named
 
 A PS3 disc identifies from `PS3_DISC.SFB`, which is never encrypted, so `info`
 and `list` work on an encrypted image as shipped. Reading a file *out* of one is
-a different matter - see [PS3 disc encryption](../formats/ps3-disc.md).
+a different matter (an encrypted one is refused) - see [PS3 disc images](../formats/ps3-disc.md).
 
 ```
 oag-unpack info      <image>              platform, serial, volume descriptor

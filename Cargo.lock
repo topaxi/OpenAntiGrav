@@ -3132,7 +3132,6 @@ dependencies = [
  "flate2",
  "libz-rs-sys",
  "num-bigint 0.5.1",
- "oag-io",
  "oag-testdata",
  "oag-thread",
  "thiserror 2.0.21",

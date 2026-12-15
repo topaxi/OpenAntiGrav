@@ -69,9 +69,9 @@ fn the_window_layout_page_draws_on_pulse() {
 }
 
 #[test]
-#[ignore = "needs data/images/hdfury-ps3-eu.iso and a GPU adapter"]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn the_window_layout_page_draws_on_hd() {
-    if let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu.iso") {
+    if let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") {
         check(image, "hd");
     }
 }

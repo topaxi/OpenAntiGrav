@@ -94,10 +94,7 @@ impl super::Session {
                     crate::launcher::hints(&stage.launcher)
                         .into_iter()
                         .map(|mut hint| {
-                            if stage.launcher.entry().is_none() {
-                                hint.rect =
-                                    crate::app::launcher_stage::reach(picture).moved(hint.rect);
-                            }
+                            hint.rect = crate::app::launcher_stage::reach(picture).moved(hint.rect);
                             hint
                         })
                         .collect(),
