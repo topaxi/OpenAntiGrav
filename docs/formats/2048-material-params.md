@@ -1253,6 +1253,15 @@ on the campaign map at 1 fps (host load 46), the known failure of `vita3k-captur
 one frame". The 0.83 gain is **not** explained yet: the cell's mean through the square is 0.78, and what Vita3K
 would have to return for 0.83 on top is not known.
 
+**The bands are static and fixed to the screen** (2026-12-15, `2048-movie-position`, confidence 75): a column down the
+yellow panel (`641..648`, rows 88..121) on burst frames 20, 24, 28, 32 and 36 repeats to within 2 levels, so nothing
+scrolls and the movie does not move them. The profile runs 50 to 76 (grey) with a period of about 6.5 px and four
+to five bands over the panel; ours at tick 180 runs 76 to 83, flat. The panel's `v` wraps 3 or 4 times in ours
+(a debug render of the fractional cell coordinate), so one band per tile is the shape to look for. The authored
+levels of `videoCell_scanlines.gxt` are each one repeated word and cannot make a per-tile band: level 1
+`0xf7bd6738ff00ff00`, levels 2 to 4 `0xef7b6f7affffffff`. Unread: the scanline coordinate's scale and offset and
+the sampler's address mode and LOD in the draw (the RenderDoc read above).
+
 **Open:**
 
 - About 1.2x is left on that box and it is **not the movie's frame** (2026-12-15, `2048-movie-position`, below).
