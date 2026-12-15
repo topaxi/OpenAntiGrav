@@ -1009,7 +1009,7 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 Chris Wong"]
 source = "https://github.com/lambda-fairy/rust-errno"
 texts = ["Apache-2.0", "LICENSE-MIT#880d86a800"]
-targets = ["macos", "android"]
+targets = ["macos", "android", "ios"]
 
 [[component]]
 name = "error-code"
@@ -1126,6 +1126,15 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2013-2016 The rust-url developers"]
 source = "https://github.com/servo/rust-url"
 texts = ["Apache-2.0", "LICENSE-MIT#fec45bf4de"]
+targets = ["linux", "windows", "macos", "android", "ios"]
+
+[[component]]
+name = "fs4"
+version = "1.1.1"
+license = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) 2015 The Rust Project Developers"]
+source = "https://github.com/al8n/fs4"
+texts = ["Apache-2.0", "LICENSE-MIT#5eebadbf56"]
 targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
@@ -2119,6 +2128,15 @@ texts = ["MIT"]
 targets = ["ios"]
 
 [[component]]
+name = "objc2-uniform-type-identifiers"
+version = "0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+copyright = ["Repository: https://github.com/madsmtm/objc2"]
+source = "https://github.com/madsmtm/objc2"
+texts = ["Zlib", "Apache-2.0", "MIT"]
+targets = ["macos"]
+
+[[component]]
 name = "object"
 version = "0.40.0"
 license = "Apache-2.0 OR MIT"
@@ -2551,6 +2569,15 @@ texts = ["Apache-2.0", "LICENSE-MIT#427417b482"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
+name = "rfd"
+version = "0.18.0"
+license = "MIT"
+copyright = ["Copyright (c) 2022 Bartłomiej Maryńczak", "Copyright (c) 2020 Bilal Elmoussaoui"]
+source = "https://github.com/PolyMeilex/rfd"
+texts = ["LICENSE#cf52127f14", "src/backend/xdg_desktop_portal/window_identifier/LICENSE#c6a24b256b"]
+targets = ["linux", "windows", "macos"]
+
+[[component]]
 name = "rgb"
 version = "0.8.53"
 license = "MIT"
@@ -2656,7 +2683,7 @@ license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 copyright = ["Authors: Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com>"]
 source = "https://github.com/bytecodealliance/rustix"
 texts = ["COPYRIGHT#ee7958a9b4", "Apache-2.0", "LICENSE-MIT#8c2ae25ecb"]
-targets = ["linux", "macos", "android"]
+targets = ["linux", "macos", "android", "ios"]
 
 [[component]]
 name = "rustls"
@@ -3821,6 +3848,15 @@ targets = ["windows"]
 
 [[component]]
 name = "windows-link"
+version = "0.101.0"
+license = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) Microsoft Corporation."]
+source = "https://github.com/microsoft/windows-rs"
+texts = ["Apache-2.0", "license-mit#c4db1b358f"]
+targets = ["windows"]
+
+[[component]]
+name = "windows-link"
 version = "0.2.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Microsoft Corporation."]
@@ -3849,6 +3885,15 @@ targets = ["windows"]
 [[component]]
 name = "windows-strings"
 version = "0.5.1"
+license = "MIT OR Apache-2.0"
+copyright = ["Copyright (c) Microsoft Corporation."]
+source = "https://github.com/microsoft/windows-rs"
+texts = ["Apache-2.0", "license-mit#c4db1b358f"]
+targets = ["windows"]
+
+[[component]]
+name = "windows-sys"
+version = "0.101.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Microsoft Corporation."]
 source = "https://github.com/microsoft/windows-rs"
@@ -16145,6 +16190,29 @@ DEALINGS IN THE SOFTWARE.
 The above is the version of the MIT "Expat" License used by X.org:
 
     http://cgit.freedesktop.org/xorg/xserver/tree/COPYING
+'''
+"src/backend/xdg_desktop_portal/window_identifier/LICENSE#c6a24b256b" = '''
+MIT License
+
+Copyright (c) 2020 Bilal Elmoussaoui
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 '''
 "src/polyfill/once_cell/LICENSE-MIT#24e71c582e" = '''
 Permission is hereby granted, free of charge, to any
