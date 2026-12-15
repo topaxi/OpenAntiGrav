@@ -466,6 +466,12 @@ impl Launcher {
                 rows,
                 left_behind,
             } => {
+                for path in &left_behind {
+                    log::warn!(
+                        "the move could not remove the original {}; the game is added",
+                        path.display()
+                    );
+                }
                 let play = rows
                     .iter()
                     .find(|r| r.is_playable())
