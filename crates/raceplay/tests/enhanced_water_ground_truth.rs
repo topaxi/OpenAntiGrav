@@ -472,3 +472,86 @@ fn a_circuit_with_no_listed_sea_is_untouched() {
     assert_eq!(tagged(&loaded.track_model), (0, 0));
     assert!(!vex_water::is_tagged(&loaded.track_model));
 }
+
+#[test]
+#[ignore = "scratch sweep: OAG_SWEEP, needs the discs"]
+fn sweep_offset_tracks_on_water() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let cases = [
+        (PULSE, "VENOM", "03_Track"),
+        (PULSE, "VENOM", "06_Track"),
+        (PULSE, "VENOM", "14_Track"),
+        (PULSE, "VENOM", "16_Track"),
+        ("pulse-ps2-eu.chd", "VENOM", "03_Track"),
+        ("pulse-ps2-eu.chd", "VENOM", "06_Track"),
+        ("pulse-ps2-eu.chd", "VENOM", "14_Track"),
+        ("pulse-ps2-eu.chd", "VENOM", "16_Track"),
+        (PURE, "VECTOR", "01_Vineta_K"),
+        (PURE, "VECTOR", "07_Blue_Ridge"),
+    ];
+    for (image, class, dir) in cases {
+        for file in ["track.vex", "track_reversed.vex"] {
+            let track = format!(r"Data\Environments\{dir}\{file}");
+            let Some(path) = oag_testdata::image(image) else {
+                continue;
+            };
+            let Ok(l) = oag_raceplay::load(&oag_raceplay::Options {
+                source: path.display().to_string(),
+                class: class.to_string(),
+                mode: oag_race::Mode::TimeTrial,
+                track: Some(track.clone()),
+                seed: Some(1),
+                water: Water::Enhanced,
+                ..oag_raceplay::Options::default()
+            }) else {
+                println!("SWEEP {image} {dir}/{file} not loadable");
+                continue;
+            };
+            let m = &l.track_model;
+            let water = |v: &oag_mesh::mesh::GpuVertex| {
+                let e = v.slots >> slots::MATERIAL_SHIFT;
+                e != 0
+                    && m.emissive
+                        .get(e as usize - 1)
+                        .is_some_and(|e| e.program == [PROGRAM_WATER, vex_water::ENHANCED_KIND])
+            };
+            #[allow(clippy::type_complexity)]
+            let mut seen = std::collections::BTreeMap::<String, (usize, usize)>::new();
+            for d in m.draws.iter() {
+                let idx = &m.indices[d.range.start as usize..d.range.end as usize];
+                if !idx.iter().any(|&i| water(&m.vertices[i as usize])) {
+                    continue;
+                }
+                let anim = m.vertices[idx[0] as usize].anim;
+                let label = d
+                    .texture
+                    .and_then(|t| m.textures[t].as_ref())
+                    .map_or("?".to_string(), |t| t.label.clone());
+                let ranges: Vec<_> = m
+                    .draws
+                    .iter()
+                    .filter(|o| o.texture == d.texture)
+                    .map(|o| o.range.clone())
+                    .collect();
+                let (w, spread) = vex_water::flow_of(m, &ranges);
+                let rate = (anim as usize)
+                    .checked_sub(1)
+                    .and_then(|a| m.anim_tracks.get(a))
+                    .and_then(vex_water::steady_rate);
+                let key = format!(
+                    "{label} rate(tiles/s)={rate:?} world(u/s)=[{:.2},{:.2}] speed={:.2} spread_deg={:.0}",
+                    w[0],
+                    w[1],
+                    w[0].hypot(w[1]),
+                    spread.to_degrees()
+                );
+                seen.entry(key).or_default().0 += 1;
+            }
+            for (k, (n, _)) in &seen {
+                println!("SWEEP {image} {dir}/{file} draws={n} {k}");
+            }
+        }
+    }
+}

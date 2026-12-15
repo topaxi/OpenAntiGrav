@@ -40,7 +40,7 @@ fn the_colour_is_the_texture_s_mean() {
 /// the opposite way, 1.15 times the scale, and both scales are per world unit.
 #[test]
 fn the_taps_are_the_sea_s_two_in_world_units() {
-    let [first, second] = taps();
+    let [first, second] = taps([0.0, 0.0]);
     let k = 1.0 / WAVE_SIZE;
     assert_eq!(first.scale, [k, k]);
     assert_eq!(first.scroll, [0.05, 0.0]);

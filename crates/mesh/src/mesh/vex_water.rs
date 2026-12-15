@@ -79,15 +79,148 @@ fn mean_colour(texture: &ModelTexture) -> Option<[f32; 3]> {
     Some(sum.map(|total| total as f32 / (count as f32 * 255.0)))
 }
 
-/// The two taps: HD's sea (`Tap::sea`) with the scale in tiles per world unit.
-fn taps() -> [Tap; 2] {
+/// The two taps: HD's sea (`Tap::sea`) with the scale in tiles per world unit, both carried
+/// along the world velocity `flow` (world units a second, on `x` and `z`).
+///
+/// A tap fetches `p * scale + t * scroll` at world point `p`; the pattern moves with the
+/// velocity `w` where the fetch is `(p - w t) * scale`, so each tap's scroll takes `-scale * w`
+/// on top of its own drift. The two taps keep drifting against each other, now about the
+/// flow: the picture is not stretched and the normal map is read as before.
+fn taps(flow: [f32; 2]) -> [Tap; 2] {
     let [a, b] = Tap::sea();
     let k = 1.0 / WAVE_SIZE;
-    let scaled = |tap: Tap| Tap {
-        scale: [tap.scale[0] * k, tap.scale[1] * k],
-        ..tap
+    let scaled = |tap: Tap| {
+        let scale = [tap.scale[0] * k, tap.scale[1] * k];
+        Tap {
+            scale,
+            scroll: [
+                tap.scroll[0] - scale[0] * flow[0],
+                tap.scroll[1] - scale[1] * flow[1],
+            ],
+            ..tap
+        }
     };
     [scaled(a), scaled(b)]
+}
+
+/// The steady rate, in texture units a second, of an authored texture-offset track: `None`
+/// for a surface with no track, one that scales its coordinate, steps, or changes its pace.
+///
+/// A track that runs a ramp and stops a few frames before its loop wraps (every one on a water
+/// surface) is read at its ramp's rate, so the wave motion carries on smoothly where the
+/// original's picture steps back by the part of a tile it left out
+/// (`docs/rendering/water.md`, "Enhanced: the water flows").
+#[must_use]
+pub fn steady_rate(track: &super::AnimTrack) -> Option<[f32; 2]> {
+    let super::AnimTrack::Psp(transform) = track else {
+        return None;
+    };
+    let offset = &transform.offset;
+    let unit = if transform.seconds_per_key > 0.0 {
+        transform.seconds_per_key
+    } else {
+        1.0 / 60.0
+    };
+    let scaled = transform.scale.values.iter().any(|&v| v != (256, 256));
+    if transform.step || scaled || offset.times.len() < 2 || offset.times.len() != offset.values.len() {
+        return None;
+    }
+    let rates: Vec<[f32; 2]> = offset
+        .times
+        .windows(2)
+        .zip(offset.values.windows(2))
+        .filter(|(t, _)| t[1] > t[0])
+        .map(|(t, v)| {
+            let seconds = f32::from(t[1] - t[0]) * unit;
+            [
+                f32::from(v[1].0 - v[0].0) / 256.0 / seconds,
+                f32::from(v[1].1 - v[0].1) / 256.0 / seconds,
+            ]
+        })
+        .collect();
+    let first = *rates.first()?;
+    let same = |r: &[f32; 2]| (r[0] - first[0]).abs() < 1.0e-4 && (r[1] - first[1]).abs() < 1.0e-4;
+    (rates.iter().all(same) && first != [0.0, 0.0]).then_some(first)
+}
+
+/// The world velocity (units a second, `x` and `z`) the pattern of the original's texture has
+/// across the batches drawn over `ranges`: where `uv + offset(t)` is sampled, a texel's place is
+/// where `uv = c - offset(t)`, so the pattern moves by `-J * d(offset)/dt`, `J` being the
+/// triangle's world-per-texture-unit matrix. Averaged over the triangles of every batch with a
+/// steady track by their area seen from above, so one texture's surfaces share one velocity and
+/// the wave field has no seam where two batches meet. The second value is the largest angle any
+/// triangle's own velocity makes against the mean (a mirrored triangle turns it half way round).
+/// `[0, 0]` where no batch has a steady track.
+#[must_use]
+pub fn flow_of(model: &Model, ranges: &[std::ops::Range<u32>]) -> ([f32; 2], f32) {
+    let mut sum = [0.0f32; 2];
+    let mut total = 0.0f32;
+    let mut each = Vec::new();
+    for range in ranges {
+        let indices = &model.indices[range.start as usize..range.end as usize];
+        let Some(&first) = indices.first() else {
+            continue;
+        };
+        let anim = model.vertices[first as usize].anim;
+        let Some(rate) = (anim as usize)
+            .checked_sub(1)
+            .and_then(|at| model.anim_tracks.get(at))
+            .and_then(steady_rate)
+        else {
+            continue;
+        };
+        for tri in indices.as_chunks::<3>().0 {
+            let v = tri.map(|i| &model.vertices[i as usize]);
+            let w = |k: usize| {
+                [
+                    v[k].position[0] - v[0].position[0],
+                    v[k].position[2] - v[0].position[2],
+                ]
+            };
+            let t = |k: usize| {
+                [
+                    v[k].texcoord[0] - v[0].texcoord[0],
+                    v[k].texcoord[1] - v[0].texcoord[1],
+                ]
+            };
+            let (w1, w2, t1, t2) = (w(1), w(2), t(1), t(2));
+            let det = t1[0] * t2[1] - t1[1] * t2[0];
+            let area = (w1[0] * w2[1] - w1[1] * w2[0]).abs();
+            if det.abs() < 1.0e-9 || area < 1.0e-6 {
+                continue;
+            }
+            // J = W * T^-1, with T = [t1 t2] and W = [w1 w2] as columns.
+            let inverse = [[t2[1] / det, -t2[0] / det], [-t1[1] / det, t1[0] / det]];
+            let j = |row: usize| {
+                [
+                    w1[row] * inverse[0][0] + w2[row] * inverse[1][0],
+                    w1[row] * inverse[0][1] + w2[row] * inverse[1][1],
+                ]
+            };
+            let (jx, jz) = (j(0), j(1));
+            let velocity = [
+                -(jx[0] * rate[0] + jx[1] * rate[1]),
+                -(jz[0] * rate[0] + jz[1] * rate[1]),
+            ];
+            sum[0] += velocity[0] * area;
+            sum[1] += velocity[1] * area;
+            total += area;
+            each.push(velocity);
+        }
+    }
+    if total <= 0.0 {
+        return ([0.0; 2], 0.0);
+    }
+    let mean = [sum[0] / total, sum[1] / total];
+    let heading = mean[1].atan2(mean[0]);
+    let spread = each
+        .iter()
+        .map(|v| {
+            let turn = (v[1].atan2(v[0]) - heading).abs();
+            turn.min(std::f32::consts::TAU - turn)
+        })
+        .fold(0.0f32, f32::max);
+    (mean, spread)
 }
 
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -288,7 +421,14 @@ fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
             report.unread += 1;
             continue;
         };
-        let [first, second] = taps();
+        let ranges: Vec<_> = model
+            .draws
+            .iter()
+            .filter(|draw| draw.texture == Some(slot))
+            .map(|draw| draw.range.clone())
+            .collect();
+        let (flow, _) = flow_of(model, &ranges);
+        let [first, second] = taps(flow);
         let mut block = sea_block(
             ENHANCED_KIND,
             std::array::from_fn(|k| mean[k] * surface.colour[k]),
@@ -314,7 +454,7 @@ fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
             model.pad_masks[slot] = Some(map.clone());
         }
     }
-    let ranges: Vec<(std::ops::Range<u32>, u32)> = model
+    let draw_entries: Vec<(std::ops::Range<u32>, u32)> = model
         .draws
         .iter()
         .filter_map(|draw| {
@@ -322,7 +462,7 @@ fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
             Some((draw.range.clone(), entry))
         })
         .collect();
-    for (range, entry) in ranges {
+    for (range, entry) in draw_entries {
         let triangles = &model.indices[range.start as usize..range.end as usize];
         let (Some(&first), Some(&last)) = (triangles.iter().min(), triangles.iter().max()) else {
             continue;
