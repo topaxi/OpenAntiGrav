@@ -693,6 +693,10 @@ fn state_of(session: &mut Session) -> State {
                 .frontend
                 .selected_event()
                 .map(|event| event.name.clone());
+            state.event_card = stage
+                .frontend
+                .event_card_page()
+                .map(|page| page.to_string());
         }
         Stage::Launcher(stage) => {
             state.page = Some(

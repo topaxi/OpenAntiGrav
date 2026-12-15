@@ -56,8 +56,10 @@ fn an_hd_cell_s_pause_screen_draws_its_card_and_turns_its_pages() {
         env!("CARGO_BIN_EXE_oag-game"),
         &source,
         "pause-card-hd",
-        "ticks 400; press cross; ticks 100; press cross; ticks 200; touch tap 715 243; \
-         ticks 200; press cross; ticks 60; press cross; until stage=race within 3000; \
+        "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+         until frontend=GameModeChoice within 600; ticks 30; touch tap 715 243; \
+         until frontend=newFEshell within 600; press cross; until event_card=0 within 600; press cross; until stage=race within 3000; \
          ticks 100; press start; until stage=menu; expect page=pause; ticks 90; draw; \
          screenshot SHOTS/target.png; press r; ticks 5; draw; screenshot SHOTS/board.png; \
          touch tap 1300 420; ticks 5; draw; screenshot SHOTS/rules.png; \
@@ -100,8 +102,10 @@ fn an_hd_cell_races_the_difficulty_its_card_shows() {
     let Some(source) = y2048() else {
         return;
     };
-    let open = "ticks 400; press cross; ticks 100; press cross; ticks 200; touch tap 715 243; \
-                ticks 200; press cross; ticks 60";
+    let open = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+                until frontend=GameModeChoice within 600; ticks 30; touch tap 715 243; \
+                until frontend=newFEshell within 600; press cross; until event_card=0 within 600";
     for (tag, turns, want) in [
         ("rung-default", "", "Easy"),
         ("rung-turned", "touch tap 856 438; ticks 5; ", "Medium"),
@@ -140,8 +144,10 @@ fn the_lattice_backdrop_has_no_line_along_its_edges() {
         env!("CARGO_BIN_EXE_oag-game"),
         &source,
         "lattice-edges",
-        "ticks 400; press cross; ticks 100; press cross; ticks 200; draw; \
-         screenshot SHOTS/modes.png",
+        "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+         until frontend=GameModeChoice within 600; press cross; \
+         until frontend=newFEshell within 600; ticks 200; draw; screenshot SHOTS/modes.png",
         &shots,
         &[],
     );
