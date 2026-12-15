@@ -53,6 +53,18 @@ const LAP_ROW_SET_ARGB: u32 = 0xFF8A_C0CA;
 const PENDING_TIME: &str = "--.--.--";
 /// `wo3`'s tenths, half black (`CurrentTimeTenths` `color="0x7f000000"`).
 const WO3_TENTHS_ARGB: u32 = 0x7F00_0000;
+/// The lap total the original prints in a Speed Lap
+/// (`docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`, "The retro skins").
+pub const SPEED_LAP_TOTAL: u32 = 99;
+
+/// The total the lap chain prints, zero when it prints none.
+fn lap_total(readout: &Readout) -> u32 {
+    if readout.speed_lap {
+        SPEED_LAP_TOTAL
+    } else {
+        readout.laps
+    }
+}
 
 /// Where and how large this label is drawn once the runtime has moved it, or `None`
 /// for a widget the skin leaves where the layout authors it.
@@ -77,7 +89,7 @@ fn width(cx: &Context<'_>, label: &Label, text: &str, scale: f32) -> f32 {
 /// The `LapTxt` `Lap` `OfTxt` `Lap Outof` chain. `2097` moves only the total; `wo3`
 /// chains all four off each other's widths.
 fn lap(cx: &Context<'_>, readout: &Readout, kind: RetroHud, label: &Label) -> Option<Label> {
-    if readout.lap == 0 || readout.laps == 0 {
+    if readout.lap == 0 || lap_total(readout) == 0 {
         return None;
     }
     let of = cx.layout.label("OfTxt")?;
@@ -202,6 +214,7 @@ pub(super) fn text(cx: &Context<'_>, readout: &Readout, label: &Label) -> Option
         "" => label.string.clone(),
         // The skins author the unit as a label of their own, or not at all.
         "SpeedBarText" => Some(format!("{:.0}", readout.speed_kmh.max(0.0))),
+        "Lap Outof" if readout.speed_lap && readout.lap > 0 => Some(SPEED_LAP_TOTAL.to_string()),
         "CurrentTime" => Some(time_parts(kind, readout.lap_ticks).0),
         "CurrentTimeTenths" => Some(time_parts(kind, readout.lap_ticks).1),
         // `wo3` prints the percentage; `2097` never writes the widget.

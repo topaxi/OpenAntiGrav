@@ -38,7 +38,9 @@ exactly 4x but not Pulse's typeface at high resolution.
   (the original names `2048_hud` outright), then giving `CircuitLineage` a skin list (about half a
   day).
 - Retro skins, not modelled: the clock's grey blink under 4 s, `nrgBarWo3`'s slanted edge and
-  97-unit floor, and Omega's own laws (not decompiled).
+  97-unit floor, and Omega's own laws (not decompiled). HD's default skin probably prints `99`
+  in a Speed Lap's second hexagon (same function; capture one first). The `wo3` Time Trial's
+  record text overlaps itself top right: no original frame yet.
 - `hud_scale` has no settings row and no per-title default; `sharp-bilinear`
   everywhere raster is a chosen default (Deck: `integer` shrinks the HUD 25 %).
 

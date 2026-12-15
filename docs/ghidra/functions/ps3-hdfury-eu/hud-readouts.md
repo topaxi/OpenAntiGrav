@@ -635,6 +635,11 @@ player race, skip it when both are set):
 of the lap number; the frames read "1 OF 3". Omega's skins author their digits in `2097HUDNUM` / `wo3HUDNUM`, the same
 `.fnt` as the skin face.
 
+A Speed Lap has no lap target in our race state, but the original's record holds `99` and the chain prints it: "1 OF 99"
+(`data/reference/hd-retro-hud/2097_speedlap.png`, confidence 90 for `2097`; `wo3` runs the same unconditional write,
+read only). Wired for the retro skins (`Readout::speed_lap`). The default skin's layout goes through the same function and
+its second hexagon is empty in ours: **not wired, not captured**. Zone's HUD composes no lap counter.
+
 **Time** (`Hud_UpdateTimeCluster`; formatters `FUN_00085408` and `FUN_00085530`, unnamed): `wo3` writes `M:SS` and two
 hundredths digits to `CurrentTimeTenths`, coloured `0x7f000000`; `2097` writes `M:SS.` and one tenth digit, white, at
 `x = w(CurrentTime) + 95` from the parent. Both pin `9:59` from ten minutes.
@@ -665,9 +670,10 @@ such by the original**: it is in both captures.
 
 **2048 / Omega**: 2048's `2097_hud`/`wo3_hud` files carry the same markers, so the rules apply to it (**ported**; ours
 is the one that draws them, 2048 having no `HUD Style` in the original). Omega: **ported** for its `2097_HUD`/`wo3_HUD`
-files, checked by the same ground truth; its executable holds `wo3HUDType`, `Lap Outof`, `PositionOfTxt` and
-`--.--.--` as strings (the other names are not in `.rodata`, presumably inlined), and its laws were **not decompiled**:
-confidence that they match HD's is 60.
+files, checked by the same ground truth; its executable holds `2097HUDType`, `wo3HUDType`, `nrgBarWo3`, `LapTxt`
+and `OfTxt` (byte search of `eboot.bin`, base and patch), and its laws were **not decompiled**: confidence that they
+match HD's is 60. Its layouts differ in one visible way (`CurrentTimeTenths` authored at `x=328`, a `2097HUDNUM` role),
+which HD's rule overwrites; whether Omega's does is open.
 
 **Open**: the `4 s` grey blink on the clock (`0x80808080` in the same function), the `SlantedOffset` floor above, and
 `HUD Style P2`.

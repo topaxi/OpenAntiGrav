@@ -674,6 +674,9 @@ pub struct Readout {
     pub lap: u32,
     /// Laps in the race. Zero means unknown.
     pub laps: u32,
+    /// The race is a Speed Lap, which has no lap target. HD's retro skins print
+    /// [`retro::SPEED_LAP_TOTAL`] as its total.
+    pub speed_lap: bool,
     /// Race position, 1-based. Zero means unknown.
     pub place: u32,
     /// Ships in the race.

@@ -196,6 +196,20 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
         lap.0 < of.0 && of.0 + 30.0 < total.0,
         "the total follows \"of\", not over the lap number: {named}"
     );
+    let speed_lap = oag_hud::Readout {
+        lap: 1,
+        speed_lap: true,
+        ..oag_hud::Readout::default()
+    };
+    let open = oag_hud::draw_list(&cx, &speed_lap);
+    assert!(
+        open.skin_text.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Text { x, text, .. } if text == "99" && *x > of.0
+        )),
+        "a speed lap's total is the original's 99: {} {skin}",
+        title.title.name
+    );
     let wo3 = skin == "WIP3OUT";
     assert!(
         (total.1 - if wo3 { 1.2 } else { 1.5 }).abs() < 1.0e-6,
