@@ -92,7 +92,14 @@ The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.r
 
 Nothing here reads or writes a file on the frame thread (`just check-frame-thread-reads`).
 A `Source` trait in `oag-install` stands for the file, so a platform whose files are not
-paths can add its own. Scripts reach each step with `--launcher --drive`: pages
+paths can add its own: Android's is `oag_install::StreamSource` over a picked document.
+
+**On a phone** the same first screen has one button, ADD A GAME (OPEN GAMES FOLDER, QUIT and
+the drop line are hidden), drawn at 1.5 times the desktop size, and the picker is Android's own
+(`docs/tools/android.md`, "Adding a game"). A picked document has no path, so the question
+carries its file name and size instead of the title, offers COPY and CANCEL and never MOVE, and
+whether it is a game is judged on the staged copy, before it is placed. A start also removes a
+`.oag-adding/` that a killed copy left (`launcher::clean_leftovers`). Scripts reach each step with `--launcher --drive`: pages
 `launcher-add`, `-picking`, `-checking`, `-ask`, `-working` and `-report`, and the
 `drop <path>` step.
 
