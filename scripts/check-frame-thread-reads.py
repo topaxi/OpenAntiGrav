@@ -79,6 +79,9 @@ WORKER_FILES = ("crates/raceplay/src/load/",)
 # file -> the functions in it that only ever run on a worker. Each name is
 # followed by the spawn that reaches it.
 WORKER_FNS: dict[str, tuple[str, ...]] = {
+    # `games_folder_holds_package`: from `verdict`, which only the `check-files` and `add-game`
+    # jobs (`launcher_stage/adding.rs`) call.
+    "crates/game/src/launcher/add.rs": ("games_folder_holds_package",),
     # `open`: the closure of the `clip::Player::spawn` in `UnlockMovie::pump`.
     "crates/game/src/unlock_movie.rs": ("open",),
     # `Reader::model`: from `build`, inside `TeamHull::start`'s `team-hull` job

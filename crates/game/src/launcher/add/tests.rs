@@ -1,0 +1,354 @@
+use super::*;
+use oag_gameplay::input::Input;
+use oag_ui::pointer::Pointer;
+
+fn words() -> super::super::package::Words {
+    super::super::package::Words::default()
+}
+
+fn first() -> Launcher {
+    Launcher::first_screen(PathBuf::from("games"))
+}
+
+fn press(launcher: &mut Launcher, button: Button) -> Option<String> {
+    let mut input = Input::new();
+    input.begin_frame(button.bit());
+    launcher.update_add(&mut input, Button::Circle)
+}
+
+fn labels(draws: &[Draw]) -> Vec<String> {
+    draws
+        .iter()
+        .filter_map(|d| match d {
+            Draw::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A click in the middle of the button the screen really draws for `label`: its rect is read from
+/// the `Fill`s of `draw_add`, so the hit areas cannot drift from the picture.
+fn click_on(launcher: &mut Launcher, label: &str) -> Option<String> {
+    let drawn: Vec<[f32; 4]> = launcher
+        .draw_add()
+        .iter()
+        .filter_map(|d| match d {
+            Draw::Fill { rect, .. } if rect[3] == BUTTON_HEIGHT => Some(*rect),
+            _ => None,
+        })
+        .collect();
+    let shown: Vec<String> = launcher
+        .actions()
+        .iter()
+        .map(|a| launcher.indexes.words.say(a.id()))
+        .collect();
+    assert_eq!(
+        drawn.len(),
+        shown.len(),
+        "a button is drawn for every action"
+    );
+    let at = shown
+        .iter()
+        .position(|w| w == label)
+        .expect("a button of that name");
+    let [x, y, w, h] = drawn[at];
+    launcher.pointer_add(&Pointer {
+        at: Some((x + w / 2.0, y + h / 2.0)),
+        moved: true,
+        clicked: true,
+        ..Pointer::default()
+    })
+}
+
+fn plan(total: u64, free: u64, same_volume: bool) -> Plan {
+    Plan {
+        names: vec!["g.iso".into()],
+        total,
+        free: Some(free),
+        same_volume,
+    }
+}
+
+fn asked(plan: Plan) -> Launcher {
+    let mut launcher = first();
+    launcher.set_checked(Checked::Ask {
+        files: vec![PathBuf::from("/x/g.iso")],
+        game: "Wipeout Pulse".into(),
+        plan,
+    });
+    launcher
+}
+
+#[test]
+fn the_first_screen_offers_three_buttons_and_each_works_by_keyboard_pad_and_pointer() {
+    let launcher = first();
+    let words = labels(&launcher.draw_add());
+    for label in ["ADD A GAME", "OPEN GAMES FOLDER", "QUIT"] {
+        assert!(words.iter().any(|w| w == label), "{label} in {words:?}");
+    }
+
+    // The pad's cross and the keyboard's Enter are one press.
+    let mut k = first();
+    press(&mut k, Button::Cross);
+    assert!(k.take_pick_request());
+    let mut k = first();
+    press(&mut k, Button::Down);
+    press(&mut k, Button::Start);
+    assert_eq!(k.take_folder_request(), Some(PathBuf::from("games")));
+    let mut k = first();
+    press(&mut k, Button::Up);
+    press(&mut k, Button::Cross);
+    assert!(k.take_quit(), "up from the first wraps to QUIT");
+
+    // A click or a tap on each.
+    let mut p = first();
+    click_on(&mut p, "ADD A GAME");
+    assert!(p.take_pick_request());
+    let mut p = first();
+    click_on(&mut p, "OPEN GAMES FOLDER");
+    assert!(p.take_folder_request().is_some());
+    let mut p = first();
+    click_on(&mut p, "QUIT");
+    assert!(p.take_quit());
+}
+
+#[test]
+fn escape_quits_from_the_first_screen_and_backs_out_of_every_step() {
+    let mut l = first();
+    assert!(!l.escape_add(), "nothing to back out of: Escape quits");
+    let mut l = asked(plan(10, 100, false));
+    assert!(l.escape_add());
+    assert!(matches!(l.add.step, Step::Idle));
+}
+
+#[test]
+fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns() {
+    let dir = oag_testdata::scratch::dir("add-drop");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "hello").unwrap();
+    let mut l = first();
+    l.dropped(&file);
+    let files = l.take_check_request().expect("the drop is checked");
+    assert_eq!(files, std::slice::from_ref(&file));
+    assert!(l.take_check_request().is_none(), "once");
+    let Verdict::Refused(lines) = verdict(&files, dir.path(), &words()) else {
+        panic!("a text file is not a game")
+    };
+    l.set_checked(Checked::Refused(lines));
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("notes.txt"), "{shown}");
+    assert!(
+        shown.contains("no archives this engine recognises"),
+        "{shown}"
+    );
+    press(&mut l, Button::Cross);
+    assert!(
+        labels(&l.draw_add()).iter().any(|w| w == "ADD A GAME"),
+        "OK is back at the first screen"
+    );
+}
+
+#[test]
+fn several_drops_in_one_go_are_one_batch() {
+    let mut l = first();
+    l.dropped(Path::new("/a/base.pkg"));
+    l.dropped(Path::new("/a/patch.pkg"));
+    assert_eq!(l.take_check_request().unwrap().len(), 2);
+}
+
+#[test]
+fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
+    let l = asked(plan(26_000_000_000, 100_000_000_000, false));
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("ADD WIPEOUT PULSE"), "{shown}");
+    assert!(
+        shown.contains("Space needed: 26.0 GB. Space free: 100.0 GB."),
+        "{shown}"
+    );
+    assert!(shown.contains("COPY, KEEP THE ORIGINAL") && shown.contains("MOVE"));
+
+    for (label, mode) in [
+        ("COPY, KEEP THE ORIGINAL", Mode::Copy),
+        ("MOVE", Mode::Move),
+    ] {
+        let mut l = asked(plan(26_000_000_000, 100_000_000_000, false));
+        click_on(&mut l, label);
+        let (files, taken, game, total) = l.take_copy_request().unwrap();
+        assert_eq!(total, 26_000_000_000);
+        assert_eq!(
+            (files.len(), taken, game.as_str()),
+            (1, mode, "Wipeout Pulse")
+        );
+        assert!(l.take_copy_request().is_none());
+    }
+}
+
+#[test]
+fn without_room_a_copy_is_not_offered_and_a_move_on_the_same_drive_is() {
+    let l = asked(plan(26_000_000_000, 1_000_000_000, true));
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("Not enough free space to copy."), "{shown}");
+    assert!(shown.contains("Moving needs no extra space."));
+    assert!(!shown.contains("COPY, KEEP THE ORIGINAL"), "{shown}");
+    assert!(shown.contains("MOVE"));
+
+    let l = asked(plan(26_000_000_000, 1_000_000_000, false));
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("Not enough free space, even to move."),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("It will no longer be in its old place."),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("COPY, KEEP") && shown.lines().all(|l| l != "MOVE"),
+        "{shown}"
+    );
+    assert!(shown.contains("CANCEL"));
+}
+
+#[test]
+fn the_copy_shows_progress_and_cancel_asks_it_to_stop() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.set_copy_percent(42);
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("Copying... 42%"), "{shown}");
+    assert!(!l.copy_cancelled());
+    click_on(&mut l, "CANCEL");
+    assert!(l.copy_cancelled());
+    l.finish_add(Added::Cancelled);
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("Cancelled. Your original file was not changed."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_finished_add_lists_the_game_and_play_starts_it() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    let row = Candidate {
+        source: "games/g.iso".into(),
+        name: "g.iso".into(),
+        platform: oag_disc::Platform::Psp,
+        serial: None,
+        state: State::Playable(oag_pulse::TITLE),
+    };
+    assert_eq!(
+        l.finish_add(Added::Done {
+            game: "Wipeout Pulse".into(),
+            rows: vec![row],
+            left_behind: Vec::new()
+        }),
+        None
+    );
+    assert_eq!(l.rows().len(), 1);
+    assert!(l.notice().is_none());
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
+    assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
+    assert!(!l.add_screen(), "the chooser is the screen now");
+}
+
+#[test]
+fn a_failed_add_says_the_original_is_unchanged() {
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.finish_add(Added::Failed("the disk is full".into()));
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("That did not work: the disk is full. Your original file was not changed."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_game_with_nothing_in_it_is_refused_in_the_launchers_own_words() {
+    use std::io::Write;
+    let dir = oag_testdata::scratch::dir("add-vpk");
+    let path = dir.join("g.vpk.zip");
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    writer.start_file("sce_sys/param.sfo", options).unwrap();
+    writer.write_all(b"not an sfo").unwrap();
+    writer.finish().unwrap();
+    let Verdict::Refused(lines) = verdict(std::slice::from_ref(&path), dir.path(), &words()) else {
+        panic!("a zip with no game in it is not a game")
+    };
+    assert!(
+        !lines.is_empty() && lines.iter().all(|l| l.chars().count() <= 76),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn an_update_package_alone_is_refused_for_want_of_its_game() {
+    let dir = oag_testdata::scratch::dir("add-patch");
+    let file = dir.join("update.pkg");
+    std::fs::write(&file, b"nothing like a package").unwrap();
+    let Verdict::Refused(lines) = verdict(&[file], dir.path(), &words()) else {
+        panic!()
+    };
+    assert!(!lines.is_empty());
+}
+
+#[test]
+fn the_pads_back_button_cancels_the_question_and_the_copy() {
+    let mut l = asked(plan(10, 100, false));
+    let mut input = Input::new();
+    input.begin_frame(Button::Circle.bit());
+    l.update_add(&mut input, Button::Circle);
+    assert!(matches!(l.add.step, Step::Idle));
+
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    let mut input = Input::new();
+    input.begin_frame(Button::Circle.bit());
+    l.update_add(&mut input, Button::Circle);
+    assert!(l.copy_cancelled());
+}
+
+#[test]
+fn a_start_with_only_refused_files_is_the_first_screen_with_the_reasons_above_its_buttons() {
+    let refused = Candidate {
+        source: "games/x.iso".into(),
+        name: "x.iso".into(),
+        platform: oag_disc::Platform::Ps3,
+        serial: None,
+        state: State::Refused(super::super::package::Refusal::Encrypted),
+    };
+    let l = Launcher::new(vec![refused]).with_first_screen(PathBuf::from("games"));
+    assert!(l.add_screen());
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("x.iso: This PS3 image is encrypted."),
+        "{shown}"
+    );
+    assert!(shown.contains("ADD A GAME") && shown.contains("QUIT"));
+}
+
+#[test]
+fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
+    let l = asked(plan(10, 100, false));
+    assert_eq!(l.actions(), [Action::Move, Action::Copy, Action::Cancel]);
+    assert_eq!(l.add.focus, 1, "COPY, KEEP THE ORIGINAL first");
+    let shown = labels(&l.draw_add());
+    let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
+    assert_eq!(
+        at("MOVE"),
+        1 + at("The file moves into the games folder. It will no longer be in its old place.")
+    );
+    // Without room to copy the focus is on CANCEL.
+    let l = asked(plan(26_000_000_000, 1_000_000_000, true));
+    assert_eq!(l.actions(), [Action::Move, Action::Cancel]);
+    assert_eq!(l.add.focus, 1);
+}

@@ -50,6 +50,9 @@ use oag_ui::hints::{Entry, Hint, Line, Press};
 
 use oag_display::space::SCREEN;
 
+mod add;
+pub mod dialog;
+pub use add::{Added, Checked, Verdict, verdict};
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
@@ -349,6 +352,8 @@ pub struct Launcher {
     indexes: package::Indexes,
     /// The Steam action, `None` where there is no Steam.
     steam: Option<steam::SteamUi>,
+    /// Adding a game: the first screen, a picked or dropped file, the copy.
+    add: add::Add,
 }
 
 impl Launcher {
@@ -369,6 +374,7 @@ impl Launcher {
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
+            add: add::Add::new(),
         }
     }
 
@@ -387,6 +393,7 @@ impl Launcher {
             cards: None,
             steam: None,
             indexes: package::Indexes::default(),
+            add: add::Add::new(),
         }
     }
 
@@ -416,7 +423,7 @@ impl Launcher {
 
     /// Whether the cursor has anywhere to go: a row that plays or can be
     /// unlocked.
-    fn has_selectable(&self) -> bool {
+    pub(crate) fn has_selectable(&self) -> bool {
         self.rows.iter().any(Candidate::is_selectable)
     }
 
@@ -426,39 +433,15 @@ impl Launcher {
         self.hovering = hovering;
     }
 
-    /// A disc image dropped on the window: listed if it is not yet, the cursor
-    /// put on it, and returned when it plays, which the stage treats as the row
-    /// picked. An encrypted one is listed as refused.
-    pub fn dropped(&mut self, path: &Path) -> Option<String> {
-        self.hovering = false;
-        let row = examine(path);
-        let source = row.source.clone();
-        let at = match self.rows.iter().position(|r| r.source == source) {
-            Some(at) => {
-                self.rows[at] = row;
-                at
-            }
-            None => {
-                self.rows.push(row);
-                self.notice = None;
-                self.rows.len() - 1
-            }
-        };
-        self.cursor = at;
-        if self.rows[at].is_playable() {
-            self.follow_row(at, true);
-            return Some(source);
-        }
-        self.request_index();
-        None
-    }
-
     /// Moves and selects, returning the source picked when one is.
     ///
     /// Edges are consumed the way [`oag_ui::menu::Menu::update`] consumes them,
     /// and for the same reason: one press is one press whichever device saw it,
     /// and a held key must not walk the list.
     pub fn update(&mut self, input: &mut Input, back: Button) -> Option<String> {
+        if self.add_screen() {
+            return self.update_add(input, back);
+        }
         if self.indexing().is_some() {
             // Nothing else moves while the archive is written out.
             if input.take(back) {
@@ -500,6 +483,9 @@ impl Launcher {
     pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
         if pointer.is_idle() {
             return None;
+        }
+        if self.add_screen() {
+            return self.pointer_add(pointer);
         }
         if let Some([x, y, w, h]) = self.cancel_target() {
             let hit = pointer
@@ -637,6 +623,9 @@ pub fn not_found_notice_desktop(folder: &str) -> Vec<String> {
 /// own default is the PSP's.
 #[must_use]
 pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
+    if launcher.add_screen() {
+        return with_drop_note(launcher, launcher.draw_add(), SCREEN.1 - 34.0);
+    }
     let mut out = list_draw(launcher);
     launcher.draw_cancel(&mut out);
     with_drop_note(launcher, out, SCREEN.1 - 34.0)
@@ -654,6 +643,9 @@ pub fn wants_cards(list_flag: bool, style: crate::settings::launcher::LauncherSt
 /// list's either way.
 #[must_use]
 pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
+    if launcher.add_screen() {
+        return draw_list(launcher);
+    }
     if launcher.is_cards() && launcher.notice().is_none() {
         // Under the heading: the foot of the screen is the captions'.
         let mut out = launcher.draw_cards(sheet);
@@ -675,7 +667,7 @@ fn with_drop_note(launcher: &Launcher, mut out: Vec<Draw>, y: f32) -> Vec<Draw> 
             y,
             1.0,
             SELECTED,
-            "DROP THE FILE TO USE IT",
+            &launcher.indexes.words.say("OAG_ADD_DROP_NOTE"),
         ));
     }
     out
@@ -864,7 +856,7 @@ fn hint_entries() -> Vec<Entry> {
 /// The key hints [`draw_list`] puts on screen: the footer's.
 #[must_use]
 pub fn hints(launcher: &Launcher) -> Vec<Hint> {
-    if launcher.notice().is_some() {
+    if launcher.notice().is_some() || launcher.add_screen() {
         return Vec::new();
     }
     let entries = launcher.card_hint_entries().unwrap_or_else(hint_entries);

@@ -225,10 +225,13 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
 #[must_use]
 pub fn is_vpk(source: &str) -> bool {
     let path = std::path::Path::new(source);
-    path.extension()
-        .is_some_and(|x| x.eq_ignore_ascii_case("vpk"))
-        // A browser's picked file is a registered blob, not a file on a disk.
-        && (cfg!(target_arch = "wasm32") || path.is_file())
+    // A browser's picked file is a registered blob, not a file on a disk.
+    if cfg!(target_arch = "wasm32") {
+        return path
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("vpk"));
+    }
+    path.is_file() && oag_disc::vpk::is_package(path)
 }
 
 /// Why the `.vpk` `source`, which did not open (`error`), did not.

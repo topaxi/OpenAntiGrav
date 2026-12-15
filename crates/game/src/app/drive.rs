@@ -708,12 +708,15 @@ fn state_of(session: &mut Session) -> State {
         }
         Stage::Launcher(stage) => {
             state.page = Some(
-                if stage.launcher.is_cards() {
-                    "launcher-cards"
-                } else {
-                    "launcher-list"
-                }
-                .to_string(),
+                stage
+                    .launcher
+                    .add_page()
+                    .unwrap_or(if stage.launcher.is_cards() {
+                        "launcher-cards"
+                    } else {
+                        "launcher-list"
+                    })
+                    .to_string(),
             );
             state.screen = Some(chooser_screen(stage));
         }

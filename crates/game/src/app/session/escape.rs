@@ -341,7 +341,7 @@ impl Session {
 
         // A running unpack takes escape whole: it stops the unpack and does not quit.
         if let Stage::Launcher(stage) = self.stack.top_mut()
-            && stage.launcher.cancel_index()
+            && (stage.launcher.cancel_index() || stage.launcher.escape_add())
         {
             return;
         }

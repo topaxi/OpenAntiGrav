@@ -351,7 +351,44 @@ fn read_central_directory(file: &mut ImageFile, len: u64, path: &Path) -> Result
             crc,
         });
     }
-    Ok(entries)
+    Ok(unwrapped(entries))
+}
+
+/// Entries a file manager adds to a zip and a game does not have.
+fn is_junk(name: &str) -> bool {
+    let base = name.rsplit('/').next().unwrap_or(name);
+    name.starts_with("__MACOSX/")
+        || base.eq_ignore_ascii_case(".DS_Store")
+        || base.eq_ignore_ascii_case("Thumbs.db")
+}
+
+/// `entries` as a `.vpk` lists them: a file manager's extras dropped, and the one folder a zip made
+/// from the game's own folder puts in front of everything stripped, so `sce_sys/param.sfo` is where
+/// every reader looks. Only exactly one wrapping folder is stripped, and only when it leaves
+/// `sce_sys/param.sfo` at the top (`docs/formats/vita-package.md`, "A zip from a file manager").
+fn unwrapped(mut entries: Vec<ZipEntry>) -> Vec<ZipEntry> {
+    entries.retain(|e| !is_junk(&e.name));
+    let param = |e: &ZipEntry| e.name.eq_ignore_ascii_case("sce_sys/param.sfo");
+    if entries.iter().any(param) {
+        return entries;
+    }
+    let Some(top) = entries
+        .first()
+        .and_then(|e| e.name.split_once('/'))
+        .map(|(top, _)| format!("{top}/"))
+    else {
+        return entries;
+    };
+    let wrapped = entries.iter().all(|e| e.name.starts_with(&top));
+    let holds = entries
+        .iter()
+        .any(|e| e.name[top.len()..].eq_ignore_ascii_case("sce_sys/param.sfo"));
+    if wrapped && holds {
+        for entry in &mut entries {
+            entry.name.drain(..top.len());
+        }
+    }
+    entries
 }
 
 /// The `CATEGORY` of a `.vpk`'s `param.sfo`: `gd` for an application, `gp` for
@@ -371,6 +408,23 @@ pub fn category(path: &Path) -> Option<String> {
     crate::sfo::text_field(&bytes, "CATEGORY")
 }
 
+/// Whether `path` is a Vita package by what it is: a `.vpk`, or a plain `.zip` (a file manager's
+/// `name.vpk.zip` included) holding a `sce_sys/param.sfo`.
+#[must_use]
+pub fn is_package(path: &Path) -> bool {
+    let Some(ext) = path.extension() else {
+        return false;
+    };
+    ext.eq_ignore_ascii_case("vpk")
+        || (ext.eq_ignore_ascii_case("zip")
+            && Member::open(path).is_ok_and(|member| {
+                member
+                    .entries
+                    .iter()
+                    .any(|e| e.name.eq_ignore_ascii_case("sce_sys/param.sfo"))
+            }))
+}
+
 impl VpkSet {
     /// Opens `path` and every `.vpk` beside it with the same `TITLE_ID`.
     pub fn open(path: &Path) -> Result<Self> {
@@ -386,7 +440,10 @@ impl VpkSet {
             let mut siblings: Vec<PathBuf> = mount::files_in(dir)
                 .into_iter()
                 .filter(|p| {
-                    p != path && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("vpk"))
+                    p != path
+                        && p.extension().is_some_and(|x| {
+                            x.eq_ignore_ascii_case("vpk") || x.eq_ignore_ascii_case("zip")
+                        })
                 })
                 .collect();
             siblings.sort();

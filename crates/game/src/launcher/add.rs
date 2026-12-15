@@ -1,0 +1,796 @@
+//! Adding a game from the chooser's first screen or a dropped file
+//! (`docs/ui/launcher.md`, "Adding a game").
+//!
+//! The screen walks one path: ask (the file's name, what it costs, copy or move), work (progress,
+//! cancel), report. Everything that reads or writes a file runs on a worker the stage starts
+//! (`crate::app::launcher_stage`); this module is the state those workers are asked from and
+//! answer into, and what is drawn for each step. The copy itself is `oag_install`.
+
+use std::path::{Path, PathBuf};
+
+use oag_gameplay::input::{Button, Input};
+use oag_install::{Mode, Plan};
+use oag_ui::frontend::Draw;
+use oag_ui::pointer::Pointer;
+
+use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
+
+/// What a game file is, judged before anything is copied.
+#[derive(Debug, Clone)]
+pub enum Verdict {
+    /// A game, or the companion of one.
+    Game {
+        /// What to call it on the screen: the title's name, else the file's.
+        name: String,
+    },
+    /// Not one, and the reason in the launcher's own words.
+    Refused(Vec<String>),
+}
+
+/// The extensions a game file has, and a file manager's `.zip` of one.
+const KINDS: [&str; 5] = ["chd", "iso", "vpk", "zip", "pkg"];
+
+/// Judges `files` as one batch: an Omega update `.pkg` is fine beside its game, or when the
+/// games folder `target` already holds it.
+///
+/// Reads the files' headers, so: a worker.
+#[must_use]
+pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) -> Verdict {
+    let mut name = None;
+    let mut companions = 0;
+    for file in files {
+        let shown = file
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let kind = file
+            .extension()
+            .map(|e| e.to_string_lossy().to_ascii_lowercase());
+        if !kind.as_deref().is_some_and(|k| KINDS.contains(&k)) {
+            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
+        }
+        if kind.as_deref() == Some("pkg") && !oag_source::source::is_listed_ps4_package(file) {
+            if oag_disc::ps4_pkg::category(file).as_deref() == Some("gp") {
+                companions += 1;
+                continue;
+            }
+            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
+        }
+        let row = super::examine(file);
+        if row.is_selectable() {
+            name.get_or_insert_with(|| game_name(&row));
+        } else {
+            return Verdict::Refused(refusal_lines(&row));
+        }
+    }
+    match name {
+        Some(name) => Verdict::Game { name },
+        None if companions > 0 && games_folder_holds_package(target) => Verdict::Game {
+            name: files
+                .first()
+                .and_then(|f| f.file_name())
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+        },
+        None => Verdict::Refused(vec![words.say("OAG_ADD_NEEDS_BASE")]),
+    }
+}
+
+fn games_folder_holds_package(target: &Path) -> bool {
+    std::fs::read_dir(target)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| oag_source::source::is_listed_ps4_package(&e.path()))
+}
+
+fn game_name(row: &Candidate) -> String {
+    match &row.state {
+        State::Playable(title) => title.name.to_string(),
+        _ => row.name.clone(),
+    }
+}
+
+fn refusal_lines(row: &Candidate) -> Vec<String> {
+    let lines = super::Launcher::new(Vec::new()).package_lines(row);
+    if !lines.is_empty() {
+        return lines;
+    }
+    let why = match &row.state {
+        State::Unavailable(_) | State::Playable(_) => super::why_not(),
+        _ => String::new(),
+    };
+    vec![format!("{}: {why}", row.name)]
+}
+
+/// What the checking worker found.
+#[derive(Debug)]
+pub enum Checked {
+    /// A game, ready to ask about.
+    Ask {
+        /// The files, as the player chose them.
+        files: Vec<PathBuf>,
+        /// What to call it.
+        game: String,
+        /// What the add costs.
+        plan: Plan,
+    },
+    /// Every file is in the games folder already; these are its rows.
+    Already(Vec<Candidate>),
+    /// Not a game, and why.
+    Refused(Vec<String>),
+}
+
+/// How the copy worker ended.
+#[derive(Debug)]
+pub enum Added {
+    /// The files are in the games folder; these are their rows.
+    Done {
+        /// The name of the game.
+        game: String,
+        /// Its rows.
+        rows: Vec<Candidate>,
+        /// Originals a move could not remove.
+        left_behind: Vec<PathBuf>,
+    },
+    /// The player stopped it.
+    Cancelled,
+    /// It failed, in words.
+    Failed(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Action {
+    Add,
+    Folder,
+    Quit,
+    Copy,
+    Move,
+    Cancel,
+    Ok,
+    Play,
+}
+
+impl Action {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Add => "OAG_ADD_BUTTON_ADD",
+            Self::Folder => "OAG_ADD_BUTTON_FOLDER",
+            Self::Quit => "OAG_ADD_BUTTON_QUIT",
+            Self::Copy => "OAG_ADD_BUTTON_COPY",
+            Self::Move => "OAG_ADD_BUTTON_MOVE",
+            Self::Cancel => "OAG_ADD_BUTTON_CANCEL",
+            Self::Ok => "OAG_ADD_BUTTON_OK",
+            Self::Play => "OAG_ADD_BUTTON_OK",
+        }
+    }
+}
+
+#[derive(Debug)]
+enum Step {
+    /// Nothing under way: the first screen when there is no game, else the chooser.
+    Idle,
+    /// The system's file window is open.
+    Picking,
+    /// A worker is judging the files.
+    Checking,
+    /// Waiting for the player's choice.
+    Ask {
+        files: Vec<PathBuf>,
+        game: String,
+        plan: Plan,
+    },
+    /// The copy runs.
+    Working {
+        game: String,
+        mode: Mode,
+        percent: u8,
+        cancelled: bool,
+    },
+    /// An ending the player acknowledges.
+    Report {
+        lines: Vec<String>,
+        play: Option<String>,
+    },
+}
+
+/// The add flow's state, beside the chooser's.
+#[derive(Debug)]
+pub(super) struct Add {
+    step: Step,
+    focus: usize,
+    /// Whether the first screen (no game yet) is the home of [`Step::Idle`].
+    first: bool,
+    folder: PathBuf,
+    /// A drop collected, not yet taken by the stage.
+    queued: Vec<PathBuf>,
+    want_pick: bool,
+    want_folder: bool,
+    want_check: Option<Vec<PathBuf>>,
+    want_copy: Option<(Vec<PathBuf>, Mode)>,
+    quit: bool,
+    /// A line on the first screen after something that did not open.
+    note: Option<String>,
+}
+
+impl Add {
+    pub(super) fn new() -> Self {
+        Self {
+            step: Step::Idle,
+            focus: 0,
+            first: false,
+            folder: PathBuf::new(),
+            queued: Vec::new(),
+            want_pick: false,
+            want_folder: false,
+            want_check: None,
+            want_copy: None,
+            quit: false,
+            note: None,
+        }
+    }
+
+    pub(super) fn first_screen(folder: PathBuf) -> Self {
+        Self {
+            first: true,
+            folder,
+            ..Self::new()
+        }
+    }
+}
+
+pub(super) const BUTTON_HEIGHT: f32 = 16.0;
+
+fn size(bytes: u64) -> String {
+    if bytes >= 1_000_000_000 {
+        format!("{:.1} GB", bytes as f64 / 1e9)
+    } else {
+        format!("{} MB", bytes.div_ceil(1_000_000))
+    }
+}
+
+impl Launcher {
+    /// The first screen of a desktop run with no game: add one, open the games folder, quit.
+    #[must_use]
+    pub fn first_screen(folder: PathBuf) -> Self {
+        let mut launcher = Self::not_found(Vec::new());
+        launcher.add = Add::first_screen(folder);
+        launcher
+    }
+
+    /// This chooser as the first screen: for a desktop run whose rows are all refused, so the player
+    /// is not left with a list nothing can be done from.
+    #[must_use]
+    pub fn with_first_screen(mut self, folder: PathBuf) -> Self {
+        self.add = Add::first_screen(folder);
+        self
+    }
+
+    /// Whether this screen is the add flow or the first screen, and so draws itself.
+    pub(super) fn add_screen(&self) -> bool {
+        self.add.first && !self.has_selectable() || !matches!(self.add.step, Step::Idle)
+    }
+
+    /// The state a script waits on while the add flow is the screen.
+    #[must_use]
+    pub fn add_page(&self) -> Option<&'static str> {
+        self.add_screen().then_some(match self.add.step {
+            Step::Idle => "launcher-add",
+            Step::Picking => "launcher-add-picking",
+            Step::Checking => "launcher-add-checking",
+            Step::Ask { .. } => "launcher-add-ask",
+            Step::Working { .. } => "launcher-add-working",
+            Step::Report { .. } => "launcher-add-report",
+        })
+    }
+
+    /// A file dropped on the window: judged and added, on the same terms as one picked.
+    pub fn dropped(&mut self, path: &Path) {
+        self.hovering = false;
+        if matches!(self.add.step, Step::Idle | Step::Report { .. }) {
+            if matches!(self.add.step, Step::Report { .. }) {
+                self.add.step = Step::Idle;
+            }
+            self.add.queued.push(path.to_path_buf());
+        }
+    }
+
+    /// The files dropped since the last call, once the screen is free to take them.
+    pub fn take_check_request(&mut self) -> Option<Vec<PathBuf>> {
+        if matches!(self.add.step, Step::Idle) && !self.add.queued.is_empty() {
+            let files = std::mem::take(&mut self.add.queued);
+            self.add.want_check = Some(files);
+        }
+        let files = self.add.want_check.take()?;
+        self.add.step = Step::Checking;
+        self.add.note = None;
+        Some(files)
+    }
+
+    /// The games folder, for a worker's judging and copying.
+    #[must_use]
+    pub fn games_folder(&self) -> &Path {
+        &self.add.folder
+    }
+
+    /// The refusals' words, for a worker that judges.
+    #[must_use]
+    pub fn words(&self) -> super::package::Words {
+        self.indexes.words.clone()
+    }
+
+    /// Whether the player pressed ADD A GAME: the stage opens the system's file window.
+    pub fn take_pick_request(&mut self) -> bool {
+        let wanted = std::mem::take(&mut self.add.want_pick);
+        if wanted {
+            self.add.step = Step::Picking;
+            self.add.note = None;
+        }
+        wanted
+    }
+
+    /// The window closed: with files, they are checked as a drop is; with none, back where it was.
+    pub fn set_picked(&mut self, files: Vec<PathBuf>) {
+        if files.is_empty() {
+            self.add.step = Step::Idle;
+        } else {
+            self.add.want_check = Some(files);
+            self.add.step = Step::Idle;
+        }
+    }
+
+    /// The system has no file window to open.
+    pub fn set_no_dialog(&mut self) {
+        self.add.step = Step::Idle;
+        self.add.note = Some(self.indexes.words.say("OAG_ADD_NO_DIALOG"));
+    }
+
+    /// Whether the player pressed OPEN GAMES FOLDER: the stage opens it.
+    pub fn take_folder_request(&mut self) -> Option<PathBuf> {
+        std::mem::take(&mut self.add.want_folder).then(|| self.add.folder.clone())
+    }
+
+    /// The folder would not open.
+    pub fn set_no_folder(&mut self) {
+        let folder = self.add.folder.display().to_string().replace('\\', "/");
+        self.add.note = Some(
+            self.indexes
+                .words
+                .say("OAG_ADD_FOLDER_FAILED")
+                .replace("{folder}", &folder),
+        );
+    }
+
+    /// Whether the player pressed QUIT.
+    pub fn take_quit(&mut self) -> bool {
+        std::mem::take(&mut self.add.quit)
+    }
+
+    /// The checking worker's answer.
+    pub fn set_checked(&mut self, checked: Checked) -> Option<String> {
+        match checked {
+            Checked::Refused(lines) => self.report(lines, None),
+            Checked::Already(rows) => {
+                let play = rows
+                    .iter()
+                    .find(|r| r.is_playable())
+                    .map(|r| r.source.clone());
+                self.take_rows(rows);
+                let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY")];
+                self.report(lines, play);
+            }
+            Checked::Ask { files, game, plan } => {
+                self.add.step = Step::Ask { files, game, plan };
+                // COPY is the safe first choice; CANCEL when a copy does not fit.
+                let buttons = self.ask_buttons();
+                self.add.focus = buttons
+                    .iter()
+                    .position(|a| *a == Action::Copy)
+                    .unwrap_or(buttons.len() - 1);
+            }
+        }
+        None
+    }
+
+    /// The copy the stage is to start, once.
+    pub fn take_copy_request(&mut self) -> Option<(Vec<PathBuf>, Mode, String, u64)> {
+        let (files, mode) = self.add.want_copy.take()?;
+        let Step::Ask { game, plan, .. } = std::mem::replace(&mut self.add.step, Step::Idle) else {
+            return None;
+        };
+        self.add.step = Step::Working {
+            game: game.clone(),
+            mode,
+            percent: 0,
+            cancelled: false,
+        };
+        Some((files, mode, game, plan.total))
+    }
+
+    /// How far the copy is.
+    pub fn set_copy_percent(&mut self, value: u8) {
+        if let Step::Working { percent, .. } = &mut self.add.step {
+            *percent = value.min(100);
+        }
+    }
+
+    /// Whether the player asked the copy to stop.
+    #[must_use]
+    pub fn copy_cancelled(&self) -> bool {
+        matches!(
+            self.add.step,
+            Step::Working {
+                cancelled: true,
+                ..
+            }
+        )
+    }
+
+    /// Asks the running copy to stop, or backs out of the question. Says whether anything of the
+    /// add flow took the press, so Escape does not also quit.
+    pub fn escape_add(&mut self) -> bool {
+        match &mut self.add.step {
+            Step::Idle => false,
+            Step::Working { cancelled, .. } => {
+                *cancelled = true;
+                true
+            }
+            Step::Ask { .. } => {
+                self.add.step = Step::Idle;
+                true
+            }
+            Step::Report { .. } => {
+                self.add.step = Step::Idle;
+                true
+            }
+            Step::Picking | Step::Checking => true,
+        }
+    }
+
+    /// The copy worker's answer. Returns the source to start when the game is added and plays.
+    pub fn finish_add(&mut self, added: Added) -> Option<String> {
+        match added {
+            Added::Cancelled => {
+                let lines = vec![self.indexes.words.say("OAG_ADD_CANCELLED")];
+                self.report(lines, None);
+            }
+            Added::Failed(why) => {
+                let lines = vec![
+                    self.indexes
+                        .words
+                        .say("OAG_ADD_FAILED")
+                        .replace("{reason}", &why),
+                ];
+                self.report(lines, None);
+            }
+            Added::Done {
+                game,
+                rows,
+                left_behind,
+            } => {
+                for path in &left_behind {
+                    log::warn!(
+                        "the move could not remove the original {}; the game is added",
+                        path.display()
+                    );
+                }
+                let play = rows
+                    .iter()
+                    .find(|r| r.is_playable())
+                    .map(|r| r.source.clone());
+                self.take_rows(rows);
+                let lines = vec![
+                    self.indexes
+                        .words
+                        .say("OAG_ADD_DONE")
+                        .replace("{game}", &game),
+                ];
+                self.report(lines, play);
+            }
+        }
+        None
+    }
+
+    fn report(&mut self, lines: Vec<String>, play: Option<String>) {
+        self.add.focus = 0;
+        self.add.step = Step::Report { lines, play };
+    }
+
+    /// Lists `rows` as a drop always did: new ones appended, known ones refreshed, the cursor on
+    /// the first.
+    fn take_rows(&mut self, rows: Vec<Candidate>) {
+        let mut first = None;
+        for row in rows {
+            let source = row.source.clone();
+            let at = match self.rows.iter().position(|r| r.source == source) {
+                Some(at) => {
+                    self.rows[at] = row;
+                    at
+                }
+                None => {
+                    self.rows.push(row);
+                    self.notice = None;
+                    self.rows.len() - 1
+                }
+            };
+            first.get_or_insert(at);
+        }
+        if let Some(at) = first {
+            self.cursor = at;
+            self.follow_row(at, true);
+            self.request_index_of_cursor();
+        }
+    }
+
+    fn request_index_of_cursor(&mut self) {
+        // A compressed `.vpk` is prepared when the player picks it, not behind their back.
+    }
+
+    fn ask_buttons(&self) -> Vec<Action> {
+        let Step::Ask { plan, .. } = &self.add.step else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        if plan.fits(Mode::Move) {
+            out.push(Action::Move);
+        }
+        if plan.fits(Mode::Copy) {
+            out.push(Action::Copy);
+        }
+        out.push(Action::Cancel);
+        out
+    }
+
+    fn actions(&self) -> Vec<Action> {
+        match &self.add.step {
+            Step::Idle if self.add.first && !self.has_selectable() => {
+                vec![Action::Add, Action::Folder, Action::Quit]
+            }
+            Step::Idle | Step::Picking | Step::Checking => Vec::new(),
+            Step::Ask { .. } => self.ask_buttons(),
+            Step::Working { .. } => vec![Action::Cancel],
+            Step::Report { play, .. } => vec![if play.is_some() {
+                Action::Play
+            } else {
+                Action::Ok
+            }],
+        }
+    }
+
+    /// Where the buttons are, one under another from `top`.
+    fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
+        self.actions()
+            .into_iter()
+            .enumerate()
+            .map(|(i, action)| {
+                let label = self.indexes.words.say(action.id());
+                let width = label.chars().count() as f32 * 6.0 + 16.0;
+                // The note under MOVE pushes what follows it down a row.
+                let note = if i > 0 && self.actions()[0] == Action::Move {
+                    super::ROW
+                } else {
+                    0.0
+                };
+                (
+                    action,
+                    [
+                        MARGIN,
+                        top + i as f32 * (BUTTON_HEIGHT + 4.0) + note,
+                        width,
+                        BUTTON_HEIGHT,
+                    ],
+                )
+            })
+            .collect()
+    }
+
+    fn lines(&self) -> (String, Vec<String>) {
+        let say = |id: &str| self.indexes.words.say(id);
+        match &self.add.step {
+            Step::Idle => {
+                let mut lines = vec![
+                    say("OAG_ADD_INTRO"),
+                    String::new(),
+                    say("OAG_ADD_KINDS"),
+                    say("OAG_ADD_DROP"),
+                ];
+                for row in &self.rows {
+                    let why = refusal_lines(row);
+                    if !row.is_selectable() {
+                        lines.push(String::new());
+                        lines.extend(why);
+                    }
+                }
+                if let Some(note) = &self.add.note {
+                    lines.push(String::new());
+                    lines.extend(super::package::wrap(note));
+                }
+                (say("OAG_ADD_HEADING"), lines)
+            }
+            Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new()),
+            Step::Ask { game, plan, .. } => {
+                let total = size(plan.total);
+                let mut lines = vec![
+                    say("OAG_ADD_ASK_SPACE")
+                        .replace("{need}", &total)
+                        .replace("{free}", &plan.free.map_or_else(|| "?".to_string(), size)),
+                ];
+                if plan.same_volume {
+                    lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
+                }
+                if !plan.fits(Mode::Copy) {
+                    lines.push(String::new());
+                    lines.push(say(if plan.fits(Mode::Move) {
+                        "OAG_ADD_NO_ROOM"
+                    } else {
+                        "OAG_ADD_NO_ROOM_NONE"
+                    }));
+                }
+                (
+                    say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
+                    lines,
+                )
+            }
+            Step::Working {
+                game,
+                mode,
+                percent,
+                ..
+            } => {
+                let id = if *mode == Mode::Move {
+                    "OAG_ADD_MOVING"
+                } else {
+                    "OAG_ADD_COPYING"
+                };
+                (
+                    game.to_uppercase(),
+                    vec![say(id).replace("{percent}", &percent.to_string())],
+                )
+            }
+            Step::Report { lines, .. } => (String::new(), lines.clone()),
+        }
+    }
+
+    /// What the add flow draws over the whole screen.
+    pub(super) fn draw_add(&self) -> Vec<Draw> {
+        let mut out = vec![Draw::Fill {
+            rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
+            color: super::BACKDROP,
+        }];
+        out.push(text(MARGIN, 24.0, 1.0, super::HEADING, "OPENANTIGRAV"));
+        let (heading, lines) = self.lines();
+        out.push(text(MARGIN, 40.0, 1.0, super::UNAVAILABLE_COLOUR, &heading));
+        let mut y = super::FIRST_ROW;
+        for line in &lines {
+            for row in super::package::wrap(line) {
+                out.push(text(MARGIN, y, 1.0, super::TEXT, &row));
+                y += super::ROW;
+            }
+            if line.is_empty() {
+                y += super::ROW;
+            }
+        }
+        if let Step::Working { percent, .. } = &self.add.step {
+            let width = SCREEN.0 - MARGIN * 2.0;
+            out.push(Draw::Fill {
+                rect: [MARGIN, y + 4.0, width, 8.0],
+                color: super::DIM,
+            });
+            out.push(Draw::Fill {
+                rect: [MARGIN, y + 4.0, width * f32::from(*percent) / 100.0, 8.0],
+                color: super::HIGHLIGHT,
+            });
+            y += 18.0;
+        }
+        for (i, (action, [x, by, w, h])) in self.button_rects(y + 8.0).into_iter().enumerate() {
+            let focused = i == self.add.focus;
+            out.push(Draw::Fill {
+                rect: [x, by, w, h],
+                color: if focused {
+                    super::HIGHLIGHT
+                } else {
+                    [0.10, 0.13, 0.20, 1.0]
+                },
+            });
+            if action == Action::Move {
+                out.push(text(
+                    MARGIN,
+                    by + BUTTON_HEIGHT + 3.0,
+                    1.0,
+                    super::DIM,
+                    &self.indexes.words.say("OAG_ADD_MOVE_NOTE"),
+                ));
+            }
+            out.push(text(
+                x + 8.0,
+                by + 4.0,
+                1.0,
+                if focused { SELECTED } else { super::TEXT },
+                &self.indexes.words.say(action.id()),
+            ));
+        }
+        out
+    }
+
+    fn press(&mut self, action: Action) -> Option<String> {
+        match action {
+            Action::Add => self.add.want_pick = true,
+            Action::Folder => self.add.want_folder = true,
+            Action::Quit => self.add.quit = true,
+            Action::Copy | Action::Move => {
+                if let Step::Ask { files, .. } = &self.add.step {
+                    let mode = if action == Action::Move {
+                        Mode::Move
+                    } else {
+                        Mode::Copy
+                    };
+                    self.add.want_copy = Some((files.clone(), mode));
+                }
+            }
+            Action::Cancel => {
+                self.escape_add();
+            }
+            Action::Ok => self.add.step = Step::Idle,
+            Action::Play => {
+                if let Step::Report { play, .. } = std::mem::replace(&mut self.add.step, Step::Idle)
+                {
+                    return play;
+                }
+            }
+        }
+        None
+    }
+
+    /// A tick of keys and pad on the add screen. The source to start, when a finished add plays.
+    pub(super) fn update_add(&mut self, input: &mut Input, back: Button) -> Option<String> {
+        if input.take(back) && self.escape_add() {
+            return None;
+        }
+        let actions = self.actions();
+        if actions.is_empty() {
+            return None;
+        }
+        if input.take(Button::Down) {
+            self.add.focus = (self.add.focus + 1) % actions.len();
+        }
+        if input.take(Button::Up) {
+            self.add.focus = (self.add.focus + actions.len() - 1) % actions.len();
+        }
+        if input.take(Button::Cross) | input.take(Button::Start) {
+            let action = actions[self.add.focus.min(actions.len() - 1)];
+            return self.press(action);
+        }
+        None
+    }
+
+    /// A tick of the pointer on the add screen: hover focuses, a click presses.
+    pub(super) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
+        let (_, lines) = self.lines();
+        let mut y = super::FIRST_ROW;
+        for line in &lines {
+            y += super::ROW * super::package::wrap(line).len().max(1) as f32;
+        }
+        if matches!(self.add.step, Step::Working { .. }) {
+            y += 18.0;
+        }
+        let rects = self.button_rects(y + 8.0);
+        let over = pointer.at.and_then(|(px, py)| {
+            rects
+                .iter()
+                .position(|(_, [x, y, w, h])| px >= *x && px < x + w && py >= *y && py < y + h)
+        });
+        if pointer.moved
+            && let Some(at) = over
+        {
+            self.add.focus = at;
+        }
+        if pointer.clicked
+            && let Some(at) = over
+        {
+            self.add.focus = at;
+            return self.press(rects[at].0);
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests;

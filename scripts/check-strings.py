@@ -105,6 +105,9 @@ BASELINE_SUBTITLES: set[tuple[str, str]] = set()
 STRING_CONSUMERS = [
     "crates/game/src/launcher/cards.rs",
     "crates/game/src/launcher/package.rs",
+    "crates/game/src/launcher/add.rs",
+    "crates/game/src/launcher.rs",
+    "crates/game/src/app/launcher_stage/adding.rs",
     "crates/raceplay/src/now_playing.rs",
     "crates/game/src/app/session/pacing.rs",
     "crates/game/src/app/session/pilot_editor.rs",

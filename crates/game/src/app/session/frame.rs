@@ -162,6 +162,9 @@ impl Session {
         let picked = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
                 stage.poll_art();
+                if std::mem::take(&mut stage.quit) {
+                    self.quit = true;
+                }
                 stage.picked.take()
             }
             _ => None,

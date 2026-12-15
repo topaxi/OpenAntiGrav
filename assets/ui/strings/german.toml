@@ -434,6 +434,35 @@ OAG_LAUNCHER_MOVE = { text = "PFEILE WÄHLEN", human = false }
 OAG_LAUNCHER_START = { text = "ENTER ODER X STARTEN", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C ODER QUADRAT NÄCHSTES IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC BEENDEN", human = false }
+# Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
+OAG_ADD_HEADING = { text = "NOCH KEIN SPIEL", human = false }
+OAG_ADD_INTRO = { text = "Füge deine eigene Kopie eines Wipeout-Spiels hinzu, um es zu spielen.", human = false }
+OAG_ADD_BUTTON_ADD = { text = "SPIEL HINZUFÜGEN", human = false }
+OAG_ADD_BUTTON_FOLDER = { text = "SPIELEORDNER ÖFFNEN", human = false }
+OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: beide .pkg-Dateien zusammen wählen.", human = false }
+OAG_ADD_DROP = { text = "Du kannst eine Spieldatei auch hierher ziehen.", human = false }
+OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
+OAG_ADD_ASK_HEAD = { text = "{game} HINZUFÜGEN", human = false }
+OAG_ADD_ASK_SPACE = { text = "Benötigter Platz: {need}. Freier Platz: {free}.", human = false }
+OAG_ADD_ASK_SAME_DRIVE = { text = "Verschieben braucht keinen zusätzlichen Platz.", human = false }
+OAG_ADD_BUTTON_MOVE = { text = "VERSCHIEBEN", human = false }
+OAG_ADD_BUTTON_COPY = { text = "KOPIEREN, ORIGINAL BEHALTEN", human = false }
+OAG_ADD_BUTTON_CANCEL = { text = "ABBRECHEN", human = false }
+OAG_ADD_MOVE_NOTE = { text = "Die Datei wird in den Spieleordner verschoben. Am alten Ort ist sie dann nicht mehr.", human = false }
+OAG_ADD_NO_ROOM = { text = "Nicht genug freier Platz zum Kopieren. Schaffe Platz oder verschiebe die Datei.", human = false }
+OAG_ADD_COPYING = { text = "Kopieren... {percent}%", human = false }
+OAG_ADD_MOVING = { text = "Verschieben... {percent}%", human = false }
+OAG_ADD_CANCELLED = { text = "Abgebrochen. Deine Originaldatei wurde nicht verändert.", human = false }
+OAG_ADD_FAILED = { text = "Das hat nicht geklappt: {reason}. Deine Originaldatei wurde nicht verändert.", human = false }
+OAG_ADD_DONE = { text = "{game} ist bereit zum Spielen.", human = false }
+OAG_ADD_ALREADY = { text = "Dieses Spiel ist schon in deinem Spieleordner.", human = false }
+OAG_ADD_NEEDS_BASE = { text = "Das ist nur das Update. Wähle auch die Spieldatei aus.", human = false }
+OAG_ADD_BUTTON_OK = { text = "OK", human = false }
+OAG_ADD_NO_ROOM_NONE = { text = "Nicht genug freier Platz, auch nicht zum Verschieben. Schaffe Platz und versuche es erneut.", human = false }
+OAG_ADD_DROP_NOTE = { text = "Lass die Datei los, um sie hinzuzufügen.", human = false }
+OAG_ADD_FOLDER_FAILED = { text = "Der Spieleordner ließ sich nicht öffnen. Er liegt hier: {folder}", human = false }
+
 OAG_LAUNCHER_ENCRYPTED = { text = "Dieses PS3-Abbild ist verschlüsselt. OpenAntiGrav braucht ein entschlüsseltes Abbild oder einen extrahierten Spieleordner von der eigenen Disc.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).

@@ -668,9 +668,7 @@ impl Session {
     /// (`session::shot_open`); every other stage leaves it alone.
     pub(crate) fn file_dropped(&mut self, path: &std::path::Path) {
         if let Stage::Launcher(stage) = self.stack.top_mut() {
-            if stage.picked.is_none() {
-                stage.picked = stage.launcher.dropped(path);
-            }
+            stage.launcher.dropped(path);
             return;
         }
         self.shot_dropped(path);

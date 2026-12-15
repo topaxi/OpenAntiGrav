@@ -60,6 +60,8 @@ oag-formats.workspace = true
 oag-video.workspace = true
 oag-gameplay.workspace = true
 oag-hud.workspace = true
+# What adding a game costs, and the copy (`crate::launcher`'s add flow).
+oag-install.workspace = true
 oag-input.workspace = true
 oag-livery.workspace = true
 oag-physics.workspace = true
@@ -131,6 +133,9 @@ x11rb.workspace = true
 # The desktop clipboard, for the benchmark's COPY TO CLIPBOARD. MIT OR Apache-2.0.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# The system's own file window for ADD A GAME: the desktop portal on Linux (no GTK), the common
+# dialog on Windows, the open panel on macOS. MIT.
+rfd = "0.18"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 oag-io.workspace = true

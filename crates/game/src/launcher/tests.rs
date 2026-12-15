@@ -511,27 +511,13 @@ fn hovering_a_file_says_it_will_be_used() {
     let says = |l: &Launcher| {
         draw_list(l)
             .iter()
-            .any(|d| matches!(d, Draw::Text { text, .. } if text == "DROP THE FILE TO USE IT"))
+            .any(|d| matches!(d, Draw::Text { text, .. } if text == "Drop the file to add it."))
     };
     assert!(!says(&l));
     l.set_hovering(true);
     assert!(says(&l));
     l.set_hovering(false);
     assert!(!says(&l));
-}
-
-/// A dropped file is an image: listed, the cursor on it,
-/// and not played when it will not open.
-#[test]
-fn a_dropped_non_image_is_listed_as_one_that_will_not_open() {
-    let dir = oag_testdata::scratch::dir("drop");
-    let file = dir.join("junk.iso");
-    std::fs::write(&file, vec![0u8; 4096]).unwrap();
-    let mut l = Launcher::new(vec![broken("x.iso")]);
-    assert_eq!(l.dropped(&file), None);
-    assert_eq!(l.rows().len(), 2);
-    assert!(!l.rows()[1].is_playable());
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// The build's hash is drawn, with the commit's date after it when the build has one.

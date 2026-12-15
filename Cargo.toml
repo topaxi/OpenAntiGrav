@@ -23,6 +23,7 @@ members = [
   "crates/hud",
   "crates/input",
   "crates/io",
+  "crates/install",
   "crates/livery",
   "crates/log",
   "crates/mobile",
@@ -97,6 +98,7 @@ oag-modhost = { path = "crates/modhost" }
 oag-ext-abi = { path = "crates/ext-abi" }
 oag-input = { path = "crates/input" }
 oag-io = { path = "crates/io" }
+oag-install = { path = "crates/install" }
 oag-steam = { path = "crates/steam" }
 oag-livery = { path = "crates/livery" }
 oag-mesh = { path = "crates/mesh" }

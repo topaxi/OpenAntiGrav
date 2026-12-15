@@ -162,4 +162,58 @@ fn what_cannot_be_read_is_refused_by_name() {
     assert!(VpkSet::open(&not_zip).is_err());
 }
 
+#[test]
+fn a_zip_of_the_folder_itself_reads_like_one_of_its_contents() {
+    let param = sfo("PCSF00007");
+    let data = b"PSAR archive".to_vec();
+    let inside = zip(&[
+        ("sce_sys/param.sfo", 0, &param, param.clone()),
+        ("PSP2/data.psarc", 0, &data, data.clone()),
+    ]);
+    // What a file manager's "compress this folder" and a Mac's Finder make.
+    let wrapped = zip(&[
+        ("PCSF00007/sce_sys/param.sfo", 0, &param, param.clone()),
+        ("PCSF00007/PSP2/data.psarc", 0, &data, data.clone()),
+        ("__MACOSX/PCSF00007/._param.sfo", 0, b"x", b"x".to_vec()),
+        ("PCSF00007/.DS_Store", 0, b"x", b"x".to_vec()),
+        ("Thumbs.db", 0, b"x", b"x".to_vec()),
+    ]);
+    let names = |bytes: &[u8], file: &str| {
+        let dir = scratch(file);
+        let path = put(&dir, file, bytes);
+        let set = VpkSet::open(&path).unwrap();
+        assert_eq!(category(&path), None);
+        assert_eq!(
+            check(&path).unwrap().title_id.as_deref(),
+            Some("PCSF-00007")
+        );
+        let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+        set.files()
+            .iter()
+            .map(|f| {
+                f.path
+                    .strip_prefix(&format!("{stem}/"))
+                    .unwrap()
+                    .to_string()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&inside, "a.vpk"), names(&wrapped, "b.vpk.zip"));
+}
+
+#[test]
+fn only_one_wrapping_folder_is_stripped() {
+    let dir = scratch("wrapped-twice");
+    let param = sfo("PCSF00007");
+    let twice = zip(&[("a/b/sce_sys/param.sfo", 0, &param, param.clone())]);
+    let path = put(&dir, "c.vpk", &twice);
+    assert_eq!(check(&path).unwrap().title_id, None);
+    let mixed = zip(&[
+        ("a/sce_sys/param.sfo", 0, &param, param.clone()),
+        ("elsewhere/x", 0, b"x", b"x".to_vec()),
+    ]);
+    let path = put(&dir, "d.vpk", &mixed);
+    assert_eq!(check(&path).unwrap().title_id, None);
+}
+
 mod indexing;

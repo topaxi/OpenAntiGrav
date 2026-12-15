@@ -730,3 +730,36 @@ fn an_images_folder_beside_the_program_is_on_the_search_path() {
     assert!(paths.contains(&beside), "{paths:?}");
     assert!(paths.contains(&beside.join("images")), "{paths:?}");
 }
+
+fn plain_zip(path: &Path, names: &[&str]) {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for name in names {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(b"x").unwrap();
+    }
+    writer.finish().unwrap();
+}
+
+/// A zip is a game by what it holds, not by its ending: a file manager's `name.vpk.zip` is listed,
+/// and so is a zip of the game's own folder; a DLC pack's zip beside them is not.
+#[test]
+fn a_plain_zip_is_listed_when_it_holds_a_vita_game_and_not_otherwise() {
+    let directory = temp_dir("plain-zip");
+    plain_zip(&directory.join("game.vpk.zip"), &["sce_sys/param.sfo"]);
+    plain_zip(
+        &directory.join("folder.zip"),
+        &["PCSF00007/sce_sys/param.sfo", "PCSF00007/x"],
+    );
+    plain_zip(&directory.join("dlc.zip"), &["Data/Tracks/x.wad"]);
+    plain_zip(&directory.join("disc.zip"), &["game.iso"]);
+
+    let found: Vec<String> = images_in(&directory)
+        .iter()
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(found, ["folder.zip", "game.vpk.zip"], "{found:?}");
+    std::fs::remove_dir_all(&directory).unwrap();
+}

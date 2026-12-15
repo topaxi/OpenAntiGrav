@@ -21,6 +21,21 @@ layer, so the files in one are plain; only `eboot.bin` is still an NpDrm SELF.
 (an independent writer): the base and DLC 1 stored, the patch and DLC 2
 deflated.
 
+### A zip from a file manager
+
+A `.vpk` is recognised by its content, not its ending: a plain `.zip` holding
+`sce_sys/param.sfo` is read the same (`oag_disc::vpk::is_package`; the chooser's scan
+and `oag_source::title::is_vpk` use it, so `game.vpk.zip` and `game.zip` are listed,
+while a Pulse or Pure DLC zip in the same folder is not). Where the central directory
+becomes entries (`unwrapped`), a file manager's extras (`__MACOSX/`, `.DS_Store`,
+`Thumbs.db`) are dropped, and when everything left sits under one folder
+(what "Compress" makes of the game's own folder: `PCSF00007/sce_sys/param.sfo`) that
+single folder is stripped. Exactly one: a second wrapper, or a zip with a second top
+folder, is not stripped and reads as no game. Tests: `crates/disc/src/vpk/tests.rs`,
+`crates/source/src/source/tests.rs`. A zip holding a disc image (`game.iso` inside) is
+not a package: the scan ignores it and ADD A GAME refuses it as not a game.
+Omega ships no such package: **checked, differs** (its `.pkg` pair is never a zip).
+
 The reader (`crates/disc/src/vpk.rs`):
 
 - **Central directory**, ZIP64 included (a 64-bit entry count, size or offset

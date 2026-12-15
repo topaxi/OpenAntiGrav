@@ -804,7 +804,17 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             // terminal message from `resolve`), and the same message still goes to the
             // log.
             if launcher::shows_chooser(&rows, cli.boot.launcher) {
-                Some(launcher::Launcher::new(rows))
+                let chooser = launcher::Launcher::new(rows);
+                // Nothing here can be played: the first screen, with the refusals above its buttons.
+                if cfg!(not(any(target_os = "android", target_os = "ios")))
+                    && !chooser.has_selectable()
+                {
+                    let folder = source::games_folder();
+                    let _ = std::fs::create_dir_all(&folder);
+                    Some(chooser.with_first_screen(folder))
+                } else {
+                    Some(chooser)
+                }
             } else if rows.is_empty() && cfg!(target_os = "android") {
                 // A phone has no terminal for `resolve`'s message and its
                 // window would only close, so the chooser's own screen says it.
@@ -835,13 +845,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                 if let Err(error) = source::resolve(None, None) {
                     log::error!("{error}");
                 }
-                let folder = dirs::data_dir().map_or_else(
-                    || "data/images".to_string(),
-                    |dir| dir.join("oag").join("images").display().to_string(),
-                );
-                Some(launcher::Launcher::not_found(
-                    launcher::not_found_notice_desktop(&folder),
-                ))
+                let folder = source::games_folder();
+                if let Err(error) = std::fs::create_dir_all(&folder) {
+                    log::warn!("cannot make the games folder {}: {error}", folder.display());
+                }
+                Some(launcher::Launcher::first_screen(folder))
             } else {
                 None
             }

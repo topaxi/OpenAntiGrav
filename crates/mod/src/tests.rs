@@ -105,6 +105,30 @@ fn a_zip_of_the_folder_itself_reads_with_its_wrapping_directory_stripped() {
 }
 
 #[test]
+fn a_finder_zip_with_its_extras_still_reads_with_the_wrapping_directory_stripped() {
+    let dir = scratch("wrapped-extras");
+    let path = dir.join("m.zip");
+    let mut writer = ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    for (name, bytes) in [
+        ("mymod/", Vec::new()),
+        (MANIFEST_PATH_IN_WRAPPER, MANIFEST_TEXT.as_bytes().to_vec()),
+        ("mymod/menu.toml", b"# rows\n".to_vec()),
+        ("__MACOSX/mymod/._menu.toml", b"x".to_vec()),
+        ("mymod/.DS_Store", b"x".to_vec()),
+    ] {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(&bytes).unwrap();
+    }
+    writer.finish().unwrap();
+    let module = Mod::open(&path).unwrap();
+    assert_eq!(module.manifest.id, "test.example");
+    assert!(module.names().contains(&"menu.toml".to_string()));
+}
+
+const MANIFEST_PATH_IN_WRAPPER: &str = "mymod/oag-mod.toml";
+
+#[test]
 fn a_path_out_of_the_mod_is_refused() {
     let dir = scratch("escape");
     folder(&dir, MANIFEST_TEXT);

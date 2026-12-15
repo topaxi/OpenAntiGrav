@@ -47,6 +47,16 @@ be deleted (`<cache dir>/oag/ffmpeg`).
 
 ## 2. Make the "images" folder and put your files in it
 
+**On a desktop you can skip this section.** Start the program with no game
+and its first screen offers ADD A GAME (the system's own file window),
+OPEN GAMES FOLDER and QUIT; a game file dropped on the window does the same as
+ADD A GAME. The screen makes the games folder itself, tells you what the file
+costs in disk space, and lets you choose between copying (the original stays) and
+moving it (the original goes once the copy is whole and recognised). A game added
+this way is still there at the next start. How it behaves, and why a cancelled
+or failed add leaves nothing behind: [the launcher](../ui/launcher.md), "Adding a
+game". The rest of this section is the same thing done by hand.
+
 The game looks in a few folders for your files, and uses the first one that has
 something in it. Pick **one** folder from your system's row and use it every
 time. All paths are real: they are the ones in `crates/source/src/source.rs`.
@@ -73,13 +83,13 @@ That is `C:\Users\<your name>\AppData\Roaming\oag\images`.
    publisher, which is expected for a hobby project; this was not seen on a
    real PC. Choose "More info", then "Run anyway", only if you downloaded it
    from the project's own Releases page.
-2. *A black text window opens beside the game.* Leave it open. It prints
-   messages, and the project sends its log to a file as well. (Expected from
-   how the program is built, a console program; not seen on a real PC.)
-3. *A window says "NO DISC IMAGE FOUND".* Your files are not in a folder the
-   window lists. It names the exact folder to use, written with `/` instead of
-   `\` (the screen's letters have no backslash). Fix it, then start the game
-   again.
+2. *No black text window opens.* The Windows program is a window program, so a
+   double-click shows only the game; the log goes to a file
+   (`%LOCALAPPDATA%\oag\logs\oag-game.log`). Started from Command Prompt or
+   PowerShell it prints `--help` and the log there, after the prompt has come back
+   (a terminal does not wait for a window program).
+3. *A window says "NO GAME YET".* Press ADD A GAME and choose your file, or drop
+   it on the window.
 
 ### macOS
 
@@ -458,7 +468,13 @@ partial chain.
 ### 2048: a `.vpk`, or a folder
 
 A 2048 `.vpk` (the ZIP a NoNpDrm dump of your own console's install makes) is
-read as it is: put it in `data/images/` or name it. A patch `.vpk` and DLC
+read as it is, and so is a plain `.zip` of the same files, by what it holds
+rather than its name: a file manager's `name.vpk.zip` (Windows hides the ending,
+so a renamed zip often is one), a zip made from the game's folder itself (one
+wrapping folder is tolerated) and a Finder zip's `__MACOSX` and `.DS_Store`
+entries are all read. ADD A GAME stores such a file as `name.vpk`. A zip that
+merely contains a disc image is not read (it is refused as not a game; unpack it
+first): put it in `data/images/` or name it. A patch `.vpk` and DLC
 `.vpk` files of the same game beside it are mounted behind it and are not listed
 as games of their own. A `.vpk` stored without compression is read fastest; a
 deflated archive larger than 1 GiB is refused by name (re-pack it with

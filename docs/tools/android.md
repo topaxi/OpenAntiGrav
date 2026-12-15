@@ -325,8 +325,8 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   search path a phone cannot print `resolve`'s message anywhere, so
   `launcher::Launcher::not_found` draws it: "NO DISC IMAGE FOUND" and the
   `adb push <image> /sdcard/Android/data/org.openantigrav.game/files/data/images/`
-  line, built from the real files directory. Android only; desktop still exits
-  with the terminal message.
+  line, built from the real files directory. Android only. A desktop run with nothing
+  to play gets the add-a-game first screen instead ([launcher](../ui/launcher.md), "Adding a game").
 - **Audio.** cpal's AAudio on the S24 reports `f32` as the default and then
   refuses it (`IllegalArgument`), which used to leave the whole session silent.
   `oag-audio`'s `build_stream` now tries the device's default and then `i16` and

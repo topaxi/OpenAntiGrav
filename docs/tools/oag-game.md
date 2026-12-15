@@ -61,6 +61,15 @@ The whole table, and the two bindings that are interpretations rather than
 one-to-one, are in [packaging](packaging.md#gamepad). Keyboard and pad merge into
 one button state before any edge is computed, so a press on either is one press.
 
+## Windows: no console window
+
+The Windows build is a window program (`windows_subsystem = "windows"`), so starting it by
+double-click opens no black console. Started from a terminal it joins that terminal
+(`console::attach_parent`): `oag-game --help` and the other flags print there, redirected
+output stays redirected, and because a terminal does not wait for a window program the prompt
+comes back before the output. `scripts/check-windows-subsystem.sh` reads the PE header of a
+MinGW build to prove the exe is a window program.
+
 ## Finding the disc image
 
 The positional argument is optional. Left out, the image is searched for:

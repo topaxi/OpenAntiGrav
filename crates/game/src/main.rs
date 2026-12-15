@@ -38,6 +38,13 @@
 //! This file is only the process entry: everything else, from reading the
 //! command line to the window, is [`oag_game::app`].
 
+// A window program, not a console one: a double-click opens no black text window beside the game.
+// A terminal still gets `--help` and the log lines (`console::attach_parent`).
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod console;
+
 /// The counting allocator behind `oag-render`'s off-by-default `perf-probe`
 /// feature, and the reason it is installed here rather than in a test: it has
 /// to be the process's allocator to see the frame path's allocations at all.
@@ -49,5 +56,7 @@
 static ALLOCATOR: oag_gpu::perfprobe::Counting = oag_gpu::perfprobe::Counting;
 
 fn main() -> anyhow::Result<()> {
+    #[cfg(windows)]
+    console::attach_parent();
     oag_game::app::main()
 }
