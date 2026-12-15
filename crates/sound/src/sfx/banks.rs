@@ -1085,7 +1085,13 @@ fn switches_on_parameters(cue: Cue) -> bool {
 fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
     let Reading { tick, hashed, .. } = read;
     let bank = sblk::Bank::parse(blob)?;
-    let (loaded, skipped) = if hashed {
+    let (loaded, skipped) = if read.contact {
+        let record = bank.cue_named_or_hashed(name).ok_or_else(|| NoSuchCue {
+            name: name.to_string(),
+            bank: bank.name.clone(),
+        })?;
+        load_cue_record_with(&bank, &record, name, true)?
+    } else if hashed {
         load_track_cue(&bank, name)?
     } else {
         load_named_cue(&bank, name)?
@@ -1326,11 +1332,25 @@ pub(super) fn load_cue_record(
     record: &sblk::Cue,
     name: &str,
 ) -> anyhow::Result<(Loaded, usize)> {
+    load_cue_record_with(bank, record, name, false)
+}
+
+/// [`load_cue_record`], following a hashed bank's children by their hash when `by_hash`.
+fn load_cue_record_with(
+    bank: &sblk::Bank,
+    record: &sblk::Cue,
+    name: &str,
+    by_hash: bool,
+) -> anyhow::Result<(Loaded, usize)> {
     // The tree, not the cue's own run. On the PSP, PS2 and Pure discs no wired
     // cue plays a child, so this is `cue_sounds` there. HD's `.COLLISIONS` plays
     // `c_CShipShip` and `c_CShipWall`, each with S/M/L children (112 waveforms
     // in all). See `oag_formats::sblk::child`.
-    let sounds = bank.cue_tree_sounds(record);
+    let sounds = if by_hash {
+        bank.cue_tree_sounds_by_hash(record)
+    } else {
+        bank.cue_tree_sounds(record)
+    };
     // A cue whose every command was read and none starts a waveform is a
     // control cue, silent by design, not a decode gap: `0x14` is a bare no-op
     // and `0x1e` writes a register byte

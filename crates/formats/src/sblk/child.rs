@@ -198,7 +198,6 @@ impl Bank<'_> {
     pub fn resolve_child(&self, child: &Child) -> Option<Cue> {
         match child.cue {
             Some(index) => self.cue(index),
-            None if child.hash.is_some() => self.cue(self.cue_by_hash(child.hash?)?),
             None if child.name.is_empty() => None,
             None => self.cue_named(&child.name),
         }
@@ -218,6 +217,18 @@ impl Bank<'_> {
     /// reach it, so a diamond yields its waveforms once and a cycle terminates.
     #[must_use]
     pub fn cue_tree_sounds(&self, cue: &Cue) -> Vec<Sound> {
+        self.tree_sounds(cue, false)
+    }
+
+    /// [`Self::cue_tree_sounds`], following a child a hashed (version 5) bank names by
+    /// [`Child::hash`] as well. Separate because reading those children moves cues of 2048's
+    /// banks that were read without them (`Ship_Gear` of `Ship_NGP.bnk`: seven hashed children).
+    #[must_use]
+    pub fn cue_tree_sounds_by_hash(&self, cue: &Cue) -> Vec<Sound> {
+        self.tree_sounds(cue, true)
+    }
+
+    fn tree_sounds(&self, cue: &Cue, by_hash: bool) -> Vec<Sound> {
         let mut seen = vec![cue.index];
         let mut frontier = vec![(*cue, 0usize)];
         let mut out = Vec::new();
@@ -227,7 +238,11 @@ impl Bank<'_> {
                 continue;
             }
             for child in self.cue_children(&cue) {
-                let Some(resolved) = self.resolve_child(&child) else {
+                let resolved = match child.hash {
+                    Some(hash) if by_hash => self.cue_by_hash(hash).and_then(|i| self.cue(i)),
+                    _ => self.resolve_child(&child),
+                };
+                let Some(resolved) = resolved else {
                     continue;
                 };
                 if seen.contains(&resolved.index) {
