@@ -111,5 +111,5 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     else {
         panic!("an update alone is not a game")
     };
-    assert!(lines.join(" ").contains("only an update"), "{lines:?}");
+    assert!(lines.join(" ").contains("only the update"), "{lines:?}");
 }
