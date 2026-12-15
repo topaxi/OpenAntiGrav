@@ -679,5 +679,6 @@ ids = [
     "OAG_ADD_NEEDS_BASE",
     "OAG_ADD_BUTTON_OK",
     "OAG_ADD_BUTTON_PLAY",
+    "OAG_ADD_DROP_NOTE",
     "OAG_ADD_NOT_GAME",
 ]

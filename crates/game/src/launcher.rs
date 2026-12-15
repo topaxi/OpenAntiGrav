@@ -423,7 +423,7 @@ impl Launcher {
 
     /// Whether the cursor has anywhere to go: a row that plays or can be
     /// unlocked.
-    fn has_selectable(&self) -> bool {
+    pub(crate) fn has_selectable(&self) -> bool {
         self.rows.iter().any(Candidate::is_selectable)
     }
 
@@ -440,7 +440,7 @@ impl Launcher {
     /// and a held key must not walk the list.
     pub fn update(&mut self, input: &mut Input, back: Button) -> Option<String> {
         if self.add_screen() {
-            return self.update_add(input);
+            return self.update_add(input, back);
         }
         if self.indexing().is_some() {
             // Nothing else moves while the archive is written out.
@@ -667,7 +667,7 @@ fn with_drop_note(launcher: &Launcher, mut out: Vec<Draw>, y: f32) -> Vec<Draw> 
             y,
             1.0,
             SELECTED,
-            "DROP THE FILE TO USE IT",
+            &launcher.indexes.words.say("OAG_ADD_DROP_NOTE"),
         ));
     }
     out

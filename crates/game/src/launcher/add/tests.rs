@@ -13,7 +13,7 @@ fn first() -> Launcher {
 fn press(launcher: &mut Launcher, button: Button) -> Option<String> {
     let mut input = Input::new();
     input.begin_frame(button.bit());
-    launcher.update_add(&mut input)
+    launcher.update_add(&mut input, Button::Circle)
 }
 
 fn labels(draws: &[Draw]) -> Vec<String> {
@@ -26,35 +26,34 @@ fn labels(draws: &[Draw]) -> Vec<String> {
         .collect()
 }
 
+/// A click in the middle of the button the screen really draws for `label`: its rect is read from
+/// the `Fill`s of `draw_add`, so the hit areas cannot drift from the picture.
 fn click_on(launcher: &mut Launcher, label: &str) -> Option<String> {
-    let id = [
-        Action::Add,
-        Action::Folder,
-        Action::Quit,
-        Action::Copy,
-        Action::Move,
-        Action::Cancel,
-        Action::Ok,
-        Action::Play,
-    ]
-    .into_iter()
-    .find(|a| launcher.indexes.words.say(a.id()) == label)
-    .expect("a button of that name");
-    let (_, lines) = launcher.lines();
-    let mut y = super::super::FIRST_ROW;
-    for line in &lines {
-        y += super::super::ROW * crate::launcher::package::wrap(line).len().max(1) as f32;
-    }
-    if matches!(launcher.add.step, Step::Working { .. }) {
-        y += 18.0;
-    }
-    let (_, [x, by, w, h]) = launcher
-        .button_rects(y + 8.0)
-        .into_iter()
-        .find(|(a, _)| *a == id)
-        .expect("that button is on screen");
+    let drawn: Vec<[f32; 4]> = launcher
+        .draw_add()
+        .iter()
+        .filter_map(|d| match d {
+            Draw::Fill { rect, .. } if rect[3] == BUTTON_HEIGHT => Some(*rect),
+            _ => None,
+        })
+        .collect();
+    let shown: Vec<String> = launcher
+        .actions()
+        .iter()
+        .map(|a| launcher.indexes.words.say(a.id()))
+        .collect();
+    assert_eq!(
+        drawn.len(),
+        shown.len(),
+        "a button is drawn for every action"
+    );
+    let at = shown
+        .iter()
+        .position(|w| w == label)
+        .expect("a button of that name");
+    let [x, y, w, h] = drawn[at];
     launcher.pointer_add(&Pointer {
-        at: Some((x + w / 2.0, by + h / 2.0)),
+        at: Some((x + w / 2.0, y + h / 2.0)),
         moved: true,
         clicked: true,
         ..Pointer::default()
@@ -173,7 +172,8 @@ fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
     ] {
         let mut l = asked(plan(26_000_000_000, 100_000_000_000, false));
         click_on(&mut l, label);
-        let (files, taken, game) = l.take_copy_request().unwrap();
+        let (files, taken, game, total) = l.take_copy_request().unwrap();
+        assert_eq!(total, 26_000_000_000);
         assert_eq!(
             (files.len(), taken, game.as_str()),
             (1, mode, "Wipeout Pulse")
@@ -300,4 +300,40 @@ fn an_update_package_alone_is_refused_for_want_of_its_game() {
         panic!()
     };
     assert!(!lines.is_empty());
+}
+
+#[test]
+fn the_pads_back_button_cancels_the_question_and_the_copy() {
+    let mut l = asked(plan(10, 100, false));
+    let mut input = Input::new();
+    input.begin_frame(Button::Circle.bit());
+    l.update_add(&mut input, Button::Circle);
+    assert!(matches!(l.add.step, Step::Idle));
+
+    let mut l = asked(plan(10, 100, false));
+    click_on(&mut l, "COPY (KEEP THE ORIGINAL)");
+    l.take_copy_request().unwrap();
+    let mut input = Input::new();
+    input.begin_frame(Button::Circle.bit());
+    l.update_add(&mut input, Button::Circle);
+    assert!(l.copy_cancelled());
+}
+
+#[test]
+fn a_start_with_only_refused_files_is_the_first_screen_with_the_reasons_above_its_buttons() {
+    let refused = Candidate {
+        source: "games/x.iso".into(),
+        name: "x.iso".into(),
+        platform: oag_disc::Platform::Ps3,
+        serial: None,
+        state: State::Refused(super::super::package::Refusal::Encrypted),
+    };
+    let l = Launcher::new(vec![refused]).with_first_screen(PathBuf::from("games"));
+    assert!(l.add_screen());
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(
+        shown.contains("x.iso: This PS3 image is encrypted."),
+        "{shown}"
+    );
+    assert!(shown.contains("ADD A GAME") && shown.contains("QUIT"));
 }

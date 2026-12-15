@@ -511,7 +511,7 @@ fn hovering_a_file_says_it_will_be_used() {
     let says = |l: &Launcher| {
         draw_list(l)
             .iter()
-            .any(|d| matches!(d, Draw::Text { text, .. } if text == "DROP THE FILE TO USE IT"))
+            .any(|d| matches!(d, Draw::Text { text, .. } if text == "Drop the file to add it."))
     };
     assert!(!says(&l));
     l.set_hovering(true);

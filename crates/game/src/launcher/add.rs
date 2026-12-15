@@ -238,7 +238,7 @@ impl Add {
     }
 }
 
-const BUTTON_HEIGHT: f32 = 16.0;
+pub(super) const BUTTON_HEIGHT: f32 = 16.0;
 
 fn size(bytes: u64) -> String {
     if bytes >= 1_000_000_000 {
@@ -257,9 +257,17 @@ impl Launcher {
         launcher
     }
 
+    /// This chooser as the first screen: for a desktop run whose rows are all refused, so the player
+    /// is not left with a list nothing can be done from.
+    #[must_use]
+    pub fn with_first_screen(mut self, folder: PathBuf) -> Self {
+        self.add = Add::first_screen(folder);
+        self
+    }
+
     /// Whether this screen is the add flow or the first screen, and so draws itself.
     pub(super) fn add_screen(&self) -> bool {
-        self.add.first && self.rows.is_empty() || !matches!(self.add.step, Step::Idle)
+        self.add.first && !self.has_selectable() || !matches!(self.add.step, Step::Idle)
     }
 
     /// The state a script waits on while the add flow is the screen.
@@ -379,9 +387,9 @@ impl Launcher {
     }
 
     /// The copy the stage is to start, once.
-    pub fn take_copy_request(&mut self) -> Option<(Vec<PathBuf>, Mode, String)> {
+    pub fn take_copy_request(&mut self) -> Option<(Vec<PathBuf>, Mode, String, u64)> {
         let (files, mode) = self.add.want_copy.take()?;
-        let Step::Ask { game, .. } = std::mem::replace(&mut self.add.step, Step::Idle) else {
+        let Step::Ask { game, plan, .. } = std::mem::replace(&mut self.add.step, Step::Idle) else {
             return None;
         };
         self.add.step = Step::Working {
@@ -391,7 +399,7 @@ impl Launcher {
             percent: 0,
             cancelled: false,
         };
-        Some((files, mode, game))
+        Some((files, mode, game, plan.total))
     }
 
     /// How far the copy is.
@@ -524,7 +532,7 @@ impl Launcher {
 
     fn actions(&self) -> Vec<Action> {
         match &self.add.step {
-            Step::Idle if self.add.first && self.rows.is_empty() => {
+            Step::Idle if self.add.first && !self.has_selectable() => {
                 vec![Action::Add, Action::Folder, Action::Quit]
             }
             Step::Idle | Step::Picking | Step::Checking => Vec::new(),
@@ -571,6 +579,13 @@ impl Launcher {
                     say("OAG_ADD_KINDS_2"),
                     say("OAG_ADD_DROP"),
                 ];
+                for row in &self.rows {
+                    let why = refusal_lines(row, &self.indexes.words);
+                    if !row.is_selectable() {
+                        lines.push(String::new());
+                        lines.extend(why);
+                    }
+                }
                 if let Some(note) = &self.add.note {
                     lines.push(String::new());
                     lines.extend(super::package::wrap(note));
@@ -733,7 +748,10 @@ impl Launcher {
     }
 
     /// A tick of keys and pad on the add screen. The source to start, when a finished add plays.
-    pub(super) fn update_add(&mut self, input: &mut Input) -> Option<String> {
+    pub(super) fn update_add(&mut self, input: &mut Input, back: Button) -> Option<String> {
+        if input.take(back) && self.escape_add() {
+            return None;
+        }
         let actions = self.actions();
         if actions.is_empty() {
             return None;

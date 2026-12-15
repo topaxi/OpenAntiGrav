@@ -425,6 +425,7 @@ ids = [
     "OAG_ADD_NEEDS_BASE",
     "OAG_ADD_BUTTON_OK",
     "OAG_ADD_BUTTON_PLAY",
+    "OAG_ADD_DROP_NOTE",
     "OAG_ADD_NOT_GAME",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
     "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",

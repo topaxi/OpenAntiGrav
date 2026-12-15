@@ -115,15 +115,10 @@ impl LauncherStage {
             }
             return;
         }
-        if let Some((files, mode, game)) = launcher.take_copy_request() {
+        if let Some((files, mode, game, total)) = launcher.take_copy_request() {
             let target = launcher.games_folder().to_path_buf();
             let words = launcher.words();
             let progress = Arc::new(Progress::default());
-            let total = files
-                .iter()
-                .filter_map(|f| std::fs::metadata(f).ok())
-                .map(|m| m.len())
-                .sum();
             let shared = progress.clone();
             let task = Task::spawn("add-game", move || {
                 copy(&files, &target, mode, &shared, &words, &game)

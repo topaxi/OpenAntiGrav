@@ -827,6 +827,7 @@ OAG_ADD_DONE = { text = "{game} is added. It will be here next time.", human = f
 OAG_ADD_NEEDS_BASE = { text = "This is only an update. Add the game file with it, both at once.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }
 OAG_ADD_BUTTON_PLAY = { text = "PLAY", human = false }
+OAG_ADD_DROP_NOTE = { text = "Drop the file to add it.", human = false }
 OAG_ADD_NOT_GAME = { text = "not a game OpenAntiGrav knows.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
