@@ -683,7 +683,7 @@ fn stage_name(stage: &Stage) -> &'static str {
 fn state_of(session: &mut Session) -> State {
     let mut state = State {
         tick: session.clock.tick(),
-        stage: if session.boot_notice_open() {
+        stage: if session.boot_notice_open() && matches!(session.stack.top(), Stage::Loading(_)) {
             "notice"
         } else {
             stage_name(session.stack.top())

@@ -4,7 +4,7 @@
 //!
 //! The pack is a zip of this test's own with a `pi.wad` that is not a WAD, which is what the
 //! scan calls an encrypted Pure pack, so the test does not depend on what `data/dlc` holds.
-//! Each launch names it with `--dlc` and turns the notice on with `--boot-notice`, because a
+//! Each launch names its folder with `--dlc` and turns the notice on with `--boot-notice`, because a
 //! scripted run never waits on one otherwise.
 //!
 //! ```sh
@@ -62,16 +62,14 @@ impl Profile {
         std::fs::read_to_string(self.dir.join("config/oag/settings.toml")).unwrap_or_default()
     }
 
-    /// One launch of `image` on `script` with `packs`; the states it reported, in order. With
-    /// `asked` the run passes `--boot-notice`.
-    fn drive(&self, image: &Path, packs: &[PathBuf], asked: bool, script: &str) -> Vec<Value> {
+    /// One launch of `image` on `script` with the packs made so far; the states it reported, in
+    /// order. With `asked` the run passes `--boot-notice`.
+    fn drive(&self, image: &Path, asked: bool, script: &str) -> Vec<Value> {
         let log = self.dir.join("state.jsonl");
         let _ = std::fs::remove_file(&log);
         let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
         command.arg(image);
-        for pack in packs {
-            command.arg("--dlc").arg(pack);
-        }
+        command.arg("--dlc").arg(self.dir.join("packs"));
         if asked {
             command.arg("--boot-notice");
         }
@@ -128,7 +126,12 @@ fn pulse() -> Option<PathBuf> {
     oag_testdata::image("pulse-psp-eu.chd")
 }
 
-const ANSWER_OK: &str = "until stage=notice within 600; press cross; until stage=frontend within 900";
+/// Two seconds on the notice: the loading screen's fade and the hand-off to the boot movies
+/// would have happened by then, were they not held.
+const HELD: &str = "until stage=notice within 600; ticks 120; expect stage=notice; press cross; \
+     until stage=frontend within 900";
+const ANSWER_OK: &str =
+    "until stage=notice within 600; press cross; until stage=frontend within 900";
 const ANSWER_REMEMBER: &str =
     "until stage=notice within 600; press right; press cross; until stage=frontend within 900";
 const NO_NOTICE: &str = "until stage=frontend within 900";
@@ -138,9 +141,9 @@ const NO_NOTICE: &str = "until stage=frontend within 900";
 fn ok_alone_is_shown_before_the_boot_movies_and_again_on_the_next_start() {
     let Some(image) = pure() else { return };
     let profile = Profile::fresh("ok");
-    let packs = [profile.pack("A Pure Pack.zip")];
+    profile.pack("A Pure Pack.zip");
 
-    let first = profile.drive(&image, &packs, true, ANSWER_OK);
+    let first = profile.drive(&image, true, HELD);
     let order = stages(&first);
     let notice = order.iter().position(|stage| *stage == "notice");
     let movies = order.iter().position(|stage| *stage == "frontend");
@@ -148,14 +151,20 @@ fn ok_alone_is_shown_before_the_boot_movies_and_again_on_the_next_start() {
         notice.is_some() && notice < movies,
         "the notice comes before the boot movies: {order:?}"
     );
-    let shown = first.iter().find(|state| state["stage"] == "notice").unwrap();
+    let shown = first
+        .iter()
+        .find(|state| state["stage"] == "notice")
+        .unwrap();
     assert_eq!(
         shown["notice"],
         "This Pure DLC pack is encrypted. OpenAntiGrav needs a decrypted pack from your own copy."
     );
-    assert!(!profile.settings().contains("[notices]"), "OK keeps nothing");
+    assert!(
+        !profile.settings().contains("[notices]"),
+        "OK keeps nothing"
+    );
 
-    let second = profile.drive(&image, &packs, true, ANSWER_OK);
+    let second = profile.drive(&image, true, ANSWER_OK);
     assert!(
         stages(&second).contains(&"notice"),
         "OK alone shows it again: {:?}",
@@ -168,24 +177,24 @@ fn ok_alone_is_shown_before_the_boot_movies_and_again_on_the_next_start() {
 fn dont_show_again_is_kept_per_pack_and_a_new_pack_is_shown() {
     let Some(image) = pure() else { return };
     let profile = Profile::fresh("remember");
-    let first_pack = profile.pack("A Pure Pack.zip");
+    profile.pack("A Pure Pack.zip");
 
-    profile.drive(&image, &[first_pack.clone()], true, ANSWER_REMEMBER);
+    profile.drive(&image, true, ANSWER_REMEMBER);
     assert!(
         profile.settings().contains(&key("A Pure Pack.zip")),
         "the answer is in settings.toml:\n{}",
         profile.settings()
     );
 
-    let again = profile.drive(&image, &[first_pack.clone()], true, NO_NOTICE);
+    let again = profile.drive(&image, true, NO_NOTICE);
     assert!(
         !stages(&again).contains(&"notice"),
         "the answered pack is not shown again: {:?}",
         stages(&again)
     );
 
-    let second_pack = profile.pack("Another Pure Pack.zip");
-    let new = profile.drive(&image, &[first_pack, second_pack], true, ANSWER_OK);
+    profile.pack("Another Pure Pack.zip");
+    let new = profile.drive(&image, true, ANSWER_OK);
     assert!(
         stages(&new).contains(&"notice"),
         "a pack not answered for is shown: {:?}",
@@ -198,10 +207,9 @@ fn dont_show_again_is_kept_per_pack_and_a_new_pack_is_shown() {
 fn back_is_ok_alone() {
     let Some(image) = pure() else { return };
     let profile = Profile::fresh("back");
-    let packs = [profile.pack("A Pure Pack.zip")];
+    profile.pack("A Pure Pack.zip");
     profile.drive(
         &image,
-        &packs,
         true,
         "until stage=notice within 600; press circle; until stage=frontend within 900",
     );
@@ -213,9 +221,13 @@ fn back_is_ok_alone() {
 fn a_scripted_run_is_never_blocked_unless_it_asks() {
     let Some(image) = pure() else { return };
     let profile = Profile::fresh("scripted");
-    let packs = [profile.pack("A Pure Pack.zip")];
-    let states = profile.drive(&image, &packs, false, NO_NOTICE);
-    assert!(!stages(&states).contains(&"notice"), "{:?}", stages(&states));
+    profile.pack("A Pure Pack.zip");
+    let states = profile.drive(&image, false, NO_NOTICE);
+    assert!(
+        !stages(&states).contains(&"notice"),
+        "{:?}",
+        stages(&states)
+    );
 }
 
 #[test]
@@ -223,7 +235,11 @@ fn a_scripted_run_is_never_blocked_unless_it_asks() {
 fn a_pulse_start_says_nothing_about_a_pure_pack() {
     let Some(image) = pulse() else { return };
     let profile = Profile::fresh("pulse");
-    let packs = [profile.pack("A Pure Pack.zip")];
-    let states = profile.drive(&image, &packs, true, NO_NOTICE);
-    assert!(!stages(&states).contains(&"notice"), "{:?}", stages(&states));
+    profile.pack("A Pure Pack.zip");
+    let states = profile.drive(&image, true, NO_NOTICE);
+    assert!(
+        !stages(&states).contains(&"notice"),
+        "{:?}",
+        stages(&states)
+    );
 }

@@ -33,7 +33,12 @@ fn nothing_encrypted_is_nothing_to_show() {
 
 #[test]
 fn a_title_that_mounts_no_pure_pack_is_told_nothing() {
-    for title in [oag_pulse::TITLE, oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+    for title in [
+        oag_pulse::TITLE,
+        oag_hd::TITLE,
+        oag_2048::TITLE,
+        oag_omega::TITLE,
+    ] {
         let queue = Queue::for_boot(
             title,
             &packs(&["Pack One.zip"]),
@@ -58,12 +63,7 @@ fn several_packs_are_one_notice_with_the_names_under_it() {
 #[test]
 fn ok_alone_shows_it_again_next_start() {
     let mut dismissed = Notices::default();
-    let mut queue = Queue::for_boot(
-        oag_pure::TITLE,
-        &packs(&["A.zip"]),
-        &dismissed,
-        &strings(),
-    );
+    let mut queue = Queue::for_boot(oag_pure::TITLE, &packs(&["A.zip"]), &dismissed, &strings());
     assert!(!queue.answer(false, &mut dismissed));
     assert!(queue.is_empty());
     assert!(dismissed.is_empty());
@@ -74,12 +74,7 @@ fn ok_alone_shows_it_again_next_start() {
 #[test]
 fn dont_show_again_keeps_that_message_about_that_pack_away() {
     let mut dismissed = Notices::default();
-    let mut queue = Queue::for_boot(
-        oag_pure::TITLE,
-        &packs(&["A.zip"]),
-        &dismissed,
-        &strings(),
-    );
+    let mut queue = Queue::for_boot(oag_pure::TITLE, &packs(&["A.zip"]), &dismissed, &strings());
     assert!(queue.answer(true, &mut dismissed));
     let again = Queue::for_boot(oag_pure::TITLE, &packs(&["A.zip"]), &dismissed, &strings());
     assert!(again.is_empty());
@@ -88,12 +83,7 @@ fn dont_show_again_keeps_that_message_about_that_pack_away() {
 #[test]
 fn a_pack_not_seen_before_is_shown_and_the_answered_one_is_not_named() {
     let mut dismissed = Notices::default();
-    let mut queue = Queue::for_boot(
-        oag_pure::TITLE,
-        &packs(&["A.zip"]),
-        &dismissed,
-        &strings(),
-    );
+    let mut queue = Queue::for_boot(oag_pure::TITLE, &packs(&["A.zip"]), &dismissed, &strings());
     queue.answer(true, &mut dismissed);
     let next = Queue::for_boot(
         oag_pure::TITLE,
@@ -110,11 +100,6 @@ fn a_dismissal_is_per_message_not_for_every_notice() {
     dismissed
         .dismissed
         .insert(key("some-other-message", "A.zip"));
-    let queue = Queue::for_boot(
-        oag_pure::TITLE,
-        &packs(&["A.zip"]),
-        &dismissed,
-        &strings(),
-    );
+    let queue = Queue::for_boot(oag_pure::TITLE, &packs(&["A.zip"]), &dismissed, &strings());
     assert!(queue.head().is_some());
 }
