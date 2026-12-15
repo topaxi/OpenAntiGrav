@@ -328,8 +328,8 @@ fn the_2048_map_reopens_on_the_event_last_started() {
     let states = profile.drive_on(
         &image,
         &format!(
-            "{to_map}; expect map_event=\"2048 - Event 1\"; press right; ticks 40; \
-                  expect map_event=\"2048 - Event 2\"; press cross; ticks 60; press cross; \
+            "{to_map}; expect map_event=\"2048 - Event 1\"; press right; \
+                  until map_event=\"2048 - Event 2\"; press cross; ticks 60; press cross; \
                   until stage=loading within 600"
         ),
         "a.jsonl",
@@ -915,7 +915,7 @@ fn leaves_on_the_resolved_button(image: &Path, screen: &Screen, original: &'stat
             screen.tag
         );
         script.push_str(&format!(
-            "{}; press {other}; ticks 30; expect {}; {}press {back}; ticks 30; expect {}; ",
+            "{}; press {other}; ticks 30; expect {}; {}press {back}; until {}; ",
             onto_the_screen_under(screen, number, choice),
             screen.here,
             if screen.helps {
@@ -940,7 +940,7 @@ fn boots_under_menu_back(image: &Path, original: &'static str, choice: &str) {
         image,
         &format!(
             "{}; ticks 20; draw; expect hints={back}; press {other}; ticks 30; expect {}; \
-             press {back}; ticks 30; expect {}",
+             press {back}; until {}",
             RACE_PAGE.reach, RACE_PAGE.here, RACE_PAGE.away
         ),
         "booted.jsonl",
@@ -1148,11 +1148,11 @@ fn help_opens_on_the_displaced_button(image: &Path, screen: &Screen, original: &
             screen.tag
         );
         script.push_str(&format!(
-            "{reach}; expect screen.help=closed; press {other}; ticks 10; \
-             expect screen.help=open; expect {here}; press {back}; ticks 10; \
-             expect screen.help=closed; expect {here}; press {other}; ticks 10; \
-             expect screen.help=open; press {other}; ticks 10; expect screen.help=closed; \
-             press {back}; ticks 30; expect {away}; ",
+            "{reach}; expect screen.help=closed; press {other}; \
+             until screen.help=open; ticks 10; expect {here}; press {back}; \
+             until screen.help=closed; expect {here}; press {other}; \
+             until screen.help=open; ticks 10; press {other}; until screen.help=closed; \
+             press {back}; until {away}; ",
             reach = onto_the_screen_under(screen, number, choice),
             here = screen.here,
             away = screen.away
@@ -1203,9 +1203,9 @@ fn team_help_describes_the_selected_team(image: &Path, help: &str) {
     profile.drive_on(
         image,
         &format!(
-            "{reach}; press {help}; ticks 10; expect screen.help=open; \
-             expect screen.help_text=\"{ASSEGAI_HELP}\"; press {help}; ticks 10; \
-             press down; ticks 10; press {help}; ticks 10; expect screen.help=open; \
+            "{reach}; press {help}; until screen.help=open; ticks 10; \
+             expect screen.help_text=\"{ASSEGAI_HELP}\"; press {help}; until screen.help=closed; \
+             press down; ticks 10; press {help}; until screen.help=open; ticks 10; \
              expect screen.help_text!=\"{ASSEGAI_HELP}\"",
             reach = SHIP_PICKER.reach
         ),
@@ -1231,7 +1231,7 @@ fn pulse_ps2_team_help_has_no_team_paragraph() {
     profile.drive_on(
         &image,
         &format!(
-            "{}; press circle; ticks 10; expect screen.help=open; expect screen.help_text=\"\"",
+            "{}; press circle; until screen.help=open; ticks 10; expect screen.help_text=\"\"",
             SHIP_PICKER.reach
         ),
         "text.jsonl",

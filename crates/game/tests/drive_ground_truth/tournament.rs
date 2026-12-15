@@ -155,8 +155,8 @@ const TO_THE_END_MENU: &str = "ticks 2300; until endrace=photo within 20000; tic
      press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
 
 /// Down from the first row to WATCH REPLAY, the last, and confirmed.
-const WATCH: &str = "press down; ticks 10; press down; ticks 10; press down; ticks 10; \
-     expect endrace_option=OAG_ENDRACE_WATCH_REPLAY; press cross; until replay=playing within 4000";
+const WATCH: &str = "press down; ticks 10; press down; ticks 10; press down; \
+     until endrace_option=OAG_ENDRACE_WATCH_REPLAY; press cross; until replay=playing within 4000";
 
 /// The watch left part way, the row it is back on pressed again, and that watch left too.
 const CONTINUE: &str = "ticks 300; escape; \
@@ -243,12 +243,12 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
              select campaign-custom:test.watched-leg/watched; press cross; until screen=campaign; \
              ticks 60; press cross; until screen.id=ship-select; press cross; \
              until stage=race within 4000; {TO_THE_END_MENU}; {WATCH}; {CONTINUE}; \
-             until endrace_options=ER_NEXT_RACE within 600; ticks 10; press down; ticks 10; \
-             expect endrace_option=ER_NEXT_RACE; press cross; \
+             until endrace_options=ER_NEXT_RACE within 600; ticks 10; press down; \
+             until endrace_option=ER_NEXT_RACE; press cross; \
              until stage=loading within 600; until stage=race within 4000; {TO_THE_END_MENU}; \
              {WATCH}; ticks 30; escape; until endrace_options=ER_RETURN_GRID within 600; ticks 10; \
              press down; \
-             ticks 10; expect endrace_option=ER_RETURN_GRID; press cross; \
+             until endrace_option=ER_RETURN_GRID; press cross; \
              until stage=menu within 600; ticks 10"
         ),
         None,

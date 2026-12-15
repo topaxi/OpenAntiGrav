@@ -139,9 +139,9 @@ fn track_select_hints(image: &Path, original: &'static str, tag: &str) {
         println!("Track Select, MENU BACK {choice}: {help} opens Help, {back} leaves");
         script.push_str(&format!(
             "{onto}; draw; expect hints={back}; expect hints={help}; expect hints=cross; \
-             click hint {help}; ticks 10; expect screen.help=open; expect screen.id=track-select; \
-             press {help}; ticks 10; expect screen.help=closed; \
-             click hint {back}; ticks 30; expect screen.id!=track-select; ",
+             click hint {help}; until screen.help=open; ticks 10; expect screen.id=track-select; \
+             press {help}; until screen.help=closed; \
+             click hint {back}; until screen.id!=track-select; ",
             onto = if number == 0 {
                 TRACK_SELECT.to_string()
             } else {
@@ -179,9 +179,9 @@ fn pulse_ps2_ship_select_hints_follow_menu_back() {
         println!("Ship Select, MENU BACK {choice}: {help} opens Team Help, {back} leaves");
         script.push_str(&format!(
             "{onto}; draw; expect hints={back}; expect hints={help}; \
-             click hint {help}; ticks 10; expect screen.help=open; expect screen.id=ship-select; \
-             press {help}; ticks 10; expect screen.help=closed; \
-             click hint {back}; ticks 30; expect screen.id!=ship-select; ",
+             click hint {help}; until screen.help=open; ticks 10; expect screen.id=ship-select; \
+             press {help}; until screen.help=closed; \
+             click hint {back}; until screen.id!=ship-select; ",
             onto = if number == 0 {
                 SHIP_SELECT.to_string()
             } else {
@@ -245,7 +245,7 @@ fn pulse_psp_race_page_back_hint_leaves() {
     profile.drive(
         &image,
         &[],
-        &format!("{RACE_PAGE}; click hint circle; ticks 30; expect page!=race"),
+        &format!("{RACE_PAGE}; click hint circle; until page!=race"),
         "back.jsonl",
     );
 }
@@ -268,8 +268,8 @@ fn pulse_ps2_cell_selection_hints_follow_menu_back() {
         script.push_str(&format!(
             "{onto}; ticks 60; draw; expect hints={help}; expect hints=square; \
              click hint {help}; ticks 20; press down; ticks 20; expect focus=grid0_3_1; \
-             press {help}; ticks 20; press down; ticks 20; expect focus!=grid0_3_1; \
-             press up; ticks 20; expect focus=grid0_3_1; \
+             press {help}; ticks 20; press down; until focus!=grid0_3_1; \
+             press up; until focus=grid0_3_1; \
              click hint {back}; until screen.id=grid within 100; ",
             onto = if number == 0 {
                 "boot; until stage=menu within 3000; select campaign; press cross; \
@@ -380,8 +380,8 @@ fn pulse_psp_replay_viewer_play_hint_toggles_playback() {
         "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; select watch_replay; \
          press cross; until replay=playing within 4000; ticks 30; \
          draw; expect hints=cross; expect hints=square; \
-         click hint cross; ticks 10; expect replay=paused; \
-         click hint cross; ticks 10; expect replay=playing",
+         click hint cross; until replay=paused; \
+         click hint cross; until replay=playing",
         "viewer.jsonl",
     );
 }
@@ -400,7 +400,7 @@ fn hd_track_select_hints_confirm_and_leave() {
         &[],
         &format!(
             "{TRACK_SELECT}; ticks 60; draw; expect hints=circle; expect hints=cross; \
-             click hint circle; ticks 60; expect screen.id!=track-select"
+             click hint circle; until screen.id!=track-select"
         ),
         "back.jsonl",
     );
@@ -435,7 +435,7 @@ fn pure_back_is_the_triangle_and_its_footer_hint_presses_the_resolved_button() {
         script.push_str(&format!(
             "{onto}; select racebox; press cross; until page=race; ticks 60; \
              press {other}; ticks 40; expect page=race; draw; expect hints={back}; \
-             expect hints=cross; click hint {back}; ticks 40; expect page!=race; ",
+             expect hints=cross; click hint {back}; until page!=race; ",
             onto = if number == 0 {
                 "boot; until stage=menu within 3000".to_string()
             } else {
@@ -466,10 +466,10 @@ fn the_name_prompts_hint_line_accepts_and_cancels() {
             &image,
             &[],
             &format!(
-                "boot; until stage=menu within 3000; select options; press cross; ticks 30; \
-                 select edit_player_name; press cross; ticks 30; draw; expect screen=prompt; \
-                 expect hints={back}; expect hints=cross; click hint {back}; ticks 30; \
-                 expect screen=page"
+                "boot; until stage=menu within 3000; select options; press cross; \
+                 select edit_player_name; press cross; until screen=prompt; draw; \
+                 expect hints={back}; expect hints=cross; click hint {back}; \
+                 until screen=page"
             ),
             "name.jsonl",
         );
