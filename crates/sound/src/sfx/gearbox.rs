@@ -179,6 +179,10 @@ pub struct Machine {
     last_lean: f32,
     /// The next pair starts without the gear-change one-shots ([`Self::resume`]).
     resumed: bool,
+    /// The pair sounding now: the last one started, none after a stop.
+    playing: Option<Band>,
+    /// The pair a pause ended, to start again as it was ([`Self::resume`]).
+    restart: Option<Band>,
     /// Which `Ship_Gear` alternates have played, kept across a pause with the rest.
     gear_bag: Bag,
 }
@@ -197,18 +201,27 @@ impl Default for Machine {
             shifted: 0.0,
             last_lean: 0.0,
             resumed: false,
+            playing: None,
+            restart: None,
             gear_bag: Bag::default(),
         }
     }
 }
 
 impl Machine {
-    /// Picks the box up after a pause ended its voices: the gear's pair is due again, started
-    /// without the gear-change one-shots, which no unpaused race plays there.
+    /// Picks the box up after a pause ended its voices: the pair that was sounding starts again
+    /// as it was (the same alternate, no draw, no gear-change one-shots), so the draws after the
+    /// pause are the ones an unpaused race makes. A box with no pair sounding has its gear's pair
+    /// due again.
     pub fn resume(&mut self) {
-        self.retry(true);
-        self.retry(false);
-        self.resumed = true;
+        match self.playing {
+            Some(band) => self.restart = Some(band),
+            None => {
+                self.retry(true);
+                self.retry(false);
+                self.resumed = true;
+            }
+        }
     }
 
     /// The gains the plain and `_G_` voices hold now.
@@ -236,6 +249,9 @@ impl Machine {
     /// One tick of the box: `draw` gives the alternate, `1..=3`.
     pub fn step(&mut self, i: Inputs, mut draw: impl FnMut() -> u8) -> Vec<Action> {
         let mut out = Vec::new();
+        if let Some(band) = self.restart.take() {
+            out.push(Action::Start(band));
+        }
         let held = i.pedal > 0.0;
         if held && i.speed_field > ENGAGE_FIELD {
             self.accelerating = true;
@@ -262,6 +278,13 @@ impl Machine {
         }
         self.voice_step(i.lean.abs());
         self.pedal_shots(i, &mut out);
+        for action in &out {
+            match *action {
+                Action::StopAll => self.playing = None,
+                Action::Start(band) => self.playing = Some(band),
+                Action::Shot(_) => {}
+            }
+        }
         out
     }
 
@@ -555,6 +578,35 @@ pub struct Craft {
     voices: [Option<VoiceId>; 4],
     /// The semitones a full bend down and up moves each of `voices`.
     ranges: [(i8, i8); 4],
+    /// Where in its waveform each voice was when a pause ended it, to start the resumed pair from.
+    playheads: [Option<f64>; 4],
+}
+
+/// What a pause keeps of a craft's box: the machine and how far into its waveform each band
+/// voice had played.
+#[derive(Debug, Clone)]
+pub struct Kept {
+    machine: Machine,
+    playheads: [Option<f64>; 4],
+}
+
+impl Kept {
+    /// A box for a craft a seek found in the middle of a race, with no history to read the gear
+    /// off: in the first gear with its pair due, which climbs from there as each pair ends.
+    /// A box made from nothing sits in no gear until its craft next stands still with the pedal
+    /// up, so a craft cruising at the seek's tick would stay silent. **Chosen, not measured:**
+    /// the gear a craft really stands in comes from how long it has run since it last stood
+    /// still, which a state frame does not carry.
+    #[must_use]
+    pub fn at_seek() -> Self {
+        Self {
+            machine: Machine {
+                gear: 1,
+                ..Machine::default()
+            },
+            playheads: [None; 4],
+        }
+    }
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -576,15 +628,28 @@ impl Craft {
             machine: Machine::default(),
             voices: [None; 4],
             ranges: [(0, 0); 4],
+            playheads: [None; 4],
         })
     }
 
-    /// The craft with its box in `machine`'s state, as a pause kept it, resumed.
+    /// The craft with its box as a pause kept it, resumed.
     #[must_use]
-    pub fn with_machine(mut self, mut machine: Machine) -> Self {
-        machine.resume();
-        self.machine = machine;
+    pub fn with_kept(mut self, kept: Kept) -> Self {
+        self.machine = kept.machine;
+        self.machine.resume();
+        self.playheads = kept.playheads;
         self
+    }
+
+    /// What a pause keeps of this craft: its box and where its band voices stand.
+    #[must_use]
+    pub fn keep(&self, mixer: &Mixer) -> Kept {
+        Kept {
+            machine: self.machine.clone(),
+            playheads: std::array::from_fn(|slot| {
+                self.voices[slot].and_then(|id| mixer.position(id))
+            }),
+        }
     }
 
     /// The box's state.
@@ -719,7 +784,14 @@ impl Craft {
                 pitch: bend_ratio(self.machine.bend(), *down, *up),
                 ..oag_audio::Play::once(Arc::clone(sound), bus)
             });
+            if let (Some(id), Some(at)) = (
+                self.voices[first + offset],
+                self.playheads[first + offset].take(),
+            ) {
+                mixer.seek(id, at);
+            }
         }
+        self.playheads = [None; 4];
         if self.voices[first].is_none() {
             self.machine.retry(band.accel);
         }

@@ -101,8 +101,19 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   what that cannot recover (`Audio::park_race_sfx`, `oag_sound::sfx::Parked`). 2048's gearbox
   (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`) leaves gear 0 only when the craft stands
   still with the pedal up, so a box made from nothing mid-run stayed silent until the craft next
-  stopped: each craft's box keeps its gear and starts the gear's pair again, without the
-  gear-change one-shots (`oag_sound::sfx::gearbox::tests::pause`). A Pulse or HD engine
+  stopped: each craft's box keeps its gear and the pair that was sounding, which starts again
+  from where its playhead stood (the same alternate, no draw, no gear-change one-shots), and the
+  generator that draws the boxes' alternates goes on from where it stopped
+  (`oag_sound::sfx::gearbox::tests::pause`). Measured on a live 2048 race, seed 1, a held pedal
+  and a 60 tick pause with the sim hashes equal at ticks 602 to 880 (`--dump-audio`, music off,
+  RMS over the same race ticks, ambience off to take the circuit's loops out): the 700-890 window
+  read **0.60** of the unpaused level when every pair restarted from sample zero with fresh
+  draws (the gear climb ended on other ticks, another waveform sounded) and reads **1.000** now;
+  with the ambience on, whose loops restart from sample zero by design, the whole 610-890
+  window read 0.874 and reads 0.978. A seek (`Audio::rebuild_race_sfx`) has no box to keep and
+  puts every box in its first gear with the pair due, which climbs from there (chosen, not
+  measured: the gear a craft stands in comes from the time since it last stood still, which a
+  state frame does not carry). A Pulse or HD engine
   (`~ENGINE`, the crossfade) made from nothing rose from the volume law's floor over four seconds:
   each engine keeps its rise.
   split-screen race, which has no pause screen, holds the same words on its START freeze

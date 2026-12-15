@@ -12,6 +12,9 @@ The crossfade ([2048-xfx.md](../../docs/formats/2048-xfx.md)) and, since 2026-12
 
 ## Open
 
+- **After a resume the circuit's ambience and the crossfade's loops start from sample zero** (the ambience by design, the loops by the rebuild); with the ambience on the post-resume level reads 0.943 to 1.018 of the unpaused one in 40 to 100 tick windows, with it off 1.000. Only the gearbox's pair and draws are kept. `SfxVoices::rng`, which draws the cues' alternates, is reseeded on every resume on every title (the gearbox's own is kept now); carrying it moves Pulse and HD's alternates after a pause, so it was left.
+- **A seek starts every box in gear 1** (chosen, not measured). The real gear comes from the time since the craft last stood still; a better seed would replay the box over the authored pair lengths from the race's start, which needs the craft's speed history, not a state frame.
+
 - **`flaps_l`/`flaps_r` and `Land_antigrav` are not wired.** The flap cues follow a pad button of the control-scheme table (`FUN_811a1206`, entries `10`/`11` play both, `5`/`6` one each, unbound in the table read); which action that is on the default scheme is unsettled. `Land_antigrav` and the cut at `+0x76b8` depend on `*(ship[0x1590] + 0x260)`, unread.
 - **The reverse cut** (velocity along forward below `-5` zeroes the player's pedal) and the flag at `+0x76b9` are not ported.
 - **Chosen terms left:** the level of the band voices and one-shots is the crossfade engine's, and the gains step at half of the original's 0.05 a 60 Hz tick (2048 at 30 updates a second). The doppler term on the band voices is not ported.
