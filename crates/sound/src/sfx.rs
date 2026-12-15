@@ -275,6 +275,8 @@ impl Audio {
             player_slot,
             throttle,
             thrusts,
+            leans,
+            speed_class,
             internal_view,
             projectiles,
             running,
@@ -708,6 +710,8 @@ impl Audio {
                             * oag_core::math::SPEED_TO_KMH
                             * oag_core::math::SPEED_FIELD_GAIN,
                         throttle: player.then_some(throttle),
+                        lean: leans[slot],
+                        class: speed_class,
                     },
                     running,
                     position.to_array(),
@@ -736,6 +740,7 @@ impl Audio {
                             * oag_core::math::SPEED_TO_KMH
                             * oag_core::math::SPEED_FIELD_GAIN,
                         pedal: thrusts[slot],
+                        lean: leans[slot],
                         player,
                         racing: running && !thrust_gated,
                         internal: player && internal_view,

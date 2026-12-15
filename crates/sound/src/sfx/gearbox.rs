@@ -16,7 +16,7 @@ use oag_title::SequenceTick;
 
 use super::banks::load_cue_record;
 use super::layers::{self, CueVoice, Where, start as start_voices};
-use super::xfade::{ENGINE_BUS_RATIO, distance_factor, table_name};
+use super::xfade::{ENGINE_BUS_RATIO, bend_ratio, distance_factor, table_name};
 
 /// The speed field below which the pedal does nothing and, released, the box
 /// resets to gear one.
@@ -25,8 +25,15 @@ const ENGAGE_FIELD: f32 = 30.0;
 const XPRESS_HIGH_FIELD: f32 = 300.0;
 /// The pedal's full value, which the press sound waits for.
 const PEDAL_FULL: f32 = 100.0;
-/// What the shifted voice and the plain voice move by, per tick the pedal moved.
-const VOICE_STEP: f32 = 0.05;
+/// What the shifted voice and the plain voice move by, per tick the lean moved. The
+/// original steps by 0.05 an update; half of it a 60 Hz tick assumes the 30 updates a
+/// second 2048 draws at (chosen, not measured).
+const VOICE_STEP: f32 = 0.05 / 2.0;
+/// The bend a band voice takes per unit of lean, as a share of its waveform's own bend
+/// range (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "Gains and pitch").
+const LEAN_BEND: f32 = -0.2;
+/// A full bend down, as [`bend_ratio`] reads it.
+const FULL_BEND: f32 = 32768.0;
 /// The gear the box falls back to after the top one ends.
 const AFTER_TOP_GEAR: u8 = 4;
 const TOP_GEAR: u8 = 5;
@@ -67,7 +74,8 @@ fn cue_name(ship: u8, gear: u8, accel: bool, shifted: bool, variant: u8) -> Stri
 pub enum Shot {
     /// `Ship_Gear_up`, on every Acc pair the player's box starts.
     GearUp,
-    /// `Ship_Gear`, on every Dec pair. The bank binds no waveform to it.
+    /// `Ship_Gear`, on every Dec pair. Its seven alternates are child cues named by
+    /// hash alone ([`shot_voices`]).
     Gear,
     /// `INT_gearchange`, before either, from the internal view.
     GearChange,
@@ -135,6 +143,8 @@ pub struct Inputs {
     pub speed_field: f32,
     /// The pedal, `0..=100`.
     pub pedal: f32,
+    /// The craft's steer lean, as [`super::xfade::Inputs::lean`].
+    pub lean: f32,
     /// Whether the craft is the local player's, which alone plays the one-shots.
     pub player: bool,
     /// Whether the countdown is over and the race still running.
@@ -165,8 +175,8 @@ pub struct Machine {
     /// The plain voice's gain (`+0x1d92`) and the `_G_` voice's (`+0x1d93`).
     plain: f32,
     shifted: f32,
-    /// The pedal at the last tick it moved.
-    last_pedal: f32,
+    /// The size of the lean at the last tick it moved (`+0x7688`).
+    last_lean: f32,
     /// The next pair starts without the gear-change one-shots ([`Self::resume`]).
     resumed: bool,
 }
@@ -183,7 +193,7 @@ impl Default for Machine {
             release_armed: false,
             plain: 1.0,
             shifted: 0.0,
-            last_pedal: 0.0,
+            last_lean: 0.0,
             resumed: false,
         }
     }
@@ -247,7 +257,7 @@ impl Machine {
                 self.decel_step(i, &mut draw, &mut out);
             }
         }
-        self.voice_step(i.pedal);
+        self.voice_step(i.lean.abs());
         self.pedal_shots(i, &mut out);
         out
     }
@@ -302,18 +312,23 @@ impl Machine {
         }));
     }
 
-    /// The `_G_` voice comes in as the pedal falls and goes as it rises.
-    fn voice_step(&mut self, pedal: f32) {
-        let step = if pedal > self.last_pedal {
+    /// The `_G_` voice comes in as the craft leans into a turn and goes as it levels.
+    fn voice_step(&mut self, lean: f32) {
+        let step = if lean > self.last_lean {
             VOICE_STEP
-        } else if pedal < self.last_pedal {
+        } else if lean < self.last_lean {
             -VOICE_STEP
         } else {
             return;
         };
-        self.last_pedal = pedal;
-        self.plain = (self.plain + step).clamp(0.0, 1.0);
-        self.shifted = (self.shifted - step).clamp(0.0, 1.0);
+        self.last_lean = lean;
+        self.plain = (self.plain - step).clamp(0.0, 1.0);
+        self.shifted = (self.shifted + step).clamp(0.0, 1.0);
+    }
+
+    /// The bend word the band voices hold now: a lean of either side lowers them.
+    fn bend(&self) -> i32 {
+        ((LEAN_BEND * self.last_lean).max(-1.0) * FULL_BEND) as i32
     }
 
     fn pedal_shots(&mut self, i: Inputs, out: &mut Vec<Action>) {
@@ -337,11 +352,19 @@ impl Machine {
     }
 }
 
+/// One band cue: its waveform and the semitones a full bend moves it.
+#[derive(Debug, Clone)]
+struct BandSound {
+    sound: Arc<oag_audio::Sound>,
+    down: i8,
+    up: i8,
+}
+
 /// One ship number's band cues, decoded: `[gear][accel][shifted][variant]`.
-type Bands = BTreeMap<(&'static str, bool, bool, u8), Arc<oag_audio::Sound>>;
+type Bands = BTreeMap<(&'static str, bool, bool, u8), BandSound>;
 
 /// The decoded gearbox cues of a race's grid.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Set {
     /// By ship number.
     ships: BTreeMap<u8, Arc<Bands>>,
@@ -366,6 +389,21 @@ impl Set {
     #[must_use]
     pub fn has_shot(&self, shot: Shot) -> bool {
         self.shots.contains_key(&shot)
+    }
+
+    /// The alternates a play of `shot` picks from, empty when it did not load.
+    #[must_use]
+    pub fn alternates(&self, shot: Shot) -> &[Vec<CueVoice>] {
+        self.shots.get(&shot).map_or(&[], Vec::as_slice)
+    }
+
+    /// This set with `shot` left out. A verification aid: a test renders a craft with and
+    /// without one cue and subtracts, to show what that cue added.
+    #[must_use]
+    pub fn without(&self, shot: Shot) -> Self {
+        let mut set = self.clone();
+        set.shots.remove(&shot);
+        set
     }
 }
 
@@ -400,15 +438,11 @@ pub(super) fn load(
                             continue;
                         }
                         let name = cue_name(n, gear, accel, shifted, variant);
-                        let sound = bank
-                            .cue_named_or_hashed(&name)
-                            .and_then(|record| load_cue_record(bank, &record, &name).ok())
-                            .and_then(|(loaded, _)| loaded.waveforms.into_iter().next());
-                        match sound {
-                            Some((sound, false)) => {
+                        match band_sound(bank, &name) {
+                            Some(sound) => {
                                 bands.insert(key, sound);
                             }
-                            _ => missing += 1,
+                            None => missing += 1,
                         }
                     }
                 }
@@ -440,8 +474,27 @@ pub(super) fn load(
     set
 }
 
+/// A band cue's waveform, or `None` when the bank does not hold it as a one-shot.
+fn band_sound(bank: &sblk::Bank, name: &str) -> Option<BandSound> {
+    let record = bank.cue_named_or_hashed(name)?;
+    let descriptor = bank.cue_tree_sounds(&record).into_iter().next()?;
+    let (loaded, _) = load_cue_record(bank, &record, name).ok()?;
+    let (sound, looping) = loaded.waveforms.into_iter().next()?;
+    (!looping).then_some(BandSound {
+        sound,
+        down: descriptor.bend_down,
+        up: descriptor.bend_up,
+    })
+}
+
 /// A one-shot's alternates: its timelines where the walk is complete, else each
 /// waveform alone.
+///
+/// The two gear cues choose between a wide pair, a narrow pair and one centred voice by
+/// cue variable 2, and their emitter holds `2` there for the whole race
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots"). A walk with
+/// variables also reads opcode `0x08`, which is how `Ship_Gear` reaches the child cues
+/// that hold its waveforms. The other shots have neither.
 fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice>>> {
     let name = shot.name();
     let record = bank
@@ -449,6 +502,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
     let walking = layers::Walking {
         hashed: true,
+        parameters: matches!(shot, Shot::Gear | Shot::GearUp).then_some([0, 0, 2, 0]),
         ..layers::Walking::default()
     };
     if let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? {
@@ -464,6 +518,25 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .collect())
 }
 
+/// Alternates drawn without putting one back until all have played, as `Ship_Gear`'s group
+/// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots").
+#[derive(Debug, Default)]
+struct Bag {
+    played: Vec<usize>,
+}
+
+impl Bag {
+    fn draw(&mut self, count: usize, rng: &mut Rng) -> usize {
+        if self.played.len() >= count {
+            self.played.clear();
+        }
+        let left: Vec<usize> = (0..count).filter(|i| !self.played.contains(i)).collect();
+        let pick = left[rng.below(left.len() as u32) as usize];
+        self.played.push(pick);
+        pick
+    }
+}
+
 /// The four band voice slots.
 const ACCEL_PLAIN: usize = 0;
 const ACCEL_SHIFTED: usize = 1;
@@ -477,6 +550,9 @@ pub struct Craft {
     ship: u8,
     machine: Machine,
     voices: [Option<VoiceId>; 4],
+    /// The semitones a full bend down and up moves each of `voices`.
+    ranges: [(i8, i8); 4],
+    gear_bag: Bag,
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -497,6 +573,8 @@ impl Craft {
             ship: n,
             machine: Machine::default(),
             voices: [None; 4],
+            ranges: [(0, 0); 4],
+            gear_bag: Bag::default(),
         })
     }
 
@@ -574,7 +652,11 @@ impl Craft {
                     let Some(alternates) = self.set.shots.get(&shot) else {
                         continue;
                     };
-                    let pick = rng.below(alternates.len() as u32) as usize;
+                    let pick = if shot == Shot::Gear {
+                        self.gear_bag.draw(alternates.len(), rng)
+                    } else {
+                        rng.below(alternates.len() as u32) as usize
+                    };
                     start_voices(
                         mixer,
                         &alternates[pick],
@@ -597,7 +679,9 @@ impl Craft {
             (DECEL_SHIFTED, shifted),
         ] {
             if let Some(id) = self.voices[slot] {
+                let (down, up) = self.ranges[slot];
                 mixer.set_gain(id, level * gain);
+                mixer.set_pitch(id, bend_ratio(self.machine.bend(), down, up));
                 mixer.set_pan(id, pan);
                 mixer.set_front(id, front);
             }
@@ -621,13 +705,17 @@ impl Craft {
         let (plain, shifted) = self.machine.gains();
         let first = if band.accel { ACCEL_PLAIN } else { DECEL_PLAIN };
         for (offset, shift, gain) in [(0, false, plain), (1, true, shifted)] {
-            let Some(sound) = bands.get(&(name, band.accel, shift, band.variant)) else {
+            let Some(BandSound { sound, down, up }) =
+                bands.get(&(name, band.accel, shift, band.variant))
+            else {
                 continue;
             };
+            self.ranges[first + offset] = (*down, *up);
             self.voices[first + offset] = mixer.play(oag_audio::Play {
                 gain: level * gain,
                 pan,
                 front,
+                pitch: bend_ratio(self.machine.bend(), *down, *up),
                 ..oag_audio::Play::once(Arc::clone(sound), bus)
             });
         }

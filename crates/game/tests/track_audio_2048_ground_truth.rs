@@ -14,6 +14,7 @@ use oag_game::sound::listener_of;
 use oag_gameplay::PlayerInputs;
 use oag_raceplay as race;
 use oag_sound::sfx::TrackEmitters;
+use oag_tables::handling::SpeedClass;
 
 const IMAGE: &str = "data/extracted/vita/PCSF00007";
 
@@ -369,4 +370,141 @@ fn a_2048_craft_at_cruise_is_heard_through_the_gearbox() {
     let rms = (window.iter().map(|s| s * s).sum::<f32>() / window.len() as f32).sqrt();
     println!("seconds 10 to 17: rms {rms:.4}");
     assert!(rms > 0.04, "the craft at cruise is silent: rms {rms}");
+}
+
+/// 2048's engine reads the craft's steer lean and the race's speed class
+/// (`docs/formats/2048-xfx.md`, "The per-tick law"): both reach the sound frame, and Zone,
+/// whose events author no class, gives none.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_race_hands_its_lean_and_class_to_the_sound() {
+    let Some(image) = oag_testdata::exact(IMAGE) else {
+        return;
+    };
+    for (mode, class) in [
+        (oag_race::Mode::TimeTrial, Some(SpeedClass::RAPIER)),
+        (oag_race::Mode::Zone, None),
+    ] {
+        let loaded = race::load(&race::Options {
+            source: image.display().to_string(),
+            track: Some(track(r"environments\altima")),
+            class: "RAPIER".into(),
+            mode,
+            ..race::Options::default()
+        })
+        .expect("loading the race");
+        let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        let turn = PlayerInputs::single(oag_gameplay::InputSnapshot {
+            stick_x: 1.0,
+            ..Default::default()
+        });
+        for _ in 0..60 {
+            race.tick(&turn);
+        }
+        let slot = race.core.player_slot();
+        let lean = race.core.sim.world.ships[slot].physics.steer_lean_follower;
+        let frame = oag_game::sound::frame_of(&race, vec![], vec![], vec![], vec![]);
+        assert!(frame.leans[slot] > 0.5, "{mode:?}: {}", frame.leans[slot]);
+        assert_eq!(frame.leans[slot], lean, "{mode:?}");
+        assert_eq!(frame.speed_class, class, "{mode:?}");
+    }
+}
+
+/// `ticks` of one race on the autopilot, played into one sound engine per `edits`, each of which
+/// changes the frame it is handed. `None` without the disc.
+fn engine_dumps<const N: usize>(
+    label: &str,
+    ticks: usize,
+    edits: [fn(&mut oag_sound::sfx::RaceFrame); N],
+) -> Option<[Vec<u8>; N]> {
+    let image = oag_testdata::exact(IMAGE)?;
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        track: Some(track(r"environments\altima")),
+        class: "FLASH".into(),
+        mode: oag_race::Mode::TimeTrial,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.set_autopilot(true);
+    let scratch = oag_testdata::scratch::dir(label);
+    let mut index = 0;
+    let mut engines = edits.map(|edit| {
+        let wav = scratch.path().join(index.to_string()).with_extension("wav");
+        index += 1;
+        let audio = oag_sound::Audio::open(
+            &oag_sound::settings::Settings {
+                music_volume: oag_sound::Volume::OFFERED[0],
+                ..Default::default()
+            },
+            Some(wav.clone()),
+            None,
+            oag_audio::MIN_BUFFER,
+            false,
+        );
+        (edit, wav, audio)
+    });
+    for _ in 0..ticks {
+        race.tick(&PlayerInputs::none());
+        for (edit, _, audio) in &mut engines {
+            let mut frame = oag_game::sound::frame_of(&race, vec![], vec![], vec![], vec![]);
+            edit(&mut frame);
+            audio.race_tick(frame);
+            audio.tick();
+        }
+    }
+    Some(engines.map(|(_, wav, audio)| {
+        audio.finish().expect("writing the dump");
+        let wav = std::fs::read(&wav).expect("the dump");
+        assert!(wav.len() > ticks * 3_000, "a short dump: {}", wav.len());
+        wav
+    }))
+}
+
+/// The voices follow what the frame carries: one race played into three sound engines, one of
+/// them told of no lean and one of another class, gives three different dumps.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_engine_sounds_by_its_lean_and_its_class() {
+    let Some([raced, level, phantom]) = engine_dumps(
+        "lean-2048",
+        12 * 60,
+        [
+            |_| {},
+            |frame| frame.leans = Default::default(),
+            |frame| frame.speed_class = Some(SpeedClass::PHANTOM),
+        ],
+    ) else {
+        return;
+    };
+    assert!(raced != level, "the lean changed nothing");
+    // At race speed the crossfade is past its last layer, so the last two seconds carry the
+    // lean through the gearbox alone.
+    let tail = |wav: &[u8]| wav[wav.len() - 2 * 192_000..].to_vec();
+    assert!(
+        tail(&raced) != tail(&level),
+        "the lean changed nothing in the gearbox"
+    );
+    assert!(raced != phantom, "the class changed nothing");
+}
+
+/// On the grid the gearbox is silent, so a lean can only reach the crossfade.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_crossfade_on_the_grid_sounds_by_the_lean() {
+    let Some([level, leaning]) = engine_dumps(
+        "grid-lean-2048",
+        90,
+        [
+            |frame| frame.leans = Default::default(),
+            |frame| frame.leans = [0.7; oag_gameplay::MAX_SHIPS],
+        ],
+    ) else {
+        return;
+    };
+    assert!(
+        level != leaning,
+        "the lean changed nothing in the crossfade"
+    );
 }

@@ -7,7 +7,8 @@ Program `/2048/eboot-vita-2048-eu-v104.elf` (v1.04). 2026-12-04, lane
 checked against the shipped banks. Nothing was run on a Vita.
 
 **State machine: 80. Initial values: 85. Trigger conditions of the press and
-release sounds: 75. Voice levels: chosen, not measured.**
+release sounds: 75. Gains and pitch of the band voices: 88 (2026-12-15, the same
+law in Omega's build). Voice levels: chosen, not measured.**
 
 The port is `oag_sound::sfx` (`gearbox.rs`). Offsets below are the byte offsets
 of the ship object; the decompiler's `param_5[n]` is word `n`, byte `4n`
@@ -59,18 +60,38 @@ Band voices are started for **every** ship, with no player gate. The handle of
 a name starting with `~` is stored through the pointer passed to the start
 (`FUN_812619f4`); "has ended" is `FUN_81261bf6` on that handle.
 
-## Gains
+## Gains and pitch
 
-The plain voice's gain is `+0x7648`, the `_G_` voice's `+0x764c`; the
-constructor sets them to `1.0` and `0.0`. Each tick the value `*(ship + 0x6098)`
-(the one channel 4 is `70 *`) moved since the last move, the plain gain takes
-`+0.05` for a rise and `-0.05` for a fall and the `_G_` gain the opposite,
-both clamped to `0..1`. A third value, `-0.2 *` that value, is written to each
-voice's `+4` word; what the word does is unread and it is not ported.
+Read again at instruction level 2026-12-15 (`0x812ced58` to `0x812cee3e`). All of it follows
+`x = |*(ship + 0x6098)|`, the size of the craft's **steer lean**, which is not the pedal
+([2048-xfx.md](../../../formats/2048-xfx.md#the-steer-lean)), against its value the last time it
+moved (`+0x7688`):
 
-**Chosen, not measured:** this port moves the gains on the throttle (the writer
-of `+0x6098` is unfound), and the level of a voice is the crossfade engine's
-(`ENGINE_BUS_RATIO` times the per-craft distance factor) times those gains.
+| `x` | plain gain `+0x7648` (starts 1.0) | `_G_` gain `+0x764c` (starts 0.0) |
+| --- | --- | --- |
+| above the last | `-0.05` | `+0.05` |
+| below the last | `+0.05` | `-0.05` |
+| the same | unchanged | unchanged |
+
+both clamped to `0..1`. So the `_G_` voice comes in while a craft leans into a turn and gives way
+to the plain one as it levels. (An earlier reading of this page had the direction reversed and the
+value as the pedal's.)
+
+**Pitch.** When `x` moved, `-0.2 * x` goes to `+0x7650` and from there to each voice's `+4`.
+`FUN_81261e9c` adds the doppler term to it and stores the sum at `+0x20` of SCREAM's parameter
+block, with bit `2` of the block's flags set on a start (`0x2622fe`, `orrs #0xe`) and on an update
+(`0x26222c`). `FUN_81352dac` clamps it to `-1..1` into the handle's `+0x154`, and
+`Scream_ComputePitchRatio` (`0x8135718a`, 85) makes it `2^(units / 1536)`, `units` being the
+word times the waveform's own bend range, the down range for a negative word. 1,536 units is twelve
+semitones of 128. So the word is **a share of the waveform's authored bend range**, and a lean
+lowers the note of a cue that authors one: Feisar's 48 band cues bend by 4 semitones, so a full stick on
+a `shipAmount` of 1.3 lowers them by about one, and the other four teams' 192 author none and hold
+their pitch (counted over the shipped bank).
+
+The port takes both. **Chosen, not measured:** the gain step is half of `0.05` a 60 Hz tick, for
+the 30 updates a second 2048 draws at; the level of a voice is the crossfade engine's
+(`ENGINE_BUS_RATIO` times the per-craft distance factor) times these gains. The doppler term on
+the band voices is not ported.
 
 ## One-shots
 
@@ -78,7 +99,7 @@ of `+0x6098` is unfound), and the level of a voice is the crossfade engine's
 | --- | --- | --- | --- |
 | `INT_gearchange` | before every pair start, from the internal view | yes | yes |
 | `Ship_Gear_up` | every Acc start | yes | yes |
-| `Ship_Gear` (gain 0.5) | every Dec start | yes | loads nothing |
+| `Ship_Gear` (gain 0.5) | every Dec start | yes | yes |
 | `xpress` / `xpress_low` | pedal reaching `100` while armed, `B > 300` / `B <= 300`, phase above 1 | yes | yes |
 | `xrelease` | pedal reaching `0` while armed | yes | yes |
 | `flaps_l`, `flaps_r` | a pad button of the control scheme | yes | no |
@@ -86,8 +107,38 @@ of `+0x6098` is unfound), and the level of a voice is the crossfade engine's
 | `c_AfterburnerIg` | not called from this function | | no |
 | `BLANKEVENT` | follows each press and release | | authored nowhere |
 
-`Ship_Gear` runs `[30, 08 * 7]`, and its seven child records name no cue and
-no index, so it starts no waveform in this bank.
+`Ship_Gear` is a `0x30` group of seven `0x08` records, one alternate each, every record naming its
+child by hash alone: cues 66 to 72 of the same bank (95, walked over the shipped bank). The group's
+record is `[7, 1, 1, 6]`: count, stride, mode and history. `FUN_8134f1b4` ("Random Play Ex") in mode 1
+with a history of the count less one is a shuffle bag: it draws among the alternates not yet played,
+works out the last one left, then clears the history and starts again (88). The port draws the same
+way. One approximation: the walk applies the parent cue's volume (120) and the record's (127), not the
+child cue's own (110), which the shared reader drops for every child.
+
+**Which voices: cue variable 2, which is always 2 here (88, static).** Each alternate of `Ship_Gear`
+and of `Ship_Gear_up` opens with two `0x22` guards on variable 2 and authors three versions:
+
+| Variable 2 | `Ship_Gear` | `Ship_Gear_up` |
+| --- | --- | --- |
+| 0 | a pair at 90 and 270 degrees, the second five 240 Hz sequence ticks late | a pair at 90 and 270, together |
+| 1 | a pair at 30 and 330 degrees, the same delay | a pair at 30 and 330, together |
+| 2 and above | one voice at 0 degrees | one voice at 0 degrees |
+
+The box posts on its own emitter, `ship + 0x7634`, not on the craft's (`ship + 0x5580`). An emitter's
+update copies its four variables (`+0x8c` to `+0x98`) into each voice (`FUN_81260fd4` into
+`FUN_81261e9c`, where a negative one leaves the voice's zero), as on HD
+([cue-variables.md](../ps3-hdfury-eu/cue-variables.md)). For variable 2:
+
+- the ship constructor (`FUN_811c82dc`) sets the craft's perspective word `ship + 0x55b4` to `2`;
+- the team constructor, which calls it, copies that word into the new box emitter's `+0x94`
+  (`0x812c8530`);
+- the per-frame perspective (0 cockpit, 1 chase, 2 others) is stored in the craft's emitter alone
+  (`0x812cd218`, `0x812cef56`). None of the uses of `ship + 0x7634` found by its offset writes `+0x94`
+  again.
+
+So the player hears the centred version in every view. The 240 band cues and the press,
+release and `INT_gearchange` cues have no such guard (walked at 0, 1 and 2, the same voices).
+`Land_antigrav` has, and is not wired.
 
 `flaps_*`: `FUN_8122d1e0` reads the pad's pressed state for a button index
 from a per-player table (`DAT_818a5058`, stride `0x144`), copied from
@@ -110,8 +161,8 @@ resolves only `c_AfterburnerIg`, so a Zone race has no gearbox, and
 
 ## Checked against Omega
 
-*Checked, applies, not wired.* Omega builds `~Ship1_%s` to `~Ship5_%s` over the
-same `LowAcc_%d`, `MidDec_G_%d`, `vHighAcc_%d` bands (`FUN_0130b8c0`,
-[wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), but posts them as Wwise events
-with game parameters, and its team mapping adds the HD teams. Its own state
-machine is unread.
+*Checked, applies, not wired.* Omega's `FUN_0130b8c0` is this function with Wwise in SCREAM's
+place ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)): the same band names, gains,
+`-0.2 * x`, lean and class factors. What differs: the 1.07 executable no longer holds the strings
+`Ship_Gear`, `Ship_Gear_up` or `INT_gearchange` (the base executable does), its team mapping adds the
+HD teams, and the crossfade is five Wwise game parameters.

@@ -754,15 +754,14 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     code_pitch: None,
     code_sideshift: None,
     code_start_boost: None,
-    // Omega's teams author `<Tilt>` and its parser reads `shipAmount`/`shipSpeed`; the consumer
-    // was not located, so HD's law is inherited.
-    tilt_steer_lean: Some(oag_title::pre_race::Sourced::inherited(10.0, "Wipeout HD")),
-    tilt_camera_lean: Some(oag_title::pre_race::Sourced::inherited(
+    // `FUN_01328480` runs HD's two lean filters on the four `<Tilt>` gains
+    // (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`, "The engine's update").
+    tilt_steer_lean: Some(oag_title::pre_race::Sourced::measured(10.0)),
+    tilt_camera_lean: Some(oag_title::pre_race::Sourced::measured(
         oag_title::craft_laws::TiltCameraLean {
             smooth_rate: 6.0,
             sideshift_offset: 0.5,
         },
-        "Wipeout HD",
     )),
 };
 
