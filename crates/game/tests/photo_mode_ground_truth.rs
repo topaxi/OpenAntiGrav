@@ -1027,16 +1027,20 @@ fn a_motion_blur_shot_smears_what_it_should_and_any_input_abandons_it() {
              hold left 2; ticks 3; hold left 2; ticks 3; press cross; ticks 3; \
              screenshot SHOTS/plain-hud.png; ticks 3; \
              hold right 2; ticks 3; press cross; ticks 3; until photo_job=hud within 800; \
-             press circle; until photo_job=none within 800; ticks 3"
+             press circle; until photo_job=none within 800; ticks 3; \
+             press cross; ticks 3; ticks 20; expect photo_job!=none; hold left 3; ticks 3; \
+             until photo_job=none within 20; ticks 5"
         ),
         &shots,
     );
     assert!(run.status.success(), "{}", run.stderr);
     let photos = the_photos(&run);
+    // The last shot of the script is abandoned by an input while its frames are drawn: the
+    // script checks that it started and ends it, and it adds no seventh file.
     assert_eq!(
         photos.len(),
         6,
-        "a plain shot, a track blur, a ship blur, then a ship blur, a plain shot and a track blur with the HUD: {photos:?}"
+        "a plain shot, a track blur, a ship blur, then a ship blur, a plain shot and a track blur with the HUD, and nothing from the abandoned one: {photos:?}"
     );
     let [plain, track, ship, ship_hud, plain_hud, track_hud] =
         [0, 1, 2, 3, 4, 5].map(|i| decode(&photos[i]));
@@ -1081,30 +1085,6 @@ fn a_motion_blur_shot_smears_what_it_should_and_any_input_abandons_it() {
     );
     // `--from-png` draws the same shots again from their frames.
     from_png_blur::blurred_shots_are_drawn_again(GAME, &image, &run, &photos);
-    // Any input abandons a shot under way, and the rest of the shot is not written.
-    let abandoned = drive(
-        &image,
-        "mblur-abandon",
-        &format!(
-            "{to_the_race} press start; {down}{down}{down}{down} hold right 1; ticks 2; \
-             {down} hold right 260; ticks 3; press cross; ticks 3; ticks 20; hold left 3; \
-             ticks 3; until photo_job=none within 20; ticks 5"
-        ),
-        &shots,
-    );
-    assert!(abandoned.status.success(), "{}", abandoned.stderr);
-    assert!(
-        the_photos(&abandoned).is_empty(),
-        "an abandoned shot wrote a file: {:?}",
-        the_photos(&abandoned)
-    );
-    assert!(
-        abandoned.states.iter().any(|state| state
-            .get("photo_job")
-            .and_then(Value::as_str)
-            .is_some_and(|job| job != "none")),
-        "the shot never started"
-    );
 }
 
 /// One `key=value` of the drive's `photo_fx` line.

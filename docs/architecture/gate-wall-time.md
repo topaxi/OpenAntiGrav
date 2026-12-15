@@ -284,8 +284,51 @@ red). Alone, `cargo nextest run -p oag-game --run-ignored only -E
 'test(render_bench_ground_truth::no_input_changes_an_hd_benchmark)'`: 114 s to 76 s
 (load 35 to 56 during both).
 
+Second (2026-12-15): five tests of `pause_menu_ground_truth` launched the game
+twice where the second launch replayed the first one's script and went on (HD's
+PILOT ASSIST and GHOST lists, Omega's two lists, 2048's tile page and RESTART
+question). Each is one launch now that pauses the race again, with the states
+split at the second pause (2048's tile rows are read off the first pause of the
+run that goes on to quit). Same assertions; a wrong expected value on either side
+of the split turns all five red. The module goes from 55 launches to 50 and from
+2,243 G to 1,983 and 1,973 G user instructions (-12 %, two runs each, `perf stat
+-e instructions:u` over `cargo nextest run -p oag-game --run-ignored only -E
+'test(pause_menu_ground_truth::)'`). Its summed test seconds moved with load
+more than with the change (221 and 353 before, 215 and 179 after), so read the
+gate's wall as about 10 s shorter at most.
+
+Third (2026-12-15): `photo_mode_ground_truth`'s motion-blur test, the module's
+slowest, launched a second game that replayed the first one's race to abandon one
+shot. The first run now ends by starting a shot, expecting it under way,
+abandoning it and still holding six files (without the abandoning input it holds
+seven; without the shot the expectation fails). The test goes from 274.4 G to
+227.4 and 227.5 G user instructions (-17 %) and from 31.5 and 31.0 s to 27.9 and
+27.8 s alone.
+
+The other tests of `drive` and `photo_mode` with two or more launches compare the
+processes (a control race against a visit, quality profiles, two exit paths), so
+one launch would drop what they assert.
+
 ## Still open
 
+- **The `gpu-vram` cap on a 16 GiB card** (measured 2026-12-15, not changed).
+  274 group tests (the `pause_menu`, `drive`, `photo_mode`, `campaign_cursor`,
+  `render_bench`, `split_screen`, `omega_campaign_screens`, `shield_shell_scroll`,
+  `net_rejoin` and `net_hosted` modules), both arms under one hold of the gate
+  lock, the cap set by a copy of `.config/nextest.toml` passed with
+  `--config-file`, the discrete card's `mem_info_vram_used` sampled each second:
+
+  | cap | wall | summed test seconds | peak VRAM (1.6 GiB of it idle) | load at start |
+  | ---: | ---: | ---: | ---: | ---: |
+  | 4 | 523 s | 1,664 | 7,384 MiB | 54 |
+  | 6 | 354 s | 1,683 | 8,526 MiB | 4 |
+
+  All passed in both. One run per arm, and the cap-4 arm started on a loaded
+  machine, so read the flat summed seconds (no contention at 6) rather than the
+  wall ratio. A cap of 6 only where the card has 12 GiB or more would leave 8 GiB
+  cards as they are; nextest cannot make a group's size conditional, so it needs
+  a second group and profile or a generated config, and a check of the detection
+  on an 8 GiB card.
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
   run first in the same worktree (the `full` scope prebuilds the same debug
   workspace build); a lead who starts it cold pays the build there.

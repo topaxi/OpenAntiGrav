@@ -540,7 +540,8 @@ fn a_step_cuts_the_craft_for_three_frames_and_not_four() {
 /// The live screen through `--drive`, the real session ticking the picker, a press of the pad
 /// and frames read back: after a step right (Assegai to Mirage on a fresh profile) the settled
 /// hull is the width the capture draws for Mirage at rest. A screen that does not tick the fit
-/// draws the hull on the widget's own pose, a different size.
+/// draws the hull on the widget's own pose, a different size. The wait names Mirage because the
+/// preview reads `none` while its mesh loads, which a shot would take for an empty frame.
 #[test]
 #[ignore = "needs hdfury-ps3-eu-dec.iso under data/images and a GPU adapter"]
 fn the_live_screen_draws_the_hull_where_the_fit_rests_it() {
@@ -554,7 +555,7 @@ fn the_live_screen_draws_the_hull_where_the_fit_rests_it() {
         "boot; select racebox; press cross; until page=race; select launch_race; \
          press cross; until screen=picker; press cross; until screen.id=ship-select; \
          until opening_reads=landed; ticks 120; press right; screenshot {gap}; \
-         until screen.preview!=Assegai within 100000; ticks 240; screenshot {settled}; quit",
+         until screen.preview=Mirage within 100000; ticks 240; screenshot {settled}; quit",
         gap = shot("gap").display(),
         settled = shot("settled").display(),
     );
