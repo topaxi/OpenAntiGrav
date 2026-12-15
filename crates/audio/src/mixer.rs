@@ -183,6 +183,7 @@ pub struct Sound {
     channels: u16,
     sample_rate: u32,
     pan_volume_gain: f32,
+    group_limited: bool,
 }
 
 impl Sound {
@@ -219,7 +220,22 @@ impl Sound {
             channels,
             sample_rate,
             pan_volume_gain: 1.0,
+            group_limited: false,
         })
+    }
+
+    /// Marks this sound as one of several a cue keys together: [`Mixer::group`] limits them as a
+    /// group before they join the mix.
+    #[must_use]
+    pub fn with_group_limit(mut self) -> Self {
+        self.group_limited = true;
+        self
+    }
+
+    /// Whether [`Self::with_group_limit`] was called.
+    #[must_use]
+    pub fn group_limited(&self) -> bool {
+        self.group_limited
     }
 
     /// Overrides [`Sound::pan_volume_gain`] on an already-built `Sound`.
@@ -353,6 +369,8 @@ struct Voice {
     /// The voice stands still: no playhead, delay or fade moves and nothing is mixed. See
     /// [`Mixer::hold_unstarted`].
     held: bool,
+    /// The group limiter this voice sums into before the mix; see [`Mixer::group`].
+    group: Option<u8>,
 }
 
 impl Default for Voice {
@@ -377,6 +395,7 @@ impl Default for Voice {
             release: None,
             delay: 0,
             held: false,
+            group: None,
         }
     }
 }
@@ -500,6 +519,8 @@ pub struct Mixer {
     silent: bool,
     /// The master limiter that runs after the sum.
     limiter: Limiter,
+    /// The group limiters, allocated once; see [`Self::group`].
+    groups: Vec<Group>,
     /// Whether the limiter runs; see [`Self::set_limiting`].
     limiting: bool,
     /// Sample-rate remainder carried between [`Self::render_tick`] calls.
@@ -537,6 +558,9 @@ impl Mixer {
             clipped: 0,
             silent: false,
             limiter: Limiter::new(sample_rate.max(1)),
+            groups: (0..LIMIT_GROUPS)
+                .map(|_| Group::new(sample_rate.max(1)))
+                .collect(),
             limiting: true,
             tick_frame_remainder: 0,
         }
@@ -718,6 +742,7 @@ impl Mixer {
             release: None,
             delay: 0,
             held: false,
+            group: None,
         };
         Some(VoiceId {
             slot: slot as u16,
@@ -1032,6 +1057,7 @@ impl Mixer {
         if self.silent && self.binaural.is_none() {
             self.music_tap.clear();
             self.advance_voices(out.len() / CHANNELS);
+            self.retire_groups(out.len() / CHANNELS);
             return;
         }
         self.music_tap.clear();
@@ -1053,6 +1079,11 @@ impl Mixer {
         }
         let binaural = &mut self.binaural;
         let music_tap = &mut self.music_tap;
+        let groups = &mut self.groups;
+        for group in groups.iter_mut().filter(|g| g.open) {
+            group.sum.clear();
+            group.sum.resize(out.len(), 0.0);
+        }
 
         for voice in &mut self.voices {
             if voice.held {
@@ -1130,7 +1161,11 @@ impl Mixer {
             // shorter than the fade is shortened rather than swallowed.
             let closing = (f64::from(RELEASE_FRAMES) * step.abs()).min(frames as f64 / 4.0);
             let mut delay = voice.delay;
-            'frames: for (at, chunk) in out.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
+            let into: &mut [f32] = match voice.group {
+                Some(index) => &mut groups[usize::from(index)].sum,
+                None => &mut *out,
+            };
+            'frames: for (at, chunk) in into.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
                 let mut ended = false;
                 'frame: {
                     let fade = match voice_gate(
@@ -1261,6 +1296,9 @@ impl Mixer {
                 voice.delay = delay;
             }
         }
+
+        self.sum_groups(out);
+        self.retire_groups(out.len() / CHANNELS);
 
         if self.limiting {
             self.limiter.process(out);
@@ -1451,6 +1489,9 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 /// Gain of a voice dead behind the listener under the rear cue.
 pub const REAR_GAIN: f32 = 0.8;
 
+mod group;
 mod hold;
+use group::{Group, LIMIT_GROUPS};
+
 #[cfg(test)]
 mod tests;

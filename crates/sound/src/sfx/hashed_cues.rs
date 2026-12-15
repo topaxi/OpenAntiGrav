@@ -12,12 +12,7 @@ use super::{Banks, Cue, CueTables};
 impl Banks {
     /// Loads every cue `table` plays, by the name it gives, and reports every cue it does not
     /// play and every row that names no cue of this port. Never fails.
-    pub fn load_hashed_cues(
-        &mut self,
-        archives: &mut Archives,
-        table: &oag_title::HashedCues,
-        tick: oag_title::SequenceTick,
-    ) {
+    pub fn load_hashed_cues(&mut self, archives: &mut Archives, table: &oag_title::HashedCues) {
         let mut named: Vec<(Cue, &str)> = Vec::new();
         for cue in Self::hashed_candidates() {
             match table.get(cue.name()) {
@@ -36,15 +31,18 @@ impl Banks {
                 ));
             }
         }
-        // Only the Missile's cues are walked as lists; the others' lists are unchecked.
-        let (walked, flat): (Vec<_>, Vec<_>) = named
-            .into_iter()
-            .partition(|(cue, _)| matches!(cue, Cue::Missile | Cue::MissileTravel | Cue::LockOn));
-        self.load_named_as(archives, table.bank, table.list_tick, true, &walked);
-        self.load_named_as(archives, table.bank, tick, true, &flat);
-        // Held travel loops whose list keys several voices at once.
-        if table.list_tick.vita_handlers() && self.timelines.contains_key(&Cue::MissileTravel) {
-            self.layered_holds.insert(Cue::MissileTravel);
+        self.load_named_as(archives, table.bank, table.list_tick, true, &named);
+        // A held cue whose list keys several voices holds them all.
+        if table.list_tick.vita_handlers() {
+            let layered: Vec<Cue> = self
+                .timelines
+                .iter()
+                .filter(|(cue, variants)| {
+                    cue.held() && variants.iter().any(|variant| variant.layers.len() > 1)
+                })
+                .map(|(cue, _)| *cue)
+                .collect();
+            self.layered_holds.extend(layered);
         }
     }
 

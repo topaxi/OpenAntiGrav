@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::spatial::SpatialMode;
+use group::{GROUP_CEILING, LIMIT_GROUPS};
 
 fn tone(frames: usize, channels: u16, rate: u32) -> Arc<Sound> {
     let samples = (0..frames * channels as usize)
@@ -1167,5 +1168,109 @@ fn a_stopped_held_voice_frees_its_slot() {
             .play(Play::once(tone(4, 1, 44_100), Bus::Sfx))
             .is_some(),
         "the slot is free again"
+    );
+}
+
+fn loud(frames: usize) -> Arc<Sound> {
+    let samples = (0..frames * 2)
+        .map(|i| if (i / 2) % 40 < 20 { 30_000 } else { -30_000 })
+        .collect();
+    Arc::new(Sound::new(samples, 2, 48_000).expect("sound"))
+}
+
+fn out_peak(mixer: &mut Mixer, frames: usize) -> f32 {
+    let mut out = vec![0.0f32; frames * CHANNELS];
+    mixer.render(&mut out);
+    mixer.peak()
+}
+
+#[test]
+fn a_group_of_voices_sums_to_no_more_than_the_ceiling_and_a_lone_voice_is_untouched() {
+    let ids = |mixer: &mut Mixer, n: usize| -> Vec<VoiceId> {
+        (0..n)
+            .filter_map(|_| mixer.play(Play::looping(loud(4_800), Bus::Sfx)))
+            .collect()
+    };
+    let mut free = Mixer::new(48_000);
+    ids(&mut free, 3);
+    let ungrouped = out_peak(&mut free, 4_800);
+    assert!(
+        ungrouped > 2.0,
+        "three loud voices sum past the ceiling: {ungrouped}"
+    );
+
+    let mut grouped = Mixer::new(48_000);
+    let voices = ids(&mut grouped, 3);
+    grouped.group(&voices);
+    let peak = out_peak(&mut grouped, 4_800);
+    assert!(peak <= GROUP_CEILING + 1e-3, "{peak}");
+    assert!(peak > GROUP_CEILING * 0.9, "limited, not silenced: {peak}");
+
+    let mut single = Mixer::new(48_000);
+    let one = ids(&mut single, 1);
+    single.group(&one);
+    assert!(
+        single.voices.iter().all(|v| v.group.is_none()),
+        "one voice is no group"
+    );
+}
+
+#[test]
+fn a_finished_group_frees_its_limiter_and_the_pool_never_grows() {
+    let mut mixer = Mixer::new(48_000);
+    for _ in 0..(LIMIT_GROUPS * 3) {
+        let voices: Vec<VoiceId> = (0..2)
+            .filter_map(|_| mixer.play(Play::once(loud(480), Bus::Sfx)))
+            .collect();
+        mixer.group(&voices);
+        for _ in 0..4 {
+            out_peak(&mut mixer, 480);
+        }
+    }
+    assert!(
+        mixer.groups.iter().all(|g| !g.open),
+        "every group closed after its voices ended"
+    );
+    assert_eq!(mixer.groups.len(), LIMIT_GROUPS);
+}
+
+#[test]
+fn a_full_group_pool_plays_the_next_cue_ungrouped_and_drops_nothing() {
+    let mut mixer = Mixer::new(48_000);
+    let mut all = Vec::new();
+    for _ in 0..(LIMIT_GROUPS + 2) {
+        let voices: Vec<VoiceId> = (0..2)
+            .filter_map(|_| mixer.play(Play::looping(loud(4_800), Bus::Sfx)))
+            .collect();
+        mixer.group(&voices);
+        all.extend(voices);
+    }
+    assert_eq!(all.len(), 2 * (LIMIT_GROUPS + 2), "every voice started");
+    let grouped = mixer.voices.iter().filter(|v| v.group.is_some()).count();
+    assert_eq!(grouped, 2 * LIMIT_GROUPS, "the pool's worth are grouped");
+    assert!(
+        all.iter().all(|&id| mixer.is_playing(id)),
+        "the cues past the pool still sound, ungrouped"
+    );
+}
+
+#[test]
+fn a_stopped_held_group_gives_its_slot_back_after_its_tail() {
+    let mut mixer = Mixer::new(48_000);
+    let voices: Vec<VoiceId> = (0..2)
+        .filter_map(|_| mixer.play(Play::looping(loud(4_800), Bus::Sfx)))
+        .collect();
+    mixer.group(&voices);
+    out_peak(&mut mixer, 4_800);
+    assert!(mixer.groups.iter().any(|g| g.open));
+    for id in voices {
+        mixer.stop(id);
+    }
+    for _ in 0..8 {
+        out_peak(&mut mixer, 480);
+    }
+    assert!(
+        mixer.groups.iter().all(|g| !g.open),
+        "the slot is free after the loop ends"
     );
 }

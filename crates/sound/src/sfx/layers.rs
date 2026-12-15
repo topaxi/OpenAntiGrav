@@ -181,6 +181,10 @@ pub(super) struct Walking {
     /// Walk a `0x22` guard on the handler's four parameter bytes: zero for a cue whose
     /// caller supplies none, `[severity, surface, perspective, 0]` for 2048's contact cues.
     pub parameters: Option<[i8; 4]>,
+    /// Keep a walk that comes to one centred voice at tick zero as a timeline: the list chose
+    /// that voice for these parameters, where the flat pick would draw among every waveform the
+    /// cue binds (2048's weapon cues at another craft's perspective).
+    pub keep_flat: bool,
 }
 
 /// Every alternate combination of `name` as a timeline, when it is worth one.
@@ -219,6 +223,7 @@ pub(super) fn timelines(
         zero_waits,
         cue_variables,
         parameters,
+        keep_flat,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -269,7 +274,7 @@ pub(super) fn timelines(
             && t.grains[0].scale == 1.0
             && !audible_bend(&t.grains[0])
     });
-    if flat && cue_variables.is_none() {
+    if flat && cue_variables.is_none() && !keep_flat {
         return Ok(None);
     }
     // HD's `navUp` and `navDown` key `whooshUp`/`whooshDown` at 180 degrees
@@ -298,6 +303,7 @@ pub(super) fn timelines(
 
     let mut decoder = Decoder {
         rear,
+        group_limited: keep_flat,
         ..Decoder::default()
     };
     let mut out = Vec::with_capacity(all.len());
@@ -384,6 +390,8 @@ pub(super) fn guarded(
 struct Decoder {
     /// Stamped on every [`Layer`] built.
     rear: RearPan,
+    /// Every sound built is one of a group the mixer limits together ([`Sound::with_group_limit`]).
+    group_limited: bool,
     pcm: BTreeMap<u32, Arc<Vec<i16>>>,
     sounds: BTreeMap<(u32, u32), Arc<Sound>>,
 }
@@ -412,10 +420,12 @@ impl Decoder {
         let sound = match self.sounds.get(&key) {
             Some(sound) => Arc::clone(sound),
             None => {
-                let sound = Arc::new(
-                    Sound::shared(Arc::clone(samples), 1, grain.sound.sample_rate())?
-                        .with_pan_volume_gain(gain),
-                );
+                let mut sound = Sound::shared(Arc::clone(samples), 1, grain.sound.sample_rate())?
+                    .with_pan_volume_gain(gain);
+                if self.group_limited {
+                    sound = sound.with_group_limit();
+                }
+                let sound = Arc::new(sound);
                 self.sounds.insert(key, Arc::clone(&sound));
                 sound
             }
@@ -579,6 +589,20 @@ pub fn start(mixer: &mut Mixer, voices: &[CueVoice], bus: Bus, at: Where) -> Vec
 /// [`start`] with the caller saying whether the cue has an off-centre voice
 /// anywhere, for a list that keys its voices a tick at a time.
 pub(super) fn start_panned(
+    mixer: &mut Mixer,
+    voices: &[CueVoice],
+    bus: Bus,
+    at: Where,
+    any_off_centre: bool,
+) -> Vec<VoiceId> {
+    let started = start_each(mixer, voices, bus, at, any_off_centre);
+    if voices.iter().filter(|v| v.sound.group_limited()).count() > 1 {
+        mixer.group(&started);
+    }
+    started
+}
+
+fn start_each(
     mixer: &mut Mixer,
     voices: &[CueVoice],
     bus: Bus,

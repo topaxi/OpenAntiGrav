@@ -597,7 +597,7 @@ impl Banks {
                     timelines: &mut self.timelines,
                     programs: &mut self.programs,
                     others_programs: None,
-                    players: None,
+                    players: tick.vita_handlers().then_some(&mut self.player_timelines),
                     contacts: contact.then_some(&mut self.contacts),
                 },
                 &mut report,
@@ -1075,10 +1075,10 @@ fn contact_variants(
     Some(build())
 }
 
-/// 2048's cues whose list branches on a cue variable to key the voices that
-/// sound together (`docs/formats/2048-audio.md`, "The Missile's two voices").
-fn switches_on_parameters(cue: Cue) -> bool {
-    matches!(cue, Cue::Missile | Cue::MissileTravel)
+/// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices").
+fn switches_on_perspective(cue: Cue) -> bool {
+    cue.bank() == BankName::Weapons || cue == Cue::PadRefused
 }
 
 /// Resolves one cue in one bank blob and decodes what it binds.
@@ -1101,7 +1101,17 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
     let timeline = if cue == Cue::Engine {
         Ok(None)
     } else if tick.walks_cue_variables() && cue.walks_variables() {
-        race_variants(&bank, (cue, name), tick)
+        race_variants(&bank, (cue, name), tick, |variables| layers::Walking {
+            cue_variables: Some(variables),
+            ..layers::Walking::default()
+        })
+    } else if tick.vita_handlers() && !read.contact && switches_on_perspective(cue) {
+        race_variants(&bank, (cue, name), tick, |variables| layers::Walking {
+            hashed,
+            parameters: Some(variables),
+            keep_flat: true,
+            ..layers::Walking::default()
+        })
     } else {
         layers::timelines(
             &bank,
@@ -1111,7 +1121,6 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
                 front_end: cue.bank() == BankName::Frontend,
                 replace_with_child: Cue::COUNTDOWN.contains(&cue) || cue == Cue::StartBeat,
                 hashed,
-                parameters: (tick.vita_handlers() && switches_on_parameters(cue)).then_some([0; 4]),
                 ..layers::Walking::default()
             },
         )
@@ -1122,7 +1131,12 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
             })
         })
     };
-    let program = if cue.repeats() || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list()) {
+    let runs_vita_list =
+        tick.vita_handlers() && !read.contact && cue.held() && matches!(timeline, Ok(None));
+    let program = if cue.repeats()
+        || runs_vita_list
+        || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())
+    {
         layers::program(&bank, name, tick, cue.variables(true), hashed)
     } else {
         Ok(None)
@@ -1156,18 +1170,9 @@ fn race_variants(
     bank: &sblk::Bank,
     (cue, name): (Cue, &str),
     tick: oag_title::SequenceTick,
+    walking: impl Fn([i8; 4]) -> layers::Walking,
 ) -> TimelineResult {
-    let build = |player: bool| {
-        layers::timelines(
-            bank,
-            name,
-            tick,
-            layers::Walking {
-                cue_variables: Some(cue.variables(player)),
-                ..layers::Walking::default()
-            },
-        )
-    };
+    let build = |player: bool| layers::timelines(bank, name, tick, walking(cue.variables(player)));
     let silent = |timelines: &[Timeline]| timelines.iter().all(|t| t.layers.is_empty());
     let Some(anyone) = build(false)? else {
         return Ok(None);
