@@ -114,7 +114,7 @@ the release rather than of this project:
 | TRACK | `Data\Plugins\PI001\Definition.xml`, and the label from the language's string table |
 | LANGUAGE | the language plugins `PI008`-`PI012` |
 | TEAM | `values_from = "teams"` - the roster [`boot::load_teams`](../../crates/game/src/boot/roster.rs) read off the open source's own declared definition plus any mounted pack, not a repository list |
-| SPEED CLASS | `values_from = "speed_classes"` - the booted title's own per-team `handlingstats.xml` ladder, off `oag_title::SpeedClasses`, **narrowed to `is_offered_on_race_page`**: four rungs, always, even on a Wipeout Pure boot whose own ladder authors five. On the RACE REMIX page (the official mod `oag.remix`, [mods](../tools/mods.md#official-mods-assetsmodsofficial)) it is `values_from = { query = "speed_classes_union" }` instead: the **union** across every title this machine can open a source for, filtered only by `is_selectable`. Four rungs on Pulse and HD, **five on Wipeout Pure**, whose `VECTOR` sits below `VENOM` - so the remix row is five exactly when a Pure source is mounted, and no flag implements that. See [below](#speed-class-vector-is-confined-to-race-remix) for why the two pages disagree |
+| SPEED CLASS | `values_from = "speed_classes"` - the booted title's own per-team `handlingstats.xml` ladder, off `oag_title::SpeedClasses`, **narrowed to `is_offered_on_race_page`**: four rungs, even on a Wipeout Pure boot whose own ladder authors five. Pure then cuts it to the classes the profile has opened ([`pure-campaign.md`](../formats/pure-campaign.md), "The class gate"). On the RACE REMIX page (the official mod `oag.remix`, [mods](../tools/mods.md#official-mods-assetsmodsofficial)) it is `values_from = { query = "speed_classes_union" }` instead: the **union** across every title this machine can open a source for, filtered only by `is_selectable`. Four rungs on Pulse and HD, **five on Wipeout Pure**, whose `VECTOR` sits below `VENOM` - so the remix row is five exactly when a Pure source is mounted, and no flag implements that. See [below](#speed-class-vector-is-confined-to-race-remix) for why the two pages disagree |
 | MONITOR | winit's own monitor list, read every time the menus open |
 | WINDOW MODE / SIZE / ASPECT / RENDER SCALE / RECONSTRUCTION / UPSCALER SHARPNESS / BRIGHTNESS / GAMMA / FIELD OF VIEW | `oag_display::display`, pinned to its own `ALL`/`OFFERED` lists by a test |
 | MSAA | `values_from = "msaa_levels"` - off and 4x everywhere, 2x, 8x and 16x where the adapter takes them ([ADR-0114](adr/0114-msaa-levels-are-the-adapters.md)) |
@@ -432,6 +432,13 @@ count, scroll window, pad movement and the pointer's regions agree it is gone.
 A cursor on the row moves to the next one (the previous, if it was last).
 Greyed (`disabled_by`) stays for a choice another setting turned off: that row
 tells the player what took it away, a hidden empty one has nothing to tell.
+
+**SPEED CLASS is the exception, and stays with one value** (2026-12-15). A fresh
+Wipeout Pure profile offers only `VENOM` on the RACE page (`Class Selection`
+opens `Vector` and `Venom`, and `VECTOR` is not offered on this page, see
+[below](#speed-class-vector-is-confined-to-race-remix)). The row still says
+which class will be raced and carries the Zone pin (`ZONE` in Zone and
+Detonator), and it becomes a choice once a later class opens.
 
 ### One row disabling another
 

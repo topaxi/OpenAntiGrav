@@ -68,6 +68,7 @@ const TITLE: &Title = &Title {
         effect_dir: r"Data\Nowhere",
         effect_dir_by_circuit: &[],
         hull_by_track_type: &[],
+        circuit_kinds: &["Race"],
         circuit_lineages: &[],
         zone: oag_title::ZoneCircuit::Prefixed("zone_"),
         zone_craft: oag_title::ZoneCraft::ModelsInTeam {

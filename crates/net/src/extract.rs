@@ -85,7 +85,7 @@ pub fn offer(source: &str) -> Result<Offer> {
         .filter(|track| raceable(track))
         .map(catalogue::Track::entry_name)
         .collect();
-    let tracks = race_tracks
+    let tracks = catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds)
         .iter()
         .filter(|track| raceable(track))
         .map(catalogue::Track::entry_name)

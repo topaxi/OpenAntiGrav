@@ -815,3 +815,96 @@ fn the_packs_add_their_leagues_teams_names_and_blurbs() {
         );
     }
 }
+
+/// The race box against the shipped definition: a fresh profile is offered the Alpha circuits
+/// and Zone 1 only, the join with the circuit list holding for every circuit the disc declares.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_race_box_offers_a_fresh_profile_alpha_and_the_first_zone_circuit() {
+    use oag_game::unlock::{Gate, Raced, race_page_classes};
+
+    for image in [
+        "data/images/pure-psp-usa.chd",
+        "data/images/pure-psp-eu.chd",
+    ] {
+        let Some((source, campaign)) = campaign(image) else {
+            continue;
+        };
+        let listed = oag_game::title_lists::catalogue(&source).expect("the catalogue");
+        let kind_of = |id: &str| {
+            campaign
+                .definition
+                .tracks
+                .iter()
+                .find(|t| t.name == id)
+                .map(|t| t.kind)
+        };
+        assert!(
+            listed.every_track.iter().all(|t| kind_of(&t.id).is_some()),
+            "{image}: every circuit joins the definition by name"
+        );
+        // What the race box lists: its Race and Classic circuits, and the Zone ones apart.
+        let mut tracks: Vec<_> = listed.tracks.iter().map(|(t, _)| t.clone()).collect();
+        for classic in ["Karbonis", "Sagarmartha", "Mandrashee", "Manor Top"] {
+            assert!(
+                tracks.iter().any(|t| t.id == classic),
+                "{image}: the race box lists {classic}"
+            );
+        }
+        tracks.extend(
+            listed
+                .every_track
+                .iter()
+                .filter(|t| kind_of(&t.id) == Some(oag_tables::pure_campaign::TrackKind::Zone))
+                .cloned(),
+        );
+        let mut archives = oag_pure::open(&source).expect("open as Pure");
+        let gate = Gate::read(oag_pure::TITLE, &mut archives);
+        let offered = |mode, store: &Store| {
+            let raced = Raced {
+                mode,
+                class: "venom",
+            };
+            gate.offered(&tracks, store, TITLE, raced)
+                .into_iter()
+                .map(|track| track.id)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let alpha = &campaign
+            .definition
+            .leagues
+            .iter()
+            .find(|league| league.name == "Alpha")
+            .expect("the Alpha league")
+            .tracks;
+        let fresh = Store::default();
+        let got = offered(oag_race::Mode::SingleRace, &fresh);
+        let mut want: std::collections::BTreeSet<String> = alpha.iter().cloned().collect();
+        want.insert("Zone 1".to_string());
+        assert_eq!(got, want, "{image}: a fresh profile's circuits");
+        for locked in ["Karbonis", "Zone 2", "Zone 4"] {
+            assert!(tracks.iter().any(|t| t.id == locked), "{image}: {locked}");
+            assert!(!got.contains(locked), "{image}: {locked} is locked");
+        }
+        let mut full = Store::default();
+        for class in PureClass::ALL {
+            for event in campaign.events(class) {
+                full.record_campaign(TITLE, &event.name, Some(Medal::Gold), None);
+            }
+        }
+        assert_eq!(
+            offered(oag_race::Mode::SingleRace, &full).len(),
+            tracks.len(),
+            "{image}: a profile with every gold is offered every circuit"
+        );
+        let classes: Vec<String> = race_page_classes(oag_pure::TITLE, &fresh)
+            .into_iter()
+            .map(|c| c.label)
+            .collect();
+        assert_eq!(
+            classes,
+            ["VENOM"],
+            "{image}: VECTOR stays off the race page"
+        );
+    }
+}

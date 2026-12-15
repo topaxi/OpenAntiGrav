@@ -115,6 +115,24 @@ impl PureCampaign {
             .map(|track| format!(r"{}\track.vex", track.location))
     }
 
+    /// Whether the circuit `name` (a `PI_Track`) is opened at `class`: its own rows and its
+    /// leagues', as the chain's Track Selection reads them. A circuit the definition does not
+    /// declare (a mod's own) is never held back.
+    #[must_use]
+    pub fn circuit_open(
+        &self,
+        name: &str,
+        class: PureClass,
+        medal_of: &dyn Fn(&str) -> Option<Medal>,
+    ) -> bool {
+        let progress = Progress {
+            class: class.title(),
+            medal_count: self.medal_count(medal_of),
+            medal_of,
+        };
+        pure_campaign::all_met(&self.definition.circuit_unlocks(name), &progress)
+    }
+
     /// Every event of one class, in list order.
     #[must_use]
     pub fn events(&self, class: PureClass) -> Vec<Event> {
@@ -188,6 +206,36 @@ pub struct Names<'a> {
     /// The disc's description of a row, from its screen's authored name, the
     /// item the screen picks and the row's own name; empty where it has none.
     pub describe: &'a dyn Fn(&str, &str, &str) -> String,
+}
+
+/// The speed classes the profile may choose: every class under `--unlock-all` or a title that
+/// gates none; else those a fresh profile offers, and each later class once the one before it
+/// holds a medal (any tier) in the gate's tournament (`ClassSelection_Build`,
+/// `docs/formats/pure-campaign.md`, "The class gate").
+#[must_use]
+pub fn classes_offered(
+    gate: Option<oag_title::ClassGate>,
+    unlock_all: bool,
+    medal_of: &dyn Fn(&str) -> Option<Medal>,
+) -> Vec<PureClass> {
+    let Some(gate) = gate.filter(|_| !unlock_all) else {
+        return PureClass::ALL.to_vec();
+    };
+    let mut offered: Vec<PureClass> = Vec::new();
+    for class in PureClass::ALL {
+        let starts = gate.at_start.contains(&class.title());
+        let earned = offered.last().is_some_and(|before| {
+            medal_of(&pure_campaign::tournament_event_name(
+                gate.opened_by,
+                before.title(),
+            ))
+            .is_some()
+        });
+        if starts || earned {
+            offered.push(class);
+        }
+    }
+    offered
 }
 
 /// The ids (the leaf of each ship directory) of the teams the profile has not
@@ -268,7 +316,7 @@ impl PureDisc {
     pub fn read(archives: &mut oag_assets::Archives, title: &oag_title::Title) -> Option<Self> {
         title.campaign.list_entry?;
         let campaign = load(archives, title)
-            .map_err(|error| log::warn!("{error:#} - no team is gated"))
+            .map_err(|error| log::warn!("{error:#} - no team or circuit is gated"))
             .ok()?;
         let root_screens = title.front_end.and_then(|front_end| {
             let blob = archives.read_name(front_end.root).ok()?;

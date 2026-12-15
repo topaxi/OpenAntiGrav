@@ -1,7 +1,11 @@
-//! Which circuits the Race Box offers: the disc's own `<Unlock Grid="...">`
+//! Which circuits and speed classes the Race Box offers: the disc's own `<Unlock>`
 //! rows, evaluated against the campaign progress this build persists.
 //!
-//! **Pulse only.** `TrackSelection_PopulateList` (`0x088edf3c`) keeps a
+//! **Pure** gates on its list campaign's rows (`Track Selection` and `Class Selection` in
+//! its own chain, `docs/formats/pure-campaign.md`, "Unlocks"): a circuit by its own and its
+//! leagues' rows at the class being raced, a class by [`pure_list::classes_offered`].
+//!
+//! **Pulse** gates on its campaign grids. `TrackSelection_PopulateList` (`0x088edf3c`) keeps a
 //! `PI_Track` only when `Definition_IsUnlocked` (`0x0888e29c`) passes - a
 //! locked circuit is **absent from the list, not greyed** (decompile; and a
 //! live capture, where the list went from 3 circuits to 24 with the
@@ -30,6 +34,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 mod model_gate;
 pub use model_gate::ModelGate;
+
+use std::sync::Arc;
+
+use crate::campaign::pure_list::{self, PureDisc};
+use oag_tables::pure_ai_stats::PureClass;
 
 use oag_tables::race_campaign::{self, Grid, Medal};
 
@@ -116,6 +125,61 @@ pub fn unlock_all() -> bool {
     UNLOCK_ALL.load(Ordering::Relaxed)
 }
 
+/// The race a circuit is being offered for: Pure's rows name "the class being played".
+#[derive(Debug, Clone, Copy)]
+pub struct Raced<'a> {
+    pub mode: oag_race::Mode,
+    /// The speed class as a settings value or the disc spells it; an unknown name reads Venom.
+    pub class: &'a str,
+}
+
+impl Raced<'_> {
+    fn pure_class(self) -> PureClass {
+        PureClass::ALL
+            .into_iter()
+            .find(|class| class.title().eq_ignore_ascii_case(self.class))
+            .unwrap_or(PureClass::Venom)
+    }
+}
+
+/// The race page's speed classes: the title's own, cut to those the profile has opened
+/// ([`pure_list::classes_offered`]; only Pure gates any).
+#[must_use]
+pub fn race_page_classes(
+    title: &'static oag_title::Title,
+    records: &Store,
+) -> Vec<oag_ui::menu::Choice> {
+    let medal_of = campaign_medal_of(records, title.name, race_campaign::MedalTiers::standard());
+    let open = pure_list::classes_offered(title.campaign.classes_at_start, unlock_all(), &medal_of);
+    let gated = title.campaign.classes_at_start.is_some();
+    crate::scoreboard::speed_class_choices(title)
+        .into_iter()
+        .filter(|choice| {
+            !gated
+                || open
+                    .iter()
+                    .any(|class| class.title().eq_ignore_ascii_case(&choice.value))
+        })
+        .collect()
+}
+
+/// `stored` if the race page offers it on `title`, else that page's first class; `stored`
+/// unchanged on a title that gates no class.
+#[must_use]
+pub fn open_class(title: &'static oag_title::Title, records: &Store, stored: &str) -> String {
+    if stored.is_empty() || title.campaign.classes_at_start.is_none() {
+        return stored.to_string();
+    }
+    let offered = race_page_classes(title, records);
+    let held = offered
+        .iter()
+        .any(|choice| choice.value.eq_ignore_ascii_case(stored));
+    match offered.first() {
+        Some(first) if !held => first.value.clone(),
+        _ => stored.to_string(),
+    }
+}
+
 /// What gates a title's circuits.
 #[derive(Debug, Clone, Default)]
 pub struct Gate {
@@ -123,24 +187,50 @@ pub struct Gate {
     /// nothing gates: a title that authors no `<Unlock>` on its circuits, or
     /// `--unlock-all`.
     grids: Option<Vec<Grid>>,
+    /// Pure's list campaign, whose circuit and league rows gate instead.
+    list: Option<Arc<PureDisc>>,
 }
 
 impl Gate {
     /// Nothing gates: every circuit is offered.
     #[must_use]
     pub fn open() -> Self {
-        Self { grids: None }
+        Self {
+            grids: None,
+            list: None,
+        }
     }
 
     /// Circuits gate on `grids`' own medal points.
     #[must_use]
     pub fn on_grids(grids: Vec<Grid>) -> Self {
-        Self { grids: Some(grids) }
+        Self {
+            grids: Some(grids),
+            list: None,
+        }
     }
 
-    /// Whether `track` is offered given `records` for the title `title`.
+    /// Circuits gate on a list campaign's own rows (Pure).
     #[must_use]
-    pub fn offers(&self, track: &Track, records: &Store, title: &str) -> bool {
+    pub fn on_list(disc: Arc<PureDisc>) -> Self {
+        Self {
+            grids: None,
+            list: Some(disc),
+        }
+    }
+
+    /// Whether `track` is offered for `raced` given `records` for the title `title`.
+    #[must_use]
+    pub fn offers(&self, track: &Track, records: &Store, title: &str, raced: Raced<'_>) -> bool {
+        if let Some(disc) = self.list.as_deref() {
+            let tiers = race_campaign::MedalTiers::standard();
+            return unlock_all()
+                || disc.campaign.circuit_open(
+                    &track.id,
+                    raced.pure_class(),
+                    &campaign_medal_of(records, title, tiers),
+                );
+        }
         let Some(grids) = self.grids.as_deref() else {
             return true;
         };
@@ -162,21 +252,31 @@ impl Gate {
 impl Gate {
     /// `tracks` cut to the circuits [`Self::offers`] passes, order kept.
     #[must_use]
-    pub fn offered(&self, tracks: &[Track], records: &Store, title: &str) -> Vec<Track> {
-        let keep = |track: &&Track| self.offers(track, records, title);
+    pub fn offered(
+        &self,
+        tracks: &[Track],
+        records: &Store,
+        title: &str,
+        raced: Raced<'_>,
+    ) -> Vec<Track> {
+        let keep = |track: &&Track| self.offers(track, records, title, raced);
         tracks.iter().filter(keep).cloned().collect()
     }
 
     /// The gate `title`'s circuits answer to, read off its own archives.
     ///
-    /// Pulse names its campaign grids in `<Unlock Grid="...">`; no other title
-    /// authors a circuit `<Unlock>` this build reads (Pure has none, HD and
-    /// Omega are not wired), so they get [`Self::open`]. A Pulse source whose
-    /// grids will not read is logged and left open - there is nothing to gate
+    /// Pure's list campaign carries its circuits' rows; Pulse names its campaign grids in
+    /// `<Unlock Grid="...">`. No other title authors a circuit `<Unlock>` this build reads
+    /// (HD and Omega are not wired), so they get [`Self::open`]. A source whose
+    /// campaign will not read is logged and left open - there is nothing to gate
     /// against - rather than locking every circuit away.
     #[must_use]
     pub fn read(title: &oag_title::Title, archives: &mut oag_assets::Archives) -> Self {
         let campaign = title.campaign;
+        if campaign.list_entry.is_some() {
+            return PureDisc::read(archives, title)
+                .map_or_else(Self::open, |disc| Self::on_list(Arc::new(disc)));
+        }
         let Some(entry) = campaign
             .definition_entry
             .filter(|_| campaign.circuit_unlocks)
@@ -287,22 +387,53 @@ pub fn gates_variants(title: &oag_title::Title) -> bool {
 
 /// `tracks` as Track Select lists them from `archives`: gated when `kind` is Track
 /// and a source is at hand, whole otherwise. The records are read from disk
-/// the way every capture reads them.
+/// the way every capture reads them. As the live screen does
+/// (`Session::open_track_picker`), a stored circuit that is not listed moves `race` to the
+/// first one.
 #[must_use]
 pub fn offered_on(
     kind: oag_ui_screens::picker::Kind,
     archives: Option<&mut oag_assets::Archives>,
-    title: &oag_title::Title,
+    title: &'static oag_title::Title,
     platform: oag_disc::Platform,
     tracks: &[Track],
+    race: &mut crate::settings::Race,
 ) -> Vec<Track> {
     match archives {
         Some(archives) if kind == oag_ui_screens::picker::Kind::Track => {
             let campaign_title = records::campaign_title(title, platform);
-            Gate::read(title, archives).offered(tracks, &records::load(), &campaign_title)
+            let store = records::load();
+            let class = open_class(title, &store, &race.class);
+            let raced = Raced {
+                mode: oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
+                class: &class,
+            };
+            let offered =
+                Gate::read(title, archives).offered(tracks, &store, &campaign_title, raced);
+            if !offered.iter().any(|track| track.id == race.track)
+                && let Some(first) = offered.first()
+            {
+                race.track.clone_from(&first.id);
+            }
+            offered
         }
         _ => tracks.to_vec(),
     }
+}
+
+/// [`offered_on`] and [`teams_offered_on`] as a still of either selection screen lists them.
+#[must_use]
+pub fn picker_lists(
+    kind: oag_ui_screens::picker::Kind,
+    mut archives: Option<&mut oag_assets::Archives>,
+    title: &'static oag_title::Title,
+    platform: oag_disc::Platform,
+    (tracks, teams): (&[Track], &[oag_raceplay::catalogue::Team]),
+    race: &mut crate::settings::Race,
+) -> (Vec<Track>, Vec<oag_raceplay::catalogue::Team>) {
+    let tracks = offered_on(kind, archives.as_deref_mut(), title, platform, tracks, race);
+    let teams = teams_offered_on(kind, archives, title, &records::load(), teams);
+    (tracks, teams)
 }
 
 /// `teams` as Team Selection lists them from `archives`: Pure's disc-gated teams dropped

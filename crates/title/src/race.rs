@@ -248,6 +248,10 @@ pub struct RaceDefaults {
     /// `PI_Track` `type` in the plugin definition: `(type, stem)`. See
     /// [`Self::hull_for_track_type`]. Empty where no `type` swaps the model.
     pub hull_by_track_type: &'static [(&'static str, &'static str)],
+    /// The `PI_Track` types the race page's circuit list takes, in list order. Pure keeps its
+    /// four `Classic` circuits apart from its `Race` ones and offers both; every other title
+    /// only `Race`. Zone circuits have their own list ([`Self::zone`]).
+    pub circuit_kinds: &'static [&'static str],
     /// Circuit families raced under another game's HUD and lap counts; see
     /// [`Self::circuit_lineage`]. Empty on a title with one game in it.
     pub circuit_lineages: &'static [CircuitLineage],

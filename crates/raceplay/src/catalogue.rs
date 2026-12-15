@@ -1197,6 +1197,21 @@ pub fn all_tracks(documents: &[String]) -> Vec<Track> {
     all_tracks_of_kind(documents, "Race")
 }
 
+/// [`all_tracks_of_kind`] for each of `kinds` in turn, the first spelling of an id winning: the
+/// race page's list ([`oag_title::RaceDefaults::circuit_kinds`]).
+#[must_use]
+pub fn all_tracks_of_kinds(documents: &[String], kinds: &[&str]) -> Vec<Track> {
+    let mut out: Vec<Track> = Vec::new();
+    for kind in kinds {
+        for track in all_tracks_of_kind(documents, kind) {
+            if !out.iter().any(|seen| seen.id == track.id) {
+                out.push(track);
+            }
+        }
+    }
+    out
+}
+
 /// Every circuit of one `type` across `documents`, the first spelling of an id
 /// winning.
 ///

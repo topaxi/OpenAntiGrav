@@ -201,6 +201,11 @@ impl Session {
         let title = shell.title;
         let mode = oag_race::Mode::SingleRace;
         let campaign_title = records::campaign_title(title, shell.platform);
+        let class = crate::unlock::open_class(title, &self.records, &self.settings.race.class);
+        let raced = crate::unlock::Raced {
+            mode,
+            class: &class,
+        };
         let tracks: Vec<_> = shell
             .tracks_for(mode)
             .iter()
@@ -208,7 +213,7 @@ impl Session {
             .filter(|track| {
                 demo::unlocks_ignored(&title.demo)
                     || match &gate {
-                        Some(gate) => gate.offers(track, &self.records, &campaign_title),
+                        Some(gate) => gate.offers(track, &self.records, &campaign_title, raced),
                         None => track.unlock_grid.is_none(),
                     }
             })

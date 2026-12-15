@@ -731,16 +731,14 @@ pub fn run(
                     }
                     None => None,
                 };
-                // The live screen's list: locked circuits are absent.
-                let tracks =
-                    crate::unlock::offered_on(kind, archives.as_mut(), title, platform, &tracks);
-                // Pure's gated teams are absent from Team Selection too.
-                let teams = crate::unlock::teams_offered_on(
+                // The live screens' lists: locked circuits and teams are absent.
+                let (tracks, teams) = crate::unlock::picker_lists(
                     kind,
                     archives.as_mut(),
                     title,
-                    &crate::records::load(),
-                    &teams,
+                    platform,
+                    (&tracks, &teams),
+                    &mut settings.race,
                 );
                 // The shared two-person page opens both halves on the first row, as a fresh
                 // session's does (`picker::seat`), not on the settings' team.

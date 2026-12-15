@@ -25,6 +25,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     effect_dir: oag_title::race::EFFECT_DIR,
     effect_dir_by_circuit: &[],
     hull_by_track_type: &[],
+    circuit_kinds: &["Race"],
     circuit_lineages: &[],
     zone: oag_title::ZoneCircuit::Prefixed(ZONE_TRACK_PREFIX),
     // The one variant with a recovered selector behind it rather than a name

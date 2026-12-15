@@ -127,10 +127,11 @@ pub fn catalogue_of(source: &str, opened: oag_source::title::Opened) -> anyhow::
     // is in a package the player does not own.
     let documents =
         oag_raceplay::catalogue::documents(&mut archives, &[definition, track_definition]);
-    let track_list: Vec<_> = oag_raceplay::catalogue::all_tracks(&documents)
-        .into_iter()
-        .filter(|track| archives.locate(&track.entry_name()).is_some())
-        .collect();
+    let track_list: Vec<_> =
+        oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds)
+            .into_iter()
+            .filter(|track| archives.locate(&track.entry_name()).is_some())
+            .collect();
     let every_track = oag_raceplay::catalogue::every_track(&documents)
         .into_iter()
         .filter(|track| archives.locate(&track.entry_name()).is_some())
