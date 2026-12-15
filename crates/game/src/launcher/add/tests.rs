@@ -194,8 +194,10 @@ fn without_room_a_copy_is_not_offered_and_a_move_on_the_same_drive_is() {
 
     let l = asked(plan(26_000_000_000, 1_000_000_000, false));
     let shown = labels(&l.draw_add()).join("\n");
-    // Neither fits: the line for that is not approved yet, so none is shown.
-    assert!(!shown.contains("Not enough free space to copy."), "{shown}");
+    assert!(
+        shown.contains("Not enough free space, even to move."),
+        "{shown}"
+    );
     assert!(
         !shown.contains("It will no longer be in its old place."),
         "{shown}"
@@ -242,7 +244,7 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
         l.finish_add(Added::Done {
             game: "Wipeout Pulse".into(),
             rows: vec![row],
-            left_behind: 0
+            left_behind: Vec::new()
         }),
         None
     );

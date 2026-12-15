@@ -459,6 +459,9 @@ OAG_ADD_DONE = { text = "{game} ist bereit zum Spielen.", human = false }
 OAG_ADD_ALREADY = { text = "Dieses Spiel ist schon in deinem Spieleordner.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Das ist nur das Update. Wähle auch die Spieldatei aus.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }
+OAG_ADD_NO_ROOM_NONE = { text = "Nicht genug freier Platz, auch nicht zum Verschieben. Schaffe Platz und versuche es erneut.", human = false }
+OAG_ADD_DROP_NOTE = { text = "Lass die Datei los, um sie hinzuzufügen.", human = false }
+OAG_ADD_FOLDER_FAILED = { text = "Der Spieleordner ließ sich nicht öffnen. Er liegt hier: {folder}", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Dieses PS3-Abbild ist verschlüsselt. OpenAntiGrav braucht ein entschlüsseltes Abbild oder einen extrahierten Spieleordner von der eigenen Disc.", human = false }
 

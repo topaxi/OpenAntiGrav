@@ -819,6 +819,9 @@ OAG_ADD_DONE = { text = "{game} is ready to play.", human = true }
 OAG_ADD_ALREADY = { text = "This game is already in your games folder.", human = true }
 OAG_ADD_NEEDS_BASE = { text = "This is only the update. Pick the game file as well.", human = true }
 OAG_ADD_BUTTON_OK = { text = "OK", human = true }
+OAG_ADD_NO_ROOM_NONE = { text = "Not enough free space, even to move. Free some space and try again.", human = false }
+OAG_ADD_DROP_NOTE = { text = "Drop the file to add it.", human = false }
+OAG_ADD_FOLDER_FAILED = { text = "The games folder would not open. It is here: {folder}", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }

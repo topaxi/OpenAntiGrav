@@ -137,9 +137,10 @@ pub fn plan(sources: &[&dyn Source], target: &Path) -> Plan {
         total: sources.iter().map(|s| s.len()).sum(),
         free: free_space(&probe),
         same_volume: !sources.is_empty()
-            && sources
-                .iter()
-                .all(|s| s.path().is_some_and(|p| same_volume(p, &probe))),
+            && sources.iter().all(|s| {
+                s.path()
+                    .is_some_and(|p| !is_link(p) && same_volume(p, &probe))
+            }),
     }
 }
 
@@ -151,6 +152,12 @@ fn free_space(dir: &Path) -> Option<u64> {
 #[cfg(target_arch = "wasm32")]
 fn free_space(_dir: &Path) -> Option<u64> {
     None
+}
+
+/// A symbolic link is not renamed: the link would move and a relative one would point nowhere.
+/// Such a file is copied, and the link is what a move removes.
+fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 fn existing_ancestor(path: &Path) -> PathBuf {

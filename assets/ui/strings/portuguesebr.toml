@@ -627,6 +627,9 @@ OAG_ADD_DONE = { text = "{game} está pronto para jogar.", human = false }
 OAG_ADD_ALREADY = { text = "Este jogo já está na sua pasta de jogos.", human = false }
 OAG_ADD_NEEDS_BASE = { text = "Isto é só a atualização. Escolha também o arquivo do jogo.", human = false }
 OAG_ADD_BUTTON_OK = { text = "OK", human = false }
+OAG_ADD_NO_ROOM_NONE = { text = "Não há espaço livre suficiente, nem para mover. Libere espaço e tente de novo.", human = false }
+OAG_ADD_DROP_NOTE = { text = "Solte o arquivo para adicioná-lo.", human = false }
+OAG_ADD_FOLDER_FAILED = { text = "A pasta de jogos não abriu. Ela fica aqui: {folder}", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 

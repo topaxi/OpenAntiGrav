@@ -332,3 +332,29 @@ fn every_failed_move_leaves_the_originals_where_and_as_they_were() {
     assert_eq!(bytes(&from, "a.iso"), vec![7u8; 10]);
     assert!(listing(to.path()).is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_symbolic_link_is_copied_not_renamed_and_a_move_removes_the_link_only() {
+    let from = scratch("link-from");
+    let real = scratch("link-real");
+    let to = scratch("link-to");
+    let target = file(&real, "g.iso", 30);
+    std::os::unix::fs::symlink(target.path().unwrap(), from.join("g.iso")).unwrap();
+    let link = FileSource::new(from.join("g.iso")).unwrap();
+    assert!(!plan(&[&link], to.path()).same_volume);
+    let out = add(
+        &[&link],
+        to.path(),
+        Mode::Move,
+        &Progress::default(),
+        &always,
+    );
+    assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
+    assert_eq!(std::fs::read(to.join("g.iso")).unwrap(), vec![7u8; 30]);
+    assert!(!from.join("g.iso").exists(), "the link is gone");
+    assert!(
+        real.join("g.iso").exists(),
+        "what it pointed at is not touched"
+    );
+}

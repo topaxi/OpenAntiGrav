@@ -196,7 +196,7 @@ fn copy(
             Added::Done {
                 game: game.to_string(),
                 rows: launcher::survey(&paths),
-                left_behind: left_behind.len(),
+                left_behind,
             }
         }
         Outcome::Cancelled => Added::Cancelled,

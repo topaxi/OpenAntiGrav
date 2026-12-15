@@ -129,7 +129,7 @@ pub enum Added {
         /// Its rows.
         rows: Vec<Candidate>,
         /// Originals a move could not remove.
-        left_behind: usize,
+        left_behind: Vec<PathBuf>,
     },
     /// The player stopped it.
     Cancelled,
@@ -351,7 +351,12 @@ impl Launcher {
     /// The folder would not open.
     pub fn set_no_folder(&mut self) {
         let folder = self.add.folder.display().to_string().replace('\\', "/");
-        self.add.note = Some(folder);
+        self.add.note = Some(
+            self.indexes
+                .words
+                .say("OAG_ADD_FOLDER_FAILED")
+                .replace("{folder}", &folder),
+        );
     }
 
     /// Whether the player pressed QUIT.
@@ -459,7 +464,7 @@ impl Launcher {
             Added::Done {
                 game,
                 rows,
-                left_behind: _,
+                left_behind,
             } => {
                 let play = rows
                     .iter()
@@ -605,10 +610,13 @@ impl Launcher {
                 if plan.same_volume {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }
-                // Said only when the move is the way out; when neither fits there is no line yet.
-                if !plan.fits(Mode::Copy) && plan.fits(Mode::Move) {
+                if !plan.fits(Mode::Copy) {
                     lines.push(String::new());
-                    lines.push(say("OAG_ADD_NO_ROOM"));
+                    lines.push(say(if plan.fits(Mode::Move) {
+                        "OAG_ADD_NO_ROOM"
+                    } else {
+                        "OAG_ADD_NO_ROOM_NONE"
+                    }));
                 }
                 (
                     say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),

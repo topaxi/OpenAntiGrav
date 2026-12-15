@@ -667,7 +667,7 @@ fn with_drop_note(launcher: &Launcher, mut out: Vec<Draw>, y: f32) -> Vec<Draw> 
             y,
             1.0,
             SELECTED,
-            &launcher.indexes.words.say("OAG_ADD_DROP"),
+            &launcher.indexes.words.say("OAG_ADD_DROP_NOTE"),
         ));
     }
     out
