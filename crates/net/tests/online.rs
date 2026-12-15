@@ -330,7 +330,14 @@ fn two_rooms_race_one_after_the_other_through_one_slot_and_return_to_their_rooms
         Racer::dial(b2, &lab, &handoffs[1]),
     ];
     fly(&mut lab, &mut racers);
-    assert!(racers.iter().all(|r| r.mismatches == 0 && r.matches > 50));
+    for racer in &racers {
+        assert_eq!(racer.mismatches, 0, "person {}'s hashes", racer.who);
+        assert!(
+            racer.matches > 50,
+            "{} confirmed ticks agreed",
+            racer.matches
+        );
+    }
     lab.until("room B back open", |lab| {
         lab.phase(b1) == Some(RoomPhase::Open)
     });
