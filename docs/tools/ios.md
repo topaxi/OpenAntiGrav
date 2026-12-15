@@ -73,8 +73,8 @@ set. The not-found screen names the Files path. See `oag_mobile::ios::prepare`.
   The iOS back gesture and a Bluetooth gamepad are not wired; a pad that iOS
   exposes through GameController is not read by `oag-input` (`gilrs` has no iOS
   backend) - open.
-- **No `arboard`** (no iOS backend): the disc-key prompt uses its keypad, as on
-  Android.
+- **No `arboard`** (no iOS backend): the benchmark's COPY TO CLIPBOARD is left off
+  its screen.
 
 ## Compile check
 

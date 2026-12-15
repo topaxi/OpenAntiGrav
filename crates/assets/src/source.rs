@@ -416,9 +416,11 @@ impl Archives {
                         let encrypted = disc.lock().expect(POISONED).ps3_state()
                             == oag_disc::Ps3State::Encrypted;
                         if encrypted {
-                            Error::EncryptedDisc {
+                            let refusal = Error::EncryptedDisc {
                                 looked_in: source.to_string(),
-                            }
+                            };
+                            log::warn!("{source}: {refusal}");
+                            refusal
                         } else {
                             error
                         }

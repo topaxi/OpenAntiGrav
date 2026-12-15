@@ -281,13 +281,7 @@ fn examine(path: &Path) -> Candidate {
 
     let state = match oag_source::title::identify(&source) {
         Some(title) => State::Playable(title),
-        None if encrypted => {
-            log::warn!(
-                "{name}: {}",
-                package::Words::default().say("OAG_LAUNCHER_ENCRYPTED")
-            );
-            State::Refused(package::Refusal::Encrypted)
-        }
+        None if encrypted => State::Refused(package::Refusal::Encrypted),
         None => State::Unavailable(why_not()),
     };
 
@@ -325,7 +319,14 @@ pub fn advice(row: &Candidate) -> Option<String> {
         State::Unavailable(why) => why.clone(),
         // The file's own reason was logged as it was read; this is the row's line.
         State::Refused(_) | State::NeedsIndex { .. } => {
-            return Some(Launcher::new(Vec::new()).package_lines(row).join(" "));
+            let lines = Launcher::new(Vec::new()).package_lines(row);
+            return Some(
+                lines
+                    .iter()
+                    .map(|line| line.trim())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
         }
         State::Playable(_) => return None,
     };

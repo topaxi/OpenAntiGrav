@@ -7,9 +7,7 @@ summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a N
 
 # A Vita `.pkg` needs the console's F00D; the PS4 `.pkg` is feasible and unread
 
-2026-10-07, lane `direct-read`. What landed: an encrypted PS3 ISO read in place
-([ps3-disc.md](../../docs/formats/ps3-disc.md)), the chooser's disc-key prompt,
-and a Vita `.vpk` read in place with its patch and DLC
+2026-10-07, lane `direct-read`. What landed: a Vita `.vpk` read in place with its patch and DLC
 ([vita-package.md](../../docs/formats/vita-package.md)). What did not, and why.
 
 ## Open
@@ -37,9 +35,7 @@ and a Vita `.vpk` read in place with its patch and DLC
   from it: per-file PFSC and scattered block lists have no sample on either package;
   a retail PS4 package is untested; `LibOrbisPkg` is LGPL-3.0, not MIT as `legal.md`
   said (corrected, the maintainer approved the keys on the MIT premise).
-- **Wayland paste in the key prompt is unverified**; X11 Ctrl+V was exercised.
-- **The `data1` IV in the PS3 key derivation comes from RPCS3's source** and was not
-  exercised against a real `data1`; the oracle guards it.
+
 
 ## Next Steps
 

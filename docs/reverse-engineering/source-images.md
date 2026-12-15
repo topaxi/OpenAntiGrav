@@ -38,7 +38,7 @@ Sony's own packages, under `data/images/hdfury-updates/` and `data/images/hd-psn
 | `hd-psn-updates/update-02.51.pkg` | `6c06c86edf0bebce6d8bbeaf8d0072879671beb5ff889108282072f667ca858e` | `NPEA00057` |
 
 Reproduce with `just hash-images`. It hashes everything in `data/images/`, so it
-also reports any *derived* file kept there - a decrypted copy, a disc key - which
+also reports any *derived* file kept there - a decrypted copy - which
 the table above deliberately does not list. Only source images belong in it.
 
 ## Details
@@ -184,27 +184,17 @@ contents       22 files in 5 directories, 2.1 GiB
 Later target per [scope](../overview/goals.md#scope). `oag-disc` identifies PS3
 discs as of 2026-08-17, from `PS3_DISC.SFB`'s `TITLE_ID` field. That file sits in
 a plain region, so the disc identifies while still encrypted - identification
-never needs a key, and the ground-truth test asserts exactly that. The title is
+reads it without decrypting anything, and the ground-truth test asserts exactly that. The title is
 `WipEout(R) HD Fury`, version 01.03, from `PS3_GAME/PARAM.SFO`, which no tool
 here parses yet.
 
 **The image is encrypted, and 1.85 GiB of it - every `.psarc`, `DFEngine.sprx`
-and `EBOOT.BIN` - is unreadable without the disc's own 16-byte key.** The key is
-never inside a PC dump; it comes from BD-drive authentication, which is why
-redump publishes a `.dkey` per disc separately. Layout, cipher, where the key
-comes from and how a candidate key is proved correct are all in
-[PS3 disc encryption](../formats/ps3-disc.md).
-
-Decrypted 2026-08-17 and verified: three files this disc ships twice, once in a
-plain region and once inside an encrypted one, are byte-identical afterwards.
-
-```sh
-python3 scripts/ps3iso.py decrypt data/images/hdfury-ps3-eu.iso <key> out.iso
-```
-
-Neither the key nor the decrypted image is committed, and neither belongs in the
-table above - `data/images/hdfury-ps3-eu-dec.iso` is derived, regenerable in
-about five seconds, and hashes to
+and `EBOOT.BIN` - is unreadable.** This project does not decrypt it
+([legal](../overview/legal.md#no-circumvention)): the engine recognises the
+image and refuses it by name, and reads `hdfury-ps3-eu-dec.iso`, a decrypted
+image of the same disc, instead. Layout and how the two are told apart are in
+[PS3 disc images](../formats/ps3-disc.md). The decrypted image is derived, never
+committed, and does not belong in the table above; it hashes to
 `a1e2aef2beb9ea489f29b3d5379f05881164f1cceefcd518de5107244d795c16`.
 
 **Nothing has been read out of the assets.** `.psarc` is a documented Sony

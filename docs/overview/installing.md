@@ -7,7 +7,7 @@ exact file layouts, every error message.
 
 **You need your own copy of the game.** No game content ships with this
 project, and none ever will. This page does not say where to get game files,
-disc keys or licences. See [legal](legal.md).
+disc keys or licences, and decrypts nothing. See [legal](legal.md).
 
 **What was tried, and what was not** (checked 2026-10-07):
 
@@ -65,8 +65,7 @@ The other folder that always works, wherever the program is kept:
    does not exist, type `%APPDATA%`, press Enter, make a folder `oag` in it,
    then a folder `images` in that, and put your files in it.
 
-That is `C:\Users\<your name>\AppData\Roaming\oag\images`. Your **disc key**
-folder, if a game needs one, is `%APPDATA%\oag\keys`.
+That is `C:\Users\<your name>\AppData\Roaming\oag\images`.
 
 **Three likely problems (Windows)**
 
@@ -101,8 +100,6 @@ Pick one:
   or in a folder called `images` beside it. Nothing to configure.
 - Running from a checkout of the source: `data/images/` in the folder you start
   the game from.
-
-Your disc key folder, if a game needs one, is `~/.config/oag/keys/`.
 
 **Three likely problems (Linux)**
 
@@ -157,9 +154,8 @@ picker. See [Android](../tools/android.md).
 2. *"INSTALL_FAILED_UPDATE_INCOMPATIBLE" when updating.* The new APK was
    signed with another key. Uninstalling the old app deletes its files,
    including your game files, so push them again afterwards.
-3. *An encrypted PS3 disc needs a key.* There is no paste on Android in this
-   build. Type it on the keypad, or push a `.dkey` file next to the image (see
-   "Wipeout HD / Fury" below).
+3. *An encrypted PS3 disc is refused.* Push a decrypted image or an extracted game
+   folder instead (see "Wipeout HD / Fury" below).
 
 ## 3. What to put in the folder, per game
 
@@ -183,25 +179,12 @@ Put the disc image, a `.chd` or `.iso` file, in the folder. Nothing else.
 
 ### Wipeout HD / Fury (PS3 disc)
 
-Put the disc image (`.iso`) in the folder. **You do not decrypt it.** The game
-reads the encrypted file as it is and decrypts each piece in memory, so no
-decrypted copy is ever written. It needs the **disc key**, a 32-digit code
-(letters A to F and numbers) that your own disc dump tool recorded for your own
-disc. It is often saved as a `.dkey` file. This guide does not say where to get
-one. Give the game the key one of three ways:
-
-1. **A file beside the image** with the **same name and a `.dkey` ending**:
-   `Wipeout HD Fury (Europe).iso` and `Wipeout HD Fury (Europe).dkey`. If you
-   rename the image, rename the key file the same way (checked: a key with
-   the old name beside a renamed image is not found).
-2. **A key file in the keys folder** (Windows `%APPDATA%\oag\keys`, Linux
-   `~/.config/oag/keys/`, macOS `~/Library/Application Support/oag/keys`). Any
-   name ending `.dkey` or `.key` works there (checked), and it is tried on every
-   encrypted disc.
-3. **Typed in the game.** The list shows the disc as `NEEDS DISC KEY`. Select
-   it, press Enter, and a keypad opens. Type the 32 digits, or paste them with
-   Ctrl+V. The game checks the key against the disc and saves it only when it
-   opens the disc. Wrong key: `THAT KEY DOES NOT OPEN THIS DISC`, nothing saved.
+Put a **decrypted** disc image (`.iso`) of your own disc in the folder. The game
+does not decrypt anything and takes no disc key: an encrypted dump (the usual
+redump image, which has a `.dkey` beside it) is listed as `WILL NOT OPEN` with
+the sentence "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image
+or extracted game folder from your own disc." This guide does not say how to
+decrypt a disc.
 
 ### Wipeout HD, the PlayStation Store version (no Fury)
 
@@ -312,8 +295,9 @@ Deck), or the app icon (Android). A window opens.
 - **More than one found**: a list titled `SELECT A DISC IMAGE`. Each row shows
   the game, the console and the game's ID, then the file name. Move with the
   arrow keys, press Enter, or click or tap a row. A row that cannot open is
-  shown dim, with a sentence at the bottom saying why (an `ENCRYPTED` disc says
-  "PRESS X TO ENTER THE DISC KEY").
+  shown dim, with a sentence at the bottom saying why (an encrypted PS3 disc says
+  "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted
+  game folder from your own disc.").
 - **Nothing found**: a dark screen headed `NO DISC IMAGE FOUND`. It says "put
   your own game files in this folder", spells out the folder for your computer,
   and lists the file endings that work. Press Escape to quit. (Seen 2026-10-07 on Linux
@@ -332,7 +316,7 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | You see | Do this |
 | --- | --- |
 | `NO DISC IMAGE FOUND` | Put the file in the folder the screen names (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
-| The game list has your file dim, `NEEDS DISC KEY` | An encrypted PS3 disc. Give it the key (section 3). |
+| The game list has your file dim, with "This PS3 image is encrypted" | An encrypted PS3 disc, which is refused. Use a decrypted image or an extracted game folder (section 3). |
 | `NEEDS PREPARING` on a `.vpk` | Not an error: press Enter or X once. |
 | `THE GAME FILES INSIDE ARE STILL ENCRYPTED` | The `.vpk` was made from files the Vita never decrypted. Make it again from the installed game (section 3). |
 | `THE FILE IS DAMAGED OR INCOMPLETE` | Copy the `.vpk` again; a download or copy that stopped early looks like this. |
@@ -407,7 +391,7 @@ each OS is in the player's guide above.
 | Wipeout Pulse | PSP | disc image, `.chd` or `.iso`, Europe or USA (Europe is opened when you have both) | `pulse-psp-eu.chd`, `pulse-psp-usa.chd` |
 | Wipeout Pulse | PS2 | disc image, Europe | `pulse-ps2-eu.chd` |
 | Wipeout Pure | PSP | disc image, Europe or USA | `pure-psp-eu.chd`, `pure-psp-usa.chd` |
-| Wipeout HD / Fury | PS3 | disc image, Europe, **encrypted as dumped** with your disc key beside it (a `.dkey`), or an already decrypted image | `hdfury-ps3-eu.iso` + `hdfury-ps3-eu.dkey`, or `hdfury-ps3-eu-dec.iso` |
+| Wipeout HD / Fury | PS3 | disc image, Europe, **decrypted** (an encrypted image is refused) | `hdfury-ps3-eu-dec.iso` |
 | Wipeout HD (no Fury) | PS3 | the **installed** PSN download, Europe | `data/extracted/ps3/hd-psn-eu` |
 | Wipeout 2048 | Vita | a **`.vpk`** (a NoNpDrm dump; a patch or DLC `.vpk` beside it is mounted too), or an **unpacked** package folder | `data/images/2048-eu.vpk` (any name), or `data/extracted/vita/PCSF00007` (Europe) / `PCSA00015` (USA) |
 | Omega Collection | PS4 | the base **`.pkg` and its patch `.pkg`** (a fake package, read in place), or **unpacked** base and patch folders; the base alone runs as an older build | `data/images/omega-ps4-eu.pkg` + `omega-ps4-eu-patch.pkg` in one folder, or `data/extracted/ps4/omega-eu` and `omega-eu-patch` |
@@ -415,61 +399,21 @@ each OS is in the player's guide above.
 The first three rows are the easy ones: a normal dump of your own disc is
 read as it is, CHD (single-track, either `createdvd` or `createcd`) or ISO.
 
-### HD / Fury: the disc is read encrypted, in place
+### HD / Fury: an encrypted disc is refused
 
-A PS3 disc dump is encrypted, and the program reads it that way: each sector is
-decrypted as it is read, so no decrypted copy is ever written. It needs the disc
-key that your own dump tool recorded for that disc (redump publishes it as a
-`.dkey`). Give it the key one of three ways:
-
-1. **A file beside the image**, same name with `.dkey` (or `.key`):
-   `data/images/hdfury-ps3-eu.iso` and `data/images/hdfury-ps3-eu.dkey`. The
-   file holds the key as 32 hex digits or as the 16 raw bytes redump writes.
-2. **A key file in the program's own keys folder**, `oag/keys/` under your
-   config directory (`~/.config/oag/keys/` on Linux). Any `.dkey` or `.key`
-   there is tried against any encrypted image.
-3. **Typed or pasted in the chooser.** An encrypted image with no key is listed
-   as `NEEDS DISC KEY`; select it and a keypad asks for the 32 digits. On a
-   desktop you can also type them, or paste with Ctrl+V. The key is checked
-   against the image first and saved to the keys folder only if it opens it. On
-   Android the keypad and a key file beside the image work; there is no paste
-   there in this build.
-4. **Dropped on the chooser's window.** Drop a `.dkey` or `.key` file (256
-   bytes or fewer) on the chooser, or on its key prompt: it is read, checked
-   against every locked image listed (the prompt's image, when it is open),
-   saved to the keys folder for each it opens, and the rows are re-read. A key
-   that opens none says `THAT KEY DOES NOT OPEN THIS DISC` in the prompt, and a
-   file that is no key says so. A larger file dropped is taken as a disc image:
-   listed, selected and, if it plays, booted. The window says `DROP THE FILE TO
-   USE IT` while one is dragged over it. **winit's Wayland backend never
-   reports a drop** (`DroppedFile` exists only in its X11 code, winit 0.30.13),
-   so this works under X11, XWayland, Windows and macOS, and not on a native
-   Wayland window; paste and the file beside the image work everywhere. The
-   launcher's logic is covered by unit tests and a disc-backed test
-   (`launcher_ground_truth`), and a real drop was driven under Xvfb with
-   `scripts/xdnd-drop.py` (2026-10-09): the hover line appears, the drop of the
-   HD `.dkey` stores it in the keys folder and the row turns from `NEEDS DISC
-   KEY` to `WIPEOUT HD`.
-
-   **In the browser**, the page takes the same key as a dropped or picked file
-   or as pasted digits, and remembers it per disc: see
-   [the web build](../tools/web.md#disc-keys).
-
-The program never ships a key and never prints yours. A decrypted image
-(`hdfury-ps3-eu-dec.iso`, made by any tool) still works and is tried first.
-The format is described in [PS3 disc encryption](../formats/ps3-disc.md).
-
-Seen working on 2026-10-07 under a software-rendered X session: with the image
-alone in its folder the chooser lists `NEEDS DISC KEY`; Enter opens the keypad;
-typing, and Ctrl+V of a spaced key, fill the buffer; a wrong key reports
-`THAT KEY DOES NOT OPEN THIS DISC` and stores nothing; the right one is saved to
-the keys folder, the row becomes `WIPEOUT HD` and boots to the front end. Wayland
-paste is unverified (the clipboard crate is built with its Wayland support).
-
-Measured on 2026-10-07 (release build, the same race, three runs each at a
-load average of 13): the encrypted image reaches the first race frame in
-1.87-1.96 s and the decrypted one in 1.85-1.88 s, and the two PNGs are
-byte-identical.
+The program does not decrypt a PS3 disc ([legal](legal.md#no-circumvention)). It
+reads a decrypted image of your own disc, or an extracted game folder. An
+encrypted image (what redump publishes, with a `.dkey` beside it) is recognised
+by its content, not its name, and refused: the chooser lists it as `WILL NOT
+OPEN` with the sentence "This PS3 image is encrypted. OpenAntiGrav needs a
+decrypted image or extracted game folder from your own disc.", `oag-game
+<image>` shows the same row and logs the sentence at `warn`, and the web page
+says it before booting. A file dropped on the chooser is taken as a disc image:
+listed, selected and, if it plays, booted (the window says `DROP THE FILE TO USE
+IT` while one is dragged over it). **winit's Wayland backend never reports a
+drop** (`DroppedFile` exists only in its X11 code, winit 0.30.13), so this works
+under X11, XWayland, Windows and macOS, and not on a native Wayland window.
+The format is described in [PS3 disc images](../formats/ps3-disc.md).
 
 ### Wipeout HD from the PSN download
 
@@ -710,7 +654,7 @@ do not expect a finished game outside Pulse.
 | --- | --- |
 | `Error: no disc image found. OpenAntiGrav ships no game content ...` then a `Searched:` list | Nothing was in the listed places. Relative paths are relative to the folder you ran it from (the message names it): run from the folder that holds `data/`, or name the source. The list shows where disc images (`.chd`, `.iso`), unpacked 2048 folders and unpacked Omega folders are looked for. A Vita `.pkg` is never read: use a `.vpk` or unpack it (see "The files in detail"); an Omega `.pkg` pair is read in place from `data/images/` |
 | `Error: OAG_IMAGE is set to ..., which is not a disc image (.chd, .iso), an unpacked 2048 or Omega folder, or a folder holding one` | `$OAG_IMAGE` points at nothing usable. Unset it, or point it at a disc image or an unpacked folder |
-| `... is an encrypted PS3 disc image and no disc key opens it` | No key beside the image or in the keys folder passed the check, or the one there belongs to another disc. Put the right `.dkey` beside the image, or enter it in the chooser (see "The files in detail"). With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
+| `This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.` | The image is the encrypted redump dump, which this program does not decrypt. Use a decrypted image of your own disc or an extracted game folder. With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
 | The intro has no picture, and the log line `... will not decode, so it has no picture` | The movie would not decode (`--no-video` gives no picture too, and logs nothing). Report the line. The game is otherwise fine |
 | Window opens black, or no window | Vulkan driver missing or broken. The terminal prints a `renderer: vulkan: ...` line naming the adapter. A CPU adapter such as `llvmpipe` works but is slow |
 | Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` (not run: needs a machine without it) | Install the PipeWire client library from the table in section 1 |

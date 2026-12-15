@@ -4,8 +4,8 @@ This page says, for each title, what file or folder OpenAntiGrav can open, and
 how to get there from a copy you legally own.
 
 **Use only your own copy, your own console and your own licence.** This project
-ships no game content, no per-game licences and no disc keys, and does not say
-where to get any of them. See [legal](../overview/legal.md).
+ships no game content, no per-game licences and no disc keys, decrypts no
+copy protection, and does not say where to get any of them. See [legal](../overview/legal.md).
 
 **Where each route starts.** This project writes no dumping guide of its own.
 For the dump itself, each route links the guide of an emulator project. Those
@@ -20,7 +20,7 @@ None was re-run for it. This project's linked pages say what was tried.
 | --- | --- | --- | --- | --- |
 | Pulse and Pure (PSP) | `.iso` or `.chd` | yes | yes | [PSP](#wipeout-pulse-and-pure-psp) |
 | Pulse (PS2) | `.iso` or `.chd` | yes | yes | [PS2](#wipeout-pulse-ps2) |
-| HD and Fury (PS3 disc) | `.iso`, plus your disc key if encrypted | yes | yes | [PS3 disc](#from-the-ps3-disc) |
+| HD and Fury (PS3 disc) | a decrypted `.iso` | yes | yes | [PS3 disc](#from-the-ps3-disc) |
 | HD, no Fury (PlayStation Store) | an installed folder | yes | no | [PS3 Store](#from-the-playstation-store) |
 | 2048 (Vita) | a `.vpk` or an unpacked folder | yes | `.vpk`, to the menus | [Vita](#wipeout-2048-vita) |
 | Omega Collection (PS4) | the base `.pkg` and the patch `.pkg` | yes | both `.pkg`, to the menus | [PS4](#wipeout-omega-collection-ps4) |
@@ -86,28 +86,19 @@ has HD without Fury.
 1. Dump your own disc: see the
    [RPCS3 quickstart](https://rpcs3.net/quickstart). The game needs an `.iso`.
    A dumped disc folder is not opened.
-2. **Do not decrypt it.** The game reads an encrypted image and decrypts it in
-   memory. An image you already decrypted also works.
-3. For an encrypted image, you need the 16-byte key of your own disc, recorded
-   by your own dump tool.
-4. Give the game that key in one of these ways:
-   - A file beside the image with the same name, ending `.dkey` or `.key`:
-     `game.iso` and `game.dkey`. It holds 32 hex digits, or the 16 raw bytes.
-   - A `.dkey` or `.key` file in the program's keys folder: `~/.config/oag/keys/`
-     on Linux, `%APPDATA%\oag\keys` on Windows,
-     `~/Library/Application Support/oag/keys` on macOS.
-   - Typed into the game. The disc is listed as `NEEDS DISC KEY`. Select it and
-     enter the 32 digits.
+2. The game reads a **decrypted** image of your own disc. It does not decrypt
+   anything and takes no disc key: an encrypted image (the usual redump image) is
+   refused with "This PS3 image is encrypted. OpenAntiGrav needs a decrypted
+   image or extracted game folder from your own disc." This page does not say
+   how to decrypt one.
 
-The game checks the key against the disc. A wrong key is not saved. More:
-[HD and Fury (PS3 disc)](../overview/installing.md#wipeout-hd--fury-ps3-disc)
-and [PS3 disc encryption](../formats/ps3-disc.md).
+More: [HD and Fury (PS3 disc)](../overview/installing.md#wipeout-hd--fury-ps3-disc)
+and [PS3 disc images](../formats/ps3-disc.md).
 
 **What the game accepts**
 
-- Desktop: `.iso`, decrypted, or encrypted with its key.
-- Web: the same. Drop or pick the `.dkey` or `.key` file, or paste the 32
-  digits: see [disc keys on the web](web.md#disc-keys).
+- Desktop: a decrypted `.iso`.
+- Web: the same. An encrypted image is refused in the page before it boots.
 
 ### From the PlayStation Store
 
