@@ -361,6 +361,13 @@ and an NVIDIA tool that fails, prints junk or reports 8,192 or 16,384; with the 
 lowered to 7,000 MiB the 8 GiB cases go red. The 8 GiB notebook (`ssh nobby`) could not be
 reached (connection timed out, 2026-12-15), so its 4 rests on the fallback, not on a run.
 
+**The lead's full suite** (`just lead-test-data --full`, four slices, each under the gate lock,
+the debug build prebuilt, balanced power profile, one run per arm, no `Out of Memory`
+in either): the lock was held 252, 247, 254 and 223 s (976 s) with `GPU_VRAM_CAP=4`, and
+186, 204, 228 and 184 s (802 s) with the probe's 6, 18 % less. Load at the start of each arm
+was 16 and 25; the other members' work moved it during both, so the saving is read as
+roughly a sixth, not as a second count.
+
 An Omega race load still asks for four slots; at 6 it leaves two, and the runs above
 included those loads beside other games.
 
