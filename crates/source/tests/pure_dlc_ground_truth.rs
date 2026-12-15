@@ -1,7 +1,7 @@
 //! Validates Pure's DLC against decrypted packs the player supplies from their
 //! own copy: they mount for Pure and never behind Pulse, and the Gamma pack's
 //! `Vanuber` team is a real, race-usable ship. The engine does not decrypt
-//! (`docs/architecture/adr/0108-no-decryption-of-pure-dlc.md`).
+//! (`docs/architecture/adr/0116-no-decryption-of-pure-dlc.md`).
 //!
 //! **`#[ignore]`d and never run in CI.** It needs a folder of decrypted
 //! `pi.wad` packs: `data/dlc-decrypted/`, else the folder an earlier version

@@ -102,24 +102,17 @@ and [PS3 disc images](../formats/ps3-disc.md).
 
 ### From the PlayStation Store
 
-This route was checked with the Europe version (`NPEA00057`, v3.00) only. You need the package (`.pkg`)
-of your own purchase and the licence file (`.rap`) that comes with it. For
-dumping from your own console, see the
-[RPCS3 quickstart](https://rpcs3.net/quickstart). The install tool is RPCS3's
-own package installer.
+This route was checked with the Europe version (`NPEA00057`, v3.00) only. The engine
+reads the folder the PlayStation installed the game into, from your own installed
+copy; it does not read the `.pkg` or handle licence files.
 
-1. Put the `.pkg` in a new, empty folder. Never run anything from it.
-2. Make a separate RPCS3 profile for this, so your main one is not touched. It
-   needs the PS3 firmware, and your licence file in
-   `dev_hdd0/home/00000001/exdata/`.
-3. Install the package with that profile, using `rpcs3 --headless --installpkg`.
-4. Copy the installed folder, `dev_hdd0/game/NPEA00057`, to
+1. Copy the installed folder, `NPEA00057`, to
    `extracted/ps3/<any name>/`:
    - Linux: `~/.local/share/oag/extracted/ps3/`
    - Windows: `%APPDATA%\oag\extracted\ps3\`
    - macOS: `~/Library/Application Support/oag/extracted/ps3/`
    - Source checkout: `data/extracted/ps3/`
-5. Leave out any `.EDAT` file.
+2. Leave out any `.EDAT` file.
 
 The result has `PARAM.SFO` beside a `USRDIR` folder. The exact Linux commands,
 and the optional game updates, are in

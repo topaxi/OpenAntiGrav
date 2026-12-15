@@ -43,7 +43,7 @@ out to be wrong.
 | [0030](0030-velocity-buffer-motion-blur.md) | The velocity buffer lands - measured per-draw motion replaces camera reprojection and the focus mask | Accepted; supersedes [ADR-0028](0028-camera-motion-blur-first.md)'s technique and [ADR-0029](0029-primer-capture-and-craft-focus-mask.md)'s mask |
 | [0031](0031-wait-briefly-for-the-mixer-lock.md) | The audio callback waits out a held mixer lock, and ramps the buffer it still loses | Superseded by [ADR-0032](0032-render-ahead-into-a-ring.md); its ramps stand |
 | [0032](0032-render-ahead-into-a-ring.md) | A thread renders ahead into a lock-free ring and the callback only copies out | Accepted; supersedes [ADR-0031](0031-wait-briefly-for-the-mixer-lock.md) and [ADR-0018](0018-audio-mixer-architecture.md)'s `Output` shape |
-| [0033](0033-external-key-material-for-decryption.md) | External key material lives under `data/keys/`, gitignored, and its absence is never an error | Accepted |
+| [0033](0033-external-key-material-for-decryption.md) | External key material lives under `data/keys/`, gitignored, and its absence is never an error | Superseded by [ADR-0116](0116-no-decryption-of-pure-dlc.md) (2026-12-15) |
 | [0034](0034-a-race-may-open-two-titles-at-once.md) | A race may open two titles at once; nothing dispatches through either | Accepted; clarifies [ADR-0022](0022-title-packages.md); weapon tuning superseded by [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md), flight by [ADR-0113](0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md) |
 | [0035](0035-a-craft-pick-may-fall-back-to-a-title-that-reships-the-same-roster.md) | A Race Remix craft pick may fall back to a title that reships the same roster | Accepted |
 | [0036](0036-ui-composites-at-presentation-resolution.md) | The UI composites at presentation resolution | Accepted; its seam item superseded by [ADR-0038](0038-a-stage-with-no-scene-draws-at-presentation-resolution.md) |
@@ -124,6 +124,7 @@ out to be wrong.
 | [0113](0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md) | A cross-disc race flies its craft by the craft's title | **Accepted** (2026-12-12); craft laws, hover, `<Global>` handling values and chase camera follow the craft; extends [ADR-0112](0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md) |
 | [0114](0114-msaa-levels-are-the-adapters.md) | The MSAA levels offered are the adapter's | **Accepted** (2026-12-13); 2x, 8x and 16x where supported; supersedes the 4x-only part of [ADR-0013](0013-anti-aliasing-architecture.md) |
 | [0115](0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md) | Online lobbies do not offer a title whose official servers still run | **Accepted** (2026-12-15); Omega is LAN-only unless a self-hosted lobby opts in |
+| [0116](0116-no-decryption-of-pure-dlc.md) | The engine does not decrypt Wipeout Pure's DLC | **Accepted** (2026-12-15); a plain `pi.wad` mounts for Pure only, an encrypted one is skipped with one warning; supersedes [ADR-0033](0033-external-key-material-for-decryption.md) |
 
 ## Format
 

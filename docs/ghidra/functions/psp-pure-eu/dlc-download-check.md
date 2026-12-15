@@ -4,7 +4,7 @@
 xref search, once `get_xrefs_to` started working on `psp-pure-eu`/
 `psp-pure-usa` - see "The xref gap that pass hit is closed" below. Read
 alongside
-[`docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table`](../../../formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table),
+[`docs/formats/dlc-pack.md#pures-packs-are-encrypted`](../../../formats/dlc-pack.md#pures-packs-are-encrypted),
 which documents the pack format this function gates access to.
 
 ## The xref gap that pass hit is closed
@@ -183,7 +183,7 @@ directly:
   `(0x12345678, offset / 8)` as a block, calls `Xtea_EncryptBlock` on it with
   a caller-supplied key, and XORs the result over the caller's buffer 8 bytes
   at a time (with byte-at-a-time handling for the unaligned head/tail) -
-  structurally identical to `oag_formats::pure_dlc::crypt_with_key` as
+  structurally identical to the cipher this project removed on 2026-12-15 as
   `docs/formats/dlc-pack.md` already documents it from the external tool.
 
 Together these upgrade that page's "the game implements its own encryption in

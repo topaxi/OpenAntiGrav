@@ -230,7 +230,7 @@ but PSN downloadable content for Pure exactly as `Auricom`/`Harimau`/`Icaras`/
 `Mantis` were for Pulse. **Confirmed, not just likely**: it is
 `data/dlc/WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip`'s `pi.wad`, and its
 own folder id has the same underscore-dropped shape as `Mirage`/`Mantis` - see
-[below](#pures-packs-decrypt-with-an-external-key-table).
+[below](#pures-packs-are-encrypted).
 
 The ids are also the leaf of each `location`, for every team on both discs and
 in every pack - which is why `oag_title::race::ShipPaths::hull_entry_name` can go on composing a path
@@ -343,7 +343,9 @@ European packs; the title-id folder is not the booted disc's. On a private PPSSP
 - **`PARAM.pbp`**, and the `.edat` files' relationship to the PSN download that
   produced them.
 
-## Pure's packs decrypt with an external key table
+<a id="pures-packs-decrypt-with-an-external-key-table"></a>
+
+## Pure's packs are encrypted
 
 **Confidence: 94.** Wipeout Pure's seven PSN packs (`A7`, `Delta Pack`, `Gamma
 Pack 1`, `GamesRadar Pack`, `Oblivion`, `Omega Pack`, `Voice of Cod`, in
@@ -352,6 +354,13 @@ per pack rather than four WAD-shaped `.edat` files, and `pi.wad` measures
 8.0000 bits/byte across its whole length - genuinely encrypted, not a
 plaintext archive under a misleading extension the way Pulse's is.
 
+**Project decision, 2026-12-15: this engine does not decrypt them.** It does not
+break or decrypt any copy protection or DRM
+([ADR-0116](../architecture/adr/0116-no-decryption-of-pure-dlc.md),
+[legal.md](../overview/legal.md)). The cipher, its key table and the code that
+applied them were removed; ADR-0033 is superseded. What follows is what was
+learned about the format and stays as evidence.
+
 **`pi.wad` is a specially-crafted PSP savedata file, not an NpDrm `.edat`.**
 Neither `BOOT.BIN` nor any of Pure's 26 bundled PRXs imports a single NpDrm
 function in either region (checked directly: `scripts/resolve-psp-imports.py
@@ -359,39 +368,43 @@ function in either region (checked directly: `scripts/resolve-psp-imports.py
 regions, none of them `sceNp` or `scePspNpDrm_user` - where Pulse's carries
 both). Nor does either import any hashing or KIRK-wrapper primitive
 (`sceKernelUtils*`, `sceChnnlsv`, `sceUtilsBufferCopyWithRange`) that a
-standard PGD decrypt would need. That absence is not a dead end here, it is
-corroborating evidence for the actual mechanism: the game implements its own
-encryption in plain application code, which needs no OS crypto import at all.
+standard PGD decrypt would need. The game implements its own protection in plain
+application code, which needs no OS crypto import at all; the functions are
+named in
+[dlc-download-check.md](../ghidra/functions/psp-pure-eu/dlc-download-check.md).
 
-The scheme, algorithm and per-pack keys are public, from Thomas Perl's
-[`wipeout-pure-dlc2dlc`](https://gitlab.com/thp/wipeout-pure-dlc2dlc) (a region
-conversion tool for real hardware, ISC license), fetched 2026-09-01 and kept at
-[`data/keys/pure-dlc-keys.txt`](../../data/keys/README.md#pure-dlc-keystxt):
+**Layout**: `pi.wad` is a plain [WAD archive](wad.md) payload followed by a
+256-byte per-**region** signature trailer. A pack the player supplies already
+decrypted from their own copy is that payload, an ordinary version-1 WAD that
+`oag-wad` parses unmodified; the trailer is not read. A pack's content id (e.g.
+`UCES00001DGAMMAPAK`, in its `PARAM.sfo`) is not reliably the zip's own folder
+name: the Gamma pack's zip unpacks to a folder called `UCES00001DGAMMAPACK`, one
+letter off.
 
-- **Layout**: `pi.wad` is a plain [WAD archive](wad.md) payload followed by a
-  256-byte per-**region** signature trailer (checksums plus, per that tool's
-  own comment, an encrypted key - not chased further, see below). The payload
-  is everything but the last 256 bytes.
-- **Cipher**: 8-round XTEA, keyed per-**pack** (one 128-bit key per content ID,
-  in `pure-dlc-keys.txt`), used as a stream cipher - `crypt_with_key` derives
-  an 8-byte keystream block per 8-byte-aligned file offset by XTEA-encrypting
-  `(0x12345678, offset / 8)` with the pack's key, and XORs it over the payload.
-  This is symmetric: the same operation encrypts and decrypts.
-- **Key selection is by trial, not by name, deliberately**: a pack's content
-  ID (e.g. `UCES00001DGAMMAPAK`, read straight out of its own `PARAM.sfo`
-  `TITLE` field) is the right key to try, but the **zip's own folder name is
-  not reliable** - the Gamma pack's zip unpacks to a folder called
-  `UCES00001DGAMMAPACK`, one letter off from the `GAMMAPAK` content ID both
-  `PARAM.sfo` and the key table use. The upstream tool sidesteps this by
-  trying every key against the first 8 bytes and keeping whichever produces
-  `version == 1`; this project's checks below did the same.
+### What the engine does with them
 
-**Verified against all seven shipped EU packs, not just cited**: for each,
-trial-decrypting the first 8 bytes against every row in the key table finds
-exactly one match, and decrypting the whole payload with that key under
-8-round XTEA turns it into a file `oag-wad` parses completely unmodified - a
-real `version == 1` header, a self-consistent entry count and offset chain,
-real LZSS/zlib payloads:
+- **A plain `pi.wad` mounts for Pure and only for Pure.** The routing rule is the
+  file name: `oag_source::dlc::is_pure_pack` is true for a pack directory with an
+  archive named `pi.wad` (any case). Pure and Pulse manifests share the
+  `PI_Team`/`PI_Track` schema, and music-only and skin-only Pure packs carry no
+  team at all, so a manifest cannot tell the two apart. The name can: all seven
+  Pure zips ship exactly `PARAM.sfo` + `pi.wad` (plus art and `TEST.bin`) and
+  the four Pulse zips ship `PACKn*.edat` + `PARAM.pbp`, and Pure's own download
+  check opens exactly those names
+  ([dlc-download-check.md](../ghidra/functions/psp-pure-eu/dlc-download-check.md)).
+  Every other plain pack stays Pulse's, loose directories included. A Pure pack
+  renamed away from `pi.wad` is not recognised (known limit; it would mount for
+  Pulse, which reads its manifest as any pack's).
+- **An encrypted `pi.wad` is skipped.** A zip with a member named `pi.wad` whose
+  first bytes are not a WAD header is recognised as an encrypted Pure pack; any
+  other zip has no such member and is never flagged. The game starts and logs one
+  `warn` line per zip per start: "`<zip name>`: This Pure DLC pack is
+  encrypted. OpenAntiGrav needs a decrypted pack from your own copy." The same
+  zip names are returned as data (`oag_source::dlc::Scan::encrypted`,
+  `oag_game::boot::Shell::encrypted_dlc`).
+- **Packs a player already decrypted** from their own copy and unzipped (or
+  zipped) into the DLC folder are read like any WAD; the entries below were
+  measured on such copies.
 
 | Pack | Content ID | Entries | Unpacked |
 | --- | --- | --- | --- |
@@ -403,15 +416,8 @@ real LZSS/zlib payloads:
 | Omega Pack | `UCES00001DOMEGAPAK` + `UCES00001DOMEGAPAKS` (two packs, one zip) | 147 + 38 | 43 MiB + 791 KiB |
 | Voice of Cod | `UCES00001DVOCMUSIC` | 10 | 5.0 MiB |
 
-That is an exact arithmetic invariant (the version-field magic, plus a
-self-consistent entry table walked by the disc's own unmodified parser) across
-seven distinct real files, each keyed differently - the top of the **85-94**
-band. It does not reach 95: nothing here is a runtime trace of the actual PSP
-running this code, only agreement between a cited external algorithm and this
-project's own shipped data.
-
-**This resolves `Van_Uber`.** The decrypted Gamma pack's entry 0 (the manifest,
-same pattern as Pulse's `PACKn.edat`) declares `<PI_Team name="Vanuber">`
+**This resolves `Van_Uber`.** The Gamma pack's entry 0 (the manifest, same
+pattern as Pulse's `PACKn.edat`) declares `<PI_Team name="Vanuber">`
 with `location="Data\Ships\Vanuber"` - **no underscore**, the same
 folder-versus-display-name shape as `Mirage`/`Mantis` above, which is exactly
 why the underscored `Van_Uber` spelling used everywhere external never
@@ -420,60 +426,27 @@ resolved by name-hash. `Data\Ships\Vanuber\Ship.vex` and
 entry 139, `7e135ec1` at entry 89), so the team is fully simulatable the same
 way Pulse's four DLC teams are - see
 [pure-status.md](pure-status.md#van_uber-is-pure-content-not-a-pure-team-on-this-disc).
+Pure's `pi.wad` is also the first shipped use of `Compression::Zlib`
+(`oag_assets::dlc::Archive::decode`).
 
-**Two things this page does not answer, on purpose:**
+**Open, on purpose:**
 
-- **The 256-byte trailer.** `keys.txt`'s own header comment says "each DLC
-  has a unique encryption key... stored in the 256-byte signature... encrypted
-  with a region-specific key embedded in BOOT.BIN" - and `psp-pure-eu` now
-  has code matching that almost exactly (see
-  [dlc-download-check.md](../ghidra/functions/psp-pure-eu/dlc-download-check.md)
-  for every address and the full trace). `DlcPack_Load` splits a raw pack
-  into `[payload][trailer]`; `DlcTrailer_Validate` checks the *decrypted*
-  trailer for a literal `"WipeoutPure_____"` magic string, an `"SDRM"` tail,
-  `0xFF` padding and a 20-byte digest over its own last 140 bytes; on success
-  `DlcTrailer_ExtractKey` copies the per-pack XTEA key straight out of
-  **trailer offset `0xb4`** into the field `Xtea_CryptBuffer` uses to decrypt
-  the payload. So the per-pack keys `pure-dlc-keys.txt` already lists are, in
-  principle, derivable from each pack's own trailer rather than needing to be
-  brute-forced - that derivation is the "region-specific key" doing the
-  recovering, not a second XTEA key.
-  **Recovering the trailer's plaintext is RSA-shaped bignum modular
-  exponentiation** (`Bignum_ModExp`/`Bignum_Compare`), with a self-certifying
-  public exponent `65537` at `DAT_08aa63fc` and a modulus candidate at
-  `DAT_08aa64fc` - genuinely encrypted on disk, confirmed by checking that
-  none of `DlcTrailer_Validate`'s plaintext markers appear in a real pack's
-  raw trailer bytes. **Not yet runnable end-to-end**: a 128-byte byte-reversal
-  and a 256-byte modexp operand count disagree on the real operand width, and
-  two exhaustive offline arithmetic sweeps against Gamma Pack 1's real
-  trailer, across the plausible width/endianness combinations, both came back
-  negative - inconclusive rather than disconfirming, since neither sweep had
-  an independently-verified positive control the way a decode-and-check-the-
-  version-field test would. The concrete unblock is a live memory dump (which
-  buffer a byte-reversal step actually touches), not another offline guess.
-  Decryption does not need this trailer at all: `oag-wad` never reads it.
-- **`TEST.bin`.** 16 bytes, unread beyond its size and high-entropy-looking
-  content. The upstream tool never touches it and every pack above decrypts
-  correctly without it, so it is not load-bearing for reading a pack's
-  content. **One concrete use is now found**: `BOOT.BIN`'s
+- **The 256-byte trailer.** `DlcPack_Load` splits a raw pack into
+  `[payload][trailer]`; `DlcTrailer_Validate` checks the trailer for a literal
+  `"WipeoutPure_____"` magic string, an `"SDRM"` tail, `0xFF` padding and a
+  20-byte digest over its own last 140 bytes (all addresses in
+  [dlc-download-check.md](../ghidra/functions/psp-pure-eu/dlc-download-check.md)).
+  The trailer is itself encrypted on disk by an RSA-shaped public-key step. It
+  is not read by this engine, and no work is planned to recover it.
+- **`TEST.bin`.** 16 bytes, unread beyond its size. `BOOT.BIN`'s
   `WowDownload_VerifyPackFiles` (`psp-pure-eu` `0x08955494`, `psp-pure-usa`
-  `0x08955b44` - see
-  [dlc-download-check.md](../ghidra/functions/psp-pure-eu/dlc-download-check.md))
-  checks `TEST.BIN` exists alongside `PI.WAD`/`ICON0.PNG`/`PARAM.SFO`/`PIC1.PNG`
-  before treating a download as complete - a presence check only, never a
-  content read, so this weakens rather than confirms the savedata-signature
-  guess. Whether anything reads its 16 bytes at all, in-game or system-side,
-  is still open.
+  `0x08955b44`) checks `TEST.BIN` exists alongside `PI.WAD`/`ICON0.PNG`/
+  `PARAM.SFO`/`PIC1.PNG` before treating a download as complete - a presence
+  check only. Whether anything reads its 16 bytes is open.
 
-**Wired in.** `oag_source::dlc::ensure_extracted` decrypts a pack the moment it
-finds a key that fits, `oag_formats::pure_dlc` and the zlib support this
-uncovered in `oag_assets::dlc::Archive::decode` (Pure's `pi.wad` is the first
-shipped use of `Compression::Zlib`) are both implemented, and
-`oag_pure::open_with_packs` mounts the result behind a Pure source the same
-way `oag_pulse::open_with_packs` mounts Pulse's own - see
-[ADR-0033](../architecture/adr/0033-external-key-material-for-decryption.md)
-for why decryption happens in-process rather than as an offline tool, and
-`crates/source/tests/pure_dlc_ground_truth.rs` for the ground-truth coverage.
+**Packs decrypted by an earlier version** sit in the player's DLC cache under
+`pure/` (`data/cache/dlc/pure/<zip name>/pi.wad`). Nothing walks that folder any
+more, so they do not mount; the engine deletes nothing from a cache.
 
 ## Reading one
 

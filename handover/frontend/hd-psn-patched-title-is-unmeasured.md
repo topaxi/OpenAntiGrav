@@ -26,5 +26,5 @@ The chain mounts; `oag_hd::psn::PSN` still answers, measured on the 3.00 executa
 ## Next Steps
 
 1. Maintainer: put the `.rap` under a private RPCS3 profile's `dev_hdd0/home/00000001/exdata/`.
-2. `rpcs3 --decrypt` the patched `EBOOT.BIN`; diff strings and `0x002c5d5c` against Fury 02.51.
+2. Take the patched `EBOOT.BIN` decrypted from a copy you own; diff strings and `0x002c5d5c` against Fury 02.51.
 3. Add a variant of `PSN` for a patched install only for what that proves (`title_of` can tell by `data08`).

@@ -20,7 +20,7 @@
 //!
 //! ## Pure's packs
 //!
-//! Pure's `pi.wad` ships encrypted, and this engine does not decrypt it (ADR-0108).
+//! Pure's `pi.wad` ships encrypted, and this engine does not decrypt it (ADR-0116).
 //! A pack the player supplies already decrypted is a plain WAD named `pi.wad`,
 //! and that name is what routes it: [`is_pure_pack`]. An encrypted `pi.wad` is
 //! skipped and reported as data ([`Scan::encrypted`]) and once as a `warn`

@@ -75,7 +75,7 @@ pub enum Compression {
     Lzss,
     /// zlib. Not in Pure or Pulse's **base disc** archives, but 187 of 192
     /// entries in Pure's Gamma DLC pack and most in its other six PSN packs.
-    /// See `docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table`.
+    /// See `docs/formats/dlc-pack.md#pures-packs-are-encrypted`.
     Zlib,
 }
 

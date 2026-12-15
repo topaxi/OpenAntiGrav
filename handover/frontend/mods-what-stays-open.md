@@ -43,7 +43,7 @@ difficulty: medium (30)
   `g_bDlc1Mounted`/`g_bDlc2Mounted` are read at dozens of front-end sites and none was traced to
   `GameModeChoice`. A Ghidra `get_xrefs_to` on the two globals, then the tile builders among the readers.
 - **HD packs and Pure's packs were not read for a menu**: no HD pack is on this machine and Pure's are
-  encrypted with no key table in the checkout. The five HD archives agree, and Pulse's and 2048's packs
+  encrypted and the engine does not decrypt them. The five HD archives agree, and Pulse's and 2048's packs
   carry no menu.
 
 ## Next Steps
