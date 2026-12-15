@@ -18,7 +18,6 @@ use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
 
 use super::Session;
-use super::menus::combine_variant;
 
 impl Session {
     /// Acts on the front end's request, with the menus already open.
@@ -135,30 +134,7 @@ impl Session {
         let Some(mut race_options) = self.race_options.take() else {
             return;
         };
-        let resolved = self.shell.as_ref().and_then(|shell| {
-            shell
-                .team(&self.settings.race.team)
-                .map(|team| (shell.title, team.to_string()))
-        });
-        match resolved {
-            Some((title, team)) => {
-                let (combined, hull_variant, warning) =
-                    combine_variant(title, &team, &self.settings.race.variant);
-                if let Some(warning) = warning {
-                    warn!("{warning}");
-                }
-                race_options.team = Some(combined);
-                race_options.hull_variant = hull_variant.map(str::to_string);
-            }
-            None => warn!(
-                "this source does not offer team {:?}, racing as {} instead",
-                self.settings.race.team,
-                race_options
-                    .team
-                    .as_deref()
-                    .unwrap_or("this source's own default"),
-            ),
-        }
+        self.apply_race_team(&mut race_options);
         self.race_options = Some(race_options);
     }
 }

@@ -286,6 +286,10 @@ impl Session {
             self.settings.race.pick_team(team);
             self.settings.race.variant = variant.to_string();
             taken = true;
+            // The pick outlives the session: the next launch opens the screen on it and flies it.
+            if let Err(e) = self.save_settings() {
+                warn!("cannot save the picked craft: {e:#}");
+            }
         }
         if let Some(index) = stage.frontend.camera_choice() {
             self.settings.graphics.camera_view = match index {

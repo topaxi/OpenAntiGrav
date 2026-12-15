@@ -83,6 +83,7 @@ pub(super) use oag_2048::race::{NATIVE_TEAMS, SHIP_TYPE_LABELS, SHIP_TYPES, TEAM
 
 use crate::pointer::{Pointer, contains};
 
+use super::touch::TeamPick;
 use super::*;
 
 /// The grid's anchor: `TouchTeamGrid`'s authored `x`/`y`.
@@ -209,6 +210,18 @@ fn hit_rect(column: usize, row: usize) -> [f32; 4] {
     [x, y, PITCH_X + 1.0, PITCH_Y + 1.0]
 }
 
+/// The grid cell a combined craft id (`Qirex2048\3`) names, when it is one of the native craft.
+pub(super) fn cell_of_craft(id: &str) -> Option<(usize, usize)> {
+    let (team, suffix) = id.split_once('\\')?;
+    Some((
+        NATIVE_TEAMS.iter().position(|native| *native == team)?,
+        TEAM_VARIANTS
+            .variants
+            .iter()
+            .position(|variant| variant.suffix == suffix)?,
+    ))
+}
+
 impl Frontend {
     /// The team and craft slot the player has moved to, once they have moved
     /// off the screen's own starting point - see the module docs for why
@@ -253,7 +266,10 @@ impl Frontend {
 
     /// The choice: the cell the player moved to, else the screen's starting point.
     fn team_chosen(&self) -> (usize, usize) {
-        self.touch.team_choice.unwrap_or_else(start)
+        self.touch
+            .team_choice
+            .or(self.touch.team_seed)
+            .unwrap_or_else(start)
     }
 
     /// The cell the hull, panel and header describe: a previewed locked one, else the choice.
@@ -284,23 +300,29 @@ impl Frontend {
         self.team_fade(self.team_chosen());
         let (mut column, mut row) = (column_of(team), row_of(craft));
         let mut moved = false;
+        let mut sideways = 0;
         if input.is_pressed(Button::Right) {
             input.consume_press(Button::Right);
-            column = (column + 1) % TEAM_COLUMNS.len();
-            moved = true;
+            sideways = 1;
         } else if input.is_pressed(Button::Left) {
             input.consume_press(Button::Left);
-            column = (column + TEAM_COLUMNS.len() - 1) % TEAM_COLUMNS.len();
-            moved = true;
+            sideways = TEAM_COLUMNS.len() - 1;
         }
+        if sideways != 0 {
+            moved = true;
+            column = self.step_to_shown(column, sideways, TEAM_COLUMNS.len(), |c| (c, row));
+        }
+        let mut vertical = 0;
         if input.is_pressed(Button::Down) {
             input.consume_press(Button::Down);
-            row = (row + 1) % ROWS;
-            moved = true;
+            vertical = 1;
         } else if input.is_pressed(Button::Up) {
             input.consume_press(Button::Up);
-            row = (row + ROWS - 1) % ROWS;
+            vertical = ROWS - 1;
+        }
+        if vertical != 0 {
             moved = true;
+            row = self.step_to_shown(row, vertical, ROWS, |r| (column, r));
         }
         if moved {
             let (team, craft) = (team_of(column), ROW_CRAFT[row]);
@@ -319,16 +341,109 @@ impl Frontend {
         }
         // Cross and Start press the confirm tick, which the file authors as
         // `PreviousScreen` like Circle; chosen, the original's tick is touch only.
-        for button in [self.touch.roles.back, Button::Cross, Button::Start] {
+        let back = self.touch.roles.back;
+        for button in [back, Button::Cross, Button::Start] {
             if input.is_pressed(button) {
-                input.consume_press(self.touch.roles.back);
+                input.consume_press(back);
                 input.consume_press(Button::Cross);
                 input.consume_press(Button::Start);
-                self.team_leave();
-                self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
+                self.team_done(button != back);
                 break;
             }
         }
+    }
+
+    /// Leaves Select Team. A pick opened by a refused launch goes on into that launch when
+    /// `confirmed` and the craft is now allowed, and puts the earlier choice back when not.
+    fn team_done(&mut self, confirmed: bool) {
+        self.team_leave();
+        let pick = self.touch.team_pick.take();
+        if let Some(pick) = &pick
+            && !confirmed
+        {
+            self.touch.team_choice = pick.prior;
+        }
+        self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
+        if confirmed && pick.is_some() {
+            let allowed = self
+                .campaign
+                .events
+                .get(self.campaign.selected)
+                .is_some_and(|event| self.craft_refused_for(event).is_none());
+            if allowed {
+                if self.campaign.card.is_some() {
+                    self.press_card_button(super::event_card::Button3::Launch);
+                } else {
+                    self.launch_selected_event();
+                }
+            }
+        }
+    }
+
+    /// The selected event's bar as a craft id list, while Select Team is open for a refusal.
+    fn pick_bar(&self) -> &[String] {
+        match (&self.touch.team_pick, self.campaign.events.get(self.campaign.selected)) {
+            (Some(_), Some(event)) => &event.refused_craft,
+            _ => &[],
+        }
+    }
+
+    fn barred(&self, team: usize, craft: usize) -> bool {
+        let id = TEAM_VARIANTS
+            .join
+            .combine(NATIVE_TEAMS[team], TEAM_VARIANTS.variants[craft].suffix);
+        self.pick_bar().contains(&id)
+    }
+
+    /// Whether the grid leaves this craft out: barred by the event that opened the screen, unless
+    /// that would leave nothing to pick.
+    pub(super) fn team_hidden(&self, team: usize, craft: usize) -> bool {
+        self.barred(team, craft)
+            && (0..TEAM_COLUMNS.len())
+                .flat_map(|column| ROW_CRAFT.iter().map(move |&craft| (team_of(column), craft)))
+                .any(|(team, craft)| !self.barred(team, craft))
+    }
+
+    /// `index` advanced by `by` (modulo `len`) until the cell `cell` names is shown; `index` when
+    /// the whole line is hidden.
+    fn step_to_shown(
+        &self,
+        index: usize,
+        by: usize,
+        len: usize,
+        cell: impl Fn(usize) -> (usize, usize),
+    ) -> usize {
+        let mut at = index;
+        for _ in 0..len {
+            at = (at + by) % len;
+            let (column, row) = cell(at);
+            if !self.team_hidden(team_of(column), ROW_CRAFT[row]) {
+                return at;
+            }
+        }
+        index
+    }
+
+    /// Opens Select Team for a launch the event's bar refused: the cursor starts on an allowed,
+    /// open craft (the refused team's own first), and the screen hides what the event bars.
+    pub(super) fn open_team_pick(&mut self) {
+        self.touch.team_pick = Some(TeamPick {
+            prior: self.touch.team_choice,
+        });
+        let (team, craft) = self.team_chosen();
+        if self.team_hidden(team, craft) {
+            let order = (0..TEAM_COLUMNS.len()).map(team_of);
+            let pick = std::iter::once(team)
+                .chain(order)
+                .flat_map(|team| ROW_CRAFT.iter().map(move |&craft| (team, craft)))
+                .find(|&(team, craft)| {
+                    !self.team_hidden(team, craft) && !self.team_cell_locked(team, craft)
+                });
+            if let Some(cell) = pick {
+                self.touch.team_choice = Some(cell);
+            }
+        }
+        self.redirect_touch(w2048::NEW_FE_SHELL, "change craft", w2048::TEAM);
     }
 
     /// Replays the shown craft's unlock movie, `team_unlock_video`: only an open craft has
@@ -363,6 +478,9 @@ impl Frontend {
             .rfind(|&(column, row)| contains(hit_rect(column, row), at));
         if let Some((column, row)) = cell {
             let (team, craft) = (team_of(column), ROW_CRAFT[row]);
+            if self.team_hidden(team, craft) {
+                return true;
+            }
             self.team_land((team, craft));
             self.team_look((team, craft));
             self.notes
@@ -380,8 +498,7 @@ impl Frontend {
             .iter()
             .any(|tile| tile.name == CONFIRM_TILE && contains(tile.rect, at))
         {
-            self.team_leave();
-            self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
+            self.team_done(true);
         }
         true
     }
@@ -411,6 +528,9 @@ impl Frontend {
         }
         for column in 0..TEAM_COLUMNS.len() {
             for (row, &row_craft) in ROW_CRAFT.iter().enumerate() {
+                if self.team_hidden(team_of(column), row_craft) {
+                    continue;
+                }
                 let rect = cell_rect(column, row);
                 let locked = self.team_cell_locked(team_of(column), row_craft);
                 // The original paints the chosen and the pressed cell orange.

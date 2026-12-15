@@ -206,6 +206,13 @@ pub const EXTRA_TILES: [[f32; 4]; 4] = [
 
 /// Where the touch front end is: which tile the pad is on, which mode has
 /// been chosen, and what a confirmed tap asked the composition root for.
+/// What a Select Team opened by a refused launch remembers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct TeamPick {
+    /// The choice before the screen moved the cursor to an allowed craft; Circle puts it back.
+    pub(super) prior: Option<(usize, usize)>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TouchState {
     /// Index into the current screen's [`Frontend::tiles`], in that order.
@@ -245,6 +252,13 @@ pub struct TouchState {
     /// player moves off the screen's own starting point - see
     /// [`Frontend::team_choice`]'s own doc for why that is the contract.
     pub team_choice: Option<(usize, usize)>,
+    /// The cell the screen opens on before the player moves off it: the craft the profile
+    /// already flies ([`Frontend::seed_craft`]). Never a choice: [`Frontend::team_choice`] stays
+    /// `None` until a move.
+    pub(super) team_seed: Option<(usize, usize)>,
+    /// Set while Select Team is open because the selected event refused the player's craft: the
+    /// screen hides the craft the event bars, and confirming launches the event.
+    pub(super) team_pick: Option<TeamPick>,
     /// The unlock cards and the movie replay, see `wipeout2048::unlock_cards`.
     pub(super) cards: super::wipeout2048::CardQueue,
     /// What the profile has not opened and not looked at, see [`super::team_unlocks`].

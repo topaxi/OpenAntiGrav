@@ -31,11 +31,7 @@ pub(crate) fn apply_race_team(
     options: &mut race::Options,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
-    let Some(team) = teams
-        .iter()
-        .find(|choice| choice.value == race.team)
-        .map(|choice| choice.value.as_str())
-    else {
+    let Some(team) = offered_team(title, teams, &race.team) else {
         warnings.push(format!(
             "this source does not offer team {:?}, racing as {} instead",
             race.team,
@@ -58,6 +54,30 @@ pub(crate) fn apply_race_team(
         .1
         .map(str::to_string);
     warnings
+}
+
+/// The stored `team` when `teams` offers it: as a row of its own, or, on a title whose rows are
+/// a team's numbered craft (2048's `Feisar2048\3`), as the team those rows belong to. The
+/// Team screen stores the bare team and its craft apart, so a stored `Feisar2048` is offered
+/// by any of its craft's rows.
+fn offered_team<'a>(
+    title: &'static oag_title::Title,
+    teams: &'a [menu::Choice],
+    team: &'a str,
+) -> Option<&'a str> {
+    let by_craft = title.race.team_variants_for(team);
+    teams
+        .iter()
+        .any(|choice| {
+            choice.value == team
+                || by_craft.is_some_and(|variants| {
+                    variants
+                        .variants
+                        .iter()
+                        .any(|variant| variants.join.combine(team, variant.suffix) == choice.value)
+                })
+        })
+        .then_some(team)
 }
 
 #[cfg(test)]

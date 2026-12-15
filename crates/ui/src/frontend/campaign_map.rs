@@ -641,6 +641,7 @@ impl Frontend {
     /// rather than folded into it (a caller with no save still boots with a
     /// real craft, the two are independent facts).
     pub fn seed_craft(&mut self, team_id: String) {
+        self.touch.team_seed = super::team::cell_of_craft(&team_id);
         self.campaign.craft_seed = Some(team_id);
     }
 
@@ -742,11 +743,12 @@ impl Frontend {
         // same "never guess" rule [`MapEvent::refused_craft`]'s own
         // construction already follows.
         if let Some(current) = self.craft_refused_for(event) {
+            let name = event.name.clone();
             self.notes.push(format!(
-                "{}: {:?} forbids {current:?}, refusing to launch - change craft at Team",
+                "{}: {name:?} forbids {current:?}, opening Team to pick another",
                 w2048::NEW_FE_SHELL,
-                event.name
             ));
+            self.open_team_pick();
             return;
         }
         self.notes.push(format!(
