@@ -35,11 +35,8 @@ fn drop(height: f32, speed: f32, ticks: u32) -> Option<(u32, u32)> {
     let body = &mut race.core.sim.world.ships[0].physics.body;
     let (up, forward) = (UP.normalize(), FORWARD.normalize());
     let right = forward.cross(up).normalize();
-    body.orientation = oag_core::math::Quat::from_mat3(&oag_core::math::Mat3::from_cols(
-        right,
-        up,
-        -forward,
-    ));
+    body.orientation =
+        oag_core::math::Quat::from_mat3(&oag_core::math::Mat3::from_cols(right, up, -forward));
     body.angular_velocity = Vec3::ZERO;
     body.position = GRID + up * height;
     body.linear_velocity = forward * speed;
@@ -79,7 +76,10 @@ fn a_craft_pressed_into_the_floor_throws_the_no_damage_spark() {
     };
     assert!(records > 0, "no frictionless record");
     assert!(started > 0, "no spark from {records} record(s)");
-    assert!(started <= records, "{started} sparks from {records} records");
+    assert!(
+        started <= records,
+        "{started} sparks from {records} records"
+    );
 }
 
 /// Sparks thrown by a whole Ace field on three circuits, against the records that reach the
@@ -112,7 +112,10 @@ fn a_full_ai_race_throws_few_floor_sparks() {
         );
         println!("{track}: {records} frictionless records, {started} sparks");
         assert!(started <= records);
-        assert!(started < 200, "{track}: {started} floor sparks in 12000 ticks");
+        assert!(
+            started < 200,
+            "{track}: {started} floor sparks in 12000 ticks"
+        );
     }
 }
 
@@ -146,7 +149,19 @@ fn where_the_ai_makes_floor_records() {
     for tick in 0..12_000 {
         race.tick(&PlayerInputs::none());
         history.push(
-            race.core.sim.world.ships.iter().map(|s| (s.physics.body.position, s.physics.body.orientation, s.physics.body.linear_velocity)).collect(),
+            race.core
+                .sim
+                .world
+                .ships
+                .iter()
+                .map(|s| {
+                    (
+                        s.physics.body.position,
+                        s.physics.body.orientation,
+                        s.physics.body.linear_velocity,
+                    )
+                })
+                .collect(),
         );
         let now = race.floor_records_thrown_for_tests();
         if now > last {
@@ -154,7 +169,10 @@ fn where_the_ai_makes_floor_records() {
             let slot = race.floor_record_slot_for_tests().unwrap_or(0);
             let (p, q, v) = history[history.len().saturating_sub(BEFORE + 1)][slot];
             let (up, fwd) = (q * Vec3::Y, q * Vec3::NEG_Z);
-            println!("POSE {{\"tick\":{tick},\"slot\":{slot},\"pos\":[{},{},{}],\"up\":[{},{},{}],\"fwd\":[{},{},{}],\"vel\":[{},{},{}]}}", p.x,p.y,p.z,up.x,up.y,up.z,fwd.x,fwd.y,fwd.z,v.x,v.y,v.z);
+            println!(
+                "POSE {{\"tick\":{tick},\"slot\":{slot},\"pos\":[{},{},{}],\"up\":[{},{},{}],\"fwd\":[{},{},{}],\"vel\":[{},{},{}]}}",
+                p.x, p.y, p.z, up.x, up.y, up.z, fwd.x, fwd.y, fwd.z, v.x, v.y, v.z
+            );
         }
     }
 }
@@ -181,11 +199,8 @@ fn the_ramp_on_de_konstruct_throws_the_no_damage_spark() {
     let up = Vec3::new(0.556_844_8, 0.825_395_8, -0.092_982_01).normalize();
     let forward = Vec3::new(-0.814_153_6, 0.564_554_6, 0.135_765_24).normalize();
     let right = forward.cross(up).normalize();
-    body.orientation = oag_core::math::Quat::from_mat3(&oag_core::math::Mat3::from_cols(
-        right,
-        up,
-        -forward,
-    ));
+    body.orientation =
+        oag_core::math::Quat::from_mat3(&oag_core::math::Mat3::from_cols(right, up, -forward));
     body.angular_velocity = Vec3::ZERO;
     body.position = Vec3::new(-630.763_06, 70.638_68, -518.923_7);
     body.linear_velocity = Vec3::new(-93.366_08, 18.816_71, 12.927_134);
