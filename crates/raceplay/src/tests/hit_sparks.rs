@@ -562,3 +562,12 @@ fn a_cage_contact_throws_the_no_damage_spark_from_the_nearest_locator() {
         "a shielded craft sparked"
     );
 }
+
+#[test]
+fn only_the_damaged_spark_takes_the_impact_scale() {
+    use crate::hit_sparks::spark_severity;
+    assert_eq!(spark_severity(false, 53.0), 1.0);
+    assert_eq!(spark_severity(false, 0.0), 1.0);
+    assert_eq!(spark_severity(true, 53.0), oag_fx::sparks::severity(53.0));
+    assert!(spark_severity(true, 53.0) > 1.0);
+}
