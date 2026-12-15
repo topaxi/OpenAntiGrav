@@ -707,6 +707,66 @@ fn a_silent_seat_is_dropped_and_told() {
     assert_eq!(host.history()[1].retired, 0b11);
 }
 
+/// Every seat silent at once retires them all, which leaves no person-flown craft for
+/// `finished` to wait on; the race is not over, because the people have [`SEAT_GRACE`] to
+/// come back (red when `Host::finished` only asked the simulation).
+#[test]
+fn every_seat_going_silent_does_not_finish_the_race_before_the_grace() {
+    let params = params(2);
+    let mut host = Host::new(headless(&params), params);
+    let mut clients = seated(&mut host, 2, 0.0);
+    ready_all(
+        &mut host,
+        &mut clients,
+        &Pace::Wall(std::time::Duration::ZERO),
+    );
+    host.start(0);
+    host.poll();
+    host.tick();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    assert_eq!(host.drop_silent(web_time::Duration::from_millis(1)), 2);
+    host.tick();
+    assert_eq!(host.history()[1].retired, 0b11);
+    assert!(
+        host.race().core.sim.finished(),
+        "the simulation alone holds vacuously with every craft AI-flown"
+    );
+    assert!(!host.finished(), "the grace has not run");
+    assert!(!host.deserted(), "the grace has not run");
+}
+
+/// A person who comes back within the grace takes the craft again and the race goes on.
+#[test]
+fn a_seat_that_returns_within_the_grace_after_all_went_silent_resumes_the_race() {
+    let params = params(1);
+    let mut host = Host::new(holding_turbo(&params), params.clone());
+    let (mut clients, tokens) = tokened(&mut host, 1, &mut || holding_turbo(&params));
+    ready_all(
+        &mut host,
+        &mut clients,
+        &Pace::Wall(std::time::Duration::ZERO),
+    );
+    host.start(0);
+    host.poll();
+    host.tick();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    assert_eq!(host.drop_silent(web_time::Duration::from_millis(1)), 1);
+    host.tick();
+    assert!(!host.finished());
+    let (client, race, _) = &mut clients[0];
+    let (server_end, client_end) = Loopback::pair();
+    host.join(Box::new(server_end));
+    client.reconnect(Box::new(client_end), "client 0", "", &tokens[0]);
+    host.poll();
+    assert!(client.poll_welcome().expect("welcomed").is_some());
+    client.ready(race).expect("the same start state");
+    host.poll();
+    assert!(!host.departed(), "the seat is back");
+    host.tick();
+    assert_eq!(host.history().last().unwrap().retired, 0, "flown again");
+    assert!(!host.finished() && !host.deserted());
+}
+
 /// The weapon digest tells two shots of one weapon and owner apart by the tick each was fired
 /// on: a present that kept a shot the server ended, while the server holds a newer one, is
 /// corrected rather than taken to agree.
