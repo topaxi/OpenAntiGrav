@@ -20,7 +20,7 @@
 //! ```
 //!
 //! `oag-server lobby` is the online lobby (`docs/networking/online-lobby.md`): it lists rooms
-//! for every title it has an image for and runs one race at a time as a child,
+//! for every title it has an image for that is offered online (ADR-0115) and runs one race at a time as a child,
 //! `oag-server race`, which reads its job off standard input.
 //!
 //! See `docs/networking/README.md`, "Running a local server".
@@ -43,7 +43,7 @@ use web_time::Duration;
 
 #[derive(clap::Subcommand, Debug)]
 enum Cmd {
-    /// The online lobby: rooms for every title it has an image for, one race at a time.
+    /// The online lobby: rooms for every title it has an image for that is offered online (ADR-0115), one race at a time.
     Lobby(lobby_cmd::Args),
     /// Keep only what the races a server offers read of a disc or folder (`docs/networking/online-lobby.md`).
     Extract(extract_cmd::Args),

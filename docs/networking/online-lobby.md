@@ -1521,3 +1521,13 @@ game steps its client every frame and was not affected.
   report has no row on the room screen; item 5 (withheld inputs) is not reported; the HOST GAME
   path of the menus is wired but only `--online-host` is driven end to end.
 
+## 13. Titles whose official servers run (2026-12-15)
+
+[ADR-0115](../architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md):
+`oag-server lobby` refuses a room in a title whose `Title::online_by_default` is false
+(Omega), however it would be made: a room the server runs, or a player-hosted one
+(`Rooms::validate`, `Config::not_offered`). The names come from `oag_source::title::ALL`,
+not from the images given, so a lobby with no Omega image refuses it too. An Omega image
+passed to the lobby is skipped with an `info` line. `--offer-titles-with-official-servers`
+opts in for a self-hosted lobby. LAN discovery and `oag-server --image` are untouched.
+Tests: `online::rooms::tests::not_offered`.

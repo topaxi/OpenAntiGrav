@@ -12,11 +12,11 @@
 use std::net::SocketAddr;
 
 use anyhow::{Context, Result};
+use log::info;
 use oag_net::online::race_proc::{ChildRunner, Limits};
 use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::wire::online::Edition;
-use log::info;
 use web_time::Duration;
 
 #[derive(clap::Args, Debug)]
@@ -62,7 +62,7 @@ pub struct Args {
     ban_file: Option<std::path::PathBuf>,
     /// Offer titles whose official servers still run (`Title::online_by_default` is false) in
     /// this lobby too. Without it the lobby lists, creates and accepts no room for them, with
-    /// or without an image (`docs/architecture/adr/0115-*.md`).
+    /// or without an image (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     #[arg(long)]
     offer_titles_with_official_servers: bool,
     /// The base of the races' seeds.

@@ -71,7 +71,7 @@ pub fn not_offered_text(title: &str) -> String {
 
 /// The names of the titles an online lobby refuses: every title of `titles` whose
 /// `Title::online_by_default` is `false`, none when `opted_in` (the operator's explicit
-/// choice; `docs/architecture/adr/0115-*.md`).
+/// choice; `docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
 #[must_use]
 pub fn not_offered_online(titles: &[&oag_title::Title], opted_in: bool) -> Vec<String> {
     if opted_in {

@@ -231,12 +231,31 @@ impl Session {
             accept: self.online_say("OAG_KEYBOARD_ACCEPT", "OK"),
             hint: self.online_say(hint_id, hint),
         };
+        let note = matches!(field, Field::Address)
+            .then(|| self.online_lan_only_note())
+            .flatten();
         if let Some(stage) = self.stack.menus_mut() {
-            stage.prompt = Some(Prompt::typing(
+            let mut prompt = Prompt::typing(
                 Purpose::Online(field),
                 prompt::Keyboard::with_keys(labels, &initial, limit, keys),
-            ));
+            );
+            if note.is_some() {
+                prompt.set_note(note);
+            }
+            stage.prompt = Some(prompt);
         }
+    }
+
+    /// The note under the address question when this game's title is not offered by an online
+    /// lobby unless its operator opts in (`Title::online_by_default`).
+    fn online_lan_only_note(&self) -> Option<String> {
+        let shell = self.shell.as_ref()?;
+        (!shell.title.online_by_default).then(|| {
+            self.online_say(
+                "OAG_ONLINE_LAN_ONLY",
+                "THIS GAME IS LAN ONLY: ITS OFFICIAL SERVERS STILL RUN",
+            )
+        })
     }
 
     /// A typed answer was accepted: the next question, or the connection.

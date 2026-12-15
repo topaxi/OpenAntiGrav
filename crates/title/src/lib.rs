@@ -157,7 +157,7 @@ pub struct Title {
     /// Whether an online lobby offers this title unless its operator opts in. `false` while
     /// the title's official servers still run: the project does not compete with a live
     /// official service or split its community. LAN and direct play ignore it (private
-    /// play). Revisited when the official servers close (`docs/architecture/adr/0115-*.md`).
+    /// play). Revisited when the official servers close (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     pub online_by_default: bool,
     /// This title's front end, or `None` when none of it has been recovered. See
     /// [`FrontEnd`] for why layout and boot chain are one field and why `None` is
