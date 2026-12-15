@@ -131,7 +131,7 @@ fn watched_with_a_mod_off(tag: &str, mode: &str, switched: &str, then: &str) -> 
          select pause_quit; press cross; until page=main within 600; \
          select mods; press cross; until page=mods; select {switched}; press square; ticks 5; \
          press circle; until page=main; \
-         select replays; press cross; until page=replays; ticks 30; \
+         select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 30; \
          select watch_replay; press cross; {then}"
     );
     let mods = root.parent().expect("the official mods");
@@ -195,7 +195,7 @@ fn a_detonator_replay_watched_with_its_mod_off_mounts_it_and_without_it_names_it
     let again = drive_again(
         run,
         &image,
-        "boot; select replays; press cross; until page=replays; ticks 30; \
+        "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 30; \
          select watch_replay; press cross; ticks 5",
         &[("OAG_MODS", none.to_str().expect("a UTF-8 path"))],
     );

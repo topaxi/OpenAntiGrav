@@ -160,7 +160,10 @@ const TO_THE_FIELD: &str = "boot; select racebox; press cross; until page=race; 
      select launch_race; press cross; until screen=picker; press cross; \
      until screen.id=ship-select; press cross; until stage=race within 4000; ";
 
-const TO_THE_LIST: &str = "boot; select replays; press cross; until page=replays; ";
+/// The REPLAYS page, with the list of recordings landed: it is read on a worker, and a WATCH
+/// pressed before it lands has no recording under the cursor and does nothing.
+const TO_THE_LIST: &str =
+    "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ";
 
 fn text<'a>(state: &'a Value, key: &str) -> Option<&'a str> {
     state.get(key).and_then(Value::as_str)
@@ -524,8 +527,8 @@ fn leaving_a_recording_never_lands_on_the_pause_screen() {
         &image,
         &format!(
             "{TO_THE_LIST} ticks 30; {watch} escape; {back_out} \
-             select replays; press cross; until page=replays; ticks 10; {watch} press circle; {back_out} \
-             select replays; press cross; until page=replays; ticks 10; {watch} {exit_chip} {back_out} quit"
+             select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 10; {watch} press circle; {back_out} \
+             select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 10; {watch} {exit_chip} {back_out} quit"
         ),
         &[],
     );
@@ -597,7 +600,8 @@ fn a_race_paused_under_the_menus_survives_a_watch_from_replays() {
         &image,
         &format!(
             "{TO_THE_SPLIT_RACE} ticks 300; hold cross 120; escape; until page=main within 50; \
-             ticks 20; select replays; press cross; until page=replays; ticks 30; \
+             ticks 20; select replays; press cross; until page=replays; \
+             until background_reads=idle within 3000; ticks 30; \
              select watch_replay; press cross; until replay=playing within 4000; ticks 40; \
              escape; until page=replays within 600; ticks 20; press circle; \
              until page=main within 50; ticks 20; press circle; until stage=race within 100; \
