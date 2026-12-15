@@ -577,4 +577,29 @@ mod pause {
             "the run saw {restarts} pairs end; it must cover the gear climb"
         );
     }
+
+    /// A seek rebuilds the voices from the state, with no box to keep: a box made from nothing sits
+    /// in no gear, so a craft cruising at the seek's tick stayed silent until its next stop.
+    #[test]
+    fn a_craft_cruising_at_a_seek_sounds_at_once() {
+        let banks = banks();
+        let (mut audio, ..) = psp_boot_fixture();
+        audio.rebuild_race_sfx(frame(&banks, 300.0, 100.0), 600);
+        audio.tick();
+        assert!(
+            sounding(&audio) > 0,
+            "the box sounds on the seek's own tick"
+        );
+        let after = audio.sfx.as_ref().expect("a race").gearbox[0]
+            .as_ref()
+            .expect("a gearbox for slot 0")
+            .machine()
+            .gear();
+        assert_eq!(after, 1);
+        for _ in 0..30 {
+            audio.race_tick(frame(&banks, 300.0, 100.0));
+            audio.tick();
+        }
+        assert!(sounding(&audio) > 0, "and goes on sounding");
+    }
 }

@@ -590,6 +590,25 @@ pub struct Kept {
     playheads: [Option<f64>; 4],
 }
 
+impl Kept {
+    /// A box for a craft a seek found in the middle of a race, with no history to read the gear
+    /// off: in the first gear with its pair due, which climbs from there as each pair ends.
+    /// A box made from nothing sits in no gear until its craft next stands still with the pedal
+    /// up, so a craft cruising at the seek's tick would stay silent. **Chosen, not measured:**
+    /// the gear a craft really stands in comes from how long it has run since it last stood
+    /// still, which a state frame does not carry.
+    #[must_use]
+    pub fn at_seek() -> Self {
+        Self {
+            machine: Machine {
+                gear: 1,
+                ..Machine::default()
+            },
+            playheads: [None; 4],
+        }
+    }
+}
+
 /// Where the craft is, as the box's voices are placed.
 #[derive(Debug, Clone, Copy)]
 pub struct Place {

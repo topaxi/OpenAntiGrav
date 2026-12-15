@@ -135,6 +135,15 @@ pub(crate) struct Parked {
 }
 
 impl Parked {
+    /// A seek's: every craft's box in the gear a cruising craft's pair starts from, the engines
+    /// from the ticks the seek ran.
+    fn at_seek() -> Self {
+        Self {
+            gearbox: std::array::from_fn(|_| Some(gearbox::Kept::at_seek())),
+            ..Self::default()
+        }
+    }
+
     fn of(voices: &SfxVoices, mixer: &Mixer) -> Self {
         Self {
             gearbox: std::array::from_fn(|slot| {
@@ -872,6 +881,7 @@ impl Audio {
         self.stop_pre_race_voice();
         self.stop_continuous_race_sfx();
         self.sfx = None;
+        self.parked = Parked::at_seek();
         self.engine_warm_ticks = tick;
         self.race_tick(frame);
         self.engine_warm_ticks = 0;
