@@ -16,6 +16,7 @@ use oag_net::online::race_proc::{ChildRunner, Limits};
 use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::wire::online::Edition;
+use log::info;
 use web_time::Duration;
 
 #[derive(clap::Args, Debug)]
@@ -59,6 +60,11 @@ pub struct Args {
     /// strikes reach the threshold (`oag_net::online::moderation`).
     #[arg(long)]
     ban_file: Option<std::path::PathBuf>,
+    /// Offer titles whose official servers still run (`Title::online_by_default` is false) in
+    /// this lobby too. Without it the lobby lists, creates and accepts no room for them, with
+    /// or without an image (`docs/architecture/adr/0115-*.md`).
+    #[arg(long)]
+    offer_titles_with_official_servers: bool,
     /// The base of the races' seeds.
     #[arg(long, default_value_t = 1)]
     seed: u64,
@@ -80,6 +86,18 @@ pub fn run(args: &Args) -> Result<()> {
             .with_context(|| {
                 format!("{source} is not a disc or folder of a title this build knows")
             })?;
+        if !oag_net::online::rooms::not_offered_online(
+            &[opened.title],
+            args.offer_titles_with_official_servers,
+        )
+        .is_empty()
+        {
+            info!(
+                "{} is not offered online: its official servers are still running (--offer-titles-with-official-servers opts in); LAN play is unaffected",
+                opened.title.name
+            );
+            continue;
+        }
         let platform = opened.archives.layout.platform.to_string();
         println!("hosting {} ({platform}) from {source}", opened.title.name);
         editions.push(Edition {
@@ -92,6 +110,10 @@ pub fn run(args: &Args) -> Result<()> {
         });
         images.push((opened.title.name.to_string(), source));
     }
+    anyhow::ensure!(
+        !editions.is_empty(),
+        "no title to host: every image given is one this lobby does not offer online"
+    );
     let titles = editions;
     let limits = Limits {
         join_timeout: Duration::from_secs(args.join_timeout),
@@ -123,6 +145,10 @@ pub fn run(args: &Args) -> Result<()> {
                 min_players: args.min_players,
                 countdown_ms: args.countdown_ms,
                 titles,
+                not_offered: oag_net::online::rooms::not_offered_online(
+                    &oag_source::title::ALL,
+                    args.offer_titles_with_official_servers,
+                ),
                 seed: args.seed,
             },
             max_connections: oag_net::online::server::MAX_CONNECTIONS,

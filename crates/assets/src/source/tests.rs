@@ -36,6 +36,7 @@ const TITLE: &Title = &Title {
         base_only: None,
     },
     other_serials: &[],
+    online_by_default: true,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
         title: "Wipeout Pure",

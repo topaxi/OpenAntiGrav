@@ -79,6 +79,7 @@ pub const TITLE: &Title = &Title {
     // different, checkable question - see `crates/omega/tests` for the
     // answer, run rather than argued.
     other_serials: &[],
+    online_by_default: false,
     foreign_serials: &[],
     front_end: Some(frontend::FRONT_END),
     hud: hud::LAYOUTS,
