@@ -891,8 +891,7 @@ pub fn open(source: &str) -> Result<Archives> {
 /// [ADR-0021](../../../docs/architecture/adr/0021-region-independent-dlc.md)),
 /// so this is the same call `oag_pulse::open_with_packs` makes, against this
 /// title's own [`TITLE`] - what makes it Pure's is that `packs` came from
-/// Pure's own DLC, decrypted per
-/// `docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table`.
+/// Pure's own DLC, supplied already decrypted (`docs/formats/dlc-pack.md#pures-packs-are-encrypted`).
 ///
 /// # Errors
 ///

@@ -233,17 +233,16 @@ fn visit(blob: &[u8], sources: &mut Vec<Source>, walked: &mut Walked) {
 }
 
 /// The downloadable-content archives of the title `image` is, unpacked from
-/// `data/dlc` (Pure's through `data/keys/pure-dlc-keys.txt`).
+/// `data/dlc`; Pure's from the folder of packs decrypted from the player's own
+/// copy (`oag_testdata::decrypted_pure_dlc`).
 fn dlc_archives(image: &str) -> Vec<oag_assets::Archive> {
-    let roots = [repo_root().join("data/dlc")];
     let cache = oag_testdata::scratch::cache("dlc-cache");
-    let keys = std::fs::read_to_string(repo_root().join("data/keys/pure-dlc-keys.txt"))
-        .map(|text| oag_formats::pure_dlc::parse_keys(&text))
-        .unwrap_or_default();
     let (packs, problems) = if image.starts_with("pure") {
-        oag_source::dlc::pure_packs(&roots, &cache, &keys)
+        let roots = [oag_testdata::decrypted_pure_dlc().expect("checked by the test")];
+        oag_source::dlc::pure_packs(&roots, &cache)
     } else {
-        oag_source::dlc::packs(&roots, &cache, &keys)
+        let roots = [repo_root().join("data/dlc")];
+        oag_source::dlc::packs(&roots, &cache)
     };
     assert!(
         problems.is_empty(),
@@ -572,8 +571,11 @@ fn pulse_usa_keys() {
 }
 
 #[test]
-#[ignore = "needs pure-psp-eu.chd and the Pure pack"]
+#[ignore = "needs pure-psp-eu.chd, the Pure pack and decrypted Pure DLC packs under data/"]
 fn pure_eu_keys() {
+    if oag_testdata::decrypted_pure_dlc().is_none() {
+        return;
+    }
     run(
         "pure-psp-eu.chd",
         PURE_PACK,
@@ -588,8 +590,11 @@ fn pure_eu_keys() {
 }
 
 #[test]
-#[ignore = "needs pure-psp-usa.chd and the Pure pack"]
+#[ignore = "needs pure-psp-usa.chd, the Pure pack and decrypted Pure DLC packs under data/"]
 fn pure_usa_keys() {
+    if oag_testdata::decrypted_pure_dlc().is_none() {
+        return;
+    }
     run(
         "pure-psp-usa.chd",
         PURE_PACK,

@@ -352,7 +352,7 @@ fn no_pulse_dlc_pack_carries_a_main_menu() {
         return;
     }
     let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/cache/dlc");
-    let (packs, _) = oag_source::dlc::packs(&[root], &cache, &[]);
+    let (packs, _) = oag_source::dlc::packs(&[root], &cache);
     assert!(!packs.is_empty(), "the Pulse packs are found");
     let count = packs.len();
     let mut archives = oag_pulse::open_with_packs(&image.display().to_string(), packs)

@@ -82,18 +82,12 @@ the bytes differ, not that one is newer.
 
 ## How a player gets the folder
 
-The route is **RPCS3's own package installer**, which is an established tool and
-removes the PKG layer. Exact steps are in
-[`installing.md`](../overview/installing.md#wipeout-hd-from-the-psn-download). Chosen
-over reading `.pkg` in our code: the format is documented and RPCS3 already does it,
-and the other package titles here (2048, Omega) are also read from folders a tool
-produced. The licence file is the player's own; this project supplies none and
-records none.
-
-**Measured:** installing with `rpcs3 --headless --installpkg` produced plain
-archives; `--no-gui` with the same arguments sat idle and installed nothing. **Not
-isolated:** the licence file was in `exdata/` before the first install, so whether
-this package installs without it was not tried.
+The engine reads the folder the PlayStation installed the game into, from the
+player's own installed copy
+([`installing.md`](../overview/installing.md#wipeout-hd-from-the-psn-download)). It
+reads no `.pkg` and handles no licence file (project decision, 2026-12-15: we do not
+break or decrypt copy protection or DRM). The other package titles here (2048, Omega)
+are likewise read from plain folders.
 
 ## What this project does with it
 

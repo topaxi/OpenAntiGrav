@@ -148,7 +148,7 @@ bytes (the window leaves the block).
 ## What was loaded: the census
 
 One pass over every WAD of the disc, then the DLC archives of the title (Pulse's
-four `.zip` packs, 16 archives; Pure's seven, 8 archives, decrypted with `data/keys/pure-dlc-keys.txt`). A `.vex` is read with
+four `.zip` packs, 16 archives; Pure's seven, 8 archives, read from copies decrypted from the player's own download). A `.vex` is read with
 `oag_vex::vex::stored_textures` (new: the palette and texel bytes as the file
 holds them, which `textures()` now decodes from).
 

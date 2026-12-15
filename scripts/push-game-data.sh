@@ -9,7 +9,7 @@
 # not there at all; TAB selects in the fzf picker, Enter copies.
 #
 # The data lands where oag-game's own search path looks without any flag:
-# `<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,keys,texture-packs}` - on the
+# `<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,texture-packs}` - on the
 # Deck the remote user's XDG_DATA_HOME, on Android the app's files dir
 # (/sdcard/Android/data/org.openantigrav.game/files/data, which the app sets as
 # its XDG_DATA_HOME). The binaries go over with `just deploy deck` /
@@ -199,7 +199,6 @@ for f in "$data"/texture-packs/*.zip; do
     [[ -f $f ]] || continue
     add_row "texture-packs/$(basename "$f")" "texture-packs/$(basename "$f")"
 done
-[[ -f $data/keys/pure-dlc-keys.txt ]] && add_row "keys/pure-dlc-keys.txt" "keys/pure-dlc-keys.txt"
 shopt -u nullglob
 
 [[ ${#row_names[@]} -gt 0 ]] || die "nothing under $data to copy (see data/README.md)"

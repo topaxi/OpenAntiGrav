@@ -422,35 +422,20 @@ Junction, Zone circuits or Detonator, eight circuits and twelve teams. It is rea
 from the folder the PlayStation installs it into, copied under `data/extracted/ps3/`.
 Census and what differs from the disc: [hd-psn](../formats/hd-psn.md).
 
-1. Extract the download zip into a new empty folder. The package inside is a `.pkg`.
-   Never run anything from it.
-2. Install it with RPCS3's own installer into a **private** RPCS3 profile, so your
-   main one is untouched, and keep that profile under `data/` (it holds Sony firmware,
-   your licence file and 1 GB of game data, and `data/` is not committed). The package
-   needs your own licence file for the game (a `.rap`); it is part of your copy of the
-   game, and this project supplies none and does not say where one comes from. Put it
-   where RPCS3 looks for licences (`dev_hdd0/home/00000001/exdata/` of that profile), then:
+1. Start from the folder the PlayStation installed the game into, `NPEA00057`,
+   from your own installed copy. This project does not read the `.pkg`, does not
+   handle licence files and does not explain how to unpack either; the engine
+   reads the plain installed folder.
+2. Copy the install folder into place:
 
    ```sh
-   P=$PWD/data/scratch/hd-psn-profile
-   mkdir -p $P/rpcs3 && cp -r ~/.config/rpcs3/dev_flash* $P/rpcs3/   # the firmware folders the check used
-   XDG_CONFIG_HOME=$P rpcs3 --headless --installpkg path/to/package.pkg
-   ```
-
-   Use `--headless`: `--no-gui` with the same arguments sat idle and installed nothing
-   (checked 2026-10-07, RPCS3 0.0.42). It installed 1 GB in a few seconds. Add
-   `XDG_CACHE_HOME` and `XDG_DATA_HOME` under the same folder if you want its log out of
-   `~/.cache` (that log prints a package key; do not paste it anywhere).
-3. Copy the install folder into place:
-
-   ```sh
-   cp -r $P/rpcs3/dev_hdd0/game/NPEA00057 data/extracted/ps3/hd-psn-eu
+   cp -r path/to/NPEA00057 data/extracted/ps3/hd-psn-eu
    ```
 
    The result is `PARAM.SFO` and `USRDIR/data01.psarc` to `data04.psarc` side by
    side. **Leave out any `.EDAT` file** (the licence stub): this project does not read
    it. The program recognises the folder by `PARAM.SFO` beside `USRDIR/`.
-4. Run it. With nothing else on the search path the folder is found by itself
+3. Run it. With nothing else on the search path the folder is found by itself
    (Europe first); or name it: `oag-game data/extracted/ps3/hd-psn-eu`.
 
 What the PSN copy lacks is simply not offered: the race page's TRACK and TEAM rows
@@ -468,11 +453,10 @@ music mix and the menu text ([hd-updates](../formats/hd-updates.md)). Install **
 chain in order: the last one carries no game data of its own, and the program warns about a
 partial chain.
 
-1. Install them with RPCS3 as above, one `rpcs3 --headless --installpkg` per package, oldest
-   first, in the same private profile. RPCS3 may abort as it exits; the files land.
-2. **PSN copy:** copy `dev_hdd0/game/NPEA00057` over your folder as in step 3 above.
+1. Start from the installed folders of the update chain, from your own installed copy.
+2. **PSN copy:** copy `dev_hdd0/game/NPEA00057` over your folder as in step 2 above.
    The folder now also holds `data05`-`data08`.
-3. **Fury disc:** copy `dev_hdd0/game/BCES00664` into `data/extracted/ps3/`, or beside your disc image.
+3. **Fury disc:** copy the installed `BCES00664` folder into `data/extracted/ps3/`, or beside your disc image.
    Nothing else is needed: the folder is matched to the disc by its own `TITLE_ID`, and it is
    not listed as a game.
 

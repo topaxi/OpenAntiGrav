@@ -91,23 +91,14 @@ ELF loader places it correctly with no manual rebase step.
 
 **Unlike PSP and PS2, no processor module is needed.** Stock Ghidra decodes the
 Cell PPU: the language is `PowerPC:BE:64:A2ALT-32addr` (shown as variant
-`PowerISA-Altivec-64-32addr`). What PS3 needs instead is a decryption step
-first, a compiler-spec fix, and a script pack.
+`PowerISA-Altivec-64-32addr`). What PS3 needs instead is a decrypted ELF,
+a compiler-spec fix, and a script pack.
 
-**1. Decrypt the executable.** A disc `EBOOT.BIN` is a SELF - an encrypted
-container - so there is nothing to import until it is decrypted. RPCS3 does it
-with keys it carries itself:
-
-```sh
-rpcs3 --decrypt data/extracted/ps3/hdfury-eu/PS3_GAME/USRDIR/EBOOT.BIN
-# writes EBOOT.elf beside it, in about two seconds
-```
-
-**No firmware install is needed**, which is worth stating because the opposite
-is the natural assumption: RPCS3 prints `Missing Firmware` and decrypts anyway.
-A disc SELF uses compiled-in keys, and the `PS3UPDAT.PUP` on the disc plays no
-part. The decrypted ELF is derived data - gitignored, and regenerable in
-seconds, so it is never committed.
+**1. Start from a decrypted executable.** A retail `EBOOT.BIN` is a SELF, an
+encrypted container, and this project does not decrypt it (project decision,
+2026-12-15: we do not break or decrypt any copy protection or DRM). Import the ELF
+you already have from your own copy. It is derived data - gitignored, never
+committed.
 
 Sanity-check the result rather than trusting the magic: `readelf -h` should
 report `ELF64`, big endian, `OS/ABI <unknown: 66>` (Cell LV2) and machine

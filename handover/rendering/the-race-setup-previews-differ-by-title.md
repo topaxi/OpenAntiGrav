@@ -87,9 +87,9 @@ machinery Pulse's use.
   `entry_rows` draws one row per entry and a source offering more than fit
   runs off the bottom rather than paging. The base disc offers 8 circuits and
   10 teams, comfortably inside 16. **Its seven DLC packs add more and were not
-  counted**: this checkout has no `data/keys/pure-dlc-keys.txt`, so the packs
-  do not decrypt here and the roster stays at the base numbers. Count it on a
-  checkout that has the keys before assuming 16 is enough.
+  counted**: Pure's packs ship encrypted and the engine does not decrypt them,
+  so the roster stays at the base numbers here. Count it on a checkout with
+  decrypted packs before assuming 16 is enough.
 - **Whether Pulse's track mesh is the circuit ribbon or something else** has
   not been looked at - the files are 10-23 KB against a real `track.vex`'s
   4.25 MB, so they are purpose-built, but nobody has decoded one and looked.

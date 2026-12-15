@@ -505,18 +505,9 @@ own `extracted/vita` subdirectory; and `~/.local/share/oag/extracted/vita`.
 copies a checkout's `data/extracted/vita` packages to the last of those on the
 remote, so a Deck finds them the same way it finds `data/images`.
 
-Wipeout Pure's PSN DLC packs need a key table to decrypt (see
-[ADR-0033](../architecture/adr/0033-external-key-material-for-decryption.md)),
-which is never in this repository and follows its own three-candidate search,
-`default_pure_dlc_keys_path()` in
-[`crates/source/src/dlc.rs`](../../crates/source/src/dlc.rs): a `keys/`
-directory beside whichever of `dlc_search_path()`'s locations holds the
-candidate - `data/keys/pure-dlc-keys.txt` under the current directory, beside
-the AppImage, or `~/.local/share/oag/keys/pure-dlc-keys.txt`. A missing file
-is not an error; Pure's packs are found and simply fail to decrypt, reported
-the same way an unrelated zip is. `scripts/push-game-data.sh` offers the one
-file (not the whole `data/keys/` directory, which also holds the unrelated
-Vita zRIF table) and copies it to the last of those three on the remote.
+Wipeout Pure's PSN DLC packs ship encrypted and the engine does not decrypt them
+([ADR-0116](../architecture/adr/0116-no-decryption-of-pure-dlc.md)); a pack
+decrypted from the player's own copy goes in `dlc/` like any other.
 
 The caches (decoded sounds, unpacked DLC and the rest) follow the same
 reasoning: `data/cache/<what>` in a checkout (recognised by a `data/`
@@ -579,10 +570,10 @@ thing in an fzf multiselect: each disc image under `data/images/`, each DLC zip
 under `data/dlc/`, each unpacked 2048 package under `data/extracted/vita/`, each
 Omega package under `data/extracted/ps4/` (its `.psarc` archives only - the nine
 `oag_omega` mounts, not `eboot.bin`, `sce_sys/`, `sce_module/` or the disc maps;
-the base extract alone is about 41 GB), and `data/keys/pure-dlc-keys.txt`. Each
+the base extract alone is about 41 GB). Each
 row is marked `on device`, `partial` (some files missing or a different size) or
 `-`, from one `find`/`stat` of the remote. Selected rows go to
-`<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,keys}` there - the
+`<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4}` there - the
 same places [`crates/source/src/source.rs`](../../crates/source/src/source.rs)
 and [`crates/source/src/dlc.rs`](../../crates/source/src/dlc.rs) already search,
 so nothing needs setting on the Deck side - and only missing or changed files are

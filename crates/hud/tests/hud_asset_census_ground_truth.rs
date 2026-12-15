@@ -1351,7 +1351,12 @@ fn psp_dlc_packs_census() {
         return;
     }
     let cache = oag_testdata::repo_root().join("data/cache/dlc");
-    let (pulse, pure, problems) = oag_source::dlc::packs_from_defaults(&[root], &cache);
+    let oag_source::dlc::Scan {
+        pulse,
+        pure,
+        problems,
+        encrypted,
+    } = oag_source::dlc::packs_from_defaults(&[root], &cache);
     if sweep() {
         println!(
             "=== psp-dlc: pulse packs {} pure packs {} problems {problems:?}",
@@ -1383,7 +1388,11 @@ fn psp_dlc_packs_census() {
         }
     }
     assert!(problems.is_empty(), "DLC unpack problems: {problems:?}");
-    assert_eq!((pulse.len(), pure.len()), (4, 8), "packs per title");
-    assert_eq!(archives, 24, "WAD archives across every pack");
+    assert_eq!(
+        (pulse.len(), pure.len(), encrypted.len()),
+        (4, 0, 7),
+        "Pulse packs, decrypted Pure packs, encrypted Pure zips (skipped)"
+    );
+    assert_eq!(archives, 16, "WAD archives across every pack");
     assert_eq!(total_hits, 0, "no DLC pack ships a HUD name probed");
 }
