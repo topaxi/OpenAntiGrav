@@ -65,8 +65,12 @@ struct Job {
 /// Opens the key's source with its DLC packs.
 #[cfg(not(target_arch = "wasm32"))]
 fn open_key((source, dlc): &Key) -> Option<oag_assets::Archives> {
-    let (packs, pure_packs, problems) =
-        oag_source::dlc::packs_from_defaults(dlc, &oag_source::cache::default_dlc_cache_dir());
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        problems,
+        ..
+    } = oag_source::dlc::packs_from_defaults(dlc, &oag_source::cache::default_dlc_cache_dir());
     for problem in problems {
         warn!("{problem}");
     }

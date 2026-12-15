@@ -71,8 +71,12 @@ pub(crate) enum Loaded {
 
 /// Opens `key`'s source with its DLC packs; `None` after saying why.
 fn open(key: &Key) -> Option<oag_assets::Archives> {
-    let (packs, pure_packs, problems) =
-        oag_source::dlc::packs_from_defaults(&key.dlc, &oag_source::cache::default_dlc_cache_dir());
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        problems,
+        ..
+    } = oag_source::dlc::packs_from_defaults(&key.dlc, &oag_source::cache::default_dlc_cache_dir());
     for problem in problems {
         warn!("{problem}");
     }

@@ -72,11 +72,12 @@ impl Session {
             return Err(windowed_error);
         };
 
-        let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
+        let scan = oag_source::dlc::packs_from_defaults(
             &pending.dlc,
             &oag_source::cache::default_dlc_cache_dir(),
         );
-        let opened = match oag_source::title::open_source(source, packs, pure_packs) {
+        let problems = scan.problems;
+        let opened = match oag_source::title::open_source(source, scan.pulse, scan.pure) {
             Ok(opened) => opened,
             Err(e) => {
                 self.pending = Some(pending);

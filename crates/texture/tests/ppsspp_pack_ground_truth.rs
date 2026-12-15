@@ -233,17 +233,15 @@ fn visit(blob: &[u8], sources: &mut Vec<Source>, walked: &mut Walked) {
 }
 
 /// The downloadable-content archives of the title `image` is, unpacked from
-/// `data/dlc` (Pure's through `data/keys/pure-dlc-keys.txt`).
+/// `data/dlc` (Pure's only where a decrypted pack is supplied; an encrypted
+/// one is skipped).
 fn dlc_archives(image: &str) -> Vec<oag_assets::Archive> {
     let roots = [repo_root().join("data/dlc")];
     let cache = oag_testdata::scratch::cache("dlc-cache");
-    let keys = std::fs::read_to_string(repo_root().join("data/keys/pure-dlc-keys.txt"))
-        .map(|text| oag_formats::pure_dlc::parse_keys(&text))
-        .unwrap_or_default();
     let (packs, problems) = if image.starts_with("pure") {
-        oag_source::dlc::pure_packs(&roots, &cache, &keys)
+        oag_source::dlc::pure_packs(&roots, &cache)
     } else {
-        oag_source::dlc::packs(&roots, &cache, &keys)
+        oag_source::dlc::packs(&roots, &cache)
     };
     assert!(
         problems.is_empty(),

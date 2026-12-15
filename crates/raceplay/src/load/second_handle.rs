@@ -27,7 +27,11 @@ fn open_of(options: &Options, source: &str) -> Option<oag_assets::Archives> {
     if options.server_source {
         return None;
     }
-    let (packs, pure_packs, _problems) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        ..
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );
