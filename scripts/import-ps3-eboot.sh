@@ -37,9 +37,8 @@
 #      docs/ghidra/functions/ps3-hdfury-eu/memory.md for the worked example.
 #   4. `DefinePS3Syscalls.java` runs after that.
 #
-# The executable on the disc is a SELF and cannot be imported at all; if the
-# decrypted ELF is missing this decrypts it first with RPCS3, which needs no
-# firmware install.
+# The executable on the disc is an encrypted SELF and cannot be imported: this
+# takes a plain ELF and does not decrypt one (docs/overview/legal.md).
 #
 # Usage:
 #   scripts/import-ps3-eboot.sh [--eboot <path>] [--folder <name>] [--no-analysis] [--ps3-cspec]
@@ -139,21 +138,14 @@ fi
 
 step "Locating the decrypted executable"
 
-if [[ ! -f $eboot ]]; then
-    self="${eboot%.elf}.BIN"
-    [[ -f $self ]] || die "neither $eboot nor $self exists. Extract the disc first."
-    command -v rpcs3 >/dev/null || die "$eboot is missing and rpcs3 is not installed to decrypt $self."
-    echo "decrypting $self"
-    rpcs3 --decrypt "$self"
-    [[ -f $eboot ]] || die "rpcs3 ran but produced no $eboot."
-fi
+[[ -f $eboot ]] || die "$eboot is missing. It must be the plain ELF of EBOOT.BIN; this project does not decrypt it."
 
 # A SELF that slipped through would import as garbage rather than fail, so
 # check the magic rather than the extension.
 magic="$(head -c 4 "$eboot" | xxd -p)"
 [[ $magic == "7f454c46" ]] || die \
     "$eboot does not start with the ELF magic (got $magic). If it starts with
-   53434500 it is still an encrypted SELF - run rpcs3 --decrypt on it."
+   53434500 it is still an encrypted SELF; a plain ELF is needed."
 echo "$eboot"
 
 step "Importing into $project_name/$folder as $LANGUAGE"

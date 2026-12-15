@@ -36,9 +36,6 @@ behaviour only; what lands here is written by hand.
 
 ## Disc, package and container tools
 
-- [psvpfstools](https://github.com/motoharu-gosuto/psvpfstools): opening Vita PFS packages (`scripts/build-psvpfstools.sh`).
-- [libzRIF](https://github.com/imWatchful/libzRIF) (KorewaWatchful) and Vita3K's zRIF code: read to confirm how a zRIF becomes a klicensee ([`scripts/zrif-to-klicensee.py`](scripts/zrif-to-klicensee.py)).
-- [pkg2zip](https://github.com/mmozeiko/pkg2zip) (Unlicense): the public description of the Vita package's outer layer ([Vita packages](docs/formats/vita-package.md)).
 - [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (LGPL-3.0): the PS4 package layout.
 - [wipeout-pure-dlc2dlc](https://gitlab.com/thp/wipeout-pure-dlc2dlc) (ISC, Thomas Perl): the published per-pack keys for Pure's DLC ([ADR-0033](docs/architecture/adr/0033-external-key-material-for-decryption.md), [DLC packs](docs/formats/dlc-pack.md)).
 - [GFD-Studio](https://github.com/tge-was-taken/GFD-Studio): read for the GNF texture header ([GNF](docs/formats/gnf.md)).

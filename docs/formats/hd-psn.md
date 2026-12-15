@@ -104,12 +104,9 @@ so its 12-team definition is served; had `DATA02` come first the roster would ha
 silently dropped Auricom, Harimau, Icaras and Mirage. `oag_hd::title_of` returns
 `oag_hd::psn::PSN` for a source with no `DATA00`.
 
-### The executable decrypts, and says what this build names
+### What the executable says this build names
 
-`USRDIR/EBOOT.BIN` is a SELF. RPCS3's own `--decrypt` turns it into a plain ELF
-(8,710,312 bytes) in a private profile that holds the player's licence file; it
-decrypts only with that licence in place, and **not tried without it**. `strings -a`
-over the result, against the same over the Fury disc's `EBOOT.elf`, 2026-10-07:
+`USRDIR/EBOOT.BIN` is a SELF. `strings -a` over its plain ELF (8,710,312 bytes), against the same over the Fury disc's `EBOOT.elf`, 2026-10-07:
 
 | Literal | PSN executable | Fury disc executable |
 | --- | --- | --- |

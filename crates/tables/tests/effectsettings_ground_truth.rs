@@ -1,8 +1,8 @@
 //! What HD/Fury and Wipeout 2048 actually say in `.effectSettings`/`.effectsettings`.
 //!
 //! `#[ignore]`d because HD needs `data/images/hdfury-ps3-eu-dec.iso` and 2048
-//! needs `data/extracted/vita/PCSF00007/base/PSP2/data.psarc` (`just
-//! vita-self-decrypt` per `data/README.md`); run with `just test-data`.
+//! needs `data/extracted/vita/PCSF00007/base/PSP2/data.psarc` (`data/README.md`); run
+//! with `just test-data`.
 
 use std::path::{Path, PathBuf};
 

@@ -453,8 +453,8 @@ still burning.
 
 **2048 and Omega: not checkable here.** Both inherit `DestroyedCraft::HD`, so they ask for
 `Data\Ships\Ship_Damage\Part_N` and say in the loader report which piece is missing; their own layout is
-unread. Neither package opens on this machine: the `.pkg`'s PFS layer needs a console-derived key
-(`docs/formats/vita-package.md`), and `pkg2zip` leaves `data.psarc` encrypted. `FUN_811a468a` and
+unread. Neither encrypted package is read
+(`docs/formats/vita-package.md`). `FUN_811a468a` and
 `FUN_012cf870` (`zone-destroy.md`) are their `SpawnZoneDebris`; the ship variant was not looked up.
 
 ## Functions

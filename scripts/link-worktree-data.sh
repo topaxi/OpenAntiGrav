@@ -11,7 +11,7 @@
 # images are read-only in practice, and derived output written through a link
 # lands in the main checkout where the next worktree can see it too.
 #
-# `data/traces` and `data/keys` are no longer all-or-nothing: ADR-0046 put a
+# `data/traces` is no longer all-or-nothing: ADR-0046 put a
 # handful of reference captures under `data/traces` into git, so a worktree
 # materialises that directory for real (via the ordinary checkout, not this
 # script) with only the tracked files in it. A whole-directory symlink cannot
@@ -31,7 +31,7 @@ shopt -s nullglob
 # already exists for real (not a symlink) is never touched:
 #
 #   - a real file: left alone. This is what keeps a tracked file (a
-#     `data/traces` reference capture, `data/keys/README.md`) intact - the
+#     `data/traces` reference capture) intact - the
 #     worktree's checkout put it there, and it is not this script's to
 #     replace.
 #   - a real directory: descended into, rather than skipped outright, so a

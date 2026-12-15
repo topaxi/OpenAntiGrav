@@ -375,7 +375,7 @@ check-test-budget log="target/test-data.log":
 # `data/` is gitignored, so it does not travel into a `git worktree add` and
 # every disc-backed test skips here until this is run. No-op in the main
 # checkout, and it never replaces a real file or directory - a directory
-# that is only partly tracked (data/traces, data/keys) is descended into
+# that is only partly tracked (data/traces) is descended into
 # rather than skipped whole, so its untracked entries still get linked.
 link-data:
     bash scripts/link-worktree-data.sh
@@ -1358,12 +1358,6 @@ build-ps3-scripts *ARGS:
 build-vita-loader-redux *ARGS:
     ./scripts/build-vita-loader-redux.sh "$@"
 
-# Build psvpfsparser, which decrypts a PS Vita PKG's PFS layer given its
-# zRIF or klicensee. pkg2zip alone only strips the outer AES-CTR layer - see
-# data/README.md#vita-pkgs-decrypt-in-three-steps-dataextractedvita-holds-the-result.
-build-psvpfstools *ARGS:
-    ./scripts/build-psvpfstools.sh "$@"
-
 # Build GhidraOrbis, the loader/analyzer extension for PS4 binaries, against
 # the installed Ghidra. Stock Ghidra already decodes the CPU; this adds the
 # SELF wrapper and Orbis-specific ELF program header/dynamic tag types. Needs
@@ -1396,15 +1390,6 @@ patch-ppc-cspec *ARGS:
 #         out=data/ghidra/psp-imports-eu.tsv
 resolve-imports boot="data/extracted/psp/PSP_GAME/SYSDIR/BOOT.BIN" out="data/ghidra/psp-imports.tsv":
     python3 scripts/resolve-psp-imports.py {{boot}} --modules -o {{out}}
-
-# Recover a Vita title's klicensee from its zRIF - see scripts/zrif-to-klicensee.py.
-zrif-to-klicensee *ARGS:
-    python3 scripts/zrif-to-klicensee.py "$@"
-
-# Decrypt a Vita retail SELF (eboot.bin/.suprx) to the plain ELF-PRX
-# VitaLoaderRedux can actually import - see scripts/vita-self-decrypt.py.
-vita-self-decrypt *ARGS:
-    python3 scripts/vita-self-decrypt.py "$@"
 
 # Apply every documented symbol name to the open Ghidra program
 apply-names *ARGS: resolve-imports

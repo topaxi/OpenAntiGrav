@@ -244,13 +244,11 @@ header (`zlib` compression, matches the container
 [`hdfury-ps3-eu.iso`](#hdfury-ps3-euiso---wipeout-hd--fury-ps3) already
 ships) - the asset archives are genuinely plaintext, no further key needed.
 `eboot.bin` is not immediately readable either: its header is `4F153D1D`,
-the PS4 SELF magic, the same wrapper Vita's `eboot.bin` needed
-`vita-self-decrypt.py` to get past. Here that turned out to be a non-issue -
+the PS4 SELF magic. Here that turned out to be a non-issue -
 [toolchain.md#ps4](toolchain.md#ps4) parses the SELF header directly and
 finds all 10 segments already unencrypted for this build, and
 [GhidraOrbis](https://github.com/astrelsky/GhidraOrbis) (`just
-build-ghidra-orbis`) is the loader that reads it from there, no separate
-decrypt tool needed the way Vita's is.
+build-ghidra-orbis`) is the loader that reads it from there.
 
 **Correction, 2026-09-27: `pkg_extract` as built above reproducibly drops
 content, and both extraction commands on this page need a one-line patch to
