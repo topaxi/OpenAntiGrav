@@ -1075,6 +1075,7 @@ pub(crate) fn race_launch(
         media: None,
         boot_overlay: false,
         pick_language: false,
+        boot_notice: false,
         // `--race` never shows the loading screen, so there is no
         // transition to time.
         measure_race_load: None,

@@ -91,6 +91,7 @@ pub const TITLE: &Title = &Title {
     // `UMD_DATA.BIN`/`SYSTEM.CNF`, and this source is neither.
     other_serials: &["PCSF-00110", "PCSA-00043", "PCSC-90003"],
     online_by_default: true,
+    mounts_pure_dlc: false,
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on
     // evidence rather than a gap.

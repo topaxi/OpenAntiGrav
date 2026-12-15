@@ -831,3 +831,10 @@ OAG_STEAM_REMOVED = { text = "REMOVED FROM STEAM - RESTART STEAM", human = false
 OAG_STEAM_NOT_ADDED = { text = "NOT IN STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "STEAM IS RUNNING - EXIT STEAM FIRST", human = false }
 OAG_STEAM_FAILED = { text = "STEAM SHORTCUT FAILED - SEE THE LOG", human = false }
+
+# The boot notice (`crates/game/src/notice.rs`).
+OAG_NOTICE_TITLE = { text = "NOTICE", human = true }
+OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "This Pure DLC pack is encrypted. OpenAntiGrav needs a decrypted pack from your own copy.", human = true }
+OAG_NOTICE_OK = { text = "OK", human = true }
+OAG_NOTICE_MORE = { text = "AND %d MORE", human = false }
+OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, DON'T SHOW AGAIN", human = true }

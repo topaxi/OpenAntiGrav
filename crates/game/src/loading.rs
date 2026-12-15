@@ -701,7 +701,7 @@ pub fn elide(atlas: &Atlas, text: &str, scale: f32, max_width: f32) -> String {
 /// into this one rather than the layout being moved - see
 /// [`Screen::font_scale`], which carries the three discs' numbers and why the
 /// *face* is the right axis.
-const AUTHORED_LINE_HEIGHT: f32 = 13.0;
+pub(crate) const AUTHORED_LINE_HEIGHT: f32 = 13.0;
 
 /// The dots of an unlit bar when the title names no palette.
 const BAR_DOTS: [f32; 4] = [0.20, 0.23, 0.28, 1.0];

@@ -255,6 +255,13 @@ Pulse's add-on zips go in a folder called `dlc` next to `images` (for example
 `~/.local/share/oag/dlc`, or `dlc` beside the AppImage). Not re-verified for this page. See
 [DLC packs](../formats/dlc-pack.md).
 
+**Pure's add-on zips that are still encrypted** are not read. Starting Pure with one in the
+`dlc` folder shows a NOTICE before the intro movies: "This Pure DLC pack is encrypted.
+OpenAntiGrav needs a decrypted pack from your own copy.", with the zip file names under it.
+OK carries on; OK, DON'T SHOW AGAIN carries on and keeps that message about those zips away on
+later starts (a zip not listed before is shown again). Pulse's zips and every other title's
+starts are not asked about it.
+
 ### Demos
 
 Three official Wipeout demos exist as packages. Two of them race here; checked

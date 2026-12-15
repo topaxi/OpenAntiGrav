@@ -70,6 +70,7 @@ use oag_mesh::mesh_render::Anisotropy;
 mod controls;
 pub mod launcher;
 mod music_profile;
+pub mod notices;
 mod online;
 pub mod platform;
 pub mod player;
@@ -144,6 +145,9 @@ pub struct Settings {
     /// How the title chooser looks (`crate::launcher`).
     #[serde(default)]
     pub launcher: launcher::Launcher,
+    /// The boot messages the player asked not to see again.
+    #[serde(default, skip_serializing_if = "notices::Notices::is_empty")]
+    pub notices: notices::Notices,
     /// The online lobby last connected to (`session::online`).
     #[serde(default)]
     pub online: Online,

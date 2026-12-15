@@ -146,6 +146,7 @@ impl LoadingStage {
         viewport: (f32, f32, f32, f32),
         phase: loading::Phase,
         progress: &prefetch::Progress,
+        notice: Vec<oag_ui::frontend::Draw>,
     ) {
         if let Some(icon) = self.icon.as_mut() {
             let shown = icon.pump(self.screen.playhead(), |frame| {
@@ -160,9 +161,10 @@ impl LoadingStage {
             [1.0, 1.0, 1.0, self.screen.opacity()],
             &vertices,
         );
-        let list = self
+        let mut list = self
             .screen
             .draw_list_in(viewport, phase, progress, &self.atlas);
+        list.extend(notice);
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

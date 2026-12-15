@@ -469,6 +469,16 @@ optional = true
 type = "types.string-map"
 optional = true
 
+# [notices]: the boot messages the player asked not to see again.
+[types.notices]
+type = "table"
+
+# One `<message id>:<detail>` per answer; a detail not listed is shown again.
+[types.notices.dismissed]
+type = "array"
+itemtype = "string"
+optional = true
+
 # [online]: the lobby last connected to.
 [types.online]
 type = "table"
@@ -652,6 +662,10 @@ optional = true
 
 [elements.launcher]
 type = "types.launcher"
+optional = true
+
+[elements.notices]
+type = "types.notices"
 optional = true
 
 [elements.online]

@@ -382,6 +382,13 @@ OAG_STEAM_REMOVED = { text = "RETIRÉ DE STEAM - REDÉMARREZ STEAM", human = fal
 OAG_STEAM_NOT_ADDED = { text = "PAS DANS STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "STEAM EST OUVERT - QUITTEZ STEAM D'ABORD", human = false }
 OAG_STEAM_FAILED = { text = "ÉCHEC DU RACCOURCI STEAM - VOIR LE JOURNAL", human = false }
+
+# The boot notice (`crates/game/src/notice.rs`).
+OAG_NOTICE_TITLE = { text = "AVIS", human = false }
+OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "Ce pack DLC de Pure est chiffré. OpenAntiGrav a besoin d'un pack déchiffré issu de votre propre exemplaire.", human = false }
+OAG_NOTICE_OK = { text = "OK", human = false }
+OAG_NOTICE_MORE = { text = "ET %d DE PLUS", human = false }
+OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, NE PLUS AFFICHER", human = false }
 OAG_MENU_LICENCES = { text = "LICENCES", human = false }
 OAG_MENU_LICENCES_SUBTITLE = { text = "Licences tierces", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }

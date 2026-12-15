@@ -642,3 +642,10 @@ OAG_STEAM_REMOVED = { text = "REMOVIDO DA STEAM - REINICIE A STEAM", human = fal
 OAG_STEAM_NOT_ADDED = { text = "NÃO ESTÁ NA STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "A STEAM ESTÁ ABERTA - FECHE A STEAM ANTES", human = false }
 OAG_STEAM_FAILED = { text = "FALHA NO ATALHO DA STEAM - VEJA O LOG", human = false }
+
+# The boot notice (`crates/game/src/notice.rs`).
+OAG_NOTICE_TITLE = { text = "AVISO", human = false }
+OAG_NOTICE_PURE_DLC_ENCRYPTED = { text = "Este pacote de DLC do Pure está criptografado. O OpenAntiGrav precisa de um pacote descriptografado da sua própria cópia.", human = false }
+OAG_NOTICE_OK = { text = "OK", human = false }
+OAG_NOTICE_MORE = { text = "E MAIS %d", human = false }
+OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, NÃO MOSTRAR NOVAMENTE", human = false }

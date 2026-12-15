@@ -445,6 +445,8 @@ impl Session {
             // A notice over the screen takes the press that dismisses it, so the screen under it
             // does not also act on it.
             self.tick_notice(&mut pointer);
+            // The boot notice answers before the loading screen it holds.
+            self.tick_boot_notice(pointer, rect);
             // `--replay-png` opens its screenshot as soon as the main menu is up, ahead of an
             // attract demo that would start on the same tick.
             if self.tick_shot_cli() {
@@ -666,6 +668,7 @@ impl Session {
             self.poll_online();
             // A benchmark that ended on the tick cap stands still under its stats screen.
             let benchmark_screen = self.on_benchmark_screen();
+            let notice_open = self.boot_notice_open();
             match self.stack.top_mut() {
                 // Photo mode: the race does not tick, whatever state it is in (running, or
                 // finished with the end screens behind). The audio is not simulation state, so
@@ -701,9 +704,12 @@ impl Session {
                 }
                 Stage::Loading(stage) => {
                     stage.screen.set_load_stage(progress.load_stage);
-                    stage
-                        .screen
-                        .advance(progress.finished && stage.media_ready() && stage.race_ready());
+                    stage.screen.advance(
+                        progress.finished
+                            && stage.media_ready()
+                            && stage.race_ready()
+                            && !notice_open,
+                    );
                 }
                 Stage::Frontend(stage) => {
                     // The language picker takes the pointer itself; every

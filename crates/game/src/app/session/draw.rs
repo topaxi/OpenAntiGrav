@@ -428,7 +428,20 @@ impl Session {
                 (None, None)
             }
             Stage::Loading(stage) => {
-                stage.render(&self.gpu, &mut encoder, ui_target, rect, phase, &progress);
+                let notice = self
+                    .boot_notice
+                    .as_ref()
+                    .map(|notice| notice.draws(&stage.atlas))
+                    .unwrap_or_default();
+                stage.render(
+                    &self.gpu,
+                    &mut encoder,
+                    ui_target,
+                    rect,
+                    phase,
+                    &progress,
+                    notice,
+                );
                 (None, None)
             }
             Stage::Frontend(stage) => {

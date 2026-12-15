@@ -683,7 +683,12 @@ fn stage_name(stage: &Stage) -> &'static str {
 fn state_of(session: &mut Session) -> State {
     let mut state = State {
         tick: session.clock.tick(),
-        stage: stage_name(session.stack.top()).to_string(),
+        stage: if session.boot_notice_open() {
+            "notice"
+        } else {
+            stage_name(session.stack.top())
+        }
+        .to_string(),
         ..State::default()
     };
     match session.stack.top() {
@@ -787,7 +792,14 @@ fn state_of(session: &mut Session) -> State {
     state.notice = session
         .notice
         .as_ref()
-        .map(|notice| notice.text().to_string());
+        .map(|notice| notice.text().to_string())
+        .or_else(|| {
+            session
+                .boot_notice
+                .as_ref()
+                .and_then(|notice| notice.head())
+                .map(|notice| notice.message.clone())
+        });
     if let Stage::Race(stage) = session.stack.top() {
         state.photo = Some(session.photo_lens_name().to_string());
         state.photo_fx = session.photo_fx_name();

@@ -688,6 +688,23 @@ impl Grid {
     }
 }
 
+/// Where a [`Confirm`] puts its message, in the skin's grid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Body {
+    /// The text's left edge.
+    pub x: f32,
+    /// The message's first line.
+    pub y: f32,
+    /// The width the message wraps to.
+    pub width: f32,
+    /// One line's height.
+    pub line: f32,
+    /// The text scale.
+    pub scale: f32,
+    /// The top of the line the answers stand on; anything under the message stays above it.
+    pub answers_y: f32,
+}
+
 /// The text a [`Confirm`] draws. See [`Labels`].
 #[derive(Debug, Clone, Default)]
 pub struct ConfirmLabels {
@@ -715,6 +732,9 @@ pub struct Confirm {
     /// Which answer the cursor is on.
     yes: bool,
     navs: NavLog,
+    /// One line's height and the text scale in the skin's grid, for a screen that sets its own
+    /// type size instead of the menus' ([`Self::with_metrics`]).
+    metrics: Option<(f32, f32)>,
 }
 
 impl Confirm {
@@ -736,7 +756,27 @@ impl Confirm {
             labels,
             yes: false,
             navs: NavLog::default(),
+            metrics: None,
         }
+    }
+
+    /// This dialog with its own line height and text scale (in the skin's grid) in place of the
+    /// skin's row pitch and menu scale: the boot notice sets its type for the loading screen's
+    /// grid and the title's face, not for a menu page.
+    #[must_use]
+    pub fn with_metrics(mut self, line: f32, scale: f32) -> Self {
+        self.metrics = Some((line, scale));
+        self
+    }
+
+    fn panel(&self, skin: &Skin) -> Panel {
+        let mut panel = Panel::new(skin);
+        if let Some((line, scale)) = self.metrics {
+            panel.line = line;
+            panel.scale = scale;
+            panel.body_y = panel.y + line * 1.3;
+        }
+        panel
     }
 
     /// A question opened on **yes**, for one whose negative answer is the
@@ -816,7 +856,7 @@ impl Confirm {
         let Some(at) = pointer.at else {
             return Outcome::Pending;
         };
-        let [no, yes] = Self::answer_rects(skin);
+        let [no, yes] = Self::answer_rects_in(&self.panel(skin));
         let over = if oag_ui::pointer::contains(yes, at) {
             Some(true)
         } else if oag_ui::pointer::contains(no, at) {
@@ -850,8 +890,12 @@ impl Confirm {
     /// The two answers' targets, no first, as [`Self::draw`] places the
     /// words: each half the panel's text width, one line tall, on the line
     /// two above the panel's bottom.
+    #[cfg(test)]
     fn answer_rects(skin: &Skin) -> [[f32; 4]; 2] {
-        let panel = Panel::new(skin);
+        Self::answer_rects_in(&Panel::new(skin))
+    }
+
+    fn answer_rects_in(panel: &Panel) -> [[f32; 4]; 2] {
         let y = panel.bottom() - panel.line * 2.0;
         let half = panel.text_width * 0.5;
         [
@@ -860,10 +904,24 @@ impl Confirm {
         ]
     }
 
+    /// Where the message is laid out, so a caller can put lines of its own under it.
+    #[must_use]
+    pub fn body(&self, skin: &Skin) -> Body {
+        let panel = self.panel(skin);
+        Body {
+            x: panel.text_x,
+            y: panel.body_y,
+            width: panel.text_width,
+            line: panel.line,
+            scale: panel.scale,
+            answers_y: panel.bottom() - panel.line * 2.0,
+        }
+    }
+
     /// What this looks like, over whatever is already on screen.
     #[must_use]
     pub fn draw(&self, skin: &Skin) -> Vec<Draw> {
-        let panel = Panel::new(skin);
+        let panel = self.panel(skin);
         let mut out = panel.frame(&self.labels.title);
         out.push(Draw::Text {
             x: panel.text_x,
