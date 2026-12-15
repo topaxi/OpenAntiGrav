@@ -597,9 +597,7 @@ impl Banks {
                     timelines: &mut self.timelines,
                     programs: &mut self.programs,
                     others_programs: None,
-                    players: tick
-                        .vita_handlers()
-                        .then_some(&mut self.player_timelines),
+                    players: tick.vita_handlers().then_some(&mut self.player_timelines),
                     contacts: contact.then_some(&mut self.contacts),
                 },
                 &mut report,
@@ -1133,10 +1131,8 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
             })
         })
     };
-    let runs_vita_list = tick.vita_handlers()
-        && !read.contact
-        && cue.held()
-        && matches!(timeline, Ok(None));
+    let runs_vita_list =
+        tick.vita_handlers() && !read.contact && cue.held() && matches!(timeline, Ok(None));
     let program = if cue.repeats()
         || runs_vita_list
         || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())

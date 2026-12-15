@@ -12,11 +12,7 @@ use super::{Banks, Cue, CueTables};
 impl Banks {
     /// Loads every cue `table` plays, by the name it gives, and reports every cue it does not
     /// play and every row that names no cue of this port. Never fails.
-    pub fn load_hashed_cues(
-        &mut self,
-        archives: &mut Archives,
-        table: &oag_title::HashedCues,
-    ) {
+    pub fn load_hashed_cues(&mut self, archives: &mut Archives, table: &oag_title::HashedCues) {
         let mut named: Vec<(Cue, &str)> = Vec::new();
         for cue in Self::hashed_candidates() {
             match table.get(cue.name()) {

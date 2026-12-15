@@ -191,7 +191,7 @@ every weapon site posts the `NGP_` spelling for a CRC-id event (the race's bank 
 legacy spelling for a named mode (mode id below `0x17`), and the names are hashed raw. So for an event the
 six silences are right: the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
 has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, `SHURIKENEXPL`,
-`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). Held cues play one waveform, except the Missile's three (below). `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
+`SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). A cue whose list keys several voices plays them all ("Weapon cues' voices", below); the eight whose walk is incomplete play one waveform. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
 Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` holds no `.COLLISIONS`; the contact cues play from `shipHD.bnk`, "Contact cues"), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
@@ -244,8 +244,7 @@ Before, one of the five waveforms was picked at random.
 seeking and every 45 (0.19 s) once locked. The port runs it (handlers:
 [countdown-voice.md](../ghidra/functions/vita-2048-eu-v104/countdown-voice.md), "The held lock tone").
 
-Only these three 2048 weapon cues are walked as lists (`HashedCues::list_tick`); the rest of the table
-plays one waveform, and which of them author lists with guards is not censused.
+The rest of the table's lists are censused in "Weapon cues' voices".
 
 **The mix, before and after** (headless 2048 race, `--give Missile --give-once --press square`, 25 s,
 `--dump-audio`'s own report; the output peaks at the limiter's 0.95 ceiling either way and no sample is
@@ -257,6 +256,83 @@ The lock tone's fallback, for a title whose list does not run, played a looping 
 handle, so each lock gained or changed left one more loop playing: on 2048 this stacked, with the Missile
 held, until the race ended (10 forward changes in a 25 s autopilot race, one leaked loop each; Pure's two waveforms do not
 loop, so its blips are unchanged). It holds one voice now (`sfx::tests::a_looping_lock_tone_without_a_list_never_holds_more_than_one_voice`).
+
+## Weapon cues' voices (2026-12-15)
+
+`Bank::cue_timelines_modelled` under `WalkModel::vita` over every row of `Weapons_NGP.bnk` that
+`ngp_cues::WEAPON_CUES` plays. A `0x22` guard on variable 2 is the **listener's perspective**
+(HD's meaning, [cue-variables.md](../ghidra/functions/ps3-hdfury-eu/cue-variables.md); on the Vita an emitter's four
+variables are copied into each voice and the craft emitter's per-frame word is 0 cockpit, 1 chase, 2 others,
+[gearbox.md](../ghidra/functions/vita-2048-eu-v104/gearbox.md), confidence 88). Walked at variable 2 = 0, 1, 2:
+
+| Voices at perspective 0 / 1 / 2 | Cues |
+| --- | --- |
+| the same at all three | `NGP_Plasma` (pair 90/270), `~NGP_Plasmatvl` (two loops, 0), `ROCKEXPLSHIP` (6), `CANNONEXPLWALL` (2), `QUAKELAUNCH` (3 at 0), `~QUAKETRAVEL` (loops 90, 270; the first 63 ms late), `NGP_LEACHFAIL` (4), `NGP_LEACHENERGY` (7), `REPULSOR` (8, over 0.88 s) |
+| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `SHURIKEN`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and the unwalked `~SHIELD`, `NGP_Absorb` |
+
+A list's perspective 3 authors silence for the guarded ones; nothing posts it.
+
+Which perspective a cue is played at is HD's table (`CueTables::variables`): the projectile's own cues
+(`PLASMA`, `ROCKET`, `MISSILE` and their travel and hit cues) at 0, a cue riding a craft at 1 for the player's craft and 2
+for another's, `Turbo` at 0 for the player. **Inherited from HD, not read on the Vita** (the first argument of each launcher's
+`Sound_PostCue`, which emitter it names, is unread: recipe `docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`, the 104 call sites,
+read the emitter at each weapon one). The Missile's guard at 0 is the same inheritance (confidence 60, unchanged).
+The player's own version is built for every cue (`Banks::voices_for`); the player hears the chase pair of the Cannon and the Cannon's
+heavy shot where another craft's is one centred voice.
+
+Walked and played now (a test per cue names the voices: `a_weapon_cue_whose_list_keys_several_voices_plays_all_of_them`): `NGP_DenyWeapon`,
+`NGP_Turbo`, `NGP_Plasma`, `~NGP_Plasmatvl`, `ROCKET`, `ROCKEXPLSHIP`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `CANNONEXPLWALL`,
+`QUAKELAUNCH`, `~QUAKETRAVEL`, `NGP_LEACHFAIL`, `NGP_LEACHENERGY`, `MINELAUNCH`, `REPULSOR` and the Missile's two. `SHURIKEN` walks to one voice per
+listener (a pick of two); `~SHURIKENTRAVEL` runs as its list (a looping blade and a tick: `0x15`/`0x16`, the runner the lock tone uses); a held cue with several voices
+holds them all (`~NGP_Plasmatvl`, `~QUAKETRAVEL`, `~NGP_MissileTravel`).
+
+**Not walked, one waveform, the unread opcode named per cue** (`the_weapon_cues_whose_list_is_not_modelled_play_one_waveform`):
+
+| Cue | Unread | Why it stops the walk |
+| --- | --- | --- |
+| `NGP_Absorb`, `NGP_PlasmaHitShip`, `ROCKEXPLWALL`, `CANNONEXPLSHIP`, `QUAKEHIT` | `0x1b` | a random bend after a key-on re-pitches the voices already keyed; HD's handler is read (`Scream_DoGrainRandomBend`), the Vita's is not, so the port does not borrow it (`QUAKEHIT` also names a child that is no cue of the bank) |
+| `~SHIELD`, `NGP_LEACH`, `~NGP_LEACHATTACH` | `0x04` | a modulator (`Scream_OpLfo`, volume, pan or pitch driven by a wave, [countdown-voice.md](../ghidra/functions/vita-2048-eu-v104/countdown-voice.md)), which the mixer has no engine for |
+
+**Levels, before and after** (`--dump-audio`'s mixer, through 2048's trim of -4 dB, one cue alone in a fresh mixer, the loudest
+of 48 draws and both listeners; peak is before the limiter, gain the deepest the limiter went; cues whose voices did not change are
+left out):
+
+| Cue | Voices | Peak | RMS | Limiter gain |
+| --- | --- | --- | --- | --- |
+| `Turbo` | 1 to 2 | 0.62 to 0.62 | 0.185 to 0.183 | 1.000 to 1.000 |
+| `MineLaunch` | 1 to 8 | 0.46 to 1.27 | 0.045 to 0.090 | 1.000 to 0.746 |
+| `Plasma` | 1 to 2 | 1.10 to 1.10 | 0.300 to 0.295 | 0.863 to 0.863 |
+| `PlasmaTravel` (one bolt) | 1 to 2 | 0.91 to 1.76 | 0.243 to 0.358 | 1.000 to 0.540 |
+| `Rocket` | 1 to 2 | 0.83 to 0.83 | 0.153 to 0.147 | 1.000 to 1.000 |
+| `RocketHitShip` | 1 to 6 | 0.55 to 1.32 | 0.241 to 0.266 | 1.000 to 0.718 |
+| `Cannon` | 1 to 2 | 0.52 to 0.57 | 0.045 to 0.045 | 1.000 to 1.000 |
+| `CannonHeavy` | 1 to 2 | 0.84 to 1.09 | 0.172 to 0.197 | 1.000 to 0.869 |
+| `CannonHitWall` | 1 to 2 | 0.94 to 1.63 | 0.084 to 0.092 | 1.000 to 0.582 |
+| `QuakeLaunch` | 1 to 3 | 1.10 to 2.60 | 0.327 to 0.314 | 0.863 to 0.365 |
+| `QuakeTravel` | 1 to 2 | 0.87 to 0.88 | 0.287 to 0.285 | 1.000 to 1.000 |
+| `LeachFail` | 1 to 4 | 0.81 to 0.80 | 0.103 to 0.121 | 1.000 to 1.000 |
+| `LeachEnergy` | 1 to 7 | 0.54 to 0.74 | 0.093 to 0.111 | 1.000 to 1.000 |
+| `Repulsor` | 1 to 8 | 1.21 to 1.85 | 0.218 to 0.299 | 0.784 to 0.514 |
+| `PadRefused` | 1 to 2 | 0.80 to 0.80 | 0.084 to 0.084 | 1.000 to 1.000 |
+
+The voices are authored hot (a single voice of `QuakeLaunch` peaks 1.09 after the trim), and each stacks to the sum
+of its voices' own peaks, no higher (`a_walked_weapon_cue_is_no_hotter_than_its_voices_sum`; nothing reaches the hard clamp).
+**The outlier is `QuakeLaunch`**: three voices at 0 degrees, peak 2.60, limiter gain 0.365, the depth the Missile's stacking
+once reached (0.357). In a race (headless, `--autopilot --give <weapon> --give-once --press square`, 25 s, the mix report):
+
+| Weapon given | Pre-limiter peak | Deepest gain | Frames under 0.5 gain |
+| --- | --- | --- | --- |
+| none | 1.86 / 1.86 | 0.511 / 0.511 | 0 / 0 |
+| Quake | 1.86 to 2.70 | 0.511 to 0.351 | 0 to 27,802 (0.58 s) |
+| Repulser | 1.86 to 1.90 | 0.511 to 0.499 | 0 to 1,213 |
+| Plasma | 1.86 to 1.86 | 0.511 to 0.511 | 0 to 0 (limited frames 85,843 to 161,814: the bolt's loop pair) |
+| Turbo | 1.52 to 1.58 | 0.624 to 0.602 | 0 to 0 |
+| Rocket, Missile, Cannon, Mine, Shuriken, LeachBeam, Shield | unchanged peak and depth | | |
+
+**HD and Pulse do not move**: every change is gated on `SequenceTick::vita_handlers` and the walked table's `list_tick`; only
+2048 carries it, and `hd_sound_ground_truth` and the Pulse `sfx_ground_truth` tests are unchanged and green.
+**Omega: checked, differs.** Its cues are Wwise events (one voice set per post), a perspective is a separate authored
+event, and none of these lists is read.
 
 ## Checked against Omega
 
