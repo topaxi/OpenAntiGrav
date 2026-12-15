@@ -58,7 +58,7 @@ OAG_ONLINE_LIST_HINT = { text = "ESCOLHA UM JOGO OU CRIE UM", human = false }
 OAG_ONLINE_CREATE_ROW = { text = "CRIAR UM JOGO", human = false }
 OAG_ONLINE_DEFAULT_TRACK = { text = "CIRCUITO PADRÃO", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "NÃO É POSSÍVEL ENTRAR: CHEIA, INICIADA, OU OUTRO TÍTULO, VERSÃO OU MODS", human = false }
-OAG_ONLINE_LAN_ONLY = { text = "ESTE JOGO É SÓ POR LAN: SEUS SERVIDORES OFICIAIS AINDA FUNCIONAM", human = false }
+OAG_ONLINE_NOT_OFFERED = { text = "Omega não está disponível online no momento. Jogue online com a Wipeout Omega Collection oficial no PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "LOBBY DO JOGO", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "O ANFITRIÃO INICIA A CORRIDA", human = false }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "APERTE START QUANDO TODOS ESTIVEREM PRONTOS", human = false }

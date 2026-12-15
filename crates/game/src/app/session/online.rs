@@ -27,7 +27,7 @@ use anyhow::Result;
 use log::{error, info, warn};
 use oag_gameplay::input::Button;
 use oag_net::online::client::{Handoff, LobbyClient};
-use oag_net::wire::online::{Edition, RoomSettings};
+use oag_net::wire::online::{Edition, Refusal, RoomSettings};
 use oag_thread::Task;
 use oag_ui::menu::nav::Nav;
 use oag_ui_screens::join::{Event, Join, Labels};
@@ -40,7 +40,6 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
-mod lan_only;
 mod rejoin;
 
 /// The name the lobby's name field opens on: the shared player name (the lobby's keys are lower
@@ -232,18 +231,11 @@ impl Session {
             accept: self.online_say("OAG_KEYBOARD_ACCEPT", "OK"),
             hint: self.online_say(hint_id, hint),
         };
-        let note = matches!(field, Field::Address)
-            .then(|| self.online_lan_only_note())
-            .flatten();
         if let Some(stage) = self.stack.menus_mut() {
-            let mut prompt = Prompt::typing(
+            stage.prompt = Some(Prompt::typing(
                 Purpose::Online(field),
                 prompt::Keyboard::with_keys(labels, &initial, limit, keys),
-            );
-            if note.is_some() {
-                prompt.set_note(note);
-            }
-            stage.prompt = Some(prompt);
+            ));
         }
     }
 
@@ -1019,7 +1011,16 @@ impl Session {
             {
                 net.lobby_closed(reason);
             }
-            if let Some((_code, text)) = lobby.refused.take() {
+            if let Some((code, text)) = lobby.refused.take() {
+                warn!("online: the lobby refused: {text}");
+                let text = if code == Refusal::NotOffered {
+                    self.shell
+                        .as_ref()
+                        .and_then(|shell| shell.strings.get("OAG_ONLINE_NOT_OFFERED"))
+                        .map_or(text, str::to_string)
+                } else {
+                    text
+                };
                 if matches!(online.step, Step::Hello) {
                     refused = Some(text);
                 } else {

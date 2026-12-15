@@ -17,17 +17,16 @@ Online play does not offer a title unless it is `Title::online_by_default`
 
 - `oag-server lobby` lists no room in such a title, creates none (a room the server would
   run, or a player-hosted room whose host says it has the title) and accepts none. A
-  client asking for one is refused with `Refusal::BadSettings` and a message naming LAN as
-  the way to play it. The refused names come from every title this build knows
+  client may still connect. A client asking for one is refused with `Refusal::NotOffered`,
+  and its ONLINE screen shows `OAG_ONLINE_NOT_OFFERED` ("Omega is not offered online at this
+  time. Play online with the official Wipeout Omega Collection on PlayStation."). The
+  refused names come from every title this build knows
   (`oag_net::online::rooms::not_offered_online`), so a lobby given no Omega image refuses
   Omega too. An image of such a title given to the lobby is skipped with one `info` line
   saying why.
 - An operator opts in with `--offer-titles-with-official-servers`. The project's own
   hosted lobby never sets it.
 - LAN and direct play are private play and are unaffected.
-- The client's ONLINE address prompt carries a note (`OAG_ONLINE_LAN_ONLY`) when the
-  running title is not online by default. It does not block connecting, because a
-  self-hosted lobby may have opted in.
 - The decision is revisited when a title's official servers close, the trigger that
   opened HD and 2048 online: its field flips to `true`.
 

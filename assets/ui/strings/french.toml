@@ -91,7 +91,7 @@ OAG_ONLINE_LIST_HINT = { text = "CHOISISSEZ UNE PARTIE OU CRÉEZ-EN UNE", human 
 OAG_ONLINE_CREATE_ROW = { text = "CRÉER UNE PARTIE", human = false }
 OAG_ONLINE_DEFAULT_TRACK = { text = "CIRCUIT PAR DÉFAUT", human = false }
 OAG_ONLINE_ROW_CLOSED = { text = "IMPOSSIBLE À REJOINDRE : PLEINE, COMMENCÉE, OU AUTRE TITRE, VERSION OU MODS", human = false }
-OAG_ONLINE_LAN_ONLY = { text = "CE JEU SE JOUE EN LAN SEULEMENT : SES SERVEURS OFFICIELS FONCTIONNENT ENCORE", human = false }
+OAG_ONLINE_NOT_OFFERED = { text = "Omega n'est pas proposé en ligne pour le moment. Jouez en ligne avec la Wipeout Omega Collection officielle sur PlayStation.", human = false }
 OAG_ONLINE_ROOM_TITLE = { text = "SALON DE LA PARTIE", human = false }
 OAG_ONLINE_ROOM_HINT = { text = "L'HÔTE LANCE LA COURSE", human = false }
 OAG_ONLINE_ROOM_HINT_OWNER = { text = "APPUYEZ SUR START QUAND TOUT LE MONDE EST PRÊT", human = false }

@@ -1530,4 +1530,4 @@ game steps its client every frame and was not affected.
 not from the images given, so a lobby with no Omega image refuses it too. An Omega image
 passed to the lobby is skipped with an `info` line. `--offer-titles-with-official-servers`
 opts in for a self-hosted lobby. LAN discovery and `oag-server --image` are untouched.
-Tests: `online::rooms::tests::not_offered`.
+A client may connect; its room request is refused with `Refusal::NotOffered` and the ONLINE screen shows `OAG_ONLINE_NOT_OFFERED`. Tests: `online::rooms::tests::not_offered`, `net_rejoin_ground_truth::an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered` (an Omega client against a Pulse-only lobby) and `an_omega_room_made_with_target_untouched_says_its_authored_default` (the opt-in lobby serves Omega).

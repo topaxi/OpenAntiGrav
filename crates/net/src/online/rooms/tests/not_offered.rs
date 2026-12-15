@@ -41,8 +41,8 @@ fn a_room_in_such_a_title_the_server_runs_is_refused_by_name() {
     rooms.handle(1, Message::CreateRoom(settings(OMEGA)));
     match rooms.take_outbox().pop() {
         Some((1, Message::Rejected { code, text })) => {
-            assert_eq!(code, Refusal::BadSettings);
-            assert!(text.contains("LAN"), "{text}");
+            assert_eq!(code, Refusal::NotOffered);
+            assert!(text.contains("not offered"), "{text}");
         }
         other => panic!("expected a refusal, got {other:?}"),
     }
@@ -56,10 +56,10 @@ fn a_lobby_with_no_omega_image_still_refuses_a_player_hosted_omega_room() {
     person(&mut rooms, 1, "ann", &[PULSE, OMEGA]);
     assert_eq!(rooms.titles(), [PULSE]);
     let refused = rooms.vet_hosted(1, &settings(OMEGA)).expect_err("refused");
-    assert_eq!(refused.0, Refusal::BadSettings);
+    assert_eq!(refused.0, Refusal::NotOffered);
     rooms.create_hosted(1, settings(OMEGA));
     assert_eq!(rooms.hosted_rooms(), 0);
-    assert_eq!(refusal(last(&mut rooms, 1)), Refusal::BadSettings);
+    assert_eq!(refusal(last(&mut rooms, 1)), Refusal::NotOffered);
     assert!(rooms.vet_hosted(1, &settings(PULSE)).is_ok());
 }
 

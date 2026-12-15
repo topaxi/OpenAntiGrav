@@ -78,6 +78,8 @@ fn server_binary(dest: &Path) -> PathBuf {
 /// A lobby and the directory its clients keep their profiles in.
 pub(crate) struct Lab {
     image: PathBuf,
+    /// The disc the games run, when it is not the lobby's.
+    game_image: Option<PathBuf>,
     addr: String,
     hash: String,
     _lobby: Proc,
@@ -121,6 +123,7 @@ impl Lab {
         let mut lab = Self {
             dir,
             image,
+            game_image: None,
             addr: String::new(),
             hash: String::new(),
             _lobby: Proc(lobby),
@@ -193,7 +196,7 @@ impl Lab {
         let out = File::create(self.dir.join(format!("{log}.log"))).expect("a log");
         let child = spawn(
             Command::new(env!("CARGO_BIN_EXE_oag-game"))
-                .arg(&self.image)
+                .arg(self.game_image.as_ref().unwrap_or(&self.image))
                 .args([
                     "--no-audio",
                     "--no-soundtrack",
@@ -670,5 +673,51 @@ fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
     assert!(
         launched.contains("eliminator_score_target: 200"),
         "{launched:?}\n{walk}"
+    );
+}
+
+/// An Omega client connects to a lobby that does not offer Omega online and is told so: the
+/// room it asks for is refused with the lobby's reason, shown on its ONLINE screen
+/// (`OAG_ONLINE_NOT_OFFERED`), and the lobby runs no race.
+#[test]
+#[ignore = "needs a Pulse disc image and the decrypted PS4 package pair in data/extracted/ps4/"]
+fn an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered() {
+    let (Some(image), Some(omega)) = (image(), oag_testdata::exact("data/extracted/ps4")) else {
+        return;
+    };
+    let mut lab = Lab::with_lobby_args("omega-denied", image, 300, &["--min-players", "1"]);
+    lab.game_image = Some(omega);
+    lab.remember_lobby("c");
+    let shot = lab.dir.join("not-offered.png");
+    let script = format!(
+        "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
+         press right; ticks 30; expect focus=multiplayer; press cross; \
+         select multiplayer_online; press cross; \
+         ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+         until page=race; ticks 20; select launch_race; press cross; \
+         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
+         press cross; ticks 300; screenshot {}; ticks 5",
+        shot.display()
+    );
+    let mut game = lab.game("c", "c-denied", &["--drive", &script]);
+    let status = game.finish(300);
+    let walk = lab.read("c-denied");
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the walk ran:\n{}",
+        &walk[walk.len().saturating_sub(3000)..]
+    );
+    assert!(shot.exists(), "no screenshot of the refusal");
+    if let Some(keep) = std::env::var_os("OAG_KEEP_SHOT") {
+        std::fs::copy(&shot, keep).expect("kept");
+    }
+    assert!(
+        !lab.read("lobby").contains(" races: "),
+        "the lobby ran a race"
+    );
+    assert!(
+        lab.read("c-denied").contains("not offered online"),
+        "the client never logged the refusal:\n{walk}"
     );
 }

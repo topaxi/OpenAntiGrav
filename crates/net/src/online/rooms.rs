@@ -66,7 +66,7 @@ pub struct Config {
 /// What a room is refused with for a title in [`Config::not_offered`].
 #[must_use]
 pub fn not_offered_text(title: &str) -> String {
-    format!("{title} is not offered online: its official servers are still running. LAN play works")
+    format!("{title} is not offered online at this time")
 }
 
 /// The names of the titles an online lobby refuses: every title of `titles` whose
@@ -493,7 +493,7 @@ impl Rooms {
     ) -> Result<(), Fail> {
         if self.config.not_offered.contains(&settings.title) {
             return Err(refuse(
-                Refusal::BadSettings,
+                Refusal::NotOffered,
                 &not_offered_text(&settings.title),
             ));
         }
