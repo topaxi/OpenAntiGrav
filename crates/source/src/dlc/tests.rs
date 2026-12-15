@@ -319,3 +319,38 @@ fn a_zip_is_recognised_by_its_magic_and_a_plain_file_is_not() {
         "a path that does not exist is not a zip, and asking must not fail"
     );
 }
+
+struct Capture(Mutex<Vec<(log::Level, String)>>);
+
+impl log::Log for Capture {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+    fn log(&self, record: &log::Record) {
+        self.0
+            .lock()
+            .unwrap()
+            .push((record.level(), record.args().to_string()));
+    }
+    fn flush(&self) {}
+}
+
+/// One `warn` line per zip, however many times the scan re-runs in one start.
+#[test]
+fn an_encrypted_zip_logs_one_warning_across_repeated_scans() {
+    static CAPTURE: Capture = Capture(Mutex::new(Vec::new()));
+    log::set_logger(&CAPTURE).unwrap();
+    log::set_max_level(log::LevelFilter::Trace);
+
+    let dir = temp_dir("pure-encrypted-log");
+    pure_zip(&dir, "A Pure Pack.zip", encrypted_looking());
+    for _ in 0..3 {
+        packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
+    }
+
+    let lines = CAPTURE.0.lock().unwrap();
+    assert_eq!(
+        *lines,
+        [(log::Level::Warn, encrypted_pack_warning("A Pure Pack.zip"))]
+    );
+}
