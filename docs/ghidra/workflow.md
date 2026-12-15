@@ -395,6 +395,13 @@ one. Two habits keep this useful:
 
 ### Bridge quirks that have each cost a session
 
+- **ghidra-mcp 7 merged many endpoints** (7.2.0, Ghidra 12.2, checked 2026-12-16). The rest of this page
+  and older function pages use the old names: `decompile_function` and `get_function_by_address` are now
+  `get_functions` (pick `fields=`, `decompiled_code` for the C; up to 20 functions a call),
+  `rename_function_by_address` is `rename_function` (takes a name or an address), `rename_data` is
+  `rename_symbol`, `list_functions` and `search_functions` are `find_functions`, `list_imports` and
+  `list_segments` are `list_program_items` with `kind=`. `scripts/apply-ghidra-names.py` and
+  `scripts/audit-ghidra-names.py` still call the old names and do not work against it yet.
 - **Pass `program=` on every call.** With both `BOOT.BIN` and `SCES_547.48`
   open, omitting it silently targets whichever is active.
 - **There is no `get_disassembly` endpoint** (404 over HTTP); disassembly is
