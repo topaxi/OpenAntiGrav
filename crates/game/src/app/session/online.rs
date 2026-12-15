@@ -40,6 +40,7 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
+mod lan_only;
 mod rejoin;
 
 /// The name the lobby's name field opens on: the shared player name (the lobby's keys are lower
@@ -244,18 +245,6 @@ impl Session {
             }
             stage.prompt = Some(prompt);
         }
-    }
-
-    /// The note under the address question when this game's title is not offered by an online
-    /// lobby unless its operator opts in (`Title::online_by_default`).
-    fn online_lan_only_note(&self) -> Option<String> {
-        let shell = self.shell.as_ref()?;
-        (!shell.title.online_by_default).then(|| {
-            self.online_say(
-                "OAG_ONLINE_LAN_ONLY",
-                "THIS GAME IS LAN ONLY: ITS OFFICIAL SERVERS STILL RUN",
-            )
-        })
     }
 
     /// A typed answer was accepted: the next question, or the connection.
