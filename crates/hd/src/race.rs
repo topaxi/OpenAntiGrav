@@ -37,6 +37,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     effect_dir: oag_title::race::EFFECT_DIR,
     effect_dir_by_circuit: &[],
     hull_by_track_type: &[],
+    circuit_kinds: &["Race"],
     circuit_lineages: &[],
     // `true`: unverified, see `ZONE_TRACKS`'s own docs and
     // `oag_title::ZoneCircuit::Separate`'s - a play-based lead says ordinary

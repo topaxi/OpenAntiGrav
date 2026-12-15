@@ -63,6 +63,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // flag the `PI_Track` constructor sets from `Values type` (`Race` 1, `Classic` 2, `Zone` 4;
     // `docs/ghidra/functions/psp-pure-usa/ship-models.md`, "What selects the VR hull").
     hull_by_track_type: &[("Classic", ships::VR_HULL)],
+    // Its own `Track Selection` lists the Classic league's circuits beside the others.
+    circuit_kinds: &["Race", "Classic"],
     circuit_lineages: &[],
     // `false`: Pure's own menu offers exactly its four `type="Zone"`
     // circuits and nothing else, checked directly against the disc in

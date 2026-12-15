@@ -65,9 +65,10 @@ pub(super) fn load_tracks(
     archives: &mut oag_assets::Archives,
     definition: &str,
     documents: &[String],
+    kinds: &[&str],
     report: &mut Vec<String>,
 ) -> Vec<oag_raceplay::catalogue::Track> {
-    let declared = oag_raceplay::catalogue::all_tracks(documents);
+    let declared = oag_raceplay::catalogue::all_tracks_of_kinds(documents, kinds);
     let declared_count = declared.len();
     let tracks: Vec<_> = declared
         .into_iter()

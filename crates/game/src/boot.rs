@@ -657,7 +657,13 @@ pub fn load_shell(
         &documents,
         &mut report,
     );
-    let tracks = load_tracks(&mut archives, definition, &documents, &mut report);
+    let tracks = load_tracks(
+        &mut archives,
+        definition,
+        &documents,
+        title.race.circuit_kinds,
+        &mut report,
+    );
     let zone_tracks = load_zone_tracks(&mut archives, title.race.zone, &documents, &mut report);
     let demo_config = demo_config::load(&mut archives, title, &mut report);
     let benchmark_presets = crate::benchmark::presets::load(&mut archives, title, &mut report);

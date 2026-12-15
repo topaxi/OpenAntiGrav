@@ -369,6 +369,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     effect_dir: r"Data\Psys",
     effect_dir_by_circuit: &[],
     hull_by_track_type: &[],
+    circuit_kinds: &["Race"],
     circuit_lineages: &[],
     zone: ZoneCircuit::Prefixed("zone_"),
     zone_craft: ZoneCraft::PlayerShip,
