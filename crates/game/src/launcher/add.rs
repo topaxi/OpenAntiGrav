@@ -30,6 +30,17 @@ pub enum Verdict {
 /// The extensions a game file has, and a file manager's `.zip` of one.
 const KINDS: [&str; 5] = ["chd", "iso", "vpk", "zip", "pkg"];
 
+/// Refuses by name alone: the reason when one of `names` is not a kind of file a game comes in.
+/// For a document, whose bytes cannot be read before a copy; the copy is judged whole afterwards.
+#[must_use]
+pub fn name_verdict(names: &[String]) -> Option<Vec<String>> {
+    names.iter().find_map(|name| {
+        let kind = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        (!kind.as_deref().is_some_and(|k| KINDS.contains(&k)))
+            .then(|| vec![format!("{name}: {}", super::why_not())])
+    })
+}
+
 /// Judges `files` as one batch: an Omega update `.pkg` is fine beside its game, or when the
 /// games folder `target` already holds it.
 ///
@@ -340,8 +351,8 @@ impl Launcher {
         self.set_chosen(files);
     }
 
-    /// The phone's picker closed: the files are documents, named by links. They are judged and
-    /// copied as any file, but never moved (deleting a link deletes no document).
+    /// The phone's picker closed: the files are documents, known by stand-in paths. They are
+    /// copied as any file, but never moved (there is no file to rename or remove).
     pub fn set_picked_documents(&mut self, files: Vec<PathBuf>) {
         self.add.documents = !files.is_empty();
         self.set_chosen(files);
@@ -365,17 +376,6 @@ impl Launcher {
             "OAG_ADD_NO_DIALOG"
         };
         self.add.note = Some(self.indexes.words.say(id));
-    }
-
-    /// Whether the add flow reads or will read the files the player picked: documents are held
-    /// open until it does not.
-    #[must_use]
-    pub fn add_holds_files(&self) -> bool {
-        matches!(
-            self.add.step,
-            Step::Checking | Step::Ask { .. } | Step::Working { .. }
-        ) || self.add.want_check.is_some()
-            || self.add.want_copy.is_some()
     }
 
     /// The picked documents could not be opened: reported as a copy that failed, in words.

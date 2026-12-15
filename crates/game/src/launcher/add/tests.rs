@@ -416,18 +416,6 @@ fn a_picked_document_is_copied_never_moved() {
 }
 
 #[test]
-fn documents_are_held_while_the_add_reads_them() {
-    let mut launcher = phone();
-    assert!(!launcher.add_holds_files());
-    launcher.set_picked_documents(vec![PathBuf::from("cache/picked/g.chd")]);
-    assert!(launcher.add_holds_files(), "queued for checking");
-    launcher.take_check_request();
-    assert!(launcher.add_holds_files(), "being checked");
-    launcher.set_checked(Checked::Refused(vec!["no".into()]));
-    assert!(!launcher.add_holds_files(), "a report holds nothing");
-}
-
-#[test]
 fn a_document_that_will_not_open_is_reported_as_a_failure() {
     let mut launcher = phone();
     launcher.set_pick_failed("the document cannot be opened".into());

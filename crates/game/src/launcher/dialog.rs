@@ -3,14 +3,16 @@
 
 use std::path::{Path, PathBuf};
 
+use oag_mobile::documents::Document;
+
 /// How a file window ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Picked {
     /// The player chose these files.
     Files(Vec<PathBuf>),
-    /// The player chose these documents, named by links to them (the phone's picker): to be
+    /// The player chose these documents (the phone's picker): to be read as streams and
     /// copied, never moved.
-    Documents(Vec<PathBuf>),
+    Documents(Vec<Document>),
     /// The documents chosen could not be opened, in words.
     Failed(String),
     /// The player closed it.
@@ -50,19 +52,12 @@ const TOO_FAST: std::time::Duration = std::time::Duration::from_millis(200);
 #[must_use]
 pub fn pick_files(_title: &str) -> Picked {
     use oag_mobile::documents;
-    let links = picked_links();
     if documents::begin_pick().is_err() {
         return Picked::Unavailable;
     }
-    let picked = await_documents(
-        documents::take_picked,
-        |uri| documents::open(uri, &links).map(|(_, link)| link),
-        || std::thread::sleep(std::time::Duration::from_millis(100)),
-    );
-    if !matches!(picked, Picked::Documents(_)) {
-        documents::release(&links);
-    }
-    picked
+    await_documents(documents::take_picked, documents::describe, || {
+        std::thread::sleep(std::time::Duration::from_millis(100))
+    })
 }
 
 #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
@@ -71,22 +66,12 @@ pub fn pick_files(_title: &str) -> Picked {
     Picked::Unavailable
 }
 
-/// Where the picked documents' links live: never in the games folder.
-#[must_use]
-pub fn picked_links() -> PathBuf {
-    oag_mobile::documents::link_dir(
-        &dirs::cache_dir()
-            .unwrap_or_else(|| PathBuf::from("cache"))
-            .join("oag")
-            .join("picked"),
-    )
-}
-
-/// Waits for the phone's picker and opens what it returns: `poll` says `None` while the picker is
-/// open, `open` makes one document readable as a path. A document that will not open stops the lot.
+/// Waits for the phone's picker and asks what each chosen document is: `poll` says `None` while
+/// the picker is open. A document the system will not describe (gone, or with no size) stops the
+/// lot.
 pub fn await_documents(
     mut poll: impl FnMut() -> Result<Option<Vec<String>>, oag_mobile::export::Error>,
-    open: impl Fn(&str) -> Result<PathBuf, oag_mobile::export::Error>,
+    describe: impl Fn(&str) -> Result<Document, oag_mobile::export::Error>,
     mut wait: impl FnMut(),
 ) -> Picked {
     let uris = loop {
@@ -99,14 +84,14 @@ pub fn await_documents(
     if uris.is_empty() {
         return Picked::Nothing;
     }
-    let mut links = Vec::new();
+    let mut documents = Vec::new();
     for uri in &uris {
-        match open(uri) {
-            Ok(link) => links.push(link),
+        match describe(uri) {
+            Ok(document) => documents.push(document),
             Err(error) => return Picked::Failed(error.to_string()),
         }
     }
-    Picked::Documents(links)
+    Picked::Documents(documents)
 }
 
 /// Makes `folder` and shows it in the system's file manager. `false` when it could not.
@@ -142,8 +127,16 @@ mod tests {
     use super::*;
     use oag_mobile::export::Error;
 
+    fn document(uri: &str) -> Document {
+        Document {
+            uri: uri.to_string(),
+            name: format!("{uri}.chd"),
+            len: 10,
+        }
+    }
+
     #[test]
-    fn the_picker_is_waited_for_and_each_document_opened() {
+    fn the_picker_is_waited_for_and_each_document_described() {
         let mut answers = vec![
             Ok(None),
             Ok(None),
@@ -153,13 +146,13 @@ mod tests {
         let mut waits = 0;
         let picked = await_documents(
             || answers.next().expect("polled once per answer"),
-            |uri| Ok(PathBuf::from(format!("links/{uri}"))),
+            |uri| Ok(document(uri)),
             || waits += 1,
         );
         assert_eq!(waits, 2);
         assert_eq!(
             picked,
-            Picked::Documents(vec![PathBuf::from("links/u1"), PathBuf::from("links/u2")])
+            Picked::Documents(vec![document("u1"), document("u2")])
         );
     }
 
@@ -185,13 +178,13 @@ mod tests {
             || Ok(Some(vec!["a".to_string(), "gone".to_string()])),
             |uri| {
                 if uri == "gone" {
-                    Err(Error::System("the document cannot be opened".into()))
+                    Err(Error::System("the document cannot be read".into()))
                 } else {
-                    Ok(PathBuf::from(uri))
+                    Ok(document(uri))
                 }
             },
             || {},
         );
-        assert!(matches!(picked, Picked::Failed(why) if why.contains("cannot be opened")));
+        assert!(matches!(picked, Picked::Failed(why) if why.contains("cannot be read")));
     }
 }

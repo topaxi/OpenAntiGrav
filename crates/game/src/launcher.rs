@@ -52,7 +52,7 @@ use oag_display::space::SCREEN;
 
 mod add;
 pub mod dialog;
-pub use add::{Added, Checked, Verdict, verdict};
+pub use add::{Added, Checked, Verdict, name_verdict, verdict};
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
@@ -559,11 +559,9 @@ impl Launcher {
 }
 
 /// Removes what a killed or crashed add left behind: the half copies in the games folder's
-/// staging folder and the links to documents a picker handed over. Run once at start, before the
-/// games folder is read.
+/// staging folder. Run once at start, before the games folder is read.
 pub fn clean_leftovers() {
     oag_install::clean_leftovers(&oag_source::source::games_folder());
-    oag_mobile::documents::clear_links(&dialog::picked_links());
 }
 
 /// The lines for a build that has nowhere to print `resolve`'s not-found message.

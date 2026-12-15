@@ -1,19 +1,18 @@
 //! Files the player picks in Android's own document picker (`docs/tools/android.md`, "Adding a
-//! game"), made readable as ordinary paths so the add flow needs no second code path.
+//! game").
 //!
-//! A picked document is a `content://` URI, not a file. The picker is the Storage Access
-//! Framework's `ACTION_OPEN_DOCUMENT`, which needs no storage permission; its result reaches the
-//! app through the one Java class in the APK (`OagActivity`), and this module polls it. A
-//! document is opened as a descriptor the activity holds, and a symbolic link named after the
-//! document points at that descriptor's `/proc/self/fd` entry: everything that reads a file by
-//! path (the identity check, the copy) reads the document, streaming, never in memory. The link
-//! is not a movable file: deleting it removes the name, never the document, so the add flow
-//! offers a copy only for a picked document.
+//! A picked document is a `content://` URI, not a file: the app has no path to it, and a
+//! descriptor opened for it cannot be reopened by path (the shared storage refuses, measured on
+//! the S21). The picker is the Storage Access Framework's `ACTION_OPEN_DOCUMENT`, which needs no
+//! storage permission; its result reaches the app through the one Java class in the APK
+//! (`OagActivity`), which this module polls. A document is read as a stream, a chunk at a time
+//! through that class's `InputStream`, so a multi-gigabyte game is never in memory, and the add
+//! flow treats it as any other `oag_install::Source`.
 //!
-//! The decisions (the link's name, parsing what the activity reports) are pure and tested here;
-//! the calls into the activity are `android::documents` and run on a phone only.
+//! The decisions (parsing what the activity reports) are pure and tested here; the calls into the
+//! activity are `imp` and run on a phone only.
 
-use std::path::{Path, PathBuf};
+use std::io::{self, Read};
 
 use crate::export::Error;
 
@@ -32,35 +31,6 @@ pub struct Document {
 #[must_use]
 pub const fn available() -> bool {
     cfg!(target_os = "android")
-}
-
-/// Where the links to picked documents live: the app's internal storage, which takes symbolic
-/// links (the shared storage the games folder is on does not), else `fallback`.
-#[must_use]
-pub fn link_dir(fallback: &Path) -> PathBuf {
-    imp::internal_dir().map_or_else(|| fallback.to_path_buf(), |dir| dir.join("picked"))
-}
-
-/// A name safe to give a link in one folder: no separator or control character, never empty,
-/// never `.` or `..`, never hidden.
-#[must_use]
-pub fn link_name(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c == '/' || c == '\\' || c.is_control() {
-                '-'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let cleaned = cleaned.trim().trim_start_matches('.').to_string();
-    if cleaned.is_empty() {
-        "document".to_string()
-    } else {
-        cleaned
-    }
 }
 
 /// What the activity reports for a document: `name`, a newline, `size` (`-1` when the provider
@@ -85,46 +55,6 @@ pub fn parse_info(uri: &str, report: &str) -> Result<Document, Error> {
     })
 }
 
-/// A link in `dir` named after `name`, pointing at `target`. An earlier link of that name is
-/// replaced, and a second document with the same name gets `name (2)` and so on, so two picks
-/// never share a link.
-///
-/// # Errors
-///
-/// The folder or link could not be made.
-#[cfg(unix)]
-pub fn make_link(dir: &Path, name: &str, target: &Path) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(dir)?;
-    let name = link_name(name);
-    let (stem, ext) = name
-        .rsplit_once('.')
-        .map_or((name.as_str(), ""), |(s, e)| (s, e));
-    let mut at = dir.join(&name);
-    let mut n = 1;
-    while std::fs::symlink_metadata(&at).is_ok() {
-        n += 1;
-        at = dir.join(if ext.is_empty() {
-            format!("{stem} ({n})")
-        } else {
-            format!("{stem} ({n}).{ext}")
-        });
-    }
-    std::os::unix::fs::symlink(target, &at)?;
-    Ok(at)
-}
-
-/// Removes every link in `dir`, and the folder. Nothing it holds is a file of the player's: a
-/// link only names a descriptor.
-pub fn clear_links(dir: &Path) {
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// The path a descriptor of this process has.
-#[must_use]
-pub fn fd_path(fd: i32) -> PathBuf {
-    PathBuf::from(format!("/proc/self/fd/{fd}"))
-}
-
 /// Opens the picker. The answer comes from [`take_picked`].
 ///
 /// # Errors
@@ -144,25 +74,51 @@ pub fn take_picked() -> Result<Option<Vec<String>>, Error> {
     imp::take_picked()
 }
 
-/// Opens `uri` for reading, links it into `dir` under its own name and says what it is.
+/// What a picked document is: its name and size.
 ///
 /// # Errors
 ///
-/// The document is gone or unreadable, or the link could not be made.
-pub fn open(uri: &str, dir: &Path) -> Result<(Document, PathBuf), Error> {
-    let doc = imp::describe(uri)?;
-    let fd = imp::open(uri)?;
-    let link = make_link(dir, &doc.name, &fd_path(fd))
-        .map_err(|e| Error::System(format!("cannot link the document: {e}")))?;
-    // Reading the link is reading the document, or the add cannot start: say why, here.
-    std::fs::File::open(&link)
-        .map_err(|e| Error::System(format!("cannot read the document through its link: {e}")))?;
-    Ok((doc, link))
+/// The document is gone or unreadable, or the provider would not say its size.
+pub fn describe(uri: &str) -> Result<Document, Error> {
+    imp::describe(uri)
 }
 
-/// Closes every document opened by [`open`] and removes their links in `dir`.
-pub fn release(dir: &Path) {
-    clear_links(dir);
+/// The most one read asks of the activity: a Java array is made for each.
+const CHUNK: usize = 1 << 20;
+
+/// An open document, read as a stream. Dropping it closes it.
+#[derive(Debug)]
+pub struct DocumentReader {
+    id: i32,
+}
+
+/// Opens `uri` for reading.
+///
+/// # Errors
+///
+/// The document is gone, or the provider would not open it.
+pub fn open_reader(uri: &str) -> Result<DocumentReader, Error> {
+    imp::open(uri).map(|id| DocumentReader { id })
+}
+
+impl Read for DocumentReader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let ask = buf.len().min(CHUNK);
+        if ask == 0 {
+            return Ok(0);
+        }
+        imp::read(self.id, &mut buf[..ask])
+    }
+}
+
+impl Drop for DocumentReader {
+    fn drop(&mut self) {
+        imp::close(self.id);
+    }
+}
+
+/// Closes every document still open: a safety net for the end of an add.
+pub fn release() {
     imp::release();
 }
 
@@ -174,15 +130,12 @@ pub fn keep_awake(on: bool) {
 #[cfg(target_os = "android")]
 mod imp {
     use super::{Document, Error, parse_info};
-    use jni::objects::{JObjectArray, JString, JValue};
+    use jni::objects::{JByteArray, JObjectArray, JString, JValue};
     use jni::{jni_sig, jni_str};
+    use std::io;
 
     fn sys(e: jni::errors::Error) -> Error {
         Error::System(e.to_string())
-    }
-
-    pub(super) fn internal_dir() -> Option<std::path::PathBuf> {
-        crate::android::internal_dir()
     }
 
     pub(super) fn begin_pick() -> Result<(), Error> {
@@ -247,7 +200,7 @@ mod imp {
     pub(super) fn open(uri: &str) -> Result<i32, Error> {
         crate::android::with_activity(|env, activity| {
             let text = env.new_string(uri).map_err(sys)?;
-            let fd = env
+            let id = env
                 .call_method(
                     activity,
                     jni_str!("openDocument"),
@@ -256,11 +209,57 @@ mod imp {
                 )
                 .and_then(|v| v.i())
                 .map_err(sys)?;
-            if fd < 0 {
+            if id < 0 {
                 return Err(Error::System("the document cannot be opened".into()));
             }
-            Ok(fd)
+            Ok(id)
         })
+    }
+
+    pub(super) fn read(id: i32, buf: &mut [u8]) -> io::Result<usize> {
+        let max = i32::try_from(buf.len()).unwrap_or(i32::MAX);
+        let read = crate::android::with_activity(|env, activity| {
+            let chunk = env
+                .call_method(
+                    activity,
+                    jni_str!("readDocument"),
+                    jni_sig!("(II)[B"),
+                    &[JValue::Int(id), JValue::Int(max)],
+                )
+                .and_then(|v| v.l());
+            let chunk = match chunk {
+                Ok(chunk) => chunk,
+                Err(e) => {
+                    // The Java exception's own text is in the log; the player's is the cause.
+                    return Err(Error::System(e.to_string()));
+                }
+            };
+            if chunk.is_null() {
+                return Ok(0);
+            }
+            let array = env.cast_local::<JByteArray>(chunk).map_err(sys)?;
+            let len = array.len(env).map_err(sys)?.min(buf.len());
+            let mut bytes = vec![0i8; len];
+            array.get_region(env, 0, &mut bytes).map_err(sys)?;
+            for (to, from) in buf.iter_mut().zip(&bytes) {
+                *to = from.cast_unsigned();
+            }
+            Ok(len)
+        });
+        read.map_err(|e| io::Error::other(format!("the document could not be read: {e}")))
+    }
+
+    pub(super) fn close(id: i32) {
+        let _ = crate::android::with_activity(|env, activity| {
+            env.call_method(
+                activity,
+                jni_str!("closeDocument"),
+                jni_sig!("(I)V"),
+                &[JValue::Int(id)],
+            )
+            .map(|_| ())
+            .map_err(sys)
+        });
     }
 
     pub(super) fn release() {
@@ -288,12 +287,9 @@ mod imp {
 #[cfg(not(target_os = "android"))]
 mod imp {
     use super::{Document, Error};
+    use std::io;
 
     const NO: Error = Error::Unsupported("the document picker is Android's");
-
-    pub(super) fn internal_dir() -> Option<std::path::PathBuf> {
-        None
-    }
 
     pub(super) fn begin_pick() -> Result<(), Error> {
         Err(NO)
@@ -307,6 +303,10 @@ mod imp {
     pub(super) fn open(_: &str) -> Result<i32, Error> {
         Err(NO)
     }
+    pub(super) fn read(_: i32, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::Error::other("the document picker is Android's"))
+    }
+    pub(super) fn close(_: i32) {}
     pub(super) fn release() {}
     pub(super) fn keep_awake(_: bool) {}
 }

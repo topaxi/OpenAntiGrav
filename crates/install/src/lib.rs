@@ -85,6 +85,41 @@ impl Source for FileSource {
     }
 }
 
+/// A file that is a stream: a name, a length the provider reported, and a way to open it. A
+/// document picker's file is this (no path, so never renamed or moved).
+pub struct StreamSource {
+    name: String,
+    len: u64,
+    open: Box<dyn Fn() -> io::Result<Box<dyn Read + Send>> + Send + Sync>,
+}
+
+impl StreamSource {
+    /// A source called `name` of `len` bytes, read by whatever `open` returns each time.
+    pub fn new(
+        name: impl Into<String>,
+        len: u64,
+        open: impl Fn() -> io::Result<Box<dyn Read + Send>> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            len,
+            open: Box::new(open),
+        }
+    }
+}
+
+impl Source for StreamSource {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+    fn len(&self) -> u64 {
+        self.len
+    }
+    fn open(&self) -> io::Result<Box<dyn Read + Send>> {
+        (self.open)()
+    }
+}
+
 /// What the player chooses between.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {

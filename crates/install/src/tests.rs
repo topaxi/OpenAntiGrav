@@ -377,3 +377,91 @@ fn a_copy_killed_midway_leaves_nothing_after_the_next_start() {
     clean_leftovers(to.path());
     clean_leftovers(&to.path().join("no-such-folder"));
 }
+
+/// What a document picker's file is: bytes with a name, no path.
+fn stream(name: &str, bytes: &'static [u8]) -> StreamSource {
+    StreamSource::new(name, bytes.len() as u64, move || Ok(Box::new(bytes)))
+}
+
+#[test]
+fn a_stream_is_copied_into_the_games_folder_and_judged_staged() {
+    let to = scratch("stream");
+    let source = stream("Pulse.chd", b"a game as a stream");
+    let seen = std::sync::Mutex::new(Vec::new());
+    let out = add(
+        &[&source],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &|staged: &[PathBuf]| {
+            seen.lock()
+                .unwrap()
+                .push(std::fs::read(&staged[0]).unwrap());
+            Ok(())
+        },
+    );
+    let Outcome::Added { files, left_behind } = out else {
+        panic!("{out:?}")
+    };
+    assert_eq!(std::fs::read(&files[0]).unwrap(), b"a game as a stream");
+    assert!(left_behind.is_empty());
+    assert_eq!(*seen.lock().unwrap(), [b"a game as a stream".to_vec()]);
+    assert_eq!(listing(to.path()), ["Pulse.chd"]);
+}
+
+#[test]
+fn a_stream_has_no_path_so_a_move_is_a_copy_and_the_plan_says_it_costs_space() {
+    let to = scratch("stream-plan");
+    let source = stream("g.chd", b"12345");
+    let p = plan(&[&source], to.path());
+    assert!(!p.same_volume, "no path, no rename");
+    assert_eq!(p.needed(Mode::Move), 5);
+}
+
+#[test]
+fn a_stream_that_fails_midway_or_is_cut_short_places_nothing() {
+    struct Dies(usize);
+    impl Read for Dies {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.0 == 0 {
+                return Err(io::Error::other("the document is gone"));
+            }
+            self.0 -= 1;
+            buf[0] = 1;
+            Ok(1)
+        }
+    }
+    let to = scratch("stream-dies");
+    let dying = StreamSource::new("g.chd", 10, || Ok(Box::new(Dies(3))));
+    let out = add(
+        &[&dying],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &always,
+    );
+    assert!(
+        matches!(&out, Outcome::Failed(why) if why.contains("gone")),
+        "{out:?}"
+    );
+    assert!(
+        listing(to.path()).is_empty(),
+        "no half file: {:?}",
+        listing(to.path())
+    );
+
+    let short = stream("s.chd", b"abc");
+    let lying = StreamSource::new("s.chd", 99, move || short.open());
+    let out = add(
+        &[&lying],
+        to.path(),
+        Mode::Copy,
+        &Progress::default(),
+        &always,
+    );
+    assert!(
+        matches!(&out, Outcome::Failed(why) if why.contains("cut short")),
+        "{out:?}"
+    );
+    assert!(listing(to.path()).is_empty());
+}

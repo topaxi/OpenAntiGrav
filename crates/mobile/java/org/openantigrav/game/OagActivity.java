@@ -9,7 +9,10 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.view.WindowManager;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,7 +28,7 @@ public class OagActivity extends NativeActivity {
 
     private final Object lock = new Object();
     private String[] picked;
-    private final Map<Integer, ParcelFileDescriptor> held = new HashMap<>();
+    private final Map<Integer, InputStream> open = new HashMap<>();
 
     /** Opens the system's document picker for several files. The answer comes from takePicked. */
     public void pickDocuments() {
@@ -116,37 +119,74 @@ public class OagActivity extends NativeActivity {
         return name + "\n" + size;
     }
 
-    /** Opens a document for reading; the descriptor number, held until closeDocuments. -1 on failure. */
+    private int nextId = 1;
+
+    /** Opens a document for reading; its handle, until closeDocument. -1 on failure. */
     public int openDocument(String uriText) {
         try {
-            ParcelFileDescriptor fd =
-                    getContentResolver().openFileDescriptor(Uri.parse(uriText), "r");
-            if (fd == null) {
+            InputStream in = getContentResolver().openInputStream(Uri.parse(uriText));
+            if (in == null) {
                 return -1;
             }
-            int number = fd.getFd();
             synchronized (lock) {
-                held.put(number, fd);
+                int id = nextId++;
+                open.put(id, in);
+                return id;
             }
-            return number;
         } catch (Exception e) {
             return -1;
         }
     }
 
-    /** Closes every document opened by openDocument. */
-    public void closeDocuments() {
-        ArrayList<ParcelFileDescriptor> all;
+    /**
+     * The next bytes of an open document, at most max of them: null at the end. Throws when the
+     * document can no longer be read (the provider went away, the file was removed).
+     */
+    public byte[] readDocument(int id, int max) throws IOException {
+        InputStream in;
         synchronized (lock) {
-            all = new ArrayList<>(held.values());
-            held.clear();
+            in = open.get(id);
         }
-        for (ParcelFileDescriptor fd : all) {
-            try {
-                fd.close();
-            } catch (Exception e) {
-                // Already closed or the provider is gone: nothing left to release.
-            }
+        if (in == null) {
+            throw new IOException("the document is closed");
+        }
+        byte[] chunk = new byte[max];
+        int n = in.read(chunk, 0, max);
+        if (n < 0) {
+            return null;
+        }
+        return n == max ? chunk : Arrays.copyOf(chunk, n);
+    }
+
+    /** Closes one document opened by openDocument. */
+    public void closeDocument(int id) {
+        InputStream in;
+        synchronized (lock) {
+            in = open.remove(id);
+        }
+        close(in);
+    }
+
+    /** Closes every document still open. */
+    public void closeDocuments() {
+        ArrayList<InputStream> all;
+        synchronized (lock) {
+            all = new ArrayList<>(open.values());
+            open.clear();
+        }
+        for (InputStream in : all) {
+            close(in);
+        }
+    }
+
+    private static void close(InputStream in) {
+        if (in == null) {
+            return;
+        }
+        try {
+            in.close();
+        } catch (IOException e) {
+            // Already closed or the provider is gone: nothing left to release.
         }
     }
 
