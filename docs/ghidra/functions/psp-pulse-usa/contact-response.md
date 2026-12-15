@@ -441,13 +441,56 @@ computes its fourth argument as `lwc1 f12,0x30(s1)` (`0x0883df38`), `c.le.s f12,
 the record (`body + 0x170 + n*0x40`), so this is `record + 0x1a0`, the very field
 the hull-damage gate tests at `0x08842648`. So `WO_SHIP_COLL_SPARK_NODAMAGE` is the
 spark of a contact that cannot damage: a `Floor` or `MagFloor` collider (the `-1.0`
-friction sentinel). Confidence **88** on the predicate. **Live, not yet seen:** 300
-`ShipCollisionFx_Trigger` hits on an Outpost 7 replay - which diverged into
-scraping walls - were all `kind 0, damaged 1`. A drop from height was tried too,
-but its 20 hits (all `damaged 1`, decaying like a contact at rest) cannot be
-trusted to be the drop: `place --settle` and the logger both use execution
-breakpoints and only the newest fires. Not wired here, for want of a live
-`damaged == 0` hit.
+friction sentinel). Confidence **93** on the predicate, **seen live 2026-12-15**
+([the section below](#a-hard-landing-does-not-fire-it-a-friction-0-contact-does-2026-12-15)).
+
+## A hard landing does not fire it; a friction-0 contact does (2026-12-15)
+
+Lane `pulse-floor-sparks`, PPSSPP v1.20.4 on Pulse PSP USA, `scripts/psp-floor-landing-log.py`: a Time Trial state
+(`time-trial-<circuit>-*-venom-grid`) stopped at `Ship_UpdateCraft`, the player's body moved `height` units up its own
+up row with a chosen forward speed (body `+0x30`, `+0x140`, the other accumulators zeroed), then run on under one
+execution breakpoint per run (v1.20.4 fires only the newest; a state loaded the same way replays bit-identically, so
+the `Ship_UpdateCraft` stream, the `Body_RecordContact` stream and the `ShipCollisionFx_Trigger` stream of one drop
+line up by tick). Never an Autopilot run.
+
+**Claim "a craft that lands hard on the track floor and takes no damage fires `WO_SHIP_COLL_SPARK_NODAMAGE`":
+false.** 13 landings on 3 circuits (Talons Junction, Fort Gale, Metropia), body vertical speed at touchdown 16 to 57
+units/s (`-16.5`, `-32.4`, `-32.6`, `-38.1`, `-42.1`, `-46.0`, `-46.3` x4, `-56.7`, `-56.9`), drops of 6 to 25 units from
+rest and at 40 and 80 units/s forward: after the placement tick **no `ShipCollisionFx_Trigger` call at all** and, in the
+`Body_RecordContact` stream (`a0 == body`, 0 records for a straight drop from 8 units), no contact record. The hover
+carries the whole landing (the spring turns `-57` into `+6` in about eight ticks); the box does not reach a floor mesh on a landing. A control with the throttle held from the grid (12 s of
+race clock each): 795 trigger calls on Talons, all against the pit wall (`damaged 1`, friction `0.035`), none with
+`damaged 0`; Fort Gale and Metropia logged no trigger call.
+
+**The predicate holds live.** Where the box does meet a friction-0 collider the loop calls the trigger with
+`a2 == 0`, and the spark spawns whenever the locator's 0.8 s gate (`instance + 100 <= *(g_ingame + 0x40)`) is open:
+
+- Talons Junction, forward drops from the grid (`height`/`speed`: 3/40, 4/30, 4/50, 6/40, 8/30, 8/50, 10/60, 12/40):
+  **183 calls with `a2 == 0`, 24 spawns** (the rest closed by the gate), every one `kind 0`, caller
+  `ra = 0x883df68` (inside `Ship_DispatchCollisionFx`). Two geometries: **160 calls (18 spawns) are floor
+  contacts**, the record's impulse almost wholly `+y` (`|p|` about `1.3`, `f12 = 0.016`), its point `y = -54.1`, 4 to 5
+  units under the box centre, with the craft jammed against the grid's pit wall (`x` 17 to 22, `z` -204 to -199) 0.8
+  to 1.0 units below its resting hover (`-49.6`); and **23 calls (6 spawns) are a vertical face** 5 units ahead of
+  the centre at `z = -211.65`, normal `(0.003, -0.01..-0.14, 0.99)`, depth `0.06` to `0.16`, impulse `20` to `52`
+  (`f12` up to `0.75`) as the craft hit it forward. No minimum impulse: `f12` runs `0.0002` to `0.75`, and a record of
+  `|p| = 0` calls the trigger and spawns.
+- Friction and `a2` agree on every call with a record read: 441 calls in the drops, `0.0` exactly when `a2 == 0` and
+  `0.035` (the wall pair, `(0.05 + 0.02) / 2`) exactly when `a2 == 1`; the 795 control calls are all `0.035`.
+
+Which collider class those are (`Floor`, `Mag Floor` or `Reset`) is not read: a hook on the tail of
+`Collision_AddContact` (`0x08816a14`) never fired, and the entry's arguments are not the colliders.
+
+**Placement artefact, excluded.** The first tick after a placement 15 to 25 units up makes 6 to 8 records of friction
+`0.0` and impulse `~0` at points 5 to 6 units above the box (Fort Gale, Metropia and Talons, 23 calls, 13 spawns): the
+teleport overlaps geometry above the grid. They prove the predicate and nothing about landings, and are not counted
+above.
+
+**What this does for the port.** Ours already reports the records (`oag_physics::wall::WallResponse::frictionless`,
+`floor_contacts`; `oag_raceplay::floor_sparks`, which HD's kind 2 spark uses), and a Pulse consumer would be
+`throw_contact_spark(.., damaged = false)` per record. It is **not wired**: the contacts that fired are a craft pressed
+into the floor beside a wall and one vertical face, on one circuit, not a landing, and a landing makes no contact in
+the original or, by the hover, in ours. Open: a second circuit with `a2 == 0` outside the placement tick (this lane
+found none in Fort Gale or Metropia), and whether ours meets the same floor at the same pose.
 
 ## `ShipCollisionFx_Trigger` (`0x089246b4`) is the actual spark-spawn function
 

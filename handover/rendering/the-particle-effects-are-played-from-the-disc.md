@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-10-29
-summary: "Pulse particle effects: 2 of 35 wait on a trigger; mist pitch term and NODAMAGE live checks open"
+updated: 2026-12-15
+summary: "Pulse particle effects: 2 of 35 wait on a trigger; mist pitch term and NODAMAGE measured, wiring waits on a second circuit"
 ---
 
 # The particle effects are played from the disc; 33 of the PSP's 35 play, 2 wait on a trigger
@@ -41,7 +41,7 @@ unaccounted for; the table below is its reading on 2026-10-02.
 
 | Rank | Effect | State | Best lead |
 | ---: | --- | --- | --- |
-| 3 | `WO_SHIP_COLL_SPARK_NODAMAGE` | trigger read, not seen live | `Ship_DispatchCollisionFx` `0x0883df38`: a contact with non-positive friction (floor, magstrip) |
+| 3 | `WO_SHIP_COLL_SPARK_NODAMAGE` | trigger seen live 2026-12-15 (183 calls, 24 spawns, Talons only); not a landing | `Ship_DispatchCollisionFx` `0x0883df38`: a contact with non-positive friction. 13 landings on 3 circuits made none; a craft pinned to the floor beside a wall did |
 | 4 | ~~`WO_SHURIKEN_TRAIL`~~ | wired 2026-10-06 | `Shuriken_Init` `0x08877280`: a second anchor rotated -pi/2 about the blade; played on `Stage::orient` to the velocity |
 | 5 | `WO_SHIP_COLL_SPARK_TRAIL_SMOKE` | unread | no string in the executable; a sibling of the embedded `_TRAIL`, nothing found referencing it |
 
@@ -172,10 +172,12 @@ names that 2048 and Omega never authors") and no longer load there.
 
 - Mist: compare one matched driving pose (feed the original's dumped UVs into ours) and a
   climb, to score the pitch term live.
-- `NODAMAGE`: catch a live `damaged == 0` hit (`ShipCollisionFx_Trigger`
-  `0x089246b4`, `a2`). A craft dropped onto magstrip or the floor at speed is the
-  candidate. Then add a reporting-only floor-impact field to
-  `oag_physics::wall::WallResponse` without touching `reacts()`.
+- `NODAMAGE` (measured 2026-12-15, [contact-response.md](../../docs/ghidra/functions/psp-pulse-usa/contact-response.md),
+  "A hard landing does not fire it"): a landing never makes a box contact, a friction-0 contact fires it, 0.8 s gate per
+  locator, no minimum impulse. Wiring is one `throw_contact_spark(.., false)` per `WallResponse::frictionless` record
+  for Pulse (ready, small). Wait for a second circuit's events first: place a craft on our spline where our physics
+  reports `floor_contacts > 0` and read the original there (`scripts/psp-floor-landing-log.py --bp trigger`, a state
+  from `data/saves/pulse-psp/`), then wire with a frame pair.
 - Read the welder's streak law (render class `Streak`, `Capped`) against one
   live particle.
 - `WO_REPULSER`'s `shazzam`: take a GE dump 3 to 6 updates after the waves start, when the quad is
