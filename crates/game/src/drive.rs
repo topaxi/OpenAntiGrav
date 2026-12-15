@@ -17,7 +17,7 @@ pub mod script;
 pub mod select;
 pub mod state;
 
-pub use script::{Cond, Script, Step};
+pub use script::{Cond, Script, Step, waits_on_the_race_alone};
 pub use select::{Next, Select, SetChoice};
 pub use state::{Focus, Opt, Resolved, Row, Screen, State};
 
