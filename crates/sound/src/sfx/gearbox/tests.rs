@@ -321,7 +321,7 @@ fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
             }
         }
         assert_eq!(posted, 7, "the box posted too few gear-downs");
-        let mut played = craft.gear_bag.played.clone();
+        let mut played = craft.machine.gear_bag.played.clone();
         played.sort_unstable();
         assert_eq!(played, [0, 1, 2, 3, 4, 5, 6], "seed {seed}");
     }
@@ -342,7 +342,13 @@ mod pause {
             for accel in [true, false] {
                 for shifted in [false, true] {
                     for variant in 1..=VARIANTS as u8 {
-                        bands.insert((band, accel, shifted, variant), Arc::clone(&sound));
+                        let sound = Arc::clone(&sound);
+                        let band_sound = BandSound {
+                            sound,
+                            down: 0,
+                            up: 0,
+                        };
+                        bands.insert((band, accel, shifted, variant), band_sound);
                     }
                 }
             }
@@ -392,6 +398,8 @@ mod pause {
             player_slot: 0,
             throttle: pedal,
             thrusts,
+            leans: Default::default(),
+            speed_class: None,
             internal_view: false,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,
             running: true,
@@ -409,6 +417,52 @@ mod pause {
         let voices = audio.sfx.as_ref().expect("a race");
         let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
         audio.output().with_mixer(|mixer| craft.open_voices(mixer))
+    }
+
+    /// A pause in a lift-off ends the Dec pair, and the resume starts it again: that start is not
+    /// a gear change, so `Ship_Gear` stays silent there and plays on the next one.
+    #[test]
+    fn a_lift_off_resumed_from_a_pause_starts_its_pair_without_ship_gear() {
+        let gear = Action::Shot(Shot::Gear);
+        let coasting = |decel_over| Inputs {
+            player: true,
+            internal: true,
+            decel_over,
+            ..inputs(field(300.0), 0.0)
+        };
+        let mut machine = Machine::default();
+        step(&mut machine, inputs(0.0, 0.0));
+        step(&mut machine, inputs(field(300.0), 100.0));
+        assert!(step(&mut machine, coasting(false)).contains(&gear));
+        machine.gear_bag.played.push(3);
+
+        let set = Set {
+            ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
+            shots: BTreeMap::new(),
+        };
+        let mut resumed = Craft::new(Arc::new(set), 1)
+            .expect("a craft")
+            .with_machine(machine)
+            .machine;
+        assert_eq!(
+            resumed.gear_bag.played,
+            [3],
+            "the alternates played are kept"
+        );
+        let actions = step(&mut resumed, coasting(false));
+        assert!(
+            starts(&actions).is_some_and(|band| !band.accel),
+            "{actions:?}"
+        );
+        assert!(
+            !actions
+                .iter()
+                .any(|a| matches!(a, Action::Shot(Shot::Gear | Shot::GearChange))),
+            "{actions:?}"
+        );
+        step(&mut resumed, coasting(true));
+        let next = step(&mut resumed, coasting(false));
+        assert!(next.contains(&gear), "{next:?}");
     }
 
     /// A box built from nothing sits in no gear until the craft stands still with the pedal up,

@@ -179,6 +179,8 @@ pub struct Machine {
     last_lean: f32,
     /// The next pair starts without the gear-change one-shots ([`Self::resume`]).
     resumed: bool,
+    /// Which `Ship_Gear` alternates have played, kept across a pause with the rest.
+    gear_bag: Bag,
 }
 
 impl Default for Machine {
@@ -195,6 +197,7 @@ impl Default for Machine {
             shifted: 0.0,
             last_lean: 0.0,
             resumed: false,
+            gear_bag: Bag::default(),
         }
     }
 }
@@ -520,7 +523,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
 
 /// Alternates drawn without putting one back until all have played, as `Ship_Gear`'s group
 /// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots").
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Bag {
     played: Vec<usize>,
 }
@@ -552,7 +555,6 @@ pub struct Craft {
     voices: [Option<VoiceId>; 4],
     /// The semitones a full bend down and up moves each of `voices`.
     ranges: [(i8, i8); 4],
-    gear_bag: Bag,
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -574,7 +576,6 @@ impl Craft {
             machine: Machine::default(),
             voices: [None; 4],
             ranges: [(0, 0); 4],
-            gear_bag: Bag::default(),
         })
     }
 
@@ -653,7 +654,7 @@ impl Craft {
                         continue;
                     };
                     let pick = if shot == Shot::Gear {
-                        self.gear_bag.draw(alternates.len(), rng)
+                        self.machine.gear_bag.draw(alternates.len(), rng)
                     } else {
                         rng.below(alternates.len() as u32) as usize
                     };
