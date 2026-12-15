@@ -330,8 +330,10 @@ plus the two other Omega families that hold four slots (`omega_hull_sh_ambient`,
 | 8 | 1 | 271 s | 4 | 13,449 |
 | 8 | 2 | 248 s | 54 | 8,358 |
 
-The machine was shared (other members' builds, a power profile switch from power-saver to
-balanced between the first and later arms), so read the ratio, not a second: cap 6 is
+The machine was shared (other members' builds) and the power profile was not recorded per arm:
+the workstation's standing profile is power-saver, and a switch to balanced happened during these
+arms, so some ran under each. Read the ratio, not a second, and repeat under power-saver before
+trusting an absolute: cap 6 is
 0.58 and 0.60 of cap 4's wall clock, cap 8 0.44 and 0.47. The peak is the whole card, other
 processes included, and moves by 5 GiB between two runs of one cap, so it bounds nothing
 by itself; the worst seen at 6 is 9,070 MiB, at 8 13,449 MiB (2.9 GiB below the card).
@@ -362,7 +364,7 @@ lowered to 7,000 MiB the 8 GiB cases go red. The 8 GiB notebook (`ssh nobby`) co
 reached (connection timed out, 2026-12-15), so its 4 rests on the fallback, not on a run.
 
 **The lead's full suite** (`just lead-test-data --full`, four slices, each under the gate lock,
-the debug build prebuilt, balanced power profile, one run per arm, no `Out of Memory`
+the debug build prebuilt, both arms under the balanced profile (power-saver is the standing one; the pair is comparable with itself only), one run per arm, no `Out of Memory`
 in either): the lock was held 252, 247, 254 and 223 s (976 s) with `GPU_VRAM_CAP=4`, and
 186, 204, 228 and 184 s (802 s) with the probe's 6, 18 % less. Load at the start of each arm
 was 16 and 25; the other members' work moved it during both, so the saving is read as
