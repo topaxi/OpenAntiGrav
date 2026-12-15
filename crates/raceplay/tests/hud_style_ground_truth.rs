@@ -241,8 +241,20 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
         title.title.name
     );
     if wo3 {
-        // The runtime writes the percentage here; `2097` never does.
-        find("100");
+        // The layout authors the percentage invisible; the runtime writes it white.
+        assert!(
+            frame
+                .skin_text
+                .iter()
+                .chain(&frame.hud_text)
+                .chain(&frame.small_text)
+                .any(|draw| matches!(
+                    draw,
+                    oag_ui::frontend::Draw::Text { text, color, .. }
+                        if text == "100" && *color == [1.0; 4]
+                )),
+            "the shield percent is visible: {named}"
+        );
         assert_eq!(
             texts.iter().filter(|(_, _, text)| *text == "0").count(),
             // Speed zero, and the two padding zeros of the place counter.
