@@ -329,6 +329,11 @@ once reached (0.357). In a race (headless, `--autopilot --give <weapon> --give-o
 | Turbo | 1.52 to 1.58 | 0.624 to 0.602 | 0 to 0 |
 | Rocket, Missile, Cannon, Mine, Shuriken, LeachBeam, Shield | unchanged peak and depth | | |
 
+**How long the Quake holds the mix down.** `QuakeLaunch` alone in a fresh mixer (trim -4 dB, 3 s): the limiter gain
+is under 0.7 for 41,898 frames, **873 ms**, under 0.94 for 1.07 s and under 0.5 for 148 ms. The race run agrees: frames
+under 0.7 rise by 42,463 (885 ms) against the flat pick. The limiter is the master's, so the engine and the music lose
+at least 3.1 dB for that whole time, and 7.5 dB at the deepest point alone (9.1 dB in the race, gain 0.351).
+
 **HD and Pulse do not move**: every change is gated on `SequenceTick::vita_handlers` and the walked table's `list_tick`; only
 2048 carries it, and `hd_sound_ground_truth` and the Pulse `sfx_ground_truth` tests are unchanged and green.
 **Omega: checked, differs.** Its cues are Wwise events (one voice set per post), a perspective is a separate authored

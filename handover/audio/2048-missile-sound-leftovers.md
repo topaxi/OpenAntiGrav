@@ -24,10 +24,12 @@ keys several voices plays them, a held loop holds them all, `~SHURIKENTRAVEL` ru
 - **`0x04` modulator** (`~SHIELD`, `NGP_LEACH`, `~NGP_LEACHATTACH`): `Scream_OpLfo` is read
   (`countdown-voice.md`), the mixer has no modulator. These play one waveform.
 - **`QuakeLaunch` is the hot one**: three voices at 0 degrees, limiter gain 0.365 alone, 0.351 in a race
-  (the Missile's stacking once reached 0.357). It is authored; a per-cue trim would be chosen.
+  (the Missile's stacking once reached 0.357). It is authored and stays. The limiter holds every other sound
+  down for 873 ms (gain under 0.7, at least 3.1 dB, 7.5 to 9.1 dB at the deepest point), over the 150 ms bar.
 
 ## Next Steps
 
+0. Limit `QuakeLaunch`'s own voices before they reach the mix, so the quake no longer pulls the engine and music down for 873 ms (a lane the lead decides).
 1. Read the first argument of each weapon launcher's `Sound_PostCue` (weapon-cue-sites.md's call sites) for the emitter; compare its `+0x94` writes.
 2. Read the Vita `0x1b` handler (`countdown-voice.md`'s table) and, if it re-pitches like HD's, enable that branch under `vita`.
 3. A modulator in the mixer (volume, pan, pitch), then the `0x04` cues.
