@@ -149,32 +149,12 @@ files made from folders unpacked on a computer. [Vita packages](../formats/vita-
 expects a NoNpDrm copy to hold plain files too, but that is not tested either.
 Testing a real dump would settle both.
 
-### Decrypt your own `.pkg` on a computer
+### Folders instead of a `.vpk`
 
-You need your own package and your own licence for it, as a zRIF string.
+A `.pkg` is refused: the game reads files that are already decrypted and does not
+decrypt them itself.
 
-Vita3K's installer also decrypts a package, given the zRIF. This project has
-checked that route with the 2048 demo only: see
-[Demos](../overview/installing.md#demos).
-
-The four steps below are the ones in
-[Vita PKGs decrypt in four steps](../../data/README.md#vita-pkgs-decrypt-in-four-steps-dataextractedvita-holds-the-result).
-**Only steps 1 and 2 are needed to play.**
-
-1. Remove the outer layer: `pkg2zip -x your-game.pkg`. The files inside are
-   still encrypted.
-2. Decrypt them with `psvpfsparser`, from the `psvpfstools` project, using your
-   zRIF. It also needs the console's key derivation, which it takes from a
-   service or a cache file (its `-f00d_url` and `-f00d_cache` options). This
-   project provides neither and does not say where to find one. `psvpfstools`
-   needs fixes to build on a current system; the linked section above names the
-   build recipe a source checkout has for it.
-3. Turn the zRIF into the klicensee (`just zrif-to-klicensee` in a source
-   checkout). Not needed to play.
-4. Decrypt `eboot.bin` (`just vita-self-decrypt`). Not needed to play: the game
-   never reads it. It is for reverse engineering.
-
-Then arrange the decrypted files in one folder per title ID, `PCSF00007` for
+Arrange the decrypted files in one folder per title ID, `PCSF00007` for
 Europe or `PCSA00015` for the USA:
 
 ```
@@ -192,7 +172,6 @@ Linux, `%APPDATA%\oag\extracted\vita\` on Windows,
 `data/extracted/vita/` in a source checkout. Use real folders: a `base/` that is
 a symbolic link is not found.
 
-A patch or DLC package uses the same steps. A patch uses the base game's zRIF.
 More:
 [2048: a `.vpk`, or a folder](../overview/installing.md#2048-a-vpk-or-a-folder).
 

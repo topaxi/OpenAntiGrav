@@ -22,8 +22,7 @@
 # were checked directly (a small Python parse of the SELF/extended headers,
 # not a guess) and every one has its ENCRYPTED bit clear - so this loader
 # should be able to import it with no separate decrypt step, unlike a retail
-# SELF or Vita's own eboot.bin (see the Vita section above, which does need
-# `vita-self-decrypt.py` first). Not yet confirmed inside Ghidra itself.
+# SELF or Vita's own eboot.bin. Not yet confirmed inside Ghidra itself.
 #
 # Ghidra-Cpp-Class-Analyzer (also astrelsky) is listed upstream as needed to
 # build a couple of optional features, but nothing under GhidraOrbis's own

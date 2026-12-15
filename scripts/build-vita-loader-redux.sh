@@ -7,9 +7,7 @@
 # of the Vita-specific handling this extension adds: NID-based import/export
 # resolution against known module databases, .sceModuleInfo parsing, segment
 # permission fixups, and more - see its README for the full list. Needed
-# before Ghidra can make sense of the eboot.bin recovered by
-# scripts/build-psvpfstools.sh; see
-# data/README.md#vita-pkgs-decrypt-in-three-steps-dataextractedvita-holds-the-result.
+# before Ghidra can make sense of a plain Vita `eboot.elf`.
 #
 # Unlike Allegrex or the PS2/PS3 extensions, upstream ships no Gradle
 # wrapper of its own - its README says to install Gradle system-wide and run
@@ -183,8 +181,7 @@ Built from: $(git -C "$checkout_dir" rev-parse --short HEAD), $(git -C "$checkou
 Install it (manual, per your own preference - this script only builds):
   1. Ghidra: File > Install Extensions > + > select the zip above
   2. Restart Ghidra
-  3. Import a decrypted Vita eboot.bin/.suprx (see
-     scripts/build-psvpfstools.sh for getting one) - VitaLoaderRedux
+  3. Import a Vita eboot/.suprx that is already decrypted: VitaLoaderRedux
      registers itself as a loader for Vita ELF/SELF files automatically.
 
 See the extension's own README (data/tools/VitaLoaderRedux/README.md) for

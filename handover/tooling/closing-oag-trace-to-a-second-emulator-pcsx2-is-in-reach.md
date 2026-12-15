@@ -179,11 +179,9 @@ default "do the same thing as PCSX2."
 
 ## Vita3K (Vita 2048) - no driving tooling exists at all
 
-Vita3K appears in this project exactly twice, both as a **read-only source
-reference**, never run: its GPL-licensed USSE shader decoder is cited as an
-oracle for `oag_rcs::gxp` (never transcribed, per this project's license bar),
-and its `sce_utils.cpp` decrypt path is what `scripts/vita-self-decrypt.py`
-reimplements. Nobody has booted 2048 in it. `docs/reverse-engineering/
+Vita3K appears in this project as a **read-only source reference**, never run: its
+GPL-licensed USSE shader decoder is cited as an oracle for `oag_rcs::gxp` (never
+transcribed, per this project's license bar). Nobody has booted 2048 in it. `docs/reverse-engineering/
 toolchain.md`'s emulator-tooling coverage stops at PPSSPP/PCSX2/RPCS3.
 
 - **(a)/(b)** Not started - no debugger bridge, no input-injection path, unknown

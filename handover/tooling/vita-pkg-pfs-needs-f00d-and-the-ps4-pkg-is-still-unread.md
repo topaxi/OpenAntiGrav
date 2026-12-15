@@ -2,24 +2,18 @@
 status: blocked-maintainer
 titles: [2048]
 updated: 2026-12-11
-summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a NoNpDrm .vpk of 2048 to test against"
+summary: "A real Vita .vpk dump of 2048 has not been read; ask the maintainer for one to test against"
 ---
 
-# A Vita `.pkg` needs the console's F00D; the PS4 `.pkg` is feasible and unread
+# A real Vita `.vpk` dump is untested
 
 2026-10-07, lane `direct-read`. What landed: a Vita `.vpk` read in place with its patch and DLC
 ([vita-package.md](../../docs/formats/vita-package.md)). What did not, and why.
 
 ## Open
 
-- **Vita `.pkg` + zRIF read in place is blocked, not just unwritten.** The outer
-  AES-CTR layer reads (public keys, `pkg2zip`). The PFS layer under it uses a file
-  key that `psvpfsparser` gets from the F00D service (`USE_KEYGEN`); the offline
-  derivations (key = klicensee with an HMAC-SHA1 mask over a salt or a `dbseed`;
-  the SHA-1 `generate_enckeys` form) did not reproduce the known plaintext of the
-  264-byte `template.xml`. Confidence 75. If someone can show a derivation that
-  does, the reader is: outer CTR, `files.db` B-tree, per-sector AES-CBC with a
-  tweak mask, no hash checking. The reader names the refusal today.
+- **A Vita `.pkg` stays refused**: this project does not decrypt
+  ([legal.md](../../docs/overview/legal.md#no-circumvention)).
 - **A real NoNpDrm `.vpk` has not been read.** The `.vpk` reader is proven on ZIPs
   built from the extracted folders with the system `zip`. A real dump may carry a
   layout the stand-ins do not (a different top folder, `work.bin`, a vpk of an
@@ -41,5 +35,3 @@ summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a N
 
 1. Ask the maintainer for a real NoNpDrm `.vpk` of 2048 and run
    `crates/2048/tests/vpk_ground_truth.rs` shapes against it (15 minutes).
-3. If a Vita PFS derivation turns up, add `oag_disc::vita_pfs` behind the same
-   `PackageSource` trait the `.vpk` reader uses; `DiscImage` needs no change.

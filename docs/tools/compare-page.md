@@ -824,11 +824,7 @@ the next lane: [vita3k-capture.md](../reverse-engineering/vita3k-capture.md), "A
 renamed grid cell" below).
 
 - **Pref-path (persistent, reused by later lanes):** `data/saves/2048/vita3k/` (`ux0/app/PCSF00007` base 1.04 with the patch merged,
-  `ux0/addcont/PCSF00007/DLC1W2048PACKAGE` and `DLC2W2048PACKAGE`; 2.3 GiB). Installed with `vita3k -c <config> -w --pkg <pkg> --zrif <zRIF>`
-  under a private `HOME` and `env -u XDG_CONFIG_HOME -u XDG_DATA_HOME`: `data/encrypted/packages/2048-vita-eu.pkg`, `2048-vita-eu-patch.pkg`, then
-  `data/encrypted/dlc/WipEout 2048 - DLC1 (Europe) (DLC).pkg` and `DLC2`. **The DLCs need their own zRIF** (the base one gives `header signature is
-  invalid`; the key table under `data/encrypted/keys/` carries only the base row); it comes from the pkgi pair list's rows `EP9000-PCSF00007_00-DLC1W2048PACKAGE`
-  and `DLC2W2048PACKAGE`. Config keys that keep the boot unattended: `show-welcome: false`, `warn-missing-firmware: false`.
+  `ux0/addcont/PCSF00007/DLC1W2048PACKAGE` and `DLC2W2048PACKAGE`; 2.3 GiB). It is installed already and reused as it is. Config keys that keep the boot unattended: `show-welcome: false`, `warn-missing-firmware: false`.
 - **What a fresh save opens** (read off `data.psarc`'s `data/plugins/grids/grid_00..15.xml`, `PI_Grid`/`PI_Cell`): the base campaign opens
   `2048 - Event 1` and 15 side events with no gate (`2048-campaign.md`); the HD Campaign opens `grid0` (Uplift) and the Fury Campaign `grid8`
   (Blitzed, `Unlock Grid="None"`), and in each grid only the two cells that author `Locked="false"` (HD: `grid0_3_1` Vineta K Race and

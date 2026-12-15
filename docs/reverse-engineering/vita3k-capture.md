@@ -463,12 +463,8 @@ Set up and driven as far as the front end; **taps do not register until the firm
   Vita3K command with `env -u XDG_CONFIG_HOME -u XDG_DATA_HOME` and a private `HOME`: without it the install went to
   `~/.local/share/Vita3K` (1.6 GiB moved by hand afterwards). `XDG_CACHE_HOME` decides where the pipeline cache and
   `vita3k.log` go (`~/.cache/Vita3K` by default; set it under `data/saves/2048/` so the cache is reused).
-- **Installing, with Vita3K's own CLI**: `vita3k -c <config> -w --pkg <file>.pkg --zrif <zRIF>` for the base package, then the
-  patch (`2048-vita-eu-patch.pkg`, the base zRIF), then each DLC (`data/encrypted/dlc/WipEout 2048 - DLC1 (Europe) (DLC).pkg` and DLC2).
-  **A DLC has a zRIF of its own**: with the base one it stops at `header signature is invalid`. The pair list (`PSV_DLCS.tsv`
-  of the pkgi tool) carries `EP9000-PCSF00007_00-DLC1W2048PACKAGE` and `...DLC2W2048PACKAGE`. Each install takes about 1 s
-  for the patch and DLCs and 10 s for the base; DLCs land in `ux0/addcont/PCSF00007/DLC<n>W2048PACKAGE/`, the patch is merged
-  into `ux0/app/PCSF00007/` (`data1.psarc`, `data2.psarc`).
+- **Installed state**: DLCs sit in `ux0/addcont/PCSF00007/DLC<n>W2048PACKAGE/`, the patch is merged into
+  `ux0/app/PCSF00007/` (`data1.psarc`, `data2.psarc`). Reuse that pref-path; the install itself is not described here.
 - **It boots without the firmware** (the welcome dialog and the "Firmware is not fully installed" dialog are what
   `show-welcome` and `warn-missing-firmware` switch off; `Launch Anyway` otherwise): title, PSN prompt and the Game Mode grid draw,
   and keys reach the game.

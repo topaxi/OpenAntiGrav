@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-11-14
-summary: "Confirm auto-analysis on the two USA 2048 programs (eu-base is done); data/encrypted/keys is not durable across machines"
+summary: "Confirm auto-analysis on the two USA 2048 programs (eu-base is done)"
 difficulty: easy (30)
 ---
 
@@ -18,37 +18,6 @@ over USA and patch over base are both explicit policy here, the same
 of one), `/vita-2048-usa-v104/eboot.elf`,
 `/vita-2048-eu-base/eboot.elf`, `/vita-2048-usa-base/eboot.elf`
 (corroboration-only).
-
-**What the prior session's "eboot strips clean" thread got wrong**: `readelf`
-accepting `strip-vita-self.py`'s output only meant the ELF header and program
-header table - both always plaintext, even in a still-encrypted SELF - parsed
-cleanly. The actual code/data segments were still NpDrm-encrypted underneath
-(confirmed directly: not zlib, ~8 bits/byte entropy), and that script never
-attempted decryption - it only located `elf_offset` and copied from there to
-EOF. `scripts/strip-vita-self.py` is removed; `scripts/vita-self-decrypt.py`
-replaces it and does the whole job. Full trail, traps included, in
-[toolchain.md#vita](../../docs/reverse-engineering/toolchain.md#vita).
-
-**The klicensee needs no hardware and no F00D service** - it decodes straight
-out of the zRIF with pure zlib (`scripts/zrif-to-klicensee.py`,
-[KorewaWatchful/libzrif](https://github.com/KorewaWatchful/libzrif)'s
-`keyflate.c` read directly). That is a different, lighter layer than
-`psvpfsparser`'s own `-f00d_url`/`-f00d_cache`, which is for the *PFS
-filesystem* key and does need F00D - the two should not be conflated, and the
-prior session's `vita-f00d-cache.tsv` note was about the PFS layer, not this
-one. `data/encrypted/keys/` (gitignored) holds the key table (zRIF + derived
-klicensee for both regions' base app - a patch reuses its base license, same
-content ID family, checked directly) and its own README explaining the
-decode. Recovered this session from REMOVED own TSV export,
-fetched and grepped by title ID directly rather than through a rendered page
-(the prior session found that unreliable for picking one row out of a large
-file).
-
-The actual decrypt algorithm (klicensee -> NpDrm-unwrap -> metadata-block AES
--> per-segment AES-128-CTR -> inflate) is
-[Vita3K/Vita3K](https://github.com/Vita3K/Vita3K)'s own `sce_utils.cpp`,
-reimplemented in Python rather than shelled out to, since Vita3K is a whole
-emulator with no standalone CLI for just this step.
 
 **Update, same day**: `docs/ghidra/functions/vita-2048-eu-v104/` and its
 `BINARY_PROGRAMS` entries now exist - the first RE pass named `Game_Main` and
@@ -68,12 +37,7 @@ script's fallback case doesn't apply here. Evidence in
 
 ## Open
 
-- `data/encrypted/keys/` (was `data/keys/`) does not exist in every checkout (this session rebuilt it from
-  scratch after finding it absent) - worth checking whether it is worth
-  syncing somewhere more durable than a single machine's gitignored `data/`,
-  since regenerating it needs nothing but network access to
-  REMOVED and is cheap, but a stale zRIF for a title NoPayStation
-  later delists would not be.
+Nothing beyond the steps below.
 
 ## Next Steps
 
@@ -83,5 +47,3 @@ script's fallback case doesn't apply here. Evidence in
   unconfirmed for both: open each, read `get_function_count` (expect about
   12,4xx, the import alone gives 1,197), run `run_analysis` if low, then
   `save_program`. Corroboration only, not urgent.
-- Decide whether the key table in `data/encrypted/keys/` should also record DLC1/DLC2
-  zRIFs; not needed yet since DLC PKGs carry no binaries at all.
