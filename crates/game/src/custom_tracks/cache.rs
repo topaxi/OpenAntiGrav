@@ -142,6 +142,18 @@ pub(super) fn survey(
     listings
 }
 
+/// Writes `text` whole or not at all, staged under a name of its own so two processes on one
+/// cache do not rename each other's file away. The web keeps no files.
+#[cfg(not(target_arch = "wasm32"))]
+fn publish(cache_file: &Path, dir: &Path, text: &str) -> Result<(), String> {
+    oag_io::write_shared(cache_file, dir, text).map_err(|e| e.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn publish(_cache_file: &Path, _dir: &Path, _text: &str) -> Result<(), String> {
+    Err("the web keeps no files".to_string())
+}
+
 fn store(cache_file: &Path, entry: Vec<Entry>) {
     let stored = Stored {
         revision: REVISION,
@@ -151,7 +163,7 @@ fn store(cache_file: &Path, entry: Vec<Entry>) {
         let dir = cache_file.parent().unwrap_or(Path::new("."));
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let text = toml::to_string(&stored).map_err(|e| e.to_string())?;
-        oag_io::write_shared(cache_file, dir, text).map_err(|e| e.to_string())
+        publish(cache_file, dir, &text)
     };
     if let Err(e) = write() {
         log::warn!("custom track cache {}: {e}", cache_file.display());
