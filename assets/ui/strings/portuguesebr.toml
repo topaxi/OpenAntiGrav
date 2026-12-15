@@ -9,8 +9,8 @@
 #
 # The file is named after the language's own name, `PortugueseBR`, which is
 # what Omega's disc plugin calls itself (`portuguesebr`) - one name, one saved
-# setting, on every title. Every id of `english.toml` is translated except those
-# named in the `[untranslated]` table at the end.
+# setting, on every title. Every id of `english.toml` is translated, so there
+# is no `[untranslated]` table here.
 #
 # The disc's own text (idstrings) is not in this file: the per-title
 # translations of it live under `assets/ui/strings/disc/`.
@@ -602,6 +602,32 @@ OAG_LAUNCHER_MOVE = { text = "SETAS ESCOLHER", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OU X INICIAR", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU QUADRADO PRÓXIMA IMAGEM", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }
+# Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
+OAG_ADD_HEADING = { text = "NENHUM JOGO AINDA", human = false }
+OAG_ADD_INTRO = { text = "Adicione sua própria cópia de um jogo Wipeout para jogar.", human = false }
+OAG_ADD_BUTTON_ADD = { text = "ADICIONAR JOGO", human = false }
+OAG_ADD_BUTTON_FOLDER = { text = "ABRIR PASTA DE JOGOS", human = false }
+OAG_ADD_BUTTON_QUIT = { text = "SAIR", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: escolha os dois arquivos .pkg juntos.", human = false }
+OAG_ADD_DROP = { text = "Você também pode soltar um arquivo de jogo aqui.", human = false }
+OAG_ADD_NO_DIALOG = { text = "A janela de arquivos não abriu. Use ABRIR PASTA DE JOGOS e coloque seu jogo lá.", human = false }
+OAG_ADD_ASK_HEAD = { text = "ADICIONAR {game}", human = false }
+OAG_ADD_ASK_SPACE = { text = "Espaço necessário: {need}. Espaço livre: {free}.", human = false }
+OAG_ADD_ASK_SAME_DRIVE = { text = "Mover não precisa de espaço extra.", human = false }
+OAG_ADD_BUTTON_MOVE = { text = "MOVER", human = false }
+OAG_ADD_BUTTON_COPY = { text = "COPIAR, MANTER O ORIGINAL", human = false }
+OAG_ADD_BUTTON_CANCEL = { text = "CANCELAR", human = false }
+OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta de jogos. Ele não ficará mais no lugar antigo.", human = false }
+OAG_ADD_NO_ROOM = { text = "Não há espaço livre suficiente para copiar. Libere espaço ou mova o arquivo.", human = false }
+OAG_ADD_COPYING = { text = "Copiando... {percent}%", human = false }
+OAG_ADD_MOVING = { text = "Movendo... {percent}%", human = false }
+OAG_ADD_CANCELLED = { text = "Cancelado. Seu arquivo original não foi alterado.", human = false }
+OAG_ADD_FAILED = { text = "Não funcionou: {reason}. Seu arquivo original não foi alterado.", human = false }
+OAG_ADD_DONE = { text = "{game} está pronto para jogar.", human = false }
+OAG_ADD_ALREADY = { text = "Este jogo já está na sua pasta de jogos.", human = false }
+OAG_ADD_NEEDS_BASE = { text = "Isto é só a atualização. Escolha também o arquivo do jogo.", human = false }
+OAG_ADD_BUTTON_OK = { text = "OK", human = false }
+
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
@@ -642,43 +668,3 @@ OAG_STEAM_REMOVED = { text = "REMOVIDO DA STEAM - REINICIE A STEAM", human = fal
 OAG_STEAM_NOT_ADDED = { text = "NÃO ESTÁ NA STEAM", human = false }
 OAG_STEAM_RUNNING = { text = "A STEAM ESTÁ ABERTA - FECHE A STEAM ANTES", human = false }
 OAG_STEAM_FAILED = { text = "FALHA NO ATALHO DA STEAM - VEJA O LOG", human = false }
-
-[untranslated]
-ids = [
-    # Adding a game from the chooser; English is awaiting approval.
-    "OAG_ADD_HEADING",
-    "OAG_ADD_INTRO_1",
-    "OAG_ADD_INTRO_2",
-    "OAG_ADD_BUTTON_ADD",
-    "OAG_ADD_BUTTON_FOLDER",
-    "OAG_ADD_BUTTON_QUIT",
-    "OAG_ADD_KINDS_1",
-    "OAG_ADD_KINDS_2",
-    "OAG_ADD_DROP",
-    "OAG_ADD_PICK_TITLE",
-    "OAG_ADD_WAITING",
-    "OAG_ADD_NO_DIALOG",
-    "OAG_ADD_FOLDER_FAILED",
-    "OAG_ADD_CHECKING",
-    "OAG_ADD_ASK_HEAD",
-    "OAG_ADD_ASK_FILE",
-    "OAG_ADD_ASK_KEPT",
-    "OAG_ADD_ASK_SPACE",
-    "OAG_ADD_ASK_SAME_DRIVE",
-    "OAG_ADD_BUTTON_COPY",
-    "OAG_ADD_BUTTON_MOVE",
-    "OAG_ADD_BUTTON_CANCEL",
-    "OAG_ADD_NO_ROOM",
-    "OAG_ADD_NO_ROOM_AT_ALL",
-    "OAG_ADD_COPYING",
-    "OAG_ADD_MOVING",
-    "OAG_ADD_UNTOUCHED",
-    "OAG_ADD_CANCELLED",
-    "OAG_ADD_FAILED",
-    "OAG_ADD_DONE",
-    "OAG_ADD_NEEDS_BASE",
-    "OAG_ADD_BUTTON_OK",
-    "OAG_ADD_BUTTON_PLAY",
-    "OAG_ADD_DROP_NOTE",
-    "OAG_ADD_NOT_GAME",
-]

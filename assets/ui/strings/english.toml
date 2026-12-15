@@ -793,42 +793,32 @@ OAG_LAUNCHER_PICTURE = { text = "C OR SQUARE NEXT IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESCAPE QUIT", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "This PS3 image is encrypted. OpenAntiGrav needs a decrypted image or extracted game folder from your own disc.", human = true }
 
+
 # Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
-OAG_ADD_HEADING = { text = "NO GAME YET", human = false }
-OAG_ADD_INTRO_1 = { text = "OpenAntiGrav comes without games.", human = false }
-OAG_ADD_INTRO_2 = { text = "Add your own copy of a game to play it.", human = false }
-OAG_ADD_BUTTON_ADD = { text = "ADD A GAME", human = false }
-OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = false }
-OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = false }
-OAG_ADD_KINDS_1 = { text = "Pulse, Pure, HD: a .chd or .iso file. 2048: a .vpk or .zip file.", human = false }
-OAG_ADD_KINDS_2 = { text = "Omega: both of its .pkg files, picked together.", human = false }
-OAG_ADD_DROP = { text = "You can also drop a game file on this window.", human = false }
-OAG_ADD_PICK_TITLE = { text = "Choose a game file", human = false }
-OAG_ADD_WAITING = { text = "The file window is open...", human = false }
-OAG_ADD_NO_DIALOG = { text = "The file window would not open. Drop the file here, or open the games folder.", human = false }
-OAG_ADD_FOLDER_FAILED = { text = "The games folder would not open. It is here: {folder}", human = false }
-OAG_ADD_CHECKING = { text = "Looking at your file...", human = false }
-OAG_ADD_ASK_HEAD = { text = "ADD {game}", human = false }
-OAG_ADD_ASK_FILE = { text = "File: {file} ({size})", human = false }
-OAG_ADD_ASK_KEPT = { text = "The game is kept in the games folder, so it is there next time.", human = false }
-OAG_ADD_ASK_SPACE = { text = "Space needed: {need}. Space free: {free}.", human = false }
-OAG_ADD_ASK_SAME_DRIVE = { text = "Moving takes no extra space.", human = false }
-OAG_ADD_BUTTON_COPY = { text = "COPY (KEEP THE ORIGINAL)", human = false }
-OAG_ADD_BUTTON_MOVE = { text = "MOVE (REMOVE THE ORIGINAL)", human = false }
-OAG_ADD_BUTTON_CANCEL = { text = "CANCEL", human = false }
-OAG_ADD_NO_ROOM = { text = "Not enough free space to copy this. Free some space, or move the file.", human = false }
-OAG_ADD_NO_ROOM_AT_ALL = { text = "Not enough free space. Free some space and try again.", human = false }
-OAG_ADD_COPYING = { text = "Copying {file}... {percent}%", human = false }
-OAG_ADD_MOVING = { text = "Moving {file}... {percent}%", human = false }
-OAG_ADD_UNTOUCHED = { text = "Your original file is not touched until the copy is complete.", human = false }
-OAG_ADD_CANCELLED = { text = "Cancelled. Your original file was not changed.", human = false }
-OAG_ADD_FAILED = { text = "That did not work: {why}. Your original file was not changed.", human = false }
-OAG_ADD_DONE = { text = "{game} is added. It will be here next time.", human = false }
-OAG_ADD_NEEDS_BASE = { text = "This is only an update. Add the game file with it, both at once.", human = false }
-OAG_ADD_BUTTON_OK = { text = "OK", human = false }
-OAG_ADD_BUTTON_PLAY = { text = "PLAY", human = false }
-OAG_ADD_DROP_NOTE = { text = "Drop the file to add it.", human = false }
-OAG_ADD_NOT_GAME = { text = "not a game OpenAntiGrav knows.", human = false }
+OAG_ADD_HEADING = { text = "NO GAME YET", human = true }
+OAG_ADD_INTRO = { text = "Add your own copy of a Wipeout game to play it.", human = true }
+OAG_ADD_BUTTON_ADD = { text = "ADD A GAME", human = true }
+OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = true }
+OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = true }
+OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: pick both .pkg files together.", human = true }
+OAG_ADD_DROP = { text = "You can also drop a game file here.", human = true }
+OAG_ADD_NO_DIALOG = { text = "The file window did not open. Use OPEN GAMES FOLDER and put your game there.", human = true }
+OAG_ADD_ASK_HEAD = { text = "ADD {game}", human = true }
+OAG_ADD_ASK_SPACE = { text = "Space needed: {need}. Space free: {free}.", human = true }
+OAG_ADD_ASK_SAME_DRIVE = { text = "Moving needs no extra space.", human = true }
+OAG_ADD_BUTTON_MOVE = { text = "MOVE", human = true }
+OAG_ADD_BUTTON_COPY = { text = "COPY, KEEP THE ORIGINAL", human = true }
+OAG_ADD_BUTTON_CANCEL = { text = "CANCEL", human = true }
+OAG_ADD_MOVE_NOTE = { text = "The file moves into the games folder. It will no longer be in its old place.", human = true }
+OAG_ADD_NO_ROOM = { text = "Not enough free space to copy. Free some space, or move the file.", human = true }
+OAG_ADD_COPYING = { text = "Copying... {percent}%", human = true }
+OAG_ADD_MOVING = { text = "Moving... {percent}%", human = true }
+OAG_ADD_CANCELLED = { text = "Cancelled. Your original file was not changed.", human = true }
+OAG_ADD_FAILED = { text = "That did not work: {reason}. Your original file was not changed.", human = true }
+OAG_ADD_DONE = { text = "{game} is ready to play.", human = true }
+OAG_ADD_ALREADY = { text = "This game is already in your games folder.", human = true }
+OAG_ADD_NEEDS_BASE = { text = "This is only the update. Pick the game file as well.", human = true }
+OAG_ADD_BUTTON_OK = { text = "OK", human = true }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }

@@ -291,3 +291,44 @@ fn a_move_that_has_to_copy_judges_a_staged_copy_and_removes_the_original_last() 
     assert!(!from.join("g.iso").exists(), "removed after it was placed");
     assert_eq!(listing(to.path()), ["g.iso"]);
 }
+
+/// "Your original file was not changed" is said after every failure, so it must hold after every
+/// failure: a refused judge, a rename that fails half way, and a refused copying move.
+#[test]
+fn every_failed_move_leaves_the_originals_where_and_as_they_were() {
+    let bytes = |dir: &Path, name: &str| std::fs::read(dir.join(name)).unwrap();
+
+    // The second file vanishes before its rename: the first goes back.
+    let from = scratch("fail-from");
+    let to = scratch("fail-to");
+    let a = file(&from, "a.iso", 10);
+    let b = file(&from, "b.iso", 20);
+    std::fs::write(from.join("a.iso"), b"first").unwrap();
+    std::fs::remove_file(from.join("b.iso")).unwrap();
+    let out = add(
+        &[&a, &b],
+        to.path(),
+        Mode::Move,
+        &Progress::default(),
+        &always,
+    );
+    assert!(matches!(out, Outcome::Failed(_)), "{out:?}");
+    assert_eq!(bytes(&from, "a.iso"), b"first");
+    assert!(listing(to.path()).is_empty(), "{:?}", listing(to.path()));
+
+    // A refused copying move, and a copying move that is cut short.
+    let from = scratch("fail2-from");
+    let to = scratch("fail2-to");
+    let a = file(&from, "a.iso", 10);
+    let out = add_with(
+        &[&a],
+        to.path(),
+        Mode::Move,
+        &Progress::default(),
+        &|_| Err("no".into()),
+        false,
+    );
+    assert_eq!(out, Outcome::Failed("no".into()));
+    assert_eq!(bytes(&from, "a.iso"), vec![7u8; 10]);
+    assert!(listing(to.path()).is_empty());
+}

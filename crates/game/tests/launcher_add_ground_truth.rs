@@ -67,7 +67,7 @@ fn a_dropped_game_is_moved_into_the_games_folder_and_is_there_on_the_next_start(
     let script = format!(
         "until page=launcher-add within 900; \
          drop \"{}\"; until page=launcher-add-ask within 900; \
-         press down; press cross; until page=launcher-add-report within 900; \
+         press up; press cross; until page=launcher-add-report within 900; \
          expect page=launcher-add-report; quit",
         dropped.display()
     );

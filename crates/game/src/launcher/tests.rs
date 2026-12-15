@@ -511,7 +511,7 @@ fn hovering_a_file_says_it_will_be_used() {
     let says = |l: &Launcher| {
         draw_list(l)
             .iter()
-            .any(|d| matches!(d, Draw::Text { text, .. } if text == "Drop the file to add it."))
+            .any(|d| matches!(d, Draw::Text { text, .. } if text == "You can also drop a game file here."))
     };
     assert!(!says(&l));
     l.set_hovering(true);

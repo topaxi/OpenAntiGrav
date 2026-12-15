@@ -70,7 +70,7 @@ fn pulse_translates_its_disc_ids_and_falls_back_to_the_discs_english() {
     assert!(table.get("Venom").is_some());
     // Every disc id still resolves, and ours ride on top.
     assert!(
-        table.len() + untranslated() >= english.len(),
+        table.len() >= english.len(),
         "{} < {}",
         table.len(),
         english.len()
@@ -193,7 +193,7 @@ fn the_2048_disc_text_is_translated_and_falls_back_to_the_discs_base() {
     assert_eq!(table.get("Qirex"), base.get("Qirex"));
     assert!(table.get("Qirex").is_some());
     assert_eq!(table.get("OAG_MENU_QUIT"), Some("SAIR"));
-    assert!(table.len() + untranslated() >= base.len());
+    assert!(table.len() >= base.len());
     assert_file_resolves_and_is_drawable(&mut opened, "2048", &base, &table);
 }
 
@@ -233,7 +233,7 @@ fn the_hd_disc_text_is_translated_and_falls_back_to_the_discs_english() {
     assert!(table.get("Qirex").is_some());
     assert_eq!(table.get("01_TRACK"), base.get("01_TRACK"));
     assert_eq!(table.get("OAG_MENU_QUIT"), Some("SAIR"));
-    assert!(table.len() + untranslated() >= base.len());
+    assert!(table.len() >= base.len());
     assert_file_resolves_and_is_drawable(&mut opened, "hd", &base, &table);
 }
 
@@ -270,7 +270,7 @@ fn the_pure_disc_text_is_translated_and_falls_back_to_the_discs_english() {
     assert_eq!(table.get("OAG_MENU_QUIT"), Some("SAIR"));
     // Same ids as English (the disc's, plus our `OAG_` ones): nothing is lost
     // and nothing is empty.
-    assert_eq!(table.len() + untranslated(), base.len());
+    assert_eq!(table.len(), base.len());
     assert_file_resolves_and_is_drawable(&mut opened, "pure", &base, &table);
 }
 
@@ -373,15 +373,4 @@ fn every_title_draws_the_brazilian_letters_except_c_cedilla_in_two_hud_faces() {
             }
         }
     }
-}
-
-/// Project ids the language file names under `[untranslated]` (English text awaiting approval is
-/// not copied into it), which the table does not hold.
-fn untranslated() -> usize {
-    let text = include_str!("../../../assets/ui/strings/portuguesebr.toml");
-    text.split_once("[untranslated]").map_or(0, |(_, gap)| {
-        gap.lines()
-            .filter(|l| l.trim_start().starts_with("\"OAG_"))
-            .count()
-    })
 }

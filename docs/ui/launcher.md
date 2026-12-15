@@ -88,7 +88,7 @@ The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.r
    in use gets ` (2)`), and only then, for a move, is the original removed. A cancel, a failure or
    a refusal removes the staging folder and leaves the original as it was. A start whose
    only files are refused is this first screen too, with the reasons above its buttons.
-4. **Done**: PLAY starts the game when it plays, else OK returns to the chooser.
+4. **Done**: OK starts the game when it plays, else returns to the chooser.
 
 Nothing here reads or writes a file on the frame thread (`just check-frame-thread-reads`).
 A `Source` trait in `oag-install` stands for the file, so a platform whose files are not

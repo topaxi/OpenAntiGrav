@@ -137,7 +137,10 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     l.set_checked(Checked::Refused(lines));
     let shown = labels(&l.draw_add()).join("\n");
     assert!(shown.contains("notes.txt"), "{shown}");
-    assert!(shown.contains("not a game OpenAntiGrav knows."), "{shown}");
+    assert!(
+        shown.contains("no archives this engine recognises"),
+        "{shown}"
+    );
     press(&mut l, Button::Cross);
     assert!(
         labels(&l.draw_add()).iter().any(|w| w == "ADD A GAME"),
@@ -162,13 +165,11 @@ fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
         shown.contains("Space needed: 26.0 GB. Space free: 100.0 GB."),
         "{shown}"
     );
-    assert!(
-        shown.contains("COPY (KEEP THE ORIGINAL)") && shown.contains("MOVE (REMOVE THE ORIGINAL)")
-    );
+    assert!(shown.contains("COPY, KEEP THE ORIGINAL") && shown.contains("MOVE"));
 
     for (label, mode) in [
-        ("COPY (KEEP THE ORIGINAL)", Mode::Copy),
-        ("MOVE (REMOVE THE ORIGINAL)", Mode::Move),
+        ("COPY, KEEP THE ORIGINAL", Mode::Copy),
+        ("MOVE", Mode::Move),
     ] {
         let mut l = asked(plan(26_000_000_000, 100_000_000_000, false));
         click_on(&mut l, label);
@@ -186,22 +187,21 @@ fn the_question_says_what_it_costs_and_copy_and_move_each_start_the_copy() {
 fn without_room_a_copy_is_not_offered_and_a_move_on_the_same_drive_is() {
     let l = asked(plan(26_000_000_000, 1_000_000_000, true));
     let shown = labels(&l.draw_add()).join("\n");
-    assert!(
-        shown.contains("Not enough free space to copy this."),
-        "{shown}"
-    );
-    assert!(shown.contains("Moving takes no extra space."));
-    assert!(!shown.contains("COPY (KEEP THE ORIGINAL)"), "{shown}");
-    assert!(shown.contains("MOVE (REMOVE THE ORIGINAL)"));
+    assert!(shown.contains("Not enough free space to copy."), "{shown}");
+    assert!(shown.contains("Moving needs no extra space."));
+    assert!(!shown.contains("COPY, KEEP THE ORIGINAL"), "{shown}");
+    assert!(shown.contains("MOVE"));
 
     let l = asked(plan(26_000_000_000, 1_000_000_000, false));
     let shown = labels(&l.draw_add()).join("\n");
+    // Neither fits: the line for that is not approved yet, so none is shown.
+    assert!(!shown.contains("Not enough free space to copy."), "{shown}");
     assert!(
-        shown.contains("Not enough free space. Free some space and try again."),
+        !shown.contains("It will no longer be in its old place."),
         "{shown}"
     );
     assert!(
-        !shown.contains("MOVE (REMOVE") && !shown.contains("COPY (KEEP"),
+        !shown.contains("COPY, KEEP") && shown.lines().all(|l| l != "MOVE"),
         "{shown}"
     );
     assert!(shown.contains("CANCEL"));
@@ -210,12 +210,11 @@ fn without_room_a_copy_is_not_offered_and_a_move_on_the_same_drive_is() {
 #[test]
 fn the_copy_shows_progress_and_cancel_asks_it_to_stop() {
     let mut l = asked(plan(10, 100, false));
-    click_on(&mut l, "COPY (KEEP THE ORIGINAL)");
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.set_copy_percent(42);
     let shown = labels(&l.draw_add()).join("\n");
-    assert!(shown.contains("Copying g.iso... 42%"), "{shown}");
-    assert!(shown.contains("Your original file is not touched until the copy is complete."));
+    assert!(shown.contains("Copying... 42%"), "{shown}");
     assert!(!l.copy_cancelled());
     click_on(&mut l, "CANCEL");
     assert!(l.copy_cancelled());
@@ -230,7 +229,7 @@ fn the_copy_shows_progress_and_cancel_asks_it_to_stop() {
 #[test]
 fn a_finished_add_lists_the_game_and_play_starts_it() {
     let mut l = asked(plan(10, 100, false));
-    click_on(&mut l, "COPY (KEEP THE ORIGINAL)");
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     let row = Candidate {
         source: "games/g.iso".into(),
@@ -250,18 +249,15 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     assert_eq!(l.rows().len(), 1);
     assert!(l.notice().is_none());
     let shown = labels(&l.draw_add()).join("\n");
-    assert!(
-        shown.contains("Wipeout Pulse is added. It will be here next time."),
-        "{shown}"
-    );
-    assert_eq!(click_on(&mut l, "PLAY"), Some("games/g.iso".into()));
+    assert!(shown.contains("Wipeout Pulse is ready to play."), "{shown}");
+    assert_eq!(click_on(&mut l, "OK"), Some("games/g.iso".into()));
     assert!(!l.add_screen(), "the chooser is the screen now");
 }
 
 #[test]
 fn a_failed_add_says_the_original_is_unchanged() {
     let mut l = asked(plan(10, 100, false));
-    click_on(&mut l, "COPY (KEEP THE ORIGINAL)");
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.finish_add(Added::Failed("the disk is full".into()));
     let shown = labels(&l.draw_add()).join("\n");
@@ -311,7 +307,7 @@ fn the_pads_back_button_cancels_the_question_and_the_copy() {
     assert!(matches!(l.add.step, Step::Idle));
 
     let mut l = asked(plan(10, 100, false));
-    click_on(&mut l, "COPY (KEEP THE ORIGINAL)");
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     let mut input = Input::new();
     input.begin_frame(Button::Circle.bit());
@@ -336,4 +332,21 @@ fn a_start_with_only_refused_files_is_the_first_screen_with_the_reasons_above_it
         "{shown}"
     );
     assert!(shown.contains("ADD A GAME") && shown.contains("QUIT"));
+}
+
+#[test]
+fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
+    let l = asked(plan(10, 100, false));
+    assert_eq!(l.actions(), [Action::Move, Action::Copy, Action::Cancel]);
+    assert_eq!(l.add.focus, 1, "COPY, KEEP THE ORIGINAL first");
+    let shown = labels(&l.draw_add());
+    let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
+    assert_eq!(
+        at("MOVE"),
+        1 + at("The file moves into the games folder. It will no longer be in its old place.")
+    );
+    // Without room to copy the focus is on CANCEL.
+    let l = asked(plan(26_000_000_000, 1_000_000_000, true));
+    assert_eq!(l.actions(), [Action::Move, Action::Cancel]);
+    assert_eq!(l.add.focus, 1);
 }

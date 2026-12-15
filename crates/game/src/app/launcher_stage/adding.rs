@@ -69,7 +69,7 @@ impl LauncherStage {
             }
         }
         if jobs.pick.is_none() && launcher.take_pick_request() {
-            let title = launcher.words().say("OAG_ADD_PICK_TITLE");
+            let title = launcher.words().say("OAG_ADD_BUTTON_ADD");
             jobs.pick = Some(Task::spawn("pick-files", move || {
                 dialog::pick_files(&title)
             }));

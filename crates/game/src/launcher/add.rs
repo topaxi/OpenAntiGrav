@@ -46,14 +46,14 @@ pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) 
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
         if !kind.as_deref().is_some_and(|k| KINDS.contains(&k)) {
-            return Verdict::Refused(vec![format!("{shown}: {}", words.say("OAG_ADD_NOT_GAME"))]);
+            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
         }
         if kind.as_deref() == Some("pkg") && !oag_source::source::is_listed_ps4_package(file) {
             if oag_disc::ps4_pkg::category(file).as_deref() == Some("gp") {
                 companions += 1;
                 continue;
             }
-            return Verdict::Refused(vec![format!("{shown}: {}", words.say("OAG_ADD_NOT_GAME"))]);
+            return Verdict::Refused(vec![format!("{shown}: {}", super::why_not())]);
         }
         let row = super::examine(file);
         if row.is_selectable() {
@@ -95,7 +95,7 @@ fn refusal_lines(row: &Candidate, words: &super::package::Words) -> Vec<String> 
         return lines;
     }
     let why = match &row.state {
-        State::Unavailable(_) | State::Playable(_) => words.say("OAG_ADD_NOT_GAME"),
+        State::Unavailable(_) | State::Playable(_) => super::why_not(),
         _ => String::new(),
     };
     vec![format!("{}: {why}", row.name)]
@@ -159,7 +159,7 @@ impl Action {
             Self::Move => "OAG_ADD_BUTTON_MOVE",
             Self::Cancel => "OAG_ADD_BUTTON_CANCEL",
             Self::Ok => "OAG_ADD_BUTTON_OK",
-            Self::Play => "OAG_ADD_BUTTON_PLAY",
+            Self::Play => "OAG_ADD_BUTTON_OK",
         }
     }
 }
@@ -352,12 +352,7 @@ impl Launcher {
     /// The folder would not open.
     pub fn set_no_folder(&mut self) {
         let folder = self.add.folder.display().to_string().replace('\\', "/");
-        self.add.note = Some(
-            self.indexes
-                .words
-                .say("OAG_ADD_FOLDER_FAILED")
-                .replace("{folder}", &folder),
-        );
+        self.add.note = Some(folder);
     }
 
     /// Whether the player pressed QUIT.
@@ -370,17 +365,22 @@ impl Launcher {
         match checked {
             Checked::Refused(lines) => self.report(lines, None),
             Checked::Already(rows) => {
-                let source = rows
+                let play = rows
                     .iter()
                     .find(|r| r.is_playable())
                     .map(|r| r.source.clone());
                 self.take_rows(rows);
-                self.add.step = Step::Idle;
-                return source;
+                let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY")];
+                self.report(lines, play);
             }
             Checked::Ask { files, game, plan } => {
-                self.add.focus = 0;
                 self.add.step = Step::Ask { files, game, plan };
+                // COPY is the safe first choice; CANCEL when a copy does not fit.
+                let buttons = self.ask_buttons();
+                self.add.focus = buttons
+                    .iter()
+                    .position(|a| *a == Action::Copy)
+                    .unwrap_or(buttons.len() - 1);
             }
         }
         None
@@ -454,7 +454,7 @@ impl Launcher {
                     self.indexes
                         .words
                         .say("OAG_ADD_FAILED")
-                        .replace("{why}", &why),
+                        .replace("{reason}", &why),
                 ];
                 self.report(lines, None);
             }
@@ -520,11 +520,11 @@ impl Launcher {
             return Vec::new();
         };
         let mut out = Vec::new();
-        if plan.fits(Mode::Copy) {
-            out.push(Action::Copy);
-        }
         if plan.fits(Mode::Move) {
             out.push(Action::Move);
+        }
+        if plan.fits(Mode::Copy) {
+            out.push(Action::Copy);
         }
         out.push(Action::Cancel);
         out
@@ -554,11 +554,17 @@ impl Launcher {
             .map(|(i, action)| {
                 let label = self.indexes.words.say(action.id());
                 let width = label.chars().count() as f32 * 6.0 + 16.0;
+                // The note under MOVE pushes what follows it down a row.
+                let note = if i > 0 && self.actions()[0] == Action::Move {
+                    super::ROW
+                } else {
+                    0.0
+                };
                 (
                     action,
                     [
                         MARGIN,
-                        top + i as f32 * (BUTTON_HEIGHT + 4.0),
+                        top + i as f32 * (BUTTON_HEIGHT + 4.0) + note,
                         width,
                         BUTTON_HEIGHT,
                     ],
@@ -572,11 +578,9 @@ impl Launcher {
         match &self.add.step {
             Step::Idle => {
                 let mut lines = vec![
-                    say("OAG_ADD_INTRO_1"),
-                    say("OAG_ADD_INTRO_2"),
+                    say("OAG_ADD_INTRO"),
                     String::new(),
-                    say("OAG_ADD_KINDS_1"),
-                    say("OAG_ADD_KINDS_2"),
+                    say("OAG_ADD_KINDS"),
                     say("OAG_ADD_DROP"),
                 ];
                 for row in &self.rows {
@@ -592,30 +596,10 @@ impl Launcher {
                 }
                 (say("OAG_ADD_HEADING"), lines)
             }
-            Step::Picking | Step::Checking => (
-                say("OAG_ADD_HEADING"),
-                vec![say(if matches!(self.add.step, Step::Picking) {
-                    "OAG_ADD_WAITING"
-                } else {
-                    "OAG_ADD_CHECKING"
-                })],
-            ),
-            Step::Ask { files, game, plan } => {
+            Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new()),
+            Step::Ask { game, plan, .. } => {
                 let total = size(plan.total);
-                let shown = files
-                    .iter()
-                    .map(|f| {
-                        f.file_name()
-                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
                 let mut lines = vec![
-                    say("OAG_ADD_ASK_FILE")
-                        .replace("{file}", &shown)
-                        .replace("{size}", &total),
-                    say("OAG_ADD_ASK_KEPT"),
-                    String::new(),
                     say("OAG_ADD_ASK_SPACE")
                         .replace("{need}", &total)
                         .replace("{free}", &plan.free.map_or_else(|| "?".to_string(), size)),
@@ -623,13 +607,10 @@ impl Launcher {
                 if plan.same_volume {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }
-                if !plan.fits(Mode::Copy) {
+                // Said only when the move is the way out; when neither fits there is no line yet.
+                if !plan.fits(Mode::Copy) && plan.fits(Mode::Move) {
                     lines.push(String::new());
-                    lines.push(say(if plan.fits(Mode::Move) {
-                        "OAG_ADD_NO_ROOM"
-                    } else {
-                        "OAG_ADD_NO_ROOM_AT_ALL"
-                    }));
+                    lines.push(say("OAG_ADD_NO_ROOM"));
                 }
                 (
                     say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
@@ -638,15 +619,10 @@ impl Launcher {
             }
             Step::Working {
                 game,
-                files,
                 mode,
                 percent,
-                cancelled: _,
+                ..
             } => {
-                let name = files
-                    .first()
-                    .and_then(|f| f.file_name())
-                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 let id = if *mode == Mode::Move {
                     "OAG_ADD_MOVING"
                 } else {
@@ -654,12 +630,7 @@ impl Launcher {
                 };
                 (
                     game.to_uppercase(),
-                    vec![
-                        say(id)
-                            .replace("{file}", &name)
-                            .replace("{percent}", &percent.to_string()),
-                        say("OAG_ADD_UNTOUCHED"),
-                    ],
+                    vec![say(id).replace("{percent}", &percent.to_string())],
                 )
             }
             Step::Report { lines, .. } => (String::new(), lines.clone()),
@@ -707,6 +678,15 @@ impl Launcher {
                     [0.10, 0.13, 0.20, 1.0]
                 },
             });
+            if action == Action::Move {
+                out.push(text(
+                    MARGIN,
+                    by + BUTTON_HEIGHT + 3.0,
+                    1.0,
+                    super::DIM,
+                    &self.indexes.words.say("OAG_ADD_MOVE_NOTE"),
+                ));
+            }
             out.push(text(
                 x + 8.0,
                 by + 4.0,
