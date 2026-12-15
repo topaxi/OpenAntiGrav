@@ -59,7 +59,7 @@ pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) 
         if row.is_selectable() {
             name.get_or_insert_with(|| game_name(&row));
         } else {
-            return Verdict::Refused(refusal_lines(&row, words));
+            return Verdict::Refused(refusal_lines(&row));
         }
     }
     match name {
@@ -89,7 +89,7 @@ fn game_name(row: &Candidate) -> String {
     }
 }
 
-fn refusal_lines(row: &Candidate, words: &super::package::Words) -> Vec<String> {
+fn refusal_lines(row: &Candidate) -> Vec<String> {
     let lines = super::Launcher::new(Vec::new()).package_lines(row);
     if !lines.is_empty() {
         return lines;
@@ -181,7 +181,6 @@ enum Step {
     /// The copy runs.
     Working {
         game: String,
-        files: Vec<PathBuf>,
         mode: Mode,
         percent: u8,
         cancelled: bool,
@@ -394,7 +393,6 @@ impl Launcher {
         };
         self.add.step = Step::Working {
             game: game.clone(),
-            files: files.clone(),
             mode,
             percent: 0,
             cancelled: false,
@@ -584,7 +582,7 @@ impl Launcher {
                     say("OAG_ADD_DROP"),
                 ];
                 for row in &self.rows {
-                    let why = refusal_lines(row, &self.indexes.words);
+                    let why = refusal_lines(row);
                     if !row.is_selectable() {
                         lines.push(String::new());
                         lines.extend(why);
