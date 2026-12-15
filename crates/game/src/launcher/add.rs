@@ -765,3 +765,6 @@ impl Launcher {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;
