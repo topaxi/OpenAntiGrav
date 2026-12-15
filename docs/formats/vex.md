@@ -1231,7 +1231,7 @@ and `128/255` where no texel can land. Every reference recovered off a `.vex`
 batch lands on a texel value exactly, and at the `0` Pure's pad asks for the
 `<` form discards *nothing*: `a < 0.0` is true of no fragment. Pure's
 `Speedup Pad` painted its glow texture's fully transparent background as a
-solid plate - a square where the pad shape should be - between b1ce4086 and
+solid plate - a square where the pad shape should be - between 9cfc58e4 and
 the fix. The discard is `<=` now, and `pad_alpha_test_ground_truth` captures
 the pad twice, once as authored and once with the test forced off, because a
 lit-pixel count on its own passes *harder* when a cutout stops cutting.

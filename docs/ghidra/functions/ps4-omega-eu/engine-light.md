@@ -378,7 +378,7 @@ range 15. None was traced to its producer.
 This is the acceptance that the live check asked for. One stored frame cannot judge a light that
 flickers, so ours is counted over 60 frames with the same census as the original.
 
-**Method.** The nightly release AppImage (`7ee758e`, the Steam Deck build) rendered ticks 600 to 659
+**Method.** The nightly release AppImage (`81d294d`, the Steam Deck build) rendered ticks 600 to 659
 on a Steam Deck (RADV), with no window. The source was the unpacked `CUSA07671` archives, not the
 `CUSA05670` copy that this page reads. The craft is at rest on the Modesto Heights grid after the
 field has left:

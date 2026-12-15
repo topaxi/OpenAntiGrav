@@ -8,7 +8,7 @@ This page is the engine half: **where in today's code each event is raised, wher
 each command lands, and where the one guest call per tick sits**, with what the
 host refuses at each.
 
-Every `file.rs:line` below is pinned to commit `b4b4cb3aa` (main, 2026-10-29) and
+Every `file.rs:line` below is pinned to commit `30bc62c18` (main, 2026-10-29) and
 named with its function, so a citation survives drift: search for the function if
 the line moved.
 

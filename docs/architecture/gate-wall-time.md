@@ -234,7 +234,7 @@ the branch with both changes against the lead's own run on `main` before them,
 interleaved slice by slice between 22:00 and 23:20 on 2026-12-14 (load 6 to 48
 across both, other members' prebuilds and a render bench running beside them):
 
-| slice | before (`main` 47744a947) | after (both changes) |
+| slice | before (`main` 63657c8b2) | after (both changes) |
 | ---: | ---: | ---: |
 | 1 | 282 s | 222 s |
 | 2 | 313 s | 271 s |
@@ -257,7 +257,7 @@ existed to try (0.9.152 was the newest on crates.io on 2026-12-14); moving past 
 is a deliberate bump of both pins after checking that the `nice` rules still apply
 (a non-group test reads its own nice value from `/proc/self/stat`).
 
-Same tree (`3dc5731c3` built once), the same selection (what `scripts/affected.py`
+Same tree (`59769155d` built once), the same selection (what `scripts/affected.py`
 picks for a one-line `oag-render` change: `oag-game`, `oag-net`, `oag-view` in
 full, `oag-raceplay` and `oag-render` in part, 2,703 tests), each arm under the
 gate lock with no other gate holding it (others queued), the config passed with

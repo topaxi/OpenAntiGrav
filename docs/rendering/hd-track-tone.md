@@ -1015,7 +1015,7 @@ The prediction held on all three. Vineta K moves toward 1, Ubermall stays inside
 ## The reflection map is the sky, and Moa Therma's glass reads it (2026-10-21, `hd-one-pair-moa`)
 
 **Target**: the HD pair with the largest difference, `hd/moa-therma` (cold original, 1920x1080, Resolution Scale 100; mean grey 15.05
-on main `027182103`). **Cause found, ranked by pixels times error**: the window glass (`dc_windows_a`, slots 541, 560, 577, 596, 599,
+on main `afcf3508f`). **Cause found, ranked by pixels times error**: the window glass (`dc_windows_a`, slots 541, 560, 577, 596, 599,
 605, 609, 629: the ground-floor grandstand, the upper stand and the tower) is near black in ours and pale teal in the original. The
 frame's regional ranking before the fix: lower-left grandstand cell 49 grey, top-middle tower 40, right stand 34; after it the top
 seven cells hold under 3 of the 10.3 and the rest is spread over structure (the cast shadow, texture sharpness).
@@ -1452,7 +1452,7 @@ the binding-array limits, not this one (`wgpu-core` 30, `binding_model.rs`).
 **No pixel moved from the bindings or the fold.** All 13 HD pairs, Pulse PSP `amphiseum-black` and an Omega race frame
 (`--race`, 300 ticks, 1280x720) are byte-identical before and after the bindings, bindless and `OAG_BINDLESS=0` alike. After
 the fold they are byte-identical to the unfolded result with the chevron and the snow wired. Both Pulse PSP Zone pairs
-(`pulse-psp-zone-moa-white-z50`, `pulse-psp-zone-talons-white-z8`) are byte-identical to their a1e81dec0 renders. HD's own
+(`pulse-psp-zone-moa-white-z50`, `pulse-psp-zone-talons-white-z8`) are byte-identical to their c0810bbb5 renders. HD's own
 Inner/Outer selection is pinned by `zone_recolour`.
 
 **The chevron** (`mesh::rcs::chevron_pulse`): the emask rides the fifth binding and the wave the sixth, so the normal map
@@ -1590,7 +1590,7 @@ cause and not tone (below).
 ### The boxes
 
 The pair `hd/vineta-k` (the originals re-made at 1920x1080, Resolution Scale 100, race
-clock 13.8 s), mean RGB, theirs, ours before (`0e678255a`) and ours after:
+clock 13.8 s), mean RGB, theirs, ours before (`7a2275bbb`) and ours after:
 
 | Box (x, y, w, h) | Theirs | Ours before | Ours after | Grey, before -> after |
 | --- | --- | --- | --- | ---: |
@@ -1634,8 +1634,8 @@ The law itself keeps its 2026-10-08 evidence.
 **The 2026-10-08 port table** in renderer.md ("Port: before and after") read Talon's
 Junction at x0.93 of the law after the port, where this measurement says ours sat at
 `(128/255)^(1 - 1/2.2) = 0.69` of it. No commit after the port changed the sky's shading
-domain (`git log -p fe5313ff3..0e678255a` on `shade.wesl` and `sky_cube.rs`), and the
-stand-in path's gamma multiply dates from `acccdfabb` (2026-08-20), so the table did not
+domain (`git log -p 3336a8d17..7a2275bbb` on `shade.wesl` and `sky_cube.rs`), and the
+stand-in path's gamma multiply dates from `b9f44b289` (2026-08-20), so the table did not
 measure what it says; how its renders were made is not recorded well enough to say why.
 
 ### The fix
@@ -1659,7 +1659,7 @@ archive (`DATA00` against `DATA02`) and a different sky texture.
 ### The 13 pairs
 
 `scripts/compare-rerender-ours.py --no-page` over a copy of `data/reference/compare-page/hd/*`,
-the script's mean grey difference over the whole frame, before (`0e678255a`) and after:
+the script's mean grey difference over the whole frame, before (`7a2275bbb`) and after:
 
 | Pair | Before | After | Change |
 | --- | ---: | ---: | ---: |
@@ -1810,7 +1810,7 @@ unchanged (a 400x300 opaque box of `hd/talons` is identical to the decimal). Tes
 `oag-hd effects::tests::hd_blends_encoded_and_an_unread_title_does_not`.
 
 Whole-frame mean grey difference against the cold originals (the compare page's metric,
-`magick ... -colorspace Gray -compose difference`), before (main `0fad6e937`), with the encoded
+`magick ... -colorspace Gray -compose difference`), before (main `b5fbdd36c`), with the encoded
 store alone, and with the holo decode as well:
 
 | pair | before | encoded store | + holo decode |
@@ -1924,7 +1924,7 @@ at every read. The only range difference is the per-blend clamp, which the origi
 ### The pairs
 
 `scripts/compare-rerender-ours.py`'s `rerender` on copies of the 14 HD race pairs (the world clock
-recorded), debug builds of `a9466c367` (before) and this change, `rmse` / `edge` / `mean grey`
+recorded), debug builds of `79ab381ba` (before) and this change, `rmse` / `edge` / `mean grey`
 before and after (`mean grey` and `rmse` lower is better, `edge` higher):
 
 | pair | rmse | edge | mean grey |
@@ -2335,7 +2335,7 @@ attribute and no instruction reads that input register with a `.wwww` swizzle (t
   `B`).
 
 Result, ours re-rendered on scratch copies of the twelve HD race pairs (frame mean abs RGB against the original;
-before is `b222a0ef2`): Tech de Ra 7.474 -> 7.062 (the box `480,600 240x120`, unblurred, 16.16 -> 5.89), Modesto
+before is `f9245450b`): Tech de Ra 7.474 -> 7.062 (the box `480,600 240x120`, unblurred, 16.16 -> 5.89), Modesto
 Heights 9.129 -> 8.085, Talon's 5.993 -> 5.983, Amphiseum 8.767 -> 8.736. The raw circuits are **byte-identical**
 in score to three decimals (Vineta K, Sol 2, Anulpha Pass, Chenghou, Metropia, Moa Therma, Sebenco Climb,
 Ubermall): the regression the unconditional edit caused is gone. No pair moved by more than 0.6 mean grey.

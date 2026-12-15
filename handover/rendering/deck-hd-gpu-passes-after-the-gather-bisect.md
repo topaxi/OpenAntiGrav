@@ -49,7 +49,7 @@ proposed as a default.
   resolution is half, rebuilding it on a switch to full.
 - ~~**HD encode decodes each scene texel four times**~~ Measured and closed with nothing kept
   (`hd-encode`): `docs/rendering/frame-thread-cpu.md`, "HD encode: three exact cuts measured, none
-  kept". Since the sRGB-curve decode (`79f28d611`) the pass reads 451 / 989 / 3891 us on the Deck at
+  kept". Since the sRGB-curve decode (`6e5fef683`) the pass reads 451 / 989 / 3891 us on the Deck at
   800p / 1080p / 4K, not 0.75 / 2.6 ms. Half of that is the four decodes.
   - Quad sharing is exact (`cmp` equal on the Deck and NVIDIA) but slower. With the per-quad check
     it costs +10 % at every size on the Deck; without it, +0.5 %. The selects that assemble each

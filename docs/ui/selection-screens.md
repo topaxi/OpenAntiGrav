@@ -433,7 +433,7 @@ Select, came out false for the glass batch and true for the gloss over it.** Evi
 (PPSSPP v1.20.4 software renderer, 480x272, Assegai, the pair `pulse-psp/menu-team` of
 2026-11-19, ours re-rendered at the pair's own flags, confidence 85):
 
-- Not a regression. `fbc7005f3` (before the load-time drive) and the main it was branched from
+- Not a regression. `6edcab6ff` (before the load-time drive) and the main it was branched from
   render the page to identical pixels (`compare -metric AE` 0), live (`--drive`) and `--menu-page`.
 - The `Glass_ADD` batch draws. `ship_FE.vex` carries it (`transparent_draws` 1, range
   3390..3501, the same range as the sixth of its six `0x2000` batches); skipping the blended

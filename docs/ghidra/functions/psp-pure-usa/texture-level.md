@@ -127,7 +127,7 @@ than the original on the textures the flyby drew.
 
 ## Ours
 
-`oag_vex` reads a flagged version-4 texture's authored levels (commit `9213011dd`), so Pure's track
+`oag_vex` reads a flagged version-4 texture's authored levels (commit `d7f13ba5e`), so Pure's track
 textures are a `Texels::Chain`. They take the shared slope path with
 `mesh_render::PSP_TEXLOD_SLOPE` and Pulse's constant `PSP_TEXLOD_BIAS = 1.0`. The per-texture bias
 and the mode-0 textures are what lane `pulse-farfield-lod` wires for Pulse in the shared

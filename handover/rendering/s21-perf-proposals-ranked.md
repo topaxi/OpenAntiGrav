@@ -123,7 +123,7 @@ glass target when no glass shows, a third swapchain image, a portrait or pre-rot
 ### From the 2026-12-04 frame-thread profile
 
 Same phone and command as [frame-thread-cpu.md](../../docs/rendering/frame-thread-cpu.md), "The
-ribbon's vertex on the S21", APK of main `ff9bca6b8`. Times are from one 20 s record from about racing
+ribbon's vertex on the S21", APK of main `db28dedc6`. Times are from one 20 s record from about racing
 second 25 (`simpleperf record --app org.openantigrav.game -e cpu-clock -f 1500 -g --trace-offcpu
 --duration 20`, then `binary_cache_builder.py -lib <dir with the unstripped liboag_android.so>` and
 `scripts/android-simpleperf-phases.py perf.data binary_cache android_main`). `android_main` was on the
@@ -154,7 +154,7 @@ Ranked, none started:
    reads `position`, `colour`, `texcoord`, `lightmap_texcoord` and `sun_mask`, not a prefix, so it
    needs its own vertex type and offsets. 4 h; gain unmeasured.
 4. **Take the after-build `simpleperf`** to attribute the ribbon saving (same command, APK of
-   `a1846e0d8` or later), and two more cooled runs a side if the whole-thread figure matters. 30 min.
+   `98aea2ae8` or later), and two more cooled runs a side if the whole-thread figure matters. 30 min.
 5. **Bind-array tracking in wgpu**: `register_init_action` 337 ms and `TextureUsageScope::merge_single`
    297 ms self, per texture of each array group set (about 50 sets and 1,150 elements a desktop
    frame). wgpu trunk already drops a redundant `set_bind_group`, so only fewer distinct groups a pass

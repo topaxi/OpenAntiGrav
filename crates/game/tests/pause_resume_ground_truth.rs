@@ -183,7 +183,7 @@ fn the_start_voice_cues_are_raised_on_every_title_that_voices_the_start() {
     let Some(mut pure) = loaded("data/images/pure-psp-usa.chd") else {
         return;
     };
-    // Pulse's start voice is measured; Pure is lent it (chosen, not measured, commit 7d4a89814),
+    // Pulse's start voice is measured; Pure is lent it (chosen, not measured, commit dd30c07c3),
     // so a resume on Pure voices GO too.
     pure.core.raise_start_cue(Cue::Ready);
     pure.core.raise_start_cue(Cue::Go);

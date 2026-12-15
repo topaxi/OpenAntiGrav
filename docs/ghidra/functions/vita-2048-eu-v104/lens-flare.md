@@ -117,7 +117,7 @@ overrule the reading. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale
 The pair's `ours.png` is now posed on the original's grid pose (`original.pose_read`; `--pose-from` its `trace.csv`,
 `--pose-hold`). The original frame is unchanged. Sun-region offset, original minus ours, from the NCC peak of the
 high-passed gradient over five boxes round the sun: **(-18, -1) px before (one box -17, -2), (0, -1) px after**
-(960x544). `--rings 466,57`, build `1c6a0ba`:
+(960x544). `--rings 466,57`, build `615bab2`:
 
 | Original frame | 0-50 | 50-100 | 100-200 | 200-300 | 300-450 | 450-600 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

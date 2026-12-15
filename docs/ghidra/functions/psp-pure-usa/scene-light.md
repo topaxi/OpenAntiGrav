@@ -115,7 +115,7 @@ light and no directional, table above), so the scenery reads about its texel; ou
 nodes (`hull lights: ambient [1.0, 1.0, 1.0, 1.0]`, no directional, no point light; 0xfe against 1.0 is the craft's own scale
 byte, applied in the shader).
 
-**What ours did.** `pulse-lit-scenery` (merge `631b83151`) marks every colourless vertex with normals as lit by the rig
+**What ours did.** `pulse-lit-scenery` (merge `d311f0aac`) marks every colourless vertex with normals as lit by the rig
 inside `pulse_psp::finish`, behind the `hull_lights` rule. Pure has that rule on, so its track took the marking too, though
 the change recorded Pure as not wired. Before it the Classic circuits' scenery was on the stand-in grey (`0.75, 0.78, 0.82`
 under the stand-in light) and read about 8 to 24 grey darker than the original; after it the four pairs moved toward the
@@ -129,8 +129,8 @@ original:
 | `sagarmartha` | 26.52 | 9.28 | 0.187 | 0.100 |
 
 The other ten Pure pairs (`blue-ridge`, `chenghou`, `citta-nuova`, `modesto`, `sebenco-climb`, `sinucit`, `sol-2`, `vineta`,
-both Zone pairs) moved by at most 0.04. Bisected on the first-parent merges between the stored pairs' build (`8a82a6512`)
-and main: the parent of `631b83151` reproduces the stored frames to the pixel, `631b83151` moves all four; reverting only
+both Zone pairs) moved by at most 0.04. Bisected on the first-parent merges between the stored pairs' build (`6f5714328`)
+and main: the parent of `d311f0aac` reproduces the stored frames to the pixel, `d311f0aac` moves all four; reverting only
 `mesh::build`'s no-normals rule leaves the move in place, skipping only the `mark_rig_vertices` call removes it. Test:
 `crates/raceplay/tests/start_laser_rig_ground_truth.rs`, `pures_classic_scenery_takes_the_circuits_ambient_rig` (fails with the
 call removed). Open: the flash-sprite hold-back (`RIG_HELD_BACK`) is inherited by title and not measured on Pure; no Pure

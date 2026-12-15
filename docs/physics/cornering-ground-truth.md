@@ -744,7 +744,7 @@ these sections' tables come from is `talons-junction-clean-lap.csv` today -
 2,977 ticks, 2,837 clean intervals (95.3 %), (C) reading `0.2533` / `0.9685` /
 `0.6643` against the `0.231` / `0.970` / `0.647` recorded above.
 `talons-junction-time-trial-lap-omega.csv` was absent when this was written; it
-is tracked in git again (commit `d43a8c398`, 3,140 data rows, the tick count the
+is tracked in git again (commit `6a3816dc2`, 3,140 data rows, the tick count the
 "That capture was taken" section above cites, so the file is consistent with
 that analysis; the clean-interval count was not recomputed). The
 `talons-junction-time-trial-lap.csv` in `data/traces/` today is a different

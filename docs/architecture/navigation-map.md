@@ -3,7 +3,7 @@
 This page answers one question without reading `crates/game`: when the window
 switches from one screen to another, what state is carried, what is dropped, and
 who owns it. It maps our own code, so it carries no confidence scores. Every
-`file:line` is pinned to commit `e30b48161`; lines drift, function names do not.
+`file:line` is pinned to commit `9ad2e2a5f`; lines drift, function names do not.
 
 [ADR-0099](adr/0099-a-run-context-and-an-activity-stack-own-navigation.md)
 is the structure this page now describes: migration steps 1 to 4 have landed

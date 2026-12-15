@@ -430,7 +430,7 @@ packaging build), x86-64 Linux, stripped (2026-11-29):
 
 | Build | Bytes |
 | --- | --- |
-| main at `f46e5081f` (audio decoders, AV1 cache with `re_rav1d`) | 60,584,672 |
+| main at `f5430f3ff` (audio decoders, AV1 cache with `re_rav1d`) | 60,584,672 |
 | this change (all seven decoders, no `re_rav1d`) | 60,959,904 |
 | **net** | **+375,232** |
 

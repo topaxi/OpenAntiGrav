@@ -19,7 +19,7 @@ of a frame, HD's depth prepass binds one texture slot (`split-cpu`); one shared 
 Pulse; Pulse's CPU -4 to 5%), every drawable's matrices on one buffer with a region per view (Pulse
 56 to 36 writes a view in one view, 93 to 45 in two), the craft animation tables written by the
 first view only, every still byte-identical and every state hash unchanged
-(`encoder-finish`). Tried and reverted (`5b646661f`, still in the history): merging contiguous
+(`encoder-finish`). Tried and reverted (`eccc51850`, still in the history): merging contiguous
 same-texture batches into one `draw_indexed` (HD 1,447 to 969 calls a view) took 19 us out of HD's
 `finish` and nothing out of Pulse's or Pure's, and costs 3 to 8 us to queue: draw calls are not what
 `finish` pays for, the texture bind-group switches are.

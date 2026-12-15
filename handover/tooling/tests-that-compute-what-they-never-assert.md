@@ -18,7 +18,7 @@ counts.
 
 Times are the gate's wall seconds from 2026-11-13, not CPU. Savings are
 **estimates** (confidence 20 to 40), not measured. Re-time a row before its lane
-starts. Commit `6c39eed76` (test-tail-4) touched none of the files named in
+starts. Commit `7b257d8d8` (test-tail-4) touched none of the files named in
 rows 5 and 6, but later commits touched some of them.
 
 Not repeated: the tests named as done (`hd_eliminator_hud_ground_truth`,
@@ -41,7 +41,7 @@ slipstream pad odds 151 to 6 G, launch boost 168 to 17 G, each `split_grid` test
 140.4 to 6.1 G (the batch totals are in `docs/architecture/workspace-layout.md`,
 "Test-data suite measurements").
 
-Re-measured on main `65bf3aaa1`, 2026-11-30, each test binary alone (24 hardware threads,
+Re-measured on main `135de9918`, 2026-11-30, each test binary alone (24 hardware threads,
 `perf stat -r 3 -e instructions:u,task-clock <binary> --ignored --exact <test>`,
 load average 21 to 23, so the wall times carry that load):
 

@@ -318,7 +318,7 @@ palette predicts, though not a full match. The top fuselage
 sampler entry (`picks()`'s colour-lane trace returns `Mixed` for this
 material, falling back to the first non-`NOT_A_PICTURE` entry - ordinal 0,
 which is `carbon_n.gtf`, the normal map, not `carbon.gtf`) - the same shape
-as the `EmissiveTexture` fix in `247114b6`, on a different binding
+as the `EmissiveTexture` fix in `89530855`, on a different binding
 (`picks.albedo` rather than `picks.aux`). Flagged for whoever picks this up
 next; not measured further here and not folded into this fix, which is
 `ADD_SECOND` only.

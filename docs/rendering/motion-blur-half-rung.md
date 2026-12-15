@@ -15,9 +15,9 @@ builds.
 
 | Rig | Machine | GPU, driver | Build | Load average | Lock | Command |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | maintainer's workstation | AMD Raphael iGPU (`RADV RAPHAEL_MENDOCINO`, `MESA_VK_DEVICE_SELECT=1002:164e`), Mesa 26.2.5 | `30c1f87`, release, `perf-probe`, before the race-track prepass commit | 5 to 8 | gate lock | `just bench-render pulse --size 1280x800 --motion-blur <s> [--motion-blur-resolution half]` |
-| B | Steam Deck | `RADV VANGOGH` | `30c1f87`, container-built (glibc 2.36), `perf-probe` | 0.5 to 1.6 | `deck.lock` | the same bench, `--size 1280x800` and `--size 3840x2160` (no upscaler, the scene at full 4K) |
-| C | maintainer's workstation | as A | this lane's branch, `c31a29ae5`, release, `perf-probe` | 7.5 to 9.4 | gate lock | `OAG_RENDER_GPU_BENCH=40 OAG_RENDER_PERF=1 oag-game --race --mode single_race --seed 1 --autopilot --no-audio --size 3840x2160 --ticks 1500 --motion-blur high --motion-blur-resolution <r> --screenshot out.png` |
+| A | maintainer's workstation | AMD Raphael iGPU (`RADV RAPHAEL_MENDOCINO`, `MESA_VK_DEVICE_SELECT=1002:164e`), Mesa 26.2.5 | `cb33fdd`, release, `perf-probe`, before the race-track prepass commit | 5 to 8 | gate lock | `just bench-render pulse --size 1280x800 --motion-blur <s> [--motion-blur-resolution half]` |
+| B | Steam Deck | `RADV VANGOGH` | `cb33fdd`, container-built (glibc 2.36), `perf-probe` | 0.5 to 1.6 | `deck.lock` | the same bench, `--size 1280x800` and `--size 3840x2160` (no upscaler, the scene at full 4K) |
+| C | maintainer's workstation | as A | this lane's branch, `2aa7a1d00`, release, `perf-probe` | 7.5 to 9.4 | gate lock | `OAG_RENDER_GPU_BENCH=40 OAG_RENDER_PERF=1 oag-game --race --mode single_race --seed 1 --autopilot --no-audio --size 3840x2160 --ticks 1500 --motion-blur high --motion-blur-resolution <r> --screenshot out.png` |
 
 Rigs A and B are whole-race scene-only benches (`docs/tools/render-bench.md`), p50 over
 the race; C is one tick re-drawn 40 times.
@@ -63,15 +63,15 @@ not move with load), 60 for the split (one tick, one rig).
 
 The floor's largest term was latency, not bandwidth. `fs_tile_max_x` looped over
 `constants.tile`, a runtime trip count, so each fragment issued one `textureLoad`, waited
-for it and compared, 173 times at 2160 lines. Commit `43dba7cb9` unrolls the loop sixteen
+for it and compared, 173 times at 2160 lines. Commit `78d1d7146` unrolls the loop sixteen
 wide: sixteen loads in flight, then sixteen comparisons in the same scan order with the same
 strict `>`, then a one-at-a-time tail for what is left (`173 = 10 * 16 + 13` at 4K; 64 at
 800 lines has no tail). Of two equally long velocities the first still wins, so the tile
 grid, and so the frame, is bit-identical by construction.
 
 Rigs: D is rig C's machine and method (one tick at 1500, re-drawn 40 times,
-`OAG_RENDER_PERF=1`, blur `high`), release `perf-probe` builds of `e8d6dfc7e` (base) and
-`43dba7cb9` (unrolled), load 3.6 to 10, gate lock held. E is the Steam Deck (`RADV
+`OAG_RENDER_PERF=1`, blur `high`), release `perf-probe` builds of `fb9494a96` (base) and
+`78d1d7146` (unrolled), load 3.6 to 10, gate lock held. E is the Steam Deck (`RADV
 VANGOGH`), the same two commits container-built (glibc 2.36), the same tick at 3840x2160,
 load 0.3 to 2, `deck.lock` held.
 
@@ -146,7 +146,7 @@ XDG_CONFIG_HOME=<private> MESA_VK_DEVICE_SELECT=1002:164e \
 with `[render_profiles."Wipeout Pulse (PSP)"]` at `render_scale = 100` (chosen),
 `minimum_resolution = 25`, `motion_blur = "high"`, `motion_blur_resolution = "full"`,
 `pause_on_focus_loss = false`, the PSP aspect (ceiling 3812x2160), and the target below.
-"Base" is the same tree before the rung (`a2160add7`); 88 seconds of race each, load 7.5
+"Base" is the same tree before the rung (`41ff33ce5`); 88 seconds of race each, load 7.5
 to 9.4, gate lock held.
 
 | Case | Build | Median fps | Median p99 ms | Median scale | Mean pixels | Gather flips |
@@ -169,8 +169,8 @@ Steam Deck (`RADV VANGOGH`, Mesa 26.2.0-devel), headless gamescope at 3840x2160,
 container-built `perf-probe` builds, Pulse PSP EU, seed 1, autopilot, `--frame-log`,
 `--script 90:quit` (88 logged seconds), `render_scale = 100` (chosen),
 `minimum_resolution = 25`, blur `high` at `full`, target 30 fps, private XDG dirs,
-`deck.lock` held, load about 1. Base is `2c926e4` (the commit the rung's branch was cut
-from), rung is `db8d821`. Run by the lead.
+`deck.lock` held, load about 1. Base is `ceffff1` (the commit the rung's branch was cut
+from), rung is `3c5af55`. Run by the lead.
 
 | Build | Median fps | Median p99 ms | Mean pixels | Gather flips |
 | --- | --- | --- | --- | --- |

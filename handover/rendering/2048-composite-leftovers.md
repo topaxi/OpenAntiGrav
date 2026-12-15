@@ -50,7 +50,7 @@ Omega's four-level bloom (`tonemap.md`, "The bloom chain") is **checked, differs
   `Sun diffuse colour` key over unscaled). Omega's `NOVAColor` vertex variant is the same family,
   not wired.
 - **The default 2048 race's near-white track at tick 1500 did not reproduce**
-  (2026-10-26, `w2048-white-floor`, main `9c166f405`): `just play 2048 --race
+  (2026-10-26, `w2048-white-floor`, main `6cfbb8a5f`): `just play 2048 --race
   --no-audio --ticks 1500 --screenshot` on a clean profile and on a copy of the
   maintainer's `settings.toml` both draw Altima's floor as dark grey panelling
   with bright pads (mean grey 86 over the floor box, rows 450-800 and columns

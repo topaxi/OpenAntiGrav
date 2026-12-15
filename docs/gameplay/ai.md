@@ -1180,7 +1180,7 @@ opponent could have picked up while the driver flew it.
 **Method** as in the next section: `opponent_autopilot_sweep`, paired forks
 every 600 ticks from tick 900, 8 seeds of 8 forks, each cell at the five
 `perturb::GATE` scales, so a cell is five runs of 64 forks. Every cell was
-re-run on one tree (`dd965b1b6`, after the Zone route re-commit changed the
+re-run on one tree (`5bd951eb7`, after the Zone route re-commit changed the
 original's driver): every class a title offers at all four levels, Pulse
 (4 classes, 12 circuits) and HD (4 classes, 4 circuits), Pure (5 classes),
 Omega and 2048 (5 classes each, default circuit): 316 cells, of which the
@@ -3353,7 +3353,7 @@ Claim from the site-handling lane: on the website's background race (six craft, 
 figure-eight, no disc, `track_race` with `Controller::Watched` slot 0), paid rolls in slots 1 and 2
 over seeds 1-10 were 13 on the base handling and 7 on the fitted one. Settled by counting, per
 flight, `wants_to_roll` arms (`roll_armed` rising edge in the air) against payouts
-(`roll_payout_timer` rising edge), on engine `fccf61e71` (the website's pin `b47eb9035`), 7200
+(`roll_payout_timer` rising edge), on engine `d58dad375` (the website's pin `aaf09a8e5`), 7200
 ticks a seed. The base handling is the pre-fit `track_race::ship()` (grip_ground 2, steering
 falloff 200 and gain 400, airbrake turn 3, slidegrip 0.005, drag 5, accelcap 40). The sweep is a
 scratch test in the website's `game/tests` (the track generator is not in this repository): per
@@ -6332,8 +6332,8 @@ degrees keeps the plain angle between chords. Every other consumer of
 reads the same number, which is why it is changed in the estimator and not at
 the brake.
 
-**Chosen, not measured**, and it revisits two earlier commits. `64da876e`
-discounted every pitch change and was narrowed to gaps in `2c1a3d4f` because it
+**Chosen, not measured**, and it revisits two earlier commits. `e3b665f4`
+discounted every pitch change and was narrowed to gaps in `3e169765` because it
 "took crests faster everywhere and killed three more rows". Keeping the convex
 half is what that experiment lacked: flattening both halves on this tree
 (experiment, not shipped) fixed the three rows and killed `10_Track` RAPIER and
@@ -7126,7 +7126,7 @@ not verify and does not harden either (site 4408 stays unresolved after
 lap reproduces it. No rule was found that keeps 06 and excludes `cathedral`.
 
 *Re-measured on adoption (2026-10-12, lane `ai-rapier-adopt`)*, on `main` at
-`b6bb7ce41` (after the original drivers landed) against the same tree with the
+`3f9601647` (after the original drivers landed) against the same tree with the
 change, `ai_speed_plan_sweep` at Ace, 18,000 ticks:
 
 - Pulse, Pure and HD, every lone slice (every layout, both directions where
@@ -7969,7 +7969,7 @@ last lap's end (per lap) and when the run stops (end of run), kept apart:
 | pure/sebenco | RAPIER | novice | 38.6 to 5.3 | 7 to 0 | 281 to 371 | 55.37 to 54.91 | 108.8 to 134.8 | 101.1 to 134.0 |
 
 **The `pure/sebenco` rows predate ADR-0113** (read 2026-12-14). They flew Pulse craft under
-Pure's craft-body laws; since `6e3f301b4` the craft fly their own title's. Under the same
+Pure's craft-body laws; since `1d857d291` the craft fly their own title's. Under the same
 command this driver's Sebenco wall ticks read 102 (PHANTOM Elite), 978 (PHANTOM Novice), 41
 (RAPIER Elite, within spread of 35) and 709 (RAPIER Novice); PHANTOM laps are 43.98 and 57.75 s, shield per lap
 (last lap) 77.2 and 120.0, end of run 77.8 and 124.3. The rise is the craft laws, not the
@@ -8265,9 +8265,9 @@ planar boost p95 1.01 to 1.31.
 
 | constant | set by | where | why it is not compensation |
 |---|---|---|---|
-| `look_speed` 0.35 to 0.30 | 6b99084dd | `13_Track`'s S-bend | `f` p95 0.18 there: a 1.6 % lookahead shrink at p95 against the step's ~10 % |
+| `look_speed` 0.35 to 0.30 | 42c4483bb | `13_Track`'s S-bend | `f` p95 0.18 there: a 1.6 % lookahead shrink at p95 against the step's ~10 % |
 | `max_turn_rate` 1.8 | d27002a96 | `16_Track` | a permission clamp, its sweep flat from 1.6 to 2.2 |
-| `rate_gain` 5.0, `trail_*` | 99ff6ded9, a3e5ed84c | the rate loop | act on the rate error, after the distance |
+| `rate_gain` 5.0, `trail_*` | 99ff6ded9, d46191c3f | the rate loop | act on the rate error, after the distance |
 | `look_min`, `look_max` | 2d564c499 | none | never swept |
 | `lateral_accel`, `curvature_span` | | | the speed target, not the steering |
 
@@ -10391,7 +10391,7 @@ differential becomes a plan.
 
 ## Ours against the original, head to head
 
-Measured 2026-12-12, release build, `main` ca50410d9, **measured against this
+Measured 2026-12-12, release build, `main` ffe5e9236, **measured against this
 engine's recovered original driver** (`oag_ai::original`, through
 `RaceSim::use_original_ai`), not against the game running in an emulator. Board:
 `crates/raceplay/tests/ai_head_to_head_board.rs` (`#[ignore]`d, `OAG_SWEEP`).

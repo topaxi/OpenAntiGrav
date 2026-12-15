@@ -194,6 +194,6 @@ section drawn, terrain over the ceiling). Both fixed render-side (`Course::locat
 the pair script's world clock. Whole frame 14.14 to 3.29 mean grey; hull-only boxes 1.4-1.95 to 1.03-1.13; nozzle 1.20 to 1.05;
 scenery boxes 0.93-1.01 to 1.00-1.04. Full table and tests: `docs/tools/compare-page.md`, "A posed race shot was lit, culled and
 animated as if no tick had run", and `docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "A craft no tick has located".
-`3ff1d331f` (`pulse-vex-normals`) did not move this pair (195 pixels, 0.018 grey). **Open (small):** the nozzle box is still `1.05`
+`4ccb0cc30` (`pulse-vex-normals`) did not move this pair (195 pixels, 0.018 grey). **Open (small):** the nozzle box is still `1.05`
 and the hull's left fin `1.13` (the fin catches the strip light's point-light slot, not read per frame), the plume interior is the
 original's `rand` size/alpha phase (above).

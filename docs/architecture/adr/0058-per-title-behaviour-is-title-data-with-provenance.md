@@ -142,7 +142,7 @@ those axes and no others.
 Each step lowers `BASELINE` in the same change. The list of sites is
 `python3 scripts/check-title-branching.py --list`.
 
-### What was counted (2026-10-06, main at b115ec3ef)
+### What was counted (2026-10-06, main at 2ffe860a8)
 
 37 sites, 20 files. By crate: `oag-game` 21, `oag-raceplay` 14, `oag-source` 1,
 `oag-ui` 1, `oag-ui-screens` 0. (The 2026-10-06 estimate of "about 42" counted

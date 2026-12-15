@@ -92,7 +92,7 @@
 //! repeat-run spread would be zero, which is an equality gate wearing a
 //! ceiling's clothes and exactly what the brief this file was built against
 //! forbids. **Checked, not assumed**: `print_baseline_source` was run twice on
-//! commit `8f5070ef` (158.9s, then 157.7s) and the two 48-row outputs `diff`
+//! commit `8c2bccc5` (158.9s, then 157.7s) and the two 48-row outputs `diff`
 //! byte-for-byte identical - every `lap_ticks` and every `contact_ticks`, not
 //! only the ones that made it into [`BASELINE`]. Spread was zero.
 //!
@@ -156,7 +156,7 @@
 //! **Regenerated 2026-09-30**, for a physics fix rather than a driver change:
 //! `oag_physics::airbrake::evaluate`'s forward `drag` term read the raw
 //! `steerX` on `-1..=1` where the original holds it on `+/-100`, so it ran
-//! 100x weak (commit `b60d7505`; `engine.md`, "The raw steerX is on the 100
+//! 100x weak (commit `fac531ca`; `engine.md`, "The raw steerX is on the 100
 //! scale too"). A craft braking one side into a corner now keeps the forward
 //! push the original gives it, and the Ace, tuned against the weak term,
 //! arrives at corners faster. Status changes: `05_Track` FLASH and VENOM and
@@ -303,7 +303,7 @@
 //! (median 1, max 2), after `0 0 0 1 2 2 2 2 1` (median 1, max 2), inside the bar.
 //! Every other row regenerated identical.
 //!
-//! Before that, [`BASELINE`] was generated this way on commit `8f5070ef` ("Merge: the
+//! Before that, [`BASELINE`] was generated this way on commit `8c2bccc5` ("Merge: the
 //! two changes only pay together, and 05_Track's line blocks them"),
 //! 2026-09-12, and cross-checked field by field against a board printed
 //! separately by `ai_clean_lap_board.rs`'s own sweep on an ancestor of the

@@ -546,7 +546,7 @@ From here the round trip is about 10 ms.
 
 ### Measured over the internet (2026-11-17)
 
-The same deploy and the same measurements as above, a month later, on `main` at `f442d0dc5` (which has the `net-v1`
+The same deploy and the same measurements as above, a month later, on `main` at `411d5bd6e` (which has the `net-v1`
 limits: a seat buffers under 120 future inputs, one resend answer a second, a silent race child stopped after 5 s).
 The remote host is the same kind (x86-64, 1 core, about 1 GB, shared with other services) and was reached by its **host
 name**, which resolves to the host's own IPv4 and IPv6 addresses (no CDN in between, `server-roadmap.md`, "The
@@ -583,7 +583,7 @@ From here the round trip is about 10 ms.
 
 ### Measured over the internet, with the limits (2026-11-17)
 
-The same deploy and measurements a third time, on `main` at `091a66175`, which has `net-v1b`'s limits (the lobby's 64
+The same deploy and measurements a third time, on `main` at `a3ffedfe5`, which has `net-v1b`'s limits (the lobby's 64
 connections and 16 per address, the race host's 48 waiting for a hello, bounded transport queues, a datagram budget of
 120 a second with a burst of 120 per link and direction, one repeated warning a second). The remote host is the same kind
 as before (x86-64, 1 core, about 1 GB, shared with other services), reached by its host name over the same path; the

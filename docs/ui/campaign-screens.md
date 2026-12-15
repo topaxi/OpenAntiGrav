@@ -432,7 +432,7 @@ already uses for every other `LoadXML` include. `Grid Selection`'s own copy
 of `Outline_x_y` authors no `FEGlobals->` reference at all, so its colour is
 unaffected by this fix and stays the authored default.
 
-### Pulse PS2: the hex cell textures need the `.mip` to `.pct` rewrite (commit `f1898a640`)
+### Pulse PS2: the hex cell textures need the `.mip` to `.pct` rewrite (commit `8812890a8`)
 
 The PS2 pressing drew both grid screens' lock icons with no hex cell shape under them: `hex_filled.mip` and `hex_outline.mip`
 never resolved, because `crates/game/src/campaign.rs` read them with `archives.read_name`, which tries only the PSP-declared name.
@@ -3273,7 +3273,7 @@ on persist per campaign in `records.toml`, so the rule holds after a relaunch to
   a hex-adjacent medal.
 - ~~PPSSPP was not captured against this pass.~~ **Captured, `pulse-campaign`
   lane, 2026-09-28** - the first live PPSSPP capture of this leg.
-  `scripts/psp-frontend-capture.py` now walks it (commit `7f2b7855`), and
+  `scripts/psp-frontend-capture.py` now walks it (commit `996fb2ab`), and
   this pass drove it by hand under Xvfb `:93`/port 45001 for the
   aligned-crop comparisons the fixes above cite. **The walk is one hop
   shorter than assumed: `Main Menu` (`FE_RACE_CAM`) confirms straight into
@@ -5409,7 +5409,7 @@ Claim: Pulse PSP's front end draws the glow its widgets author, read from the di
 - **The footer tag's box** is the EDRAM readout, 28x14 at (29,234), the glyph quads of a string the original fills at run time
   (`AAA` in every capture; ours draws no tag text, still open): value authored, box measured (confidence 75, one string).
   Ours stamps the box over the empty tab, so the halo is the tab's blue, not the original's white text glow.
-- **Scores** (mean grey difference, `(x0,y0,x1,y1)` boxes on the re-made pairs; `before` is `main` at `c18bf613b`):
+- **Scores** (mean grey difference, `(x0,y0,x1,y1)` boxes on the re-made pairs; `before` is `main` at `1ef83e129`):
   - Card title `(264,88,338,116)`, Grid Selection, EDRAM frames phase-matched on the card's own stamp (115 -> ours at 0.36 s,
     130 -> 0.31 s): **18.50 -> 1.10** and **21.43 -> 1.13**.
   - Card title `(262,30,420,60)`, Cell Selection pair, window grab, phase **fitted** (best of the 20 ladder steps, no

@@ -48,25 +48,25 @@ menus, its front end having become walkable on 2026-09-05. That last step is a
 **hypothesis, not a measurement**; what is measured is that the switch was
 inert.
 
-Two traps for the next bisect across this window: a build at `5189f942^` **dies
+Two traps for the next bisect across this window: a build at `3e92c891^` **dies
 with SIGKILL on the real audio path** and needs `--dump-audio` (the null
 backend) to run headless at all - peak RSS 57 MB, so not OOM; and
 `--dump-audio` is **pixel-neutral**, byte-identical at tick 0, so a run that
-needs it is still comparable with one that does not. Fixed in `9f6a1be3` via `hd_bloom::Glow`, which suppresses the summand
+needs it is still comparable with one that does not. Fixed in `52804146` via `hd_bloom::Glow`, which suppresses the summand
 and leaves the exposure resolve running - no read constant moves.
 
 **Three negatives, so nobody re-runs them.** (1) The glow-mask alpha ablation
 still gives a byte-identical PNG - the term is as inert as it was on
 2026-08-20. (2) Nothing accumulates: stationary ticks 0..1200 read
 9.86-10.58 %, and under autopilot the frame sits at 5.8-6.0 %. (3) A build at
-`5189f942^` and one at `2871f895` measured at six matched `--pose` framings
+`3e92c891^` and one at `328e63ee` measured at six matched `--pose` framings
 give a *lower* number today at all six, so the 2026-08-31/09-02 glow and pad
 commits did not brighten the frame.
 
 **Two defects filed and deliberately not fixed**, both in renderer.md's own
 list: `fs_blur`'s tap offset escapes `drawn()`'s clamp (inert at native, wrong
 under DRS/FSR), and `mesh.wgsl` sums the HD emissive `glow` into `plain` only,
-so on HD every `in.lit == 1` chunk drops it - the layer `5189f942` landed
+so on HD every `in.lit == 1` chunk drops it - the layer `3e92c891` landed
 reaches at most 3.60 % of the frame, the far background and the hull.
 
 **Not measured, and it should be said plainly**: Fury's own circuits and any
@@ -353,7 +353,7 @@ with bloom on or off". What lives only here:
 `amphiseum-matched`, `talons-matched`, `talons-ships` all confirmed absent
 from `data/reference/hd-capture/` - and a real bug (`scripts/rpcs3-
 drive.py`'s `with session(args) as session:` self-shadow, `UnboundLocalError`
-on every subcommand, landed 2026-09-15 in `0a181a67`) meant no lane had been
+on every subcommand, landed 2026-09-15 in `ac9d6258`) meant no lane had been
 able to capture anything since. Fixed this session (`open_session` rename);
 every subcommand this project's other lanes use for RPCS3 (`boot`, `shot`,
 `race`, `capture`, `browse`, `bootchain`, `record`) was silently broken
@@ -666,7 +666,7 @@ screenshots looked at directly, not just the numbers):
 Nothing went black and no chunk class vanished on either circuit at either
 pose. Gate: `just` and `just test-data` both green on this lane's tree (see
 commit for log paths); the twelve-circuit race regression test's own
-respawn-count lines matched the 6912dbc6 baseline exactly, digit for digit.
+respawn-count lines matched the 9a88cf64 baseline exactly, digit for digit.
 
 2026-09-18: the "vex-authored dynamic lights (none present)" refutation two
 sessions above was narrow on purpose - it checked two circuits' `.vex` for

@@ -10,7 +10,7 @@ difficulty: medium (50)
 
 # The S21 runs Pulse at about 60 fps and HD at about 6 (its launch-file `--race` crash is fixed)
 
-The numbers, the method and the commands are in `docs/tools/android.md`, "Performance on the Galaxy S21" (Galaxy S21, Mali-G78 MP14, main `d5bfef6`,
+The numbers, the method and the commands are in `docs/tools/android.md`, "Performance on the Galaxy S21" (Galaxy S21, Mali-G78 MP14, main `4fb044e`,
 release build, a 10 minute run per title and preset). Pulse defaults settle at 59.9 fps (median frame 14.7 ms, p99 24.4 ms over two laps);
 HD defaults at 7.5 fps from a cold start and 5.9 from a warm one (median frame 118 and 176 ms), 11.1 at render scale 50. On a warm start (USB charging keeps the skin sensor at 36 C) the CPU and GPU caps step down within two minutes of racing (A78 2808 to 1352 MHz, GPU 858 to 403 MHz).
 

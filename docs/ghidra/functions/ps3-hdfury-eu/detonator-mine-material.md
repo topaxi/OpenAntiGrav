@@ -616,7 +616,7 @@ after): `mines-ahead` `620x340+780+330` 12.579 to 12.542, where the near ring's 
 **`cannon-volley-hot` rises by 0.0006 and `pad` by 0.001**; the mine boxes also rise on `cannon-volley`, `-hot` and
 `pad` (`cannon-volley`'s whole-frame fall comes from outside its box).
 
-An earlier wiring (2026-11-26, commit `5fac71320`, reverted) measured `mines-ahead` 12.5060 to 12.5155 on older
+An earlier wiring (2026-11-26, commit `a81d61afd`, reverted) measured `mines-ahead` 12.5060 to 12.5155 on older
 frames; there `MasterVolume` carried 0.25 grey and `PitchVolume` 0.01.
 
 ## Correction: the dark branch does not submit the visualiser (2026-11-24, `det-mine-look-re`)

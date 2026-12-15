@@ -370,7 +370,7 @@ titles fit.
 
 ## First phone result
 
-Reported from a Galaxy S24 (Xclipse 940), build `aded31f`, Wipeout HD: the
+Reported from a Galaxy S24 (Xclipse 940), build `0e41f6b`, Wipeout HD: the
 stats screen's own figures; no result file of the run is in the record.
 
 | Setting or figure | Value |

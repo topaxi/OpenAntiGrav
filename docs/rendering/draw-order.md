@@ -204,7 +204,7 @@ foliage lies over the craft's wing.
 **The hull-and-pad half of the symptom was `trail_order = over-floors`, fixed.** With `ribbons_first()` false the
 circuit used to draw whole inside `Draw::Track`, so the blended list (no depth write) went down before the pads and the
 hulls, and a pad or hull drawn later overwrote a nearer tree. `over-floors` is the maintainer's own Pulse PSP setting
-(introduced with the ribbon order, `f24bc0e20`, which tied the blended list's place to the ribbons'). Reproduced on
+(introduced with the ribbon order, `48303c60a`, which tied the blended list's place to the ribbons'). Reproduced on
 Platinum Rush White, a camera aimed from the hillside at speed pad 2 (centre `(90.8, 68.4, 277.8)`, 174 units from the
 craft at `(226.7, 98.0, 172.9)`) with a bush in front: at `over-floors` the pad's chevrons show through the bush (a
 27 x 3 pixel strip at 960x544), at `original` they do not; the PPSSPP software renderer, the same craft pose placed on a

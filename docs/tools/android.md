@@ -73,7 +73,7 @@ offered.
 
 `just launch-android` starts the app and follows `adb logcat -s oag` (cleared first, so only this run's lines); `--stop` forces a cold start, `--no-logs` only launches.
 
-**A run without touch: the launch file.** (On main `d5bfef6` `--race` in it crashed at once; fixed, see "The stack".) Android hands a NativeActivity no command
+**A run without touch: the launch file.** (On main `4fb044e` `--race` in it crashed at once; fixed, see "The stack".) Android hands a NativeActivity no command
 line, so the app reads one from `files/oag-args.txt` at launch and deletes it
 (`oag_mobile::android::take_launch_args`). One argument a line; a line
 `OAG_NAME=value` sets that environment variable instead (`OAG_SPLIT_FINISH=0`). It is
@@ -240,7 +240,7 @@ the stage values (`MenuStage` 34.6 KB, `LoadingStage` 24.8 KB, `FrontendStage` 1
 `check-android-stack.py` keeps `open_with` under 160 KiB (`RESIDENT_CEILINGS`) and `Stage::race` under 64 KiB; the 356.1 KiB library fails it.
 
 **A type held by value grows every frame above it** (2026-11-28, nightly run
-46091145845). `open_with` reached 392.1 KiB and failed the build. Commit `7e3d1c090`
+46091145845). `open_with` reached 392.1 KiB and failed the build. Commit `30102ad31`
 had added `playing: [Option<Playing>; MAX_PROJECTILES]` (128 slots) to
 `TravelVoices`, which `SfxVoices` holds five times, so `oag_sound::Audio`, held by
 value in `App`, reached 158,640 bytes (`-Zprint-type-sizes`). `TravelVoices` now keeps
@@ -669,8 +669,8 @@ Nothing is a per-platform default: a fresh profile's frame limit (240) and TARGE
 unchanged.
 
 **Measured 2026-11-26** on the Galaxy S21 (SM-G991B, Android 14, panel modes 48, 60, 96 and
-120 Hz, the system's adaptive "motion smoothness"), `dist` APKs before (`5893b60d5`) and after
-(`616b21cd3`), Pulse's benchmark on Talon's Junction White, `--no-audio --ticks 1500
+120 Hz, the system's adaptive "motion smoothness"), `dist` APKs before (`1af49a20e`) and after
+(`01389873a`), Pulse's benchmark on Talon's Junction White, `--no-audio --ticks 1500
 --benchmark-frame-limit refresh_rate` (a capped run, so the FPS compares with nothing but
 itself):
 
@@ -750,7 +750,7 @@ another owner leaves it) logs one warning and runs on defaults.
 Measured 2026-11-24 on a Galaxy S21 (SM-G991B: Exynos 2100 with one X1, three A78 and four A55
 cores; Mali-G78 MP14, driver r38p0; 7 GiB; Android 14; 1080x2400 panel, which the game draws at
 2320x1080 in landscape), on USB with the battery at 96 to 100 %, with a release (`dist`) build of main
-`d5bfef6` made by `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 just apk` (`--no-audio`, a fresh profile). The race
+`4fb044e` made by `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 just apk` (`--no-audio`, a fresh profile). The race
 is the **Racebox single race, 8 ships, weapons on, 4 laps, `--autopilot --seed 1`**, reached through the
 menus (see "Reaching a race" below); Pulse is the PSP EU image on Talon's Junction (default circuit), HD/Fury is the
 decrypted PS3 EU image on Vineta K. **Defaults** are what a fresh profile writes (render scale 100, which on
@@ -872,7 +872,7 @@ and a floor that does not fall with them.
 
 ### Reaching a race, and what does not work
 
-- **The launch file's `--race` crashed on `d5bfef6`; fixed** ("The stack"). `android_main` runs on a 2 MiB thread (`android-activity` spawns it with `std::thread::spawn`),
+- **The launch file's `--race` crashed on `4fb044e`; fixed** ("The stack"). `android_main` runs on a 2 MiB thread (`android-activity` spawns it with `std::thread::spawn`),
   and the `--race` path stacked `app::run` (481 KB frame), `headless::run_race` (545 KB), `App::open_with` (385 KB), `Stage::race` (315 KB),
   `Scene::new` (172 KB) and winit's closure (160 KB): 2.07 MB, and naga's WGSL parser overflowed the stack in `create_shader_module` (SIGSEGV, `SEGV_MAPERR` in `android_main`;
   Pulse and HD alike). `scripts/android-race-phases.sh` uses `--race` and failed the same way (it passes no `--no-audio`). The menu route had no `run_race` frame and ran.
@@ -903,7 +903,7 @@ first, or the line `OAG_PIPELINE_CACHE=0` in the launch file (`../architecture/l
 
 ### Where an HD frame goes on the S21
 
-Measured 2026-11-24/25 on the same phone, release builds of main `f928359` plus `OAG_SKIP_PASSES` (`oag_gpu::skip`), HD/Fury at
+Measured 2026-11-24/25 on the same phone, release builds of main `e087d57` plus `OAG_SKIP_PASSES` (`oag_gpu::skip`), HD/Fury at
 **render scale 25** (476x270 scene, 2320x1080 surface), Vineta K, `--autopilot --seed 1`, `--no-audio`. Two findings decide how to measure here:
 
 - **The one-tick GPU bench misleads on Mali.** `OAG_RENDER_GPU_BENCH` (an `OAG_APK_FEATURES=perf-probe` build) submits a frame and waits
@@ -956,7 +956,7 @@ The racing frame thread is about 23 ms (ticks 5.6, scene recording 8.3, `submit`
 A 20 s `simpleperf` of a racing frame thread: `Race::tick` 25 % (of it the audio mixer 6.8 % under `--no-audio`, mixing nothing since the bullet above, `RaceView::capture_poses` 6 %,
 the particle systems about 10 %, opponents 4.6 %), `CommandEncoder::finish` 23 %, `Scene::prepare_view` 23 %; Mali's backend thread is 37 % of the app's samples.
 
-**What `quarter` buys on Vineta K** (`graphics.reflection_resolution`, `--reflection-resolution`). Release build of main `da2268e`
+**What `quarter` buys on Vineta K** (`graphics.reflection_resolution`, `--reflection-resolution`). Release build of main `7d568d1`
 (`OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 just apk`), HD/Fury on the S21, **render scale 25** (476x270 scene), `--no-audio`, default settings otherwise, media volume 0, the
 launch file's `--race --track /data/environments/01_vineta_k/track.vex --autopilot --seed 1 --no-intro --frame-log`: Vineta K **forward**, three laps, the race ends 1:37 game time after the start
 (the earlier tables are the menu route's reversed circuit). The launch file's `--race` takes the circuit from `[race] track`, which on a profile written for Pulse names Talon's
@@ -1003,7 +1003,7 @@ protocol, two arms each); `half` reads 30.3 ms, and leaving the pass out entirel
 
 ### What the frame thread waits for
 
-Measured 2026-11-25 on the same phone. Release builds (`OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 just apk`) of main `2d42134` (the `simpleperf` and Perfetto runs) and of
+Measured 2026-11-25 on the same phone. Release builds (`OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 just apk`) of main `d73fc33` (the `simpleperf` and Perfetto runs) and of
 main plus the frame log's chain fields and a local, uncommitted `OAG_DIAG_FRAME_LATENCY` override of `desired_maximum_frame_latency` (every other run; the override is inert unless set),
 HD/Fury Vineta K forward, the launch file's `--race --track /data/environments/01_vineta_k/track.vex --autopilot --seed 1 --no-intro --no-audio --frame-log`,
 **render scale 25** (476x270 scene), REFLECTION RESOLUTION `auto` (it settles at `quarter`), every other setting a fresh profile's. Each run starts once the AP sensor reads
@@ -1302,7 +1302,7 @@ that is the TEXTURE COMPRESSION row (default `auto` since 2026-12-04, ASTC on th
 This page held no S24 frame-time table before this one. What exists is [`frame-thread-cpu.md`](../rendering/frame-thread-cpu.md)
 ("The reported phone regression"), read off a different settings profile and an older build, so the rows are not like for like:
 
-| | S24 (Xclipse 940, 2026-10-27 builds) | S21 (Mali-G78, `d5bfef6`) |
+| | S24 (Xclipse 940, 2026-10-27 builds) | S21 (Mali-G78, `4fb044e`) |
 | --- | --- | --- |
 | Circuit and race | HD Vineta K, flyby and 40 s of racing (and the campaign's first event, 45 s) | HD Vineta K, Racebox single race, full races |
 | Profile | maintainer's: FSR1, motion blur medium at half resolution, render scale 200, `target_fps` 60, `frame_limit` 120, CPU governor on | fresh profile: render scale 100 (and 50), the rest off or `original` |

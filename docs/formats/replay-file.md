@@ -62,7 +62,7 @@ table keeps its keys open (ADR-0087 decision 8).
 `seed`, which is what it was drawn from when it was recorded.
 `replay_ground_truth::{pulse,hd}_replay_with_no_roster_seed_plays_with_its_own_field` drops the key
 from a fresh recording and requires the same grid and every stored hash. Checked once with real
-files (2026-11-30, a Single Race on Pulse PSP EU and HD/Fury EU recorded by build `ed56fb1`): the
+files (2026-11-30, a Single Race on Pulse PSP EU and HD/Fury EU recorded by build `f34ac8e`): the
 current build played both to their end with no fall back to the pose view, and its racing frames
 300 and 600 ticks in were byte-identical to the recording build's own playback.
 

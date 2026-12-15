@@ -1337,8 +1337,8 @@ grey frame at the far left (x 0-360, y 120-760 at 1920x1080; one pixel at (150, 
 draws of every slot-1-to-7 placeholder quad. The Vineta K load logs `9 billboard-slot placeholder
 draw(s) suppressed ... a Zone race binds one shared billboard texture to every slot but 8`. The panel is
 one of those quads. Not a regression of the Zone sky dome or the light-bar change: the strip has been
-there since `902d8d79f` (2026-10-06), and the same log line is on `main` before them. (No render at
-`9fb394ce7` was made; the log line and `git log -S` carry the claim.)
+there since `7f58d3bb2` (2026-10-06), and the same log line is on `main` before them. (No render at
+`0073e0d51` was made; the log line and `git log -S` carry the claim.)
 
 **What the original binds (confidence 85, static).** `Billboard_LoadModelAndBind` (`0x003a4da0`), `else`
 arm of `g_ZoneEffectsActive == 0 || slot == 8`: for each material of the track flagged `0x8000` whose

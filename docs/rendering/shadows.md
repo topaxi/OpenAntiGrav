@@ -1153,7 +1153,7 @@ shape and place unchanged).
   craft takes one of the two 512 squares. Ties go to the lower slot. `rank_by_distance` in
   `crates/raceplay/src/scene/frame/shadow.rs`.
 - **Cost, measured 2026-10-15** (`scripts/bench-render.py run hd`, release, pinned `taskset -c 0-5`, interleaved,
-  before = `main` at 68832e178, after = this branch's final shader; both builds carry a non-blocking GPU timestamp
+  before = `main` at 957862c23, after = this branch's final shader; both builds carry a non-blocking GPU timestamp
   probe around the atlas pass that is **not committed**, so the scene pass and the frame are the bench's own columns
   and the shadow pass is the probe's). **Only runs that started at a load average of 5 or under are used**, pooled
   over every run of the same binary (the before binary is one build; two further `after` runs on the shader before
@@ -1522,7 +1522,7 @@ hulls do not move with it.
 **Cost on the Steam Deck (2026-11-18), unproven.** Whole-race HD bench
 (`scripts/bench-render.py run hd --shadow-resolution <r>`, default circuit,
 seed 1, autopilot, a release build from the Debian bookworm container with
-`-C target-cpu=znver2`, commit `21b81bf`), each setting against `original`:
+`-C target-cpu=znver2`, commit `dd2ee83`), each setting against `original`:
 
 | Size | `high` frame p50 / p95 | `ultra` frame p50 / p95 | `ultra` GPU p50 / p95 |
 | --- | ---: | ---: | ---: |

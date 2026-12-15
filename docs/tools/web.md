@@ -44,7 +44,7 @@ runs `scripts/serve-web.py`, which sends both; `npx wrangler pages dev
 target/web/dist` is the closer copy of the real host (it reads `_headers`).
 
 The page shows the commit it was built from and that commit's date under the
-picker (`947f59c 2026-11-30`), as the native launcher does: `scripts/build-web.sh`
+picker (`dab884d 2026-11-30`), as the native launcher does: `scripts/build-web.sh`
 writes them into `index.html` from the same sources `oag-net`'s `build.rs` reads
 (`OAG_GIT_HASH`, then `git`; `OAG_BUILD_DATE`, then `SOURCE_DATE_EPOCH`, then the
 commit's date). An unbuilt `web/index.html` says `unbuilt`.
@@ -227,7 +227,7 @@ native main thread on Linux has 8 MiB. `build-web.sh` links **8 MiB**
 (`stack_size`), the native figure. A worker's stack is set in `web/worker.js`
 (below).
 
-**What happened when it was 1 MiB** (2026-11-10, the nightly of `1aacef762`,
+**What happened when it was 1 MiB** (2026-11-10, the nightly of `8775e7f9c`,
 deployed as `pkg/616e98a94ed1f513`). Every Pulse PSP boot stopped right after
 `renderer: webgpu:` in Chromium and Firefox alike, on a hardware adapter or a
 CPU one: the boot's call chain needed about 1.35 MB of stack in the `dist`
@@ -252,7 +252,7 @@ Three things now stand in its way:
   function's frame may be over an eighth of it (1 MiB). `build-web.sh` runs it
   before `wasm-opt`, so the Pages job, which has no image, refuses to publish a
   module that fails it. What each half catches: the stack-pointer check, a
-  build whose `-zstack-size` did not take (the module of `1aacef762` fails it);
+  build whose `-zstack-size` did not take (the module of `8775e7f9c` fails it);
   the frame check, one frame growing past 1 MiB, about 30 % over today's
   largest (766 KiB). The old 813 KiB `open_with` frame would pass the frame
   check at this stack size. Neither measures a call chain's depth, so the walk
@@ -475,7 +475,7 @@ A real console dump has not been tried, here or on the desktop.
 **A race load that traps** (headless Chromium, 2026-11-30): the 2048 campaign's first event
 (`Data\Environments2048\tower\track.vex`) ends in a wasm `unreachable` trap on the race
 load's worker, from the base alone and from the base and patch alike, and from a web build of
-`5f1b13044`, before base-only support. The same circuit loads on desktop. The cause was not read.
+`d18a96e6d`, before base-only support. The same circuit loads on desktop. The cause was not read.
 
 To repeat a run:
 

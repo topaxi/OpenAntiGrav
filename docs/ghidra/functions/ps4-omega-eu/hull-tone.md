@@ -395,7 +395,7 @@ and move the ambient by 10 to 20 %, and the `K = Ks = 0` states drift 25 %).
 
 ## The vertex colour (2026-11-16, `hull-albedo-re`)
 
-Lane `hull-albedo-re`, the same pair, five boots of the native port (1.07), ours at `47f6c99b0` plus scratch knobs that are
+Lane `hull-albedo-re`, the same pair, five boots of the native port (1.07), ours at `97fcdbfc1` plus scratch knobs that are
 not in the tree. Driver: `scripts/wipeout-pc-hull-vcol-live.py`.
 
 | Question | Answer | Confidence |

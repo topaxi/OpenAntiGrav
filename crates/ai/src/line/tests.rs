@@ -274,7 +274,7 @@ fn the_foot_of_a_hill_is_not_a_corner() {
     assert_eq!(foot.curvature(34, 3.0), 0.0);
 }
 
-/// The other half, and what `64da876e` lacked: over the top of a crest the craft
+/// The other half, and what `e3b665f4` lacked: over the top of a crest the craft
 /// leaves the road, so the pitch still reads as a bend.
 #[test]
 fn the_top_of_a_crest_is_still_a_bend() {

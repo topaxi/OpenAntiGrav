@@ -15,7 +15,7 @@ Remix's page and logic from the engine. The engine keeps the plumbing: a race
 whose track and craft come from two titles.
 
 `re-first` here means a decision first (two ADRs), not reverse-engineering.
-Scout reading, checked against `main` at ef51bd6be. Confidences in brackets are
+Scout reading, checked against `main` at e15f6159f. Confidences in brackets are
 the scout's own estimates, not measurements.
 
 ## Decided (maintainer, 2026-11-02)
@@ -436,7 +436,7 @@ from outside the checkout, plus `act` on the Linux jobs; the macOS recipe by rea
 Android and iOS done: iOS stages into `OpenAntiGrav.app/mods`; Android ships the mods as APK
 assets with an index and unpacks them on first launch to the files directory's
 `assets/mods/official` (`docs/tools/packaging.md`, "Official mods"). Built and inspected with an
-APK built locally; on a device (maintainer, 2026-11-13, nightly f3c3d21): the mods ship and load. The same nightly's macOS app passed codesign in CI (`Contents/Resources/mods`); not run on a Mac.
+APK built locally; on a device (maintainer, 2026-11-13, nightly fa59f14): the mods ship and load. The same nightly's macOS app passed codesign in CI (`Contents/Resources/mods`); not run on a Mac.
 Web done: the page carries the mods as zips (`docs/tools/web.md`, "Official mods").
 Still open: the AUR PKGBUILDs (`mods` beside `/usr/bin/oag-game`).
 

@@ -62,7 +62,7 @@ Nothing past `build.rs` knows WESL exists. The trial moved:
 
 ## Evidence
 
-All of it from `wesl-trial` against `main` at `1fa02252b`, a debug build,
+All of it from `wesl-trial` against `main` at `b2fda9c48`, a debug build,
 Pulse PSP/PS2, Pure, HD, 2048 and Omega.
 
 - **Pixels.** 18 headless captures at 640x360 (race frame and a menu page on

@@ -120,8 +120,8 @@ little to remove: the limiter already waits *before* a frame
 ## Next Steps
 
 1. Read the hoist's effect on a real display: the `frame timing` debug line
-   on a build of `edc07a0c6` (the counter on the old order) and one of
-   `b0ec1779a` or later (the hoist), `vsync = "on"`, a minute of racing each.
+   on a build of `3f4dbd06a` (the counter on the old order) and one of
+   `7e0081d00` or later (the hoist), `vsync = "on"`, a minute of racing each.
    Ten minutes, maintainer.
 1b. On the Deck, look for the log line "this surface offers ..., so vsync smooth
    falls back to Fifo" (or run `vulkaninfo` for the present modes). Two minutes

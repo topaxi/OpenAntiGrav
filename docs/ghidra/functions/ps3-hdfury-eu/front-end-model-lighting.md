@@ -355,7 +355,7 @@ are not measured).
   chain), so `hd/menu-cell-select` no longer scores ours' own exposure: a player still sees the card at ours' live 2.33
   against 2.50, a gap no pair measures now (the way the cloud's fidelity is not scored since the cloud was hidden).
 
-**Frames** (the pairs re-rendered with their own recorded flags, same day, base `751a96067` against this lane; mean
+**Frames** (the pairs re-rendered with their own recorded flags, same day, base `185ed9eb3` against this lane; mean
 grey difference, RMSE, edge correlation):
 
 | Pair | Base | Now |

@@ -2043,7 +2043,7 @@ mean absolute grey difference against `orig-kNNN` (before, after): k80 6.8, 6.7;
 The hemispheres' and the halo's textures are fully opaque with no dark content (alpha 255 everywhere, a noise
 pattern). The dark discs with purple halos on a Pure or Pulse blast are the 32 alpha-over particles of
 `WO_PLASMA_FLASH`'s root emitter, and they stay with all three models zeroed. Two things made them read as arches and
-as a swarm: a pre-fix `.pob` atlas grid word (columns in the high half, fixed in `35fcc4d57`) cut each particle's
+as a swarm: a pre-fix `.pob` atlas grid word (columns in the high half, fixed in `1db819352`) cut each particle's
 cell, and `--give` with `--press square` re-fires every other tick so dozens of blasts overlap. A single blast on
 the matched Pulse pair draws a handful of small dots at k96 and k100, as the original does (`orig-k096`, `orig-k100`),
 so there is nothing to fix. Pure: a single bolt at the default circuit (tick 500, `weapon-after-go-matched.inputs`)

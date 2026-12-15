@@ -76,7 +76,7 @@ tick, a resume from the menus, a saved place, a track change and (on both Pulse 
 Steam Deck LCD, gamescope 1280x800 at 90 Hz, vsync, windowed `:1` with Steam's
 environment over ssh, `--frame-log`, release build with `-C target-cpu=znver2` in the
 AppImage container, AC power, Deck load average 0.8 to 1.3. "Before" is main at
-`71805dd91` plus the probe alone. Times are what the probe logged; "frame thread" is work
+`6a792d50d` plus the probe alone. Times are what the probe logged; "frame thread" is work
 that blocked a frame (or the window's start, for `--race`).
 
 | Case | Before: on the frame thread | After: on the frame thread | After: on the worker | Frames over 40 ms (worst), before / after |

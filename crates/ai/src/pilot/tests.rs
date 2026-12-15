@@ -350,7 +350,7 @@ fn the_pilot_a_slot_draws_does_not_track_its_personality_seed() {
 /// pins draws one to seven of one pilot; nothing pinned draws eight to sixteen,
 /// the stretch an axis inserted in the middle would move. These are
 /// `f32::to_bits` of the fifteen pre-existing axes of each built-in, captured at
-/// `bc53a3f0` before `roll_chance`, `roll_floor` and `roll_airtime` were
+/// `9bad6c51` before `roll_chance`, `roll_floor` and `roll_airtime` were
 /// appended. If this fails the three draws did not land at the end; never
 /// regenerate. Order per row: `line_bias`, `wander`, `wander_rate`, `look`,
 /// `commitment`, `patience`, `trail`, `width`, `inside`, `courtesy`, `defence`,

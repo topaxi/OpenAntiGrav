@@ -80,7 +80,7 @@ carries `first_block = 0x960c4925` (2,517,387,557) - large enough that no
 block-table width could ever "cover" it, so the whole archive read as an
 unrecognised layout. Fixed by applying the same `size > 0` filter the
 out-of-range check one function below it already uses
-(`crates/formats/src/psarc.rs`, `0b8d16ad`).
+(`crates/formats/src/psarc.rs`, `f4df5c48`).
 
 **Resolved this session**: the manifest (entry 0, the one whose digest is
 sixteen zero bytes) is **NUL-delimited on this archive family, not
@@ -112,9 +112,9 @@ fix above landed as `Header::nul_delimited_manifest` (`version_major == 1 &&
 version_minor >= 4`) dispatching `parse_manifest` and
 `match_paths_to_entries` between a NUL-delimited/digest-matched reading and
 a newline-delimited/positional one. That merged to `main`
-(`70064846`) and broke a real, previously-green ground-truth suite: a peer
+(`9c1de4ec`) and broke a real, previously-green ground-truth suite: a peer
 session bisected `oag-game::zone_grade_ground_truth`'s two 2048-branch tests
-failing at `70064846` but not at its parent, `1b3c8c57`, with `data.psarc`
+failing at `9c1de4ec` but not at its parent, `3138aabb`, with `data.psarc`
 (Vita `2048`, `PCSF00007`) reporting `NoSuchPath` for
 `Data\art\published\environments\altima\ZoneMode2048.effectSettings`.
 Checked directly: Vita's `data.psarc` **also declares version 1.4** and is

@@ -65,7 +65,7 @@ below; 2048's and Omega's are the PSARC path index.
 The same comparison on an LCD Steam Deck (Zen 2, 8 threads, SteamOS, on AC;
 `scaling_governor` `powersave` with EPP `balance_performance`, its defaults),
 **with audio on** as a player runs it: two `just appimage-portable` builds,
-`main` at 4c8a2372c and this change, each run from `/tmp` against the Deck's
+`main` at a59ff2e09 and this change, each run from `/tmp` against the Deck's
 own copies of the discs, interleaved before/after, median of three after one
 warm-up pass. All runs exited 0.
 
@@ -1031,7 +1031,7 @@ RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-in
   row stops reporting.
 
 Pulse PSP, the player's path (`--drive` above), measured 2026-12-02 on the
-branch that added the helper (`ee8061b1d`, release build), the development desktop
+branch that added the helper (`2949b8ace`, release build), the development desktop
 at load average 13, `--no-audio`, 790 ms wall and 99.6 % in stages:
 
 ```
@@ -1239,7 +1239,7 @@ others, `XDG_*` on a scratch profile whose log directory is emptied before every
 directory that keeps growing adds about 8 M instructions per run, which reads as drift).
 Ranked with `perf record -e instructions:u -c 2000000 --user-callchains --call-graph fp`.
 
-**Baseline** on main at the start of the round (fbc7005f3; wall clock and peak RSS from
+**Baseline** on main at the start of the round (6edcab6ff; wall clock and peak RSS from
 `/usr/bin/time` on the frame-pointer build, load average 5 to 9):
 
 | Title (circuit) | User instructions | Wall | Peak RSS |
@@ -1388,7 +1388,7 @@ The duplicate census groups the `memo miss` lines of a `RUST_LOG=warn,oag=debug,
 run by lower-cased path with the leading `/` stripped. A first PSN run read 76.5 G: a cold Mesa
 shader cache counts as user instructions, so the first run of every binary is discarded.
 
-**Where it went** (main at 3788977c2, of 33.86 G): inflate 24 %, of which 165 MB of the 378 MB a
+**Where it went** (main at fe91c7756, of 33.86 G): inflate 24 %, of which 165 MB of the 378 MB a
 launch inflates is an entry inflated again; the `race-banks` thread 16 %, of which the PS-ADPCM
 decode alone is 12 % of the launch; pipelines 18 %; the `race-pads` thread 13 %.
 
@@ -1475,7 +1475,7 @@ with no shared memo); the race music's MP3 decode 10 % on its own thread.
 (left open by the Ninth round: `plasmarings_1024x1024.gtf` read and decoded four times,
 `explosion_fijets_8x8.gtf` three, each over the read memo's 1 MiB cap).
 
-**Method.** As the Ninth round: frame-pointer release build of main (`40ce19e54`) and of the
+**Method.** As the Ninth round: frame-pointer release build of main (`eab83ace1`) and of the
 change, `perf stat -x, -e instructions:u`, interleaved, a scratch profile emptied before every
 run, the first pair of each title discarded (HD five kept, the other titles three), peak RSS from
 `/usr/bin/time`. Load average 23 to 98 over the session (instruction counts do not move with
@@ -1526,9 +1526,9 @@ the distinct sprites, still `Sprite::from_gtf` 5.0 %, of which the row flip alon
 
 **The 27.55 G against 29.10 G.** The same code reads higher on this machine today. Built and
 measured here on the Ninth round's own commits (HD Fury Vineta K, `--ticks 1`, three runs each,
-spread under 20 M): `3788977c2` (the Ninth round's "before") 35.55 G against its recorded 33.86 G
-(+5.0 %), `31e3810ac` (its final build) 29.12 G against 27.55 G (+5.7 %), the merge `40ce19e54`
-29.11 G and the early-reads merge `d31d6bccc` 29.12 G, so no commit since the Ninth round moved the
+spread under 20 M): `fe91c7756` (the Ninth round's "before") 35.55 G against its recorded 33.86 G
+(+5.0 %), `5ed422dcb` (its final build) 29.12 G against 27.55 G (+5.7 %), the merge `eab83ace1`
+29.11 G and the early-reads merge `8bc77108a` 29.12 G, so no commit since the Ninth round moved the
 launch. Not the cause, each measured: an incremental against a non-incremental release build (both
 29.11 G), the official mods (an empty `OAG_MODS` reads 28.89 G, -0.2 G), a cold against a warm
 scratch profile (29.11 G both), a package update (`mesa`, `vulkan-radeon` last upgraded on
@@ -1555,7 +1555,7 @@ bottom-up picture by copying whole rows, and both byte-iterator flips use it: th
 (`Sprite::from_container`) and the HUD sheet's (`oag_hud::sprite`, a second instance the same
 profile showed). Both run only while a race or a screen loads (`oag_raceplay::assets`' effects loop,
 `Sheet::build*`), so no frame time moves. HD Fury Vineta K, `--ticks 1`, frame-pointer
-non-incremental release builds of main (`679f47fbc`) and of the change, scratch `XDG_*`, five
+non-incremental release builds of main (`b04af7076`) and of the change, scratch `XDG_*`, five
 interleaved `perf stat -e instructions:u` pairs after a discarded first pair, load 6 at the start
 and 4 at the end:
 
@@ -1587,7 +1587,7 @@ the first race frame on Pulse PSP and HD Fury, in three cases: the same circuit 
 mode, another circuit with the same ship, the same circuit with another ship. Pixels identical,
 peak RSS within the budget, the first race no slower, the simulation untouched.
 
-**Method.** Frame-pointer release builds of main (`7b69ade4c`) and of the change, one process
+**Method.** Frame-pointer release builds of main (`685ba82df`) and of the change, one process
 per run racing twice down the player's path (`--drive`: RACEBOX, LAUNCH RACE, the circuit, a
 1.5 s dwell on Ship Select so the read-ahead store gets the window a player gives it
 (`wait 1500`), 30 ticks of race, pause, QUIT RACE, then the second race), `--no-audio
@@ -1720,7 +1720,7 @@ launch cheaper on HD); creating the pipelines on several threads is the cut, est
 -65 % of a cold race-build for four threads; a persisted pipeline cache adds nothing on
 a machine whose driver already keeps one.** No product code changed.
 
-**Method.** A release build of main (`ff44ad785`, built once, `debug = 1`), the development
+**Method.** A release build of main (`c20954413`, built once, `debug = 1`), the development
 desktop (24 hardware threads, RX 7800 XT, RADV NAVI32, Mesa 26.3.1), the headless `--drive` route
 of the Fourth round (RACEBOX, LAUNCH RACE, circuit, Ship Select, 30 ticks, `--seed 7 --no-audio
 --no-effects --no-intro`, no mods, a scratch profile). **Cold** is a fresh `MESA_SHADER_CACHE_DIR`
@@ -2001,7 +2001,7 @@ the menu previews' `KeptBuildCache`, the foliage worker, the `scene attachments`
 its error scopes are per thread, so a validation error on a worker goes to the uncaptured-error
 handler; no race-build code pushes a scope around a scene build.
 
-**Method.** Release builds (`debug = line-tables-only`) of main `4f5e9094d` and of the branch, the
+**Method.** Release builds (`debug = line-tables-only`) of main `d124e8168` and of the branch, the
 Thirteenth round's `--drive` route and layer (`scripts/vk-census/run.sh`, a fresh
 `MESA_SHADER_CACHE_DIR` per cold run), base and branch interleaved, three runs each, load 8.1 to
 10.1, a lead gate holding the lock throughout (the machine was never idle tonight). `census.py steps`
@@ -2127,11 +2127,11 @@ and Omega's `race-load` path**, and **the Mali driver's shader compiler on the S
 same build the earlier Deck table used; `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
 --arm64-only` for the S21), made in one worktree, never a second one:
 
-- **after** is main at `912d3e140`.
-- **before** is `fbc7005f3` (the commit before the drive) **plus two measuring-only changes,
-  cherry-picked**: the `load_trace` branch (`b7850030c`..`97bf02d6e`, +0.05 % instructions, nothing
+- **after** is main at `b07b77f1c`.
+- **before** is `6edcab6ff` (the commit before the drive) **plus two measuring-only changes,
+  cherry-picked**: the `load_trace` branch (`0ed48548f`..`8d9aa9de7`, +0.05 % instructions, nothing
   else, `Reading a load from the log`) so the before side prints a stage table at all, and
-  `a93ab1a40` (the drive's `wait N` step and the confirm line, whose parent code it does not
+  `4008bc12d` (the drive's `wait N` step and the confirm line, whose parent code it does not
   touch). Built as branch `device-load-base` (`23b6d5ab3`). `--measure-race-load` itself exists on
   both sides.
 
@@ -2284,7 +2284,7 @@ run's `logcat` and log are kept. **Installs interleave**: install the before APK
 title, install the after APK, one launch per title, three rounds (Pulse PS2 needed rounds 2 to 5:
 the first launch after an install sometimes took the app over 2.5 s to appear, and the script
 gave up on it, which lost three PS2 launches; the wait is 30 s now). Peak memory is `VmHWM` of `/proc/<pid>/status` at 1 Hz, which includes the GPU's
-mappings (Perfetto's PSS read 309 MB for Pulse on `d5bfef6`; this is not that figure). The
+mappings (Perfetto's PSS read 309 MB for Pulse on `4fb044e`; this is not that figure). The
 AP sensor ends every launch at 47 to 54 degrees C, so run 2 and later launches have a hot
 phone: **run 1 is the figure**, run 2 is quoted only where the two agree. Medians of three
 launches (ps2: four before, three after).
@@ -2379,7 +2379,7 @@ change in the race. **A persisted cache cuts the second launch to 1.8 s (Pulse) 
 persisted pipeline cache" below.
 
 **Method.** SM-G991B (Mali-G78 r38p0), `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
---arm64-only` of main `60fd6a990`, USB, `--no-audio --no-intro --measure-race-load 2` from the launch
+--arm64-only` of main `8dd552164`, USB, `--no-audio --no-intro --measure-race-load 2` from the launch
 file with `OAG_PIPELINE_WORKERS=N` as its own line and `OAG_LOG_FILE_FILTER=warn,oag=debug` for the
 stage table. Each launch waits for the AP sensor to read 33.0 degrees C or less, so the loads all start
 at AP 32 to 33 and skin 29 to 32 and end at AP 41 to 57. Three launches per count and title, the order
@@ -2418,7 +2418,7 @@ In the load-timing runs above the `pipeline-compil` count is above 0 only during
 0 from there to the end of the process (both races and run 2's load).
 
 **One baseline moved, open.** 0 workers read 14.4 s on Pulse against the 13.7 s of the same phone on
-`912d3e140` above (HD 33.1 against 32.3). Both builds compile inline, so the difference is not the
+`b07b77f1c` above (HD 33.1 against 32.3). Both builds compile inline, so the difference is not the
 workers; nothing here separates the commits between them. Settle it by interleaving an APK of each at
 `OAG_PIPELINE_WORKERS=0` with the AP gate.
 
@@ -2531,7 +2531,7 @@ between pipelines only through a cache object the application hands it, and a ra
 stages (Pulse's 108 pipelines are 73 SPIR-V modules, "Thirteenth round"). On the workstation's RADV,
 which keeps its own, an empty object changes nothing (below).
 
-**S21, the wired build.** One APK (`f17878b5c`), three launches per cell, interleaved, AP gate;
+**S21, the wired build.** One APK (`37e56daaf`), three launches per cell, interleaved, AP gate;
 "off" is `OAG_PIPELINE_CACHE=0`, "first" has the file deleted, "second" reads what "first" left:
 
 | Median [min..max] of three | off | first launch | second launch |
@@ -2556,14 +2556,14 @@ grew the file from 1.95 to 2.04 MB; which pipelines those were is not establishe
 in the same samples (medians of three, off / first / second): the first race's steady `VmRSS`
 2,837 / 2,839 / 2,834 MiB and its load's peak 2,894 / 2,931 / 2,894; the second race of the process
 steady 2,874 / 2,940 / 2,916, ranges overlapping. A driven race of its own (`--race --autopilot
---seed 1 --script 60:quit`, build `8598a3b`, three per arm, each from AP 33.0): `VmRSS` median of
+--seed 1 --script 60:quit`, build `ffd061e`, three per arm, each from AP 33.0): `VmRSS` median of
 the last 20 s 2,749 [2,722..2,814] off, 2,795 [2,599..2,858] first, 2,780 [2,693..2,783] second;
 peak `VmHWM` 2,803 / 2,868 / 2,822; `dumpsys meminfo` native heap PSS 45 s in 668 [667..676] / 688
 [660..706] / 651 [649..655] MiB. Every range of the first launch overlaps the "off" one, so these
 runs resolve no held cost; a held 20 to 45 MiB is not excluded. The cause of the load peak is not
 shown: the reading is the driver's own memory while it compiles into an empty cache.
 
-**The threaded build** (`8598a3b`), one launch per cell: Pulse PSP 8,951 / 5,505 / 1,461 ms and HD
+**The threaded build** (`ffd061e`), one launch per cell: Pulse PSP 8,951 / 5,505 / 1,461 ms and HD
 18,578 / 12,210 / 4,914 ms (off / first / second), inside the table's spread except HD "off" and
 Pulse "first", which are 1.2 s and 0.2 s above it.
 
@@ -2676,7 +2676,7 @@ lines and `files/state/oag/logs/oag-game.log` for the stage tables, the profile 
 `simpleperf record --app org.openantigrav.game -e cpu-clock -f 1000 -g --duration 20` and
 `simpleperf report --sort comm|dso,symbol --symfs <dir holding liboag_android.so>`.
 
-Safe for determinism: this section changes no code. The before build is `fbc7005f3` with the
+Safe for determinism: this section changes no code. The before build is `6edcab6ff` with the
 `load_trace` branch and the drive's `wait` step on top, which change no simulation crate.
 
 ### Fifteenth round (2026-12-03): the own-shield hull shells are built on a thread each
@@ -2696,7 +2696,7 @@ as before. A slot that wears another slot's craft takes its shell afterwards. Th
 lines now follow the grid's other lines.
 
 **Method.** Workstation (24 threads, other builds running: load average 18 to 65, median about 42,
-**never idle**), release builds of `cad3fd9c8` and of the change, `gamescope --backend headless -W
+**never idle**), release builds of `e3b8cce49` and of the change, `gamescope --backend headless -W
 1280 -H 720` on the real GPU, a fresh profile with only `graphics.own_shield = true`, `--no-audio
 --no-intro --measure-race-load 2`, `RUST_LOG=warn,oag=debug`. Fourteen rounds per title (two sets
 of seven), the two binaries interleaved with their order alternating. Medians, min to max, ms.
@@ -2722,7 +2722,7 @@ once). Frame time cannot move: the shells are byte-identical
 shield --hold cross --press square --size 960x544 --ticks 400` is pixel-identical before and after
 on all three. `just check-web` passes.
 
-**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `cad3fd9c8` and of the
+**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `e3b8cce49` and of the
 change), a copy of the maintainer's profile with `graphics.own_shield` on, per title three launches
 each, interleaved:
 
@@ -2744,7 +2744,7 @@ the sky and the water tag. That map is now built in row bands on a thread beside
 with enhanced water, press to first race frame is 18 to 23 % shorter on Pulse PSP, Pulse PS2 and
 Pure on the workstation, and pictures, `race-load` and peak memory are the same.**
 
-**The Deck's table above predates the pipeline workers** (it is `912d3e140`), so its `race-build`
+**The Deck's table above predates the pipeline workers** (it is `b07b77f1c`), so its `race-build`
 stage mix is stale; do not rank cuts off it.
 
 **What each stage needs** (read in `Stage::build_race_stage` and `race::Scene::new`, not
@@ -2790,7 +2790,7 @@ race-load landed            483.3    2.0  main          489.7    2.2  main
 scene: targets and shadows  485.9  267.2  race-build    492.4    1.5  race-build
 ```
 
-**Method.** Workstation (24 threads, RX 7800 XT, RADV), release builds of `ff3953faf` and of the
+**Method.** Workstation (24 threads, RX 7800 XT, RADV), release builds of `2a7a48bdb` and of the
 change, `gamescope --backend headless -W 1280 -H 720`, a private profile (defaults, or `water =
 enhanced` in the title's render profile), warm driver cache, `--no-audio --no-intro
 --measure-race-load 2`, `RUST_LOG=warn,oag=debug`, six rounds, the binaries interleaved with
@@ -2845,7 +2845,7 @@ hand-over turns the water circuits red).
 overlapping it means handing the build the circuit before `race-load`'s tail (effects, HUD,
 textures) has run, which `Loaded` as one value does not allow.
 
-**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `ff3953faf` and of the
+**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `2a7a48bdb` and of the
 change), a copy of the maintainer's profile, per title three launches each, interleaved:
 
 ```sh
@@ -2917,7 +2917,7 @@ the load 7 of HD's 22 requests go unused.
 **Measured** on the workstation (RX 7800 XT, RADV), the census route of "Reading a load from the
 log" (RACEBOX, LAUNCH, picker, Ship Select, 30 ticks of race; `scripts/vk-census/run.sh` with a
 fresh `MESA_SHADER_CACHE_DIR` per cold run and `OAG_PIPELINE_CACHE=0`). Arms per round, rotated:
-`off` (this binary, `OAG_EARLY_PIPELINES=0`), `early` (this binary), `base` (main at `872c27896`).
+`off` (this binary, `OAG_EARLY_PIPELINES=0`), `early` (this binary), `base` (main at `f2b3edc40`).
 "Paired" is the median of the per-round differences against `off`, the same code but for the
 pass. Load averages are those of the runs: other members' test-data runs shared the machine.
 
@@ -3006,7 +3006,7 @@ earlier unpinned pair (+12.5 % CPU p50, with the `on` run at load 28 and the `of
 nothing either way. 2048 and Omega, unpinned at load 3
 to 8: frame p50 +0.1 % and -0.7 %, the same draw counts.
 
-**Steam Deck** (LCD, RADV; `just appimage-portable` of `872c27896` as `base` and of this branch as
+**Steam Deck** (LCD, RADV; `just appimage-portable` of `f2b3edc40` as `base` and of this branch as
 `early`; HD Fury, the `--measure-race-load 2` command below, `gamescope --backend headless` at each
 size, `vsync = "off"` and `frame_limit = "unlimited"`; cold = fresh XDG and Mesa cache plus
 `OAG_PIPELINE_CACHE=0`, warm = the same directories launched again; arm order rotated, 5 rounds

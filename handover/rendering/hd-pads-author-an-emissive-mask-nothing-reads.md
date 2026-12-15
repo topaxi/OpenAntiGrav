@@ -160,7 +160,7 @@ Three things it changes:
    else the runtime feeds in, which is exactly what steps 2-3 below would
    find.
 
-   > **Corrected 2026-09-16, commit `91071e60`.** The paragraph above is
+   > **Corrected 2026-09-16, commit `01702380`.** The paragraph above is
    > wrong about "cannot come from this material record" - see the `## Open`
    > section's first bullet. The `_ne`-gated term's own colour constant
    > (`0xce5c4410`, `W_Cycle`) *is* authored per material instance and *is*
@@ -186,7 +186,7 @@ Three things it changes:
    recollection is of a different title's pad. Nothing here decides between
    those three.
 
-   > **Reversed 2026-09-16, commit `91071e60`.** "Negative result" was wrong:
+   > **Reversed 2026-09-16, commit `01702380`.** "Negative result" was wrong:
    > `0xce5c4410` (`W_Cycle`) is a material-authored tint after all, and its
    > value on `talons_junction` is `[1.0, 0.0, 0.0, 0.0]` - red. It reads at
    > 82 confidence through the register trace only because the trace was run
@@ -403,7 +403,7 @@ whether to spend on wiring it at all, and the two RE leads.
    `0,0,0` on every measured chunk) or a `.rcsmaterial` parameter. If a
    consumer patches a shader constant from one of these fields, that is the
    runtime mechanism the material's static `W_Cycle` colour (settled
-   2026-09-16, commit `91071e60`) would ride on top of; if nothing reads
+   2026-09-16, commit `01702380`) would ride on top of; if nothing reads
    them, this is a second "authored but unwired" gap, the same shape as the
    emissive mask itself. **Do not wire a cooldown grey by guessing which of
    these it is** - trace the consumer first.

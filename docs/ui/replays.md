@@ -336,7 +336,7 @@ a Time Trial from RACEBOX, Pulse PSP EU and HD/Fury EU decrypted):
 Headless frames run unthrottled, so the before rows are the loading screen's frames drawn as fast as
 the machine goes; on screen they are its minimum time. The viewer's pictures at sim ticks 60, 1,500
 and 4,500, and the end menu right after EXIT and 700 ticks later, are **byte-identical** to `main`'s
-(`2a64f15fd`) on both titles, and `main` against itself is byte-identical too.
+(`0432df317`) on both titles, and `main` against itself is byte-identical too.
 
 A Single Race is byte-identical as well, on both titles (2026-11-28, same setup, against the same
 binary with `Session::rewatch_path` made to return early by hand, so the watch loads; sim ticks

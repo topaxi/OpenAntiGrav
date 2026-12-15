@@ -431,7 +431,7 @@ move by it.
   colour tap at `uv1.y + 0.3 m`, also wired; `m` carries the volumes, which a measured re-landing moved by `0.01`
   ([detonator-mine-material.md](detonator-mine-material.md), "The visualiser's level"). Confidence **80** (both programs
   read end to end; the pose's scale at 65, unchanged).
-- **Measured on the pair, three mines.** Same `theirs.png`, ours rendered at `main` (`d28fc9db9`, the spin merge's render
+- **Measured on the pair, three mines.** Same `theirs.png`, ours rendered at `main` (`771a42f70`, the spin merge's render
   unchanged). Each near mine projected with the pair's own `--camera-pose` and `--camera-fov 68.0996` (focal 798 px), its
   ring scale `1 + 0.4 (football - 1)` from the pair's `football_scale`. Violet mask `b > 150, r > 100, b - g > 60, r - g > 30`;
   for the middle mine, centre searched over +-10 px and the 3 px annulus with the highest violet share kept:
@@ -457,7 +457,7 @@ move by it.
   original is black, and the violet panels beside it. So no ring change can bring the pair under 10.
 - **Not wired, so no test added.** The ring's scale law is pinned by
   `tests::detonator_craft::a_laid_mines_visualiser_ring_faces_the_camera_and_follows_the_footballs_size`.
-  `5fac71320` (the volumes) was not re-landed: the radius is already right, so the brief's condition for it did not hold.
+  `a81d61afd` (the volumes) was not re-landed: the radius is already right, so the brief's condition for it did not hold.
 - **Pairs** (this tree, unchanged): `mines-ahead` 12.51, `pad` 7.61, `cannon-volley` 14.32, `cannon-volley-hot` 10.31.
 - **2048 and Omega: not checkable.** Both ship `electric_visualiser` and draw it ("The visualiser, wired"), but no 2048 or
   Omega Detonator pair has a lit near mine to measure a ring radius on.

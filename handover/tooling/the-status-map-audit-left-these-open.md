@@ -10,7 +10,7 @@ summary: "Status-map level calls need a maintainer or the page's lower-level rul
 2026-09-23. `docs/overview/status.md` had drifted behind the code: Sideshift,
 HD's sky, fog and SFX, and Pulse's and HD's bloom were all marked unstarted
 while built. An audit walked every non-✅ cell and corrected about 25 of them
-(merge `5ad05f6a`). This thread carries what it did not land.
+(merge `f2b8ff39`). This thread carries what it did not land.
 
 ## Cells it could not settle (still `⬜ ?`, deliberately)
 
@@ -84,7 +84,7 @@ Checked still stale at the time of writing unless marked:
   implemented".
 - `docs/ui/selection-screens.md` "The flow" and
   `crates/ui/src/menu/definition.rs` about 388-398: "Pure, HD, 2048 have no
-  race box". Pure has had one since `f6f82bc3`.
+  race box". Pure has had one since `a04ded82`.
 - `docs/ghidra/functions/ps2-pulse-eu/loading-screen.md` "Not determined":
   where `LoadingPulseOverlay.mip` lives on PS2 is answered by
   `crates/render/src/loading.rs` about line 365. The same page says

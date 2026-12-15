@@ -241,7 +241,7 @@ accept the indirection is not enumerated** - only `Color` on a text widget's
   the *element* vocabulary matches is still open.
 - How layout and anchoring are expressed.
 
-## Recovering a start tag missing its own `>` (fixed 2026-09-25, `876b5d4d`)
+## Recovering a start tag missing its own `>` (fixed 2026-09-25, `cb48de01`)
 
 **Fixed.** `tag_end` (`crates/tables/src/fexml.rs`) used to have no recovery
 for a `<Tag ...attr="value"</Tag>` shape - an opening tag missing the `>`

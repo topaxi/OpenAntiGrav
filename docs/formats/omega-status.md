@@ -362,7 +362,7 @@ page takes which row. The `--menu-page grid-select`/`cell-select` stills draw it
 page's picture). **The live campaign stage draws it too, and did before this was written**
 (`menu_stage.rs` hands the stage's `shown` picture, the movie or else the style's
 `Live::picture`, to every campaign list builder, and `Live::tick` runs per frame): walked windowed under
-Xvfb + lavapipe on `main` `4def1665` plus the texture-limit change, language -> `Main Menu` -> `RACE CAMPAIGN`
+Xvfb + lavapipe on `main` `492f4761` plus the texture-limit change, language -> `Main Menu` -> `RACE CAMPAIGN`
 -> `Grid Selection` -> `Cell Selection` by mouse, 2026-10-02, and the scene draws behind all three. The end-of-race screens sit under the
 same widget and do not yet. Omega authors both selection screens
 (`Track_Selection_Definition.xml` and `Team_Selection_Definition.xml`, `data08`/`data09`, the
@@ -476,7 +476,7 @@ them; the reader and the material shape are the same.
 **Omega's `Team Selection` (and its `Player 1`/`Player 2` copies) is HD's file in HD's dialect and now draws
 what HD's does: open model cells, each model's ratings, and the craft.** Reached from RACE -> START -> Track
 Select, and per seat in a split. Before this change every cell was a padlock, the statistics bars empty and
-the `SHIP MODEL` frame blank (`92aba1858` had wired only the screen).
+the `SHIP MODEL` frame blank (`06e50944e` had wired only the screen).
 
 **The roster, off `Data\plugins\teams\Definition.xml` (`data09`, 70,000 bytes; measured).** 19 `PI_Team`:
 five 2048-era (`Feisar2048`, `Qirex2048`, `Piranha2048`, `AG_Systems2048`, `Auricom2048`, four craft each plus four
@@ -554,7 +554,7 @@ measured**), the `speed` craft, confirm, and the race loads and starts on the ye
   does not exist), only `Feisar2048\1`..`\4` do. `oag_title::GuestRoster::offered` (data, `true` on Omega's roster, `false` on 2048's HD-derived twelve,
   which stay reachable through RACE REMIX only) lets `boot::roster::load_teams` offer a guest roster's team when **every** craft its table names resolves
   its hull and tuning in the roster's own directories (`ships_for`/`handling_dir_for`). The load report's "declared team(s) have no ship" line is gone on
-  Omega. Compared with a build of `28d164268`: HD's Ship Select frames are byte-identical and 2048's team list is the same five; 2048 has no
+  Omega. Compared with a build of `0a843314b`: HD's Ship Select frames are byte-identical and 2048's team list is the same five; 2048 has no
   ship-select page to compare.
 - **The join is data.** `Team::hex_cells` and `variant_stats` take the `VariantJoin` (`RaceDefaults::join_for`, the variant table's own join, a suffix
   for a team with none): `Data\...\Feisar2048` + `3` is `...\Feisar2048\3`, where the old suffix append gave `Feisar20483`. `Team::model_for_directory`
@@ -579,7 +579,7 @@ measured**), the `speed` craft, confirm, and the race loads and starts on the ye
   (`RaceDefaults::names_no_craft`): nothing chose which craft an AI flies, and a bare `Feisar2048` is not a directory. A race's opponents are the HD-era teams
   as before, whoever the player is; whether the original mixes eras is unmeasured. A player's pick reaches the race through the usual
   `apply_race_team`/`combine_variant` (`Feisar2048` + `3` = `Feisar2048\3`), pinned by a test.
-- **Frames.** HD's Ship Select frames (Feisar `_c1`, Mirage `_n1`) are byte-identical to a build of `28d164268`. Omega's HD-era frames differ in the two
+- **Frames.** HD's Ship Select frames (Feisar `_c1`, Mirage `_n1`) are byte-identical to a build of `0a843314b`. Omega's HD-era frames differ in the two
   neighbour columns (the wrap now shows 2048-era neighbours) and by at most 2/255 on a few frame lines, the sprite sheet having grown by the five logos and
   forty thumbnails.
 
@@ -980,7 +980,7 @@ chevrons), so Omega's program does something else with these samplers, or the em
 or find another `*_displacement2out` surface in a shadPS4 frame.
 
 Checked: `omega/vineta-k` 48.19, unchanged (no material of the family); HD pairs `hd/anulpha-pass`, `hd/talons`,
-`hd-race/talons-pack` and the 2048 Vita pairs byte-identical to a build of `93e01ff43`.
+`hd-race/talons-pack` and the 2048 Vita pairs byte-identical to a build of `c7b25c1e1`.
 **2048: checked, applies, not wired visually.** Vita's base `data.psarc` ships `cf_chevron_pulse` (16 materials in 2
 models) and `dlc1` 30, with the same names; the take-condition admits them and no 2048 pair shows them, so the draw is
 unseen. 2048's Vita materials carry a readable GXP program, which is the cheaper place to read the law than Omega's GCN.
@@ -1299,7 +1299,7 @@ Same method, same circuit (Tech De Ra forward, `--race --hold cross --ticks
 300 --screenshot`, debug build, peak from `getrusage`, steady RSS read at the
 last log line; the two builds were run back to back on one machine):
 
-| | before (main `503eb268`) | after |
+| | before (main `ad28da7f`) | after |
 | --- | ---: | ---: |
 | **Peak RSS** | **3,417 MiB** | **792 MiB** |
 | RSS at the still, after every upload | 2,650 MiB | 560 MiB |
@@ -1523,7 +1523,7 @@ the player's craft swings, as on Pulse; a rival's flaps stay stowed.
   the real disc, `omega_lightmap_ground_truth`.
 
   Frames (`oag-game --no-audio --race --hold cross`, debug, 1440x816,
-  before from `main` `679bd898`):
+  before from `main` `73029de6`):
 
   | frame | clipped white before -> after | mean luminance |
   | --- | --- | --- |
@@ -2694,7 +2694,7 @@ are the open part, not checked here.
 
 **Wired** (`mesh::rcs::psp2::crowd`, `hull_normal.wesl`): a crowd material whose file reads eye gets a `PROGRAM_CROWD` entry with `offset = 1`; the plain materials are the `_shadow` twins' sum with `Shadowed = 1`, `Ambient = 0` (the earlier probe left every pixel unchanged, so no formula moves); `shade.wesl` takes `scene.fog.camera - in.world` as the frame's third axis where the entry says so (`hull_frame`). The loader report says `{n} with the eye frame`. Tests: `gcn_ground_truth::the_crowd_materials_weight_the_normal_maps_z_by_the_eye_vector` (both compiles, and the skinned crowd as the control), `omega_crowd_shadowed_check` (every crowd vertex of Sol, Queens Mall and Rockway carries the entry with the eye frame), `omega_crowd_lit_path::the_eye_frame_lights_a_figure_turned_away_as_if_it_faced_the_camera` (drop the shader's third axis and the figure reads dark).
 
-**Measured** (`scripts/compare-decompose.py`'s pair renders, 1920x1080, masks pinned per material from the committed build's skip renders; ours minus theirs, grey; before is main `6a33cf67d`):
+**Measured** (`scripts/compare-decompose.py`'s pair renders, 1920x1080, masks pinned per material from the committed build's skip renders; ours minus theirs, grey; before is main `e35a78ba1`):
 
 | Pair, material (pinned px) | Bias before | Bias after | Mean abs before | Mean abs after |
 | --- | ---: | ---: | ---: | ---: |
@@ -3258,7 +3258,7 @@ The five `tarmac_*`/brick pairs' road `G` goes from 0.68-0.84 to 0.82-1.06 with 
 filter owns; the two `panelmap1` pairs rise a little (their gap is the pixel program, not the filter). The raw mean grey
 rises on all seven, as the older note predicted (correct detail a few pixels out of phase scores worse on a frame whose
 edge correlation is about 0), so the raw score is not the test. The decomposition ran on the main checkout's debug
-binary (`6882828ba`), both settings on the same file.
+binary (`f694b36c8`), both settings on the same file.
 
 **Confidence:** 90 that the game requests 16x on mipmapped colour samplers and the port applies it (source read, then the live S# log, two boots on Metro Park and one each on Empire Climb and Vineta K); 85 that the road materials are among them (A/B by picture and by Laplacian deviation).
 
@@ -3295,7 +3295,7 @@ circuits (only Vineta K was logged in HD mode).
 **Claim tested:** Omega's HD-mode race frames are darker than the original's because ours applies the wrong exposure, tone
 map or scene light, with The Amphiseum ("the original is much brighter than ours"), Modesto Heights, Sebenco Climb and
 Moa Therma as the evidence. **Result: false as a tone-map claim, and false as a brightness claim on two of the four.**
-Method: ours re-rendered from each pair's own flags (main `13b22ac77`, 16x anisotropy, as the page records) against the
+Method: ours re-rendered from each pair's own flags (main `c1135bf0b`, 16x anisotropy, as the page records) against the
 stored `theirs.png`; a local, uncommitted readback of the chain's `(LAvg, t0, t1, E)` and of its 256x256 luma image at the
 screenshot frame (a `COPY_SRC` on the state buffer and the ladder's first target, mapped in `Drop`; the patch is not kept).
 
@@ -3539,7 +3539,7 @@ on Sebenco, is before the curve: scene radiance (the ring puts the original's sc
 
 ### Method
 
-Ours: the four pairs re-rendered from their own flags with the current tree (`408f6fe6e`, anisotropy 16x as the pairs record it)
+Ours: the four pairs re-rendered from their own flags with the current tree (`b1274bff1`, anisotropy 16x as the pairs record it)
 and, for the bloom stage, a local uncommitted switch that zeroes `BloomScale` (the render is otherwise identical; not kept). Theirs:
 the native port (`scripts/wipeout-pc-bloom-knockout.py`; seat 5, own sway, own profile, a copy of the port checkout, no audio). The
 script walks to the grid as the pair script does, freezes the port (`SIGSTOP`), scans its memory for the circuit's own `Bloom.*`
@@ -3565,14 +3565,14 @@ the script finds none. One Modesto boot raced another circuit (Track Select step
 | Stage | Sebenco Climb | Modesto Heights | Moa Therma | The Amphiseum |
 | --- | --- | --- | --- | --- |
 | Frame grey, theirs / ours / signed bias | 103.8 / 85.7 / **-18.1** | 90.8 / 91.5 / +0.7 | 110.2 / 96.3 / **-14.0** | 83.5 / 87.8 / +4.3 |
-| 1. Scene luma before the curve (`LAvg`), theirs against ours (ours at `13b22ac77`) | 0.229 against 0.176: **1.30** | 0.42 against 0.262: 1.60 | 0.472 against 0.385: 1.23 | 0.132 against 0.133: 0.99 |
-| 2. Exposure `E` (min, max pins), theirs / ours (`13b22ac77`) | 0.555 / 0.555 | **0.60 / 0.868** | 1.0 / 1.0 | 2.0 / 2.0 |
-| 3. Curve end `t1`, theirs / ours (`13b22ac77`) | 0.612 / 0.612 | 1.0 / 1.0 | 1.571 / 1.465 | 1.0 / 1.0 |
+| 1. Scene luma before the curve (`LAvg`), theirs against ours (ours at `c1135bf0b`) | 0.229 against 0.176: **1.30** | 0.42 against 0.262: 1.60 | 0.472 against 0.385: 1.23 | 0.132 against 0.133: 0.99 |
+| 2. Exposure `E` (min, max pins), theirs / ours (`c1135bf0b`) | 0.555 / 0.555 | **0.60 / 0.868** | 1.0 / 1.0 | 2.0 / 2.0 |
+| 3. Curve end `t1`, theirs / ours (`c1135bf0b`) | 0.612 / 0.612 | 1.0 / 1.0 | 1.571 / 1.465 | 1.0 / 1.0 |
 | 4. Bloom the original adds (whole frame, grey) | **+3.5** sd 0.4 (boots +3.15, +3.73; 10 samples) | 0.2 to 5.1 (boots +5.1, +0.4, +0.2) | -0.8 to +1.4, about 0 | 1.4 to 4.8 (2 boots, 7 samples) |
 | 4. Bloom ours adds | **0.00** | +3.42 | +0.63 | +6.49 |
 | 5. Flat HUD yellow (position hexagon, R G B median), theirs / ours | 233 233 39 / 219 219 16 | 233 233 35 / 217 217 15 | 233 233 35 / 217 217 14 | 233 233 33 / 219 218 15 |
 
-Stages 1 to 3 are the earlier lanes' live reads (`omega-luma-read`, the ring and the object's own coefficients). **The "ours" values of rows 1 to 3 are from `13b22ac77`**, before the sky, snow and rock programs brightened ours' frame (Sebenco 81.5 to 85.7 grey, its snow box 97.3 to 133.0); they were not re-read on `408f6fe6e`. An inversion of the current bloom-free frames (a lower bound: the clip at `t1` hides the brightest surfaces; it recovered 96 % on Sebenco on the old tree) puts ours' Sebenco `LAvg` at 0.187 or more (ratio 1.23 or less, about 1.18 at the old recovery), and Modesto's, Moa's and Amphiseum's inversions are too lossy to use (74 to 83 % recovery). Stage 4 is this lane's. Sebenco's bloom by box (grey the knockout removes, two boots): building left **-9.1 and -11.7** by boot (the lit Senco sign),
+Stages 1 to 3 are the earlier lanes' live reads (`omega-luma-read`, the ring and the object's own coefficients). **The "ours" values of rows 1 to 3 are from `c1135bf0b`**, before the sky, snow and rock programs brightened ours' frame (Sebenco 81.5 to 85.7 grey, its snow box 97.3 to 133.0); they were not re-read on `b1274bff1`. An inversion of the current bloom-free frames (a lower bound: the clip at `t1` hides the brightest surfaces; it recovered 96 % on Sebenco on the old tree) puts ours' Sebenco `LAvg` at 0.187 or more (ratio 1.23 or less, about 1.18 at the old recovery), and Modesto's, Moa's and Amphiseum's inversions are too lossy to use (74 to 83 % recovery). Stage 4 is this lane's. Sebenco's bloom by box (grey the knockout removes, two boots): building left **-9.1 and -11.7** by boot (the lit Senco sign),
 snow sky -1.4, yellow floor and right wall 0.0. Moa's sky/city reads -4.1 and +2.0 on its two boots (it flips sign: drift, so no
 claim); Modesto's boxes move together with the frame mean (drift again).
 

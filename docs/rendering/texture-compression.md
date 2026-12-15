@@ -154,7 +154,7 @@ the APK now carries the NDK's `libc++_shared.so` (1.8 MB, about 0.6 MB compresse
 
 ## The default on a fresh profile (S21)
 
-2026-12-04 (`astc-auto`), release arm64 APK of `50365154c` without `dev-cli`, installed over the
+2026-12-04 (`astc-auto`), release arm64 APK of `2540483f6` without `dev-cli`, installed over the
 previous build. The phone's profile, replays and texture cache were moved aside, so settings were
 fresh (`texture_compression = "auto"` written, nothing chosen). HD Vineta K, launch file
 `--race --track /data/environments/01_vineta_k/track.vex --autopilot --no-intro --no-audio

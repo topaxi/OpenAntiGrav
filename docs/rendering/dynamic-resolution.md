@@ -848,7 +848,7 @@ framing, craft and HUD, softer horizontally, no stale columns at the right edge.
 ## The fixed cost over the period (2026-10-19)
 
 Report: Pulse (PS2) "always renders full resolution, no matter the value" on the Steam
-Deck, Pulse (PSP) scaling as expected. Not the platform and not `bb542a73a` (only menu
+Deck, Pulse (PSP) scaling as expected. Not the platform and not `a24591d67` (only menu
 values and the default floor): the maintainer's PS2 row is the one with
 `reconstruction = "fsr3"`, `target_fps = "90"`, and the Deck's gamescope was on a
 3840x2160 output. FSR 3.1's presented half measured 11.99 ms there against an 11.11 ms
@@ -872,7 +872,7 @@ and `oag_game::settings::tests::a_render_scale_below_100_shrinks_every_title_and
 
 ## On the Steam Deck: HD Zone against a time trial
 
-2026-11-26, at `790ad033b` (before TARGET FPS `original` existed). The report: on a Deck, HD's
+2026-11-26, at `ec910910c` (before TARGET FPS `original` existed). The report: on a Deck, HD's
 Zone race on Chenghou Project settles at about 75 % under dynamic resolution where a time trial
 on the same circuit holds 100 %.
 
@@ -883,7 +883,7 @@ much deeper than that cost because the Deck's GPU clock falls with the scale: wi
 at its maximum, Zone settles at 0.96 and the time trial at 0.99
 ([below](#why-the-4k-settle-is-so-deep-the-gpu-clock-falls-with-the-scale)).
 
-Checked again at `d66a52ae6`, two 4K paced runs each: Zone 0.83 and 0.84, time trial 0.93 and
+Checked again at `2b6a22ce9`, two 4K paced runs each: Zone 0.83 and 0.84, time trial 0.93 and
 0.95 (second half of each run).
 
 ### How it was run
@@ -959,7 +959,7 @@ room to rise. Confidence **90**.
 
 The clock before the pin, under the same pacing:
 
-| 3840x2160, paced, `790ad033b` | fps | mean frame | p99 | median GPU clock |
+| 3840x2160, paced, `ec910910c` | fps | mean frame | p99 | median GPU clock |
 | --- | ---: | ---: | ---: | ---: |
 | Time trial, DRS off | 59.8 | 16.73 ms | 17.23 ms | 1536 MHz |
 | Zone, DRS off | 58.8 | 17.03 ms | 18.58 ms | 1574 MHz |
@@ -968,7 +968,7 @@ The clock before the pin, under the same pacing:
 
 #### With the clock pinned
 
-2026-11-26, at `7654d470a`, same Deck, same command and settings file as above at 3840x2160,
+2026-11-26, at `7bcca8a18`, same Deck, same command and settings file as above at 3840x2160,
 `-r 60`, 70 s, sound on, AC power. The GPU clock was pinned at its maximum in Steam's performance
 settings (`power_dpm_force_performance_level` read `manual`, `pp_od_clk_voltage` SCLK 1600 to
 1600). `hwmon`'s `freq1_input` read 1600 MHz in every sample of every run (two samples a second).
@@ -988,7 +988,7 @@ down.
 
 The build is newer than the unpinned runs', so the DRS-off runs are the bridge: race pass and HD
 bloom cost 8.67 and 3.91 ms in Zone, 7.04 and 4.33 ms in the time trial, against 8.76 and 3.94,
-7.13 and 4.35 at `790ad033b`. The cost at full size did not move. An unpinned run of the same
+7.13 and 4.35 at `ec910910c`. The cost at full size did not move. An unpinned run of the same
 binary was not made (the pin was set by hand in Steam and left in place).
 
 **The test that does not depend on any clock reading.** A pass whose cost is per pixel, on a GPU
@@ -997,7 +997,7 @@ at a steady clock, takes its full-size time multiplied by the mean of the scale 
 | Measured race pass ms over that prediction | Time trial | Zone |
 | --- | --- | --- |
 | Pinned, DRS on (3 runs each; HD bloom the same) | 0.99 | 0.99 to 1.00 |
-| Not pinned, DRS on (4 runs each, `790ad033b` and `d66a52ae6`) | 1.11 to 1.14 | 1.29 to 1.38 |
+| Not pinned, DRS on (4 runs each, `ec910910c` and `2b6a22ce9`) | 1.11 to 1.14 | 1.29 to 1.38 |
 
 Unpinned, the GPU took a third longer per pixel in Zone than at full size. Pinned, it did not.
 The unpinned clocks (about 1100 to 1200 MHz in Zone, 1300 in the time trial, against 1540 to
@@ -1078,18 +1078,18 @@ that carries the whole step); reverted ones 0.93 to 0.97 (the clock rose part wa
 1.10 to 1.13 (the scene got heavier during the sample).
 
 **A GPU at a steady clock does not move.** The Deck with its clock pinned at 1600 MHz is one, so
-the same 4K Zone race as above ran with and without the probe (`432db773b` against the probe's
+the same 4K Zone race as above ran with and without the probe (`6a9934a28` against the probe's
 builds, 70 s, sound on, Deck load 1.0 to 2.3):
 
 | Pinned, Zone 3840x2160 | settled scale (second half), per run | size changes a minute | probes |
 | --- | --- | --- | --- |
 | Before | 0.966, 0.963 | 32, 34 | |
-| After (`a051cfef3`) | 0.963, 0.965, 0.960 | 32, 28, 32 | one a run (0.90 to 0.95), all three reverted, 0.09, 0.6 and 1.0 s after the step |
-| After (`8dc1a3d29`) | 0.968, 0.963 | 32, 32 | one a run, both reverted on a late frame 0.12 and 0.15 s after the step |
+| After (`07b7b728e`) | 0.963, 0.965, 0.960 | 32, 28, 32 | one a run (0.90 to 0.95), all three reverted, 0.09, 0.6 and 1.0 s after the step |
+| After (`ea5393438`) | 0.968, 0.963 | 32, 32 | one a run, both reverted on a late frame 0.12 and 0.15 s after the step |
 
 The first three reverts include the long frame the step itself costs: 29 to 36 ms between frames
 straight after it, at a pinned clock, whatever the scale does next. A late frame inside the step's
-own `COOLDOWN` is therefore not judged (`8dc1a3d29`). The two reverts after that were real: at 0.95
+own `COOLDOWN` is therefore not judged (`ea5393438`). The two reverts after that were real: at 0.95
 pinned, the GPU's frame is about the period, and the normal loop itself flips between 0.90 and
 1.00 there.
 
@@ -1098,7 +1098,7 @@ the RX 7800 XT, in a headless gamescope at 60 Hz: the race pass is 1.3 ms, so th
 with and without the probe (one run each, workstation load 47 to 64, which made the loop CPU
 bound); at the ceiling there is nothing to probe.
 
-**On the Deck, unpinned.** The same commands at `432db773b` (before) and `8a7c3a5cd` (after,
+**On the Deck, unpinned.** The same commands at `6a9934a28` (before) and `8eaea0ead` (after,
 the 1.5 s ramp), 70 s each, runs interleaved, Deck load 0.4 to 2.6. Settled scale is the mean over
 the second half of the frame log's one-second lines; size changes and lost frames (the sum of
 `60 - fps` over seconds under 60) per minute over the race after its first 8 lines; GPU clock and
@@ -1124,7 +1124,7 @@ power the medians over the race.
   alternated, before first); unresolved.
 - **1920x1080 and 1280x800** (Zone, one run each, 60 and 90 Hz): 1.00 before and after, no probe,
   no size change, no lost frame.
-- The first probe build (0.5 s ramp, `8dc1a3d29`), three Zone runs: 0.826, 0.916, 0.865.
+- The first probe build (0.5 s ramp, `ea5393438`), three Zone runs: 0.826, 0.916, 0.865.
 
 ## On the Steam Deck: what holds the clock, and the time trial's late seconds
 
@@ -1149,8 +1149,8 @@ Docked, the 1040 MHz park does not happen:
 
 | 3840x2160, 60, `auto` clock, docked | runs | settled scale | GPU clock, median | socket power, median | frame-log lines with p99 over 20.8 ms |
 | --- | ---: | --- | ---: | ---: | --- |
-| Zone, `432db773b` (the build that parked undocked in 3 of 3 runs) | 2 | 0.93, 0.93 | 1600 MHz | 14.9 W | 12, 5 |
-| Zone, main `da0a4e53e` (full sampler) | 2 | 0.93, 0.93 | 1600 MHz | 14.9, 15.0 W | 20, 15 |
+| Zone, `6a9934a28` (the build that parked undocked in 3 of 3 runs) | 2 | 0.93, 0.93 | 1600 MHz | 14.9 W | 12, 5 |
+| Zone, main `1bbcb9d44` (full sampler) | 2 | 0.93, 0.93 | 1600 MHz | 14.9, 15.0 W | 20, 15 |
 | Zone, main with the probe merged (`e8e7665ff`) | 2 | 0.93, 0.93 | 1600 MHz | 14.9 W | 10, 16 |
 
 Two more Zone runs of main with the older light sampler also read 1600 MHz and 15.0 W (12 and 13
@@ -1162,7 +1162,7 @@ lines), so the heavier sampler is not what raises the clock.
   but the Deck was not undocked again to reverse it. Why a docked Deck raises the clock is not
   measured.
 - **Per-pixel GPU cost did not change.** Pass time times the clock, over the share of full size
-  drawn, for `432db773b`: race pass 13.2 to 13.4 kilocycles parked and docked alike, HD bloom 6.0
+  drawn, for `6a9934a28`: race pass 13.2 to 13.4 kilocycles parked and docked alike, HD bloom 6.0
   against 6.2. Present-size passes (FXAA, blit, HUD) cost 2.6 against 3.2.
 
 ### Method
@@ -1216,7 +1216,7 @@ From the trial build's raw Zone samples (clock, busy and power only; no throttle
 ### The time trial's late seconds are not the probe
 
 Order after, before, before, after (the earlier set ran before first). "Before" is main
-`da0a4e53e`, "after" is that with the probe merged.
+`1bbcb9d44`, "after" is that with the probe merged.
 
 | 3840x2160 time trial, docked | build | settled scale | lines with p99 over 20.8 ms | of those near a size change / near nothing | probes inside the window |
 | --- | --- | ---: | ---: | --- | ---: |
@@ -1257,7 +1257,7 @@ docked Deck only; it stayed docked. Recipe for a later undocked pass, about 8 mi
 
 ## On the Steam Deck: TARGET FPS `original` against the budget loop
 
-2026-11-26, at `d18b06815`. The question: on a Deck, does TARGET FPS `original` (HD's width
+2026-11-26, at `d636b3378`. The question: on a Deck, does TARGET FPS `original` (HD's width
 throttle) hold the Rocket barrage closer to its frame target than TARGET FPS `default`?
 
 **No, at all three sizes.** At 1280x800 and 1920x1080 it is barely different from no dynamic

@@ -96,7 +96,7 @@ fn repo() -> PathBuf {
 /// That variable escalates *optional* inputs - a disc image nobody is obliged
 /// to have - and a tracked file is not optional. Gating it there is precisely
 /// how five of the six reference captures went missing for weeks without a red
-/// build; see `5e940717`, which did this for the two `oag-trace` tests in the
+/// build; see `4af85008`, which did this for the two `oag-trace` tests in the
 /// same lane.
 fn require_capture(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| {

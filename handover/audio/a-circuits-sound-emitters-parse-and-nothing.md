@@ -11,7 +11,7 @@ summary: "What reclaims the original's latched emitter voice is unread, and the 
 is on
 [track-sound-emitters.md](../../docs/ghidra/functions/psp-pulse-usa/track-sound-emitters.md),
 which is the durable record - **do not requote its layout table here**. This
-thread's title is now stale: `8b6eaf56` (2026-09-06) landed the half that did
+thread's title is now stale: `5e66a7e3` (2026-09-06) landed the half that did
 not - **the circuits are audible**, `oag_sound::sfx::TrackEmitters`
 opens a held looping voice for every `sound` `0x3e1` node inside its radius
 and stops it when the listener leaves, and a headless lap renders to a WAV.
@@ -113,7 +113,7 @@ on Pulse (30 s, 16_Track) and 0.127 % on HD/Fury (40 s) - same order as the
 
 **This is a large, recent improvement over the 2.3-2.8% this thread and its
 sibling were both citing, and the likely cause is attributable rather than
-measured here**: `b46c6659` (landed 2026-09-07, after this thread's own last
+measured here**: `c501bb43` (landed 2026-09-07, after this thread's own last
 saturation numbers and after the sibling thread's own last whole-mix clip
 reading) ported `Scream_PanVolumePair`, the SFX pipeline stage the sibling
 thread found carries a live-measured mean **-11.7 dB**. Nobody had

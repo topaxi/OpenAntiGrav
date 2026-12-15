@@ -5,7 +5,7 @@
 mechanism for a weapon pad, reimplemented rather than dropped. See
 [`docs/rendering/pads.md`](../../../rendering/pads.md) for the asset-side
 half (the material's own authored colour, settled separately by commit
-`91071e60`) and psp-pulse-usa's
+`01702380`) and psp-pulse-usa's
 [`pads.md`](../psp-pulse-usa/pads.md) for `WeaponPad_UpdateRefreshTimer`'s
 original, this page's counterpart.
 

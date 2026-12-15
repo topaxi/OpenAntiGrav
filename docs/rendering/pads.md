@@ -835,7 +835,7 @@ would have.
 
 ### Wiring attempted and stopped, 2026-09-25: the glow term reaches output through a multiply, and that multiply's own chain is undecoded
 
-> **Superseded in part, 2026-10-05 and re-read 2026-10-12:** the "specular scalar" the multiply below blocks on is EXP2 fog (negate bit 17 was dropped by the decoder until `6428eae0`); `mesh.wgsl` already does it. The `N.H` power chain (`LG2`/`MUL 32`/`EX2`) is real and is what "Wired, 2026-10-05" reproduces. The opcode naming below (`0x3b` `DIVSQ`) stands.
+> **Superseded in part, 2026-10-05 and re-read 2026-10-12:** the "specular scalar" the multiply below blocks on is EXP2 fog (negate bit 17 was dropped by the decoder until `fc025272`); `mesh.wgsl` already does it. The `N.H` power chain (`LG2`/`MUL 32`/`EX2`) is real and is what "Wired, 2026-10-05" reproduces. The opcode naming below (`0x3b` `DIVSQ`) stands.
 
 **Handover's Next Steps item 1 asked, before touching anything, whether the
 `_ne`-gated term reaches the program's output through ADDs alone (the disc's
@@ -944,7 +944,7 @@ away, but still not what the disc's own microcode computes.
 
 ### Item 1 cleared, 2026-09-25: `0x3b`/`0x3d` are named, off RPCS3's opcode table
 
-> **Superseded in part, 2026-10-05 and re-read 2026-10-12:** the "specular scalar" the multiply below blocks on is EXP2 fog (negate bit 17 was dropped by the decoder until `6428eae0`); `mesh.wgsl` already does it. The `N.H` power chain (`LG2`/`MUL 32`/`EX2`) is real and is what "Wired, 2026-10-05" reproduces. The opcode naming below (`0x3b` `DIVSQ`) stands.
+> **Superseded in part, 2026-10-05 and re-read 2026-10-12:** the "specular scalar" the multiply below blocks on is EXP2 fog (negate bit 17 was dropped by the decoder until `fc025272`); `mesh.wgsl` already does it. The `N.H` power chain (`LG2`/`MUL 32`/`EX2`) is real and is what "Wired, 2026-10-05" reproduces. The opcode naming below (`0x3b` `DIVSQ`) stands.
 
 **Not the existing normalise/rsq hypothesis strengthened - a different
 primary source, found instead.** Mesa's `nvfx_shader.h` (this project's own

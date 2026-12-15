@@ -783,7 +783,7 @@ anything these tests got faster, plausibly from unrelated CPU-cost
 reductions elsewhere in the same window rather than from anything these
 tests touch. **The split from 2026-09-09 needs no further work**: `ai_roll`
 has no valid split beyond the one it already has (its own doc comment and
-`git show 6f7f7711` already argue why a per-circuit split would change the
+`git show 879b3dfe` already argue why a per-circuit split would change the
 assertion rather than merely partition it), and `spawn_heading` is already
 split on both its available axes. Every `check-test-budget` red seen this
 session was contention, not drift.
@@ -1008,7 +1008,7 @@ and read, decompress or decode the same entries, since `cargo nextest` runs
 every test in its own process and shares nothing between them. The rule this
 became is in `CLAUDE.md`'s test-budget section.
 
-Measured with the affected binaries alone, before (`main` at `1511e997a`) and
+Measured with the affected binaries alone, before (`main` at `d45272070`) and
 after, back to back under the gate lock at load 10-18 (contended, so read the
 ratio rather than the seconds):
 
@@ -1056,7 +1056,7 @@ uncompressed) and was not kept.
 
 The first pass's leftover list, worked in order, and two library speedups the
 first pass pointed at. Measured the same way: the affected binaries alone,
-before (`main` at `8ade56390`) and after, back to back under the gate lock,
+before (`main` at `5f7c2d2db`) and after, back to back under the gate lock,
 load 7-20 before and 15-17 after (contended, so read the ratio).
 
 | | tests | summed | wall |
@@ -1381,7 +1381,7 @@ Full runs under the gate lock, `time` around nextest:
 
 | run | tests | suite | user + sys | summed |
 | --- | ---: | ---: | ---: | ---: |
-| `main` at `1fcfd1255` | 8,295 | 822 s, 1 red | | 12,535 s |
+| `main` at `c80ed0082` | 8,295 | 822 s, 1 red | | 12,535 s |
 | redundant walks removed | 8,276 | 738 s | 10,413 s | 11,181 s |
 | plus the collider-level BVH | 8,323 | 610 s | 8,380 s | 9,069 s |
 | plus one tree | 8,341 | 583 s | 8,063 s | 8,616 s |
@@ -1406,7 +1406,7 @@ Four changes in `oag-physics`, each kept only if it moved the cycle count:
 
 | Change | G cycles | Why the answer is the same |
 | --- | ---: | --- |
-| Base (`main` at `544649dcd`) | 18.24 | |
+| Base (`main` at `2565c911b`) | 18.24 | |
 | `CollisionWorld::raycast` folds the walk: the nearest hit is the least `(distance, collider, t, triangle)` over every candidate | 16.73 | The scan takes each collider's least `(t, triangle)`, then the least `(distance, collider)`; `t * length` never decreases as `t` grows for a finite length that is not negative, so the two agree and no visiting order changes a total order. A `NaN` `t` or any other length takes the ascending scan, kept as the reference. `the_folded_nearest_hit_is_the_ascending_scans` |
 | `CollisionWorld::nearest_reset`: one tree over every reset collider's triangles, folded the same way | 15.24 | A collider's box holds its triangles' boxes, so the per-collider box reject removed no candidate. `the_reset_tree_answers_as_each_reset_collider_in_turn` |
 | `Raycaster::raycast_each`: a craft's hover probes walk once over the union of their boxes, each candidate folded into every ray whose own box overlaps it | 15.18 (from 15.45 in its own pair) | A box that overlaps a segment's box overlaps any box holding it, so each ray gets the candidates its own walk visits. `rays_cast_together_answer_as_each_cast_alone` |
@@ -1520,7 +1520,7 @@ Moved out of `CLAUDE.md`, which keeps the rules and the ceilings.
 
   Not done: a run-time sim-only load would also drop the texture decode of the Omega extraction loads (190 `cfg(feature = "view")` sites in `oag-raceplay::load`); the `ribbon` option reaches only the track-art part and an extraction's file set must stay what the lobby reads, so these loads keep the default.
 - **Throughput-bound, not tail-bound (2026-11-05).** One full run (10,889 tests, load 20 to 30): summed test time 14,394 s over 16 threads is 900 s, against 925 s of wall clock, and the slowest test is 124 s, so priority cannot help and only less work can. 389 tests over 10 s hold 71 % of the time. Families by summed seconds: `omega_gnf` 830, `autopilot_original` 617, `omega_transparency` 591, `ai_clean_lap_gate` 541, `omega_wem` 423, `extract` 363, `vita_2048_original_ai` 347, `trackfile` 329.
-- **What the `suite-lane-b` pass measured (2026-11-06).** Summed test time falls from 14,018 s to 12,321 s (-12 %), 10,950 tests, all passed, same command both sides (`flock` on the gate lock, `just test-data --full`, Intel ICD, `OAG_REQUIRE_GAME_DATA=1`), at `8c80fb335` and at the branch: wall clock 896 s to 787 s, load 4 at the start of the first and 8 at the start of the second, 13 to 21 over the minutes before each ended (other work outside the lock ran beside both, so wall is not evidence; the sum moves less). The brief's target was under 9,000 s, so the claim is **false**; the cuts that were honest are below. The "before" column is the same-session rerun at `8c80fb335` (14 of its tests failed on a half-linked `data/` and are filled in with the 2026-11-05 run's times); the 2026-11-05 run sums to 13,895 s.
+- **What the `suite-lane-b` pass measured (2026-11-06).** Summed test time falls from 14,018 s to 12,321 s (-12 %), 10,950 tests, all passed, same command both sides (`flock` on the gate lock, `just test-data --full`, Intel ICD, `OAG_REQUIRE_GAME_DATA=1`), at `04bef8f73` and at the branch: wall clock 896 s to 787 s, load 4 at the start of the first and 8 at the start of the second, 13 to 21 over the minutes before each ended (other work outside the lock ran beside both, so wall is not evidence; the sum moves less). The brief's target was under 9,000 s, so the claim is **false**; the cuts that were honest are below. The "before" column is the same-session rerun at `04bef8f73` (14 of its tests failed on a half-linked `data/` and are filled in with the 2026-11-05 run's times); the 2026-11-05 run sums to 13,895 s.
 
   | Family | 2026-11-05 | rerun | after | Cut |
   | --- | --- | --- | --- | --- |
@@ -1551,7 +1551,7 @@ Moved out of `CLAUDE.md`, which keeps the rules and the ceilings.
   Where the rest is (a CPU sample, in-process `SIGPROF` plus `backtrace`, since `perf` and `samply` are not available: `perf_event_paranoid` is 2 and `ptrace_scope` 1). The fork circuits' AI gate rows spend about two thirds of their CPU learning speed plans (`route_speed_plan`, `hull_ring_for`, `field_speed_plan`: 1.2 to 1.7 s per `Race::start` on `07_Track`), and the clean-lap gate learns them again for each of its five perturbed runs by design (the perturbation reaches the plans). The rest of a tick is `oag-physics` collision queries (`Aabb::overlaps`, the BVH walk, `nearest_reset`) and `oag_ai::Line::walk`. Omega-loading tests that open the `.pkg` spent a quarter of their time inflating PFSC sectors (`miniz_oxide`); fixed 2026-11-06, see the next item. Within an archive 14 to 27 % of `.gnf` texels are byte-duplicates of another entry (data02: 26.6 %); the slices split by `i % 3`, so most duplicates sit in another process.
 
 - **Omega package read and `.gnf` duplicates (suite-decoders, 2026-11-06, Ryzen 9 7900, load 2 to 6).** `oag-disc` inflates PFSC sectors with `zlib-rs` (through `flate2`, already in the build for `chd` and `zip`) instead of `miniz_oxide`, and decrypts a 4 KiB XTS sector as one batch instead of a block at a time. A direct read of `data05.psarc` (685 MB) out of `omega-ps4-eu-patch.pkg`: 365 MB/s, then 455 with the inflate change, then 552 with the batched XTS; the byte hash is the same in all three. `perf` before: `miniz_oxide` 53 %, XTS 20 %. `omega_flies_the_original_autopilot` 9.25 s to 6.86 s. Tests that read `data/extracted` instead of the `.pkg` (`extract_ground_truth`, the `.gnf` sweeps) are unchanged: 7.2 s and 7.3 s. A `.gnf` slice's CPU is 60 % BC7 block decode, 11 % `decode`, 9 % untile; PSARC reads are under 2 %. Duplicate `.gnf` memoisation is not built: see the handover thread for the numbers.
-- **What the `speed-plan` pass measured (2026-11-06).** Speed-plan learning and every race tick got cheaper with the simulation bit-identical. Same command both sides (`flock` on the gate lock, `just test-data --full`, Intel ICD, `OAG_REQUIRE_GAME_DATA=1`), at `6cfd80309` and at the branch: summed test time 12,611 s to 10,753 s, wall clock 804 s to 688 s, 10,961 and 10,966 tests, all passed. Load 6 at the start of the before run and 18 at the start of the after run, so the after run was the more contended one.
+- **What the `speed-plan` pass measured (2026-11-06).** Speed-plan learning and every race tick got cheaper with the simulation bit-identical. Same command both sides (`flock` on the gate lock, `just test-data --full`, Intel ICD, `OAG_REQUIRE_GAME_DATA=1`), at `8ede807ed` and at the branch: summed test time 12,611 s to 10,753 s, wall clock 804 s to 688 s, 10,961 and 10,966 tests, all passed. Load 6 at the start of the before run and 18 at the start of the after run, so the after run was the more contended one.
 
   | Family, summed seconds | Before | After | Change |
   | --- | --- | --- | --- |
@@ -1576,7 +1576,7 @@ Moved out of `CLAUDE.md`, which keeps the rules and the ceilings.
   | `Positions::nearest`: spheres round runs of 32 samples rule out most of the table | 17.9 | Only a run wholly past a length some sample cannot exceed is skipped, with a slack of 1e-4 over rounding of a few parts in ten million. `the_answer_is_the_scans_to_the_bit` |
 
   Equivalence: all 240 runs of `ai_clean_lap_gate` (48 rows, five perturbed runs each) give the same best lap, contact ticks, end state, deaths and end-of-run `RaceSim::state_hash` before and after (`diff -r` empty on a throwaway dump of those fields); `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` prints the same twelve lines. No golden hash or determinism constant moved. Measured and dropped, each within the noise on `track_07_flash` and `track_01_flash`: stored segment lengths for `Line::walk` (+0.6 G cycles alone, -0.2 G at the tip, a table load is not cheaper than a root); a BVH node holding both children's boxes (-0.1 G; the walk averages 18 nodes and 7 leaf tests a query and its cost is branch misses, 25 M queries a row); `Aabb::overlaps` without early exits (no gain). What is left on that row: the single rays (`hover`, `maglock`, `clip`, `sweep`) are 14 % in `Indices::overlapping`, `CageTrack::locate` 3 %, `PadVolume::contains` 5 %, `hull_probes` 5 %.
-- **What the second `speed-plan` pass measured (2026-11-11).** A plan build no longer drives twice what it would drive identically ([`ai.md`](../gameplay/ai.md), "What a build does not drive twice"). Before is `24c1235df`, after the branch; one process each, `learn_speed_plans` on a clone of the started race, process CPU (user plus system of every thread, `/proc/self/stat`) and physics steps actually driven (a counter in `Course::tick`, both in a throwaway unit test). Median of 12 learns a side, the two binaries run turn about, load average 5 to 9, test profile. Every learned plan, report and step count compared as the whole `LearnedPlans` printed with `{:#?}`: byte-identical on all five fields.
+- **What the second `speed-plan` pass measured (2026-11-11).** A plan build no longer drives twice what it would drive identically ([`ai.md`](../gameplay/ai.md), "What a build does not drive twice"). Before is `3aee844f0`, after the branch; one process each, `learn_speed_plans` on a clone of the started race, process CPU (user plus system of every thread, `/proc/self/stat`) and physics steps actually driven (a counter in `Course::tick`, both in a throwaway unit test). Median of 12 learns a side, the two binaries run turn about, load average 5 to 9, test profile. Every learned plan, report and step count compared as the whole `LearnedPlans` printed with `{:#?}`: byte-identical on all five fields.
 
   | Field | Physics steps before | After | CPU before | After |
   | --- | --- | --- | --- | --- |
@@ -1601,10 +1601,10 @@ Moved out of `CLAUDE.md`, which keeps the rules and the ceilings.
 
   What changed, and why each is byte-identical. (1) `PVRTII4BPP` (`pvrtc.rs`): that decoder has since been replaced by one written from the Khronos specification ([pvrtc.md](../formats/pvrtc.md)), so its internals are not described here. (2) `Twiddle` (`gxt.rs`) scatters every column and row once per surface; `the_twiddle_tables_agree_with_the_per_cell_computation` holds it to the per-cell algorithm. `argb8888`, `rgb888` and the BC `blocks` walk use it (Argb8888 33 to 830 M texel/s). (3) `gnf::decode::untile_level` read a block per output block in raster order, which strides through each tile row's 1 KiB tiles and misses cache on every block (a `perf record` put 44 % of `omega_normal_map`'s CPU on the one load of a block's first byte); it now walks the file's own order, tile by tile, and copies each block into a run of eight in its output row. A level that stops short of a tile falls back to the block walk, which names the first missing block, so errors are unchanged (`a_short_level_names_the_same_missing_block`). (4) BC7 (`bc7.rs`): `read_indices` takes each index from the window by its absolute start (an add chain rather than a shift chain) and inlines into the mode-specialised decoder; a mode whose one index drives colour and alpha (all but 4 and 5, none of which rotates) interpolates the four channels in one multiply; `row_major_blocks` copies a block wholly inside the picture as four rows of four. `bc7_matches_the_spec_order_decoder_on_every_mode` still holds. Ground truth: the unchanged `gxt_ground_truth` and `omega_gnf_ground_truth` assertions pass, and the bench's output hash is identical before and after for every `.gxt` (`e73417b45a0585df`) and for every fourth and every sixtieth `.gnf` of `data01.psarc` (`5c1f2022d6b03986`, `d67e40cea44ab3b3`).
 
-  `just test-data --full` under the gate lock on this branch (`OAG_REQUIRE_GAME_DATA=1`, other members building alongside, load 9 to 25): 12,363 passed, **suite 407 s** of 450, slowest test 59 s (`omega_normal_map`), against the lead's 466 s and 81 s at `4e2367b42` under heavier load. The 18 `omega_gnf` tests summed 318 s (467 s), `gxt_ground_truth` 44 s (84 s). Wall time followed the machine's load more than the change, so the per-test user CPU above is the measure.
+  `just test-data --full` under the gate lock on this branch (`OAG_REQUIRE_GAME_DATA=1`, other members building alongside, load 9 to 25): 12,363 passed, **suite 407 s** of 450, slowest test 59 s (`omega_normal_map`), against the lead's 466 s and 81 s at `f3a7469ba` under heavier load. The 18 `omega_gnf` tests summed 318 s (467 s), `gxt_ground_truth` 44 s (84 s). Wall time followed the machine's load more than the change, so the per-test user CPU above is the measure.
 
   Measured and not done: the hard-transition quads are now about a third of what is left of the `PVRTII4BPP` decode; a `smooth_quad`-shaped path for them needs the old `quad` kept as the test reference, for roughly 1.5 s of the test's 13.7. `omega_normal_map` is 19 % `untile_level` after the change; most of the rest is the shader and model build. The eliminator pace test (`hd_eliminator_hud_ground_truth`) is 106 s of user CPU over 12 races on four threads each, all simulation: no decoder work to remove, and the simulation must not change.
-- **What the `test-tail-4` pass measured (2026-11-16): sim-only ticks and loads without art.** The lead's full run on `ed3bc1f24` (12,686 tests, load average about 19) took 506 s against the 450 s ceiling, with `hd_eliminator_hud_ground_truth`'s Novice pace test at 95 s. Two levers, both test-side, both used before: `Race::tick_sim_only` (the hash-identical step `tick`'s doc comment describes) for a test that reads simulation state, and `ribbon: true` for a load whose assertions read the setup, the loader report or the sim (the ribbon skips the `.rcsmodel` decode). A profile of the Elite pace test showed why they pay: 25 % of its CPU was `oag_fx::psys`, `exhaust` and `fat_line` work that a drawn tick does and a score race never reads, and about 20 % was the load's `.rcsmodel`, zlib and sound-bank decode. Measured with each test binary run alone (`--ignored --exact`, bash `time` user CPU), the old and the new binary turn about, twice; the load average at the start is in brackets.
+- **What the `test-tail-4` pass measured (2026-11-16): sim-only ticks and loads without art.** The lead's full run on `6d1f7ca35` (12,686 tests, load average about 19) took 506 s against the 450 s ceiling, with `hd_eliminator_hud_ground_truth`'s Novice pace test at 95 s. Two levers, both test-side, both used before: `Race::tick_sim_only` (the hash-identical step `tick`'s doc comment describes) for a test that reads simulation state, and `ribbon: true` for a load whose assertions read the setup, the loader report or the sim (the ribbon skips the `.rcsmodel` decode). A profile of the Elite pace test showed why they pay: 25 % of its CPU was `oag_fx::psys`, `exhaust` and `fat_line` work that a drawn tick does and a score race never reads, and about 20 % was the load's `.rcsmodel`, zlib and sound-bank decode. Measured with each test binary run alone (`--ignored --exact`, bash `time` user CPU), the old and the new binary turn about, twice; the load average at the start is in brackets.
 
   | Test or file | Before, user CPU | After, user CPU |
   | --- | --- | --- |
@@ -1660,7 +1660,7 @@ Measured 2026-11-22 (Ryzen 9 7900, 24 threads). Per-test CPU is user + sys of th
 | | `omega_transparency_ground_truth::omega_mall_...` | 14.0 | 4.4 |
 | `zone_preview`'s texel fingerprint hashes BC block levels as bytes, not their `Debug` text | `zone_preview_ground_truth::omega_zone_preview_...` | 40-48 | 3.7-5.6 |
 
-The whole suite, both runs with the CPU runner: `just test-data --full` at `54ff73747` (13,501 tests, load 17 at the start and 8 at the end, 36 minutes) summed **18,567 CPU-s**; `just test-data-affected` on the branch, which a root `Cargo.toml` change makes the full suite (13,493 tests; the 8 fewer are `main`'s later wreck unit tests, 0.2 CPU-s), summed **14,998 CPU-s** at load 8 at the start and 5 at the end: **-3,569 CPU-s, -19 %**. The `net_*` tests carry the `oag-server` build described below (386 CPU-s before in a fresh worktree, 224 after); without them, 18,181 to 14,774 CPU-s (-18.7 %). Both runs failed only the 11 BallisticNG and Unity tests whose workshop data is not on this machine. The slowest test went from `omega_normal_map` at 299 CPU-s to `hd_eliminator_hud_ground_truth`'s Novice pace race at 188 (pure simulation, unchanged); `omega_normal_map` read 70 in the suite. Besides the three tests in the table, the largest drops were Omega loads that build circuits through the memo: `psp2_refraction_only` 88 to 29, `hd_lineage_blend`'s two censuses 54 to 12 and 15, `omega_hud`'s laps per class 78 to 35, `pause_menu`'s Omega screens 103 to 67 and 76 to 43. Part of the 19 % is the quieter after-run: the simulation tail these changes reach only through its loads (`hd_eliminator_hud`, `ai_roll`, `ram`, `autopilot_original`, the Pulse PS2 track export) moved 1,028 to 943 CPU-s (-8 %), so the per-test table above, measured alone, is the attributable number. `[profile.quick]` lists its opt-level 0 crates one by one and `oag-bytes` is not among them, so `just test` now builds it at opt-level 2 as well; not measured.
+The whole suite, both runs with the CPU runner: `just test-data --full` at `5c99bd4e2` (13,501 tests, load 17 at the start and 8 at the end, 36 minutes) summed **18,567 CPU-s**; `just test-data-affected` on the branch, which a root `Cargo.toml` change makes the full suite (13,493 tests; the 8 fewer are `main`'s later wreck unit tests, 0.2 CPU-s), summed **14,998 CPU-s** at load 8 at the start and 5 at the end: **-3,569 CPU-s, -19 %**. The `net_*` tests carry the `oag-server` build described below (386 CPU-s before in a fresh worktree, 224 after); without them, 18,181 to 14,774 CPU-s (-18.7 %). Both runs failed only the 11 BallisticNG and Unity tests whose workshop data is not on this machine. The slowest test went from `omega_normal_map` at 299 CPU-s to `hd_eliminator_hud_ground_truth`'s Novice pace race at 188 (pure simulation, unchanged); `omega_normal_map` read 70 in the suite. Besides the three tests in the table, the largest drops were Omega loads that build circuits through the memo: `psp2_refraction_only` 88 to 29, `hd_lineage_blend`'s two censuses 54 to 12 and 15, `omega_hud`'s laps per class 78 to 35, `pause_menu`'s Omega screens 103 to 67 and 76 to 43. Part of the 19 % is the quieter after-run: the simulation tail these changes reach only through its loads (`hd_eliminator_hud`, `ai_roll`, `ram`, `autopilot_original`, the Pulse PS2 track export) moved 1,028 to 943 CPU-s (-8 %), so the per-test table above, measured alone, is the attributable number. `[profile.quick]` lists its opt-level 0 crates one by one and `oag-bytes` is not among them, so `just test` now builds it at opt-level 2 as well; not measured.
 
 `gcn::Program` no longer borrows the file (its `code` slice was never read), so `scan` returns a shared `Arc` and the memo holds one per file content for as long as a build runs; it is dropped with the build. The census tuple `(35012, 36196, 771, 413, 0, 0, 0)` and every other assertion are unchanged. The memo also serves an Omega race load, which builds its circuit through the same path. Proof the game is unchanged: one headless Omega time trial (`oag-game omega-ps4-eu.pkg --race --mode time_trial --no-audio --size 960x544 --ticks 600 --screenshot`, Tech De Ra, whose glass and cut-outs the memoised planners route) rendered by `main`'s binary and twice by the branch's: the three frames decode to the same RGBA bytes. Release builds were never at opt-level 0, so only the tests gain from the `Cargo.toml` line.
 
@@ -1700,7 +1700,7 @@ Measured 2026-11-24 (Ryzen 9 7900: 12 cores, 24 threads). The yardstick is **use
 
 | `just test-data --full` | tests | summed CPU-s | summed user instructions | load |
 | --- | --- | --- | --- | --- |
-| `main` at `fc1efd218` | 13,970 | 8,129 | 75,482 G | 21 to 76 |
+| `main` at `1c818662f` | 13,970 | 8,129 | 75,482 G | 21 to 76 |
 | the decoders, the pictures, `atrac9dec`, the GNF untile | 13,971 | 7,484 (-7.9 %) | 65,214 G (-13.6 %) | 12 to 52 |
 | and the sim-only loads below | 13,971 | **7,164 (-11.9 %)** | **62,758 G (-16.9 %)** | 27 to 40 |
 
@@ -1736,10 +1736,10 @@ Measured 2026-11-25 (Ryzen 9 7900), by user instructions per test as in the sect
 
 | `just test-data --full` (14,025 tests) | summed CPU-s | summed user instructions | load (start, end) |
 | --- | --- | --- | --- |
-| `main` at `71cf4e89e` | 7,490 | 65,760 G | 19, 9 |
+| `main` at `7ff5d5b32` | 7,490 | 65,760 G | 19, 9 |
 | this branch | **6,700** (-10.5 %) | **59,114 G (-10.1 %)** | 14, 10 |
 
-2,169 tests whose instructions moved by under 0.5 % (42,793 G of work) read 4,827 CPU-s before and 4,777 after, a load factor of 0.99, so the load accounts for about 1 point of the 10.5 % and the work for the rest. All 14,025 tests passed in both runs (the first after-run had one failure, `ppsspp_pack_ground_truth::pure_usa_keys` reading 4,565 textures for 4,567, which passed alone and in the second run). `main` itself reads 65,760 G where the section above's after-run read 62,758 G on the same 13,937 common tests plus 55: the games the `photo_mode`, `detonator` and `net_hosted` tests spawn count more instructions on the tree that followed it, so the yardstick for this lane is the run on `main` at `71cf4e89e`, taken the same way (the section above's number would give -8.8 % on the 13,937 tests both runs share).
+2,169 tests whose instructions moved by under 0.5 % (42,793 G of work) read 4,827 CPU-s before and 4,777 after, a load factor of 0.99, so the load accounts for about 1 point of the 10.5 % and the work for the rest. All 14,025 tests passed in both runs (the first after-run had one failure, `ppsspp_pack_ground_truth::pure_usa_keys` reading 4,565 textures for 4,567, which passed alone and in the second run). `main` itself reads 65,760 G where the section above's after-run read 62,758 G on the same 13,937 common tests plus 55: the games the `photo_mode`, `detonator` and `net_hosted` tests spawn count more instructions on the tree that followed it, so the yardstick for this lane is the run on `main` at `7ff5d5b32`, taken the same way (the section above's number would give -8.8 % on the 13,937 tests both runs share).
 
 | Change | Tests (user instructions, before then after, one tree, `HEAD` against the edit) |
 | --- | --- |
@@ -1761,11 +1761,11 @@ Measured and not done there, done in the next section: a Pulse PS2 game process 
 
 ### Runs that look at the picture read no music and no sound bank
 
-Measured 2026-11-25 (Ryzen 9 7900), as in the section above (per-test user instructions from a nextest target runner, full `test-data`, under the gate lock). `main` at `b1c6fe46e` against the branch:
+Measured 2026-11-25 (Ryzen 9 7900), as in the section above (per-test user instructions from a nextest target runner, full `test-data`, under the gate lock). `main` at `3e2fa14f6` against the branch:
 
 | `just test-data --full` | tests | summed CPU-s | summed user instructions | load (start, end) |
 | --- | --- | --- | --- | --- |
-| `main` at `b1c6fe46e` | 14,050 | 6,983 | 59,677 G | 40, 42 |
+| `main` at `3e2fa14f6` | 14,050 | 6,983 | 59,677 G | 40, 42 |
 | this change | 14,051 (one new test) | 6,604 (-5.4 %) | **55,389 G (-7.2 %)** | 33, 32 |
 
 The control, 2,151 tests whose instruction count moved by under 0.5 %, reads 44,316 G before and 44,319 G after (CPU-s 0.979x); 342 tests moved, 4,292 G between them. Every test passes with its assertions unchanged.
@@ -1780,7 +1780,7 @@ The control, 2,151 tests whose instruction count moved by under 0.5 %, reads 44,
 | `--no-effects` on the same tests, the pool scan, and the one `--race` test that had missed the switch | 1,591 G more (`oag-game` 18,312 to 14,781 G in all, 3,531 G) |
 | `--no-effects` on the five view-loading `oag-raceplay` families, and on the demo tests | 523 G (90 tests, 3,074 to 2,551 G; the demo tests are in this row and in the `oag-game` rows) |
 
-The rows sum to 4,054 G against the 4,288 G measured over the suite; the roughly 234 G left over is the tests outside those A/B sets that moved (the 342 moved tests include the `oag-net` and sound unit tests) and run-to-run drift (the `net_hosted` server build varies between runs), not a further change. All three rows are against the `b1c6fe46e` baseline run.
+The rows sum to 4,054 G against the 4,288 G measured over the suite; the roughly 234 G left over is the tests outside those A/B sets that moved (the 342 moved tests include the `oag-net` and sound unit tests) and run-to-run drift (the `net_hosted` server build varies between runs), not a further change. All three rows are against the `3e2fa14f6` baseline run.
 
 Not changed: the `oag-game` tests that read the music state, the Omega `.wem` and GNF decode floors, and the mixer's per-tick work under a null output (another lane's).
 

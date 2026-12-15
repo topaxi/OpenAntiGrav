@@ -18,7 +18,7 @@ measurable per-frame win on the render side. Full evidence: `docs/rendering/fram
 - The two largest own sites were stable-sort scratch buffers, which no `Allocator` reaches. They
   are fixed with plain code and landed (-2 allocations and about 25 KiB a frame, no frame-time
   claim).
-- The arena prototype on the view's `DrawList` (`478f21394`, reverted in `92ae1bb78`) removed one
+- The arena prototype on the view's `DrawList` (`4cf26765f`, reverted in `d07dfc4ea`) removed one
   allocation a view. That is below the bench's noise by two orders of magnitude. It costs
   `unsafe impl`s under an `allow(unsafe_code)`, a lifetime in `DrawList`'s type, and 146 lines.
 - `bumpalo` 3.20.3's `allocator_api` feature fails on stable (E0554).

@@ -685,8 +685,8 @@ impl Line {
     /// braked 7 units/s at the foot arrived at 69 and clipped it (71 cleared).
     ///
     /// **Chosen, not measured**, board in `docs/gameplay/ai.md` ("A valley is
-    /// not a corner"). It revisits `64da876e` (discounted *every* pitch change,
-    /// narrowed to gaps in `2c1a3d4f` because it took crests faster everywhere);
+    /// not a corner"). It revisits `e3b665f4` (discounted *every* pitch change,
+    /// narrowed to gaps in `3e169765` because it took crests faster everywhere);
     /// keeping the convex half is what that lacked.
     #[must_use]
     pub fn curvature(&self, index: usize, span: f32) -> f32 {

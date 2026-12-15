@@ -432,7 +432,7 @@ reached) is the flat `e0e0e9` hexagon with light stripes. The mean texture energ
 difference of horizontally adjacent pixels over a window inside one cell) over six probe cells:
 frame `13` 20.6 for dark stripes, 8.4 dark dots, 3.5 light stripes, 0.3 plain lattice; ours 19.9, 10.7, 3.2,
 0.0. Pinned by `the_opening_view_renders_the_prism_the_rings_and_no_prism_for_an_unreached_event`
-(`crates/game/tests/vita_2048_boot_ground_truth.rs`: red on `e7eede403`, dark stripes 1.7 against 10).
+(`crates/game/tests/vita_2048_boot_ground_truth.rs`: red on `49a73d1f5`, dark stripes 1.7 against 10).
 
 **Wired.** `oag_2048::campaign::map_roles` (24 chain, 36 branch, 40 speed laps on the EU v1.04 package,
 `crates/2048/tests/campaign_ground_truth.rs`), `oag_title::MapRole` (the role type, shared by the title package and the front end) on every `MapEvent`,

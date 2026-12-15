@@ -81,8 +81,8 @@ from pathlib import Path
 # **Measured on 2026-09-09, after the ADR-0050/ADR-0051 crate splits, on an
 # idle machine with everything pre-built:**
 #
-#   commit 6120c207 (before the splits)   4,114 tests   488 s
-#   commit 7983eda3 (after them)          4,117 tests   415 s
+#   commit 526057ed (before the splits)   4,114 tests   488 s
+#   commit 611c16b2 (after them)          4,117 tests   415 s
 #
 # The suite got **15% faster with three more tests in it**, and the mechanism is
 # worth stating because it is not the one either ADR predicted. `oag-game` is

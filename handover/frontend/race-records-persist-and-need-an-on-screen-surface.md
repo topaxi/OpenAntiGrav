@@ -16,7 +16,7 @@ and reasoning: [ADR-0049](../../docs/architecture/adr/0049-race-records-are-a-ch
 and [`docs/architecture/persistence.md`](../../docs/architecture/persistence.md).
 
 2026-09-09: `Cell::evaluate_medal`/`records::Medal`/`Observation::campaign_medal`
-landed (`0c938742`), still unfed by any real race - see
+landed (`b4061a6f`), still unfed by any real race - see
 `docs/ghidra/functions/psp-pulse-usa/race-campaign.md` and
 `docs/architecture/persistence.md`'s "where a career system attaches" section.
 

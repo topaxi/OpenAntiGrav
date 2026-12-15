@@ -84,7 +84,7 @@ sample taken after the next state line. The pause-menu value drifts between runs
 for the same reason.
 
 **Is the first race itself bigger than a week ago?** No change beyond noise. A
-build of `c476dee64` (2026-11-11, same walk, iGPU, two runs) reads 1194 and 1021
+build of `d61d5a851` (2026-11-11, same walk, iGPU, two runs) reads 1194 and 1021
 MiB in race 1 and 1221/1149 and 1667/1534 in races 2 and 3; this branch before
 the fix read 1046 to 1255 in race 1. The old commit grows the same way.
 
@@ -218,7 +218,7 @@ measured.
 
 **The "before" numbers.** [ADR-0099](adr/0099-a-run-context-and-an-activity-stack-own-navigation.md)
 step 4 keeps a finished race resident under its replay viewer. These are the
-figures on `main` at `03002a408`, where WATCH REPLAY still drops the finished race
+figures on `main` at `cf7f3217d`, where WATCH REPLAY still drops the finished race
 (live heap at (c) matches (b): 977 against 959 MiB on HD; the phone's native heap
 1007 against 989). All figures are MiB.
 
@@ -313,7 +313,7 @@ the disc's blocks are uploaded as RGBA8
 
 ### After: the race held
 
-`f7ed103f3` (step 4 landed: WATCH REPLAY pushes over the finished race), the
+`6d4b3b5d6` (step 4 landed: WATCH REPLAY pushes over the finished race), the
 same walk up to (c), three runs per cell, medians as above. (c) is now the viewer
 over a held race. **e** is the finished race's end menu again, after EXIT popped
 the viewer, held for 700 more sim ticks.
@@ -394,7 +394,7 @@ scene, because the menus draw it and a watch from REPLAYS is another race. A
 watch whose load fails has no scene to give back: the end screens then draw over
 no race, with a warning in the log.
 
-Same walk and points as above, three runs per cell, medians, on `07a07dd0c`.
+Same walk and points as above, three runs per cell, medians, on `1fb7b9cb2`.
 
 Desktop, RX 7800 XT, `target/debug` (load 5 to 29 across runs).
 
@@ -473,7 +473,7 @@ viewer's race loads its own copy of the banks and the particle library.
 after the viewer's last (20 ms apart), on both titles, in every run.
 
 **The end screens look the same.** Each run's (b) and (e) were compared with a
-build of `125f40476` (step 4, the scene held) under the same walk and seed: (b)
+build of `a737d676b` (step 4, the scene held) under the same walk and seed: (b)
 is identical on both titles, and Pulse's (e) is identical pixel for pixel in three
 of three runs. HD's (e), 100 ticks after the pop, differs by at most 25 of 255 in
 the bright parts of the picture: HD's adaptive exposure eases in from the
@@ -498,7 +498,7 @@ sound banks and particle library (`Arc`s) with the finished race
 ([replays](../ui/replays.md), "WATCH REPLAY without a load"). The fallback above
 still runs for a network race and the web.
 
-Galaxy S21, `dist` APK of `watch-reuse-scene` (on `2a64f15fd`), media volume 0,
+Galaxy S21, `dist` APK of `watch-reuse-scene` (on `0432df317`), media volume 0,
 the full-field walk (`set race.mode=single_race`, passed as `adb.py --walk`), three
 runs, all three through the viewer and back to the end menu with one race load each
 (the race's own) and ended by the walk's stop (`reason=10 (USER REQUESTED)`). The

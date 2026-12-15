@@ -19,7 +19,7 @@ the default 4K output pays is the 1080p column plus the presented upscale (below
 
 `OAG_RENDER_GPU_BENCH=100 OAG_RENDER_PERF=1 oag-game <image> --race --mode single_race --seed 1
 --autopilot --no-audio --size WxH --ticks 2500 --screenshot out.png`, release `perf-probe` build
-of `1633cbb39` (the Deck: `dist` profile, `-C target-cpu=znver2`, built in the `oag-appimage-build`
+of `da1cd5e7a` (the Deck: `dist` profile, `-C target-cpu=znver2`, built in the `oag-appimage-build`
 container, run offscreen over ssh with no gamescope). GPU timestamps, median of 100 redraws of the
 tick-2,500 frame, then the median of **3 separate processes**. HD is Talon's Junction, Pulse is PSP
 EU's default circuit. Devices: `MESA_VK_DEVICE_SELECT=1002:747e` (RADV NAVI32) and `1002:164e`
@@ -164,7 +164,7 @@ the table's spread cannot show it. The race-pass rows at 800p and 1080p are stab
 
 `RADV VANGOGH`, `dist` `znver2` `perf-probe` builds, offscreen, `--msaa off --render-scale 100`, the
 arms interleaved over 3 processes, `OAG_RENDER_BENCH=300 OAG_RENDER_GPU_BENCH=100 OAG_RENDER_PERF=1`.
-Before is `583530a01` (the spans alone), after `4328ffdc4` (the folds, the plain draws and the atlas
+Before is `230ef965a` (the spans alone), after `37c3cba30` (the folds, the plain draws and the atlas
 skip). HD, Pulse PSP EU and Pure PSP USA, the method's frame at tick 2,500.
 
 | `Scene::render` GPU, ms | 1280x800 | 1920x1080 | 3840x2160 |
@@ -461,7 +461,7 @@ target, so the sampler or the pass before it has already decoded), and it raised
 (`cmp`, below); at a non-neutral grade the `pow` still runs.
 
 GPU time of the pass, `Rgba8Unorm` target, microseconds, median of 4 interleaved processes of 95
-timed runs each (`before` is `main` at `5feb0a961`; host load 1.7 to 2.9; **desktop GPUs, not the
+timed runs each (`before` is `main` at `559687286`; host load 1.7 to 2.9; **desktop GPUs, not the
 Deck**). Intel is the Arrow Lake iGPU under Mesa ANV (the Deck proxy), NVIDIA the RTX PRO 2000
 Blackwell laptop dGPU:
 
@@ -480,7 +480,7 @@ the Deck measures more than that, below.
 
 **On the Deck (2026-11-10, `deck-remeasure`).** `RADV VANGOGH`, AC, `powersave`, load 0.6 to 1.7,
 HD Anulpha Pass, `--presented --ticks 60 --render-scale 100`, the throwaway timer below on both
-arms, `dist` `znver2` builds of `59900b483` with and without this change's `upscale.wesl`. Arms
+arms, `dist` `znver2` builds of `dd0f38945` with and without this change's `upscale.wesl`. Arms
 interleaved, 3 rounds, median of the 95 timed runs per process, us; the rounds agree within 0.5 %.
 Method:
 [frame-thread-cpu.md](frame-thread-cpu.md), "Four desktop GPU cuts on the Deck".
@@ -568,7 +568,7 @@ landed.
 
 **On the Deck (2026-11-10, `deck-remeasure`).** `RADV VANGOGH`, AC, `powersave`, load 0.4 to 1.6,
 HD Talon's Junction in Zone mode (`--mode zone --zone-spectrum-test`, tick 1500, `--render-scale
-100`, `OAG_RENDER_GPU_BENCH=100`), `dist` `znver2` builds of `59900b483` with and without the
+100`, `OAG_RENDER_GPU_BENCH=100`), `dist` `znver2` builds of `dd0f38945` with and without the
 flat-branch rewrite (the layer a per-lane `select`, a branch on the chunk's flat track bit, one
 fetch in `zone_sample` and one in `zone_glow`). Arms interleaved, 6 rounds (3 for the first
 batch, then 3 more for 4K), medians of the 100 redraws, us. Method:
@@ -633,7 +633,7 @@ quarter too dark.
 
 `RADV VANGOGH` (Mesa 26.2.0-devel), AC, `powersave`, GPU clock unpinned, offscreen over ssh, Deck
 load 0.8 to 2.0. Release `-C target-cpu=znver2` `--features perf-probe` builds from the
-`oag-appimage-build:bookworm` container; before is `main` at `550bffc24`. Spans:
+`oag-appimage-build:bookworm` container; before is `main` at `c53dd4ea0`. Spans:
 `OAG_RENDER_GPU_BENCH=100 OAG_RENDER_PERF=1 oag-game <image> --race --mode single_race --seed 1
 --autopilot --no-audio --size WxH --ticks 2500 --render-scale 100 --screenshot out.png`, the arms of
 a comparison interleaved, 2 rounds; the rounds agree to 0.1 to 0.3 % at every size, 4K included.
@@ -838,7 +838,7 @@ at 4K the whole race's GPU time falls 17 % on the median.
 
 Method: `OAG_RENDER_GPU_BENCH=100 OAG_RENDER_PERF=1 oag-game <HD image> --race --mode single_race
 --seed 1 --autopilot --no-audio --size WxH --ticks 2500 --render-scale 100 --screenshot out.png`,
-release `perf-probe` builds of `a9466c367` (before) and this change, the three arms interleaved,
+release `perf-probe` builds of `79ab381ba` (before) and this change, the three arms interleaved,
 3 rounds, medians of the rounds' medians, load 1.8 to 3.1. `float` is this change's binary with
 `--scene-precision float`.
 
@@ -935,7 +935,7 @@ original.**
 
 `RADV VANGOGH`, AC, offscreen over ssh under the Deck's lock, Deck load 0.6 to 3.5. Release
 `--features perf-probe` builds with `-C target-cpu=znver2` from the
-`oag-appimage-build:bookworm` container; before is `main` at `72c135ee7`. The Deck's
+`oag-appimage-build:bookworm` container; before is `main` at `d7d28a68e`. The Deck's
 `~/.local/share/oag/extracted` holds both titles: 2048 is `vita/PCSF00007` and Omega is
 `ps4/` (`omega-eu` and `omega-eu-patch`). Fragment counts per span agree with
 the host's (`omega-eu-merged`) to 0.3 %, so both adapters run the same workload.
@@ -1187,7 +1187,7 @@ of screenshots of one comparison diffed, on the Deck at three sizes and on NVIDI
 
 | step | HD | 2048 | Omega | pixels |
 |---|---|---|---|---|
-| main (`b85b19789`) | 2,016 / 3,467 / 10,492 | 1,036 / 1,935 / 6,712 | 2,351 / 3,340 / 8,382 | |
+| main (`9ebeea3ce`) | 2,016 / 3,467 / 10,492 | 1,036 / 1,935 / 6,712 | 2,351 / 3,340 / 8,382 | |
 | 1. craft-shadow loop ends at the last drawn record | 2,033 to 1,953 / 3,468 to 3,269 / 10,495 to 9,731 (-7.3 %) | flat (no shadows) | flat (no shadows) | identical |
 | 1, time trial frame | 2,241 to 2,127 / 3,928 to 3,711 / 12,518 to 11,700 (-6.5 %) | | | identical |
 | 5. fog runs one curve; rig, lit and `nova_vertex` folds | 1,961 to 1,868 / 3,283 to 3,160 / 9,791 to 9,244 | 1,041 to 986 / 1,948 to 1,831 / 6,791 to 6,313 (-7.0 %) | 2,349 to 2,142 / 3,359 to 3,016 / 8,423 to 7,502 (-10.9 %) | identical |
@@ -1394,7 +1394,7 @@ This workstation, no Deck (off for the night). `Intel(R) Graphics (ARL)` (Arrow 
 chosen with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json`; `gt_cur_freq_mhz` read 2,300
 MHz busy) and `NVIDIA RTX PRO 2000 Blackwell Generation Laptop GPU` (`nvidia-smi` SM clock 1.7 to
 2.1 GHz busy; it idles between runs, so a short span can read high). GPU clocks unpinned, sampled
-every 0.25 s beside each run. Release `--features perf-probe` builds of `b091f09b6` (before) and
+every 0.25 s beside each run. Release `--features perf-probe` builds of `89eccec2a` (before) and
 the branch, the span command of "The 4K frame on the Deck pass by pass" above (`--race --mode
 single_race --seed 1 --autopilot --ticks 2500 --render-scale 100`, 100 redraws), arms interleaved
 A B B A, 2 rounds (Intel 4K 4 rounds), host load 2.5 to 42 (other lanes). HD Talon's Junction, 2048
@@ -1471,7 +1471,7 @@ pad cycle (`drawable/pad_glow.rs`), which writes tints.
 register count limits waves on RDNA2 (5,943 instructions at 168 VGPRs before). Re-measure:
 `OAG_RENDER_GPU_BENCH=100 OAG_RENDER_PERF=1 oag-game <hd image> --race --mode single_race --seed 1
 --autopilot --no-audio --size 3840x2160 --ticks 2500 --render-scale 100 --screenshot out.png`,
-the `craft, weapons, shields` row, `b091f09b6` against this commit, interleaved, at the three
+the `craft, weapons, shields` row, `89eccec2a` against this commit, interleaved, at the three
 sizes; `RADV_DEBUG=shaderstats` beside it for the hull pipelines' VGPRs.
 
 ### Left open

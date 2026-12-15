@@ -8,7 +8,7 @@ kind: debt
 
 # Refactors in the code a mod pickup lane would touch
 
-Scout reading of `main` at `038fa0b3a`, 2026-11-03. Nothing here is built. Every
+Scout reading of `main` at `7749e255c`, 2026-11-03. Nothing here is built. Every
 item pays off without the lane, and each one names what it would save the lane.
 Sizes are effort for one member, with confidence 0-100 (these are scout readings,
 so 20-40 by default). Ranking is payoff times the chance the lane touches the code.
@@ -266,7 +266,7 @@ the original's loop for a count below three (the 1 and 2 fans are chosen, not me
 ## Measurements this sweep did not take
 
 - No `just bench-render` or `oag-game` run. Every item is a reading. Counts are `rg` counts
-  on `main` at `038fa0b3a`.
+  on `main` at `7749e255c`.
 - The `Title` (ADR-0058) home for per-trigger data was not read.
 - The mode and wreck rules behind `resolve_craft_pairs` were read, not their physics.
 

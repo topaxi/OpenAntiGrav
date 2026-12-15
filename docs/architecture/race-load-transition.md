@@ -55,7 +55,7 @@ longest single frame of main-thread work: the stage update, the ticks and the
 draw, including the swapchain acquire. Taken with `--measure-race-load 2`; the
 second run of each pair pays no cold disc cache.
 
-### Before (2026-09-25, `e8ef0b23`'s parent)
+### Before (2026-09-25, `f3d9a35a`'s parent)
 
 | Source | Worst main-thread frame | Where |
 | --- | ---: | --- |

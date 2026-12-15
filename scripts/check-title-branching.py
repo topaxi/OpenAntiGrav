@@ -57,7 +57,7 @@ PATTERNS = [
     re.compile(r"\bmatch\s+[\w.()]*title[\w.()]*name\b"),
 ]
 
-# Comparisons per file at the 2026-10-06 landing (main b115ec3ef). Lower a row
+# Comparisons per file at the 2026-10-06 landing (main 2ffe860a8). Lower a row
 # when a file drops; delete it at zero. Never raise one.
 # Empty since 2026-10-06 (the last site, HD's English preselect, became
 # `Looks::skips_language_picker`). Kept as the guard: any new comparison fails.

@@ -346,7 +346,7 @@ after every step) lands `0.18` units/s from tick 1584. See
 **Closed 2026-10-20: the cage hit is the whole crest lag, and the yardstick
 above was wrong.** `oag_trace::replay` stepped the physics and never ran the
 cage after it, though the race has since the cage landed. So at `--reseed 60`
-the original's tick-1584 hit was missing from our run. Measured on `20418873f`
+the original's tick-1584 hit was missing from our run. Measured on `25ee54d2c`
 with the clean lap's own script (`--script-lead 2`) and the locator, before the
 replay ran the cage: original airborne 1595-1608, ours 1602-1613, 16 `grounded`
 disagreements over the lap. The per-tick walk shows where it departs: through

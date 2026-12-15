@@ -1,7 +1,7 @@
 # Dependency upgrades
 
 The state of every external dependency on 2026-11-09 (workspace `main` at
-`34fef176a`) and again on 2026-11-24 (`main` at `0a4d5af12`, toolchain 1.100.0,
+`c8b437fdb`) and again on 2026-11-24 (`main` at `a50c614f9`, toolchain 1.100.0,
 `rust-version` 1.100): what each upgrade changed, and every changelog read
 between the old version and the new. The sections up to "Lockfile-only upgrades"
 are the first pass and keep their first-pass numbers; "Second pass" below
@@ -59,10 +59,10 @@ and `cargo check -p oag-game --features native-video` before relying on them.
 
 | Crate | From | To | Source | What changed that matters to us | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| `aes` | 0.8.4 | 0.9.4 | `aes/CHANGELOG.md` in <https://github.com/RustCrypto/block-ciphers> | `cipher` 0.5 and `hybrid-array` replace `generic-array`: `BlockCipher{En,De}crypt`, `Array`, `cast_from_core`; 0.9.2-0.9.4 fix an x86 regression, add VAES-256/512 backends by default, shrink the software round keys | **applied** (commit `ba47d12a2`). Call sites in `oag-disc` (`ps3_crypt.rs`, `ps4_pkg/crypto.rs`) moved; **PS3 `decrypt_sector` now decrypts the 2 KiB sector as one `decrypt_blocks` batch** (the cipher pipelines blocks, as the PS4 XTS path already did): 5.96 us to 1.20 us per sector (328 to 1,623 MiB/s) in a scratch micro-benchmark, and `ps3_crypt_ground_truth::every_file_on_the_disc_reads_byte_identical_to_the_decrypted_copy` 9.45 s to 3.29 s on the same machine (the second figure includes a warmer page cache, so read it as direction only). All 99 `oag-disc` tests pass with the disc images (PS3 and PS4 ground truths included) |
-| `hrtf` | 0.9.0 | 0.10.0 | commit log of <https://github.com/mrDIMAS/hrtf> (no changelog; 0.10.0 published 2026-11-08) | `HrtfProcessor::new(sphere, block)` replaces `(sphere, steps, block)`; every block now crossfades the previous direction into the new one (the fix for buzzing under a rapidly changing sampling vector); per-ear tails become one `history`; `new_gain`/`prev_gain`; benchmarks and FFT performance work; rubato 5 (drops `realfft`, `audio-core`) | **applied** (commit `317bcc496`). `binaural.rs` ported; the convolver block is **513 frames** (a power of two plus one, which the crate's docs say plans the fast FFT): 1.29 ms of CPU per second of one voice at 513 against 3.35 ms at 512, 3.04 ms at 256 (the 0.9 build was not timed, so no before/after of the crate itself). `oag-audio`'s 142 tests pass. Gain interpolation and a Deck rerun are in the thread |
-| `resvg` (with `usvg`) | 0.48.1 | 0.49.0 | `CHANGELOG.md` in <https://github.com/linebender/resvg> | `plus-lighter` blend, `feComposite lighter`, text baseline and RTL fixes, filters in rotated groups, marker clipping, clipped layer bounds | **applied** (commit `b4d2f4eb2`), no call-site change. **Not relevant** to the two SVGs we rasterise (`oag-game`'s cursor and the app icon); the 256 px icon rendered unchanged to the eye. `tiny-skia` 0.11 and 0.12 were both in the tree already (winit's `sctk-adwaita` takes 0.11), so no new duplicate |
-| `flate2` | 1.1.9 | 1.1.11 | `CHANGELOG.md` in <https://github.com/rust-lang/flate2-rs> | see its row below; brings `miniz_oxide` 0.9 beside `png`'s 0.8 | **applied** (commit `3749a2733`); the `Cargo.toml` comment on `flate2` names the second copy, which is not the inflater (zlib-rs is) |
+| `aes` | 0.8.4 | 0.9.4 | `aes/CHANGELOG.md` in <https://github.com/RustCrypto/block-ciphers> | `cipher` 0.5 and `hybrid-array` replace `generic-array`: `BlockCipher{En,De}crypt`, `Array`, `cast_from_core`; 0.9.2-0.9.4 fix an x86 regression, add VAES-256/512 backends by default, shrink the software round keys | **applied** (commit `92266ac6f`). Call sites in `oag-disc` (`ps3_crypt.rs`, `ps4_pkg/crypto.rs`) moved; **PS3 `decrypt_sector` now decrypts the 2 KiB sector as one `decrypt_blocks` batch** (the cipher pipelines blocks, as the PS4 XTS path already did): 5.96 us to 1.20 us per sector (328 to 1,623 MiB/s) in a scratch micro-benchmark, and `ps3_crypt_ground_truth::every_file_on_the_disc_reads_byte_identical_to_the_decrypted_copy` 9.45 s to 3.29 s on the same machine (the second figure includes a warmer page cache, so read it as direction only). All 99 `oag-disc` tests pass with the disc images (PS3 and PS4 ground truths included) |
+| `hrtf` | 0.9.0 | 0.10.0 | commit log of <https://github.com/mrDIMAS/hrtf> (no changelog; 0.10.0 published 2026-11-08) | `HrtfProcessor::new(sphere, block)` replaces `(sphere, steps, block)`; every block now crossfades the previous direction into the new one (the fix for buzzing under a rapidly changing sampling vector); per-ear tails become one `history`; `new_gain`/`prev_gain`; benchmarks and FFT performance work; rubato 5 (drops `realfft`, `audio-core`) | **applied** (commit `bc9c31b60`). `binaural.rs` ported; the convolver block is **513 frames** (a power of two plus one, which the crate's docs say plans the fast FFT): 1.29 ms of CPU per second of one voice at 513 against 3.35 ms at 512, 3.04 ms at 256 (the 0.9 build was not timed, so no before/after of the crate itself). `oag-audio`'s 142 tests pass. Gain interpolation and a Deck rerun are in the thread |
+| `resvg` (with `usvg`) | 0.48.1 | 0.49.0 | `CHANGELOG.md` in <https://github.com/linebender/resvg> | `plus-lighter` blend, `feComposite lighter`, text baseline and RTL fixes, filters in rotated groups, marker clipping, clipped layer bounds | **applied** (commit `cdf28d482`), no call-site change. **Not relevant** to the two SVGs we rasterise (`oag-game`'s cursor and the app icon); the 256 px icon rendered unchanged to the eye. `tiny-skia` 0.11 and 0.12 were both in the tree already (winit's `sctk-adwaita` takes 0.11), so no new duplicate |
+| `flate2` | 1.1.9 | 1.1.11 | `CHANGELOG.md` in <https://github.com/rust-lang/flate2-rs> | see its row below; brings `miniz_oxide` 0.9 beside `png`'s 0.8 | **applied** (commit `df8bda870`); the `Cargo.toml` comment on `flate2` names the second copy, which is not the inflater (zlib-rs is) |
 | `wgpu` (with `wgpu-core`, `wgpu-hal`, `wgpu-types`, `naga`, `naga-types`, `wgpu-naga-bridge`, `wgpu-core-deps-*`) | 30.0.1 | 30.0.2 | `CHANGELOG.md` in <https://github.com/gfx-rs/wgpu> (`v30` branch, 30.0.1 to 30.0.2) | Metal: sRGB no longer oversaturated on wide-gamut displays (#10286); a texture id no longer leaks when a surface acquire returns no texture (#10184, our Outdated/Lost/Timeout skip); no use-after-free of a mapped buffer on device loss (#10593, our readbacks); `Send`/`Sync` on `Global` (#9953, compile-time only); naga `glsl-in` build fix and WebGPU `PreMultiplied` report (not relevant: neither used) | **applied** (2026-11-16), lockfile only, no call-site change |
 | `wasmtime` (with `cranelift-*`, `pulley-*`, `wasmtime-internal-*`, `wasmtime-environ`) | 50.0.1 | 50.0.2 | release notes of <https://github.com/bytecodealliance/wasmtime/releases/tag/v50.0.2> | security fixes; two reach our build, which leaves out the `gc` and `threads` features: an abort in builds without `gc` (GHSA-rc4p-x33f-vpr2) and one without `threads` (GHSA-2674-w29h-wqvj). The rest are in `wasmtime-wasi`, components, GC heaps or `Caller::get_module_export`, none of which `oag-modhost` uses | **applied** (2026-11-16), the exact pin moved `=50.0.1` -> `=50.0.2` and the lockfile; no call-site change, `oag-ext-abi` and `oag-ext` unchanged, so `oag-mod-author`'s skill needs no edit |
 | `wasmtime` (with `cranelift-*` 0.137.3 -> 0.138.0, `pulley-*`, `wasmtime-internal-*`, `wasmtime-environ`, `wasmprinter` 0.263) | 50.0.3 | 51.0.0 | `RELEASES.md` section 51.0.0 of <https://github.com/bytecodealliance/wasmtime> | see "wasmtime 51" below: the one API break (`MemoryType::new` and `TableType::new` return a `Result`) is not called by `oag-modhost`; no new features adopted | **applied** (2026-11-24), the exact pin moved `=50.0.3` -> `=51.0.0` and the lockfile; no call-site change, `oag-ext-abi` and `oag-ext` unchanged, committed `ext/*.wasm` unchanged, so `oag-mod-author`'s skill needs no edit |
@@ -251,7 +251,7 @@ used:
 
 `cargo update` took 113 more packages to their newest compatible release,
 removing `defmt`, `objc2` 0.5/0.6 and `pin-utils` from the tree and adding
-none (commit `1a5547382`; `cargo check --workspace --all-targets` is clean).
+none (commit `5c362f990`; `cargo check --workspace --all-targets` is clean).
 Changelogs were fetched from GitHub (`CHANGELOG.md` / release notes / the
 commit log) and read for the direct dependencies and the hot paths; the rest
 is sorted by what the notes say, and "nothing in the notes touches an API of
@@ -382,10 +382,10 @@ mattered (`crc32fast`, `opus-rs`, `x11rb`).
 
 ## Second pass (2026-11-24)
 
-`main` at `0a4d5af12` did **not** carry the seven bumps of Dependabot PR #33
+`main` at `a50c614f9` did **not** carry the seven bumps of Dependabot PR #33
 (`toml` 1.2.1, `zip` 9.5.1 and the rest were still in `Cargo.lock`), so this
-lane took them with the rest: one `cargo update` (commit `510b28a9b`), then
-`zlib-rs` 0.6.8 to 0.6.9 alone (`e2a867ed5`), because it is the only changed
+lane took them with the rest: one `cargo update` (commit `612dfa936`), then
+`zlib-rs` 0.6.8 to 0.6.9 alone (`2b6815195`), because it is the only changed
 crate that `cargo tree -e normal` reaches from the six determinism-bound crates
 (`oag-core`, `oag-physics`, `oag-gameplay`, `oag-ai`, `oag-race`, `oag-formats`).
 Those six crates' 1,268 tests (determinism binaries included, reference hashes
@@ -567,8 +567,8 @@ default clocks, Deck load average 0.5 to 4.7.
 
 ### Arms and race
 
-- Arms: `main` at `5893b60d5` against the same tree with the `wgpu-trunk` diff applied
-  (`git merge-tree --write-tree main wgpu-trunk`, `wgpu-trunk` at `f44898b22`), so wgpu is the only difference. The
+- Arms: `main` at `1af49a20e` against the same tree with the `wgpu-trunk` diff applied
+  (`git merge-tree --write-tree main wgpu-trunk`, `wgpu-trunk` at `435c6fff3`), so wgpu is the only difference. The
   branch head itself was 84 commits behind `main`.
 - Builds: Debian bookworm container (`packaging/appimage/Containerfile`),
   `cargo build --locked --profile dist -p oag-game --no-default-features --features extensions,dev-cli`.

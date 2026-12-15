@@ -11,7 +11,7 @@ categories: [rendering, tooling]
 2026-10-15, drive lead. Maintainer decision: no GL and no WebGL until there is actual demand
 and use, and the GL backend is best effort - it never blocks or reshapes the default backends
 (Vulkan, Metal, Dx12, WebGPU). The trial (`gl-backend`) is pushed as branch `gl-backend`
-(`9ebcb262c`, main `f61e42ac8` merged in) and deliberately **not merged**. Its own docs
+(`60d2ce962`, main `a31e5e879` merged in) and deliberately **not merged**. Its own docs
 (`docs/tools/gl-backend.md`, the failure table) and its handover thread live on that branch.
 
 ## What the trial found

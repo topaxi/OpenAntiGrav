@@ -460,7 +460,7 @@ prediction above is what such a recording would falsify.
 original's linear strength ("The live fragment program is block #2"). The history below is why the eye alone was
 held back.
 
-**The 22 pairs, re-rendered twice from the branch's binary on scratch copies** (base: `main` at `04c9e4cc9`; final:
+**The 22 pairs, re-rendered twice from the branch's binary on scratch copies** (base: `main` at `baea9860f`; final:
 the `/2` plus the eye). "Error in them" is the mean absolute RGB difference (0 to 255) from the original over the
 pixels the change moved; "whole" is the mean absolute RGB difference over the whole frame. The final binary drew both
 runs pixel-identical on every pair.
@@ -509,7 +509,7 @@ ours from the original on the rest pairs is open. A still pair cannot separate i
 the flame clock recorded can ("The flame's clock at a pair's grab").
 
 **Before the `/2` was found, the eye alone made the rest flame worse, so it was held back.** The change tried: `flame_scene`
-(`crates/raceplay/src/scene/frame.rs`) gets `fog: Fog { camera: eye, ..Fog::off() }` (commit `0c86ed0ed`, reverted by
+(`crates/raceplay/src/scene/frame.rs`) gets `fog: Fog { camera: eye, ..Fog::off() }` (commit `aad6ddd1e`, reverted by
 the commit after it). All 172 comparison pairs were re-rendered on copies with the build before and after: 150 are
 byte-identical (every 2048, Omega, Pulse, Pulse PS2 and Pure pair, and 9 of HD's), 22 HD pairs move. "Error in them" is
 the mean absolute RGB difference (0 to 255) from the original over the pixels the change moved; the other columns are

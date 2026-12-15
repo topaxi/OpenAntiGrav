@@ -77,8 +77,8 @@ frame-thread profile recipe in that section.
      alone is inside the noise. The colour step is 0.08 to 0.30 ms under depth alone, at or
      under the floor. The combination is +0.17 ms worse than none at 800p. The colour arm
      costs 2 to 3% GPU on the Deck, so fps drops at 4K. Not worth shipping as built: on this
-     path the saving and the non-uniform index come together. The commits are `aa54e2afa`
-     (port) and `fc967bd1a` (colour), on the lane's branch.
+     path the saving and the non-uniform index come together. The commits are `755f64640`
+     (port) and `67e8763dc` (colour), on the lane's branch.
      Measure: the doc section's commands, `OAG_INDIRECT` in `0 1 colour`.
    - **Re-measure on Omega** (maintainer's idea, unmeasured): Omega's PS4 scenes may carry many more
      draws per pass than HD's, where the per-draw saving could outweigh the indirect validation's

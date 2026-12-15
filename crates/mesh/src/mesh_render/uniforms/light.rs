@@ -53,7 +53,7 @@ pub struct Light {
     pub output_scale: f32,
     /// The sun's colour, magnitude and all - see [`Light::authored`]. **Not**
     /// divided down to a hue: that reduction was this project's own before
-    /// `76d0f58e` read the circuit's combining equation off its own
+    /// `9a5a5e62` read the circuit's combining equation off its own
     /// microcode; the magnitude is the disc's now, same as the direction.
     pub sun: [f32; 3],
     /// `1.0` where the prelit term is Wipeout: Omega Collection's

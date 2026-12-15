@@ -15,10 +15,10 @@ measurement that opens that chain; no renderer code changed. Pictures are the pa
 
 ## Method
 
-- Ours re-rendered for all 27 pairs at `ba2706e40` with each pair's recorded flags, on a copy of the pair set
+- Ours re-rendered for all 27 pairs at `97412777d` with each pair's recorded flags, on a copy of the pair set
   (`compare-rerender-ours.py --no-page <copy>`; headless, no emulator).
 - **The fresh frames are pixel-identical** (`magick compare -metric AE` = 0) to the stored `ours.png` of all 27, which
-  were rendered at `d9fd2b543`. The page manifests still print `bba1cdb` scores; re-rendering on main adopts them.
+  were rendered at `cd257b0d7`. The page manifests still print `f27a48e` scores; re-rendering on main adopts them.
 - Mean grey is `compare_env.overlap_score`'s number. The split below reads 16-bit grey
   (`magick <png> -alpha off -colorspace Gray -depth 16 <grey.png>`, then absolute difference); the region parts sum to
   the pair's score. An 8-bit or alpha-on read drifts by about 0.01.
@@ -38,7 +38,7 @@ So "below 10" leaves about 5 grey of renderer error. Each floor is one capture p
 
 ## Baseline
 
-| pair (`2048-vita/`) | manifest (`bba1cdb`) | fresh | rmse | edge | needed to reach 10 |
+| pair (`2048-vita/`) | manifest (`f27a48e`) | fresh | rmse | edge | needed to reach 10 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `chenghou-project` | 9.96 | **9.94** | 0.091 | 0.20 | done |
 | `tech-de-ra` | 12.74 | 12.72 | 0.106 | 0.22 | 2.7 |
@@ -216,5 +216,5 @@ bias is -40 to -72.
 ## Next Steps
 
 1. Spawn lane 2 (visible), then lane 3 on Moa Therma once `2048-live-light-specular.md` is settled.
-2. Re-render the pair set on main so the page stops printing `bba1cdb` scores:
+2. Re-render the pair set on main so the page stops printing `f27a48e` scores:
    `python3 scripts/compare-rerender-ours.py --only 2048-vita`.

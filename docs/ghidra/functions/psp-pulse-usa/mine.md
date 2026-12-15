@@ -1524,7 +1524,7 @@ against the original's 32, 38, 44, 51 with the brightness tail agreeing (123 aga
 mine kills are the obvious suspect, but **whether the extra deaths are mine kills or the per-seed divergence the test's own
 notes call chaotic was not checked**. Those ceilings "may only fall" and are the AI lane's, so raising
 them is not this lane's call. The ready patch is `mine-drop-six-ticks.patch`
-(commit `9dc9b01b8` on the lane's history, reverted in the next commit); whether the AI should lay or avoid
+(commit `7c7fc43af` on the lane's history, reverted in the next commit); whether the AI should lay or avoid
 mines the way the original does is the open question it carries.
 
 **Still open on the Mine:** ours' blasts peak about 10 % brighter (205 to 221 against 197 to 204) and a

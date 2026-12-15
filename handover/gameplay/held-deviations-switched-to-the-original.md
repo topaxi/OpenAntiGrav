@@ -19,7 +19,7 @@ for our AI or an unread field now runs the original's:
 | HD escape gate | `Floor` only, chosen | the mesh tag: walls, and magstrips below full lock (88 tag, 80 walls) | [hover-four-point.md](../../docs/ghidra/functions/ps3-hdfury-eu/hover-four-point.md#hit0x28-is-the-marchs-mesh-shape-tag-2026-10-21-deviations-to-original) |
 | Zone turbo/roll-payout add | not ported | the shared tail (85) | [zone-start.md](../../docs/ghidra/functions/psp-pulse-usa/zone-start.md) |
 
-2048's in-air bias was switched by the lane before (`8dc59c76e`).
+2048's in-air bias was switched by the lane before (`c60fe3e91`).
 
 ## Open
 

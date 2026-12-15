@@ -15,14 +15,14 @@ Specification 1.4, chapter 24 ([pvrtc.md](../../docs/formats/pvrtc.md)).
 
 **A fixer lane reads only: the specification, the current decoder and its tests,
 `gxt.rs`, `gxt_ground_truth.rs`, `pvrtc.md`, `gxt.md` and this file.** It does not read git history of the PVRTC
-files before commit `99f33ef66`, any other PVRTC decoder's source, or the
+files before commit `f651e3b94`, any other PVRTC decoder's source, or the
 `test-tail-3` paragraph of `docs/architecture/workspace-layout.md` (it describes
 the removed decoder's internals).
 
 Names used below:
 
 - **new**: the current decoder.
-- **previous**: the decoder removed in `bb6256461`.
+- **previous**: the decoder removed in `80bc559fa`.
 - **reference**: Vita3K's PVRTC-II decode function (commit `07a35987`), built
   standalone and fed the same bytes.
 
@@ -140,14 +140,14 @@ New and previous agree with each other on all of these.
 ### D7. Speed: fixed
 
 Every level of all five archives (10,442 textures, 63,615 levels) hashes the
-same as the decoder at `ad0e8d05d`. `random_surfaces_in_every_mode_decode_to_the_pinned_texels`
+same as the decoder at `370d8e947`. `random_surfaces_in_every_mode_decode_to_the_pinned_texels`
 pins the two modes the disc never reaches.
 
 Same method as before (base package, 8,430 textures, 51,619 levels from
 memory, one thread, `Texture::level_rgba`, best of 5, turn about), 2026-11-28,
 24 cores, load average 12 to 33:
 
-| Build | `ad0e8d05d` | Now | Speedup | Needed to match previous |
+| Build | `370d8e947` | Now | Speedup | Needed to match previous |
 | --- | ---: | ---: | ---: | ---: |
 | `test` profile | 26.39 s | 6.47 s | 4.1 | 2.8 |
 | `release` | 11.51 s | 5.43 s | 2.1 | 1.8 |

@@ -21,7 +21,7 @@ picture outside the window should be the same texel for texel as a run with no m
   differs in a patch at about x 800-960, y 80-270 (outside the window's grown mask), 5.6 % of the texels outside
   the surface. The two runs share one simulation (same shield, same craft poses), so it is the drawing: a trail
   (or the stepped-visual state it reads) advanced or rebuilt by the second view's pass. Before that change the
-  same scenario already read 0.7 % at tick 1010 (main `de8138d37`), so it predates it.
+  same scenario already read 0.7 % at tick 1010 (main `0af295676`), so it predates it.
 - The HD portal test now runs as a Time Trial (no opponents) so its bound holds the view alone; the Pulse portal
   tests still race a field and pass at their tick.
 

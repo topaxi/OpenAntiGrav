@@ -2263,8 +2263,8 @@ only - never a pixel diff.**
 | recorded state after the 2026-08-20 fixes | 10.20 % | 0.497 |
 | the same framing on 2026-09-09 | 9.860 % | 0.513 |
 
-Six matched framings, rendered by a build at `5189f942^` (before HD's glow
-layer landed) and by `2871f895`, using `--pose` so both drew the same view:
+Six matched framings, rendered by a build at `3e92c891^` (before HD's glow
+layer landed) and by `328e63ee`, using `--pose` so both drew the same view:
 
 | pose | pre-window | today |
 | --- | --- | --- |
@@ -2343,7 +2343,7 @@ fixed:
    entirely. Forcing `glow` to a flat red changes **3.60 %** of the frame at a
    delta above 8/255 (42,305 of 1,175,040 pixels), and only the far background
    and the hull: the track, the tubes and everything near the camera are on
-   the authored path and never see it. That makes the layer `5189f942` landed
+   the authored path and never see it. That makes the layer `3e92c891` landed
    very nearly invisible. Fixing it makes the frame *brighter*, which is the
    opposite of what the report asked for, so it belongs to its own pass with
    its own reference comparison.
@@ -2497,7 +2497,7 @@ read short, scaled, or byte/float-confused for this circuit's core light
 terms.
 
 **Two stale doc comments were found and fixed while checking (b), not the
-cause of anything.** `76d0f58e` (2026-08-18) removed `Light::authored`'s
+cause of anything.** `9a5a5e62` (2026-08-18) removed `Light::authored`'s
 peak-divide and ambient clamp - the magnitude is uploaded as authored now,
 same as the direction - but `mesh_render::Light::sun`'s own field doc still
 said "with its magnitude divided out: the hue alone", and `mesh.wgsl`'s
@@ -2982,7 +2982,7 @@ every other subcommand) reads `with session(args) as session:` - binding
 the `with` target to the same name as the function being called shadows it
 inside that statement's own scope, so `session(args)` resolves to the
 not-yet-assigned local and every subcommand raised `UnboundLocalError`
-before RPCS3 ever launched. Introduced in `0a181a67` (2026-09-15, the muted-
+before RPCS3 ever launched. Introduced in `ac9d6258` (2026-09-15, the muted-
 config-copy commit), reproduced in two lines with no subprocess needed:
 
 ```python
@@ -5393,7 +5393,7 @@ round); a fourth was found premature and deliberately not taken.**
    patch slot, 0 collisions - the same 4,586 as the pre-fix run, because this
    census's own reachable-variant walk is independent of `dp3_feeding`'s
    correctness. **The subset question was answered by rerunning the same
-   harness at the commit before the fix** (`ec762612^`, in a disposable
+   harness at the commit before the fix** (`06e00a58^`, in a disposable
    worktree, removed after) rather than left as "not checked": of the old
    run's 13 distinct `(material, authored value)` pairs (62 slot
    occurrences over 11 files), **12 survive unchanged into the new 86**: the
@@ -5702,7 +5702,7 @@ every number measured against the current `6,141`, including the ones below.
 > 1,679 that were resolved on a wrong-lane `DP3` under the old gate. Feeders of
 > the `LG2` in `Lg2NotDp3Fed`: `ADD` 50.6 %, `DIVSQ`/`DIVSQ_SAT` 23.0 % (this
 > page's `op3B`), `TEX` 11.3 %, `MOV` 5.8 %, `DP3` (unsaturated) 1.2 %.
-> **Source negate (commit `6428eae0`, 2026-10-05) moved none of these:** it only
+> **Source negate (commit `fc025272`, 2026-10-05) moved none of these:** it only
 > adds `negate`/`cond` fields to `Instruction` and `dp3_feeding`,
 > `specular_exponent_chain` and `reaches_output` read neither, and
 > `hd_dp3_feeding_lane_check` (10,087 of 10,087 lane-sound), `hd_litex2_census`
@@ -6728,7 +6728,7 @@ This is the **same** `0x1580`/`0x1590`/`0x15a0` triple the "no field set" fallth
 
 **The static route was pushed one step further and the trail runs cold, not just far.** Searching every instruction in the extracted `0x0`-`0x2920` range for a write to `$80` or `$81` as its destination operand finds **exactly one**, at SPU offset `0xd0c` (`stqd $80,32($1)`, a spill, followed by `ai $80,$3,0` - a genuine copy from a real SPU-ABI argument register, inside a small, self-contained function with its own stack frame) - and **nothing at all writes either register anywhere before that**, across roughly 3,400 bytes of code. This means either: (a) `$80`/`$81` hold whatever the SPU's registers contain at job start (unlikely to be meaningful on its own, though Cell SDK job systems sometimes do pass fixed argument values in specific registers by convention at workload entry - not checked), or (b) the disassembly's own linear byte order does not match the program's actual execution order closely enough for a straight top-to-bottom scan to find the real assignment - plausible, since `br`/`brsl` already jump around substantially in every function this thread has read on this page. **Distinguishing (a) from (b) needs finding this job's own true entry point** (the very first instruction SPURS transfers control to, not merely the first byte of the extracted range) and reading forward from there in *execution* order rather than *file* order - a different, more expensive kind of trace than anything done on this page so far, and not attempted this session.
 
-**Net for this session's own advisor-directed close-out**: both routes named as "the next step" in the entry above were checked, and neither resolves the open question cheaply. The two prior entries' findings (the GETLLAR/PUTLLC mechanism at confidence 75, the opcode-`0x2d` PPU-side decompile at confidence 85, the region-boundary finding at confidence 80) all stand unchanged - this entry adds no new claim about the SPU job's behaviour, only a corrected map of which approaches are and are not available. **What this leaves for a future session, honestly ranked**: research whether RPCS3 exposes SPU thread state through any interface this project could script against (the real blocker, and the one worth solving once, since it would also serve every other open SPU question on this page - the `0x008b83b0` buffer's own consumer chief among them); failing that, a from-entry-point execution-order trace of this job's early code, accepting the cost. No code changed; no new binary extracted this session beyond what commits `14a9c156`/`f3ca940d`/`0959643c` already covered.
+**Net for this session's own advisor-directed close-out**: both routes named as "the next step" in the entry above were checked, and neither resolves the open question cheaply. The two prior entries' findings (the GETLLAR/PUTLLC mechanism at confidence 75, the opcode-`0x2d` PPU-side decompile at confidence 85, the region-boundary finding at confidence 80) all stand unchanged - this entry adds no new claim about the SPU job's behaviour, only a corrected map of which approaches are and are not available. **What this leaves for a future session, honestly ranked**: research whether RPCS3 exposes SPU thread state through any interface this project could script against (the real blocker, and the one worth solving once, since it would also serve every other open SPU question on this page - the `0x008b83b0` buffer's own consumer chief among them); failing that, a from-entry-point execution-order trace of this job's early code, accepting the cost. No code changed; no new binary extracted this session beyond what commits `922698e9`/`ec8f5e82`/`4ecb5068` already covered.
 
 ### The `+0x2084` companion array is read live: small integers in the buffer's own `0`-`8` range, not a float - "how many of the 8 slots are valid this frame" is a live-supported hypothesis, not a traced one (2026-09-18, later still, confidence 55)
 
@@ -7528,7 +7528,7 @@ above) is `TEX`, then `LG2`/`MUL`/`EX2` by the authored power, then `MAD` by the
 scale - no step in front of the curve - and "Per-texture sRGB/`GAMMA` decode:
 settled negative" (confidence 90) finds no texture on the disc carrying a decode.
 Omega's path already reads its atlas raw on the same grounds. The decode came in
-with ADR-0026's blanket "the samples are sRGB-decoded" (`c31a8fe95`), never from a
+with ADR-0026's blanket "the samples are sRGB-decoded" (`e3b89e91c`), never from a
 microcode read of the lightmap, and it compounds with the authored power: on
 Amphiseum (`Prelit ambient colour power` 3.5, scale 6) the curve ran at 3.5 * 2.2 =
 7.7, which leaves a mid-grey lightmap at 0.5^7.7 = 0.005 of its authored value.
@@ -8135,8 +8135,8 @@ only a bad reference. **It landed at 0.285 against ours 0.273. There is no regre
 | corridor 1.23x and grid 1.17x (ours over original) | `hd-corridor-road`'s scene dumps, `hd-exposure`'s `placeA` | **on** | their configs read `true` (scale 100); these were the only true references, and they already said ours was not darker |
 
 **2. Ours at four commits** (headless, `--size 1882x1058`, `hd-frame-compare.py`'s comparison settings, the kept camera of
-each old capture, same binary flags; `A` = `d4853697e` main before the corridor-road merge, `B` = `1d244275f` that merge,
-`C` = `3e365c784` the bloom-adapt merge, `D` = `9e662b442` main now). Whole-frame luma `(0.3, 0.59, 0.11)` of the bytes:
+each old capture, same binary flags; `A` = `a161b444f` main before the corridor-road merge, `B` = `87afe7661` that merge,
+`C` = `2e374d4a6` the bloom-adapt merge, `D` = `ac8b1e5cf` main now). Whole-frame luma `(0.3, 0.59, 0.11)` of the bytes:
 
 | Pose | A | B | C | D |
 | --- | ---: | ---: | ---: | ---: |
@@ -8150,7 +8150,7 @@ The whole drop is `A -> B`, the corridor-road merge (`/2` plus the encoded adapt
 measurable on top of it. One render repeated is byte-identical; `C` and `D` are byte-identical on Metropia and Sol 2 (the
 zoom ring is inert at tick 0) and differ by <= 0.007 elsewhere. **The bloom-adapt "cost" line (Metropia 0.364, Amphiseum
 0.191 / 0.355) was measured on that branch before it merged the corridor-road change** (`git merge-base --is-ancestor
-1d244275f 552eb2818` is false), so it carries no `/2`; main has read 0.273 at that pose since the two merged.
+87afe7661 ddb472f8c` is false), so it carries no `/2`; main has read 0.273 at that pose since the two merged.
 
 **3. The new references, `Write Color Buffers` on** (RPCS3's own `Used configuration:` dump read back on every boot and
 copied to `rpcs3-used-config.txt` beside the frames; `scripts/hd-grid-capture.py`, crop 1882x1058+118+7, Resolution Scale

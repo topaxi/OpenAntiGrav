@@ -18,7 +18,7 @@ that holds the evidence ("Laid charges: the original does not steer round them")
 
 - **The respawn excess is rescue loops, not the pass's line.** Sweep over twelve forward Pulse
   circuits, four classes, seeds 1-12, 576 races per arm, rear lay, old lean against the pass
-  (`76b351e59`): trips 5,705 against 4,837; respawns 514 against 589. Counting only craft that
+  (`5e9c0fd36`): trips 5,705 against 4,837; respawns 514 against 589. Counting only craft that
   had not yet finished: 346 against 402, of which 294 and 327 on `05_Track`. Excluding craft
   rescued six or more times in one race: 308 against 303. Loop craft: 3 against 11.
 - **The `05_Track` loop is fixed on main** (`docs/gameplay/ai.md`, "A put-back craft lifts on
@@ -38,7 +38,7 @@ that holds the evidence ("Laid charges: the original does not steer round them")
 - **The line-hold gate, not kept.** Skipping the pass in a jump run-up, on an unsupported
   stretch or near a tight plan corner read 228 respawns, 2,554 trips over seeds 1-6, but
   `ai_dekonstruct_black_ground_truth::flash_seed_3` went to 3 destroyed against a bound of 2
-  (weapon attrition). Commit `2bc158758` on branch `pulse-mine-lay`.
+  (weapon attrition). Commit `921b15b79` on branch `pulse-mine-lay`.
 - **2048's planner avoidance** (`0x8119b7b6`, 45, read for inputs and outputs only) is not
   ported: the original driver on 2048 does not dodge in our code. Omega: unread.
 

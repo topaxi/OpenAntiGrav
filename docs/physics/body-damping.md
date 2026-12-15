@@ -40,7 +40,7 @@ so it holds whatever `Laws::PULSE` flies.
 ## What it moved
 
 With `Laws::PULSE.body_damping = BodyDamping::PULSE` (first measured 2026-11-12 on main
-`97304bed1`, the two de Konstruct rows re-measured the same day on `8b0581a74`):
+`f3b9b8ced`, the two de Konstruct rows re-measured the same day on `d15b0c144`):
 
 - **Committed hashes**: `oag-physics` and `oag-ai` determinism (three tests) and `oag-raceplay`'s
   `VANILLA_FOLD`, regenerated in their own commit; `BodyDamping::NONE` reproduces the previous
@@ -66,7 +66,7 @@ With `Laws::PULSE.body_damping = BodyDamping::PULSE` (first measured 2026-11-12 
 | `autopilot_original_ground_truth::..._without_a_rescue_05` | ours (the original's driver on our physics) | pass, 4 of 5 clean | 2 of 5 clean, every rescue the first jump's pit | **the original falls there too**: re-based, below |
 | `ai_dekonstruct_symptoms_ground_truth::de_konstruct_symptoms_phantom` | ours | pass, field 2 stops, 4 respawns | pass, field 3 stops, 7 respawns (bound 6 stops) | no longer moves past its bound, below |
 
-Three more moved in the affected test-data run on `8b0581a74`:
+Three more moved in the affected test-data run on `d15b0c144`:
 
 | Test | Compares against | Damping off | Damping on | Verdict |
 | --- | --- | --- | --- | --- |
@@ -94,7 +94,7 @@ against `+0.0170`. Re-based to a one-tick lag (`RESEEDED_LIFTOFF_LAG`), kept as 
 The flip was held a day because two tests went red at de Konstruct Black's first jump
 (`05_Track` forward, the lip at line samples 205-208, [ai.md](../gameplay/ai.md), "de Konstruct
 Black: the first jump is a magstrip"): the original Autopilot's port fell into the pit under the
-upper road's lip on three runs of five, and (on main `97304bed1`) one PHANTOM field craft looped
+upper road's lip on three runs of five, and (on main `f3b9b8ced`) one PHANTOM field craft looped
 relaunching short of the lip. The question was physics: what the original's craft keeps of its
 climb over the strip's convex top.
 
@@ -152,9 +152,9 @@ fails it. Before the re-base, damping on: 2 of 5 clean, `[(6578, 1), (6443, 0), 
 (6670, 1), (6449, 0)]`; after, 5 of 5 pass the rule. Why the port holds 139.9 units/s where held
 throttle settles at 130 is not chased here.
 
-**The PHANTOM field.** On `8b0581a74` the damped field no longer loops: 3 dead stops (samples
+**The PHANTOM field.** On `d15b0c144` the damped field no longer loops: 3 dead stops (samples
 205-207) and 7 respawns against 2 and 4 undamped, under its bound of 6 stops. The loop the
-`97304bed1` measurement saw (19 stops, 23 respawns) does not reproduce on this base.
+`f3b9b8ced` measurement saw (19 stops, 23 respawns) does not reproduce on this base.
 
 **The drift lever, not landed.** Zeroing `oag_ai::Driver::drift` while `Line::is_takeoff` holds,
 measured on `05_Track` field, seed 1, dead stops / respawns (lone laps moved at most a tick; all

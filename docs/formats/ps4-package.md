@@ -163,7 +163,7 @@ blocks, PFSC (64 inflated sectors cached), the inner file's blocks, and for a
 compressed inner file one more PFSC. A multi-gigabyte `data00.psarc` costs what
 a request for it touches. The opened package is **shared process-wide by path**
 (`OPENED`), so the archives, sound banks and movies a race opens through
-separate readers decrypt each sector once between them (the lesson of `ed892e100`,
+separate readers decrypt each sector once between them (the lesson of `63fccc043`,
 the `.vpk` inflate cache).
 
 ## As a source

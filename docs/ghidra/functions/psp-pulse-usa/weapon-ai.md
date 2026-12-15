@@ -241,7 +241,7 @@ The absorb half of [the decision](#the-decision) is ported for the forward
 weapons (`oag_ai::weapon_ai::Decision::Absorb`): absorb index from the
 `WeaponAi_BiasAbsorbByShield` shield tiers, the 15 s hold and nobody inside
 300 ahead; `rate[+0x34] * absorb` after 0.2 s held, on a failed fire roll. It
-was ported and reverted the same day once (commits `3b631f07a`, `4963adbfa`):
+was ported and reverted the same day once (commits `91c8773cf`, `fee2d013c`):
 it moved 11 lone-craft cells of `ai_clean_lap_gate` and the de Konstruct
 gates by freeing a craft's slot for a Turbo this project's Turbo gate fired
 into walls, and its cadence was open. Both are settled: the cadence is

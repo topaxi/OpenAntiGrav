@@ -166,8 +166,8 @@ pre-built, either side of the day's work:
 
 | commit | tests | suite wall clock |
 | --- | --- | --- |
-| `6120c207`, before the splits | 4,114 | **488s** |
-| `7983eda3`, after them | 4,117 | **415s** |
+| `526057ed`, before the splits | 4,114 | **488s** |
+| `611c16b2`, after them | 4,117 | **415s** |
 
 **Three more tests, 73 seconds faster.** The mechanism is not subtle once seen,
 and it is not the one this ADR or ADR-0050 reasoned about: `oag-game` is

@@ -222,7 +222,7 @@ the evidence supports it:
 2. **A different profile or window.** The reported figure is on a title and profile this lane
    did not ask for (the `Pulse (PS2)` profile has 4x MSAA and a `crt-aperture` filter).
 3. **The build: ruled out.** The maintainer's install is
-   `~/Desktop/OpenAntiGrav-x86_64-portable.AppImage` (`--version` bb68bbb, 27 commits before the
+   `~/Desktop/OpenAntiGrav-x86_64-portable.AppImage` (`--version` c291119, 27 commits before the
    merge this lane ran on, no `frame-phases` line). Copied into the lane directory (never run in
    place) and run interleaved with this lane's znver2 build, two runs each, 50 % render scale, no
    DRS, 12 s, CPU row from the frame-log (`cpu_ms - present_ms`), ms:
@@ -393,7 +393,7 @@ scopes and the tracker sizes at `Queue::submit`.
 ## Indirect multi-draw on the Deck: measured and dropped (2026-10-27, `gpu-driven-submit`)
 
 Step 1 of the GPU-driven plan put HD's prepass depth half on one `multi_draw_indexed_indirect`
-per view (commit `14bd57567`, reverted by `016546310`).
+per view (commit `6d54ecff1`, reverted by `8b8a1852a`).
 
 - **How it worked.** The circuit's opaque list was culled once in `Scene::prepare_view`.
 - **What the list held.** That view's indirect arguments went into its own region of one
@@ -470,7 +470,7 @@ bind group across frames instead of making them per pass.
 The split finish now puts each view's split-off scene pass back on the frame thread
 (`split-screen.md`, "Split finish under an interleaved split"), so the parked depth half was
 ported to that main and measured again, with a measure-only colour half on top. Neither
-is on main: the port is commit `aa54e2afa`, the colour half `fc967bd1a`.
+is on main: the port is commit `755f64640`, the colour half `67e8763dc`.
 
 - **Depth half, ported.** Main's depth half now switches to the culling twin per draw, so a
   view's list is two runs (two-sided, then culled), each in the depth order. On Anulpha the
@@ -565,7 +565,7 @@ env ENABLE_GAMESCOPE_WSI=0 OAG_INDIRECT=$I OAG_SPLIT_FINISH=$SF \
 The per-thread profile above puts `Scene::prepare_view` at 3.4 ms of the frame thread's 8.2 ms on
 Anulpha. This section splits it.
 
-**Method.** Release build of `main` (`b7191aa76` code, `-C target-cpu=znver2 -C
+**Method.** Release build of `main` (`959a62ad3` code, `-C target-cpu=znver2 -C
 force-frame-pointers=yes`, Debian bookworm container, `perf-probe`), native on the Deck under the
 gaming-mode gamescope, maintainer's settings copy, `--race --autopilot --no-audio --frame-log --seed 1
 --no-intro --script 30:quit`, `perf record -g --call-graph fp -D 15000 -F 999`. Samples are cut to the
@@ -658,7 +658,7 @@ for Pulse), under `flock -o ~/.cache/oag/deck.lock`, then `perf script -F tid,ip
 
 The S24's perf meter `CPU` was read at about 9 ms on a 2026-10-22 build and 12 to 13 ms
 on one of 2026-10-27 (before `between-ticks`), from the pre-race flyby on. The phone's own log names
-the two builds, `e5c996527` and `78275344a`, both on HD/Fury Vineta K with the phone's settings
+the two builds, `e7542e32e` and `8452634b6`, both on HD/Fury Vineta K with the phone's settings
 (HD: `fsr1`, motion blur `medium` at half resolution, shadows `original`, `target_fps` 60,
 `frame_limit` 120, `cpu_governor` on). **Not reproduced; on the Deck the newer build is faster.**
 
@@ -669,7 +669,7 @@ znver2`), HD Vineta K, `--race --autopilot --no-audio --frame-log --seed 1 --tra
 `--no-intro`), three interleaved rounds, first four lines dropped, medians, Deck load 1 to 2.
 `total` ms per frame, three runs each:
 
-| Scene | `e5c996527` (10-22) | `905e2feab` (main 10-27 plus the launch file) |
+| Scene | `e7542e32e` (10-22) | `d5ccfc34d` (main 10-27 plus the launch file) |
 | --- | --- | --- |
 | flyby, maintainer's Deck settings | 7.14, 7.22, 7.20 | 5.59, 5.52, 5.56 |
 | racing, maintainer's Deck settings | 9.53, 9.55, 9.42 | 7.85, 7.65, 7.75 |
@@ -682,7 +682,7 @@ section above. `scene` and `ticks` hold within 0.15 ms.
 **S24**, the same race through the launch file (`docs/tools/android.md`), 40 s, each run from a
 battery at 27.0 C (it reads 29.5 to 30 C at the end), `--no-audio`. CPU row (`cpu_ms - present_ms`,
 what the meter draws), median per run: main with the split finish 7.94 and 10.03, main with
-`OAG_SPLIT_FINISH=0` 9.00 and 9.13, `e5c996527` 8.58 (one run; the phone was needed
+`OAG_SPLIT_FINISH=0` 9.00 and 9.13, `e7542e32e` 8.58 (one run; the phone was needed
 back). The phone is GPU-bound in this scene (about 57 fps, `present` 8 to 12 ms) and the dynamic
 resolution settled alike on both builds (GPU 8.7 against 9.1 ms). Within one split-finish run
 `submit` swings between 3.5 and 7.7 ms from second to second, where without the split it holds at
@@ -707,7 +707,7 @@ CPU row median over the first 20 race seconds (the flyby) and the 25 after:
 
 | Run | flyby CPU row | flyby `scene` | flyby `submit` | after GO CPU row |
 | --- | --- | --- | --- | --- |
-| `e5c996527`, two runs | 9.82, 9.78 | 2.25, 2.27 | 7.27, 7.20 | 9.54, 9.59 |
+| `e7542e32e`, two runs | 9.82, 9.78 | 2.25, 2.27 | 7.27, 7.20 | 9.54, 9.59 |
 | main, split finish on, two runs | 10.72, 10.72 | 3.33, 3.35 | 7.02, 7.06 | 8.70, 9.41 |
 | main, `OAG_SPLIT_FINISH=0` | 9.72 | 2.46 | 6.81 | 8.81 |
 
@@ -725,8 +725,8 @@ S24 that is exactly the `OAG_SPLIT_FINISH=0` row above.
 
 ## Between-ticks drawing on the Deck (2026-10-27, `deck-between-ticks-measure`)
 
-Claim: the between-ticks drawing (`85e7f2b5d`) plus the mist blend (`2fd6f966d`) add no CPU to the
-Deck's frame thread. **True.** `e9baf8c42` (`85e7f2b5d^1`) against `1a7e06314`, znver2 container
+Claim: the between-ticks drawing (`9171efa1e`) plus the mist blend (`340af7962`) add no CPU to the
+Deck's frame thread. **True.** `1a2dbcda2` (`9171efa1e^1`) against `49e9e0c33`, znver2 container
 builds, HD/Fury Anulpha Pass (`--track 'Data\Environments\15_Anulpha_Pass\track.vex' --mode
 single_race`), `--race --autopilot --no-intro --no-audio --frame-log --seed 1 --script 40:quit`,
 unlocked (`vsync = "off"`, `frame_limit = "unlimited"`, `ENABLE_GAMESCOPE_WSI=0`), gaming-mode
@@ -736,8 +736,8 @@ median of the four runs (range of the four in brackets), ms per frame:
 
 | Build | scene | compose | submit | present | total | CPU row |
 | --- | --- | --- | --- | --- | --- | --- |
-| `e9baf8c42` before | 2.80 (2.77-2.83) | 0.21 | 3.43 (3.36-3.46) | 0.18 | 7.34 (7.21-7.44) | 7.36 (7.25-7.44) |
-| `1a7e06314` after | 2.82 (2.81-2.83) | 0.21 | 3.42 (3.42-3.45) | 0.18 | 7.42 (7.33-7.42) | 7.45 (7.39-7.45) |
+| `1a2dbcda2` before | 2.80 (2.77-2.83) | 0.21 | 3.43 (3.36-3.46) | 0.18 | 7.34 (7.21-7.44) | 7.36 (7.25-7.44) |
+| `49e9e0c33` after | 2.82 (2.81-2.83) | 0.21 | 3.42 (3.42-3.45) | 0.18 | 7.42 (7.33-7.42) | 7.45 (7.39-7.45) |
 
 The differences (`scene` +0.02, `submit` -0.01, `total` +0.08, CPU row +0.09) sit inside the old
 build's own spread (0.23 ms on `total`, which drifted down from 7.44 to 7.21 over its four runs,
@@ -863,7 +863,7 @@ Reported from play: a very noticeable stutter or hang on the race start of Outpo
 (`07_Track`) on Pulse PSP. **Not reproduced.** Talon's Junction White (`16_Track`) was the control.
 
 Method: Steam Deck, gaming-mode gamescope (`DISPLAY=:1`, Steam's `GAMESCOPE_*` env), release
-AppImage built from main `1c1451296` (`just appimage-deck`), Pulse PSP EU, audio on. The menus were
+AppImage built from main `694722ca1` (`just appimage-deck`), Pulse PSP EU, audio on. The menus were
 walked by `--script` (timed taps: START twice, RACEBOX, MODE right x3 to SINGLE RACE, five downs to
 START, 22 downs to Outpost 7 White or none for Talon's, CROSS twice for the track and the ship) with
 `--unlock-all` so the circuit is in the list. A copy of the maintainer's `settings.toml` and
@@ -902,7 +902,7 @@ through the same `launch_race`, with the campaign's own AI field and rules), and
 ## Pressing Cross during the pre-race flyby on the Deck (2026-10-31, `flyby-skip-stall`)
 
 Claim tested: "pressing X during the Outpost 7 White flyby stalls the game for a second or more".
-**Not reproduced.** Steam Deck, gaming-mode gamescope, release AppImage of `1972e2d` (and the
+**Not reproduced.** Steam Deck, gaming-mode gamescope, release AppImage of `936da1b` (and the
 2026-10-24 Deck build), Pulse PSP EU, audio on, the maintainer's settings copied (vsync off, no
 limit), menus walked with `--script`, Outpost 7 White (22 Down steps from Talon's) and Talon's
 Junction White as control, Deck load average 1.3 to 2.1.
@@ -995,7 +995,7 @@ of each process's six races dropped (cold cache), two processes per binary inter
 before/after: 10 races per row. `--measure-race-load` now prints "confirm to first race
 frame" (from the press to the end of the first race frame, the first tick). The machine
 was otherwise idle (load 0.6 between runs); the load average at each process start, 2.6 to
-15, is the previous process's lavapipe threads. Before is main `1633cbb39` plus that
+15, is the previous process's lavapipe threads. Before is main `da1cd5e7a` plus that
 probe line.
 
 | Circuit | Binary | Confirm to first race frame, median [range] | Loading worst frame | First race frame |
@@ -1037,8 +1037,8 @@ RACEBOX, MODE right x3, five downs, CROSS into Track Select at 19 s, 22 Downs 0.
 into Ship Select). "Fresh" is new `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `XDG_CACHE_HOME` (the
 movie, audio and DLC caches hardlinked in); "warm" re-runs the same profile. `--frame-log` with
 `OAG_PHASE_SPIKE_MS=0` prints every frame's phases; the worst `total` between one script tap and
-the next is the transition's frame. Before is the main AppImage `5a1373f`, after is this branch on
-`d3a7a8e6d`; the walks interleave. Deck load average 0.7 to 1.4.
+the next is the transition's frame. Before is the main AppImage `bcead48`, after is this branch on
+`5c1f4ab64`; the walks interleave. Deck load average 0.7 to 1.4.
 
 | Output | Profile | Track Select entry | Ship Select entry | Down step, worst of 22 | Down step, mean |
 | --- | --- | --- | --- | --- | --- |
@@ -1531,7 +1531,7 @@ round-robin of base and the intermediate binaries put the medians at 417, 421, 4
 at 425 against 493. Vineta K runs items 6, 8, 9 and 11 of these (no hull shadow, no HUD in the
 bench), none of which adds work there; the Steam Deck run is what should settle it.
 
-**The Steam Deck (2026-11-05): a small win.** `625d949d9` against `bb97e0a5b`, 3 rounds, Pure, Pulse
+**The Steam Deck (2026-11-05): a small win.** `c56ab5137` against `737ebf8c7`, 3 rounds, Pure, Pulse
 PSP USA and HD Anulpha, one and two views, three sizes, mean `total` of `frame-phases` in a headless
 gamescope, ms:
 
@@ -1555,7 +1555,7 @@ two (86.4 to 92.8), Pulse two views 6.80 to 6.45 (143.4 to 150.8), Pure two view
 to 182.2). Lower in all 18 cells of the matrix below, with pictures byte-identical. It is mostly not
 `prepare_view`: the largest wins are in `submit`.
 
-**Method.** `dist` `znver2` `perf-probe` container builds, base `65f19b5fa` (threaded split recording
+**Method.** `dist` `znver2` `perf-probe` container builds, base `f7a4ea28d` (threaded split recording
 on by default), headless gamescope, `--race --mode single_race --seed 1 --autopilot --no-audio
 --no-intro --frame-log --render-scale 100 --script 26:quit`, vsync off, frame limit off, Pure and
 Pulse PSP USA default circuits, HD Anulpha Pass, two views `--players 2 --split-cut vertical`. Mean
@@ -1671,13 +1671,13 @@ Pure's +0.04 is at the noise floor but all three rounds read that way (+0.02 to 
 
 `magstrip_wake_vertices` called `spline.nearest` for each craft each frame, a walk of the whole
 spline, for `with_track` and `lateral`, which only the spawn reads. `RaceView::wake_pose` is what
-drawing needs, and a craft with no live arc is skipped. `0f95e9633` against `989d39bcf` with
+drawing needs, and a craft with no live arc is skipped. `37e990b5c` against `91c387f76` with
 `OAG_FINISH_THREADS=1`, 800p, 3 rounds: HD 6.88 to 6.80 at one view, 10.66 to 10.44 at two (91.3 to 93.1 fps).
 Pulse does not move: it builds no arcs.
 
 ### All of it together
 
-`65f19b5fa` against `8f6f02a09`, interleaved, 3 rounds, Deck load 1.1 to 3.2, mean `total` of
+`f7a4ea28d` against `505ce7f6d`, interleaved, 3 rounds, Deck load 1.1 to 3.2, mean `total` of
 `frame-phases` in ms:
 
 | | 1v 800p | 1v 1080p | 1v 4K | 2v 800p | 2v 1080p | 2v 4K |
@@ -1745,7 +1745,7 @@ as a saving, not as a share. Reaper: true for HD at 800p, at a price elsewhere.*
 - Reaper at one view, off: HD 800p 146.1 to 147.2 fps, `present_ms` 0.667 to 0.567, but `total` 6.18
   to 6.24 and p99 8.87 to 9.08, and Pulse and Pure pay (table below).
 
-**Method.** As the section above: `dist` `znver2` `perf-probe` container builds, base `952ab242f`,
+**Method.** As the section above: `dist` `znver2` `perf-probe` container builds, base `8546b3d24`,
 headless gamescope, render scale 100, same race arguments, mean of `frame-phases` after six lines.
 Governor off in the profile (every line reads `governor=0`). Arm order rotated each round and
 reversed every other round; each run takes the Deck's lock on its own.
@@ -1836,7 +1836,7 @@ the GPU's rounding is not the CPU's.
 
 ### All of it together
 
-`952ab242f` against the branch, mean `total` in ms, interleaved, 3 rounds, Deck load 1.3 to 3.2.
+`8546b3d24` against the branch, mean `total` in ms, interleaved, 3 rounds, Deck load 1.3 to 3.2.
 The two-view gains of the reaper hold: HD 800p two views 10.47 to 10.43.
 
 | | 1v 800p | 1v 1080p | 1v 4K | 2v 800p | 2v 1080p | 2v 4K |
@@ -1963,7 +1963,7 @@ system time a frame that a user-space profile cannot see.
 ### The ceiling on the Deck (2026-11-09)
 
 The same measure-only switch (`OAG_SKIP_SOLID`, never committed) in a `dist` `znver2` container
-build of `b09619fde`, HD Anulpha two players, vertical split, headless gamescope, `--render-scale
+build of `e87b69feb`, HD Anulpha two players, vertical split, headless gamescope, `--render-scale
 100`, the race arguments of "What is left of the frame thread on the Deck", vsync and frame limit
 off, governor off, each run under the Deck's lock, mean of `frame-phases` after the first six lines,
 3 rounds per size, Deck load 1.5 to 2.7. The skip arm ran first in every round (the A/A in that
@@ -1999,7 +1999,7 @@ circuit's shading, exact and at 1.00x overdraw; the second, the motion blur gath
 cuts that measured flat. Bisect and tier prices: [motion-blur.md](motion-blur.md), "The gather on
 the Deck: bisected, two exact cuts flat".
 
-**Method.** `RADV VANGOGH`, `dist` `znver2` `perf-probe` container builds of `4cd61908c`, offscreen
+**Method.** `RADV VANGOGH`, `dist` `znver2` `perf-probe` container builds of `200cf78fb`, offscreen
 over ssh, the maintainer's HD profile (`motion_blur = "high"`, `motion_blur_resolution = "half"`,
 shadows `original`, MSAA off, `target_fps = "off"`, render scale 100). `OAG_RENDER_GPU_BENCH=60
 OAG_RENDER_PERF=1 oag-game hdfury-ps3-eu-dec.iso --track 'Data\Environments\15_Anulpha_Pass\track.vex'
@@ -2025,7 +2025,7 @@ before and after.
 | between passes | 0.75 | 0.71 | 0.61 |
 | pipelined per frame | | 8.0 | 24.8 |
 
-The `hd encode` row predates `79f28d611` (the sRGB-curve scene decode). Today's `main` reads 451 /
+The `hd encode` row predates `6e5fef683` (the sRGB-curve scene decode). Today's `main` reads 451 /
 989 / 3891 us at these three sizes: "HD encode: three exact cuts measured, none kept" below.
 
 - The circuit's shading is overdrawn 1.00x (2,068,113 fragment invocations for 2,073,600 pixels
@@ -2121,7 +2121,7 @@ transform (`translation_quantum`, `translation_base`; `perf annotate -l`, source
 `Box<AnimTransform>` whose three channels own three `Vec`s each. A flat per-model layout (one array
 of the constants, one of the keys) would turn those into sequential reads; it touches the load path
 of every model and was not attempted. The other candidates the Deck note listed were checked: the
-per-tick cache is `remember` (`daddbef7e`, 2026-10-21, before the Deck profile, so the Deck's 0.3 to
+per-tick cache is `remember` (`ba76eafb1`, 2026-10-21, before the Deck profile, so the Deck's 0.3 to
 0.4 ms includes it; at 90 Hz over 60 Hz ticks a third of the Deck's frames still resample), and
 `AnimTrack::sample` builds no `Vec` any more.
 
@@ -2130,7 +2130,7 @@ live clock and with `--anim-seconds` 0, 7.3 and 95.1: 12 PNG pairs, `main` binar
 tree's, `cmp` identical. The three titles' final state hashes are identical in every bench pair
 (`bench-compare` reads them). No simulation crate changed.
 
-Commands (one tree, two binaries; the base is `main` at `2a244f1ac`):
+Commands (one tree, two binaries; the base is `main` at `0b8ea3a1a`):
 
 ```sh
 cargo build --release -p oag-game && cp target/release/oag-game /path/oag-game-new   # base: the same on main
@@ -2188,8 +2188,8 @@ Round to round the 800p and 1080p rows agree within 0.1 to 1 %; the 4K blur and 
 agree within 1 % across rounds taken minutes apart, but the 4K Zone row swings 10 to 19 % between
 rounds (two clock states, as "The Deck's 4K rows are unstable" in
 [hires-gpu-levers.md](hires-gpu-levers.md) found), so it is read pair by pair. Bases: the blur
-composite `95ca568b1`, the tap caps `b56d129a3` against `59900b483`, the present and Zone items
-`59900b483` with and without the change (the old `upscale.wesl`, the old `zone.wesl`).
+composite `7cf8cb649`, the tap caps `b56d129a3` against `dd0f38945`, the present and Zone items
+`dd0f38945` with and without the change (the old `upscale.wesl`, the old `zone.wesl`).
 
 ## The hull probe blend in a compute pass (2026-11-10, `probe-blend`)
 
@@ -2229,8 +2229,8 @@ the weights `locate` gives, on and off a cell's edges:
 That GPU time is the whole of what the pass adds, on an otherwise idle GPU and for a full field in
 view; a race blends only the hulls in the picture.
 
-**The Deck, HD Anulpha Pass.** `dist` `znver2` container builds of `4d5e00ae2` (base) and
-`39d84ce84`, headless gamescope, render scale 100, the recipe of "Re-measured under an interleaved
+**The Deck, HD Anulpha Pass.** `dist` `znver2` container builds of `943511278` (base) and
+`09dddb52e`, headless gamescope, render scale 100, the recipe of "Re-measured under an interleaved
 split" above (`--script 36:quit`, first six seconds dropped), the settings copy that section used
 (HD: FXAA, blur `high` at half resolution, shadows `original`, vsync off, no frame limit), two
 rounds with the order flipped, Deck load 1.3 to 2.2. Means of the two rounds, ms per frame;
@@ -2314,7 +2314,7 @@ was kept.** The pass's cost is the scene decode. Every exact way to do less of i
 than it saves or saves nothing on the Deck.
 
 **The pass is dearer than the table above says, and why.** That table's 0.75 / 2.60 ms predates
-`79f28d611`, which made the scene decode the piecewise sRGB curve instead of a 2.2 power. Each
+`6e5fef683`, which made the scene decode the piecewise sRGB curve instead of a 2.2 power. Each
 channel now costs a compare, a select, an add and two multiplies on top of the `pow`. The Deck
 measures 989 us at 1080p today. The same binary with the old 2.2-power decode measures 751 us. The
 before numbers below are today's `main`, re-measured.
@@ -2326,7 +2326,7 @@ before numbers below are today's `main`, re-measured.
 | base | 990 | 3892 |
 | no decode at all (clamp only) | 492 | 1873 |
 | one decode per pixel instead of four | 599 | 2353 |
-| the 2.2-power decode of `4cd61908c` | 751 | |
+| the 2.2-power decode of `200cf78fb` | 751 | |
 
 Half the pass is the four decodes, and each one costs about 110 to 125 us at 1080p. The bilinear
 read decodes each scene texel four times, once for each pixel whose 2x2 footprint covers it. The
@@ -2473,7 +2473,7 @@ Result: 343 to 341 allocations a frame on Pulse and 857 to 855 on HD, about 25 K
 on each. Screenshots are byte-identical on both. **This is landed, with no frame-time claim.**
 
 Item 3 is the one site where an arena has a case, because reuse is blocked. The prototype
-(`478f21394`, reverted in `92ae1bb78`): a `FrameArena` of one 16 KiB block, handed out by a
+(`4cf26765f`, reverted in `d07dfc4ea`): a `FrameArena` of one 16 KiB block, handed out by a
 compare-and-swap bump on one `live << 32 | offset` word. The offset returns to zero when the last
 allocation is freed, and anything past capacity goes to `Global`. `DrawList` holds
 `Vec<Draw<'a>, &'a FrameArena>`. It removed exactly one allocation (1.5 KiB) a view a frame on
@@ -2481,7 +2481,7 @@ both titles, 341 to 340 and 855 to 854, and the screenshots stayed byte-identica
 
 **Frame time: no change can be seen, and none is expected.** `OAG_RENDER_BENCH=300`,
 `taskset -c 4`, `perf-probe` release builds (the bench is compiled only with the feature, as in
-batches one and two). The three binaries ran round-robin: main `c4e6022db`, the sort fix, and
+batches one and two). The three binaries ran round-robin: main `c90152a68`, the sort fix, and
 the sort fix plus the arena. Each cell is the median of each run, in us:
 
 | Pulse, one view (load 7.4 to 9.2) | main | sorts | sorts + arena |
@@ -2645,8 +2645,8 @@ the comparison above (2048 and Omega: **ported**, same code).
 
 ### The ribbon's vertex on the S21
 
-Galaxy S21 SM-G991B, `dist` APKs with `dev-cli` and profileable, before = main `ff9bca6b8`, after =
-`a1846e0d8`. HD Vineta K forward, Single Race, `--seed 1 --autopilot --render-scale 25
+Galaxy S21 SM-G991B, `dist` APKs with `dev-cli` and profileable, before = main `db28dedc6`, after =
+`98aea2ae8`. HD Vineta K forward, Single Race, `--seed 1 --autopilot --render-scale 25
 --reflection-resolution quarter --bloom original --no-audio` through the launch file (the command in
 [bloom-setting.md](bloom-setting.md), "Reproducing"), over the phone's saved profile (FXAA, blob
 shadows, simplified lighting, `perf_overlay = "dev"`, ASTC). Run in the order before, after, after,

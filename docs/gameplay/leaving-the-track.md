@@ -266,7 +266,7 @@ counts as airborne.
   component from *every* reading took every crest faster and turned three
   `ai_clean_lap_gate` rows from a clean lap to a wreck; it was replaced.
 
-Measured on the landed tree, against `main` at `091bfe46`:
+Measured on the landed tree, against `main` at `1b0e5b63`:
 
 - **Same-pose trials** in ours (`01_Track`, the original's placement at sample
   10, coasting): 45 u/s rests upright at (-164.2, 6.13, -418.0) against the

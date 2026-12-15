@@ -174,7 +174,7 @@ see the pass's own scratch note for the exact run.
   ordering bug and the saturation are two separate findings, not the same one
   in disguise.
 - **`race::capture` already calls `Audio::race_tick`** (`crates/game/src/race_capture.rs:856`,
-  landed in `d55b0ffc`, 2026-08-25). Nothing to fix there; the bullet was
+  landed in `22c80cb7`, 2026-08-25). Nothing to fix there; the bullet was
   stale from before that commit.
 - **The per-voice SAS volume is recovered, live, and it does not explain the
   saturation.** A running `pulse-psp-usa` under PPSSPP (see

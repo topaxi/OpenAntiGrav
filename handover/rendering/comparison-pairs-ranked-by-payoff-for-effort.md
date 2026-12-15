@@ -41,7 +41,7 @@ Impact figures are estimates from box area x error. Confidence is 0 to 100.
    is one of the substituted set (item 2), so the bar may be the track's own geometry in the 2048 build and not a render
    fault. The `alpha_emissive` family wired on 2026-11-11 (`four-hd-scenery-material-readings-are-not-wired-on-2048-and-omega.md`,
    item 1) is the first suspect and the pair was rendered after that change (12:55, 2026-11-12). Effort: measure is low.
-   Confidence 20. Re-measured 2026-11-12 on the authored `talons-junction` pair (ours at `4d76ba866`, the original from `grid8_3_1`): rows 284 to 312, the share of
+   Confidence 20. Re-measured 2026-11-12 on the authored `talons-junction` pair (ours at `e9ba181e0`, the original from `grid8_3_1`): rows 284 to 312, the share of
    pixels above grey 230 is at most 0.64 in ours (8 rows above 0.3) and 0.00 in the original, so the bar is not an artefact of the substituted event (confidence 70).
    `amphiseum` (authored) shows no bar in those rows (0.00 in both), `moa-therma` 0.18 / 0.20 and `ubermall` 0.00 / 0.04 (ours / original), so the weaker bright rows
    on the other two are not a bar.

@@ -35,7 +35,7 @@ fraction alone.
 
 # Which bloom
 
-`[graphics] bloom` defaults to `false` and reaches HD as of `9f6a1be3`, so
+`[graphics] bloom` defaults to `false` and reaches HD as of `52804146`, so
 every measurement has to name which side of it it was taken on. This writes
 its own `settings.toml` into a scratch `XDG_CONFIG_HOME` rather than reading
 or touching the player's, so a sweep never depends on, and never edits, the

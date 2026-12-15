@@ -18,7 +18,7 @@ plus the respawn-keeps-its-place test).
   opponents firing on the original's own law (`oag_ai::weapon_ai`, below), seeds 1 to 240,
   median **75 s**, mean 76 s, 17 to 154 s, 13.6 kills a minute. Not tuned toward 85 s, whose
   provenance is a single number. Since 2026-10-04 opponents also fire the Repulser, and the 240-seed figures predate it; re-measured on the four gated seeds only: 13/16/5/9 went from 71.4/105.8/64.3/53.2 s to 15.7/65.6/70.5/73.1 s (seed 13: one Repulser finished five craft already at 8-15 of 95 shield). The 240-seed sweep was not re-run. Before it: median **108 s**, mean 108 s, 17 to 232 s, the field
-  scoring 9.1 kills a minute, with empty-slot opponents steering for weapon pads. Before that (main at `64521c88`): median 117 s, 13 to
+  scoring 9.1 kills a minute, with empty-slot opponents steering for weapon pads. Before that (main at `fbc6cb95`): median 117 s, 13 to
   225 s, 8.1 kills a minute; seeds 1 to 24 median 135 s. The original: 85 s.
 - **Pad steering shipped** (2026-10-03, `pulse-eliminator-pads`, chosen, not measured): an
   Eliminator opponent with an empty slot steers for the next weapon pad (`Field::pad`,
@@ -77,7 +77,7 @@ plus the respawn-keeps-its-place test).
 2. ~~Wall deaths~~ done 2026-10-03: 1 of 393 deaths; not a lever.
 
    Per-step times (parked player, `16_Track`, six game-minutes):
-   - baseline, main `64521c88`, seeds 1 to 24: 24 of 24, median 135 s, 33 to 196 s;
+   - baseline, main `fbc6cb95`, seeds 1 to 24: 24 of 24, median 135 s, 33 to 196 s;
    - step 2 shipped (`Race::eliminator_absorb`, player path): seeds 1 to 24 identical, by
      construction (the player is parked);
    - step 2 prototypes, seeds 1 to 240, not shipped: off 117 s (13 to 225), the original's

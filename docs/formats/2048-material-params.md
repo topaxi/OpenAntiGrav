@@ -574,7 +574,7 @@ on the `dlc-vineta-k` pair frame (960x544, tick 179, exposure held 1.15):
 
 | Hidden | Floor box `(0,330,960,544)` mean | What shows |
 | --- | --- | --- |
-| nothing (main `84ba82deb`) | 24/23/22 | black panels in a grey grid |
+| nothing (main `aa1a5050e`) | 24/23/22 | black panels in a grey grid |
 | `diffuse_normal_specular_emmissive*` | - | a large blue-teal surface underneath, where the original draws its blue panels [90] |
 | `fc06_lambert_emmissive*` | unchanged | the floor is not this one |
 | `fc17_phong*`, `diffuse_normal_specular` | 24.7/24.6/23.2, 24.3/25.2/24.9 | no panel change |
@@ -619,7 +619,7 @@ each family's add a solid red on the `dlc-vineta-k` pair frame showed:
   lane order of `Constant1`'s packed halves is read, not tested against a capture; the picture decides it].
   Mode 9.
 
-| `dlc-vineta-k` (960x544, held exposure 1.15) | Original | Main `b7b08dd80` | Wired |
+| `dlc-vineta-k` (960x544, held exposure 1.15) | Original | Main `8cdfdcff6` | Wired |
 | --- | --- | --- | --- |
 | floor `(0,330,960,544)` mean R/G/B | 32/38/43 (B-R +11) | 24/23/22 | 26/31/37 (B-R +11) |
 | right wall `(600,140,960,330)` | 69/55/50 | 46/36/33 | 49/39/36 |
@@ -700,7 +700,7 @@ texel's alpha out. Wired as `PROGRAM_PICTURE_ADD`, lane 3 (an awning blended by 
 drew it almost transparent).
 
 **Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on a copy of `2048-vita/moa-therma`, 960x544, mean
-|ours - theirs| in luma with the HUD boxes masked, bias ours minus theirs; before is main `278e94ad6`):
+|ours - theirs| in luma with the HUD boxes masked, bias ours minus theirs; before is main `96d659082`):
 
 | Box | Before | After | Bias before | Bias after |
 | --- | ---: | ---: | ---: | ---: |
@@ -753,7 +753,7 @@ Wired as `oag_rcs::gxp::texcoord_flip::flips_v` (the one `nmad32` `add` read by 
 Pinned by `psp2_texcoord_flip_ground_truth` (exactly those four files; fails with the reader dropped).
 
 **Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of `2048-vita`, 960x544, mean |ours - theirs| in
-luma with the HUD boxes masked, bias ours minus theirs; before is main `f9287fd17`):
+luma with the HUD boxes masked, bias ours minus theirs; before is main `82b9b6de8`):
 
 | Pair, box | Err before | Err after | Grey before | Grey after | Original grey | Bias before | Bias after |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -957,7 +957,7 @@ level, and flipping the map's green moves it to 14.07, so the map is live and th
 normal maps per tangent-carrying submesh into the same `hull_frame`, so a re-shipped road takes the same path (checked, not
 rendered).
 
-**What the pair's error is** (`2048-vita/empire-climb`, ours re-rendered at `8e331fb98` with the pair's recorded flags;
+**What the pair's error is** (`2048-vita/empire-climb`, ours re-rendered at `22ec4c239` with the pair's recorded flags;
 each row is one shader edit made for the measurement and reverted; region boxes `x0,y0,x1,y1` on the 960x544 frame:
 `road_right` 620,300,960,440, `road_bottom_r` 640,430,900,500, `road_left` 0,300,330,440; bias ours minus theirs, RGB):
 
@@ -1105,7 +1105,7 @@ tarmac roads' mode 14 with its dirt weight 0 (`c = lerp(c, atlas.rgb, atlas.a)`,
 `psp2_decal_lerp_ground_truth::empire_climbs_decals_read_both_halves_of_the_packed_pair` (every decal vertex carries the file's `(xy, zw)`, some with two
 different pairs, the fifth binding is the atlas): dropping the plan call or the packed pick turns it red.
 
-**Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of `2048-vita`, 960x544, mean grey of the pair; before is main `b647f97d8`):
+**Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of `2048-vita`, 960x544, mean grey of the pair; before is main `3978a6bcb`):
 
 | Pair | Before | After |
 | --- | ---: | ---: |

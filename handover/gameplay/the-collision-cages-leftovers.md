@@ -39,7 +39,7 @@ live and ported: `oag_physics::cage`, `oag_gameplay::cage`, run by
   the world-axis `0.82`, cosine `0.99` both). One capture, confidence 55.
 - **Our hull's sample order is the mirror of the original's: measured, held (2026-10-26).** The original's
   sample 0 is lower LEFT front; the faithful order matched every sample of 4,200 captured ticks (commit
-  `18cfe598f`, reverted before merge). Held because with it
+  `654ad59eb`, reverted before merge). Held because with it
   `autopilot_original_ground_truth::the_original_autopilot_finishes_every_pulse_circuit_without_a_rescue_05`
   fails: the original Autopilot meets 05's cage and resets. Likely another mirrored term the old order was
   hiding. Next lane: re-apply the order, find why 05's run reaches the cage, fix that, land both.

@@ -77,7 +77,7 @@ Then `scripts/rpcs3-hd-menu-pair.py` as usual. Rules this needs, each paid for h
 ## The re-capture
 
 Frame `484` of path 6, cloud `mirage_c1` (count 53,602, `QUADS` 214,408 in the ring on both builds), music factor poked to `0`, particle colour pinned,
-glow at its floor. Ours is the same state through the scratch overrides of cloud and colour on `main` at `70166e693`. Rows `230..790`, columns `600..1900`.
+glow at its floor. Ours is the same state through the scratch overrides of cloud and colour on `main` at `7dbfc87d4`. Rows `230..790`, columns `600..1900`.
 
 | Natural frame 484, `pc 0.088` | R mean | R q90 | R q99 | RMSE to ours | RMSE to `paused-02.png` |
 | --- | ---: | ---: | ---: | ---: | ---: |

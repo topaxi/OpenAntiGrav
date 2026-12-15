@@ -230,38 +230,38 @@ By what the merge changed (summed test seconds, before to after):
 
 | merge | changed packages | before | after |
 | --- | --- | ---: | ---: |
-| `4d5e00ae2` | mesh | 5,923 | 5,902 |
-| `fe81bfc9b` | mesh, post, raceplay, vex | 7,409 | 6,233 |
-| `82af4631d` | game, thread | 7,408 | 7,311 |
-| `756cb6037` | 2048, ai, game, hd, omega, physics, pure, raceplay, title, trace | 7,431 | 7,203 |
-| `31c22bbdc` | game | 1,662 | 1,662 |
-| `833195e5f` | mesh, raceplay, vex | 7,393 | 6,217 |
-| `85f7377fe` | mesh, post, shader-check | 5,946 | 5,922 |
-| `f662ce468` | mesh, pulse, raceplay, render, title | 7,394 | 7,191 |
-| `8a3e17ef4` | gpu, hd, mesh, pulse, raceplay, shader-check, title | 7,412 | 7,210 |
-| `59900b483` | post | 5,928 | 5,253 |
-| `95ca568b1` | fx, music | 6,197 | 5,599 |
-| `2a244f1ac` | present | 5,298 | 5,237 |
-| `5feb0a961` | fx, game, mesh, post, present, render, shader-check | 5,943 | 5,922 |
-| `b199d56b6` | display, fx, game, hud, mod, pulse, raceplay, replay, schema, title, t | 7,394 | 7,194 |
-| `388e7bdb3` | display, game, post, pulse, raceplay, title, ui | 7,410 | 7,207 |
-| `970fe6fa1` | audio, disc, game, mod, modhost, raceplay, source, texture, thread | 7,431 | 7,431 |
-| `5d5485015` | game, hud, post, pulse, title | 7,409 | 7,207 |
-| `6bf65111d` | fx, raceplay, title | 7,394 | 7,191 |
-| `3c64f0c5f` | 2048, hd, omega, physics, pulse, pure, raceplay, title, weapons | 7,431 | 7,203 |
-| `00f49064e` | 2048, game, hd, hud, omega, post, pulse, pure, raceplay, render, title | 7,409 | 7,207 |
-| `bba827728` | 2048, fx, game, hd, hud, livery, mod, omega, pulse, pure, raceplay, rep | 7,394 | 7,269 |
-| `1b946feb2` | fx, pure, raceplay, title | 7,394 | 7,191 |
-| `de6c29e52` | (test files only) | 5,923 | 3 |
-| `373c562d1` | game, raceplay | 5,294 | 5,233 |
-| `045b6b91b` | livery, mesh, pure, raceplay | 7,393 | 5,976 |
-| `572a3fd9d` | fx, hd, pob, raceplay, title | 7,394 | 7,191 |
-| `d77237d40` | 2048, ai, game, gameplay, hd, omega, pure, raceplay, title, trace | 7,431 | 7,199 |
-| `4091cfd3e` | fx, game, hud, mod, pulse, raceplay, replay, schema, title, trackfile | 7,394 | 7,193 |
-| `d015381b1` | 2048, game, mod, omega, pulse, raceplay, title, ui, ui-screens | 7,431 | 7,192 |
-| `5ea385413` | game | 1,662 | 1,628 |
-| `00f3b211f` | game, mod, pulse, raceplay, title, ui, ui-screens | 7,394 | 7,192 |
-| `1ea6f3a07` | 2048, game, omega, pulse, raceplay, title, ui | 7,394 | 7,191 |
+| `943511278` | mesh | 5,923 | 5,902 |
+| `ce543d9d5` | mesh, post, raceplay, vex | 7,409 | 6,233 |
+| `7e2e7049d` | game, thread | 7,408 | 7,311 |
+| `8eec77caa` | 2048, ai, game, hd, omega, physics, pure, raceplay, title, trace | 7,431 | 7,203 |
+| `77b581df0` | game | 1,662 | 1,662 |
+| `b62156cfb` | mesh, raceplay, vex | 7,393 | 6,217 |
+| `e7b6dd834` | mesh, post, shader-check | 5,946 | 5,922 |
+| `e11897399` | mesh, pulse, raceplay, render, title | 7,394 | 7,191 |
+| `62933d45f` | gpu, hd, mesh, pulse, raceplay, shader-check, title | 7,412 | 7,210 |
+| `dd0f38945` | post | 5,928 | 5,253 |
+| `7cf8cb649` | fx, music | 6,197 | 5,599 |
+| `0b8ea3a1a` | present | 5,298 | 5,237 |
+| `559687286` | fx, game, mesh, post, present, render, shader-check | 5,943 | 5,922 |
+| `18eade14a` | display, fx, game, hud, mod, pulse, raceplay, replay, schema, title, t | 7,394 | 7,194 |
+| `8e725683a` | display, game, post, pulse, raceplay, title, ui | 7,410 | 7,207 |
+| `35c42466f` | audio, disc, game, mod, modhost, raceplay, source, texture, thread | 7,431 | 7,431 |
+| `605cad0ee` | game, hud, post, pulse, title | 7,409 | 7,207 |
+| `884d6311f` | fx, raceplay, title | 7,394 | 7,191 |
+| `3586c7185` | 2048, hd, omega, physics, pulse, pure, raceplay, title, weapons | 7,431 | 7,203 |
+| `3faab7c4e` | 2048, game, hd, hud, omega, post, pulse, pure, raceplay, render, title | 7,409 | 7,207 |
+| `e26663c4e` | 2048, fx, game, hd, hud, livery, mod, omega, pulse, pure, raceplay, rep | 7,394 | 7,269 |
+| `31989c66d` | fx, pure, raceplay, title | 7,394 | 7,191 |
+| `99fdefc5a` | (test files only) | 5,923 | 3 |
+| `3bf46f5e4` | game, raceplay | 5,294 | 5,233 |
+| `0f4ce5803` | livery, mesh, pure, raceplay | 7,393 | 5,976 |
+| `c66dea5ee` | fx, hd, pob, raceplay, title | 7,394 | 7,191 |
+| `f10a8ff1b` | 2048, ai, game, gameplay, hd, omega, pure, raceplay, title, trace | 7,431 | 7,199 |
+| `a100b9eab` | fx, game, hud, mod, pulse, raceplay, replay, schema, title, trackfile | 7,394 | 7,193 |
+| `67eb28326` | 2048, game, mod, omega, pulse, raceplay, title, ui, ui-screens | 7,431 | 7,192 |
+| `5a3e62de0` | game | 1,662 | 1,628 |
+| `76e099651` | game, mod, pulse, raceplay, title, ui, ui-screens | 7,394 | 7,192 |
+| `780514e4b` | 2048, game, omega, pulse, raceplay, title, ui | 7,394 | 7,191 |
 
 **The median merge selects 12 % fewer test seconds (22 % fewer tests) less, not the 40 % this work aimed
 for.** The reason is the floor above: 26 of the 50 merges

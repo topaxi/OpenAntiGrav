@@ -746,7 +746,7 @@ scenes whose swept path is known (a still block over a fast background,
 opposing movers, perpendicular movers) and measures the energy the chain puts
 outside that path: 0.0003, 0.0000 and 0.0000 of the scene's energy.
 
-Those numbers are identical on the pre-grain shader (`bd229d257^`), because
+Those numbers are identical on the pre-grain shader (`9e923be6e^`), because
 every region has one uniform velocity and the tile lookup then returns the same
 value either way. So the scenes guard against off-path leakage but do not
 isolate the lookup; the ghosting seen in play needs a velocity
@@ -813,7 +813,7 @@ flat. The per-pass table and the two attempts are in
 [frame-thread-cpu.md](frame-thread-cpu.md), "The Deck's GPU passes on HD Anulpha"; this section
 keeps what bounds the gather and what the tiers cost.
 
-**Method.** `RADV VANGOGH`, `dist` `znver2` `perf-probe` container builds of `4cd61908c`, offscreen
+**Method.** `RADV VANGOGH`, `dist` `znver2` `perf-probe` container builds of `200cf78fb`, offscreen
 over ssh, the maintainer's HD profile (`motion_blur = "high"`, `motion_blur_resolution = "half"`,
 shadows `original`, MSAA off, `target_fps = "off"`, render scale 100). One view:
 
@@ -932,7 +932,7 @@ OAG_RENDER_GPU_BENCH=150 OAG_RENDER_PERF=1 oag-game hdfury-ps3-eu-dec.iso \
 
 Steam Deck (`RADV VANGOGH`, AC, `powersave`, load 0.4 to 2.0), HD Anulpha Pass, one view, blur
 `half`, `OAG_RENDER_GPU_BENCH=60 OAG_RENDER_PERF=1`, `dist` `znver2` builds of `b56d129a3` (base,
-before the caps) and `59900b483` (main). Arms interleaved, 2 rounds, medians of the 60 redraws;
+before the caps) and `dd0f38945` (main). Arms interleaved, 2 rounds, medians of the 60 redraws;
 the two rounds agree within 0.5 % at every size. Method and command:
 [frame-thread-cpu.md](frame-thread-cpu.md), "Four desktop GPU cuts on the Deck". `reconstruct
 (half)` is the gather, us (the other chain passes read the same within 7 us: prepare, tile-max,
@@ -1048,7 +1048,7 @@ The chain's closing timestamp moved to the composite on the half path.
 Per pass, GPU median, microseconds, `OAG_RENDER_GPU_BENCH=60 OAG_RENDER_PERF=1`, one view,
 `--race --mode single_race --seed 1 --autopilot --ticks 600 --render-scale 100 --motion-blur high
 --motion-blur-resolution half`, release plus `perf-probe`, 2 rounds interleaved base/candidate
-(base = `95ca568b1`). The machine was loaded (load 18 to 50 from other members, recorded per run), so
+(base = `7cf8cb649`). The machine was loaded (load 18 to 50 from other members, recorded per run), so
 the absolute numbers are noisy and only the interleaved pairs mean anything. Before = composite +
 copy; after = composite. Mean of the two rounds.
 
@@ -1072,7 +1072,7 @@ noise; the Deck number is the one that matters (copy 0.15 / 0.53 ms there, measu
 
 Steam Deck (`RADV VANGOGH`, AC, `powersave`, load 0.5 to 1.6), HD Anulpha Pass, one view,
 `--motion-blur high --motion-blur-resolution half`, `OAG_RENDER_GPU_BENCH=60 OAG_RENDER_PERF=1`,
-`--ticks 2500`, `dist` `znver2` builds of `95ca568b1` (base) and `59900b483` (this change). Arms
+`--ticks 2500`, `dist` `znver2` builds of `7cf8cb649` (base) and `dd0f38945` (this change). Arms
 interleaved, 2 rounds, medians of the 60 redraws, us; the rounds agree within 0.5 %. Method:
 [frame-thread-cpu.md](frame-thread-cpu.md), "Four desktop GPU cuts on the Deck".
 

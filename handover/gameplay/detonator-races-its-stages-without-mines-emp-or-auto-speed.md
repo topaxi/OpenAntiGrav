@@ -157,7 +157,7 @@ of the `0.7` scale is wired for the rig only; `--field` still feeds the RAM body
 under 13.3 s (`GANTRY_WINDOW_END`, a guard that keeps a gantry node from passing for scenery) and a state saved at the grid prompt a few
 seconds in restores to a world clock of about 7 at the lap clock's start; a state saved 60 s into the prompt
 (`hd-detonator-talons-feisar-grid-late`, world clock 54 to 59 s at the pair) reads 24 nodes. The heading is pitch: `--pose` carries a yaw,
-ours' craft pitches 1.6 to 2.0 degrees where the original's pitches 1.9 to 3.2, and the 1.0 degree tolerance stays. Result, on `main` `3f8f627`
+ours' craft pitches 1.6 to 2.0 degrees where the original's pitches 1.9 to 3.2, and the 1.0 degree tolerance stays. Result, on `main` `c6582af`
 (whole-frame mean grey / RMSE of the page's own scorer, two boots each, heading degrees, clock offset s):
 
 | Pair | Mean grey (boot 1, boot 2) | RMSE | Heading | Clock offset | Hull rim box original / ours |

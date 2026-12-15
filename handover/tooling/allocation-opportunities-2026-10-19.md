@@ -64,8 +64,8 @@ Setup: `--race` on Talon's Junction (`data/images/pulse-psp-usa.chd`), `--ticks
   `reading_in_chunks_gives_the_same_samples_as_converting_in_one` (an independent
   per-pair reference, a 3-byte-step reader that splits samples, a short source,
   a real file).
-- **Item 3, the hull clone: already landed before this lane**, in `4919d9750` and
-  `3bce7e3c5` (2026-11-04): `original_hulls` reads the cache's current gather in
+- **Item 3, the hull clone: already landed before this lane**, in `8823c003b` and
+  `783fe3a7e` (2026-11-04): `original_hulls` reads the cache's current gather in
   place and blends into a kept list (`blend_into`). Perf probe, quick build, Pulse
   16_Track, `OAG_RENDER_PERF=1 OAG_RENDER_BENCH=50`: the `shadow-gather` mark is
   20 allocs and 990 bytes per frame with the cache hit

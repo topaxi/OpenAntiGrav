@@ -664,7 +664,7 @@ read against. **Relative numbers, not real-GPU numbers**: measured on this works
 7800 XT, headless, and lavapipe), a dev build (opt-level 2, not the release builds the split's table
 below uses, so absolute CPU is several times higher), at a load average of **8 to 78 from other
 lanes** (the load each run started under is in the scratch log; it is what makes the medians
-bimodal, one population at about half the other). Each row is before (`b5412435f` plus the harness)
+bimodal, one population at about half the other). Each row is before (`da0b4a90b` plus the harness)
 against after, **interleaved, three repetitions of 60 runs** (HD on lavapipe: 5 runs, it is 0.4 s a
 frame); the table is the best repetition's p10, which is the least contended run, and the scene passes on
 RADV are 0.5 to 3 ms in all rows (the GPU is not the limit, as for a split).
@@ -743,7 +743,7 @@ panicked the same way and a retry worked. The measurements above are borderless 
 The same drop might have lived further along: START on WINDOW LAYOUT, seat assignment, Ship
 Select, the RACE page's launch row, the race. Walked by script on the **Deck** (gaming mode
 gamescope, `DISPLAY=:1`, 3840x2160 borderless, vsync off, RADV Van Gogh, Mesa 26.2.0-devel, znver2
-dist build of `main` at `7e6bce9ac`, Pulse PSP EU, fresh profile with `pause_on_focus_loss = false`,
+dist build of `main` at `4a1623feb`, Pulse PSP EU, fresh profile with `pause_on_focus_loss = false`,
 `--no-audio`). The script is the `--players 2 --preseat` walk above; the cut is one `+5:right`
 entry before START (CUT vertical), then a `cross` on seat 0 and `cross@1` on seat 1 every 3 s
 through the seat assignment, Ship Select and RACE pages (the walk reaches the race on its own:
@@ -819,7 +819,7 @@ here, so they stand.
 
 ## Verification
 
-- **Single-window and split frames are byte-identical to `main`** (`201dae2ab`): `--race --screenshot`
+- **Single-window and split frames are byte-identical to `main`** (`bca13d93d`): `--race --screenshot`
   of one player, `--players 2` and `--players 4`, on Pulse (PSP EU) and HD/Fury (PS3 EU), at ticks 300
   and 1200, PNGs compared with `cmp`: twelve of twelve identical. This proves the headless capture
   path (`race_capture`), which both share with the window for the scene (`Scene::render` and
@@ -828,7 +828,7 @@ here, so they stand.
   no byte-level tool, and the check is the code (a race that is not windowed takes the old branch in
   every `if windowed`) and the real windows below. **Re-run after the seat-list change** (which
   refactored `render_viewports` into `render_slots` and `hud_views::draw` to read a window): the same
-  twelve against `main`'s `201dae2ab` PNGs, merged with the later `main`: twelve of twelve identical.
+  twelve against `main`'s `bca13d93d` PNGs, merged with the later `main`: twelve of twelve identical.
   A `--windows 2` capture (one seat per window) is byte-identical to the first cut's.
 - **A seat's own effects in a window** (2026-10-19, lane `local-seat-contact-fx`): each seat's wall
   sparks, shake, boost kick, boost pulse and flaps are its own (`docs/rendering/split-screen.md`,
@@ -850,7 +850,7 @@ here, so they stand.
   `window 2 closed: slot(s) [3, 4] flown by the AI` and window 1 kept running its three.
 - **The track panel on every window and the any-person skip** (2026-10-14, lane `flyby-panel`).
   Headless, Pulse EU (Talon's Junction White), `--race --window-seats 2,1 --intro-ticks 100|400|800`
-  against `main` (`028d1f232`): window 1 byte-identical at all three, window 2 differs and now carries
+  against `main` (`6afde8943`): window 1 byte-identical at all three, window 2 differs and now carries
   the panel (the name over the shot, the blurb under it, the wipe clipping the blurb at tick 100, as
   window 1's does); `--players 1|2|4` at flyby ticks 100|100|600 and `--players 2 --intro-ticks 3000
   --ticks 30` (the panel's fade) byte-identical; `--window-seats 1,1 --size 700x1000`: window 1

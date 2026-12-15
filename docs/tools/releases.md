@@ -29,7 +29,7 @@ independent causes, none a real regression in the simulation:
 2. `msrv`: `rust-version = "1.88"` was a promise nothing kept after `wesl` 0.6
    (rustc 1.97.1) joined the build.
 3. `determinism` (all three OSes): the workflow ran `--example determinism_report`,
-   but commit `a53cddc18` (2026-09-11) renamed the three examples to
+   but commit `554b0977d` (2026-09-11) renamed the three examples to
    `core_`/`physics_`/`ai_determinism_report`. The job has died at its first step on
    every run since, so **Windows and macOS have not compared a hash against the
    committed reference for about 26 days** (the four `determinism` test suites
@@ -170,7 +170,7 @@ to set: the pinned 0.24.2 calls the `xwin` library (`src/compiler/clang_cl.rs`),
 - `CARGO_PROFILE_DIST_DEBUG=0`: the zip ships `oag-game.exe` alone, no `.pdb`,
   so the `dist` profile's `debug = 1` reaches no player. With it, the fat-LTO,
   one-codegen-unit link peaked at 17.1 GB resident (measured 2026-12-08 with
-  `/usr/bin/time -v` on the `cargo xwin` build, at `8e331fb98` and `51afc415c`
+  `/usr/bin/time -v` on the `cargo xwin` build, at `22ec4c239` and `c43021d17`
   alike), over the hosted runner's 16 GB: the 2026-12-08 nightly sat 57 minutes
   in the build and died with "The hosted runner lost communication with the
   server". Without debug info the same build peaked at 4.4 GB.

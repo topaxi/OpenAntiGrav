@@ -245,9 +245,9 @@ fn run_volley(ticks: u32) -> (u64, u64) {
 /// - **Moved 2026-10-01 (60-tick final and both trajectories)**, by the
 ///   Rocket's measured launch: the class speed alone, 0.75 x it until the first
 ///   surface hit, and the class speed riding in `Projectile::launch_speed_kmh`
-///   (`rocket::fire`). Isolated by commit: `f9dce4de` (class speed alone) left
+///   (`rocket::fire`). Isolated by commit: `a0baf573` (class speed alone) left
 ///   this fixture's hash unchanged because it authors `launchSpeed="0"`, and
-///   `2b253ead` (0.75 launch, the new hashed field) moved it. The 600-tick
+///   `a6320be7` (0.75 launch, the new hashed field) moved it. The 600-tick
 ///   final is unchanged, the slots being empty by then. Replaces
 ///   `0xccab_866c_78e1_d1d6` / `0x668e_a6e7_f71d_d3e4` at 60 ticks and
 ///   `0x9c20_7c28_2863_b750` (trajectory) at 600.

@@ -71,7 +71,7 @@ nothing left in the profile is a loop it would pay for.
   the file only at the next one; where an HD first launch's transient memory peak comes from inside
   the driver is not shown (`heapprofd` on the profileable APK would). Measure: `--measure-race-load 2` twice on one install with
   `OAG_LOG_FILE_FILTER=warn,oag=debug`, then read the `oag_gpu::driver_cache` lines.
-- **The S21's inline baseline moved** (Pulse PSP 13.7 s on `912d3e140`, 14.4 s on `60fd6a990`, both
+- **The S21's inline baseline moved** (Pulse PSP 13.7 s on `b07b77f1c`, 14.4 s on `8dd552164`, both
   inline). Interleave an APK of each at `OAG_PIPELINE_WORKERS=0`.
 - **The duplicate driver work** is inferred from the instruction count (131 pipelines are 91 SPIR-V
   modules), not read in Mesa. If it is a shared stage compiled twice, compiling the first pipeline of each

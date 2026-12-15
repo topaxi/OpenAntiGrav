@@ -113,7 +113,7 @@ argument for splitting a file at the ceiling rather than baselining it.
 
 **And two pre-existing ground-truth reds fixed on the way**, both in
 `mine_ground_truth.rs`: their 120-tick warm-up went *inside* the measured
-272-tick start-line countdown the day `b4bb23ee` landed, so the craft was
+272-tick start-line countdown the day `fd84b10c` landed, so the craft was
 stationary and every "a moving craft" assertion failed for a reason unrelated to
 mines. Both files now warm up through `oag_race::COUNTDOWN_TICKS`. **Worth
 carrying forward: a landed countdown silently invalidates every disc-backed

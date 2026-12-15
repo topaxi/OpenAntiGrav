@@ -84,7 +84,7 @@ alone does, and the "up axis needs half the depth" bias is confirmed inert
 in this specific race. Full numbers were in the thread that owned this finding
 (deleted 2026-09-10 as fully closed - both its questions, whether the kill
 reflects anything systematic and whether the single-seed regression floor was
-the right shape, were answered by `41ee19c2`'s multi-seed sweep, now pinned in
+the right shape, were answered by `7a98dfe9`'s multi-seed sweep, now pinned in
 `crates/raceplay/tests/opponent_weapons_ground_truth.rs`'s own doc comment). Read
 as a butterfly-effect consequence of a physics fix
 verified correct at instruction level, not a demonstrated bug here or in

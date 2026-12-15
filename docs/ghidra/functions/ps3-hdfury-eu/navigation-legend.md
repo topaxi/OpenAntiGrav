@@ -129,7 +129,7 @@ where the original does: a shift search over a 280x80 window around the logo fin
 both `hd/menu-cell-select` (mean difference 0.86) and `hd/menu-grid-select` (4.39). The original's ink starts at x 271
 (Cell, `impact`) and 221 (Grid, `uplift`); the authored x maps to 218.9 and the image's transparent left margin
 makes up the rest. The "6 pixels right" note in the HD front-end thread predates the 2026-11-19 re-render of both
-pairs: it was written in `1d8e7a954` (2026-11-18 21:14), and both committed `ours.png` files were rendered on
+pairs: it was written in `7183f657b` (2026-11-18 21:14), and both committed `ours.png` files were rendered on
 2026-11-19 (mtimes 04:13 Cell, 16:47 Grid). A fresh `--menu-page` still from current `main` would confirm it on today's
 code. The Image draw is `Image_Render` (`0x001b6398`, [image-widget.md](image-widget.md)); how a `Viewport` parent
 reaches a child's position is not read. Read recipe: `Text_Render` (`0x00203208`) adds the widget's `+0x4c`/`+0x50` to

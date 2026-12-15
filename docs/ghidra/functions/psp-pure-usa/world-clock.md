@@ -123,7 +123,7 @@ No code changed: none of the three regions is a disc value ours reads wrong that
 
 `pure-classic-vr-set` was briefed that eight Pure race pairs had no world clock. They had: every `pair.json` under `data/reference/compare-page/pure-psp/`
 that is a race (twelve) records `original.world_clock_offset_s` and `ours.world_clock_offset_s`, and each `ours.flags` carries `--world-clock-offset`
-(`pure-world-clock` and `pure-modesto-hull`, 2026-11-24). Mean grey, no clock to the clock to the pair as stored at main `41d94285f`:
+(`pure-world-clock` and `pure-modesto-hull`, 2026-11-24). Mean grey, no clock to the clock to the pair as stored at main `b6fbbe3ea`:
 
 | Pair | No clock | Clock read | Stored now |
 | --- | ---: | ---: | ---: |

@@ -28,7 +28,7 @@ Deck"), and its CHD split already uses all 8 threads.
 ## The graph today
 
 Thread names are those of [race-load-transition.md](../../docs/architecture/race-load-transition.md)
-(its table "The rule"). Line numbers are from `main` at fbc7005f3.
+(its table "The rule"). Line numbers are from `main` at 6edcab6ff.
 
 **Frame thread, at LAUNCH RACE**
 

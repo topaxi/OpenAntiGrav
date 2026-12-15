@@ -14,8 +14,8 @@ it (switch to merge) cut its steps to 0.45x over every forked circuit and newly 
 two routes, but was not adopted: de Konstruct Black (`ai_dekonstruct_black_ground_truth`, Pulse `05_Track`
 forward, PHANTOM) destroyed 3/2/3 craft against main's 0/1/1, over seed 1's bound of 2. The whole account,
 cost table and the three findings that hold either way are in `docs/gameplay/ai.md`, "A route's plan learned
-on its driven stretch only". The attempt is commits `317b83bba` and `3a14dcf42` on branch `route-plan-trim`
-(reverted in `dc00a054a`).
+on its driven stretch only". The attempt is commits `e4e32783b` and `a81496840` on branch `route-plan-trim`
+(reverted in `cc3e28d78`).
 
 ## Open
 

@@ -12,7 +12,7 @@ read" says which found what.
 
 ## What was read
 
-Read in full, on `main` at `455aeeb43`:
+Read in full, on `main` at `49e817998`:
 
 - `crates/post/src/photo_fx.rs`, `crates/post/shaders/photo_fx.wesl`, `crates/post/src/photo_fx/tests.rs`;
 - `crates/raceplay/src/photo.rs`, `photo/effects.rs`, `photo/shot.rs`, `photo/rewind.rs`,
@@ -67,7 +67,7 @@ finding must not turn the gate red. A fix removes the guard and the `#[ignore]` 
 
 ### PF1. An accumulated depth of field shot is not the picture the preview shows
 
-**Fixed** in `5e6674042`. Every accumulated frame now runs the preview's pass at the full aperture,
+**Fixed** in `89a7c8af7`. Every accumulated frame now runs the preview's pass at the full aperture,
 and the lens ring is sized so the band's ends move at most 1/4320 of the height and no depth more
 than a quarter of the pass's blur there. The test passes; the two captures, rerun, give a saved shot
 0.18 and 0.22 levels from the preview over the craft (detail kept 0.997 and 0.995). The default
@@ -109,7 +109,7 @@ cross; until photo_job=none within 800`.
 
 ### PF2. A lens sample turns the camera, so the focus plane is sharp only on the axis
 
-**Fixed** in `5e6674042`: `LensShift::apply` shears the frustum (off-axis) instead of turning it.
+**Fixed** in `89a7c8af7`: `LensShift::apply` shears the frustum (off-axis) instead of turning it.
 The test passes, and checks four points of the focus plane under a 0.07-unit sample (half the preview's widest
 blur at the opening aperture), which the rotation moved 6.9 px.
 
@@ -134,7 +134,7 @@ A sheared (off-axis) projection holds the plane exactly; the rotation is the che
 
 ### PF3. A saved shot does not record the picture controls, and `--from-png` redraws without them
 
-**Fixed** in `739f9d926`. The text has a `[picture]` section (exposure, saturation, speed blur,
+**Fixed** in `5421b8aa4`. The text has a `[picture]` section (exposure, saturation, speed blur,
 depth of field with aperture and focus, and for a shot of several frames the motion blur, shutter
 and frame count), written on every photo mode shot with the opening values as they are, so a photo without it
 is known to predate the keys. `--from-png` applies the controls through the preview's own pass (`--picture`, also in
@@ -164,7 +164,7 @@ names the HUD as the one thing the text does not record.
 
 ### PF4. Saturation 0 on Pulse leaves colour in the picture
 
-**Fixed** in `c9c2c1778`: with a control on, `Scene::finish_view` adds the glow of Pulse, the PS2 and Pure to
+**Fixed** in `de3af5351`: with a control on, `Scene::finish_view` adds the glow of Pulse, the PS2 and Pure to
 the frame ahead of the pass, so the controls cover it as they cover HD's. On Pulse, at saturation 0 the worst pixel's
 chroma on the same capture is at most 2 (92 before; PS2 and Pure take the same path, not run here); the Pulse ground truth now asserts no pixel keeps a chroma above 2
 (it fails at 92 with the change dropped). With every control at its opening the picture is byte-identical to
@@ -193,7 +193,7 @@ the glow off (no setting turns it off), hence 85.
 
 ### PF5. A blurred near surface is drawn almost opaque out to its blur radius
 
-**Fixed** in `8a8cb1ffb`. Nearer surfaces that reach a pixel are a layer laid over its own circle's
+**Fixed** in `a77fc4c2e`. Nearer surfaces that reach a pixel are a layer laid over its own circle's
 average by the share of it they cover. The test passes and now checks the whole profile: 127 at the
 edge outside and 135 inside it, 94 five pixels out, 0 from 22.
 
@@ -218,7 +218,7 @@ field does not halo over a sharp craft (the existing test).
 
 ### PF6. The gather's 56 taps are spread over the widest reach, whatever the pixel's own radius
 
-**Fixed** in `8a8cb1ffb`. An 8x8 tile pass and a dilation give each pixel the widest blur that can
+**Fixed** in `a77fc4c2e`. An 8x8 tile pass and a dilation give each pixel the widest blur that can
 reach it, the taps spread over that, and each tap is a 2x2 quad. Both tests pass: stripes under a
 2 px circle are left at 33 of 255, under the widest blur at 2.
 
@@ -243,7 +243,7 @@ The captured frames at aperture 40 and 816 lines (reach 8 px) read as smooth in 
 
 ### PF7. The HUD in a motion blur shot is not the HUD on screen
 
-**Fixed** in `a6028d020` and `c1f884794`. Every frame of a shot of several leaves the HUD out; after
+**Fixed** in `fa77287bb` and `e3ace5fe4`. Every frame of a shot of several leaves the HUD out; after
 the race is put back at the shot's tick the average is copied into the presentation target and the
 HUD is drawn once over it. The stray label was the song line: the ticks a blur replays stepped its
 clock, so it came up in the blurred shot only. It is put back as it stood. HD, HUD row on, track
@@ -268,7 +268,7 @@ at its own tick of the shutter. The HUD is drawn from that tick, so its readouts
 
 ### PF8. The MOTION BLUR row is offered to a race that cannot draw one
 
-**Fixed** in `93360d0ae`: `Race::photo_offer` tells the effects whether the race records, and without a
+**Fixed** in `2b1ef8e30`: `Race::photo_offer` tells the effects whether the race records, and without a
 recording, or a race that cannot be rewound (a finished one on its end screens), neither blur row is offered (a
 blur already chosen goes with it). The test runs unguarded and passes.
 
@@ -287,7 +287,7 @@ blur is not offered". `[replay] record = false` is the case.
 
 ### PF9. The lens ring is sized for the lens's field, not the field the frame is drawn with
 
-**Fixed** in `aae7b93ad`. The test's premise changed with PF1's fix (`5e6674042`): the ring is no longer half of
+**Fixed** in `334cb6afe`. The test's premise changed with PF1's fix (`89a7c8af7`): the ring is no longer half of
 the preview's blur (`shot::ring_radius`, sized to the sharp band), so the test is restated: a ring sample moves
 infinity the same share of the picture at rest and at speed. `Plan::new` takes the drawn field
 (`Race::drawn_fov_degrees`); the restated test fails at 0.81 of the share with `photo.fov()` put back.
@@ -310,7 +310,7 @@ range. That is by design (the first frame is the one the pause left) and is not 
 
 **Fixed** (the two proving tests run unguarded and pass): the free rig carries its own least field (the `close`
 lens's 10, or the seed's own when narrower) and reach (`FREE_RANGE`, or the seed's own distance), which `fly` and
-the touch path clamp to (`76c997163`); and a seed whose pitch is past what the rig holds is drawn as it was until
+the touch path clamp to (`2e54a3784`); and a seed whose pitch is past what the rig holds is drawn as it was until
 the first look or tilt (a pinned orientation; `the_free_lens_seeded_from_a_steep_pitch_keeps_it_until_it_is_turned`).
 
 **Impact**: Low - the picture jumps on choosing `free` from a `track` lens zoomed in past 10
@@ -334,7 +334,7 @@ the `close` lens can reach that pitch, so the same choice can jump by up to 4.1 
 
 ### PF11. The pass builds two bind groups a frame and is kept until the race ends
 
-**Fixed** in `34a018127`: the main pass's and the tile pass's groups are kept per scene and depth view
+**Fixed** in `78049bda0`: the main pass's and the tile pass's groups are kept per scene and depth view
 (`ViewGroup` keys on several views now), the copy group lives with the targets, and the scene drops the pass on the
 first frame drawn after the mode closed. `a_frame_on_the_same_views_builds_no_bind_group` and
 `the_picture_controls_pass_is_freed_when_photo_mode_ends` fail with either dropped.
@@ -353,7 +353,7 @@ measured on a device.
 
 ### PF12. `Constants::new` panics on a rectangle that starts past the target
 
-**Fixed** in `34a018127`: the first pixel is held inside the target, and `render` skips a rectangle with no pixel in
+**Fixed** in `78049bda0`: the first pixel is held inside the target, and `render` skips a rectangle with no pixel in
 it. The test runs unguarded and passes.
 
 **Impact**: Low - not reachable today: the mode draws one whole view from the target's origin.
@@ -409,18 +409,18 @@ Not proven, so not findings. Each says how to check it.
 
 | ID | Finding | Impact | Priority | Confidence | Effort | Evidence | Found by |
 | --- | --- | --- | --- | ---: | --- | --- | --- |
-| PF1 | Accumulated depth of field is not the previewed picture (fixed, `5e6674042`) | High | P1 | 95 | M | test, two captures | both |
-| PF2 | Lens sample rotates: the focus plane moves at the frame's edge (fixed, `5e6674042`) | Medium | P2 | 95 | S | test | both |
-| PF3 | A shot does not record the picture controls; `--from-png` redraws without them (fixed, `739f9d926`) | Medium | P2 | 95 | S | capture | both |
-| PF4 | Saturation 0 leaves the glow's colour on Pulse (fixed, `c9c2c1778`) | Medium | P2 | 85 | M | capture, control | first |
-| PF5 | A blurred near surface is nearly opaque out to its radius (fixed, `8a8cb1ffb`) | Medium | P2 | 90 | M | test | second |
-| PF6 | 56 taps over the widest reach: small blurs untouched, wide ones leak (fixed, `8a8cb1ffb`) | Low-Med | P2 | 90 | M | two tests | both |
-| PF7 | The HUD in a motion blur shot is averaged over the shutter (fixed, `a6028d020`) | Low-Med | P2 | 90 | S | capture | first |
+| PF1 | Accumulated depth of field is not the previewed picture (fixed, `89a7c8af7`) | High | P1 | 95 | M | test, two captures | both |
+| PF2 | Lens sample rotates: the focus plane moves at the frame's edge (fixed, `89a7c8af7`) | Medium | P2 | 95 | S | test | both |
+| PF3 | A shot does not record the picture controls; `--from-png` redraws without them (fixed, `5421b8aa4`) | Medium | P2 | 95 | S | capture | both |
+| PF4 | Saturation 0 leaves the glow's colour on Pulse (fixed, `de3af5351`) | Medium | P2 | 85 | M | capture, control | first |
+| PF5 | A blurred near surface is nearly opaque out to its radius (fixed, `a77fc4c2e`) | Medium | P2 | 90 | M | test | second |
+| PF6 | 56 taps over the widest reach: small blurs untouched, wide ones leak (fixed, `a77fc4c2e`) | Low-Med | P2 | 90 | M | two tests | both |
+| PF7 | The HUD in a motion blur shot is averaged over the shutter (fixed, `fa77287bb`) | Low-Med | P2 | 90 | S | capture | first |
 | PF8 | MOTION BLUR offered with no recording (fixed) | Low | P3 | 95 | S | test | both |
 | PF9 | Lens ring sized for the lens's field, not the drawn one (fixed) | Low | P3 | 90 | S | test | first |
 | PF10 | The free lens does not always start where it was seeded (fixed) | Low | P3 | 95 | S | two tests | both |
-| PF11 | Two bind groups a frame; the pass is kept until the race ends (fixed, `34a018127`) | Low | P3 | 85 | S | code | first |
-| PF12 | `Constants::new` panics on a rectangle past the target (fixed, `34a018127`) | Low | P3 | 95 | S | test | second |
+| PF11 | Two bind groups a frame; the pass is kept until the race ends (fixed, `78049bda0`) | Low | P3 | 85 | S | code | first |
+| PF12 | `Constants::new` panics on a rectangle past the target (fixed, `78049bda0`) | Low | P3 | 95 | S | test | second |
 
 ## Suggested order
 

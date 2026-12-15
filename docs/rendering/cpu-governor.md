@@ -56,7 +56,7 @@ the waits last longer in wall time (about 1.8 s per shed streak here).
 
 The capped run above could not show a win: gamescope holds presentation at 90 Hz whatever the CPU
 does. This run removes the cap. Same Deck, same release `dist` znver2 build (`oag_present::governor`
-at `dcf5025ff`), the maintainer's settings copy with `vsync off`, extras on (`shadows mapped`,
+at `309beb7bf`), the maintainer's settings copy with `vsync off`, extras on (`shadows mapped`,
 `model_detail maximum`), `--render-scale 50 --no-intro --autopilot --seed 1`, 60 s per run, the first
 4 frame-log lines dropped, off and on interleaved, three rounds, load 0.7 to 2.1.
 
@@ -151,7 +151,7 @@ skip on its own knob.
 
 ### Deck, HD Anulpha, with against without the check (2026-11-05)
 
-`main` at `eb9c2dda2` ("before") against this branch ("after"), release `dist` znver2 builds from plain
+`main` at `4eae6b6e6` ("before") against this branch ("after"), release `dist` znver2 builds from plain
 worktrees (`target-lf-before`, `target-lf-batch1-base`), `--no-default-features --features extensions,dev-cli`.
 `settings-gov-on.toml` for both (governor on, `vsync off`, `frame_limit 165`, extras `shadows mapped`,
 `model_detail maximum`), `--render-scale 100 --no-intro --autopilot --seed 1 --no-audio`, 60 s, the first 4 frame-log

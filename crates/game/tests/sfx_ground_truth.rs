@@ -239,7 +239,7 @@ fn every_wired_cue_resolves_on_every_psp_and_ps2_disc() {
 /// **The Plasma's four cues (`PLASMA`, `~PLASMATVL`, `PLASMAHITWALL`,
 /// `PLASMAHITSHIP`) are the newest addition, found stale here 2026-09-16 by
 /// the multiplayer-prerequisite merge's own verification pass rather than by
-/// the commit that wired them** (`687d8743`, weeks earlier - this test is
+/// the commit that wired them** (`4e588745`, weeks earlier - this test is
 /// `#[ignore]`d, so `just` stayed green the whole time, the same trap the
 /// `MINELAUNCH` paragraph above already names). All four resolve on HD's own
 /// `weapons.bnk` with no per-title work: 4, 3, 5 and 15 waveforms

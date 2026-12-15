@@ -12,7 +12,7 @@ summary: "Omega Language Selection: the band sits low in a window and the browse
 - On Omega's Language Selection the selected row's translucent band is drawn between
   `English` and `Français` in a desktop window (Xvfb, lavapipe, `--no-audio`) and in the
   web build, while `--screenshot --until "Language Selection"` of the same binary and
-  package draws it on `English` (2026-11-28, main 8ca1511de plus the web package lane,
+  package draws it on `English` (2026-11-28, main 6f9270d1d plus the web package lane,
   which changed no front-end drawing). Not looked into: why the two paths differ.
 - The band is `Frontend::language_band` (`crates/ui/src/frontend/rows.rs`), placed from
   `row_ink`; what each path hands it is the first thing to compare.

@@ -9,7 +9,7 @@ difficulty: medium (30)
 
 # Between-ticks resurvey, 2026-12
 
-Scout read, 2026-12-02, on `main` 73bc1415b. Code reading only: no build, no
+Scout read, 2026-12-02, on `main` 379087021. Code reading only: no build, no
 run, no emulator. It follows
 [`drawing-between-ticks-what-is-still-stepped.md`](drawing-between-ticks-what-is-still-stepped.md)
 (the 2026-10-13 survey) and [`docs/rendering/between-ticks.md`](../../docs/rendering/between-ticks.md).

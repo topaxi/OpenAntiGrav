@@ -19,7 +19,7 @@ of the predicted run). The comparison is by content, not bytes.
 
 - A client receives every seat's confirmed input for every tick (`crates/net/src/client.rs`,
   the confirmed `TickRecord`s), so it holds everything the server's run is made of.
-- Lane `rec-panic` merged (`9ba7e3c03`): the online client records **only confirmed ticks**
+- Lane `rec-panic` merged (`3f0cf11de`): the online client records **only confirmed ticks**
   (predicted ticks pause the recorder), which also fixed a debug panic in
   `crates/raceplay/src/replay/recording.rs`. The local recording's inputs and hashes are the
   server-confirmed run.

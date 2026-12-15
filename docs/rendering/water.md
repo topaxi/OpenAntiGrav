@@ -1116,7 +1116,7 @@ Two variants measured on the way, both worse: the target read linear and saturat
 **The doubled lights** change only the reflected scenery: with them off, 26,893 pixels differ by at most 10
 levels, all in the tower's reflection, and the foreground crop reads 135.8 instead of 136.4.
 
-**Everything else is unchanged.** Re-rendered with main (`6a7f4dcbb`) and with this change, the
+**Everything else is unchanged.** Re-rendered with main (`e70ef23f6`) and with this change, the
 compare-page race pairs are pixel-identical (0 pixels differ): Pulse PSP `talons-alongside`, 2048
 `moa-therma`, Omega `moa-therma`, and all 15 HD race pairs (`hd-race/talons-pack` and the 14 under `hd/`,
 Moa Therma, Ubermall, Chenghou and Modesto included: none of their poses frames the sea). The target
@@ -1173,7 +1173,7 @@ Vineta K under `quarter` and 240x135, 960x540, 240x135 on Moa Therma, and the sh
 
 **Byte identity under the default.** HD Vineta K (the pose of `hd_behind_glass_frame_ground_truth`) and Moa
 Therma (the race's start camera), 960x544, `--render-scale 100`, `--screen-filter off --motion-blur off
---msaa off`: the whole PNG of the parent commit (`b1871712c`) and of this change has the same SHA-256 in both
+--msaa off`: the whole PNG of the parent commit (`57eec2a6d`) and of this change has the same SHA-256 in both
 frames. `quarter` on the same frames moves the tunnel glass's picture and nothing else (looked at: the
 view through the glass is softer, the circuit's own surfaces are as before).
 
@@ -1263,7 +1263,7 @@ no bleed at the edges).
 25, `--race --track /data/environments/01_vineta_k/track.vex --autopilot --seed 1 --no-intro --frame-log
 --no-audio`, media volume 0, each arm after AP 32.0 C and skin 31.7 C or less, racing seconds 10 to 100 of the
 frame log, as in `docs/tools/android.md`, "What `quarter` buys on Vineta K"; the budget there is the 240 frame
-limit, `target_hz=240`). Main (`740be5cdb`, the quarter-size allocation) first, then this change, each series
+limit, `target_hz=240`). Main (`eeabde245`, the quarter-size allocation) first, then this change, each series
 back to back:
 
 | Build | Arm | Frame ms median / p95 | fps (mean) | glass ms (median) | step |

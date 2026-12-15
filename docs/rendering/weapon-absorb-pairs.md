@@ -346,7 +346,7 @@ is a later pass, so reading the target it then adds to is no hazard. Pinned by `
 byte: each halo is its own colour and the black one adds nothing; with the target binding dropped, all three stamp tests fail).
 
 The recipe is the previous section's (`--give mine`, circle at tick 520, frame `f` at tick `520 + f - 2`), re-taken on the same tree
-before and after (`oag-game` built at `main` 6bf65111d and at this change; 480x272, SwiftShader Vulkan: the sandbox hides the GPU ICDs, and
+before and after (`oag-game` built at `main` 884d6311f and at this change; 480x272, SwiftShader Vulkan: the sandbox hides the GPU ICDs, and
 a before-and-after pair through one software driver is what the comparison needs). The original column is the previous section's: its
 frames and the `race-platinum-white-single-grid.ppst` state are no longer on disk, so the original numbers below are that section's, not
 re-captured. Ours' pose is the section's printed pose (position, forward, up) rebuilt as a one-row `--pose-from` trace (`right_*` columns are the ship's

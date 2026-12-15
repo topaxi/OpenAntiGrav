@@ -159,7 +159,7 @@ original.** Verdict first:
 | Adapter | `AMD Custom GPU 0932 (RADV VANGOGH)` on every result line (no llvmpipe) |
 | Power | AC connected, `power1_cap` 15 W, `power_dpm_force_performance_level = auto`, Steam in game mode (gamescope running, the benches are offscreen and open no window) |
 | GPU clock | 1,600 MHz for 96 % of every whole-race run (`pp_dpm_sclk` sampled every 0.5 s); gpu temperature 52 to 67 C across the session, no clock drop seen |
-| Build | `main` 678f0b339 plus nothing that touches rendering, `cargo build --release -p oag-game --features perf-probe` in the AppImage build container (Debian bookworm glibc), `-C target-cpu=znver2` (the workstation table has no target-cpu; only CPU columns can differ) |
+| Build | `main` ec1e5a1ec plus nothing that touches rendering, `cargo build --release -p oag-game --features perf-probe` in the AppImage build container (Debian bookworm glibc), `-C target-cpu=znver2` (the workstation table has no target-cpu; only CPU columns can differ) |
 | Seed / race | the `scripts/bench-render.py` races (seed 1, autopilot, full field, default circuit, third lap, about 7,500 ticks), scene only; load average 0.6 to 2.2 during runs |
 | Lock | `flock -o ~/.cache/oag/deck.lock` around every session; private `XDG_*` directories under `~/oag-perf/deck-4k-upscale` on the Deck; game data read from the Deck's own `~/.local/share/oag` through symlinks |
 

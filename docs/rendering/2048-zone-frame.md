@@ -88,7 +88,7 @@ Not wired: 2048 keeps HD's glow ([zone-glow-bake.md](../ghidra/functions/vita-20
 and the art stage (`0x8151c04c`); `vita-2048-pair.py --zone-from` hands the sample's levels to ours as
 `--zone-bands`/`--zone-bands-raw`. Vita3K, HD Campaign Vineta K Zone, four boots that reached the race.
 Metric: mean of the three channels in box `(250,420,170,124)`, alpha off. "main" is HD's law
-(`saturate(N.y - 0.5)`, sRGB strip), "read" is `max(N.y, 0)` on a linear strip (commit `526c2675e`).
+(`saturate(N.y - 0.5)`, sRGB strip), "read" is `max(N.y, 0)` on a linear strip (commit `8cc0b25a1`).
 Ours is posed on the original's hull matrix with its own chase camera at tick 0.
 
 The stored compare pairs carry no levels, so they draw no glow and do not move with the law.

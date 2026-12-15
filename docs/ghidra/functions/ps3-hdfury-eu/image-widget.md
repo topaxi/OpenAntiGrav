@@ -383,7 +383,7 @@ Each `vwipe` Image waits its authored `delay` from the frame its page becomes cu
 - **Stills**: `--menu-entry-seconds T` is the page's clock on `ship-select`, `track-select`, `grid-select` and `cell-select`
   (`Picker::set_entry` / the model's `entry_mut`); no stated time is `EntryClock::finished()`, so every recorded `hd/menu-*`
   pair and its Omega twin renders pixel for pixel as before (ten pairs, 0 differing pixels against the binary of main
-  `aac673ca4`). It is not `--menu-picker-seconds`, which a pair script sets to the seconds that turn the craft to the original's
+  `7f483f9f3`). It is not `--menu-picker-seconds`, which a pair script sets to the seconds that turn the craft to the original's
   turntable angle (not the page's age) and which also drives the picker's own turntable and slideshow.
 - **Disc ground truth** (`crates/ui/tests/vwipe_ground_truth.rs`, through Fury's update chain over the disc; every copy of every
   front-end XML in the archives' own path lists, the served copy being the highest-numbered archive that authors the screen): per

@@ -54,7 +54,7 @@ carrying the frames before it, so its first frame differs slightly from `origina
 ## Cost on the Galaxy S21
 
 Measured 2026-12-04 on the Galaxy S21 (SM-G991B, Mali-G78), a `dist` APK with `dev-cli`
-(commit `bfc0a0f`), HD/Fury Vineta K forward, Single Race, `--seed 1`, the autopilot in the
+(commit `324747c`), HD/Fury Vineta K forward, Single Race, `--seed 1`, the autopilot in the
 player's seat, `--render-scale 25` (476x270, pinned: the profile's dynamic-resolution floor is
 25), REFLECTION RESOLUTION `quarter`, `--no-audio`. Each run started at a battery temperature
 of 29.2 C or less (the first at 26.3 C), in the order original, reduced, off, off, reduced,
@@ -83,7 +83,7 @@ How to read it:
   reading wrong on this driver. A pass's pair also reads under what leaving the pass out costs
   here (same page, "What a render pass costs"). Which pass accounts for how much of the 3.3 ms was
   not measured.
-- An earlier run on the build before the row (`8598a3b`), leaving the **whole** chain out every
+- An earlier run on the build before the row (`ffd061e`), leaving the **whole** chain out every
   other 10 s (`OAG_SKIP_PASSES=bloom`, a wrong picture), read 20.8 ms drawn against 16.7 ms
   left out. That is the ceiling for any bloom setting here.
 - The `original` runs differ by 1.7 ms between themselves at the same settings. `reduced` and

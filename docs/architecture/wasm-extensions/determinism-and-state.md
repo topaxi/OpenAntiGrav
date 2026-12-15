@@ -6,7 +6,7 @@ This page says how a mod's code can run inside the simulation without breaking w
 [determinism.md](../determinism.md) guarantees, where its state lives, what replays
 and network play need, and what was measured.
 
-Code citations are pinned to commit `b4b4cb3aa` (main, 2026-10-29) and name the
+Code citations are pinned to commit `30bc62c18` (main, 2026-10-29) and name the
 function, so they survive drift.
 
 ## The requirement

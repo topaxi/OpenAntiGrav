@@ -120,8 +120,8 @@ craft (wreck model, explosion, smoke, the states a wreck goes through), as Pulse
 
 ## Next Steps
 
-1. ~~HD wire lane~~ landed (above). ~~Row 5, the camera~~ landed in `a67461c09` (2026-11-24); its
-   look-at wobble and station re-pick in `e44f27d06` (2026-12-14). Left on HD: rows 3 and 6 (needs the death kick formula and
+1. ~~HD wire lane~~ landed (above). ~~Row 5, the camera~~ landed in `d7934b148` (2026-11-24); its
+   look-at wobble and station re-pick in `18165733f` (2026-12-14). Left on HD: rows 3 and 6 (needs the death kick formula and
    collider read), a frame pair against RPCS3 once a build boots the HD states.
 2. ~~2048/Omega wired~~ (above). Left there: sound (`hd-wreck-sound` did HD; 2048's banks and Omega's Wwise events are unread), the camera (wired; Omega's view cases `0x01383a10` and 2048's station pick `0x812199c0` unread, `destroy-camera.md`, "Open").
 3. Zone (item 4): ~~read~~ ~~wired on HD, 2048 and Omega~~. Left: a frame pair of a Zone end against

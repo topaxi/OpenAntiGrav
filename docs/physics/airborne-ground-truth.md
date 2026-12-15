@@ -197,7 +197,7 @@ and the damping's form at high rates. Not chased here.
 HD rotated, measured; Omega and 2048 inherit HD's; Pure world axes since 2026-10-21, read off
 its own `Body_Integrate` (Pulse's instruction sequence,
 [pure-physics.md](pure-physics.md#the-inertia-frame-is-pulses-world-axes-2026-10-21-deviations-to-original));
-it flew HD's rotated frame by choice before. It was ported and held twice (`9a2c5b017`, held by `c6116853b`) because this
+it flew HD's rotated frame by choice before. It was ported and held twice (`2c2ac43f2`, held by `df0c86261`) because this
 engine's own AI gates regressed under it; how they were judged, and what was changed in our
 AI, is [below](#our-ai-against-the-air-laws).
 

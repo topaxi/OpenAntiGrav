@@ -2212,7 +2212,7 @@ list, which is this project's order before the measurement (**chosen, not measur
 only where `Title::exhaust` is `Exhaust::Named` (Pulse on PSP and PS2, Pure); `Definition::drop_unavailable_trail_order`
 drops the row on HD/Fury, Omega and 2048, whose tube keeps its own order whatever the profile holds
 (`Race::ribbons_first`). On `pulse-psp-race/talons-alongside`, re-rendered from the same inputs: `original` is
-byte-identical to `main` at `fff40a50c`; tail box grey original 37.4, `original` 41.3, `over-floors` 64.9; whole-frame
+byte-identical to `main` at `5a03d8f0b`; tail box grey original 37.4, `original` 41.3, `over-floors` 64.9; whole-frame
 `|ours - original|` 14.85 and 16.28 (4,272 px change). `talons-boost` is identical under both (no translucent patch
 under the craft). Held by `trail_order_ground_truth` (both orders differ at a pose over the patch, the default equals
 `original`) and the `trail_order` unit tests in `oag-raceplay` and `oag-game`; the compare profile pins `original`.

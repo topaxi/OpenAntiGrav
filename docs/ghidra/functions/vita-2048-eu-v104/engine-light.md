@@ -200,7 +200,7 @@ as a hull is in node space), the box of its vertices against each of the eight e
 `[1..7, 0]`, the first six kept, written as a bit mask per vertex; `spu_light_sum` skips a light whose bit is clear. The lights are the frame's own (`hd_craft_engine_lights` at the pair's tick,
 all eight active, `player_only` false). The mask is a scratch encoding in `GpuVertex::quake` (a negative value; the shader's lift only reads `> 0.5`).
 
-**Pairs** (copies of `2048-vita/empire-climb` and `2048-vita/mall` re-rendered with the pair's recorded flags at `15d0dce46`; mean grey per region of the 960x544 frame, BT.601 luma, ours / original, bias
+**Pairs** (copies of `2048-vita/empire-climb` and `2048-vita/mall` re-rendered with the pair's recorded flags at `9470bdbe0`; mean grey per region of the 960x544 frame, BT.601 luma, ours / original, bias
 ours minus original; regions `road_left` 0,300,330,440, `road_bottom_l` 60,430,320,500 (a mirror of the page's `road_bottom_r` 640,430,900,500, chosen here), `road_right` 620,300,960,440; the compare tool's
 own pair metric in the last row):
 
@@ -255,7 +255,7 @@ window is the last ten frames before `grid_frame_s`, about 2.4 to 3.0 s into the
 it reads it non-zero. **This is racing the producers: zeroing their output after they submit and before the road draws, not patching them.** Evidence the light is gone from the frame:
 the thread found the span re-written 721 to 794 times per run for one record (5,590 to 5,855 for the whole list) over the 130-frame burst, so the producers wrote it at about the frame
 rate and each write was undone; the held-record runs move the road by the amount below and (idx 6) hold `road_right` to +-0.3 grey where the control moves +-0.8 to +-3.7. One record:
-idx 6 (`0x816aeb44`, ours' slot 7), idx 7 (`0x816aeb68`, the player, ours' slot 0); the whole list (`0x816aea60`, 288 bytes; count stays 8). Ours: the pair's recorded flags at `89e582509`,
+idx 6 (`0x816aeb44`, ours' slot 7), idx 7 (`0x816aeb68`, the player, ours' slot 0); the whole list (`0x816aea60`, 288 bytes; count stays 8). Ours: the pair's recorded flags at `93b1c8387`,
 `empire-climb`'s `pair.json` copied and re-rendered with `hd_craft_engine_lights` skipping slots from an environment list (a scratch edit, not kept: one `.filter(|&slot| ...)` line).
 Regions on the 960x544 frame: `road_left` 0,300,330,440, `road_bottom_l` 60,430,320,500, `road_right` 620,300,960,440; grey is BT.601 on the final PNG, linear decodes it as sRGB.
 

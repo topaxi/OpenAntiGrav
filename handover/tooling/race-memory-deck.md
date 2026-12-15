@@ -19,7 +19,7 @@ walk that reproduces it are in [`docs/architecture/memory.md`](../../docs/archit
 - **The Deck.** Not run there. Release build of the branch, Dev overlay's memory line over Race Box +
   `slipstream` then a Time Trial, then a campaign Time Trial (Ubermall, Phantom, Feisar Fury hull), and a
   fresh start for the first-race baseline (the maintainer remembers 0.5 GB earlier; the desktop first
-  race has been about 1.0 GB for a week, `c476dee64` read the same).
+  race has been about 1.0 GB for a week, `d61d5a851` read the same).
 - **The lag in the second race.** Headless sim throughput is flat across races before and after the fix, so
   the growth does not explain it. Needs a presented frame: frame time and input-to-`InputSnapshot` latency,
   race 1 against race 2, on the Deck (`docs/tools/render-bench.md`, `--repeat`).

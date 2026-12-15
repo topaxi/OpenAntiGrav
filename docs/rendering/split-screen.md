@@ -789,7 +789,7 @@ eye, fog sample or LOD: the scene uniform (`ship_scene` carries the eye's fog an
 refraction matrix), craft, shield, flame and pad uniform writes, `select_lod`, behind-glass,
 particles, clouds, exhaust and the per-view sort.
 
-Three runs each, the median of each run's median, before (main `1fcfd1255`) then after
+Three runs each, the median of each run's median, before (main `c80ed0082`) then after
 the hoist, taken one binary after the other. The machine drifts by 10 to 20 percent over
 minutes under other lanes' builds, so a row is only comparable inside itself, never against
 another row's wall time: the load column is the 1-minute load average at each run's start.
@@ -1327,7 +1327,7 @@ split.
 
 What HD's chain per view (rule 6) costs, on the Intel Core Ultra 7 265H notebook, Wipeout HD
 (Talon's Junction, `racing on` line read) at 1280x800, release `perf-probe` builds, `taskset -c
-0-5`, the gate lock held. **Before** is `main` at the merge of `hd-shadow` (606b25895; the
+0-5`, the gate lock held. **Before** is `main` at the merge of `hd-shadow` (e1238008a; the
 chain ran once over the whole area), **after** is the commit of this change; the one-view rows
 are an A/A pair (the one-view path draws the same bits). The single-frame bench of "Per-view
 glow", `--ticks 1800 --hold cross`, five rounds, before and after interleaved with the order
@@ -1376,7 +1376,7 @@ just bench-render hd --views 1,2h,2v --size 1280x800 --tag deck-exposure
 ```
 
 Send the pipelined and CPU medians of one view, 2h and 2v (the cost is the pair against a build of
-`606b25895`), and look at the stills for a view that is graded differently from its neighbour.
+`e1238008a`), and look at the stills for a view that is graded differently from its neighbour.
 A one-view still is byte-identical to `main`'s (`cmp`).
 
 ### Per-view FSR 3 (2026-10-16, `split-followups`)
@@ -1463,7 +1463,7 @@ and a windowed split with FSR 3 on, to look at how each view's history settles i
 on screen.** A split draws no blur (rule 3; `render_viewports` passes `MotionBlur::Off` and no
 timestamps), so the row could not be a measurement of this frame. What was measured and read:
 
-- **Steam Deck (RADV VANGOGH, Mesa 26.2, release AppImage of `main` at `f437c3858`, windowed
+- **Steam Deck (RADV VANGOGH, Mesa 26.2, release AppImage of `main` at `70a43a1d1`, windowed
   2560x1440 from the maintainer's settings, 20:10 to 20:30, load average 0.2 on the Deck),
   Pulse PSP EU, trace log `oag_game=trace`**: single view, 40 s, 3,305 blur readings, **2.4 ms**
   per frame (profile `medium`, half resolution); Pulse PS2 EU (render scale 150, `high`,
@@ -2191,8 +2191,8 @@ holding up everything after it.
 | Pulse | 5.74 to 5.68 | 8.95 to 8.89 | 38.79 to 39.09 | 7.77 to 7.46 | 12.06 to 10.89 | 37.97 to 37.77 |
 | HD | 9.14 to 9.06 | 11.75 to 11.45 | 31.92 to 31.94 | 14.26 to 14.55 | 20.32 to 18.11 | 49.10 to 48.77 |
 
-**Method.** Steam Deck, RADV, `dist` `znver2` `perf-probe` container builds, base `1b46f590c`, tip
-`8124187a5` (the lane's one code commit after it adds a lint `allow`). `--render-scale 100`, headless
+**Method.** Steam Deck, RADV, `dist` `znver2` `perf-probe` container builds, base `a26bf2258`, tip
+`5f613fb59` (the lane's one code commit after it adds a lint `allow`). `--render-scale 100`, headless
 gamescope, the race arguments of `frame-thread-cpu.md`, 3 rounds, arm order rotated each round and
 reversed every other round, each run under the Deck's lock, mean of `frame-phases` after six lines.
 Governor off in the profile, AC every round, load 0.8 to 2.5.

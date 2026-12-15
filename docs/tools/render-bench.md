@@ -178,7 +178,7 @@ Treat any delta inside the spread between two runs of the same build as noise:
 run the same build twice and compare it with itself to see how wide that is on
 the machine in front of you.
 
-## First results (2026-10-14, commit 5a0d357 plus this lane)
+## First results (2026-10-14, commit 83609b4 plus this lane)
 
 Release build, `AMD Radeon RX 7800 XT (RADV NAVI32)`, Mesa 26.2.4, 1280x720, taken
 on the shared drive machine **at load average 4 to 11** while the gate lock was
@@ -395,7 +395,7 @@ round, not a typical one).
   / 33 to 8 / 11. `OAG_RENDER_PERF_SITES=1` prints a probe frame's writes by call site.
 - **The craft's animation tables are written by the first view** (`FrameWork::craft_anims`): a
   function of the race clock that every view wrote (8 writes a later view on Pulse, 16 on HD).
-- **Tried and not kept: contiguous batches of one texture as one `draw_indexed`** (commit `5b646661f`,
+- **Tried and not kept: contiguous batches of one texture as one `draw_indexed`** (commit `eccc51850`,
   reverted). Queued draws to issued calls a view, one view: HD 1,447 to 969, Pulse 423 to 363, Pure
   368 to 290, the triangles in the same order, every still identical. Measured quiet (four
   interleaved rounds, second view of a 2h frame, minimum of the per-run medians of the `encoder-finish`
@@ -514,7 +514,7 @@ Same notebook (NVIDIA RTX PRO 2000 Blackwell Laptop GPU and the Arrow Lake iGPU)
 lock held, interleaved A/B on **one binary** (`OAG_BINDLESS=0` selects the per-slot groups), **minimum
 of two rounds of the per-run median**: `render_viewports CPU`, `pipelined per frame` and the scene
 passes' GPU timestamps from a plain run, and the `encoder-finish` span of the second view from a run
-with `OAG_RENDER_PERF=1`. `main` (`b4581bf70`) reads the same as `OAG_BINDLESS=0`, so the
+with `OAG_RENDER_PERF=1`. `main` (`fdcdd224f`) reads the same as `OAG_BINDLESS=0`, so the
 asked-for features and limits cost the per-slot path nothing: on the final build, one view, CPU
 Pulse 978 / 1,027, HD 1,958 / 1,960, Pure 569 / 507 us (two rounds); on the build before
 immediates, 2h, Pulse 2,042 / 1,989, HD 2,913 / 2,822, Pure 792 / 823.
@@ -626,7 +626,7 @@ gate lock held, **load 1 to 2.3 at each run's start**. Microseconds, p50 over th
 the first 60. Two adapters on one notebook: `Intel(R) Graphics (ARL)` (Arrow Lake iGPU, Mesa
 anv, chosen with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json` because
 `MESA_VK_DEVICE_SELECT` does not filter NVIDIA's own ICD) and `NVIDIA RTX PRO 2000 Blackwell
-Generation Laptop GPU` (the default adapter). "Before" is `f82807832`'s `oag-raceplay`,
+Generation Laptop GPU` (the default adapter). "Before" is `6c98e3020`'s `oag-raceplay`,
 "after" the commit that stops drawing craft outside the frustum, same everything else.
 
 | Adapter, size, case | CPU | GPU | Pipelined frame |
@@ -659,7 +659,7 @@ the Arrow Lake iGPU), release `perf-probe` builds, 1280x800, `--mode single_race
 run pinned to the P-cores (`taskset -c 0-5`) and under the gate lock, three interleaved rounds
 (two on the iGPU), **minimum of the per-run medians** of `render_viewports CPU (record + submit)`
 and of `pipelined per frame` (`OAG_RENDER_BENCH=300 OAG_RENDER_GPU_BENCH=100`), load 1.2 to 1.95 at
-each run's start. "main" is `5db58a86f`; "new" is this lane's build, whose recording is picked
+each run's start. "main" is `fd924789e`; "new" is this lane's build, whose recording is picked
 with `OAG_SPLIT_RECORDING` on one binary (`interleaved` is the old order and the default; `serial`
 prepares every view and then records them in order; `threaded` records them on scoped threads).
 
@@ -788,7 +788,7 @@ view would pay the same wake-up the one-core run isolates. A spinning worker is 
 microbenchmark under "Threaded views" says could win, at the cost of a core burning between
 frames; not built.
 
-**The `Drawer` refactor costs nothing**: base (`022164d47`) against this branch, interleaved, the
+**The `Drawer` refactor costs nothing**: base (`0d990a33f`) against this branch, interleaved, the
 same three rounds, Pulse one view 881 / 893 us and 2h 1,267 / 1,244, HD one view 1,956 / 1,987 and
 2h 2,063 / 1,950 (an A/A pair: the draws are the same calls on the same handles).
 

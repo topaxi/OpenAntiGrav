@@ -117,7 +117,7 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
   `--race`, and every other option for wiring the flag through would have
   required editing `race::Options`'s field list, which is built
   exhaustively (no `..Default::default()`) at ~60 call sites this lane does
-  not own. See commit `cba5b94f` and the message sent to `team-lead`
+  not own. See commit `03a34465` and the message sent to `team-lead`
   2026-09-21.
 
 ## Next Steps

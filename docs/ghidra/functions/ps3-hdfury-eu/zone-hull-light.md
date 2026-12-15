@@ -102,13 +102,13 @@ both live values against the disc's two files.
 
 | build | pair mean grey | craft box grey | craft box ours (rgb) |
 | --- | ---: | ---: | --- |
-| before (`1f516ac87`) | 7.42 | 38.56 | `(41.6, 60.3, 65.4)` |
+| before (`761c1ace5`) | 7.42 | 38.56 | `(41.6, 60.3, 65.4)` |
 | the tint | **7.27** | **33.58** | `(41.8, 66.4, 84.6)` |
 | original | | | `(73.0, 92.6, 104.8)` |
 
 Every other HD race pair (the thirteen circuits, `talons-assegai-c1`,
 `hd-race/talons-pack`) keeps its score. Pixel for pixel against a build of `main` at
-`9cc77d9b6` (after the Omega Zone ladder merged): `hd/vineta-k`, `hd/anulpha-pass`,
+`649755651` (after the Omega Zone ladder merged): `hd/vineta-k`, `hd/anulpha-pass`,
 `omega/zone-vineta-k-z5`, `omega/zone-capital-reach-2048-z5`,
 `2048-vita/zone-dlc-vineta-k-z5` and `2048-vita/zone-altima-z5` differ in 0 pixels.
 
@@ -195,7 +195,7 @@ Tests: `oag-mesh` `hd_hull_env_probe::a_fresnel_base_adds_an_untinted_rim_to_the
 
 `hd/zone-vineta-k-z5`, re-rendered on a copy, mean rgb of each box (`theirs`, then ours):
 
-| box (`x0..x1, y0..y1`) | original | before (`6a79c7446`) | the rim |
+| box (`x0..x1, y0..y1`) | original | before (`72336ca9e`) | the rim |
 | --- | --- | --- | --- |
 | craft `780..1080, 600..880` | `(73.0, 92.6, 104.8)` | `(41.8, 66.4, 84.6)`, grey 33.12 | `(74.6, 95.5, 109.1)`, grey **15.07** |
 | left pod `800..880, 640..780` | `(88.6, 98.7, 111.2)` | `(44.4, 60.9, 82.4)`, 44.05 | `(98.7, 110.3, 124.5)`, **16.95** |
@@ -203,7 +203,7 @@ Tests: `oag-mesh` `hd_hull_env_probe::a_fresnel_base_adds_an_untinted_rim_to_the
 | left pod top `845..875, 650..700` | `(106, 109, 116)` | `(32, 41, 58)` | `(106, 110, 117)` |
 | pair mean grey, rmse | | 7.27, 0.083 | **6.57**, 0.077 |
 
-Pixel for pixel against a build of `6a79c7446`: `hd/vineta-k` (3.21),
+Pixel for pixel against a build of `72336ca9e`: `hd/vineta-k` (3.21),
 `omega/zone-vineta-k-z5`, `omega/zone-capital-reach-2048-z5`,
 `2048-vita/zone-dlc-vineta-k-z5` and `2048-vita/zone-altima-z5` differ in 0 pixels.
 

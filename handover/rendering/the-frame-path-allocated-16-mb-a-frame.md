@@ -57,9 +57,9 @@ One craft, same track and tick: 426 -> 262 allocations, 397 KiB -> 277 KiB,
 
 **The CPU figures are an A/B, and they are the smallest claim here.** They come
 from six interleaved before/after pairs of 600 recordings each, run back to
-back on an otherwise-quiet machine, against a *second* worktree at `157a4666`
+back on an otherwise-quiet machine, against a *second* worktree at `5e54c2f9`
 carrying the same `OAG_RENDER_BENCH` block and nothing else (temporary, and
-removed - recreate it with `git worktree add <dir> 157a4666`, copy
+removed - recreate it with `git worktree add <dir> 5e54c2f9`, copy
 `crates/gpu/src/perfprobe.rs` and the `OAG_RENDER_BENCH` block across, and
 `just link-data`) - a single-binary
 before/after here drifts by more than the effect does, and the first attempt at
@@ -75,7 +75,7 @@ recorded on one machine with one allocator is the least portable thing in this
 file; the counts are the same everywhere.
 
 **Eleven screenshots are byte-identical against a binary built from
-`157a4666`**: three tick counts x two race modes on `pulse-psp-usa`, one
+`5e54c2f9`**: three tick counts x two race modes on `pulse-psp-usa`, one
 Wipeout HD frame off `hdfury-ps3-eu-dec.iso`, and four ticks of an
 `--autopilot --give rocket --press square` run - a craft actually driving a
 lap and firing, which is what puts a moving camera, a full ribbon, live plumes
@@ -100,10 +100,10 @@ a green-looking figure produced by a run that had not exercised the thing**:
 - `just test-data` is `cargo nextest run --workspace --run-ignored all` with no
   `--no-fail-fast`, so nextest stops on failure. The run behind "two" executed
   **138 of 3,298 tests** and never reached the other four. The identity of the
-  two was right and their trace back to `157a4666` holds; the implied
+  two was right and their trace back to `5e54c2f9` holds; the implied
   completeness did not. **A `test-data` run cannot enumerate what is red** -
   add `--no-fail-fast` when that is the question.
-- With `--no-fail-fast` on `5e212d1b`: 3,304 run, **6 failed, 0 skipped**. None
+- With `--no-fail-fast` on `c18ed9c3`: 3,304 run, **6 failed, 0 skipped**. None
   is in a crate this work touches, and the FSR 1 thread reproduced the same six
   independently on a clean worktree.
 - **Setting `OAG_REQUIRE_GAME_DATA=1` gives 17, and the extra 11 are not code.**
@@ -273,7 +273,7 @@ oag-game <image> --race --mode single_race --seed 1 --autopilot --no-audio --tic
   allocations in its draw list, worth a heaptrack pass of its own; `Overlay::paint` (about 48 a
   frame) was not looked at.
 - **Steam Deck numbers for batch two were not taken** (the Deck was in use): the 800p, 1080p and
-  4K matrix of batch one, same harness, base `cb561e9c6`.
+  4K matrix of batch one, same harness, base `49ff33d6f`.
 - **Pure one view's bench CPU read slower on the branch** (408 against 498 us, 0 of 6 pairs) while
   Pulse and HD read 3 to 5 percent faster; Pure's base alone spans 358 to 642 us and a
   round-robin found no step between the intermediate binaries. Unexplained; the Deck run, or a

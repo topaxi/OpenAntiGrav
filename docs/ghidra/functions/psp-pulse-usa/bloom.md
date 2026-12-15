@@ -952,7 +952,7 @@ original's added light from its own A as `min(floor(bilinear(A) * 175 / 255),
 with the bloom on against off (a local, uncommitted skip in
 `Scene::composite_bloom`). The model on this boot's own dumps lands on its A
 at `97.9-98.4 %` of pixels exact. **The 2026-10-08 table was already taken in
-today's composite order** (the reorder is `c6c02de72`, 2026-10-04), so the
+today's composite order** (the reorder is `340c5882a`, 2026-10-04), so the
 "old order" worry in the thread belonged only to the 2026-10-02 figure.
 
 **Falsifiers, written before capturing.** Talon's: three or four racing poses
