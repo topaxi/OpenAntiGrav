@@ -382,7 +382,10 @@ impl Frontend {
 
     /// The selected event's bar as a craft id list, while Select Team is open for a refusal.
     fn pick_bar(&self) -> &[String] {
-        match (&self.touch.team_pick, self.campaign.events.get(self.campaign.selected)) {
+        match (
+            &self.touch.team_pick,
+            self.campaign.events.get(self.campaign.selected),
+        ) {
             (Some(_), Some(event)) => &event.refused_craft,
             _ => &[],
         }
