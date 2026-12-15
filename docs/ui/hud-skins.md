@@ -483,7 +483,8 @@ moves nothing there (`no_pulse_pure_or_2048_layout_authors_an_rc_kmh_unit_label`
   ([hud-readouts.md](../ghidra/functions/ps3-hdfury-eu/hud-readouts.md), "The retro skins"). With
   those rules (`oag_hud::retro`) our HD frames match the original's in both skins: the lap counter
   reads "1 OF 3" (it was authored over itself), `wo3`'s white slabs and `2097`'s grid panel are
-  what the original draws too, and the energy bar is red to blue. The default skin's runtime shield
+  what the original draws too (they are authored, so leave them: see the frames in
+  `data/reference/hd-retro-hud/`, `2097_1.png` and `WIP3OUT_2.png`), and the energy bar is red to blue. The default skin's runtime shield
   rules (`HudArt::runtime`) stay off for the retro skins.
 ## F. `HUD STYLE` and `OFF` (2026-12-14, `hud-style-all` lane)
 

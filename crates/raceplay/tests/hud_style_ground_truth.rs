@@ -241,6 +241,8 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
         title.title.name
     );
     if wo3 {
+        // The runtime writes the percentage here; `2097` never does.
+        find("100");
         assert_eq!(
             texts.iter().filter(|(_, _, text)| *text == "0").count(),
             // Speed zero, and the two padding zeros of the place counter.
