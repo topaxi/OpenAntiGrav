@@ -331,13 +331,14 @@ fn the_vita_class_writes_five_channels_and_clamps_at_510() {
     };
     assert_eq!(
         [
+            SpeedClass::VENOM,
             SpeedClass::FLASH,
             SpeedClass::RAPIER,
             SpeedClass::PHANTOM,
             SpeedClass::SUPER_PHANTOM
         ]
         .map(|class| speed_channel(Some(class))),
-        [250, 230, 190, 160]
+        [200, 250, 230, 190, 160]
     );
 }
 
