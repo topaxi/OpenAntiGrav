@@ -22,23 +22,8 @@ fn workspace(relative: &str) -> PathBuf {
         .join(relative)
 }
 
-/// The first folder of decrypted Pure packs that exists.
 fn decrypted_root() -> Option<PathBuf> {
-    for relative in [
-        "data/dlc-decrypted",
-        "data/cache/pure-dlc-ground-truth/pure",
-    ] {
-        let path = workspace(relative);
-        if path.is_dir() {
-            return Some(path);
-        }
-    }
-    assert!(
-        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
-        "OAG_REQUIRE_GAME_DATA is set but no folder of decrypted Pure packs exists"
-    );
-    println!("skipping: no folder of decrypted Pure packs");
-    None
+    oag_testdata::decrypted_pure_dlc()
 }
 
 fn cache() -> PathBuf {

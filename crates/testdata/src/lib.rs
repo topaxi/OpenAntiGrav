@@ -105,6 +105,32 @@ pub fn exact(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// A folder of Wipeout Pure DLC packs the player already decrypted, from their own
+/// copy: `data/dlc-decrypted/`, else `data/cache/pure-dlc-ground-truth/pure/`, where
+/// an earlier version cached them. The engine does not decrypt a pack itself
+/// (`docs/architecture/adr/0116-no-decryption-of-pure-dlc.md`), so a test that reads
+/// Pure's DLC content needs this folder and follows the same skip contract as
+/// [`exact`].
+#[must_use]
+pub fn decrypted_pure_dlc() -> Option<PathBuf> {
+    let root = repo_root();
+    for relative in [
+        "data/dlc-decrypted",
+        "data/cache/pure-dlc-ground-truth/pure",
+    ] {
+        let path = root.join(relative);
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+    assert!(
+        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+        "OAG_REQUIRE_GAME_DATA is set but no folder of decrypted Pure DLC packs exists"
+    );
+    println!("skipping: no folder of decrypted Pure DLC packs");
+    None
+}
+
 /// `data/cache/<stem>.iso`, if it is there and is newer than `image`.
 fn extracted(image: &Path) -> Option<PathBuf> {
     // An image that is already a raw `.iso` has nothing to substitute.
