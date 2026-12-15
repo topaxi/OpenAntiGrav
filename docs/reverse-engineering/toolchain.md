@@ -555,7 +555,7 @@ it is recoverable purely from the zRIF string**, which is a much lighter
 claim than it sounds: a zRIF is `base64(zlib(license_bytes, preset_dictionary))`,
 confirmed by reading [KorewaWatchful/libzrif](https://github.com/KorewaWatchful/libzrif)'s
 `keyflate.c` directly - no AES anywhere in it. `scripts/zrif-to-klicensee.py`
-does this decode; `data/keys/README.md` has the details. This is a *different,
+does this decode; `data/encrypted/keys/README.md` has the details. This is a *different,
 lighter* layer than `psvpfsparser`'s own `-f00d_url`/`-f00d_cache`, which
 derives the *PFS filesystem* key and does need the F00D service - confirmed
 by reading `motoharu-gosuto/psvpfstools`'s own README, which never mentions

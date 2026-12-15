@@ -464,7 +464,7 @@ Set up and driven as far as the front end; **taps do not register until the firm
   `~/.local/share/Vita3K` (1.6 GiB moved by hand afterwards). `XDG_CACHE_HOME` decides where the pipeline cache and
   `vita3k.log` go (`~/.cache/Vita3K` by default; set it under `data/saves/2048/` so the cache is reused).
 - **Installing, with Vita3K's own CLI**: `vita3k -c <config> -w --pkg <file>.pkg --zrif <zRIF>` for the base package, then the
-  patch (`2048-vita-eu-patch.pkg`, the base zRIF), then each DLC (`data/dlc/WipEout 2048 - DLC1 (Europe) (DLC).pkg` and DLC2).
+  patch (`2048-vita-eu-patch.pkg`, the base zRIF), then each DLC (`data/encrypted/dlc/WipEout 2048 - DLC1 (Europe) (DLC).pkg` and DLC2).
   **A DLC has a zRIF of its own**: with the base one it stops at `header signature is invalid`. The pair list (`PSV_DLCS.tsv`
   of the pkgi tool) carries `EP9000-PCSF00007_00-DLC1W2048PACKAGE` and `...DLC2W2048PACKAGE`. Each install takes about 1 s
   for the patch and DLCs and 10 s for the base; DLCs land in `ux0/addcont/PCSF00007/DLC<n>W2048PACKAGE/`, the patch is merged

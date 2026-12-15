@@ -2,8 +2,8 @@
 # Install a Wipeout HD update chain with RPCS3's own installer into a private
 # profile and copy the result where the engine and the ground-truth tests read it.
 #
-#   scripts/install-hd-updates.sh data/images/hdfury-updates BCES00664
-#   scripts/install-hd-updates.sh data/images/hd-psn-updates NPEA00057
+#   scripts/install-hd-updates.sh data/encrypted/packages/hdfury-updates BCES00664
+#   scripts/install-hd-updates.sh data/encrypted/packages/hd-psn-updates NPEA00057
 #
 # Writes data/extracted/ps3-update-chain/<serial>/installed/ (dev_hdd0/game/<serial>
 # after the whole chain) and <serial>/<version>/ (each package's own archives), which

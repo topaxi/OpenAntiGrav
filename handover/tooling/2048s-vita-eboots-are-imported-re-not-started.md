@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-11-14
-summary: "Confirm auto-analysis on the two USA 2048 programs (eu-base is done); data/keys is not durable across machines"
+summary: "Confirm auto-analysis on the two USA 2048 programs (eu-base is done); data/encrypted/keys is not durable across machines"
 difficulty: easy (30)
 ---
 
@@ -36,7 +36,7 @@ out of the zRIF with pure zlib (`scripts/zrif-to-klicensee.py`,
 `psvpfsparser`'s own `-f00d_url`/`-f00d_cache`, which is for the *PFS
 filesystem* key and does need F00D - the two should not be conflated, and the
 prior session's `vita-f00d-cache.tsv` note was about the PFS layer, not this
-one. `data/keys/` (gitignored) holds `vita-zrif.tsv` (zRIF + derived
+one. `data/encrypted/keys/` (gitignored) holds the key table (zRIF + derived
 klicensee for both regions' base app - a patch reuses its base license, same
 content ID family, checked directly) and its own README explaining the
 decode. Recovered this session from REMOVED own TSV export,
@@ -68,7 +68,7 @@ script's fallback case doesn't apply here. Evidence in
 
 ## Open
 
-- `data/keys/` does not exist in every checkout (this session rebuilt it from
+- `data/encrypted/keys/` (was `data/keys/`) does not exist in every checkout (this session rebuilt it from
   scratch after finding it absent) - worth checking whether it is worth
   syncing somewhere more durable than a single machine's gitignored `data/`,
   since regenerating it needs nothing but network access to
@@ -83,5 +83,5 @@ script's fallback case doesn't apply here. Evidence in
   unconfirmed for both: open each, read `get_function_count` (expect about
   12,4xx, the import alone gives 1,197), run `run_analysis` if low, then
   `save_program`. Corroboration only, not urgent.
-- Decide whether `data/keys/vita-zrif.tsv` should also record DLC1/DLC2
+- Decide whether the key table in `data/encrypted/keys/` should also record DLC1/DLC2
   zRIFs; not needed yet since DLC PKGs carry no binaries at all.

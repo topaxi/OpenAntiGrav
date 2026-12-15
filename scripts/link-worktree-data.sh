@@ -11,8 +11,9 @@
 # images are read-only in practice, and derived output written through a link
 # lands in the main checkout where the next worktree can see it too.
 #
-# `data/traces` and `data/keys` are no longer all-or-nothing: ADR-0046 put a
-# handful of reference captures under `data/traces` into git, so a worktree
+# `data/traces` and `data/encrypted/keys` are no longer all-or-nothing: ADR-0046 put a
+# handful of reference captures under `data/traces` into git (and `data/encrypted/keys`
+# carries a tracked README), so a worktree
 # materialises that directory for real (via the ordinary checkout, not this
 # script) with only the tracked files in it. A whole-directory symlink cannot
 # land on top of a real directory, so a naive "skip if it's already a real
@@ -31,7 +32,7 @@ shopt -s nullglob
 # already exists for real (not a symlink) is never touched:
 #
 #   - a real file: left alone. This is what keeps a tracked file (a
-#     `data/traces` reference capture, `data/keys/README.md`) intact - the
+#     `data/traces` reference capture, `data/encrypted/keys/README.md`) intact - the
 #     worktree's checkout put it there, and it is not this script's to
 #     replace.
 #   - a real directory: descended into, rather than skipped outright, so a
@@ -82,6 +83,11 @@ self_check() {
     mkdir -p "$tmp/src/traces/nested"
     echo deep >"$tmp/src/traces/nested/deep.csv"
     echo iso >"$tmp/src/images/pulse.iso"
+    mkdir -p "$tmp/src/encrypted/keys" "$tmp/src/encrypted/images" "$tmp/dst/encrypted/keys"
+    echo tracked >"$tmp/src/encrypted/keys/README.md"
+    echo tracked >"$tmp/dst/encrypted/keys/README.md"
+    echo table >"$tmp/src/encrypted/keys/table.tsv"
+    echo enc >"$tmp/src/encrypted/images/hd.iso"
 
     linked=0
     skipped=0
@@ -115,6 +121,14 @@ self_check() {
         echo "PASS: a directory absent on the destination side is still linked whole"
     else
         echo "FAIL: an untracked top-level directory was not linked"
+        failures=$((failures + 1))
+    fi
+
+    if [ -L "$tmp/dst/encrypted/images" ] && [ "$(cat "$tmp/dst/encrypted/images/hd.iso")" = enc ] \
+        && [ -L "$tmp/dst/encrypted/keys/table.tsv" ] && [ ! -L "$tmp/dst/encrypted/keys/README.md" ]; then
+        echo "PASS: data/encrypted links its folders and keeps its tracked README"
+    else
+        echo "FAIL: data/encrypted was not linked around its tracked README"
         failures=$((failures + 1))
     fi
 

@@ -9,6 +9,15 @@
 !/data/README.md
 !/data/**/README.md
 
+# The encrypted originals (images, DLC packs, packages, keys) live in /data/encrypted/.
+# Only the keys folder's README is tracked, so, as for /data/traces below, each level is
+# re-included and its contents re-excluded.
+!/data/encrypted/
+/data/encrypted/*
+!/data/encrypted/keys/
+/data/encrypted/keys/*
+!/data/encrypted/keys/README.md
+
 # Trace captures a ground-truth test names, per ADR-0046. The directory has to
 # be re-included first and its contents re-excluded, for the same reason line 8
 # uses `/data/*`: git will not descend into an excluded directory, so a `!` on a

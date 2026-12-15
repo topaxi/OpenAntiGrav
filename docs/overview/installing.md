@@ -403,7 +403,7 @@ read as it is, CHD (single-track, either `createdvd` or `createcd`) or ISO.
 
 The program does not decrypt a PS3 disc ([legal](legal.md#no-circumvention)). It
 reads a decrypted image of your own disc, or an extracted game folder. An
-encrypted image (what redump publishes, with a `.dkey` beside it) is recognised
+encrypted image (what redump publishes, with a `.dkey` beside it; keep both in `data/encrypted/images/`) is recognised
 by its content, not its name, and refused: the chooser lists it as `WILL NOT
 OPEN` with the sentence "This PS3 image is encrypted. OpenAntiGrav needs a
 decrypted image or extracted game folder from your own disc.", `oag-game

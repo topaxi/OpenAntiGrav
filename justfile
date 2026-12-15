@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -121,6 +121,12 @@ check-just-args:
 # this runs anywhere, including the main checkout.
 check-link-data:
     bash scripts/link-worktree-data.sh --self-check
+
+# Proves scripts/push-game-data.sh's rows on a fake data folder: every decrypted copy the
+# engine opens is offered (images, plain DLC zips, extracted Vita, PS4 and PS3 installs), and
+# nothing under data/encrypted/ is.
+check-push-data:
+    bash scripts/push-game-data.sh --self-check
 
 # HANDOVER.md must stay under 256 KiB - the Read tool's own ceiling, not a style preference
 check-handover:
@@ -283,7 +289,7 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -375,7 +381,7 @@ check-test-budget log="target/test-data.log":
 # `data/` is gitignored, so it does not travel into a `git worktree add` and
 # every disc-backed test skips here until this is run. No-op in the main
 # checkout, and it never replaces a real file or directory - a directory
-# that is only partly tracked (data/traces, data/keys) is descended into
+# that is only partly tracked (data/traces, data/encrypted/keys) is descended into
 # rather than skipped whole, so its untracked entries still get linked.
 link-data:
     bash scripts/link-worktree-data.sh
@@ -653,7 +659,7 @@ play *ARGS: rebuild-guests
             # search fail with "no archive named PSP2/data.psarc".
             if [ ! -f "$src/base/PSP2/data.psarc" ]; then
                 echo "$src/base/PSP2/data.psarc is missing." >&2
-                if [ -f "data/images/2048-vita-eu.pkg" ]; then
+                if [ -f "data/encrypted/packages/2048-vita-eu.pkg" ] || [ -f "data/images/2048-vita-eu.pkg" ]; then
                     echo "The package is there but not extracted. Decrypt and" >&2
                     echo "unpack it into $src/base first - see" >&2
                     echo "docs/formats/2048-status.md and data/README.md." >&2
@@ -693,7 +699,7 @@ play *ARGS: rebuild-guests
             # fail on a bad header.
             if [ ! -f "$img" ]; then
                 echo "$img is missing." >&2
-                if [ -f "data/images/hdfury-ps3-eu.iso" ]; then
+                if [ -f "data/encrypted/images/hdfury-ps3-eu.iso" ] || [ -f "data/images/hdfury-ps3-eu.iso" ]; then
                     echo "The encrypted image is there, and OpenAntiGrav does not decrypt." >&2
                     echo "It needs a decrypted image or extracted game folder from your" >&2
                     echo "own disc. See docs/formats/ps3-disc.md." >&2
@@ -746,8 +752,8 @@ bench-compare A B:
 # set or a `[source] image` in their `settings.toml`.
 #
 # An image that will not open is listed and marked rather than hidden - the
-# encrypted `hdfury-ps3-eu.iso` sitting beside its decrypted twin is what that
-# is for; see docs/formats/ps3-disc.md.
+# encrypted `hdfury-ps3-eu.iso` (in `data/encrypted/images/`, or beside its
+# decrypted twin on a machine that has not moved it yet) is what that is for; see docs/formats/ps3-disc.md.
 launch *ARGS:
     cargo run --release -p oag-game -- --launcher --launcher-list "$@"
 

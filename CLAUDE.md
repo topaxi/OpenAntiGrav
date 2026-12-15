@@ -113,6 +113,7 @@ committed** (`.gitignore`, CI's `leakage` job, `just audit-leakage`;
 
 - **`fd` and `rg` skip `.gitignore`d paths and return nothing under `data/` with exit code 0.** Use `--no-ignore`, or `ls`/`find`/`grep`.
 - **A spawned agent that sees `data/images/` empty has a sandbox limitation, not missing images**: `data/` does not travel into a worktree or restricted sandbox. Check `/bin/ls -la data/images/` first; if empty, **say so in your report** rather than skipping the real-data check, with the exact command the orchestrator should run.
+- **Encrypted originals live in `data/encrypted/`** (`images`, `dlc`, `packages`, `keys`): the engine decrypts nothing and reads nothing there, `just push-data` never offers it, and a test that proves a refusal finds its sample through `oag_testdata::encrypted` (old place as fallback). `images/` and `dlc/` hold what the engine opens, Omega's `.pkg` pair included ([`data/README.md`](data/README.md)).
 - **Save states never go in a repository**, the private one included (memory dumps, [ADR-0085](docs/architecture/adr/0085-comparison-originals-live-in-a-private-repository.md) rule 4); they travel with `just sync-saves <host>`.
 - **In a worktree run `just link-data`** right after `git worktree add` (symlinks `data/` subdirectories from the main checkout; no-op in the main checkout). Without it, tests skip silently, or fail in a heap under `OAG_REQUIRE_GAME_DATA=1`.
 
