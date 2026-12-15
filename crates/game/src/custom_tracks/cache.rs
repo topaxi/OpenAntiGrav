@@ -148,13 +148,10 @@ fn store(cache_file: &Path, entry: Vec<Entry>) {
         entry,
     };
     let write = || -> Result<(), String> {
-        if let Some(dir) = cache_file.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
+        let dir = cache_file.parent().unwrap_or(Path::new("."));
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let text = toml::to_string(&stored).map_err(|e| e.to_string())?;
-        let partial = cache_file.with_extension("toml.part");
-        std::fs::write(&partial, text).map_err(|e| e.to_string())?;
-        std::fs::rename(&partial, cache_file).map_err(|e| e.to_string())
+        oag_io::write_shared(cache_file, dir, text).map_err(|e| e.to_string())
     };
     if let Err(e) = write() {
         log::warn!("custom track cache {}: {e}", cache_file.display());

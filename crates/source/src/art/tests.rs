@@ -89,3 +89,20 @@ fn the_writer_refuses_a_folder_that_is_not_an_unpacked_omega() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
     assert!(!scratch.path().join("sce_sys").exists());
 }
+
+#[test]
+fn a_picture_write_leaves_another_processs_staging_file_alone() {
+    let scratch = oag_testdata::scratch::dir("art-shared-write");
+    let path = scratch.path().join("sce_sys").join("pic0.png");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let foreign = path.with_file_name("pic0.png.tmp");
+    std::fs::write(&foreign, "another process, half way").unwrap();
+    let bytes = png(4, 4);
+    assert!(matches!(put(&path, &bytes).unwrap(), Written::Placed));
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert_eq!(
+        std::fs::read_to_string(&foreign).unwrap(),
+        "another process, half way"
+    );
+    assert!(matches!(put(&path, &bytes).unwrap(), Written::Unchanged));
+}

@@ -195,18 +195,22 @@ pub fn write_ps4_folder_art(
             continue;
         };
         let path = root.join(relative);
-        let state = if std::fs::read(&path).is_ok_and(|have| have == bytes) {
-            Written::Unchanged
-        } else {
-            if let Some(directory) = path.parent() {
-                std::fs::create_dir_all(directory)?;
-            }
-            oag_io::write_bytes(&path, &bytes)?;
-            Written::Placed
-        };
+        let state = put(&path, &bytes)?;
         done.push((path, state));
     }
     Ok(done)
+}
+
+/// Writes `bytes` to `path` unless it already holds them. The write stages under a name
+/// of its own: two unpacks on one folder do not rename each other's file away.
+fn put(path: &Path, bytes: &[u8]) -> std::io::Result<Written> {
+    if std::fs::read(path).is_ok_and(|have| have == bytes) {
+        return Ok(Written::Unchanged);
+    }
+    let directory = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(directory)?;
+    oag_io::write_shared(path, directory, bytes)?;
+    Ok(Written::Placed)
 }
 
 /// A PS4 package's picture, `pic0` before `pic1`, from whichever package of
