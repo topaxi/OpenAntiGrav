@@ -100,6 +100,11 @@ pub fn splice(layout: &mut Layout, fragment: Layout, authored: (f32, f32), onto:
         ];
         layout.sprites.push(sprite);
     }
+    for mut label in fragment.labels {
+        label.x *= sx;
+        label.y *= sy;
+        layout.labels.push(label);
+    }
     layout.skipped.extend(fragment.skipped);
 }
 

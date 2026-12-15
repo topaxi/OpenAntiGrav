@@ -171,8 +171,12 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     voices: None,
     binds_emp_ready: oag_title::pre_race::Sourced::chosen(true),
     shows_medals: oag_title::pre_race::Sourced::chosen(false),
-    // The layout authors no floating-score widget.
-    floats_score: oag_title::pre_race::Sourced::chosen(None),
+    // HD's popup: Pulse ships none, so the widgets are the mod's layout's
+    // (`docs/gameplay/detonator-pulse.md`, "The floating score").
+    floats_score: oag_title::pre_race::Sourced::inherited(
+        Some(oag_title::eliminator::PopupStyle::HD),
+        "Wipeout HD",
+    ),
     // `Pulse_Mine.vex` turns on its own authored animation.
     mine_spin: None,
 };

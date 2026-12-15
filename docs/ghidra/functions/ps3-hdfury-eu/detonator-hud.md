@@ -312,7 +312,8 @@ centred, colour `0x00ffffff`, `BorderColor 0xffff0000`). The amount rides out of
 `oag_weapons::detonator::Event::points` (`MineShot`, `MineChained`, `BombShot`, `MineEmped`, `BombEmped`; a
 streak's `AddFlat` raises none). **Chosen:** one update per 60 Hz tick with `dt = 1/60`; the original updates
 per frame, and with the fixed `0.995` per update its fade depends on its frame rate. The face takes HD's lit-text
-`0.8` like every other HUD string, the border does not. Gate: `oag_title::Detonator::floats_score`, HD only.
+`0.8` like every other HUD string, the border does not. Gate: `oag_title::Detonator::floats_score`, set by HD and, as an inherited
+choice, by Pulse's backport ([detonator-pulse.md](../../../gameplay/detonator-pulse.md), "The floating score").
 **Chosen:** a destroyed object's position is copied at the raise (the original keeps a pointer into it), the
 rise runs along the view matrix's second row, and the projection is the reticle's without its 250-unit range test.
 

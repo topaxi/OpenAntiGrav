@@ -939,6 +939,7 @@ HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
 | Wrong-way kill | **off**: Pulse's own Eliminator kills the engine of a craft facing back down the track (`wrong_way_kill.rs`); HD has none, and with it on the flip would wreck the craft it turns | HD `CRAFT_LAWS.eliminator_wrong_way_kill` |
 | Pace | `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN`: Pulse's roster holds the Repulser and Shuriken that term was tuned on | "The pace of a score Eliminator" below; not re-tuned on Pulse (open) |
 | HUD | Pulse's `Elimination_HUD.xml` with `KillsText` reading `TARGET ( 200 )` and the rows printing points, plus the **field strip**: HD's race line stood on its end down the left, the lap's end at the top, the player's marker larger and red | `docs/ui/hud.md`, "The Eliminator field strip" |
+| Popup | HD's floating `+N` over a craft the person damages or destroys (`PopupStyle::HD`, inherited from HD), through the field-strip fragment's `ScoreFeedBack0`-`15` | [detonator-pulse.md](detonator-pulse.md), "The floating score" |
 
 FURY is on a title only through `Title::eliminator_fury` (`Some` on Pulse, `None` elsewhere), so the
 row is absent on every other title and a request for it there races the title's own rules, said in

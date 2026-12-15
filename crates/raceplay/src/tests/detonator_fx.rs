@@ -156,7 +156,7 @@ fn an_hd_detonator_race_plays_the_discs_effects_for_each_event() {
     check_the_wall_spark_is_the_discs_pictures(&race);
     check_a_shot_mine_throws_the_discs_shards(&race);
     check_a_live_mine_blast_takes_the_stage_colour(&mut race);
-    check_a_shot_mine_floats_its_score(&mut race, &loaded.hud);
+    check_a_shot_mine_floats_its_score(&mut race, &loaded.hud, HD_POPUPS);
     let at = Vec3::new(1.0, 2.0, 3.0);
     let spawn = Vec3::new(4.0, 5.0, 6.0);
     for (kind, trigger) in [
@@ -329,11 +329,29 @@ fn check_a_live_mine_blast_takes_the_stage_colour(race: &mut Race) {
     );
 }
 
+/// Where one title's popup differs on screen: the HUD grid's centre column, and the face's alpha
+/// after the first update (HD's lit text is the written alpha times 0.8, in bytes: 249 reads 199).
+struct PopupScreen {
+    centre_x: f32,
+    first_alpha: f32,
+}
+
+const HD_POPUPS: PopupScreen = PopupScreen {
+    centre_x: 960.0,
+    first_alpha: 199.0 / 255.0,
+};
+
+/// Pulse's 480x272 grid, which lights no text.
+const PULSE_POPUPS: PopupScreen = PopupScreen {
+    centre_x: 240.0,
+    first_alpha: 249.0 / 255.0,
+};
+
 /// **A score add floats its `+N` where the scored object was**, drawn through the layout's own
 /// `ScoreFeedBack` widgets, fading and climbing each tick; 2000 points are drawn at scale 2
 /// and dim the popup already up (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`,
 /// "The floating score").
-fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
+fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets, on: PopupScreen) {
     let ahead = race
         .view
         .view(&race.core)
@@ -354,15 +372,18 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
                 ..
             } = draw
                 && text.starts_with('+')
+                && text != "+0"
             {
+                // A title's text shadow draws each string first, just off the face.
+                shown.retain(
+                    |(t, sx, sy, ..): &(String, f32, f32, f32, f32, Option<f32>)| {
+                        !(*t == text && (sx - x).abs() < 5.0 && (sy - y).abs() < 5.0)
+                    },
+                );
                 shown.push((text, x, y, scale, color[3], border.map(|b| b[3])));
             }
         }
-        // The title's text shadow draws each string first; the face is the last of the pair.
         shown
-            .chunks(2)
-            .map(|pair| pair[1].clone())
-            .collect::<Vec<_>>()
     };
     let shot = |points: Option<i32>| oag_weapons::detonator::Event {
         kind: EventKind::MineShot { live: true },
@@ -377,16 +398,14 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
         panic!("one popup: {:?}", popups(race));
     };
     assert_eq!((text.as_str(), *scale), ("+100", 1.2));
-    // HD's lit text is the written alpha times 0.8, in bytes: 249 reads 199.
     assert_eq!(
-        *alpha,
-        199.0 / 255.0,
+        *alpha, on.first_alpha,
         "faded once by the update after the add"
     );
     assert_eq!(*border, Some(249.0 / 255.0), "the border fades with it");
     let (x, first_y) = (*x, *first_y);
     assert!(
-        (x - 960.0).abs() < 1.0,
+        (x - on.centre_x).abs() < 1.0,
         "at the point ahead of the camera: {x}"
     );
 
@@ -396,7 +415,7 @@ fn check_a_shot_mine_floats_its_score(race: &mut Race, hud: &oag_hud::Assets) {
     }
     let later = popups(race);
     assert!(
-        later[0].2 < first_y - 20.0,
+        later[0].2 < first_y - on.centre_x / 48.0,
         "it climbs: {first_y} {later:?}"
     );
     assert!(later[0].4 < 0.6, "and fades: {later:?}");
@@ -835,6 +854,10 @@ fn with_pulse_detonator_mod() -> Option<()> {
 /// A Pulse Detonator race: its title ships no Detonator, so no cannon model, EMP effect or
 /// light of its own.
 fn pulse_race() -> Option<Race> {
+    pulse_race_and_hud().map(|(race, _)| race)
+}
+
+fn pulse_race_and_hud() -> Option<(Race, oag_hud::Assets)> {
     let image = oag_testdata::image("data/images/pulse-psp-usa.chd")?;
     with_pulse_detonator_mod()?;
     let loaded = crate::load(&crate::Options {
@@ -844,15 +867,17 @@ fn pulse_race() -> Option<Race> {
         ..crate::Options::default()
     })
     .expect("loading a Pulse Detonator race");
-    Some(Race::start(loaded.setup, loaded.view, loaded.modules))
+    let race = Race::start(loaded.setup, loaded.view, loaded.modules);
+    Some((race, loaded.hud))
 }
 
 /// **A Pulse Detonator round is drawn as Pulse's own Cannon's**: the Cannon model posed on the
-/// round, its bolt streak and, while young, its flash quad.
+/// round, its bolt streak and, while young, its flash quad. A scored hit floats its `+N` over
+/// the object, through the mod layout's widgets.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]
 fn a_pulse_detonator_round_is_drawn_as_the_pulse_cannons_own() {
-    let Some(mut race) = pulse_race() else {
+    let Some((mut race, hud)) = pulse_race_and_hud() else {
         return;
     };
     let draw = crate::CannonDraw::default();
@@ -882,6 +907,7 @@ fn a_pulse_detonator_round_is_drawn_as_the_pulse_cannons_own() {
         (12, 0),
         "no flash once it is old"
     );
+    check_a_shot_mine_floats_its_score(&mut race, &hud, PULSE_POPUPS);
 }
 
 /// **A Pulse EMP draws the Repulsor**: `WO_REPULSER` rides the wave front with no light, and

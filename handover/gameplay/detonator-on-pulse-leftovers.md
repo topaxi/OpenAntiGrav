@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [pulse]
-updated: 2026-11-28
+updated: 2026-12-15
 summary: "Detonator on Pulse ships as the mod oag.detonator-pulse; no medals, score targets, announcer lines or far-LOD hull"
 categories: [gameplay]
 ---
@@ -15,8 +15,8 @@ What a race has, and the mod split, are on
 
 ## Open
 
-- Not there: medals, score targets, campaign events, the announcer and EMP voice lines, the
-  floating `+N` popups. Pulse ships no stage grade, so none is drawn.
+- Not there: medals, score targets, campaign events, the announcer and EMP voice lines. Pulse
+  ships no stage grade, so none is drawn.
 - The own hulls have no far LOD part; they draw at every distance
   ([own-hull.md](../../docs/formats/own-hull.md)).
 - On PS2 the cannon still leaves from the disc hull's `cannon_flash` locators, at its nose and

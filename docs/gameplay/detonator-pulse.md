@@ -29,6 +29,7 @@ then lists the Zone circuits only). With it off, Pulse has no Detonator.
 | End of a run | as a Pulse Zone run: out of the race when the 0.5 s explosion ends, the results at once, the blast, wreck and destroy camera going on behind them (ruling of 2026-11-27) | `DestroyedCraft::detonator_end` `None` |
 | Scoring | Fury's figures (100 a live mine, 50 a dark one, 2000 a bomb, 50 an EMP'd live mine) | `DetonatorScoring.xml` in the same directory |
 | HUD | this project's own layout, arranged as Fury's (see [The HUD](#the-hud)) | `oag_pulse::hud::layouts::DETONATOR`, `ps2_hud` |
+| Floating score | HD's `+N` over the scored object, in Pulse's `HUDSmall` (see [The floating score](#the-floating-score)) | `floats_score` |
 | Not drawn | the stage grade (Pulse ships none), the medals, the announcer lines | `palette: None`, `shows_medals`, `voices: None` |
 | Craft | this project's own hull drawn on the team's Zone hull (`Zone.vex`): its textures, render state, boost plume and wreck, with the geometry, flare anchor, spark anchors and shadow of `assets/mods/official/detonator-pulse/fallback/wipeout-pulse/Data/Ships/Detonator_Pulse/hull.glb` (see [The craft](#the-craft)); the team's race handling; Ship Select previews it on `Zone_FE.vex` with the skin row fixed and the team's own ratings | `craft: Some`, `DetonatorCraft::own_hull`, `handling: None` |
 
@@ -56,7 +57,7 @@ Still not Fury's: the handling is the team's own at the Venom class the race box
 Detonator (`oag_race::Mode::fixed_class`; HD flies one
 classless Detonator file, and Pulse ships none); the circuits are the Zone ones; a destroyed
 craft ends the run as a Pulse Zone run, with none of Fury's 5.5 s wait; there are no
-medals, score targets, campaign events, EMP voice lines or floating `+N` popups.
+medals, score targets, campaign events or EMP voice lines.
 
 ## Mine size
 
@@ -184,6 +185,30 @@ project's. None of the four Pulse layouts read (Arcade, Elimination, Time Trial,
 It names the disc's own HUD texture, fonts, strings and countdown models. The PS2 disc authors
 its HUD in 640x448, so it reads `Detonator_HUD_PS2.xml`. Both replace by path from the override
 layer.
+
+## The floating score
+
+A score add floats a `+N` with the amount added (`100` for a live mine, the law's figure) over the
+scored object, as HD's does ([detonator-hud.md](../ghidra/functions/ps3-hdfury-eu/detonator-hud.md),
+"The floating score"). Pulse ships none, so this is **inherited from Wipeout HD** (2026-12-15):
+
+- **Motion, fade, dimming, sixteen slots and sizes** are HD's, `PopupStyle::HD` (scale 1.2 under
+  1000 points, 2.0 from it), through `Detonator::floats_score`; the code is title-agnostic.
+- **Font, alignment and colours** are the widgets', `ScoreFeedBack0`-`15` in the mod's two HUD
+  layouts, with HD's own attributes (`HUD_scoring_feedback.xml`: `HUDSmall`, centred, `0x00FFFFFF`
+  face, `0xFFFF0000` border). `HUDSmall` is the face of each disc: PSP and PS2 draw their own.
+- Pulse lights no HUD text (HD's lit text is its alpha times 0.8), so the face is drawn at the
+  popup's full alpha.
+
+Headless on PSP and PS2 (`--race --mode detonator --hold cross,square`, Venom, 960x544 and
+480x272), a live mine shot at tick 320 reads `+100` in red over the hit, faint by tick 370; at
+480x272 it is legible and about the HUD's small-text size. HD's frames at 1280x720 are
+byte-identical with and without the change.
+
+Pulse's FURY Eliminator floats the same popup over a craft the player damages or kills:
+`popups` on its `ScoreRule`, widgets in the field-strip fragment
+([race-modes.md](race-modes.md), "Pulse's FURY rule set"). Pulse's own Eliminator counts kills and
+raises none. Headless on PSP (`RULES` FURY, `--race --mode eliminator --give rocket --hold cross --press square`, 960x544), a rocket kill reads `+ 20` and its damage `+  9` in red over the struck craft at ticks 680 to 715, faded by 760. A split-screen race draws neither the strip nor the popups.
 
 ## Why the data is a mod
 

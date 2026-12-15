@@ -31,4 +31,54 @@
          Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
   <Image name="ShipLinePos7" x="11" y="130" width="16" height="16" Centred="true"
          Src="Data\HUD\Textures\FieldStrip.pix" U="24" V="0" TxtrWidth="24" TxtrHeight="24" Color="0xFFFF3030"/>
+  <!-- The floating +N over a craft the person damages or destroys, with the attributes HD authors
+       (HUD_scoring_feedback.xml); the engine writes the place, size and alpha. -->
+  <Text name="ScoreFeedBack0">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack1">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack2">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack3">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack4">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack5">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack6">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack7">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack8">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack9">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack10">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack11">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack12">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack13">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack14">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
+  <Text name="ScoreFeedBack15">
+    <Values string="" x="0" y="0" scale="1.2" font="HUDSmall" align="centre" vertalign="middle" Color="0x00FFFFFF" BorderColor="0xFFFF0000"></Values>
+  </Text>
 </Screen>
