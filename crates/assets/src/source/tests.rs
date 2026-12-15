@@ -98,6 +98,7 @@ const TITLE: &Title = &Title {
             vr: None,
             pad_refused: None,
             hashed_cues: None,
+            hashed_contact_cues: None,
             leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
         },
         // Unread here too: nothing in this crate reads the Zone ladder.

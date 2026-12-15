@@ -219,6 +219,9 @@ pub(super) fn banks_and_announcers(
             mode.name(),
         );
     }
+    if let Some(table) = race.sounds.hashed_contact_cues {
+        sounds.load_hashed_contact_cues(archives, table);
+    }
     if let Some(table) = race.sounds.hashed_cues {
         sounds.load_hashed_cues(archives, table, tick);
     }

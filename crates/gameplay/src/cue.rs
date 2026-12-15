@@ -799,6 +799,14 @@ impl Cue {
     /// title without them reports no `.GRIND` it never had.
     pub const HD_CONTACT: [Self; 3] = [Self::Grind, Self::CollisionShield, Self::GrindShield];
 
+    /// The four contact cues, `.COLLISIONS` and `.GRIND` and their Shield twins.
+    pub const CONTACT: [Self; 4] = [
+        Self::Collision,
+        Self::CollisionShield,
+        Self::Grind,
+        Self::GrindShield,
+    ];
+
     /// Detonator's two explosion cues, loaded beside [`Self::HD_CONTACT`] and on no other title:
     /// only HD's Detonator events raise them.
     pub const DETONATOR: [Self; 3] = [Self::MineExplosion, Self::BombExplosion, Self::WeaponPickup];

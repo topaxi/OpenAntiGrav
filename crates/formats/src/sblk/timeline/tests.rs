@@ -432,6 +432,7 @@ const GOTO_MODEL: WalkModel = WalkModel {
     goto_markers: true,
     hd_alternates: false,
     globals: None,
+    parameters: [0; 4],
     vita: false,
     tail_waits: false,
     zero_waits: false,
@@ -665,6 +666,7 @@ const VITA_MODEL: WalkModel = WalkModel {
     goto_markers: true,
     hd_alternates: false,
     globals: None,
+    parameters: [0; 4],
     vita: true,
     tail_waits: false,
     zero_waits: false,
@@ -1101,4 +1103,27 @@ fn combinations_past_the_cap_are_sampled_from_a_seed_not_dropped() {
             .map(|t| t.len()),
         Some(3)
     );
+}
+
+#[test]
+fn a_guard_on_a_non_negative_variable_reads_the_handlers_parameters() {
+    // Skips the first key-on unless parameter 1 equals 1 (mode 1 skips when unequal).
+    let data = build(&[Spec(
+        "P",
+        127,
+        vec![guard(1, 1, 1), key(0, 0, 0), key(16, 0, 0)],
+    )]);
+    let bank = Bank::parse(&data).expect("parse");
+    let cue = bank.cue_named("P").expect("cue");
+    let walk = |parameters| {
+        let model = WalkModel {
+            globals: Some([0; super::GLOBAL_SLOTS]),
+            parameters,
+            ..WalkModel::default()
+        };
+        let t = bank.cue_timeline_modelled(&cue, &[], model);
+        t.grains.iter().map(|g| g.sound.offset).collect::<Vec<_>>()
+    };
+    assert_eq!(walk([0, 1, 0, 0]), vec![0, 16]);
+    assert_eq!(walk([0, 0, 0, 0]), vec![16]);
 }

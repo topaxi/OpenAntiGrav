@@ -690,6 +690,7 @@ pub const DEFAULT_TRACK: &str = r"Data\art\published\environments\altima\track.v
 /// the speed craft - see [`SHIP_TYPES`] for how the numbering was recovered.
 pub const DEFAULT_TEAM: &str = r"feisar2048\3";
 
+pub mod contact_cues;
 mod ngp_cues;
 
 /// Where each race cue lives.
@@ -738,6 +739,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: None,
     vr: None,
     hashed_cues: Some(ngp_cues::WEAPON_CUES),
+    hashed_contact_cues: Some(contact_cues::SHIP_CONTACT_CUES),
     pad_refused: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };

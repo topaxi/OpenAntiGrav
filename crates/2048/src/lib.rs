@@ -225,9 +225,11 @@ pub const TITLE: &Title = &Title {
         oag_title::destroyed::DestroyedCraft::HD_VITA,
         "Wipeout HD",
     ),
-    // Its executable carries HD's impulse law (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`,
-    // "Lineage"); not switched on, because its race cues are a flat pick.
-    contact_cues: oag_title::contact_cue::ContactCues::Rearmed,
+    // `FUN_811c5c3a` is HD's `Ship_UpdateCollisionCues` term for term
+    // (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Lineage").
+    contact_cues: oag_title::contact_cue::ContactCues::Impulse(
+        oag_title::pre_race::Sourced::measured(race::contact_cues::IMPULSE_LAW),
+    ),
     // 2048's authored mix owns the buses.
     effects_volume_law: oag_title::pre_race::Sourced::chosen(
         oag_title::group_volume::GroupVolumeLaw::Linear,

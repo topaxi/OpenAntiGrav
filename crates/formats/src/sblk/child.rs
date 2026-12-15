@@ -94,6 +94,9 @@ pub struct Child {
     ///
     /// Empty for an indexed child. Never both - see the module docs.
     pub name: String,
+    /// The hash of the child's name, on a hashed (version 5) bank, where the record carries it
+    /// at [`CHILD_NAME_AT`] in place of the spelled name.
+    pub hash: Option<u32>,
 }
 
 impl Child {
@@ -108,7 +111,7 @@ impl Child {
     /// unresolved index with no name, or an index past the end of the bank.
     #[must_use]
     pub fn is_resolvable(&self) -> bool {
-        self.cue.is_some() || !self.name.is_empty()
+        self.cue.is_some() || !self.name.is_empty() || self.hash.is_some()
     }
 
     /// Whether the record carries an index *and* a name.
@@ -163,9 +166,11 @@ impl Bank<'_> {
                 .then(|| u16::try_from(raw).ok())
                 .flatten()
                 .filter(|&index| index < self.cue_count);
+            let hash = (raw == CHILD_BY_NAME && self.is_hashed())
+                .then(|| self.order.u32(bytes, CHILD_NAME_AT));
             let field = &bytes[CHILD_NAME_AT..CHILD_NAME_AT + 16];
             let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
-            let name = if end > 0 && field[..end].iter().all(u8::is_ascii_graphic) {
+            let name = if hash.is_none() && end > 0 && field[..end].iter().all(u8::is_ascii_graphic) {
                 String::from_utf8_lossy(&field[..end]).into_owned()
             } else {
                 String::new()
@@ -178,6 +183,7 @@ impl Bank<'_> {
                 volume: self.order.u32(bytes, 0),
                 cue,
                 name,
+                hash,
             });
         }
         out
@@ -191,6 +197,7 @@ impl Bank<'_> {
     pub fn resolve_child(&self, child: &Child) -> Option<Cue> {
         match child.cue {
             Some(index) => self.cue(index),
+            None if child.hash.is_some() => self.cue(self.cue_by_hash(child.hash?)?),
             None if child.name.is_empty() => None,
             None => self.cue_named(&child.name),
         }

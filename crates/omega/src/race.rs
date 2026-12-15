@@ -444,6 +444,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: Some(&WWISE_CUES),
     vr: None,
     hashed_cues: None,
+    hashed_contact_cues: None,
     pad_refused: Some(oag_title::PadRefusedCue::Wwise {
         bank: r"Data\audio\sound\English(US)\Weapons_NGP.bnk",
         event: "NGP_DenyWeapon__Weapons_NGP",
