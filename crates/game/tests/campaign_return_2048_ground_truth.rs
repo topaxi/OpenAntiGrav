@@ -413,3 +413,89 @@ fn omegas_2048_event_returns_to_the_map_over_its_chooser() {
              expect screen=campaign screen.id=selection",
     );
 }
+
+/// Into `Event 1`'s card, then Change craft, AG Systems' fighter (one column right, one row
+/// down from the screen's own start), the confirm tick, back on the card, Launch; stops on the
+/// loading screen, where the race reports the craft it was handed.
+const PICK_AG_FIGHTER_AND_LAUNCH: &str = r#"
+    press cross; ticks 30; press square; ticks 60
+    expect frontend=team
+    press right; ticks 20; press down; ticks 20; press cross
+    until frontend=newFEshell within 300
+    ticks 30; press cross
+    until stage=loading within 600
+"#;
+
+/// The same card and Launch with no visit to Select Team.
+const LAUNCH_FROM_THE_CARD: &str =
+    "press cross; ticks 30; press cross; until stage=loading within 600";
+
+/// The craft picked on Select Team is the one the next race loads, and the profile keeps it:
+/// a second launch of the game, never touching Select Team, flies it too. Before, the lookup
+/// that turns the stored pick into the race's craft asked a list of numbered craft for the bare
+/// team name, found none and raced the source's own default.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_craft_picked_on_select_team_is_raced_and_kept_across_launches() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("campaign-return-pick");
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}{PICK_AG_FIGHTER_AND_LAUNCH}
+             expect race.team=\"AG_Systems2048\\1\""
+        ),
+    );
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}{LAUNCH_FROM_THE_CARD}
+             expect race.team=\"AG_Systems2048\\1\""
+        ),
+    );
+}
+
+/// `2050 - Event 3` bars the Combat and Agility craft. A profile flying a Combat craft that
+/// launches it is not refused into the map: Select Team opens, hiding what the event bars, and
+/// its confirm starts the event with an allowed craft of the same team.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn an_event_that_bars_the_craft_opens_select_team_and_launches_with_the_pick() {
+    let Some(source) = vita() else { return };
+    let profile = Profile::new("campaign-return-barred");
+    let mut records = String::from(
+        "xp = 900000\n\n[[campaign_cursor]]\ntitle = \"wipeout 2048\"\ngrid = \"2050 - Event 3\"\n\n",
+    );
+    for year in [2048, 2049, 2050] {
+        for event in 1..=12 {
+            for name in std::iter::once(format!("{year} - event {event}"))
+                .chain((1..=6).map(|branch| format!("{year} - event {event}-{branch}")))
+            {
+                records.push_str(&format!(
+                    "[[campaign]]\ntitle = \"wipeout 2048\"\ncell = \"{name}\"\nbest_medal = \"gold\"\nbest_points = 3\n\n"
+                ));
+            }
+        }
+    }
+    std::fs::write(profile.0.join("config/oag/records.toml"), records).expect("the records");
+    std::fs::write(
+        profile.0.join("config/oag/settings.toml"),
+        "[race]\nteam = \"Feisar2048\"\nvariant = \"1\"\nteam_chosen = true\n",
+    )
+    .expect("the settings");
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             expect map_event=\"2050 - Event 3\" stored_team=Feisar2048
+             press cross; ticks 30; press cross; ticks 60
+             expect frontend=team
+             press cross
+             until stage=loading within 900
+             expect race.team=\"Feisar2048\\3\""
+        ),
+    );
+}

@@ -28,6 +28,7 @@ mod navs;
 mod pointer;
 mod screens;
 mod selection;
+mod ship_pick;
 mod team_confirm;
 mod team_hull;
 mod team_unlocks;

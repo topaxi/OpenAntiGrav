@@ -1300,18 +1300,6 @@ impl Shell {
             .map(|(track, _)| track)
             .find(|track| track.id == id)
     }
-
-    /// Whether a stored `race.team` is one this source offers, and its id.
-    ///
-    /// The teams are already `menu::Choice`s here rather than
-    /// `catalogue::Team`s, and the value side of a choice *is* the id - see
-    /// where the shell is built.
-    fn team(&self, id: &str) -> Option<&str> {
-        self.teams
-            .iter()
-            .find(|choice| choice.value == id)
-            .map(|choice| choice.value.as_str())
-    }
 }
 
 impl Session {

@@ -480,6 +480,28 @@ names but no prior pass had read at runtime:
   `--event` is also the loader's own entry point from a headless capture and
   the ground-truth suite, neither of which has a map to refuse on.
 
+  **2026-12-15: a refusal opens Select Team (ours; the original refuses
+  silently).** `launch_selected_event` opens the Team screen the way Change
+  Craft does, with the event's barred craft left out of the grid (hidden, not
+  greyed; a bar that would leave nothing hides nothing), the cursor on an
+  allowed, open craft of the same team first, and a pending launch: Cross or the
+  confirm tick starts the event with that craft (`race.team` on the loading
+  state: `campaign_return_2048_ground_truth::an_event_that_bars_the_craft_opens_select_team_and_launches_with_the_pick`,
+  `"2050 - Event 3"`), Circle puts the earlier choice back and starts nothing.
+  A forced-craft event is unchanged. **Omega: checked, differs.** Its map is
+  HD's front end with no Team screen (no Change Craft either), so the same
+  refusal stays the silent one there; the six events are the same file, and an
+  Omega picker would be its own ship select (open).
+
+  **The pick is the craft raced (2026-12-15).** A craft picked on Select Team
+  reached `settings.race` as the bare team (`AG_Systems2048`) and a suffix, but the
+  campaign launch looked that bare name up in the shell's list of numbered craft
+  (`Feisar2048\3` and the like), found none, logged "does not offer team" and raced
+  the source's own default. `menus::team::apply_race_team` now takes a team a
+  numbered row belongs to as offered (`campaign_return_2048_ground_truth::the_craft_picked_on_select_team_is_raced_and_kept_across_launches`),
+  the pick is saved when it is taken, and the screen opens on the craft the
+  profile flies (`Frontend::seed_craft`) instead of Feisar's first cell.
+
   **A prototype craft is not a fifth, independent class.** `M_PROTOTYPELIVERY`
   (`WOShipModelData+0x25`, one field past `M_LIVERY`) names the class a
   team's own prototype craft "counts as" for this check alone: measured off

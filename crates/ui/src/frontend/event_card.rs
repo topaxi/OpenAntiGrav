@@ -364,7 +364,7 @@ const ARROW_TAP_WIDTH: f32 = 262.0;
 /// them, which is what settles the 12-unit overlap between Change craft's
 /// hit rect and Back's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Button3 {
+pub(super) enum Button3 {
     Back,
     Launch,
     ChangeCraft,
@@ -522,7 +522,7 @@ impl Frontend {
             && self.screens.by_name(w2048::TEAM).is_some()
     }
 
-    fn press_card_button(&mut self, button: Button3) {
+    pub(super) fn press_card_button(&mut self, button: Button3) {
         match button {
             Button3::Back => self.campaign.card = None,
             // Not gated on `card_launch_allowed`: `launch_selected_event`

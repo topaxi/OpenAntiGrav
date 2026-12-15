@@ -42,7 +42,8 @@
 //! A tap on a tile opens the event's card (`event_card`,
 //! `docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`); the map
 //! launches nothing by itself. [`Frontend::launch_selected_event`] applies the
-//! craft restriction the original's card applies
+//! craft restriction the original's card applies and, where the original refuses
+//! silently, opens Select Team on the allowed craft
 //! (`docs/formats/2048-campaign.md`, "Craft choice").
 //!
 //! # Progression: locked, open, passed, elite
@@ -641,6 +642,7 @@ impl Frontend {
     /// rather than folded into it (a caller with no save still boots with a
     /// real craft, the two are independent facts).
     pub fn seed_craft(&mut self, team_id: String) {
+        self.touch.team_seed = super::team::cell_of_craft(&team_id);
         self.campaign.craft_seed = Some(team_id);
     }
 
@@ -742,10 +744,16 @@ impl Frontend {
         // same "never guess" rule [`MapEvent::refused_craft`]'s own
         // construction already follows.
         if let Some(current) = self.craft_refused_for(event) {
+            let name = event.name.clone();
+            let opened = self.open_team_pick();
             self.notes.push(format!(
-                "{}: {:?} forbids {current:?}, refusing to launch - change craft at Team",
+                "{}: {name:?} forbids {current:?}, {}",
                 w2048::NEW_FE_SHELL,
-                event.name
+                if opened {
+                    "opening Team to pick another"
+                } else {
+                    "refusing to launch (this front end has no Team screen)"
+                },
             ));
             return;
         }
