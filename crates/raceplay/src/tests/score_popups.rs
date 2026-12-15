@@ -6,6 +6,7 @@
 
 use super::*;
 use oag_gameplay::PlayerInputs;
+use oag_title::eliminator::RuleSet;
 use oag_ui::frontend::Draw;
 
 /// The `+N` faces the HUD draws: text and scale, the shadow of each pair dropped.
@@ -46,11 +47,17 @@ fn place(race: &mut Race, craft: usize, right: f32, ahead: f32) {
 }
 
 /// A damage award and a kill over two different craft, through the real tick for the kill.
-fn check_a_persons_awards_float_over_their_victim(source: String, scale: f32, odd: &str) {
+fn check_a_persons_awards_float_over_their_victim(
+    source: String,
+    rules: oag_title::eliminator::RuleSet,
+    scale: f32,
+    odd: &str,
+) {
     let loaded = crate::load(&crate::Options {
         source,
         class: "VENOM".to_string(),
         mode: Mode::Eliminator,
+        eliminator_rules: rules,
         seed: Some(1),
         no_effects: true,
         ..crate::Options::default()
@@ -116,7 +123,7 @@ fn an_hd_eliminator_floats_the_persons_awards() {
     let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(image.display().to_string(), 1.2, "+  4");
+    check_a_persons_awards_float_over_their_victim(image.display().to_string(), RuleSet::Native, 1.2, "+  4");
 }
 
 #[test]
@@ -125,7 +132,7 @@ fn a_2048_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6, "+3.50");
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), RuleSet::Native, 0.6, "+3.50");
 }
 
 #[test]
@@ -134,5 +141,17 @@ fn an_omega_eliminator_floats_the_persons_awards() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    check_a_persons_awards_float_over_their_victim(source.display().to_string(), 0.6, "+3.50");
+    check_a_persons_awards_float_over_their_victim(source.display().to_string(), RuleSet::Native, 0.6, "+3.50");
+}
+
+/// Pulse's FURY rules score as HD does, and float it the same way through the field strip
+/// fragment's widgets.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn a_pulse_fury_eliminator_floats_the_persons_awards() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let source = image.display().to_string();
+    check_a_persons_awards_float_over_their_victim(source, RuleSet::Fury, 1.2, "+  4");
 }
