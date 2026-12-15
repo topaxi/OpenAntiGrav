@@ -107,6 +107,7 @@ import gpu_vram_cap
 ROOT = Path(__file__).resolve().parent.parent
 RECORD = ROOT / "target" / "test-data-pass.json"
 LOG = ROOT / "target" / "test-data.log"
+KEEP_LOGS = 40
 RECORD_VERSION = 2
 
 # Green fingerprints kept per binary, newest first, so switching back to a tree
@@ -464,17 +465,27 @@ PARTIAL_MARKER = "test-data: PARTIAL RUN"
 
 
 class Tee:
-    """Everything said goes to the terminal and to `target/test-data.log`."""
+    """Everything said goes to the terminal, to `target/test-data.log` and to a timestamped
+    copy under `target/test-data-logs/`, so a flake's text survives the next run (the newest
+    [`KEEP_LOGS`] copies are kept)."""
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self.log = path.open("w")
+        kept = path.parent / "test-data-logs"
+        kept.mkdir(exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        self.kept = (kept / f"{path.stem}-{stamp}{path.suffix}").open("w")
+        old = sorted(kept.glob("*.log"), key=lambda f: f.stat().st_mtime)
+        for gone in old[: max(0, len(old) - KEEP_LOGS)]:
+            gone.unlink(missing_ok=True)
 
     def say(self, line: str = "") -> None:
         print(line, flush=True)
-        self.log.write(line + "\n")
-        self.log.flush()
+        for log in (self.log, self.kept):
+            log.write(line + "\n")
+            log.flush()
 
     def run(self, cmd: list[str]) -> int:
         proc = subprocess.Popen(
@@ -489,7 +500,9 @@ class Tee:
         for line in proc.stdout:
             sys.stdout.write(line)
             self.log.write(line)
+            self.kept.write(line)
         self.log.flush()
+        self.kept.flush()
         return proc.wait()
 
 
