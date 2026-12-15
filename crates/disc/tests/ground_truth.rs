@@ -115,7 +115,8 @@ fn pure_uses_the_same_disc_structure_as_pulse() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_ps3_disc_identifies_itself_even_while_encrypted() {
-    let Some(path) = image("hdfury-ps3-eu.iso") else {
+    let Some(path) = oag_testdata::encrypted(oag_testdata::Encrypted::Image, "hdfury-ps3-eu.iso")
+    else {
         return;
     };
     let mut disc = DiscImage::open(&path).expect("open");

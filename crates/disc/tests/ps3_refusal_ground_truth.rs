@@ -2,14 +2,16 @@
 //! copy of the same disc is not. Nothing here decrypts anything.
 //!
 //! `#[ignore]`d: needs `hdfury-ps3-eu.iso` (the redump image as shipped) and
-//! `hdfury-ps3-eu-dec.iso` in `data/images/`.
+//! `hdfury-ps3-eu-dec.iso` in `data/images/`; the encrypted one is read from
+//! `data/encrypted/images/`, else from `data/images/`.
 
 use oag_disc::{DiscImage, Ps3State};
 
 #[test]
 #[ignore = "needs the encrypted HD image"]
 fn the_encrypted_hd_image_is_reported_encrypted() {
-    let Some(path) = oag_testdata::exact("hdfury-ps3-eu.iso") else {
+    let Some(path) = oag_testdata::encrypted(oag_testdata::Encrypted::Image, "hdfury-ps3-eu.iso")
+    else {
         return;
     };
     let disc = DiscImage::open(path).expect("an encrypted image still opens");
