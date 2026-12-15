@@ -328,7 +328,7 @@ virtual pad reports `Xbox 360 Controller` with rumble and prints each request:
 
 ```sh
 uv run --with evdev python3 -I scripts/virtual-ff-pad.py 30 &
-oag-game --no-audio --rumble-pattern heartbeat data/images/hdfury-ps3-eu.iso
+oag-game --no-audio --rumble-pattern heartbeat data/images/hdfury-ps3-eu-dec.iso
 ```
 
 Read the `UPLOAD ... strong= weak=` and `EV_FF` lines: one pair per 50 ms while a motor is

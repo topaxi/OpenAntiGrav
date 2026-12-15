@@ -21,7 +21,7 @@ against exactly the same data.
 
 ### HD update packages
 
-Sony's own packages, under `data/images/hdfury-updates/` and `data/images/hd-psn-updates/`,
+Sony's own packages, under `data/encrypted/packages/hdfury-updates/` and `data/encrypted/packages/hd-psn-updates/`,
 [hd-updates.md](../formats/hd-updates.md).
 
 | File | SHA-256 | Serial |

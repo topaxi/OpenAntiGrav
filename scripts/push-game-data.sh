@@ -3,13 +3,14 @@
 # Pick which game data goes onto a Steam Deck (or any ssh host) or an Android
 # phone, and copy it there. One row per thing the player owns: a disc image,
 # a DLC zip, an unpacked 2048 package, an unpacked Omega package (its .psarc
-# archives, and the card pictures `just omega-art` placed), Pure's DLC key table and a PPSSPP texture pack
+# archives, and the card pictures `just omega-art` placed), a Wipeout HD PSN install or a Fury
+# disc's update folder (`extracted/ps3`) and a PPSSPP texture pack
 # (`just fetch-texture-packs`), a PCSX2 pack (a folder holding pack.zip) or a loose collection zip. Each row says whether it is
 # already on the device ("on device"), partly there or changed ("partial"), or
 # not there at all; TAB selects in the fzf picker, Enter copies.
 #
 # The data lands where oag-game's own search path looks without any flag:
-# `<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,texture-packs}` - on the
+# `<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,extracted/ps3,texture-packs}` - on the
 # Deck the remote user's XDG_DATA_HOME, on Android the app's files dir
 # (/sdcard/Android/data/org.openantigrav.game/files/data, which the app sets as
 # its XDG_DATA_HOME). The binaries go over with `just deploy deck` /
@@ -18,6 +19,8 @@
 # Usage:
 #   scripts/push-game-data.sh deck [user@host] [--dry-run] [PATTERN...]
 #   scripts/push-game-data.sh android [--serial S] [--dry-run] [PATTERN...]
+#   scripts/push-game-data.sh --list         print the rows and stop; touches no device
+#   scripts/push-game-data.sh --self-check   prove the rows on a fake data folder
 #
 #   user@host     Deck to copy to. Default: $OAG_DECK_HOST or deck@steamdeck.
 #   --serial S    adb device serial. Default: $ANDROID_SERIAL, the only device,
@@ -35,21 +38,30 @@
 # `<cache dir>/oag` on the Deck, the app's `files/cache/oag` on Android.
 #
 # Only files that are missing or differ in size are copied. Nothing on the
-# device is deleted. Left out on purpose, as deploy-to-deck.sh always did: the
-# still-encrypted HD image (only -dec.iso opens), every .pkg and
-# .sha256 (oag-game never reads a package), and every key file.
+# device is deleted. Only decrypted copies are offered: `data/encrypted/` is never
+# read, so no encrypted original and no key file can be picked. Left out besides: a
+# `.pkg`, `.dkey` or `.sha256` that still sits in `images/` or `dlc/` (an Omega
+# package is offered as its `extracted/ps4` archives instead), and a disc extract
+# under `extracted/ps3` (the disc image is the source for a disc).
+#
+# `OAG_DATA` names another data folder than this checkout's `data/`.
 
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-data="$project_root/data"
+data="${OAG_DATA:-$project_root/data}"
 package="org.openantigrav.game"
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*" >&2; }
 die()  { echo "error: $*" >&2; exit 1; }
 
+list_only=0
 target="${1:-}"
-[[ $target == deck || $target == android ]] \
+case "$target" in
+    --list) list_only=1; target=deck ;;
+    --self-check) target=self-check ;;
+esac
+[[ $target == deck || $target == android || $target == self-check ]] \
     || die "first argument is the target: deck or android (see --help)"
 shift
 
@@ -71,46 +83,37 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-adb() { command adb "${adb_args[@]}" "$@"; }
-
-# Runs a shell command on the device and prints its stdout.
-remote() {
-    if [[ $target == deck ]]; then
-        ssh "$host" "$1"
-    else
-        adb shell "$1" | tr -d '\r'
-    fi
-}
-
-step "Resolving the device's data directory"
-if [[ $target == deck ]]; then
-    remote_root="$(ssh "$host" 'echo "${XDG_DATA_HOME:-$HOME/.local/share}"')/oag"
-else
-    command -v adb >/dev/null || die "adb not found; install android-tools (see docs/tools/android.md)"
-    # shellcheck source=scripts/adb-pick-device.sh
-    . "$project_root/scripts/adb-pick-device.sh"
-    pick_adb_device
-    adb get-state >/dev/null 2>&1 \
-        || die "the device is not ready ('adb devices'); USB debugging must be on and the host authorised."
-    echo "device: $(adb shell getprop ro.product.model | tr -d '\r') ($(adb get-serialno))" >&2
-    remote_root="/sdcard/Android/data/$package/files/data/oag"
+if [[ $target == self-check ]]; then
+    self_check() {
+        local tmp work rows failures=0
+        # shellcheck source=scripts/oag-tmp.sh
+        . "$project_root/scripts/oag-tmp.sh"
+        tmp=$(mktemp -d -p "$(oag_tmp_root)")
+        work="$tmp/data"
+        mkdir -p "$work"/{images,dlc,encrypted/{images,dlc,packages,keys},extracted/vita/PCSF00007,extracted/ps4/omega-eu,extracted/ps3/hd-psn-eu/USRDIR,extracted/ps3/disc/PS3_GAME}
+        : >"$work/images/pulse-psp-eu.chd"; : >"$work/images/hdfury-ps3-eu-dec.iso"
+        : >"$work/images/omega-ps4-eu.pkg"; : >"$work/images/hdfury-ps3-eu.iso"; : >"$work/images/hdfury-ps3-eu.dkey"
+        : >"$work/dlc/Pulse Pack.zip"; : >"$work/dlc/Pure Pack.zip"; : >"$work/dlc/DLC1.pkg"
+        : >"$work/encrypted/images/hdfury-ps3-eu.iso"; : >"$work/encrypted/dlc/Pure Pack.zip"
+        : >"$work/encrypted/dlc/Pure Pack Two.zip"; : >"$work/encrypted/packages/2048-vita-eu.pkg"
+        : >"$work/encrypted/keys/table.tsv"; : >"$work/encrypted/images/not-an-image.chd"
+        : >"$work/extracted/vita/PCSF00007/data.psarc"; : >"$work/extracted/ps4/omega-eu/data00.psarc"
+        : >"$work/extracted/ps3/hd-psn-eu/PARAM.SFO"; : >"$work/extracted/ps3/hd-psn-eu/USRDIR/data01.psarc"
+        : >"$work/extracted/ps3/disc/PS3_GAME/PARAM.SFO"
+        rows=$(OAG_DATA="$work" bash "${BASH_SOURCE[0]}" --list)
+        want() { if grep -qxF -- "$1" <<<"$rows"; then echo "PASS: offers $1"; else echo "FAIL: does not offer $1"; failures=$((failures + 1)); fi; }
+        none() { if grep -qF -- "$1" <<<"$rows"; then echo "FAIL: offers something matching '$1'"; failures=$((failures + 1)); else echo "PASS: nothing matches '$1'"; fi; }
+        want "images/pulse-psp-eu.chd"; want "images/hdfury-ps3-eu-dec.iso"
+        want "dlc/Pulse Pack.zip"; want "dlc/Pure Pack.zip"
+        want "extracted/vita/PCSF00007"; want "extracted/ps4/omega-eu"; want "extracted/ps3/hd-psn-eu"
+        none "encrypted"; none "not-an-image"; none "Pack Two"; none "hdfury-ps3-eu.iso"; none ".pkg"; none ".dkey"
+        none "extracted/ps3/disc"; none "tsv"
+        case "$tmp" in "$(oag_tmp_root)"/?*) rm -r "$tmp" ;; esac
+        if (( failures == 0 )); then echo "self-check: all checks passed"; else echo "self-check: $failures check(s) failed"; return 1; fi
+    }
+    self_check
+    exit $?
 fi
-if [[ $target == deck ]]; then
-    cache_root="$(ssh "$host" 'echo "${XDG_CACHE_HOME:-$HOME/.cache}"')/oag"
-else
-    cache_root="/sdcard/Android/data/$package/files/cache/oag"
-fi
-echo "$target: $remote_root (caches: $cache_root)" >&2
-
-# Every file already on the device, as "<size> <path relative to remote_root>".
-declare -A remote_size=()
-while IFS=' ' read -r size path; do
-    [[ -n $path ]] && remote_size["${path#./}"]="$size"
-done < <(remote "cd '$remote_root' 2>/dev/null && find . -type f -exec stat -c '%s %n' {} + 2>/dev/null" || true)
-# The same for the cache directory, keyed "@cache/<path>" like a cache row's files.
-while IFS=' ' read -r size path; do
-    [[ -n $path ]] && remote_size["@cache/${path#./}"]="$size"
-done < <(remote "cd '$cache_root' 2>/dev/null && find . -type f -exec stat -c '%s %n' {} + 2>/dev/null" || true)
 
 # A row's file as it is named locally and on the device. Plain names are relative
 # to data/ and remote_root; "@cache/..." ones to data/cache/ and cache_root.
@@ -186,6 +189,15 @@ for d in "$data"/extracted/ps4/*/; do
     fi
     add_row "extracted/ps4/$(basename "$d")" "${files[@]}"
 done
+# A Wipeout HD install the engine opens straight from a folder: a PSN download or a disc's
+# update folder, `PARAM.SFO` beside `USRDIR` (`oag_source::source::ps3_search_path`). A disc
+# extract keeps `PS3_GAME/` instead and is not offered.
+for d in "$data"/extracted/ps3/*/; do
+    d="${d%/}"
+    [[ -f $d/PARAM.SFO && -d $d/USRDIR ]] || continue
+    mapfile -t files < <(cd "$data" && find "extracted/ps3/$(basename "$d")" -type f | sort)
+    add_row "extracted/ps3/$(basename "$d")" "${files[@]}"
+done
 # A texture pack is a git checkout; its .git is not game data.
 for d in "$data"/texture-packs/*/; do
     d="${d%/}"
@@ -201,7 +213,53 @@ for f in "$data"/texture-packs/*.zip; do
 done
 shopt -u nullglob
 
+if (( list_only )); then
+    printf '%s\n' "${row_names[@]}"
+    exit 0
+fi
 [[ ${#row_names[@]} -gt 0 ]] || die "nothing under $data to copy (see data/README.md)"
+
+adb() { command adb "${adb_args[@]}" "$@"; }
+
+# Runs a shell command on the device and prints its stdout.
+remote() {
+    if [[ $target == deck ]]; then
+        ssh "$host" "$1"
+    else
+        adb shell "$1" | tr -d '\r'
+    fi
+}
+
+step "Resolving the device's data directory"
+if [[ $target == deck ]]; then
+    remote_root="$(ssh "$host" 'echo "${XDG_DATA_HOME:-$HOME/.local/share}"')/oag"
+else
+    command -v adb >/dev/null || die "adb not found; install android-tools (see docs/tools/android.md)"
+    # shellcheck source=scripts/adb-pick-device.sh
+    . "$project_root/scripts/adb-pick-device.sh"
+    pick_adb_device
+    adb get-state >/dev/null 2>&1 \
+        || die "the device is not ready ('adb devices'); USB debugging must be on and the host authorised."
+    echo "device: $(adb shell getprop ro.product.model | tr -d '\r') ($(adb get-serialno))" >&2
+    remote_root="/sdcard/Android/data/$package/files/data/oag"
+fi
+if [[ $target == deck ]]; then
+    cache_root="$(ssh "$host" 'echo "${XDG_CACHE_HOME:-$HOME/.cache}"')/oag"
+else
+    cache_root="/sdcard/Android/data/$package/files/cache/oag"
+fi
+echo "$target: $remote_root (caches: $cache_root)" >&2
+
+# Every file already on the device, as "<size> <path relative to remote_root>".
+declare -A remote_size=()
+while IFS=' ' read -r size path; do
+    [[ -n $path ]] && remote_size["${path#./}"]="$size"
+done < <(remote "cd '$remote_root' 2>/dev/null && find . -type f -exec stat -c '%s %n' {} + 2>/dev/null" || true)
+# The same for the cache directory, keyed "@cache/<path>" like a cache row's files.
+while IFS=' ' read -r size path; do
+    [[ -n $path ]] && remote_size["@cache/${path#./}"]="$size"
+done < <(remote "cd '$cache_root' 2>/dev/null && find . -type f -exec stat -c '%s %n' {} + 2>/dev/null" || true)
+
 
 # Prints "<bytes> <status>" for a row.
 row_state() {

@@ -652,7 +652,7 @@ cargo build -p oag-game --bin oag-game --features perf-probe
 OAG_RENDER_BENCH=60 OAG_RENDER_GPU_BENCH=60 target/debug/oag-game data/images/pulse-psp-eu.chd \
   --race --window-seats 2,2 --screenshot /tmp/bench.png --ticks 300 --no-audio | grep '^bench'
 # the same with --motion-blur medium prices the effect each window now draws; swap the
-# disc for data/images/hdfury-ps3-eu.iso for HD; --window-seats 1,1 and 4,4 are the other rows
+# disc for data/images/hdfury-ps3-eu-dec.iso for HD; --window-seats 1,1 and 4,4 are the other rows
 # (add VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json for software Vulkan)
 # a live two-monitor run: the pacing line, and the controller with graphics.target_fps set:
 RUST_LOG=warn,oag=info oag-game --race --windows 2 --no-audio 2>&1 | grep 'windows:'

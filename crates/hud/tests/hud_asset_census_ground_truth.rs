@@ -1388,11 +1388,18 @@ fn psp_dlc_packs_census() {
         }
     }
     assert!(problems.is_empty(), "DLC unpack problems: {problems:?}");
-    assert_eq!(
-        (pulse.len(), pure.len(), encrypted.len()),
-        (4, 0, 7),
-        "Pulse packs, decrypted Pure packs, encrypted Pure zips (skipped)"
+    assert_eq!(pulse.len(), 4, "Pulse's four packs");
+    assert!(
+        matches!((pure.len(), encrypted.len()), (8, 0) | (0, 7)),
+        "Pure's seven zips are either all decrypted (Omega's zip holds two packs: 8) or all \
+         still encrypted and skipped (7), whichever folder they sit in: {} packs, {} encrypted",
+        pure.len(),
+        encrypted.len()
     );
-    assert_eq!(archives, 16, "WAD archives across every pack");
+    assert_eq!(
+        archives,
+        16 + pure.len(),
+        "WAD archives: sixteen across Pulse's packs, one in each decrypted Pure pack"
+    );
     assert_eq!(total_hits, 0, "no DLC pack ships a HUD name probed");
 }
