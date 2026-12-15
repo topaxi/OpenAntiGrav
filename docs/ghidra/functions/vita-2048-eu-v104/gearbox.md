@@ -108,13 +108,37 @@ the band voices is not ported.
 | `BLANKEVENT` | follows each press and release | | authored nowhere |
 
 `Ship_Gear` is a `0x30` group of seven `0x08` records, one alternate each, every record naming its
-child by hash alone: cues 66 to 72 of the same bank. Each child is a stereo pair at 90 and 270
-degrees, the second voice five 240 Hz sequence ticks after the first (95, walked over the shipped
-bank). The group's record is `[7, 1, 1, 6]`: count, stride, mode and history. `FUN_8134f1b4`
-("Random Play Ex") in mode 1 with a history of the count less one is a shuffle bag: it draws among the
-alternates not yet played, works out the last one left, then clears the history and starts again (88).
-The port draws the same way. One approximation: the walk applies the parent cue's volume (120) and
-the record's (127), not the child cue's own (110), which the shared reader drops for every child.
+child by hash alone: cues 66 to 72 of the same bank (95, walked over the shipped bank). The group's
+record is `[7, 1, 1, 6]`: count, stride, mode and history. `FUN_8134f1b4` ("Random Play Ex") in mode 1
+with a history of the count less one is a shuffle bag: it draws among the alternates not yet played,
+works out the last one left, then clears the history and starts again (88). The port draws the same
+way. One approximation: the walk applies the parent cue's volume (120) and the record's (127), not the
+child cue's own (110), which the shared reader drops for every child.
+
+**Which voices: cue variable 2, which is always 2 here (88, static).** Each alternate of `Ship_Gear`
+and of `Ship_Gear_up` opens with two `0x22` guards on variable 2 and authors three versions:
+
+| Variable 2 | `Ship_Gear` | `Ship_Gear_up` |
+| --- | --- | --- |
+| 0 | a pair at 90 and 270 degrees, the second five 240 Hz sequence ticks late | a pair at 90 and 270, together |
+| 1 | a pair at 30 and 330 degrees, the same delay | a pair at 30 and 330, together |
+| 2 and above | one voice at 0 degrees | one voice at 0 degrees |
+
+The box posts on its own emitter, `ship + 0x7634`, not on the craft's (`ship + 0x5580`). An emitter's
+update copies its four variables (`+0x8c` to `+0x98`) into each voice (`FUN_81260fd4` into
+`FUN_81261e9c`, where a negative one leaves the voice's zero), as on HD
+([cue-variables.md](../ps3-hdfury-eu/cue-variables.md)). For variable 2:
+
+- the ship constructor (`FUN_811c82dc`) sets the craft's perspective word `ship + 0x55b4` to `2`;
+- the team constructor, which calls it, copies that word into the new box emitter's `+0x94`
+  (`0x812c8530`);
+- the per-frame perspective (0 cockpit, 1 chase, 2 others) is stored in the craft's emitter alone
+  (`0x812cd218`, `0x812cef56`). None of the uses of `ship + 0x7634` found by its offset writes `+0x94`
+  again.
+
+So the player hears the centred version in every view. The 240 band cues and the press,
+release and `INT_gearchange` cues have no such guard (walked at 0, 1 and 2, the same voices).
+`Land_antigrav` has, and is not wired.
 
 `flaps_*`: `FUN_8122d1e0` reads the pad's pressed state for a button index
 from a per-player table (`DAT_818a5058`, stride `0x144`), copied from

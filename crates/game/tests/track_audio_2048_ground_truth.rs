@@ -410,14 +410,14 @@ fn a_2048_race_hands_its_lean_and_class_to_the_sound() {
     }
 }
 
-/// The voices follow what the frame carries: one race played into three sound engines, one of
-/// them told of no lean and one of another class, gives three different dumps.
-#[test]
-#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn a_2048_engine_sounds_by_its_lean_and_its_class() {
-    let Some(image) = oag_testdata::exact(IMAGE) else {
-        return;
-    };
+/// `ticks` of one race on the autopilot, played into one sound engine per `edits`, each of which
+/// changes the frame it is handed. `None` without the disc.
+fn engine_dumps<const N: usize>(
+    label: &str,
+    ticks: usize,
+    edits: [fn(&mut oag_sound::sfx::RaceFrame); N],
+) -> Option<[Vec<u8>; N]> {
+    let image = oag_testdata::exact(IMAGE)?;
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         track: Some(track(r"environments\altima")),
@@ -428,9 +428,11 @@ fn a_2048_engine_sounds_by_its_lean_and_its_class() {
     .expect("loading the race");
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     race.core.sim.set_autopilot(true);
-    let scratch = oag_testdata::scratch::dir("lean-2048");
-    let mut engines = ["as-raced", "no-lean", "phantom"].map(|name| {
-        let wav = scratch.path().join(name).with_extension("wav");
+    let scratch = oag_testdata::scratch::dir(label);
+    let mut index = 0;
+    let mut engines = edits.map(|edit| {
+        let wav = scratch.path().join(index.to_string()).with_extension("wav");
+        index += 1;
         let audio = oag_sound::Audio::open(
             &oag_sound::settings::Settings {
                 music_volume: oag_sound::Volume::OFFERED[0],
@@ -441,26 +443,41 @@ fn a_2048_engine_sounds_by_its_lean_and_its_class() {
             oag_audio::MIN_BUFFER,
             false,
         );
-        (name, wav, audio)
+        (edit, wav, audio)
     });
-    for _ in 0..12 * 60 {
+    for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
-        for (name, _, audio) in &mut engines {
+        for (edit, _, audio) in &mut engines {
             let mut frame = oag_game::sound::frame_of(&race, vec![], vec![], vec![], vec![]);
-            match *name {
-                "no-lean" => frame.leans = Default::default(),
-                "phantom" => frame.speed_class = Some(SpeedClass::PHANTOM),
-                _ => {}
-            }
+            edit(&mut frame);
             audio.race_tick(frame);
             audio.tick();
         }
     }
-    let [raced, level, phantom] = engines.map(|(_, wav, audio)| {
+    Some(engines.map(|(_, wav, audio)| {
         audio.finish().expect("writing the dump");
-        std::fs::read(&wav).expect("the dump")
-    });
-    assert!(raced.len() > 11 * 192_000, "a short dump: {}", raced.len());
+        let wav = std::fs::read(&wav).expect("the dump");
+        assert!(wav.len() > ticks * 3_000, "a short dump: {}", wav.len());
+        wav
+    }))
+}
+
+/// The voices follow what the frame carries: one race played into three sound engines, one of
+/// them told of no lean and one of another class, gives three different dumps.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_engine_sounds_by_its_lean_and_its_class() {
+    let Some([raced, level, phantom]) = engine_dumps(
+        "lean-2048",
+        12 * 60,
+        [
+            |_| {},
+            |frame| frame.leans = Default::default(),
+            |frame| frame.speed_class = Some(SpeedClass::PHANTOM),
+        ],
+    ) else {
+        return;
+    };
     assert!(raced != level, "the lean changed nothing");
     // At race speed the crossfade is past its last layer, so the last two seconds carry the
     // lean through the gearbox alone.
@@ -470,4 +487,24 @@ fn a_2048_engine_sounds_by_its_lean_and_its_class() {
         "the lean changed nothing in the gearbox"
     );
     assert!(raced != phantom, "the class changed nothing");
+}
+
+/// On the grid the gearbox is silent, so a lean can only reach the crossfade.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_crossfade_on_the_grid_sounds_by_the_lean() {
+    let Some([level, leaning]) = engine_dumps(
+        "grid-lean-2048",
+        90,
+        [
+            |frame| frame.leans = Default::default(),
+            |frame| frame.leans = [0.7; oag_gameplay::MAX_SHIPS],
+        ],
+    ) else {
+        return;
+    };
+    assert!(
+        level != leaning,
+        "the lean changed nothing in the crossfade"
+    );
 }

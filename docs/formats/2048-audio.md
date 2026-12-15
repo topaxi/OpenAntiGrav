@@ -291,7 +291,7 @@ walk needed, each proven on the disc (`a_2048_contact_plays_the_child_its_severi
 | A guard on a non-negative variable reads the handler's parameter byte, which for a posted cue is the caller's variable | the walk at `[severity, surface, 1, 0]` reaches `Collide_S_1`, `_M_1`, `_L_1` and `c_CShipWallS/M/L`, never another |
 | `0x30` is the alternate group: `FUN_8134f1b4`, record `[count, stride, mode, history]` at the operand's parameter offset | the walk completes with it and does not without |
 
-The tree reader follows hashed children only for these cues (`Bank::cue_tree_sounds_by_hash`); `Bank::cue_tree_sounds` keeps ignoring them. The gearbox's `Ship_Gear` (seven hashed children, cues 66 to 72 of `Ship_NGP.bnk`) is walked the same way, for that cue alone ([gearbox.md](../ghidra/functions/vita-2048-eu-v104/gearbox.md)).
+The tree reader follows hashed children only for these cues (`Bank::cue_tree_sounds_by_hash`); `Bank::cue_tree_sounds` keeps ignoring them. The gearbox's `Ship_Gear` (seven hashed children, cues 66 to 72 of `Ship_NGP.bnk`) is walked the same way, at the variables its emitter holds ([gearbox.md](../ghidra/functions/vita-2048-eu-v104/gearbox.md)).
 
 Which sound the event cue picks: small for severity 0, medium for 1, a ship's large is the medium and
 a wall's the large (`Collide_L_1`). Perspective 1 and 2 pick the same child. Omega: checked,
