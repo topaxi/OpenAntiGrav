@@ -573,13 +573,11 @@ impl RaceSim {
 
     #[cfg(feature = "view")]
     /// Whether `slot` is one of the craft the HUD's place and total count: a craft with a
-    /// body in the race, and on a title that counts the live field
-    /// ([`oag_title::destroyed::DestroyedCraft::place_among_live`]) not a wreck out of it.
+    /// body in the race that is not a wreck out of it, on every title
+    /// (`docs/ghidra/functions/psp-pulse-usa/race-progress.md`, "The HUD's place and total").
     fn counts_in_field(&self, slot: usize) -> bool {
         let ship = &self.world.ships[slot];
-        ship.active
-            && !(self.destroyed.place_among_live
-                && ship.physics.craft_state == oag_physics::CraftState::Eliminated)
+        ship.active && ship.physics.craft_state != oag_physics::CraftState::Eliminated
     }
 
     #[cfg(feature = "view")]
