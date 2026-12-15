@@ -59,7 +59,7 @@ pub fn batch_value(batch: &vex::Batch, texture: Option<u32>, bytes: &[Option<u8>
         texture
             .and_then(|t| bytes.get(t as usize).copied().flatten())
             .unwrap_or(0xff)
-    } else if batch.is_transparent() {
+    } else if batch.pass_mask & 0x0700 != 0 {
         0
     } else {
         BASE

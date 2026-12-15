@@ -993,15 +993,18 @@ fn build_class(
                         // setter was not read.
                         .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
                     let draw = DrawCall {
-                        writes_depth: false,
+                        writes_depth: batch.blends_by_its_tag(),
                         range: first_index..last_index,
                         texture,
                         bounds: Bounds { centre, radius },
                         moving: xform != 0,
                         culled: batch.is_culled(),
                         blend: batch.blend_class(),
-                        // A PSP batch names a class and no factor pair.
-                        blend_state: None,
+                        // A batch names a class and no factor pair; the PS2 one that names
+                        // neither carries its own state so that it writes depth.
+                        blend_state: batch
+                            .blends_by_its_tag()
+                            .then_some(crate::mesh_render::TRANSPARENT_BLEND),
                         // The reference the batch's own two flag bits ask for,
                         // recovered from `Gfx_BuildBatchStateList` - see
                         // `vex::Batch::alpha_test_reference`. Read for every

@@ -736,37 +736,21 @@ fn every_ps2_teams_boost_plume_is_skinned_by_the_entry_before_it() {
     }
 }
 
-/// The PS2 plume's batches are classified **opaque**, and this is the premise
-/// `race::Drawable::draw_additive` exists to override rather than a licence to
-/// draw them opaque.
+/// The PS2 plume's batches name no blend class and blend by their own `GIFtag`, which is the
+/// premise `race::Drawable::draw_additive` overrides.
 ///
-/// The classification is real: `pass_mask & 0x0700 == 0` on all four, so
-/// `Model::transparent_draws` is empty and the ordinary draw path would submit
-/// them through the opaque pipeline. It is also the exact opposite of what
-/// `every_psp_teams_boost_plume_decodes_with_two_meshes_and_its_texture`
-/// asserts for the PSP model, which is why the PSP-shaped expectation cannot
-/// simply be reused here.
+/// `pass_mask & 0x0700 == 0` on all four, so `vex::Batch::blends_by_its_tag` files them as
+/// alpha-over draws that write depth. The override puts them on the PSP plume's additive
+/// equation, which a PCSX2 frame of a boost looks like; the equation the original has programmed
+/// when it draws them is not read. See
+/// `docs/ghidra/functions/ps2-pulse-eu/batch-draw-state.md`.
 ///
-/// **What the classification does *not* settle is how the original blends
-/// it.** A PCSX2 capture of a real PS2 boost shows soft plumes with no geometry
-/// edge and the hull visible through them; drawn opaque, the same model puts a
-/// hard hexagon over each nozzle. So the original blends it, and the dispatch
-/// that says so has not been found - see
-/// `docs/ghidra/functions/ps2-pulse-eu/batch-draw-state.md`, which records both
-/// the reading and its refutation.
-///
-/// **`pass_mask & 0xc0` is the part that survived**: the PS2 plume sets it and
-/// the PSP one does not, and on the original it stamps the alpha channel
-/// through `KEEP, KEEP, REPLACE`, which the bloom reads. That is why
-/// `race::Scene` giving the plume `GlowMask::Written` is right on both discs.
-///
-/// Pinned rather than left to a screenshot so that the override above keeps a
-/// stated premise: if a re-export ever tags these batches `0x200`, this test
-/// fails and `draw_additive` becomes unnecessary rather than silently
-/// redundant.
+/// `pass_mask & 0xc0` is set here and clear on the PSP plume: on the original it stamps the
+/// alpha channel through `KEEP, KEEP, REPLACE`, which the bloom reads, so `race::Scene` giving
+/// the plume `GlowMask::Written` is right on both discs.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn every_ps2_teams_boost_plume_is_authored_opaque_and_glow_masked() {
+fn every_ps2_teams_boost_plume_blends_by_its_tag_and_is_glow_masked() {
     let Some(image) = image_named(PS2_IMAGE) else {
         return;
     };
@@ -781,16 +765,13 @@ fn every_ps2_teams_boost_plume_is_authored_opaque_and_glow_masked() {
             let model = mesh::build_with_textures(&name, &blob, None)
                 .unwrap_or_else(|e| panic!("decoding {name}: {e}"));
             assert!(
-                model.transparent_draws.is_empty() && model.alpha_tested_draws.is_empty(),
-                "{name}: {} transparent / {} cutout draw(s) - the PS2 plume used to be \
-                 wholly opaque-classified, which is the premise Drawable::draw_additive \
-                 overrides; if that changed, the override may no longer be needed",
-                model.transparent_draws.len(),
-                model.alpha_tested_draws.len()
-            );
-            assert!(
-                !model.draws.is_empty(),
-                "{name}: no opaque draw(s) at all, so nothing draws"
+                model.draws.is_empty()
+                    && model.alpha_tested_draws.is_empty()
+                    && !model.transparent_draws.is_empty(),
+                "{name}: {} opaque / {} cutout / {} transparent draw(s)",
+                model.draws.len(),
+                model.alpha_tested_draws.len(),
+                model.transparent_draws.len()
             );
 
             let classes = vex::classes_of(&blob).expect("class table");
@@ -803,10 +784,9 @@ fn every_ps2_teams_boost_plume_is_authored_opaque_and_glow_masked() {
                         .unwrap_or_else(|e| panic!("{name}: batch list {list}: {e}"))
                     {
                         assert!(
-                            !batch.is_transparent(),
-                            "{name}: a batch carries a 0x0700 class bit (pass_mask {:#06x}), \
-                             so it would pick its own blend class and no longer need \
-                             Drawable::draw_additive's override",
+                            batch.blends_by_its_tag(),
+                            "{name}: a batch names a blend class of its own (pass_mask {:#06x}) \
+                             and no longer needs Drawable::draw_additive's override",
                             batch.pass_mask
                         );
                         assert!(

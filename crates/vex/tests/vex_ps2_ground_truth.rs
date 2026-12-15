@@ -33,6 +33,7 @@ use std::path::PathBuf;
 
 use oag_disc::DiscImage;
 use oag_vex::vex::{self, Batch};
+use oag_vex::vif;
 
 use crate::wad_walk;
 
@@ -62,6 +63,55 @@ struct Survey {
     psp_batches: usize,
     attributes: BTreeSet<&'static str>,
     worst_normal_error: f32,
+    /// Chunks whose `GIFtag` switches blending on, per `pass_mask & 0x0702`.
+    blended_chunks: BTreeMap<u16, usize>,
+    /// Chunks whose `GIFtag` leaves it off, likewise.
+    opaque_chunks: BTreeMap<u16, usize>,
+}
+
+/// Reads `PRIM.ABE` off every chunk's own `GIFtag` in one mesh payload. A packet is found by its
+/// framing: the vertex type and `pass_mask` again, a zero, and two lengths that agree.
+fn tags(payload: &[u8], into: &mut Survey) {
+    let word = |at: usize| {
+        payload
+            .get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let mut at = 0;
+    while let Some(quadword_count) = word(at + 16) {
+        let field = |n: usize| word(at + n).expect("inside the header just read");
+        let (size, vertex_type, pass_mask) = (field(0) as usize, field(4), field(8));
+        let end = at + 16 + size;
+        let framed = field(12) == 0
+            && vertex_type >> 9 == 0
+            && vex::is_vif_batch(vertex_type as u16)
+            && pass_mask >> 16 == 0
+            && size == (quadword_count as usize & 0xffff) * 16 + 16
+            && end <= payload.len();
+        if !framed {
+            at += 4;
+            continue;
+        }
+        let start = at + 24;
+        for code in vif::walk(&payload[start..end]).expect("a framed packet walks") {
+            let vif::Code::Unpack(unpack) = code else {
+                continue;
+            };
+            if unpack.address != 0 {
+                continue;
+            }
+            // `PRIM` is bits 47-57 of the tag, and `ABE` is its bit 6.
+            let high = word(start + unpack.data.start + 4).expect("inside the packet");
+            let blends = high >> (47 + 6 - 32) & 1 == 1;
+            let counts = if blends {
+                &mut into.blended_chunks
+            } else {
+                &mut into.opaque_chunks
+            };
+            *counts.entry(pass_mask as u16 & 0x0702).or_default() += 1;
+        }
+        at = end;
+    }
 }
 
 /// Checks one batch and folds it into the survey.
@@ -150,6 +200,7 @@ fn survey(disc: &mut DiscImage, archive_path: &str, into: &mut Survey) {
 
         for node in tree.iter().filter(|n| n.class_id == vex::CLASS_MESH) {
             let payload = &model[node.payload()];
+            tags(payload, into);
             for list in 0..2 {
                 let batches = vex::mesh_batches(payload, list).unwrap_or_else(|e| {
                     panic!("{archive_path} entry {index}: decoding batch list {list}: {e}")
@@ -213,6 +264,15 @@ fn every_ps2_mesh_decodes_and_stays_inside_its_bounds() {
         found.worst_normal_error < 1e-3,
         "normals are not unit length: worst error {}",
         found.worst_normal_error
+    );
+    println!("  blended chunks: {:#06x?}", found.blended_chunks);
+    println!("  opaque chunks: {:#06x?}", found.opaque_chunks);
+    // What `Batch::blends_by_its_tag` rests on: the tag blends exactly the list-B batches.
+    assert!(found.blended_chunks.keys().all(|mask| mask & 2 != 0));
+    assert!(found.opaque_chunks.keys().all(|mask| mask & 0x0702 == 0));
+    assert!(
+        found.blended_chunks.contains_key(&2),
+        "no chunk blends without a class bit, so the rule is never exercised"
     );
     assert!(
         found.types.len() > 1,
