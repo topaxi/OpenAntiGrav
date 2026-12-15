@@ -1218,11 +1218,55 @@ Authored values: `Lighting.Billboard brightness` is 0.4 on Tower and Altima, 0.6
   read what ours does. 5.8 s is picked by eye: the pair does not record the movie's position.
   That closes about half the excess (11 levels of red to 6).
 
+**The movie frame does not explain the box** (2026-12-15, `2048-movie-position`, confidence 80, one Vita3K boot):
+a burst of 90 Empire Climb grid frames 0.162 s apart (HUD first frame at 2.78 s), the box `640,90` 22x30 read on
+each, against ours rendered at every 20 ticks from 0 to 960 (`--ticks`, the pair's flags):
+
+- Over the whole burst the original's box reads 50 to 56 red (grid frame 56,55,48); over the whole movie ours
+  reads 62 to 68 (62,60,51 at 6 s, 68,66,57 at 4.1 s). **No movie frame brings ours within 2 levels**: the least
+  difference is 6 levels of red, the best-matched frame 12.
+- Fitting the original's series on ours' with a time shift and one gain per channel gives a shift of +1.1 s
+  (ours tick / 60 = seconds after the HUD's first frame + 1.1; the clock is host wall time under a load of 22
+  to 40, so the shift is +-0.3 s at best) and gains 0.835, 0.830, 0.836 with a residual of 0.02: the same
+  law at every frame, a gain of about 0.83 on the screen. The movie's last frame (ours from tick 700, 65,64,62)
+  is held in both.
+- It is not the box: the box covers the same panel (an overlay of both frames) and the yellow panel alone reads
+  65,64,48 against 81,79,58. It is not the cell's mip level: forcing the cell to the base level moves ours from
+  67,65,56 to 67,65,55.
+- What differs in the picture: the original's yellow cell carries broad dark bands, ours is smooth. Ours' cell
+  alone (the shader returning `cell`) reads a flat 183 with thin light rows; the decoded
+  `videoCell_scanlines.gxt` (`PVRTII4BPP`, 64x64, 5 levels) is a period-4 row pattern 198, 228, 247, 228. A
+  sinusoid that narrow squares to about 0.78 on average, so a gain of 0.83 more needs a deeper pattern than the
+  decode gives or a different tap. **Unread: the texels Vita3K samples** (a RenderDoc capture of the draw, or a
+  hand decode of the first level's blocks, `00aaffaa 1663defb` repeated); `pvrtc.md`'s checks cover photographs
+  and no shipped texel uses the punch-through mode, so a two-colour pattern this narrow is the case least
+  tested.
+
+**The cell's file decodes correctly by the published rule** (2026-12-15, `2048-movie-position`, confidence 90): all 256
+level-0 words of `videoCell_scanlines.gxt` are the one word `0xfbde6316aaffaa00` (`Op` 1, `H` 0, `M` 0, colour A
+198,198,187, colour B 247,247,247, modulation rows 0, 2, 3, 2). Read by hand from the Khronos rules (standard
+bilinear, weights 0, 3, 5, 8), the rows are 198, 228, 247, 228, which is what `oag_texture` returns (to 2 levels in blue,
+the 4-bit expansion); with every word equal there is no neighbour to blend, so no mode or word-order choice can
+move it. So the file's texture is not wrong in ours. What stays unread is Vita3K's own decode of the same word (it
+decodes PVRTC-II on the CPU) and the draw's real binding: a RenderDoc capture was tried on one boot and stalled
+on the campaign map at 1 fps (host load 46), the known failure of `vita3k-capture.md`, "RenderDoc: the passes of
+one frame". The 0.83 gain is **not** explained yet: the cell's mean through the square is 0.78, and what Vita3K
+would have to return for 0.83 on top is not known.
+
+**The bands are static and fixed to the screen** (2026-12-15, `2048-movie-position`, confidence 75): a column down the
+yellow panel (`641..648`, rows 88..121) on burst frames 20, 24, 28, 32 and 36 repeats to within 2 levels, so nothing
+scrolls and the movie does not move them. The profile runs 50 to 76 (grey) with a period of about 6.5 px and four
+to five bands over the panel; ours at tick 180 runs 76 to 83, flat. The panel's `v` wraps 3 or 4 times in ours
+(a debug render of the fractional cell coordinate), so one band per tile is the shape to look for. The authored
+levels of `videoCell_scanlines.gxt` are each one repeated word and cannot make a per-tile band: level 1
+`0xf7bd6738ff00ff00`, levels 2 to 4 `0xef7b6f7affffffff`. Unread: the scanline coordinate's scale and offset and
+the sampler's address mode and LOD in the draw (the RenderDoc read above).
+
 **Open:**
 
-- About 1.1x is left on that box at movie 5.8 s, unexplained. The original's dark rows are bolder than
-  ours; a read of the movie position, or two Vita3K grid captures a second apart, would tell
-  whether its frame is another still.
+- About 1.2x is left on that box and it is **not the movie's frame** (2026-12-15, `2048-movie-position`, below).
+  The original's dark rows are bolder than ours; the one value that decides it is the decoded
+  `videoCell_scanlines` texel rows as Vita3K samples them.
 - The faulty screens' own distortion (vertical drift, static, RGB wave) is not drawn.
 - The atlas also receives the advert-card models (`FUN_810152ce`); whether their colours round-trip
   the same way is not checked.
