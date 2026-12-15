@@ -24,3 +24,12 @@ fn off_android_there_is_no_picker_and_no_document() {
         assert!(open_reader("content://x/1").is_err());
     }
 }
+
+#[test]
+fn a_reason_is_the_cause_without_the_systems_preamble() {
+    assert_eq!(
+        reason(&Error::System("the document cannot be opened".into())),
+        "the document cannot be opened"
+    );
+    assert!(reason(&Error::Unsupported("no picker")).contains("no picker"));
+}

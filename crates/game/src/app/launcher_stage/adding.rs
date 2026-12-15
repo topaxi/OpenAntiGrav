@@ -251,7 +251,7 @@ fn sources_for(files: &[PathBuf], documents: &HashMap<PathBuf, Document>) -> Vec
                     document.len,
                     move || {
                         let reader = documents::open_reader(&uri)
-                            .map_err(|e| std::io::Error::other(e.to_string()))?;
+                            .map_err(|e| std::io::Error::other(documents::reason(&e)))?;
                         Ok(Box::new(reader) as Box<dyn std::io::Read + Send>)
                     },
                 )) as Box<dyn Source>)

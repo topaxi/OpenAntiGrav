@@ -27,6 +27,16 @@ pub struct Document {
     pub len: u64,
 }
 
+/// An error in the words a player's failure line carries: the cause alone, with no "the system
+/// refused" in front of it.
+#[must_use]
+pub fn reason(error: &Error) -> String {
+    match error {
+        Error::System(why) => why.clone(),
+        other => other.to_string(),
+    }
+}
+
 /// Whether this build has a document picker: Android only.
 #[must_use]
 pub const fn available() -> bool {
@@ -246,7 +256,12 @@ mod imp {
             }
             Ok(len)
         });
-        read.map_err(|e| io::Error::other(format!("the document could not be read: {e}")))
+        read.map_err(|e| {
+            io::Error::other(format!(
+                "the document could not be read: {}",
+                super::reason(&e)
+            ))
+        })
     }
 
     pub(super) fn close(id: i32) {

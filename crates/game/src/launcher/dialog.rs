@@ -88,7 +88,7 @@ pub fn await_documents(
     for uri in &uris {
         match describe(uri) {
             Ok(document) => documents.push(document),
-            Err(error) => return Picked::Failed(error.to_string()),
+            Err(error) => return Picked::Failed(oag_mobile::documents::reason(&error)),
         }
     }
     Picked::Documents(documents)
