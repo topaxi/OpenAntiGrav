@@ -371,11 +371,19 @@ fn a_title_that_starts_its_song_at_load_has_it_from_the_first_step() {
     );
     audio.hold_race_song(false);
     audio.start_race_music(&discs, oag_sound::MusicSource::Auto, &cache);
+    let after_start = format!("{audio:?}");
     audio.settle_music();
+    let after_settle = format!("{audio:?}");
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
     race.tick(&PlayerInputs::none());
     oag_game::sound::race_tick(&mut audio, &mut race);
-    assert!(audio.playhead_race().is_some(), "sounding at step 0");
+    assert!(
+        audio.playhead_race().is_some(),
+        "sounding at step 0; in flight after the tick: {}; discs: {discs:?}\n\
+         after start_race_music: {after_start}\nafter settle_music: {after_settle}\n\
+         after the tick: {audio:?}",
+        audio.music_in_flight()
+    );
     assert!(race.readout().now_playing.is_some(), "and shown with it");
 }
 
