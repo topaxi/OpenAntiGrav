@@ -178,9 +178,9 @@ pub(super) struct Walking {
     pub zero_waits: bool,
     /// The four cue variables of an HD race-cue walk.
     pub cue_variables: Option<[i8; 4]>,
-    /// Walk a `0x22` guard on the handler's parameters, which are zero unless a
-    /// caller supplies them.
-    pub zero_parameters: bool,
+    /// Walk a `0x22` guard on the handler's four parameter bytes: zero for a cue whose
+    /// caller supplies none, `[severity, surface, perspective, 0]` for 2048's contact cues.
+    pub parameters: Option<[i8; 4]>,
 }
 
 /// Every alternate combination of `name` as a timeline, when it is worth one.
@@ -218,7 +218,7 @@ pub(super) fn timelines(
         hashed,
         zero_waits,
         cue_variables,
-        zero_parameters,
+        parameters,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -234,14 +234,15 @@ pub(super) fn timelines(
     let model = WalkModel {
         goto_markers: tick.follows_gotos(),
         hd_alternates: front_end && tick.alternates_in_high_byte(),
-        globals: (replace_with_child || zero_parameters)
+        globals: (replace_with_child || parameters.is_some())
             .then_some([0; oag_formats::sblk::timeline::GLOBAL_SLOTS]),
+        parameters: parameters.unwrap_or_default(),
         vita: tick.vita_handlers(),
         tail_waits: replace_with_child,
         zero_waits,
         cue_variables,
     };
-    let all = if cue_variables.is_some() {
+    let all = if cue_variables.is_some() || parameters.is_some() {
         bank.cue_timelines_sampled(&cue, model, u64::from(cue.index))
     } else {
         bank.cue_timelines_modelled(&cue, model)
@@ -279,7 +280,7 @@ pub(super) fn timelines(
     // alone or a tick alone.
     // A pair at 90 and 270 degrees turns with its emitter, so either voice can
     // be carried into the rear half.
-    let rear = if cue_variables.is_some() || zero_parameters {
+    let rear = if cue_variables.is_some() || parameters.is_some() {
         RearPan::Fold
     } else if replace_with_child {
         RearPan::Edge

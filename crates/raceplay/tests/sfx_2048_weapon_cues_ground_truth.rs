@@ -267,3 +267,119 @@ fn the_gift_cannon_fires_the_heavy_shot() {
     assert!(heavy > 0, "the gift Cannon never fired");
     assert_eq!(plain, 0, "a gifted round played the plain shot");
 }
+
+/// The `(frames, rate)` of every waveform the cue `name` of `bank` and its children bind.
+fn tree_waveforms(
+    bank: &oag_formats::sblk::Bank,
+    name: &str,
+) -> std::collections::BTreeSet<(usize, u32)> {
+    use oag_formats::sblk;
+    let cue = bank
+        .cue_named_or_hashed(name)
+        .expect("the cue is in the bank");
+    bank.cue_tree_sounds(&cue)
+        .iter()
+        .map(|sound| {
+            let data = bank.waveform(sound).expect("the waveform is in the bank");
+            let pcm = if sound.is_adpcm() {
+                sblk::decode_adpcm(sblk::adpcm_played(data))
+            } else {
+                sblk::decode_pcm16(data, sound.order)
+            };
+            (pcm.len(), sound.sample_rate())
+        })
+        .collect()
+}
+
+/// 2048's contact cues pick the child their severity and surface select, as HD's do
+/// (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`, "Lineage"): `FUN_811c5c3a` hands
+/// `.COLLISIONS_1` `[severity, other == 0, perspective]`, and the cue's guards read them as the
+/// handler's parameters. A light scrape plays a small take and a hard wall hit a large one.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_2048_contact_plays_the_child_its_severity_and_surface_select() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let source = oag_testdata::exact(SOURCE).expect("the package is there");
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let blob = archives
+        .read_name(r"Data\audio\sound\shipHD.bnk")
+        .expect("the ship bank reads");
+    let ship = oag_formats::sblk::Bank::parse(&blob).expect("the bank parses");
+    assert!(
+        matches!(
+            oag_2048::TITLE.contact_cues,
+            oag_title::contact_cue::ContactCues::Impulse(_)
+        ),
+        "2048 decides a contact from its impulse"
+    );
+
+    let plays = |cue: Cue, variables: [i8; 4]| {
+        let mut rng = oag_core::Rng::new(21);
+        let mut heard = std::collections::BTreeSet::new();
+        for _ in 0..40 {
+            let started = loaded
+                .view
+                .sounds
+                .contact_voices(cue, variables, &mut rng)
+                .unwrap_or_else(|| panic!("{} at {variables:?} built no timeline", cue.name()));
+            assert!(!started.is_empty(), "{} plays no voice", cue.name());
+            heard.extend(
+                started
+                    .iter()
+                    .map(|v| (v.sound.frames(), v.sound.sample_rate())),
+            );
+        }
+        heard
+    };
+    // The sound the bank authors for each block of `.COLLISIONS_1` (the event path's cue: its
+    // `c_CShipShip_1` and `c_CShipWall_1` choose among the small, medium and large `c_CS_*`
+    // takes by severity; a ship hit's large is the medium).
+    for (variables, child) in [
+        ([0, 0, 1, 0], "Collide_S_1"),
+        ([0, 1, 2, 0], "Collide_S_1"),
+        ([1, 0, 1, 0], "Collide_M_1"),
+        ([1, 1, 2, 0], "Collide_M_1"),
+        ([2, 0, 1, 0], "Collide_M_1"),
+        ([2, 1, 1, 0], "Collide_L_1"),
+    ] {
+        let heard = plays(Cue::Collision, variables);
+        let authored = tree_waveforms(&ship, child);
+        assert!(
+            !heard.is_empty() && heard.is_subset(&authored),
+            "{variables:?} plays waveforms outside {child}: {heard:?}"
+        );
+    }
+    let light = plays(Cue::Collision, [0, 1, 1, 0]);
+    let hard = plays(Cue::Collision, [2, 1, 1, 0]);
+    assert!(
+        light.is_disjoint(&hard),
+        "a scrape and a hard wall hit share a sound: {light:?} {hard:?}"
+    );
+    // The shield's twin and the grind pair build every block as well.
+    for (cue, severity) in [
+        (Cue::CollisionShield, 2),
+        (Cue::Grind, 0),
+        (Cue::GrindShield, 1),
+    ] {
+        assert!(
+            loaded
+                .view
+                .sounds
+                .contact_voices(
+                    cue,
+                    [
+                        severity,
+                        1,
+                        i8::from(cue != Cue::Grind && cue != Cue::GrindShield),
+                        0
+                    ],
+                    &mut oag_core::Rng::new(1)
+                )
+                .is_some(),
+            "{} builds no block",
+            cue.name()
+        );
+    }
+}

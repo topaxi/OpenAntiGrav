@@ -665,6 +665,7 @@ Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_b
 
 ## Lineage
 
+- **2048, contact cues: ported (2026-12-15).** `.COLLISIONS_1`, `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD` of `shipHD.bnk` walk per block of variables on the Vita handlers, the guards reading them as the handler's parameters; the rest of 2048's race cues keep the flat pick ([collision-cues.md](collision-cues.md), "Lineage").
 - **Held cues, 2048: checked, applies, not wired.** The Vita `weapons.bnk` ships `~BLOWUP` and `~ROCKLOCK` with the same
   command shapes, waits (50, 15, 40) and bend 6, with Pulse's operand byte order (`22 00 01 01`'s threshold in the
   high byte). Its `0x1c` and guard handlers are unread, so the PS3 layout is not borrowed for it.

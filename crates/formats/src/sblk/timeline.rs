@@ -86,6 +86,9 @@ pub const TICKS_PER_SECOND: f64 = 44_100.0 * 3.0 / 512.0;
 const PLAY_CHILD: u8 = 0x05;
 /// The opcode that chooses one block of commands out of several.
 const ALTERNATE: u8 = 0x19;
+/// 2048's alternate group (`FUN_8134f1b4`, logs "Random Play Ex"): the operand is an offset into
+/// the parameter block of a record `[count, stride, mode, history]`, then as [`ALTERNATE`].
+const RANDOM_PLAY: u8 = 0x30;
 /// The opcode that sets a random pitch bend.
 const RANDOM_BEND: u8 = 0x1b;
 /// The opcode that ends the command list.
@@ -164,6 +167,10 @@ pub struct WalkModel {
     /// `0x05`), which `FRONT_END_VO.bnk`'s `TRTX_NAME` selects its circuit
     /// cue with. A guard naming a slot outside the table is reported unread.
     pub globals: Option<[i8; GLOBAL_SLOTS]>,
+    /// The four parameter bytes a non-negative guard variable reads under [`Self::globals`]
+    /// (2048's `Scream_OpGuard` on the handler's own parameters; the caller of a contact cue
+    /// supplies `[severity, surface, perspective, 0]`). Zero unless set.
+    pub parameters: [i8; 4],
     /// Read the commands as Wipeout 2048's (Vita) handlers do; see the module
     /// documentation. `0x2e` is only walked in its mode `0`.
     ///
@@ -256,7 +263,7 @@ impl Timeline {
 
 /// `Scream_OpGuard`: whether the command after the guard `word` is skipped, or
 /// `None` for a variable naming a global outside the table.
-fn guard_skips(word: u32, globals: &[i8; GLOBAL_SLOTS]) -> Option<bool> {
+fn guard_skips(word: u32, globals: &[i8; GLOBAL_SLOTS], parameters: &[i8; 4]) -> Option<bool> {
     let variable = (word & 0xff) as u8 as i8;
     let mode = ((word >> 8) & 0xff) as u8 as i8;
     let immediate = ((word >> 16) & 0xff) as u8 as i8;
@@ -264,7 +271,10 @@ fn guard_skips(word: u32, globals: &[i8; GLOBAL_SLOTS]) -> Option<bool> {
         let slot = usize::from(variable.unsigned_abs());
         *globals.get(slot.checked_sub(1)?)?
     } else {
-        0
+        parameters
+            .get(usize::from(variable.unsigned_abs()))
+            .copied()
+            .unwrap_or(0)
     };
     Some(match mode {
         0 => immediate <= value,
@@ -497,7 +507,7 @@ impl Bank<'_> {
                 started = true;
                 self.walk_child(word & 0x00ff_ffff, tick, frame, walk);
             } else if let (GUARD, Some(globals), false) = (opcode, walk.model.globals, hd) {
-                match guard_skips(word, &globals) {
+                match guard_skips(word, &globals, &walk.model.parameters) {
                     Some(true) => pc += 1,
                     Some(false) => {}
                     None => walk.out.unread.push(opcode),
@@ -600,8 +610,16 @@ impl Bank<'_> {
                 pc = marker - 1;
             } else if opcode == END {
                 return;
-            } else if opcode == ALTERNATE {
-                let (alternates, stride) = if walk.model.hd_alternates || hd {
+            } else if opcode == ALTERNATE || (walk.model.vita && opcode == RANDOM_PLAY) {
+                let (alternates, stride) = if opcode == RANDOM_PLAY {
+                    let record = self.record(word & 0x00ff_ffff, 3);
+                    match record {
+                        // Modes 0 (uniform) and 1 (never repeats a recent pick) are both draws
+                        // among the same alternates; another mode is an error return.
+                        Some(r) if r[2] <= 1 => (i32::from(r[0] as i8), i32::from(r[1] as i8)),
+                        _ => (0, 0),
+                    }
+                } else if walk.model.hd_alternates || hd {
                     (((word >> 16) & 0xff) as i32, ((word >> 8) & 0xff) as i32)
                 } else {
                     ((word & 0xff) as i32, ((word >> 8) & 0xff) as i32)
@@ -712,7 +730,8 @@ impl Bank<'_> {
             .or_else(|| {
                 self.cue_children_named(record)
                     .and_then(|name| self.cue_named(&name))
-            });
+            })
+            .or_else(|| self.cue_child_hashed(record));
         let Some(child) = child else {
             walk.out.unresolved += 1;
             return;
@@ -743,6 +762,18 @@ impl Bank<'_> {
             walk,
         );
         walk.path.pop();
+    }
+
+    /// The cue a child record names by hash, on a hashed (version 5) bank, where the record
+    /// carries the name's hash at `+0x10` and the spelled name after it.
+    pub(super) fn cue_child_hashed(&self, record: &[u8]) -> Option<Cue> {
+        if !self.is_hashed()
+            || self.order.u32(record, CHILD_INDEX_AT) != super::child::CHILD_BY_NAME
+        {
+            return None;
+        }
+        let hash = self.order.u32(record, super::child::CHILD_NAME_AT);
+        self.cue(self.cue_by_hash(hash)?)
     }
 
     /// The name a child record carries in place of an index, when it does.

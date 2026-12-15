@@ -78,6 +78,10 @@ pub struct SoundBanks {
     /// 32-byte stub banks, and its executable posts `<cue>[_PC]__<bank>`
     /// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`).
     pub wwise: Option<&'static WwiseCues>,
+    /// The contact cues (`.COLLISIONS`, `.GRIND` and their Shield twins) a title keeps in one
+    /// `SBlk` version 5 bank, found by hash and walked per block of cue variables, or [`None`]
+    /// where they are spelled in [`Self::ship`]. 2048's: `shipHD.bnk`.
+    pub hashed_contact_cues: Option<&'static HashedCues>,
     /// The race cues a title keeps in one `SBlk` version 5 bank under names of its own, or
     /// [`None`] where the cues are spelled the way [`Self::weapons`] and the others read them.
     /// 2048's: `Weapons_NGP.bnk` (`docs/formats/2048-audio.md`).

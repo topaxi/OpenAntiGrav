@@ -127,7 +127,10 @@ impl Banks {
         tick: oag_title::SequenceTick,
     ) -> Self {
         let mut cues = Cue::ALL.to_vec();
-        cues.retain(|&cue| !Self::hashed_covers(banks.hashed_cues, cue));
+        cues.retain(|&cue| {
+            !Self::hashed_covers(banks.hashed_cues, cue)
+                && !Self::hashed_covers(banks.hashed_contact_cues, cue)
+        });
         if tick.walks_cue_variables() {
             cues.extend(Cue::HD_CONTACT);
             cues.extend(Cue::DETONATOR);
@@ -444,6 +447,7 @@ impl Banks {
                 Reading {
                     tick: voice.tick,
                     hashed: voice.hashed,
+                    contact: false,
                 },
                 sounds,
                 Tables {
@@ -557,6 +561,19 @@ impl Banks {
         hashed: bool,
         named: &[(Cue, &str)],
     ) {
+        self.load_named_in(archives, entry, tick, (hashed, false), named);
+    }
+
+    /// [`Self::load_named_as`] with `(hashed, contact)`: `contact` walks each cue per block of
+    /// cue variables ([`Self::contact_voices`]).
+    fn load_named_in(
+        &mut self,
+        archives: &mut Archives,
+        entry: &str,
+        tick: oag_title::SequenceTick,
+        (hashed, contact): (bool, bool),
+        named: &[(Cue, &str)],
+    ) {
         let blob = match archives.read_name(entry) {
             Ok(blob) => blob,
             Err(e) => {
@@ -570,19 +587,44 @@ impl Banks {
                 &blob,
                 entry,
                 pair,
-                Reading { tick, hashed },
+                Reading {
+                    tick,
+                    hashed,
+                    contact,
+                },
                 &mut self.sounds,
                 Tables {
                     timelines: &mut self.timelines,
                     programs: &mut self.programs,
                     others_programs: None,
                     players: None,
-                    contacts: None,
+                    contacts: contact.then_some(&mut self.contacts),
                 },
                 &mut report,
             );
         }
         self.report.extend(report);
+    }
+
+    /// Loads the contact cues `table` plays out of its hashed bank, each walked once per block of
+    /// cue variables ([`Self::contact_voices`]); 2048's `.COLLISIONS` family in `shipHD.bnk`.
+    /// A row that is not one of [`Cue::CONTACT`] is reported and ignored.
+    pub fn load_hashed_contact_cues(
+        &mut self,
+        archives: &mut Archives,
+        table: &oag_title::HashedCues,
+    ) {
+        let mut named = Vec::new();
+        for cue in Cue::CONTACT {
+            match table.get(cue.name()) {
+                Some(oag_title::HashedCue::Plays(name)) => named.push((cue, name)),
+                Some(oag_title::HashedCue::Unplayed { why }) => self
+                    .report
+                    .push(format!("sfx: {} not played: {why}", cue.name())),
+                None => {}
+            }
+        }
+        self.load_named_in(archives, table.bank, table.list_tick, (true, true), &named);
     }
 
     /// Loads the crossfaded engine tables a grid needs, when this title's ship
@@ -798,6 +840,9 @@ struct Tables<'a> {
 struct Reading {
     tick: oag_title::SequenceTick,
     hashed: bool,
+    /// The cue is a contact cue walked once per block of cue variables, its guards reading them
+    /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
+    contact: bool,
 }
 
 impl Reading {
@@ -806,6 +851,7 @@ impl Reading {
         Self {
             tick,
             hashed: false,
+            contact: false,
         }
     }
 }
@@ -997,7 +1043,11 @@ fn contact_blocks(cue: Cue) -> Option<Vec<[i8; 4]>> {
 fn contact_variants(
     bank: &sblk::Bank,
     (cue, name): (Cue, &str),
-    tick: oag_title::SequenceTick,
+    Reading {
+        tick,
+        hashed,
+        contact,
+    }: Reading,
 ) -> ContactResult {
     let blocks = contact_blocks(cue)?;
     let build = || -> anyhow::Result<Vec<([i8; 4], Vec<Timeline>)>> {
@@ -1008,7 +1058,9 @@ fn contact_variants(
                 name,
                 tick,
                 layers::Walking {
-                    cue_variables: Some(variables),
+                    cue_variables: (!contact).then_some(variables),
+                    parameters: contact.then_some(variables),
+                    hashed,
                     replace_with_child: true,
                     ..layers::Walking::default()
                 },
@@ -1030,13 +1082,16 @@ fn switches_on_parameters(cue: Cue) -> bool {
 }
 
 /// Resolves one cue in one bank blob and decodes what it binds.
-fn load_cue(
-    blob: &[u8],
-    (cue, name): (Cue, &str),
-    Reading { tick, hashed }: Reading,
-) -> anyhow::Result<Decoded> {
+fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
+    let Reading { tick, hashed, .. } = read;
     let bank = sblk::Bank::parse(blob)?;
-    let (loaded, skipped) = if hashed {
+    let (loaded, skipped) = if read.contact {
+        let record = bank.cue_named_or_hashed(name).ok_or_else(|| NoSuchCue {
+            name: name.to_string(),
+            bank: bank.name.clone(),
+        })?;
+        load_cue_record_with(&bank, &record, name, true)?
+    } else if hashed {
         load_track_cue(&bank, name)?
     } else {
         load_named_cue(&bank, name)?
@@ -1056,7 +1111,7 @@ fn load_cue(
                 front_end: cue.bank() == BankName::Frontend,
                 replace_with_child: Cue::COUNTDOWN.contains(&cue) || cue == Cue::StartBeat,
                 hashed,
-                zero_parameters: tick.vita_handlers() && switches_on_parameters(cue),
+                parameters: (tick.vita_handlers() && switches_on_parameters(cue)).then_some([0; 4]),
                 ..layers::Walking::default()
             },
         )
@@ -1077,8 +1132,8 @@ fn load_cue(
     } else {
         Ok(None)
     };
-    let contact = if tick.walks_cue_variables() {
-        contact_variants(&bank, (cue, name), tick)
+    let contact = if tick.walks_cue_variables() || read.contact {
+        contact_variants(&bank, (cue, name), read)
     } else {
         None
     };
@@ -1277,11 +1332,25 @@ pub(super) fn load_cue_record(
     record: &sblk::Cue,
     name: &str,
 ) -> anyhow::Result<(Loaded, usize)> {
+    load_cue_record_with(bank, record, name, false)
+}
+
+/// [`load_cue_record`], following a hashed bank's children by their hash when `by_hash`.
+fn load_cue_record_with(
+    bank: &sblk::Bank,
+    record: &sblk::Cue,
+    name: &str,
+    by_hash: bool,
+) -> anyhow::Result<(Loaded, usize)> {
     // The tree, not the cue's own run. On the PSP, PS2 and Pure discs no wired
     // cue plays a child, so this is `cue_sounds` there. HD's `.COLLISIONS` plays
     // `c_CShipShip` and `c_CShipWall`, each with S/M/L children (112 waveforms
     // in all). See `oag_formats::sblk::child`.
-    let sounds = bank.cue_tree_sounds(record);
+    let sounds = if by_hash {
+        bank.cue_tree_sounds_by_hash(record)
+    } else {
+        bank.cue_tree_sounds(record)
+    };
     // A cue whose every command was read and none starts a waveform is a
     // control cue, silent by design, not a decode gap: `0x14` is a bare no-op
     // and `0x1e` writes a register byte

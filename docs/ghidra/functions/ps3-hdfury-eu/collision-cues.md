@@ -248,8 +248,9 @@ to 67. `.GRIND` (cue 40) branches on variable 1 as `.COLLISIONS` does, to `c_GSh
 ## Wired
 
 2026-11-16, lane `hd-impact`. HD/Fury only (`oag_title::contact_cue::ContactCues::Impulse`,
-the numbers in `oag_hd::HD_IMPULSE_LAW`); Pulse, Pure, 2048 and Omega keep the re-armed
-`.COLLISIONS` they had. **The player's grind is decided but not played** ("Grind held back").
+the numbers in `oag_hd::HD_IMPULSE_LAW`); Pulse, Pure and Omega keep the re-armed
+`.COLLISIONS` they had. 2048 followed (2026-12-15, below, "Lineage": its own
+`oag_2048::race::contact_cues::IMPULSE_LAW`). **The player's grind is decided but not played** ("Grind held back").
 
 - **Simulation side** (`crates/raceplay/src/cues.rs`): each tick keeps every craft's largest
   contact impulse, from the wall response's largest single contact
@@ -342,18 +343,33 @@ original's range, then set `grind_played: true`.
 
 ## Lineage
 
-- **2048: checked, applies, not wired.** `FUN_811c5c3a` (`/2048/eboot-vita-2048-eu-v104.elf`,
+- **2048: ported (2026-12-15, lane `2048-collision-severity-sfx`).** `FUN_811c5c3a` (`/2048/eboot-vita-2048-eu-v104.elf`,
   the only reference to `.COLLISIONS` at `0x814931dc`) is this function term for term: the
   same floors (`3.0`, `18.0`), steps (`25.0`, `50.0`, `4.0`, `8.0`), volume laws
-  (`0.035714287 * p + 0.2`, `0.125 * p + 0.25`), the two countdowns, the variable bytes
+  (`0.035714287 * p + 0.2`, `0.125 * p + 0.25`), the two countdowns (`6` at `0x8151fdd8`, `1` at
+  `0x8151fddc`), the nose-on angle (`0.7` at `0x8151fde0`), the variable bytes
   `{severity, other == 0, perspective}`, the shield swap on slot bit `0x10` and the mode-14
   branch. Two differences: the pan is `-90 * 0.35` out of the cockpit (the same `-31.5`), and
-  the collision cue is named `.COLLISIONS_1` when a settings test fails
-  (`FUN_81000930(&DAT_8153fc40, -1) == 0`). The executable carries the four names twice; the
-  second copy (`0x814e2ffc`) is referenced from `0x812cf720`, in code Ghidra has not made a
-  function of, unread. Decompile only, confidence 80. Not wired: 2048's
-  race cues are still a flat pick ([cue-variables.md](cue-variables.md), "Lineage"), and a grind
-  every other frame through a flat pick would be worse than the cue it has.
+  the collision cue is `.COLLISIONS_1` when `FUN_81000930(&DAT_8153fc40, -1)` is zero. That
+  function is `GameMode_IsHdLineage` (mode id below `0x17`, [weapon-cue-sites.md](../vita-2048-eu-v104/weapon-cue-sites.md)),
+  so a named mode posts `.COLLISIONS` and an event, the only race 2048's front end starts,
+  `.COLLISIONS_1`; this port plays `.COLLISIONS_1`. Confidence 80 (decompile only).
+  **Wired**: the numbers are `oag_2048::race::contact_cues::IMPULSE_LAW`, **grind held back** as on
+  HD (the law is decided, `grind_played: false`, thread row 1). The bank is `shipHD.bnk`
+  (`Ship_NGP.bnk` has no `.COLLISIONS`; the executable's second copy of the four names at
+  `0x814e2ffc`, referenced from `0x812cf720` in code Ghidra has not made a function of, is
+  unread). `.COLLISIONS_1` walks `c_CShipShip_1` / `c_CShipWall_1` into `Collide_S_1`,
+  `Collide_M_1`, `Collide_L_1` by variable 0 (small, medium, medium for a ship; small, medium, large
+  for a wall); `.COLLSHIELD` is `c_GS_*` / `c_CS_*` by the same variables; the named-mode
+  `.COLLISIONS` (`c_CShipShip` / `c_CShipWall`, S/M/L per surface as HD's, `c_CShipShip` M, L, L) also builds and is
+  not played. **Before this the 2048 race played no collision at all**: its ship bank is a hashed
+  version 5 bank and the race loader asked it for `.COLLISIONS` by spelled name ("names no cue in
+  shipHD"). Three reader facts made the walk possible
+  ([2048-audio.md](../../../formats/2048-audio.md), "Contact cues"): a version 5 child record
+  names its child by hash at `+0x10`, a guard's non-negative variable reads the handler's four
+  parameter bytes (the caller's variables), and opcode `0x30` (`0x8134f1b4`, logs "Random Play
+  Ex") is the alternate group: record `[count, stride, mode, history]`, mode 0 uniform, 1 never
+  repeating a recent pick, then `pick * stride` and the repeat as `0x19`.
 - **Omega: checked, differs in delivery.** `FUN_0130b100` (`/omega/eboot-ps4-omega-eu-v107.bin`)
   keeps the law (`acosf`, `0.7`, `3.0`, `18.0`, `25.0`, `50.0`, the countdown of 6; the grind's
   `0.5`, `4.0`, `8.0` and countdown of 1) and hands the two results to the sound engine as
@@ -362,7 +378,7 @@ original's range, then set `grind_played: true`.
   `VoiceReg__CollisionType`, `CollisionTypeShipToShip/ShipToWorld`), on the events
   `_COLLISIONS_1`, `_COLLSHIELD`, `_GRIND` and `_GRINDSHIELD`. **Only the player's craft plays
   them**: the function returns for any other role before the collision cue is posted. No volume
-  law is visible (the event's own). Decompile only, confidence 78. Not wired.
+  law is visible (the event's own). Decompile only, confidence 78. **Checked, applies, not wired** (2026-12-15): Omega's Wwise path sets its states once per race (`wwise_cues.rs`), and a switch per play on `_COLLISIONS_1`, `_GRIND` is not in it; Omega's racing is not a lane (2048 first).
 
 ## Not determined
 

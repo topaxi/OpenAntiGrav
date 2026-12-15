@@ -94,6 +94,9 @@ pub struct Child {
     ///
     /// Empty for an indexed child. Never both - see the module docs.
     pub name: String,
+    /// The hash of the child's name, on a hashed (version 5) bank, where the record carries it
+    /// at [`CHILD_NAME_AT`] in place of the spelled name.
+    pub hash: Option<u32>,
 }
 
 impl Child {
@@ -108,7 +111,7 @@ impl Child {
     /// unresolved index with no name, or an index past the end of the bank.
     #[must_use]
     pub fn is_resolvable(&self) -> bool {
-        self.cue.is_some() || !self.name.is_empty()
+        self.cue.is_some() || !self.name.is_empty() || self.hash.is_some()
     }
 
     /// Whether the record carries an index *and* a name.
@@ -163,9 +166,12 @@ impl Bank<'_> {
                 .then(|| u16::try_from(raw).ok())
                 .flatten()
                 .filter(|&index| index < self.cue_count);
+            let hash = (raw == CHILD_BY_NAME && self.is_hashed())
+                .then(|| self.order.u32(bytes, CHILD_NAME_AT));
             let field = &bytes[CHILD_NAME_AT..CHILD_NAME_AT + 16];
             let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
-            let name = if end > 0 && field[..end].iter().all(u8::is_ascii_graphic) {
+            let name = if hash.is_none() && end > 0 && field[..end].iter().all(u8::is_ascii_graphic)
+            {
                 String::from_utf8_lossy(&field[..end]).into_owned()
             } else {
                 String::new()
@@ -178,6 +184,7 @@ impl Bank<'_> {
                 volume: self.order.u32(bytes, 0),
                 cue,
                 name,
+                hash,
             });
         }
         out
@@ -210,6 +217,18 @@ impl Bank<'_> {
     /// reach it, so a diamond yields its waveforms once and a cycle terminates.
     #[must_use]
     pub fn cue_tree_sounds(&self, cue: &Cue) -> Vec<Sound> {
+        self.tree_sounds(cue, false)
+    }
+
+    /// [`Self::cue_tree_sounds`], following a child a hashed (version 5) bank names by
+    /// [`Child::hash`] as well. Separate because reading those children moves cues of 2048's
+    /// banks that were read without them (`Ship_Gear` of `Ship_NGP.bnk`: seven hashed children).
+    #[must_use]
+    pub fn cue_tree_sounds_by_hash(&self, cue: &Cue) -> Vec<Sound> {
+        self.tree_sounds(cue, true)
+    }
+
+    fn tree_sounds(&self, cue: &Cue, by_hash: bool) -> Vec<Sound> {
         let mut seen = vec![cue.index];
         let mut frontier = vec![(*cue, 0usize)];
         let mut out = Vec::new();
@@ -219,7 +238,11 @@ impl Bank<'_> {
                 continue;
             }
             for child in self.cue_children(&cue) {
-                let Some(resolved) = self.resolve_child(&child) else {
+                let resolved = match child.hash {
+                    Some(hash) if by_hash => self.cue_by_hash(hash).and_then(|i| self.cue(i)),
+                    _ => self.resolve_child(&child),
+                };
+                let Some(resolved) = resolved else {
                     continue;
                 };
                 if seen.contains(&resolved.index) {
