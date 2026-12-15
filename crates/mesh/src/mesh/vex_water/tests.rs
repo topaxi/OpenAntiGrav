@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 fn texture(label: &str, texels: Texels) -> ModelTexture {
     ModelTexture {
@@ -40,7 +41,7 @@ fn the_colour_is_the_texture_s_mean() {
 /// the opposite way, 1.15 times the scale, and both scales are per world unit.
 #[test]
 fn the_taps_are_the_sea_s_two_in_world_units() {
-    let [first, second] = taps();
+    let [first, second] = taps([0.0, 0.0]);
     let k = 1.0 / WAVE_SIZE;
     assert_eq!(first.scale, [k, k]);
     assert_eq!(first.scroll, [0.05, 0.0]);
@@ -60,4 +61,191 @@ fn the_tangent_is_world_x_made_perpendicular() {
     let leaning = bytes([0.6, 0.8, 0.0]);
     assert_eq!(leaning[3], 255);
     assert!(leaning[0] < 255 && leaning[1] < 128, "{leaning:?}");
+}
+
+use super::super::{AnimTrack, Bounds, DrawCall, Emissive, GpuVertex};
+
+/// A level sheet of two triangles over `[0, 200]` on `x` and `z`, one texture `"sea"`, whose
+/// texture coordinate is `uv(x, z)` and whose batch carries `track` (or none).
+fn sheet(uv: impl Fn(f32, f32) -> [f32; 2], track: Option<oag_vex::vex::TexTransform>) -> Model {
+    let corner = |x: f32, z: f32| GpuVertex {
+        quake: 0.0,
+        position: [x, 0.0, z],
+        normal: [0.0, 1.0, 0.0],
+        colour: [1.0; 4],
+        texcoord: uv(x, z),
+        lightmap_texcoord: [0.0; 2],
+        lit: 1.0,
+        anim: u32::from(track.is_some()),
+        xform: 0,
+        sun_mask: 1.0,
+        slots: slots::DEFAULT,
+        specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
+        glow: 0.0,
+        texcoord2: [0.0; 2],
+        tangent: 0,
+        depth_bias: 0.0,
+    };
+    let mut model = Model::none("water flow sheet");
+    model.vertices = vec![
+        corner(0.0, 0.0),
+        corner(200.0, 0.0),
+        corner(200.0, 200.0),
+        corner(0.0, 200.0),
+    ];
+    model.indices = vec![0, 1, 2, 0, 2, 3];
+    model.draws = vec![DrawCall {
+        writes_depth: true,
+        moving: false,
+        blend: None,
+        blend_state: None,
+        depth_point: None,
+        layer: oag_vex::vex::LAYER_DEFAULT,
+        culled: false,
+        range: 0..6,
+        texture: Some(0),
+        bounds: Bounds {
+            centre: [100.0, 0.0, 100.0],
+            radius: 150.0,
+        },
+        node: None,
+        chunk: None,
+        alpha_test_ref: None,
+    }];
+    model.textures = vec![Some(Arc::new(texture(
+        "sea.tga",
+        Texels::Rgba8(vec![64; 4]),
+    )))];
+    model.anim_tracks = track.into_iter().map(AnimTrack::Psp).collect();
+    model
+}
+
+/// An offset track running from nothing to `end` (1/256 units) over `frames` 60 Hz frames, its
+/// scale held at one.
+fn ramp(end: (i16, i16), frames: u16) -> oag_vex::vex::TexTransform {
+    let track = |times: Vec<u16>, values: Vec<(i16, i16)>| oag_vex::vex::TexTransformTrack {
+        times,
+        values,
+    };
+    oag_vex::vex::TexTransform {
+        offset: track(vec![0, frames], vec![(0, 0), end]),
+        scale: track(vec![frames], vec![(256, 256)]),
+        seconds_per_key: 1.0 / 60.0,
+        loop_seconds: f32::from(frames) / 60.0 * 1.1,
+        step: false,
+    }
+}
+
+/// The two taps `enhanced` laid on the sheet's batch, read back from the glow table the way
+/// the shader reads them.
+fn laid_taps(model: &Model) -> [Tap; 2] {
+    let entry = (model.vertices[0].slots >> slots::MATERIAL_SHIFT) as usize;
+    assert_ne!(entry, 0, "the sheet is tagged");
+    let tap = |e: &Emissive| Tap {
+        scale: [e.tint[0], e.tint[1]],
+        scroll: [e.tint[2], e.offset],
+        weight: e.scale,
+    };
+    [tap(&model.emissive[entry]), tap(&model.emissive[entry + 1])]
+}
+
+/// The wave pattern moves by what the original's own texture does. The expectation is worked
+/// from the texture mapping alone: the original samples `uv + offset(t)`, so a texel that sat at
+/// `uv = c` at time zero sits where `uv = c - offset(t)` at `t`, and the world point of a
+/// texture coordinate is read off the sheet's own `uv(x, z)`. Both taps then fetch, at that
+/// moved point, what the still-water taps fetched at the point of origin.
+fn pattern_moves_like_the_texture(
+    uv: impl Fn(f32, f32) -> [f32; 2],
+    world_of_uv: impl Fn([f32; 2]) -> [f32; 2],
+    end: (i16, i16),
+    frames: u16,
+) {
+    let mut moving = sheet(&uv, Some(ramp(end, frames)));
+    enhanced(&mut moving, &["sea"]);
+    let mut still = sheet(&uv, None);
+    enhanced(&mut still, &["sea"]);
+    let seconds = 0.5 * f32::from(frames) / 60.0;
+    let offset = [
+        seconds * f32::from(end.0) / 256.0 / (f32::from(frames) / 60.0),
+        seconds * f32::from(end.1) / 256.0 / (f32::from(frames) / 60.0),
+    ];
+    let origin = [60.0, 90.0];
+    let at = uv(origin[0], origin[1]);
+    let moved = world_of_uv([at[0] - offset[0], at[1] - offset[1]]);
+    for (flowing, held) in laid_taps(&moving).iter().zip(laid_taps(&still)) {
+        let a = flowing.at(moved, seconds);
+        let b = held.at(origin, seconds);
+        assert!(
+            (a[0] - b[0]).abs() < 1.0e-4 && (a[1] - b[1]).abs() < 1.0e-4,
+            "{a:?} against {b:?}"
+        );
+    }
+}
+
+#[test]
+fn the_waves_travel_the_way_the_authored_offset_carries_the_texture() {
+    // One tile every 100 units, the offset running along `v`: the texture, and so the waves,
+    // go towards smaller `z`.
+    pattern_moves_like_the_texture(
+        |x, z| [x / 100.0, z / 100.0],
+        |uv| [uv[0] * 100.0, uv[1] * 100.0],
+        (0, 128),
+        60,
+    );
+}
+
+#[test]
+fn a_mirrored_texture_coordinate_turns_the_flow_with_it() {
+    // `u` runs against `x`: a texture offset along `u` is a flow along `x` the other way round.
+    pattern_moves_like_the_texture(
+        |x, z| [-x / 100.0, z / 100.0],
+        |uv| [-uv[0] * 100.0, uv[1] * 100.0],
+        (64, 0),
+        90,
+    );
+}
+
+/// The velocity is the one the pattern has at its first key time to its last, steady: the
+/// track's wrap, which steps the picture back by what the ramp left out, is not played.
+#[test]
+fn the_flow_is_the_ramp_s_rate_in_world_units_a_second() {
+    let mut model = sheet(|x, z| [x / 100.0, z / 100.0], Some(ramp((0, 128), 60)));
+    let range = 0..6;
+    let (flow, spread) = flow_of(&model, std::slice::from_ref(&range));
+    assert!(
+        flow[0].abs() < 1.0e-3 && (flow[1] + 50.0).abs() < 1.0e-3,
+        "{flow:?}"
+    );
+    assert!(spread < 1.0e-3);
+    enhanced(&mut model, &["sea"]);
+    let [first, _] = laid_taps(&model);
+    let k = 1.0 / WAVE_SIZE;
+    assert!(
+        (first.scroll[1] - 50.0 * k).abs() < 1.0e-6,
+        "{:?}",
+        first.scroll
+    );
+}
+
+/// A surface with no authored track, or a track that does not run steadily, keeps the taps the
+/// sea law gives: the drift and nothing else.
+#[test]
+fn a_surface_with_no_steady_track_keeps_the_still_taps() {
+    let expected = Tap::sea();
+    let k = 1.0 / WAVE_SIZE;
+    let mut stepped = ramp((0, 128), 60);
+    stepped.step = true;
+    let mut scaled = ramp((0, 128), 60);
+    scaled.scale.values = vec![(512, 256)];
+    let mut bent = ramp((0, 128), 60);
+    bent.offset.times = vec![0, 30, 60];
+    bent.offset.values = vec![(0, 0), (0, 100), (0, 128)];
+    for track in [None, Some(stepped), Some(scaled), Some(bent)] {
+        let mut model = sheet(|x, z| [x / 100.0, z / 100.0], track);
+        enhanced(&mut model, &["sea"]);
+        for (laid, original) in laid_taps(&model).iter().zip(expected) {
+            assert_eq!(laid.scroll, original.scroll);
+            assert_eq!(laid.scale, [original.scale[0] * k, original.scale[1] * k]);
+        }
+    }
 }

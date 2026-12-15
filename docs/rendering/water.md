@@ -15,7 +15,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 
 | Title | What water is | Animation | Reflection | Confidence |
 | --- | --- | --- | --- | ---: |
-| Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one, not surveyed per surface | none | 85 |
+| Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one: surveyed per `enhanced` surface in "Enhanced: the water flows" | none | 85 |
 | Pulse, Vostok Reef (PS2 disc, PSP download) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
 | Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 70 (picture, no GE list) |
 | Pure open sea (Vineta K, Blue Ridge) | a `sea` class node, drawn in four passes from three `blob` textures, **drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none; the fourth pass is a glint about the eye | 90 (which node), 80 (passes, from GE lists on both circuits) |
@@ -947,7 +947,7 @@ the place to start.
 | Surface | Today | Missing |
 | --- | --- | --- |
 | Pure open sea (`sea` nodes) | under every value but `off` and `enhanced`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
-| Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures, with a planar reflection of the circuit ("Enhanced: the planar reflection") | nothing known |
+| Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures, the waves carried along the original's own offset track ("Enhanced: the water flows"), with a planar reflection of the circuit ("Enhanced: the planar reflection") | nothing known |
 | Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), frame by the world clock; under `off`, nothing | a PCSX2 frame, the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
 | HD `sebenco_ice` | the three-colour lerp (`mesh::rcs::ice`) | bump-perturbed facing, own specular |
@@ -1481,6 +1481,79 @@ sheets').
 **Cross-title:** Pulse PSP and PS2 track files hold no `sea` node (Census, "Pulse (PSP EU disc, PS2 EU
 disc)"), so no Pulse path changes. HD's `.vex` files were not checked; 2048 and Omega ship no `.vex` sea of this
 class (their seas are `.rcsmodel` materials).
+
+### Enhanced: the water flows
+
+2026-12-15, lane `enhanced-water-flow`. A river that flows in the original (its texture scrolls by an
+authored offset track on the material) showed `enhanced` waves with no flow: the two taps drift
+against each other and cancel, so the picture looked like a still pond. **The waves now travel the
+way the original's texture does, at the same speed.** Nothing else of the look moves (colour,
+strength, reflection, glint and caustics are as approved); the waves are not blurred or stretched.
+
+**The law.** The original samples `uv + offset(t)`, so a texel that sat at `uv = c` sits where
+`uv = c - offset(t)` a moment later: the picture moves by `-J * d(offset)/dt`, `J` being the
+triangle's world-per-texture-unit matrix (`mesh::vex_water::flow_of`, which reads each triangle's
+own vertices, so a mirrored texture coordinate turns the flow with it). The velocity `w` (world
+units a second, on `x` and `z`) is area-weighted over every triangle of the surface's texture,
+**one velocity per texture and circuit**, because two neighbouring batches with different
+velocities would slide apart without end and tear the waves. Each tap then fetches `(p - w t)`
+instead of `p`: its scroll takes `-scale * w`, both taps alike, on top of the sea's own drift
+(`vex_water::taps`). It is a change of two numbers in the glow-table entry the shader already
+reads, so there is no shader change, no further texture read and no new uniform; the clock is the
+one the original's texture scroll runs on (`Race::world_clock_seconds`, the tick), so a pause
+freezes the waves and a replay matches.
+
+**Steady rate.** Every authored track on a listed surface is a two-key ramp that stops a few frames
+short of a whole tile before the loop wraps (03: 253/256 by frame 892 of 900; 06: 255/256 by
+1997 of 2000; 16: 255/256 by 299 of 300). The original's picture steps back by the missing sliver
+at each wrap, once every 15, 33 and 5 seconds. The waves are carried at the ramp's own rate and
+do not play the step. A track that steps, scales its coordinate or changes its pace
+(`vex_water::steady_rate`) gives no flow; none of the listed surfaces has one.
+
+**Census** (`enhanced_water_ground_truth::the_waves_of_every_listed_surface_flow_as_its_authored_offset_does`;
+every circuit with a listed surface, forward and reversed; the forward and the reversed file give
+the same world velocity). `spread` is the widest angle between one triangle's own velocity and the
+mean:
+
+| Title | Circuit | Surface (draws) | Authored offset track | World velocity (units/s, `x`, `z`) | Speed | Spread |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| Pulse PSP | `03_Track` Moa Therma | `NewSeaTest` (25) | `u` 0 to 253/256 tile over 892 frames, loop 15 s | (15.94, 0.00) | 15.9 | 41 deg |
+| Pulse PSP | `06_Track` | `sea` (10) | `u` and `v` each 0 to 255/256 over 1,997 frames, loop 33.3 s | (-5.05, 5.05) | 7.1 | 89 deg |
+| Pulse PSP | `14_Track` Fort Gale | `NewSeaTest` (3) | none | none | 0 | |
+| Pulse PSP | `16_Track` Talon's Junction | `water` (1) | `v` 0 to 255/256 over 299 frames, loop 5 s | (-11.79, -23.14) | 26.0 | 48 deg |
+| Pulse PS2 | `03_Track` | `NewSeaTest` (12) | the same track | (-15.21, 0.00) | 15.2 | 0 deg |
+| Pulse PS2 | `06_Track` | `sea` (10) | the same track | (-5.05, 5.05) | 7.1 | 90 deg |
+| Pulse PS2 | `14_Track` | `NewSeaTest` (2) | none | none | 0 | |
+| Pure | `01_Vineta_K` | `AAdc_Water` (9), `AAdc_WaterDark` (12), the open sea (24) | none | none | 0 | |
+| Pure | `07_Blue_Ridge` | the lake's `sea` node (1) | none | none | 0 | |
+
+Every other Pulse and Pure circuit lists no `enhanced` surface. Pulse PS2's `16_Track` tags no
+water batch (its river's texture is not bound there), and Pure's reversed files did not load under this loader, so
+neither has a row. **The mean hides a spread**: `06_Track` is a ring of batches whose texture
+coordinates point every way (89 degrees between the widest triangle and the mean), and `16_Track`'s
+river bends (48 degrees), so each surface is carried one way where the original's texture runs in
+many; the river's picture below agrees with the original's at its bend (the correlation of its
+texture's motion against the original's, below). The PS2 `03_Track` runs the other way round
+against the PSP's because that pressing's texture coordinates are laid the other way (the same
+track, mirrored UVs); the flow follows whichever the pressing's own coordinates say.
+
+**Against the original, on a frame** (Talon's Junction, `16_Track`, camera `-760,300,-750` looking
+straight down, `--camera-fov 60`, 960 x 544, `--anim-seconds` 1.0 to 1.75, a quarter second a
+frame, high-pass filtered cross-correlation over the river's visible stretch). The original's
+texture moves up the frame (towards smaller `z`) by 7, 13 and 19 pixels after 0.25, 0.5 and 0.75
+s. Before this change `enhanced` moved the other way, to the right, 8 to 11 pixels over the last
+two intervals (the sea's drift alone); after it, 5, 15 and 23 pixels up, the same direction and
+roughly the pace of the original (the river bends, so a single velocity is not the original's
+everywhere). Pictures: a sheet of the original, the old `enhanced` and the new at the four
+moments, in the lane's report.
+
+**Cost.** None by construction: two floats of an existing glow-table entry, no shader change. Measured
+with `just bench-render pulse --repeat` on `16_Track`, `enhanced`, release builds of the tree with
+and without the change, one whole single race (6,923 frames) at 1280x720 on an RX 7800 XT; both
+runs end on the same state hash (`b9acf881d9f5c753`). GPU p50 224 us before, 227 us after (the
+two runs of the one binary: 224 and 225 us, the unrelated spread). Frame p50 2,587 us (load 44),
+1,600 us (load 16) before and 1,265 us (load 18) after: the machine's load moved the CPU side by
+more than the change, so no CPU difference is readable; the GPU figure is the claim.
 
 ### Enhanced: from below
 
