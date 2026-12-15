@@ -257,6 +257,19 @@ impl Add {
 
 pub(super) const BUTTON_HEIGHT: f32 = 16.0;
 
+/// How much larger a phone draws this screen: its glyphs, at the size a desktop window shows them,
+/// are under two millimetres tall on a 6-inch panel.
+const PHONE_SCALE: f32 = 1.5;
+
+/// `heading` cut to `columns` characters with `...`: a file name has no length of its own.
+fn shorten(heading: &str, columns: usize) -> String {
+    if heading.chars().count() <= columns {
+        return heading.to_string();
+    }
+    let kept: String = heading.chars().take(columns.saturating_sub(3)).collect();
+    format!("{kept}...")
+}
+
 fn size(bytes: u64) -> String {
     if bytes >= 1_000_000_000 {
         format!("{:.1} GB", bytes as f64 / 1e9)
@@ -600,17 +613,28 @@ impl Launcher {
         }
     }
 
+    /// The size this screen is drawn at: 1 on a desktop, larger on a phone.
+    fn scale(&self) -> f32 {
+        if self.add.phone { PHONE_SCALE } else { 1.0 }
+    }
+
+    /// The characters a line may hold at this screen's size.
+    fn columns(&self) -> usize {
+        (super::package::LINE as f32 / self.scale()) as usize
+    }
+
     /// Where the buttons are, one under another from `top`.
     fn button_rects(&self, top: f32) -> Vec<(Action, [f32; 4])> {
+        let s = self.scale();
         self.actions()
             .into_iter()
             .enumerate()
             .map(|(i, action)| {
                 let label = self.indexes.words.say(action.id());
-                let width = label.chars().count() as f32 * 6.0 + 16.0;
+                let width = (label.chars().count() as f32 * 6.0 + 16.0) * s;
                 // The note under MOVE pushes what follows it down a row.
                 let note = if i > 0 && self.actions()[0] == Action::Move {
-                    super::ROW
+                    super::ROW * s
                 } else {
                     0.0
                 };
@@ -618,9 +642,9 @@ impl Launcher {
                     action,
                     [
                         MARGIN,
-                        top + i as f32 * (BUTTON_HEIGHT + 4.0) + note,
+                        top + i as f32 * (BUTTON_HEIGHT + 4.0) * s + note,
                         width,
-                        BUTTON_HEIGHT,
+                        BUTTON_HEIGHT * s,
                     ],
                 )
             })
@@ -644,7 +668,7 @@ impl Launcher {
                 }
                 if let Some(note) = &self.add.note {
                     lines.push(String::new());
-                    lines.extend(super::package::wrap(note));
+                    lines.extend(super::package::wrap_at(note, self.columns()));
                 }
                 (say("OAG_ADD_HEADING"), lines)
             }
@@ -698,17 +722,25 @@ impl Launcher {
             rect: [0.0, 0.0, SCREEN.0, SCREEN.1],
             color: super::BACKDROP,
         }];
-        out.push(text(MARGIN, 24.0, 1.0, super::HEADING, "OPENANTIGRAV"));
+        let s = self.scale();
+        out.push(text(MARGIN, 24.0, s, super::HEADING, "OPENANTIGRAV"));
         let (heading, lines) = self.lines();
-        out.push(text(MARGIN, 40.0, 1.0, super::UNAVAILABLE_COLOUR, &heading));
-        let mut y = super::FIRST_ROW;
+        let heading = shorten(&heading, self.columns());
+        out.push(text(
+            MARGIN,
+            40.0 + 4.0 * (s - 1.0),
+            s,
+            super::UNAVAILABLE_COLOUR,
+            &heading,
+        ));
+        let mut y = super::FIRST_ROW + 8.0 * (s - 1.0);
         for line in &lines {
-            for row in super::package::wrap(line) {
-                out.push(text(MARGIN, y, 1.0, super::TEXT, &row));
-                y += super::ROW;
+            for row in super::package::wrap_at(line, self.columns()) {
+                out.push(text(MARGIN, y, s, super::TEXT, &row));
+                y += super::ROW * s;
             }
             if line.is_empty() {
-                y += super::ROW;
+                y += super::ROW * s;
             }
         }
         if let Step::Working { percent, .. } = &self.add.step {
@@ -736,16 +768,16 @@ impl Launcher {
             if action == Action::Move {
                 out.push(text(
                     MARGIN,
-                    by + BUTTON_HEIGHT + 3.0,
-                    1.0,
+                    by + BUTTON_HEIGHT * s + 3.0,
+                    s,
                     super::DIM,
                     &self.indexes.words.say("OAG_ADD_MOVE_NOTE"),
                 ));
             }
             out.push(text(
-                x + 8.0,
-                by + 4.0,
-                1.0,
+                x + 8.0 * s,
+                by + 4.0 * s,
+                s,
                 if focused { SELECTED } else { super::TEXT },
                 &self.indexes.words.say(action.id()),
             ));
@@ -807,9 +839,10 @@ impl Launcher {
     /// A tick of the pointer on the add screen: hover focuses, a click presses.
     pub(super) fn pointer_add(&mut self, pointer: &Pointer) -> Option<String> {
         let (_, lines) = self.lines();
-        let mut y = super::FIRST_ROW;
+        let s = self.scale();
+        let mut y = super::FIRST_ROW + 8.0 * (s - 1.0);
         for line in &lines {
-            y += super::ROW * super::package::wrap(line).len().max(1) as f32;
+            y += super::ROW * s * super::package::wrap_at(line, self.columns()).len().max(1) as f32;
         }
         if matches!(self.add.step, Step::Working { .. }) {
             y += 18.0;

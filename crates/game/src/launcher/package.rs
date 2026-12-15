@@ -123,15 +123,20 @@ fn short_name(name: &str) -> String {
 }
 
 /// The most characters of the engine's 5x7 face a line holds on the 480-unit screen.
-const LINE: usize = 76;
+pub(super) const LINE: usize = 76;
 
 /// `text` broken at spaces into lines of at most [`LINE`] characters, the
 /// continuation lines indented.
 pub(super) fn wrap(text: &str) -> Vec<String> {
+    wrap_at(text, LINE)
+}
+
+/// [`wrap`] to `columns` characters, for a screen drawn larger.
+pub(super) fn wrap_at(text: &str, columns: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
-            Some(last) if last.chars().count() + 1 + word.chars().count() <= LINE => {
+            Some(last) if last.chars().count() + 1 + word.chars().count() <= columns => {
                 last.push(' ');
                 last.push_str(word);
             }

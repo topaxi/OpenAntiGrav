@@ -87,6 +87,7 @@ impl Source for FileSource {
 
 /// A file that is a stream: a name, a length the provider reported, and a way to open it. A
 /// document picker's file is this (no path, so never renamed or moved).
+#[allow(missing_debug_implementations)]
 pub struct StreamSource {
     name: String,
     len: u64,

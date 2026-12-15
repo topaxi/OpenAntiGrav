@@ -284,15 +284,20 @@ fn copy(
         return Added::Failed("a file cannot be read".to_string());
     }
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
+    // The title's own name, once the copy is read: a picked document was asked about by file name.
+    let named = std::cell::RefCell::new(None);
     let accept = |staged: &[PathBuf]| match launcher::verdict(staged, target, words) {
-        launcher::Verdict::Game { .. } => Ok(()),
+        launcher::Verdict::Game { name } => {
+            *named.borrow_mut() = Some(name);
+            Ok(())
+        }
         launcher::Verdict::Refused(lines) => Err(lines.join(" ").trim().to_string()),
     };
     match oag_install::add(&refs, target, mode, progress, &accept) {
         Outcome::Added { files, left_behind } => {
             let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
             Added::Done {
-                game: game.to_string(),
+                game: named.into_inner().unwrap_or_else(|| game.to_string()),
                 rows: launcher::survey(&paths),
                 left_behind,
             }

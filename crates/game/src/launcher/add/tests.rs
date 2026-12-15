@@ -33,7 +33,7 @@ fn click_on(launcher: &mut Launcher, label: &str) -> Option<String> {
         .draw_add()
         .iter()
         .filter_map(|d| match d {
-            Draw::Fill { rect, .. } if rect[3] == BUTTON_HEIGHT => Some(*rect),
+            Draw::Fill { rect, .. } if rect[3] == BUTTON_HEIGHT * launcher.scale() => Some(*rect),
             _ => None,
         })
         .collect();
@@ -371,6 +371,20 @@ fn the_phones_first_screen_has_only_add_a_game_and_no_drop_line() {
         !shown.join("\n").to_lowercase().contains("drop"),
         "no drop line on a touch screen: {shown:?}"
     );
+    let phone_labels = labels(&launcher.draw_add());
+    assert!(phone_labels.len() >= 3, "{phone_labels:?}");
+    let sizes: Vec<f32> = launcher
+        .draw_add()
+        .iter()
+        .filter_map(|d| match d {
+            Draw::Text { scale, .. } => Some(*scale),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        sizes.iter().all(|s| (*s - 1.5).abs() < f32::EPSILON),
+        "{sizes:?}"
+    );
     let mut by_pad = phone();
     press(&mut by_pad, Button::Cross);
     assert!(by_pad.take_pick_request(), "the pad opens the picker");
@@ -422,4 +436,40 @@ fn a_document_that_will_not_open_is_reported_as_a_failure() {
     let shown = labels(&launcher.draw_add()).join("\n");
     assert!(shown.contains("That did not work"), "{shown}");
     assert!(!launcher.add.documents);
+}
+
+/// Every text of a phone's screens, at its larger size, ends inside the 480-unit screen.
+#[test]
+fn the_phones_screens_fit_the_screen_at_their_larger_size() {
+    let atlas = oag_ui::font::Atlas::build();
+    let fits = |launcher: &Launcher| {
+        for draw in launcher.draw_add() {
+            if let Draw::Text {
+                x, y, scale, text, ..
+            } = draw
+            {
+                let width = oag_ui::font::measure(&atlas, &text) * scale;
+                assert!(x + width <= SCREEN.0, "{text:?} runs off: {x} + {width}");
+                assert!(y + 7.0 * scale <= SCREEN.1, "{text:?} runs off the bottom");
+            }
+        }
+    };
+    let mut launcher = phone();
+    fits(&launcher);
+    launcher.set_no_dialog();
+    fits(&launcher);
+    let mut ask = phone();
+    ask.set_picked_documents(vec![PathBuf::from("document/g.chd")]);
+    ask.take_check_request();
+    ask.set_checked(Checked::Ask {
+        files: vec![PathBuf::from("document/g.chd")],
+        game: "A VERY LONG TITLE OF A WIPEOUT GAME FILE NAME.CHD".into(),
+        plan: plan(3_700_000_000, 13_800_000_000, false),
+    });
+    fits(&ask);
+    ask.finish_add(Added::Failed(
+        "the document could not be read: the system refused: a long reason that wraps over lines"
+            .into(),
+    ));
+    fits(&ask);
 }

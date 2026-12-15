@@ -564,26 +564,6 @@ pub fn clean_leftovers() {
     oag_install::clean_leftovers(&oag_source::source::games_folder());
 }
 
-/// The lines for a build that has nowhere to print `resolve`'s not-found message.
-///
-/// `images` is the directory a disc image is searched for in, spelled the way
-/// `adb push` needs it. Each line fits the 480-unit screen in the engine's own
-/// 5x7 face (74 characters), which is why the destination is a line of its own
-/// and `not_found_lines_fit_the_screen` pins it.
-#[must_use]
-pub fn not_found_notice(images: &str) -> Vec<String> {
-    vec![
-        "OpenAntiGrav ships no game content.".to_string(),
-        "Copy your own disc image onto the device, then start".to_string(),
-        "the app again. From a computer with the phone attached:".to_string(),
-        String::new(),
-        format!("adb push {} \\", oag_source::source::IMAGE_NAMES[0]),
-        format!("  {images}/"),
-        String::new(),
-        "Any .chd or .iso name works; a 2048 .vpk or Omega .pkg too.".to_string(),
-    ]
-}
-
 /// The lines for a desktop build started with nothing to play: a double-click
 /// has no terminal to print `resolve`'s message to, so the window says it.
 ///

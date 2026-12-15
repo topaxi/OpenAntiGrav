@@ -136,9 +136,28 @@ processor, so a normal PC needs the plain `linux-x86_64` AppImage.
 
 ### Android
 
-Android 11 and newer keep an app's files where a phone's file manager cannot
-see them, so the files go in from a computer with a USB cable and `adb`
-(Android's own tool):
+No computer is needed. Install the app (step 1) and start it. With no game on the
+phone it opens a screen headed NO GAME YET with one button, ADD A GAME:
+
+1. Tap **ADD A GAME**. Android's own file picker opens.
+2. Browse to your game file (`.chd`, `.iso`, `.vpk`, `.zip`, or for Omega both `.pkg`
+   files, chosen together) and tap it. Pick from Downloads or any folder or app the
+   picker offers. The app asks for no storage permission: the picker hands it just
+   the files you choose.
+3. The app shows the game's file name, the space it needs and the space the phone has
+   free, then **COPY, KEEP THE ORIGINAL** or **CANCEL**. (There is no move: the picker
+   gives the app a copy to read, never the file itself.) Tap COPY.
+4. The copy shows its percentage and a **CANCEL** button. Keep the phone on; a big game
+   takes minutes, and the screen stays awake while it runs.
+5. When "... is ready to play" appears, tap **OK**. The game starts.
+
+Your file in Downloads stays where it is; delete it afterwards if you want the space
+back (a copy is now in the app's own folder). A cancelled or failed copy leaves nothing
+behind.
+
+Android 11 and newer keep an app's files where a phone's file manager cannot see
+them. If you prefer, or the picker does not offer your file, the files can also go in
+from a computer with a USB cable and `adb` (Android's own tool):
 
 1. On the phone, open Settings, About phone, tap "Build number" seven times.
    Then open the new Developer options and turn on USB debugging.
@@ -159,8 +178,8 @@ picker. See [Android](../tools/android.md).
 
 **Three likely problems (Android)**
 
-1. *The app shows "NO DISC IMAGE FOUND".* The screen prints the exact `adb
-   push` line and folder. Push again to that folder.
+1. *The app shows "NO GAME YET".* No game is in its folder. Tap ADD A GAME, or push
+   one with `adb` as above.
 2. *"INSTALL_FAILED_UPDATE_INCOMPATIBLE" when updating.* The new APK was
    signed with another key. Uninstalling the old app deletes its files,
    including your game files, so push them again afterwards.
@@ -306,7 +325,7 @@ Deck), or the app icon (Android). A window opens.
 - **Nothing found**: a dark screen headed `NO DISC IMAGE FOUND`. It says "put
   your own game files in this folder", spells out the folder for your computer,
   and lists the file endings that work. Press Escape to quit. (Seen 2026-10-07 on Linux
-  in a 1280x720 window. On Android the same screen shows the `adb push` line.)
+  in a 1280x720 window. Android shows the NO GAME YET screen with ADD A GAME instead.)
 
 Controls: arrow keys or WASD steer, X or Return thrust, Q and E are the air
 brakes, Escape goes back. A gamepad works with no setup.
