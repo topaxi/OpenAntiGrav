@@ -25,6 +25,9 @@ file, copy or move with the space shown first, and `.zip` read by content
     pad's buttons (no pad was paired), Omega's two `.pkg` files and a `.vpk`/`.zip`, the Android 8
     to 10 devices. A copy has no foreground service, so a phone that kills the app in the background
     ends it mid-copy; the next start cleans up, the player starts again.
+  - Key 66 (ENTER) sent with `adb shell input keyevent` did nothing on the add screens, while 23
+    (DPAD_CENTER) and 96 (BUTTON_A) operated every button; not investigated (a hardware keyboard on a
+    phone is untested).
   - ADD A GAME exists only while no game is installed; adding a second game on a phone needs the
     "way back to the chooser" item below, or `adb`.
 - **A way back to the chooser** from a running game (CHANGE GAME row): deferred.

@@ -220,7 +220,8 @@ jobs:
 
   # The Android APK: oag-game as a NativeActivity cdylib, built by
   # scripts/build-apk.sh (the same script `just apk` runs). The runner image
-  # ships the SDK, build-tools and a platform; the NDK is pinned here. The
+  # ships the SDK, build-tools, a platform and a JDK (the script compiles one
+  # Java class with javac and d8); the NDK is pinned here. The
   # script unpacks the APK and runs check-leakage.py over it, so nothing
   # extracted can ride along. Signed with the repository's stored sideload key
   # (secrets OAG_APK_KEYSTORE_B64 / OAG_APK_KEYSTORE_PASS) so each build installs

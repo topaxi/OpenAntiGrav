@@ -53,6 +53,7 @@ build_tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V
 platform="$(find "$sdk/platforms" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
 android_jar="$platform/android.jar"
 [ -f "$android_jar" ] || { echo "no android.jar under $platform" >&2; exit 1; }
+command -v javac >/dev/null || { echo "no javac: install a JDK (17 or newer) for the one Java class" >&2; exit 1; }
 llvm_strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 
 # API 26 is the floor: cpal's AAudio backend links libaaudio, which arrived there.

@@ -17,6 +17,7 @@ cargo install cargo-ndk
 
 # One-time: an NDK next to the SDK you already have (ANDROID_HOME).
 sdkmanager "ndk;27.3.13750724" "build-tools;35.0.0"   # zipalign -P 16 needs 35 or newer
+# A JDK (javac) for the one Java class; JDK 17 or 21 both work (the script passes --release 8).
 
 just apk                      # or: scripts/build-apk.sh [--version V] [--debug]
 ```
@@ -365,8 +366,9 @@ minus what a phone cannot do):
 
 - **Receiving the picker's result needs Java.** `ACTION_OPEN_DOCUMENT` answers in
   `Activity.onActivityResult`, which `NativeActivity` never forwards to native code, and
-  `android-activity` 0.6.1 has no hook for it (no `onActivityResult` in its source); `rfd` 0.18, the
-  desktop file window, has no Android backend. So the APK carries one class,
+  `android-activity` 0.6.1 has no hook for it (no `onActivityResult` in its source; upstream issue
+  rust-mobile/android-activity#174, open, asks for exactly this); `rfd` 0.18, the desktop file
+  window, has no Android backend (PolyMeilex/rfd#82, open). So the APK carries one class,
   `crates/mobile/java/org/openantigrav/game/OagActivity.java`, a `NativeActivity` subclass that opens
   the picker, keeps the result, and reads a document as an `InputStream`. `scripts/build-apk.sh` compiles
   it with `javac --release 8` and `d8` into `classes.dex`, sets `android:hasCode="true"` and names the
@@ -374,7 +376,7 @@ minus what a phone cannot do):
   `am start -n <package>/android.app.NativeActivity` (every script here) keeps working. No callback
   runs in native code: the picker's worker polls `takePicked()` every 100 ms, so there is no exported
   `Java_*` symbol and no new `unsafe`. Every call is an instance method on the activity object
-  (`oag_mobile::android::with_activity`, the one wrapper of the activity's reference): a native thread's class
+  (`oag_mobile::android::with_activity`, which wraps the activity through the existing `own_activity`): a native thread's class
   loader does not see the app's own classes, so `FindClass` from a worker would fail.
 - **No storage permission.** The system picker hands the app a one-time read grant on the chosen URI.
   The manifest gained nothing.
@@ -392,6 +394,9 @@ minus what a phone cannot do):
 - **The copy** runs on the `add-game` worker (`app/launcher_stage/adding.rs`), into `.oag-adding/`
   in the games folder, whole and judged before it is renamed into place. The screen is kept on while it
   runs (`FLAG_KEEP_SCREEN_ON`).
+- **Several files at once** reach the app through the picker's `ClipData`: two `.chd` picked together
+  on the S21 showed "Space needed: 409 MB" and both were copied (each is a game of its own; the
+  question names the first).
 - **Left behind: nothing.** A cancel, a refusal, a full disk, a document that vanishes or is revoked
   (the stream's read fails, the add fails with that text) remove the staging folder. A kill or a crash
   mid-copy leaves `.oag-adding/`, which no scan lists, so the launcher never offers a half file as a
