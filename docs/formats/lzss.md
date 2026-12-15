@@ -213,7 +213,7 @@ The game also supports **zlib 1.2.2**, selected by bit 31 of the entry's
 uncompressed-size field. No base-disc archive sets that bit, but Pure's PSN DLC
 packs do (187 of 192 entries in Gamma), and `oag_formats::wad` decodes it
 (`decompress_zlib`, `Compression::Zlib`). See
-[DLC packs](dlc-pack.md#pures-packs-decrypt-with-an-external-key-table). The
+[DLC packs](dlc-pack.md#pures-packs-are-encrypted). The
 game's decoders are at `0x08940f48` (memory) and `0x08940f70` (streaming).
 
 The decoder in the game stages input through a **global** 4 KiB buffer at

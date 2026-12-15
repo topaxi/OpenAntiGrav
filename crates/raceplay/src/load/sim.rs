@@ -191,10 +191,15 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // release it was sold for here, so this is the same call whichever image
     // `source` names - see `docs/formats/dlc-pack.md`. **Which of the two lists
     // actually gets mounted** is `oag_source::title::open_source`'s decision, not this
-    // call site's - see [`oag_source::dlc::pure_packs`] for why a Pure source needs
+    // call site's - see [`oag_source::dlc::is_pure_pack`] for why a Pure source needs
     // its own list rather than reusing Pulse's.
     oag_assets::load_trace::phase("open sources");
-    let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        problems,
+        ..
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );
@@ -212,11 +217,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             options.craft_source.as_deref(),
             (packs, pure_packs),
             || {
-                let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+                let scan = oag_source::dlc::packs_from_defaults(
                     &options.dlc,
                     &oag_source::cache::default_dlc_cache_dir(),
                 );
-                (packs, pure_packs)
+                (scan.pulse, scan.pure)
             },
             &layering,
         )?

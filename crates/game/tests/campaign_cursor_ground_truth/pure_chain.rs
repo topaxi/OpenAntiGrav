@@ -156,17 +156,20 @@ fn quitting_a_race_shows_what_it_opened_before_the_main_menu() {
 /// profile `League Selection` lists Alpha, Delta, Gamma, Omega; the last row of `Team Selection`
 /// is the packs' Haironaut.
 #[test]
-#[ignore = "needs data/images/pure-psp-eu.chd and the Pure packs in data/dlc"]
+#[ignore = "needs data/images/pure-psp-eu.chd and decrypted Pure packs under data/ (oag_testdata::decrypted_pure_dlc)"]
 fn a_pack_leagues_circuit_races_with_a_pack_craft() {
-    if oag_testdata::exact("data/dlc/WipEout Pure - Omega Pack (Europe) (DLC).zip").is_none() {
+    let Some(decrypted) = oag_testdata::decrypted_pure_dlc() else {
         return;
-    }
+    };
     let profile = Profile::fresh("pure-pack-race");
     let config = profile.0.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config directory");
     std::fs::write(
         config.join("settings.toml"),
-        "[dev]\nunlock_everything = false\n",
+        format!(
+            "[dev]\nunlock_everything = false\n[source]\ndlc = [{:?}]\n",
+            decrypted.display().to_string()
+        ),
     )
     .expect("settings.toml");
     let down = |count: usize| "press down; ticks 4; ".repeat(count);

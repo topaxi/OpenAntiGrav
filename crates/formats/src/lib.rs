@@ -9,7 +9,7 @@
 //!
 //! [`wad`] is the archive Pure and Pulse use on PSP and PS2, [`psarc`] the one
 //! Wipeout HD uses on PS3; [`lzss`] is the compression a PS2 WAD entry carries
-//! and [`pure_dlc`] the encryption a Pure PSN pack does. [`sblk`] and
+//! [`sblk`] and
 //! [`ps2_music`] are archives of sound, and [`wwise`] is the PS4 Omega
 //! Collection's Audiokinetic banks. [`xfx`] is the table HD drives a ship's
 //! engine note with.
@@ -35,7 +35,6 @@ pub mod entropy;
 pub mod lzss;
 pub mod ps2_music;
 pub mod psarc;
-pub mod pure_dlc;
 pub mod sblk;
 pub mod sblk_coverage;
 pub mod signature;

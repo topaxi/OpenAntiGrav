@@ -2961,9 +2961,8 @@ share material names.**
   (`crates/render/examples/rcs_preimage_sweep.rs`, reproducible with
   `cargo run --release -p oag-render --example rcs_preimage_sweep -- <image>
   <decrypted EBOOT.elf> <decrypted DFEngine.prx>`): four candidate sources -
-  `EBOOT.elf`'s own identifier-shaped strings, `DFEngine.sprx` decrypted the
-  same way (`rpcs3 --decrypt`, which works on it exactly as it does on
-  `EBOOT.BIN`), every identifier-shaped string inside every
+  `EBOOT.elf`'s own identifier-shaped strings, `DFEngine.sprx` (decrypted, as
+  `EBOOT.BIN` is), every identifier-shaped string inside every
   `.rcsmaterial`/`.rcsmodel`/`.vex` on the disc, and a generated vocabulary
   (the known names' own tokens, recombined camelCase/PascalCase/snake_case,
   with digit suffixes and `_vp`/`_fp`/`Tex`/`Texture`/`Map`/`Colour`/`Color`

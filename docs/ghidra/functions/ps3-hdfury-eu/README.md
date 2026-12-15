@@ -4,8 +4,7 @@ Functions from `PS3_GAME/USRDIR/EBOOT.elf` (Wipeout HD Fury, PS3, BCES-00664),
 language `PowerPC:BE:64:A2ALT-32addr`, big endian.
 
 **The imported file does not exist on the disc.** A PS3 `EBOOT.BIN` is an
-encrypted SELF; what gets analysed is the ELF `rpcs3 --decrypt` writes beside
-it. That makes this the only binary in this tree whose program name differs
+encrypted SELF; what gets analysed is the decrypted ELF. That makes this the only binary in this tree whose program name differs
 from the file the disc ships, and the reason
 `scripts/apply-ghidra-names.py`'s `BINARY_PROGRAMS` carries an `.elf` entry for
 it. Reproduce the whole import with:

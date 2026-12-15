@@ -579,10 +579,9 @@ and EU) - the same absence `dlc-pack.md` and `exhaust.md` have recorded since
 That does not make it a Pulse or Fusion name adrift in this project's docs:
 `data/dlc/` holds seven Wipeout Pure PSN packs, unlike Pulse's four - `A7`,
 `Delta Pack`, `Gamma Pack 1`, `GamesRadar Pack`, `Oblivion`, `Omega Pack`,
-`Voice of Cod`. **Confirmed, not just likely**: the Gamma pack's `pi.wad`
-decrypts (see
-[dlc-pack.md](dlc-pack.md#pures-packs-decrypt-with-an-external-key-table) for
-the algorithm and key table) and its manifest declares
+`Voice of Cod`. **Confirmed, not just likely**: the Gamma pack's `pi.wad`,
+read from a copy decrypted from the player's own disc download (see
+[dlc-pack.md](dlc-pack.md#pures-packs-are-encrypted)), has a manifest that declares
 `<PI_Team name="Vanuber" ... location="Data\Ships\Vanuber">` - no underscore,
 the id `oag_title::race::ShipPaths::hull_entry_name` actually composes a path from, unlike the
 underscored `Van_Uber` spelling every external source and this project's own
