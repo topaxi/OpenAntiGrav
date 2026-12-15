@@ -37,6 +37,7 @@ const TITLE: &Title = &Title {
     },
     other_serials: &[],
     online_by_default: true,
+    mounts_pure_dlc: false,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
         title: "Wipeout Pure",

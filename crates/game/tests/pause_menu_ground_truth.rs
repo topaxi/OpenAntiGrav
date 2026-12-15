@@ -1095,8 +1095,8 @@ mod pure_screens {
         }
         let run = the_race_paused(
             "options",
-            "select pause_options; press cross; ticks 5; expect page=options; press triangle; \
-             ticks 5; expect page=pause; press start; until stage=race; ticks 30",
+            "select pause_options; press cross; until page=options; press triangle; \
+             until page=pause; press start; until stage=race; ticks 30",
         );
         assert_eq!(run.states.last().expect("a state")["stage"], "race");
     }
@@ -1112,7 +1112,7 @@ mod pure_screens {
         }
         let run = the_race_paused(
             "options-pointer",
-            "draw; mouse 720 318; click; ticks 5; expect page=options",
+            "draw; mouse 720 318; click; until page=options",
         );
         assert_eq!(
             run.states.last().expect("a state")["screen"]["id"],
@@ -1229,13 +1229,13 @@ mod y2048_screens {
         let asked = run_2048(
             "quit",
             &format!(
-                "{PAUSED} select pause_quit; press cross; ticks 60; \
-                 expect page=pause_screen:PauseQuitConfirm; press circle; ticks 60; \
-                 expect page=pause; touch tap 930 716; ticks 60; \
-                 expect page=pause_screen:PauseQuitConfirm; press cross; ticks 60; \
-                 expect page=pause; select pause_quit; press cross; ticks 60; \
-                 expect page=pause_screen:PauseQuitConfirm; press up; press cross; ticks 60; \
-                 expect stage=frontend frontend=newFEshell"
+                "{PAUSED} select pause_quit; press cross; \
+                 until page=pause_screen:PauseQuitConfirm; press circle; \
+                 until page=pause; touch tap 930 716; \
+                 until page=pause_screen:PauseQuitConfirm; press cross; \
+                 until page=pause; select pause_quit; press cross; \
+                 until page=pause_screen:PauseQuitConfirm; press up; press cross; \
+                 until stage=frontend frontend=newFEshell"
             ),
         );
         // The first pause, before anything was pressed on it.
@@ -1271,8 +1271,8 @@ mod y2048_screens {
             &format!(
                 "{PAUSED} touch tap 1320 716; until stage=race within 200; ticks 10; \
                  press start; until stage=menu; expect page=pause; ticks 5; \
-                 select pause_restart; press cross; ticks 30; \
-                 expect page=pause_screen:PauseRetryConfirm; press up; press cross; \
+                 select pause_restart; press cross; \
+                 until page=pause_screen:PauseRetryConfirm; press up; press cross; \
                  until stage=race within 4000; ticks 20"
             ),
         );
@@ -1464,13 +1464,12 @@ mod y2048_screens {
         let run = run_2048(
             "pad",
             &format!(
-                "{PAUSED} expect focus=pause_options; press right; ticks 3; \
-                 expect focus=photo_mode; press down; ticks 3; \
-                 expect focus=pause_quit; press right; ticks 3; \
-                 expect focus=pause_restart; press right; ticks 3; \
-                 expect focus=pause_resume; press right; ticks 3; \
-                 expect focus=pause_resume; press up; ticks 3; \
-                 expect focus=pause_restart; press circle; ticks 5; expect page=pause; \
+                "{PAUSED} expect focus=pause_options; press right; until focus=photo_mode; press down; \
+                 until focus=pause_quit; press right; \
+                 until focus=pause_restart; press right; \
+                 until focus=pause_resume; press right; ticks 3; \
+                 expect focus=pause_resume; press up; \
+                 until focus=pause_restart; press circle; ticks 5; expect page=pause; \
                  press start; until stage=race within 200; ticks 10"
             ),
         );

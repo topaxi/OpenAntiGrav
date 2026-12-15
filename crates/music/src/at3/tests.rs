@@ -358,3 +358,25 @@ fn an_absent_cache_file_is_a_miss() {
     };
     assert!(read_cached(Path::new("no/such/cache.s16le"), stereo).is_none());
 }
+
+/// Another process cold on the same stream stages its transcode under the plain atomic
+/// write's fixed temp name; this write neither removes that file nor renames it into place,
+/// so both processes end with the whole cache file.
+#[test]
+fn a_cache_write_leaves_another_processs_staging_file_alone() {
+    let dir = oag_testdata::scratch::dir("at3-shared-write");
+    let out = dir.join("track.s16le");
+    let foreign = dir.join("track.s16le.tmp");
+    std::fs::write(&foreign, "another process, half way").expect("foreign temp");
+    let pcm = Pcm {
+        samples: vec![1, -2, 3, -4],
+        channels: 2,
+        sample_rate: 44_100,
+    };
+    write_cache(&out, &pcm).expect("writes");
+    assert_eq!(std::fs::read(&out).expect("whole file").len(), 8);
+    assert_eq!(
+        std::fs::read_to_string(&foreign).expect("still there"),
+        "another process, half way"
+    );
+}

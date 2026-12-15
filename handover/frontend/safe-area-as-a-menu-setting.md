@@ -44,7 +44,7 @@ What is already known:
 
 - **Corner markers** (optional): a page that draws the safe edge to line up against the TV's. Not built.
 - **Phones and notches** (step 4, out of scope here): the platform insets as the setting's default on a phone.
-- **HD's update packages** (`data/images/hdfury-updates`) are not mounted by the reader and were not searched for a
+- **HD's update packages** (`data/encrypted/packages/hdfury-updates`) are not mounted by the reader and were not searched for a
   second copy of `additional_definition.xml`; the four on-disc copies agree.
 - **The value is one global**: a 96 set on HD is 96 on Pulse too (maintainer's decision); the default is per title.
 - **The boot screens** (logos, language picker, loading's neighbours on a non-touch title) are not inset; their

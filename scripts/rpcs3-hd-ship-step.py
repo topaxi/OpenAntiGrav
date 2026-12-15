@@ -2,7 +2,7 @@
 """HD/Fury's Ship Select step against ours: the original's frame N game frames after the selection moved, N read from RAM.
 
     source data/scratch/<lane>/env.sh ; export XDG_CACHE_HOME=$PWD/data/scratch/<lane>/cache
-    OAG_COMPARE_PLATFORM=hd-fury python3 scripts/rpcs3-drive.py --image data/images/hdfury-ps3-eu.iso serve   # to Main Menu
+    OAG_COMPARE_PLATFORM=hd-fury python3 scripts/rpcs3-drive.py --image data/encrypted/images/hdfury-ps3-eu.iso serve   # to Main Menu
     # walk to Ship Select by hand: `right cross right cross cross`
     uv run --with evdev --with numpy python3 scripts/rpcs3-hd-ship-step.py select --hull harimau   # step to a hull
     OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/emu-run.py -- python3 scripts/rpcs3-hd-ship-step.py timeline \\
@@ -322,7 +322,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--frames", default="6,10,19")
     p.add_argument("--oag-game", default=str(ROOT / "target/debug/oag-game"))
-    p.add_argument("--image", default=str(MAIN / "data/images/hdfury-ps3-eu.iso"))
+    p.add_argument("--image", default=str(MAIN / "data/encrypted/images/hdfury-ps3-eu.iso"))
     import compare_provenance as cp
     cp.add_arguments(p)
     p.set_defaults(run=cmd_pairs)

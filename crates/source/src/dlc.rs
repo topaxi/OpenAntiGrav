@@ -147,18 +147,16 @@ fn scan(roots: &[PathBuf], cache_dir: &Path) -> Scan {
             let name = name_of(&zip);
             warn_encrypted_once(&name);
             encrypted.push(name);
+            // Not extracted either: the cache folder goes by the zip's name, and may still
+            // hold a decrypted pack an earlier zip of that name left there.
+            continue;
         }
         match ensure_extracted(&zip, cache_dir) {
             // A zip holding no archive is not a failure - a player's DLC folder
-            // legitimately holds zips that are nothing to do with this game. An
-            // encrypted Pure zip has its own report above. Gathered into one
-            // line rather than one each, so an unrelated folder of zips does
+            // legitimately holds zips that are nothing to do with this game. Gathered
+            // into one line rather than one each, so an unrelated folder of zips does
             // not print a line on every boot.
-            Ok(unpacked) if !unpacked.is_dir() => {
-                if !encrypted.contains(&name_of(&zip)) {
-                    empty.push(name_of(&zip));
-                }
-            }
+            Ok(unpacked) if !unpacked.is_dir() => empty.push(name_of(&zip)),
             Ok(unpacked) => {
                 if !all_roots.contains(&unpacked) {
                     all_roots.push(unpacked);

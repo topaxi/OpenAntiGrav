@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the PSN WipEout HD (NPEA00057) update packages into data/images/hd-psn-updates/.
+# Download the PSN WipEout HD (NPEA00057) update packages into data/encrypted/packages/hd-psn-updates/.
 # The packages are served over plain http; each is checked against the SHA-1 from
 # Sony's update manifest (hashes copied here, since the manifest host's
 # certificate no longer verifies). The manifest hash is the SHA-1 of the file
@@ -9,7 +9,7 @@ set -euo pipefail
 
 pkg_sha1() { head -c "$(( $(stat -c%s "$1") - 32 ))" "$1" | sha1sum | cut -d' ' -f1; }
 
-dest="${1:-$(dirname "$0")/../data/images/hd-psn-updates}"
+dest="${1:-$(dirname "$0")/../data/encrypted/packages/hd-psn-updates}"
 base="http://b0.ww.np.dl.playstation.net/tppkg/np/NPEA00057/NPEA00057_T19/48533f22292cfc63"
 
 mkdir -p "$dest"

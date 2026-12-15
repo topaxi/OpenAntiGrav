@@ -108,7 +108,7 @@ live state by itself: poll `VmRSS` every 20 ms and keep the last value of
 # a profile of its own; MESA_VK_DEVICE_SELECT=1002:164e! is the Raphael iGPU, 1002:747e! the RX 7800 XT
 export XDG_CONFIG_HOME=$P/c XDG_DATA_HOME=$P/d XDG_STATE_HOME=$P/s
 env -u DISPLAY -u WAYLAND_DISPLAY MESA_VK_DEVICE_SELECT=1002:164e! \
-  oag-game data/images/hdfury-ps3-eu.iso --no-audio --no-intro --state-log state.jsonl --drive '
+  oag-game data/images/hdfury-ps3-eu-dec.iso --no-audio --no-intro --state-log state.jsonl --drive '
     boot; select racebox; press cross; until page=race
     select launch_race; press cross; until screen=picker within 600; press cross
     until screen=picker within 600; press cross; until stage=race within 3000; ticks 3000; escape; ticks 60

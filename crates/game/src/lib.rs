@@ -51,6 +51,7 @@ pub mod hud_views;
 pub mod icon;
 pub mod idle;
 pub mod music_pad;
+pub mod notice;
 pub mod pause;
 pub mod pending_race;
 pub mod photo;

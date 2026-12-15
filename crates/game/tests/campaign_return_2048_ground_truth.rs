@@ -33,9 +33,9 @@ const TO_GRID: &str = r#"
 
 /// From the map on `Event 1` into `Event 2`'s race.
 const RACE_EVENT_2: &str = r#"
-    press right; ticks 30
-    expect map_event="2048 - Event 2"
-    press cross; ticks 30; press cross
+    press right
+    until map_event="2048 - Event 2"
+    press cross; until event_card=0 within 600; press cross
     until stage=race within 6000
 "#;
 
@@ -228,7 +228,7 @@ fn the_select_team_confirm_tick_leaves_for_a_click_and_for_cross() {
         false,
         &format!(
             "{TO_MAP}
-             press cross; ticks 60
+             press cross; until event_card=0 within 600
              mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
              mouse 1323 720; ticks 10; click; until frontend=newFEshell within 300; ticks 30
              mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
@@ -250,7 +250,7 @@ fn a_new_craft_looked_at_in_select_team_is_saved_as_seen() {
         false,
         &format!(
             "{TO_MAP}
-             press cross; ticks 60
+             press cross; until event_card=0 within 600
              mouse 935 720; ticks 10; click; until frontend=team within 300; ticks 30
              press down; ticks 30
              mouse 1323 720; ticks 10; click; until frontend=newFEshell within 300; ticks 30"
@@ -296,9 +296,9 @@ fn quit_after_a_restart_returns_to_the_map() {
              until stage=race within 6000
              {quit}
              {BACK_ON_EVENT_2}
-             press left; ticks 30
-             expect map_event=\"2048 - Event 1\"
-             press cross; ticks 30; press cross
+             press left
+             until map_event=\"2048 - Event 1\"
+             press cross; until event_card=0 within 600; press cross
              until stage=race within 6000
              {quit}
              until stage=frontend within 600
@@ -321,9 +321,9 @@ fn a_downloadable_campaigns_cell_returns_to_its_own_map() {
             "{TO_MAP}
              press circle; until frontend=GameModeChoice within 300
              press right; ticks 5; press cross; ticks 90
-             press right; ticks 40
-             expect frontend=newFEshell map_event=grid0_4_2
-             press cross; ticks 30; press cross
+             press right
+             until frontend=newFEshell map_event=grid0_4_2
+             press cross; until event_card=0 within 600; press cross
              until stage=race within 6000
              {quit}
              until stage=frontend within 600
@@ -347,9 +347,9 @@ fn a_refused_tier_cell_returns_to_its_own_map() {
             "{TO_MAP}
              press circle; until frontend=GameModeChoice within 300
              press right; ticks 5; press cross; ticks 90
-             press right; ticks 40
-             expect frontend=newFEshell map_event=grid0_4_2
-             press cross; ticks 30; press cross; ticks 60
+             press right
+             until frontend=newFEshell map_event=grid0_4_2
+             press cross; until event_card=0 within 600; press cross; ticks 60
              expect stage=frontend frontend=newFEshell map_event=grid0_4_2
              ticks 30; press circle; until frontend=GameModeChoice within 300"
         ),
@@ -403,7 +403,7 @@ fn omegas_2048_event_returns_to_the_map_over_its_chooser() {
         "boot; until stage=menu within 6000
              select campaign; press cross; until screen=campaign within 900
              ticks 30; press cross; until stage=frontend within 600; ticks 60
-             press cross; ticks 30; press cross
+             press cross; until event_card=0 within 600; press cross
              until stage=race within 12000
              ticks 120; press start; ticks 60; select pause_quit; press cross
              until stage=frontend within 600
@@ -418,8 +418,8 @@ fn omegas_2048_event_returns_to_the_map_over_its_chooser() {
 /// down from the screen's own start), the confirm tick, back on the card, Launch; stops on the
 /// loading screen, where the race reports the craft it was handed.
 const PICK_AG_FIGHTER_AND_LAUNCH: &str = r#"
-    press cross; ticks 30; press square; ticks 60
-    expect frontend=team
+    press cross; until event_card=0 within 600; press square
+    until frontend=team
     press right; ticks 20; press down; ticks 20; press cross
     until frontend=newFEshell within 300
     ticks 30; press cross
@@ -428,7 +428,7 @@ const PICK_AG_FIGHTER_AND_LAUNCH: &str = r#"
 
 /// The same card and Launch with no visit to Select Team.
 const LAUNCH_FROM_THE_CARD: &str =
-    "press cross; ticks 30; press cross; until stage=loading within 600";
+    "press cross; until event_card=0 within 600; press cross; until stage=loading within 600";
 
 /// The craft picked on Select Team is the one the next race loads, and the profile keeps it:
 /// a second launch of the game, never touching Select Team, flies it too. Before, the lookup
@@ -491,8 +491,8 @@ fn an_event_that_bars_the_craft_opens_select_team_and_launches_with_the_pick() {
         &format!(
             "{TO_MAP}
              expect map_event=\"2050 - Event 3\" stored_team=Feisar2048
-             press cross; ticks 30; press cross; ticks 60
-             expect frontend=team
+             press cross; ticks 30; press cross
+             until frontend=team
              press cross
              until stage=loading within 900
              expect race.team=\"Feisar2048\\3\""

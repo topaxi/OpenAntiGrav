@@ -1,7 +1,7 @@
 # Vita packages: `.vpk` read in place, `.pkg` refused by name
 
-**Status: `.vpk` read in place and proven; `.pkg` + zRIF blocked on a
-console-derived key, with the evidence below.** Written 2026-10-07 by the
+**Status: `.vpk` read in place and proven; a `.pkg` is refused, because this
+project does not decrypt.** Written 2026-10-07 by the
 `direct-read` lane. Applies to Wipeout 2048 (PCSF00007 EU, PCSA00015 USA).
 
 | Input | What it is | Read in place? |
@@ -9,7 +9,7 @@ console-derived key, with the evidence below.** Written 2026-10-07 by the
 | Extracted folder (`data/extracted/vita/<ID>/base`, `patch-v104`, `dlc1`, `dlc2`) | Plain files | Yes, since before this lane |
 | NoNpDrm folder | The same: an installed game's folder, `sce_sys/package/work.bin` beside it | Yes - it **is** the extracted-folder shape; `work.bin` is for the console's `eboot.bin`, which this engine never runs |
 | `.vpk` | A ZIP of that folder | **Yes, new**: `oag_disc::vpk` |
-| `.pkg` (+ zRIF / `.rif` / `work.bin`) | PSN package | **No**: the PFS layer's file key is derived by the console's F00D, see below |
+| `.pkg` | PSN package | **No**: its files are encrypted and this project does not decrypt, see below |
 
 ## `.vpk`
 
@@ -185,47 +185,12 @@ outside the file tree; `just omega-art` writes them to the same `sce_sys/pic0.pn
 name beside the unpacked folder, which the card then reads like this one
 ([PS4 packages](ps4-package.md#system-art)).
 
-## `.pkg`: the outer layer reads, the PFS layer does not
+## `.pkg`: refused
 
-**The outer layer** (public, [pkg2zip](https://github.com/mmozeiko/pkg2zip),
-public domain) was read with a throwaway script on `2048-vita-eu.pkg`: header
-magic `0x7f504b47`, `content_type 0x15` (Vita app), key type 2, 493 items, the
-item table and names AES-128-CTR under a key made by ECB-encrypting the header
-IV with one of three fixed package keys, the counter being the IV plus the
-16-byte block index. That decrypts `sce_sys/param.sfo` (identical to the
-extracted copy) and exposes `sce_pfs/files.db` (`SCENGPFS`, version 3, image spec
-1, 0x400-byte pages, B-tree order 10, `files_salt` 0) and `sce_pfs/unicv.db`
-(`SCEIRODB`, 2,008,064 bytes). **No package key is shipped in this
-repository**: nothing here needs one.
-
-**The PFS layer is what hides the game files** (`PSP2/data.psarc`,
-`sce_module/*`, `eboot.bin`, and `sce_sys/livearea/contents/template.xml`, the
-smallest, 264 bytes, which differs from its extracted copy after the outer layer
-is removed). The known offline derivations were tried against that file's first
-block, where plaintext is known, so the unknown cipher mask falls out directly
-(`P0 = D(C0) xor mask`):
-
-| Derivation (from `psvpfstools`, which ships no licence file, so read only as a cross-check and not copied) | Result |
-| --- | --- |
-| key = klicensee, mask = HMAC-SHA1(`hmac_key0`, `icv_salt`) for `icv_salt` 0..199,999, one and two salts | no match |
-| key and mask from `SHA1(klicensee)` and `SHA1(salt, n)` (`generate_enckeys`), salt 0..299,999 | no match |
-| key = klicensee, mask = HMAC-SHA1(`hmac_key0`, any 4/8/16/20 byte window of the first 8 KiB of `files.db` or `unicv.db`) (the `dbseed` form) | no match |
-
-And that tool's own gamedata path sets `CRYPTO_ENGINE_CRYPTO_USE_KEYGEN`, where
-the file key is `AESCBCDecryptWithKeygen(klicensee, key_id)`: a call into the
-console's F00D secure processor, which `psvpfsparser` serves from an HTTP
-service (`F00DUrlKeyEncryptor` sends the key and takes the derived key back) or
-a cache file. The project's own `data/README.md` already says the extraction used
-that tool. **Conclusion, confidence 75**: reading a Vita `.pkg` offline would need
-a hardware-derived key, which is not a public package constant and is outside
-the 2026-10-07 decision (`docs/overview/legal.md`). It is not higher
-because the negative result is one file under three families of derivation,
-not a proof over every branch of the tool.
-
-So a `.pkg` is **refused by name**: `DiscImage::open` on a `\x7fPKG` file says it
-is a Vita `.pkg`, why, and to use a NoNpDrm `.vpk` or folder instead (checked on
-both real 2048 packages). A zRIF still has a use - the NpDrm SELF of `eboot.bin`
-- but the engine never reads that.
+A package wraps the game in two encrypted layers, and this project decrypts neither
+([legal.md](../overview/legal.md#no-circumvention)). So a `.pkg` is **refused by
+name**: `DiscImage::open` on a `\x7fPKG` file says it is a Vita `.pkg`, why, and to use
+a `.vpk` or folder with plain files instead (checked on both real 2048 packages).
 
 ## Omega and 2048
 

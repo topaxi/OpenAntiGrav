@@ -517,6 +517,11 @@ fn transcode_in_process(riff: &[u8], out: &Path, format: Format) -> Result<()> {
 /// Writes decoded samples to their cache file, atomically: a half-written file
 /// can be a whole number of frames, which [`read_cached`] would play short.
 ///
+/// Two processes cold on the same stream (parallel tests, two games on one cache) each
+/// stage under a name of their own ([`oag_io::write_shared`]); the plain atomic write's
+/// shared temp name has one of them rename the other's file out from under it, and that
+/// one finds no file (`No such file or directory`) and its track silent.
+///
 /// # Errors
 ///
 /// A directory or a file that will not write.
@@ -526,7 +531,8 @@ pub fn write_cache(out: &Path, pcm: &Pcm) -> Result<()> {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     }
     let bytes: Vec<u8> = pcm.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-    oag_io::write_bytes(out, bytes).with_context(|| format!("writing {}", out.display()))
+    let staging = out.parent().unwrap_or_else(|| Path::new("."));
+    oag_io::write_shared(out, staging, bytes).with_context(|| format!("writing {}", out.display()))
 }
 
 /// Whether the `fmt ` chunk's subformat says ATRAC3+: [`describe`] takes any

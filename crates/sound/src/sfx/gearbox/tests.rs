@@ -9,6 +9,7 @@ fn inputs(speed_field: f32, pedal: f32) -> Inputs {
     Inputs {
         speed_field,
         pedal,
+        lean: 0.0,
         player: false,
         racing: true,
         internal: false,
@@ -122,18 +123,30 @@ fn a_release_plays_the_dec_of_the_gear_and_walks_down_to_one() {
 }
 
 #[test]
-fn the_shifted_voice_rises_as_the_pedal_falls_and_the_plain_one_as_it_rises() {
-    let mut machine = Machine::default();
-    assert_eq!(machine.gains(), (1.0, 0.0));
-    for pedal in [100.0, 80.0, 60.0, 40.0] {
-        step(&mut machine, inputs(field(200.0), pedal));
+fn the_shifted_voice_comes_in_with_the_lean_to_either_side_and_goes_as_it_levels() {
+    for side in [1.0, -1.0] {
+        let mut machine = Machine::default();
+        let mut lean = |size: f32| {
+            let mut i = inputs(field(200.0), 100.0);
+            i.lean = side * size;
+            step(&mut machine, i);
+            (machine.gains(), machine.bend())
+        };
+        let near = |(plain, shifted): (f32, f32), want: f32| {
+            assert!((shifted - want).abs() < 1e-6, "{shifted} for {want}");
+            assert!((plain - (1.0 - want)).abs() < 1e-6, "{plain} for {want}");
+        };
+        assert_eq!(lean(0.0), ((1.0, 0.0), 0));
+        lean(0.2);
+        lean(0.6);
+        let (gains, bend) = lean(1.0);
+        near(gains, 0.075);
+        // A fifth of the full range down, whichever side.
+        assert_eq!(bend, -6553);
+        // A lean held still moves neither, and the pedal has no say.
+        assert_eq!(lean(1.0), (gains, bend));
+        near(lean(0.5).0, 0.05);
     }
-    let (plain, shifted) = machine.gains();
-    assert!((plain - 0.85).abs() < 1e-6, "{plain}");
-    assert!((shifted - 0.15).abs() < 1e-6, "{shifted}");
-    // A pedal held still moves neither.
-    step(&mut machine, inputs(field(200.0), 40.0));
-    assert_eq!(machine.gains(), (plain, shifted));
 }
 
 #[test]
@@ -206,6 +219,114 @@ fn only_the_five_2048_teams_have_a_ship_number() {
     );
 }
 
+#[test]
+fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 22_050], 1, 22_050).expect("a sound"));
+    let mut bands = Bands::new();
+    for (shifted, down) in [(false, 4), (true, 12)] {
+        let sound = Arc::clone(&sound);
+        bands.insert(("Low", true, shifted, 1), BandSound { sound, down, up: 0 });
+    }
+    for variant in [2, 3] {
+        for shifted in [false, true] {
+            let copy = bands[&("Low", true, shifted, 1)].clone();
+            bands.insert(("Low", true, shifted, variant), copy);
+        }
+    }
+    let set = Set {
+        ships: BTreeMap::from([(1, Arc::new(bands))]),
+        shots: BTreeMap::new(),
+    };
+    let mut craft = Craft::new(Arc::new(set), 1).expect("a craft");
+    let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(1));
+    let mut tick = |i: Inputs| {
+        craft.tick(
+            &mut mixer,
+            &mut rng,
+            i,
+            true,
+            Place {
+                position: [0.0; 3],
+                bus: Bus::Sfx,
+            },
+            &oag_audio::Listener::at_origin(),
+        );
+        [ACCEL_PLAIN, ACCEL_SHIFTED].map(|slot| craft.voices[slot].and_then(|id| mixer.pitch(id)))
+    };
+    tick(inputs(0.0, 0.0));
+    assert_eq!(tick(inputs(field(200.0), 100.0)), [Some(1.0), Some(1.0)]);
+    let mut leaning = inputs(field(200.0), 100.0);
+    leaning.lean = -1.0;
+    let semitones = tick(leaning).map(|pitch| pitch.expect("a playing voice").log2() * 12.0);
+    for (got, want) in semitones.into_iter().zip([-0.8, -2.4]) {
+        assert!((got - want).abs() < 1e-3, "{got} semitones for {want}");
+    }
+}
+
+#[test]
+fn every_alternate_of_a_bag_plays_once_before_any_plays_again() {
+    let (mut bag, mut rng) = (Bag::default(), Rng::new(7));
+    let rounds: Vec<Vec<usize>> = (0..20)
+        .map(|_| (0..7).map(|_| bag.draw(7, &mut rng)).collect())
+        .collect();
+    for round in &rounds {
+        let mut seen = round.clone();
+        seen.sort_unstable();
+        assert_eq!(seen, [0, 1, 2, 3, 4, 5, 6], "{round:?}");
+    }
+    assert!(
+        rounds.windows(2).any(|w| w[0] != w[1]),
+        "the order never changes"
+    );
+}
+
+#[test]
+fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 2_205], 1, 22_050).expect("a sound"));
+    let gear = vec![vec![CueVoice::plain(sound, false)]; 7];
+    let set = Set {
+        ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
+        shots: BTreeMap::from([(Shot::Gear, gear)]),
+    };
+    for seed in 1..4 {
+        let mut craft = Craft::new(Arc::new(set.clone()), 1).expect("a craft");
+        let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(seed));
+        let mut posted = 0;
+        for n in 0..2_000 {
+            // At rest first, which puts the box in gear; then the pedal pumped at speed.
+            let (speed, pedal) = match n {
+                0..10 => (0.0, 0.0),
+                n if n % 20 < 10 => (field(200.0), 100.0),
+                _ => (field(200.0), 0.0),
+            };
+            let mut i = inputs(speed, pedal);
+            i.player = true;
+            let actions = craft.tick(
+                &mut mixer,
+                &mut rng,
+                i,
+                true,
+                Place {
+                    position: [0.0; 3],
+                    bus: Bus::Sfx,
+                },
+                &oag_audio::Listener::at_origin(),
+            );
+            posted += actions
+                .iter()
+                .filter(|a| **a == Action::Shot(Shot::Gear))
+                .count();
+            if posted >= 7 {
+                break;
+            }
+        }
+        assert_eq!(posted, 7, "the box posted too few gear-downs");
+        let mut played = craft.machine.gear_bag.played.clone();
+        played.sort_unstable();
+        assert_eq!(played, [0, 1, 2, 3, 4, 5, 6], "seed {seed}");
+    }
+}
+
 mod pause {
     use super::*;
     use crate::sfx::{Banks, Cue, Loaded, RaceFrame};
@@ -214,6 +335,12 @@ mod pause {
     const TEAM: &str = r"Feisar2048\3";
 
     fn banks() -> Banks {
+        banks_of_lengths([4.0; VARIANTS])
+    }
+
+    /// Banks whose alternate `n` plays for `seconds[n - 1]`, so which alternate a pair drew
+    /// decides when its gear ends.
+    fn banks_of_lengths(seconds: [f32; VARIANTS]) -> Banks {
         let sound =
             Arc::new(oag_audio::Sound::new(vec![1_000; 44_100 * 4], 1, 44_100).expect("a sound"));
         let mut bands = Bands::new();
@@ -221,7 +348,16 @@ mod pause {
             for accel in [true, false] {
                 for shifted in [false, true] {
                     for variant in 1..=VARIANTS as u8 {
-                        bands.insert((band, accel, shifted, variant), Arc::clone(&sound));
+                        let length = (44_100.0 * seconds[usize::from(variant) - 1]) as usize;
+                        let sound = Arc::new(
+                            oag_audio::Sound::new(vec![1_000; length], 1, 44_100).expect("a sound"),
+                        );
+                        let band_sound = BandSound {
+                            sound,
+                            down: 0,
+                            up: 0,
+                        };
+                        bands.insert((band, accel, shifted, variant), band_sound);
                     }
                 }
             }
@@ -271,6 +407,8 @@ mod pause {
             player_slot: 0,
             throttle: pedal,
             thrusts,
+            leans: Default::default(),
+            speed_class: None,
             internal_view: false,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,
             running: true,
@@ -288,6 +426,55 @@ mod pause {
         let voices = audio.sfx.as_ref().expect("a race");
         let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
         audio.output().with_mixer(|mixer| craft.open_voices(mixer))
+    }
+
+    /// A pause in a lift-off ends the Dec pair, and the resume starts it again: that start is not
+    /// a gear change, so `Ship_Gear` stays silent there and plays on the next one.
+    #[test]
+    fn a_lift_off_resumed_from_a_pause_starts_its_pair_without_ship_gear() {
+        let gear = Action::Shot(Shot::Gear);
+        let coasting = |decel_over| Inputs {
+            player: true,
+            internal: true,
+            decel_over,
+            ..inputs(field(300.0), 0.0)
+        };
+        let mut machine = Machine::default();
+        step(&mut machine, inputs(0.0, 0.0));
+        step(&mut machine, inputs(field(300.0), 100.0));
+        assert!(step(&mut machine, coasting(false)).contains(&gear));
+        machine.gear_bag.played.push(3);
+
+        let set = Set {
+            ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
+            shots: BTreeMap::new(),
+        };
+        let mut resumed = Craft::new(Arc::new(set), 1)
+            .expect("a craft")
+            .with_kept(Kept {
+                machine,
+                playheads: [None; 4],
+            })
+            .machine;
+        assert_eq!(
+            resumed.gear_bag.played,
+            [3],
+            "the alternates played are kept"
+        );
+        let actions = step(&mut resumed, coasting(false));
+        assert!(
+            starts(&actions).is_some_and(|band| !band.accel),
+            "{actions:?}"
+        );
+        assert!(
+            !actions
+                .iter()
+                .any(|a| matches!(a, Action::Shot(Shot::Gear | Shot::GearChange))),
+            "{actions:?}"
+        );
+        step(&mut resumed, coasting(true));
+        let next = step(&mut resumed, coasting(false));
+        assert!(next.contains(&gear), "{next:?}");
     }
 
     /// A box built from nothing sits in no gear until the craft stands still with the pedal up,
@@ -318,5 +505,101 @@ mod pause {
             audio.tick();
         }
         assert!(sounding(&audio) > 0, "and the box sounds after the resume");
+    }
+
+    /// Each band voice's gain, pitch and how far into its waveform it stands.
+    fn band_voices(audio: &crate::Audio) -> [Option<(f32, f32, f64)>; 4] {
+        let voices = audio.sfx.as_ref().expect("a race");
+        let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
+        audio.output().with_mixer(|mixer| {
+            craft.voices.map(|slot| {
+                let id = slot?;
+                Some((mixer.gain(id)?, mixer.pitch(id)?, mixer.position(id)?))
+            })
+        })
+    }
+
+    /// A pause ends the gearbox's voices and the resume makes them again, so the pair that was
+    /// sounding has to start again where it stood and the alternates drawn after it have to be
+    /// the ones an unpaused race draws: a pair of another length ends on another tick, and the
+    /// gear climb, and with it which waveform sounds, drifts from the race that never paused.
+    /// The gains and pitches come from the kept box and agree; the positions are what the
+    /// restart has to keep, to 0.1 ms, which is two frames of the shortest bank.
+    #[test]
+    fn a_craft_sounds_the_same_through_a_pause_as_it_does_unpaused() {
+        let banks = banks_of_lengths([1.0, 1.7, 2.9]);
+        let (mut control, ..) = psp_boot_fixture();
+        let (mut paused, ..) = psp_boot_fixture();
+        for audio in [&mut control, &mut paused] {
+            audio.race_tick(frame(&banks, 0.0, 0.0));
+            for _ in 0..40 {
+                audio.race_tick(frame(&banks, 300.0, 100.0));
+                audio.tick();
+            }
+        }
+        paused.park_race_sfx();
+        let mut restarts = 0;
+        let mut was = band_voices(&control)[0].map(|(_, _, at)| at);
+        for tick in 0..600 {
+            for audio in [&mut control, &mut paused] {
+                audio.race_tick(frame(&banks, 300.0, 100.0));
+                audio.tick();
+            }
+            let (a, b) = (band_voices(&control), band_voices(&paused));
+            for (slot, (a, b)) in a.into_iter().zip(b).enumerate() {
+                match (a, b) {
+                    (None, None) => {}
+                    (Some(a), Some(b)) => {
+                        assert!(
+                            (a.0 - b.0).abs() < 1e-6,
+                            "tick {tick} voice {slot}: gain {a:?} {b:?}"
+                        );
+                        assert!(
+                            (a.1 - b.1).abs() < 1e-6,
+                            "tick {tick} voice {slot}: pitch {a:?} {b:?}"
+                        );
+                        assert!(
+                            (a.2 - b.2).abs() < 1e-4,
+                            "tick {tick} voice {slot}: position {a:?} {b:?}"
+                        );
+                    }
+                    _ => panic!("tick {tick} voice {slot}: {a:?} against {b:?}"),
+                }
+            }
+            let now = a[0].map(|(_, _, at)| at);
+            if now < was {
+                restarts += 1;
+            }
+            was = now;
+        }
+        assert!(
+            restarts >= 2,
+            "the run saw {restarts} pairs end; it must cover the gear climb"
+        );
+    }
+
+    /// A seek rebuilds the voices from the state, with no box to keep: a box made from nothing sits
+    /// in no gear, so a craft cruising at the seek's tick stayed silent until its next stop.
+    #[test]
+    fn a_craft_cruising_at_a_seek_sounds_at_once() {
+        let banks = banks();
+        let (mut audio, ..) = psp_boot_fixture();
+        audio.rebuild_race_sfx(frame(&banks, 300.0, 100.0), 600);
+        audio.tick();
+        assert!(
+            sounding(&audio) > 0,
+            "the box sounds on the seek's own tick"
+        );
+        let after = audio.sfx.as_ref().expect("a race").gearbox[0]
+            .as_ref()
+            .expect("a gearbox for slot 0")
+            .machine()
+            .gear();
+        assert_eq!(after, 1);
+        for _ in 0..30 {
+            audio.race_tick(frame(&banks, 300.0, 100.0));
+            audio.tick();
+        }
+        assert!(sounding(&audio) > 0, "and goes on sounding");
     }
 }

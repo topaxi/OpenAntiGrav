@@ -1,7 +1,7 @@
 //! `oag-server lobby`: the online lobby, one process for every title it has an image for.
 //!
 //! ```sh
-//! oag-server lobby --image data/images/pulse-psp-eu.chd --image data/images/hdfury-ps3-eu.iso \
+//! oag-server lobby --image data/images/pulse-psp-eu.chd --image data/images/hdfury-ps3-eu-dec.iso \
 //!     --listen '[::]:60000' --race-listen '[::]:60001'
 //! # prints: lobby cert-hash <64 hex digits>
 //! ```

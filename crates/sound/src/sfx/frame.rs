@@ -4,6 +4,7 @@
 //! sound data only; nothing here can step the simulation.
 
 use oag_core::math::Vec3;
+use oag_tables::handling::SpeedClass;
 use oag_weapons::projectile::leach_beam::Beam;
 use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
@@ -48,6 +49,12 @@ pub struct RaceFrame<'a> {
     pub throttle: f32,
     /// Every grid slot's throttle, `0..=100`: 2048's gearbox runs for each craft.
     pub thrusts: [f32; oag_gameplay::MAX_SHIPS],
+    /// Every grid slot's steer lean (`oag_physics::ShipState::steer_lean_follower`): 2048's
+    /// engine follows it.
+    pub leans: [f32; oag_gameplay::MAX_SHIPS],
+    /// The race's speed class, `None` where the race has none (Zone) or the title's name for
+    /// it is not one [`SpeedClass`] knows.
+    pub speed_class: Option<SpeedClass>,
     /// Whether the player's view is the internal one.
     pub internal_view: bool,
     /// Every projectile slot, read after the tick has run.

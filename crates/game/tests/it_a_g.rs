@@ -22,6 +22,7 @@ mod benchmark_stats_ground_truth;
 mod bomb_orbit_ground_truth;
 mod boot_ground_truth;
 mod boot_legal_wrap_ground_truth;
+mod boot_notice_ground_truth;
 mod campaign_cell_class_census_ground_truth;
 mod campaign_cursor_ground_truth;
 mod campaign_medal;

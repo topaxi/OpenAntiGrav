@@ -26,6 +26,7 @@ use oag_sound::sfx::{
     Banks, GearboxAction, GearboxCraft, GearboxInputs, GearboxPlace, GearboxShot, XfadeCraft,
     XfadeInputs, XfadeSource, gearbox_ship_number,
 };
+use oag_tables::handling::SpeedClass;
 
 const SAMPLE_RATE: u32 = 48_000;
 const TICK_HZ: u32 = 60;
@@ -83,14 +84,16 @@ fn tick(
     craft: &mut XfadeCraft,
     mixer: &mut Mixer,
     speed_field: f32,
-    throttle: f32,
+    lean: f32,
     out: &mut Vec<f32>,
 ) {
     craft.tick(
         mixer,
         XfadeInputs {
             speed_field,
-            throttle: Some(throttle),
+            throttle: None,
+            lean,
+            class: Some(SpeedClass::FLASH),
         },
         true,
         [0.0; 3],
@@ -122,7 +125,7 @@ fn every_team_table_loads_with_its_looping_layers_in_both_modes() {
 
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulator() {
+fn a_craft_at_rest_sounds_and_a_lean_bends_the_idle_layer_through_the_modulator() {
     let Some((banks, _)) = load(false) else {
         return;
     };
@@ -150,19 +153,19 @@ fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulat
     // it by its pitch curve at channel 4's value, which is zero at rest.
     assert!((idle.gain - 646.0 / 1024.0).abs() < 1e-4, "{idle:?}");
     for _ in 0..120 {
-        tick(&mut craft, &mut mixer, 0.0, 100.0, &mut out);
+        tick(&mut craft, &mut mixer, 0.0, -1.3, &mut out);
     }
-    let pressed = craft.level(0).expect("layer 0");
-    println!("idle layer: rest {idle:?}, pedal down {pressed:?}");
+    let leaning = craft.level(0).expect("layer 0");
+    println!("idle layer: rest {idle:?}, leaning {leaning:?}");
     assert!(
-        pressed.bend > idle.bend,
-        "the pedal did not bend the idle layer"
+        leaning.bend > idle.bend,
+        "the lean did not bend the idle layer"
     );
 }
 
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
+fn every_team_has_its_48_band_cues_and_every_one_shot() {
     let Some((banks, report)) = load(false) else {
         return;
     };
@@ -173,6 +176,7 @@ fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
     }
     for shot in [
         GearboxShot::GearUp,
+        GearboxShot::Gear,
         GearboxShot::GearChange,
         GearboxShot::Press,
         GearboxShot::PressLow,
@@ -180,14 +184,16 @@ fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
     ] {
         assert!(gearbox.has_shot(shot), "{shot:?} did not load: {report:#?}");
     }
-    // `Ship_Gear` binds no waveform in the bank, and the report says so.
-    assert!(!gearbox.has_shot(GearboxShot::Gear));
-    assert!(
-        report
-            .iter()
-            .any(|l| l.starts_with("gearbox: Ship_Gear not loaded")),
-        "{report:#?}"
-    );
+    // Each alternate of the two gear cues authors a wide pair, a narrow pair and one
+    // centred voice, by cue variable 2. Their emitter holds 2, the centred voice.
+    for (shot, count) in [(GearboxShot::Gear, 7), (GearboxShot::GearUp, 3)] {
+        let alternates = gearbox.alternates(shot);
+        assert_eq!(alternates.len(), count, "{shot:?}: {report:#?}");
+        for voices in alternates {
+            let heard: Vec<(i32, f64)> = voices.iter().map(|v| (v.angle, v.delay)).collect();
+            assert_eq!(heard, [(0, 0.0)], "{shot:?}");
+        }
+    }
 
     // The Zone bank authors no band cue, so a Zone race has no gearbox.
     let Some((zone, report)) = load(true) else {
@@ -227,7 +233,8 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
             &mut mixer,
             XfadeInputs {
                 speed_field,
-                throttle: Some(pedal),
+                class: Some(SpeedClass::FLASH),
+                ..XfadeInputs::default()
             },
             true,
             [0.0; 3],
@@ -242,6 +249,7 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
                 GearboxInputs {
                     speed_field,
                     pedal,
+                    lean: 0.0,
                     player: true,
                     racing: true,
                     internal: false,
@@ -290,4 +298,62 @@ fn at_cruise_the_gearbox_sounds_where_the_crossfade_alone_does_not() {
     println!("acc gears posted: {gears:?}");
     // Low, Mid, High, High, vHigh, then High and vHigh alternate.
     assert!(gears.starts_with(&[1, 2, 3, 4, 5, 4, 5]), "{gears:?}");
+}
+
+/// Two renders of one lift-off, with and without the cue the box posts on a Dec start, and
+/// the frame that start fell on. The craft holds the pedal for three seconds, then lets go.
+fn lift_off(gearbox: &Arc<oag_sound::sfx::GearboxSet>) -> (Vec<f32>, usize) {
+    let mut mixer = Mixer::new(SAMPLE_RATE);
+    mixer.grow_pool(oag_audio::mixer::HD_VOICES);
+    let mut craft = GearboxCraft::new(Arc::clone(gearbox), 1).expect("the feisar gearbox");
+    let mut rng = Rng::new(1);
+    let mut out = Vec::new();
+    let mut dec = None;
+    for n in 0..5 * TICK_HZ {
+        let held = (60..240).contains(&n);
+        let posted = craft.tick(
+            &mut mixer,
+            &mut rng,
+            GearboxInputs {
+                speed_field: if n < 60 { 0.0 } else { 900.0 },
+                pedal: if held { 100.0 } else { 0.0 },
+                lean: 0.0,
+                player: true,
+                racing: true,
+                internal: false,
+                accel_over: false,
+                decel_over: false,
+            },
+            true,
+            GearboxPlace {
+                position: [0.0; 3],
+                bus: oag_audio::Bus::Sfx,
+            },
+            &ears(),
+        );
+        if dec.is_none() && posted.contains(&GearboxAction::Shot(GearboxShot::Gear)) {
+            dec = Some(out.len());
+        }
+        mixer.render_tick(TICK_HZ, &mut out);
+    }
+    (out, dec.expect("the lift-off started no Dec pair"))
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_lift_off_is_heard_through_ship_gear_and_nothing_before_it_changes() {
+    let Some((banks, _)) = load(false) else {
+        return;
+    };
+    let with = banks.gearbox();
+    let without = Arc::new(with.without(GearboxShot::Gear));
+    let ((heard, dec), (muted, _)) = (lift_off(&with), lift_off(&without));
+    let diff: Vec<f32> = heard.iter().zip(&muted).map(|(a, b)| a - b).collect();
+    let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+    assert!(dec > 0 && diff[..dec].iter().all(|&d| d == 0.0));
+    // A tenth of a second of two output channels: the cue is about as long.
+    let window = dec..dec + SAMPLE_RATE as usize / 5;
+    let (cue, rest) = (rms(&diff[window.clone()]), rms(&muted[window]));
+    println!("Ship_Gear at the Dec start: rms {cue:.5} over {rest:.5} without it");
+    assert!(cue > 0.002, "Ship_Gear is silent on a Dec start: {cue}");
 }

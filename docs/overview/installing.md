@@ -265,6 +265,13 @@ Pulse's add-on zips go in a folder called `dlc` next to `images` (for example
 `~/.local/share/oag/dlc`, or `dlc` beside the AppImage). Not re-verified for this page. See
 [DLC packs](../formats/dlc-pack.md).
 
+**Pure's add-on zips that are still encrypted** are not read. Starting Pure with one in the
+`dlc` folder shows a NOTICE before the intro movies: "This Pure DLC pack is encrypted.
+OpenAntiGrav needs a decrypted pack from your own copy.", with the zip file names under it.
+OK carries on; OK, DON'T SHOW AGAIN carries on and keeps that message about those zips away on
+later starts (a zip not listed before is shown again). Pulse's zips and every other title's
+starts are not asked about it.
+
 ### Demos
 
 Three official Wipeout demos exist as packages. Two of them race here; checked
@@ -276,23 +283,11 @@ Three official Wipeout demos exist as packages. Two of them race here; checked
 | Wipeout 2048 demo (Vita, `PCSF00110` EU, `PCSA00043` US, `PCSC90003` JP) | **Yes, one circuit** | Checked on the EU one; US and JP not tried. One `PSP2/data.psarc` (575 MB) in the full game's layout: the `tower` circuit and five 2048 teams (Feisar, AG Systems, Auricom, Piranha, Qirex). |
 | Wipeout Pulse demo (PSP, `NPEG90003` EU, `NPUG70008` US) | No | No game archives: its data is packed inside the encrypted executable (`EBOOT.BIN`, 13.9 MB; `BOOT.BIN` is blank), and this project reads no PSP executable. Checked on the EU one. |
 
-**The 2048 demo** needs its archive decrypted, which Vita3K's installer does:
+**The 2048 demo** is read from a folder with its files already decrypted:
 
-1. Install the package with the licence string (zRIF) that comes with the demo:
-   `vita3k --pkg path/to/demo.pkg --zrif <zRIF>`. Run it on a virtual display or
-   expect a window; it installs and exits.
-2. Link the decrypted archive into the folder layout 2048 is read from, and the
-   picture the launcher draws on its card:
-
-   ```sh
-   mkdir -p data/extracted/vita/PCSF00110/base/PSP2 data/extracted/vita/PCSF00110/base/sce_sys
-   ln -s ~/.local/share/Vita3K/Vita3K/ux0/app/PCSF00110/PSP2/data.psarc \
-     data/extracted/vita/PCSF00110/base/PSP2/data.psarc
-   ln -s ~/.local/share/Vita3K/Vita3K/ux0/app/PCSF00110/sce_sys/pic0.png \
-     data/extracted/vita/PCSF00110/base/sce_sys/pic0.png
-   ```
-
-3. Race its one circuit: `oag-game data/extracted/vita/PCSF00110 --race`. The
+1. Put `PSP2/data.psarc` and `sce_sys/pic0.png` (the picture on its launcher card)
+   under `data/extracted/vita/PCSF00110/base/`.
+2. Race its one circuit: `oag-game data/extracted/vita/PCSF00110 --race`. The
    default circuit (`altima`) is not in the demo, so a bare `--race` opens the
    first circuit it does ship, `tower`. The front end was not tried.
 
@@ -413,7 +408,7 @@ read as it is, CHD (single-track, either `createdvd` or `createcd`) or ISO.
 
 The program does not decrypt a PS3 disc ([legal](legal.md#no-circumvention)). It
 reads a decrypted image of your own disc, or an extracted game folder. An
-encrypted image (what redump publishes, with a `.dkey` beside it) is recognised
+encrypted image (what redump publishes, with a `.dkey` beside it; keep both in `data/encrypted/images/`) is recognised
 by its content, not its name, and refused: the chooser lists it as `WILL NOT
 OPEN` with the sentence "This PS3 image is encrypted. OpenAntiGrav needs a
 decrypted image or extracted game folder from your own disc.", `oag-game

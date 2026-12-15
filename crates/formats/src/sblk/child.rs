@@ -222,7 +222,7 @@ impl Bank<'_> {
 
     /// [`Self::cue_tree_sounds`], following a child a hashed (version 5) bank names by
     /// [`Child::hash`] as well. Separate because reading those children moves cues of 2048's
-    /// banks that were read without them (`Ship_Gear` of `Ship_NGP.bnk`: seven hashed children).
+    /// banks whose use in the original is unmeasured.
     #[must_use]
     pub fn cue_tree_sounds_by_hash(&self, cue: &Cue) -> Vec<Sound> {
         self.tree_sounds(cue, true)

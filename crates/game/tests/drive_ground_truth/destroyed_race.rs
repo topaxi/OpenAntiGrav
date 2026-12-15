@@ -10,14 +10,14 @@ use super::{drive_args, pulse};
 
 /// From the menus to the grid of Pulse's first campaign cell, `grid0_3_1`, a Race.
 const TO_THE_GRID: &str = "boot; select campaign; press cross; until screen=campaign within 900; \
-     ticks 30; press cross; ticks 90; expect focus=grid0_3_1; press cross; \
+     ticks 30; press cross; until focus=grid0_3_1; press cross; \
      until screen.id=ship-select within 900; press cross; until stage=race within 6000; \
      press cross";
 
 /// Well into the third lap, before the line.
-const WRECK: &str = "ticks 5400; wreck; ticks 300; \
-     until endrace=photo within 3000; ticks 10; \
-     expect endrace_headline=noposition";
+const WRECK: &str = "ticks 5400; wreck; \
+     until endrace=photo within 3000; \
+     until endrace_headline=noposition";
 
 const FINISH: &str = "ticks 7600; until endrace=photo within 6000; ticks 10";
 

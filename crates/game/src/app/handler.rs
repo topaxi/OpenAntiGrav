@@ -51,6 +51,8 @@ pub(crate) struct App {
     pub(crate) boot_overlay: bool,
     /// `--pick-language`: show the picker even when the settings name one.
     pub(crate) pick_language: bool,
+    /// `--boot-notice`: the boot notices are shown in a run that would skip them.
+    pub(crate) boot_notice: bool,
     /// `--measure-race-load`, the number of races to time. See
     /// `session::load_probe`.
     pub(crate) measure_race_load: Option<u32>,
@@ -576,6 +578,16 @@ impl App {
             ),
             viewer: None,
             notice: None,
+            boot_notice_answerable: self.boot_notice
+                || !(self.demo.is_some()
+                    || self.benchmark.is_some()
+                    || self.replay_png.is_some()
+                    || self.measure_race_load.is_some()
+                    || self.net.is_some()
+                    || !self.dev.script.is_empty()
+                    || self.dev.preseat.is_some()
+                    || self.dev.lockstep),
+            boot_notice: None,
             shot_cli: self.replay_png.clone(),
             shot_pending: false,
             rumbler: None,
@@ -717,6 +729,7 @@ impl App {
         });
         // A direct `--race` lands in a race without the load hand-over that arms it.
         session.arm_rumble();
+        session.arm_boot_notice();
         Ok(Some(session))
     }
 

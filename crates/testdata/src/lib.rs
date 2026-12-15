@@ -105,6 +105,64 @@ pub fn exact(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// What kind of encrypted original a test needs, by the folder that holds it under
+/// `data/encrypted/`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Encrypted {
+    /// An encrypted PS3 disc image and its sidecar: `data/encrypted/images/`.
+    Image,
+    /// An encrypted DLC pack (Pure's zips, 2048's `.pkg`): `data/encrypted/dlc/`.
+    Dlc,
+    /// A PS3 or Vita `.pkg` download or update: `data/encrypted/packages/`.
+    Package,
+}
+
+impl Encrypted {
+    fn folder(self) -> &'static str {
+        match self {
+            Self::Image => "images",
+            Self::Dlc => "dlc",
+            Self::Package => "packages",
+        }
+    }
+
+    /// Where the same file sat before `data/encrypted/` existed.
+    fn old_folder(self) -> &'static str {
+        match self {
+            Self::Image | Self::Package => "images",
+            Self::Dlc => "dlc",
+        }
+    }
+}
+
+/// An encrypted original by kind and file name: `data/encrypted/<kind>/<name>`, else the
+/// place it sat before that folder existed (`data/images/` or `data/dlc/`).
+///
+/// For a test that proves a refusal, which needs the encrypted sample itself. The
+/// engine decrypts nothing (`docs/architecture/adr/0116-no-decryption-of-pure-dlc.md`),
+/// so no test of what the engine plays comes through here. Same skip contract as
+/// [`exact`].
+#[must_use]
+pub fn encrypted(kind: Encrypted, name: &str) -> Option<PathBuf> {
+    let root = repo_root();
+    let candidates = [
+        root.join("data/encrypted").join(kind.folder()).join(name),
+        root.join("data").join(kind.old_folder()).join(name),
+    ];
+    if let Some(found) = candidates.iter().find(|path| path.exists()) {
+        return Some(found.clone());
+    }
+    assert!(
+        std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+        "OAG_REQUIRE_GAME_DATA is set but {} is missing, and so is {}. In a worktree this is \
+         usually a missing `just link-data`.",
+        candidates[0].display(),
+        candidates[1].display()
+    );
+    println!("skipping: {} not present", candidates[0].display());
+    None
+}
+
 /// A folder holding Wipeout Pure DLC packs the player already decrypted, from their
 /// own copy. The engine does not decrypt a pack itself
 /// (`docs/architecture/adr/0116-no-decryption-of-pure-dlc.md`), so a test that reads

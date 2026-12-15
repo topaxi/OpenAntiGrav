@@ -228,7 +228,7 @@ not on Pure's base disc (its `Data\Plugins\PI001\Definition.xml` names eleven
 [pure-status.md](pure-status.md#van_uber-is-pure-content-not-a-pure-team-on-this-disc)),
 but PSN downloadable content for Pure exactly as `Auricom`/`Harimau`/`Icaras`/
 `Mantis` were for Pulse. **Confirmed, not just likely**: it is
-`data/dlc/WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip`'s `pi.wad`, and its
+`WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip`'s `pi.wad` (kept encrypted in `data/encrypted/dlc/`), and its
 own folder id has the same underscore-dropped shape as `Mirage`/`Mantis` - see
 [below](#pures-packs-are-encrypted).
 
@@ -348,8 +348,8 @@ European packs; the title-id folder is not the booted disc's. On a private PPSSP
 ## Pure's packs are encrypted
 
 **Confidence: 94.** Wipeout Pure's seven PSN packs (`A7`, `Delta Pack`, `Gamma
-Pack 1`, `GamesRadar Pack`, `Oblivion`, `Omega Pack`, `Voice of Cod`, in
-`data/dlc/`) are packaged nothing like Pulse's: one `PARAM.sfo` + `pi.wad` pair
+Pack 1`, `GamesRadar Pack`, `Oblivion`, `Omega Pack`, `Voice of Cod`, the
+encrypted zips in `data/encrypted/dlc/`) are packaged nothing like Pulse's: one `PARAM.sfo` + `pi.wad` pair
 per pack rather than four WAD-shaped `.edat` files, and `pi.wad` measures
 8.0000 bits/byte across its whole length - genuinely encrypted, not a
 plaintext archive under a misleading extension the way Pulse's is.
@@ -401,7 +401,9 @@ letter off.
   `warn` line per zip per start: "`<zip name>`: This Pure DLC pack is
   encrypted. OpenAntiGrav needs a decrypted pack from your own copy." The same
   zip names are returned as data (`oag_source::dlc::Scan::encrypted`,
-  `oag_game::boot::Shell::encrypted_dlc`).
+  `oag_game::boot::Shell::encrypted_dlc`), and a Pure start shows them on a NOTICE screen
+  before the boot movies ([menus](../architecture/menus.md#boot-notices)); OK, DON'T SHOW AGAIN
+  keeps that message about those zips away on later starts.
 - **Packs a player already decrypted** from their own copy and unzipped (or
   zipped) into the DLC folder are read like any WAD; the entries below were
   measured on such copies.

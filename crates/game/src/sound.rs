@@ -266,7 +266,8 @@ fn tick_effects(
 
 /// One tick of `race` as the sound effects see it, with the cues, mod sounds and announcements
 /// the caller drained from it.
-fn frame_of<'a>(
+#[must_use]
+pub fn frame_of<'a>(
     race: &'a Race,
     cues: Vec<oag_gameplay::cue::CueEvent>,
     mod_sounds: Vec<oag_gameplay::cue::ModSoundEvent>,
@@ -306,6 +307,15 @@ fn frame_of<'a>(
                 .get(slot)
                 .map_or(0.0, |ship| ship.physics.thrust)
         }),
+        leans: std::array::from_fn(|slot| {
+            race.core
+                .sim
+                .world
+                .ships
+                .get(slot)
+                .map_or(0.0, |ship| ship.physics.steer_lean_follower)
+        }),
+        speed_class: race.core.sim.speed_class(),
         internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
         // An owned snapshot - `Projectile` is `Copy` and the array is small.
         // Read after `Race::tick` has already run, so a bolt that ended this

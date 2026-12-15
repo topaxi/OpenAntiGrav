@@ -32,9 +32,13 @@ const TRACK: &str = "Data\\Environments\\01_Track\\track.vex";
 const ID: &str = "oag.rebalance";
 /// The least the race runs. Both seats are bot-flown from each client's own prediction, which
 /// the network timing moves, so no two runs are the same race: the loop goes on past this until
-/// a LeachBeam or a Shield, whose values the mod changes, has been used.
+/// a LeachBeam or a Shield, whose values the mod changes, has taken effect.
 const TICKS: u64 = 1_500;
-/// How far past the first such use the race runs, so the use is well inside the joiner's
+/// How many ticks in a row both seats must see the use before it counts. A seat's world is its own
+/// prediction, which the server's next confirmed tick can take back; one that both seats have held
+/// this long was confirmed.
+const HELD: u32 = 30;
+/// How far past such a use the race runs, so the use is well inside the joiner's
 /// recording, which holds only the server's confirmed ticks.
 const AFTER_USE: u64 = 180;
 
@@ -235,6 +239,7 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let end = Instant::now() + Duration::from_secs(120);
     let mut due = Instant::now();
     let mut used_at = None;
+    let mut held = 0;
     let mut until_tick = TICKS;
     while used_at.is_none()
         || host_race.core.sim.world.tick < until_tick
@@ -253,7 +258,9 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         std::thread::sleep(due.saturating_duration_since(Instant::now()));
         host.step(&mut host_race, InputSnapshot::default());
         joiner.step(&mut joiner_race, InputSnapshot::default());
-        if used_at.is_none() && uses_a_changed_weapon(&host_race) {
+        let used = uses_a_changed_weapon(&host_race) && uses_a_changed_weapon(&joiner_race);
+        held = if used { held + 1 } else { 0 };
+        if used_at.is_none() && held >= HELD {
             used_at = Some(host_race.core.sim.world.tick);
             until_tick = TICKS.max(host_race.core.sim.world.tick + AFTER_USE);
         }
@@ -314,14 +321,15 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     );
 }
 
-/// Whether a LeachBeam is out or a Shield pickup is running.
+/// Whether a Shield pickup is running or a LeachBeam is slowing a craft. A beam that drains nobody
+/// (a miss, a shielded victim) runs the same with either table, so a beam in flight is not enough.
 fn uses_a_changed_weapon(race: &Race) -> bool {
-    let world = &race.core.sim.world;
-    world.leach_beams_live() > 0
-        || world
-            .ships
-            .iter()
-            .any(|ship| ship.physics.shield_pickup_timer > 0.0)
+    race.core
+        .sim
+        .world
+        .ships
+        .iter()
+        .any(|ship| ship.physics.shield_pickup_timer > 0.0 || ship.pending_thrust_scale != 1.0)
 }
 
 /// `replay` rebuilt as the viewer does it and run to its end: the race and the ticks that

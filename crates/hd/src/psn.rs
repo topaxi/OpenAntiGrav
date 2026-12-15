@@ -9,9 +9,8 @@
 //! [`TITLE`]'s `name` is carried over unchanged, so nothing that asks "is this
 //! Wipeout HD" changes its answer; only data that points at a file does.
 //!
-//! **What is measured and what is chosen.** The PSN `EBOOT.BIN` decrypts under
-//! RPCS3 (`--decrypt`, with the player's own licence file), and `strings` over
-//! the result is what the rows below cite: the exhaust ribbon and the menu frame
+//! **What is measured and what is chosen.** `strings` over the plain ELF of
+//! the PSN `EBOOT.BIN` is what the rows below cite: the exhaust ribbon and the menu frame
 //! are the executable's own literals. The default circuit, the Zone shape and
 //! the mount order are choices, labelled as such.
 //!

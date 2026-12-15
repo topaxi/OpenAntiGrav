@@ -91,8 +91,7 @@ BINARY_PROGRAMS = {
     # decrypted ELF. See
     # docs/reverse-engineering/toolchain.md#ps3.
     "ps3-hdfury-eu": "/hdfury/EBOOT-ps3-hdfury-eu.elf",
-    # Vita `eboot.elf` is likewise not what ships on disc/in the PKG: it is
-    # `scripts/vita-self-decrypt.py`'s output, not the SELF itself. Target of
+    # Vita `eboot.elf` is likewise the plain ELF, not the SELF that ships. Target of
     # record; the other three are corroboration-only. See
     # docs/reverse-engineering/toolchain.md#vita.
     "vita-2048-eu-v104": "/2048/eboot-vita-2048-eu-v104.elf",

@@ -2232,6 +2232,36 @@ None of this touches the simulation. The timestep is fixed at 60 Hz per
 [ADR-0007](adr/0007-fixed-timestep-vs-original.md) whatever the frame rate is,
 so a 30-limited run takes two ticks a frame rather than running in slow motion.
 
+## Boot notices
+
+A message the player should read before the game starts is a boot notice: a title, a text and
+the details it is about (`oag_game::notice::Notice`), queued by `Queue::for_boot` once the game
+is chosen and its data is known, at the point where the `disc image: ...` line is logged. The
+next boot-time message is another `Queue::push` there, not another screen. Only the Pure DLC
+notice is built on it today.
+
+- **Shown** over the loading screen, which the boot movies wait behind: the loading stage's own
+  tick (and so its fade and the hand-off to the movies) holds while a notice is open
+  (`app::session::boot_notice`). A queue with nothing left to say is never drawn, so there is no
+  empty flash.
+- **The dialog** is `oag_ui_screens::prompt::Confirm`, drawn in the loading screen's grid with
+  the title's menu skin and the title's face: NOTICE, the message, the details as lines under it
+  (as many zip file names as fit, then "AND N MORE"), and the answers OK and OK, DON'T SHOW
+  AGAIN. Focus starts on OK; Back (the title's own Back button) is OK. Pad, keyboard, mouse and
+  touch all work, as `Confirm` does elsewhere.
+- **Remembered per message and per detail**: OK, DON'T SHOW AGAIN writes one
+  `<message id>:<zip name>` per zip under `[notices] dismissed` in `settings.toml`, on a thread
+  of its own with the atomic write (ADR-0095). A pack not answered for before, or a different
+  message, is shown again; OK alone shows the same message again on the next start.
+- **Pure only**: `Title::mounts_pure_dlc` is the data; the DLC scan is title-agnostic, so a
+  Pulse, HD, 2048 or Omega start with the same zips in the folder says nothing. The log line
+  (`oag_source::dlc::encrypted_pack_warning`) stays.
+- **Runs nobody answers skip it**: `--drive`, `--script`, `--preseat`, `--benchmark`, `--demo`,
+  `--replay-png`, `--measure-race-load`, `--connect`, and every run with no window of its own
+  (`--screenshot`, `--race`, `--dry-run`, the server). `--boot-notice` turns the notice on in
+  the ones that have a session; a drive script then reads `stage=notice` (the state's `notice`
+  field holds the message) and presses its buttons: `until stage=notice; press cross`.
+
 ## What deliberately bypasses the menus
 
 `--race`, the `--screenshot` capture path and `oag-trace` all go straight to a

@@ -347,3 +347,37 @@ RUST_LOG=info,oag_sound=trace oag-game --race --mode single_race --autopilot \
 # [TRACE] sfx: held Magstrip opened on slot 2, 6 voice(s)   (all eight craft, 6 voices each)
 # [TRACE] sfx: held Magstrip released on slot 1, 5 voice(s) (the one-shot layer has ended)
 ```
+
+## The engine's update
+
+Read 2026-12-15 in the decompile of the 1.07 executable, against 2048's
+([gearbox.md](../vita-2048-eu-v104/gearbox.md),
+[2048-xfx.md](../../../formats/2048-xfx.md#the-per-tick-law)).
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x0130b8c0` | `ShipTeam_UpdateEngineSound` | 82 |
+| `0x01328480` | `Ship_UpdateLean` | 90 |
+
+`ShipTeam_UpdateEngineSound` is 2048's `ShipTeam_UpdateEngineCrossfade` with the crossfade system
+replaced by Wwise game parameters, set on each of the ship's emitters:
+
+| Parameter | Value |
+| --- | --- |
+| `CONTROLLERID_VELOCITY` | `clamp(1.8 * speed * class, 0, 510)`, 2048's channel 0 |
+| `CONTROLLERID_THRUST` | `FUN_0131a4a0(ship)`, the pedal |
+| `CONTROLLERID_TILT` | `min(abs(70 * lean), 510)`, 2048's channel 4 |
+| `CONTROLLERID_TILT_VR` | `clamp(70 * lean, -510, 510)`, signed |
+| `CONTROLLERID_ACCELERATION` | the change of the velocity value over the tick |
+
+`class` is the same switch on the race's class word (`DAT_02012800`): 1.25, 1.15, 0.95, 0.8 for 1 to
+4, and a **`default: 1.0`** that 2048 lacks. The band voices' gains move by 0.05 with the size of the
+lean and `-0.2 * lean` is their pitch, as on 2048. `lean` is `ship + 0x76e8`, written by
+`Ship_UpdateLean`, HD's two lean filters term for term
+([ship-lean.md](../ps3-hdfury-eu/ship-lean.md)): `oag_omega::race::CRAFT_LAWS` runs both.
+
+The executable posts `xpress`, `xpress_low`, `xrelease`, `Land_antigrav` and the flap cues from here,
+and **no gear-change one-shot**: `Ship_Gear`, `Ship_Gear_up` and `INT_gearchange` are strings of the
+base executable that 1.07 no longer holds (only `Ship_Gear_up_PirProto` remains, the countdown's).
+
+**Not wired.** This port plays no engine on Omega ("What does not play" above); these are its inputs.

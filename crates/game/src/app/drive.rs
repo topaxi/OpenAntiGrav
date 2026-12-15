@@ -121,6 +121,9 @@ pub(crate) fn run(
         }
     }
     driver.session.keep_campaign_position();
+    // A race still on screen writes its recording when its stage is dropped, which is after the
+    // wait below; the window's wind-down writes it first, and so does a drive.
+    driver.session.keep_replays();
     crate::records::finish_background_saves();
     oag_thread::frame::flush();
     driver.out.flush()?;
@@ -683,7 +686,12 @@ fn stage_name(stage: &Stage) -> &'static str {
 fn state_of(session: &mut Session) -> State {
     let mut state = State {
         tick: session.clock.tick(),
-        stage: stage_name(session.stack.top()).to_string(),
+        stage: if session.boot_notice_open() && matches!(session.stack.top(), Stage::Loading(_)) {
+            "notice"
+        } else {
+            stage_name(session.stack.top())
+        }
+        .to_string(),
         ..State::default()
     };
     match session.stack.top() {
@@ -693,6 +701,10 @@ fn state_of(session: &mut Session) -> State {
                 .frontend
                 .selected_event()
                 .map(|event| event.name.clone());
+            state.event_card = stage
+                .frontend
+                .event_card_page()
+                .map(|page| page.to_string());
         }
         Stage::Launcher(stage) => {
             state.page = Some(
@@ -790,7 +802,14 @@ fn state_of(session: &mut Session) -> State {
     state.notice = session
         .notice
         .as_ref()
-        .map(|notice| notice.text().to_string());
+        .map(|notice| notice.text().to_string())
+        .or_else(|| {
+            session
+                .boot_notice
+                .as_ref()
+                .and_then(|notice| notice.head())
+                .map(|notice| notice.message.clone())
+        });
     if let Stage::Race(stage) = session.stack.top() {
         state.photo = Some(session.photo_lens_name().to_string());
         state.photo_fx = session.photo_fx_name();

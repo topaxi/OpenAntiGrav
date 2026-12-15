@@ -2,7 +2,7 @@
 """Original-vs-ours pairs of Wipeout HD / Fury's front-end screens, one RPCS3 walk, every pair environment-checked.
 
     source data/scratch/<lane>/env.sh ; export XDG_CACHE_HOME=$PWD/data/scratch/<lane>/cache
-    OAG_COMPARE_PLATFORM=hd-fury python3 scripts/rpcs3-drive.py --image data/images/hdfury-ps3-eu.iso serve   # to Main Menu
+    OAG_COMPARE_PLATFORM=hd-fury python3 scripts/rpcs3-drive.py --image data/encrypted/images/hdfury-ps3-eu.iso serve   # to Main Menu
     OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/emu-run.py -- python3 scripts/rpcs3-hd-menu-pair.py \\
         --out data/scratch/<lane>/compare-page/hd --oag-game target/release/oag-game
 
@@ -159,7 +159,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--oag-game", default=str(ROOT / "target/release/oag-game"))
-    ap.add_argument("--image", default=str(MAIN / "data/images/hdfury-ps3-eu.iso"))
+    ap.add_argument("--image", default=str(MAIN / "data/encrypted/images/hdfury-ps3-eu.iso"))
     ap.add_argument("--platform", default="hd-fury")
     ap.add_argument("--walk", choices=("menus", "loading"), default="menus",
                     help="`menus` walks WALK (one pair per screen); `loading` walks LOADING_WALK to the race load (ends in a race)")

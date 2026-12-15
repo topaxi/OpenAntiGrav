@@ -634,3 +634,6 @@
 0x81271e94	function	EngineFlare_DrawSprite	90	engine-flare.md
 0x81299d98	function	ShipEffectsTweaks_Construct	90	engine-flare.md
 0x815249a0	data	g_ShipEffectsTweaks	88	engine-flare.md
+0x8135718a	function	Scream_ComputePitchRatio	85	crossfader.md
+0x811c082a	function	Ship_UpdateLean	90	crossfader.md
+0x8100160a	function	SpeedClass_FromName	85	crossfader.md

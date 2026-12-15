@@ -766,7 +766,7 @@ attached to a craft that is wrong on a hard turn under a chase camera: the
 track behind has a large screen motion, the craft has almost none, and the blur
 drags the glow along with the track (a ghost beside the flame). **Chosen, not
 measured**: the originals have no motion blur, so there is nothing to compare
-against. Repro: `oag-game data/images/hdfury-ps3-eu.iso --race --team feisar_c1
+against. Repro: `oag-game data/images/hdfury-ps3-eu-dec.iso --race --team feisar_c1
 --no-audio --screenshot out.png --ticks 300 --input-script
 verification/scenarios/hd-airbrake-left.inputs --motion-blur high` (add
 `--pose-boost 0.4` for the plume), against `--motion-blur off`. Crops kept in

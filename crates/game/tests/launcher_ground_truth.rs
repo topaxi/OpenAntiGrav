@@ -63,7 +63,9 @@ fn each_pressing_identifies_as_its_own_title() {
 #[test]
 #[ignore = "needs a disc image under data/images/"]
 fn an_encrypted_ps3_image_is_listed_and_refused_rather_than_hidden() {
-    let Some(encrypted) = image("hdfury-ps3-eu.iso") else {
+    let Some(encrypted) =
+        oag_testdata::encrypted(oag_testdata::Encrypted::Image, "hdfury-ps3-eu.iso")
+    else {
         return;
     };
     let rows = launcher::survey(std::slice::from_ref(&encrypted));
