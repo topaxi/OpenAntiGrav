@@ -905,6 +905,11 @@ A rolling pre-release, rebuilt from `main` once a day by
   `crates/game/build.rs` embeds (`oag_game::BUILD_VERSION`) and
   `scripts/build-appimage.sh` forwards into the container. A tagged release
   leaves it unset.
+- **`downloads.json` lists the files by platform** (2026-12-15): `channel`, `date`,
+  `commit` and `files` (`windows`, `mac`, `linux`, `linux-tar`, `steamdeck`, `android`).
+  Its own name never changes, so the website's `/download/nightly/<platform>` links read
+  it to find that night's file. Renaming it or a key breaks those links; they then open
+  the release page.
 - **Unsigned and unstable.** Built from whatever `main` holds, with no manual
   testing. Use a tagged release for anything that matters.
 - **The macOS app is included** (2026-10-12): `OpenAntiGrav-nightly-...-macos-arm64.zip`,
