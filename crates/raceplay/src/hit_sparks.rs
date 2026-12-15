@@ -205,6 +205,8 @@ pub(super) struct HitSparks {
     floor_throws: bool,
     /// How many frictionless records reached the throw, gated or not, ever - for tests.
     floor_records: u32,
+    /// The slot of the latest frictionless record - for tests.
+    floor_slot: Option<usize>,
     /// How many of [`Self::started`] were a frictionless record's, ever - for tests.
     floor_started: u32,
 }
@@ -222,6 +224,7 @@ impl HitSparks {
             cage_started: 0,
             floor_throws: false,
             floor_records: 0,
+            floor_slot: None,
             floor_started: 0,
         }
     }
@@ -343,6 +346,13 @@ impl Race {
     #[must_use]
     pub fn floor_records_thrown_for_tests(&self) -> u32 {
         self.view.hit_sparks.floor_records
+    }
+
+    /// The slot of the latest frictionless record, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floor_record_slot_for_tests(&self) -> Option<usize> {
+        self.view.hit_sparks.floor_slot
     }
 
     /// How many sparks a frictionless record has ever started, for tests.
@@ -586,6 +596,7 @@ impl Stage<'_> {
         let before = self.view.hit_sparks.started;
         for record in &wall.frictionless[..records] {
             self.view.hit_sparks.floor_records += 1;
+            self.view.hit_sparks.floor_slot = Some(slot);
             self.throw_contact_spark(core, cues, slot, record.point, record.impulse, false);
         }
         self.view.hit_sparks.floor_started += self.view.hit_sparks.started - before;

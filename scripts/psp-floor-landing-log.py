@@ -68,7 +68,20 @@ def run(args):
     raw = dbg.read(body, 0x400)
     row1, row2, pos = (struct.unpack_from("<3f", raw, o) for o in (0x10, 0x20, 0x30))
     new_pos = tuple(p + u * args.height for p, u in zip(pos, row1))
-    if not args.no_place:
+    if args.pose:
+        pose = json.loads(args.pose)
+        up, fwd = pose["up"], pose["fwd"]
+        right = [fwd[1] * up[2] - fwd[2] * up[1], fwd[2] * up[0] - fwd[0] * up[2], fwd[0] * up[1] - fwd[1] * up[0]]
+        left = [-c for c in right]
+        for at, row in ((0x00, left), (0x10, up), (0x20, fwd)):
+            dbg.write(body + at, struct.pack("<3f", *row))
+        for slot in range(3):
+            dbg.write(body + 0xC0 + 0x10 * slot, struct.pack("<3f", left[slot], up[slot], fwd[slot]))
+        dbg.write(body + 0x30, struct.pack("<3f", *pose["pos"]))
+        dbg.write(body + 0x140, struct.pack("<3f", *pose["vel"]))
+        dbg.write(body + 0x150, struct.pack("<3f", 0, 0, 0))
+        dbg.write(body + 0x160, struct.pack("<3f", 0, 0, 0))
+    elif not args.no_place:
         dbg.write(body + 0x30, struct.pack("<3f", *new_pos))
         dbg.write(body + 0x140, struct.pack("<3f", *(c * args.speed for c in row2)))
         dbg.write(body + 0x150, struct.pack("<3f", 0, 0, 0))
@@ -112,6 +125,8 @@ def run(args):
                             "spawns": None if gate is None else bool(g["a1"] > 1 or gate <= now)})
             out.write(json.dumps(row, separators=(",", ":")) + "\n")
             n += 1
+            if args.shot and row.get("damaged") == 0 and row.get("spawns"):
+                break
             if n % 50 == 0:
                 out.flush()
                 print("hit %d clock %.3f pos %s vel %s" % (n, row["clock"], row["pos"], row["vel"]), file=sys.stderr, flush=True)
@@ -119,6 +134,13 @@ def run(args):
         print("no further hit within --wait: the stream ended", file=sys.stderr)
     out.close()
     dbg.resume()
+    if args.shot:
+        import subprocess
+        import time
+        time.sleep(args.shot_wait)
+        dbg.brk()
+        subprocess.run(["import", "-window", "root", str(args.shot)], check=True)
+        dbg.resume()
     print("wrote %s: %d rows" % (args.out, n))
 
 
@@ -129,6 +151,9 @@ def main():
     ap.add_argument("--height", type=float, default=30.0)
     ap.add_argument("--speed", type=float, default=0.0)
     ap.add_argument("--hits", type=int, default=400)
+    ap.add_argument("--pose", help='JSON {"pos","up","fwd","vel"}: place the craft exactly (a pose our physics reported)')
+    ap.add_argument("--shot", type=Path, help="after the first spawning a2==0 call, run on --shot-wait wall seconds, stop, and save the display here")
+    ap.add_argument("--shot-wait", type=float, default=0.12)
     ap.add_argument("--no-place", action="store_true", help="a control: leave the craft where the state put it")
     ap.add_argument("--throttle", action="store_true", help="hold the throttle (cross) for the whole run")
     ap.add_argument("--wait", type=float, default=15.0, help="wall seconds to wait for one hit")

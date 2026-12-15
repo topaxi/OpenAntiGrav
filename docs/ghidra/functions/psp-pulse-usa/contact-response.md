@@ -441,7 +441,7 @@ computes its fourth argument as `lwc1 f12,0x30(s1)` (`0x0883df38`), `c.le.s f12,
 the record (`body + 0x170 + n*0x40`), so this is `record + 0x1a0`, the very field
 the hull-damage gate tests at `0x08842648`. So `WO_SHIP_COLL_SPARK_NODAMAGE` is the
 spark of a contact that cannot damage: a `Floor` or `MagFloor` collider (the `-1.0`
-friction sentinel). Confidence **93** on the predicate, **seen live 2026-12-15**
+friction sentinel). Confidence **93** on the predicate (**94** with the second circuit), **seen live 2026-12-15**
 ([the section below](#a-hard-landing-does-not-fire-it-a-friction-0-contact-does-2026-12-15)).
 
 ## A hard landing does not fire it; a friction-0 contact does (2026-12-15)
@@ -485,12 +485,35 @@ Which collider class those are (`Floor`, `Mag Floor` or `Reset`) is not read: a 
 teleport overlaps geometry above the grid. They prove the predicate and nothing about landings, and are not counted
 above.
 
-**What this does for the port.** Ours already reports the records (`oag_physics::wall::WallResponse::frictionless`,
-`floor_contacts`; `oag_raceplay::floor_sparks`, which HD's kind 2 spark uses), and a Pulse consumer would be
-`throw_contact_spark(.., damaged = false)` per record. It is **not wired**: the contacts that fired are a craft pressed
-into the floor beside a wall and one vertical face, on one circuit, not a landing, and a landing makes no contact in
-the original or, by the hover, in ours. Open: a second circuit with `a2 == 0` outside the placement tick (this lane
-found none in Fort Gale or Metropia), and whether ours meets the same floor at the same pose.
+**A second circuit, and our side (same day, same lane).**
+
+- **De Konstruct (`05_Track`), a ramp crest a player reaches.** Our own Ace field makes its frictionless records at one
+  place, `(-631, 70.6, -519)` at 93 u/s, climbing at `+18` (20 ticks before the first record, slots 1 to 7, 12 records in
+  12000 ticks). The original placed there (`time-trial-de-konstruct-black-venom-grid`, `--pose`, pose from our physics):
+  **169 calls with `a2 == 0`, 7 spawns**, first at 0.3 s, none with `a2 == 1`, record friction `0.0` throughout,
+  points 2 to 5 units off the box and impulses `0.2` to `44` (`f12` `0.009` to `0.58`). Not the placement tick. This
+  is the second circuit.
+- **Our physics reports frictionless contacts there**, of the same kind: `a_craft_pressed_into_the_floor...` (Talon's,
+  h10 s60) has 2 `Floor` records at `y = -54.2`, normal `+y`, the original's floor height and normal; the De Konstruct ramp
+  pose gives 3 records and 2 sparks in 3 s against the original's 169 calls (the trajectories part once the craft is
+  pinned, and ours makes a record per resolved contact where the original's ring repeats it every tick). Landings agree:
+  ours makes no record on the straight drops (8, 12, 20, 25 units).
+- **Where ours differs.** The Talon's vertical face the forward drops hit (`z -206` for the box centre) is `Wall` in ours
+  (friction `0.035`, the damaged spark) and friction `0.0` in the original; both bounce at the same tick and place
+  (trajectories agree to 0.1 unit for 0.3 s). That face is another collider class in the original (Floor, Mag Floor or
+  Reset, not read) and is not touched here: no physics changed.
+- **Collider class** of the contacts: not read (`Collision_AddContact`'s tail hook never fired). Ours calls the
+  floor ones `Floor`.
+
+**Wired (Pulse PSP and PS2, `Title::floor_contact_sparks`).** `RaceView::throw_floor_sparks` gives every
+`WallResponse::frictionless` record to `throw_contact_spark(.., damaged = false)`: the locator nearest the record, its
+0.8 s gate (`COLLISION_COOLDOWN`), the `.COLLISIONS` cue inside the gate, nothing for a shielded craft. Only the effect
+stage and the cue leave the simulation; `reacts()`, the record array, craft movement and the state hash are unchanged.
+The severity passed is the cage's `intensity * 2 + 0.4` (the trigger above scales only the damaged variants in Pulse:
+open, same as the cage spark). Counts, `oag-raceplay` `pulse_floor_contacts_ground_truth`: straight landings 0 records and
+0 sparks; 12000-tick Ace fields on `03_Track` 0 / 0, `05_Track` 37 records and 26 sparks, `16_Track` 0 / 0 (before the
+change: 0 sparks everywhere). Pure stays unwired (its `a2` source is unread): live recipe in the thread. HD, 2048 and
+Omega keep their own kind 2 spark (`floor_sparks`).
 
 ## `ShipCollisionFx_Trigger` (`0x089246b4`) is the actual spark-spawn function
 
