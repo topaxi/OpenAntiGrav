@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048]
 updated: 2026-12-15
-summary: "2048 weapon lists play every voice they key, but eight cues stop at 0x1b or 0x04, and each weapon site's emitter (the perspective) is HD's table, unread"
+summary: "2048 weapon lists play every voice they key, but eight cues stop at 0x1b or 0x04, and each site's emitter (perspective) is HD's table"
 size: M (60)
 difficulty: hard (60)
 ---
