@@ -141,6 +141,7 @@ fn check_single_screen(title: &Title) {
                 skin.name
             );
             faces.push(face);
+            check_runtime_layout(title, skin.name, &loaded);
         }
     }
     assert_eq!(
@@ -148,6 +149,127 @@ fn check_single_screen(title: &Title) {
         2,
         "two retro skins, each with a face of its own"
     );
+}
+
+/// What the original's HUD update writes over a retro layout
+/// (`docs/ghidra/functions/ps3-hdfury-eu/hud-readouts.md`, "The retro skins"): the lap
+/// counter is chained off the captions' widths, the clock splits, `nrgBarWo3` is tinted
+/// white over its own colours, and `wo3` adds its place padding and lap history.
+fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
+    let cx = loaded.hud.context().expect("a HUD context");
+    let readout = oag_hud::Readout {
+        lap: 1,
+        laps: 3,
+        place: 8,
+        ships: 8,
+        // 130 ticks: 2.16 s.
+        lap_ticks: 130,
+        shield: 100.0,
+        shield_max: 100.0,
+        ..oag_hud::Readout::default()
+    };
+    let frame = oag_hud::draw_list(&cx, &readout);
+    let texts: Vec<(f32, f32, &str)> = frame
+        .skin_text
+        .iter()
+        .chain(&frame.hud_text)
+        .chain(&frame.small_text)
+        .filter_map(|draw| match draw {
+            oag_ui::frontend::Draw::Text { x, scale, text, .. } => {
+                Some((*x, *scale, text.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let named = format!("{} {skin}: {texts:?}", title.title.name);
+    let find = |want: &str| {
+        texts
+            .iter()
+            .find(|(_, _, text)| text.eq_ignore_ascii_case(want))
+            .copied()
+            .unwrap_or_else(|| panic!("no {want} drawn, {named}"))
+    };
+    let of = find("of");
+    let total = find("3");
+    let lap = find("1");
+    assert!(
+        lap.0 < of.0 && of.0 + 30.0 < total.0,
+        "the total follows \"of\", not over the lap number: {named}"
+    );
+    let speed_lap = oag_hud::Readout {
+        lap: 1,
+        speed_lap: true,
+        ..oag_hud::Readout::default()
+    };
+    let open = oag_hud::draw_list(&cx, &speed_lap);
+    assert!(
+        open.skin_text.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Text { x, text, .. } if text == "99" && *x > of.0
+        )),
+        "a speed lap's total is the original's 99: {} {skin}",
+        title.title.name
+    );
+    let wo3 = skin == "WIP3OUT";
+    assert!(
+        (total.1 - if wo3 { 1.2 } else { 1.5 }).abs() < 1.0e-6,
+        "the runtime's own lap scale: {named}"
+    );
+    let clock = find(if wo3 { "0:02" } else { "0:02." });
+    let fraction = texts
+        .iter()
+        .find(|(_, scale, text)| *scale < 1.0 && *text == if wo3 { "16" } else { "1" })
+        .unwrap_or_else(|| panic!("no fraction after the clock, {named}"));
+    // The widths the runtime measures are the digits' own: a face it could not measure
+    // puts the next widget on top.
+    if wo3 {
+        assert!(of.0 - lap.0 > 30.0, "\"of\" clears the lap number: {named}");
+    } else {
+        assert!(
+            fraction.0 - clock.0 > 200.0,
+            "the tenth clears the clock: {named}"
+        );
+    }
+    let alpha = if wo3 { 0x4C } else { 0xBF } as f32 / 255.0;
+    assert!(
+        frame.sprites.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Sprite { color, .. }
+                if color[0] == 1.0 && color[2] == 1.0 && (color[3] - alpha).abs() < 1.0e-6
+        )),
+        "{} {skin}: the energy bar is white at the runtime's alpha",
+        title.title.name
+    );
+    if wo3 {
+        // The layout authors the percentage invisible; the runtime writes it white.
+        assert!(
+            frame
+                .skin_text
+                .iter()
+                .chain(&frame.hud_text)
+                .chain(&frame.small_text)
+                .any(|draw| matches!(
+                    draw,
+                    oag_ui::frontend::Draw::Text { text, color, .. }
+                        if text == "100" && *color == [1.0; 4]
+                )),
+            "the shield percent is visible: {named}"
+        );
+        assert_eq!(
+            texts.iter().filter(|(_, _, text)| *text == "0").count(),
+            // Speed zero, and the two padding zeros of the place counter.
+            3,
+            "{named}"
+        );
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|(_, _, text)| *text == "--.--.--")
+                .count(),
+            2,
+            "two rows of lap history still to come: {named}"
+        );
+    }
 }
 
 /// The two-view race reads the skin's own split roots in both cuts.
@@ -471,6 +593,7 @@ fn vita_2048_races_the_retro_sets_it_ships_and_falls_back_for_detonator() {
             (loaded.hud.grid_scale - 2.0).abs() < f32::EPSILON,
             "{style}: the song marquee, authored for the Vita grid, is drawn twice the size"
         );
+        check_runtime_layout(&vita(), style, &loaded);
     }
     let Some(loaded) = load_2048("2097", oag_race::Mode::Detonator) else {
         return;

@@ -477,26 +477,15 @@ moves nothing there (`no_pulse_pure_or_2048_layout_authors_an_rc_kmh_unit_label`
   is not wired: no read says how the two settings combine, and the split pair is chosen as one
   skin. The pair is composed per player (`compose_family`), which is where it would split.
 - **Zone split** (`splitscreenzone_hud`) needs a Zone split first; not offered here.
-- **Looks, checked against the layouts' own numbers (2026-10-16), no original frame.**
-  *Shield hexagon*: both skins author it (`DamageBarBg`, `DamageBar` in their own
-  `hud_damage_indicator.xml`) with the shield text `color="0"`; HD's runtime shield colours and
-  fill (`HudArt::runtime`, read off frames of the default skin) used to draw over it as a blue
-  hexagon and a visible `100`. `HudSkin::art` now drops `runtime` for the retro skins, and
-  `color="0"` (a plain decimal, which `0x` parsing read as absent, i.e. white) reads as
-  transparent. The retro shield readout is therefore the authored hexagon outline only, with no
-  fill level: unmeasured. *WIP3OUT's white rectangles* are authored solid quads whose texture
-  resolves: `wo3_hud.gtf` is a mask atlas of solid white slabs and half-transparent grey ones
-  (alpha 255 and 102), and the quads at top centre, before the lap time and before the speed bar
-  (`PickupBackground`, `TimeIcon`, `SpeedBarBG`) carry no `color`. White digits on a white slab
-  read badly, which suggests the original blends them differently; how is not read.
-  *Text collisions*: the layouts' own numbers leave 6 px (total time) and about 0 px ("of" and
-  the lap total) between neighbours at the faces' advances (digit 59 at scale 1 in `wo3.fnt`),
-  and 2097's `Lap` (right-aligned at 40) and `Lap Outof` (left at 0) are authored at the same
-  row and scale, so they overlap by authoring. `align` is honoured and no metric is wrong that
-  could be told apart without an original frame; none was taken (RPCS3 would need the
-  `HUD Style` setting and a loyalty total poked in, which this lane did not attempt).
-  `ThrustBarText` shows a `%` the 2097 face has no glyph for.
-
+- **Looks, compared against the running original (2026-12-14).** The retro layouts are not
+  self-contained: the executable's per-tick HUD update positions, splits, tints and adds widgets,
+  keyed on the layout's `2097HUDType` / `wo3HUDType` items
+  ([hud-readouts.md](../ghidra/functions/ps3-hdfury-eu/hud-readouts.md), "The retro skins"). With
+  those rules (`oag_hud::retro`) our HD frames match the original's in both skins: the lap counter
+  reads "1 OF 3" (it was authored over itself), `wo3`'s white slabs and `2097`'s grid panel are
+  what the original draws too (they are authored, so leave them: see the frames in
+  `data/reference/hd-retro-hud/`, `2097_1.png` and `WIP3OUT_2.png`), and the energy bar is red to blue. The default skin's runtime shield
+  rules (`HudArt::runtime`) stay off for the retro skins.
 ## F. `HUD STYLE` and `OFF` (2026-12-14, `hud-style-all` lane)
 
 `HUD STYLE` is offered on every title but Pulse (PSP and PS2), and gained `OFF` (project
@@ -540,9 +529,7 @@ so offering them is ours. Measured on the files:
 - Art rules are HD's `RETRO_ART` with 2048's `2048HUD` role for the `HUD`/`HUDSmall` labels and its
   safe area. Both split cuts read the retro sets' own `SplitScreen_hud` files.
 
-A headless frame of each retro style matches the same style on HD: the 2097 lap counter overlap, the
-pickup panel on the grid and the WIP3OUT white slabs of part E are all present on both. They are
-part E's open looks, not a 2048 effect.
+A headless frame of each retro style matches the same style on HD, the runtime rules of part E included.
 
 **2048 / Omega cross-check: checked, applies, not wired** for Omega's 2048 mode. Omega's
 census ([hud-assets.md](hud-assets.md)) lists 119 `2048_hud` files with no retro set under it (its

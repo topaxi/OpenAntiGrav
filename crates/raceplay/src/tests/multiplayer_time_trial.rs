@@ -159,3 +159,15 @@ fn the_board_ranks_the_people_by_total_time() {
     assert_eq!(board.persons(), 3, "every row is a person's");
     assert!(board.shows_place(), "three craft have a place to show");
 }
+
+/// The retro HUD prints a total only a Speed Lap has no lap target for.
+#[test]
+fn the_readout_says_which_race_is_a_speed_lap() {
+    for (mode, speed_lap) in [(Mode::SpeedLap, true), (Mode::TimeTrial, false)] {
+        assert_eq!(
+            race_of(mode, 1, false, false).readout().speed_lap,
+            speed_lap,
+            "{mode:?}"
+        );
+    }
+}

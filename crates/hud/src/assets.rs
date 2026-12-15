@@ -192,6 +192,7 @@ impl Assets {
             small_line_height: self.small_font.line_height,
             default_line_height: self.default_font.line_height,
             skin_line_height: self.skin_font.line_height,
+            skin_atlas: Some(&self.skin_font),
             template_digit: super::TemplateDigit::of(&self.font),
         })
     }

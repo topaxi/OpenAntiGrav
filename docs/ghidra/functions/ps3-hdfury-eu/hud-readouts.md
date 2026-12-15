@@ -611,6 +611,73 @@ names (`Prox0`..`4` included: an Omega HD-mode race frame lit the stack, 2026-12
 arc; Omega draws HD's `ALWAYS_ON` list. **Its own update function is unread**, so the lit law is
 **inherited from HD** there, and the state gate Omega's `FUN_0126b030` puts on the group is not decoded.
 
+## The retro skins (`2097_hud`, `wo3_hud`): what the same updates write over them
+
+2026-12-14, `retro-skin-fixes`. Static reads of `0x00096ef0`, `0x00096088`, `0x00094598`, `0x000866c8`, `0x0009bb30` and
+`0x00090608`, checked against frames of the running original in both skins (RPCS3, HD Fury EU, Racebox Single Race,
+Venom, Vineta K, `data/reference/hd-retro-hud/`). **Confidence 85** for the lap chain, the time split, the energy bar
+tint and the `nrgBarWo3`/`DamageBar` swap (read and seen in the frames); 75 for the flash colours, the `wo3` crop and the
+lap history rows' colours (read, not seen live).
+
+**The branch is the layout's own marker.** `Hud_LoadDefinition` (`0x00097be8`) looks up `wo3HUDType` then `2097HUDType`
+(both empty `<Item>`s the skin's files author) and sets `hud+0xac` / `hud+0xad`; every update below branches on those two
+bytes, not on the `HUD Style` string. Our `oag_hud::retro` keys on the same items.
+
+**Lap counter** (`Hud_UpdateLapCounter`, when `laps >= 1`; two globals `0x00938560` and `0x00938998`, both `0` in a single
+player race, skip it when both are set):
+
+| Skin | `Lap` | `OfTxt` | `Lap Outof` |
+| --- | --- | --- | --- |
+| `wo3` | `x = w(LapTxt) + 10`, scale **1.2** (authored 1.0) | `x = Lap.x + w(Lap) + 10` | `x = OfTxt.x + w(OfTxt) + 10`, scale **1.2** |
+| `2097` | authored (right-aligned at 40), scale 1.5 | authored | `x = OfTxt.x + w(OfTxt) + 10`, scale 1.5 |
+
+`w` is the widget's own width (the same ink width the menu uses). The `2097` layout authors `Lap Outof` at `x=0`, on top
+of the lap number; the frames read "1 OF 3". Omega's skins author their digits in `2097HUDNUM` / `wo3HUDNUM`, the same
+`.fnt` as the skin face.
+
+A Speed Lap has no lap target in our race state, but the original's record holds `99` and the chain prints it: "1 OF 99"
+(`data/reference/hd-retro-hud/2097_speedlap.png`, confidence 90 for `2097`; `wo3` runs the same unconditional write,
+read only). Wired for the retro skins (`Readout::speed_lap`). The default skin's layout goes through the same function and
+its second hexagon is empty in ours: **not wired, not captured**. Zone's HUD composes no lap counter.
+
+**Time** (`Hud_UpdateTimeCluster`; formatters `FUN_00085408` and `FUN_00085530`, unnamed): `wo3` writes `M:SS` and two
+hundredths digits to `CurrentTimeTenths`, coloured `0x7f000000`; `2097` writes `M:SS.` and one tenth digit, white, at
+`x = w(CurrentTime) + 95` from the parent. Both pin `9:59` from ten minutes.
+
+**Place** (`Hud_UpdatePositionCounter`, `2097` only): `PositionOfTxt.x = Position Outof.x - 10 - w(PositionOfTxt)` and
+`Position.x = PositionOfTxt.x - 10`.
+
+**Speed**: the number alone (frames: `0`), the unit being the skin's own `RC_KMH` label (`2097`) or absent (`wo3`).
+
+**Energy** (`Hud_UpdateShieldReadout`, only when `nrgBarWo3` is bound, both skins): `DamageBar` and `DamageBarBg` are
+written `0` (so no shield hexagon), and the bar is tinted `0xBF` (`2097`) or `0x4C` (`wo3`) alpha **over white**,
+replacing the authored colour, so the atlas's red-to-blue shows. While flashing (percent at or under 20, the post-hit
+window, or absorbing) the "on" phase is red, or green while absorbing. `wo3` writes the percentage into
+`ShieldBarText` in white (or the bar's colour), `2097` never writes it. `wo3` also crops the bar from the texture's
+**left** edge: width `(0.9 f + 0.1) * 356`, source `u = 356 - width + 1`. The `2097` bar crops like any other, never
+narrower than its `SlantedOffset` (97), which we do not model (a slanted edge and the floor).
+
+**Lap history, `wo3` only** (`Hud_BindWidgets`, calls to `0x00090608`): with 3 laps the bottom two of the four
+`Lap{n}Image` rows, with 4 or 5 the first `laps - 1`, are up from the grid on, each with a `--.--.--` placeholder in
+`0x4cffffff` until its lap is set, when the image turns `0xff8ac0ca` and the time white. The `Lap{n}Text` number is
+hidden. `2097` shows none at the grid.
+
+**Also drawn that the default skin's allow-list omits**: `wo3`'s `ProximityBlock` under the fraction, `2097`'s nameless
+`0x30000000` shade behind the bar, and the two literal `0`s padding `wo3`'s place counter.
+
+**The top-centre block (`PickupBackground`, the yellow grid on `2097`, white slabs on `wo3`) is authored and drawn as
+such by the original**: it is in both captures.
+
+**2048 / Omega**: 2048's `2097_hud`/`wo3_hud` files carry the same markers, so the rules apply to it (**ported**; ours
+is the one that draws them, 2048 having no `HUD Style` in the original). Omega: **ported** for its `2097_HUD`/`wo3_HUD`
+files, checked by the same ground truth; its executable holds `2097HUDType`, `wo3HUDType`, `nrgBarWo3`, `LapTxt`
+and `OfTxt` (byte search of `eboot.bin`, base and patch), and its laws were **not decompiled**: confidence that they
+match HD's is 60. Its layouts differ in one visible way (`CurrentTimeTenths` authored at `x=328`, a `2097HUDNUM` role),
+which HD's rule overwrites; whether Omega's does is open.
+
+**Open**: the `4 s` grey blink on the clock (`0x80808080` in the same function), the `SlantedOffset` floor above, and
+`HUD Style P2`.
+
 ## Not read
 
 - **Which craft `beam+0xc94c` is** (above), so `ship+0x6958` is not wired.

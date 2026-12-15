@@ -43,7 +43,7 @@ pub(super) const FALLBACK_BORDER: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// measured**: no frame of the original in a retro skin has been compared.
 const RETRO_SPEED_BAR: &str = "SpeedBarWo3";
 const RETRO_THRUST_BAR: &str = "ThrustBarWo3";
-const RETRO_ENERGY_BAR: &str = "nrgBarWo3";
+pub(super) const RETRO_ENERGY_BAR: &str = "nrgBarWo3";
 
 /// Whether a widget is one of the bar fills, whose width tracks a value.
 ///
@@ -716,6 +716,9 @@ pub struct Context<'a> {
     /// Line height of the skin's own face (`2097HUD`, `wo3HUD`), as loaded; the `HUD`
     /// face's again where the skin names none.
     pub skin_line_height: f32,
+    /// The skin's own face, for the widths a retro skin's runtime chains widgets by
+    /// ([`super::retro`]); `None` chains nothing.
+    pub skin_atlas: Option<&'a oag_ui::font::Atlas>,
     /// The `HUD` face's `3`, for a title that centres the Zone score on a string of them
     /// ([`oag_title::ZoneScore::CentredOnThrees`]); `None` leaves it as authored.
     pub template_digit: Option<super::TemplateDigit>,
@@ -905,7 +908,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     let hide_panel = super::head_to_head::hides_place_panel(cx, readout);
     for sprite in &cx.layout.sprites {
         if (hide_panel && sprite.name == "PositionPanel")
-            || !cx.art.always_on.contains(&sprite.name.as_str())
+            || !(cx.art.always_on.contains(&sprite.name.as_str())
+                || super::retro::shows(cx, sprite))
             || drawn_once.contains(&sprite.name.as_str())
         {
             continue;
@@ -915,7 +919,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         // `dialect_2048::energy_bg_tint`. Tried after HD's own runtime
         // mechanism so a title with both never has one silently mask the
         // other; only one of the two ever answers `Some` for a given name.
-        let tinted = super::runtime::tinted(cx, readout, sprite)
+        let tinted = super::retro::tinted(cx, readout, sprite)
+            .or_else(|| super::runtime::tinted(cx, readout, sprite))
             .or_else(|| super::dialect_2048::energy_bg_tint(sprite, readout));
         let fill = super::runtime::shield_fill(cx, readout, sprite);
         let backing = super::runtime::countdown_backing(cx, readout, sprite);
@@ -965,6 +970,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                     };
                     added = tail.and_then(|tail| sprite_draw(&tail, cx.sheet));
                     base
+                } else if let Some(cropped) = super::retro::cropped(cx, sprite, fraction) {
+                    cropped
                 } else if tipped {
                     super::bar_tip::crop_geometry(sprite, fraction)
                 } else {
@@ -1117,7 +1124,10 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         frame.sprites.extend(sprite_draw(&moved, cx.sheet));
     }
 
-    frame.sprites.extend(lap_split_sprites(cx, readout));
+    frame.sprites.extend(
+        super::retro::lap_row_sprites(cx, readout)
+            .unwrap_or_else(|| lap_split_sprites(cx, readout)),
+    );
     frame.sprites.extend(super::detonator::sprites(cx, readout));
     frame.sprites.extend(super::zone_medal::sprite(cx, readout));
 
@@ -1164,7 +1174,10 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         {
             continue;
         }
-        let tipped = super::bar_tip::text(cx.art, readout, &label.name, speed_unit)
+        let placed = super::retro::placed(cx, readout, label);
+        let label = placed.as_ref().unwrap_or(label);
+        let tipped = super::retro::text(cx, readout, label)
+            .or_else(|| super::bar_tip::text(cx.art, readout, &label.name, speed_unit))
             .or_else(|| super::runtime::countdown_text(cx, readout, &label.name))
             .or_else(|| {
                 super::time_trial_pace::ladder_caption(cx.art, readout, &label.name, cx.strings)
@@ -1241,7 +1254,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             y: placed.map_or_else(|| top_edge(label, line_height), |(_, text)| text[1])
                 - super::xp_popup::rise(readout, &label.name),
             scale: label.scale,
-            color: super::score_over::colour(cx.layout, readout, &label.name)
+            color: super::retro::colour(cx, readout, &label.name)
+                .or_else(|| super::score_over::colour(cx.layout, readout, &label.name))
                 .or_else(|| super::messages::colour(readout, &label.name))
                 .or_else(|| super::detonator::colour(readout, &label.name))
                 .or_else(|| super::time_gap::colour(readout, &label.name))

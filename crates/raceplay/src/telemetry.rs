@@ -211,6 +211,7 @@ impl Race {
             // A speed lap and a Zone run have no lap target. Zero is what the HUD
             // already reads as "unknown" and it omits the "of N" half.
             laps: race.laps_target.filter(|_| counted).unwrap_or(0),
+            speed_lap: race.mode == oag_race::Mode::SpeedLap,
             // The player's place in the field, from the same table the results
             // will read - [`SimRace::player_place`], slot 0 of [`SimRace::places`].
             //
