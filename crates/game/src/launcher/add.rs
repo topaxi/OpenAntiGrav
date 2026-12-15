@@ -64,14 +64,17 @@ pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) 
     }
     match name {
         Some(name) => Verdict::Game { name },
-        None if companions > 0 && games_folder_holds_omega(target) => Verdict::Game {
-            name: oag_omega::TITLE.name.to_string(),
+        None if companions > 0 && games_folder_holds_package(target) => Verdict::Game {
+            name: files
+                .first()
+                .and_then(|f| f.file_name())
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
         },
         None => Verdict::Refused(vec![words.say("OAG_ADD_NEEDS_BASE")]),
     }
 }
 
-fn games_folder_holds_omega(target: &Path) -> bool {
+fn games_folder_holds_package(target: &Path) -> bool {
     std::fs::read_dir(target)
         .into_iter()
         .flatten()
