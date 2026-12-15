@@ -2,11 +2,13 @@
 //! copy, the folder window. Each runs off the frame thread and answers into the
 //! [`crate::launcher::Launcher`] the stage polls them from (`launcher::add` holds the state).
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use oag_install::{FileSource, Mode, Outcome, Progress, Source};
+use oag_install::{FileSource, Mode, Outcome, Progress, Source, StreamSource};
+use oag_mobile::documents::{self, Document};
 use oag_thread::Task;
 
 use super::LauncherStage;
@@ -20,6 +22,9 @@ pub(super) struct Jobs {
     check: Option<Task<Checked>>,
     copy: Option<Copy>,
     folder: Option<Task<bool>>,
+    /// The documents the phone's picker handed over, by the stand-in path the launcher knows each
+    /// by (no file exists there): read as streams, never moved.
+    documents: HashMap<PathBuf, Document>,
 }
 
 struct Copy {
@@ -64,6 +69,12 @@ impl LauncherStage {
         if let Some(mut task) = jobs.pick.take_if(|t| t.is_finished()) {
             match task.join().and_then(Result::ok) {
                 Some(Picked::Files(files)) => launcher.set_picked(files),
+                Some(Picked::Documents(picked)) => {
+                    let (files, map) = stand_ins(picked);
+                    jobs.documents = map;
+                    launcher.set_picked_documents(files);
+                }
+                Some(Picked::Failed(why)) => launcher.set_pick_failed(why),
                 Some(Picked::Nothing) | None => launcher.set_picked(Vec::new()),
                 Some(Picked::Unavailable) => launcher.set_no_dialog(),
             }
@@ -90,8 +101,9 @@ impl LauncherStage {
         {
             let target = launcher.games_folder().to_path_buf();
             let words = launcher.words();
+            let documents = jobs.documents.clone();
             jobs.check = Some(Task::spawn("check-files", move || {
-                check(&files, &target, &words)
+                check(&files, &target, &words, &documents)
             }));
         }
 
@@ -104,6 +116,8 @@ impl LauncherStage {
                 .set_copy_percent((done.saturating_mul(100) / copy.total.max(1)).min(100) as u8);
             if copy.task.is_finished() {
                 let mut copy = jobs.copy.take().expect("a copy was running");
+                documents::keep_awake(false);
+                documents::release();
                 let added = copy
                     .task
                     .join()
@@ -118,10 +132,12 @@ impl LauncherStage {
         if let Some((files, mode, game, total)) = launcher.take_copy_request() {
             let target = launcher.games_folder().to_path_buf();
             let words = launcher.words();
+            documents::keep_awake(true);
             let progress = Arc::new(Progress::default());
             let shared = progress.clone();
+            let documents = jobs.documents.clone();
             let task = Task::spawn("add-game", move || {
-                copy(&files, &target, mode, &shared, &words, &game)
+                copy(&files, &target, mode, &shared, &words, &game, &documents)
             });
             jobs.copy = Some(Copy {
                 task,
@@ -136,7 +152,15 @@ impl LauncherStage {
 }
 
 /// Judges the files and, for a game, prices the add.
-fn check(files: &[PathBuf], target: &std::path::Path, words: &launcher::package::Words) -> Checked {
+fn check(
+    files: &[PathBuf],
+    target: &std::path::Path,
+    words: &launcher::package::Words,
+    documents: &HashMap<PathBuf, Document>,
+) -> Checked {
+    if files.iter().all(|f| documents.contains_key(f)) {
+        return check_documents(files, target, documents);
+    }
     let inside = |f: &PathBuf| {
         f.parent()
             .and_then(|p| std::fs::canonicalize(p).ok())
@@ -167,6 +191,79 @@ fn check(files: &[PathBuf], target: &std::path::Path, words: &launcher::package:
     }
 }
 
+/// The stand-in paths the launcher knows picked documents by: a document's own name under a folder
+/// that does not exist, a second one of the same name given ` (2)`.
+fn stand_ins(picked: Vec<Document>) -> (Vec<PathBuf>, HashMap<PathBuf, Document>) {
+    let mut files = Vec::new();
+    let mut map = HashMap::new();
+    for document in picked {
+        let name = document.name.replace(['/', '\\'], "-");
+        let mut path = PathBuf::from("document").join(&name);
+        let mut n = 1;
+        while map.contains_key(&path) {
+            n += 1;
+            path = PathBuf::from("document").join(format!("{name} ({n})"));
+        }
+        files.push(path.clone());
+        map.insert(path, document);
+    }
+    (files, map)
+}
+
+/// A document is a stream: only its name and size are known before the copy, so the question
+/// carries those, and whether it is a game is judged on the staged copy (`copy`'s `accept`).
+fn check_documents(
+    files: &[PathBuf],
+    target: &std::path::Path,
+    documents: &HashMap<PathBuf, Document>,
+) -> Checked {
+    let docs: Vec<&Document> = files.iter().filter_map(|f| documents.get(f)).collect();
+    let names: Vec<String> = docs.iter().map(|d| d.name.clone()).collect();
+    if let Some(lines) = launcher::name_verdict(&names) {
+        return Checked::Refused(lines);
+    }
+    let sources = sources_for(files, documents);
+    let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
+    let game = names
+        .first()
+        .map(|n| {
+            n.rsplit_once('.')
+                .map_or(n.as_str(), |(stem, _)| stem)
+                .to_string()
+        })
+        .unwrap_or_default();
+    Checked::Ask {
+        files: files.to_vec(),
+        game,
+        plan: oag_install::plan(&refs, target),
+    }
+}
+
+/// A source for each path: a picked document is read as a stream, anything else is a file.
+fn sources_for(files: &[PathBuf], documents: &HashMap<PathBuf, Document>) -> Vec<Box<dyn Source>> {
+    files
+        .iter()
+        .filter_map(|f| {
+            if let Some(document) = documents.get(f) {
+                let uri = document.uri.clone();
+                Some(Box::new(StreamSource::new(
+                    document.name.clone(),
+                    document.len,
+                    move || {
+                        let reader = documents::open_reader(&uri)
+                            .map_err(|e| std::io::Error::other(documents::reason(&e)))?;
+                        Ok(Box::new(reader) as Box<dyn std::io::Read + Send>)
+                    },
+                )) as Box<dyn Source>)
+            } else {
+                FileSource::new(f)
+                    .ok()
+                    .map(|s| Box::new(s) as Box<dyn Source>)
+            }
+        })
+        .collect()
+}
+
 /// A file the chooser lists as a row: a disc image, a Vita package, an Omega game package.
 fn listed(path: &std::path::Path) -> bool {
     (oag_source::source::is_container(path) && oag_source::source::is_listed(path))
@@ -180,26 +277,85 @@ fn copy(
     progress: &Progress,
     words: &launcher::package::Words,
     game: &str,
+    documents: &HashMap<PathBuf, Document>,
 ) -> Added {
-    let sources: Vec<FileSource> = match files.iter().map(FileSource::new).collect() {
-        Ok(sources) => sources,
-        Err(error) => return Added::Failed(error.to_string()),
-    };
-    let refs: Vec<&dyn Source> = sources.iter().map(|s| s as &dyn Source).collect();
+    let sources = sources_for(files, documents);
+    if sources.len() != files.len() {
+        return Added::Failed("a file cannot be read".to_string());
+    }
+    let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
+    // The title's own name, once the copy is read: a picked document was asked about by file name.
+    let named = std::cell::RefCell::new(None);
     let accept = |staged: &[PathBuf]| match launcher::verdict(staged, target, words) {
-        launcher::Verdict::Game { .. } => Ok(()),
+        launcher::Verdict::Game { name } => {
+            *named.borrow_mut() = Some(name);
+            Ok(())
+        }
         launcher::Verdict::Refused(lines) => Err(lines.join(" ").trim().to_string()),
     };
     match oag_install::add(&refs, target, mode, progress, &accept) {
         Outcome::Added { files, left_behind } => {
             let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
             Added::Done {
-                game: game.to_string(),
+                game: named.into_inner().unwrap_or_else(|| game.to_string()),
                 rows: launcher::survey(&paths),
                 left_behind,
             }
         }
         Outcome::Cancelled => Added::Cancelled,
         Outcome::Failed(why) => Added::Failed(why),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn document(name: &str, len: u64) -> Document {
+        Document {
+            uri: format!("content://docs/{name}"),
+            name: name.to_string(),
+            len,
+        }
+    }
+
+    #[test]
+    fn two_documents_of_one_name_get_two_stand_in_paths() {
+        let (files, map) = stand_ins(vec![
+            document("game.chd", 1),
+            document("game.chd", 2),
+            document("a/b.iso", 3),
+        ]);
+        assert_eq!(files.len(), 3);
+        assert_eq!(map.len(), 3, "no stand-in shared: {files:?}");
+        assert_eq!(files[1], PathBuf::from("document/game.chd (2)"));
+        assert_eq!(files[2], PathBuf::from("document/a-b.iso"));
+        assert_eq!(map[&files[1]].len, 2);
+    }
+
+    #[test]
+    fn a_document_is_asked_about_by_name_and_size_and_is_never_a_move() {
+        let (files, map) = stand_ins(vec![document("Pulse (EU).chd", 209_641_140)]);
+        let to = oag_testdata::scratch::dir("adding-document");
+        let words = launcher::package::Words::default();
+        let Checked::Ask { game, plan, .. } = check(&files, to.path(), &words, &map) else {
+            panic!("a .chd document is asked about")
+        };
+        assert_eq!(game, "Pulse (EU)");
+        assert_eq!(plan.total, 209_641_140);
+        assert!(!plan.same_volume, "a stream cannot be renamed");
+        assert_eq!(plan.needed(Mode::Move), plan.total);
+        assert!(plan.free.is_some(), "the free space is the games folder's");
+    }
+
+    #[test]
+    fn a_document_that_is_not_a_kind_of_game_file_is_refused_before_any_copy() {
+        let (files, map) = stand_ins(vec![document("holiday.jpg", 5)]);
+        let to = oag_testdata::scratch::dir("adding-document-refused");
+        let words = launcher::package::Words::default();
+        let Checked::Refused(lines) = check(&files, to.path(), &words, &map) else {
+            panic!("a picture is not a game")
+        };
+        assert!(lines.join(" ").contains("holiday.jpg"), "{lines:?}");
     }
 }

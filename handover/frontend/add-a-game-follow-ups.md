@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-15
-summary: "Desktop add-a-game is built; Android picker, a way back to the chooser, DLC packs and runs on real Windows, macOS and portal Linux are open"
+summary: "Desktop and Android add-a-game are built; a way back to the chooser, DLC packs, a phone pad and runs on real Windows, macOS and portal Linux are open"
 size: M (50)
 difficulty: medium (50)
 ---
@@ -15,8 +15,21 @@ file, copy or move with the space shown first, and `.zip` read by content
 
 ## Open
 
-- **Android**: a document picker feeding `oag_install::Source` (a stream, not a path), the same
-  question screen, and the `adb push` text on the not-found screen replaced.
+- **Android, landed** ([Android](../../docs/tools/android.md), "Adding a game"): the picker, a stream `Source`,
+  the same question screen at 1.5x on a phone, the first screen in place of the `adb push` text. Left:
+  - The question names the file, not the title (a document cannot be read before its copy); a game's
+    name appears on the done screen. A prefix read would need `oag-disc` to open a stream, not a path.
+  - The failure reasons the phone prints are English text built in code (copy proposals are in the
+    lane's report); they have no string ids yet.
+  - Not run on the phone: a full disk, a revoked grant (only a document removed before its copy), the
+    pad's buttons (no pad was paired), Omega's two `.pkg` files and a `.vpk`/`.zip`, the Android 8
+    to 10 devices. A copy has no foreground service, so a phone that kills the app in the background
+    ends it mid-copy; the next start cleans up, the player starts again.
+  - Key 66 (ENTER) sent with `adb shell input keyevent` did nothing on the add screens, while 23
+    (DPAD_CENTER) and 96 (BUTTON_A) operated every button; not investigated (a hardware keyboard on a
+    phone is untested).
+  - ADD A GAME exists only while no game is installed; adding a second game on a phone needs the
+    "way back to the chooser" item below, or `adb`.
 - **A way back to the chooser** from a running game (CHANGE GAME row): deferred.
 - **DLC and update packs** (Pulse and Pure DLC, 2048 patch and DLC `.vpk`, HD updates) are not
   added by this flow; a pack is judged as a game and refused.

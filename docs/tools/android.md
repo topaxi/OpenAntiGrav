@@ -17,6 +17,7 @@ cargo install cargo-ndk
 
 # One-time: an NDK next to the SDK you already have (ANDROID_HOME).
 sdkmanager "ndk;27.3.13750724" "build-tools;35.0.0"   # zipalign -P 16 needs 35 or newer
+# A JDK (javac) for the one Java class; JDK 17 or 21 both work (the script passes --release 8).
 
 just apk                      # or: scripts/build-apk.sh [--version V] [--debug]
 ```
@@ -36,7 +37,7 @@ uninstalling deletes the app's files directory, game data included.
 
 The script ends by unpacking the APK and running `scripts/check-leakage.py --dir`
 over it, the same audit every other release artifact gets. The APK holds a
-manifest, one library and the signature, nothing else.
+manifest, one library, the one `classes.dex` and the signature, nothing else.
 
 ## Install on a phone
 
@@ -44,8 +45,10 @@ manifest, one library and the signature, nothing else.
 2. `adb install -r target/apk/OpenAntiGrav-*-android-arm64.apk`
    (or copy the file over and open it with "install unknown apps" allowed for the
    file manager).
-3. Copy a disc image the player owns into the app's files directory. The app creates
-   it on first launch; `adb shell mkdir -p` makes it earlier:
+3. Add a game the player owns. With none installed the app opens its first screen, and
+   ADD A GAME ("Adding a game" below) does it with no computer. From a computer, copy a
+   disc image into the app's files directory instead. The app creates it on first launch;
+   `adb shell mkdir -p` makes it earlier:
 
    ```sh
    D=/sdcard/Android/data/org.openantigrav.game/files/data/images
@@ -135,11 +138,11 @@ question.
   with an index, and `android_main` unpacks it to `<files dir>/assets/mods/official` on the
   first launch of a build, where `oag_mod::mods_search_path` already looks
   ([packaging](packaging.md), "Official mods"). A player's own mods go in `data/mods` there.
-- **NativeActivity rather than GameActivity.** No Java: the APK is a manifest and one
-  `.so` (`android:hasCode="false"`), buildable with `aapt2`, `zipalign` and
-  `apksigner` alone. GameActivity wants the AndroidX games-activity AAR, Gradle and a
-  Java class, which buys better IME (the on-screen keyboard) and input; it matters
-  once text entry on the phone does, not for a first pass. winit's
+- **NativeActivity rather than GameActivity.** The APK is a manifest, one `.so`, and
+  one small Java class (`OagActivity`, a `NativeActivity` subclass, "Adding a game"
+  below), buildable with `aapt2`, `javac`, `d8`, `zipalign` and `apksigner` alone: no Gradle, no
+  AndroidX. GameActivity wants the AndroidX games-activity AAR and Gradle, which buys better IME (the
+  on-screen keyboard) and input; it matters once text entry on the phone does. winit's
   `android-native-activity` feature (enabled by `oag-mobile`) selects the backend.
 - **No command line, no working directory.** `oag_mobile::android::prepare` points `HOME` and the
   `XDG_*` roots at subdirectories of the app's external files directory and makes that
@@ -321,12 +324,10 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   `INTRO FRAME n / m` counter is now `--overlay` only, everywhere.
 - **Movies and music decode on the phone**; nothing has to be converted on a
   computer first. See "Pre-converted caches".
-- **No disc image: the chooser's own screen says so.** With nothing under the
-  search path a phone cannot print `resolve`'s message anywhere, so
-  `launcher::Launcher::not_found` draws it: "NO DISC IMAGE FOUND" and the
-  `adb push <image> /sdcard/Android/data/org.openantigrav.game/files/data/images/`
-  line, built from the real files directory. Android only. A desktop run with nothing
-  to play gets the add-a-game first screen instead ([launcher](../ui/launcher.md), "Adding a game").
+- **No disc image: the first screen.** With nothing under the search path a phone cannot
+  print `resolve`'s message anywhere, so the chooser shows the add-a-game first screen
+  (NO GAME YET, ADD A GAME; "Adding a game" below, [launcher](../ui/launcher.md), "Adding a
+  game"). It replaced the `adb push` text; the log still names the games folder searched.
 - **Audio.** cpal's AAudio on the S24 reports `f32` as the default and then
   refuses it (`IllegalArgument`), which used to leave the whole session silent.
   `oag-audio`'s `build_stream` now tries the device's default and then `i16` and
@@ -340,6 +341,70 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   leakage audit allows exactly those five paths. **Not an adaptive icon**: that
   wants a foreground layer drawn into the 66% safe zone and a background colour,
   and the legacy icon is what Android 8+ shows in a plain mask.
+
+## Adding a game
+
+Landed 2026-12-15 (android-add-game lane). A phone with no game opens the first screen, and
+the player adds one without a computer.
+
+**The buttons a player sees, in order** (English; the first screen is the same one the desktop shows,
+minus what a phone cannot do):
+
+1. NO GAME YET, with one button: **ADD A GAME**. (OPEN GAMES FOLDER is hidden: the games folder is
+   app-private on Android 11 and later and no file manager opens it. QUIT is hidden: a phone has none.
+   The drop line is hidden: nothing is dropped on a touch screen.)
+2. Android's own file picker (the system's, not ours). The player browses to a `.chd`, `.iso`,
+   `.vpk`, `.zip` or `.pkg` and taps it; several files can be chosen at once (Omega is two `.pkg`).
+3. The question: ADD <FILE NAME>, "Space needed: X. Space free: Y." (free is the app's games folder's),
+   then **COPY, KEEP THE ORIGINAL** and **CANCEL**. There is no MOVE: a picked document is not a file
+   the app can rename or remove.
+4. "Copying... N%" with a progress bar and **CANCEL**.
+5. "<game> is ready to play." and **OK**, which starts the game. A refusal, a failure or a cancel ends
+   in a sentence and **OK**, which returns to step 1.
+
+**How it is wired.**
+
+- **Receiving the picker's result needs Java.** `ACTION_OPEN_DOCUMENT` answers in
+  `Activity.onActivityResult`, which `NativeActivity` never forwards to native code, and
+  `android-activity` 0.6.1 has no hook for it (no `onActivityResult` in its source; upstream issue
+  rust-mobile/android-activity#174, open, asks for exactly this); `rfd` 0.18, the desktop file
+  window, has no Android backend (PolyMeilex/rfd#82, open). So the APK carries one class,
+  `crates/mobile/java/org/openantigrav/game/OagActivity.java`, a `NativeActivity` subclass that opens
+  the picker, keeps the result, and reads a document as an `InputStream`. `scripts/build-apk.sh` compiles
+  it with `javac --release 8` and `d8` into `classes.dex`, sets `android:hasCode="true"` and names the
+  class as the launcher activity; an `activity-alias` still answers to `android.app.NativeActivity`, so
+  `am start -n <package>/android.app.NativeActivity` (every script here) keeps working. No callback
+  runs in native code: the picker's worker polls `takePicked()` every 100 ms, so there is no exported
+  `Java_*` symbol and no new `unsafe`. Every call is an instance method on the activity object
+  (`oag_mobile::android::with_activity`, which wraps the activity through the existing `own_activity`): a native thread's class
+  loader does not see the app's own classes, so `FindClass` from a worker would fail.
+- **No storage permission.** The system picker hands the app a one-time read grant on the chosen URI.
+  The manifest gained nothing.
+- **A document is a stream, not a path.** Measured on the S21 (Android 15): the link route fails, a
+  symbolic link cannot be made on the shared storage (`EACCES`), and one made in the app's
+  internal storage to `/proc/self/fd/N` of an open descriptor cannot be opened (`EACCES`): the
+  storage layer checks the opener again. So `oag_mobile::documents` reads through
+  the activity's `InputStream`, a chunk (at most 1 MiB, one Java array each) at a time, never the whole
+  file, and `oag_install::StreamSource` makes that an `oag_install::Source` with no path.
+- **The question carries a name and a size**, from the provider (`OpenableColumns`; the descriptor's
+  size when the provider will not say; a document with no size is refused, because the copy checks the
+  length it wrote). Whether it is a game cannot be read before a copy (the identity code opens paths), so
+  it is judged on the staged copy, as every add already is: a non-game is reported after its copy with
+  nothing placed, and a name that is not a kind of game file (`.jpg`) is refused before any copy.
+- **The copy** runs on the `add-game` worker (`app/launcher_stage/adding.rs`), into `.oag-adding/`
+  in the games folder, whole and judged before it is renamed into place. The screen is kept on while it
+  runs (`FLAG_KEEP_SCREEN_ON`).
+- **Several files at once** reach the app through the picker's `ClipData`: two `.chd` picked together
+  on the S21 showed "Space needed: 409 MB" and both were copied (each is a game of its own; the
+  question names the first).
+- **Left behind: nothing.** A cancel, a refusal, a full disk, a document that vanishes or is revoked
+  (the stream's read fails, the add fails with that text) remove the staging folder. A kill or a crash
+  mid-copy leaves `.oag-adding/`, which no scan lists, so the launcher never offers a half file as a
+  game; `launcher::clean_leftovers` removes it at the next start.
+
+**Testing without touching the real app.** `OAG_APK_PACKAGE=org.example.test scripts/build-apk.sh`
+builds the same APK under another application id (its own, empty, files directory), named
+`OAG-test-<version>-android-arm64.apk` and labelled "OAG test".
 
 ## Photos and replays
 
@@ -356,8 +421,8 @@ so a copy is also handed to the phone's shared storage (`oag_mobile::export`):
   the file manager and the share sheet of any app reach it. The row is on the page on a phone only.
 
 Both go through `MediaStore` with `IS_PENDING` set while the bytes are written, so the gallery never
-shows a half-written file. The calls are made over JNI on the JVM the activity started (the APK still
-has no Java: `android:hasCode="false"`), need no permission on Android 10 (API 29) and later, and are
+shows a half-written file. The calls are made over JNI on the JVM the activity started (the one Java class in the APK is
+`OagActivity`, "Adding a game" above, and these calls do not use it), need no permission on Android 10 (API 29) and later, and are
 refused with a log line on 8 and 9, where the shot or replay stays in the files directory. **Never run on
 a device**: the JNI path type-checks for `aarch64-linux-android` and the decisions (folder, MIME type,
 name) are unit tests, but the calls themselves have not been made on a phone. The camera of both modes is a multi-touch camera ([photo mode](../ui/photo-mode.md),
