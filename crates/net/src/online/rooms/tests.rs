@@ -750,6 +750,7 @@ fn only_a_single_race_room_takes_the_weapons_setting() {
 }
 
 mod after_race;
+mod not_offered;
 
 /// A player-hosted room needs the host's mods installed, on or off, and names one that is not;
 /// the server's own rooms still need the same content
