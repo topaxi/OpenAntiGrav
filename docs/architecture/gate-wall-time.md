@@ -284,6 +284,22 @@ red). Alone, `cargo nextest run -p oag-game --run-ignored only -E
 'test(render_bench_ground_truth::no_input_changes_an_hd_benchmark)'`: 114 s to 76 s
 (load 35 to 56 during both).
 
+Second (2026-12-15): five tests of `pause_menu_ground_truth` launched the game
+twice where the second launch replayed the first one's script and went on (HD's
+PILOT ASSIST and GHOST lists, Omega's two lists, 2048's tile page and RESTART
+question). Each is one launch now that pauses the race again, with the states
+split at the second pause (2048's tile rows are read off the first pause of the
+run that goes on to quit). Same assertions; a wrong expected value on either side
+of the split turns all five red. The module goes from 55 launches to 50 and from
+2,243 G to 1,983 and 1,973 G user instructions (-12 %, two runs each, `perf stat
+-e instructions:u` over `cargo nextest run -p oag-game --run-ignored only -E
+'test(pause_menu_ground_truth::)'`). Its summed test seconds moved with load
+more than with the change (221 and 353 before, 215 and 179 after), so read the
+gate's wall as about 10 s shorter at most.
+
+The count of launches does not explain the other heavy modules: `photo_mode`'s
+slowest tests launch once per quality profile, which is what they compare.
+
 ## Still open
 
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not
