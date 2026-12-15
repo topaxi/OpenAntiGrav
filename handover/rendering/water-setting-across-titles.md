@@ -146,6 +146,11 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
 - `enhanced` has its own look from below since 2026-12-01
   ([water.md](../../docs/rendering/water.md), "Enhanced: from below"); Pulse's listed seas lie
   below their racing lines, so only Vineta K shows it in a race. Not judged by the maintainer yet.
+- `enhanced` waves flow with the original's texture-offset track since 2026-12-15
+  ([water.md](../../docs/rendering/water.md), "Enhanced: the water flows"): Moa Therma, `06_Track` and
+  Talon's Junction's river (not Fort Gale or Pure, which author none). Open: one velocity a texture,
+  so `06_Track` (89 degrees of spread) and the river's bends are carried one way; not captured on
+  Moa Therma or `06_Track`; no Deck, phone or 4K frame cost.
 
 - **`enhanced` water's planar reflection** (water.md, "Enhanced: the planar reflection"). Not
   captured: the `16_Track` river and a reversed circuit (their load tests assert the pass). Craft
