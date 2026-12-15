@@ -126,7 +126,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapon_models.disruptor_craft` | `none` - absent | `set` - measured | `none` - absent | `none` - unread | `none` - unread |
 | `weapon_models.bomb_blast_pulse` | `set` - measured | `set` - measured | `none` - absent | `none` - unread | `none` - unread |
 | `weapon_models.bomb_blast_hd` | `none` - absent | `none` - absent | `set` - measured | `none` - unread | `none` - unread |
-| `weapon_models.missile_blast_hd` | `none` - absent | `none` - absent | `set` - measured | `set` - measured | `set` - inherited |
+| `weapon_models.missile_blast_hd` | `none` - absent | `none` - absent | `set` - measured | `none` - measured | `set` - inherited |
 | `weapon_models.repulser_field` | `set` - measured | `none` - absent | `none` - unread | `none` - unread | `none` - unread |
 | `weapon_models.mag_floor` | `set` - measured | `none` - absent | `none` - unread | `none` - unread | `none` - unread |
 | `weapon_models.magstrip_wake` | `none` - absent | `none` - absent | `set` - measured | `none` - absent | `set` - inherited |
