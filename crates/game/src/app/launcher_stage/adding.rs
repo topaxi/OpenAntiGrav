@@ -20,6 +20,8 @@ pub(super) struct Jobs {
     check: Option<Task<Checked>>,
     copy: Option<Copy>,
     folder: Option<Task<bool>>,
+    /// Picked documents are open (the phone's picker): released once nothing reads them.
+    documents: bool,
 }
 
 struct Copy {
@@ -64,6 +66,11 @@ impl LauncherStage {
         if let Some(mut task) = jobs.pick.take_if(|t| t.is_finished()) {
             match task.join().and_then(Result::ok) {
                 Some(Picked::Files(files)) => launcher.set_picked(files),
+                Some(Picked::Documents(files)) => {
+                    jobs.documents = true;
+                    launcher.set_picked_documents(files);
+                }
+                Some(Picked::Failed(why)) => launcher.set_pick_failed(why),
                 Some(Picked::Nothing) | None => launcher.set_picked(Vec::new()),
                 Some(Picked::Unavailable) => launcher.set_no_dialog(),
             }
@@ -95,6 +102,10 @@ impl LauncherStage {
             }));
         }
 
+        if jobs.documents && !jobs.busy() && !launcher.add_holds_files() {
+            oag_mobile::documents::release(&dialog::picked_links());
+            jobs.documents = false;
+        }
         if let Some(copy) = &jobs.copy {
             if launcher.copy_cancelled() {
                 copy.progress.cancel.store(true, Ordering::Relaxed);
@@ -104,6 +115,7 @@ impl LauncherStage {
                 .set_copy_percent((done.saturating_mul(100) / copy.total.max(1)).min(100) as u8);
             if copy.task.is_finished() {
                 let mut copy = jobs.copy.take().expect("a copy was running");
+                oag_mobile::documents::keep_awake(false);
                 let added = copy
                     .task
                     .join()
@@ -118,6 +130,7 @@ impl LauncherStage {
         if let Some((files, mode, game, total)) = launcher.take_copy_request() {
             let target = launcher.games_folder().to_path_buf();
             let words = launcher.words();
+            oag_mobile::documents::keep_awake(true);
             let progress = Arc::new(Progress::default());
             let shared = progress.clone();
             let task = Task::spawn("add-game", move || {

@@ -443,6 +443,7 @@ OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: beide .pkg-Dateien zusammen wählen.", human = false }
 OAG_ADD_DROP = { text = "Du kannst eine Spieldatei auch hierher ziehen.", human = false }
 OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
+OAG_ADD_NO_PICKER = { text = "Die Dateiauswahl ließ sich nicht öffnen. Versuche SPIEL HINZUFÜGEN noch einmal.", human = false }
 OAG_ADD_ASK_HEAD = { text = "{game} HINZUFÜGEN", human = false }
 OAG_ADD_ASK_SPACE = { text = "Benötigter Platz: {need}. Freier Platz: {free}.", human = false }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Verschieben braucht keinen zusätzlichen Platz.", human = false }

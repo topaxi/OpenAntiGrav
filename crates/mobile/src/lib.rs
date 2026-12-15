@@ -21,6 +21,7 @@
 #[cfg(target_os = "android")]
 pub mod android;
 pub mod clipboard;
+pub mod documents;
 pub mod export;
 #[cfg(target_os = "ios")]
 pub mod ios;

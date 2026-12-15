@@ -209,6 +209,10 @@ pub(super) struct Add {
     quit: bool,
     /// A line on the first screen after something that did not open.
     note: Option<String>,
+    /// A phone's first screen: no games folder to open, no drop, no quit.
+    phone: bool,
+    /// The files being added are picked documents: they cannot be moved, only copied.
+    documents: bool,
 }
 
 impl Add {
@@ -225,12 +229,15 @@ impl Add {
             want_copy: None,
             quit: false,
             note: None,
+            phone: false,
+            documents: false,
         }
     }
 
     pub(super) fn first_screen(folder: PathBuf) -> Self {
         Self {
             first: true,
+            phone: oag_mobile::MOBILE,
             folder,
             ..Self::new()
         }
@@ -329,6 +336,18 @@ impl Launcher {
 
     /// The window closed: with files, they are checked as a drop is; with none, back where it was.
     pub fn set_picked(&mut self, files: Vec<PathBuf>) {
+        self.add.documents = false;
+        self.set_chosen(files);
+    }
+
+    /// The phone's picker closed: the files are documents, named by links. They are judged and
+    /// copied as any file, but never moved (deleting a link deletes no document).
+    pub fn set_picked_documents(&mut self, files: Vec<PathBuf>) {
+        self.add.documents = !files.is_empty();
+        self.set_chosen(files);
+    }
+
+    fn set_chosen(&mut self, files: Vec<PathBuf>) {
         if files.is_empty() {
             self.add.step = Step::Idle;
         } else {
@@ -340,7 +359,29 @@ impl Launcher {
     /// The system has no file window to open.
     pub fn set_no_dialog(&mut self) {
         self.add.step = Step::Idle;
-        self.add.note = Some(self.indexes.words.say("OAG_ADD_NO_DIALOG"));
+        let id = if self.add.phone {
+            "OAG_ADD_NO_PICKER"
+        } else {
+            "OAG_ADD_NO_DIALOG"
+        };
+        self.add.note = Some(self.indexes.words.say(id));
+    }
+
+    /// Whether the add flow reads or will read the files the player picked: documents are held
+    /// open until it does not.
+    #[must_use]
+    pub fn add_holds_files(&self) -> bool {
+        matches!(
+            self.add.step,
+            Step::Checking | Step::Ask { .. } | Step::Working { .. }
+        ) || self.add.want_check.is_some()
+            || self.add.want_copy.is_some()
+    }
+
+    /// The picked documents could not be opened: reported as a copy that failed, in words.
+    pub fn set_pick_failed(&mut self, why: String) {
+        self.add.documents = false;
+        self.finish_add(Added::Failed(why));
     }
 
     /// Whether the player pressed OPEN GAMES FOLDER: the stage opens it.
@@ -529,7 +570,7 @@ impl Launcher {
             return Vec::new();
         };
         let mut out = Vec::new();
-        if plan.fits(Mode::Move) {
+        if !self.add.documents && plan.fits(Mode::Move) {
             out.push(Action::Move);
         }
         if plan.fits(Mode::Copy) {
@@ -542,7 +583,11 @@ impl Launcher {
     fn actions(&self) -> Vec<Action> {
         match &self.add.step {
             Step::Idle if self.add.first && !self.has_selectable() => {
-                vec![Action::Add, Action::Folder, Action::Quit]
+                if self.add.phone {
+                    vec![Action::Add]
+                } else {
+                    vec![Action::Add, Action::Folder, Action::Quit]
+                }
             }
             Step::Idle | Step::Picking | Step::Checking => Vec::new(),
             Step::Ask { .. } => self.ask_buttons(),
@@ -586,12 +631,10 @@ impl Launcher {
         let say = |id: &str| self.indexes.words.say(id);
         match &self.add.step {
             Step::Idle => {
-                let mut lines = vec![
-                    say("OAG_ADD_INTRO"),
-                    String::new(),
-                    say("OAG_ADD_KINDS"),
-                    say("OAG_ADD_DROP"),
-                ];
+                let mut lines = vec![say("OAG_ADD_INTRO"), String::new(), say("OAG_ADD_KINDS")];
+                if !self.add.phone {
+                    lines.push(say("OAG_ADD_DROP"));
+                }
                 for row in &self.rows {
                     let why = refusal_lines(row);
                     if !row.is_selectable() {

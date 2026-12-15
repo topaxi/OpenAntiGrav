@@ -358,3 +358,22 @@ fn a_symbolic_link_is_copied_not_renamed_and_a_move_removes_the_link_only() {
         "what it pointed at is not touched"
     );
 }
+
+#[test]
+fn a_copy_killed_midway_leaves_nothing_after_the_next_start() {
+    let to = scratch("killed");
+    std::fs::write(to.path().join("pulse.chd"), b"a whole game").unwrap();
+    let staging = to.path().join(STAGING);
+    std::fs::create_dir_all(&staging).unwrap();
+    std::fs::write(staging.join("big.chd"), b"half of a gam").unwrap();
+
+    clean_leftovers(to.path());
+
+    assert_eq!(
+        listing(to.path()),
+        ["pulse.chd"],
+        "the game stays, the half file goes"
+    );
+    clean_leftovers(to.path());
+    clean_leftovers(&to.path().join("no-such-folder"));
+}

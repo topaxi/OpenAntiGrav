@@ -492,3 +492,34 @@ fn media_store_insert(
     let text = env.cast_local::<JString>(text).map_err(sys)?;
     Ok(text.to_string())
 }
+
+/// Runs `f` with the JVM attached to this thread and the activity (an `OagActivity`, the one
+/// Java class in the APK) as its receiver. A pending Java exception is described and cleared.
+///
+/// Calls go through the activity object, never `FindClass`: a native thread's class loader does
+/// not see the app's own classes.
+#[allow(unsafe_code)] // wrapping the activity's raw reference, see below
+pub(crate) fn with_activity<R>(
+    f: impl FnOnce(&mut jni::Env, &jni::objects::JObject) -> Result<R, crate::export::Error>,
+) -> Result<R, crate::export::Error> {
+    use crate::export::Error;
+    use jni::objects::JObject;
+    use std::mem::ManuallyDrop;
+
+    let app = APP
+        .get()
+        .ok_or(Error::Unsupported("the activity is not up"))?;
+    let vm = jni::JavaVM::singleton().map_err(|e| Error::System(e.to_string()))?;
+    let activity = app.activity_as_ptr();
+    vm.attach_current_thread(|env| {
+        // SAFETY: the activity's JNI global reference, owned by `android-activity` for as long as
+        // the app runs; `ManuallyDrop` keeps this wrapper from deleting a reference it does not own.
+        let activity = ManuallyDrop::new(unsafe { JObject::from_raw(env, activity.cast()) });
+        let outcome = f(env, &activity);
+        if env.exception_check() {
+            env.exception_describe();
+            env.exception_clear();
+        }
+        outcome
+    })
+}

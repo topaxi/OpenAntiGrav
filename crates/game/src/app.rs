@@ -772,6 +772,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             Some(launcher::Launcher::new(rows))
         }
         _ => {
+            launcher::clean_leftovers();
             let paths = source::candidates();
             // Silent on an empty search path: there is nothing to read, and
             // `resolve`'s own message a moment later names every directory
@@ -806,9 +807,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             if launcher::shows_chooser(&rows, cli.boot.launcher) {
                 let chooser = launcher::Launcher::new(rows);
                 // Nothing here can be played: the first screen, with the refusals above its buttons.
-                if cfg!(not(any(target_os = "android", target_os = "ios")))
-                    && !chooser.has_selectable()
-                {
+                if cfg!(not(target_os = "ios")) && !chooser.has_selectable() {
                     let folder = source::games_folder();
                     let _ = std::fs::create_dir_all(&folder);
                     Some(chooser.with_first_screen(folder))
@@ -816,16 +815,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
                     Some(chooser)
                 }
             } else if rows.is_empty() && cfg!(target_os = "android") {
-                // A phone has no terminal for `resolve`'s message and its
-                // window would only close, so the chooser's own screen says it.
-                let images = std::env::current_dir()
-                    .map_or_else(|_| "data".into(), |dir| dir.join("data").join("images"));
-                let images = images.display().to_string();
-                let images = images.replacen("/storage/emulated/0", "/sdcard", 1);
-                log::error!("no disc image found; adb push one to {images}/");
-                Some(launcher::Launcher::not_found(launcher::not_found_notice(
-                    &images,
-                )))
+                // A phone has no terminal for `resolve`'s message: the first screen offers the
+                // system's file picker, and the log keeps what was searched.
+                let folder = source::games_folder();
+                let _ = std::fs::create_dir_all(&folder);
+                log::error!("no disc image found in {}", folder.display());
+                Some(launcher::Launcher::first_screen(folder))
             } else if rows.is_empty() && cfg!(target_os = "ios") {
                 // The bundle is read-only and the container's path is a UUID:
                 // the screen names the folder as the Files app shows it.

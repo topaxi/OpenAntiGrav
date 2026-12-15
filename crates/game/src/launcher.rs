@@ -558,6 +558,14 @@ impl Launcher {
     }
 }
 
+/// Removes what a killed or crashed add left behind: the half copies in the games folder's
+/// staging folder and the links to documents a picker handed over. Run once at start, before the
+/// games folder is read.
+pub fn clean_leftovers() {
+    oag_install::clean_leftovers(&oag_source::source::games_folder());
+    oag_mobile::documents::clear_links(&dialog::picked_links());
+}
+
 /// The lines for a build that has nowhere to print `resolve`'s not-found message.
 ///
 /// `images` is the directory a disc image is searched for in, spelled the way

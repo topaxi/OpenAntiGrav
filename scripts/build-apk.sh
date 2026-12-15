@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Android APK: oag-game as a NativeActivity cdylib, no Java, no game
+# Builds the Android APK: oag-game as a NativeActivity cdylib behind one small Java
+# class (crates/mobile/java, the document picker's result), no game
 # content (the official mods ride along as assets). Output: target/apk/OpenAntiGrav-<version>-android-arm64.apk
 #
 #   scripts/build-apk.sh [--version V] [--debug] [--arm64-only]
@@ -90,6 +91,15 @@ if [ "$x86" = yes ]; then
     "$llvm_strip" --strip-all -o "$stage/lib/x86_64/liboag_android.so" \
         "$root/target/x86_64-linux-android/$profile/examples/liboag_android.so"
 fi
+# The one Java class: a NativeActivity subclass that receives the document picker's result
+# (docs/tools/android.md, "Adding a game"). d8 turns it into the APK's classes.dex.
+javac_out="$stage/java-classes"
+mkdir -p "$javac_out"
+javac -nowarn --release 8 -Xlint:-options -classpath "$android_jar" -d "$javac_out" \
+    "$root"/crates/mobile/java/org/openantigrav/game/*.java
+"$build_tools/d8" --min-api "$api" --lib "$android_jar" --output "$stage" \
+    $(find "$javac_out" -name '*.class')
+
 # The ASTC encoder is C++ (`ctt-astcenc`, built by `cc`), which links the NDK's shared libc++:
 # the app does not load without it beside ours (docs/rendering/texture-compression.md, "The encoder").
 libcxx="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib"
@@ -108,6 +118,12 @@ for density in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
     "$host_game" --write-icon "$res/mipmap-${density%%:*}/ic_launcher.png" --icon-size "${density##*:}" >/dev/null
 done
 
+# OAG_APK_PACKAGE=org.example.test installs beside the real app under another application id
+# (its own files directory), for a test that needs an empty games folder.
+package="${OAG_APK_PACKAGE:-org.openantigrav.game}"
+label="OpenAntiGrav"
+[ "$package" = org.openantigrav.game ] || label="OAG test"
+
 # versionCode: the build's UTC time as yydddHH (2628017 = 2026, day 280, 17h).
 # Local builds, nightlies and tags share the phone, so the code has to rise with
 # time across all three, or Android refuses the newer APK as a downgrade (an
@@ -118,7 +134,7 @@ code="${OAG_APK_VERSION_CODE:-$(date -u +%y%j%H | sed 's/^0*//')}"
 cat > "$stage/AndroidManifest.xml" <<MANIFEST
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.openantigrav.game"
+    package="$package"
     android:versionCode="$code"
     android:versionName="$version_name">
     <uses-sdk android:minSdkVersion="$api" android:targetSdkVersion="34" />
@@ -127,10 +143,10 @@ cat > "$stage/AndroidManifest.xml" <<MANIFEST
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-    <application android:label="OpenAntiGrav" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:hasCode="false" android:extractNativeLibs="true" android:enableOnBackInvokedCallback="false">
-        <activity android:name="android.app.NativeActivity"
+    <application android:label="$label" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:hasCode="true" android:extractNativeLibs="true" android:enableOnBackInvokedCallback="false">
+        <activity android:name="org.openantigrav.game.OagActivity"
             android:exported="true"
-            android:label="OpenAntiGrav"
+            android:label="$label"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
@@ -141,6 +157,7 @@ cat > "$stage/AndroidManifest.xml" <<MANIFEST
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity-alias android:name="android.app.NativeActivity" android:targetActivity="org.openantigrav.game.OagActivity" android:exported="true" />
         $profileable
     </application>
 </manifest>
@@ -163,7 +180,7 @@ mkdir -p "$flat"
 "$build_tools/aapt2" compile --dir "$res" -o "$flat"
 "$build_tools/aapt2" link -I "$android_jar" --manifest "$stage/AndroidManifest.xml" \
     --min-sdk-version "$api" --target-sdk-version 34 -o "$base" --auto-add-overlay "$flat"/*.flat
-(cd "$stage" && zip -q -r -D "$base" lib/*/*.so assets)
+(cd "$stage" && zip -q -r -D "$base" classes.dex lib/*/*.so assets)
 
 aligned="$out/aligned.apk"
 rm -f "$aligned"
@@ -180,6 +197,7 @@ if [ ! -f "$key" ]; then
         -dname "CN=OpenAntiGrav sideload,O=OpenAntiGrav" >/dev/null 2>&1
 fi
 apk="$out/OpenAntiGrav-$version-android-arm64.apk"
+[ "$package" = org.openantigrav.game ] || apk="$out/OAG-test-$version-android-arm64.apk"
 OAG_APK_PASS="$pass" "$build_tools/apksigner" sign --ks "$key" --ks-pass env:OAG_APK_PASS --key-pass env:OAG_APK_PASS \
     --ks-key-alias oag --out "$apk" "$aligned"
 "$build_tools/apksigner" verify "$apk"

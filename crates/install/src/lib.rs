@@ -14,6 +14,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 /// folder, not a name: the search path lists files, never the folders under it.
 pub const STAGING: &str = ".oag-adding";
 
+/// Removes what an add that never finished left in `target`: the staging folder, with whatever
+/// half-written files it holds. For the start of the app, after a kill or a crash mid-copy; a
+/// running add cleans its own. Never touches a file of the games folder itself.
+pub fn clean_leftovers(target: &Path) {
+    let _ = std::fs::remove_dir_all(target.join(STAGING));
+}
+
 const CHUNK: usize = 4 << 20;
 
 /// A file to add. A path on a file system is [`FileSource`]; a platform whose files are not

@@ -352,3 +352,86 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
     assert_eq!(l.actions(), [Action::Move, Action::Cancel]);
     assert_eq!(l.add.focus, 1);
 }
+
+fn phone() -> Launcher {
+    let mut launcher = first();
+    launcher.add.phone = true;
+    launcher
+}
+
+#[test]
+fn the_phones_first_screen_has_only_add_a_game_and_no_drop_line() {
+    let mut launcher = phone();
+    let shown = labels(&launcher.draw_add());
+    assert!(shown.iter().any(|w| w == "ADD A GAME"), "{shown:?}");
+    for gone in ["OPEN GAMES FOLDER", "QUIT"] {
+        assert!(!shown.iter().any(|w| w == gone), "{gone} hidden: {shown:?}");
+    }
+    assert!(
+        !shown.join("\n").to_lowercase().contains("drop"),
+        "no drop line on a touch screen: {shown:?}"
+    );
+    let mut by_pad = phone();
+    press(&mut by_pad, Button::Cross);
+    assert!(by_pad.take_pick_request(), "the pad opens the picker");
+    click_on(&mut launcher, "ADD A GAME");
+    assert!(launcher.take_pick_request(), "a tap opens the picker");
+    launcher.set_no_dialog();
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(shown.contains("file picker did not open"), "{shown}");
+    assert!(!shown.contains("OPEN GAMES FOLDER"), "{shown}");
+}
+
+#[test]
+fn a_picked_document_is_copied_never_moved() {
+    let mut launcher = phone();
+    launcher.set_picked_documents(vec![PathBuf::from("cache/picked/g.chd")]);
+    assert!(launcher.add.documents);
+    launcher.take_check_request().expect("checked like a drop");
+    launcher.set_checked(Checked::Ask {
+        files: vec![PathBuf::from("cache/picked/g.chd")],
+        game: "Wipeout Pulse".into(),
+        plan: plan(10, 100, false),
+    });
+    assert_eq!(launcher.actions(), [Action::Copy, Action::Cancel]);
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(!shown.contains("MOVE"), "{shown}");
+    assert!(
+        shown.contains("Space needed") && shown.contains("Space free"),
+        "{shown}"
+    );
+
+    // A file picked by the desktop's window still offers it.
+    let mut desktop = first();
+    desktop.set_picked(vec![PathBuf::from("/x/g.iso")]);
+    desktop.set_checked(Checked::Ask {
+        files: vec![PathBuf::from("/x/g.iso")],
+        game: "Wipeout Pulse".into(),
+        plan: plan(10, 100, false),
+    });
+    assert_eq!(
+        desktop.actions(),
+        [Action::Move, Action::Copy, Action::Cancel]
+    );
+}
+
+#[test]
+fn documents_are_held_while_the_add_reads_them() {
+    let mut launcher = phone();
+    assert!(!launcher.add_holds_files());
+    launcher.set_picked_documents(vec![PathBuf::from("cache/picked/g.chd")]);
+    assert!(launcher.add_holds_files(), "queued for checking");
+    launcher.take_check_request();
+    assert!(launcher.add_holds_files(), "being checked");
+    launcher.set_checked(Checked::Refused(vec!["no".into()]));
+    assert!(!launcher.add_holds_files(), "a report holds nothing");
+}
+
+#[test]
+fn a_document_that_will_not_open_is_reported_as_a_failure() {
+    let mut launcher = phone();
+    launcher.set_pick_failed("the document cannot be opened".into());
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(shown.contains("That did not work"), "{shown}");
+    assert!(!launcher.add.documents);
+}
