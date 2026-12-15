@@ -962,14 +962,17 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
             radius: 0.6,
             ramp: true,
         },
+        // The blocks' first vectors, written by `RibbonEffects_InitConfigColours`
+        // (`wingtip-vortices.md`, "The colour"): the stub `(1, 0.2, 0)`, the helix
+        // `(1, 0.2, 0.1)`.
+        colours: [[1.0, 0.2, 0.0], [1.0, 0.2, 0.1]],
         // `RibbonEffects` pool `+0x5c`, config block `0x00921050` (read from the ELF,
         // `docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`, "How a streak is
         // drawn"): width `2 (1 - t)`, node life 1.2 s, alpha `1 - t`. Twenty elements; the
         // explosion takes sixteen.
         blast_streak: Some(oag_title::weapons::BlastStreak {
-            // **Chosen, not measured**: white. HD's pool config holds `(1, 0.25, 0.1)`
-            // (`wingtip-vortices.md`, "The colour"); not compared against HD's picture.
-            colour: [1.0, 1.0, 1.0],
+            // The pool's own colour (`wingtip-vortices.md`, "The colour").
+            colour: [1.0, 0.25, 0.1],
             texture: "Data/Tex/ThickLine_bighalo.gtf",
             line: oag_title::weapons::FatLineSpec {
                 width: [0.0, 2.0],

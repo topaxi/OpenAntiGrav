@@ -53,6 +53,11 @@ fn the_disc_loads_the_thickline_texture_and_the_helix_config() {
         .expect("ThickLine_Red.gtf and the opacity ramp must both load");
     assert!(assets.texture.width > 0 && assets.texture.height > 0);
     assert_eq!(assets.trail.helix.chains, 3);
+    assert_eq!(
+        assets.trail.blast_streak.map(|streak| streak.colour),
+        Some([1.0, 0.25, 0.1]),
+        "the explosion's streaks take the pool's colour"
+    );
     assert!(
         loaded
             .report
@@ -81,6 +86,7 @@ fn a_missile_lays_four_ribbons_that_draw_and_outlive_it() {
     let mut buttons = oag_core::buttons::Input::new();
     let mut peak = 0;
     let mut lit = false;
+    let mut stub_colours = std::collections::BTreeSet::new();
     let mut flying_until = None;
     let mut emptied_at = None;
     for tick in 1..=FIRE + 900 {
@@ -116,6 +122,14 @@ fn a_missile_lays_four_ribbons_that_draw_and_outlive_it() {
                 "a vertex is not finite at tick {tick}"
             );
             lit |= vertices.iter().any(|v| v.colour[3] > 0.2);
+            for v in vertices.iter().filter(|v| v.colour[3] > 0.0) {
+                stub_colours.insert(
+                    v.colour[..3]
+                        .iter()
+                        .map(|c| c.to_bits())
+                        .collect::<Vec<_>>(),
+                );
+            }
         }
         if tick > FIRE + 1 && live == 0 && emptied_at.is_none() {
             emptied_at = Some(tick);
@@ -123,6 +137,14 @@ fn a_missile_lays_four_ribbons_that_draw_and_outlive_it() {
     }
     assert_eq!(peak, 4, "a stub and a helix at each of the two heads");
     assert!(lit, "the ribbons never drew a visible vertex");
+    let red: Vec<Vec<u32>> = [[1.0f32, 0.2, 0.0], [1.0, 0.2, 0.1]]
+        .iter()
+        .map(|c| c.iter().map(|x| x.to_bits()).collect())
+        .collect();
+    assert!(
+        stub_colours.iter().all(|c| red.contains(c)) && stub_colours.len() == 2,
+        "the pair takes the pools' red vectors, not white: {stub_colours:?}"
+    );
     let flew = flying_until.expect("the missile never flew");
     let emptied = emptied_at.expect("the ribbons never freed themselves");
     // The helix lives 2.8 s past its last node: about 168 ticks after the missile.

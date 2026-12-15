@@ -1098,7 +1098,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         hd_bomb_blast: wm.bomb_blast_hd.is_some(),
         bomb_shockwave_fades: wm.bomb_blast_pulse.is_some_and(|b| b.shockwave_fades),
         hd_missile_blast: wm.missile_blast_hd.is_some()
-            || wm.missile_trail.is_some_and(|trail| trail.blast_streak.is_some()),
+            || wm
+                .missile_trail
+                .is_some_and(|trail| trail.blast_streak.is_some()),
         detonator_cannon_lights: options.mode == Mode::Detonator
             && craft_title
                 .race

@@ -103,6 +103,8 @@ pub const MISSILE_TRAIL: MissileTrail = MissileTrail {
         radius: 0.6,
         ramp: true,
     },
+    // The yellow blocks' vectors are white (`weapon-ribbons.md`, "The pool colour").
+    colours: [[1.0, 1.0, 1.0]; 2],
     blast_streak: Some(BlastStreak {
         // The pool's own colour (`weapon-ribbons.md`, "The pool colour").
         colour: [1.0, 0.25, 0.1],

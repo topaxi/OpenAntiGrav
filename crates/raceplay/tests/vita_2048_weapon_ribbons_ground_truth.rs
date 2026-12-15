@@ -87,6 +87,10 @@ fn the_ribbons_load_from_2048s_own_files(loaded: &race::Loaded) {
         "the yellow helix, not HD's three"
     );
     assert!(missile.streak_texture.is_some(), "the explosion's streaks");
+    assert_eq!(
+        missile.trail.colours, [[1.0; 3]; 2],
+        "the yellow pair's pool vectors are white"
+    );
     assert!(
         missile.trail.head_orbit.is_some(),
         "2048's heads circle the path"

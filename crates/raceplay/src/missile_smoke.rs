@@ -148,9 +148,9 @@ pub(crate) struct Smoke {
     owners: [Option<Owner>; MAX_PROJECTILES],
 }
 
-fn acquire(pool: &mut [Option<Ribbon>; POOL], spec: Spec) -> Option<usize> {
+fn acquire(pool: &mut [Option<Ribbon>; POOL], spec: Spec, colour: [f32; 3]) -> Option<usize> {
     let free = pool.iter().position(Option::is_none)?;
-    pool[free] = Some(Ribbon::new(spec));
+    pool[free] = Some(Ribbon::new(spec).tinted(colour));
     Some(free)
 }
 
@@ -218,8 +218,8 @@ impl RaceView {
                 let mut heads: HeadRibbons = [(None, None); 2];
                 for head in &mut heads {
                     *head = (
-                        acquire(&mut smoke.stubs, stub),
-                        acquire(&mut smoke.helices, helix),
+                        acquire(&mut smoke.stubs, stub, smoke.trail.colours[0]),
+                        acquire(&mut smoke.helices, helix, smoke.trail.colours[1]),
                     );
                 }
                 smoke.owners[slot] = Some(Owner {

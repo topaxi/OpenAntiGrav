@@ -641,6 +641,10 @@ pub struct MissileTrail {
     pub stub: FatLineSpec,
     /// The winding element (pool `+0x68`).
     pub helix: FatLineSpec,
+    /// The pool configs' colours, `[stub, helix]`: the first vector of each block, the
+    /// elements' `vBaseColour` (`docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`,
+    /// "The pool colour"). Omega's run above 1.
+    pub colours: [[f32; 3]; 2],
     /// The Missile explosion's streaks, drawn with the same element class from a
     /// pool of their own. `None` where the explosion's streaks are unread.
     pub blast_streak: Option<BlastStreak>,
