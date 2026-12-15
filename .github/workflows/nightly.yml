@@ -109,6 +109,29 @@ jobs:
       - name: Checksums
         working-directory: artifacts
         run: sha256sum OpenAntiGrav-* > SHA256SUMS
+      # The file names change every night. This list has a fixed name, so the website's
+      # download links can look up tonight's file in it.
+      - name: List the files by platform
+        working-directory: artifacts
+        run: |
+          files='{}'
+          while read -r platform ending; do
+            names=(OpenAntiGrav-nightly-*"-$ending")
+            if [[ ${#names[@]} -ne 1 || ! -e "${names[0]}" ]]; then
+              echo "::warning::no single file ends in -$ending, $platform is left out of downloads.json"
+              continue
+            fi
+            files="$(jq -c --arg p "$platform" --arg n "${names[0]}" '.[$p] = $n' <<< "$files")"
+          done <<'LIST'
+          windows windows-x86_64.zip
+          mac macos-arm64.zip
+          linux linux-x86_64.AppImage
+          linux-tar linux-x86_64.tar.gz
+          steamdeck steamdeck-x86_64.AppImage
+          android android-arm64.apk
+          LIST
+          jq -n --arg commit "${GITHUB_SHA::7}" --arg date "$(date -u +%Y-%m-%d)" --argjson files "$files" \
+            '{channel: "nightly", date: $date, commit: $commit, files: $files}' | tee downloads.json
       - name: Move the nightly tag to this commit
         run: |
           if [[ -n "$PREVIOUS" ]]; then
@@ -143,8 +166,10 @@ jobs:
               --notes-file notes.md --prerelease --latest=false --verify-tag
           fi
           # New assets first, then the old ones go: a failed upload leaves
-          # yesterday's files in place instead of an empty release.
-          gh release upload nightly artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+          # yesterday's files in place instead of an empty release. The list goes up
+          # between the two, so it never names a file that is not there.
+          gh release upload nightly artifacts/OpenAntiGrav-* artifacts/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload nightly artifacts/downloads.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release view nightly --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
             while read -r name; do
               [[ -e "artifacts/$name" ]] || gh release delete-asset nightly "$name" --repo "$GITHUB_REPOSITORY" --yes
