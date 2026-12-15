@@ -10,7 +10,9 @@
 //! **Skips when there is no adapter.**
 
 use oag_core::math::{Vec3, camera};
-use oag_fx::sun_flare::{Atlas, Occlusion, Placement, Rays, Setup, pipeline::Pipeline};
+use oag_fx::sun_flare::{
+    Atlas, Occlusion, Placement, Rays, Setup, SpriteCraft, SpriteLaw, Sprites, pipeline::Pipeline,
+};
 use oag_gpu::formats::SceneStore;
 use oag_mesh::mesh_render::DEPTH_FORMAT;
 
@@ -34,6 +36,7 @@ fn setup(occlusion: Occlusion) -> Setup {
 
 fn setup_towards(occlusion: Occlusion, direction: Vec3) -> Setup {
     Setup {
+        sun: true,
         direction: direction.normalize().into(),
         sun_colour: [0.04; 3],
         scale: 1.0,
@@ -43,12 +46,23 @@ fn setup_towards(occlusion: Occlusion, direction: Vec3) -> Setup {
         rays: Rays::None,
         occlusion,
         textures: [white(2), white(2), white(2)],
+        sprite_texture: None,
     }
 }
 
 /// The summed red channel after the flare over black with the scene's depth at `depth`
 /// everywhere (1.0 is the sky, 0.0 something against the camera), drawn `frames` times.
 fn red_sum(setup: &Setup, depth: f32, frames: usize) -> Option<u64> {
+    red_sum_with(setup, depth, frames, None)
+}
+
+/// [`red_sum`] with the engine-flare `sprites` placed beside the sun.
+fn red_sum_with(
+    setup: &Setup,
+    depth: f32,
+    frames: usize,
+    sprites: Option<&Sprites>,
+) -> Option<u64> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
     let (device, queue) =
@@ -87,13 +101,14 @@ fn red_sum(setup: &Setup, depth: f32, frames: usize) -> Option<u64> {
     let colour_view = colour.create_view(&Default::default());
     let view = camera::look_at(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     let projection = camera::perspective(60f32.to_radians(), 1.0, 0.1, 10000.0);
-    let placement = Placement::new(
+    let placement = Placement::with_sprites(
         setup,
         view,
         projection,
         [0.0, 0.0, SIZE as f32, SIZE as f32],
+        sprites,
     )
-    .expect("the sun is in view");
+    .expect("the sun or a sprite is in view");
     for _ in 0..frames {
         let mut encoder = device.create_command_encoder(&Default::default());
         drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -223,4 +238,50 @@ fn a_sun_off_the_frame_adds_no_light() {
     let query_light = red_sum(&setup_towards(query(), above), 1.0, 3)
         .expect("the adapter was there a moment ago");
     assert_eq!(query_light, 0, "the query passed off-frame samples");
+}
+
+/// One sprite 20 units ahead whose visibility query sits at `probe_x`, on a circuit with no sun.
+fn sprite_sum(depth: f32, probe_x: f32) -> Option<u64> {
+    let sprites = Sprites {
+        law: SpriteLaw {
+            radius_min: 0.5,
+            radius: 1.0,
+            jitter_span: 0.0,
+            opacity_max: 1.0,
+            size_clamp: 10.0,
+            scale: 1.0,
+            aspect: 4.0,
+            cutoff: 0.1,
+            occluder_radius: 1.2,
+        },
+        crafts: vec![SpriteCraft {
+            slot: 2,
+            centre: Vec3::new(0.0, 0.0, -20.0),
+            probe: Vec3::new(probe_x, 0.0, -20.0),
+            base: 0.8,
+            jitter: 0.0,
+        }],
+    };
+    red_sum_with(&Setup::sprites_only(white(2)), depth, 1, Some(&sprites))
+}
+
+/// The query's share multiplies the alpha and so the size: a covered query draws nothing, one
+/// with half its disc off the frame draws less than half of a free one, and a free one is the
+/// law's own alpha. Dropping the ratio from the vertex stage turns the first two red.
+#[test]
+fn a_sprites_alpha_and_size_follow_its_visibility_query() {
+    // The frame's half width at the sprite's depth is `20 tan 30 deg`: a query there has half
+    // its disc on the frame.
+    let edge = 20.0 * 30f32.to_radians().tan();
+    let Some(free) = sprite_sum(1.0, 0.0) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    assert!(free > 0, "a free sprite draws");
+    let covered = sprite_sum(0.0, 0.0).expect("the adapter was there a moment ago");
+    assert_eq!(covered, 0, "a covered sprite draws");
+    let half = sprite_sum(1.0, edge).expect("the adapter was there a moment ago");
+    // Alpha 0.4 not 0.8, and a half-height of 0.9 not 1.3: about a quarter of the light.
+    let share = half as f64 / free as f64;
+    assert!((0.1..0.35).contains(&share), "half {half}, free {free}");
 }

@@ -80,17 +80,19 @@ impl Scene {
                 placement
             });
         self.history().lens_flare.set(placement);
+        let sprites = race.sprite_flares(|slot| self.is_wrecked(race, slot));
         let sun = self
             .sun_flare
             .borrow()
             .as_ref()
             .and(race.scenery_fx().sun_flare())
             .and_then(|setup| {
-                oag_fx::sun_flare::Placement::new(
+                oag_fx::sun_flare::Placement::with_sprites(
                     setup,
                     race.view.view(&race.core),
                     projection,
                     [viewport.0, viewport.1, viewport.2, viewport.3],
+                    sprites.as_ref(),
                 )
             });
         *self.history().sun_flare.borrow_mut() = sun;

@@ -10,6 +10,7 @@ fn blank() -> Atlas {
 
 fn setup(rays: Rays, scale: f32) -> Setup {
     Setup {
+        sun: true,
         direction: [0.0, 0.0, -1.0],
         sun_colour: [2.0, 1.5, 1.0],
         scale,
@@ -22,6 +23,7 @@ fn setup(rays: Rays, scale: f32) -> Setup {
             size: 120.0,
         },
         textures: [blank(), blank(), blank()],
+        sprite_texture: None,
     }
 }
 

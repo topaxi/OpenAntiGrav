@@ -662,6 +662,18 @@ pub const SPRITE_ASPECT: f32 = 4.0;
 /// term is 1.0" holds for a scale near 1 and not otherwise).
 pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 
+/// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
+pub const SPRITE_RAMP_RATE: f32 = 5.0;
+
+/// Ticks of the fixed step in a second.
+const SPRITE_TICKS_PER_SECOND: f32 = 60.0;
+
+/// 2048's query centre sits this far behind the flare along the node's axis (`engine-flare.md`).
+pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
+
+/// 2048's alpha cut-off on the query's ratio: at or below it nothing is drawn.
+pub const SPRITE_QUERY_CUTOFF: f32 = 0.1;
+
 /// What the camera-facing sprite is built from: the authored constants and
 /// which of the two recovered fade laws reads them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -686,6 +698,9 @@ pub struct SpriteTuning {
     /// units, both axes shrinking together past it. `None` where the draw
     /// does not load it (HD).
     pub size_clamp: Option<f32>,
+    /// `Flare Occluder Radius`: the size of the visibility query the original runs on the
+    /// flare, whose visible share multiplies the alpha. `0` where the draw has no query (HD).
+    pub occluder_radius: f32,
 }
 
 /// The fade's distance and view terms.
@@ -722,6 +737,7 @@ impl SpriteTuning {
             power: SPRITE_HIGHLIGHT_POWER,
         },
         size_clamp: None,
+        occluder_radius: 0.0,
     };
 
     /// A sprite that never draws: an opacity ceiling of 0 keeps every fade at 0.
@@ -766,6 +782,7 @@ impl SpriteTuning {
             retarget_ticks: (value("Slow Alpha Noise Timer")? * 2.0) as u32,
             opacity_max: value("Flare Opacity Max")?,
             size_clamp: Some(value("Flare Size Clamp")?),
+            occluder_radius: value("Flare Occluder Radius")?,
             shape: SpriteShape::Window {
                 start: value("Flare Start Dist")?,
                 fade_in: value("Flare Fade In Dist")?,
@@ -782,6 +799,15 @@ impl SpriteTuning {
     /// 1 (see [`SPRITE_DISTANCE_SCALE`]).
     #[must_use]
     pub fn fade_law(&self, scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 {
+        self.unclamped_law(scaled_distance, view_dot, alpha_walk)
+            .min(self.opacity_max)
+    }
+
+    /// [`Self::fade_law`] before the `Opacity Max` ceiling: the part of the law that does
+    /// not depend on the flare's visibility query. 2048's draw multiplies it by the query's
+    /// ratio and the ramp, then takes the ceiling (`sprite_flare.wesl`).
+    #[must_use]
+    pub fn unclamped_law(&self, scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 {
         let (window, facing) = match self.shape {
             SpriteShape::Falloff { dist, range, power } => {
                 let far = ((scaled_distance - dist) / range).clamp(0.0, 1.0);
@@ -802,7 +828,13 @@ impl SpriteTuning {
                 (window, view_dot)
             }
         };
-        (window * facing * (alpha_walk * SPRITE_HIGHLIGHT_BOOST)).min(self.opacity_max)
+        window * facing * (alpha_walk * SPRITE_HIGHLIGHT_BOOST)
+    }
+
+    /// Whether the visibility query multiplies the alpha: 2048's law.
+    #[must_use]
+    pub fn has_query(&self) -> bool {
+        self.occluder_radius > 0.0
     }
 
     /// The half-height for a fade and a jitter draw in `0..1`.
@@ -852,6 +884,8 @@ pub struct Sprite {
     target: f32,
     ticks: u32,
     jitter: f32,
+    /// Ticks since the flare was built, for 2048's 0.2 s ramp-in.
+    age: u32,
 }
 
 impl Default for Sprite {
@@ -875,6 +909,7 @@ impl Sprite {
             target: tuning.noise.1,
             ticks: 0,
             jitter: 0.0,
+            age: 0,
         }
     }
 
@@ -902,6 +937,7 @@ impl Sprite {
             self.target = lo + (hi - lo) * next();
         }
         self.ticks -= 1;
+        self.age = self.age.saturating_add(1);
         self.alpha += (self.target - self.alpha) * self.tuning.chase;
         self.jitter = next();
     }
@@ -940,6 +976,23 @@ impl Sprite {
             .tuning
             .fade_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha);
         (fade > 0.0).then_some(fade)
+    }
+
+    /// What 2048's draw has before its visibility query: window, facing, the walk and
+    /// the ramp-in `clamp((time - t0) * 5, 0, 1)` (`t0` is never written, so the flare's age),
+    /// or `None` when the view dot is not positive. The query's ratio, `Opacity Max`,
+    /// the size and the clamp follow on the GPU.
+    #[must_use]
+    pub fn base_alpha(&self, distance: f32, view_dot: f32) -> Option<f32> {
+        if view_dot <= 0.0 {
+            return None;
+        }
+        let ramp = (self.age as f32 / SPRITE_TICKS_PER_SECOND * SPRITE_RAMP_RATE).clamp(0.0, 1.0);
+        let base = self
+            .tuning
+            .unclamped_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha)
+            * ramp;
+        (base > 0.0).then_some(base)
     }
 
     /// The quad's half-height for a fade, in the tuning file's model space:

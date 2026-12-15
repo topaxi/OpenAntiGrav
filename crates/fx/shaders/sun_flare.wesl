@@ -7,6 +7,14 @@ import oag_shaders::target::{linear_out, gamma_to_target, target_out};
 struct Params {
     // `mode` (0 Omega's term, 1 2048's fraction) in x.
     law: vec4<f32>,
+    // The sprites' world to clip matrix, the camera's right and up axes, then `Flare Radius Min`,
+    // `Flare Radius`, `Max Radius Jitter` and `Flare Opacity Max` in `fit.x..w`, and `Flare Size
+    // Clamp`, the craft scale, the half-width over half-height and the ratio cutoff in `clamp`.
+    view_projection: mat4x4<f32>,
+    right: vec4<f32>,
+    up: vec4<f32>,
+    fit: vec4<f32>,
+    clamp_law: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -16,6 +24,7 @@ struct Params {
 @group(0) @binding(4) var tex_sampler: sampler;
 @group(0) @binding(5) var occlusion: texture_2d<f32>;
 @group(0) @binding(6) var depth_tex: texture_2d<f32>;
+@group(0) @binding(7) var sprite_texture: texture_2d<f32>;
 
 const FAR: f32 = 0.99999;
 
@@ -64,8 +73,45 @@ fn weights(kind: u32) -> vec2<f32> {
     }
 }
 
+const SPRITE: u32 = 5u;
+
+// An engine-flare sprite: `position` is the corner, `stretch` the alpha before the query's
+// ratio and the jitter, `rgb` the flare's world position and `split` its slot. The ratio is the
+// slot's texel of the occlusion target, drawn this frame.
+fn sprite_vertex(in: VertexInput) -> VertexOutput {
+    let ratio = textureLoad(occlusion, vec2<i32>(1 + i32(in.split), 0), 0).x;
+    let alpha = min(in.stretch.x * ratio, params.fit.w);
+    var out: VertexOutput;
+    out.uv = in.uv;
+    out.split = 0.0;
+    out.rgb = vec3<f32>(alpha);
+    out.kind = in.kind;
+    out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    if (ratio <= params.clamp_law.w || alpha <= 0.0) {
+        return out;
+    }
+    let right = params.right.xyz;
+    let up = params.up.xyz;
+    var hh = (params.fit.x + in.stretch.y * params.fit.z + params.fit.y * clamp(alpha, 0.0, 1.0))
+        * params.clamp_law.y;
+    // The bottom edge's length on screen, clamped by shrinking both axes.
+    let edge = right * (hh * params.clamp_law.z);
+    let a = params.view_projection * vec4<f32>(in.rgb + edge - up * hh, 1.0);
+    let b = params.view_projection * vec4<f32>(in.rgb - edge - up * hh, 1.0);
+    let length_ndc = length(a.xy / a.w - b.xy / b.w);
+    if (length_ndc > params.clamp_law.x) {
+        hh = hh * params.clamp_law.x / length_ndc;
+    }
+    let world = in.rgb + right * (in.position.x * hh * params.clamp_law.z) + up * (in.position.y * hh);
+    out.clip = params.view_projection * vec4<f32>(world, 1.0);
+    return out;
+}
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
+    if (in.kind.x == SPRITE) {
+        return sprite_vertex(in);
+    }
     let w = weights(in.kind.x);
     var out: VertexOutput;
     out.clip = vec4<f32>(in.position + in.stretch * w.y, 0.0, 1.0);
@@ -88,6 +134,19 @@ fn fetch(which: u32, uv: vec2<f32>) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (in.kind.x == SPRITE) {
+        // Depth-tested as the engine flare's own pass is (less, no write).
+        if (in.clip.z >= textureLoad(depth_tex, vec2<i32>(floor(in.clip.xy)), 0).x) {
+            discard;
+        }
+        let texel = textureSampleLevel(sprite_texture, tex_sampler, in.uv, 0.0);
+        // The additive blend is one-one: the source weighted by its own alpha, as the engine
+        // flare's `SrcAlpha, One` blend does.
+        return vec4<f32>(
+            target_out(gamma_to_target(texel.rgb, linear_out)) * (in.rgb.x * texel.a),
+            texel.a * in.rgb.x,
+        );
+    }
     // 2048's sun disc is drawn over the sky alone.
     if (params.law.x > 0.5 && in.kind.x == 2u) {
         if (textureLoad(depth_tex, vec2<i32>(floor(in.clip.xy)), 0).x < FAR) {

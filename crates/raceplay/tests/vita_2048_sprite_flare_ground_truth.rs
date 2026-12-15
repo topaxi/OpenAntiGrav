@@ -56,6 +56,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
             retarget_ticks: 20,
             opacity_max: 0.75,
             size_clamp: Some(0.55),
+            occluder_radius: 1.2,
             shape: SpriteShape::Window {
                 start: 12.0,
                 fade_in: 20.0,
@@ -70,48 +71,36 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     for _ in 0..178 {
         race.tick(&PlayerInputs::none());
     }
+    // 2048 draws its sprite in the sun flare's pass, where the visibility query's ratio
+    // multiplies what the law holds before it; HD's own quad path stays empty.
+    let sprites = race
+        .sprite_flares(|_| false)
+        .expect("2048's tuning carries a query");
+    assert!(
+        sprites.crafts.iter().all(|c| c.slot != 0),
+        "the followed craft has no sprite"
+    );
+    // The grid stands the rivals 30 to 150 units ahead: inside the window, past HD's 30.
+    assert!(
+        sprites.crafts.len() >= 6,
+        "{} of the seven rivals have a sprite",
+        sprites.crafts.len()
+    );
+    assert_eq!(sprites.law.occluder_radius, 1.2);
+    assert_eq!(sprites.law.size_clamp, 0.55);
+    // The query sits 0.75 units behind each flare.
+    for craft in &sprites.crafts {
+        let behind = (craft.probe - craft.centre).length();
+        assert!((behind - 0.75).abs() < 1e-4, "{behind}");
+        assert!(craft.base > 0.0 && craft.base <= 1.0, "{}", craft.base);
+    }
     let camera = race.view_state().view(&race.core);
     let right = Vec3::new(camera.x_axis.x, camera.y_axis.x, camera.z_axis.x);
     let up = Vec3::new(camera.x_axis.y, camera.y_axis.y, camera.z_axis.y);
-    let projection: Mat4 = race.view_state().projection(
-        &race.core,
-        960.0 / 544.0,
-        10_000.0,
-        oag_display::display::Fov::default(),
-    );
-    let view_projection = projection * camera;
-    assert!(
-        race.hd_sprite_quad(0, right, up, view_projection)
-            .is_empty(),
-        "the followed craft has no sprite"
-    );
-    let drawn = (1..race.core.sim.ship_count() as usize)
-        .filter(|&slot| {
-            !race
-                .hd_sprite_quad(slot, right, up, view_projection)
-                .is_empty()
-        })
-        .count();
-    // The grid stands the rivals 30 to 150 units ahead: inside the window, past HD's 30.
-    assert!(drawn >= 6, "{drawn} of the seven rivals have a sprite");
-    // No quad is wider on screen than `Flare Size Clamp`; the nearest rival,
-    // about 33 units off, would be about a third wider unclamped.
-    let widest = (1..race.core.sim.ship_count() as usize)
-        .filter_map(|slot| {
-            let quad = race.hd_sprite_quad(slot, right, up, view_projection);
-            let ndc: Vec<f32> = quad
-                .iter()
-                .map(|v| {
-                    let clip = view_projection * Vec3::from_array(v.position).extend(1.0);
-                    clip.x / clip.w
-                })
-                .collect();
-            (!ndc.is_empty()).then(|| {
-                ndc.iter().copied().fold(f32::MIN, f32::max)
-                    - ndc.iter().copied().fold(f32::MAX, f32::min)
-            })
-        })
-        .fold(0.0_f32, f32::max);
-    assert!(widest <= 0.55 + 0.02, "{widest} NDC wide");
-    assert!(widest > 0.5, "nothing reached the clamp: {widest}");
+    for slot in 0..race.core.sim.ship_count() as usize {
+        assert!(
+            race.hd_sprite_quad(slot, right, up, Mat4::ZERO).is_empty(),
+            "slot {slot} still draws HD's quad"
+        );
+    }
 }
