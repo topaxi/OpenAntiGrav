@@ -263,11 +263,7 @@ impl Timeline {
 
 /// `Scream_OpGuard`: whether the command after the guard `word` is skipped, or
 /// `None` for a variable naming a global outside the table.
-fn guard_skips(
-    word: u32,
-    globals: &[i8; GLOBAL_SLOTS],
-    parameters: &[i8; 4],
-) -> Option<bool> {
+fn guard_skips(word: u32, globals: &[i8; GLOBAL_SLOTS], parameters: &[i8; 4]) -> Option<bool> {
     let variable = (word & 0xff) as u8 as i8;
     let mode = ((word >> 8) & 0xff) as u8 as i8;
     let immediate = ((word >> 16) & 0xff) as u8 as i8;
@@ -771,7 +767,8 @@ impl Bank<'_> {
     /// The cue a child record names by hash, on a hashed (version 5) bank, where the record
     /// carries the name's hash at `+0x10` and the spelled name after it.
     pub(super) fn cue_child_hashed(&self, record: &[u8]) -> Option<Cue> {
-        if !self.is_hashed() || self.order.u32(record, CHILD_INDEX_AT) != super::child::CHILD_BY_NAME
+        if !self.is_hashed()
+            || self.order.u32(record, CHILD_INDEX_AT) != super::child::CHILD_BY_NAME
         {
             return None;
         }

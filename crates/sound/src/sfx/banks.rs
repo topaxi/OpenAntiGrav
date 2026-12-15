@@ -1095,11 +1095,7 @@ fn switches_on_parameters(cue: Cue) -> bool {
 }
 
 /// Resolves one cue in one bank blob and decodes what it binds.
-fn load_cue(
-    blob: &[u8],
-    (cue, name): (Cue, &str),
-    read: Reading,
-) -> anyhow::Result<Decoded> {
+fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
     let Reading { tick, hashed, .. } = read;
     let bank = sblk::Bank::parse(blob)?;
     let (loaded, skipped) = if hashed {

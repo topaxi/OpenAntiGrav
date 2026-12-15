@@ -170,7 +170,8 @@ impl Bank<'_> {
                 .then(|| self.order.u32(bytes, CHILD_NAME_AT));
             let field = &bytes[CHILD_NAME_AT..CHILD_NAME_AT + 16];
             let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
-            let name = if hash.is_none() && end > 0 && field[..end].iter().all(u8::is_ascii_graphic) {
+            let name = if hash.is_none() && end > 0 && field[..end].iter().all(u8::is_ascii_graphic)
+            {
                 String::from_utf8_lossy(&field[..end]).into_owned()
             } else {
                 String::new()
