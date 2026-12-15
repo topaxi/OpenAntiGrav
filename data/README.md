@@ -280,19 +280,14 @@ packs: A7, Delta, Gamma 1, GamesRadar, Oblivion, Omega, Voice of Cod): each
 holds `ICON0.png`, `PARAM.sfo`, `PIC1.png`, a 16-byte `TEST.bin`, and the
 actual payload, `pi.wad`. `pi.wad` measures 8.0000 bits/byte across its whole
 length (a plain WAD sits well below that; Pulse's `PACKn.edat` above does
-too), and `oag-wad` refuses the raw file outright - but **it decrypts**.
-Neither `BOOT.BIN` nor Pure's bundled PRXs import any NpDrm or hashing
-function in either region (checked directly, unlike Pulse's single-argument
-`sceNpDrmEdataSetupKey`, no per-title key), because the game hand-rolls its
-own 8-round XTEA in application code; the per-pack keys are public, from an
-external tool, and kept at
-[`data/keys/pure-dlc-keys.txt`](keys/README.md#pure-dlc-keystxt). Decrypting
-each of the seven packs with its own key turns `pi.wad` into a file
-`oag-wad` parses unmodified, and the Gamma pack's manifest confirms
-`Van_Uber` is Pure DLC, shipped as team id `Vanuber` (no underscore) - see
-[dlc-pack.md](../docs/formats/dlc-pack.md#pures-packs-decrypt-with-an-external-key-table)
-for the algorithm and the verification. `PARAM.sfo` is Sony's standard,
+too): it is encrypted, and **the engine does not decrypt it** (project decision,
+2026-12-15, [ADR-0116](../docs/architecture/adr/0116-no-decryption-of-pure-dlc.md)).
+A zip with an encrypted `pi.wad` is skipped and logged once as a warning. A pack
+you decrypted yourself from your own copy and put in this folder (zipped or
+unzipped, the archive still named `pi.wad`) mounts for Pure and only for Pure.
+Format facts and evidence:
+[dlc-pack.md](../docs/formats/dlc-pack.md#pures-packs-are-encrypted).
+`PARAM.sfo` is Sony's standard,
 unencrypted metadata format (same `\0PSF` magic as the disc's own
 `PARAM.SFO`) - the Gamma pack names itself `TITLE=Gamma Pack`,
-`SAVEDATA_TITLE=Wipeout Pure`. Not yet wired into `oag_assets::dlc` - see the
-open handover thread.
+`SAVEDATA_TITLE=Wipeout Pure`.

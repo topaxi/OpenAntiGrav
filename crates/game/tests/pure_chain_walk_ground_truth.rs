@@ -663,23 +663,23 @@ fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
 /// tournament that opens once every one of its circuits holds a medal at the class played.
 /// **Dropping the manifest merge or the pack strings fails this.**
 #[test]
-#[ignore = "needs a disc image in data/images/ and the Pure packs in data/dlc"]
+#[ignore = "needs a disc image in data/images/ and decrypted Pure packs under data/ (oag_testdata::decrypted_pure_dlc)"]
 fn the_packs_add_their_leagues_teams_names_and_blurbs() {
     let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
         return;
     };
-    if oag_testdata::exact("data/dlc/WipEout Pure - Gamma Pack 1 (Europe) (DLC).zip").is_none() {
+    let Some(decrypted) = oag_testdata::decrypted_pure_dlc() else {
         return;
-    }
+    };
     let source = image.display().to_string();
-    // The pack search path and the key table are relative to the repository root, and nextest
+    // The pack search path is relative to the repository root, and nextest
     // gives each test its own process.
     std::env::set_current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .expect("the repository root");
     let (shell, mut archives, title) = oag_game::boot::load_shell(&oag_game::boot::Options {
         language: Some("English".to_string()),
         source: source.clone(),
-        dlc: oag_source::source::resolve_dlc(&[], &[]),
+        dlc: vec![decrypted],
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
         audio_cache: oag_source::cache::default_audio_cache_dir(),

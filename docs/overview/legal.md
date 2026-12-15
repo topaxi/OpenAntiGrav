@@ -19,7 +19,11 @@ DRM.** The engine reads images and folders the player already has in the clear:
 a CHD or ISO of a PSP or PS2 disc, a decrypted PS3 image or an extracted game
 folder, a Vita `.vpk` or folder, an installed PSN HD folder. A PS3 disc image
 that is still encrypted is recognised and refused by name; no code here holds a
-disc key, derives one or runs the cipher.
+disc key, derives one or runs the cipher. The same holds for Wipeout Pure's PSN
+DLC: its `pi.wad` packs ship encrypted, no code or key table here decrypts them,
+an encrypted pack is skipped with a warning, and a pack the player decrypted from
+their own copy mounts as any plain pack does
+([ADR-0116](../architecture/adr/0116-no-decryption-of-pure-dlc.md)).
 
 Reading a PS4 fake package (fPKG) is not that: its container is packaging, it
 opens with the public homebrew keys that every fake package opens with

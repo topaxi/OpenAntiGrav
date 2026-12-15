@@ -377,7 +377,7 @@ fn pulse_psp_replay_viewer_play_hint_toggles_playback() {
     profile.drive(
         &image,
         &[],
-        "boot; select replays; press cross; until page=replays; select watch_replay; \
+        "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; select watch_replay; \
          press cross; until replay=playing within 4000; ticks 30; \
          draw; expect hints=cross; expect hints=square; \
          click hint cross; ticks 10; expect replay=paused; \

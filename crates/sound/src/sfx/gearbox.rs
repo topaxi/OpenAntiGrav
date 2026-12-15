@@ -177,6 +177,10 @@ pub struct Machine {
     shifted: f32,
     /// The size of the lean at the last tick it moved (`+0x7688`).
     last_lean: f32,
+    /// The next pair starts without the gear-change one-shots ([`Self::resume`]).
+    resumed: bool,
+    /// Which `Ship_Gear` alternates have played, kept across a pause with the rest.
+    gear_bag: Bag,
 }
 
 impl Default for Machine {
@@ -192,11 +196,21 @@ impl Default for Machine {
             plain: 1.0,
             shifted: 0.0,
             last_lean: 0.0,
+            resumed: false,
+            gear_bag: Bag::default(),
         }
     }
 }
 
 impl Machine {
+    /// Picks the box up after a pause ended its voices: the gear's pair is due again, started
+    /// without the gear-change one-shots, which no unpaused race plays there.
+    pub fn resume(&mut self) {
+        self.retry(true);
+        self.retry(false);
+        self.resumed = true;
+    }
+
     /// The gains the plain and `_G_` voices hold now.
     #[must_use]
     pub fn gains(&self) -> (f32, f32) {
@@ -258,6 +272,7 @@ impl Machine {
         if self.gear != 0 && self.accel_due {
             self.accel_due = false;
             self.start(i, true, draw(), out);
+            self.resumed = false;
             started = true;
         }
         // The pair just started cannot have ended.
@@ -276,6 +291,7 @@ impl Machine {
         if self.gear != 0 && self.decel_due {
             self.decel_due = false;
             self.start(i, false, draw(), out);
+            self.resumed = false;
             started = true;
         }
         if !started && i.decel_over {
@@ -286,7 +302,7 @@ impl Machine {
 
     fn start(&self, i: Inputs, accel: bool, variant: u8, out: &mut Vec<Action>) {
         out.push(Action::StopAll);
-        if i.player {
+        if i.player && !self.resumed {
             if i.internal {
                 out.push(Action::Shot(Shot::GearChange));
             }
@@ -507,7 +523,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
 
 /// Alternates drawn without putting one back until all have played, as `Ship_Gear`'s group
 /// is authored (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "One-shots").
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Bag {
     played: Vec<usize>,
 }
@@ -539,7 +555,6 @@ pub struct Craft {
     voices: [Option<VoiceId>; 4],
     /// The semitones a full bend down and up moves each of `voices`.
     ranges: [(i8, i8); 4],
-    gear_bag: Bag,
 }
 
 /// Where the craft is, as the box's voices are placed.
@@ -561,8 +576,15 @@ impl Craft {
             machine: Machine::default(),
             voices: [None; 4],
             ranges: [(0, 0); 4],
-            gear_bag: Bag::default(),
         })
+    }
+
+    /// The craft with its box in `machine`'s state, as a pause kept it, resumed.
+    #[must_use]
+    pub fn with_machine(mut self, mut machine: Machine) -> Self {
+        machine.resume();
+        self.machine = machine;
+        self
     }
 
     /// The box's state.
@@ -632,7 +654,7 @@ impl Craft {
                         continue;
                     };
                     let pick = if shot == Shot::Gear {
-                        self.gear_bag.draw(alternates.len(), rng)
+                        self.machine.gear_bag.draw(alternates.len(), rng)
                     } else {
                         rng.below(alternates.len() as u32) as usize
                     };

@@ -100,7 +100,11 @@ use oag_source::pair::craft_of;
 /// Whatever [`load`] would refuse the circuit for, and a circuit with no
 /// `Start Position` node.
 pub fn export_track(options: &Options) -> Result<oag_trackfile::Track> {
-    let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        ..
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );
@@ -195,7 +199,11 @@ pub fn export_named_host_textures(
 /// The archives of the source `options` opens, memoising reads, and its title's slug.
 #[cfg(feature = "view")]
 fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
-    let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        ..
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );

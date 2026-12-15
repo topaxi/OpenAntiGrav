@@ -203,6 +203,10 @@ pub struct Shell {
     /// The front-end XML. Cloned for the media worker, moved into
     /// [`Frontend::booting`] by [`assemble`].
     pub screens: Screens,
+    /// The file name of each zip holding a Pure DLC pack that is still
+    /// encrypted: skipped, and logged once by `oag_source::dlc`. Kept as data
+    /// for a screen to name them.
+    pub encrypted_dlc: Vec<String>,
     /// Every language this source offers.
     pub languages: Vec<Language>,
     /// The chosen language's strings. Also what
@@ -419,7 +423,12 @@ pub fn load_shell(
 ) -> Result<(Shell, oag_assets::Archives, &'static oag_title::Title)> {
     let mut report = Vec::new();
     let mut steps = Steps::new();
-    let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        problems,
+        encrypted: encrypted_dlc,
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );
@@ -993,6 +1002,7 @@ pub fn load_shell(
             platform: archives.layout.platform,
             serial: archives.layout.serial.clone(),
             screens,
+            encrypted_dlc,
             map_screens,
             entries: preferred_language.and_then(|language| language.entries.clone()),
             loading: title.loading,
@@ -1181,6 +1191,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         platform,
         serial: _,
         screens,
+        encrypted_dlc: _,
         map_screens: _,
         entries,
         loading: _,

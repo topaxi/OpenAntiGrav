@@ -599,9 +599,15 @@ is set or whose state is 7. So a wrecked opponent leaves the total (`8 / 8` beco
 `Race_UpdatePositions` already sorts state 5/6 behind every live craft, so the player's place is
 read among the live. Not measured on a live kill (no PPSSPP frame of an opponent's wreck).
 
-Ours: `oag_title::destroyed::DestroyedCraft::place_among_live` (Pulse true, Pure inherited,
-HD/2048/Omega false: their `PositionOf` writer is unread), `SimRace::field_total` and
-`field_place` in `oag_raceplay::telemetry`; test `tests::wreck_place`. The HUD only: the
+**HD does the same** (2026-12-15, confidence **88**, read from the decompile of the EU base executable, no run):
+`PlayerStatus_Update` (`0x000cb928`) stores `Race_CountLiveCrafts` (`0x00055c90`, called at `0x000cbd60`) in
+`PlayerStatus+0x68` every tick. The HUD's record is `PlayerStatus+0x4c` (lap `+0xc`, laps `+0x10`, place `+0x14`), so
+that is record `+0x1c`, the bound `Hud_UpdatePositionCounter` (`0x00096088`) walks the places to. 2048 and Omega:
+not read, they follow HD by lineage.
+
+Ours: every title counts the live field, with no per-title switch: `SimRace::field_total` and
+`field_place` in `oag_raceplay::telemetry`, which every HUD and HUD style reads through
+`oag_hud::Readout`; test `tests::wreck_place`. The HUD only: the
 simulation's `places` (results, pickups) is unchanged. Eliminator: `Elimination_HUD.xml` authors no
 `Position`, and its wrecks respawn (state 8), so nothing changes there. The race line is HD's
 Eliminator widget; Pulse has none.

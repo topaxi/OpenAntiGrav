@@ -58,7 +58,7 @@ fn the_title_id_folder_is_dropped_and_non_packs_are_skipped() {
     let zip = write_sample(&dir, &[1, 2, 3, 4]);
     let cache = dir.join("cache");
 
-    let out = ensure_extracted(&zip, &cache, &[]).unwrap();
+    let out = ensure_extracted(&zip, &cache).unwrap();
 
     assert_eq!(
         out,
@@ -89,13 +89,13 @@ fn a_second_extraction_rewrites_nothing() {
     let zip = write_sample(&dir, &[7; 64]);
     let cache = dir.join("cache");
 
-    let out = ensure_extracted(&zip, &cache, &[]).unwrap();
+    let out = ensure_extracted(&zip, &cache).unwrap();
     let stamp = std::fs::metadata(out.join("PACK9.edat"))
         .unwrap()
         .modified()
         .unwrap();
 
-    let again = ensure_extracted(&zip, &cache, &[]).unwrap();
+    let again = ensure_extracted(&zip, &cache).unwrap();
 
     assert_eq!(out, again);
     assert_eq!(
@@ -116,10 +116,10 @@ fn a_truncated_member_is_written_again() {
     let zip = write_sample(&dir, &[9; 32]);
     let cache = dir.join("cache");
 
-    let out = ensure_extracted(&zip, &cache, &[]).unwrap();
+    let out = ensure_extracted(&zip, &cache).unwrap();
     std::fs::write(out.join("PACK9.edat"), [9; 8]).unwrap();
 
-    ensure_extracted(&zip, &cache, &[]).unwrap();
+    ensure_extracted(&zip, &cache).unwrap();
 
     assert_eq!(
         std::fs::read(out.join("PACK9.edat")).unwrap(),
@@ -138,13 +138,13 @@ fn a_reader_of_a_member_never_has_it_rewritten_under_it() {
     let dir = temp_dir("reader");
     let zip = write_sample(&dir, &[5; 64]);
     let cache = dir.join("cache");
-    let out = ensure_extracted(&zip, &cache, &[]).unwrap();
+    let out = ensure_extracted(&zip, &cache).unwrap();
     let target = out.join("PACK9.edat");
     // Another length than the zip's, so the next extraction writes it again.
     std::fs::write(&target, b"what the reader opened").unwrap();
     let mut reader = std::fs::File::open(&target).unwrap();
 
-    ensure_extracted(&zip, &cache, &[]).unwrap();
+    ensure_extracted(&zip, &cache).unwrap();
 
     let mut seen = Vec::new();
     reader.read_to_end(&mut seen).unwrap();
@@ -180,7 +180,7 @@ fn a_member_is_extracted_on_its_header_rather_than_its_name() {
     )
     .unwrap();
 
-    let out = ensure_extracted(&path, &dir.join("cache"), &[]).unwrap();
+    let out = ensure_extracted(&path, &dir.join("cache")).unwrap();
 
     assert!(out.join("PACK9.wad").is_file());
     assert!(out.join("PACK9_UI1").is_file());
@@ -198,64 +198,127 @@ fn a_zip_holding_no_archive_creates_nothing() {
     let path = dir.join("Holiday Photos.zip");
     std::fs::write(&path, zip_of(&[("beach.jpg", b"not an archive".to_vec())])).unwrap();
 
-    let out = ensure_extracted(&path, &dir.join("cache"), &[]).unwrap();
+    let out = ensure_extracted(&path, &dir.join("cache")).unwrap();
 
     assert!(!out.exists(), "no members, so no directory");
 }
 
-/// A hand-encrypted fixture, never a shipped `pi.wad` - same rule as
-/// [`tiny_wad`]. Built with the real
-/// [`oag_formats::pure_dlc::crypt_with_key`], which is symmetric (see its
-/// docs), so this is exactly the operation [`oag_formats::pure_dlc::decrypt_pack`]
-/// will apply to undo it - this test exercises this module's wiring, not
-/// a reimplementation of `pure_dlc`'s own algorithm.
-fn encrypted_pack(plain: &[u8], key: [u32; 4]) -> (Vec<u8>, Vec<oag_formats::pure_dlc::DlcKey>) {
-    let mut pack = oag_formats::pure_dlc::crypt_with_key(plain, key);
-    pack.resize(pack.len() + oag_formats::pure_dlc::SIGNATURE_LEN, 0xaa);
-    let keys = vec![oag_formats::pure_dlc::DlcKey {
-        name: "TEST00000DTESTPACK".to_string(),
-        key,
-    }];
-    (pack, keys)
+/// An encrypted-looking `pi.wad`: no WAD header, as Pure's ciphertext has none.
+fn encrypted_looking() -> Vec<u8> {
+    (0..4096u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8 | 0x80)
+        .collect()
 }
 
-/// The path Pure's packs need and Pulse's never do: a member that fails
-/// the plain WAD sniff still gets picked up, because `keys` decrypts it
-/// into one. See the module docs.
+fn pure_zip(dir: &std::path::Path, name: &str, pi_wad: Vec<u8>) -> std::path::PathBuf {
+    let path = dir.join(name);
+    std::fs::write(
+        &path,
+        zip_of(&[
+            ("UCES00001DTESTPACK/PARAM.sfo", b"\0PSF".to_vec()),
+            ("UCES00001DTESTPACK/pi.wad", pi_wad),
+        ]),
+    )
+    .unwrap();
+    path
+}
+
 #[test]
-fn a_member_that_only_decrypts_is_still_extracted() {
-    let dir = temp_dir("pure-pack");
-    let plain = tiny_wad(&[5; 40]);
-    let key = [0x1122_3344, 0x5566_7788, 0x99aa_bbcc, 0xddee_ff00];
-    let (ciphertext, keys) = encrypted_pack(&plain, key);
+fn an_encrypted_pure_pack_is_skipped_and_named() {
+    let dir = temp_dir("pure-encrypted");
+    pure_zip(&dir, "A Pure Pack.zip", encrypted_looking());
+    pure_zip(&dir, "Another Pure Pack.zip", encrypted_looking());
+    std::fs::write(
+        dir.join("photos.zip"),
+        zip_of(&[("a/holiday.jpg", vec![0xff; 64])]),
+    )
+    .unwrap();
 
-    let path = dir.join("A Pure Pack.zip");
-    std::fs::write(&path, zip_of(&[("UCES00001DTESTPACK/pi.wad", ciphertext)])).unwrap();
-
-    let out = ensure_extracted(&path, &dir.join("cache"), &keys).unwrap();
+    let scan = packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
 
     assert_eq!(
-        std::fs::read(out.join("pi.wad")).unwrap(),
-        plain,
-        "the cache holds the decrypted payload, trailer stripped, not the ciphertext"
+        scan.encrypted,
+        ["A Pure Pack.zip", "Another Pure Pack.zip"],
+        "both encrypted packs named by zip, the photos zip not flagged"
+    );
+    assert!(
+        scan.pure.is_empty() && scan.pulse.is_empty(),
+        "nothing mounts"
+    );
+    assert!(
+        scan.problems
+            .iter()
+            .all(|p| p.contains("photos.zip") && !p.contains("Pure")),
+        "an encrypted zip is not also a 'no WAD archive' problem: {:?}",
+        scan.problems
+    );
+    assert!(
+        !dir.join("cache").join("A Pure Pack").exists(),
+        "nothing extracted"
     );
 }
 
-/// The same member, with no key that fits - today's behaviour, and what a
-/// checkout with no `data/keys/pure-dlc-keys.txt` actually sees.
 #[test]
-fn a_member_that_decrypts_with_no_key_present_is_skipped() {
-    let dir = temp_dir("pure-pack-no-keys");
-    let plain = tiny_wad(&[5; 40]);
-    let key = [0x1122_3344, 0x5566_7788, 0x99aa_bbcc, 0xddee_ff00];
-    let (ciphertext, _keys) = encrypted_pack(&plain, key);
+fn a_zip_is_reported_once_per_process() {
+    assert!(first_sighting("once-only.zip"));
+    assert!(!first_sighting("once-only.zip"));
+    assert!(first_sighting("another-once-only.zip"));
+}
 
-    let path = dir.join("A Pure Pack.zip");
-    std::fs::write(&path, zip_of(&[("UCES00001DTESTPACK/pi.wad", ciphertext)])).unwrap();
+/// The cache folder is named after the zip, so it can hold what a decrypted zip of the same
+/// name left there: an encrypted zip must not mount it.
+#[test]
+fn an_encrypted_zip_does_not_mount_what_a_decrypted_one_left_in_the_cache() {
+    let dir = temp_dir("pure-swapped");
+    let cache = dir.join("cache");
+    let zips = dir.join("dlc");
+    std::fs::create_dir_all(&zips).expect("a directory");
+    pure_zip(&zips, "A Pure Pack.zip", tiny_wad(b"pack"));
+    let before = packs_from_defaults(std::slice::from_ref(&zips), &cache);
+    assert_eq!((before.pure.len(), before.encrypted.len()), (1, 0));
 
-    let out = ensure_extracted(&path, &dir.join("cache"), &[]).unwrap();
+    pure_zip(&zips, "A Pure Pack.zip", encrypted_looking());
+    let after = packs_from_defaults(std::slice::from_ref(&zips), &cache);
+    assert_eq!((after.pure.len(), after.encrypted.len()), (0, 1));
+}
 
-    assert!(!out.exists(), "no key fits, so this reads as no pack here");
+#[test]
+fn the_encrypted_warning_text_is_exact() {
+    assert_eq!(
+        encrypted_pack_warning("A Pure Pack.zip"),
+        "A Pure Pack.zip: This Pure DLC pack is encrypted. OpenAntiGrav needs a decrypted pack from your own copy."
+    );
+}
+
+#[test]
+fn a_plain_pure_pack_mounts_for_pure_and_not_for_pulse() {
+    let dir = temp_dir("pure-plain");
+    pure_zip(&dir, "A Pure Pack.zip", tiny_wad(b"<Screen name=\"Top\"/>"));
+    let pulse_zip = write_sample(&dir, &[1, 2, 3, 4]);
+    let loose = dir.join("loose");
+    std::fs::create_dir_all(&loose).unwrap();
+    std::fs::write(loose.join("PI.WAD"), tiny_wad(b"<Screen name=\"Top\"/>")).unwrap();
+    assert!(pulse_zip.is_file());
+
+    let scan = packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
+
+    assert!(scan.encrypted.is_empty());
+    assert_eq!(
+        scan.pure.len(),
+        2,
+        "the zipped pack and the loose directory"
+    );
+    assert!(scan.pure.iter().all(is_pure_pack));
+    assert_eq!(scan.pulse.len(), 1, "only the Pulse zip");
+    assert!(
+        !scan.pulse.iter().any(is_pure_pack),
+        "a Pure pack never mounts behind Pulse"
+    );
+    assert!(
+        scan.pulse[0].archives[0].label().ends_with("PACK9.edat"),
+        "{}",
+        scan.pulse[0].archives[0].label()
+    );
 }
 
 #[test]
@@ -271,5 +334,40 @@ fn a_zip_is_recognised_by_its_magic_and_a_plain_file_is_not() {
     assert!(
         !is_zip(&dir.join("absent.zip")),
         "a path that does not exist is not a zip, and asking must not fail"
+    );
+}
+
+struct Capture(Mutex<Vec<(log::Level, String)>>);
+
+impl log::Log for Capture {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+    fn log(&self, record: &log::Record) {
+        self.0
+            .lock()
+            .unwrap()
+            .push((record.level(), record.args().to_string()));
+    }
+    fn flush(&self) {}
+}
+
+/// One `warn` line per zip, however many times the scan re-runs in one start.
+#[test]
+fn an_encrypted_zip_logs_one_warning_across_repeated_scans() {
+    static CAPTURE: Capture = Capture(Mutex::new(Vec::new()));
+    log::set_logger(&CAPTURE).unwrap();
+    log::set_max_level(log::LevelFilter::Trace);
+
+    let dir = temp_dir("pure-encrypted-log");
+    pure_zip(&dir, "A Pure Pack.zip", encrypted_looking());
+    for _ in 0..3 {
+        let _scan = packs_from_defaults(&[dir.to_path_buf()], &dir.join("cache"));
+    }
+
+    let lines = CAPTURE.0.lock().unwrap();
+    assert_eq!(
+        *lines,
+        [(log::Level::Warn, encrypted_pack_warning("A Pure Pack.zip"))]
     );
 }

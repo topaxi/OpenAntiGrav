@@ -96,6 +96,15 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   "Sound" below); the flyby's voice-over, which belongs to the music player, freezes with the
   music. The pause screen's own `ACCEPT` is started after the hold and plays. Leaving instead of
   resuming (QUIT, RESTART, a new race) ends the held voices (`Audio::stop_race_sfx`). A
+  A live resume does not rebuild the voices (only a finished race's does,
+  `Session::resumed_holding`): the next race tick makes them from the state, and the pause keeps
+  what that cannot recover (`Audio::park_race_sfx`, `oag_sound::sfx::Parked`). 2048's gearbox
+  (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`) leaves gear 0 only when the craft stands
+  still with the pedal up, so a box made from nothing mid-run stayed silent until the craft next
+  stopped: each craft's box keeps its gear and starts the gear's pair again, without the
+  gear-change one-shots (`oag_sound::sfx::gearbox::tests::pause`). A Pulse or HD engine
+  (`~ENGINE`, the crossfade) made from nothing rose from the volume law's floor over four seconds:
+  each engine keeps its rise.
   split-screen race, which has no pause screen, holds the same words on its START freeze
   (`Session::step_pause`; a network race has no pause). PHOTO MODE from the pause screen keeps
   them held until it closes (`Session::leave_photo`).

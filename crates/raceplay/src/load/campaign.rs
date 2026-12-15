@@ -137,7 +137,11 @@ struct EventPlan {
 }
 
 fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> {
-    let (packs, pure_packs, _) = oag_source::dlc::packs_from_defaults(
+    let oag_source::dlc::Scan {
+        pulse: packs,
+        pure: pure_packs,
+        ..
+    } = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
     );

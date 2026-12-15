@@ -9,6 +9,7 @@ description = "Where a test finds this project's user-supplied game data and whe
 publish = false
 
 [dependencies]
+zip = { version = "9.5.0", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true
