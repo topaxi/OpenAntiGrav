@@ -81,11 +81,13 @@ The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.r
    on the same volume a move is a rename and needs no space. Without room for a copy the
    screen says so before starting and offers the move only if it fits.
 3. **The copy** shows its percentage and CANCEL (Escape, the pad's back or a click).
-   `oag_install::add` stages each file under `.oag-adding/` in the games folder, which
-   no scan lists; hands the staged files to the same judge again; renames them into place
-   (a `game.vpk.zip` becomes `game.vpk`; a name in use gets ` (2)`); and only then, for a
-   move, removes the original. A cancel, a failure or a refusal removes the staging folder
-   and leaves the original as it was.
+   `oag_install::add`: a move on one volume is judged where the originals lie and renamed
+   straight to their final names, so an original never leaves the player's folder before the game
+   is recognised. Otherwise each file is copied into `.oag-adding/` in the games folder (which
+   no scan lists), judged again, renamed into place (a `game.vpk.zip` becomes `game.vpk`; a name
+   in use gets ` (2)`), and only then, for a move, is the original removed. A cancel, a failure or
+   a refusal removes the staging folder and leaves the original as it was. A start whose
+   only files are refused is this first screen too, with the reasons above its buttons.
 4. **Done**: PLAY starts the game when it plays, else OK returns to the chooser.
 
 Nothing here reads or writes a file on the frame thread (`just check-frame-thread-reads`).
@@ -167,6 +169,9 @@ while the art is being read.
 | each source shape offers its picture, at this size; an Omega folder's own `sce_sys/` is read before a package and the command places it | `crates/source/tests/system_art_ground_truth.rs`, `crates/source/src/art/tests.rs` |
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
+| the first screen, the question, the copy's screens, back and pointer | `crates/game/src/launcher/add/tests.rs` |
+| a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |
+| stage, cancel, refusal, rename and copying moves | `crates/install/src/tests.rs` |
 
 ## Open
 
