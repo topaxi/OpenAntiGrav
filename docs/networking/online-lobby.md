@@ -364,7 +364,7 @@ screens and for the rules, the bytes and the numbers are ours.
 4. **All titles in one process**: `--image` is repeatable, each opened with
    `oag_source::title::open_source`. A room is in one title. A client's hello carries, per title
    it can race, an `Edition` (title, the image's platform, the race mods it has on with their
-   overall hash, and the id and whole-mod hash of every race mod it has installed), and the
+   overall hash, which of them run code, and the id and whole-mod hash of every race mod it has installed), and the
    **room list shows only rooms it can join**: its edition against the room's by
    `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes, where the
    room's edition is its player host's own or, for a server room, the server's build and platform

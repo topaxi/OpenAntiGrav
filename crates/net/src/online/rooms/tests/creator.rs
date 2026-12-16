@@ -263,8 +263,17 @@ fn an_edit_to_a_title_whose_mods_the_server_lacks_changes_nothing() {
     assert_eq!(rooms.rooms[0].settings.title, PULSE);
 }
 
+/// `edition` as the lobby reads it out of a hello someone wrote.
+fn over_the_wire(edition: Edition) -> Edition {
+    let hello = Message::hello("x", &[edition], "", [0; 32]).encode();
+    match Message::decode(&hello) {
+        Ok(Message::Hello { titles, .. }) => titles[0].clone(),
+        other => panic!("not a hello: {other:?}"),
+    }
+}
+
 #[test]
-fn a_forged_list_is_refused() {
+fn a_forged_list_in_a_hello_is_refused() {
     let a = entry("a", 1, "1.0.0");
     let cut = Edition {
         content: overall_hash(&[a.clone(), entry("b", 2, "1.0.0")]),
@@ -279,7 +288,7 @@ fn a_forged_list_is_refused() {
     ];
     for (id, list) in (1..).zip(lists) {
         let mut rooms = server(std::slice::from_ref(&a), &[], &[]);
-        connect(&mut rooms, id, list);
+        connect(&mut rooms, id, over_the_wire(list));
         rooms.handle(id, Message::CreateRoom(settings(PULSE)));
         assert_eq!(
             refusal(last(&mut rooms, id)),
@@ -290,11 +299,8 @@ fn a_forged_list_is_refused() {
     }
     // An id of the server's under a hash it does not hold is another version.
     let mut rooms = server(std::slice::from_ref(&a), &[], &[]);
-    connect(
-        &mut rooms,
-        1,
-        machine(PULSE, &[entry("a", 0xEE, "1.0.0")], &[]),
-    );
+    let wrong = machine(PULSE, &[entry("a", 0xEE, "1.0.0")], &[]);
+    connect(&mut rooms, 1, over_the_wire(wrong));
     rooms.handle(1, Message::CreateRoom(settings(PULSE)));
     assert_eq!(said(&sent(&mut rooms, 1)), Some((vec![], vec![a], vec![])));
     assert_ne!(NO_MODS, 0);
