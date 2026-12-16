@@ -452,6 +452,36 @@ those are the expected win, in full or in part. The 17 that changed sources
 **The lead's gate now skips too**, so a flaky test in an unchanged binary is not met
 again by a merge batch. `just lead-test-data --full` runs everything.
 
+### A comparison picture reruns only its readers
+
+`data/reference` (comparison pairs, notes) and `data/texture-packs` change during a
+normal day, and each change used to move every binary's fingerprint. Both left the
+shared inputs:
+
+- **`reference/`** is fingerprinted by subdirectory, per package: a package depends on
+  the subdirectories its `.rs` files name (comments and `#[ignore]` reasons aside).
+- **`texture-packs/`** is fingerprinted whole, for a package that names it or chooses a
+  working directory (`current_dir`): the game's default mod search path lists
+  `data/texture-packs` relative to it.
+
+`REFERENCE_READERS`, `TEXTURE_PACK_CRATES` and `SPLIT_NAMED_IN_SRC` state what the
+sources say, and the selftest fails on any difference: a new reader, a stale entry, a
+name built from parts or left without its subdirectory, an asset or a reached script
+naming either. What it cannot see is a path assembled from variables alone (the same
+limit `DATA_UNREAD` has), so `--full` stays the answer to doubt.
+
+Measured 2026-12-16 on the real listing of 128 test binaries, one file added in a
+private copy of each directory (fingerprints only, so load does not enter). The
+seconds are the summed `PASS` times of those binaries in the lead's four slice logs of
+2026-12-13 (11,737 s over all; load not recorded):
+
+| edit under | binaries rerun before | after | test seconds after |
+| --- | ---: | ---: | ---: |
+| `reference/compare-page`, `reference/decryption` | 128 | 0 | 0 |
+| `reference/hd-craft-ibl-probe` | 128 | 2 (`oag-vex`) | 134 |
+| `reference/hd-boot-chain` | 128 | 9 (`oag-game`, `oag-hd`) | 3,949 |
+| `texture-packs` | 128 | 18 | 8,423 |
+
 ## A red gate is found before it queues
 
 `gate-affected` rows of 2026-12-15 and 16 that exited non-zero: 48 runs,
