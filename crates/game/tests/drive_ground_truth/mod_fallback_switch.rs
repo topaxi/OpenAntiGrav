@@ -190,13 +190,14 @@ fn a_detonator_replay_watched_with_its_mod_off_mounts_it_and_without_it_names_it
         run.last()
     );
 
+    // The refusal reads the list again on a worker, and the row is dimmed once that has landed.
     let none = oag_testdata::scratch::dir("drive-mods-replay-none");
     let image = pulse().expect("found above");
     let again = drive_again(
         run,
         &image,
         "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 30; \
-         select watch_replay; press cross; ticks 5",
+         select watch_replay; press cross; until background_reads=idle within 3000; ticks 5",
         &[("OAG_MODS", none.to_str().expect("a UTF-8 path"))],
     );
     assert!(again.output.status.success(), "{}", again.why_not_success());
