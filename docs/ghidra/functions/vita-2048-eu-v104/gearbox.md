@@ -169,33 +169,46 @@ an air-brake button raises the cue: slot 5 or 6 one side, `racer`'s 10 or 11 bot
 
 **The post** is `FUN_811b58cc`: the player's craft only (`+0x58dc == 0`), race phase `1` or `2`
 (so the grid's countdown is heard too), and `FUN_810016e8` false. The craft update adds
-`FUN_810018d4 == 0` (mode ids 6, 13, 14, 21 and one session check; 6 is Zone and 14 Detonator, so
-this port posts no `flaps_*` in either; 13 and 21 are modes it does not run). It reaches SCREAM through `FUN_81263db8` with **no emitter**, at a volume of `0.7` while the
-speed field is `80` or less and `1.0` above, with cue variables `[1, 1, perspective, 1]`
-(perspective `0` cockpit, `1` behind the craft) and two send levels (`0.4`, and `0.5` while
-`FUN_81211522` holds) that are not ported.
+`FUN_810018d4 == 0`: false for mode ids 6 (Zone), 13, 14 (Detonator) and 21
+([ships-effects.md](ships-effects.md)) and for one session check, so this port posts no `flaps_*` in
+Zone or Detonator and has no mode 13 or 21. `FUN_810016e8` is mode id 2 or the attract mode; this
+port's demo presses no button. The post reaches SCREAM through `FUN_81263db8` with **no emitter**, at
+a volume of `0.7` while the speed field is `80` or less and `1.0` above.
+
+**It hands over no cue variables.** `FUN_811b58cc` passes its caller's second stack word to
+`FUN_81263db8`, which copies four variable bytes from it only when it is non-null. At each
+`flaps_l`/`flaps_r` call (`0x812ce924`, `0x812ce976`, `0x812ce9cc`, `0x812ce9ea`) and each
+`ZONE_Airbrake` call (`0x812d3dec`, `0x812d3e3c`, `0x812d3e8e`) that word is `0`. So every view reads
+variables of zero (confidence 85; SCREAM's own default for them is taken from the other cues'
+reading). Two send levels go with the post (`0.4` in slot 1; `0.5` in slot 0 while `FUN_81211522`
+holds) and are not ported.
 
 A Zone craft's update (`FUN_812d3876`) posts `ZONE_Airbrake` once for any of the four slots, at `0.7`
-below a speed field of `10` and `1.0` from it, with no cue variables. `flaps_l`/`flaps_r` are in
-`Ship_NGP.bnk` and not in the Zone bank; `ZONE_Airbrake` is in `Ship_NGP_Zone.bnk` alone. No rival
-posts either.
+below a speed field of `10` and `1.0` from it. `flaps_l`/`flaps_r` are in `Ship_NGP.bnk` and not in
+the Zone bank; `ZONE_Airbrake` is in `Ship_NGP_Zone.bnk` alone. No rival posts either.
 
-**The cue records** have flags `0`, so no instance limit. Each of `flaps_l` and `flaps_r` picks one of
-10 waveforms by cue variable 2 (the view): in the chase view one voice at 330 degrees (`flaps_l`) or 30
-(`flaps_r`), bent by the list's draw; from 2 up, one centred. The cockpit's list adds a modulator
-(opcode `0x04`) that the walk does not model, so this port plays a cockpit press as one of the
-waveforms, centred, unbent and unmodulated.
+**The voices.** The records have flags `0`, so no instance limit
+([cue-instance-limit.md](cue-instance-limit.md)). At variable 2 = 0, `flaps_l` keys one voice at
+270 degrees (left) and `flaps_r` at 90 (right), each one of 10 waveforms bent by the list's draw. The
+same list runs a modulator (opcode `0x04`) that the walk does not model; this port plays the voice
+without it.
 
-**The mix** (70 s on the default circuit, 14 presses, headless, the offline mixer; with and without the
-cue): pre-limiter peak 2.91 to 3.12, deepest limiter gain 0.326 to 0.304, limited frames 291,479 to
-461,730, RMS over the whole dump 0.142 to 0.152 and inside the 1 s after each press 0.152 to 0.196.
-`ZONE_Airbrake` in a Zone race: peak and deepest gain unchanged (1.37, 0.695), RMS in the press
-windows 0.082 to 0.169. A play alone lasts 61 to 73 ticks (`flaps_*`) and 70 to 82 (`ZONE_Airbrake`);
-`flaps_*` alone reaches the limiter's 0.95, `ZONE_Airbrake` 0.49. The levels are the authored cue
-volumes (127 and 64) at the call's own volume; the port's effects bus applies its own setting on top.
+**This port's choices:** the Veteran scheme posts on `L` and `R`, left alone when both go down on one
+tick, as the `else if` chain does; Novice (ours, no such scheme in 2048) posts on `R`, each side the
+steering brakes.
 
-**This port's choices:** the Veteran scheme posts on `L` and `R`; Novice (ours, no such scheme in
-2048) posts on `R`, on the side the steering brakes.
+**The mix**, one flying lap and the line's approach on the default circuit, the Autopilot's driver,
+air brakes pressed every 4 s, offline mixer, without to with the cue
+(`OAG_SWEEP=1 OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all -E
+'test(/^flaps_2048_ground_truth::the_mix_over_a_lap/)' --no-capture`):
+
+| | ticks, presses | pre-limiter peak | deepest gain | limited frames | RMS whole | RMS, 1 s after each press |
+| --- | --- | --- | --- | --- | --- | --- |
+| team | 8,741, 35 | 2.93 to 2.93 | 0.324 to 0.324 | 1,642,479 to 2,555,466 | 0.225 to 0.225 | 0.227 to 0.228 |
+| Zone | 7,189, 28 | 1.06 to 1.32 | 0.892 to 0.720 | 22,322 to 47,534 | 0.079 to 0.108 | 0.081 to 0.173 |
+
+So the team cue adds little to a loud mix, and `ZONE_Airbrake` (authored volume 64) doubles the RMS
+of a Zone race's quieter one for the second after a press. Nothing is heard against the original.
 
 ## The landing cues
 
