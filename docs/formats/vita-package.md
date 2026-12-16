@@ -33,7 +33,7 @@ becomes entries (`unwrapped`), a file manager's extras (`__MACOSX/`, `.DS_Store`
 single folder is stripped. Exactly one: a second wrapper, or a zip with a second top
 folder, is not stripped and reads as no game. Tests: `crates/disc/src/vpk/tests.rs`,
 `crates/source/src/source/tests.rs`. A zip holding a disc image (`game.iso` inside) is
-not a package: the scan ignores it and ADD A GAME refuses it as not a game.
+not a package: the scan ignores it and ADD GAME, DLC OR MOD refuses it as not a game.
 Omega ships no such package: **checked, differs** (its `.pkg` pair is never a zip).
 
 The reader (`crates/disc/src/vpk.rs`):

@@ -113,3 +113,137 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     };
     assert!(lines.join(" ").contains("only the update"), "{lines:?}");
 }
+
+/// Profile with one game (`pure-psp-usa.chd`, hard-linked) installed, so the chooser is the
+/// populated one; `None` where there is no image or no link.
+fn populated_profile(name: &str) -> Option<oag_testdata::scratch::TempDir> {
+    let root = oag_testdata::scratch::dir(name);
+    std::fs::create_dir_all(root.join("mods")).ok()?;
+    std::fs::create_dir_all(root.join("dropped")).ok()?;
+    let games = root.join("xdg-data/oag/images");
+    std::fs::create_dir_all(&games).ok()?;
+    link("pure-psp-usa.chd", &games.join("pure.chd"))?;
+    Some(root)
+}
+
+/// Drops `file` on the populated chooser and answers COPY.
+fn copy_in(root: &Path, file: &Path) -> Value {
+    let script = format!(
+        "until page=launcher-cards within 900; drop \"{}\"; until page=launcher-add-ask within 900; \
+         press cross; until page=launcher-add-report within 900; expect page=launcher-add-report; quit",
+        file.display()
+    );
+    drive(root, &["--launcher"], &script)
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd and pulse-psp-eu.chd on the scratch file system"]
+fn a_second_game_is_added_from_the_populated_chooser_and_listed_on_the_next_start() {
+    let Some(root) = populated_profile("launcher-add-second") else {
+        return;
+    };
+    let second = root.join("dropped/My Pulse.chd");
+    let Some(()) = link("pulse-psp-eu.chd", &second) else {
+        return;
+    };
+    let ended = copy_in(&root, &second);
+    assert_eq!(ended["page"], "launcher-add-report");
+    let games = root.join("xdg-data/oag/images");
+    assert!(games.join("My Pulse.chd").exists() && games.join("pure.chd").exists());
+    assert!(second.exists(), "a copy keeps the original");
+    let next = drive(
+        &root,
+        &["--launcher"],
+        "until page=launcher-cards within 900; expect page=launcher-cards; quit",
+    );
+    assert_eq!(next["screen"]["rows"].as_array().map(Vec::len), Some(2));
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd and a Pulse DLC zip in data/dlc"]
+fn a_real_pulse_dlc_zip_lands_in_the_dlc_folder_and_the_engines_scan_lists_it() {
+    let Some(root) = populated_profile("launcher-add-dlc") else {
+        return;
+    };
+    let Some(real) = std::fs::read_dir(oag_testdata::repo_root().join("data/dlc"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.to_string_lossy().contains("Pulse"))
+    else {
+        return;
+    };
+    let pack = root.join("dropped/downloaded.bin");
+    if std::fs::hard_link(real.canonicalize().unwrap(), &pack).is_err() {
+        return;
+    }
+    let words = oag_game::launcher::package::Words::default();
+    assert!(
+        matches!(
+            oag_game::launcher::verdict(std::slice::from_ref(&pack), Path::new("games"), &[], &words),
+            oag_game::launcher::Verdict::Dlc { game, .. } if game == oag_pulse::TITLE.name
+        ),
+        "recognised by content, whatever the name"
+    );
+    let ended = copy_in(&root, &pack);
+    assert_eq!(ended["page"], "launcher-add-report");
+    let dlc = root.join("xdg-data/oag/dlc");
+    assert!(dlc.join("downloaded.bin").exists());
+    assert!(!root.join("xdg-data/oag/images/.oag-adding").exists());
+    let scan =
+        oag_source::dlc::packs_from_defaults(std::slice::from_ref(&dlc), &root.join("cache"));
+    assert_eq!(scan.pulse.len(), 1, "{:?}", scan.problems);
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd and the example mods checked out"]
+fn a_real_mod_lands_in_the_mods_folder_and_the_engines_search_lists_it() {
+    let Some(root) = populated_profile("launcher-add-mod") else {
+        return;
+    };
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/mods/examples/hillside");
+    if !example.join("oag-mod.toml").exists() {
+        return;
+    }
+    let module = root.join("dropped/hillside-download.oagmod");
+    oag_mod::pack::pack(&example, &module).expect("packing the example mod");
+    let ended = copy_in(&root, &module);
+    assert_eq!(ended["page"], "launcher-add-report");
+    let found = oag_mod::search(&[root.join("mods")]);
+    assert_eq!(found.len(), 1, "the engine's own search lists it");
+    assert_eq!(
+        oag_mod::Mod::open(&found[0].path).unwrap().manifest.name,
+        "Hillside"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn a_file_that_is_none_of_them_is_refused_and_nothing_is_written() {
+    let Some(root) = populated_profile("launcher-add-none") else {
+        return;
+    };
+    let text = root.join("dropped/notes.txt");
+    std::fs::write(&text, "hello").unwrap();
+    let ended = copy_in_refused(&root, &text);
+    assert_eq!(ended["page"], "launcher-add-report");
+    let data = root.join("xdg-data/oag");
+    assert!(!data.join("dlc").exists());
+    assert_eq!(std::fs::read_dir(data.join("images")).unwrap().count(), 1);
+    assert_eq!(std::fs::read_dir(root.join("mods")).unwrap().count(), 0);
+}
+
+/// A drop that is refused goes from the check straight to the report.
+fn copy_in_refused(root: &Path, file: &Path) -> Value {
+    let script = format!(
+        "until page=launcher-cards within 900; drop \"{}\"; until page=launcher-add-report within 900; \
+         expect page=launcher-add-report; quit",
+        file.display()
+    );
+    drive(root, &["--launcher"], &script)
+}

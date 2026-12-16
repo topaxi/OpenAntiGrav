@@ -532,13 +532,22 @@ impl Launcher {
 
     /// The system has no file window to open.
     pub fn set_no_dialog(&mut self) {
-        self.add.step = Step::Idle;
+        let first = self.add.first && !self.has_selectable();
         let id = if self.add.phone {
             "OAG_ADD_NO_PICKER"
-        } else {
+        } else if first {
             "OAG_ADD_NO_DIALOG"
+        } else {
+            "OAG_ADD_NO_DIALOG_DROP"
         };
-        self.add.note = Some(self.indexes.words.say(id));
+        let line = self.indexes.words.say(id);
+        if first {
+            self.add.step = Step::Idle;
+            self.add.note = Some(line);
+        } else {
+            // The chooser has no line to put a note on: the report says it.
+            self.report(vec![line], None);
+        }
     }
 
     /// A picked document cannot be used: reported as a copy that failed.

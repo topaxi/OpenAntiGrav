@@ -443,6 +443,7 @@ OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast. DLC: .zip. Mods: .zip oder .oagmod.", human = false }
 OAG_ADD_DROP = { text = "Du kannst eine Datei auch hierher ziehen.", human = false }
 OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
+OAG_ADD_NO_DIALOG_DROP = { text = "Das Dateifenster ließ sich nicht öffnen. Ziehe die Datei stattdessen auf dieses Fenster.", human = false }
 OAG_ADD_NO_PICKER = { text = "Die Dateiauswahl ließ sich nicht öffnen. Versuche SPIEL, DLC ODER MOD HINZUFÜGEN noch einmal.", human = false }
 OAG_ADD_ASK_HEAD = { text = "{game} HINZUFÜGEN", human = false }
 OAG_ADD_ASK_SPACE = { text = "Benötigter Platz: {need}. Freier Platz: {free}.", human = false }
@@ -450,7 +451,7 @@ OAG_ADD_ASK_SAME_DRIVE = { text = "Verschieben braucht keinen zusätzlichen Plat
 OAG_ADD_BUTTON_MOVE = { text = "VERSCHIEBEN", human = false }
 OAG_ADD_BUTTON_COPY = { text = "KOPIEREN, ORIGINAL BEHALTEN", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ABBRECHEN", human = false }
-OAG_ADD_MOVE_NOTE = { text = "Die Datei wird in den Spieleordner verschoben. Am alten Ort ist sie dann nicht mehr.", human = false }
+OAG_ADD_MOVE_NOTE = { text = "Die Datei wird in den Ordner von OpenAntiGrav verschoben. Am alten Ort ist sie dann nicht mehr.", human = false }
 OAG_ADD_NO_ROOM = { text = "Nicht genug freier Platz zum Kopieren. Schaffe Platz oder verschiebe die Datei.", human = false }
 OAG_ADD_COPYING = { text = "Kopieren... {percent}%", human = false }
 OAG_ADD_MOVING = { text = "Verschieben... {percent}%", human = false }

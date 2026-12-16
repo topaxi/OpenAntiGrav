@@ -60,12 +60,45 @@ The disc's hit area (24x24 of the 480x272 grid) is larger than the glyph.
 ## Adding a game
 
 With nothing on the search path a desktop run opens the first screen (NO GAME YET):
-**ADD A GAME**, **OPEN GAMES FOLDER**, **QUIT**, each by pointer, touch, keyboard
+**ADD GAME, DLC OR MOD**, **OPEN GAMES FOLDER**, **QUIT**, each by pointer, touch, keyboard
 (up and down, Enter) and pad (d-pad, cross). A file dropped on the window, on this
 screen or on the chooser, starts the same flow; on native Wayland no drop event
-arrives, so ADD A GAME (the system's file window: the desktop portal on Linux, no
+arrives, so ADD GAME, DLC OR MOD (the system's file window: the desktop portal on Linux, no
 GTK) is enough on its own. The games folder is the per-user `<data dir>/oag/images`
 that the search path always reads, made before the window opens.
+
+**The same button is under the cards and the list** once a game is installed (the same label,
+a button of its own above the footer's keys: by pointer or touch, and by down from the last card or
+row on keys and pad; down again goes back to the first game). A file dropped on the chooser starts the
+same flow. It takes three kinds of file and tells them apart **by what the file holds**, never by its
+name, because a `.zip` can be a Pulse DLC pack, a mod, a texture pack or a zipped `.vpk`
+(`launcher/add/recognise.rs`; each kind is read by the reader the engine already has for it):
+
+| Kind | Recognised by | Goes in | Found by |
+| --- | --- | --- | --- |
+| Game | the launcher's own `examine` (a disc image, a `.vpk`, an Omega `.pkg` with its update) | `<data dir>/oag/images` | the chooser's scan |
+| DLC pack (Pulse, Pure) | `oag_source::dlc::probe`: a zip whose members are WAD archives; `pi.wad` marks Pure | the DLC folder | `oag_source::dlc::packs_from_defaults`, on the next title open |
+| Mod, texture pack | `oag_mod::Mod::open`: an `oag-mod.toml`, or a pack's `textures.ini` | the mods folder | `oag_mod::search`; its fallback entries are mounted at once (`register_mods`) |
+
+The order is mod, then DLC, then game, so a `.zip` is judged on its contents. Several files may be
+added together when they are one kind (and, for DLC, for one game). A file that is none of them is
+refused with its name. An encrypted Pure DLC pack is refused with the sentence the boot NOTICE gives
+and nothing is read past its header; nothing decrypts it. A DLC pack whose game is not installed is
+accepted and the question says which game it is for. A mod's question says it is a mod, with the name
+its manifest gives it; one that carries code says it runs its own code in the sandbox. A mod goes in
+the state a mod put in the folder by hand has (`default_enabled` and the player's switches decide);
+this flow changes no mod permission or default.
+
+Each kind goes to the folder its own search list names: the per-user `<data dir>/oag/dlc` and
+`<data dir>/oag/mods` when the list holds them, else the first folder the list names (a `--dlc`
+argument, `$OAG_DLC` or a setting, `$OAG_MODS`; `Folders::resolve`). All three are staged in the
+games folder's `.oag-adding/` first and renamed into place (`oag_install::add_into`), so the staging
+folder is never inside a folder a scan reads, and the DLC, mod and asset scans skip a dot-named
+folder as well. A mod **folder** is not added (the file window returns files, and the copy is one file
+at a time): zip it first, and the screen says the file is not usable.
+
+If the file window will not open on a chooser that already lists a game, a report says so and to drop
+the file on the window instead (the first screen keeps its note and OPEN GAMES FOLDER).
 
 The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.rs`
 (the workers) and the `oag-install` crate (the copy):
@@ -88,17 +121,18 @@ The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.r
    in use gets ` (2)`), and only then, for a move, is the original removed. A cancel, a failure or
    a refusal removes the staging folder and leaves the original as it was. A start whose
    only files are refused is this first screen too, with the reasons above its buttons.
-4. **Done**: OK starts the game when it plays, else returns to the chooser.
+4. **Done**: OK starts the game when it plays, else returns to the chooser. A DLC pack or a mod
+   has nothing to start: OK returns to the chooser.
 
 Nothing here reads or writes a file on the frame thread (`just check-frame-thread-reads`).
 A `Source` trait in `oag-install` stands for the file, so a platform whose files are not
 paths can add its own: Android's is `oag_install::StreamSource` over a picked document.
 
-**On a phone** the same first screen has one button, ADD A GAME (OPEN GAMES FOLDER, QUIT and
+**On a phone** the first screen has one button, ADD GAME, DLC OR MOD (OPEN GAMES FOLDER, QUIT and
 the drop line are hidden), drawn at 1.5 times the desktop size, and the picker is Android's own
 (`docs/tools/android.md`, "Adding a game"). A picked document has no path, so the question
 carries its file name and size instead of the title, offers COPY and CANCEL and never MOVE, and
-whether it is a game is judged on the staged copy, before it is placed. A start also removes a
+what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A start also removes a
 `.oag-adding/` that a killed copy left (`launcher::clean_leftovers`). Scripts reach each step with `--launcher --drive`: pages
 `launcher-add`, `-picking`, `-checking`, `-ask`, `-working` and `-report`, and the
 `drop <path>` step.
@@ -176,7 +210,10 @@ while the art is being read.
 | each source shape offers its picture, at this size; an Omega folder's own `sce_sys/` is read before a package and the command places it | `crates/source/tests/system_art_ground_truth.rs`, `crates/source/src/art/tests.rs` |
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
-| the first screen, the question, the copy's screens, back and pointer | `crates/game/src/launcher/add/tests.rs` |
+| the first screen, the question, the copy's screens, back and pointer; the chooser's button by pointer, keys and pad | `crates/game/src/launcher/add/tests.rs` |
+| each kind recognised and each refusal, with made-up files | `crates/game/src/launcher/add/recognise/tests.rs` |
+| a DLC pack and a mod added end to end and listed by the engine's own scan; a cancel leaves nothing | `crates/game/src/app/launcher_stage/adding.rs` (tests) |
+| a real Pulse DLC zip, a real mod and a real second game added from the populated chooser | `crates/game/tests/launcher_add_ground_truth.rs` |
 | a dropped game is moved in and found on the next start; the Omega pair is judged | `crates/game/tests/launcher_add_ground_truth.rs` |
 | stage, cancel, refusal, rename and copying moves | `crates/install/src/tests.rs` |
 

@@ -36,6 +36,12 @@ impl Launcher {
         self.add.on_button && self.shows_add_button()
     }
 
+    /// The button's label while the cursor of keys and pad is on it: what a script reads.
+    #[must_use]
+    pub fn add_button_focus(&self) -> Option<String> {
+        self.add_button_focused().then(|| self.add_button_label())
+    }
+
     /// Puts the cursor of keys and pad on the button, when there is one.
     pub(in crate::launcher) fn reach_add_button(&mut self) -> bool {
         let reached = self.shows_add_button();

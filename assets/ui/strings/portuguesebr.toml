@@ -611,6 +611,7 @@ OAG_ADD_BUTTON_QUIT = { text = "SAIR", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver. DLC: .zip. Mods: .zip ou .oagmod.", human = false }
 OAG_ADD_DROP = { text = "Você também pode soltar um arquivo aqui.", human = false }
 OAG_ADD_NO_DIALOG = { text = "A janela de arquivos não abriu. Use ABRIR PASTA DE JOGOS e coloque seu jogo lá.", human = false }
+OAG_ADD_NO_DIALOG_DROP = { text = "A janela de arquivos não abriu. Solte o arquivo nesta janela.", human = false }
 OAG_ADD_NO_PICKER = { text = "O seletor de arquivos não abriu. Tente ADICIONAR JOGO, DLC OU MOD de novo.", human = false }
 OAG_ADD_ASK_HEAD = { text = "ADICIONAR {game}", human = false }
 OAG_ADD_ASK_SPACE = { text = "Espaço necessário: {need}. Espaço livre: {free}.", human = false }
@@ -618,7 +619,7 @@ OAG_ADD_ASK_SAME_DRIVE = { text = "Mover não precisa de espaço extra.", human 
 OAG_ADD_BUTTON_MOVE = { text = "MOVER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIAR, MANTER O ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCELAR", human = false }
-OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta de jogos. Ele não ficará mais no lugar antigo.", human = false }
+OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta do OpenAntiGrav. Ele não ficará mais no lugar antigo.", human = false }
 OAG_ADD_NO_ROOM = { text = "Não há espaço livre suficiente para copiar. Libere espaço ou mova o arquivo.", human = false }
 OAG_ADD_COPYING = { text = "Copiando... {percent}%", human = false }
 OAG_ADD_MOVING = { text = "Movendo... {percent}%", human = false }

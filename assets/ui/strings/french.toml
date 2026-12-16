@@ -351,6 +351,7 @@ OAG_ADD_BUTTON_QUIT = { text = "QUITTER", human = false }
 OAG_ADD_KINDS = { text = "Pulse, Pure et HD : .iso ou .chd. 2048 : .vpk ou .zip. Omega : .pkg, avec la mise à jour si tu l'as. DLC : .zip. Mods : .zip ou .oagmod.", human = false }
 OAG_ADD_DROP = { text = "Tu peux aussi déposer un fichier ici.", human = false }
 OAG_ADD_NO_DIALOG = { text = "La fenêtre de fichiers ne s'est pas ouverte. Utilise OUVRIR LE DOSSIER DES JEUX et mets ton jeu dedans.", human = false }
+OAG_ADD_NO_DIALOG_DROP = { text = "La fenêtre de fichiers ne s'est pas ouverte. Dépose plutôt le fichier sur cette fenêtre.", human = false }
 OAG_ADD_NO_PICKER = { text = "Le sélecteur de fichiers ne s'est pas ouvert. Essaie AJOUTER JEU, DLC OU MOD de nouveau.", human = false }
 OAG_ADD_ASK_HEAD = { text = "AJOUTER {game}", human = false }
 OAG_ADD_ASK_SPACE = { text = "Espace nécessaire : {need}. Espace libre : {free}.", human = false }
@@ -358,7 +359,7 @@ OAG_ADD_ASK_SAME_DRIVE = { text = "Déplacer ne demande pas d'espace en plus.", 
 OAG_ADD_BUTTON_MOVE = { text = "DÉPLACER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIER, GARDER L'ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "ANNULER", human = false }
-OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier des jeux. Il ne sera plus à son ancien emplacement.", human = false }
+OAG_ADD_MOVE_NOTE = { text = "Le fichier est déplacé dans le dossier d'OpenAntiGrav. Il ne sera plus à son ancien emplacement.", human = false }
 OAG_ADD_NO_ROOM = { text = "Pas assez d'espace libre pour copier. Libère de l'espace, ou déplace le fichier.", human = false }
 OAG_ADD_COPYING = { text = "Copie... {percent} %", human = false }
 OAG_ADD_MOVING = { text = "Déplacement... {percent} %", human = false }

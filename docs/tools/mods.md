@@ -30,6 +30,15 @@ Linux). Each directory is searched one level deep: a folder holding `oag-mod.tom
 A path found twice (a memstick folder linked once per game serial) is one candidate.
 `just mods-list` shows what the search finds and what it left out.
 
+**Adding a mod from the chooser.** ADD GAME, DLC OR MOD (the launcher's button, [launcher](../ui/launcher.md),
+"Adding a game") takes a mod `.zip` or `.oagmod` (or a texture-pack `.zip`) by its contents, not its
+name, shows its manifest name and says it is a mod (and that it runs code, when its manifest has an
+`[extension]`), then puts it in `<data dir>/oag/mods` (the first folder of `$OAG_MODS` when that is
+set), mounts its fallback entries at once, and leaves it in the state a mod put in that folder by hand
+has (`default_enabled`, the player's switches); the flow changes no permission or default. A mod
+**folder** is not taken: zip it first. The search above skips a folder whose name starts with a dot
+(`.oag-adding`, where the add stages its files), so a half-copied mod is never listed.
+
 ## The manifest
 
 `oag-mod.toml`, checked against [`schemas/v1/mod.tosd`](../../schemas/v1/mod.tosd):

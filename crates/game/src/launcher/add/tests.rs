@@ -685,3 +685,29 @@ fn a_drop_on_a_chooser_with_games_is_judged_against_the_folders_it_was_given() {
             .all(|g| g == oag_pulse::TITLE.name)
     );
 }
+
+#[test]
+fn a_chooser_whose_file_window_will_not_open_says_so_where_a_player_reads_it() {
+    let mut launcher = chooser(false);
+    launcher.set_no_dialog();
+    assert_eq!(launcher.add_page(), Some("launcher-add-report"));
+    let shown = labels(&launcher.draw_add()).join("\n");
+    assert!(
+        shown.contains("OAG_ADD_NO_DIALOG_DROP") || shown.contains("Drop the file"),
+        "{shown}"
+    );
+    press(&mut launcher, Button::Cross);
+    assert_eq!(launcher.add_page(), None, "OK is back at the chooser");
+    assert!(launcher.shows_add_button());
+}
+
+#[test]
+fn the_focused_button_is_what_a_script_reads() {
+    let mut launcher = chooser(false);
+    assert_eq!(launcher.add_button_focus(), None);
+    assert!(launcher.reach_add_button());
+    assert_eq!(
+        launcher.add_button_focus().as_deref(),
+        Some("ADD GAME, DLC OR MOD")
+    );
+}
