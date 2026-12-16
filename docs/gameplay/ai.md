@@ -7378,19 +7378,68 @@ levels (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_*` and
 
 - **The gap is still missed 5 to 10 times a run on 2048** (1 to 3 on Omega):
   a craft in traffic more than about 7 units off the line misses the pad.
-- **A relocated craft loops at the earlier gap** (ring samples 1118-1306, 280
-  units, not a diving takeoff: lip slope -0.01). A flying craft leaves that
-  lip at 191 u/s. One put back at about 957 reaches it at 178-179 through the
-  pads at 990 and 1110, lands 21 units left of the line and 20 under it, and
-  meets a reset volume: 2048 Ace's slot 7 did it 12 times in a row, and it is
-  why that row's last flying lap comes at tick 11,787. Seen once in the
-  "nose up only" column too (29 times, relocated to 946).
+- ~~**A relocated craft loops at the earlier gap**~~ (2026-12-16): the line ran between two
+  speed pads and a put-back craft clipped one ([below](#the-line-between-two-pads-2026-12-16)).
 - **A reset-volume respawn at 4100-4199**, 2 to 7 a run at Novice and
   Skilled on both titles. Not looked into.
 - The claim's window is thin where a craft loops: 2048 Ace has 213 ticks to
   spare and Novice 905, Omega Novice 811.
 - ~~**A finished race's field is all traffic**~~ (2026-12-13): fixed the same day, a finished
   craft keeps its fix ([above](#a-put-back-does-not-replay-a-miss-2026-12-13)).
+
+### The line between two pads (2026-12-16)
+
+**Rule (ours):** on a takeoff run-up, where a speed pad lies on both sides of the line and one of
+them is within 2.5 units of it, the line moves to the middle of the road between them, eased over
+120 units before, and its corridor narrows to that road
+(`oag_raceplay::takeoff_line::between_pads`). It reads the track's pads and nothing else. A pad on
+one side only, a line already on a pad and a pair wider than that move nothing. Chosen, not measured.
+
+**Why** (2048 `sol`, Ace, measured in this engine, confidence 90). Before the lip at line sample
+1118 two pads lie abreast: one from 17 to 3.25 units left of the authored line, one from 0.5 to 14
+units right. The speed plan's lap takes neither. A craft that clips the right one leaves the lip 30
+units/s quicker (180 to 194 against 147 to 158 at 1140), overflies, lands 25 to 32 units left of the
+line at 1295 to 1313, swings back across it and leaves the road at 1349 to 1355 into a `Reset`
+plane. The reset puts it on the crumb at 942, from which it arrives about a unit right of the line,
+on the pad again: 15 times in a row in the failing field. Over 98 fields at Ace, passes that hit the
+pad were reset 157 times of 314, passes that did not 2 times of 490.
+
+It is our line's fault, not the physics': the original's driver on our physics passes the same gap
+about 4 units left of our line and is never reset from that crumb (49 fields).
+
+**How often a field loses a craft.** One race is one side of a coin, so every opponent's start was
+moved by 0, 0.05, 0.1 and 0.2 units either way along and across the track (49 fields), under both
+blends of the grid walk
+([ai-locate.md](../ghidra/functions/vita-2048-eu-v104/ai-locate.md#the-records-weights-are-a-whole-sixth)).
+A field loses a craft when one has no flying lap in 12,000 ticks (`grid_shift_losses`):
+
+| `sol`, VENOM | Before, 8190/8192 | Before, 1/6 | After, 8190/8192 | After, 1/6 |
+| --- | ---: | ---: | ---: | ---: |
+| Ace | 3 of 49 | 3 of 49 | 0 of 49 | 0 of 49 |
+| Elite | 0 | 0 | 0 | 0 |
+| Skilled | 0 | 0 | 0 | 0 |
+| Novice | 0 | 0 | 1 of 49 | 1 of 49 |
+
+Four or more resets in a row from the crumb at 942: 8 before, 0 after. The blend never caused the
+loss, it chose which craft drew it. The 2048 circuits `square`, `park` and `altima` (Ace and Novice,
+49 fields a blend) and `tower` and `mall` (Ace, 13) lose nobody with 1/6; `bridge` loses nobody in
+24,000 ticks, its two laps being longer than 12,000.
+
+**What it costs.** The plan's reference hull changes, because a more agile hull's plan now verifies
+(lap 3,733 ticks against 3,878), so the field is faster elsewhere too. Resets from the crumb at
+3,990 rise (8 to 29 a level before, 15 to 81 after, over the 98 fields, none of them four in a
+row). The Novice losses, 0 of 98 before and 2 of 98 after, are the older loop at the 3556 gap
+([below](#a-put-back-does-not-replay-a-miss-2026-12-13)), which the same hull was already in (51
+runs of four or more before, 47 after). Two of 98 against none is too few to say whether the rule
+raises it.
+
+**Other titles.** Over every takeoff the discs author (28 on 2048, 28 on Omega, 11 on Pulse, 3 on
+Pure, 8 on HD) the rule fires on `sol` alone. **Omega: ported**, its `sol` has the same pads and all
+four levels lap. Pulse's Metropia reversed has a single pad 0.25 units from the line before the lip at
+2043, which the rule leaves alone. Pulse (PSP and PS2), Pure and HD are bit-identical: the state
+hash every 900 ticks over 3,600, on all 100 layouts.
+
+Dropped, `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace` loses slot 3 to 15 respawns.
 
 ### A put-back does not replay a miss (2026-12-13)
 

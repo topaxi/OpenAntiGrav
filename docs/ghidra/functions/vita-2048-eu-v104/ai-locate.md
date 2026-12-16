@@ -71,9 +71,9 @@ every record is `8190/8192` of the true blend ([grid.md](../psp-pulse-usa/grid.m
 (`0x81213a64`, blend in `0x8121358a`) loads `movw r1,#0xaaab; movt r1,#0x3e2a`, `0x3e2aaaab`, a whole `1/6`; the
 Gauss-Newton helper `0x812138ae` uses `0.16666667` too. No scale.
 
-**Checked, applies, not wired.** Ours blends with PSP's factor on every title, in the grid walk and in the per-tick
-locate (`Spline::project`). Passing 1.0 to 2048's grid walk was tried, and moves slot 8 toward the original's read
-pose (xz distance, units):
+**Wired** (2026-12-16): 2048's `oag_raceplay::Spline` carries `EXACT_RECORD_SCALE`, and the grid walk
+and the per-tick locate (`Spline::project`) both blend with it. It moves slot 8 onto the original's
+read pose (xz distance, units):
 
 | Circuit | With PSP's 8190/8192 | With 1/6 |
 | --- | ---: | ---: |
@@ -82,10 +82,16 @@ pose (xz distance, units):
 | Queens Mall | 0.407 | 0.031 |
 | Vineta K (DLC) | 0.378 | 0.334 |
 
-It is held back by what it moves besides: on 2048 Sol at Ace a craft of the field of seven no longer finishes a flying
-lap (`sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`), no opponent raises a Shield in
-`fire_law_inherit_ground_truth::a_2048_single_race_fires_on_the_original_law`, and Modesto Heights' pair rises 0.94
-mean grey with no pose read there. Why a 0.1-unit slot change stalls a craft at Sol is not investigated.
+Moa Therma, Empire Climb and Queens Mall are pinned by
+`add_on_circuits_ground_truth::*_grids_the_player_where_the_original_does`. Vineta K's 0.334 is not
+the blend's and is open. Modesto Heights' pose was never read: its pair rose 0.94 mean grey when the
+blend was first tried, and that says nothing about which pose is right.
+
+**The per-tick locate reads the same constant** (confidence 90, disassembly, 2026-12-16).
+`AiTrack_LocatePosition` is the one way to a record: 36 call sites, `Ai_PlanLane` (`0x8119c700`,
+every tick) among them. It fills the record only through `0x81213a64`, whose one blend is
+`0x8121358a`, and that loads the constant once (`0x812135c2`), before every branch. No path can
+blend with another factor. Ours uses the per-tick record for the fork re-commit score alone.
 
 Omega: **checked, applies, not wired** (confidence 60). The Omega executable holds no `0x3e2aa000`, PSP's blend
 value, anywhere, and many `0x3e2aaaab`; its locate function itself is not identified. Ours runs no grid walk on Omega

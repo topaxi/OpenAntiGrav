@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-06
+updated: 2026-12-16
 summary: "What gives 2048's resting grid pose is unrecovered; read the placement from the start position strings"
 ---
 
@@ -46,8 +46,12 @@ on 2048 and Omega: [vita-2048-eu-v104/hull-shake.md](../../docs/ghidra/functions
   nearest centreline, and keeps three candidate paths per 64-unit cell ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md)).
   `grid_walk::locate` now does the same. Empire Climb slot 8 against the original: heading `178.93` to `177.47` (original `177.508`), position error 1.7 to 0.3 units;
   Mall and Vineta K did not move. Still open there: the bucket cache is not ported (a hit returns the paths the cell's first query stored), the pitch (`-0.94`
-  against `-1.062`, Mall `-0.86` against `+0.29`) and the 0.3 units along the track on Empire and Mall. The two `trace.csv` pose overrides on the Empire Climb pairs
+  against `-1.062`, Mall `-0.86` against `+0.29`). The 0.3 units along the track on Empire and Mall closed 2026-12-16 with the record's
+  whole-1/6 blend: 0.032 and 0.031 left, Moa Therma 0.008. The two `trace.csv` pose overrides on the Empire Climb pairs
   can go once the pairs are re-rendered (`just compare-rerender-ours`).
+- **Modesto Heights' grid pose is unread**, and its pair got 0.94 mean grey worse with that blend. One Vita3K boot on an idle machine,
+  about 30 minutes: `vita-2048-pair.py --read-pose`, then the xz distance as `add_on_circuits_ground_truth` takes it. Vineta K keeps
+  0.334 units that the blend does not explain.
 - **Which craft stands in which slot cannot be matched on an event pair**: the original shuffles
   the authored grid per boot (`M_BSHUFFLEGAMEMODEGRID`,
   [2048-grid-field.md](../../docs/gameplay/2048-grid-field.md)).
