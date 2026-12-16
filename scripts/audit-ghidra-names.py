@@ -123,66 +123,59 @@ def _read_table(path: Path) -> dict[str, tuple[str, int, str]]:
     return out
 
 
+PAGE = 5000
+
+
+def _get(url: str, endpoint: str, program: str, timeout: int = 180, **params: str) -> dict:
+    """A GET with `program` in the query, parsed; a bridge `{"error": ...}` raises.
+
+    ghidra-mcp 7 answers an unknown program, an unknown address and a bad
+    argument with HTTP 200 and an `error` key, so the body is what is read.
+    """
+    query = urllib.parse.urlencode({"program": program, **params})
+    with urllib.request.urlopen(f"{url}/{endpoint}?{query}", timeout=timeout) as r:
+        parsed = json.loads(r.read().decode("utf-8", "replace"))
+    if not isinstance(parsed, dict) or "error" in parsed:
+        raise OSError(f"{endpoint}: {parsed.get('error') if isinstance(parsed, dict) else parsed!r:.200}")
+    return parsed
+
+
 def named_functions(url: str, program: str) -> list[tuple[str, str]]:
     """[(name, address)] for every function whose name is not machine-generated.
 
-    One request, no paging: the bridge's `list_functions` **ignores `limit` and
-    `offset`** and returns the whole program either way, so a paging loop never
-    reaches a short page and spins forever. Its rows are `NAME at ADDRESS`.
+    `find_functions` lists the whole program a page at a time (`limit`,
+    `offset`, and a `total`), in address order, with the address as bare hex.
     """
-    params = urllib.parse.urlencode({"program": program})
-    with urllib.request.urlopen(f"{url}/list_functions?{params}", timeout=180) as r:
-        body = r.read().decode("utf-8", "replace")
-    try:
-        parsed = json.loads(body)
-        lines = parsed if isinstance(parsed, list) else parsed.get("result", "").splitlines()
-    except json.JSONDecodeError:
-        lines = body.splitlines()
-
     found: list[tuple[str, str]] = []
-    for line in lines:
-        name, sep, addr = line.strip().rpartition(" at ")
-        if not sep:
-            continue
-        name, addr = name.strip(), addr.strip().lower().replace("0x", "")
-        if name and not GENERATED.match(name):
-            found.append((name, addr))
-    return found
+    offset = 0
+    while True:
+        page = _get(url, "find_functions", program, sort_by="address", limit=str(PAGE), offset=str(offset))
+        rows = page.get("functions", [])
+        for row in rows:
+            name, addr = str(row["name"]).strip(), str(row["address"]).strip().lower().replace("0x", "")
+            if name and not GENERATED.match(name):
+                found.append((name, addr))
+        offset += len(rows)
+        if not rows or offset >= int(page.get("total", offset)):
+            return found
 
 
-def _executable_path(metadata_text: str) -> str:
-    for line in metadata_text.splitlines():
-        if line.startswith("Executable Path:"):
-            return line.removeprefix("Executable Path:").strip()
-    return ""
+def ensure_open(url: str, program: str) -> bool:
+    """Whether `program` is open in the bridge under exactly that project path.
 
-
-def ensure_active(url: str, program: str) -> bool:
-    """Make `program` the bridge's true active program before any write.
-
-    `rename_function_by_address` ignores its own `program` field and acts on
-    whatever the bridge currently considers active - and `switch_program`'s
-    `"success": true` reply is not trustworthy: confirmed live against this
-    same bridge (see apply-ghidra-names.py's `Bridge.switch_program`), it
-    reports success while leaving the true active program unchanged for any
-    binary that shares a display name with another open program, `BOOT.BIN`
-    among them. Without this check, `--prune` would revert names in whatever
-    program happened to be truly active, not the one `--binary` named -
-    exactly the bug that put 234 stray names into `psp-pulse-usa`.
-
-    So this does not trust `switch_program`'s reply. It re-reads the true
-    active program afterward with no `program` parameter - the same lookup a
-    write implicitly uses - and compares its executable path against what
-    `get_metadata` reports *for the program requested*, which, like every
-    other GET, resolves correctly. Only a path match clears a write to proceed.
+    ghidra-mcp 7 resolves `program` per request on every call, so there is no
+    active program to switch to or to be wrong about. What can still go wrong
+    is the path: an unknown one answers an error body, which `_get` raises,
+    and a write must not be attempted against it.
     """
-    params = urllib.parse.urlencode({"program": program})
-    urllib.request.urlopen(f"{url}/switch_program?{params}", timeout=30).read()
-    with urllib.request.urlopen(f"{url}/get_metadata?{params}", timeout=30) as r:
-        wanted = _executable_path(r.read().decode("utf-8", "replace"))
-    with urllib.request.urlopen(f"{url}/get_metadata", timeout=30) as r:
-        actual = _executable_path(r.read().decode("utf-8", "replace"))
-    return bool(wanted) and wanted == actual
+    try:
+        with urllib.request.urlopen(f"{url}/list_open_programs", timeout=30) as r:
+            listing = json.loads(r.read().decode("utf-8", "replace"))
+        if program not in {p.get("path") for p in listing.get("programs", [])}:
+            return False
+        return bool(_get(url, "get_metadata", program, timeout=30).get("executable_path"))
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
 def revert(url: str, program: str, addr: str) -> bool:
@@ -193,19 +186,23 @@ def revert(url: str, program: str, addr: str) -> bool:
     Ghidra's generated form is the honest state - it says "nobody has
     identified this", which is true, where the stale name says something false.
     """
-    body = json.dumps(
-        {"program": program, "function_address": f"0x{addr}", "new_name": f"FUN_{addr}"}
-    ).encode()
+    query = urllib.parse.urlencode({"program": program})
     req = urllib.request.Request(
-        f"{url}/rename_function_by_address",
-        data=body,
+        f"{url}/rename_function?{query}",
+        data=json.dumps({"old_name": f"0x{addr}", "new_name": f"FUN_{addr}"}).encode(),
         headers={"Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return "success" in r.read().decode("utf-8", "replace").lower()
-    except OSError:
+            reply = json.loads(r.read().decode("utf-8", "replace"))
+    except (OSError, json.JSONDecodeError):
         return False
+    return (
+        isinstance(reply, dict)
+        and "error" not in reply
+        and reply.get("status") == "success"
+        and str(reply.get("resolved_function", {}).get("address", "")).lower() == addr
+    )
 
 
 def audit(url: str, binary: str, prune: bool = False) -> int:
@@ -216,8 +213,8 @@ def audit(url: str, binary: str, prune: bool = False) -> int:
         return 0
     try:
         live = named_functions(url, program)
-    except OSError as exc:
-        print(f"== {binary}: bridge unreachable ({exc})", file=sys.stderr)
+    except (OSError, ValueError) as exc:
+        print(f"== {binary}: cannot list {program} ({exc})", file=sys.stderr)
         return 1
 
     unsanctioned, mismatched = [], []
@@ -242,12 +239,10 @@ def audit(url: str, binary: str, prune: bool = False) -> int:
         print("   clean: every live name is sanctioned by names.tsv")
 
     if prune and unsanctioned:
-        if not ensure_active(url, program):
+        if not ensure_open(url, program):
             print(
-                f"\n   refusing to prune: could not make {program!r} the bridge's true "
-                "active program - a revert here would land in whichever program actually "
-                "is active instead. Open it directly in Ghidra, or the bridge cannot "
-                "currently reach it for writes.",
+                f"\n   refusing to prune: {program!r} is not open in the bridge under that "
+                "project path (`list_open_programs`), so a revert has nowhere safe to land.",
                 file=sys.stderr,
             )
             return 1
@@ -255,14 +250,7 @@ def audit(url: str, binary: str, prune: bool = False) -> int:
         done = sum(revert(url, program, addr) for _name, addr in unsanctioned)
         print(f"   reverted {done}, failed {len(unsanctioned) - done}")
         if done:
-            urllib.request.urlopen(
-                urllib.request.Request(
-                    f"{url}/save_program",
-                    data=json.dumps({"program": program}).encode(),
-                    headers={"Content-Type": "application/json"},
-                ),
-                timeout=120,
-            ).read()
+            _get(url, "save_program", program, timeout=120)
             print("   saved")
         return 0 if done == len(unsanctioned) else 1
 

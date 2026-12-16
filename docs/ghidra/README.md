@@ -22,7 +22,7 @@ just apply-names
 ```
 
 It reads [names.tsv](functions/psp-pulse-usa/names.tsv) and re-derives the import
-stubs from the binary, then applies both through the MCP bridge. See
+stubs from the binary, then applies both through the MCP bridge (every binary's program must be open in it; `--url` for a headless server on another port). See
 [the rename summary](functions/psp-pulse-usa/README.md#renames).
 
 ## The rule
