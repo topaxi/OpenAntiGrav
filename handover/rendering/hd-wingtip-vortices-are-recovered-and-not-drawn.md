@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, 2048, omega, pulse, pure]
-updated: 2026-11-09
-summary: "Wingtip contrails drawn on every title; open: a matched RPCS3 pair, the Turbo half, 2048 and Omega's own update"
+updated: 2026-12-16
+summary: "Wingtip contrails drawn on every title; open: a matched RPCS3 pair, the Turbo half"
 ---
 
 # HD's wingtip contrails: drawn; the matched pair and the Turbo half are open
@@ -15,8 +15,8 @@ ours").
 ## Landed (lane `hd-wingtip-wire`)
 
 `oag_fx::fat_line::Vortex`, `Style::vortex_line`, `oag_raceplay::wingtip`, `oag_title::wingtip::Wingtip`, the livery's
-`wingtip` pair (`locator_pair`), `crates/raceplay/tests/hd_wingtip_ground_truth.rs`. HD measured, 2048 and Omega by
-lineage (labelled), Pulse and Pure behind `graphics.wingtip_contrails` (off by default).
+`wingtip` pair (`locator_pair`), `crates/raceplay/tests/hd_wingtip_ground_truth.rs`. HD, 2048 and Omega each by its own
+update, Pulse and Pure behind `graphics.wingtip_contrails` (off by default).
 
 ## Open
 
@@ -28,8 +28,6 @@ lineage (labelled), Pulse and Pure behind `graphics.wingtip_contrails` (off by d
 - **Turbo half is code-only (80)**: no craft held a Turbo in the live runs; flag `0x40` is unnamed. Ours triggers on
   `turbo_timer > 0` (the flag `0x20` half).
 - **The Zone picture** is not isolated: no frame separates the streaks from wall-scrape sparks.
-- **2048 and Omega**: the update and push are not read (2048: importer string; Omega: `FUN_016fb470`); ours runs HD's by
-  lineage and nobody has watched either title lay them.
 - **The Pulse and Pure anchor is chosen**: the widest, rearmost lateral `Ship Collision Fx` locator per side. No
   original draws it, so no picture can settle it; the speed ramp is HD's units on a title that never ran it.
 - **Craft states**: only `Destroyed` and `Eliminated` (the original's 4 and 5) gate the trigger here; state 6 and the
@@ -37,6 +35,6 @@ lineage (labelled), Pulse and Pure behind `graphics.wingtip_contrails` (off by d
 
 ## Next Steps
 
-1. RE lane: the Turbo half live (give a craft the Turbo, poll `+0xe4`), and 2048's and Omega's update (`FUN_016fb470`).
+1. RE lane: the Turbo half live (give a craft the Turbo, poll `+0xe4`).
 2. Capture lane: a matched RPCS3 pair on a wing-tip box (pad force time written as in the doc's A/B, pose from
    `scripts/ps3_pose.py`, ours through `--camera-pose`).

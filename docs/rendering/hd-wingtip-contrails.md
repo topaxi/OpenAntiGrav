@@ -186,11 +186,12 @@ frames are game content and stay under `data/`.
 
 ## Other titles
 
-2048 and Omega author the same two `wingtip` locators per hull at the same coordinates as HD, and Omega's executable
-carries the importer's strings. Whether either runs the update was not read: **wired by lineage** (labelled
-`InheritedFrom("Wipeout HD")` in `oag_2048::TITLE` and `oag_omega::TITLE`), each with its own container's texture
-(`/data/tex/smoke_trails_frame1_alpha.gxt` on 2048, `.gnf` on Omega, both 1024x128 and decoded). Both load and lay the two
-elements under a pad force time in `hd_wingtip_ground_truth`. Unconfirmed: that either executable runs it. Their trail-hit burst is a separate
+2048 and Omega author the same two `wingtip` locators per hull at the same coordinates as HD and run the update of
+their own executable (`0x8129ade6` on 2048, `0x01773000` on Omega): HD's law, with 2048's fan turning at half HD's rate
+because it steps once a 30 Hz update ([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md), "The wingtip
+contrails"). Each has its own container's texture (`/data/tex/smoke_trails_frame1_alpha.gxt` on 2048, `.gnf` on Omega,
+both 1024x128 and decoded). Both load and lay the two elements under a pad force time in `hd_wingtip_ground_truth`.
+Their trail-hit burst is a separate
 matter: their originals never fire it
 ([Omega](../ghidra/functions/ps4-omega-eu/trail-hits.md), [2048](../ghidra/functions/vita-2048-eu-v104/trail-hits.md)).
 Detail: [wingtip-vortices.md](../ghidra/functions/ps3-hdfury-eu/wingtip-vortices.md), "The other titles".

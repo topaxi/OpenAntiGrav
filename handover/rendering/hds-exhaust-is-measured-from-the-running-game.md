@@ -85,8 +85,7 @@ section) is the current, authoritative state.
   with the spikes scaled to zero, so it is the sprite flare or bloom);
   under thrust the original's flame block is smooth and solid, ours
   glitters; Feisar Fury's plume reads orange-pink in the original and
-  blue-white in ours (one frame each, no matched pose); (4) the
-  2048/Omega tuning values (same names, not compared).
+  blue-white in ours (one frame each, no matched pose).
 - **What arms the boost timer - reframed 2026-09-05, not yet closed.**
   `engine-trail.md`'s "What arms the boost timer stays open, minus two
   wrong answers" section (2026-09-05 entry) has the full account. The
