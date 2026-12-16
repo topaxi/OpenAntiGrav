@@ -93,16 +93,16 @@ A voice's level is plain multiplication from the bank's bytes to the NGS volume 
 | `0x8135ad0e` | level x the voice's three scales (`1.0` at key-on) is the dry level the matrix gets |
 | pan pair `0x8135c8b0` | each ear is level x `cos(d / 2)` of its distance `d` from the speaker (table `0x81502f98`), the two renormalised to a sum of squares of at most 1 |
 
-The group table (`0x8153bca8`) and the master (`0x8153bca4`) are all `1.0` in the image; the options screen
-writes the groups. So a centred voice of `cue` and `waveform` volume has level `cue / 127 * waveform / 127`,
+The group table (`0x8153bca8`) and the master (`0x8153bca4`) are all `1.0` in the image. So a centred voice of `cue` and `waveform` volume has level `cue / 127 * waveform / 127`,
 with unit power across the ears: the port's equal-power pan times that product. There is no factor of 2.
 
-The port passed 2048's cues through Pulse's pan pair, `2 * cue^2 * waveform^2`
-([`positional-audio.md`](../psp-pulse-usa/positional-audio.md)). It now takes the product
-(`oag_audio::spatial::linear_level_gain`, chosen by `oag_title::SoundBanks::cue_level_law`). The two differ by
-`1 / (2 * cue * waveform)`, so a cue authored above one half got **quieter** and one below it louder. The
-distance attenuation (`volume_curve`, Pulse's) and the engine's crossfade gains are not this chain and are
-unread on the Vita, as is the rear half of the pan law; none changed.
+It covers every voice a cue keys on: weapon, menu, contact and circuit-emitter cues, and the engine,
+gearbox and air-brake voices too, because the crossfader starts its layers as ordinary cues
+(`XFadeSystem_StartLayer` calls `Scream_StartCueByIndex` or `ByName`, [`crossfader.md`](crossfader.md)). The
+other caller of the voice allocator, `0x81360884`, is the streamed-audio path (`snd_stream_scream.cpp`, level
+`1.0`) and reads no bank byte. Unread on the Vita, and unchanged: the distance attenuation (`volume_curve`,
+Pulse's), how a crossfade layer's gain curve reaches the handler, and the rear half of the pan law. The `0x04`
+volume modulator 2048 runs (`oag_formats::sblk::modulator`) was already linear.
 
 ### Against HD
 

@@ -1075,6 +1075,26 @@ fn a_2048_cue_reaches_the_mix_at_the_product_of_its_two_volumes() {
         }
     }
     assert!(flat >= 30 && walked >= 60, "{flat} flat, {walked} walked");
+    // The ceiling above only catches a loud cue's squaring, so one walked list is held to the
+    // products its own records author: the Turbo's voices, all keyed at full handler scale.
+    let turbo = ngp
+        .cue_named_or_hashed("NGP_Turbo")
+        .expect("the Turbo is in the bank");
+    let authored: Vec<f32> = ngp
+        .cue_tree_sounds(&turbo)
+        .iter()
+        .map(|sound| {
+            f32::from(turbo.volume.unsigned_abs()) / 127.0 * f32::from(sound.volume.unsigned_abs())
+                / 127.0
+        })
+        .collect();
+    for voice in sounds.voices(Cue::Turbo, &mut rng).expect("loaded") {
+        let gain = voice.sound.pan_volume_gain();
+        assert!(
+            authored.iter().any(|want| (gain - want).abs() < 1e-6),
+            "a Turbo voice carries {gain}, the bank authors {authored:?}"
+        );
+    }
 
     let front = oag_2048::race::SOUND_BANKS
         .frontend
