@@ -1068,14 +1068,26 @@ have none of them. `Draw` colours come from the skin's own globals.
 | `profile`, `profile_stats` | Left/Right cycle the two arrows | Cross: the arrow's `redirect` | Circle: `PreviousScreen` (the arrows are not ticks) | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `options` | its four buttons and the tick | Cross: the panel it names | Circle: the tick, to `Home` through `save_2048_options` | `Orange2048` fill | `the_options_panels_mark_...` |
 | `OptionsCamera`, `OptionsControls`, `OptionsPilot` | Left/Right step the list | the step applies it | Circle to `options` | the selected entry filled `Orange2048`; the hub's button of the open panel too | same |
-| `OptionsAudio` | Up/Down pick the slider, Left/Right set it | the step applies it | Circle to `options` | the focused slider's value `Orange2048`, the other `Grey2048` (chosen) | `vita_2048_boot_ground_truth::options_*` |
+| `OptionsAudio` | Up/Down pick a row (two sliders, then the order toggles), Left/Right set it | the step applies it | Circle to `options` | the focused row's value `Orange2048`, the unfocused one's `Grey2048` (chosen) | `vita_2048_boot_ground_truth::options_*` |
 | `communityAdhocCheck`, `2048extras`, `extrasCredits` | tiles and the tick | Cross | Circle: the tick | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `manual3D` | the back tile | Cross: `PreviousScreen` | Circle | `Orange2048` fill | same |
 | `RaceSummary`, `ObjectiveSummary` (end of race) | the button strip | Cross | the strip's own buttons | `Orange2048` fill (was a ring) | `the_selected_strip_tile_is_filled_orange_and_the_other_blue` (no screenshot: reaching it needs a finished race) |
 
-**Not drawn, so not reachable**: `OptionsAudio`'s `Music Sequential`/`Music Random` toggles,
-`OptionsControls`' `FE_CTRL_VIEW_CONFIG` tile, `2048extras`' AR Museum (the `<aTouchButton>` typo), `team`'s
+**Not drawn, so not reachable**: `OptionsControls`' `FE_CTRL_VIEW_CONFIG` tile, `2048extras`' AR Museum (the `<aTouchButton>` typo), `team`'s
 `ar_view` and `replay_unlock` hotspots. They are drawing gaps, not focus gaps.
+
+**`OptionsAudio`'s order toggles and sliders (2026-12-17).** `Music Sequential`
+(`OPT_SEQ`, `Icon_Audio_Sequential`) and `Music Random` (`FE_RANDOM`,
+`Icon_Audio_Random`) are 200 by 95 `toggle` buttons at y 315; they are drawn with
+the glyph at the box's left and the label beside it (**chosen**, one box is
+authored), the chosen one `Orange2048`. They are `[audio] music_order`, the same
+setting as the in-engine `MUSIC ORDER` row, applied to the race playlist and saved
+the tick they move. A tap on a slider now takes the value under the finger, to the
+pad's step of 10 (**chosen**): before, a tap only ever stepped up, which a slider at
+100 ignores, and only reached the first slider. **Omega: checked, differs** (its
+options are HD's menu). Tests:
+`vita_2048_boot_ground_truth::options_audio_toggles_and_sliders_answer_the_pad_and_a_tap`,
+`drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order`.
 
 **Chosen, not measured, to review** (every case where the disc authors nothing): the pad
 as a device on touch screens; Up/Down on the grids (nearest tile in that direction, no vertical

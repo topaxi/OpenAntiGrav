@@ -390,6 +390,9 @@ impl Session {
                 stage.frontend.set_screen_size(area.value, saved);
                 stage.renderer.set_inset(area.value.scale(saved));
             }
+            stage
+                .frontend
+                .set_music_order(self.settings.audio.music_order == oag_sound::MusicOrder::Random);
         }
         Ok(())
     }

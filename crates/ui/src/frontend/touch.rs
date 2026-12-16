@@ -299,8 +299,12 @@ pub struct TouchState {
     pub music_choice: Option<u32>,
     /// `OptionsAudio`'s `SFX Volume` - see [`Frontend::sfx_choice`].
     pub sfx_choice: Option<u32>,
-    /// Which of `OptionsAudio`'s two sliders Up/Down last focused: `0` music,
-    /// `1` SFX.
+    /// The music order in the settings, `true` for random - see [`Frontend::set_music_order`].
+    pub music_order_saved: bool,
+    /// The one picked on `OptionsAudio` - see [`Frontend::music_order_choice`].
+    pub music_order_choice: Option<bool>,
+    /// Which of `OptionsAudio`'s rows Up/Down last focused: `0` music,
+    /// `1` SFX, `2` the music order toggles.
     pub audio_slider: usize,
     /// `OptionsCamera`'s SCREEN SIZE control - see [`Frontend::set_screen_size`].
     pub screen_size: Option<super::options2048::ScreenSize>,
