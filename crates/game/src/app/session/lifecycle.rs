@@ -98,6 +98,13 @@ impl Session {
 
     /// Applies [`decide`] to the live session.
     pub(crate) fn window_away(&mut self, away: Away) {
+        // A question the add flow waits on is not kept for a player who is not looking: the
+        // staged file goes, as it does for any other no.
+        if matches!(away, Away::Suspended | Away::Minimized)
+            && let Stage::Launcher(stage) = self.stack.top_mut()
+        {
+            stage.launcher.window_lost();
+        }
         if matches!(away, Away::Suspended | Away::Minimized) {
             self.idle.set_hidden(true);
             self.idle.release();

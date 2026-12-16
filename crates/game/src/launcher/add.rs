@@ -319,6 +319,7 @@ enum Action {
     Move,
     Cancel,
     Ok,
+    Confirm,
     Play,
 }
 
@@ -331,7 +332,7 @@ impl Action {
             Self::Copy => "OAG_ADD_BUTTON_COPY",
             Self::Move => "OAG_ADD_BUTTON_MOVE",
             Self::Cancel => "OAG_ADD_BUTTON_CANCEL",
-            Self::Ok => "OAG_ADD_BUTTON_OK",
+            Self::Ok | Self::Confirm => "OAG_ADD_BUTTON_OK",
             Self::Play => "OAG_ADD_BUTTON_OK",
         }
     }
@@ -359,6 +360,9 @@ enum Step {
         percent: u8,
         cancelled: bool,
     },
+    /// The copy waits for the player: what it turned out to be is known only now, and the
+    /// player says whether it goes in.
+    Confirm { game: String, notes: Vec<String> },
     /// An ending the player acknowledges.
     Report {
         lines: Vec<String>,
@@ -380,6 +384,8 @@ pub(super) struct Add {
     want_folder: bool,
     want_check: Option<Vec<PathBuf>>,
     want_copy: Option<(Vec<PathBuf>, Mode)>,
+    /// The player's answer to a [`Step::Confirm`], not yet taken by the stage.
+    answer: Option<bool>,
     quit: bool,
     /// A line on the first screen after something that did not open.
     note: Option<String>,
@@ -403,6 +409,7 @@ impl Add {
             want_folder: false,
             want_check: None,
             want_copy: None,
+            answer: None,
             quit: false,
             note: None,
             phone: false,
@@ -484,6 +491,7 @@ impl Launcher {
             Step::Checking => "launcher-add-checking",
             Step::Ask { .. } => "launcher-add-ask",
             Step::Working { .. } => "launcher-add-working",
+            Step::Confirm { .. } => "launcher-add-confirm",
             Step::Report { .. } => "launcher-add-report",
         })
     }
@@ -688,6 +696,48 @@ impl Launcher {
         Some((files, mode, game, plan.total))
     }
 
+    /// The copy worker asks whether what it staged may go in: shows what it is. A copy that is no
+    /// longer running (the player cancelled) is not asked about.
+    pub fn set_confirm(&mut self, game: String, notes: Vec<String>) {
+        if matches!(
+            self.add.step,
+            Step::Working {
+                cancelled: false,
+                ..
+            }
+        ) {
+            self.add.step = Step::Confirm { game, notes };
+            self.add.focus = 0;
+        }
+    }
+
+    /// The player's answer to the question [`Self::set_confirm`] showed, once.
+    pub fn take_confirm_answer(&mut self) -> Option<bool> {
+        self.add.answer.take()
+    }
+
+    /// The window went away (Android left the foreground): a question waiting for the player is
+    /// answered no, so the staged file is not kept for a player who is not looking.
+    pub fn window_lost(&mut self) {
+        if matches!(self.add.step, Step::Confirm { .. }) {
+            self.refuse_confirm();
+        }
+    }
+
+    fn refuse_confirm(&mut self) {
+        self.add.answer = Some(false);
+        let game = match &self.add.step {
+            Step::Confirm { game, .. } => game.clone(),
+            _ => String::new(),
+        };
+        self.add.step = Step::Working {
+            game,
+            mode: Mode::Copy,
+            percent: 100,
+            cancelled: true,
+        };
+    }
+
     /// How far the copy is.
     pub fn set_copy_percent(&mut self, value: u8) {
         if let Step::Working { percent, .. } = &mut self.add.step {
@@ -718,6 +768,10 @@ impl Launcher {
             }
             Step::Ask { .. } => {
                 self.add.step = Step::Idle;
+                true
+            }
+            Step::Confirm { .. } => {
+                self.refuse_confirm();
                 true
             }
             Step::Report { .. } => {
@@ -849,6 +903,7 @@ impl Launcher {
             Step::Idle | Step::Picking | Step::Checking => Vec::new(),
             Step::Ask { .. } => self.ask_buttons(),
             Step::Working { .. } => vec![Action::Cancel],
+            Step::Confirm { .. } => vec![Action::Confirm, Action::Cancel],
             Step::Report { play, .. } => vec![if play.is_some() {
                 Action::Play
             } else {
@@ -962,6 +1017,10 @@ impl Launcher {
                     vec![say(id).replace("{percent}", &percent.to_string())],
                 )
             }
+            Step::Confirm { game, notes } => (
+                say("OAG_ADD_ASK_HEAD").replace("{game}", &game.to_uppercase()),
+                notes.clone(),
+            ),
             Step::Report { lines, .. } => (String::new(), lines.clone()),
         }
     }
@@ -1054,6 +1113,17 @@ impl Launcher {
                 self.escape_add();
             }
             Action::Ok => self.add.step = Step::Idle,
+            Action::Confirm => {
+                if let Step::Confirm { game, .. } = &self.add.step {
+                    self.add.step = Step::Working {
+                        game: game.clone(),
+                        mode: Mode::Copy,
+                        percent: 100,
+                        cancelled: false,
+                    };
+                    self.add.answer = Some(true);
+                }
+            }
             Action::Play => {
                 if let Step::Report { play, .. } = std::mem::replace(&mut self.add.step, Step::Idle)
                 {

@@ -713,3 +713,66 @@ fn the_focused_button_is_what_a_script_reads() {
         Some("ADD GAME, DLC OR MOD")
     );
 }
+
+/// The copy of a picked document, running, and asking about what it found in it.
+fn confirming() -> Launcher {
+    let mut l = phone();
+    l.set_picked_documents(vec![PathBuf::from("document/m.zip")]);
+    l.take_check_request().unwrap();
+    l.set_checked(Checked::Ask {
+        files: vec![PathBuf::from("document/m.zip")],
+        game: "m".into(),
+        plan: plan(10, 100, false),
+        notes: Vec::new(),
+    });
+    click_on(&mut l, "COPY, KEEP THE ORIGINAL");
+    l.take_copy_request().unwrap();
+    l.set_confirm("Example Mod".into(), vec!["This is a mod.".into()]);
+    l
+}
+
+#[test]
+fn what_a_picked_document_turned_out_to_be_is_asked_with_a_confirm_and_cancel() {
+    let l = confirming();
+    assert_eq!(l.add_page(), Some("launcher-add-confirm"));
+    assert_eq!(l.actions(), [Action::Confirm, Action::Cancel]);
+    let shown = labels(&l.draw_add()).join("\n");
+    assert!(shown.contains("ADD EXAMPLE MOD"), "{shown}");
+    assert!(shown.contains("This is a mod."), "{shown}");
+    assert!(shown.contains("OK") && shown.contains("CANCEL"), "{shown}");
+}
+
+#[test]
+fn confirming_answers_yes_once_and_the_copy_goes_on() {
+    let mut l = confirming();
+    click_on(&mut l, "OK");
+    assert_eq!(l.take_confirm_answer(), Some(true));
+    assert_eq!(l.take_confirm_answer(), None);
+    assert_eq!(l.add_page(), Some("launcher-add-working"));
+    assert!(!l.copy_cancelled());
+}
+
+#[test]
+fn cancel_back_and_a_lost_window_each_answer_no_and_stop_the_copy() {
+    for how in 0..3 {
+        let mut l = confirming();
+        match how {
+            0 => {
+                click_on(&mut l, "CANCEL");
+            }
+            1 => assert!(l.escape_add()),
+            _ => l.window_lost(),
+        }
+        assert_eq!(l.take_confirm_answer(), Some(false), "way {how}");
+        assert!(l.copy_cancelled(), "way {how}");
+    }
+}
+
+#[test]
+fn a_question_that_comes_after_cancel_is_not_shown() {
+    let mut l = confirming();
+    l.escape_add();
+    l.take_confirm_answer();
+    l.set_confirm("Late".into(), Vec::new());
+    assert_eq!(l.add_page(), Some("launcher-add-working"));
+}

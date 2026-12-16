@@ -37,7 +37,11 @@ name, shows its manifest name and says it is a mod (and that it runs code, when 
 set), mounts its fallback entries at once, and leaves it in the state a mod put in that folder by hand
 has (`default_enabled`, the player's switches); the flow changes no permission or default. A mod
 **folder** is not taken: zip it first. The search above skips a folder whose name starts with a dot
-(`.oag-adding`, where the add stages its files), so a half-copied mod is never listed.
+(`.oag-adding`, where the add stages its files), so a half-copied mod is never listed. The mods
+folder may be on another drive than the games folder (`$OAG_MODS`, a setting): a file on a desktop
+is staged in the mods folder's own `.oag-adding` and renamed from there, so it is whole before it has
+its name; on a phone a mod inside a picked `.zip` is named and confirmed before it is placed
+([Android](android.md), "Adding a game").
 
 ## The manifest
 

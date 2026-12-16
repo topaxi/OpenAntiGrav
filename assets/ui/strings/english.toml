@@ -841,7 +841,6 @@ OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} is added. The original could not be r
 OAG_ADD_ALREADY_PLACED = { text = "This file is already in its folder.", human = false }
 OAG_ADD_MIXED = { text = "These files are not all one kind. Add a game, DLC and mods one at a time.", human = false }
 OAG_ADD_MOD_UNREADABLE = { text = "This is not a mod OpenAntiGrav can read.", human = false }
-OAG_ADD_MOD_RENAME = { text = "{name} is a mod. On a phone, rename the file to end in .oagmod and add it again.", human = false }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }

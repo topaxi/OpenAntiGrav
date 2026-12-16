@@ -116,10 +116,18 @@ The flow, in `launcher/add.rs` (state and screens), `app/launcher_stage/adding.r
 3. **The copy** shows its percentage and CANCEL (Escape, the pad's back or a click).
    `oag_install::add`: a move on one volume is judged where the originals lie and renamed
    straight to their final names, so an original never leaves the player's folder before the game
-   is recognised. Otherwise each file is copied into `.oag-adding/` in the games folder (which
-   no scan lists), judged again, renamed into place (a `game.vpk.zip` becomes `game.vpk`; a name
+   is recognised. Otherwise each file is copied into `.oag-adding/` in the folder its kind goes in
+   (the games, DLC or mods folder, which no scan lists inside it; the question prices and
+   counts that folder's drive), judged again, renamed into place (a `game.vpk.zip` becomes `game.vpk`; a name
    in use gets ` (2)`), and only then, for a move, is the original removed. A cancel, a failure or
-   a refusal removes the staging folder and leaves the original as it was. A start whose
+   a refusal removes the staging folder and leaves the original as it was. **A destination on
+   another drive** than the staging folder (a picked document, whose kind is known only once it
+   is staged; a rename that fails with a cross-drive error, as on a bind mount) is copied to again,
+   into `.oag-adding/` on the destination's own drive, and renamed from there, so the file is whole
+   before it has its final name; the original is removed only after that. The percentage counts
+   both copies (`Progress::total`), CANCEL stops either, a failure or cancel removes both staging
+   folders, and the room is looked at on the destination's drive before its copy starts. A start also
+   clears a killed copy's staging folder in the DLC and mods folders, not only the games folder. A start whose
    only files are refused is this first screen too, with the reasons above its buttons.
 4. **Done**: OK starts the game when it plays, else returns to the chooser. A DLC pack or a mod
    has nothing to start: OK returns to the chooser.
@@ -132,7 +140,7 @@ paths can add its own: Android's is `oag_install::StreamSource` over a picked do
 the drop line are hidden), drawn at 1.5 times the desktop size, and the picker is Android's own
 (`docs/tools/android.md`, "Adding a game"). A picked document has no path, so the question
 carries its file name and size instead of the title, offers COPY and CANCEL and never MOVE, and
-what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A document is only read after its copy, so its question cannot say what it is: a `.oagmod` is announced as a mod by its ending, and **a mod found inside a picked `.zip` is not added** (the screen says to rename it to end in `.oagmod` first), because a mod runs code and the player must be told it is one before it is added (the desktop knows before the copy). A DLC pack in a picked zip is added and named on the done screen. A start also removes a
+what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A document is only read after its copy, so its question cannot say what it is: when the staged copy turns out to be a mod or a DLC pack, the worker asks again (heading and sentences as on the desktop, **OK** and **CANCEL**) and waits, the frame never does. Only OK places it; CANCEL, back, a closed app or a window the platform took away (`Session::window_away`) leave nothing in any staging folder. A game is asked about by name and size alone. A start also removes a
 `.oag-adding/` that a killed copy left (`launcher::clean_leftovers`). Scripts reach each step with `--launcher --drive`: pages
 `launcher-add`, `-picking`, `-checking`, `-ask`, `-working` and `-report`, and the
 `drop <path>` step.

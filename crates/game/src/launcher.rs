@@ -566,10 +566,14 @@ impl Launcher {
     }
 }
 
-/// Removes what a killed or crashed add left behind: the half copies in the games folder's
-/// staging folder. Run once at start, before the games folder is read.
-pub fn clean_leftovers() {
-    oag_install::clean_leftovers(&oag_source::source::games_folder());
+/// Removes what a killed or crashed add left behind: the half copies in the staging folder of the
+/// games, DLC and mods folders. Run once at start, before they are read.
+pub fn clean_leftovers(folders: &Folders) {
+    for folder in [&folders.games, &folders.dlc, &folders.mods] {
+        if !folder.as_os_str().is_empty() {
+            oag_install::clean_leftovers(folder);
+        }
+    }
 }
 
 /// The lines for a desktop build started with nothing to play: a double-click
