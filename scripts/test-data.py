@@ -22,10 +22,14 @@ Per test binary, a hash of:
   `CARGO_BIN_EXE_oag-game`), from nextest's own `non-test-binaries`;
 - **the `.rs` files in its package's `tests/`**, by content, which each crate's
   `every_test_file_is_listed` reads at run time;
+- **the Rust sources a test reads at run time** (`SOURCE_READERS`): every
+  `crates/**/*.rs` for a binary that walks them;
 - **the shared inputs**, the same for every binary:
   - every file under `data/` by path, size and mtime (not content: tens of GB),
     following the `just link-data` symlinks, except the directories tests write
-    their derived output to (`DATA_OUTPUTS`);
+    their derived output to (`DATA_OUTPUTS`), those no test or game reads
+    (`DATA_UNREAD`), any `.git` directory, and the files at the top of `data/`;
+  - the kernel release and the GPU driver libraries (`system_inputs`);
   - the content of every tracked or untracked-but-not-ignored file under
     `REPO_INPUTS`, except `.rs` files (compiled into the binary already) and
     Markdown that no `.rs` file names by its repository path (`docs/` pages
@@ -94,6 +98,7 @@ sum of the parts exceeds it (the tail no longer overlaps).
 from __future__ import annotations
 
 import hashlib
+import glob
 import json
 import os
 import re
@@ -120,17 +125,56 @@ KEEP = 8
 # fingerprinted themselves.
 DATA_OUTPUTS = {"cache", "derived", "scratch", "shots"}
 
+# Top-level `data/` directories that no test and no default search path of the
+# game reads, and that builds, emulators and lanes rewrite all day: one Deck
+# build (`appimage/`) or one emulator save (`saves/`) made every binary run
+# again. The selftest fails when a crate or an asset names one of them.
+DATA_UNREAD = {
+    "android-nightlies",
+    "apk",
+    "appimage",
+    "archive",
+    "bench",
+    "compare",
+    "deploy-builds",
+    "deploy-wt",
+    "drive-notes",
+    "ghidra",
+    "issue-27",
+    "keep",
+    "lod-measure",
+    "mail",
+    "patches",
+    "perf",
+    "pulse-absorb-probe",
+    "pulse-bloom",
+    "saves",
+    "tools",
+    "type-sizes-target",
+    "web-perf",
+    "wine",
+}
+
+# Test binaries that read `crates/**/*.rs` while they run, so their result
+# changes with sources that are not compiled into them. The selftest fails when
+# a file that walks `crates/` is not listed.
+SOURCE_READERS = {
+    "oag-hud::it": "crates/hud/tests/hud_asset_census_ground_truth.rs",
+}
+
 # The repository paths outside `data/` a test reads at run time, found by
-# searching `crates/**/*.rs` for every top-level name as a path (2026-10-13).
-# `crates/` is its non-`.rs` files: fixtures beside the tests. Anything else -
-# `scripts/`, `packaging/`, `Cargo.toml` - reaches a test only through
-# `include_str!`/`include_bytes!` or the build, so it is in the binary already.
-# A test that starts reading a new top-level directory adds it here.
+# searching `crates/**/*.rs` for every top-level name as a path.
+# `crates/` is its non-`.rs` files: fixtures beside the tests. `scripts/` is
+# here because tests run them. Anything else - `packaging/`, `Cargo.toml` -
+# reaches a test only through `include_str!`/`include_bytes!` or the build, so
+# it is in the binary already. A test that starts reading a new top-level
+# directory adds it here.
 REPO_INPUTS = (
     "crates/",
     "assets/",
     "docs/",
     "schemas/",
+    "scripts/",
     "verification/",
     "web/",
     ".config/",
@@ -218,13 +262,10 @@ def data_inputs() -> dict[str, str]:
     if not data.is_dir():
         return out
     for top in sorted(os.listdir(data)):
-        if top in DATA_OUTPUTS:
+        base = data / top
+        if top in DATA_OUTPUTS or top in DATA_UNREAD or not base.is_dir():
             continue
         h = hashlib.blake2b(digest_size=20)
-        base = data / top
-        if base.is_file():
-            st = base.stat()
-            h.update(f"{top}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
         # The top-level entry is followed - in a worktree `just link-data` makes it
         # a symlink into the main checkout - but nothing below it is: a scratch
         # directory holding a linked `data/` is a cycle, and a Wine prefix's
@@ -233,7 +274,7 @@ def data_inputs() -> dict[str, str]:
         # symlinked directory below the top is hashed as such, not entered.
         real = os.path.realpath(base)
         for dirpath, dirnames, filenames in os.walk(real, followlinks=False):
-            dirnames.sort()
+            dirnames[:] = sorted(d for d in dirnames if d != ".git")
             linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
             for name in sorted(filenames + linked):
                 path = os.path.join(dirpath, name)
@@ -245,6 +286,27 @@ def data_inputs() -> dict[str, str]:
                 h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
         out[top] = h.hexdigest()
     return out
+
+
+def system_inputs() -> str:
+    """The kernel and the GPU driver: an upgrade reruns what passed on the old one."""
+    parts = [os.uname().release]
+    for pattern in ("/usr/lib/libvulkan*", "/usr/lib/x86_64-linux-gnu/libvulkan*"):
+        for path in sorted(glob.glob(pattern)):
+            st = os.stat(path)
+            parts.append(f"{path}\0{st.st_size}\0{st.st_mtime_ns}")
+    return digest(*parts)
+
+
+def source_inputs(files: list[str]) -> str:
+    """Every `.rs` file under `crates/`, by content, for `SOURCE_READERS`."""
+    h = hashlib.blake2b(digest_size=20)
+    for path in files:
+        full = ROOT / path
+        if path.endswith(".rs") and path.startswith("crates/") and full.is_file():
+            h.update(path.encode() + b"\0")
+            h.update(hashlib.blake2b(full.read_bytes(), digest_size=20).digest())
+    return h.hexdigest()
 
 
 def env_inputs(files: list[str]) -> str:
@@ -261,10 +323,11 @@ def env_inputs(files: list[str]) -> str:
     return digest(*(f"{k}={os.environ.get(k, '<unset>')}" for k in sorted(names)))
 
 
-def list_suites() -> dict:
+def list_suites(command: list[str] | None = None) -> dict:
     """Build everything and list it; build output streams to the terminal."""
+    command = command or [*NEXTEST[:2], "list", *NEXTEST[2:]]
     proc = subprocess.run(
-        [*NEXTEST[:2], "list", *NEXTEST[2:], "--message-format", "json"],
+        [*command, "--message-format", "json"],
         cwd=ROOT,
         stdout=subprocess.PIPE,
     )
@@ -273,7 +336,9 @@ def list_suites() -> dict:
     return json.loads(proc.stdout)
 
 
-def fingerprints(listing: dict, shared: str, cache: dict) -> dict[str, dict]:
+def fingerprints(
+    listing: dict, shared: str, cache: dict, sources: str = ""
+) -> dict[str, dict]:
     meta = listing["rust-build-meta"]
     target = Path(meta["target-directory"])
     bins: dict[str, list[str]] = {}
@@ -297,8 +362,9 @@ def fingerprints(listing: dict, shared: str, cache: dict) -> dict[str, dict]:
         )
         own = file_hash(Path(suite["binary-path"]), cache)
         code = digest(own, *sorted(bins.get(suite["package-id"], [])), *listed)
+        read = sources if binary_id in SOURCE_READERS else ""
         out[binary_id] = {
-            "fingerprint": digest(code, shared),
+            "fingerprint": digest(code, shared, read),
             "code": code,
             "tests": len(suite["testcases"]),
         }
@@ -422,6 +488,146 @@ def settle(
         else:
             recorded.pop(b, None)
     return newly, failed, waiting
+
+
+def current_state(listing: dict, cache: dict) -> tuple[dict, dict[str, dict]]:
+    """The `data/` inputs and each listed binary's fingerprint, as of now."""
+    files = git_files()
+    data = data_inputs()
+    shared = digest(
+        repo_inputs(files),
+        env_inputs(files),
+        system_inputs(),
+        *(f"{k}={v}" for k, v in data.items()),
+    )
+    return data, fingerprints(listing, shared, cache, source_inputs(files))
+
+
+# Affected runs select some of a binary's tests, so beside the whole greens the
+# record keeps, per binary and fingerprint, the names that have passed.
+
+
+def covered(record: dict, binary: str, fingerprint: str, selected: set[str]) -> bool:
+    """Whether every selected test of `binary` has passed on this fingerprint."""
+    if fingerprint in record["binaries"].get(binary, {}):
+        return True
+    passed = record.get("partial", {}).get(binary, {}).get(fingerprint)
+    return passed is not None and selected <= set(passed)
+
+
+def settle_affected(
+    record: dict,
+    current: dict[str, dict],
+    ran: dict[str, set[str]],
+    passed: dict[str, set[str]],
+    other: set[str],
+) -> list[str]:
+    """Records what an affected run printed; returns the binaries that failed.
+
+    A binary that printed anything but `PASS` loses both its greens for this
+    fingerprint, whole and partial: the next run runs all of it again."""
+    partial = record.setdefault("partial", {})
+    failed = []
+    for b, selected in ran.items():
+        fingerprint = current[b]["fingerprint"]
+        greens = dict(partial.get(b, {}))
+        names = set(greens.pop(fingerprint, ()))
+        if b in other:
+            failed.append(b)
+            record["binaries"].get(b, {}).pop(fingerprint, None)
+        else:
+            names |= passed.get(b, set()) & selected
+            if names:
+                greens = {fingerprint: sorted(names), **dict(list(greens.items())[: KEEP - 1])}
+        if greens:
+            partial[b] = greens
+        else:
+            partial.pop(b, None)
+    return failed
+
+
+def selected_tests(listing: dict) -> dict[str, set[str]]:
+    """Per binary, the tests the listing's filters select."""
+    out = {}
+    for binary_id, suite in listing["rust-suites"].items():
+        names = {
+            name
+            for name, case in suite["testcases"].items()
+            if case["filter-match"]["status"] == "matches"
+        }
+        if names:
+            out[binary_id] = names
+    return out
+
+
+def without(args: list[str], skipped: list[str]) -> list[str]:
+    """`args` with the skipped binaries taken out of its filterset. A second `-E`
+    would add to the selection, so the one there is has to be narrowed."""
+    if not skipped:
+        return args
+    at = args.index("-E") + 1
+    excluded = " | ".join(f"binary_id(={b})" for b in skipped)
+    return [*args[:at], f"({args[at]}) & not ({excluded})", *args[at + 1 :]]
+
+
+AFFECTED_LOG = ROOT / "target" / "test-data-affected.log"
+
+
+def affected(args: list[str], full: bool) -> int:
+    """`test-data.py affected -p .. -E FILTERSET`: the ignored tests an affected
+    selection names, minus the binaries whose selected tests all passed already."""
+    record = load_record()
+    cache = record.setdefault("hash-cache", {})
+    flags = ["--tests", "--run-ignored", "only"]
+    started = time.time()
+    listing = list_suites(["cargo", "nextest", "list", *args, *flags])
+    _, current = current_state(listing, cache)
+    selected = selected_tests(listing)
+    skipped = (
+        []
+        if full
+        else sorted(
+            b
+            for b, names in selected.items()
+            if covered(record, b, current[b]["fingerprint"], names)
+        )
+    )
+    ran = {b: names for b, names in selected.items() if b not in skipped}
+    out = Tee(AFFECTED_LOG)
+    out.say(
+        f"test-data: fingerprinted {len(current)} test binaries in "
+        f"{time.time() - started:.1f}s"
+        + ("; --full, running every selected one" if full else "")
+    )
+    if skipped:
+        out.say(
+            f"{PARTIAL_MARKER}: SKIPPED {len(skipped)} of {len(selected)} selected test "
+            f"binaries, {sum(len(selected[b]) for b in skipped)} of "
+            f"{sum(map(len, selected.values()))} selected tests. Each selected test "
+            f"passed before with a byte-identical binary and unchanged inputs; none "
+            f"of them ran now. `OAG_TEST_DATA_FULL=1` runs everything selected."
+        )
+        for b in skipped:
+            out.say(f"    SKIPPED  {b}  ({len(selected[b])} tests)")
+    code = 0
+    if ran:
+        code = out.run(
+            [
+                "cargo", "nextest", "run", *without(args, skipped),
+                *gpu_vram_cap.nextest_args(), *flags,
+                "--no-fail-fast", "--no-tests=pass", "--status-level", "pass",
+            ]
+        )
+    else:
+        out.say("test-data: nothing selected is left to run")
+    passed, other = green_binaries(AFFECTED_LOG.read_text(errors="replace"))
+    failed = settle_affected(record, current, ran, passed, other)
+    record["hash-cache"] = {k: v for k, v in cache.items() if Path(k).is_file()}
+    save_record(record)
+    if failed:
+        out.say(f"test-data: not recorded, something failed: {', '.join(failed)}")
+    out.log.close()
+    return code
 
 
 def load_record() -> dict:
@@ -549,12 +755,7 @@ def main() -> int:
     cache = record.setdefault("hash-cache", {})
     listing = list_suites()
     started = time.time()
-    files = git_files()
-    data = data_inputs()
-    shared = digest(
-        repo_inputs(files), env_inputs(files), *(f"{k}={v}" for k, v in data.items())
-    )
-    current = fingerprints(listing, shared, cache)
+    data, current = current_state(listing, cache)
 
     recorded = record["binaries"]
     rid = run_id(part, full, current)
@@ -622,6 +823,8 @@ def main() -> int:
     ran = [b for b in current if b not in skipped]
     absorb_slice(run, part.index if part else 1, passed, other)
     newly, failed, waiting = settle(recorded, current, run, stamp)
+    for b in failed:
+        record.get("partial", {}).get(b, {}).pop(run["fingerprints"][b], None)
     for b in list(recorded):
         if b not in current:
             del recorded[b]  # a binary that no longer exists
@@ -790,9 +993,73 @@ def selftest() -> int:
     assert run_id(part, False, a) != run_id(part, True, a)
     assert run_id(part, False, a) != run_id(parse_partition("1/3"), False, a)
     assert run_id(part, False, a) == run_id(parse_partition("2/2"), False, a)
+    selftest_affected()
+    selftest_inputs()
     print("test-data selftest ok")
     return 0
 
 
+def selftest_affected() -> None:
+    """The affected runs' record: what may be skipped, and what a red takes back."""
+    cur = {"b": {"fingerprint": "fp", "code": "c", "tests": 3}}
+    record = {"binaries": {}}
+
+    def run(selected, passed, other=()):
+        ran = {"b": set(selected)}
+        return settle_affected(record, cur, ran, {"b": set(passed)}, set(other))
+
+    # A partial run covers what it passed and nothing more, and no whole green.
+    run({"t1", "t2"}, {"t1", "t2"})
+    assert covered(record, "b", "fp", {"t1"}) and covered(record, "b", "fp", {"t1", "t2"})
+    assert not covered(record, "b", "fp", {"t1", "t3"})
+    assert not covered(record, "b", "other", {"t1"})
+    assert record["binaries"] == {}, "a partial run recorded a whole green"
+    # A selected test that never reported is not covered.
+    record = {"binaries": {}}
+    run({"t1", "t2"}, {"t1"})
+    assert not covered(record, "b", "fp", {"t1", "t2"})
+    # A red takes back every green of this fingerprint, whole and partial.
+    record = {"binaries": {"b": {"fp": "old", "older": "old"}}}
+    run({"t1"}, {"t1"})
+    assert run({"t1", "t2"}, {"t1"}, {"b"}) == ["b"]
+    assert not covered(record, "b", "fp", {"t1"}), "a red binary would be skipped"
+    assert covered(record, "b", "older", {"t1"})
+    # A whole green from `test-data` covers any selection.
+    assert covered({"binaries": {"b": {"fp": "now"}}}, "b", "fp", {"t9"})
+
+    args = ["-p", "x", "-E", "package(=x)"]
+    assert without(args, []) == args
+    assert without(args, ["x::it", "x"]) == [
+        "-p", "x", "-E", "(package(=x)) & not (binary_id(=x::it) | binary_id(=x))",
+    ]
+
+
+def selftest_inputs() -> None:
+    """The names this file declares against what the sources say."""
+    sources = [p for p in git_files() if p.endswith((".rs", ".toml")) and p.startswith(("crates/", "assets/"))]
+    unread = "|".join(map(re.escape, sorted(DATA_UNREAD)))
+    named = re.compile(rf'(?:\bdata/|join\("data"\)\s*\.join\(")(?:{unread})\b')
+    walks = re.compile(r'join\("(?:\.\./)*(?:\.\./)?crates"\)')
+    listed = set(SOURCE_READERS.values())
+    for path in sources:
+        full = ROOT / path
+        if not full.is_file():
+            continue
+        text = full.read_text(errors="replace")
+        if found := named.search(text):
+            raise AssertionError(f"{path} names {found[0]!r}: take it out of DATA_UNREAD")
+        if path.endswith(".rs") and walks.search(text) and path not in listed:
+            raise AssertionError(f"{path} walks crates/: add its binary to SOURCE_READERS")
+    for path in listed:
+        assert walks.search((ROOT / path).read_text()), f"{path} no longer walks crates/"
+
+
 if __name__ == "__main__":
-    sys.exit(selftest() if sys.argv[1:] == ["selftest"] else main())
+    if sys.argv[1:] == ["selftest"]:
+        sys.exit(selftest())
+    if sys.argv[1:2] == ["affected"]:
+        os.environ.setdefault("OAG_GIT_HASH", "test-data")
+        os.environ.setdefault("OAG_BUILD_DATE", "")
+        full_run = os.environ.get("OAG_TEST_DATA_FULL", "") not in ("", "0")
+        sys.exit(affected(sys.argv[2:], full_run))
+    sys.exit(main())

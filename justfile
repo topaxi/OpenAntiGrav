@@ -328,12 +328,9 @@ test-data-affected:
         full) exec just test-data ;;
     esac
     mapfile -t args <<<"$selection"
-    mkdir -p target
-    # More games at once where the card has the memory (`scripts/gpu_vram_cap.py`).
-    mapfile -t cap < <(python3 scripts/gpu_vram_cap.py)
-    cargo nextest run "${args[@]}" "${cap[@]}" --tests --run-ignored only --no-fail-fast --no-tests=pass 2>&1 \
-        | tee target/test-data-affected.log
-    tests=${PIPESTATUS[0]}
+    # Skips the binaries whose selected tests already passed unchanged.
+    python3 scripts/test-data.py affected "${args[@]}"
+    tests=$?
     budget=0
     python3 scripts/check-test-budget.py --partial target/test-data-affected.log || budget=$?
     [ "$tests" -ne 0 ] && exit "$tests"
