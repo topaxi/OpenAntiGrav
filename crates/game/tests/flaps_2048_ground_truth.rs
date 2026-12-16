@@ -194,3 +194,14 @@ fn a_team_craft_posts_its_flap_cue_once_per_air_brake_press() {
 fn a_zone_craft_posts_its_airbrake_cue_once_per_air_brake_press() {
     every_press_posts_one_cue_and_is_heard(oag_race::Mode::Zone, "zone");
 }
+
+/// The original's craft update skips its cue block in Detonator (mode id 14), so no press
+/// posts there.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_detonator_race_posts_no_flap_cue() {
+    let Some(with) = run(oag_race::Mode::Detonator, true, "detonator") else {
+        return;
+    };
+    assert_eq!(with.raised, []);
+}

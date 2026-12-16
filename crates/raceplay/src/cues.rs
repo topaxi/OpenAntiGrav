@@ -386,7 +386,9 @@ impl Race {
     /// brake posts once. The left one wins when both go down on one tick. Novice brakes off
     /// `R` alone, on the side the steering picks. An output only: no `World` state.
     pub(super) fn post_air_brake_cue(&mut self, inputs: &oag_gameplay::PlayerInputs) {
-        if self.sounds().flaps().is_empty() {
+        // The craft update skips the whole block in the original's Zone and Detonator mode
+        // ids (`FUN_810018d4`); a Zone craft posts through its own update instead.
+        if self.sounds().flaps().is_empty() || self.core.sim.world.mode() == Mode::Detonator {
             return;
         }
         let slot = self.core.player_slot();
