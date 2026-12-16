@@ -526,14 +526,16 @@ pub const TITLE: &Title = &Title {
         adverts_unlit: true,
         card_store: oag_title::adverts::CardStore::R5G6B5Linear,
         card_unlit: true,
-        // `321Go_2048.vex` counts down by moving nodes. Any other board
+        // `321Go_2048.vex` counts down by moving nodes. Its phase is measured on the original 2048 (`docs/rendering/start-gantry.md`, "2048's original
+        // countdown").
+        // Any other board
         // (`321Go_StartFinish.vex`) plays HD's clock on the UV keys its `.vex`
         // authors (`docs/ghidra/functions/ps4-omega-eu/billboards.md`, "The UV keys").
         // This title's countdown entry is unread.
         countdown_assembly_ticks: None,
         gantry_boards: Some(&[oag_title::adverts::GantryBoard {
             entry: "/Data/Billboards/HD_Adverts/321Go/321Go_2048.vex",
-            assembly_ticks: 200,
+            assembly_ticks: 180,
         }]),
         // Each mode's board is this title's own substitution
         // (`TrackStartup_Read`, `docs/ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md`);
@@ -602,8 +604,16 @@ pub const TITLE: &Title = &Title {
                         hold: 3.9,
                     },
                     oag_title::adverts::BoardState {
-                        from: 6.05,
+                        from: 6.0,
                         hold: 9.0,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 9.5,
+                        hold: 9.6,
+                    },
+                    oag_title::adverts::BoardState {
+                        from: 12.35,
+                        hold: 12.8,
                     },
                 ],
             },

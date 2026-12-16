@@ -189,8 +189,9 @@ pub const MODE_BOARD_STATES: &[BoardState] = &[BoardState {
 pub struct GantryBoard {
     /// The model's archive path, spelled as a `trackstartup.xml` names one.
     pub entry: &'static str,
-    /// Asset frames from its start to the one `GO` shows on: frame 0 lands this many
-    /// ticks before the release.
+    /// Ticks before the release at which the board's frame 0 plays; from the release on its
+    /// time is kept in HD's race-manager windows (`docs/rendering/start-gantry.md`, "2048's
+    /// original countdown").
     pub assembly_ticks: u64,
 }
 

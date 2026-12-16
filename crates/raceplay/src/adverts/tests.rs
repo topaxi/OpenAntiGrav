@@ -1248,12 +1248,12 @@ fn hd_detonator_board_under_off_redraws_once() {
     check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, detonator, 1);
 }
 
-/// 2048's own circuits' board counts down by node motion and has no lap windows.
+/// 2048's own circuits' board counts down by node motion, then plays HD's lap windows.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007 and a GPU"]
 fn native_2048_gantry_under_off_redraws_once_a_state() {
     let time_trial = oag_race::Mode::TimeTrial;
-    check_gantry_states("data/extracted/vita/PCSF00007", None, time_trial, 6);
+    check_gantry_states("data/extracted/vita/PCSF00007", None, time_trial, 8);
 }
 
 #[test]
@@ -1283,6 +1283,58 @@ fn native_omega_gantry_under_off_redraws_once_a_state() {
         "data/extracted/ps4",
         Some(r"Data\Environments2048\Altima\track.vex"),
         time_trial,
-        6,
+        8,
+    );
+}
+
+/// 2048's node-driven start board on Queens Mall, drawn at `seconds` of its timeline.
+fn native_2048_card_at(seconds: &[f32]) -> Option<Vec<Vec<u8>>> {
+    let image = oag_testdata::image("data/extracted/vita/PCSF00007")?;
+    let loaded = crate::load(&crate::Options {
+        source: image.display().to_string(),
+        track: Some(r"Data\art\published\environments\mall\track.vex".to_string()),
+        ..crate::Options::default()
+    })
+    .expect("loading the race");
+    let (device, queue) = test_gpu()?;
+    let cards: Vec<_> = loaded
+        .billboards
+        .adverts
+        .into_iter()
+        .filter(|card| card.slot == 8)
+        .collect();
+    let cards = Cards::new(&device, &queue, cards, Anisotropy::Off, Default::default())
+        .expect("building the card");
+    Some(
+        seconds
+            .iter()
+            .map(|&at| {
+                cards
+                    .read_back(&device, &queue, at)
+                    .into_iter()
+                    .next()
+                    .expect("one card")
+                    .2
+            })
+            .collect(),
+    )
+}
+
+/// `2` is a mesh that starts off the panel and slides on, so it is in the card at 1.7 s, and the
+/// flash before `3` at 0.35 s is a fade quad whose coverage is its picture's alpha, not a solid
+/// block (`docs/rendering/start-gantry.md`, "2048's original countdown"). The cull of the draws off
+/// the panel at frame 0 takes `2` away; the red lane makes the flash a hard white rectangle.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU"]
+fn the_2048_board_keeps_its_late_digits_and_fades_its_flash() {
+    let Some(frames) = native_2048_card_at(&[1.7, 0.35]) else {
+        return;
+    };
+    let white = |p: [u8; 3]| p.iter().all(|&c| c > 200);
+    let (two, flash) = (count(&frames[0], white), count(&frames[1], white));
+    assert!(two > 22_000, "`2` is missing: {two} white pixels at 1.7 s");
+    assert!(
+        flash < 45_000,
+        "the flash is a solid block: {flash} white pixels at 0.35 s"
     );
 }

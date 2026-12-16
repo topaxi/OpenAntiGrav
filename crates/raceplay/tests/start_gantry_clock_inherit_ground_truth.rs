@@ -26,7 +26,8 @@
 //!   and +109.
 //! - **2048 and Omega**: the card pass is HD's, inherited, and plays the boards whose
 //!   countdown is node motion (`321Go_2048.vex`, every native 2048 circuit, on both
-//!   titles). Frame 0 lands `assembly_ticks` before the release, so `GO` slides in on it.
+//!   titles). Frame 0 is tick 93, 180 before the release, as on HD, and HD's windows follow
+//!   (`docs/rendering/start-gantry.md`, "2048's original countdown").
 //!   The HD-lineage board (`321Go_StartFinish.vex`, on the HD-ported 2048 circuits and
 //!   Omega's HD circuits) plays on HD's clock: its digits ride the UV keys its `.vex`
 //!   `Mesh` nodes author (`docs/ghidra/functions/ps4-omega-eu/billboards.md`, "The UV
@@ -267,12 +268,20 @@ fn native_board(source: &str, track: Option<&str>) {
         )),
         "{report:#?}"
     );
+    // Nothing is culled off a board whose digits slide on.
+    assert!(
+        report
+            .iter()
+            .any(|l| l.contains(". 0 draw(s) parked outside the panel")),
+        "{report:#?}"
+    );
     let clock = report
         .iter()
         .find(|l| l.starts_with("start gantry clock:"))
         .unwrap_or_else(|| panic!("no gantry clock line: {report:#?}"));
     assert!(
-        clock.contains("frame 0 is tick 73") && clock.contains("(frame 200)"),
+        clock.contains("from tick 93, 180 ticks before the release")
+            && clock.contains("race-manager windows"),
         "{clock}"
     );
     // The track screens play the disc's movie (`docs/formats/2048-status.md`, "Video screens");
