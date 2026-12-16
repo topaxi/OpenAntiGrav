@@ -80,11 +80,7 @@ fn the_home_square_a_home_tile_and_the_back_tick_are_heard() {
     press(&mut frontend, &mut input, Button::Cross);
     assert_eq!(drain(&mut frontend), [TouchCue::Select], "the TEAM tile");
     press(&mut frontend, &mut input, Button::Right);
-    assert_eq!(
-        drain(&mut frontend),
-        [TouchCue::Focus],
-        "the focus cue, which 2048 names nothing for"
-    );
+    assert_eq!(drain(&mut frontend), [TouchCue::Focus]);
     let click = Pointer {
         at: Some((1.0, 1.0)),
         clicked: true,

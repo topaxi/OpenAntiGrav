@@ -696,7 +696,7 @@ mod ngp_cues;
 
 /// The front end's sounds. The `nav*` names are what the executable posts for a
 /// cursor move on its HD-lineage widgets: this bank holds no such cue, so the
-/// original's move is silent and so is this.
+/// original's move is silent. Ours plays [`oag_title::TouchCues::focus`] instead.
 pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSounds {
     hashed: Some(oag_title::SequenceTick::Vita),
     bank: r"Data\audio\sound\frontend.bnk",
@@ -713,8 +713,9 @@ pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSound
         decline: oag_title::StyledCue::same("newGUI_deny"),
         pause_accepts: false,
         touch: Some(&oag_title::TouchCues {
-            // The original posts `navUp` and its siblings, which its bank does not hold.
-            focus: None,
+            // Chosen: a cue of the bank that nothing found in the executable posts
+            // (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`, "A focus move").
+            focus: Some("NGP_Click"),
             select: "newGUI_select",
             confirm: "newGUI_confirm",
             deny: "newGUI_deny",

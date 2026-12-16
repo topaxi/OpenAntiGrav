@@ -135,11 +135,10 @@ fn titles_without_a_frontend_bank_stay_silent() {
 }
 
 /// 2048's touch cues out of its hashed `frontend.bnk`: each decodes, starts, and
-/// reaches the mix. The `nav*` names its executable also posts hit no cue of the
-/// bank, so a cursor move stays silent as the original's does.
+/// reaches the mix, and so does a cursor move, under the title's one focus cue.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
+fn every_2048_touch_cue_and_focus_move_reaches_the_mix() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
@@ -147,11 +146,12 @@ fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
     for line in sfx.report() {
         println!("{line}");
     }
-    let touch = TouchCue::ALL
-        .into_iter()
-        .filter(|role| *role != TouchCue::Focus)
-        .map(Cue::Touch);
+    let touch = TouchCue::ALL.into_iter().map(Cue::Touch);
     let menus = [
+        Cue::MenuUp,
+        Cue::MenuDown,
+        Cue::MenuLeft,
+        Cue::MenuRight,
         Cue::MenuStepLeft,
         Cue::MenuStepRight,
         Cue::MenuAccept,
@@ -183,48 +183,6 @@ fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
             .unwrap_or(0);
         println!("{cue:?}: peak {peak}");
         assert!(peak > 100, "{cue:?} is silent (peak {peak})");
-    }
-    // The focus is silent by the title's one field, and nothing is reported missing for it.
-    let focus = [
-        Cue::Touch(TouchCue::Focus),
-        Cue::MenuUp,
-        Cue::MenuDown,
-        Cue::MenuLeft,
-        Cue::MenuRight,
-    ];
-    for cue in focus {
-        assert!(!sfx.has(cue), "{cue:?} is meant to be silent");
-    }
-}
-
-/// Naming a cue in `TouchCues::focus` is all it takes for every focus move to sound.
-#[test]
-#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn naming_2048s_focus_cue_gives_every_focus_move_it() {
-    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
-        return;
-    };
-    const NAMED: oag_title::TouchCues = oag_title::TouchCues {
-        focus: Some("NGP_Move"),
-        ..*oag_2048::race::FRONT_END_SOUNDS.cues.touch.unwrap()
-    };
-    let mut banks = *oag_2048::race::SOUND_BANKS;
-    let mut front = oag_2048::race::FRONT_END_SOUNDS;
-    front.cues.touch = Some(&NAMED);
-    banks.frontend = Some(front);
-    let mut archives =
-        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
-            .expect("opening the package")
-            .archives;
-    let sfx = MenuSfx::load(&mut archives, &banks, oag_title::SequenceTick::Vita, false);
-    for cue in [
-        Cue::Touch(TouchCue::Focus),
-        Cue::MenuUp,
-        Cue::MenuDown,
-        Cue::MenuLeft,
-        Cue::MenuRight,
-    ] {
-        assert!(sfx.has(cue), "{cue:?}: {:?}", sfx.report());
     }
 }
 

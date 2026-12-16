@@ -89,7 +89,7 @@ a DLC test screen) post `reject`, which is silent. A delay or an auto redirect p
 | Title screen comes up; the press that leaves it | `trans03`; `newGUI_move` |
 | Mode grid, Home, Profile, Options, Extras, community: a tile (pad confirm or tap) | `select` |
 | A grid's back (its tick, by pad back or tap) | `select` |
-| Any focus move (pad, stick, keys, a pointer hovering) on a grid, the team grid, the map or our menu pages | silent: `TouchCues::focus` is unset (decided 2026-12-16). Naming a bank cue there sounds them all |
+| Any focus move (pad, stick, keys, a pointer hovering) on a grid, the team grid, the map or our menu pages | `NGP_Click` (`TouchCues::focus`; ours, the original is silent: "A focus move") |
 | Profile and Profile Stats come up | `trans01` |
 | Campaign map: open an event (confirm, or a second click) | `select` + `trans03` |
 | Campaign map: first click on an unselected node, a locked node, a reveal callout | silent |
@@ -137,3 +137,6 @@ The original's front end is touch: its `TouchButton` items read no pad (`pad-foc
 that take a d-pad post `nav*`, which the bank does not hold. So a d-pad move is silent in the original: confidence 90
 that those posts miss (the census of 27 names), 75 that no other code answers a d-pad with a cue (the callers of
 `Sound_PlayByName` were walked, the request-building path past it was not; nothing was heard on hardware).
+
+Ours plays `NGP_Click` there (decided 2026-12-16, by ear against `newGUI_move` and `NGP_Move`): ours is played on a
+pad, where a silent highlight reads as a fault. The bank ships the cue (0.18 s, peak -16 dBFS) and nothing found posts it.
