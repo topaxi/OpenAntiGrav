@@ -143,10 +143,13 @@ Level of one play every 100 ms from the disc's own banks (`crates/raceplay/tests
 
 | Play | Length before | Length after |
 | --- | --- | --- |
-| `ROCKET`, flying off at 140 units a second | 4223 ms | 2068 ms |
+| `ROCKET` and `~ROCKETTVL`, flying off at 140 units a second | 4223 ms | 2068 ms |
+| The same at 1,000 units a second, so that the launch is what would ring on | 1733 ms | 309 ms |
 | A rival's `QUAKELAUNCH`, driving off at 100 units a second | 1754 ms | 1053 ms |
 | A rival's Cannon shot, driving off | 948 ms | 946 ms, quieter along the way |
 | The last two with the rival staying 20 units away | 1754 and 948 ms | the same |
+
+In the first row the length is the travel loop's: it was heard to 600 units, against the authored 300.
 
 Not ported, each with the original's behaviour read:
 

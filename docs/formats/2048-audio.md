@@ -365,7 +365,7 @@ Law, values and the measured before and after:
 
 `GlobalAudioConfig.xml` authors an inner and an outer distance per kind of sound (`<EmitterRadii>`). A cue is
 levelled every frame between the two from where its source is then, and a one-shot whose source passes the outer
-distance ends. The port reads the rows off the disc: a rocket flying off is heard for 2.1 s instead of 4.2 s.
+distance ends. The port reads the rows off the disc: a rocket flying off, travel loop included, is heard for 2.1 s instead of 4.2 s.
 Law, the row each cue uses and the open ends:
 [emitter-range.md](../ghidra/functions/vita-2048-eu-v104/emitter-range.md).
 
