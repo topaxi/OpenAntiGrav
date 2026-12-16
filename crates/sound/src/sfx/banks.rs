@@ -82,6 +82,8 @@ pub struct Banks {
     /// 2048's engine gearbox cues for the grid's ships; empty elsewhere. See
     /// [`super::gearbox`].
     pub(super) gearbox: Arc<super::gearbox::Set>,
+    /// 2048's air-brake cues; empty elsewhere. See [`super::flaps`].
+    pub(super) flaps: Arc<super::flaps::Set>,
     /// HD's authored group volumes, read with the engine tables and gated the
     /// same way. See [`crate::hd_mix`].
     pub(super) mix: Option<Arc<crate::hd_mix::Maps>>,
@@ -649,9 +651,10 @@ impl Banks {
         if self.sounds.contains_key(&Cue::Engine) {
             return;
         }
-        let (xfade, gearbox) = super::xfade::load(archives, source, slot_teams, report);
+        let (xfade, gearbox, flaps) = super::xfade::load(archives, source, slot_teams, report);
         self.xfade = xfade;
         self.gearbox = Arc::new(gearbox);
+        self.flaps = Arc::new(flaps);
         // Only where tables loaded: the mix is HD's, and a title that reads no
         // `.xfx` keeps its own buses.
         if !self.xfade.is_empty() {
@@ -663,6 +666,12 @@ impl Banks {
     #[must_use]
     pub fn gearbox(&self) -> Arc<super::gearbox::Set> {
         Arc::clone(&self.gearbox)
+    }
+
+    /// The air-brake cues loaded beside the crossfade tables.
+    #[must_use]
+    pub fn flaps(&self) -> &super::flaps::Set {
+        &self.flaps
     }
 
     /// The crossfade table for the team a slot flies, when one loaded.

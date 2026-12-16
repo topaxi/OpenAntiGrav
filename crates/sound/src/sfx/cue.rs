@@ -205,7 +205,9 @@ impl CueTables for Cue {
             | Self::Turbo
             | Self::PadRefused
             | Self::CannonHeavy => BankName::Weapons,
-            Self::ShipDestroy | Self::ShipExplosionSmall => BankName::Ship,
+            Self::ShipDestroy | Self::ShipExplosionSmall | Self::FlapLeft | Self::FlapRight => {
+                BankName::Ship
+            }
             Self::ShieldActive
             | Self::Engaging
             | Self::Disengaging
@@ -266,6 +268,8 @@ impl CueTables for Cue {
             Self::StartBeat => "HBEAT",
             Self::PadRefused => "NGP_DenyWeapon",
             Self::CannonHeavy => "NGP_CannonHeavy",
+            Self::FlapLeft => "flaps_l",
+            Self::FlapRight => "flaps_r",
             Self::ContElim => "cont_elim",
             Self::PerfectLap => "PERFECT_LAP",
             Self::NewLapRecord => "NEW_LAP_REC",
@@ -450,6 +454,8 @@ impl CueTables for Cue {
             Self::StartBeat => Placement::Unplaced,
             // `Sound_Play` at full volume with no emitter (`0x811963c6`), the HUD's own call.
             Self::PadRefused => Placement::Unplaced,
+            // Posted through the system, with no emitter (`FUN_811b58cc`).
+            Self::FlapLeft | Self::FlapRight => Placement::Unplaced,
             // `FUN_08829778` plays `PERFECT_LAP` through `Sound_PlayNamedInSlot` at
             // `0x400` with no emitter, as the start voice does.
             Self::PerfectLap | Self::NewLapRecord => Placement::Unplaced,

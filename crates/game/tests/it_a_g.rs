@@ -40,6 +40,7 @@ mod endrace_prefetch_2048_ground_truth;
 mod endrace_split_ground_truth;
 mod endrace_trophy_ground_truth;
 mod endrace_voice_ground_truth;
+mod flaps_2048_ground_truth;
 mod flyby_pane_ground_truth;
 mod flyby_voice_ground_truth;
 mod footer_hint_ground_truth;

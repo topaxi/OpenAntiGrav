@@ -48,6 +48,8 @@ impl Race {
             xp.advance_window();
         }
         let evaluations = self.tick_body(inputs);
+        #[cfg(feature = "view")]
+        self.post_air_brake_cue(inputs);
         self.core.observe_xp();
         #[cfg(feature = "view")]
         crate::stage::stage!(self).note_cues(&self.core, queued);
