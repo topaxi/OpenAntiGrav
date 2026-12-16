@@ -80,7 +80,11 @@ fn the_home_square_a_home_tile_and_the_back_tick_are_heard() {
     press(&mut frontend, &mut input, Button::Cross);
     assert_eq!(drain(&mut frontend), [TouchCue::Select], "the TEAM tile");
     press(&mut frontend, &mut input, Button::Right);
-    assert_eq!(drain(&mut frontend), [], "a pad move is silent");
+    assert_eq!(
+        drain(&mut frontend),
+        [TouchCue::Focus],
+        "the focus cue, which 2048 names nothing for"
+    );
     let click = Pointer {
         at: Some((1.0, 1.0)),
         clicked: true,
@@ -106,4 +110,21 @@ fn a_volume_slider_at_its_end_is_silent() {
     assert_eq!(drain(&mut frontend), [], "100 percent is the end");
     press(&mut frontend, &mut input, Button::Left);
     assert_eq!(drain(&mut frontend), [TouchCue::Step]);
+}
+
+/// Every move of the focus is one [`TouchCue::Focus`], by pad or by pointer; a press that
+/// moves nothing is none.
+#[test]
+fn a_focus_move_is_one_cue_by_pad_or_pointer() {
+    let xml = r#"<root><Screen name="OptionsAudio"/></root>"#;
+    let mut frontend = boot_on(xml, 0);
+    frontend
+        .machine
+        .fire(oag_2048::frontend::states::OPTIONS_AUDIO);
+    frontend.machine.apply();
+    let mut input = Input::new();
+    press(&mut frontend, &mut input, Button::Down);
+    assert_eq!(drain(&mut frontend), [TouchCue::Focus], "music to SFX");
+    press(&mut frontend, &mut input, Button::Down);
+    assert_eq!(drain(&mut frontend), [], "already on SFX");
 }

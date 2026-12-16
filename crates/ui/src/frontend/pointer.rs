@@ -41,7 +41,9 @@ impl Frontend {
     pub fn pointer(&mut self, pointer: &Pointer) -> bool {
         // 2048's icon grids are the other screens with something to point
         // at - see `frontend::touch`.
+        let focus = pointer.moved.then(|| self.focus_mark());
         if self.touch_pointer(pointer) {
+            self.hear_focus(focus);
             return true;
         }
         if !self.machine.is(states::LANGUAGE_SELECTION) {

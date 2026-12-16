@@ -713,6 +713,8 @@ pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSound
         decline: oag_title::StyledCue::same("newGUI_deny"),
         pause_accepts: false,
         touch: Some(&oag_title::TouchCues {
+            // The original posts `navUp` and its siblings, which its bank does not hold.
+            focus: None,
             select: "newGUI_select",
             confirm: "newGUI_confirm",
             deny: "newGUI_deny",

@@ -766,6 +766,8 @@ pub enum Cue {
 pub enum TouchCue {
     /// A tile or button tapped.
     Select,
+    /// The pad's or the pointer's focus moved across a screen's tiles.
+    Focus,
     /// An event card's Launch, or a results screen's continue.
     Confirm,
     /// An event card's Back.
@@ -786,8 +788,9 @@ pub enum TouchCue {
 
 impl TouchCue {
     /// Every role.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Select,
+        Self::Focus,
         Self::Confirm,
         Self::Deny,
         Self::Step,

@@ -138,10 +138,10 @@ pub trait CueTables: Copy {
 impl CueTables for Cue {
     fn front_end_name(self, cues: &oag_title::MenuCues, fury: bool) -> Option<&'static str> {
         Some(match self {
-            Self::MenuUp => cues.up,
-            Self::MenuDown => cues.down,
-            Self::MenuLeft => cues.left,
-            Self::MenuRight => cues.right,
+            Self::MenuUp => return cues.touch.map_or(Some(cues.up), |touch| touch.focus),
+            Self::MenuDown => return cues.touch.map_or(Some(cues.down), |touch| touch.focus),
+            Self::MenuLeft => return cues.touch.map_or(Some(cues.left), |touch| touch.focus),
+            Self::MenuRight => return cues.touch.map_or(Some(cues.right), |touch| touch.focus),
             Self::MenuStepLeft => cues.step_left,
             Self::MenuStepRight => cues.step_right,
             Self::MenuAccept => cues.accept.name(fury),
@@ -149,6 +149,7 @@ impl CueTables for Cue {
             Self::Touch(role) => {
                 let touch = cues.touch?;
                 match role {
+                    TouchCue::Focus => return touch.focus,
                     TouchCue::Select => touch.select,
                     TouchCue::Confirm => touch.confirm,
                     TouchCue::Deny => touch.deny,

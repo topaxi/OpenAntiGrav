@@ -943,6 +943,10 @@ impl Frontend {
         if self.leg_has_no_picture() {
             input.inject_press(Button::Start);
         }
+        let focus = [Button::Up, Button::Down, Button::Left, Button::Right]
+            .iter()
+            .any(|button| input.is_pressed(*button))
+            .then(|| self.focus_mark());
 
         if self.machine.is(states::LOGO_FMV) {
             self.update_logo_fmv(dt, input, movie_playhead);
@@ -977,6 +981,7 @@ impl Frontend {
             self.update_wipeout2048(dt, input, movie_playhead);
         }
 
+        self.hear_focus(focus);
         let events = self.machine.apply();
         for event in &events {
             if let Event::Enter(name) = event {

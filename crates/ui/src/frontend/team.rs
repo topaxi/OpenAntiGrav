@@ -274,7 +274,7 @@ impl Frontend {
     }
 
     /// The cell the hull, panel and header describe: a previewed locked one, else the choice.
-    fn team_shown(&self) -> (usize, usize) {
+    pub(super) fn team_shown(&self) -> (usize, usize) {
         self.touch
             .team_unlocks
             .preview

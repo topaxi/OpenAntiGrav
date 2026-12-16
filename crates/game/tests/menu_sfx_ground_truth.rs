@@ -147,14 +147,17 @@ fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
     for line in sfx.report() {
         println!("{line}");
     }
-    let touch = TouchCue::ALL.map(Cue::Touch);
+    let touch = TouchCue::ALL
+        .into_iter()
+        .filter(|role| *role != TouchCue::Focus)
+        .map(Cue::Touch);
     let menus = [
         Cue::MenuStepLeft,
         Cue::MenuStepRight,
         Cue::MenuAccept,
         Cue::MenuDecline,
     ];
-    for cue in touch.into_iter().chain(menus) {
+    for cue in touch.chain(menus) {
         assert!(sfx.has(cue), "{cue:?} did not load: {:?}", sfx.report());
         let scratch = oag_testdata::scratch::dir("menu-2048");
         let dump = scratch.join("dump.wav");
@@ -181,8 +184,47 @@ fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
         println!("{cue:?}: peak {peak}");
         assert!(peak > 100, "{cue:?} is silent (peak {peak})");
     }
-    for cue in [Cue::MenuUp, Cue::MenuDown, Cue::MenuLeft, Cue::MenuRight] {
-        assert!(!sfx.has(cue), "{cue:?}: the bank holds no `nav*` cue");
+    // The focus is silent by the title's one field, and nothing is reported missing for it.
+    let focus = [
+        Cue::Touch(TouchCue::Focus),
+        Cue::MenuUp,
+        Cue::MenuDown,
+        Cue::MenuLeft,
+        Cue::MenuRight,
+    ];
+    for cue in focus {
+        assert!(!sfx.has(cue), "{cue:?} is meant to be silent");
+    }
+}
+
+/// Naming a cue in `TouchCues::focus` is all it takes for every focus move to sound.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn naming_2048s_focus_cue_gives_every_focus_move_it() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    const NAMED: oag_title::TouchCues = oag_title::TouchCues {
+        focus: Some("NGP_Move"),
+        ..*oag_2048::race::FRONT_END_SOUNDS.cues.touch.unwrap()
+    };
+    let mut banks = *oag_2048::race::SOUND_BANKS;
+    let mut front = oag_2048::race::FRONT_END_SOUNDS;
+    front.cues.touch = Some(&NAMED);
+    banks.frontend = Some(front);
+    let mut archives =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("opening the package")
+            .archives;
+    let sfx = MenuSfx::load(&mut archives, &banks, oag_title::SequenceTick::Vita, false);
+    for cue in [
+        Cue::Touch(TouchCue::Focus),
+        Cue::MenuUp,
+        Cue::MenuDown,
+        Cue::MenuLeft,
+        Cue::MenuRight,
+    ] {
+        assert!(sfx.has(cue), "{cue:?}: {:?}", sfx.report());
     }
 }
 
