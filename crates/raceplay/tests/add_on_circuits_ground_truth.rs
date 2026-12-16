@@ -295,3 +295,47 @@ fn the_reversed_circuits_the_base_cannot_draw_load_from_the_package() {
         .unwrap_or_else(|e| panic!("loading {entry}: {e:#}"));
     }
 }
+
+/// Asserts the player's slot 8 on the 2048 circuit `environment` within `reach` units, in
+/// xz, of where the original's eighth grid craft stands, read out of Vita3K. The Vita blends
+/// its located records with a whole sixth; PSP's 8190/8192 puts every one of these slots
+/// past its `reach` (`docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md`, "The record's
+/// weights are a whole sixth").
+fn slot_eight_stands_at(environment: &str, original: (f32, f32), reach: f32) {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: eu.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        track: Some(format!(r"Data\art\published\{environment}\track.vex")),
+        ..oag_raceplay::Options::default()
+    })
+    .unwrap_or_else(|e| panic!("{environment} does not load: {e:#}"));
+    let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let at = race.core.sim.world.ships[0].physics.body.position;
+    let off = ((at.x - original.0).powi(2) + (at.z - original.1).powi(2)).sqrt();
+    println!("{environment}: slot 8 at {at:?}, {off:.4} from the original's");
+    assert!(
+        off < reach,
+        "{environment}: slot 8 at {at:?}, {off:.3} from the original's"
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn moa_therma_grids_the_player_where_the_original_does() {
+    slot_eight_stands_at(r"DLC1\environments\Moa_Therma", (-385.651, 127.105), 0.02);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn empire_climb_grids_the_player_where_the_original_does() {
+    slot_eight_stands_at(r"environments\tower", (295.8662, 1223.1191), 0.04);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn queens_mall_grids_the_player_where_the_original_does() {
+    slot_eight_stands_at(r"environments\mall", (661.4651, 1400.277), 0.04);
+}

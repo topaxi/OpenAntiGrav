@@ -48,6 +48,7 @@ pub(super) fn racing_line(
     order: &[u32],
     collision: &oag_physics::CollisionWorld,
     reach: f32,
+    pads: &[oag_vex::pads::PadVolume],
 ) -> oag_ai::Line {
     let samples: Vec<_> = order
         .iter()
@@ -123,7 +124,11 @@ pub(super) fn racing_line(
     if count > 0 {
         log::debug!("ai line: {count} takeoff run-up sample(s) moved off a magstrip");
     }
-    let unsupported = if count > 0 {
+    let beside = super::takeoff_line::between_pads(&mut points, &mut corridor, &takeoff, pads);
+    if beside > 0 {
+        log::debug!("ai line: {beside} takeoff run-up sample(s) moved between two speed pads");
+    }
+    let unsupported = if count > 0 || beside > 0 {
         unsupported_under(&points)
     } else {
         unsupported
@@ -234,6 +239,11 @@ pub struct Spline {
     /// The collision cage over the same track, where the original runs one
     /// ([`crate::cage`]). `None` from [`Self::from_track`]; the loader sets it.
     cage: Option<oag_gameplay::cage::CageTrack>,
+    /// What the title's record fill multiplies every located record by, in the grid walk
+    /// and in [`Self::project`] alike: one function fills both
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md`, "The record's weights are
+    /// a whole sixth"). Pulse PSP's from [`Self::from_track`].
+    record_scale: f32,
 }
 
 /// A control point's `unk_0x5c`/`unk_0x5d` (the lane exclusion band) and
@@ -287,7 +297,22 @@ impl Spline {
             controls: ai.paths.clone(),
             starts,
             cage: None,
+            record_scale: oag_gameplay::grid_walk::RECORD_SCALE,
         }
+    }
+
+    /// This table with its located records blended at `record_scale`:
+    /// [`oag_gameplay::grid_walk::EXACT_RECORD_SCALE`] for 2048.
+    #[must_use]
+    pub fn with_record_scale(mut self, record_scale: f32) -> Self {
+        self.record_scale = record_scale;
+        self
+    }
+
+    /// What every located record on this track is multiplied by.
+    #[must_use]
+    pub fn record_scale(&self) -> f32 {
+        self.record_scale
     }
 
     /// This table with the track's collision cage.
@@ -513,7 +538,7 @@ impl Spline {
         let path = self.controls.get(usize::from(path))?;
         let nearest = descend(&path.points, seed, position)?;
         Some((
-            oag_gameplay::grid_walk::project(path, nearest, position),
+            oag_gameplay::grid_walk::project(path, nearest, position, self.record_scale),
             nearest,
         ))
     }

@@ -682,6 +682,34 @@ fn takeoff_census() {
                     run_up.y,
                     line.is_diving_takeoff(before),
                 );
+                // The speed pads the run-up runs through or past: the offsets from the
+                // line, across the road, at which a craft is in the pad's box.
+                for (k, pad) in race.core.sim.speedup_pads().iter().enumerate() {
+                    let mut across = (f32::INFINITY, f32::NEG_INFINITY);
+                    let mut at = (usize::MAX, 0);
+                    for back in 0..first {
+                        let i = (before + n - back) % n;
+                        let lateral = (line.point((i + 1) % n) - line.point(i))
+                            .cross(oag_core::math::Vec3::Y)
+                            .normalize_or_zero();
+                        for step in -80..=80i32 {
+                            let offset = step as f32 * 0.25;
+                            if pad.contains((line.point(i) + lateral * offset).to_array()) {
+                                across = (across.0.min(offset), across.1.max(offset));
+                                at = (at.0.min(back), at.1.max(back));
+                            }
+                        }
+                    }
+                    if across.0 <= across.1 {
+                        println!(
+                            "  PAD {k} on the run-up, {}..{} samples before the lip, {:.2}..{:.2} units right of the line",
+                            at.0 + 1,
+                            at.1 + 1,
+                            across.0,
+                            across.1
+                        );
+                    }
+                }
             }
         }
     }

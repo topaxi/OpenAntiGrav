@@ -249,3 +249,19 @@ fn a_position_off_the_track_refuses_to_name_a_section() {
         "a sample index the table does not have"
     );
 }
+
+/// A located record is blended at the table's own scale. Drop the scale from
+/// `Spline::project` and the two agree.
+#[test]
+fn a_located_record_takes_the_tables_record_scale() {
+    use oag_gameplay::grid_walk::{EXACT_RECORD_SCALE, RECORD_SCALE};
+    let psp = Spline::from_track(&straight_track());
+    let exact = psp.clone().with_record_scale(EXACT_RECORD_SCALE);
+    let at = Vec3::from_array(psp.sample(10).expect("a sample").pos);
+    let tangent = |spline: &Spline| {
+        let (record, _) = spline.project(10, at).expect("a record");
+        record.tangent.length()
+    };
+    assert!((tangent(&psp) - RECORD_SCALE).abs() < 1e-6);
+    assert!((tangent(&exact) - EXACT_RECORD_SCALE).abs() < 1e-6);
+}

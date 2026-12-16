@@ -34,12 +34,13 @@
 use oag_gameplay::PlayerInputs;
 use oag_raceplay as race;
 use oag_raceplay::FireLaw;
+use oag_tables::weapons::Weapon;
 
-fn started(source: String, mode: oag_race::Mode, terms: &str) -> race::Race {
+fn started(source: String, mode: oag_race::Mode, terms: &str, seed: u32) -> race::Race {
     let loaded = race::load_sim(&race::Options {
         source,
         mode,
-        seed: Some(1),
+        seed: Some(seed.into()),
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -71,6 +72,8 @@ struct Flown {
     shields: u32,
     /// Pickups opponents were granted: an empty slot filling.
     granted: u32,
+    /// Shield pickups and Shields raised, by grid slot.
+    by_slot: Vec<(u32, u32)>,
 }
 
 /// Flies `race`, already handed to the original driver, with the player parked.
@@ -84,6 +87,7 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
     let mut shields = 0;
     let mut holding = vec![false; count];
     let mut granted = 0;
+    let mut by_slot = vec![(0, 0); count];
     while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + SECONDS * 60 {
         race.tick(&PlayerInputs::none());
         let beam = race.core.sim.world.leach_beams[0];
@@ -106,9 +110,12 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
             held[slot] = owned[slot];
             let up = race.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
             shields += u32::from(up && !shielded[slot]);
+            by_slot[slot].1 += u32::from(up && !shielded[slot]);
             shielded[slot] = up;
-            let full = race.core.sim.world.ships[slot].pickup.weapon.is_some();
+            let weapon = race.core.sim.world.ships[slot].pickup.weapon;
+            let full = weapon.is_some();
             granted += u32::from(full && !holding[slot]);
+            by_slot[slot].0 += u32::from(weapon == Some(Weapon::Shield) && !holding[slot]);
             holding[slot] = full;
         }
     }
@@ -117,7 +124,38 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
         beams,
         shields,
         granted,
+        by_slot,
     }
+}
+
+/// How many seeds [`a_2048_single_race_fires_on_the_original_law`] flies.
+const SEEDS: u32 = 4;
+
+/// The Shield's half of the law over several flights: a craft in a slot whose heap words
+/// read zero never raises the Shield it holds, and the others raise most of theirs, at
+/// least one a flight on average. Which slot a Shield falls to, and how late, is the
+/// race's own luck, so one flight can have none to raise.
+fn shields_follow_the_heap_words(flights: &[Flown]) {
+    let (mut held, mut raised) = (0, 0);
+    for flown in flights {
+        for (slot, &(got, up)) in flown.by_slot.iter().enumerate() {
+            if slot < oag_ai::weapon_ai::HEAP_WORDS_FROM_SLOT {
+                assert_eq!(up, 0, "slot {slot} raised a Shield: {:?}", flown.by_slot);
+            } else {
+                held += got;
+                raised += up;
+            }
+        }
+    }
+    println!(
+        "Shields over {} flights: {raised} raised of {held} held",
+        flights.len()
+    );
+    assert!(
+        raised as usize >= flights.len() && raised * 2 > held,
+        "opponents raised {raised} of the {held} Shields they held over {} flights",
+        flights.len()
+    );
 }
 
 /// One title, one mode: a race load each, which is most of a 2048 test's time, so the
@@ -128,7 +166,7 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
 /// and Omega, every tick on Pulse.
 fn fires_original(source: String, mode: oag_race::Mode, per_trip: bool, terms: &str) {
     let fly_eliminator = source.contains("ps4");
-    let mut race = started(source, mode, terms);
+    let mut race = started(source, mode, terms, 1);
     // The law follows the driver (ADR-0110): this project's until the original's
     // takes the field, the original's after.
     assert_eq!(
@@ -147,6 +185,7 @@ fn fires_original(source: String, mode: oag_race::Mode, per_trip: bool, terms: &
             beams,
             shields,
             granted,
+            by_slot: _,
         } = opponents_fire_under_the_original_driver(race);
         println!(
             "{mode:?} opponent projectiles in {SECONDS} s: {fired}, opponent beams (per trip): {beams:?}, opponent shields raised: {shields}, opponent pickups granted: {granted}"
@@ -224,12 +263,43 @@ fn a_2048_single_race_fires_on_the_original_law() {
     let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    fires_original(
-        path.display().to_string(),
-        oag_race::Mode::SingleRace,
-        true,
-        "Omega",
-    );
+    let source = path.display().to_string();
+    let flights: Vec<Flown> = std::thread::scope(|scope| {
+        let flying: Vec<_> = (1..=SEEDS)
+            .map(|seed| {
+                let source = source.clone();
+                scope.spawn(move || {
+                    let mut race = started(source, oag_race::Mode::SingleRace, "Omega", seed);
+                    assert_eq!(race.core.sim.fire_law(), FireLaw::Ours, "our driver flies");
+                    assert!(
+                        race.core.sim.use_original_ai(None, 1),
+                        "the original driver flies"
+                    );
+                    assert_eq!(race.core.sim.fire_law(), FireLaw::Original);
+                    let flown = opponents_fire_under_the_original_driver(race);
+                    println!(
+                        "seed {seed}: {} projectiles, {} pickups, {} Shields raised, beams {:?}",
+                        flown.fired, flown.granted, flown.shields, flown.beams
+                    );
+                    assert!(
+                        flown.fired > 0,
+                        "no opponent fired in {SECONDS} s on seed {seed}"
+                    );
+                    assert!(
+                        flown.beams.iter().all(|&per_trip| per_trip),
+                        "a LeachBeam on the wrong cadence: {:?}",
+                        flown.beams
+                    );
+                    flown
+                })
+            })
+            .collect();
+        flying
+            .into_iter()
+            .map(|flight| flight.join().expect("a flight"))
+            .collect()
+    });
+    shields_follow_the_heap_words(&flights);
 }
 
 #[test]

@@ -111,6 +111,7 @@ pub(super) fn route_lines(
     ring_order: &[u32],
     collision: &CollisionWorld,
     reach: f32,
+    pads: &[oag_vex::pads::PadVolume],
 ) -> Vec<RouteLine> {
     let Some(course) = course else {
         return Vec::new();
@@ -154,7 +155,7 @@ pub(super) fn route_lines(
             continue;
         }
         let line = narrow_the_mouth(
-            racing_line(spline, &order, collision, reach),
+            racing_line(spline, &order, collision, reach, pads),
             kept,
             route,
             course,

@@ -544,7 +544,13 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         && !track.starts_with("foreign:")
         && !oag_vex::vex::geometry_is_external(&track_blob);
 
-    let spline = Spline::from_track(&ai);
+    // 2048's record fill blends with a whole 1/6, every other title's with Pulse PSP's.
+    let whole_sixth = title.slug() == "wipeout-2048";
+    let spline = Spline::from_track(&ai).with_record_scale(if whole_sixth {
+        oag_gameplay::grid_walk::EXACT_RECORD_SCALE
+    } else {
+        oag_gameplay::grid_walk::RECORD_SCALE
+    });
     report.push(format!(
         "{} spline sample(s), {} per segment, widest half-width {:.1}",
         spline.len(),
@@ -743,7 +749,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         course,
         start_position,
         laid_from_rear: craft_title.looks.laid_from_rear.applies_everywhere(),
-        grid_frame_from_sample: extents || title.slug() == "wipeout-2048",
+        grid_frame_from_sample: extents || whole_sixth,
         slot_teams: slot_teams.clone(),
         row_teams: slot_teams
             .iter()
