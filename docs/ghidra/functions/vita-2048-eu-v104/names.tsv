@@ -647,3 +647,6 @@
 0x8128b36a	function	Shaders_RegisterFixedPrograms	75	engine-flare.md
 0x8152808c	data	EngineFlare_vp	88	engine-flare.md
 0x8152a90c	data	EngineFlare_fp	88	engine-flare.md
+0x81271dae	function	EngineFlare_ResetStart	85	engine-flare.md
+0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
+0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md

@@ -11,7 +11,7 @@ nothing past 30 units.
 
 | Address | Name | Confidence | Evidence |
 | --- | --- | ---: | --- |
-| `0x812700d4` | `EngineFlare_Construct` | 85 | Stores vtable `0x81514e48`, the source tag `System/Render/EngineFlare_Importer.cpp`, zeroes `+0x100`/`+0x104`, and registers a `g_VisQuery` slot (`+0x1a8`, size 1.0). |
+| `0x812700d4` | `EngineFlare_Construct` | 85 | Stores vtable `0x81514e48`, the source tag `System/Render/EngineFlare_Importer.cpp`, zeroes `+0x100` (`+0x104` is set to `FLT_MAX` by `EngineFlare_ResetStart`, below), and registers a `g_VisQuery` slot (`+0x1a8`, size 1.0). |
 | `0x81270228` | `EngineFlare_Init` | 80 | Loads `data/Tex/EngineFlare/Engine_Flare_Rich.gxt` into the batch at `+0x1a4`; initialises the four vertices' UVs. |
 | `0x8127143c` | `EngineFlare_Update` | 80 | Vtable slot. Advances the time `+0x100`, the thrust blend, the alpha walk `+0x198` toward `+0x19c` once per 60 Hz substep at the chase speed `+0x4ac`, and moves the visibility-query centre to `flare - 0.75 * node Z`. |
 | `0x81271e94` | `EngineFlare_DrawSprite` | 90 | Vtable slot (`0x81271e95` at `0x81514e48`). Reads every `Enable Flare Sprite` setting, builds four vertices `pos +- 4*half*right +- half*up`, submits through the batcher with the colour `0xffffff | alpha << 24`. Disassembled in full. |
@@ -39,7 +39,7 @@ window = d / FadeIn                                clamped 0..1         if d < F
          1                                                              if FadeIn <= d <= FadeIn + Range
          1 - (d - FadeIn - Range) / FadeOut        clamped 0..1         past that
 walk   = alpha walk (+0x198), or 1.0 when full_walk
-ramp   = clamp((time - +0x104) * 5, 0, 1)                               ; +0x104 is zeroed at construction, no other writer found
+ramp   = clamp((time - +0x104) * 5, 0, 1)                               ; +0x104 = FLT_MAX until the craft chooses a start (below)
 alpha  = min(walk * occlusion * window * facing * ramp, Opacity Max)    ; return unless > 0
 half   = Radius Min + jitter * Max Radius Jitter + Radius * clamp(alpha, 0, 1)     ; jitter = flare+0x248.w
 corners = position +- 4 * half * camera right +- half * camera up
@@ -94,11 +94,82 @@ grid frame of the two boots, by rival from 126 units to the player's own at 6: 0
 0.59 and 1.00, 0.97, 1.00. So the alpha of a rival partly hidden behind its own hull or a neighbour is multiplied down to
 a fifth in the original; ours multiplies by 1 (chosen: no query on this path).
 
-**One gap stays open.** The centre rival straight ahead (46 units) shows the glow in some grabs and none in others of the
+**One gap stayed open here, closed below ("The start delay").** The centre rival straight ahead (46 units) shows the glow in some grabs and none in others of the
 same boot, while its ratio reads 1.00 in one boot (grabs 5 to 30 off, on from 31) and 0.6 in the other (on from grab 12).
 The stored `2048-vita/mall` frame is an off grab, so ours draws a glow there that it does not. Neither the ratio nor any
 term of the law above accounts for it. The flare objects themselves were not found by a scan for their vtable word, so
 their alpha at `+0x190` is unread.
+
+## The start delay: why the glow comes on late and at random (2026-12-16, lane `2048-vita-captures`)
+
+**The Mall's "on-off centre glow" is a one-time, per-craft random switch-on, not a flicker.** The `ramp` term of the draw
+(`clamp((time - +0x104) * 5, 0, 1)`) is not zero-from-construction as read above: `+0x104` is the flare's **start time**, and
+it has two writers, found by a scan of `0x8126f000`-`0x81275000` for stores to `+0x104` and then by their callers.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x81271dae` | `EngineFlare_ResetStart` | 85 | Stores `1.0` to the walk `+0x198` and target `+0x19c` and `0x7f7fffff` (`FLT_MAX`) to `+0x104`. One caller, `0x812c9630`. Live: every flare reads `FLT_MAX` there until a start is chosen. |
+| `0x81271dc8` | `EngineFlare_ChooseStartDelay` | 85 | `+0x104 = +0x100 + rand() * 2^-31 * 3.8` (decoded: `0x30000000` is `2^-31`, `0x40733333` is `3.8`; `rand` is the libc import `0xC0883865`). One caller, `0x812cb4da`. Live: `+0x104 - (the age at which it appeared)` fell between 0 and 3.3 s in every case. |
+| `0x812c9630` | `Ship_CreateEngineFlare` | 80 | Formats `"%s\\engineflare.vex"`, builds the `0x2040` node and the `0x2c0` flare (`FUN_813d7764`), stores the flare at `ship+0x5614`, calls `EngineFlare_ResetStart`. Live: `ship+0x5614` is the flare whose `+0x1a8` is the query slot of that craft. |
+| `0x812cb4da` | `Craft_Update` | 65 | Named on [prototype-abilities.md](prototype-abilities.md). The per-tick update: a `switch` over the state `FUN_811bb4c6` (`ship+0x5638`) calling one function per state. Case 0 holds the start-delay draw, below. |
+
+```text
+Craft_Update, state 0 (the grid and the countdown; ship+0x5638 reads 0 until GO, then 1):
+    flare = *(ship + 0x5614)
+    if flare:
+        FUN_81271d6a(flare)                                  ; the node pose
+        if flare+0x104 == FLT_MAX and (mode word [*0x8189bf3c + 0x11d50] == 1  or  rand() % 60 == 0):
+            EngineFlare_ChooseStartDelay(flare)              ; +0x104 = +0x100 + rand * 2^-31 * 3.8
+```
+
+So on the grid each craft, once per update, has a 1 in 60 chance of choosing its start, and the start is then a further
+0 to 3.8 s on (the flare's own clock `+0x100`, which runs from the flare's creation at the race load). The glow's ramp
+begins there and takes 0.2 s. **Nothing resets it again** (`EngineFlare_ResetStart` has the one caller that builds the
+craft), so once on it stays on until the other terms (window, facing, the query) take it down. It is **not periodic**.
+What the mode word `[0x8189bf3c + 0x11d50] == 1` is, is unread: with it the choice would be made on the first update, so
+every craft would start together; the Mall single-race grid is not that case (starts were staggered in all three boots).
+
+**Live evidence** (Vita3K, `2048 - Event 2` Queens Mall single race, own profile, `flare_probe.py`: after the Retry's HUD
+the guest memory is read before every burst grab, `+0x190` alpha, `+0x100`, `+0x104`, the query slot's ratio, `ship+0x5638`;
+the flare objects are found by the word `0x813d774d` at `+4` (the vtable the builder `0x813e6854` stores after
+`EngineFlare_Construct`, which is why a scan for `0x81514e48` found nothing), one per craft, 8 per grid):
+
+| boot | load avg at start | `+0x104` per slot 1..8 (slot 6 is the centre rival, 39.7 units ahead) | centre rival: first grab with `+0x190 > 0` | its nozzle box (20 x 14 at x470 y203) mean red |
+| --- | ---: | --- | --- | --- |
+| 1 | 12 | 5.36 4.90 4.71 2.10 2.28 2.25 4.39 4.29 | `t100` 2.41 (frame 20) | 3.1 (frame 19), 12.3 (20), 32.9 (21) |
+| 3 | 1.8 | 4.35 3.37 1.93 0.87 3.68 3.79 3.31 3.59 | `t100` 3.85 (frame 30) | 3.4 (29), 25.2 (31), 37.5 (32) |
+| 4 (a bracketing read after each grab too) | 6 | 1.84 for slot 6 (others not tabulated) | `t100` 1.96 (frame 16) | 3.0 (frame 15), 20.5 (16), 62.7 (17) |
+| 2 (guest stopped for each read, see below) | 11.7 | slot 6 at 0.53, others 1.34 to 3.34 or still unset | on from the first grab | glow present |
+
+The pixel and the term switch **in the same grab** in both boots (`+0x190` is 0.00 at the last dark grab and 0.13 to 0.43
+at the first lit one; the red in the box goes from 3 to 25 to 33 over the next two grabs, the 0.2 s ramp). The GO moment
+is `ship+0x5638` 0 to 1 at `t100` 5.1 in both; all sixteen flares of boots 1 and 3 had a start chosen before it, the
+latest at `t100` 5.36 (slot 1, the craft 140 units away, whose glow therefore came on 0.3 s after GO). A rival that has not
+chosen by GO never would (the draw only happens in state 0): at 1/60 per update over a grid of about 270 updates that is
+about 1 in 100 per craft; none seen in 16.
+
+**Why the player sees it as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to about
+5 s of it, differently each race; the stored `mall` frame is one where the centre rival had not started. Ours ramps every
+rival from the race load, so all of them are lit from the first frame and never change. After GO, in boots 1 and 3, the
+centre rival's `+0x190` fell to 0 within about 2 s (0.55 at GO, 0 at `t100` 7.15 in boot 3, a straight-line decay while the
+ratio read 0.5 to 0.6); which term takes it down is not measured here (the player stood still on the grid; a driven
+start differs).
+
+**A second effect, whole-frame dropouts, and it is not the query.** In steady, lit grabs of the centre rival (before GO) the
+glow is missing from the whole picture for a single grab, every rival's at once: boot 1 frame 27 (1 of 23), boot 3 frame
+38 (1 of 18), boot 4 frames 25 and 33 (2 of 19; frame 34 is the GO frame, also dark). Looked at, the dark grab also loses the
+bloom haze around the lights and the hull reads sharper, which is a frame presented before the sprite and glow passes, not a
+lower alpha. The game state at the dark grab is the lit one: `+0x190` stays at 0.75 (the clamp) or 0.5, so the draw ran and
+stored its alpha. **The query ratio does not explain it**: all eight slots read zero together in about 1 read in 6 (boots 1
+and 3) or 1 in 10 (boot 4), and in boot 4, where the read was bracketed (one before and one after each grab), the three dark
+grabs read 1.00 on both sides, while the zero reads around frames 21 and 22 belong to grabs with the glow at full strength (red
+70). So the zero is a read of the query buffer between its clear and its fill, not a frame without a glow, and the
+dropout is on the presentation side (confidence 65, a probable Vita3K capture artefact: three boots, 5 dark grabs of about
+60; not separated from the game by a second emulator, and not tried at `high-accuracy: true` or on another circuit).
+
+**Omega: not checkable here.** Omega registers the same settings, but its flare draw and update are unread (`handover/rendering`
+thread, "Omega: checked, applies, not wired") and shadPS4 gives no memory readout, so whether its craft draw the same start
+delay is open; ours keeps HD's law there.
 
 ## Not read
 
@@ -153,7 +224,7 @@ of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter 
 Clamp`. The CPU hands over `base = walk * window * facing * ramp` (`Sprite::base_alpha`), the jitter and the constants;
 every other title keeps its law and its path (the HD grid shots are 0 changed pixels, `anulpha-pass` and
 `chenghou-project`). A circuit that clears `Use Lens Flare` still gets the pipeline, with no sun quads.
-The ramp is `clamp(age * 5, 0, 1)` with the age in seconds since the race loaded (`+0x104` is never written).
+The ramp is `clamp(age * 5, 0, 1)` with the age in seconds since the race loaded; **superseded below**: `+0x104` is written, a random start per craft ("The start delay").
 
 **Ratios on the Mall grid, ours beside the original's live reads** (tick 178; ours read back from the occlusion target
 with a throwaway debug copy, not kept):
