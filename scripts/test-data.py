@@ -105,10 +105,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import gpu_vram_cap
+import oag_tmp
 
 ROOT = Path(__file__).resolve().parent.parent
 RECORD = ROOT / "target" / "test-data-pass.json"
@@ -154,6 +156,21 @@ DATA_UNREAD = {
     "type-sizes-target",
     "web-perf",
     "wine",
+}
+
+# Scripts `run_scripts` reaches that name a `DATA_UNREAD` directory: emulator,
+# packaging and bench tools a crate only mentions, which no test runs against
+# those directories. A script new to this list is read first: if a test runs it
+# over such a directory, the directory leaves `DATA_UNREAD` instead.
+SCRIPTS_NAMING_UNREAD = {
+    "scripts/bench-render.py",
+    "scripts/build-appimage.sh",
+    "scripts/compare_provenance.py",
+    "scripts/emu-save-state.sh",
+    "scripts/psp-menu-pair.py",
+    "scripts/psp-pure-pair.py",
+    "scripts/psp-pure-zone-state.py",
+    "scripts/rpcs3-hd-race-hunt.py",
 }
 
 # Test binaries that read `crates/**/*.rs` while they run, so their result
@@ -268,7 +285,32 @@ def run_scripts(files: list[str]) -> set[str]:
     return found
 
 
-def repo_inputs(files: list[str]) -> str:
+def checkout_inputs(path: Path) -> str:
+    """A submodule (or a nested checkout), by content. `git ls-files` lists it as
+    one path, so without this a moved mod pointer or a missing
+    `submodule update` changes no fingerprint."""
+    if not (path / ".git").exists():
+        return "not checked out"
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=path,
+        capture_output=True,
+        check=True,
+    ).stdout
+    h = hashlib.blake2b(digest_size=20)
+    for name in sorted({p for p in out.decode().split("\0") if p}):
+        full = path / name
+        if full.is_dir():
+            content = checkout_inputs(full).encode()
+        elif full.is_file():
+            content = hashlib.blake2b(full.read_bytes(), digest_size=20).digest()
+        else:
+            continue
+        h.update(name.encode() + b"\0" + content)
+    return h.hexdigest()
+
+
+def repo_inputs(files: list[str], root: Path = ROOT) -> str:
     """Every non-`.rs` file under `REPO_INPUTS`, and every script a test runs,
     by content."""
     sources = [p for p in files if p.endswith(".rs") and p.startswith("crates/")]
@@ -287,7 +329,10 @@ def repo_inputs(files: list[str]) -> str:
             continue
         if path.endswith(".md") and path not in named:
             continue
-        full = ROOT / path
+        full = root / path
+        if full.is_dir():
+            h.update(path.encode() + b"\0" + checkout_inputs(full).encode())
+            continue
         if not full.is_file():
             continue  # deleted from the worktree but still in the index
         h.update(path.encode() + b"\0")
@@ -1065,6 +1110,7 @@ def selftest() -> int:
     selftest_affected()
     selftest_inputs()
     selftest_resume()
+    selftest_checkouts()
     print("test-data selftest ok")
     return 0
 
@@ -1102,6 +1148,22 @@ def selftest_affected() -> None:
     assert without(args, ["x::it", "x"]) == [
         "-p", "x", "-E", "(package(=x)) & not (binary_id(=x::it) | binary_id(=x))",
     ]
+
+
+def selftest_checkouts() -> None:
+    """A change inside a submodule moves the digest, and so does its absence."""
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as made:
+        root = Path(made)
+        mod = root / "assets" / "mods" / "one"
+        mod.mkdir(parents=True)
+        listed = ["assets/mods/one"]
+        absent = repo_inputs(listed, root)
+        subprocess.run(["git", "init", "-q", str(mod)], check=True)
+        (mod / "a.toml").write_text("a = 1\n")
+        before = repo_inputs(listed, root)
+        (mod / "a.toml").write_text("a = 2\n")
+        assert before != repo_inputs(listed, root), "a change in a submodule was not seen"
+        assert absent != before
 
 
 def selftest_resume() -> None:
@@ -1152,6 +1214,9 @@ def selftest_inputs() -> None:
     for path in sources:
         if path.endswith(".rs") and 'join("scripts")' in (ROOT / path).read_text():
             raise AssertionError(f"{path} builds a script path in pieces: name it whole")
+    for path in sorted(reached - SCRIPTS_NAMING_UNREAD):
+        if found := named.search((ROOT / path).read_text(errors="replace")):
+            raise AssertionError(f"{path} names {found[0]!r}: see SCRIPTS_NAMING_UNREAD")
     for path in listed:
         assert walks.search((ROOT / path).read_text()), f"{path} no longer walks crates/"
 
