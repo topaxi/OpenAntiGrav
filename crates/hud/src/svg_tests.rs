@@ -163,6 +163,27 @@ fn text_and_images_in_an_svg_draw_nothing() {
     assert!(pixels.iter().all(|&b| b == 0), "no glyph, no file");
 }
 
+/// The library draws an SVG another one names by path or carries inline; a mod's icon gets
+/// neither, so it reads nothing but its own bytes.
+#[test]
+fn a_drawing_named_or_carried_by_a_drawing_is_not_read() {
+    const RED: &str = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='red'/></svg>";
+    let dir = oag_testdata::scratch::dir("svg-image-href");
+    let file = dir.path().join("other.svg");
+    std::fs::write(&file, RED).unwrap();
+    for href in [
+        file.to_str().unwrap().to_owned(),
+        format!("data:image/svg+xml,{RED}").replace('<', "&lt;"),
+    ] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image width="8" height="8" href="{href}"/></svg>"#
+        );
+        let icon = VectorIcon::parse(SRC.into(), svg.as_bytes()).unwrap();
+        let pixels = icon.rasterise(8, 8).unwrap();
+        assert!(pixels.iter().all(|&b| b == 0), "{href} was drawn");
+    }
+}
+
 #[test]
 fn a_layout_without_a_pickup_slot_still_gets_the_icon_at_its_own_size() {
     let layout = Layout::from_xml("<Screen/>");
