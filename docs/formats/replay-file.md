@@ -95,6 +95,12 @@ row says `YOU LACK THE MOD: <ID>, ...` (the ids alone: the row's one line cuts a
 only the first of several fits in full), and a dropped file's notice says the same line. A header
 without the table mounts no race mod.
 
+**A network race's recording with a `POSE` chunk opens in POSE VIEW instead**
+([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md):
+a mod a LAN host sent is not kept): the race is built without the mods, no tick is simulated, and
+the `YOU LACK THE MOD` line stands where the build-mismatch line would. The whole-mod hash is not
+in the header.
+
 Consequence: a mod that changes a load is listed whether or not the race's mode reads it, so a Detonator replay
 recorded with `oag.rebalance` on (an Eliminator patch) needs it installed too.
 

@@ -625,20 +625,25 @@ simulation module (`[extension] simulation = true`), a `tracks/*.track.toml`, a
 strings or pilots is not one.
 
 - **The room lists them.** A LAN host, a player-hosted room and a server room (below) list every
-  race mod the host has on for the title: its **content hash**, sim option picks, `id`, `name`, `version`, `authors` and
-  `repository`. The content hash is SHA-256 over the simulation modules, the files under
-  `fallback/`, `tracks/` and `campaigns/`, the `[weapon-stats]` patches and the `[ai-aim]` values
-  (`oag_raceplay::race_mods::mounting::content_hash`). It is the identity: the id and version are only
-  shown, so rebuild a track or change a fallback file and it is another mod.
+  race mod the host has on for the title: its **whole-mod hash**, its content hash, sim option
+  picks, `id`, `name`, `version`, `authors` and `repository`. The **whole-mod hash is what a
+  network race compares** ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)):
+  SHA-256 by path and content over every file a package of the mod holds, the manifest
+  included (`oag_raceplay::race_mods::mounting::whole_hash`), so a folder, a `.zip` and an
+  `.oagmod` of one mod are the same and a changed string or icon is another version. The content
+  hash (modules, `fallback/`, `tracks/`, `campaigns/`, `[weapon-stats]`, `[ai-aim]`) is what a
+  replay compares.
 - **A joiner needs each listed mod installed, on or off.** The join check compares an overall
-  hash (`oag_net::race_mods::overall_hash`) first; where that differs, every listed content hash
-  must be installed. A missing one is refused and named.
-- **A LAN host sends the missing ones** to a joiner who says yes
+  hash (`oag_net::race_mods::overall_hash`) first; where that differs, every listed whole-mod
+  hash must be installed. One that is not is refused and named: `YOU HAVE ANOTHER VERSION OF`
+  when a mod of that id is installed, `YOU LACK THE MOD` when none is.
+- **A LAN host sends the missing and differing ones** to a joiner who says yes
   ([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)), when each names an SPDX
   `license` that lets a copy be handed on (permissive or Creative Commons; not the GPL family, MPL, a
   `license-file` or none) and is not a texture pack. `guest/`, `target/`, `node_modules/` and
   dot-files stay behind unless the manifest names a file there, and a mod holding a symbolic link is
-  not sent. What arrives serves that host's races only. A server and online rooms send nothing.
+  not sent. What arrives is held in memory for that one race and never written to disk; the
+  joiner's own copy is neither changed nor mounted. A server and online rooms send nothing.
 - **The race mounts the host's set** and the mods that are on and change no race, for that race
   only; the player's switches are not written.
 - **A recording of the race lists the same entries** and replays the same way on a machine that
@@ -646,7 +651,7 @@ strings or pilots is not one.
   (`network-races = false` ones too) and those whose module ran, not a track or campaign it did not
   use ([the replay file](../formats/replay-file.md), "Race mods").
 - **The online room list** shows a room, player-hosted or the server's, whose mod you lack,
-  dimmed, with the mod named; a join is refused.
+  or have another version of, dimmed, with the mod named; a join is refused.
 - **A server room** ([ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md))
   lists the race mods of the folder `oag-server lobby --mods DIR` names, at their manifests' own
   `default-enabled`. A mod with an `[extension]` is left out and named in one `warn` line: the

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-16
-summary: "LAN joiners get missing race mods (ADR-0118); open: modules in network races, frame-thread hashing, replay end-menu row"
+summary: "Network races need the same mod file for file (ADR-0119); open: modules in network races, replay end-menu row"
 categories: [tooling]
 ---
 
@@ -13,8 +13,8 @@ player with the same mods may join, even if not enabled, but the race will load 
 sim related mods) them. Main use case, balance mods."
 
 **Landed** (ADR-0103, `docs/tools/mods.md`, "Network races"): the room lists one entry per race
-mod (content hash, picks, descriptive fields) plus an overall hash; a joiner needs each one
-installed, on or off; the race mounts exactly that set; a missing mod is named. LAN,
+mod (whole-mod and content hashes, picks, descriptive fields) plus an overall hash; a joiner needs
+each one installed file for file, on or off (ADR-0119); the race mounts exactly that set; a missing mod is named. LAN,
 player-hosted and server rooms (a server's data mods, `lobby --mods`, ADR-0117,
 `server_mods_ground_truth`). Tests: `race_mod_join_ground_truth`,
 `net_hosted_ground_truth::a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator`,
@@ -24,20 +24,18 @@ recorded race mods and the online room list shows a room whose mod you lack
 
 ## Open
 
-1. **A LAN host now sends its mods** (ADR-0118, `docs/networking/README.md`, "The host's mods";
-   tests `crates/net/tests/mod_share.rs` and `race_mod_join_ground_truth`). Open from it: the
-   player-facing wording is machine-written and awaits approval (`OAG_LAN_MODS_*`); a network race
-   still runs no simulation module, so a received one does not run (next lane, `net-race-wasm`);
-   `--connect` to a LAN host does not ask and is refused by name as before; a mod's disc-extracted
-   files cannot be told apart from its author's own.
+1. **A LAN host sends its mods** (ADR-0118, ADR-0119, `docs/networking/README.md`, "The host's
+   mods"; tests `crates/net/tests/{mod_share,mod_identity}.rs`, `race_mod_join_ground_truth`). Open
+   from it: the `OAG_LAN_MODS_*` wording other than `_USE` awaits approval; a network race still runs
+   no simulation module, so a received one does not run (next lane, `net-race-wasm`); `--connect` to
+   a LAN host does not ask and is refused as before, and its message says "you do not have the race's
+   mods" for another version too; a mod's disc-extracted files cannot be told apart from its
+   author's own.
 2. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
-3. **Hashing runs on the frame thread** when a LAN or online screen opens, at a network race's
-   launch (`Session::launch_race`) and when a replay is watched (`mount_for_replay`):
-   `race_mods::content_hash` reads the mod's race files. Measured 2026-11-28 with the official mods
-   installed and `oag.slipstream` on (watching a joined race also reads, checks and hashes each received package it needs, up to 64 MiB each, on that thread): `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering`
-   1.4 ms. A mod with large track art would hitch; the fix is resolving on the load worker, as
-   `mod_extensions::attach` and `race_mods::attach` do.
+3. **Watching a replay still hashes on the frame thread** (`mount_for_replay`, the content hash of
+   each installed race mod, the first time): LAN and online screens read the mods on a worker and
+   later calls only stat.
 4. **A replay needs every recorded race mod, read by the mode or not**: a Detonator replay
    recorded with `oag.rebalance` on is refused without it. Recording only the mods whose tables the
    race reads would loosen that; ADR-0103's rooms list all of them.
