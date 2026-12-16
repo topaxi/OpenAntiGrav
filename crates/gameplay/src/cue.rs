@@ -769,8 +769,8 @@ pub enum TouchCue {
     Confirm,
     /// An event card's Back.
     Deny,
-    /// A slider stepped.
-    Slide,
+    /// A slider stepped, or a press on a screen's `<Redirect>` that went through.
+    Step,
     /// A list's choice or a card's page changed.
     Change,
     /// The profile screens came up.
@@ -789,7 +789,7 @@ impl TouchCue {
         Self::Select,
         Self::Confirm,
         Self::Deny,
-        Self::Slide,
+        Self::Step,
         Self::Change,
         Self::ProfileEnter,
         Self::Reveal,

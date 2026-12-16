@@ -152,7 +152,7 @@ impl CueTables for Cue {
                     TouchCue::Select => touch.select,
                     TouchCue::Confirm => touch.confirm,
                     TouchCue::Deny => touch.deny,
-                    TouchCue::Slide => touch.slide,
+                    TouchCue::Step => touch.step,
                     TouchCue::Change => touch.change,
                     TouchCue::ProfileEnter => touch.profile_enter,
                     TouchCue::Reveal => touch.reveal,

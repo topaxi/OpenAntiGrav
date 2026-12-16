@@ -124,8 +124,8 @@ impl Profile {
     }
 
     /// [`Self::drive`], answering what the run logged.
-    fn drive_logged(&self, source: &Path, script: &str) -> String {
-        self.run(source, None, false, script)
+    fn drive_logged(&self, source: &Path, autopilot: bool, script: &str) -> String {
+        self.run(source, None, autopilot, script)
     }
 
     /// [`Self::drive`] with the player's override directory at `overrides`.
@@ -199,7 +199,7 @@ fn vita() -> Option<std::path::PathBuf> {
 fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
     let Some(source) = vita() else { return };
     // Back from the returned map is the disc's own mode grid, as from the booted one.
-    Profile::new("campaign-return-exit").drive(
+    let log = Profile::new("campaign-return-exit").drive_logged(
         &source,
         true,
         &format!(
@@ -209,6 +209,12 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
              ticks 30; press circle; until frontend=GameModeChoice within 300"
         ),
     );
+    // The end pages are heard: the summary comes up, and its tile answers.
+    let ended = log
+        .split_once("Touch(Summary)")
+        .expect("the summary page is heard")
+        .1;
+    assert!(ended.contains("Touch(Confirm)"), "{log}");
 }
 
 /// An event that carries the profile over rank 1 (30,000 XP) opens a craft, so the exit lands
@@ -220,7 +226,7 @@ fn an_event_that_opens_a_craft_shows_its_card_before_the_map() {
     let Some(source) = vita() else { return };
     let profile = Profile::new("campaign-return-unlock");
     profile.seed_xp(20_000);
-    profile.drive(
+    let log = profile.drive_logged(
         &source,
         true,
         &format!(
@@ -231,6 +237,14 @@ fn an_event_that_opens_a_craft_shows_its_card_before_the_map() {
              expect map_event=\"2048 - Event 2\""
         ),
     );
+    // The unlock card's tick is a button: heard after the end pages' own tile.
+    let after = log
+        .split_once("Touch(Confirm)")
+        .and_then(|(_, launched)| launched.split_once("Touch(Summary)"))
+        .and_then(|(_, ended)| ended.split_once("Touch(Confirm)"))
+        .expect("the launch, the summary and its tile are heard")
+        .1;
+    assert!(after.contains("Touch(Select)"), "{log}");
 }
 
 /// Select Team, reached from the event card's ship button, is left by a click on its confirm
@@ -517,8 +531,8 @@ fn an_event_that_bars_the_craft_opens_select_team_and_launches_with_the_pick() {
     );
 }
 
-/// The pause screen is heard as the original's is: pausing posts nothing, turning the
-/// event card's page posts `NGP_Change`, a tile posts its accept
+/// The pause screen is heard as the original's is: pausing posts the redirect's
+/// `newGUI_move`, turning the event card's page `NGP_Change`, a tile its accept
 /// (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`).
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
@@ -526,6 +540,7 @@ fn the_pause_screen_is_heard_as_the_originals() {
     let Some(source) = vita() else { return };
     let log = Profile::new("campaign-pause-sounds").drive_logged(
         &source,
+        false,
         &format!(
             "{TO_MAP}{RACE_EVENT_2}
              ticks 600; press start; ticks 90; press r; ticks 30
@@ -539,5 +554,9 @@ fn the_pause_screen_is_heard_as_the_originals() {
         .filter_map(|line| line.split_once("menu sound: "))
         .map(|(_, sound)| sound.split(' ').next().unwrap_or_default())
         .collect::<Vec<_>>();
-    assert_eq!(paused, ["Touch(Change)", "MenuAccept"], "{log}");
+    assert_eq!(
+        paused,
+        ["Touch(Step)", "Touch(Change)", "MenuAccept"],
+        "{log}"
+    );
 }

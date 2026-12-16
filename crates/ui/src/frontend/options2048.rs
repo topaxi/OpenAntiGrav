@@ -332,7 +332,7 @@ impl Frontend {
         if self.panel_values() != before {
             let slider = self.screen_size_focused(current) || current == w2048::OPTIONS_AUDIO;
             self.touch_sound(if slider {
-                TouchCue::Slide
+                TouchCue::Step
             } else {
                 TouchCue::Change
             });
@@ -346,8 +346,8 @@ impl Frontend {
             self.touch.camera_choice.map(u32::from),
             Some(self.touch.controls_index as u32),
             self.touch.pilot_choice.map(u32::from),
-            self.touch.music_choice,
-            self.touch.sfx_choice,
+            Some(self.touch.music_choice.unwrap_or(100)),
+            Some(self.touch.sfx_choice.unwrap_or(100)),
         ]
     }
 

@@ -203,7 +203,12 @@ impl Frontend {
             ),
             (None, None) => return,
         };
-        self.leave_for(redirect.clone(), &why);
+        let redirect = redirect.clone();
+        // A press that goes through posts `newGUI_move`; a delay running out posts nothing.
+        if pressed.is_some() {
+            self.touch_sound(TouchCue::Step);
+        }
+        self.leave_for(redirect, &why);
     }
 
     /// `Boot Intro Movie`: `data/Videos/intro.mp4`, to its end or until any
@@ -224,6 +229,7 @@ impl Frontend {
         for button in BUTTONS {
             if input.is_pressed(button) {
                 input.consume_press(button);
+                self.touch_sound(TouchCue::Step);
                 self.advance("the intro was skipped");
                 return;
             }

@@ -605,13 +605,11 @@ impl Session {
                     && !paused
                     && self.pause_screen_applies(stage)
                 {
-                    // START plays `ACCEPT` on pausing where the title's executable does
-                    // (`oag_title::MenuCues::pause_accepts`). After `escape`, which
-                    // holds the race's voices still sounding: this one is the pause screen's.
+                    // START's sound is the title's (`Session::pause_nav`). After `escape`,
+                    // which holds the race's voices still sounding: this one is the pause
+                    // screen's.
                     self.escape();
-                    if self.pause_accepts() {
-                        self.play_navs([oag_ui::menu::nav::Nav::Accept]);
-                    }
+                    self.play_navs(self.pause_nav());
                 } else {
                     self.step_pause(presses);
                 }

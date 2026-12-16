@@ -418,8 +418,8 @@ pub struct TouchCues {
     pub confirm: &'static str,
     /// An event card's Back.
     pub deny: &'static str,
-    /// A slider stepped.
-    pub slide: &'static str,
+    /// A slider stepped, or a press on a screen's `<Redirect>` that went through.
+    pub step: &'static str,
     /// A list's choice or a card's page changed.
     pub change: &'static str,
     /// The profile screens came up.
@@ -498,7 +498,8 @@ pub struct MenuCues {
     /// A back, or a confirm that was refused.
     pub decline: StyledCue,
     /// Whether pausing a race plays [`Self::accept`]. Measured on Pulse and
-    /// HD; 2048's executable posts nothing there.
+    /// HD. A title with [`Self::touch`] and `false` here pauses through a
+    /// `<Redirect>`, which posts [`TouchCues::step`].
     pub pause_accepts: bool,
     /// The cues of a touch front end, or `None` where the title has none.
     pub touch: Option<&'static TouchCues>,

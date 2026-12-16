@@ -36,6 +36,7 @@ The item is the `Frontend/Items/*.cpp` whose string pool holds the literal. Addr
 | A `Touchlist` steps | `NGP_Change` | `0x810fe970` (and two sites in code Ghidra leaves outside a function, `0x810fe906`, `0x810fe966`) | 80 |
 | A `TouchSlider` steps to a new value | `newGUI_move` (`0x22d24095`) | `0x81104f9a` | 80 |
 | A Profile Stats tile held | `newGUI_move` | `0x810ca918` | 70 |
+| A `<Redirect>` press that goes through (`RedirectController`), not `Silent` | `newGUI_move` | `0x810d568c` | 80 |
 | The Home square tapped | `newGUI_select` then `newGUI_trans05` (`0x1ecb12f1`) | `TouchHomeButton_Update` `0x810fb68c`, first rect | 75 |
 | The mode region, the third rect | `newGUI_select` | `TouchHomeButton_Update` | 75 |
 | A Team or Track grid cell, a News tile | `newGUI_select` | `0x8110772e`, `0x811097b8`, `0x810ffea0` | 75 |
@@ -59,14 +60,22 @@ there is no fallback.
 | --- | --- |
 | `navUp` (`0x9e95cb20`), `navDown` (`0x1ad55077`), `navLeft` (`0x805d2a90`), `navRight` (`0x7aa8b267`) | the GridController, List, VertMenu, HorizMenu and Slider handlers (`0x810818ec`, `0x8109afe0`, `0x810a798e`, `0x810ddb4c`, `0x8110aa5c`, `0x81112806`, `0x81118cfc`, sites at `0x8107a3e8`, `0x81097460` onward) |
 | `accept` (`0xe1af3d08`), `accept_fury` (`0xa4eadcbb`) | `0x81118cfc`, `0x811410e6`, `0x81143efc` |
-| `reject` (`0x7accb061`), `reject_fury` (`0xf67cf518`) | `RedirectController` `0x810d568c`, `0x810a83cc`, `0x810a84a0` |
+| `reject` (`0x7accb061`), `reject_fury` (`0xf67cf518`) | `RedirectController` `0x810d568c` (its backward button, and a forward press on a locked target), `0x810a83cc`, `0x810a84a0` |
 | `unlockcell` (`0xe4ca8b30`), `unlockscreen` (`0x1e772128`) | `0x81116a52`, `0x81136d36` |
 | `~podiumticker` (`0xe2c0d50c`), `podiumtickend` (`0x38077b62`), `wipe_med` (`0x410ac3f6`), `TELETYPE` (`0x7c7a3d28`) | `0x8111d0b6`, `0x81121f96`, `0x810afb64` |
 
 The `newGUI_Unlock`, `NGP_Pause`, `NGP_Unpause`, `NGP_Select`, `NGP_Move`, `NGP_Click`, `NGP_GameStart`,
 `NGPFE_*`, `newGUI_trans02` and `Pad_AGsystem` cues are spelled nowhere in the executable or in the front end's
-XML, so nothing was found that posts them: pausing and resuming a race are **silent** (confidence 70, absence
-read). `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything beyond the posts above.
+XML, so nothing was found that posts them. `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything beyond the posts above.
+
+## The `<Redirect>` presses
+
+`<Redirect>` is the `RedirectController` item; its parser (`0x810d4e2c`) reads `Silent` into `+0x27d` (`0x810d5138`),
+which mutes the forward `newGUI_move` and the locked `reject`. No 2048 screen authors it. The `NEWGUI/*.xml` screens
+(base and v1.04 patch) with a forward button, outside the demo build: `Boot Studio Logo` (cross), `Boot Intro Movie`
+and `TitleScreen` (every button and `frontScreen`), `InGame2048` (START, the pause), and the `PauseMenuGhost` and
+`PauseMenuControls` pages (START, the resume). `PauseMenuRace` authors none. The backward ones (the tutorial movies,
+a DLC test screen) post `reject`, which is silent. A delay or an auto redirect posts nothing.
 
 ## What this build plays
 
@@ -75,8 +84,9 @@ read). `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything b
 
 | Screen of ours, input | Sound |
 | --- | --- |
-| Boot logos, intro movie, skip | silent |
-| Title screen comes up; the press that leaves it | `trans03`; silent |
+| Studio logo press, intro skip | `newGUI_move` |
+| Boot screens that leave by themselves | silent |
+| Title screen comes up; the press that leaves it | `trans03`; `newGUI_move` |
 | Mode grid, Home, Profile, Options, Extras, community: a tile (pad confirm or tap) | `select` |
 | A grid's back (its tick, by pad back or tap) | `select` |
 | Any pad move on a grid, the team grid or the map | silent, as the original's |
@@ -86,7 +96,7 @@ read). `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything b
 | Card: page | `Change` |
 | Card: back (pad, secondary click, the cross) | `deny` |
 | Card: Launch | `confirm`; refused craft or locked: silent |
-| Card: change craft, difficulty | silent |
+| Card: change craft, difficulty (unread: find what the `..DrawCellPanel` difficulty box's handler posts) | silent |
 | Home square, or the pad's Home button on the map | `select` + `trans05` |
 | The mode region, or pad back on the map | `select` |
 | Team: cell tap, replay, confirm/back | `select`; a pick that goes on into its launch is `confirm` alone |
@@ -99,14 +109,15 @@ read). `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything b
 | Pause screen: a tile (pad confirm or tap), its confirm screen's tiles | `select` |
 | Pause screen: the event card's page turned (shoulders or tap) | `Change` |
 | Our own menu pages (racebox, settings, ADD GAME, pause lists): confirm, back, value step | `select`, `deny`, `Change` |
-| Pausing and resuming a race | silent |
+| START pausing a race | `newGUI_move` |
+| Resuming | silent, as the default `PauseMenuRace` page |
 
 Ours with no counterpart, **chosen**: the pad's way onto these buttons, the reset button, the SCREEN SIZE slider
-and our own menu pages, which take the cue of the same kind of action. Back splits by what it stands in for: on a
+and our own menu pages, which take the cue of the same kind of action. The 2048 grids, panels and cards act on a
+press's edge, so a held direction steps and sounds once; only our own menu pages repeat. Back splits by what it stands in for: on a
 disc grid the pad's back presses the screen's tick, a `TouchButton`, so it is `select`; on a page or prompt of
 ours (and the pause pages' pad back, which presses no tile) it cancels, and takes the card close's `deny`, the
-original's one cancel sound. A held direction repeats as our menus
-already repeat it; the original's `Touchlist` answers taps only.
+original's one cancel sound.
 
 Not wired: the Profile Stats tile hold (our stats page has no held tile), `NGP_Camerashot` (our Photo Mode is
 in-race, not the original's front-end photo), and the online campaign and livery `trans03` (no such screen here).

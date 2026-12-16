@@ -716,7 +716,7 @@ pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSound
             select: "newGUI_select",
             confirm: "newGUI_confirm",
             deny: "newGUI_deny",
-            slide: "newGUI_move",
+            step: "newGUI_move",
             change: "NGP_Change",
             profile_enter: "newGUI_trans01",
             reveal: "newGUI_trans03",
