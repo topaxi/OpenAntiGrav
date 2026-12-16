@@ -12,10 +12,10 @@ the [rubric](../../../reverse-engineering/confidence-rubric.md); no live capture
 | `0x8127e30a` | `LensFlare_UpdateVisibility` | 85 | Vtable `0x815150c4` slot `+0xc` (the constructor stores the vtable at `*this`); the only writer of `g_LensFlare + 0x40`, `+0x44`, `+0x48`. Decompiled and disassembled `0x8127e5a0`..`0x8127e656`. |
 | `0x815249a8` | `g_VisQuery` | 80 | The manager object: twelve 0x38-byte slots, triple-buffered counter blocks at `+0x2a0`, a live count at `+0x2cc`. Read by the flare and by `EngineFlare_Importer` (`FUN_812700d4`). |
 | `0x8129e394` | `VisQuery_Register` | 80 | Finds a free slot, stores a 16-byte centre and a float size, marks it live, returns the index or -1. Called from `LensFlare_Construct` and `FUN_812700d4` with size 1.0. |
-| `0x8129e3f0` | `VisQuery_Set` | 75 | Rewrites a live slot's centre and size (float in `s0`) for the current buffer `DAT_8194c244`. |
+| `0x8129e3f0` | `VisQuery_Set` | 85 | Rewrites a live slot's centre and size (float in `s0`) in the buffer `g_VisQuery_WriteIndex` (`0x8194c244`) names. |
 | `0x8129e460` | `VisQuery_GetRatio` | 85 | Returns slot `+0x30` (a float, in `s0`; Ghidra's prototype drops it) for a live slot, else 0. |
 | `0x8129e104` | `VisQuery_Resolve` | 80 | Each frame (`FUN_811466a6`): rotates the counter buffer `% 3`, sums two counter pairs per slot and writes `+0x30 = passed / total` (0 when `total` is 0), then clears the buffer. |
-| `0x8129e1e4` | `VisQuery_DrawAll` | 75 | Pass runner `FUN_8103f11e` case 6, right after `LensFlare_Draw`: per live slot, query index `2i` with depth function `0x1c00000` (red), `2i + 1` with `0xc00000` (green), each drawing `FUN_81297558` (a debug-draw primitive scaled by the slot's size) at the slot's centre. `FUN_8129e1b8` binds the visibility buffer (`stride 0x60`) before the scene. |
+| `0x8129e1e4` | `VisQuery_DrawAll` | 88 | Pass runner `FUN_8103f11e`, layer id 7 (the decompiler's `case 6`: the switch is on `id - 1`), right after `LensFlare_Draw`: per live slot, query index `2i` with depth function `0x1c00000` (red), `2i + 1` with `0xc00000` (green), each drawing a sphere of the slot's size as radius (`RenderPrimitives_DrawSphere`) at the centre in the buffer `VisQuery_Set` is **not** writing. Culls clockwise, no depth write. State, shape and the test against captures: [engine-flare.md](engine-flare.md), "The query's primitive". `FUN_8129e1b8` binds the visibility buffer (`stride 0x60`) before the scene. |
 
 ## `LensFlare_UpdateVisibility` (`0x8127e30a`)
 
@@ -43,11 +43,10 @@ when `+0x48` is set and otherwise depth-tested at 0.9.
 
 **Not settled:**
 
-- **The primitive's shape.** `FUN_81297020` draws the mesh kind found at `*(DAT_81524974 ..) + 0x30`; not read. A
-  sphere, a box and a quad give different edge fractions.
-- **The two depth functions** read as GXM's `ALWAYS` (`0x01c00000`) and `LESS_EQUAL` (`0x00c00000`), so
-  `ratio = passed / total`. This rests on the enum values, which were not checked against a header in this read
-  (confidence 70). The NIDs of the GXM calls (`SceGxm_12625C34` the query index, `SceGxm_14BD831F`/`B042A4D2` the
+- **The primitive's shape: settled 2026-12-16**, a sphere whose radius is the slot's size, 120 for the sun
+  ([engine-flare.md](engine-flare.md), "The query's primitive"; confidence 88).
+- **The two depth functions: settled 2026-12-16**, `ALWAYS` (`0x01c00000`) and `LESS_EQUAL` (`0x00c00000`) in vitasdk's
+  `psp2/gxm.h`, so `ratio = passed / total` (88). The NIDs of the GXM calls (`SceGxm_12625C34` the query index, `SceGxm_14BD831F`/`B042A4D2` the
   front and back depth functions, `SceGxm_7767EC49` the visibility buffer) were inferred from their arguments, not
   looked up.
 
@@ -142,13 +141,18 @@ high-passed gradient over five boxes round the sun: **(-18, -1) px before (one b
 
 `Title::sun_flare` for 2048 (`crates/2048/src/race.rs`) is the `Query` occlusion with this page's 2000 and 120, the H
 ray read from `.EnvSettings`, and none of Omega's scale keys. Ours probes the visible fraction in the frame's own depth
-over a disc of the primitive's projected size (a disc stands in for the unread mesh kind; an off-screen sample counts
-in the total and never passes, as a frustum-clipped query would), and smooths it per drawn frame with the law above.
+over a disc of half the primitive's projected size (radius 60; an off-screen sample counts in the total and never passes),
+and smooths it per drawn frame with the law above.
 The fragment texel is decoded through our `Squared` store path, which is the program's squaring (above).
 On the `2048-vita/empire-climb` pair the bias inside r < 200 px went from -116 / -48 / -44 to -42 / -23 / -38 grey
 (0-50 / 50-100 / 100-200 px, `scripts/compare-decompose.py --rings 466,57`), and the H ray now shows where the
 original's does (those figures are the unaligned pair's; the aligned pair reads -16 / -22 / -30). What is left is
 split up in "What is left of the Empire Climb gap".
+
+**The sun's probe: read, applies, not wired.** The original's is a sphere of radius 120, twice ours across, and what the frame
+clips is in neither count, where ours counts an off-screen sample as hidden. The rivals' flares draw the sphere already
+([engine-flare.md](engine-flare.md)); changing the sun's moves every 2048 frame with the sun near an edge or a roofline, so it
+needs its own before and after.
 
 ## Lineage
 
@@ -156,5 +160,5 @@ split up in "What is left of the Empire Climb gap".
   render of the scene in a cone round the sun, reduced to one texel and multiplied per fragment
   ([`ps4-omega-eu/lens-flare.md`](../ps4-omega-eu/lens-flare.md), "Occlusion on Omega"). Its visibility law (`acos^4`)
   is the same.
-- **Engine flares share the manager.** `EngineFlare_Importer` (`FUN_812700d4`) registers its own slots (size 1.0);
-  how it reads them is not part of this read.
+- **Engine flares share the manager.** `EngineFlare_Importer` (`FUN_812700d4`) registers its own slots (size 1.0,
+  then set to the authored 1.2): [engine-flare.md](engine-flare.md).
