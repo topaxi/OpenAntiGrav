@@ -856,7 +856,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     let cards = launcher::wants_cards(cli.boot.launcher_list, settings.launcher.style);
     let dress = |chooser: launcher::Launcher| {
         let table = oag_ui::strings::project_table(settings.language.as_deref());
-        let chooser = chooser.with_strings(table.clone());
+        let folders = launcher::Folders::resolve(
+            &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
+            &oag_mod::mods_search_path(),
+        );
+        let chooser = chooser.with_strings(table.clone()).with_folders(folders);
         if !cards {
             return chooser;
         }

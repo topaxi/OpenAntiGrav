@@ -16,7 +16,22 @@ use oag_ui::pointer::Pointer;
 
 use super::{Candidate, Launcher, MARGIN, SCREEN, SELECTED, State, text};
 
-/// What a game file is, judged before anything is copied.
+mod button;
+mod recognise;
+pub use recognise::Folders;
+
+/// What a file added from the chooser is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A game: a disc image, a package, with its update.
+    Game,
+    /// A DLC pack for Pulse or Pure.
+    Dlc,
+    /// A mod or a texture pack.
+    Mod,
+}
+
+/// What a file is, judged before anything is copied.
 #[derive(Debug, Clone)]
 pub enum Verdict {
     /// A game, or the companion of one.
@@ -24,12 +39,79 @@ pub enum Verdict {
         /// What to call it on the screen: the title's name, else the file's.
         name: String,
     },
+    /// A DLC pack.
+    Dlc {
+        /// The file's name.
+        name: String,
+        /// The game it is for.
+        game: &'static str,
+        /// Whether that game is among the chooser's rows.
+        installed: bool,
+    },
+    /// A mod, or a texture pack.
+    Mod {
+        /// The name its manifest gives it.
+        name: String,
+        /// Whether it is a texture pack.
+        texture_pack: bool,
+        /// Whether it carries code the extension host runs.
+        code: bool,
+    },
     /// Not one, and the reason in the launcher's own words.
     Refused(Vec<String>),
 }
 
-/// The extensions a game file has, and a file manager's `.zip` of one.
-const KINDS: [&str; 5] = ["chd", "iso", "vpk", "zip", "pkg"];
+impl Verdict {
+    /// The folder this kind of file goes in, `None` for a refusal.
+    #[must_use]
+    pub fn kind(&self) -> Option<Kind> {
+        match self {
+            Self::Game { .. } => Some(Kind::Game),
+            Self::Dlc { .. } => Some(Kind::Dlc),
+            Self::Mod { .. } => Some(Kind::Mod),
+            Self::Refused(_) => None,
+        }
+    }
+
+    /// What the question says about the file besides its name.
+    #[must_use]
+    pub fn notes(&self, words: &super::package::Words) -> Vec<String> {
+        match self {
+            Self::Game { .. } | Self::Refused(_) => Vec::new(),
+            Self::Dlc {
+                game, installed, ..
+            } => {
+                let mut lines = vec![words.say("OAG_ADD_KIND_DLC").replace("{game}", game)];
+                if !installed {
+                    lines.push(words.say("OAG_ADD_DLC_NO_GAME").replace("{game}", game));
+                }
+                lines
+            }
+            Self::Mod {
+                texture_pack, code, ..
+            } => vec![words.say(if *texture_pack {
+                "OAG_ADD_KIND_PACK"
+            } else if *code {
+                "OAG_ADD_KIND_MOD_CODE"
+            } else {
+                "OAG_ADD_KIND_MOD"
+            })],
+        }
+    }
+
+    /// What to call it on the screen.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Game { name } | Self::Dlc { name, .. } | Self::Mod { name, .. } => name,
+            Self::Refused(_) => "",
+        }
+    }
+}
+
+/// The extensions a file the chooser adds has: a game's, a file manager's `.zip` of one, and a
+/// mod's own.
+const KINDS: [&str; 6] = ["chd", "iso", "vpk", "zip", "pkg", "oagmod"];
 
 /// Refuses by name alone: the reason when one of `names` is not a kind of file a game comes in.
 /// For a document, whose bytes cannot be read before a copy; the copy is judged whole afterwards.
@@ -41,12 +123,33 @@ pub fn name_verdict(names: &[String], words: &super::package::Words) -> Option<V
     })
 }
 
-/// Judges `files` as one batch: an Omega update `.pkg` is fine beside its game, or when the
-/// games folder `target` already holds it.
+/// Judges `files` as one batch: a DLC pack or a mod by its content, else a game, where an Omega
+/// update `.pkg` is fine beside its game or when the games folder `target` already holds it.
+/// `installed` names the games the chooser lists.
 ///
 /// Reads the files' headers, so: a worker.
 #[must_use]
-pub fn verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) -> Verdict {
+pub fn verdict(
+    files: &[PathBuf],
+    target: &Path,
+    installed: &[String],
+    words: &super::package::Words,
+) -> Verdict {
+    let mut found = Vec::new();
+    for file in files {
+        match recognise::extra(file, words) {
+            Some(Ok(extra)) => found.push(extra),
+            Some(Err(lines)) => return Verdict::Refused(lines),
+            None => {}
+        }
+    }
+    if !found.is_empty() {
+        return recognise::batch(files, found, installed, words);
+    }
+    game_verdict(files, target, words)
+}
+
+fn game_verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) -> Verdict {
     let mut name = None;
     let mut companions = 0;
     for file in files {
@@ -116,7 +219,7 @@ fn refusal_lines(row: &Candidate, words: &super::package::Words) -> Vec<String> 
 /// What the checking worker found.
 #[derive(Debug)]
 pub enum Checked {
-    /// A game, ready to ask about.
+    /// A file ready to ask about.
     Ask {
         /// The files, as the player chose them.
         files: Vec<PathBuf>,
@@ -124,9 +227,13 @@ pub enum Checked {
         game: String,
         /// What the add costs.
         plan: Plan,
+        /// What it is, besides its name.
+        notes: Vec<String>,
     },
     /// Every file is in the games folder already; these are its rows.
     Already(Vec<Candidate>),
+    /// Every file is in the folder its kind goes in already.
+    Placed,
     /// Not a game, and why.
     Refused(Vec<String>),
 }
@@ -136,10 +243,14 @@ pub enum Checked {
 pub enum Added {
     /// The files are in the games folder; these are their rows.
     Done {
-        /// The name of the game.
+        /// What was added.
+        kind: Kind,
+        /// The name of the game, DLC or mod.
         game: String,
-        /// Its rows.
+        /// Its rows: those of a game.
         rows: Vec<Candidate>,
+        /// For DLC, the game it is for.
+        for_game: Option<&'static str>,
         /// Originals a move could not remove.
         left_behind: Vec<PathBuf>,
     },
@@ -189,6 +300,7 @@ enum Step {
         files: Vec<PathBuf>,
         game: String,
         plan: Plan,
+        notes: Vec<String>,
     },
     /// The copy runs.
     Working {
@@ -211,7 +323,7 @@ pub(super) struct Add {
     focus: usize,
     /// Whether the first screen (no game yet) is the home of [`Step::Idle`].
     first: bool,
-    folder: PathBuf,
+    folders: Folders,
     /// A drop collected, not yet taken by the stage.
     queued: Vec<PathBuf>,
     want_pick: bool,
@@ -225,6 +337,8 @@ pub(super) struct Add {
     phone: bool,
     /// The files being added are picked documents: they cannot be moved, only copied.
     documents: bool,
+    /// On the chooser, the cursor of keys and pad is on its ADD button, not on a game.
+    on_button: bool,
 }
 
 impl Add {
@@ -233,7 +347,7 @@ impl Add {
             step: Step::Idle,
             focus: 0,
             first: false,
-            folder: PathBuf::new(),
+            folders: Folders::default(),
             queued: Vec::new(),
             want_pick: false,
             want_folder: false,
@@ -243,6 +357,7 @@ impl Add {
             note: None,
             phone: false,
             documents: false,
+            on_button: false,
         }
     }
 
@@ -250,7 +365,10 @@ impl Add {
         Self {
             first: true,
             phone: oag_mobile::MOBILE,
-            folder,
+            folders: Folders {
+                games: folder,
+                ..Folders::default()
+            },
             ..Self::new()
         }
     }
@@ -346,7 +464,32 @@ impl Launcher {
     /// The games folder, for a worker's judging and copying.
     #[must_use]
     pub fn games_folder(&self) -> &Path {
-        &self.add.folder
+        &self.add.folders.games
+    }
+
+    /// Where each kind of file is added to.
+    #[must_use]
+    pub fn folders(&self) -> &Folders {
+        &self.add.folders
+    }
+
+    /// This chooser adds each kind of file to `folders`.
+    #[must_use]
+    pub fn with_folders(mut self, folders: Folders) -> Self {
+        self.add.folders = folders;
+        self
+    }
+
+    /// The games the chooser lists as playable, for a DLC pack to say whether its game is there.
+    #[must_use]
+    pub fn installed_games(&self) -> Vec<String> {
+        self.rows
+            .iter()
+            .filter_map(|row| match &row.state {
+                State::Playable(title) => Some(title.name.to_string()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// The refusals' words, for a worker that judges.
@@ -406,12 +549,18 @@ impl Launcher {
 
     /// Whether the player pressed OPEN GAMES FOLDER: the stage opens it.
     pub fn take_folder_request(&mut self) -> Option<PathBuf> {
-        std::mem::take(&mut self.add.want_folder).then(|| self.add.folder.clone())
+        std::mem::take(&mut self.add.want_folder).then(|| self.add.folders.games.clone())
     }
 
     /// The folder would not open.
     pub fn set_no_folder(&mut self) {
-        let folder = self.add.folder.display().to_string().replace('\\', "/");
+        let folder = self
+            .add
+            .folders
+            .games
+            .display()
+            .to_string()
+            .replace('\\', "/");
         self.add.note = Some(
             self.indexes
                 .words
@@ -438,8 +587,22 @@ impl Launcher {
                 let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY")];
                 self.report(lines, play);
             }
-            Checked::Ask { files, game, plan } => {
-                self.add.step = Step::Ask { files, game, plan };
+            Checked::Placed => {
+                let lines = vec![self.indexes.words.say("OAG_ADD_ALREADY_PLACED")];
+                self.report(lines, None);
+            }
+            Checked::Ask {
+                files,
+                game,
+                plan,
+                notes,
+            } => {
+                self.add.step = Step::Ask {
+                    files,
+                    game,
+                    plan,
+                    notes,
+                };
                 // COPY is the safe first choice; CANCEL when a copy does not fit.
                 let buttons = self.ask_buttons();
                 self.add.focus = buttons
@@ -523,8 +686,10 @@ impl Launcher {
                 self.report(lines, None);
             }
             Added::Done {
+                kind,
                 game,
                 rows,
+                for_game,
                 left_behind,
             } => {
                 for path in &left_behind {
@@ -542,16 +707,20 @@ impl Launcher {
                     .iter()
                     .map(|path| path.display().to_string())
                     .collect();
-                let id = if kept.is_empty() {
-                    "OAG_ADD_DONE"
-                } else {
-                    "OAG_ADD_DONE_LEFT"
+                let id = match (kind, kept.is_empty()) {
+                    (Kind::Game, true) => "OAG_ADD_DONE",
+                    (Kind::Game, false) => "OAG_ADD_DONE_LEFT",
+                    (Kind::Dlc, true) => "OAG_ADD_DONE_DLC",
+                    (Kind::Mod, true) => "OAG_ADD_DONE_MOD",
+                    (Kind::Dlc | Kind::Mod, false) => "OAG_ADD_DONE_EXTRA_LEFT",
                 };
                 let line = self
                     .indexes
                     .words
                     .say(id)
                     .replace("{game}", &game)
+                    .replace("{name}", &game)
+                    .replace("{for}", for_game.unwrap_or_default())
                     .replace("{file}", &kept.join(", "));
                 self.report(vec![line], play);
             }
@@ -689,13 +858,19 @@ impl Launcher {
                 (say("OAG_ADD_HEADING"), lines)
             }
             Step::Picking | Step::Checking => (say("OAG_ADD_HEADING"), Vec::new()),
-            Step::Ask { game, plan, .. } => {
+            Step::Ask {
+                game, plan, notes, ..
+            } => {
                 let total = size(plan.total);
-                let mut lines = vec![
+                let mut lines = notes.clone();
+                if !notes.is_empty() {
+                    lines.push(String::new());
+                }
+                lines.push(
                     say("OAG_ADD_ASK_SPACE")
                         .replace("{need}", &total)
                         .replace("{free}", &plan.free.map_or_else(|| "?".to_string(), size)),
-                ];
+                );
                 if plan.same_volume {
                     lines.push(say("OAG_ADD_ASK_SAME_DRIVE"));
                 }

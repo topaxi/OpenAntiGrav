@@ -103,11 +103,11 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
     let words = oag_game::launcher::package::Words::default();
     let empty = oag_testdata::scratch::dir("launcher-add-omega-games");
     assert!(matches!(
-        oag_game::launcher::verdict(&[base.clone(), patch.clone()], empty.path(), &words),
+        oag_game::launcher::verdict(&[base.clone(), patch.clone()], empty.path(), &[], &words),
         oag_game::launcher::Verdict::Game { .. }
     ));
     let oag_game::launcher::Verdict::Refused(lines) =
-        oag_game::launcher::verdict(&[patch], empty.path(), &words)
+        oag_game::launcher::verdict(&[patch], empty.path(), &[], &words)
     else {
         panic!("an update alone is not a game")
     };

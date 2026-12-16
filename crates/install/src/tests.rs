@@ -491,7 +491,11 @@ fn a_set_judged_whole_is_placed_in_the_folder_the_judge_names_and_staged_beside_
     };
     assert_eq!(files, vec![dlc.join("pack.zip")]);
     assert!(staged_seen.lock().unwrap()[0].starts_with(images.join(STAGING)));
-    assert_eq!(listing(&images), Vec::<String>::new(), "nothing of it left in images");
+    assert_eq!(
+        listing(&images),
+        Vec::<String>::new(),
+        "nothing of it left in images"
+    );
     assert_eq!(listing(&dlc), ["pack.zip"]);
     assert!(from.join("pack.zip").exists(), "a copy keeps the original");
 }
@@ -510,6 +514,9 @@ fn a_set_the_judge_refuses_leaves_no_folder_and_the_original_where_it_was() {
     );
     assert_eq!(out, Outcome::Failed("not for this".to_string()));
     assert!(!root.join("dlc").exists());
-    assert!(from.join("notes.zip").exists(), "a refused move keeps the original");
+    assert!(
+        from.join("notes.zip").exists(),
+        "a refused move keeps the original"
+    );
     assert_eq!(listing(&root.join("images")), Vec::<String>::new());
 }

@@ -75,6 +75,7 @@ fn asked(plan: Plan) -> Launcher {
         files: vec![PathBuf::from("/x/g.iso")],
         game: "Wipeout Pulse".into(),
         plan,
+        notes: Vec::new(),
     });
     launcher
 }
@@ -83,7 +84,7 @@ fn asked(plan: Plan) -> Launcher {
 fn the_first_screen_offers_three_buttons_and_each_works_by_keyboard_pad_and_pointer() {
     let launcher = first();
     let words = labels(&launcher.draw_add());
-    for label in ["ADD A GAME", "OPEN GAMES FOLDER", "QUIT"] {
+    for label in ["ADD GAME, DLC OR MOD", "OPEN GAMES FOLDER", "QUIT"] {
         assert!(words.iter().any(|w| w == label), "{label} in {words:?}");
     }
 
@@ -102,7 +103,7 @@ fn the_first_screen_offers_three_buttons_and_each_works_by_keyboard_pad_and_poin
 
     // A click or a tap on each.
     let mut p = first();
-    click_on(&mut p, "ADD A GAME");
+    click_on(&mut p, "ADD GAME, DLC OR MOD");
     assert!(p.take_pick_request());
     let mut p = first();
     click_on(&mut p, "OPEN GAMES FOLDER");
@@ -131,19 +132,21 @@ fn a_dropped_file_is_taken_for_checking_and_a_refused_one_says_why_and_returns()
     let files = l.take_check_request().expect("the drop is checked");
     assert_eq!(files, std::slice::from_ref(&file));
     assert!(l.take_check_request().is_none(), "once");
-    let Verdict::Refused(lines) = verdict(&files, dir.path(), &words()) else {
+    let Verdict::Refused(lines) = verdict(&files, dir.path(), &[], &words()) else {
         panic!("a text file is not a game")
     };
     l.set_checked(Checked::Refused(lines));
     let shown = labels(&l.draw_add()).join("\n");
     assert!(shown.contains("notes.txt"), "{shown}");
     assert!(
-        shown.contains("This file is not a game OpenAntiGrav can play."),
+        shown.contains("This file is not a game, DLC or mod OpenAntiGrav can use."),
         "{shown}"
     );
     press(&mut l, Button::Cross);
     assert!(
-        labels(&l.draw_add()).iter().any(|w| w == "ADD A GAME"),
+        labels(&l.draw_add())
+            .iter()
+            .any(|w| w == "ADD GAME, DLC OR MOD"),
         "OK is back at the first screen"
     );
 }
@@ -242,6 +245,8 @@ fn a_finished_add_lists_the_game_and_play_starts_it() {
     };
     assert_eq!(
         l.finish_add(Added::Done {
+            kind: Kind::Game,
+            for_game: None,
             game: "Wipeout Pulse".into(),
             rows: vec![row],
             left_behind: Vec::new()
@@ -262,6 +267,8 @@ fn a_move_that_left_the_original_says_the_game_plays_and_names_the_file() {
     click_on(&mut l, "COPY, KEEP THE ORIGINAL");
     l.take_copy_request().unwrap();
     l.finish_add(Added::Done {
+        kind: Kind::Game,
+        for_game: None,
         game: "Wipeout Pulse".into(),
         rows: Vec::new(),
         left_behind: vec!["old/g.iso".into()],
@@ -299,7 +306,8 @@ fn a_game_with_nothing_in_it_is_refused_in_the_launchers_own_words() {
     writer.start_file("sce_sys/param.sfo", options).unwrap();
     writer.write_all(b"not an sfo").unwrap();
     writer.finish().unwrap();
-    let Verdict::Refused(lines) = verdict(std::slice::from_ref(&path), dir.path(), &words()) else {
+    let Verdict::Refused(lines) = verdict(std::slice::from_ref(&path), dir.path(), &[], &words())
+    else {
         panic!("a zip with no game in it is not a game")
     };
     assert!(
@@ -313,7 +321,7 @@ fn an_update_package_alone_is_refused_for_want_of_its_game() {
     let dir = oag_testdata::scratch::dir("add-patch");
     let file = dir.join("update.pkg");
     std::fs::write(&file, b"nothing like a package").unwrap();
-    let Verdict::Refused(lines) = verdict(&[file], dir.path(), &words()) else {
+    let Verdict::Refused(lines) = verdict(&[file], dir.path(), &[], &words()) else {
         panic!()
     };
     assert!(!lines.is_empty());
@@ -352,7 +360,7 @@ fn a_start_with_only_refused_files_is_the_first_screen_with_the_reasons_above_it
         shown.contains("x.iso: This PS3 image is encrypted."),
         "{shown}"
     );
-    assert!(shown.contains("ADD A GAME") && shown.contains("QUIT"));
+    assert!(shown.contains("ADD GAME, DLC OR MOD") && shown.contains("QUIT"));
 }
 
 #[test]
@@ -382,7 +390,10 @@ fn phone() -> Launcher {
 fn the_phones_first_screen_has_only_add_a_game_and_no_drop_line() {
     let mut launcher = phone();
     let shown = labels(&launcher.draw_add());
-    assert!(shown.iter().any(|w| w == "ADD A GAME"), "{shown:?}");
+    assert!(
+        shown.iter().any(|w| w == "ADD GAME, DLC OR MOD"),
+        "{shown:?}"
+    );
     for gone in ["OPEN GAMES FOLDER", "QUIT"] {
         assert!(!shown.iter().any(|w| w == gone), "{gone} hidden: {shown:?}");
     }
@@ -407,7 +418,7 @@ fn the_phones_first_screen_has_only_add_a_game_and_no_drop_line() {
     let mut by_pad = phone();
     press(&mut by_pad, Button::Cross);
     assert!(by_pad.take_pick_request(), "the pad opens the picker");
-    click_on(&mut launcher, "ADD A GAME");
+    click_on(&mut launcher, "ADD GAME, DLC OR MOD");
     assert!(launcher.take_pick_request(), "a tap opens the picker");
     launcher.set_no_dialog();
     let shown = labels(&launcher.draw_add()).join("\n");
@@ -425,6 +436,7 @@ fn a_picked_document_is_copied_never_moved() {
         files: vec![PathBuf::from("cache/picked/g.chd")],
         game: "Wipeout Pulse".into(),
         plan: plan(10, 100, false),
+        notes: Vec::new(),
     });
     assert_eq!(launcher.actions(), [Action::Copy, Action::Cancel]);
     let shown = labels(&launcher.draw_add()).join("\n");
@@ -441,6 +453,7 @@ fn a_picked_document_is_copied_never_moved() {
         files: vec![PathBuf::from("/x/g.iso")],
         game: "Wipeout Pulse".into(),
         plan: plan(10, 100, false),
+        notes: Vec::new(),
     });
     assert_eq!(
         desktop.actions(),
@@ -490,6 +503,7 @@ fn the_phones_screens_fit_the_screen_at_their_larger_size() {
         files: vec![PathBuf::from("document/g.chd")],
         game: "A VERY LONG TITLE OF A WIPEOUT GAME FILE NAME.CHD".into(),
         plan: plan(3_700_000_000, 13_800_000_000, false),
+        notes: Vec::new(),
     });
     fits(&ask);
     for trouble in [
@@ -501,4 +515,173 @@ fn the_phones_screens_fit_the_screen_at_their_larger_size() {
         ask.set_pick_failed(trouble);
         fits(&ask);
     }
+}
+
+fn row(name: &str) -> Candidate {
+    Candidate {
+        source: format!("games/{name}"),
+        name: name.to_string(),
+        platform: oag_disc::Platform::Psp,
+        serial: Some("UCUS-98712".to_string()),
+        state: State::Playable(oag_pulse::TITLE),
+    }
+}
+
+fn chooser(cards: bool) -> Launcher {
+    let launcher = Launcher::new(vec![row("a.chd"), row("b.chd")]).with_folders(Folders {
+        games: PathBuf::from("games"),
+        ..Folders::default()
+    });
+    if cards {
+        launcher.with_cards(
+            super::super::cards::Words::default(),
+            std::collections::BTreeMap::new(),
+        )
+    } else {
+        launcher
+    }
+}
+
+fn hover(launcher: &mut Launcher, at: (f32, f32), clicked: bool) -> Option<String> {
+    launcher.pointer(&Pointer {
+        at: Some(at),
+        moved: true,
+        clicked,
+        ..Pointer::default()
+    })
+}
+
+fn centre(rect: [f32; 4]) -> (f32, f32) {
+    (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0)
+}
+
+#[test]
+fn a_chooser_with_games_offers_the_button_in_the_list_and_in_the_cards() {
+    for cards in [false, true] {
+        let launcher = chooser(cards);
+        let mut out = Vec::new();
+        launcher.draw_add_button(&mut out);
+        assert!(
+            labels(&out).iter().any(|w| w == "ADD GAME, DLC OR MOD"),
+            "cards: {cards}"
+        );
+    }
+}
+
+#[test]
+fn the_button_sits_between_the_cards_and_the_footer_and_clear_of_both() {
+    let launcher = chooser(true);
+    let [x, y, w, h] = launcher.add_button_rect();
+    assert!(
+        y + h <= super::super::SCREEN.1 - 20.0,
+        "above the footer's keys"
+    );
+    assert!(
+        x + w <= super::super::SCREEN.0 / 2.0,
+        "left of the build label"
+    );
+    for count in 1..=12 {
+        for notes in 0..=super::super::cards::MAX_NOTES {
+            let cards = super::super::cards::layout(count, notes);
+            assert!(
+                cards.iter().all(|c| c[1] + c[3] + 12.0 <= y),
+                "{count} cards, {notes} notes reach the button"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_click_on_the_button_opens_the_picker_and_hover_focuses_it() {
+    for cards in [false, true] {
+        let mut launcher = chooser(cards);
+        let at = centre(launcher.add_button_rect());
+        let mut moved = Pointer {
+            at: Some(at),
+            moved: true,
+            ..Pointer::default()
+        };
+        assert!(launcher.pointer(&moved).is_none());
+        assert!(
+            launcher.add_button_focused(),
+            "hover focuses (cards: {cards})"
+        );
+        assert!(!launcher.take_pick_request());
+        moved.clicked = true;
+        assert!(
+            launcher.pointer(&moved).is_none(),
+            "a click never boots a game"
+        );
+        assert!(launcher.take_pick_request(), "cards: {cards}");
+        assert_eq!(launcher.add_page(), Some("launcher-add-picking"));
+    }
+}
+
+#[test]
+fn a_click_on_a_game_boots_it_and_moving_off_the_button_unfocuses_it() {
+    let mut launcher = chooser(false);
+    let button = centre(launcher.add_button_rect());
+    hover(&mut launcher, button, false);
+    assert!(launcher.add_button_focused());
+    hover(&mut launcher, (200.0, super::super::FIRST_ROW + 2.0), false);
+    assert!(!launcher.add_button_focused());
+    let picked = hover(&mut launcher, (200.0, super::super::FIRST_ROW + 2.0), true);
+    assert_eq!(picked.as_deref(), Some("games/a.chd"));
+}
+
+#[test]
+fn keys_and_pad_reach_the_button_past_the_last_game_and_press_it() {
+    for cards in [false, true] {
+        let mut launcher = chooser(cards);
+        let mut input = Input::new();
+        let mut press_one = |launcher: &mut Launcher, button: Button| {
+            input.begin_frame(0);
+            input.begin_frame(button.bit());
+            launcher.update(&mut input, Button::Circle)
+        };
+        if cards {
+            // Two cards on one row: down has no card below it.
+            press_one(&mut launcher, Button::Down);
+        } else {
+            press_one(&mut launcher, Button::Down);
+            assert!(!launcher.add_button_focused(), "a game is below the first");
+            press_one(&mut launcher, Button::Down);
+        }
+        assert!(launcher.add_button_focused(), "cards: {cards}");
+        assert!(
+            press_one(&mut launcher, Button::Cross).is_none(),
+            "X never boots a game"
+        );
+        assert!(launcher.take_pick_request(), "cards: {cards}");
+        launcher.set_picked(Vec::new());
+        press_one(&mut launcher, Button::Up);
+        assert!(!launcher.add_button_focused(), "up goes back to the games");
+    }
+}
+
+#[test]
+fn the_button_is_not_offered_where_the_add_screen_or_a_notice_is() {
+    assert!(!first().shows_add_button(), "the first screen has its own");
+    assert!(!Launcher::not_found(vec!["x".into()]).shows_add_button());
+    let mut asking = chooser(false);
+    asking.dropped(Path::new("x.txt"));
+    asking.take_check_request();
+    assert!(!asking.shows_add_button(), "the add flow is the screen");
+}
+
+#[test]
+fn a_drop_on_a_chooser_with_games_is_judged_against_the_folders_it_was_given() {
+    let launcher = chooser(false).with_folders(Folders {
+        games: PathBuf::from("g"),
+        dlc: PathBuf::from("d"),
+        mods: PathBuf::from("m"),
+    });
+    assert_eq!(launcher.folders().dlc, PathBuf::from("d"));
+    assert_eq!(launcher.games_folder(), Path::new("g"));
+    assert!(
+        launcher
+            .installed_games()
+            .iter()
+            .all(|g| g == oag_pulse::TITLE.name)
+    );
 }

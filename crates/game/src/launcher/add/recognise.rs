@@ -1,0 +1,164 @@
+//! What a file dropped or picked on the chooser is besides a game: a Pulse or Pure DLC pack, or a
+//! mod (`docs/ui/launcher.md`, "Adding a game, DLC or a mod").
+//!
+//! By content, never by extension: a `.zip` may be a DLC pack, a mod, a texture pack or a zipped
+//! `.vpk`. Each kind is read by the reader the engine already has for it
+//! ([`oag_source::dlc::probe`], [`oag_mod::Mod::open`]); nothing here parses a format.
+
+use std::path::{Path, PathBuf};
+
+use super::{super::package::Words, Verdict};
+
+/// What was recognised in one file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Extra {
+    /// A DLC pack for `game`.
+    Dlc {
+        /// The game it is for.
+        game: &'static str,
+    },
+    /// A mod, or a texture pack.
+    Mod {
+        /// The name its manifest gives it.
+        name: String,
+        /// Whether it is a texture pack.
+        texture_pack: bool,
+        /// Whether it carries code the extension host runs.
+        code: bool,
+    },
+}
+
+/// The folders each kind of file is put in, each one on the search path its reader walks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Folders {
+    /// Disc images and game packages: `<data dir>/oag/images`.
+    pub games: PathBuf,
+    /// DLC packs.
+    pub dlc: PathBuf,
+    /// Mods and texture packs.
+    pub mods: PathBuf,
+}
+
+impl Folders {
+    /// The folder each kind is added to: the per-user one when the search list holds it, else the
+    /// first folder the list names (a command line, `$OAG_DLC` or `$OAG_MODS` replaces the list).
+    #[must_use]
+    pub fn resolve(dlc_roots: &[PathBuf], mod_bases: &[PathBuf]) -> Self {
+        let user = |kind: &str| dirs::data_dir().map(|data| data.join("oag").join(kind));
+        Self {
+            games: oag_source::source::games_folder(),
+            dlc: folder_in(dlc_roots, user("dlc")),
+            mods: folder_in(mod_bases, oag_mod::user_mods_dir()),
+        }
+    }
+}
+
+fn folder_in(list: &[PathBuf], preferred: Option<PathBuf>) -> PathBuf {
+    match preferred {
+        Some(path) if list.contains(&path) || list.is_empty() => path,
+        Some(path) => list.first().cloned().unwrap_or(path),
+        None => list.first().cloned().unwrap_or_default(),
+    }
+}
+
+/// What `file` is when it is a DLC pack or a mod, `Err` with the reason when it is one that
+/// cannot be added, `None` when it is neither (it may still be a game).
+///
+/// Reads the file: a worker.
+pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<String>>> {
+    let kind = file
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let shown = file
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let is_zip = oag_source::dlc::is_zip(file);
+    if !is_zip && kind.as_deref() != Some("oagmod") {
+        return None;
+    }
+    if let Ok(module) = oag_mod::Mod::open(file) {
+        return Some(Ok(Extra::Mod {
+            name: module.manifest.name.clone(),
+            texture_pack: module.manifest.texture_pack.is_some(),
+            code: module.manifest.extension.is_some(),
+        }));
+    }
+    if kind.as_deref() == Some("oagmod") {
+        return Some(Err(vec![
+            format!("{shown}:"),
+            words.say("OAG_ADD_MOD_UNREADABLE"),
+        ]));
+    }
+    match oag_source::dlc::probe(file)? {
+        oag_source::dlc::Content::Pulse => Some(Ok(Extra::Dlc {
+            game: oag_pulse::TITLE.name,
+        })),
+        oag_source::dlc::Content::Pure => Some(Ok(Extra::Dlc {
+            game: oag_pure::TITLE.name,
+        })),
+        oag_source::dlc::Content::PureEncrypted => Some(Err(vec![
+            format!("{shown}:"),
+            words.say("OAG_NOTICE_PURE_DLC_ENCRYPTED"),
+        ])),
+    }
+}
+
+/// Judges a batch in which at least one file is a DLC pack or a mod: all the files must be one
+/// kind, for one game when DLC.
+pub(super) fn batch(
+    files: &[PathBuf],
+    found: Vec<Extra>,
+    installed: &[String],
+    words: &Words,
+) -> Verdict {
+    let names = |files: &[PathBuf]| -> Vec<String> {
+        files
+            .iter()
+            .filter_map(|f| f.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .collect()
+    };
+    if found.len() != files.len() {
+        return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+    }
+    match &found[0] {
+        Extra::Dlc { game } => {
+            if !found
+                .iter()
+                .all(|e| matches!(e, Extra::Dlc { game: g } if g == game))
+            {
+                return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+            }
+            Verdict::Dlc {
+                name: names(files).join(", "),
+                game,
+                installed: installed.iter().any(|g| g == game),
+            }
+        }
+        Extra::Mod { .. } => {
+            let mut shown = Vec::new();
+            let (mut texture_pack, mut code) = (true, false);
+            for each in &found {
+                let Extra::Mod {
+                    name,
+                    texture_pack: pack,
+                    code: runs,
+                } = each
+                else {
+                    return Verdict::Refused(vec![words.say("OAG_ADD_MIXED")]);
+                };
+                shown.push(name.clone());
+                texture_pack &= *pack;
+                code |= *runs;
+            }
+            Verdict::Mod {
+                name: shown.join(", "),
+                texture_pack,
+                code,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

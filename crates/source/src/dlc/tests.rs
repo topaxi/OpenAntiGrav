@@ -385,8 +385,16 @@ fn a_zip_is_probed_by_what_its_members_are_and_nothing_is_written() {
     assert_eq!(probe(&pulse), Some(Content::Pulse));
     assert_eq!(probe(&pure), Some(Content::Pure));
     assert_eq!(probe(&encrypted), Some(Content::PureEncrypted));
-    assert_eq!(probe(&photos), None, "a zip that holds no archive is no pack");
-    assert_eq!(probe(&renamed), Some(Content::Pulse), "the name does not decide");
+    assert_eq!(
+        probe(&photos),
+        None,
+        "a zip that holds no archive is no pack"
+    );
+    assert_eq!(
+        probe(&renamed),
+        Some(Content::Pulse),
+        "the name does not decide"
+    );
     assert_eq!(probe(&dir.join("missing.zip")), None);
     let seen = std::fs::read_dir(&*dir).unwrap().count();
     assert_eq!(seen, 5, "probing made nothing");

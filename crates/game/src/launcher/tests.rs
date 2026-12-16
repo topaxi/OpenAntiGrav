@@ -61,8 +61,15 @@ fn the_cursor_wraps_in_both_directions() {
     launcher.update(&mut input, Button::Circle);
     assert_eq!(launcher.cursor(), 1);
 
+    // Past the last game is the ADD button; down again is the first game.
     press(&mut input, Button::Down);
     launcher.update(&mut input, Button::Circle);
+    assert!(launcher.add_button_focused());
+    assert_eq!(launcher.cursor(), 1);
+    input.begin_frame(0);
+    press(&mut input, Button::Down);
+    launcher.update(&mut input, Button::Circle);
+    assert!(!launcher.add_button_focused());
     assert_eq!(launcher.cursor(), 0);
 }
 

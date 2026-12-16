@@ -252,12 +252,14 @@ impl Launcher {
     }
 
     /// Moves a row up or down, to the card nearest below or above.
-    fn move_row(&mut self, down: bool) {
+    fn move_row(&mut self, down: bool) -> bool {
         let list = self.card_list();
-        let Some(cards) = &self.cards else { return };
+        let Some(cards) = &self.cards else {
+            return false;
+        };
         let rects = layout(list.len(), self.note_lines().len());
         let Some(from) = rects.get(cards.focus).copied() else {
-            return;
+            return false;
         };
         let centre = |r: [f32; 4]| r[0] + r[2] / 2.0;
         let target = rects
@@ -280,6 +282,15 @@ impl Launcher {
             .map(|(at, _)| at);
         if let Some(at) = target {
             self.focus_card(at);
+        }
+        target.is_some()
+    }
+
+    /// Moves the focus to the first card that opens.
+    pub(super) fn focus_first_card(&mut self) {
+        let list = self.card_list();
+        if let Some(first) = list.iter().position(|card| self.selectable_card(card)) {
+            self.focus_card(first);
         }
     }
 
@@ -306,8 +317,8 @@ impl Launcher {
         if input.take(Button::Left) {
             self.move_focus(-1);
         }
-        if input.take(Button::Down) {
-            self.move_row(true);
+        if input.take(Button::Down) && !self.move_row(true) {
+            self.reach_add_button();
         }
         if input.take(Button::Up) {
             self.move_row(false);
@@ -393,7 +404,14 @@ impl Launcher {
         self.draw_steam_message(&mut out);
         for (index, (card, rect)) in list.iter().zip(&rects).enumerate() {
             let badge = shares_title(&list, card);
-            self.draw_card(&mut out, sheet, card, *rect, index == cards.focus, badge);
+            self.draw_card(
+                &mut out,
+                sheet,
+                card,
+                *rect,
+                index == cards.focus && !self.add_button_focused(),
+                badge,
+            );
         }
         for (index, note) in notes.iter().enumerate() {
             out.push(super::text(
@@ -855,11 +873,11 @@ fn contain(rect: [f32; 4], aspect: f32) -> [f32; 4] {
 }
 
 const AREA_TOP: f32 = 40.0;
-const AREA_BOTTOM: f32 = 244.0;
+const AREA_BOTTOM: f32 = 226.0;
 const AREA_SIDE: f32 = 12.0;
 const NOTES_BOTTOM: f32 = AREA_BOTTOM;
 const NOTE: f32 = 11.0;
-const MAX_NOTES: usize = 4;
+pub(super) const MAX_NOTES: usize = 4;
 const GAP: f32 = 8.0;
 const CAPTION: f32 = 12.0;
 const ASPECT: f32 = 16.0 / 9.0;

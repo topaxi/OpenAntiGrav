@@ -437,13 +437,13 @@ OAG_LAUNCHER_QUIT = { text = "ESC BEENDEN", human = false }
 # Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
 OAG_ADD_HEADING = { text = "NOCH KEIN SPIEL", human = false }
 OAG_ADD_INTRO = { text = "Füge deine eigene Kopie eines Wipeout-Spiels hinzu, um es zu spielen.", human = false }
-OAG_ADD_BUTTON_ADD = { text = "SPIEL HINZUFÜGEN", human = false }
+OAG_ADD_BUTTON_ADD = { text = "SPIEL, DLC ODER MOD HINZUFÜGEN", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "SPIELEORDNER ÖFFNEN", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "BEENDEN", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast.", human = false }
-OAG_ADD_DROP = { text = "Du kannst eine Spieldatei auch hierher ziehen.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure und HD: .iso oder .chd. 2048: .vpk oder .zip. Omega: .pkg, mit dem Update, falls du es hast. DLC: .zip. Mods: .zip oder .oagmod.", human = false }
+OAG_ADD_DROP = { text = "Du kannst eine Datei auch hierher ziehen.", human = false }
 OAG_ADD_NO_DIALOG = { text = "Das Dateifenster ließ sich nicht öffnen. Nutze SPIELEORDNER ÖFFNEN und lege dein Spiel dort ab.", human = false }
-OAG_ADD_NO_PICKER = { text = "Die Dateiauswahl ließ sich nicht öffnen. Versuche SPIEL HINZUFÜGEN noch einmal.", human = false }
+OAG_ADD_NO_PICKER = { text = "Die Dateiauswahl ließ sich nicht öffnen. Versuche SPIEL, DLC ODER MOD HINZUFÜGEN noch einmal.", human = false }
 OAG_ADD_ASK_HEAD = { text = "{game} HINZUFÜGEN", human = false }
 OAG_ADD_ASK_SPACE = { text = "Benötigter Platz: {need}. Freier Platz: {free}.", human = false }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Verschieben braucht keinen zusätzlichen Platz.", human = false }
@@ -458,7 +458,7 @@ OAG_ADD_CANCELLED = { text = "Abgebrochen. Deine Originaldatei wurde nicht verä
 OAG_ADD_FAILED = { text = "Das hat nicht geklappt: {reason}. Deine Originaldatei wurde nicht verändert.", human = false }
 OAG_ADD_DONE = { text = "{game} ist bereit zum Spielen.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} ist bereit zum Spielen. Das Original ließ sich nicht entfernen: {file}", human = false }
-OAG_ADD_NOT_A_GAME = { text = "Diese Datei ist kein Spiel, das OpenAntiGrav abspielen kann.", human = false }
+OAG_ADD_NOT_A_GAME = { text = "Diese Datei ist kein Spiel, DLC oder Mod, das OpenAntiGrav nutzen kann.", human = false }
 OAG_ADD_FILE_WONT_OPEN = { text = "Die Datei ließ sich nicht öffnen. Vielleicht wurde sie verschoben oder gelöscht.", human = false }
 OAG_ADD_FILE_CUT_SHORT = { text = "Die Datei ließ sich nicht bis zum Ende lesen. Vielleicht wurde sie verschoben oder gelöscht.", human = false }
 OAG_ADD_FILE_UNREADABLE = { text = "Die Datei ließ sich nicht lesen.", human = false }
@@ -520,6 +520,18 @@ OAG_NOTICE_OK_DONT_SHOW_AGAIN = { text = "OK, NICHT MEHR ANZEIGEN", human = fals
 
 [untranslated]
 ids = [
+    # Adding DLC and mods from the chooser; no translation pass yet.
+    "OAG_ADD_KIND_DLC",
+    "OAG_ADD_DLC_NO_GAME",
+    "OAG_ADD_KIND_MOD",
+    "OAG_ADD_KIND_MOD_CODE",
+    "OAG_ADD_KIND_PACK",
+    "OAG_ADD_DONE_DLC",
+    "OAG_ADD_DONE_MOD",
+    "OAG_ADD_DONE_EXTRA_LEFT",
+    "OAG_ADD_ALREADY_PLACED",
+    "OAG_ADD_MIXED",
+    "OAG_ADD_MOD_UNREADABLE",
     # ADVERT BOARDS; no translation pass yet.
     "OAG_GRAPHICS_ADVERT_CARDS",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
