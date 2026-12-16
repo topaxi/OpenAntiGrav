@@ -698,16 +698,16 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "cranelift-assembler-x64"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
-copyright = ["Repository: https://crates.io/crates/cranelift-assembler-x64/0.138.0"]
-source = "https://crates.io/crates/cranelift-assembler-x64/0.138.0"
+copyright = ["Repository: https://crates.io/crates/cranelift-assembler-x64/0.138.1"]
+source = "https://crates.io/crates/cranelift-assembler-x64/0.138.1"
 texts = ["Apache-2.0", "LLVM-exception"]
 targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-bforest"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -716,7 +716,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-bitset"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -725,7 +725,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-codegen"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -734,7 +734,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-codegen-shared"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -743,7 +743,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-control"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -752,7 +752,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-entity"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -761,7 +761,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-frontend"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -770,7 +770,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cranelift-native"
-version = "0.138.0"
+version = "0.138.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Cranelift Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -2399,7 +2399,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "pulley-interpreter"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Pulley Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime/tree/main/pulley"
@@ -3515,7 +3515,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -3524,7 +3524,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-environ"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -3533,7 +3533,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-internal-component-util"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -3542,16 +3542,16 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-internal-core"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
-source = "https://crates.io/crates/wasmtime-internal-core/51.0.0"
+source = "https://crates.io/crates/wasmtime-internal-core/51.0.1"
 texts = ["Apache-2.0", "LLVM-exception"]
 targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-internal-cranelift"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -3560,7 +3560,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-internal-jit-icache-coherence"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"
@@ -3569,7 +3569,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "wasmtime-internal-unwinder"
-version = "51.0.0"
+version = "51.0.1"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: The Wasmtime Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime"

@@ -57,17 +57,6 @@ the numbers below is measured unless it says so.
   Wait for the stable release; reopen as an `oag-game` and `oag-view` migration
   lane then. It also turns the startup panic on an X server without RandR into an
   error (`docs/rendering/dynamic-resolution.md`); it does not make one work.
-- **wasmtime 51.0.0 is stable (2026-11-20) and ready to open as a lane.** Ours
-  is the exact pin `=50.0.3` on purpose (determinism: fuel, NaN
-  canonicalisation, ABI word). Gains: faster compile of host-defined functions
-  ([#14517](https://github.com/bytecodealliance/wasmtime/pull/14517)) and the
-  advisories in its notes (none reachable from `oag-modhost`). It does **not**
-  remove the second `sha2`/`generic-array` copy: `cranelift-codegen` 0.138.0
-  still requires `sha2 ^0.10.2`. `MemoryType::new` and `TableType::new` now
-  return `Result`; `crates/modhost/src` calls neither. Measuring command: the
-  extension ground truths and the mod hash tests of `oag-modhost`, plus
-  `cargo tree -d`; the mod author skill needs a look only if `oag-ext-abi`
-  moves. Size M (45), difficulty medium (50).
 - **web-transport-quinn 0.14 follow-ups** (the bump itself landed with `rind`
   as the provider; `docs/architecture/dependency-upgrades.md`, ranked row 6).
   Unadopted: `with_system_roots` for a CA-signed public server,
