@@ -256,15 +256,23 @@ before and one after each of 110 grabs. A pair is used when both sides draw (rat
 (`+0x190` within 0.03, ratio within 0.05). The draw returns before its store when the ratio is 0.1 or less, so `+0x190`
 of a hidden or off-screen rival is stale: the same return skips the walk's retarget, so a hidden flare's walk settles
 and stays. Camera rows `0x815cbd80` (position in the fourth), view index `0x815192b4` (-1, read as 0), scales
-`0x818af200`. Captures: `data/reference/2048-flare-after-go/`.
+`0x818af200`. Raw captures (guest memory, so never in a repository): `data/saves/2048/flare-after-go/run{A,B,C}.jsonl.zst`.
 
-| Boot | Player | Lit pairs after GO | Within 0.03 of `+0x190` | Same with `view_scale` 1 (ours) | In a window ramp: with / without | `view_scale` |
+```sh
+FLARE_NO_RETRY=1 FLARE_HOLD=0 python3 scripts/vita-2048-flare-probe.py OUT.jsonl --out DIR --walk --dismiss-popup \
+    --node 295 60 --burst 110 --ram-read x=0x81000000:u32 --oag-game /bin/true --skip-craft-offset
+```
+
+under the private-profile environment of [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md). The save
+must have "2048 - Event 1" passed, or Queens Mall is not open (a fresh profile has one node).
+
+| Run | Player | Lit pairs after GO | Within 0.03 of `+0x190` | Same with `view_scale` 1 (ours) | In a window ramp: with / without | `view_scale` |
 | --- | --- | ---: | ---: | ---: | --- | --- |
-| 1 | stands | 28 | 28 | 25 | 3 of 3 / 1 of 3 | 0.906 |
-| 2 | accelerator held | 150 | 148 | 81 | 73 of 75 / 8 of 75 | 0.906 to 1.454 |
-| 3 | accelerator held | 153 | 153 | 101 | 57 of 57 / 5 of 57 | 0.906 to 1.493 |
+| A | stands | 28 | 28 | 25 | 3 of 3 / 1 of 3 | 0.906 |
+| B | accelerator held | 150 | 148 | 81 | 73 of 75 / 8 of 75 | 0.906 to 1.454 |
+| C | accelerator held | 153 | 153 | 101 | 57 of 57 / 5 of 57 | 0.906 to 1.493 |
 
-**The centre rival with the player standing** (boot 1, one boot; 43.6 units at GO, ratio 0.51 to 0.65). Ours is the same slot's
+**The centre rival with the player standing** (run A, one run; 43.6 units at GO, ratio 0.51 to 0.65). Ours is the same slot's
 terms on `main`, every start forced on, query not computed (it is on the GPU):
 
 | Seconds after GO | Original distance | window | facing | `+0x190` | Ours distance | window | facing | before the ratio and the cap |
@@ -277,21 +285,22 @@ terms on `main`, every start forced on, query not computed (it is on the GPU):
 | 2.3 to 2.5 | 312 | 0.00 | 0.97 | 0.00 | gone | 0 | - | 0 |
 
 So the original holds about 0.5 for a second after GO and then falls with the distance window. It is not a straight line
-from GO, as this page said before. The two sides time the fall within a few tenths of a second (ours' 1 scale and
+from GO, as this page said before. The timing was seen before (boot 3 of "The start delay": 0.55 at GO, 0 at `t100` 7.15
+with GO at 5.1; run A reads 0.50 at GO and 0 by 7.38). The two sides time the fall within a few tenths of a second (ours' 1 scale and
 slower rival partly cancel here). What differs is the level: the original's ratio of 0.6 keeps the product under the
 cap, where its walk shows, and ours reads 1.00 for this slot ("Ratios on the Mall grid") and sits on 0.75.
 
-The nozzle pixel follows the term (boot 1, 12 x 8 box at the projected flare): mean red 13 to 19 while `+0x190` is 0,
+The nozzle pixel follows the term (run A, 12 x 8 box at the projected flare): mean red 13 to 19 while `+0x190` is 0,
 102 to 119 at about 0.5.
 
 **With the accelerator held** the original's field of view widens with speed, `view_scale` reaches 1.49, and a rival's
 window moves with it: the far ramp starts at `132 / view_scale` units (89 at 1.49) and the near one ends at
-`32 / view_scale`. Across the lit pairs of boots 2 and 3 the alpha's standard deviation is 0.23 to 0.26, with 46 to
+`32 / view_scale`. Across the lit pairs of runs B and C the alpha's standard deviation is 0.23 to 0.26, with 46 to
 55 % of them on the cap. Ours' own run held on `main` (not the same trajectory, so context only): its camera widens from
 60 to 83 degrees while the distance is taken unscaled.
 
 **The size jitter is -1 to 1, not 0 to 1** (confidence 92). `EngineFlare_Update` draws `+0x254` (the fourth word of
-`+0x248`) from its third random-range call, with the bounds -1.0 and 1.0, on every update; 1,760 reads a boot span
+`+0x248`) from its third random-range call, with the bounds -1.0 and 1.0, on every update; 1,760 reads a run span
 -1.00 to 1.00 with mean 0.006. The draw's half-height is `2 + 0.5 * jitter + 3 * alpha`, so the original's quad
 breathes by half a unit either way every frame. Ours draws 0..1 (HD's): a quarter unit larger on average and half the
 swing. `+0x248` and `+0x24c` hold -0.2 to 0.2 and the sprite draw does not use them. Near rivals do not show it: the
@@ -301,9 +310,9 @@ swing. `+0x248` and `+0x24c` hold -0.2 to 0.2 and the sprite draw does not use t
 camera the view draws with (2048's window law only). Whether the player's own FOV setting feeds it is a choice: the
 original has none. (2) Draw 2048's radius jitter from -1..1.
 
-**Omega: not checked in code, not checkable live.** Neither v1.0 nor v1.07 `eboot.bin` holds 32.5 degrees, its
-tangent or its cotangent as `f32`, which does not rule out a scale computed another way; its flare draw is unread and
-shadPS4 gives no memory readout.
+**Omega: not checkable live (shadPS4 gives no memory readout).** Statically, neither v1.0 nor v1.07 `eboot.bin` holds
+32.5 degrees, its tangent or its cotangent as `f32` or `f64`. That does not rule out a scale computed another way; its
+flare draw is unread.
 
 ## What ours does, and the pairs (2026-12-14)
 

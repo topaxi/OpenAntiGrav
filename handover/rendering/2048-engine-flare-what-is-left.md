@@ -19,8 +19,9 @@ The law, the tuning file and what ours draws are on
 - **Ready to wire: the view scale** (`engine-flare.md`, "In the race"). The original multiplies the camera-to-flare
   distance by `tan(vfov / 2) / tan(32.5 deg)` (0.906 at rest, up to 1.49 at speed); ours takes 1. In
   `Race::sprite_flares` / `SpriteTuning::unclamped_law` (`crates/fx/src/exhaust/hd.rs`,
-  `crates/raceplay/src/effects.rs`), 2048's window law only. Matched on 329 of 331 lit after-GO reads over three boots.
-- **Ready to wire: the radius jitter is -1..1** (same section); `Sprite::advance` draws 0..1 for every title.
+  `crates/raceplay/src/effects.rs`), 2048's window law only. Matched on 329 of 331 lit after-GO reads over three runs.
+- **Ready to wire: the radius jitter is -1..1** (same section); `Sprite::advance` draws 0..1 for every title, so
+  change it for 2048's window law only: HD's range is HD's own read.
 - **What is left of "too static" after those two (measure).** With the player standing, the centre rival's query ratio
   reads 0.6 in the original and 1.00 in ours, so ours sits on the 0.75 cap and hides the noise walk. In the race the
   original's ratio is mostly 1.00 and it sits on the cap about half the time too. Re-run a ratio comparison after the
