@@ -83,6 +83,29 @@ fn a_room_lacking_a_mod_is_dimmed_and_names_it() {
     assert_eq!(screen.confirm(), None, "the dimmed one answers nothing");
 }
 
+/// Another version of one mod and a second one lacking: both named, in that order.
+#[test]
+fn a_room_names_the_other_version_before_the_lacking_mod() {
+    let entry = |id: &str, version: &str| oag_replay::RaceMod {
+        id: id.into(),
+        name: id.trim_start_matches("oag.").into(),
+        version: version.into(),
+        ..oag_replay::RaceMod::default()
+    };
+    let mut other = room(2, "bob", 1, false);
+    other.player_hosted = true;
+    other.differing = vec![entry("oag.rebalance", "1.1.0")];
+    other.missing = vec![entry("oag.slipstream", "1.0.0")];
+    let screen = list(&[other]);
+    assert_eq!(
+        screen.note(0),
+        Some(
+            "YOU HAVE ANOTHER VERSION OF: REBALANCE (OAG.REBALANCE) 1.1.0 \
+             YOU LACK THE MOD: SLIPSTREAM (OAG.SLIPSTREAM)"
+        )
+    );
+}
+
 #[test]
 fn every_room_is_a_row_and_a_closed_one_cannot_be_chosen() {
     let mut screen = list(&[room(1, "ada", 1, true), room(2, "bob", 8, false)]);
