@@ -247,3 +247,93 @@ fn copy_in_refused(root: &Path, file: &Path) -> Value {
     );
     drive(root, &["--launcher"], &script)
 }
+
+/// The 2048 package set `scripts/make-test-vpk.sh` builds from the extracted game: a game, a patch
+/// and two DLC `.vpk`, hard-linked into `dir`. `None` where there is no set.
+fn vita_set(dir: &Path) -> Option<[PathBuf; 4]> {
+    let names = ["", "-patch", "-dlc1", "-dlc2"];
+    let source = oag_testdata::repo_root().join("data/test-vpk");
+    let mut out = Vec::new();
+    for suffix in names {
+        let name = format!("2048-PCSF00007{suffix}.vpk");
+        let real = source.join(&name).canonicalize().ok()?;
+        let to = dir.join(&name);
+        std::fs::hard_link(real, &to).ok()?;
+        out.push(to);
+    }
+    out.try_into().ok()
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/test-vpk/ (scripts/make-test-vpk.sh)"]
+fn a_2048_game_is_a_game_and_its_dlc_and_patch_are_kept_beside_it_without_a_row_of_their_own() {
+    let root = oag_testdata::scratch::dir("launcher-add-vita");
+    let sets = root.join("dropped");
+    std::fs::create_dir_all(&sets).unwrap();
+    let Some([base, patch, dlc1, dlc2]) = vita_set(&sets) else {
+        return;
+    };
+    let words = oag_game::launcher::package::Words::default();
+    let games = root.join("games");
+    std::fs::create_dir_all(&games).unwrap();
+    let judge = |files: &[PathBuf], installed: &[String]| {
+        oag_game::launcher::verdict(files, &games, installed, &words)
+    };
+    assert!(
+        matches!(
+            judge(std::slice::from_ref(&base), &[]),
+            oag_game::launcher::Verdict::Game { .. }
+        ),
+        "a 2048 .vpk is a game, whatever the DLC probe and the mod reader make of a zip"
+    );
+    for dlc in [&dlc1, &dlc2] {
+        let oag_game::launcher::Verdict::Dlc {
+            game,
+            installed,
+            in_games,
+            ..
+        } = judge(std::slice::from_ref(dlc), &[])
+        else {
+            panic!("{} is DLC", dlc.display())
+        };
+        assert_eq!(game, oag_2048::TITLE.name);
+        assert!(in_games && !installed);
+    }
+    assert!(
+        matches!(
+            judge(std::slice::from_ref(&patch), &[]),
+            oag_game::launcher::Verdict::Refused(_)
+        ),
+        "an update alone has no game to go with"
+    );
+    assert!(
+        matches!(
+            judge(&[base.clone(), patch.clone(), dlc1.clone()], &[]),
+            oag_game::launcher::Verdict::Game { .. }
+        ),
+        "the set together is a game"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd and data/test-vpk/"]
+fn a_2048_dlc_package_dropped_on_the_chooser_is_added_beside_the_games() {
+    let Some(root) = populated_profile("launcher-add-vita-dlc") else {
+        return;
+    };
+    let Some([_, _, dlc1, _]) = vita_set(&root.join("dropped")) else {
+        return;
+    };
+    let ended = copy_in(&root, &dlc1);
+    assert_eq!(ended["page"], "launcher-add-report");
+    assert!(
+        root.join("xdg-data/oag/images/2048-PCSF00007-dlc1.vpk")
+            .exists()
+    );
+    assert!(
+        !root.join("xdg-data/oag/dlc").exists(),
+        "not in the DLC folder"
+    );
+}

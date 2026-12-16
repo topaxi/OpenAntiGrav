@@ -47,6 +47,8 @@ pub enum Verdict {
         game: &'static str,
         /// Whether that game is among the chooser's rows.
         installed: bool,
+        /// Whether it goes beside the game (a Vita DLC `.vpk`) and not in the DLC folder.
+        in_games: bool,
     },
     /// A mod, or a texture pack.
     Mod {
@@ -67,7 +69,7 @@ impl Verdict {
     pub fn kind(&self) -> Option<Kind> {
         match self {
             Self::Game { .. } => Some(Kind::Game),
-            Self::Dlc { .. } => Some(Kind::Dlc),
+            Self::Dlc { in_games, .. } => Some(if *in_games { Kind::Game } else { Kind::Dlc }),
             Self::Mod { .. } => Some(Kind::Mod),
             Self::Refused(_) => None,
         }
@@ -136,7 +138,8 @@ pub fn verdict(
     words: &super::package::Words,
 ) -> Verdict {
     let mut found = Vec::new();
-    for file in files {
+    // A Vita package is a zip too: the game reader names it first.
+    for file in files.iter().filter(|f| !oag_disc::vpk::is_package(f)) {
         match recognise::extra(file, words) {
             Some(Ok(extra)) => found.push(extra),
             Some(Err(lines)) => return Verdict::Refused(lines),
@@ -146,12 +149,19 @@ pub fn verdict(
     if !found.is_empty() {
         return recognise::batch(files, found, installed, words);
     }
-    game_verdict(files, target, words)
+    game_verdict(files, target, installed, words)
 }
 
-fn game_verdict(files: &[PathBuf], target: &Path, words: &super::package::Words) -> Verdict {
+fn game_verdict(
+    files: &[PathBuf],
+    target: &Path,
+    installed: &[String],
+    words: &super::package::Words,
+) -> Verdict {
     let mut name = None;
     let mut companions = 0;
+    let mut patches = 0;
+    let mut dlc = None;
     for file in files {
         let shown = file
             .file_name()
@@ -161,6 +171,21 @@ fn game_verdict(files: &[PathBuf], target: &Path, words: &super::package::Words)
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
         if !kind.as_deref().is_some_and(|k| KINDS.contains(&k)) {
             return Verdict::Refused(not_a_game(&shown, words));
+        }
+        if let Some(category) = companion_category(file) {
+            match recognise::vita_companion(file, &category, installed) {
+                Some(Verdict::Dlc {
+                    name,
+                    game,
+                    installed,
+                    ..
+                }) => {
+                    dlc.get_or_insert((name, game, installed));
+                }
+                _ => patches += 1,
+            }
+            companions += 1;
+            continue;
         }
         if kind.as_deref() == Some("pkg") && !oag_source::source::is_listed_ps4_package(file) {
             if oag_disc::ps4_pkg::category(file).as_deref() == Some("gp") {
@@ -178,6 +203,16 @@ fn game_verdict(files: &[PathBuf], target: &Path, words: &super::package::Words)
     }
     match name {
         Some(name) => Verdict::Game { name },
+        None if patches == 0
+            && let Some((name, game, installed)) = dlc =>
+        {
+            Verdict::Dlc {
+                name,
+                game,
+                installed,
+                in_games: true,
+            }
+        }
         None if companions > 0 && games_folder_holds_package(target) => Verdict::Game {
             name: files
                 .first()
@@ -188,12 +223,27 @@ fn game_verdict(files: &[PathBuf], target: &Path, words: &super::package::Words)
     }
 }
 
+/// The `CATEGORY` of a Vita package that is a patch (`gp`) or DLC (`ac`), not a game.
+fn companion_category(file: &Path) -> Option<String> {
+    oag_disc::vpk::is_package(file)
+        .then(|| oag_disc::vpk::category(file))
+        .flatten()
+        .filter(|category| category != "gd")
+}
+
+/// Whether the games folder holds a game this update could belong to: an Omega package, or a
+/// Vita game that is listed.
 fn games_folder_holds_package(target: &Path) -> bool {
     std::fs::read_dir(target)
         .into_iter()
         .flatten()
         .flatten()
-        .any(|e| oag_source::source::is_listed_ps4_package(&e.path()))
+        .any(|e| {
+            let path = e.path();
+            oag_source::source::is_listed_ps4_package(&path)
+                || (oag_disc::vpk::is_package(&path)
+                    && oag_disc::vpk::category(&path).as_deref() == Some("gd"))
+        })
 }
 
 fn game_name(row: &Candidate) -> String {

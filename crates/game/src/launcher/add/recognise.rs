@@ -100,6 +100,24 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
     Some(Ok(Extra::Dlc { game }))
 }
 
+/// What a Vita package that is DLC (`ac`) is: DLC for the game its `TITLE_ID` names, kept beside
+/// the game like a patch. A patch (`gp`) is `None`: it is judged with its base.
+pub(super) fn vita_companion(file: &Path, category: &str, installed: &[String]) -> Option<Verdict> {
+    if category != "ac" {
+        return None;
+    }
+    let id = oag_disc::vpk::check(file).ok()?.title_id?;
+    let game = oag_source::title::by_serial(&id)?.name;
+    Some(Verdict::Dlc {
+        name: file
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+        game,
+        installed: installed.iter().any(|g| g == game),
+        in_games: true,
+    })
+}
+
 /// Judges a batch in which at least one file is a DLC pack or a mod: all the files must be one
 /// kind, for one game when DLC.
 pub(super) fn batch(
@@ -130,6 +148,7 @@ pub(super) fn batch(
                 name: names(files).join(", "),
                 game,
                 installed: installed.iter().any(|g| g == game),
+                in_games: false,
             }
         }
         Extra::Mod { .. } => {

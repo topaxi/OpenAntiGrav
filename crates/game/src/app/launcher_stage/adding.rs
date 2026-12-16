@@ -22,6 +22,8 @@ pub(super) struct Jobs {
     check: Option<Task<Checked>>,
     copy: Option<Copy>,
     folder: Option<Task<bool>>,
+    /// Mounting a mod just added.
+    register: Option<Task<()>>,
     /// The documents the phone's picker handed over, by the stand-in path the launcher knows each
     /// by (no file exists there): read as streams, never moved.
     documents: HashMap<PathBuf, Document>,
@@ -36,7 +38,11 @@ struct Copy {
 impl Jobs {
     /// Whether a worker is running.
     pub(super) fn busy(&self) -> bool {
-        self.pick.is_some() || self.check.is_some() || self.copy.is_some() || self.folder.is_some()
+        self.pick.is_some()
+            || self.check.is_some()
+            || self.copy.is_some()
+            || self.folder.is_some()
+            || self.register.is_some()
     }
 
     /// Stops a copy, for a window that is closing.
@@ -53,6 +59,9 @@ impl LauncherStage {
         let launcher = &mut self.launcher;
         let jobs = &mut self.adding;
 
+        if let Some(mut task) = jobs.register.take_if(|t| t.is_finished()) {
+            let _ = task.join();
+        }
         if let Some(mut task) = jobs.folder.take_if(|t| t.is_finished())
             && task.join().and_then(Result::ok) != Some(true)
         {
@@ -124,6 +133,15 @@ impl LauncherStage {
                     .join()
                     .and_then(Result::ok)
                     .unwrap_or_else(|| Added::Failed("the copy stopped".to_string()));
+                if matches!(
+                    added,
+                    Added::Done {
+                        kind: Kind::Mod,
+                        ..
+                    }
+                ) {
+                    jobs.register = Some(Task::spawn("register-mods", register_mods));
+                }
                 if let Some(source) = launcher.finish_add(added) {
                     self.picked = Some(source);
                 }
@@ -360,10 +378,12 @@ fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: 
     match oag_install::add_into(&refs, &folders.games, mode, progress, &judge) {
         Outcome::Added { files, left_behind } => {
             let verdict = judged.into_inner();
-            let kind = verdict
-                .as_ref()
-                .and_then(launcher::Verdict::kind)
-                .unwrap_or(Kind::Game);
+            // What the player is told was added, which is not always where it went.
+            let kind = match &verdict {
+                Some(launcher::Verdict::Dlc { .. }) => Kind::Dlc,
+                Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
+                _ => Kind::Game,
+            };
             let (rows, for_game) = match &verdict {
                 Some(launcher::Verdict::Dlc { game, .. }) => (Vec::new(), Some(*game)),
                 Some(launcher::Verdict::Mod { .. }) => (Vec::new(), None),
@@ -372,9 +392,6 @@ fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: 
                     (launcher::survey(&paths), None)
                 }
             };
-            if kind == Kind::Mod {
-                register_mods();
-            }
             Added::Done {
                 kind,
                 game: verdict
