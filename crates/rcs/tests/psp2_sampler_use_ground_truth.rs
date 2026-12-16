@@ -5,7 +5,7 @@
 //! with `just test-data`. See `oag_rcs::gxp::sampler_use` for the rule and
 //! `docs/formats/gxp.md`, "Which sampler carries the colour".
 //!
-//! Two claims are pinned over the one walk:
+//! Three claims are pinned over the one walk:
 //!
 //! - [`COLOURLESS`], the families whose ambient-only permutation declares no
 //!   material sampler at all while a lit one does: their colour is a constant
@@ -19,11 +19,15 @@
 //!   claims to. The exceptions are `DiffuseTexture`, `DiffuseTexture1` (the seawater
 //!   shaders, whose file is `dc_waternormalmap`: the programs outvote the
 //!   name), the numbered `Texture1/2/4` and the refraction capture.
+//!
+//! - [`OUTPUT_ALPHA`], the files whose programs output their first picture's alpha, which is what
+//!   a blended surface covers by (`output_alpha`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha;
+use oag_rcs::gxp::output_alpha::output_alpha_sampler;
 use oag_rcs::gxp::sampler_use::sampler_use;
 
 /// Families, file stem lower-cased, with the colour uniform the ambient-only
@@ -74,6 +78,54 @@ const ALPHA_KILL: [(&str, (usize, usize)); 7] = [
     ("lambert_alpha(test)", (1, 1)),
 ];
 
+/// Families, file stem lower-cased, with how many of their files (of how many) output the first
+/// sampler's texel alpha from every colour permutation (`output_alpha`).
+const OUTPUT_ALPHA: [(&str, (usize, usize)); 43] = [
+    ("cf_alpha4glow", (2, 2)),
+    ("cf_fx350_noalpha", (1, 1)),
+    ("cf_startbeam_glow", (3, 3)),
+    ("cf_tree", (3, 3)),
+    ("cf_uvanim_emssive_alpha", (1, 1)),
+    ("cf_uvanim_emssive_glowtint_alpha", (1, 1)),
+    ("dc_diffusetexturealphaemissive", (1, 1)),
+    ("dc_hologramsigns", (1, 1)),
+    ("dc_hologramstars", (1, 1)),
+    ("detonator_mine_normal_alpha", (2, 2)),
+    ("diffuse_plus_alpha", (1, 1)),
+    ("diffuse_with_specular_oppos_alpha", (1, 1)),
+    ("emissive", (2, 2)),
+    ("fc01_effects_vscroll_emissive_alpha", (3, 3)),
+    ("fc01_effects_vscroll_emissive_alpha_glow", (8, 8)),
+    ("fc01_emissive_alpha_emistint", (1, 1)),
+    ("fc01_emissive_simple_alpha", (3, 3)),
+    ("fc02_effects_uscroll_vscroll_colour_emissive_alpha", (1, 1)),
+    ("fc02_effects_vscroll_colour_emissive_alpha", (1, 1)),
+    ("fc06_effects_vscroll_emissive_alpha", (5, 5)),
+    ("fc06_lamber_alphaemis_alpha_cutout", (1, 1)),
+    ("fc06_lambert_alpha", (14, 14)),
+    ("fc06_lambert_alphablend", (3, 3)),
+    ("fc06_lambert_alphablend_colouremissive", (1, 1)),
+    ("fc06_lambert_alphatest", (2, 2)),
+    ("fc06_lambert_emissive_scaler", (1, 1)),
+    ("fc06_lambert_scalar_emissive_alpha", (10, 10)),
+    ("fc06_phong_alphaemis_alpha", (1, 1)),
+    ("fc12_phong_alpha_emistint_spectint_specpow", (4, 4)),
+    ("fence_alpha", (1, 1)),
+    ("glass_reflect_opacity", (2, 2)),
+    ("glass_reflect_opacity_glow", (1, 1)),
+    ("jd_alphalambert", (5, 5)),
+    ("jd_lambertalpha", (1, 1)),
+    ("lambert_alpha", (4, 4)),
+    ("lambert_alpha(test)", (1, 1)),
+    ("lambertemissive", (2, 2)),
+    ("mr_uvanim_em_alpha", (2, 2)),
+    ("signcl_emissive_glow", (1, 1)),
+    ("simpletextureandtexturealpha", (1, 1)),
+    ("simpletextureandtexturealphauvoffsetscale", (1, 1)),
+    ("vertexcolourandtexturealpha", (1, 1)),
+    ("wo2048_muzzleflash", (1, 1)),
+];
+
 /// Families with both permutations, the denominator of the claim.
 const COMPARABLE_FAMILIES: usize = 204;
 
@@ -104,6 +156,7 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
     let mut colourless: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut alpha_kill: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut output_alpha: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for entry in entries {
         let blob = archive.read_path(&entry).expect("reads");
         let stem = entry
@@ -115,6 +168,9 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
         let kills = alpha_kill.entry(stem.clone()).or_default();
         kills.0 += usize::from(kills_on_diffuse_alpha(&blob));
         kills.1 += 1;
+        let outputs = output_alpha.entry(stem.clone()).or_default();
+        outputs.0 += usize::from(output_alpha_sampler(&blob).is_some());
+        outputs.1 += 1;
         let Some(uses) = sampler_use(&blob) else {
             continue;
         };
@@ -133,6 +189,13 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
         .map(|(stem, counts)| ((*stem).to_string(), *counts))
         .collect();
     assert_eq!(alpha_kill, want_kill);
+    output_alpha.retain(|_, (outputs, _)| *outputs > 0);
+    let want_output: BTreeMap<String, (usize, usize)> = OUTPUT_ALPHA
+        .iter()
+        .map(|(stem, counts)| ((*stem).to_string(), *counts))
+        .collect();
+    println!("output alpha: {output_alpha:?}");
+    assert_eq!(output_alpha, want_output);
     assert_eq!(comparable.len(), COMPARABLE_FAMILIES);
     let want: BTreeMap<String, Option<String>> = COLOURLESS
         .iter()

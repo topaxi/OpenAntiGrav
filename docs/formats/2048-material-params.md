@@ -1375,6 +1375,78 @@ vertex reads the alpha lane only if it is alpha-lit or belongs to an alpha-teste
 **Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md), "The
 alpha lane"); this change touches only the `!ps4` path. The GCN programs of the same families are not read here.
 
+## A blended surface covers by its own output alpha (2026-12-16, `2048-graffiti-gantry`)
+
+**The defect.** Rockway Stadium's graffiti (`fc06_lambert_alpha`, state word 61, blended) drew with a solid pink ground
+and no black paint: a Vita surface took its coverage from the picture's red lane, and only an alpha test moved it to the
+alpha lane (above). `graffiti01..04_d.gxt` hold the cut-out in alpha and pink (red 255) where alpha is 0.
+
+**The programs** (confidence 90, instruction words of the arena file and a census of every blended material). Every
+colour permutation ends `pck.f16.f16 pa<o>.---w, pa<s>.---w`, `pa<s>` the texel the fragment input records fetch from
+sampler resource 0, with no earlier write to that lane. Each file also holds one two-instruction permutation
+(`mov.f16 pa0.xyzw, pa0.wwww`) that shows the lightmap's alpha; it draws no surface and is not counted.
+`oag_rcs::gxp::output_alpha` reads this; it agrees with a `scripts/vita-usse.py` listing of every blended material.
+
+**The rule** (`vita_slots::vita_alpha_lane_slots`). A blended draw reads the alpha lane where all of its file's colour
+permutations copy the sampler-0 texel's alpha, that sampler is the picture the draw binds, and, **chosen, not
+measured**: not (the material has no HD blend pair and its picture is 255 on every texel). The blend equation is not
+in the file (`mesh::rcs::psp2::transparency` draws
+alpha-over for names HD does not author), and under alpha-over a solid picture turns solid, black background and
+all. The original's equation for those is **open**; the state words of blended materials take the values
+41, 45, 57, 61, 105, 109, 121, 125, 173 and 189.
+
+**Census** over every `.rcsmodel` of `data`, `dlc1`, `dlc2`, `data1` and `data2` (circuits, craft, weapons, HUD),
+counted as distinct material files and state blocks in mode blended: 128 read the alpha lane, 18 keep red for a solid
+picture, 1 keeps red because sampler 0 is not the bound picture, 189 keep red because their programs do not copy that
+alpha (a constant, a vertex alpha, a product, a second picture, or an instruction this reader does not decode).
+`psp2_sampler_use_ground_truth` pins the reader's count per family over `data.psarc`.
+
+Alpha lane: `cf_startbeam_glow` 14, `fc06_lambert_alpha` 11, `fc01_effects_vscroll_emissive_alpha_glow` 9, `cf_tree` 6, `fc01_emissive_simple_alpha` 6, `jd_alphalambert` 6, `fc06_lambert_alphablend` 5, `lambert_alpha` 5, `fc01_emissive_alpha_emistint` 4, `fc06_effects_vscroll_emissive_alpha` 4, `fc12_phong_alpha_emistint_spectint_specpow` 4, `fc01_effects_vscroll_emissive_alpha` 3, `mr_uvanim_em_alpha` 3, `cf_uvanim_emssive_alpha` 2, `emissive` 2, `fc06_lambert_scalar_emissive_alpha` 2, `glass_reflect_opacity` 2, `glass_texture` 2, `loopmaterial` 2, `uvanim_diffuse_emissivealpha` 2, `aa_glass_reflect_opacity_normal` 1, `aimi_text` 1, `alpha_emissive` 1, `animating_traffic_cheaper` 1, `animlights` 1, `base_diffusealphaemissive` 1, `cf_fx350_noalpha` 1, `cf_uvanim_emssive_glowtint_alpha` 1, `dc_diffusetexturealphaemissive` 1, `dc_hologramsigns` 1, `dc_hologramstars` 1, `diffuse_plus_alpha` 1, `diffuse_with_specular_oppos_alpha` 1, `emissivealphalights` 1, `fc02_effects_uscroll_vscroll_colour_emissive_alpha` 1, `fc02_effects_vscroll_colour_emissive_alpha` 1, `fc06_lamber_alphaemis_alpha_cutout` 1, `fc06_lambert_alphablend_colouremissive` 1, `fc06_lambert_emissive_scaler` 1, `glass_reflect_opacity_glow` 1, `glass_reflect_opacity_normal` 1, `grass_overlay` 1, `jd_lambertalpha` 1, `jd_uvanim_emissivealphamultiply` 1, `lambert_alpha_02` 1, `lambert_alpha_v02` 1, `mesh_colour_constant` 1, `pb_window_o` 1, `scanlinetext` 1, `simpletextureandtexturealpha` 1, `simpletextureandtexturealphauvoffsetscale` 1, `vertexcolourandtexturealpha` 1, `windowlight` 1, `wo2048_muzzleflash` 1.
+
+Red, output alpha not the sampler-0 copy: `fc07_lambert_alpha_uvanim_5x5colume` 6, `constantmaterial_vertalpha` 4, `emissive_bloom` 3, `emissive_lights` 3, `hd_absorbinternal` 3, `holographic_test` 3, `lightbarrierframeglow` 3, `nr_billboardholographicscanlines` 3, `2048_magnetic_shield` 2, `basicalpha` 2, `biodome_reflect` 2, `cf_plasma_glow` 2, `debris` 2, `detonator_bomb_equaliser` 2, `detonator_bomb_explosion_range` 2, `detonator_bomb_explosion_shockwave` 2, `detonator_bomb_lightrays` 2, `detonator_bomb_rays_plain` 2, `detonator_deathshell` 2, `detonator_emissive_bloom` 2, `detonator_shield_plasma` 2, `detonator_shield_plasma1` 2, `dg_zonelights1` 2, `electricity` 2, `explosion_kaleidoscopic` 2, `glass_texture` 2, `glassalpha` 2, `hd_bomb_halo` 2, `hd_bombfire_bloomring` 2, `hd_bombfire_residue_glow` 2, `hd_bombfire_shockwaves_glow` 2, `hd_detonator_cannonbolt_halo` 2, `hd_leachbeam_ball_glow` 2, `hd_leachbeam_bloomring` 2, `hd_mine_halo` 2, `hd_missile_explosion_lightrays_glow` 2, `hd_missile_explosion_shockwaves_glow` 2, `hd_muzzleflash` 2, `hd_plasmahalo_glow` 2, `hd_plasmaring_glow` 2, `hologram` 2, `lightbarrierpanel` 2, `lightbarrierpanel_new` 2, `lightbarrierpanel_new_additive` 2, `lightbarrierpanel_new_additive_rays` 2, `lightbarriershockwave` 2, `plasmasphere_glow` 2, `plasmasphere_subtractive_glow` 2, `rainbowribbon` 2, `reticule1` 2, `scanlinebillboard` 2, `2048_absorb_effect` 1, `2048_engine_additive` 1, `2048_glass` 1, `2048_leech_effect` 1, `2048_ship_glass_dg` 1, `2048_ship_lights` 1, `2048_ship_lights_non_flashy` 1, `2048_shipshield_old` 1, `2048_wire_pulse` 1, `and_arrowmaterial` 1, `and_waterfall` 1, `cf_add_point` 1, `cf_constantcolourglow_ramp_03` 1, `cf_glow_tube` 1, `cf_laserrail` 1, `cf_plasma_glow2` 1, `cf_plasma_glow3` 1, `cf_waterfall` 1, `detonator_hd_absorbinternal` 1, `emissive_constant` 1, `empgauge` 1, `empgauge_rays` 1, `etched_glass` 1, `fc02_effects_vscroll_emissive_alpha_vertexcol` 1, `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` 1, `fc17_blend_tracksurface_decal_lerp_alpha` 1, `fc17_effects_vscroll_wateredge_vertexcol` 1, `flame_test` 1, `glass_colour_spec_trans` 1, `glass_texture_clamped` 1, `glass_texture_customr` 1, `glass_texture_n` 1, `glass_texture_wrecked` 1, `glasstest` 1, `hd_electricity` 1, `hd_enginetrail` 1, `hd_enginetrail_bluered` 1, `hd_enginetrail_red` 1, `hd_leachbeam` 1, `hd_mine_beacon_rays` 1, `hd_missile_explosion_core_glow` 1, `hd_rockettrail` 1, `hd_rockettrail_shadow` 1, `hd_shipshield_old` 1, `hd_waketrail` 1, `hexagonalshield` 1, `hexagonalshield_alpha` 1, `hexagonalshield_rich` 1, `hologram_strip` 1, `hologram_strip_spec` 1, `holographic_projector2` 1, `j_alphascalar` 1, `leacheffectmat` 1, `mr_diffuse_emissive_alpha_glow_specular` 1, `mr_uvanim_em_glow` 1, `mr_uvanimdiffusealphaemissive` 1, `mr_waterfall` 1, `mt_additive_glow_outline` 1, `mt_diffuse_alpha_invert` 1, `mt_windows_a` 1, `nitro_perspex_debris` 1, `nitro_perspex_debris_edit` 1, `nitro_perspex_new` 1, `nitrogauge` 1, `nitrogauge_new` 1, `nr_alphatransparentholo` 1, `reflectplane_dc_seawateredging` 1, `scanlinebillboard_alphaboost` 1, `scanlinebillboard_desaturate` 1, `screen_test` 1, `tech_de_ra_cloud_effect` 1, `temp_glass` 1, `tunnel_fx_glass` 1, `uv_distortion` 1, `wes_billboardholographicscanlines` 1, `zonebattle_shield` 1.
+
+Red, solid picture on the chosen equation:
+
+| family | under | picture |
+| --- | --- | --- |
+| `cf_tree` | `dlc1/environments/moa_therma` | `ol_tree_birch_bark_c.gxt` |
+| `cf_tree` | `dlc1/environments/moa_therma` | `ol_tree_canada_bark_1_c.gxt` |
+| `cf_tree` | `dlc1/environments/moa_therma` | `ol_treemonzabrownshowbark_c.gxt` |
+| `fc01_emissive_simple_alpha` | `dlc1/environments/amphiseum` | `ag_landscape02.gxt` |
+| `fc01_emissive_simple_alpha` | `environments/subway` | `stationinteriorlight_e.gxt` |
+| `fc01_emissive_simple_alpha_singlesided` | `dlc1/environments/amphiseum` | `ap_ad_temp_03.gxt` |
+| `fc01_emissive_simple_alpha_singlesided` | `dlc1/environments/amphiseum` | `ap_ad_temp_07.gxt` |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `dlc1/environments/amphiseum` | `dc_gradient.gxt` |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `dlc1/environments/amphiseum` | `dc_gradient_c.gxt` |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `environments/shared/objectlibrary` | `racification_white_red_squares_noalpha.gxt` |
+| `fc06_effects_vscroll_emissive_alpha` | `environments/park` | `tsquare_led001.gxt` |
+| `fc06_lambert_alpha` | `dlc1/environments/modesto_heights` | `dc_edgingstrips_b.gxt` |
+| `fc06_lambert_alpha` | `dlc1/environments/modesto_heights` | `mr_battleship.gxt` |
+| `fc06_lambert_alpha` | `dlc1/environments/modesto_heights` | `mr_greystripedconcrete.gxt` |
+| `fc06_lambert_alphablend` | `dlc1/environments/moa_therma` | `aerial.gxt` |
+| `lambert_alpha` | `data/hud` | `gunsight_add.gxt` |
+| `lambertemissive` | `environments/square` | `overpass_lightgrid001.gxt` |
+| `lambertemissive` | `environments/subway` | `overpass_lightgrid001.gxt` |
+
+**What moved** (2048 pairs, mean grey difference from the original, before to after; lower is closer): `tech-de-ra`
+12.63 to 11.54, `talons-junction` 9.07 to 8.67, `sol-2` 8.50 to 8.33, `ubermall` 14.12 to 14.02, `anulpha-pass` 12.87
+to 12.81, `dlc-vineta-k` 12.09 to 12.03, `amphiseum`, `sebenco-climb` and `zone-vineta-k-z3` 0.01 better. Worse, all by
+under 0.07: `moa-therma` 10.86 to 10.92, `modesto-heights` 15.39 to 15.42, `empire-climb` 12.71 to 12.73 and
+`zone-vineta-k-z12` 50.44 to 50.50. On the two larger changed areas the after frame is the nearer one to the eye: the
+crowd of Modesto Heights' stands, nearly absent on the red lane, stands as the original's does, and Moa Therma's start
+board turns from red to the original's teal. The mean rises because the figures and the board sit a little off the
+original's (crowd poses and the countdown digit's phase are not measured). Modesto Heights' tower glass
+(`glass_texture_customr`) now covers by its own alpha and hides lit interior floors; the original's glass is grey there,
+which its program's `paraboloidReflectionTex` term, not drawn here, would supply.
+
+**Test.** `psp2_twin_blend_ground_truth::rockways_graffiti_covers_by_its_own_alpha` (removing the blended arm turns it
+red) and `a_solid_picture_on_the_chosen_equation_keeps_the_red_lane` (removing that condition turns it red).
+
+**Omega: checked, applies, already wired.** Omega's builder gives every material the alpha lane
+([omega-status.md](omega-status.md), "The alpha lane"), so the graffiti cannot turn pink there: its
+Rockway (`Data\environments2048\arena\track.vex`, the two floor cameras) draws the lettering with no ground, the same
+paint 2048 now draws. Its GCN programs are not read here.
+
 ## The canopy's colour (2026-12-16, `2048-grid-scenery`)
 
 `fc06_lambert_scalar_emissive_alpha` (confidence 85, the instruction words of three permutations read) is a lambert
