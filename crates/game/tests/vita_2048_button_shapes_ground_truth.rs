@@ -123,3 +123,47 @@ fn an_opened_speed_lap_is_drawn_as_its_two_cells() {
         "no hexagon stands in that part of the map"
     );
 }
+
+/// Each event's glyph crop, tallied by shape, against the crops read off all 115
+/// buttons of the running original (`campaign-map-projection.md`, "Live check").
+/// A hexagon's and a trophy's crop follows the event's mode, so this holds the
+/// kind-to-crop mapping too.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn every_events_glyph_crop_is_the_one_the_original_button_holds() {
+    use oag_title::canvas_shape::CanvasArt;
+    use oag_ui::frontend::canvas_glyph;
+
+    let Some(source) = source() else { return };
+    let (shell, _, _) = boot::load_shell(&options(&source)).expect("the shell");
+    let mut tally = std::collections::BTreeMap::new();
+    for event in &shell.campaign_events {
+        let art = canvas_glyph::art_of(event.shape, event.kind).expect("every button has a crop");
+        let crop = match event.shape.icon.expect("an icon").art {
+            CanvasArt::Fixed(crop) => crop,
+            CanvasArt::ByKind(crops) => crops[art],
+        };
+        // Thousandths of the atlas: the crops differ by tens of them.
+        let key = crop.map(|at| (at * 1000.0).round() as u32);
+        *tally.entry((event.shape.name, key[0], key[1])).or_insert(0) += 1;
+    }
+    let live = [
+        (("cup", 23, 239), 2),
+        (("final-cup", 208, 239), 1),
+        (("hexagon", 415, 0), 18),
+        (("hexagon", 507, 0), 10),
+        (("hexagon", 600, 0), 10),
+        (("hexagon", 692, 0), 7),
+        (("phantom-challenge", 747, 793), 10),
+        (("ship-challenge", 747, 793), 5),
+        (("speed-lap-left", 747, 793), 20),
+        (("speed-lap-right", 747, 793), 20),
+        (("triangle", 23, 75), 1),
+        (("triangle", 392, 75), 2),
+        (("trophy", 23, 99), 3),
+        (("trophy", 208, 99), 2),
+        (("trophy", 392, 99), 1),
+        (("trophy", 576, 99), 3),
+    ];
+    assert_eq!(tally.into_iter().collect::<Vec<_>>(), live);
+}

@@ -44,6 +44,10 @@ pub struct CanvasShape {
     /// The wave's radius in lattice units while the button is the current one.
     pub wave_radius: f32,
     pub icon: Option<CanvasIcon>,
+    /// The button's footprint and crop were not read: it is drawn as a hexagon
+    /// at its block's centre under the disc's own mode icon, and hit by that
+    /// hexagon's box.
+    pub stand_in: bool,
 }
 
 impl Run {
@@ -97,4 +101,18 @@ pub static HEXAGON: CanvasShape = CanvasShape {
         size: (3, 2),
         art: CanvasArt::ByKind(SMALL_GLYPHS),
     }),
+    stand_in: false,
+};
+
+/// The downloadable campaigns' buttons. **Chosen, not measured**: their block
+/// is half the time of odd parity, where six cells are not the hexagon around a
+/// lattice vertex, and their classes' footprint and crop were not read.
+pub static TIER_STAND_IN: CanvasShape = CanvasShape {
+    name: "hexagon",
+    cells: HEXAGON.cells,
+    ring: HEXAGON.ring,
+    centre: HEXAGON.centre,
+    wave_radius: HEXAGON.wave_radius,
+    icon: None,
+    stand_in: true,
 };

@@ -24,6 +24,7 @@ static SPOT_SHAPE: CanvasShape = CanvasShape {
     centre: (0.0, 1.0),
     wave_radius: 5.5,
     icon: None,
+    stand_in: false,
 };
 
 fn spot_cells() -> Vec<(i32, i32)> {
@@ -245,6 +246,7 @@ fn a_two_cell_button_is_hit_on_its_own_cells_and_not_the_hexagons() {
         centre: (0.0, 0.0),
         wave_radius: 5.0,
         icon: None,
+        stand_in: false,
     };
     let mut events = three_events();
     events.truncate(1);

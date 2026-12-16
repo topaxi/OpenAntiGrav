@@ -146,6 +146,10 @@ const TRAVEL_MARGIN: f32 = 650.0;
 /// 12..115 down, measured on the decoded `hex_filled.gxt`). The selection ring
 /// is drawn in the rect that puts this hexagon over a tile's top face.
 const HEX_ART: [f32; 4] = [2.0 / 128.0, 12.0 / 128.0, 116.0 / 128.0, 115.0 / 128.0];
+/// A stand-in button's mode glyph width over its top face's: the original's flag
+/// spans 67 of the face's 120 px in the reference frame, and the glyph fills 60
+/// of its art's 64 texels.
+const ICON_SHARE: f32 = 0.6;
 
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
@@ -366,7 +370,17 @@ impl CampaignMap {
     /// The box of an event's top face, in viewport pixels: what the cursor
     /// sits on and what the hex art's hexagon is stretched over.
     fn face(camera: &Camera, event: &MapEvent) -> [f32; 4] {
-        canvas_hit::face(camera, event.shape, Self::grid_cell(event))
+        if !event.shape.stand_in {
+            return canvas_hit::face(camera, event.shape, Self::grid_cell(event));
+        }
+        let centre = camera.project(canvas_camera::tile_top(Self::cell(event)));
+        let (width, height) = canvas_camera::tile_face();
+        [
+            centre.0 - width * 0.5,
+            centre.1 - height * 0.5,
+            width,
+            height,
+        ]
     }
 
     /// [`Self::cell`] as whole cells.
@@ -505,7 +519,11 @@ impl CampaignMap {
         (0..self.events.len()).find(|&index| {
             let event = &self.events[index];
             !self.hidden(index)
-                && canvas_hit::holds(&camera, event.shape.cells_at(Self::grid_cell(event)), at)
+                && if event.shape.stand_in {
+                    contains(Self::face(&camera, event), at)
+                } else {
+                    canvas_hit::holds(&camera, event.shape.cells_at(Self::grid_cell(event)), at)
+                }
         })
     }
 
@@ -1299,6 +1317,23 @@ impl Frontend {
                 }
                 // The icon writer runs for a raised tile only (`0x8106fbd8`).
                 out.extend(self.glyph_sprite(&camera, event, scale));
+                let icon = self.placed(event.kind.texture_name());
+                if let Some(icon) = icon.filter(|_| event.shape.stand_in) {
+                    // The glyph lies on the tilted face, so it is as much
+                    // shorter than wide as the face is against a regular hexagon.
+                    let side = face[2] * ICON_SHARE;
+                    let tall = side * (face[3] / face[2]) / canvas_lattice::CELL_DY;
+                    out.push(Self::sprite_at(
+                        on_screen([
+                            face[0] + (face[2] - side) * 0.5,
+                            face[1] + (face[3] - tall) * 0.5,
+                            side,
+                            tall,
+                        ]),
+                        icon,
+                        [1.0; 4],
+                    ));
+                }
             } else if self.placed(canvas_cells::name(0, true)).is_none() {
                 // No cell pictures in the sheet: the flat tint as a rectangle.
                 out.push(Draw::Fill {
@@ -1309,7 +1344,7 @@ impl Frontend {
             if at == self.campaign.selected && !self.campaign.focus.active {
                 // The disc's ring art is a hexagon; another shape is ringed
                 // along its own outline.
-                match hex_select.filter(|_| *event.shape == canvas_shape::HEXAGON) {
+                match hex_select.filter(|_| event.shape.cells == canvas_shape::HEXAGON.cells) {
                     Some(select) => out.push(Self::sprite_at(rect, select, cursor)),
                     None => out.push(Draw::SolidTriangles {
                         triangles: canvas_hit::outline(
