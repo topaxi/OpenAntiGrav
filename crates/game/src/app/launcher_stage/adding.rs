@@ -269,11 +269,18 @@ fn check_documents(
                 .to_string()
         })
         .unwrap_or_default();
+    let is_mod = names
+        .iter()
+        .all(|n| n.to_ascii_lowercase().ends_with(".oagmod"));
     Checked::Ask {
         files: files.to_vec(),
         game,
         plan: oag_install::plan(&refs, target),
-        notes: Vec::new(),
+        notes: if is_mod {
+            vec![words.say("OAG_ADD_KIND_MOD")]
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -335,6 +342,31 @@ fn listed(path: &std::path::Path) -> bool {
         || oag_source::source::is_listed_ps4_package(path)
 }
 
+/// Why a mod found in a picked document is not added: a document is read only after its copy, so
+/// the question could not say it was a mod, and a mod runs code. Named with the project's own
+/// ending, `.oagmod`, the question has said so already.
+fn unannounced_mod(
+    verdict: &launcher::Verdict,
+    staged: &[PathBuf],
+    from_document: bool,
+    words: &launcher::package::Words,
+) -> Option<String> {
+    let launcher::Verdict::Mod { name, .. } = verdict else {
+        return None;
+    };
+    let announced = staged.iter().all(|f| {
+        f.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("oagmod"))
+    });
+    (from_document && !announced).then(|| {
+        words
+            .say("OAG_ADD_MOD_RENAME")
+            .replace("{name}", name)
+            .trim_end_matches('.')
+            .to_string()
+    })
+}
+
 /// What the copy worker judges and places by.
 struct Adding<'a> {
     folders: &'a Folders,
@@ -358,8 +390,12 @@ fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: 
     // What it turned out to be, once the copy is read: a picked document was asked about by file
     // name, and which folder it goes in is only known now.
     let judged = std::cell::RefCell::new(None);
+    let from_document = files.iter().any(|f| documents.contains_key(f));
     let judge = |staged: &[PathBuf]| {
         let verdict = launcher::verdict(staged, &folders.games, installed, words);
+        if let Some(why) = unannounced_mod(&verdict, staged, from_document, words) {
+            return Err(why);
+        }
         let folder = match verdict.kind() {
             Some(Kind::Game) => folders.games.clone(),
             Some(Kind::Dlc) => folders.dlc.clone(),
@@ -567,6 +603,25 @@ description = "A mod for the tests."
             .unwrap_or_default();
         names.sort();
         names
+    }
+
+    #[test]
+    fn a_mod_in_a_picked_document_is_added_only_when_named_as_a_mod() {
+        let words = launcher::package::Words::default();
+        let module = launcher::Verdict::Mod {
+            name: "Example Mod".to_string(),
+            texture_pack: false,
+            code: true,
+        };
+        let zip = [PathBuf::from("staging/x.zip")];
+        let oagmod = [PathBuf::from("staging/x.OAGMOD")];
+        let why = unannounced_mod(&module, &zip, true, &words).expect("a zip document is refused");
+        assert!(why.contains("Example Mod") && !why.ends_with('.'), "{why}");
+        assert!(unannounced_mod(&module, &oagmod, true, &words).is_none());
+        assert!(
+            unannounced_mod(&module, &zip, false, &words).is_none(),
+            "a file on a desktop was announced in the question"
+        );
     }
 
     #[test]

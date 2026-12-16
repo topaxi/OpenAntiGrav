@@ -357,7 +357,9 @@ minus what a phone cannot do):
    `.vpk`, `.zip`, `.pkg` or `.oagmod` and taps it; several files can be chosen at once (Omega is two
    `.pkg`). A picked file is judged on its staged copy: a game stays in the games folder, a DLC pack or
    a mod moves from the staging folder to the DLC or mods folder (`oag_install::add_into`). With a game
-   installed the same button is on the chooser, under the cards.
+   installed the same button is on the chooser, under the cards. A mod inside a picked `.zip` is
+   refused until the file is renamed to end in `.oagmod` (the question can only say "this is a mod"
+   for that ending; the copy is read afterwards).
 3. The question: ADD <FILE NAME>, "Space needed: X. Space free: Y." (free is the app's games folder's),
    then **COPY, KEEP THE ORIGINAL** and **CANCEL**. There is no MOVE: a picked document is not a file
    the app can rename or remove.

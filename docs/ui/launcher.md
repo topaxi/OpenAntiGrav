@@ -132,7 +132,7 @@ paths can add its own: Android's is `oag_install::StreamSource` over a picked do
 the drop line are hidden), drawn at 1.5 times the desktop size, and the picker is Android's own
 (`docs/tools/android.md`, "Adding a game"). A picked document has no path, so the question
 carries its file name and size instead of the title, offers COPY and CANCEL and never MOVE, and
-what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A start also removes a
+what it is (a game, a DLC pack or a mod, and so which folder it goes in) is judged on the staged copy, before it is placed; the picker offers every file (`*/*`) and a name that is none of the kinds' extensions is refused first. A document is only read after its copy, so its question cannot say what it is: a `.oagmod` is announced as a mod by its ending, and **a mod found inside a picked `.zip` is not added** (the screen says to rename it to end in `.oagmod` first), because a mod runs code and the player must be told it is one before it is added (the desktop knows before the copy). A DLC pack in a picked zip is added and named on the done screen. A start also removes a
 `.oag-adding/` that a killed copy left (`launcher::clean_leftovers`). Scripts reach each step with `--launcher --drive`: pages
 `launcher-add`, `-picking`, `-checking`, `-ask`, `-working` and `-report`, and the
 `drop <path>` step.

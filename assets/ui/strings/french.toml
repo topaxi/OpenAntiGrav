@@ -447,6 +447,7 @@ ids = [
     "OAG_ADD_ALREADY_PLACED",
     "OAG_ADD_MIXED",
     "OAG_ADD_MOD_UNREADABLE",
+    "OAG_ADD_MOD_RENAME",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
     "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
     # The REPLAYS page's EXPORT row on a phone; no translation pass yet.
