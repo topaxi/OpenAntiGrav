@@ -59,11 +59,11 @@ fn hosted_by(
     ban_file: Option<std::path::PathBuf>,
     keys: [Arc<PlayerKey>; 2],
 ) -> Hosted {
-    hosted_built(cheat, max_ticks, ban_file, keys, &edition().build, &[])
+    hosted_built(cheat, max_ticks, ban_file, keys, &edition().build, &[], &[])
 }
 
-/// [`hosted_by`] with the build Ann and Bob run given (the lobby's own is [`edition`]'s), and
-/// the race mods both have on.
+/// [`hosted_by`] with the build Ann and Bob run given (the lobby's own is [`edition`]'s), the
+/// race mods both have on, and those the lobby's own folder holds.
 fn hosted_built(
     cheat: Cheat,
     max_ticks: u32,
@@ -71,14 +71,12 @@ fn hosted_built(
     keys: [Arc<PlayerKey>; 2],
     build: &str,
     mods: &[RaceMod],
+    held: &[RaceMod],
 ) -> Hosted {
-    let mut lab = Lab::with_config(
-        oag_net::online::server::Config {
-            ban_file,
-            ..config()
-        },
-        thread_runner(60),
-    );
+    let mut lobby = config();
+    lobby.ban_file = ban_file;
+    lobby.rooms.titles[0].installed = held.iter().map(|m| m.hash).collect();
+    let mut lab = Lab::with_config(lobby, thread_runner(60));
     lab.edition.build = build.to_string();
     lab.edition.content = overall_hash(mods);
     lab.edition.mods = mods.to_vec();
@@ -504,6 +502,7 @@ fn a_host_of_another_build_than_the_lobby_is_not_judged_by_a_re_simulation_and_n
         keys,
         OTHER_BUILD,
         &[],
+        &[],
     );
     match bobs_verdict(&mut race) {
         Verdict::NotCheckable(why) => assert!(
@@ -550,6 +549,7 @@ fn a_host_racing_mods_the_lobby_does_not_hold_is_not_judged_by_a_re_simulation()
         keys,
         &edition().build,
         &[listed],
+        &[],
     );
     match bobs_verdict(&mut race) {
         Verdict::NotCheckable(why) => {
@@ -565,6 +565,36 @@ fn a_host_racing_mods_the_lobby_does_not_hold_is_not_judged_by_a_re_simulation()
     assert!(lines_on(&file, "strike", &race.keys[ANN]).is_empty());
 }
 
+/// A lobby whose own mods folder holds what the host lists loads the race the host ran, so its
+/// re-simulation is proof again
+/// (`docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`).
+#[test]
+fn a_host_racing_mods_the_lobby_holds_is_judged_by_a_re_simulation() {
+    let file = ban_file("modded-held");
+    let keys = [
+        Arc::new(PlayerKey::generate().expect("a key")),
+        Arc::new(PlayerKey::generate().expect("a key")),
+    ];
+    let listed = RaceMod {
+        hash: [7; 32],
+        id: "test.mod".into(),
+        ..RaceMod::default()
+    };
+    let mut race = hosted_built(
+        Cheat::Speed,
+        100_000,
+        Some(file.to_path_buf()),
+        keys,
+        &edition().build,
+        std::slice::from_ref(&listed),
+        std::slice::from_ref(&listed),
+    );
+    match bobs_verdict(&mut race) {
+        Verdict::Proven(_) => {}
+        other => panic!("the lobby holds the mod, so it judges: {other:?}"),
+    }
+}
+
 #[test]
 fn a_host_of_another_build_that_hides_a_signed_input_is_still_struck() {
     let mut race = hosted_built(
@@ -576,6 +606,7 @@ fn a_host_of_another_build_that_hides_a_signed_input_is_still_struck() {
             Arc::new(PlayerKey::generate().expect("a key")),
         ],
         OTHER_BUILD,
+        &[],
         &[],
     );
     let reason = race.until_closed();

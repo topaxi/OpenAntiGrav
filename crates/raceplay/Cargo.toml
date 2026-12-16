@@ -35,7 +35,7 @@ oag-gpu = { workspace = true, optional = true }
 oag-hd.workspace = true
 oag-hud = { workspace = true, optional = true }
 oag-input = { workspace = true, optional = true }
-oag-mod = { workspace = true, optional = true }
+oag-mod.workspace = true
 oag-livery = { workspace = true, optional = true }
 oag-mesh = { workspace = true, optional = true }
 oag-audio = { workspace = true, optional = true }
@@ -72,6 +72,7 @@ png = { workspace = true, optional = true }
 dirs = "7"
 log.workspace = true
 serde.workspace = true
+sha2 = "0.11"
 toml.workspace = true
 # `crate::pilots` writes a hand-authored pilot file back byte-for-byte; see its module doc.
 toml_edit = "0.25"
@@ -93,7 +94,6 @@ view = [
     "dep:oag-hud",
     "dep:oag-input",
     "dep:oag-livery",
-    "dep:oag-mod",
     "dep:oag-mesh",
     "dep:oag-post",
     "dep:oag-present",
@@ -126,8 +126,6 @@ workspace = true
 
 [dev-dependencies]
 oag-audio.workspace = true
-# `rebalance_ground_truth` reads an official mod's manifest.
-oag-mod.workspace = true
 oag-omega.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }
 oag-testdata.workspace = true

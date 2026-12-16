@@ -11,20 +11,19 @@
 //! lists the mods that can change what a rebuild computes: those that change a load
 //! (`network-races` or not) and those whose simulation module ran.
 
-use std::collections::BTreeSet;
-use std::fmt;
 use std::sync::Arc;
 
-use oag_net::race_mods::{missing, overall_hash};
+use oag_net::race_mods::overall_hash;
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::Edition;
-use oag_replay::{ActiveMod, ContentHash, Header, RaceMod};
-use oag_source::layers::{Layering, overrides_search_path, slug_of};
-use sha2::{Digest, Sha256};
-
-use super::{
-    FALLBACK_DIR, Mods, changes_a_load, changes_a_race, changes_a_sim, enabled_of, fallbacks_of,
+use oag_raceplay::race_mods::mounting::{
+    Missing, changes_a_load, changes_a_race, changes_a_sim, content_hash, entry, found,
+    layering_of, race_candidates, race_layering,
 };
+use oag_replay::{ActiveMod, ContentHash, Header, RaceMod};
+use oag_source::layers::{Layering, slug_of};
+
+use super::Mods;
 use crate::settings::{self, mod_settings::ModSettings};
 
 /// What this machine says of one title's race mods.
@@ -44,146 +43,20 @@ impl RaceFacts {
     }
 }
 
-/// A race lists mods this machine does not have.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Missing(pub Vec<RaceMod>);
-
-impl fmt::Display for Missing {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<String> = self.0.iter().map(RaceMod::label).collect();
-        write!(f, "you do not have the race's mods: {}", names.join(", "))
-    }
-}
-
-impl std::error::Error for Missing {}
-
-/// SHA-256 over the files of `m` that change a race: its modules, `fallback/`, `tracks/` and
-/// `campaigns/`, its `[weapon-stats]` and its `[ai-aim]`. Nothing else in the mod (its id and version, its
-/// menu, its strings) moves it.
-#[must_use]
-pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
-    let folders = [
-        format!("{FALLBACK_DIR}/"),
-        "tracks/".to_string(),
-        "campaigns/".to_string(),
-    ];
-    let mut files: BTreeSet<String> = m
-        .names()
-        .into_iter()
-        .filter(|name| folders.iter().any(|folder| name.starts_with(folder)))
+/// `m`'s entry, with the sim picks of `picks` that are not the default.
+fn entry_of(m: &oag_mod::Mod, hash: ContentHash, picks: &ModSettings) -> RaceMod {
+    let picks = crate::mod_extensions::options_of(m, picks)
+        .identity()
+        .map(|(row, pick)| (u8::try_from(row).unwrap_or(u8::MAX), pick))
         .collect();
-    if let Some(extension) = &m.manifest.extension {
-        files.extend(extension.rules.iter().map(|r| r.module.clone()));
-        if let Some(track) = &extension.track {
-            files.extend([track.module.clone(), track.track.clone()]);
-        }
-    }
-    let mut hash = Sha256::new();
-    hash.update(b"OAG-RACE-MOD-1");
-    let length = |n: usize| (n as u64).to_le_bytes();
-    for name in &files {
-        hash.update(length(name.len()));
-        hash.update(name.as_bytes());
-        match m.read(name) {
-            Ok(Some(bytes)) => {
-                hash.update(length(bytes.len()));
-                hash.update(&bytes);
-            }
-            // Unreadable is not the same mod as one that reads: no bytes have this length.
-            _ => hash.update(u64::MAX.to_le_bytes()),
-        }
-    }
-    let mut patches: Vec<String> = m
-        .manifest
-        .weapon_stats
-        .iter()
-        .map(|patch| format!("{}={}", patch.path(), patch.value()))
-        .collect();
-    patches.sort();
-    // `ai-aim:` keeps an aim value from ever spelling a weapon-stats path.
-    patches.extend(
-        m.manifest
-            .ai_aim
-            .iter()
-            .map(|patch| format!("ai-aim:{}={}", patch.path(), patch.value())),
-    );
-    patches.sort();
-    for patch in patches {
-        hash.update(length(patch.len()));
-        hash.update(patch.as_bytes());
-    }
-    hash.finalize().into()
-}
-
-/// `m`'s entry, with its content hash and the sim picks of `picks` that are not the default.
-fn entry(m: &oag_mod::Mod, hash: ContentHash, picks: &ModSettings) -> RaceMod {
-    RaceMod {
-        hash,
-        picks: crate::mod_extensions::options_of(m, picks)
-            .identity()
-            .map(|(row, pick)| (u8::try_from(row).unwrap_or(u8::MAX), pick))
-            .collect(),
-        id: m.manifest.id.clone(),
-        name: m.manifest.name.clone(),
-        version: m.manifest.version.to_string(),
-        authors: m.manifest.authors.clone(),
-        repository: m.manifest.repository.clone().unwrap_or_default(),
-    }
-}
-
-/// Each of `listed` found among `candidates` by content hash, preferring the one with the
-/// entry's id, with `others`, in id order: one order on every machine, since of two mods
-/// setting one value the first wins.
-fn found<'a>(
-    candidates: &[&'a oag_mod::Mod],
-    listed: &[RaceMod],
-    others: impl Iterator<Item = &'a oag_mod::Mod>,
-) -> Result<Vec<&'a oag_mod::Mod>, Missing> {
-    let candidates: Vec<(ContentHash, &oag_mod::Mod)> =
-        candidates.iter().map(|&m| (content_hash(m), m)).collect();
-    let installed: Vec<ContentHash> = candidates.iter().map(|(hash, _)| *hash).collect();
-    let absent = missing(listed, &installed);
-    if !absent.is_empty() {
-        return Err(Missing(absent.into_iter().cloned().collect()));
-    }
-    let mut mounted: Vec<&oag_mod::Mod> = listed
-        .iter()
-        .filter_map(|entry| {
-            let same = || candidates.iter().filter(|(hash, _)| *hash == entry.hash);
-            same()
-                .find(|(_, m)| m.manifest.id == entry.id)
-                .or_else(|| same().next())
-                .map(|(_, m)| *m)
-        })
-        .chain(others)
-        .collect();
-    mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-    mounted.dedup_by(|a, b| a.manifest.id == b.manifest.id);
-    Ok(mounted)
-}
-
-/// The layers `mounted` give a load.
-fn layering_of(mounted: &[&oag_mod::Mod]) -> Layering {
-    Layering {
-        overrides: overrides_search_path(),
-        mods: mounted.iter().flat_map(|m| fallbacks_of(m)).collect(),
-        enabled: mounted.iter().map(|m| enabled_of(m)).collect(),
-    }
+    entry(m, hash, picks)
 }
 
 impl Mods {
-    /// Every installed race mod for the title `slug`, on or off, in id order: those that change
-    /// a network race (`[mod] network-races`), the repository's examples left out as before
-    /// ([`oag_mod::EXAMPLES`]).
+    /// Every installed race mod for the title `slug`, on or off
+    /// ([`mounting::race_candidates`]).
     fn race_candidates(&self, slug: &str) -> Vec<&oag_mod::Mod> {
-        let mut found: Vec<&oag_mod::Mod> = self
-            .player
-            .iter()
-            .filter(|m| !std::path::Path::new(&m.label()).starts_with(oag_mod::EXAMPLES))
-            .filter(|m| m.manifest.network_races && changes_a_race(m) && m.is_for(slug))
-            .collect();
-        found.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-        found
+        race_candidates(self.player.iter(), slug)
     }
 
     /// This machine's race mods for the title named `title` (`oag_title::Title::name`), with
@@ -197,7 +70,7 @@ impl Mods {
             if self.is_disabled(&m.manifest.id) {
                 continue;
             }
-            facts.mods.push(entry(m, hash, picks));
+            facts.mods.push(entry_of(m, hash, picks));
         }
         facts
     }
@@ -224,12 +97,11 @@ impl Mods {
     ///
     /// [`Missing`], naming each listed mod that is not installed.
     pub fn race_layering(&self, title: &str, listed: &[RaceMod]) -> Result<Layering, Missing> {
-        let mounted = found(
+        race_layering(
             &self.race_candidates(&slug_of(title)),
             listed,
             self.player().filter(|m| !changes_a_race(m)),
-        )?;
-        Ok(layering_of(&mounted).for_network())
+        )
     }
 
     /// The entries a recording of a race lists: of the `mounted` mod ids, those that change a
@@ -253,7 +125,7 @@ impl Mods {
         found.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
         found
             .into_iter()
-            .map(|m| entry(m, content_hash(m), picks))
+            .map(|m| entry_of(m, content_hash(m), picks))
             .collect()
     }
 

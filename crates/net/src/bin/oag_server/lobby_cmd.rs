@@ -10,12 +10,14 @@
 //! (`oag-server race`) listening on `--race-listen`. Both are UDP (WebTransport over QUIC).
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use log::info;
+use log::{info, warn};
 use oag_net::online::race_proc::{ChildRunner, Limits};
 use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
+use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::Edition;
 use web_time::Duration;
 
@@ -31,6 +33,11 @@ pub struct Args {
     /// The first title found is the default when none is given.
     #[arg(long = "image")]
     images: Vec<String>,
+    /// A folder of mods every server room races with: the data-only race mods in it that are on
+    /// by default (rebalance, in the official mods). A mod that runs code is left out. Off when
+    /// not given; `OAG_MODS` and the game's mod folders are never read.
+    #[arg(long)]
+    mods: Option<std::path::PathBuf>,
     /// Another name the lobby's certificate is valid for, repeatable. Clients pin the hash,
     /// so none is needed to connect.
     #[arg(long = "cert-name")]
@@ -74,6 +81,7 @@ pub struct Args {
 
 pub fn run(args: &Args) -> Result<()> {
     oag_log::tool::start("oag-server-lobby", "warn,oag=info,oag_net=info", &args.log);
+    let (folder, mods) = server_mods(args.mods.as_deref())?;
     let mut images = Vec::new();
     let mut editions = Vec::new();
     let sources = if args.images.is_empty() {
@@ -100,12 +108,17 @@ pub fn run(args: &Args) -> Result<()> {
         }
         let platform = opened.archives.layout.platform.to_string();
         println!("hosting {} ({platform}) from {source}", opened.title.name);
+        let listed = mods.race_mods(opened.title.name);
+        if !listed.is_empty() {
+            let names: Vec<String> = listed.iter().map(|m| m.label()).collect();
+            info!("{} races with {}", opened.title.name, names.join(", "));
+        }
         editions.push(Edition {
-            mods: Vec::new(),
-            installed: Vec::new(),
+            installed: listed.iter().map(|m| m.hash).collect(),
+            content: oag_net::race_mods::overall_hash(&listed),
+            mods: listed,
             title: opened.title.name.to_string(),
             platform,
-            content: oag_net::discovery::NO_MODS,
             build: oag_net::BUILD_VERSION.to_string(),
         });
         images.push((opened.title.name.to_string(), source));
@@ -127,11 +140,12 @@ pub fn run(args: &Args) -> Result<()> {
             .iter()
             .find(|(title, _)| *title == params.title)
             .ok_or_else(|| anyhow::anyhow!("no image for {}", params.title))?;
-        oag_net::race::load(params, image).map(|(race, _)| race)
+        mods.load_race(params, image).map(|(race, _)| race)
     });
     let runner = ChildRunner {
         program: std::env::current_exe().context("finding this binary to run races with")?,
         images,
+        mods: folder,
         listen: args.race_listen,
         limits,
         load_timeout: Duration::from_secs(args.load_timeout),
@@ -167,4 +181,21 @@ pub fn run(args: &Args) -> Result<()> {
     }
     server.serve(&|| false);
     Ok(())
+}
+
+/// The mods of `--mods`, and the folder as the race child is given it. No folder is no mods.
+fn server_mods(folder: Option<&Path>) -> Result<(Option<PathBuf>, ServerMods)> {
+    let Some(folder) = folder else {
+        return Ok((None, ServerMods::default()));
+    };
+    let folder =
+        std::path::absolute(folder).with_context(|| format!("resolving {}", folder.display()))?;
+    let (mods, left) = ServerMods::load(&folder)?;
+    for reason in left.failed {
+        warn!("mods: {reason}");
+    }
+    for name in left.code {
+        warn!("mods: {name} runs code, which this server does not do: left out");
+    }
+    Ok((Some(folder), mods))
 }

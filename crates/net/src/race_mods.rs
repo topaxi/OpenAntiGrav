@@ -6,7 +6,7 @@
 //! and resolves an entry to an installed one.
 
 use oag_bytes::{Le, Reader};
-use oag_replay::{ContentHash, RaceMod};
+use oag_replay::RaceMod;
 
 use crate::wire::{Malformed, ReaderExt, put_string};
 
@@ -49,15 +49,6 @@ pub fn overall_hash(mods: &[RaceMod]) -> u64 {
         }
     }
     hash
-}
-
-/// The entries of `listed` whose content hash is not among `installed`.
-#[must_use]
-pub fn missing<'a>(listed: &'a [RaceMod], installed: &[ContentHash]) -> Vec<&'a RaceMod> {
-    listed
-        .iter()
-        .filter(|m| !installed.contains(&m.hash))
-        .collect()
 }
 
 fn put_text(out: &mut Vec<u8>, text: &str) {
@@ -168,17 +159,6 @@ mod tests {
             ..a.clone()
         };
         assert_eq!(overall_hash(&[a]), overall_hash(&[renamed]));
-    }
-
-    #[test]
-    fn a_missing_mod_is_one_whose_content_hash_is_not_installed() {
-        let listed = [entry("a", 1), entry("b", 2)];
-        let names: Vec<&str> = missing(&listed, &[[1; 32]])
-            .iter()
-            .map(|m| m.id.as_str())
-            .collect();
-        assert_eq!(names, ["b"]);
-        assert!(missing(&listed, &[[2; 32], [1; 32], [7; 32]]).is_empty());
     }
 
     #[test]

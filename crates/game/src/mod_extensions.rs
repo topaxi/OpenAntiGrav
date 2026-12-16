@@ -71,7 +71,7 @@ pub fn sources_with<'a>(
                     .iter()
                     .map(|(name, path)| (name.clone(), path.clone()))
                     .collect(),
-                files: files_reader(m),
+                files: oag_raceplay::race_mods::mounting::files_reader(m),
                 options: options_of(m, settings),
                 pickup: m.manifest.pickup.clone(),
                 pickup_titles: m.manifest.pickup_titles.clone(),
@@ -94,23 +94,6 @@ pub fn sources_with<'a>(
         .collect();
     found.sort_by(|a, b| a.mod_id.cmp(&b.mod_id));
     found
-}
-
-/// The mod's `[effects]` that take over a disc trigger, for the enabled-mod list a load
-/// reads ([`oag_source::layers::EnabledMod::effects`]).
-pub fn taken_effects(module: &oag_mod::Mod) -> Vec<oag_source::layers::TakenEffect> {
-    module
-        .manifest
-        .effects
-        .iter()
-        .filter(|(_, effect)| !effect.takes.is_empty())
-        .map(|(name, effect)| oag_source::layers::TakenEffect {
-            name: name.clone(),
-            file: effect.file.clone(),
-            takes: effect.takes.clone(),
-            files: oag_source::layers::ModFiles(files_reader(module)),
-        })
-        .collect()
 }
 
 /// The player's picks on the mod's own `choice` rows, as indices into each row's `values`:
@@ -211,17 +194,6 @@ fn reader(module: &oag_mod::Mod, name: &str) -> oag_raceplay::extensions::Reader
 }
 
 /// Reads any file of the mod by its path, reopening the mod on the load thread.
-fn files_reader(module: &oag_mod::Mod) -> oag_raceplay::extensions::Files {
-    let label = std::path::PathBuf::from(module.label());
-    Arc::new(move |name| {
-        oag_mod::Mod::open(&label)
-            .map_err(|e| format!("{}: {e}", label.display()))?
-            .read(name)
-            .map_err(|e| format!("{name}: {e}"))?
-            .ok_or_else(|| format!("{name}: not in the mod"))
-    })
-}
-
 /// Sets `options.find_extensions` for a race: the load thread searches the mods that are
 /// on (as `switches` has them) for rules modules, or none for a race that stays
 /// `vanilla` (an original campaign, a network race). Nothing is read here.

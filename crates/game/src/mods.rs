@@ -19,6 +19,9 @@ pub mod build_limits;
 pub mod race_mods;
 pub mod tournament_grid;
 use build_limits::BuildLimits;
+use oag_raceplay::race_mods::mounting::{
+    FALLBACK_DIR, enabled_of, fallbacks_of, has_fallback_entries, pack_platform,
+};
 
 /// The title a texture pack's `[games]` serial belongs to, as a mod's `titles` spells it.
 fn pack_title(serial: &str) -> Option<String> {
@@ -36,16 +39,6 @@ fn is_pack_for_no_title(manifest: &oag_mod::Manifest) -> bool {
                 && !pack.serials.is_empty()
                 && pack.serials.iter().all(|s| pack_title(s).is_none())
         })
-}
-
-/// The platform a texture pack of `format` is made for: PPSSPP's keys are the PSP's guest
-/// memory and PCSX2's the PS2's GS memory, and Pulse PS2 and Pulse PSP are one title.
-#[must_use]
-pub fn pack_platform(format: oag_mod::PackFormat) -> oag_assets::Platform {
-    match format {
-        oag_mod::PackFormat::Ppsspp => oag_assets::Platform::Psp,
-        oag_mod::PackFormat::Pcsx2 => oag_assets::Platform::Ps2,
-    }
 }
 
 /// Whether `module` is for a source of `platform`. A mod is, except a texture pack, which is
@@ -667,44 +660,6 @@ impl ForLoads {
     }
 }
 
-/// The folder a mod's fallback entries sit in, one sub-folder per title slug (ADR-0100).
-pub const FALLBACK_DIR: &str = "fallback";
-
-/// Whether a network race with `m` on differs from one without: it carries a simulation module,
-/// a `tracks/*.track.toml`, a `campaigns/*.toml`, or fallback entries (`fallback/<title>/`, which
-/// can hold a race's own tables) or `[weapon-stats]` patches that a network race applies
-/// (`[mod] network-races`, ADR-0100, ADR-0102).
-fn changes_a_race(m: &oag_mod::Mod) -> bool {
-    changes_a_sim(m) && (m.manifest.network_races || has_own_race_content(m))
-}
-
-/// Whether a race with `m` on can differ from one without, whatever `[mod] network-races`
-/// says.
-fn changes_a_sim(m: &oag_mod::Mod) -> bool {
-    changes_a_load(m) || has_own_race_content(m)
-}
-
-/// Whether `m` changes what a load reads with no module running: its fallback entries, its
-/// `[weapon-stats]` or its `[ai-aim]`, which reach every race of their title.
-fn changes_a_load(m: &oag_mod::Mod) -> bool {
-    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty() || !m.manifest.ai_aim.is_empty()
-}
-
-/// A simulation module, a custom track or a campaign: what every race with the mod on runs,
-/// network ones too.
-fn has_own_race_content(m: &oag_mod::Mod) -> bool {
-    m.manifest.extension.as_ref().is_some_and(|e| e.simulation)
-        || m.files_under("tracks", "toml")
-            .iter()
-            .any(|name| name.ends_with(".track.toml"))
-        || !m.files_under("campaigns", "toml").is_empty()
-}
-
-fn has_fallback_entries(m: &oag_mod::Mod) -> bool {
-    let folder = format!("{FALLBACK_DIR}/");
-    m.names().iter().any(|name| name.starts_with(&folder))
-}
-
 fn has_fallback_for(m: &oag_mod::Mod, slug: &str) -> bool {
     let folder = format!("{FALLBACK_DIR}/{slug}/");
     m.is_for(slug) && m.names().iter().any(|name| name.starts_with(&folder))
@@ -719,82 +674,6 @@ fn takes_effects(m: &oag_mod::Mod, target: For<'_>) -> bool {
             .values()
             .flat_map(|effect| &effect.takes)
             .any(|take| take.rank(&slug, target.platform).is_some())
-}
-
-/// `m`'s fallback entries for each title its `titles` admit, one [`oag_source::layers::ModFallback`]
-/// per `fallback/<slug>/` folder that holds a file. A folder mod's entries are its files; a `.zip`
-/// or `.oagmod` is read in place, entry by entry, when a load asks for one.
-fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
-    use oag_assets::layers::{Kind, Layer};
-    let folder = format!("{FALLBACK_DIR}/");
-    let mut by_slug: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for name in m.names() {
-        let Some(rest) = name.strip_prefix(&folder) else {
-            continue;
-        };
-        if let Some((slug, path)) = rest.split_once('/')
-            && !path.is_empty()
-            && m.is_for(slug)
-        {
-            by_slug
-                .entry(slug.to_string())
-                .or_default()
-                .push(name.clone());
-        }
-    }
-    let label = format!("{} ({})", m.manifest.id, m.label());
-    let shared = std::sync::Arc::new(m.clone());
-    by_slug
-        .into_iter()
-        .filter_map(|(slug, names)| {
-            let root = format!("{folder}{slug}");
-            let layer = match m.local_path(&root) {
-                Some(dir) => Layer::from_dir(Kind::Mod, &dir)?,
-                None => {
-                    let mut layer = Layer::new(Kind::Mod, label.clone());
-                    for name in names {
-                        let inner = name[root.len() + 1..].to_string();
-                        let opened = std::sync::Arc::clone(&shared);
-                        layer.insert_reader(
-                            &inner,
-                            std::sync::Arc::new(move || {
-                                opened
-                                    .read(&name)
-                                    .map_err(std::io::Error::other)?
-                                    .ok_or_else(|| {
-                                        std::io::Error::from(std::io::ErrorKind::NotFound)
-                                    })
-                            }),
-                        );
-                    }
-                    layer
-                }
-            };
-            Some(oag_source::layers::ModFallback {
-                slug,
-                layer: layer.labelled(label.clone()),
-                network: m.manifest.network_races,
-            })
-        })
-        .collect()
-}
-
-/// `m` as a load's list of enabled mods holds it.
-fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
-    oag_source::layers::EnabledMod {
-        id: m.manifest.id.clone(),
-        version: m.manifest.version.to_string(),
-        titles: m.manifest.titles.clone(),
-        only_platform: m
-            .manifest
-            .texture_pack
-            .as_ref()
-            .map(|pack| pack_platform(pack.format)),
-        network: m.manifest.network_races,
-        weapon_stats: m.manifest.weapon_stats.clone(),
-        ai_aim: m.manifest.ai_aim.clone(),
-        effects: crate::mod_extensions::taken_effects(m),
-    }
 }
 
 impl Mods {

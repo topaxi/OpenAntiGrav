@@ -174,7 +174,9 @@ impl Lab {
 pub(crate) struct Racer {
     pub(crate) who: usize,
     pub(crate) client: Client,
-    race: Option<Box<oag_raceplay::Race>>,
+    /// Builds the race the welcome names; [`headless`] unless a test races a real circuit.
+    pub(crate) load: Arc<dyn Fn(&oag_net::wire::RaceParams) -> Box<oag_raceplay::Race>>,
+    pub(crate) race: Option<Box<oag_raceplay::Race>>,
     pub(crate) seat: Option<usize>,
     pub(crate) matches: u32,
     pub(crate) mismatches: u32,
@@ -182,9 +184,14 @@ pub(crate) struct Racer {
 
 impl Racer {
     pub(crate) fn dial(who: usize, lab: &Lab, handoff: &Handoff) -> Self {
+        Self::dial_at(who, lab.server.local_addr().ip(), handoff)
+    }
+
+    /// [`Self::dial`] for a lobby at `lobby` that is not this process's.
+    pub(crate) fn dial_at(who: usize, lobby: std::net::IpAddr, handoff: &Handoff) -> Self {
         // A player-hosted race is on the address the hand-off names, a server's on the lobby's.
         let host = if handoff.host.is_empty() {
-            lab.server.local_addr().ip().to_string()
+            lobby.to_string()
         } else {
             handoff.host.clone()
         };
@@ -193,6 +200,7 @@ impl Racer {
         Self {
             who,
             client: Client::connect_seat(Box::new(link), &handoff.name, "", &handoff.token),
+            load: Arc::new(headless),
             race: None,
             seat: None,
             matches: 0,
@@ -222,12 +230,17 @@ pub(crate) fn fly(lab: &mut Lab, racers: &mut [Racer]) {
 /// pausing for each racer in turn halves how many of them a client gets to step and compare.
 pub(crate) fn fly_once(lab: &mut Lab, racers: &mut [Racer]) {
     lab.pump();
+    step_racers(racers);
+}
+
+/// The racers' half of [`fly_once`].
+pub(crate) fn step_racers(racers: &mut [Racer]) {
     let mut stepped = false;
     for racer in racers.iter_mut() {
         if racer.race.is_none() {
             if let Some(welcome) = racer.client.poll_welcome().expect("welcomed") {
                 racer.seat = Some(welcome.seat);
-                let mut race = headless(&welcome.params);
+                let mut race = (racer.load)(&welcome.params);
                 racer.client.ready(&mut race).expect("the same start state");
                 racer.race = Some(race);
             }
@@ -473,6 +486,7 @@ fn child_runner(program: std::path::PathBuf) -> Box<ChildRunner> {
     Box::new(ChildRunner {
         program,
         images: vec![(TITLE.to_string(), "unused".to_string())],
+        mods: None,
         listen: "127.0.0.1:0".parse().expect("addr"),
         limits: Limits::default(),
         load_timeout: Duration::from_secs(20),
@@ -638,6 +652,7 @@ fn a_session_whose_old_link_closes_before_the_new_one_says_hello_is_still_taken_
 fn a_title_with_no_image_cannot_start_and_says_so() {
     let mut lab = Lab::new(Box::new(ChildRunner {
         images: Vec::new(),
+        mods: None,
         ..*child_runner("/bin/true".into())
     }));
     let (a1, a2) = (lab.join("a1"), lab.join("a2"));

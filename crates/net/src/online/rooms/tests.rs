@@ -807,20 +807,95 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
         other => panic!("{other:?}"),
     }
 
-    // A server's own room races the server's content, installed or not.
+    // A server room without mods takes a person who has one on: the race leaves it out.
+    let none = Edition {
+        content: crate::discovery::NO_MODS,
+        ..edition(PULSE)
+    };
     let modded_content = Edition {
         content,
         installed: vec![listed.hash],
         ..edition(PULSE)
     };
+    let mut rooms = Rooms::new(Config {
+        titles: vec![none.clone()],
+        ..Config::default()
+    });
     rooms
         .connect(4, "mods-on", vec![modded_content])
         .expect("name");
-    person(&mut rooms, 5, "bea", &[PULSE]);
+    rooms.connect(5, "bea", vec![none]).expect("name");
     rooms.handle(5, Message::CreateRoom(settings(PULSE)));
     let served = snapshot(last(&mut rooms, 5)).id;
+    assert!(rooms.list(4).iter().any(|r| r.id == served && r.joinable));
     rooms.handle(4, Message::JoinRoom { room: served });
-    assert_eq!(refusal(last(&mut rooms, 4)), Refusal::Content);
-    // A server room has no mods to name, so a content difference hides it as before.
-    assert!(rooms.list(4).iter().all(|r| r.id != served));
+    assert_eq!(snapshot(last(&mut rooms, 4)).members.len(), 2);
+}
+
+#[test]
+fn a_server_room_races_the_servers_mods_and_names_the_ones_a_person_lacks() {
+    let listed = RaceMod {
+        hash: [7; 32],
+        id: "test.mod".into(),
+        name: "Test".into(),
+        version: "1.0.0".into(),
+        ..RaceMod::default()
+    };
+    let server = Edition {
+        content: overall_hash(std::slice::from_ref(&listed)),
+        mods: vec![listed.clone()],
+        installed: vec![listed.hash],
+        ..edition(PULSE)
+    };
+    let off = Edition {
+        content: crate::discovery::NO_MODS,
+        installed: vec![listed.hash],
+        ..edition(PULSE)
+    };
+    let without = Edition {
+        content: crate::discovery::NO_MODS,
+        ..edition(PULSE)
+    };
+    let mut rooms = Rooms::new(Config {
+        titles: vec![server],
+        countdown_ms: 1_000,
+        ..Config::default()
+    });
+    rooms.connect(1, "off", vec![off.clone()]).expect("name");
+    rooms.connect(2, "off too", vec![off]).expect("name");
+    rooms.connect(3, "without", vec![without]).expect("name");
+
+    rooms.handle(3, Message::CreateRoom(settings(PULSE)));
+    match last(&mut rooms, 3) {
+        Some(Message::Rejected {
+            code: Refusal::Content,
+            text,
+        }) => assert!(text.contains("Test (test.mod) 1.0.0"), "{text}"),
+        other => panic!("{other:?}"),
+    }
+
+    rooms.handle(1, Message::CreateRoom(settings(PULSE)));
+    let room = snapshot(last(&mut rooms, 1)).id;
+    let lacking = rooms.list(3);
+    assert!(!lacking[0].joinable);
+    assert_eq!(lacking[0].missing, vec![listed.clone()]);
+    rooms.handle(3, Message::JoinRoom { room });
+    assert_eq!(refusal(last(&mut rooms, 3)), Refusal::Content);
+
+    rooms.handle(2, Message::JoinRoom { room });
+    for id in [1, 2] {
+        rooms.handle(
+            id,
+            Message::Ready {
+                team: "Feisar".into(),
+                ready: true,
+                assist: 0,
+            },
+        );
+    }
+    rooms.handle(1, Message::Start);
+    rooms.tick(0);
+    rooms.tick(1_000);
+    let launch = rooms.take_launch().expect("launched");
+    assert_eq!(launch.params.mods, vec![listed]);
 }

@@ -56,7 +56,7 @@ pub use event::{Event, Kind};
 pub use file::{FORMAT_VERSION, Read, ReadError, Replay};
 pub use header::Header;
 pub use pose::{GhostLap, Pose};
-pub use race_mod::{ContentHash, RaceMod};
+pub use race_mod::{ContentHash, RaceMod, missing};
 pub use record::Recorder;
 pub use shot::ShotRecord;
 pub use track::{PoseRecorder, PoseTrack};

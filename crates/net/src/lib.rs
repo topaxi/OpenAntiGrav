@@ -12,6 +12,7 @@
 //! - `wt`: [`link::Link`] over WebTransport, native only.
 //! - [`race`]: the one way the server and a client build the same race.
 //! - [`race_mods`]: the race-changing mods a room lists, and their overall hash.
+//! - [`server_mods`]: the mods an `oag-server` races, from its `--mods` folder.
 //! - [`discovery`]: finding a LAN host (a UDP query and its answer).
 //! - [`lobby`]: the connections waiting for a LAN host's START.
 //! - [`serve`]: the race phase of a server, shared by `oag-server` and a hosting game.
@@ -43,6 +44,7 @@ pub mod race_mods;
 #[cfg(feature = "client")]
 pub mod redial;
 pub mod serve;
+pub mod server_mods;
 pub mod stats;
 #[cfg(feature = "client")]
 pub mod weapon_sync;
