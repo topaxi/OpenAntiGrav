@@ -75,9 +75,8 @@ fn a_zone_race_on_altima_draws_its_zone_model_through_its_zone_skeleton() {
         "{track}"
     );
     assert!(
-        lines
-            .iter()
-            .any(|l| l.contains("fc01_dummy:") && l.contains("vertices drawn as fogColour")),
+        lines.iter().any(|l| l.contains("fc01_dummy:")
+            && l.contains("vertices take the stage table's Track Paint")),
         "the placeholder's vertices were not marked: {lines:#?}"
     );
     assert!(
@@ -85,8 +84,9 @@ fn a_zone_race_on_altima_draws_its_zone_model_through_its_zone_skeleton() {
         "{track}"
     );
     // The model's own hidden nodes and, Zone running weapons off, its 61 weapon pad submeshes
-    // (`docs/gameplay/pickups.md`, "A weapons-off race draws no weapon pad").
-    assert!(track.contains("2363 hidden"), "{track}");
+    // (`docs/gameplay/pickups.md`, "A weapons-off race draws no weapon pad"), and its 1317 fins
+    // (`docs/rendering/2048-zone-growing.md`, "The fins").
+    assert!(track.contains("3680 hidden"), "{track}");
 }
 
 #[test]

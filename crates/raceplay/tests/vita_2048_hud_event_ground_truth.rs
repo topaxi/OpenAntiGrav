@@ -572,3 +572,55 @@ fn a_paid_award_raises_the_authored_plus_line(
     assert_eq!(line(&race), None, "it arrived");
     assert!(drawn(&race).iter().any(|(text, _)| text == "30"), "XP 30");
 }
+
+/// A native circuit's Zone race is painted the same and shows the same HUD from a campaign event
+/// and from the race box; only the event has a target to write after the zone's number. Fails if
+/// either launch loses the circuit's Zone model, its paint or the native layout's widgets.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_native_zone_event_and_a_race_box_zone_draw_the_same_race() {
+    let Some(source) = source() else { return };
+    let event = oag_raceplay::load_event(
+        &oag_raceplay::Options {
+            zone_model: true,
+            ..options(&source)
+        },
+        "2048 - Event 3-2",
+    )
+    .expect("it loads");
+    let racing = |loaded: &oag_raceplay::Loaded| {
+        let line = loaded
+            .report
+            .iter()
+            .find(|l| l.starts_with("zone: racing "));
+        line.expect("a Zone circuit").clone()
+    };
+    let track = racing(&event);
+    let track = track
+        .trim_start_matches("zone: racing ")
+        .trim_end_matches(" as named");
+    let boxed = oag_raceplay::load(&oag_raceplay::Options {
+        track: Some(track.to_string()),
+        mode: oag_race::Mode::Zone,
+        zone_model: true,
+        ..options(&source)
+    })
+    .expect("it loads");
+    let seen = |loaded: oag_raceplay::Loaded| {
+        let model = loaded
+            .report
+            .iter()
+            .any(|l| l.contains("is this circuit's Zone model"));
+        let grade = loaded.zone_grade.as_ref().expect("the circuit's table");
+        assert!(model && grade.paints_growing(), "{:#?}", loaded.report);
+        let palette = grade.zone_uniform().growing_palette;
+        let layout = loaded.hud.context().expect("the layout parses").layout;
+        assert!(layout.sprite("ZoneSpeedLogo").is_some() && layout.sprite("ZoneLight9").is_some());
+        (palette, first_frame(loaded).0)
+    };
+    let (event, boxed) = (seen(event), seen(boxed));
+    assert!(event.0 == boxed.0, "the two launches are painted apart");
+    assert!(event.1.iter().any(|t| t == "0/15"), "{:?}", event.1);
+    assert!(boxed.1.iter().any(|t| t == "0"), "{:?}", boxed.1);
+    assert!(!boxed.1.iter().any(|t| t.contains('/')), "{:?}", boxed.1);
+}

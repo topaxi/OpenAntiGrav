@@ -106,11 +106,11 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
     assert_eq!(zone.shape[0], 1.0, "an arena is the aniso shape");
 }
 
-/// A native 2048 circuit keeps its own table and its own Zone model: the stage grade without a
-/// surface recolour, and no other circuit's table.
+/// A native 2048 circuit keeps its own table and its own Zone model: the growing paint off the
+/// table, not HD's surface recolour, and no other circuit's table.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn a_native_2048_circuit_keeps_its_own_zone_table_and_draws_no_surface() {
+fn a_native_2048_circuit_paints_its_zone_model_off_its_own_table() {
     let Some(source) = vita() else { return };
     let loaded = load(&source, ALTIMA, oag_race::Mode::Zone);
     let grade = loaded.zone_grade.expect("its own ZoneMode2048 table");
@@ -122,8 +122,12 @@ fn a_native_2048_circuit_keeps_its_own_zone_table_and_draws_no_surface() {
         "{:#?}",
         loaded.report
     );
-    assert_eq!(grade.zone_uniform().enabled, 0.0);
-    assert_eq!(grade.stage_art_counts().0, 0);
+    let zone = grade.zone_uniform();
+    assert_eq!(zone.enabled, 0.0, "HD's surface is not this circuit's");
+    assert!(grade.paints_growing());
+    assert!(zone.growing_palette[0].iter().any(|c| c[0] > 0.0));
+    let (decoded, named) = grade.stage_art_counts();
+    assert_eq!((decoded, decoded), (13, named), "every growing pattern");
 }
 
 /// A native circuit's Zone race takes the stage's flat sky and its Track fog on the road:
@@ -146,10 +150,12 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
     let says = |text: &str| loaded.report.iter().any(|l| l.contains(text));
     assert!(says("Zone stage's gradient dome"), "{:#?}", loaded.report);
     assert!(
-        says("black under the Zone stage's Track"),
+        says("vertices take the stage table's Track Paint"),
         "{:#?}",
         loaded.report
     );
+    // The circuit's own baked probes are not the Zone model's.
+    assert!(loaded.view.scene_lights.is_none());
     // No sun under a stage sky; the engine-flare sprites share the flare's pass and may be there.
     assert!(
         loaded
