@@ -760,6 +760,7 @@ pub fn load_shell(
         front_end,
         &mut report,
     );
+    let sprites = campaign2048::with_tile_icons(sprites, &extra_tiles, title, &mut report);
     fonts::engage_pack_after_art(front_end, title, options, &archives, &mut report);
     steps.lap("sprites");
     report.extend(archives.take_layer_report());
@@ -789,8 +790,7 @@ pub fn load_shell(
     // that opens on a screen this source does not carry should say so, not
     // present as a blank one.
     //
-    // **`--reel` is exempt, and that is the whole nature of the flag.** The
-    // dev/pub reel is an *off-path* state: it is real and evidenced (its
+    // **`--reel` is exempt.** The dev/pub reel is an *off-path* state: it is real and evidenced (its
     // `OnEnter` caches `"DevPubRedirect"` at `0x088d7d80`) and the disc's own
     // boot never enters it, so it has no screen in the set to be found by. It
     // is reached because the operator named it, not because a chain led there,

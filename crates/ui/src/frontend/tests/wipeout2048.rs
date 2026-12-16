@@ -633,10 +633,14 @@ fn the_extra_tiles_come_after_the_authored_ones_and_launch_this_builds_pages() {
         ExtraTile {
             label: "RACEBOX".to_string(),
             launch: Launch::Page("race".to_string()),
+            replaces: None,
+            icon: None,
         },
         ExtraTile {
             label: "REMIX".to_string(),
             launch: Launch::Page("oag.remix/remix".to_string()),
+            replaces: None,
+            icon: None,
         },
     ]);
     let mut input = Input::new();
@@ -673,6 +677,8 @@ fn the_multiplayer_tile_is_the_third_extra_and_launches_its_page() {
         .map(|(label, page)| ExtraTile {
             label: label.to_string(),
             launch: Launch::Page(page.to_string()),
+            replaces: None,
+            icon: None,
         })
         .to_vec(),
     );
@@ -712,6 +718,8 @@ fn a_click_on_the_race_box_tile_asks_for_the_race_box() {
     frontend.set_extra_tiles(vec![ExtraTile {
         label: "RACEBOX".to_string(),
         launch: Launch::Page("race".to_string()),
+        replaces: None,
+        icon: None,
     }]);
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);

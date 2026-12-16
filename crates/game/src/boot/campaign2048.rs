@@ -12,7 +12,9 @@
 
 use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, active_pads, texture};
 use oag_2048::campaign::{EClass, EventKind, SPEED_LAP_SHAPES};
-use oag_ui::frontend::{EventCard, EventIcon, ExtraTile, Launch, MapEvent};
+use oag_ui::frontend::{
+    EventCard, EventIcon, ExtraTile, ICON_DENSITIES, Launch, MapEvent, icon_key,
+};
 use oag_ui::language::StringTable;
 
 /// The campaign file's entry name.
@@ -244,11 +246,80 @@ pub(super) fn extra_tiles(
             return Vec::new();
         }
     };
-    tiles_of(&built.definition)
+    tiles_of(&built.definition, title.main_menu.rows_for(updated))
 }
 
-/// [`extra_tiles`] off a built tree.
-pub(super) fn tiles_of(definition: &oag_ui::menu::Definition) -> Vec<ExtraTile> {
+/// Tells `frontend` how many pixels of a `size` picture one layout unit takes, for the
+/// raster of an icon of ours.
+pub(crate) fn scale_tile_icons(frontend: &mut oag_ui::frontend::Frontend, size: (u32, u32)) {
+    frontend.set_pixels_per_unit(crate::render::hud_pixels_per_grid(
+        frontend.space(),
+        (0.0, 0.0, size.0 as f32, size.1 as f32),
+    ));
+}
+
+/// `sheet` with the rasters of every drawing of ours among `tiles`, for a grid whose tiles
+/// are those of `title`.
+pub(super) fn with_tile_icons(
+    sheet: oag_hud::sprite::Sheet,
+    tiles: &[ExtraTile],
+    title: &oag_title::Title,
+    report: &mut Vec<String>,
+) -> oag_hud::sprite::Sheet {
+    let Some(side) = title
+        .front_end
+        .and_then(|front_end| front_end.touch.as_ref())
+        .and_then(|touch| touch.game_mode_choice.first())
+        .map(|button| button.width)
+    else {
+        return sheet;
+    };
+    let images = tiles
+        .iter()
+        .filter_map(|tile| tile.icon)
+        .flat_map(|icon| icon_images(icon, side, report))
+        .collect();
+    sheet.extended_with(&[], images, report)
+}
+
+/// `icon`'s rasters for the front end's sheet, one per [`ICON_DENSITIES`] step of a tile
+/// `side` layout units wide.
+fn icon_images(
+    icon: oag_title::main_menu::TileIcon,
+    side: f32,
+    report: &mut Vec<String>,
+) -> Vec<oag_hud::sprite::DecodedImage> {
+    let drawing = match oag_hud::svg::VectorIcon::parse(icon.key.to_string(), icon.svg) {
+        Ok(drawing) => drawing,
+        Err(error) => {
+            report.push(format!("tile icon {}: {error}", icon.key));
+            return Vec::new();
+        }
+    };
+    ICON_DENSITIES
+        .iter()
+        .enumerate()
+        .filter_map(|(step, density)| {
+            let pixels = (side * density).round() as u32;
+            Some(oag_hud::sprite::DecodedImage {
+                src: icon_key(icon.key, step),
+                width: pixels,
+                height: pixels,
+                rgba: drawing.rasterise(pixels, pixels)?,
+                quad_extent: None,
+                quad_centre: None,
+                blend: None,
+            })
+        })
+        .collect()
+}
+
+/// [`extra_tiles`] off a built tree, `rows` being the title's own main-menu rows: a row
+/// one of them names takes that disc tile's place (`oag_title::OriginalRow::tile`).
+pub(super) fn tiles_of(
+    definition: &oag_ui::menu::Definition,
+    rows: &[oag_title::OriginalRow],
+) -> Vec<ExtraTile> {
     let page = &definition.pages[definition.root];
     let racebox = page.row_with_id("racebox");
     let under_racebox = (0..page.entries.len())
@@ -258,10 +329,18 @@ pub(super) fn tiles_of(definition: &oag_ui::menu::Definition) -> Vec<ExtraTile> 
         .chain(under_racebox)
         .chain(page.row_with_id("multiplayer"))
         .filter_map(|row| match &page.entries[row] {
-            oag_ui::menu::Entry::Submenu { label, target } => Some(ExtraTile {
-                label: label.clone(),
-                launch: Launch::Page(definition.pages[*target].id.clone()),
-            }),
+            oag_ui::menu::Entry::Submenu { label, target } => {
+                let original = rows.iter().find_map(|original| {
+                    let tile = original.tile?;
+                    (page.row_with_id(tile.row) == Some(row)).then_some((original.disc_id, tile))
+                });
+                Some(ExtraTile {
+                    label: label.clone(),
+                    launch: Launch::Page(definition.pages[*target].id.clone()),
+                    replaces: original.map(|(disc_id, _)| disc_id),
+                    icon: original.and_then(|(_, tile)| tile.icon),
+                })
+            }
             _ => None,
         })
         .collect()

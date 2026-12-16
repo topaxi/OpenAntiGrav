@@ -143,7 +143,9 @@ pub use options2048::{OptionDefaults, ScreenSize};
 pub use team::team_grid_textures;
 pub use team_info::{TeamRating, team_info_textures};
 pub use team_unlocks::{TeamLock, team_unlock_textures};
-pub use touch::{EXTRA_TILES, ExtraTile, Launch, TouchState, label_under_tile};
+pub use touch::{
+    EXTRA_TILES, ExtraTile, ICON_DENSITIES, Launch, TouchState, icon_key, label_under_tile,
+};
 pub use wipeout2048::UnlockCardView;
 
 /// How long `Developer Publisher Screen` takes, as the reel's own length.

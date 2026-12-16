@@ -1,8 +1,22 @@
 //! Wipeout 2048's own main menu, as its disc authors it.
 
-use oag_title::{Attached, MainMenu, Origin, main_menu::original};
+use oag_title::{
+    Attached, MainMenu, Origin,
+    main_menu::{MULTIPLAYER, TileIcon, original, original_tile},
+};
 
-/// `NEWGUI/Definition.xml`'s `GameModeChoice`: the base package authors four
+/// The RACEBOX tile's drawing, ours: the disc's cross-play glyph (a console and a pad) says
+/// nothing about a race box.
+pub const RACEBOX_ICON: TileIcon = TileIcon {
+    key: "oag:tile/racebox",
+    svg: include_bytes!("../../../assets/ui/tiles/racebox.svg"),
+};
+
+/// `NEWGUI/Definition.xml`'s `GameModeChoice`. `FE_ADHOC` and `FE_CROSSPLAY` open this
+/// project's MULTIPLAYER and RACEBOX pages: the tile takes the disc tile's place on the grid
+/// (**chosen**, `docs/formats/2048-frontend.md`, "Two tiles the disc does not author").
+///
+/// The base package authors four
 /// `<TouchButton>`s, the v1.04 update's `data2.psarc` six (`FE_RC_HD` and `FE_RC_FURY`
 /// between the first and the multiplayer tile). `data1.psarc`, the earlier patch, authors the
 /// four plus an HD tile reusing `FE_SP_CAMPAIGN`; `data2` shadows it when both mount. The grid is the disc's own touch front end
@@ -16,8 +30,8 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
     rows: &[
         original("FE_SP_CAMPAIGN", None),
         original("FE_MP_CAMPAIGN", None),
-        original("FE_ADHOC", None),
-        original("FE_CROSSPLAY", None),
+        original_tile("FE_ADHOC", MULTIPLAYER, None),
+        original_tile("FE_CROSSPLAY", "racebox", Some(RACEBOX_ICON)),
     ],
     multiplayer: None,
     updated_rows: Some(&[
@@ -25,8 +39,8 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
         original("FE_RC_HD", None),
         original("FE_RC_FURY", None),
         original("FE_MP_CAMPAIGN", None),
-        original("FE_ADHOC", None),
-        original("FE_CROSSPLAY", None),
+        original_tile("FE_ADHOC", MULTIPLAYER, None),
+        original_tile("FE_CROSSPLAY", "racebox", Some(RACEBOX_ICON)),
     ]),
     added_rows: &[],
     attached: Attached::Inline,

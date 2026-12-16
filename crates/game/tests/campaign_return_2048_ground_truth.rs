@@ -387,35 +387,39 @@ fn a_refused_tier_cell_returns_to_its_own_map() {
     );
 }
 
-/// This build's own tiles on the mode grid open pages of its menus; Back from the page and then
-/// from the menus' root, by the pad or by Escape, returns to the grid the tile stood on (the
-/// root is a page of the front end, not the top: Back there used to quit the game or do nothing).
+/// This build's own tiles on the mode grid open pages of its menus, and Back from the page, by
+/// the pad or by Escape, returns to the grid with that tile still selected: Cross opens the same
+/// page again. RACEBOX stands on the disc's CROSS-PLAY tile and MULTIPLAYER on its ADHOC.
+/// Under `--original-menu` the same two tiles are the disc's own and open no page of ours.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn back_from_a_page_tile_returns_to_the_mode_grid() {
     let Some(source) = vita() else { return };
-    let tile = r#"
-        until stage=menu within 600; ticks 30
-        press circle; ticks 60
-        expect stage=menu page=main
-    "#;
+    let back_and_again = |page: &str| {
+        format!(
+            r#"
+            until stage=menu within 600; ticks 30
+            expect stage=menu page={page}
+            press circle; ticks 60
+            expect stage=frontend frontend=GameModeChoice
+            ticks 40; press cross
+            until stage=menu within 600; ticks 30
+            expect stage=menu page={page}
+            escape; ticks 60
+            expect stage=frontend frontend=GameModeChoice"#
+        )
+    };
     Profile::new("campaign-return-page-tile").drive(
         &source,
         false,
         &format!(
             r#"{TO_GRID}
-             ticks 20; press right right right right; ticks 10; press cross
-             {tile}
-             press circle; ticks 60
-             expect stage=frontend frontend=GameModeChoice
-             ticks 40; press cross
-             {tile}
-             escape; ticks 60
-             expect stage=frontend frontend=GameModeChoice
+             ticks 20; press right right right; ticks 10; press cross
+             {multiplayer}
              press right; ticks 10; press cross
-             {tile}
-             press circle; ticks 60
-             expect stage=frontend frontend=GameModeChoice"#
+             {racebox}"#,
+            multiplayer = back_and_again("multiplayer"),
+            racebox = back_and_again("race"),
         ),
     );
 }

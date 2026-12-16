@@ -1301,18 +1301,19 @@ disc's own touch grids and campaign map, walked by `oag_ui::frontend`
 and its `SINGLE PLAYER CAMPAIGN` starts a race without ever opening a page
 here. What it has no counterpart for is the race box and the pages mods hang
 under it - the disc ships none, and every other title reaches them from this
-tree's root. So, by request, tiles that **are this build's own and
-not on the disc** sit on 2048's `GameModeChoice` after the four the file
-authors: `RACEBOX`, each submenu row a mod attaches under it (REMIX, with the
-official `oag.remix` on), and `MULTIPLAYER`, labelled as the built tree's rows are
-(through `oag_game::mods::Mods::build` for 2048, so a mod's wording reaches them;
+tree's root. So, by request, **this build's own rows** reach 2048's `GameModeChoice`:
+`RACEBOX`, each submenu row a mod attaches under it (REMIX, with the official `oag.remix`
+on), and `MULTIPLAYER`, labelled as the built tree's rows are (through
+`oag_game::mods::Mods::build` for 2048, so a mod's wording reaches them;
 `oag_game::boot::campaign2048::tiles_of`), each opening its row's page
-(`oag_ui::frontend::Launch::Page`), drawn in the 122x96 text-box
-shape the disc's own game-list screen authors, at positions **chosen, not
-measured** (`oag_ui::frontend::touch::EXTRA_TILES`). A tap opens these
-menus and walks straight into that page
-(`oag_ui::menu::Menu::push`, which keeps the stack so BACK lands on the
-root), where everything on this page applies as it does on any title - the
+(`oag_ui::frontend::Launch::Page`). A row the title names on a disc tile
+(`oag_title::OriginalRow::tile`: MULTIPLAYER on ADHOC, RACEBOX on CROSS-PLAY, with our own
+drawing) takes that tile; the rest stand in the left column at positions **chosen, not
+measured** (`oag_ui::frontend::touch::EXTRA_TILES`;
+[2048-frontend.md](../formats/2048-frontend.md), "Two tiles the disc does not author"). A tap
+opens these menus and walks straight into that page (`oag_ui::menu::Menu::walk_in`), and BACK
+off it returns to the grid with the tile selected,
+where everything on this page applies as it does on any title - the
 race box offers 2048's ten circuits and five teams at their default craft
 slot, and REMIX degrades to an ordinary race when 2048 is the only title on
 the search path. A mod turned off is no tile.

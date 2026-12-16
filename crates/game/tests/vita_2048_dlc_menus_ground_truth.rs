@@ -96,6 +96,8 @@ fn on_the_grid(source: &Path) -> (frontend::Frontend, Input) {
     let mut frontend = boot::load(&options(source))
         .expect("the whole boot")
         .frontend;
+    // The disc's own tiles: none of this build's rows stands on them.
+    frontend.set_extra_tiles(Vec::new());
     let mut input = Input::new();
     for tick in 0..3600u32 {
         input.begin_frame(if tick.is_multiple_of(2) {

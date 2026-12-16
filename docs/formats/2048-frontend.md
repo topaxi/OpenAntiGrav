@@ -339,8 +339,8 @@ some other trigger is unmeasured.
 > the Vita3K capture's grid exactly (`data1.psarc`, the earlier patch, authors five: the base four plus an HD tile that reuses `FE_SP_CAMPAIGN`; `data2` shadows it - read 2026-10-12, `crates/raceplay/tests/main_menu_ground_truth.rs`). With the patch mounted this build draws it. The hotspot mechanism below is a
 > separate, DLC-gated map object and is not retracted; whether the original
 > hides these two tiles without the DLC is not read. Choosing HD or Fury leaves
-> a note ("another title's campaign") and stays. This build's RACEBOX and REMIX
-> tiles moved to the left column, where the second row would have covered them.
+> a note ("another title's campaign") and stays. This build's own tiles sit on the
+> disc's and in the left column (2026-12-16, "Two tiles the disc does not author" below).
 >
 > Omega check (2026-10-12): **checked, differs.** Omega has no `GameModeChoice`; its top level is HD's `<HorizMenu>` of five rows (`main_menu_ground_truth.rs`). Whether 2048's DLC hides the HD and Fury tiles is **not read**: `g_bDlc1Mounted`/`g_bDlc2Mounted` are read at dozens of front-end sites and the DLC archives hold no front-end file.
 
@@ -845,24 +845,39 @@ including screen. Every `.gtf` the XML names is respelled `.gxt` once the
 name as written fails, which is every one of them on this package. The
 `--dry-run` report names each include and each image.
 
-**Two tiles the disc does not author.** By request, `RACEBOX`
-and `REMIX` sit on `GameModeChoice` after the four authored tiles and the
-tick - **this build's own, not on the disc**. 2048 ships no race box and
-no `CellMode_Definition.xml` (base, patch and both DLC packages checked);
-every other title reaches this build's race box and RACE REMIX pages from
-its own front end, and these two tiles are how 2048 does. They are
-labelled with the menu tree's own `OAG_MENU_RACEBOX`/`OAG_MENU_REMIX`
-strings, drawn as the 122x96 text box the disc's own game-list screen
-authors (`10-adhoc-game-list.png`), and placed at `(16, 432)` and
-`(158, 432)` - the tick's row, bottom-left - **chosen, not measured**. A
-tap opens this build's menus and walks into the `race` or `remix` page, so
-BACK returns to the menu root. See [menus.md](../architecture/menus.md)'s
-own section on them.
+**Two tiles the disc does not author, and two of its own that open our pages (2026-12-16).**
+2048 ships no race box and no `CellMode_Definition.xml` (base, patch and both DLC packages
+checked), and this build has no ad-hoc or cross-play session. So on `GameModeChoice`,
+**chosen, not measured**:
 
-**Superseded 2026-10-14 (`mp-menu-flow`): split screen is the MULTIPLAYER tile** (a third tile under
-RACEBOX and REMIX at `(16, 342)`, `Launch::Multiplayer`, opening the MULTIPLAYER page whose LOCAL
-MULTIPLAYER row runs the join, layout and RACE page flow; **checked against Omega**: the same
-extras row, **ported**). The borrowed race-box rows below are removed.
+- `MULTIPLAYER` stands on the disc's `FE_ADHOC` tile and keeps its glyph (two ships and a radio
+  wave); `RACEBOX` stands on `FE_CROSSPLAY` with our own drawing
+  (`assets/ui/tiles/racebox.svg`: a ship and a chequered flag, rasterised for the window's
+  size), since the disc's console and pad say nothing about a race box. Both take the disc
+  tile's rect, label place and place in the pad's order, and are enabled. Title data:
+  `oag_title::OriginalRow::tile` in `oag_2048::main_menu`; it changes no menu page. `ONLINE
+  CAMPAIGN` stays greyed. The label is the menu tree's own, in the menu's language.
+- Rows that replace no tile (REPLAYS, a mod's such as RACE REMIX) stand in the left column as
+  the 122x96 text box the disc's own game-list screen authors (`10-adhoc-game-list.png`),
+  stacked from the top. A row whose tile the mounted disc does not author falls back there.
+  Up and down stay within the column or within the grid; left and right walk both.
+- One press or tap opens the page, as one tap chooses any mode tile (measured, "One tap on a
+  mode tile" in `oag_ui::frontend::touch`); the sound is the tile's one `newGUI_select`.
+- BACK (or Escape) on the page returns to the grid with that tile still selected, not to this
+  build's menu root (`oag_ui::menu::Menu::walk_in`).
+- `oag-game --original-menu` (compare runs, `--screenshot` and `--drive`) draws and answers the
+  disc's own tiles, ADHOC and CROSS-PLAY included. The disc's ad-hoc page stays reachable from
+  `Home`'s community tile.
+
+**Checked against Omega: checked, differs.** Omega has no `GameModeChoice`; its top level is
+HD's `<HorizMenu>` and its `Title::main_menu` rows name no tile.
+
+See [menus.md](../architecture/menus.md)'s own section on them. Tests:
+`oag_ui` `frontend::tests::tiles2048`, `campaign_return_2048_ground_truth::back_from_a_page_tile_returns_to_the_mode_grid`.
+
+**Superseded 2026-10-14 (`mp-menu-flow`): split screen is the MULTIPLAYER tile**, opening the
+MULTIPLAYER page whose LOCAL MULTIPLAYER row runs the join, layout and RACE page flow. The
+borrowed race-box rows below are removed.
 
 **Split screen was HD's two race-box rows, borrowed (2026-10-13, `split-entry-mirror-hd`).**
 2048's front end authors no local split entry (the four tiles are single player, online,
@@ -1083,7 +1098,9 @@ Circle on each screen is read. Three dead ends were found and closed:
   arrow and `profile_stats`' back arrow, which redirect to `profile_hdCampaign`; `2048extras`'
   `ONL_CON_EULA`, `FE_MANUAL_DLC1`, `EXT_TUTORIALS`). They are now drawn `Grey2048`, skipped by
   the pad's Left/Right/Up/Down, never focused and answer no tap. The original greys exactly
-  `multiplayer` and `crossplay` (measured, above); greying the others is **chosen, not
+  `multiplayer` and `crossplay` (measured, above; this build's RACEBOX now stands on
+  `crossplay`, enabled, and MULTIPLAYER on `adhoc`: what follows about `FE_ADHOC` is the
+  `--original-menu` grid and `Home`'s community tile); greying the others is **chosen, not
   measured**, because the screens they name are not loaded here. `FE_ADHOC` stays the enabled
   blue the capture shows (measured); its confirm opens `communityAdhocCheck`, the disc's own
   "no ad-hoc session" page that `Home`'s community tile reaches (2026-12-12; the page's tick

@@ -92,7 +92,7 @@ BASELINE: dict[str, int] = {
     "tables": 37,
     "texture": 1,
     "trace": 3,
-    "ui": 43,
+    "ui": 41,
     "ui-screens": 44,
     "vex": 2,
     "view": 2,

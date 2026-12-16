@@ -721,6 +721,8 @@ impl Session {
             // it, the same way stepping back onto a page still under it just
             // shows that page. Only when nothing is parked does this still
             // mean the desktop is behind the root page, exactly as before.
+            // Back off a page the mode grid opened; with no grid kept, the root stands.
+            menu::MenuEvent::LeftWalkedIn => self.show_campaign_map(),
             menu::MenuEvent::Closed => {
                 if self.stack.paused_race().is_some() {
                     // The pause screen's music pick plays on a resume, not on PHOTO MODE, which

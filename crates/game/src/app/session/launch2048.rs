@@ -109,7 +109,7 @@ impl Session {
     fn push_page(&mut self, id: &str) {
         debug!("Launch 2048: opening this build's {id} page");
         if let Some(stage) = self.stack.menus_mut()
-            && !stage.menu.push(id)
+            && !stage.menu.walk_in(id)
         {
             log::warn!("the menu tree has no page {id:?}; staying on the root");
         }

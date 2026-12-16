@@ -34,6 +34,28 @@ pub struct OriginalRow {
     /// the row it builds in place of this project's own subtitle; `None` keeps ours. Read from
     /// the disc's string table by id, never copied.
     pub help: Option<&'static str>,
+    /// The row of ours that takes this disc row's place where the title's front end is a
+    /// grid of tiles. It changes no menu page: that is [`Self::builds`].
+    pub tile: Option<TileRow>,
+}
+
+/// A row of ours on a disc tile's place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileRow {
+    /// The `id` of the `menu.toml` main-page row the tile opens.
+    pub row: &'static str,
+    /// Our own drawing where the disc's glyph does not fit what the row does; `None` keeps
+    /// the disc's.
+    pub icon: Option<TileIcon>,
+}
+
+/// A drawing of this project's own for one touch tile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileIcon {
+    /// The sheet key its rasters are stored under.
+    pub key: &'static str,
+    /// The SVG document: white light shapes on a transparent square the size of the tile.
+    pub svg: &'static [u8],
 }
 
 /// The `menu.toml` main-page id of the MULTIPLAYER row, which every title shows.
@@ -112,6 +134,22 @@ pub const fn original(disc_id: &'static str, builds: Option<&'static str>) -> Or
         disc_id,
         builds,
         help: None,
+        tile: None,
+    }
+}
+
+/// An [`OriginalRow`] with no menu row behind it, whose grid tile a row of ours takes.
+#[must_use]
+pub const fn original_tile(
+    disc_id: &'static str,
+    row: &'static str,
+    icon: Option<TileIcon>,
+) -> OriginalRow {
+    OriginalRow {
+        disc_id,
+        builds: None,
+        help: None,
+        tile: Some(TileRow { row, icon }),
     }
 }
 
@@ -126,5 +164,6 @@ pub const fn original_with_help(
         disc_id,
         builds,
         help: Some(help),
+        tile: None,
     }
 }

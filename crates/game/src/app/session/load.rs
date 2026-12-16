@@ -257,6 +257,10 @@ impl Session {
         if self.boot_overlay {
             loaded.frontend.set_overlay(true);
         }
+        // A compare run keeps the disc's own tiles (`--original-menu`).
+        if self.original_menu {
+            loaded.frontend.set_extra_tiles(Vec::new());
+        }
         // Wipeout 2048's own career, folded in here rather than threaded through
         // `boot::load_shell`/`assemble`, and again each time a finished event returns to
         // the map (`Session::show_campaign_map`). A no-op on every title but 2048:

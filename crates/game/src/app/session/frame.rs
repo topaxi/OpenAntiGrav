@@ -730,6 +730,10 @@ impl Session {
                         .set_pad_driving(!self.pointer.pointer_spoke_last());
                     stage.frontend.set_roles(roles);
                     stage.frontend.set_view_stick(self.controls.view().right);
+                    stage.frontend.set_pixels_per_unit(
+                        crate::render::hud_pixels_per_grid(stage.frontend.space(), rect)
+                            * stage.renderer.inset(),
+                    );
                     self.pointer
                         .set_mouse_pans(stage.frontend.wants_mouse_pan());
                     if !stage.frontend.pointer(&grid) {
