@@ -58,6 +58,12 @@ pub enum SpriteLaw {
         /// The glow's random switch-on on the grid, or `None` where every craft's is on
         /// from the first frame.
         start_delay: Option<StartDelay>,
+        /// The half field of view, in degrees, at which the draw takes the camera distance
+        /// as it is: the distance is multiplied by `tan(vertical fov / 2) / tan(this)` of
+        /// the camera the view draws with (`engine-flare.md`, "In the race").
+        reference_half_fov_deg: f32,
+        /// The low end of the radius jitter's draw, whose high end is 1.
+        jitter_low: f32,
     },
 }
 

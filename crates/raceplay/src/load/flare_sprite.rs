@@ -13,13 +13,25 @@ pub(super) fn tuning(
     let oag_title::flare::Flare::PerTeam(authored) = title.flare else {
         return SpriteTuning::HD;
     };
-    let oag_title::flare::SpriteLaw::Window { tuning, .. } = authored.sprite_law else {
+    let oag_title::flare::SpriteLaw::Window {
+        tuning,
+        reference_half_fov_deg,
+        jitter_low,
+        ..
+    } = authored.sprite_law
+    else {
         return SpriteTuning::HD;
     };
     let read = archives
         .read_name(tuning)
         .map_err(|e| e.to_string())
-        .and_then(|blob| SpriteTuning::from_window_tweaks(&String::from_utf8_lossy(&blob)));
+        .and_then(|blob| {
+            SpriteTuning::from_window_tweaks(
+                &String::from_utf8_lossy(&blob),
+                reference_half_fov_deg,
+                jitter_low,
+            )
+        });
     match read {
         Ok(read) => {
             report.push(format!("{tuning}: the sprite flare's window and size"));

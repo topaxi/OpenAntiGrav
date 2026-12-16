@@ -13,7 +13,7 @@ nothing past 30 units.
 | --- | --- | ---: | --- |
 | `0x812700d4` | `EngineFlare_Construct` | 85 | Stores vtable `0x81514e48`, the source tag `System/Render/EngineFlare_Importer.cpp`, zeroes `+0x100` (`+0x104` is set to `FLT_MAX` by `EngineFlare_ResetStart`, below), and registers a `g_VisQuery` slot (`+0x1a8`, size 1.0). |
 | `0x81270228` | `EngineFlare_Init` | 80 | Loads `data/Tex/EngineFlare/Engine_Flare_Rich.gxt` into the batch at `+0x1a4`; initialises the four vertices' UVs. |
-| `0x8127143c` | `EngineFlare_Update` | 80 | Vtable slot. Advances the time `+0x100`, the thrust blend, the alpha walk `+0x198` toward `+0x19c` once per 60 Hz substep at the chase speed `+0x4ac`, and moves the visibility-query centre to `flare - 0.75 * node Z`. |
+| `0x8127143c` | `EngineFlare_Update` | 80 | Vtable slot. Advances the time `+0x100`, the thrust blend, the alpha walk `+0x198` toward `+0x19c` once per 60 Hz substep at the chase speed `+0x4ac`, and writes the visibility-query centre ("Where the query sits"). |
 | `0x81271e94` | `EngineFlare_DrawSprite` | 90 | Vtable slot (`0x81271e95` at `0x81514e48`). Reads every `Enable Flare Sprite` setting, builds four vertices `pos +- 4*half*right +- half*up`, submits through the batcher with the colour `0xffffff | alpha << 24`. Disassembled in full. |
 | `0x81299d98` | `ShipEffectsTweaks_Construct` | 90 | Registers 41 `Ship Effects.Engine Trails.*` settings into an object of `0x4c4` bytes and names the file `app/psp2/data/Ships/ShipEffectsTweaks.txt`. |
 | `0x815249a0` | `g_ShipEffectsTweaks` (data) | 88 | Written once, by `FUN_8102becc`, with the object above; every reader of the flare settings goes through it. |
@@ -89,8 +89,8 @@ quad, so it cannot produce a streak.
 
 Two boots of the Mall grid (campaign event 2), the query object behind `g_VisQuery` (`*0x815249a8`, twelve `0x38`-byte
 slots, ratio at `+0x30`) read after every burst grab (`vita-2048-pair.py --ram-read 'vq=[0x815249a8]+0x0:hex672'`).
-Slots 1 to 8 are the eight flares: their centres match ours' engine-flare locators moved `0.75` units along the node
-(within 0.05 units across), and their size is the authored `Flare Occluder Radius` 1.2. The **ratios are not 1**: at the
+Slots 1 to 8 are the eight flares: their centres match ours' engine-flare locators within 0.05 units across (along the
+node they do not: "Where the query sits"), and their size is the authored `Flare Occluder Radius` 1.2. The **ratios are not 1**: at the
 grid frame of the two boots, by rival from 126 units to the player's own at 6: 0.59, 0.20, 0.61 and 1.00, 0.26, 0.60,
 0.59 and 1.00, 0.97, 1.00. So the alpha of a rival partly hidden behind its own hull or a neighbour is multiplied down to
 a fifth in the original; ours multiplies by 1 (chosen: no query on this path).
@@ -306,13 +306,75 @@ breathes by half a unit either way every frame. Ours draws 0..1 (HD's): a quarte
 swing. `+0x248` and `+0x24c` hold -0.2 to 0.2 and the sprite draw does not use them. Near rivals do not show it: the
 `Flare Size Clamp` sets their size.
 
-**What to wire.** (1) Multiply the camera-to-flare distance by `tan(vertical fov / 2) / tan(32.5 degrees)` of the
-camera the view draws with (2048's window law only). Whether the player's own FOV setting feeds it is a choice: the
-original has none. (2) Draw 2048's radius jitter from -1..1.
+**Wired 2026-12-16** (lane `2048-flare-view-scale`). `SpriteLaw::Window` carries the 32.5 degree reference and the
+jitter's low end as title data. `Race::sprite_flares` takes `tan(vfov / 2)` off the view's own projection
+(`1 / p11`), so speed, the player's FOV setting (ours; the original has none) and each split view's shape all reach the
+window. HD and Omega keep `Falloff`: nine race pairs of theirs re-render with 0 changed pixels.
+
+Ours' chase view, same event, 960 x 544: the scale reads 0.906 on the grid, as the original's, and 1.39 (83 degrees)
+at the top of a held-accelerator run against the original's 1.49 (87 degrees). The two runs are not aligned by
+position or speed, so that does not separate a different widening law from a slower craft; ours' gain is the one read
+on Pulse PSP and 2048's own is unread.
 
 **Omega: not checkable live (shadPS4 gives no memory readout).** Statically, neither v1.0 nor v1.07 `eboot.bin` holds
 32.5 degrees, its tangent or its cotangent as `f32` or `f64`. That does not rule out a scale computed another way; its
 flare draw is unread.
+
+## Where the query sits (2026-12-16, lane `2048-flare-view-scale`): read, not wired
+
+**The original's query centre is inside the hull, not behind the flare** (confidence 90: `FUN_8127035e`,
+`EngineFlare_Update` at `0x81271700`-`0x8127176c`, and the live memory of the three runs above).
+
+```text
++0x1f0 = node position + 1.5 * node row 2          ; FUN_8127035e; row 2 has length 0.75 and points to the nose
+centre = +0x1f0 - 0.75 * (row 2).x * (1, 1, 1)     ; one component, taken off all three axes
+```
+
+On the Mall grid the nodes face -z, so the centre is 1.125 units from the flare toward the nose; with row 2 at
+`(-0.75, 0, 0)` the offset from `+0x1f0` reads `(0.562, 0.562, 0.562)`. 1,038 to 1,099 of about 1,760 records a run
+match it within 0.01. The rest differ by `speed / 30` (median 0.0332 to 0.0333 units per unit of speed): the query
+buffer holds the centre of an earlier frame. Two branches no capture took: the flare's `+0x2bc` byte makes the factor
+2.0, and the ship's `+0x55e8` byte, with no camera flag `& 6`, takes a further `1.9 * node row 1`
+off `+0x1f0`. The draw's own distance and quad use the node position, so only the query (and the block copied to
+`+0x200`) takes this offset.
+
+**Why ours does not use it yet.** Ours centres the query 0.75 units behind the flare. Moving it to the law above with
+ours' disc of radius 0.6 hides three of the four rivals that have a sprite on the grid (ratio 0.1 or less, where the
+original reads 0.26 to 0.99). With the radius doubled to 1.2, a diagnostic only, the four read 0.40, 0.16, 0.42 and
+0.64 against the original's 0.62, 0.26, 0.99 and 0.59. So the query's primitive is part of it and is **unread**:
+`VisQuery_DrawAll` (`0x8129e1e4`) draws a mesh through `FUN_81297558` and `FUN_81297020`, whose shape kind (`+0x30`)
+and vertex buffers decide the extent; what depth is in the buffer when the pass runs is unread too. Neither the radius
+nor a shape was fitted.
+
+**Omega: not checkable.** Its flare update is unread, shadPS4 gives no memory readout to measure where its query
+centre lands, and `1.5`, `2.0` and `0.75` are too common for a constant census to say anything. Reading its update in
+`eboot.bin` is open.
+
+**The jitter's cadence differs.** `EngineFlare_Update` draws the jitter once per update, and the Vita updates a craft 30
+times a second ("The start delay"); ours redraws it on every 60 Hz tick. Not wired: a different cadence changes how fast
+the craft's shared exhaust random stream is consumed.
+
+## The alpha, ours beside the original (2026-12-16)
+
+`2048 - Event 2`, lit flares only (query ratio above 0.1). Ours is read back from the occlusion target with a throwaway
+debug copy: every 8th tick from 280 to 920 with the accelerator held, every 6th from 178 to 268 on the grid. The
+original is every agreeing before/after pair of runs A, B and C. Not aligned trajectories.
+
+| Held after GO, all rivals | n | mean | sd | on the 0.75 cap |
+| --- | ---: | ---: | ---: | ---: |
+| ours before | 284 | 0.607 | 0.155 | 25 % |
+| ours, scale and jitter | 277 | 0.562 | 0.189 | 21 % |
+| original, run B | 150 | 0.529 | 0.258 | 46 % |
+| original, run C | 153 | 0.599 | 0.227 | 55 % |
+
+| Grid, the centre rival | n | mean | sd | on the cap |
+| --- | ---: | ---: | ---: | ---: |
+| ours, before and after | 16 | 0.750 | 0.000 | 100 % |
+| original, runs A, B, C | 2, 2, 6 | 0.505, 0.565, 0.510 | 0.005 to 0.015 | 0 % |
+
+After GO ours is no longer clearly flatter: the spread is near the original's and ours sits on the cap less. On the
+grid it still is, for the centre rival alone, and the cause is the query above. The grid is unchanged by the view
+scale because every lit rival there is inside the full window at 0.906.
 
 ## What ours does, and the pairs (2026-12-14)
 
@@ -348,7 +410,8 @@ reset); the clamp hid it. With the query's ratio in the product the value drops 
 texel per craft slot next to the sun's, in the same pass, on the frame it is drawn: the share of a 32 x 32 grid over a
 disc whose depth passes `probe depth <= scene depth` (samples off the frame fail). The disc is the authored
 `Flare Occluder Radius` 1.2 (radius 0.6, as the sun's disc takes `size / 2`) at the flare moved 0.75 world units back
-along the node, projected like the sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
+along the node (**ours, chosen**; the original's centre is elsewhere, "Where the query sits"), projected like the
+sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
 sprite quads leave the shared mesh pass for the sun flare's pass over the resolved scene, depth-tested there against the
 same depth (less, no write): `sun_flare.wesl` takes `alpha = min(base * ratio, Opacity Max)`, draws nothing at a ratio
 of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter + Radius * alpha` and the `Flare Size

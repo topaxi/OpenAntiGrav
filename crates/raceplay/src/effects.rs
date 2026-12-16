@@ -273,6 +273,7 @@ impl Race {
     #[must_use]
     pub fn sprite_flares(
         &self,
+        projection: Mat4,
         skip: impl Fn(usize) -> bool,
     ) -> Option<oag_fx::sun_flare::Sprites> {
         let tuning = self.view.hd_sprite[0].tuning();
@@ -282,6 +283,9 @@ impl Race {
         let camera = self.view.view(&self.core);
         let forward = -Vec3::new(camera.x_axis.z, camera.y_axis.z, camera.z_axis.z);
         let eye = camera.inverse().w_axis.truncate();
+        // Off the lens the view draws with, so speed, the player's FOV setting and a split's
+        // shape all reach the window.
+        let view_scale = tuning.view_scale(1.0 / projection.y_axis.y);
         let crafts: Vec<_> = (0..self.core.sim.ship_count() as usize)
             .filter(|&slot| slot != FOLLOWED_SLOT && slot < oag_fx::sun_flare::MAX_SPRITES)
             .filter(|&slot| !skip(slot))
@@ -301,6 +305,7 @@ impl Race {
                     (centre - eye).length(),
                     exhaust::hd::sprite_view_dot(forward, axis),
                     clock,
+                    view_scale,
                 )?;
                 Some(oag_fx::sun_flare::SpriteCraft {
                     slot,

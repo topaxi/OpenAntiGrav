@@ -665,7 +665,9 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
 pub const SPRITE_RAMP_RATE: f32 = 5.0;
 
-/// 2048's query centre sits this far behind the flare along the node's axis (`engine-flare.md`).
+/// How far behind the flare, along the nozzle axis, ours centres 2048's visibility query.
+/// **Chosen, not measured**: the original's centre is read and lies into the hull, and waits for
+/// the query's primitive (`engine-flare.md`, "Where the query sits").
 pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
 
 /// 2048's alpha cut-off on the query's ratio: at or below it nothing is drawn.
@@ -679,8 +681,11 @@ pub struct SpriteTuning {
     pub radius: f32,
     /// `Flare Radius Min`, the half-height at none.
     pub radius_min: f32,
-    /// `Max Radius Jitter`, the span of the one-sided random term.
+    /// `Max Radius Jitter`, the factor on the random term.
     pub radius_jitter: f32,
+    /// The low end of the random term's draw, whose high end is 1: 0 on HD, the
+    /// executable's own on 2048.
+    pub jitter_low: f32,
     /// `Slow Alpha Noise Min` / `Max`.
     pub noise: (f32, f32),
     /// `Slow Alpha Noise Chase Speed`, per 60 Hz tick.
@@ -715,6 +720,9 @@ pub enum SpriteShape {
         fade_in: f32,
         range: f32,
         fade_out: f32,
+        /// The half field of view, degrees, at which the camera distance is taken as it is
+        /// ([`SpriteTuning::view_scale`]).
+        reference_half_fov_deg: f32,
     },
 }
 
@@ -724,6 +732,7 @@ impl SpriteTuning {
         radius: SPRITE_RADIUS,
         radius_min: SPRITE_RADIUS_MIN,
         radius_jitter: SPRITE_RADIUS_JITTER,
+        jitter_low: 0.0,
         noise: SPRITE_ALPHA_NOISE,
         chase: SPRITE_ALPHA_CHASE,
         retarget_ticks: SPRITE_ALPHA_RETARGET,
@@ -749,12 +758,17 @@ impl SpriteTuning {
     ///
     /// The noise timer is authored in the original's 30 fps frames (`+0x4a0`
     /// times one thirtieth of a second), so it is twice that in our ticks.
+    /// `reference_half_fov_deg` and `jitter_low` are the executable's, not the file's.
     ///
     /// # Errors
     ///
     /// A named setting the file does not carry, or whose value does not parse,
     /// or a `Enable Flare Sprite` that is 0: no sprite then.
-    pub fn from_window_tweaks(text: &str) -> Result<Self, String> {
+    pub fn from_window_tweaks(
+        text: &str,
+        reference_half_fov_deg: f32,
+        jitter_low: f32,
+    ) -> Result<Self, String> {
         let value = |key: &str| -> Result<f32, String> {
             let wanted = format!("\"Ship Effects.Engine Trails.{key}\"=");
             text.lines()
@@ -771,6 +785,7 @@ impl SpriteTuning {
             radius: value("Flare Radius")?,
             radius_min: value("Flare Radius Min")?,
             radius_jitter: value("Max Radius Jitter")?,
+            jitter_low,
             noise: (
                 value("Slow Alpha Noise Min")?,
                 value("Slow Alpha Noise Max")?,
@@ -785,6 +800,7 @@ impl SpriteTuning {
                 fade_in: value("Flare Fade In Dist")?,
                 range: value("Flare Range")?,
                 fade_out: value("Flare Fade Out Dist")?,
+                reference_half_fov_deg,
             },
         })
     }
@@ -792,8 +808,8 @@ impl SpriteTuning {
     /// The fade for a camera distance, view dot and walked alpha, before the
     /// two early-outs of [`Sprite::fade`].
     ///
-    /// The distance is taken as the original's scaled distance with a scale of
-    /// 1 (see [`SPRITE_DISTANCE_SCALE`]).
+    /// `scaled_distance` is the camera distance times the view's scale
+    /// ([`Self::view_scale`]; [`SPRITE_DISTANCE_SCALE`] on HD).
     #[must_use]
     pub fn fade_law(&self, scaled_distance: f32, view_dot: f32, alpha_walk: f32) -> f32 {
         self.unclamped_law(scaled_distance, view_dot, alpha_walk)
@@ -815,6 +831,7 @@ impl SpriteTuning {
                 fade_in,
                 range,
                 fade_out,
+                ..
             } => {
                 let d = scaled_distance - start;
                 let window = if d < fade_in {
@@ -828,16 +845,31 @@ impl SpriteTuning {
         window * facing * (alpha_walk * SPRITE_HIGHLIGHT_BOOST)
     }
 
+    /// What the camera distance is multiplied by for a view whose vertical half-angle has
+    /// the tangent `tan_half_fov`: `tan_half_fov / tan(reference)` on the window law, so a
+    /// wider lens ends the window nearer; 1 where the law has no reference
+    /// (`engine-flare.md`, "In the race").
+    #[must_use]
+    pub fn view_scale(&self, tan_half_fov: f32) -> f32 {
+        match self.shape {
+            SpriteShape::Window {
+                reference_half_fov_deg,
+                ..
+            } => tan_half_fov / reference_half_fov_deg.to_radians().tan(),
+            SpriteShape::Falloff { .. } => 1.0,
+        }
+    }
+
     /// Whether the visibility query multiplies the alpha: 2048's law.
     #[must_use]
     pub fn has_query(&self) -> bool {
         self.occluder_radius > 0.0
     }
 
-    /// The half-height for a fade and a jitter draw in `0..1`.
+    /// The half-height for a fade and a jitter draw in `jitter_low..1`.
     #[must_use]
-    pub fn half_height(&self, fade: f32, jitter01: f32) -> f32 {
-        self.radius_min + self.radius * fade.clamp(0.0, 1.0) + self.radius_jitter * jitter01
+    pub fn half_height(&self, fade: f32, jitter: f32) -> f32 {
+        self.radius_min + self.radius * fade.clamp(0.0, 1.0) + self.radius_jitter * jitter
     }
 
     /// The half-height after the size clamp, given the quad's bottom edge
@@ -924,7 +956,8 @@ impl Sprite {
     /// and `+0x194` chases it - measured cycling 10..1 on every AI flare live
     /// (engine-trail.md "Tenth session"). The jitter is re-drawn every tick;
     /// the original keeps it at `+0x25c` and how often that word is rewritten
-    /// is not read, so the cadence is this engine's.
+    /// is not read on HD, so the cadence is this engine's. 2048 draws it once per update of 30 a
+    /// second (`engine-flare.md`, "Where the query sits"); ours redraws it every tick there too.
     ///
     /// `next` supplies uniform randoms in `0..1` - the caller's seeded
     /// per-craft stream, never OS entropy.
@@ -936,7 +969,8 @@ impl Sprite {
         }
         self.ticks -= 1;
         self.alpha += (self.target - self.alpha) * self.tuning.chase;
-        self.jitter = next();
+        let low = self.tuning.jitter_low;
+        self.jitter = low + (1.0 - low) * next();
     }
 
     /// The walked alpha, `+0x194` - one factor of [`Self::fade`], never the
@@ -946,7 +980,7 @@ impl Sprite {
         self.alpha
     }
 
-    /// This tick's jitter draw in `0..1`.
+    /// This tick's jitter draw in [`SpriteTuning::jitter_low`]`..1`.
     #[must_use]
     pub fn jitter(&self) -> f32 {
         self.jitter
@@ -994,25 +1028,32 @@ impl Sprite {
         self.start
     }
 
-    /// What 2048's draw has before its visibility query: window, facing, the walk and
+    /// What 2048's draw has before its visibility query: window (of `distance` times
+    /// `view_scale`), facing, the walk and
     /// the ramp-in `clamp((clock - start) * 5, 0, 1)`, or `None` when the view dot is not
     /// positive or the glow has not started. The query's ratio, `Opacity Max`, the size and
     /// the clamp follow on the GPU.
     #[must_use]
-    pub fn base_alpha(&self, distance: f32, view_dot: f32, clock: f32) -> Option<f32> {
+    pub fn base_alpha(
+        &self,
+        distance: f32,
+        view_dot: f32,
+        clock: f32,
+        view_scale: f32,
+    ) -> Option<f32> {
         if view_dot <= 0.0 {
             return None;
         }
         let ramp = ((clock - self.start) * SPRITE_RAMP_RATE).clamp(0.0, 1.0);
-        let base =
-            self.tuning
-                .unclamped_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha)
-                * ramp;
+        let base = self
+            .tuning
+            .unclamped_law(distance * view_scale, view_dot, self.alpha)
+            * ramp;
         (base > 0.0).then_some(base)
     }
 
     /// The quad's half-height for a fade, in the tuning file's model space:
-    /// `Min + Radius * clamp(fade, 0, 1) + Jitter * jitter01`.
+    /// `Min + Radius * clamp(fade, 0, 1) + Jitter * jitter`.
     #[must_use]
     pub fn half_height(&self, fade: f32) -> f32 {
         self.tuning.half_height(fade, self.jitter)

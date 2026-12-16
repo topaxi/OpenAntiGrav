@@ -184,6 +184,9 @@ pub const TITLE: &Title = &Title {
                 go_seconds: 5.1,
                 roster_dir: race::SHIP_DIR,
             }),
+            // `FUN_812116d8` and `EngineFlare_Update` (`engine-flare.md`, "In the race").
+            reference_half_fov_deg: 32.5,
+            jitter_low: -1.0,
         },
         // `EngineFlare_SubmitVertexLight`, `0x812726d6`
         // (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, confidence 82), the same

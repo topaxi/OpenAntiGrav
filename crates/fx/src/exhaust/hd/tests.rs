@@ -422,6 +422,7 @@ fn the_window_law_ramps_in_holds_and_ramps_out_and_takes_the_view_dot_as_it_is()
             fade_in: 20.0,
             range: 100.0,
             fade_out: 120.0,
+            reference_half_fov_deg: 32.5,
         },
         opacity_max: 0.75,
         ..SpriteTuning::HD
@@ -464,13 +465,13 @@ fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
         )])
         .collect::<String>()
     };
-    let tuning = SpriteTuning::from_window_tweaks(&text(1)).expect("parses");
+    let tuning = SpriteTuning::from_window_tweaks(&text(1), 32.5, -1.0).expect("parses");
     assert_eq!(tuning.retarget_ticks, 20);
     assert_eq!(tuning.occluder_radius, 1.2);
     assert!(tuning.has_query() && !SpriteTuning::HD.has_query());
     assert!(tuning.hidden_on_a_wreck());
     assert!(!SpriteTuning::HD.hidden_on_a_wreck());
-    assert!(SpriteTuning::from_window_tweaks(&text(0)).is_err());
+    assert!(SpriteTuning::from_window_tweaks(&text(0), 32.5, -1.0).is_err());
 }
 
 #[test]
@@ -499,6 +500,7 @@ fn the_window_sprite_ramps_in_over_a_fifth_of_a_second_and_stops_at_the_ceiling_
             fade_in: 20.0,
             range: 100.0,
             fade_out: 120.0,
+            reference_half_fov_deg: 32.5,
         },
         noise: (1.0, 1.0),
         opacity_max: 0.75,
@@ -510,22 +512,75 @@ fn the_window_sprite_ramps_in_over_a_fifth_of_a_second_and_stops_at_the_ceiling_
         sprite.advance(|| 0.5);
     }
     // Dark until the start, then linear over 0.2 s: `clamp((clock - start) * 5, 0, 1)`.
-    assert_eq!(sprite.base_alpha(60.0, 1.0, 1.9), None);
-    let first = sprite.base_alpha(60.0, 1.0, 2.1).expect("ramping");
+    assert_eq!(sprite.base_alpha(60.0, 1.0, 1.9, 1.0), None);
+    let first = sprite.base_alpha(60.0, 1.0, 2.1, 1.0).expect("ramping");
     assert!((first - 0.5).abs() < 1e-5, "{first}");
     // Past the ramp the base is the law before its ceiling: it may exceed `Opacity Max`, which
     // the draw takes after the query's ratio, so a ratio under 1 brings it below.
     let base = sprite
-        .base_alpha(60.0, 1.0, 100.0)
+        .base_alpha(60.0, 1.0, 100.0, 1.0)
         .expect("inside the window");
     assert_eq!(base, 1.0);
     assert_eq!(sprite.fade(60.0, 1.0), Some(0.75));
     // A craft with no delay is at full from the first frame, one that never chose stays dark.
     assert_eq!(
-        Sprite::with(tuning).base_alpha(60.0, 1.0, 0.0),
-        Sprite::with(tuning).base_alpha(60.0, 1.0, 100.0)
+        Sprite::with(tuning).base_alpha(60.0, 1.0, 0.0, 1.0),
+        Sprite::with(tuning).base_alpha(60.0, 1.0, 100.0, 1.0)
     );
     let never = Sprite::with(tuning).starting_at(f32::INFINITY);
-    assert_eq!(never.base_alpha(60.0, 1.0, 1.0e9), None);
-    assert_eq!(sprite.base_alpha(60.0, 0.0, 100.0), None);
+    assert_eq!(never.base_alpha(60.0, 1.0, 1.0e9, 1.0), None);
+    assert_eq!(sprite.base_alpha(60.0, 0.0, 100.0, 1.0), None);
+}
+
+/// The window law with 2048's constants, for the two terms the executable adds to it.
+fn window_2048() -> SpriteTuning {
+    SpriteTuning {
+        jitter_low: -1.0,
+        shape: SpriteShape::Window {
+            start: 12.0,
+            fade_in: 20.0,
+            range: 100.0,
+            fade_out: 120.0,
+            reference_half_fov_deg: 32.5,
+        },
+        noise: (1.0, 1.0),
+        occluder_radius: 1.2,
+        ..SpriteTuning::HD
+    }
+}
+
+#[test]
+fn a_wider_lens_scales_the_window_distance_and_only_on_the_window_law() {
+    let tuning = window_2048();
+    let tan = |half_deg: f32| half_deg.to_radians().tan();
+    // 60 degrees of vertical field, the original's chase view at rest, and 65, where it is 1.
+    assert!((tuning.view_scale(tan(30.0)) - 0.906).abs() < 1e-3);
+    assert!((tuning.view_scale(tan(32.5)) - 1.0).abs() < 1e-6);
+    assert_eq!(SpriteTuning::HD.view_scale(tan(30.0)), 1.0);
+    assert_eq!(SpriteTuning::HD.view_scale(tan(43.5)), 1.0);
+    // In the far ramp (from 132 units) a scale of 1.49 takes a craft at 120 to 178.8: the
+    // window falls from whole to `1 - (178.8 - 132) / 120`.
+    let sprite = Sprite::with(tuning);
+    let at = |scale| sprite.base_alpha(120.0, 1.0, 0.0, scale).expect("lit");
+    assert!((at(1.0) - 1.0).abs() < 1e-6, "{}", at(1.0));
+    assert!(
+        (at(1.49) - (1.0 - 46.8 / 120.0)).abs() < 1e-4,
+        "{}",
+        at(1.49)
+    );
+}
+
+#[test]
+fn the_radius_jitter_runs_both_ways_on_2048_and_one_way_on_hd() {
+    let drawn = |tuning: SpriteTuning, random: f32| {
+        let mut sprite = Sprite::with(tuning);
+        sprite.advance(|| random);
+        sprite.jitter()
+    };
+    assert_eq!(drawn(window_2048(), 0.0), -1.0);
+    assert_eq!(drawn(window_2048(), 0.5), 0.0);
+    assert_eq!(drawn(window_2048(), 1.0), 1.0);
+    assert_eq!(drawn(SpriteTuning::HD, 0.0), 0.0);
+    assert_eq!(drawn(SpriteTuning::HD, 0.25), 0.25);
+    assert_eq!(drawn(SpriteTuning::HD, 1.0), 1.0);
 }

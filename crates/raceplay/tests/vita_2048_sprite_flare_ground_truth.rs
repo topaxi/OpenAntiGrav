@@ -51,6 +51,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
             radius: 3.0,
             radius_min: 2.0,
             radius_jitter: 0.5,
+            jitter_low: -1.0,
             noise: (0.7, 1.0),
             chase: 0.1,
             retarget_ticks: 20,
@@ -62,6 +63,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
                 fade_in: 20.0,
                 range: 100.0,
                 fade_out: 120.0,
+                reference_half_fov_deg: 32.5,
             },
         }
     );
@@ -73,7 +75,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
     // The rivals' glows come on one at a time over the grid and never go out again.
     let lit = |race: &oag_raceplay::Race| -> Vec<usize> {
-        race.sprite_flares(|_| false)
+        race.sprite_flares(lens(), |_| false)
             .expect("2048's tuning carries a query")
             .crafts
             .iter()
@@ -99,7 +101,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     }
     assert!(seen.len() > first, "no glow came on late in the countdown");
     let sprites = race
-        .sprite_flares(|_| false)
+        .sprite_flares(lens(), |_| false)
         .expect("2048's tuning carries a query");
     assert!(
         sprites.crafts.iter().all(|c| c.slot != 0),
@@ -115,11 +117,12 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     race.light_engine_glows();
     assert!(lit(&race).len() >= 6, "{:?}", lit(&race));
     let sprites = race
-        .sprite_flares(|_| false)
+        .sprite_flares(lens(), |_| false)
         .expect("2048's tuning carries a query");
     assert_eq!(sprites.law.occluder_radius, 1.2);
     assert_eq!(sprites.law.size_clamp, 0.55);
-    // The query sits 0.75 units behind each flare.
+    // Ours centres the query 0.75 units behind each flare: chosen, the original's is elsewhere
+    // (`engine-flare.md`, "Where the query sits").
     for craft in &sprites.crafts {
         let behind = (craft.probe - craft.centre).length();
         assert!((behind - 0.75).abs() < 1e-4, "{behind}");
@@ -164,7 +167,12 @@ fn the_hd_derived_grid_glows_from_the_first_frame() {
         race.tick(&PlayerInputs::none());
     }
     let lit = race
-        .sprite_flares(|_| false)
+        .sprite_flares(lens(), |_| false)
         .expect("2048's tuning carries a query");
     assert!(lit.crafts.len() >= 6, "{}", lit.crafts.len());
+}
+
+/// A still 60 degree lens at the Vita's shape, the original's chase view at rest.
+fn lens() -> Mat4 {
+    oag_render::camera::projection(60.0_f32.to_radians(), 960.0 / 544.0, 0.1, 1000.0)
 }
