@@ -63,6 +63,7 @@ fn every_v5_bank_that_parses_spells_names_that_hash_to_their_own_records() {
         return;
     };
     let mut hashed = 0;
+    let mut limited = 0;
     let mut names = 0;
     let mut refused = Vec::new();
     for (path, bytes) in banks(&mut archive) {
@@ -78,6 +79,9 @@ fn every_v5_bank_that_parses_spells_names_that_hash_to_their_own_records() {
             continue;
         }
         hashed += 1;
+        for cue in bank.cues() {
+            limited += super::sblk_banks::check_instance_limit(&path, &cue);
+        }
         for (name, cue, hash) in bank.hashed_names() {
             assert_eq!(
                 name_hash(&name),
@@ -92,6 +96,7 @@ fn every_v5_bank_that_parses_spells_names_that_hash_to_their_own_records() {
             names += 1;
         }
     }
+    assert!(limited >= 800, "{limited} limited cues");
     refused.sort();
     assert_eq!(refused, REFUSED, "a bank stopped or started parsing");
     println!("{hashed} hashed banks, {names} spelled names, every one hashes to its record");

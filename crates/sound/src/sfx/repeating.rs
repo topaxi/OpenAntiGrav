@@ -10,7 +10,7 @@
 //! starts each key-on with the sub-tick delay that keeps beeps at their authored
 //! spacing, not a 60 Hz grid.
 
-use oag_audio::{Bus, Mixer, Play, VoiceId};
+use oag_audio::{Bus, CopyId, Mixer, Play, VoiceId};
 use oag_core::Rng;
 
 use super::CueTables;
@@ -46,6 +46,11 @@ pub struct Playing {
     pan_offset: i32,
     level: f32,
     keyed: usize,
+    /// What the handle counts as against its cue's instance limit, where it has one.
+    copy: Option<CopyId>,
+    /// Its cue was at the limit when it opened, or another copy has cut it since: it keys
+    /// nothing more, and stays silent until its owner lets go of it.
+    cut: bool,
 }
 
 impl Playing {
@@ -74,13 +79,44 @@ impl Playing {
             pan_offset: 0,
             level: 1.0,
             keyed: 0,
+            copy: None,
+            cut: false,
         };
+        if let Some(own) = program.limits.first() {
+            playing.copy = mixer.admit_copy(&own.limit(), at.gain, 1.0);
+            playing.cut = playing.copy.is_none();
+        }
         if let Some(severity) = severity {
             playing.set_parameter(0, severity);
         }
         let grains = playing.program.runner.start(&mut || rng.next_u32());
         playing.key(grains, 0.0, mixer, bus, at);
+        playing.keep(mixer);
         playing
+    }
+
+    /// Counts the handle for as long as its list runs or a voice of it sounds.
+    fn keep(&mut self, mixer: &mut Mixer) {
+        if self.program.runner.live() || self.is_sounding(mixer) {
+            if let Some(copy) = self.copy {
+                mixer.keep_copy(copy);
+            }
+        } else {
+            self.retire(mixer);
+        }
+    }
+
+    /// Takes the handle out of its cue's count.
+    fn retire(&mut self, mixer: &mut Mixer) {
+        if let Some(copy) = self.copy.take() {
+            mixer.retire_copy(copy);
+        }
+    }
+
+    /// Whether the instance limit has silenced the handle.
+    #[must_use]
+    pub fn is_cut(&self) -> bool {
+        self.cut
     }
 
     /// Moves the live voices to `at`, each keeping its own angle from the
@@ -151,6 +187,17 @@ impl Playing {
     pub fn advance(&mut self, seconds: f64, mixer: &mut Mixer, bus: Bus, at: Where, rng: &mut Rng) {
         self.at = at;
         self.voices.retain(|v| mixer.is_playing(v.id));
+        if self.copy.is_some_and(|copy| !mixer.has_copy(copy)) {
+            // Cut by a newer copy, which ends it as its game would: with its list's tail.
+            self.copy = None;
+            let grains = self.program.runner.release(&mut || rng.next_u32());
+            self.key(grains, 0.0, mixer, bus, at);
+            self.voices.clear();
+            self.cut = true;
+        }
+        if self.cut {
+            return;
+        }
         let end = self.now + seconds;
         loop {
             let next =
@@ -162,11 +209,13 @@ impl Playing {
             self.key(grains, (next - self.now).max(0.0), mixer, bus, at);
         }
         self.now = end;
+        self.keep(mixer);
     }
 
     /// Ends the handle without its release: every voice it keyed stops,
     /// sounding or not yet. For leaving a race.
-    pub fn stop(self, mixer: &mut Mixer) {
+    pub fn stop(mut self, mixer: &mut Mixer) {
+        self.retire(mixer);
         for voice in self.voices {
             mixer.stop(voice.id);
         }
@@ -179,6 +228,7 @@ impl Playing {
         for voice in self.voices.drain(..) {
             mixer.stop(voice.id);
         }
+        self.retire(mixer);
         let grains = self.program.runner.release(&mut || rng.next_u32());
         let at = self.at;
         self.key(grains, 0.0, mixer, bus, at);
@@ -192,6 +242,9 @@ impl Playing {
         bus: Bus,
         at: Where,
     ) {
+        if self.cut {
+            return;
+        }
         // 2048's `0x29`: what the handler holds stops before this step's key-ons.
         if self.program.runner.take_key_off() {
             for voice in self.voices.drain(..) {
@@ -230,6 +283,8 @@ impl Playing {
                 angle: layer.angle + self.pan_offset,
                 rear: layer.rear,
                 pitch: bend_pitch(f32::from(bend), range.0, range.1),
+                // The list as a whole is the copy, not each voice it keys.
+                limits: Default::default(),
             };
             let heard = Where {
                 gain: at.gain * self.level,
@@ -237,6 +292,9 @@ impl Playing {
             };
             let ids = start_panned(mixer, std::slice::from_ref(&voice), bus, heard, panned);
             self.keyed += 1;
+            for (copy, &id) in self.copy.iter().zip(&ids) {
+                mixer.join_copy(*copy, id);
+            }
             self.voices.extend(ids.into_iter().map(|id| Live {
                 id,
                 range,

@@ -87,6 +87,7 @@ impl Announcer {
                         milestone,
                         Loaded {
                             waveforms: vec![(line.sound, false)],
+                            limits: Default::default(),
                         },
                     );
                     continue;

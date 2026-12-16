@@ -1555,3 +1555,4 @@
 # 2026-12-11 ai-sibling-locate-re: the sibling locate's nearest-point helpers (ai-branch-choice.md)
 0x0887d5bc	function	AiTrack_NearestPointOnPath	80	ai-branch-choice.md
 0x0887d6c8	function	AiTrack_DescendToNearestPoint	80	ai-branch-choice.md
+0x0898f6a4	function	Scream_FindCopyToCut	85	sound.md

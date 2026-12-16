@@ -42,8 +42,8 @@ struct Entry {
     held: Option<VoiceId>,
     /// The voices of an event that authors no loop, stopped with the beam.
     once: Vec<VoiceId>,
-    /// Whether the beam was answered with a loopless start, so it is not started
-    /// again when the one-shot ends.
+    /// Whether the beam has had its answer, so it is not started again: a start with no loop
+    /// whose one-shot has ended, or one the cue's instance limit refused or has cut since.
     latched: bool,
     /// Whether the beam's one-shot has been fired beside its loop.
     struck: bool,
@@ -76,9 +76,8 @@ impl Entry {
     /// Starts the cue at `at`: the loop is held, a one-shot beside it fires once
     /// per beam. An event with no loop is held as a whole and latched.
     ///
-    /// The loop is keyed first, and the one-shot only once the loop is up: a
-    /// one-shot keyed first takes a pool's last free voice, and each retry for
-    /// the loop fires it again.
+    /// The loop is keyed first: a one-shot keyed first takes a pool's last free voice,
+    /// and each retry for the loop fires it again.
     fn start(&mut self, mixer: &mut Mixer, started: Vec<CueVoice>, at: layers::Where) {
         let bus = Cue::LeachAttach.bus();
         let (looping, once): (Vec<_>, Vec<_>) = started.into_iter().partition(|v| v.looping);
@@ -87,11 +86,20 @@ impl Entry {
             self.latched = true;
             return;
         }
-        self.held = layers::start(mixer, &looping[..1], bus, at)
-            .first()
-            .copied();
+        // One play of the cue, so one copy of it, the loop and the one-shot alike.
+        let mut play = vec![looping[0].clone()];
+        if !self.struck {
+            play.extend(once);
+        }
+        let off_centre = play.iter().any(|v| v.angle != 0);
+        let started = layers::start_each(mixer, &play, bus, at, off_centre);
+        self.held = started.ids[0];
+        self.latched = started.refused;
         if self.held.is_some() && !self.struck {
-            let _ = layers::start(mixer, &once, bus, at);
+            let once: Vec<VoiceId> = started.ids[1..].iter().flatten().copied().collect();
+            if play[1..].iter().filter(|v| v.sound.group_limited()).count() > 1 {
+                mixer.group(&once);
+            }
             self.struck = true;
         }
     }
@@ -153,8 +161,12 @@ impl LeachVoices {
                         mixer.set_front(id, place.front);
                     }
                 }
-                // Reclaimed by the pool while the beam lives: started again next tick.
-                Some(_) => entry.held = None,
+                // Reclaimed by the pool while the beam lives: started again next tick. One whose
+                // cue has an instance limit was cut by a newer copy, and stays silent.
+                Some(_) => {
+                    entry.held = None;
+                    entry.latched = !banks.limits(Cue::LeachAttach).is_empty();
+                }
                 None if !entry.latched => {
                     if let Some(started) = banks.voices(Cue::LeachAttach, rng)
                         && let Some(at) = place_of(beam)

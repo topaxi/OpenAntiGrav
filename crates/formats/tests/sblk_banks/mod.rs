@@ -84,3 +84,13 @@ pub fn banks_in(disc: &mut DiscImage, archive_path: &str) -> Vec<(u32, Vec<u8>)>
     }
     out
 }
+
+/// Checks that `cue` has a copy count exactly where its flags limit it, and names at most one way
+/// to pick the copy that gives way. Returns 1 for a limited cue.
+pub fn check_instance_limit(bank: &str, cue: &oag_formats::sblk::Cue) -> usize {
+    let limit = cue.instance_limit();
+    assert_eq!(limit.is_some(), cue.copies != 0, "{bank} {cue:?}");
+    let both = limit.is_some_and(|l| l.cut_quietest && l.cut_oldest);
+    assert!(!both, "{bank} {cue:?} may cut the quietest and the oldest");
+    usize::from(limit.is_some())
+}

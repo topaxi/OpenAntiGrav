@@ -25,6 +25,7 @@ fn loaded(count: usize, looping: bool) -> Loaded {
                 )
             })
             .collect(),
+        limits: Default::default(),
     }
 }
 
@@ -352,6 +353,7 @@ fn a_craft_behind_the_camera_has_its_engine_note_filtered_under_the_rear_cue() {
             Cue::Engine,
             Loaded {
                 waveforms: vec![(buzz, true)],
+                limits: Default::default(),
             },
         )]
         .into_iter()

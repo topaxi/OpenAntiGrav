@@ -15,6 +15,7 @@ use oag_formats::sblk;
 use oag_title::SequenceTick;
 
 use super::banks::load_cue_record;
+use super::copies::Limits;
 use super::layers::{self, CueVoice, Where, start as start_voices};
 use super::xfade::{ENGINE_BUS_RATIO, bend_ratio, distance_factor, table_name};
 
@@ -382,6 +383,7 @@ impl Machine {
 #[derive(Debug, Clone)]
 struct BandSound {
     sound: Arc<oag_audio::Sound>,
+    limits: Limits,
     down: i8,
     up: i8,
 }
@@ -505,9 +507,11 @@ fn band_sound(bank: &sblk::Bank, name: &str) -> Option<BandSound> {
     let record = bank.cue_named_or_hashed(name)?;
     let descriptor = bank.cue_tree_sounds(&record).into_iter().next()?;
     let (loaded, _) = load_cue_record(bank, &record, name).ok()?;
+    let limits = loaded.limits;
     let (sound, looping) = loaded.waveforms.into_iter().next()?;
     (!looping).then_some(BandSound {
         sound,
+        limits,
         down: descriptor.bend_down,
         up: descriptor.bend_up,
     })
@@ -540,7 +544,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
     Ok(loaded
         .waveforms
         .into_iter()
-        .map(|(sound, looping)| vec![CueVoice::plain(sound, looping)])
+        .map(|(sound, looping)| vec![CueVoice::plain(sound, looping).limited(&loaded.limits)])
         .collect())
 }
 
@@ -771,19 +775,26 @@ impl Craft {
         let (plain, shifted) = self.machine.gains();
         let first = if band.accel { ACCEL_PLAIN } else { DECEL_PLAIN };
         for (offset, shift, gain) in [(0, false, plain), (1, true, shifted)] {
-            let Some(BandSound { sound, down, up }) =
-                bands.get(&(name, band.accel, shift, band.variant))
+            let Some(BandSound {
+                sound,
+                limits,
+                down,
+                up,
+            }) = bands.get(&(name, band.accel, shift, band.variant))
             else {
                 continue;
             };
             self.ranges[first + offset] = (*down, *up);
-            self.voices[first + offset] = mixer.play(oag_audio::Play {
+            let voice = CueVoice {
+                pitch: bend_ratio(self.machine.bend(), *down, *up),
+                ..CueVoice::plain(Arc::clone(sound), false).limited(limits)
+            };
+            let at = Where {
                 gain: level * gain,
                 pan,
                 front,
-                pitch: bend_ratio(self.machine.bend(), *down, *up),
-                ..oag_audio::Play::once(Arc::clone(sound), bus)
-            });
+            };
+            self.voices[first + offset] = start_voices(mixer, &[voice], bus, at).first().copied();
             if let (Some(id), Some(at)) = (
                 self.voices[first + offset],
                 self.playheads[first + offset].take(),

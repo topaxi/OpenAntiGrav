@@ -24,6 +24,7 @@ fn layer(sound: Arc<Sound>, looping: bool) -> layers::Layer {
         angle: 0,
         rear: layers::RearPan::Front,
         bend: None,
+        limits: Default::default(),
     }
 }
 
@@ -40,6 +41,7 @@ fn banks(looping: bool) -> Banks {
             Cue::LeachAttach,
             Loaded {
                 waveforms: vec![(sound(100), looping)],
+                limits: Default::default(),
             },
         )]
         .into_iter()
@@ -342,4 +344,32 @@ fn the_loop_is_heard_from_where_the_title_puts_it() {
     assert!(owners > midpoint, "{owners} against {midpoint}");
     assert_eq!(heard(LeachAttachEmitter::OwnerCraft), Some(owners));
     assert_eq!(heard(LeachAttachEmitter::BeamMidpoint), Some(midpoint));
+}
+
+/// A loop the cue's limit has cut stays silent for the rest of its beam, and a beam after it
+/// starts one of its own.
+#[test]
+fn a_loop_cut_by_its_cues_limit_is_not_started_again_under_the_same_beam() {
+    let mut race = Race::new(true);
+    let limits = super::super::copies::one(1, 1, false, true);
+    for timeline in race.banks.timelines.get_mut(&Cue::LeachAttach).unwrap() {
+        for layer in &mut timeline.layers {
+            layer.limits = limits.clone();
+        }
+    }
+    race.banks.sounds.get_mut(&Cue::LeachAttach).unwrap().limits = limits;
+    race.beams[0] = Some(beam(0, 1, 0.0));
+    race.run(5);
+    let first = race.held(0).expect("the first beam's loop");
+    race.beams[1] = Some(beam(2, 3, 0.0));
+    race.run(1);
+    let second = race.held(1).expect("the second beam's loop");
+    assert!(!race.alive(first));
+    race.run(30);
+    assert_eq!((race.held(0), race.held(1)), (None, Some(second)));
+    race.beams[0] = None;
+    race.run(1);
+    race.beams[0] = Some(beam(0, 1, 0.0));
+    race.run(2);
+    assert!(race.held(0).is_some_and(|id| race.alive(id)));
 }

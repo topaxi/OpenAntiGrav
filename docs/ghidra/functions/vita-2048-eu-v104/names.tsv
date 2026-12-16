@@ -637,3 +637,5 @@
 0x8135718a	function	Scream_ComputePitchRatio	85	crossfader.md
 0x811c082a	function	Ship_UpdateLean	90	crossfader.md
 0x8100160a	function	SpeedClass_FromName	85	crossfader.md
+0x8134d0fe	function	Scream_FindCopyToCut	88	cue-instance-limit.md
+0x8134d778	function	Scream_StartCue	80	cue-instance-limit.md

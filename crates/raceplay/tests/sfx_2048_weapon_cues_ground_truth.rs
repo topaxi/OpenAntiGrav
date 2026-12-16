@@ -774,6 +774,10 @@ fn no_other_title_limits_a_cues_voices_as_a_group() {
                         voices.iter().all(|v| !v.sound.group_limited()),
                         "{name}: {cue:?} is limited as a group"
                     );
+                    assert!(
+                        voices.iter().all(|v| v.limits.is_empty()),
+                        "{name}: {cue:?} has an instance limit, which its title does not wire"
+                    );
                     checked += voices.len();
                 }
             }

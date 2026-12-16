@@ -1224,3 +1224,15 @@ callers inside `Environment_UpdateStageBlend`; zone steps beyond 2->3 (zone 3->4
 armed the game ran about 10 times slow against the sound clock); whether `light_wipe` also plays at every stage change
 in any mode whose environment bank has it (the Detonator bank has the cue too); which function holds `0x762c0`.
 Whether the voice is processed at runtime (a DSP stage on the speech bus) is unread.
+
+## The instance limit
+
+| Address | Name | Reading | Confidence |
+| --- | --- | --- | --- |
+| `0x00623a50` | `Scream_FindCopyToCut` | `(cue, new_volume, count_children, &victim)`: whether one more copy of the cue may start, and which copy is ended for it | 85 |
+
+Read 2026-12-16; called by `FUN_00623be8` and `Scream_DoGrainBranch` (`0x0062617c`). Pulse PSP's routine
+line for line ([sound.md](../psp-pulse-usa/sound.md#the-instance-limit)), the comparison with the new
+copy's volume included: limit `+0x05`, volume `+0x86`, start stamp `+0x184`, stopping `+0x22 & 4`. The law
+and the differences between the builds are on
+[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Not wired for HD.

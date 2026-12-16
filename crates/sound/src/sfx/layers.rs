@@ -36,6 +36,7 @@ use oag_formats::sblk::timeline::WalkModel;
 use oag_title::SequenceTick;
 
 use super::banks::decode_waveform;
+use super::copies::{self, Admission, Limits};
 
 /// How a voice authored in the rear half of the pan law is placed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -78,6 +79,8 @@ pub struct Layer {
     pub rear: RearPan,
     /// The random bend that detunes it, when one was in force.
     pub bend: Option<Bend>,
+    /// The instance limits it plays under.
+    pub limits: Limits,
 }
 
 /// A layer's share in one `0x1b` draw.
@@ -111,6 +114,8 @@ pub struct CueVoice {
     pub rear: RearPan,
     /// Playback rate multiplier from the bend draw, `1.0` for none.
     pub pitch: f32,
+    /// See [`Layer::limits`].
+    pub limits: Limits,
 }
 
 impl CueVoice {
@@ -124,6 +129,16 @@ impl CueVoice {
             angle: 0,
             rear: RearPan::Front,
             pitch: 1.0,
+            limits: Limits::default(),
+        }
+    }
+
+    /// The voice under the instance limits `limits`.
+    #[must_use]
+    pub fn limited(self, limits: &Limits) -> Self {
+        Self {
+            limits: Arc::clone(limits),
+            ..self
         }
     }
 }
@@ -152,6 +167,7 @@ impl Timeline {
                     angle: layer.angle,
                     rear: layer.rear,
                     pitch,
+                    limits: Arc::clone(&layer.limits),
                 }
             })
             .collect()
@@ -308,11 +324,13 @@ pub(super) fn timelines(
     };
     let mut out = Vec::with_capacity(all.len());
     for timeline in &all {
+        let limits = copies::of_handlers(bank, &timeline.handlers);
         let mut layers = Vec::with_capacity(timeline.grains.len());
         for grain in &timeline.grains {
-            let Some(layer) = decoder.layer(bank, name, grain, ticks_per_second)? else {
+            let Some(mut layer) = decoder.layer(bank, name, grain, ticks_per_second)? else {
                 return Ok(None);
             };
+            layer.limits = limits.get(grain.handler).cloned().unwrap_or_default();
             layers.push(layer);
         }
         out.push(Timeline {
@@ -441,6 +459,7 @@ impl Decoder {
                 down: grain.sound.bend_down,
                 up: grain.sound.bend_up,
             }),
+            limits: Limits::default(),
         }))
     }
 }
@@ -458,6 +477,8 @@ pub struct Program {
     /// Every voice of a play takes its authored angle once any of the list's is
     /// off-centre. `false` keeps the per-tick reading the PSP list had.
     pub(super) panned: bool,
+    /// The instance limit a play of the list is one copy under.
+    pub(super) limits: Limits,
 }
 
 /// `name` as a [`Program`], when the title runs on the PSP or PS3 tick, the
@@ -505,7 +526,10 @@ pub(super) fn program(
     } else {
         bank.cue_named(name)
     };
-    let Some(runner) = found.and_then(|cue| bank.cue_runner_modelled(&cue, model)) else {
+    let Some(cue) = found else {
+        return Ok(None);
+    };
+    let Some(runner) = bank.cue_runner_modelled(&cue, model) else {
         return Ok(None);
     };
     let mut decoder = Decoder {
@@ -535,6 +559,7 @@ pub(super) fn program(
         layers,
         ticks_per_second,
         panned,
+        limits: copies::of_cue(bank, &cue),
     }))
 }
 
@@ -579,8 +604,8 @@ pub(super) fn pan_for(at: Where, angle: i32, any_off_centre: bool, rear: RearPan
 
 /// Starts every voice of a play on `mixer`, returning the handles.
 ///
-/// A voice the pool refuses is simply absent from the result (the mixer counts
-/// it as starved).
+/// A voice the pool refuses, or one whose cue is at its instance limit, is simply absent from
+/// the result (the mixer counts the first as starved).
 pub fn start(mixer: &mut Mixer, voices: &[CueVoice], bus: Bus, at: Where) -> Vec<VoiceId> {
     let any_off_centre = voices.iter().any(|v| v.angle != 0);
     start_panned(mixer, voices, bus, at, any_off_centre)
@@ -596,41 +621,57 @@ pub(super) fn start_panned(
     any_off_centre: bool,
 ) -> Vec<VoiceId> {
     let started = start_each(mixer, voices, bus, at, any_off_centre);
+    let ids: Vec<VoiceId> = started.ids.into_iter().flatten().collect();
     if voices.iter().filter(|v| v.sound.group_limited()).count() > 1 {
-        mixer.group(&started);
+        mixer.group(&ids);
     }
-    started
+    ids
 }
 
-fn start_each(
+/// What one play of a cue came to.
+pub(super) struct Started {
+    /// One entry per voice asked for, in order; `None` for one that did not start.
+    pub(super) ids: Vec<Option<VoiceId>>,
+    /// Whether an instance limit turned any of them away, as against a full pool.
+    pub(super) refused: bool,
+}
+
+/// Starts every voice of one play, ungrouped ([`Mixer::group`]).
+pub(super) fn start_each(
     mixer: &mut Mixer,
     voices: &[CueVoice],
     bus: Bus,
     at: Where,
     any_off_centre: bool,
-) -> Vec<VoiceId> {
-    let mut ids = Vec::with_capacity(voices.len());
-    for voice in voices {
+) -> Started {
+    let mut admission = Admission::default();
+    let mut start_one = |voice: &CueVoice| {
+        let copies = admission.admit(mixer, &voice.limits, at.gain)?;
         let base = if voice.looping {
             Play::looping(Arc::clone(&voice.sound), bus)
         } else {
             Play::once(Arc::clone(&voice.sound), bus)
         };
-        let Some(id) = mixer.play(Play {
+        let id = mixer.play(Play {
             gain: at.gain,
             pan: pan_for(at, voice.angle, any_off_centre, voice.rear),
             front: at.front,
             pitch: voice.pitch,
             ..base
-        }) else {
-            continue;
-        };
+        })?;
+        for copy in copies {
+            mixer.join_copy(copy, id);
+        }
         if voice.delay > 0.0 {
             mixer.delay_start(id, voice.delay);
         }
-        ids.push(id);
+        Some(id)
+    };
+    let ids = voices.iter().map(&mut start_one).collect();
+    Started {
+        ids,
+        refused: admission.refused(),
     }
-    ids
 }
 
 #[cfg(test)]
@@ -649,6 +690,7 @@ mod tests {
             angle,
             rear: RearPan::Front,
             bend,
+            limits: Limits::default(),
         }
     }
 

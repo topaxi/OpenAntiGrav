@@ -203,6 +203,20 @@ pub struct WalkModel {
     pub cue_variables: Option<[i8; 4]>,
 }
 
+/// One handler a walk opened: the cue's own, or one a `0x05` started beside it.
+///
+/// `0x08` opens none: it replaces what the same handler plays. Each handler is one copy of its
+/// cue against [`Cue::instance_limit`], and ends with the handler that started it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Handler {
+    /// The cue the handler was opened for, an index into the bank's cue table.
+    pub cue: u16,
+    /// The handler that started this one, an index into [`Timeline::handlers`].
+    pub parent: Option<usize>,
+    /// As [`Grain::scale`].
+    pub scale: f32,
+}
+
 /// One waveform started at one moment.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Grain {
@@ -221,6 +235,8 @@ pub struct Grain {
     /// Which `0x1b` execution (an index into [`Timeline::bends`]) detunes this
     /// grain, when one was in force.
     pub bend: Option<usize>,
+    /// The handler that keyed it, an index into [`Timeline::handlers`].
+    pub handler: usize,
 }
 
 /// An alternate group (`0x19`) the walk met.
@@ -237,6 +253,8 @@ pub struct AlternateGroup {
 pub struct Timeline {
     /// The key-ons, sorted by tick, ties in walk order.
     pub grains: Vec<Grain>,
+    /// The handlers the walk opened, the cue's own first.
+    pub handlers: Vec<Handler>,
     /// Opcodes met that this walk does not model, in walk order.
     pub unread: Vec<u8>,
     /// Child grains whose record did not resolve to a cue in this bank.
@@ -330,6 +348,8 @@ pub(super) struct Frame {
     pub(super) bend: Option<usize>,
     /// The handler's four cue variables ([`WalkModel::cue_variables`]).
     pub(super) locals: [i8; 4],
+    /// This handler's place in [`Timeline::handlers`].
+    pub(super) handler: usize,
 }
 
 impl Bank<'_> {
@@ -359,7 +379,14 @@ impl Bank<'_> {
             picks,
             path: vec![cue.index],
             steps: 0,
-            out: Timeline::default(),
+            out: Timeline {
+                handlers: vec![Handler {
+                    cue: cue.index,
+                    parent: None,
+                    scale: 1.0,
+                }],
+                ..Timeline::default()
+            },
         };
         let frame = Frame {
             start: 0,
@@ -368,6 +395,7 @@ impl Bank<'_> {
             scale: 1.0,
             bend: None,
             locals: model.cue_variables.unwrap_or_default(),
+            handler: 0,
         };
         self.walk(cue, frame, &mut walk);
         let mut out = walk.out;
@@ -505,7 +533,7 @@ impl Bank<'_> {
                 || (opcode == REPLACE_WITH_CHILD && walk.model.globals.is_some())
             {
                 started = true;
-                self.walk_child(word & 0x00ff_ffff, tick, frame, walk);
+                self.walk_child(word, tick, frame, walk);
             } else if let (GUARD, Some(globals), false) = (opcode, walk.model.globals, hd) {
                 match guard_skips(word, &globals, &walk.model.parameters) {
                     Some(true) => pc += 1,
@@ -667,6 +695,7 @@ impl Bank<'_> {
             scale: frame.scale,
             angle: frame.angle + descriptor_angle,
             bend: frame.bend,
+            handler: frame.handler,
         }
     }
 
@@ -709,8 +738,8 @@ impl Bank<'_> {
         self.block.get(at..)?.get(..len)
     }
 
-    fn walk_child(&self, operand: u32, tick: u32, frame: Frame, walk: &mut Walk) {
-        let Some(record_at) = self.parameter_offset.checked_add(operand) else {
+    fn walk_child(&self, word: u32, tick: u32, frame: Frame, walk: &mut Walk) {
+        let Some(record_at) = self.parameter_offset.checked_add(word & 0x00ff_ffff) else {
             walk.out.unresolved += 1;
             return;
         };
@@ -749,15 +778,27 @@ impl Bank<'_> {
         }
         let record_volume = self.order.u32(record, 0).min(127) as i8;
         walk.path.push(child.index);
+        let scale = frame.scale * f32::from(frame.cue_volume.unsigned_abs()) / 127.0;
+        let handler = if (word >> 24) as u8 == PLAY_CHILD {
+            walk.out.handlers.push(Handler {
+                cue: child.index,
+                parent: Some(frame.handler),
+                scale,
+            });
+            walk.out.handlers.len() - 1
+        } else {
+            frame.handler
+        };
         self.walk(
             &child,
             Frame {
                 start: tick,
                 angle: frame.angle + child_angle,
                 cue_volume: record_volume,
-                scale: frame.scale * f32::from(frame.cue_volume.unsigned_abs()) / 127.0,
+                scale,
                 bend: frame.bend,
                 locals: frame.locals,
+                handler,
             },
             walk,
         );

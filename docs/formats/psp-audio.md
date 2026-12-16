@@ -335,7 +335,8 @@ measurement, and nobody has read whether HD sets a filter, effect send or voice
 flag on these cues. If the question returns: dump `MR_VEN` and `zone_5` from the
 same bank to WAV and compare bandwidth, sidebands and formants; read
 `/hdfury/EBOOT-ps3-hdfury-eu.elf` between the class play call and the mixer, and
-the SBlk v3 cue record's unread fields; or capture a real class change on RPCS3
+the SBlk v3 cue record's unread fields (`+0x05` is the
+[instance limit](../ghidra/functions/psp-pulse-usa/sound.md#the-instance-limit)); or capture a real class change on RPCS3
 and compare it with the raw waveform.
 
 ### A cue can be a sequence, and `zone_N` is one

@@ -65,6 +65,28 @@ pub fn name_hash(name: &str) -> u32 {
         .fold(0u32, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b))
 }
 
+/// [`Cue::flags`]: the cue has an instance limit.
+pub const LIMITED: u16 = 0x08;
+/// [`Cue::flags`]: at the limit, the quietest copy is cut.
+pub const CUT_QUIETEST: u16 = 0x10;
+/// [`Cue::flags`]: at the limit, the oldest copy is cut.
+pub const CUT_OLDEST: u16 = 0x20;
+
+/// How many copies of a cue may sound at once, and which gives way to one more.
+///
+/// Counted over the whole game, not per emitter: every live handler that plays this cue
+/// record and is not already stopping
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstanceLimit {
+    /// The most copies at once. Zero refuses every start.
+    pub copies: i8,
+    /// Whether the quietest copy may be cut, which goes before [`Self::cut_oldest`].
+    pub cut_quietest: bool,
+    /// Whether the oldest copy may be cut. With neither, a start at the limit is refused.
+    pub cut_oldest: bool,
+}
+
 /// A cue: one playable sound, and the run of commands that plays it.
 ///
 /// Reached by index from the name table ([`Bank::sound_names`]) or by name
@@ -81,9 +103,13 @@ pub struct Cue {
     pub commands: usize,
     /// The cue's `+0x06` flags word.
     ///
-    /// `0x4000` is set on every play and `0x2` triggers a preload, per
-    /// `Scream_StartSound`; the rest is unread, so this is the raw word.
+    /// [`LIMITED`], [`CUT_QUIETEST`] and [`CUT_OLDEST`] say what its instance limit
+    /// does ([`Cue::instance_limit`]). `0x4000` is set on every play, and `0x2` ends the
+    /// cue's own earlier copies before it starts; the rest is unread, so this is the raw word.
     pub flags: u16,
+    /// The cue's `+0x05` as stored, one signed byte: how many copies may sound at once.
+    /// Read only where [`Self::flags`] has [`LIMITED`]; see [`Cue::instance_limit`].
+    pub copies: i8,
     /// The cue's `+0x08` as stored, before the division.
     ///
     /// Kept so a survey can see the `0xfffffff8` an empty cue carries without
@@ -114,6 +140,17 @@ impl Cue {
         self.commands > 0
     }
 
+    /// The cue's instance limit, or `None` where the record does not set [`LIMITED`] and
+    /// any number of copies may sound.
+    #[must_use]
+    pub fn instance_limit(&self) -> Option<InstanceLimit> {
+        (self.flags & LIMITED != 0).then_some(InstanceLimit {
+            copies: self.copies,
+            cut_quietest: self.flags & CUT_QUIETEST != 0,
+            cut_oldest: self.flags & CUT_OLDEST != 0,
+        })
+    }
+
     /// The half-open range of command indices this cue owns.
     #[must_use]
     pub fn range(&self) -> std::ops::Range<usize> {
@@ -138,9 +175,20 @@ impl Bank<'_> {
             first_command: raw as usize / COMMAND_LEN,
             commands: usize::from(record[0x04]),
             flags: self.order.u16(record, 0x06),
+            copies: record[0x05] as i8,
             raw,
             volume: record[0x00] as i8,
         })
+    }
+
+    /// A hash of the bank's cue table, which tells one bank's cues from another's by index: a
+    /// Vita bank need not carry a name ([`Bank::name`] is empty on `Weapons_NGP.bnk` and
+    /// `Ship_NGP.bnk`).
+    #[must_use]
+    pub fn cue_table_hash(&self) -> u32 {
+        self.cues
+            .iter()
+            .fold(0u32, |h, &b| h.wrapping_mul(0x0100_0193) ^ u32::from(b))
     }
 
     /// Every cue in the bank, in table order.

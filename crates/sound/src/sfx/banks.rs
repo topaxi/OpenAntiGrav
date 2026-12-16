@@ -16,6 +16,7 @@ use oag_formats::sblk;
 use oag_formats::wwise::name_hash;
 
 use super::CueTables;
+use super::copies::{self, Limits};
 use super::layers::{self, CueVoice, Program, Timeline};
 use super::pcm_memo::Codec;
 use super::{BankName, Cue};
@@ -31,6 +32,8 @@ pub struct Loaded {
     /// Every cue fired today is uniform, so collapsing them would play a loop as
     /// a one-shot the first time one of those was wired.
     pub waveforms: Vec<(Arc<Sound>, bool)>,
+    /// The cue's instance limit, for a play of one waveform.
+    pub limits: Limits,
 }
 
 /// The sound banks a race needs, decoded and indexed by cue.
@@ -720,10 +723,20 @@ impl Banks {
     pub fn voices(&self, cue: Cue, rng: &mut Rng) -> Option<Vec<CueVoice>> {
         let Some(variants) = self.timelines.get(&cue) else {
             let (sound, looping) = self.pick(cue, rng)?;
-            return Some(vec![CueVoice::plain(sound, looping)]);
+            return Some(vec![
+                CueVoice::plain(sound, looping).limited(&self.limits(cue)),
+            ]);
         };
         let index = self.draw(cue, variants.len(), rng);
         Some(variants[index].voices(rng))
+    }
+
+    /// The instance limit of `cue`, empty where it has none or did not load.
+    #[must_use]
+    pub fn limits(&self, cue: Cue) -> Limits {
+        self.sounds
+            .get(&cue)
+            .map_or_else(Limits::default, |loaded| Arc::clone(&loaded.limits))
     }
 
     /// `cue` as an emitter hears it: the gifted Cannon's heavy shot, or the Cannon's own where
@@ -1414,7 +1427,8 @@ fn load_cue_record_with(
         !waveforms.is_empty(),
         "all {skipped} of {name}'s waveforms decoded to nothing"
     );
-    Ok((Loaded { waveforms }, skipped))
+    let limits = copies::of_cue(bank, record);
+    Ok((Loaded { waveforms, limits }, skipped))
 }
 
 /// Decodes one waveform a bank binds, in the codec its descriptor names.

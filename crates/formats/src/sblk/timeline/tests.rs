@@ -1127,3 +1127,20 @@ fn a_guard_on_a_non_negative_variable_reads_the_handlers_parameters() {
     assert_eq!(walk([0, 1, 0, 0]), vec![0, 16]);
     assert_eq!(walk([0, 0, 0, 0]), vec![16]);
 }
+
+/// A child started beside its parent is a handler of its own, which an instance limit counts; a
+/// child that replaces what the parent plays is not.
+#[test]
+fn each_grain_names_the_handler_that_keyed_it() {
+    let data = zone();
+    let bank = Bank::parse(&data).expect("parse");
+    let timeline = bank.cue_timeline(&bank.cue_named("zone_5").expect("cue"));
+    let handlers: Vec<(u16, Option<usize>)> = timeline
+        .handlers
+        .iter()
+        .map(|h| (h.cue, h.parent))
+        .collect();
+    assert_eq!(handlers, vec![(0, None), (1, Some(0)), (2, Some(0))]);
+    let keyed_by: Vec<usize> = timeline.grains.iter().map(|g| g.handler).collect();
+    assert_eq!(keyed_by, vec![1, 1, 0, 0, 2, 2]);
+}

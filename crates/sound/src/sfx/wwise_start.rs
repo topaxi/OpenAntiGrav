@@ -465,6 +465,7 @@ pub(super) fn load(
             angle: 0,
             rear: layers::RearPan::Front,
             bend: None,
+            limits: Default::default(),
         });
     }
     for cut in &cuts {
@@ -493,6 +494,7 @@ pub(super) fn load(
             .iter()
             .map(|l| (Arc::clone(&l.sound), l.looping))
             .collect(),
+        limits: Default::default(),
     };
     Ok(EventCue {
         loaded,
