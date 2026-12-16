@@ -116,6 +116,19 @@ OAG_LAN_STATE_VERSION = { text = "OUTRA VERSÃO", human = false }
 OAG_LAN_STATE_CONTENT = { text = "OUTROS MODS", human = false }
 OAG_LAN_STATE_FULL = { text = "CHEIO", human = false }
 OAG_LAN_WAIT_HINT = { text = "AGUARDANDO O ANFITRIÃO INICIAR A CORRIDA", human = false }
+OAG_LAN_MODS_TITLE = { text = "BAIXAR OS MODS DO ANFITRIÃO?", human = false }
+OAG_LAN_MODS_BY = { text = "DE", human = false }
+OAG_LAN_MODS_MORE = { text = "A MAIS", human = false }
+OAG_LAN_MODS_SIZE = { text = "TAMANHO:", human = false }
+OAG_LAN_MODS_CODE = { text = "INCLUI CÓDIGO.", human = false }
+OAG_LAN_MODS_USE = { text = "USADOS SÓ NAS CORRIDAS DESTE ANFITRIÃO.", human = false }
+OAG_LAN_MODS_YES = { text = "SIM", human = false }
+OAG_LAN_MODS_NO = { text = "NÃO", human = false }
+OAG_LAN_MODS_GET = { text = "RECEBENDO MODS", human = false }
+OAG_LAN_MODS_CANNOT = { text = "O ANFITRIÃO NÃO PODE ENVIAR:", human = false }
+OAG_LAN_MODS_NO_LICENCE = { text = "SEM LICENÇA PARA COMPARTILHAR", human = false }
+OAG_LAN_MODS_TOO_LARGE = { text = "GRANDE DEMAIS", human = false }
+OAG_LAN_MODS_UNSENDABLE = { text = "NÃO PODE SER ENVIADO", human = false }
 OAG_LAN_NOT_HERE = { text = "ISTO JOGA %s, NÃO ESTE DISCO", human = false }
 OAG_LAN_FAILED = { text = "NÃO FOI POSSÍVEL ENTRAR", human = false }
 OAG_MP_MODE_CAPPED = { text = "Para no máximo %d pessoas", human = false }

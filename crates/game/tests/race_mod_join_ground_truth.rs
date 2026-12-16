@@ -19,6 +19,7 @@ use oag_game::settings;
 use oag_gameplay::InputSnapshot;
 use oag_net::discovery::{Browser, Compat, Local, compat};
 use oag_net::lan::{Config, Hosted, Phase};
+use oag_net::mod_share::{Cache, Progress, Shelf, ask, receive};
 use oag_net::wire::RaceParams;
 use oag_raceplay::Race;
 use oag_replay::verify::Desync;
@@ -103,6 +104,7 @@ fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
         content: facts.content(),
         layering: Some(layering),
         discovery_port,
+        share: None,
     }
 }
 
@@ -353,8 +355,13 @@ fn resimulate(
                 .expect("the watcher has the mods"),
         );
     }
-    let loaded = oag_raceplay::load_sim(&options).expect("loads");
-    let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    run(replay, &options)
+}
+
+/// [`resimulate`]'s run, from options already made.
+fn run(replay: &Replay, options: &oag_raceplay::Options) -> (Box<Race>, Result<u64, Desync>) {
+    let loaded = oag_raceplay::load_sim(options).expect("loads");
+    let view = oag_raceplay::ViewSetup::headless_on(options, &loaded.circuit);
     let mut race = Box::new(
         oag_raceplay::replay::start_recorded(loaded.setup, view, loaded.modules, &replay.header)
             .expect("starts"),
@@ -417,6 +424,8 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
         installed: &facts.installed,
     };
     assert_eq!(compat(&local, &advert), Compat::OtherContent);
+    // The row can still be chosen: the host may send what is missing.
+    assert!(oag_game::lan_list::fetchable(&local, &advert));
     let absent = oag_replay::missing(&advert.mods, &facts.installed);
     let strings = StringTable::from_xml("<Strings/>");
     let line = oag_game::lan_list::reason(Compat::OtherContent, &absent, &strings).unwrap();
@@ -440,4 +449,162 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
         .expect_err("refused")
         .to_string();
     assert!(why.contains("(oag.rebalance)"), "{why}");
+}
+
+/// Asks the host for what `joiner_mods` lacks and takes it into `cache`, as the JOIN GAME
+/// screen does once the player has said yes.
+fn take_the_hosts_mods(
+    hosted: &Hosted,
+    advert: &oag_net::discovery::Advert,
+    joiner_mods: &Mods,
+    cache: &Cache,
+) -> (oag_net::wt::WtLink, Vec<oag_mod::Mod>) {
+    let facts = joiner_mods.race_facts(TITLE, &Default::default());
+    let lacking: Vec<_> = oag_replay::missing(&advert.mods, &facts.installed)
+        .iter()
+        .map(|m| m.hash)
+        .collect();
+    assert_eq!(lacking.len(), 1, "it has none of the host's mods");
+    let mut link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
+        .expect("connects");
+    let progress = Progress::default();
+    let offers = ask(&mut link, &lacking, &progress).expect("offered");
+    let got = receive(&mut link, &offers, cache, &progress).expect("received");
+    (link, got)
+}
+
+/// The most ticks the race to one kill may take.
+const WHOLE: u64 = 60 * 60 * 5;
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_values() {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let Some(base) = rebalance_base("share") else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("race-mod-join-share-none");
+    let cache_dir = oag_testdata::scratch::dir("race-mod-join-share-cache");
+    let cache = Cache::at(cache_dir.join("received"));
+    let source = image.display().to_string();
+    let host_mods = mods(&base, true);
+    let joiner_mods = mods(&none, true);
+    joiner_mods.for_loads().register();
+
+    let discovery = free_udp_port();
+    let mut config = hosting(&host_mods, &source, discovery);
+    // Three kills end it, so this is a whole race.
+    config.params.eliminator_kill_target = 3;
+    config.share = Some(Shelf::new(
+        config.params.mods.clone(),
+        host_mods.installed_race_mods(TITLE),
+    ));
+    let (hosted, own) = Hosted::spawn(config).expect("hosts the race");
+    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+    let mut browser = Browser::on(discovery).expect("browser");
+    let advert = found(&mut browser).advert;
+
+    let (link, received) = take_the_hosts_mods(&hosted, &advert, &joiner_mods, &cache);
+    assert_eq!(
+        received
+            .iter()
+            .map(|m| m.manifest.id.as_str())
+            .collect::<Vec<_>>(),
+        [ID]
+    );
+    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None)
+        .with_received(received.clone());
+    let until = Instant::now() + Duration::from_secs(20);
+    while hosted.status().names.len() < 2 {
+        let _ = host_pending.poll();
+        let _ = joiner_pending.poll();
+        assert!(Instant::now() < until, "both in the lobby");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    hosted.start();
+    let until = Instant::now() + Duration::from_secs(180);
+    let host = welcome(&mut host_pending, until);
+    let joiner = welcome(&mut joiner_pending, until);
+    let mut host_race = load(&host, &host_mods, &source);
+    let mut joiner_race = load(&joiner, &joiner_mods, &source);
+    assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
+    assert_eq!(four(&host_race), [0.2, 5.0, 0.6, 2.5]);
+    let mut header = oag_replay::Header::new(TITLE, TRACK, "eliminator", "VENOM", "", 0xEA7);
+    header.options = joiner.replay_options().expect("the room's options");
+    joiner_race.start_recording(header);
+    while !(host.poll_start().expect("host") & joiner.poll_start().expect("joiner")) {
+        assert!(Instant::now() < until, "both start");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let dt = Duration::from_secs_f64(1.0 / 60.0);
+    let mut due = Instant::now();
+    while host.over().is_none() || joiner.over().is_none() {
+        assert!(
+            host_race.core.sim.world.tick < WHOLE,
+            "no winner in {WHOLE} ticks"
+        );
+        due += dt;
+        std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        host.step(&mut host_race, InputSnapshot::default());
+        joiner.step(&mut joiner_race, InputSnapshot::default());
+    }
+    eprintln!(
+        "the race ran {} ticks, {:?}",
+        host_race.core.sim.world.tick,
+        joiner.over()
+    );
+    for (who, net) in [("host", &host), ("joiner", &joiner)] {
+        let (ok, bad) = net.hashes();
+        assert_eq!(bad, 0, "{who}");
+        assert!(
+            u64::from(ok) > host_race.core.sim.world.tick * 3 / 4,
+            "{who}: only {ok} compared"
+        );
+    }
+
+    // The joiner's recording rebuilds on its machine, which has the mod only as received.
+    let recorded = joiner_race.recorded().expect("the race was recorded");
+    let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
+    let header = &read.header;
+    assert!(
+        joiner_mods
+            .replay_layering(&header.race_mods, &header.active_mods, true)
+            .is_err(),
+        "not installed"
+    );
+    let mut options = oag_raceplay::Options::for_replay(header, &source).expect("rebuilds");
+    options.no_effects = true;
+    options.race_layering = Some(
+        joiner_mods
+            .replay_layering_with(&header.race_mods, &header.active_mods, true, &received)
+            .expect("the received mod"),
+    );
+    let (race, hashes) = run(&read, &options);
+    assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the received mod");
+    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
+
+    // What was received is this host's: no switch moved, the joiner's own set has no race
+    // mod, and no search of the player's folders reads the cache.
+    assert!(joiner_mods.installed_race_mods(TITLE).is_empty());
+    assert!(
+        oag_source::layers::Layering::player()
+            .enabled
+            .iter()
+            .all(|m| m.id != ID)
+    );
+    let default = oag_source::cache::default_received_mods_cache_dir();
+    assert!(
+        oag_mod::mods_search_path()
+            .iter()
+            .all(|searched| !default.starts_with(searched)),
+        "{default:?}"
+    );
+    // And a second join finds it without another transfer.
+    assert!(
+        cache
+            .lookup(host_mods.race_facts(TITLE, &Default::default()).mods[0].hash)
+            .is_some()
+    );
 }

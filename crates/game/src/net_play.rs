@@ -101,6 +101,8 @@ pub struct NetPlay {
     /// What the record of this seat holds ([`crate::rejoin_record`]).
     rejoin: Option<Rejoin>,
     record: RefCell<Record>,
+    /// The mods the LAN host sent for its races ([`Pending::with_received`]).
+    received: Vec<oag_mod::Mod>,
     /// Confirmed ticks whose state hash matched the server's, and those whose did not, since
     /// the join.
     hashes: Cell<(u32, u32)>,
@@ -140,6 +142,9 @@ pub struct Pending {
     seat: Option<(Rejoin, Option<oag_net::link::Conditions>)>,
     /// A dialler to use instead of the transport's, for a test.
     dialer: Option<Box<dyn Dialer>>,
+    /// See [`Self::with_received`].
+    received: Vec<oag_mod::Mod>,
+    received_hashes: Vec<oag_replay::ContentHash>,
 }
 
 impl Pending {
@@ -162,7 +167,27 @@ impl Pending {
             label: label.to_string(),
             seat,
             dialer: None,
+            received: Vec::new(),
+            received_hashes: Vec::new(),
         }
+    }
+
+    /// The mods the LAN host sent for its races: further candidates for the race this
+    /// connection joins and for nothing else.
+    #[must_use]
+    pub fn with_received(mut self, received: Vec<oag_mod::Mod>) -> Self {
+        self.received_hashes = received
+            .iter()
+            .map(oag_raceplay::race_mods::mounting::content_hash)
+            .collect();
+        self.received = received;
+        self
+    }
+
+    /// The content hashes of [`Self::with_received`]'s mods.
+    #[must_use]
+    pub fn received(&self) -> &[oag_replay::ContentHash] {
+        &self.received_hashes
     }
 
     /// Holds the host to the race the lobby issued (`params`), to a player host's signed
@@ -213,6 +238,7 @@ impl Pending {
         };
         let client = self.client.take().expect("polled just above");
         let seat = self.seat.take();
+        let received = std::mem::take(&mut self.received);
         let given = self.dialer.take();
         let rejoin = seat.as_ref().map(|(rejoin, _)| rejoin.clone());
         let redial = seat.and_then(|(rejoin, shim)| {
@@ -252,6 +278,7 @@ impl Pending {
             redial: RefCell::new(redial),
             rejoin,
             record: RefCell::new(Record::default()),
+            received,
             hashes: Cell::new((0, 0)),
             closed: RefCell::new(None),
             #[cfg(not(target_arch = "wasm32"))]
@@ -354,7 +381,7 @@ impl NetPlay {
     pub fn race_options(&self, options: Options, mods: &crate::mods::Mods) -> Result<Options> {
         let server = oag_net::race::options(&self.welcome.params, &options.source)?;
         let params = &self.welcome.params;
-        let layering = mods.race_layering(&params.title, &params.mods)?;
+        let layering = mods.race_layering_with(&params.title, &params.mods, &self.received)?;
         // A recording of this room's race lists what the room listed, not what is on here.
         let listed = params.mods.clone();
         let find_race_mods =

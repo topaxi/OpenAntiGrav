@@ -38,6 +38,8 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
+mod share;
+
 /// Where LAN play is. Lives on the session because the host and the connection outlive the
 /// menu stage: the race, and the end screens after it, run while they do.
 pub(crate) struct Lan {
@@ -57,10 +59,25 @@ enum Step {
     },
     /// The host list.
     Browse { browser: Browser, found: Vec<Found> },
-    /// Connecting to the chosen host (off the frame thread).
+    /// Connecting to the chosen host and, for a mod this machine lacks, asking what it
+    /// would send (off the frame thread).
     Connecting {
         browser: Browser,
-        task: Task<anyhow::Result<oag_net::wt::WtLink>>,
+        task: Task<anyhow::Result<share::Connected>>,
+        progress: std::sync::Arc<oag_net::mod_share::Progress>,
+        to: Found,
+    },
+    /// The player is asked whether to take the host's mods; nothing has been sent.
+    Asking {
+        browser: Browser,
+        asked: Box<share::Connected>,
+        to: Found,
+    },
+    /// Taking the host's mods (off the frame thread).
+    Receiving {
+        browser: Browser,
+        task: Task<anyhow::Result<share::Connected>>,
+        progress: std::sync::Arc<oag_net::mod_share::Progress>,
         to: Found,
     },
     /// Joined, waiting for the host's START.
@@ -77,6 +94,10 @@ pub(crate) struct LanFacts {
     platform: String,
     content: u64,
     race: crate::mods::race_mods::RaceFacts,
+    /// The content hashes of the mods LAN hosts have sent this machine before.
+    received: Vec<oag_replay::ContentHash>,
+    /// Those and the installed ones: what a LAN join can mount.
+    at_hand: Vec<oag_replay::ContentHash>,
 }
 
 impl LanFacts {
@@ -87,7 +108,7 @@ impl LanFacts {
             title: &self.title,
             platform: &self.platform,
             content: self.content,
-            installed: &self.race.installed,
+            installed: &self.at_hand,
         }
     }
 }
@@ -174,7 +195,12 @@ impl Session {
         let race = crate::mods::Mods::load(&self.settings.mods)
             .map(|mods| mods.race_facts(&title, &self.settings.mod_settings))
             .unwrap_or_default();
+        let received = crate::mods::race_mods::received_cache().all_named();
+        let mut at_hand = race.installed.clone();
+        at_hand.extend_from_slice(&received);
         LanFacts {
+            received,
+            at_hand,
             content: race.content(),
             title,
             platform: self
@@ -242,6 +268,7 @@ impl Session {
             layering: Some(layering),
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
+            share: Some(share::shelf(&self.settings.mods, &title, &facts.race.mods)),
         };
         let (hosted, own_link) = match Hosted::spawn(config) {
             Ok(started) => started,
@@ -351,6 +378,8 @@ impl Session {
 
     /// Leaves LAN play altogether: the host stops, the connection closes, the screen goes.
     pub(crate) fn end_lan(&mut self) {
+        self.cancel_lan_transfer();
+        self.close_lan_prompt();
         self.lan = None;
         self.net = None;
         self.close_lan_screen();
@@ -496,16 +525,21 @@ impl Session {
         }
     }
 
-    /// The line naming the mods a race lists that this machine does not have installed, `None`
-    /// when it has them all.
-    fn lan_missing_mods(&self, params: &oag_net::wire::RaceParams) -> Option<String> {
+    /// The line naming the mods a race lists that this machine has neither installed nor
+    /// from the host, `None` when it has them all.
+    fn lan_missing_mods(
+        &self,
+        params: &oag_net::wire::RaceParams,
+        received: &[oag_replay::ContentHash],
+    ) -> Option<String> {
         let shell = self.shell.as_ref()?;
-        let installed = crate::mods::Mods::load(&self.settings.mods)
+        let mut installed = crate::mods::Mods::load(&self.settings.mods)
             .map(|mods| {
                 mods.race_facts(&params.title, &self.settings.mod_settings)
                     .installed
             })
             .unwrap_or_default();
+        installed.extend_from_slice(received);
         let absent = oag_replay::missing(&params.mods, &installed);
         (!absent.is_empty()).then(|| crate::lan_list::missing_line(&absent, &shell.strings))
     }
@@ -527,7 +561,11 @@ impl Session {
             .map_or(oag_net::discovery::Compat::Joinable, |facts| {
                 oag_net::discovery::compat(&facts.local(), &host.advert)
             });
-        if state != oag_net::discovery::Compat::Joinable {
+        let fetchable = self
+            .lan_facts
+            .as_ref()
+            .is_some_and(|facts| crate::lan_list::fetchable(&facts.local(), &host.advert));
+        if state != oag_net::discovery::Compat::Joinable && !fetchable {
             // The row is unselectable already; this is the same answer for a stale list.
             let absent = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
                 oag_replay::missing(&host.advert.mods, &facts.race.installed)
@@ -555,18 +593,7 @@ impl Session {
         let Step::Browse { browser, .. } = step else {
             return;
         };
-        let addr = host.addr.to_string();
-        let hash = host.advert.hash;
-        let task = Task::spawn("lan-connect", move || oag_net::wt::connect(&addr, hash));
-        self.lan = Some(Lan {
-            step: Step::Connecting {
-                browser,
-                task,
-                to: host,
-            },
-        });
-        self.show_waiting_screen(self.lan_say("OAG_LAN_CONNECTING", "CONNECTING..."));
-        self.play_navs(Some(Nav::Accept));
+        self.connect_lan_host(browser, host);
     }
 
     /// Moves the state behind the screen on one step and refreshes what the screen says.
@@ -634,45 +661,56 @@ impl Session {
             Step::Connecting {
                 browser,
                 mut task,
+                progress,
                 to,
             } => {
                 if !task.is_finished() {
                     (
-                        Step::Connecting { browser, task, to },
+                        Step::Connecting {
+                            browser,
+                            task,
+                            progress,
+                            to,
+                        },
                         Rows::Seats(Vec::new()),
                         None,
                     )
                 } else {
-                    match task.join() {
-                        Some(Ok(Ok(link))) => {
-                            let pending = Box::new(Pending::new(
-                                Box::new(link),
-                                &player_name(),
-                                &self.lan_team,
-                                "",
-                                self.net_bot,
-                                &to.addr.to_string(),
-                                None,
-                            ));
-                            (
-                                Step::Waiting {
-                                    browser,
-                                    pending,
-                                    to,
-                                },
-                                Rows::Seats(Vec::new()),
-                                None,
-                            )
-                        }
-                        failed => {
-                            let why = match failed {
-                                Some(Ok(Err(e))) => format!("{e:#}"),
-                                _ => "the connection thread stopped".to_string(),
-                            };
-                            self.back_to_browse(browser, &why);
-                            return;
-                        }
-                    }
+                    self.lan_connected(browser, task.join(), to);
+                    return;
+                }
+            }
+            // The question holds the input while it is up (`Screen::yields_to_prompt`), so
+            // nothing steps here until it is answered.
+            step @ Step::Asking { .. } => {
+                self.lan = Some(Lan { step });
+                return;
+            }
+            Step::Receiving {
+                browser,
+                mut task,
+                progress,
+                to,
+            } => {
+                if !task.is_finished() {
+                    let hint = format!(
+                        "{} {}%",
+                        self.lan_say("OAG_LAN_MODS_GET", "RECEIVING MODS"),
+                        progress.percent()
+                    );
+                    (
+                        Step::Receiving {
+                            browser,
+                            task,
+                            progress,
+                            to,
+                        },
+                        Rows::Seats(Vec::new()),
+                        Some(hint),
+                    )
+                } else {
+                    self.lan_connected(browser, task.join(), to);
+                    return;
                 }
             }
             Step::Waiting {
@@ -687,7 +725,7 @@ impl Session {
                         return;
                     }
                     // The host's race lists its mods; the advert may be older than the list.
-                    if let Some(why) = self.lan_missing_mods(net.params()) {
+                    if let Some(why) = self.lan_missing_mods(net.params(), pending.received()) {
                         self.back_to_browse(browser, &why);
                         return;
                     }
@@ -994,6 +1032,7 @@ mod tests {
                 build: oag_net::BUILD_VERSION.to_string(),
                 port: 0,
                 discovery_port: discovery,
+                share: None,
             })
             .expect("hosts");
             let mut host = Pending::new(Box::new(own_link), "ada", "", "", true, "host", None);

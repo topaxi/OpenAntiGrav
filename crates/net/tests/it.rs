@@ -17,6 +17,7 @@ mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
 mod loopback;
+mod mod_share;
 mod net_ground_truth;
 mod online;
 mod player_host;

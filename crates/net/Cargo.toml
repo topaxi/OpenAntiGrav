@@ -26,6 +26,7 @@ oag-assets.workspace = true
 oag-bytes.workspace = true
 oag-core.workspace = true
 oag-gameplay.workspace = true
+oag-io.workspace = true
 oag-log.workspace = true
 oag-mod.workspace = true
 oag-physics.workspace = true
@@ -35,6 +36,7 @@ oag-replay.workspace = true
 oag-source.workspace = true
 oag-title.workspace = true
 semver = "1"
+thiserror.workspace = true
 web-time = "1.1.0"
 
 # The native transport. QUIC through quinn with `web-transport-quinn`'s own
@@ -55,16 +57,21 @@ web-transport-quinn = "0.14"
 # turns it on, the server leaves it off. Its tests turn it on through the
 # dev-dependency on this crate below.
 client = ["oag-raceplay/view"]
+# A LAN host sending its race mods to a joiner, and the joiner taking them (`mod_share`).
+# The game turns it on; `oag-server` is built without it and so holds no sender.
+mod-share = []
 # A host that cheats on purpose (`host::Cheat`), armed by `OAG_TEST_CHEAT`, so the tests can
 # prove a cheat is caught. Only dev-dependencies turn it on; no shipped build has it.
 test-cheats = []
 
 [dev-dependencies]
-oag-net = { path = ".", features = ["client", "test-cheats"] }
+oag-net = { path = ".", features = ["client", "mod-share", "test-cheats"] }
 oag-mod.workspace = true
 semver = "1"
 oag-tables.workspace = true
 oag-testdata.workspace = true
+# A hostile host's packages, built by hand in `tests/mod_share.rs`.
+zip = { version = "9.5.0", default-features = false, features = ["deflate", "zstd"] }
 
 [lints]
 workspace = true

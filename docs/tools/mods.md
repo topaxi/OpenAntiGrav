@@ -633,6 +633,12 @@ strings or pilots is not one.
 - **A joiner needs each listed mod installed, on or off.** The join check compares an overall
   hash (`oag_net::race_mods::overall_hash`) first; where that differs, every listed content hash
   must be installed. A missing one is refused and named.
+- **A LAN host sends the missing ones** to a joiner who says yes
+  ([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)), when each names an SPDX
+  `license` that lets a copy be handed on (permissive or Creative Commons; not the GPL family, MPL, a
+  `license-file` or none) and is not a texture pack. `guest/`, `target/`, `node_modules/` and
+  dot-files stay behind unless the manifest names a file there, and a mod holding a symbolic link is
+  not sent. What arrives serves that host's races only. A server and online rooms send nothing.
 - **The race mounts the host's set** and the mods that are on and change no race, for that race
   only; the player's switches are not written.
 - **A recording of the race lists the same entries** and replays the same way on a machine that
