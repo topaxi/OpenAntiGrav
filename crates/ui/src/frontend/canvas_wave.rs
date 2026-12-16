@@ -30,9 +30,6 @@ use super::canvas_lattice::{CELL_DX, CELL_DY};
 
 /// A cell whose priority is at or above this is a tile and does not move.
 pub const STILL_PRIORITY: u8 = 5;
-/// The radius the campaign map gives the wave, in lattice units
-/// (`0x810f0a58`).
-pub const RADIUS: f32 = 7.0;
 /// The seconds one step covers.
 pub const STEP: f32 = 1.0 / 60.0;
 /// Alpha units per unit of band-1 difference, `0x44160000`.
@@ -62,22 +59,22 @@ pub struct Wave {
 }
 
 impl Wave {
-    /// Advances one [`STEP`]: pushes `band1`, lifts the cells within [`RADIUS`] of
-    /// `centre` (a lattice point, as [`super::canvas_camera::tile_top`] gives),
-    /// decays and eases. `priority` is the canvas's priority of a cell, 0 for
+    /// Advances one [`STEP`]: pushes `band1`, lifts the cells within the radius
+    /// of `centre` (a lattice point and the current button's own radius, its
+    /// `+0x30`), decays and eases. `priority` is the canvas's priority of a cell, 0 for
     /// plain ground ([`super::canvas_cells::priorities`]). `flat` lists the
     /// cell groups that average ([`flatten`]).
     pub fn step(
         &mut self,
         band1: f32,
-        centre: Option<(f32, f32)>,
+        centre: Option<((f32, f32), f32)>,
         priority: &dyn Fn((i32, i32)) -> u8,
         flat: &[&[(i32, i32)]],
     ) {
         self.history.copy_within(0..HISTORY - 1, 1);
         self.history[0] = band1;
-        if let Some(centre) = centre {
-            self.lift(centre, priority);
+        if let Some((centre, radius)) = centre {
+            self.lift(centre, radius, priority);
         }
         self.decay += STEP;
         let lost = (((self.decay * DECAY_PER_SECOND) as u32) & 0xff) as i32;
@@ -133,12 +130,12 @@ impl Wave {
         self.cells.is_empty()
     }
 
-    fn lift(&mut self, centre: (f32, f32), priority: &dyn Fn((i32, i32)) -> u8) {
-        let r2 = RADIUS * RADIUS;
-        let cols = ((centre.0 - RADIUS) / CELL_DX).floor() as i32
-            ..=((centre.0 + RADIUS) / CELL_DX).ceil() as i32;
-        let rows = ((centre.1 - RADIUS) / CELL_DY).floor() as i32
-            ..=((centre.1 + RADIUS) / CELL_DY).ceil() as i32;
+    fn lift(&mut self, centre: (f32, f32), radius: f32, priority: &dyn Fn((i32, i32)) -> u8) {
+        let r2 = radius * radius;
+        let cols = ((centre.0 - radius) / CELL_DX).floor() as i32
+            ..=((centre.0 + radius) / CELL_DX).ceil() as i32;
+        let rows = ((centre.1 - radius) / CELL_DY).floor() as i32
+            ..=((centre.1 + radius) / CELL_DY).ceil() as i32;
         for row in rows {
             for col in cols.clone() {
                 if priority((col, row)) >= STILL_PRIORITY {

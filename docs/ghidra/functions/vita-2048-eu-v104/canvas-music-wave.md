@@ -87,7 +87,8 @@ takes the current event (the one `TouchCampaign_ApplyEventStates` picks: `*(0x81
 when set, else the first event from `"2048 - Event 1"` along `+0x2cc` below progress 3), its canvas
 button (`event+0x1ec`), and writes: ripple off (`+0x5ed24` = 0, `+0x5ed3c` = 0), music on
 (`+0x5ed40` = 1), `C` = the button's centre (vtable `+0x14`, `CanvasButton_GetCentre` `0x813c525c`:
-`((col + 1) * 0.5, (row + 0.5) * 0.8660254)`, the hexagon's centre), `R` = the button's `+0x30`,
+`((col + 1) * 0.5, (row + 0.5) * 0.8660254)` for the hexagon; each class has its own,
+[campaign-map-projection.md](campaign-map-projection.md), "The button's shape"), `R` = the button's `+0x30`,
 **7.0** (stored by the map builder `FUN_810f041e` at `0x810f0a58..0x810f0a60`, `movt r2, #0x40e0`).
 The other tiers' pages (`FUN_8110213a` at `0x811025be..`, and the sites `0x810f63ae`, `0x810f9508`)
 do the same; `TouchCampaign_SetMapActive` (`0x810efff6`, `0x810f03f0`) stores its show flag into
@@ -212,8 +213,11 @@ walks do not give the side challenges a ring mode. **A state-3 button draws noth
 
 **The found tile** is the ordinary state-2 tile: the grey (`0x817327cc`) hexagonal prism of
 [campaign-map-projection.md](campaign-map-projection.md), "The prism", with its icon (the icon writer
-runs for state 2). No hexagon-or-triangle choice is made per event: the canvas button is always the
-3 x 2 hexagon (`CanvasButton_BuildCellList` `0x813c529c`: cells `(col..col+2) x (row, row+1)`).
+runs for state 2). The cells are the event's button class, picked by `m_buttonShape`: the 3 x 2
+hexagon (`CanvasButton_BuildCellList` `0x813c529c`) is one of seven
+([campaign-map-projection.md](campaign-map-projection.md), "The button's shape"). The hidden Ship
+Challenges are apex-up triangles and the hidden Phantom Challenges four-cell parallelograms
+(corrected 2026-12-16).
 
 ## 5. Live check of the flattening (2026-11-12, `w2048-hidden-spot-capture`)
 
@@ -326,8 +330,8 @@ evidence. Its row is left to that page's owner.
   profile with the event in `campaign_found` shows the grey prism at its cell. A headless capture
   cannot show the flat motion: with `--no-audio` no band levels reach the map, so the wave is the
   static picture there.
-- **Omega**: **checked, differs**. The map is `newFEshell`'s `Canvas3D`; `oag_omega::frontend` declares
-  `touch: None` (Omega's front end is HD's `PI001`), so the map, the reveal and the found set never run
+- **Omega**: **checked, differs**. `oag_omega::frontend` hosts 2048's map (`touch: Some`), so the
+  map and the reveal run there; the found set
   there, and the shared XP total only feeds 2048. The shared `records.toml` rows are filed under
   `campaign_title`, so a future Omega map would not see 2048's finds.
 

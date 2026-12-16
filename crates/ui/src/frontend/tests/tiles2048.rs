@@ -2,7 +2,9 @@
 //! (`crate::frontend::touch`, "Tiles the disc does not author").
 
 use super::super::touch::Action;
-use super::wipeout2048::{XML, boot_on, press, reach_the_grid};
+use super::wipeout2048::{
+    XML, boot, boot_on, pass_event_one, press, reach_the_grid, reach_the_shell, three_events,
+};
 use super::*;
 
 use crate::menu::nav::Nav;
@@ -238,5 +240,55 @@ fn a_tile_with_a_drawing_of_ours_draws_the_raster_for_the_window() {
     assert!(
         drawn_row(&frontend) > at_816,
         "a larger window takes a larger raster"
+    );
+}
+
+#[test]
+fn a_tile_is_the_baked_prism_in_its_states_colour_and_a_flat_face_without_one() {
+    use crate::frontend::canvas_prism;
+    let tinted = |frontend: &Frontend, colour: [f32; 3]| {
+        let size = canvas_prism::layout(&oag_title::canvas_shape::HEXAGON).size;
+        frontend
+            .draw_list()
+            .iter()
+            .filter(|draw| {
+                matches!(draw, Draw::Sprite { uv, color, .. }
+                    if (uv[2], uv[3]) == (size.0 as f32 - 2.0, size.1 as f32 - 2.0)
+                        && *color == canvas_prism::tint(colour))
+            })
+            .count()
+    };
+    let mut frontend = boot(0);
+    frontend.set_campaign(three_events());
+    pass_event_one(&mut frontend);
+    let mut input = Input::new();
+    reach_the_shell(&mut frontend, &mut input);
+    assert_eq!(
+        tinted(&frontend, canvas_prism::colours::PASSED),
+        0,
+        "no baked prism in the sheet: nothing draws it"
+    );
+    let size = canvas_prism::layout(&oag_title::canvas_shape::HEXAGON).size;
+    frontend.placements.push((
+        canvas_prism::name(&oag_title::canvas_shape::HEXAGON),
+        Placed {
+            x: 0,
+            y: 0,
+            width: size.0,
+            height: size.1,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        },
+    ));
+    assert_eq!(
+        tinted(&frontend, canvas_prism::colours::PASSED),
+        1,
+        "the passed event is one green prism"
+    );
+    assert!(
+        tinted(&frontend, canvas_prism::colours::OPEN) >= 1,
+        "an open event is a grey one"
     );
 }

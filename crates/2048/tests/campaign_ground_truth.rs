@@ -488,3 +488,100 @@ fn fifteen_elimination_events_switch_the_speed_pads_off() {
     assert_eq!(off.len(), 15);
     assert!(off.iter().all(|event| event.kind == EventKind::Elimination));
 }
+
+/// Each class's cell list as its builder stores it: the column fold the
+/// builder of `0x810f041e` applies first, then offsets of `column + 401 * row`
+/// (`campaign-map-projection.md`, "The button's shape").
+fn built(button_shape: i64) -> Vec<(i32, i32)> {
+    let span = |first: i32, last: i32| first..=last;
+    let (fold, offsets): (i32, Vec<i32>) = match button_shape {
+        0 => (0, vec![0, 1, 2, 401, 402, 403]),
+        1 | 2 | 9 | 10 => (
+            -1,
+            span(1, 5)
+                .chain(span(401, 407))
+                .chain(span(802, 808))
+                .chain(span(1204, 1208))
+                .collect(),
+        ),
+        3 => (
+            -1,
+            span(3, 3)
+                .chain(span(403, 405))
+                .chain(span(803, 807))
+                .chain(span(1203, 1209))
+                .collect(),
+        ),
+        4 => (0, vec![0, 400, 401, 402]),
+        5 => (0, vec![0, 1]),
+        6 => (0, vec![-1, 0]),
+        8 => (0, vec![-1, 0, 400, 401]),
+        11 => (
+            0,
+            span(2, 8)
+                .chain(span(402, 410))
+                .chain(span(802, 812))
+                .chain(span(1203, 1213))
+                .chain(span(1605, 1613))
+                .chain(span(2007, 2013))
+                .collect(),
+        ),
+        other => panic!("m_buttonShape {other} has no read cell list"),
+    };
+    let mut cells: Vec<(i32, i32)> = offsets
+        .into_iter()
+        .map(|offset| {
+            let row = (offset + 200).div_euclid(401);
+            (offset - 401 * row + fold, row)
+        })
+        .collect();
+    cells.sort_unstable();
+    cells
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn every_event_takes_the_cells_its_button_shape_builds() {
+    let Some(mut archives) = open() else {
+        return;
+    };
+    let doc = sp_xml_document(&mut archives);
+    let mut census = std::collections::BTreeMap::new();
+    for event in oag_tables::mjolnir::campaign::events(&doc) {
+        let shape = doc
+            .instance(event.instance_id)
+            .and_then(|instance| instance.field("M_BUTTONSHAPE"))
+            .and_then(oag_tables::mjolnir::Field::int);
+        // The multiplayer playlists author none and are not on the map.
+        let Some(shape) = shape.filter(|_| !event.name.contains("Demo")) else {
+            continue;
+        };
+        let mut cells: Vec<(i32, i32)> = oag_2048::campaign::shapes::of(Some(shape))
+            .cells_at((0, 0))
+            .collect();
+        cells.sort_unstable();
+        assert_eq!(cells, built(shape), "{} (shape {shape})", event.name);
+        if event.name.contains("Speed Lap") {
+            assert!(matches!(shape, 5 | 6), "{}: shape {shape}", event.name);
+            assert_eq!(cells.len(), 2, "{} is two cells, not a hexagon", event.name);
+        }
+        *census.entry(shape).or_insert(0) += 1;
+    }
+    assert_eq!(
+        census.into_iter().collect::<Vec<_>>(),
+        [
+            (0, 45),
+            (1, 5),
+            (2, 4),
+            (3, 3),
+            (4, 5),
+            (5, 20),
+            (6, 20),
+            (8, 10),
+            (9, 1),
+            (10, 1),
+            (11, 1),
+        ],
+        "115 events carry a button shape"
+    );
+}

@@ -31,7 +31,7 @@ impl Frontend {
     }
 
     /// The event the wave is centred on.
-    fn wave_centre(&self) -> Option<(f32, f32)> {
+    fn wave_centre(&self) -> Option<((f32, f32), f32)> {
         let events = &self.campaign.events;
         let current = (0..events.len())
             .find(|&at| {
@@ -40,8 +40,9 @@ impl Frontend {
             .or_else(|| {
                 (self.campaign.selected < events.len()).then_some(self.campaign.selected)
             })?;
-        let top = canvas_camera::tile_top(CampaignMap::cell(&events[current]));
-        Some((top[0], top[1]))
+        let event = &events[current];
+        let centre = CampaignMap::button_centre(event);
+        Some(((centre[0], centre[1]), event.shape.wave_radius))
     }
 
     /// Advances the wave by `dt` seconds: whole 60 Hz steps, the original's
@@ -80,13 +81,13 @@ impl Frontend {
         } else {
             owed - steps as f32 * canvas_wave::STEP
         };
-        let spots: Vec<[(i32, i32); 4]> = self
+        let spots: Vec<Vec<(i32, i32)>> = self
             .campaign
             .spots()
             .into_iter()
             .map(|(_, cells)| cells)
             .collect();
-        let flat: Vec<&[(i32, i32)]> = spots.iter().map(|cells| cells.as_slice()).collect();
+        let flat: Vec<&[(i32, i32)]> = spots.iter().map(Vec::as_slice).collect();
         for _ in 0..steps {
             if let Some(ripple) = &mut self.campaign.focus.ripple {
                 ripple.elapsed += canvas_wave::STEP;

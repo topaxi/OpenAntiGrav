@@ -22,8 +22,7 @@
 
 use super::campaign_map::CampaignMap;
 use super::canvas_camera::Camera;
-use super::canvas_cells::{self, HIDDEN_SHAPE};
-use super::canvas_lattice::{CELL_DX, CELL_DY, CORNERS_DOWN, CORNERS_UP};
+use super::canvas_hit;
 use super::*;
 
 /// How far a rank-gated event has come.
@@ -38,25 +37,21 @@ pub enum Reveal {
     Found,
 }
 
-/// The four cells of the hidden button of the event at cell `first`.
-fn shape(first: (i32, i32)) -> [(i32, i32); 4] {
-    HIDDEN_SHAPE.map(|(dc, dr)| (first.0 + dc, first.1 + dr))
-}
-
 impl CampaignMap {
     pub(super) fn is_found(&self, index: usize) -> bool {
         self.reveal.get(index) == Some(&Reveal::Found)
     }
 
     /// The cells of every event that is revealable and not yet found.
-    pub(super) fn spots(&self) -> Vec<(usize, [(i32, i32); 4])> {
+    pub(super) fn spots(&self) -> Vec<(usize, Vec<(i32, i32)>)> {
         self.reveal
             .iter()
             .enumerate()
             .filter(|(_, reveal)| **reveal == Reveal::Revealable)
             .filter_map(|(at, _)| {
-                let (col, row) = Self::cell(self.events.get(at)?);
-                Some((at, shape((col.round() as i32, row.round() as i32))))
+                let event = self.events.get(at)?;
+                let cells = event.shape.cells_at(Self::grid_cell(event)).collect();
+                Some((at, cells))
             })
             .collect()
     }
@@ -69,28 +64,13 @@ impl CampaignMap {
         let (index, _) = self
             .spots()
             .into_iter()
-            .find(|(_, cells)| cells.iter().any(|&cell| cell_holds(&camera, cell, at)))?;
+            .find(|(_, cells)| canvas_hit::holds(&camera, cells.iter().copied(), at))?;
         self.reveal[index] = Reveal::Found;
         self.found.push(self.events[index].name.clone());
         self.selected = index;
         self.follow();
         Some(index)
     }
-}
-
-/// Whether the ground triangle of `cell`, projected by `camera`, holds `at`.
-fn cell_holds(camera: &Camera, cell: (i32, i32), at: (f32, f32)) -> bool {
-    let corners = if canvas_cells::is_up(cell) {
-        &CORNERS_UP
-    } else {
-        &CORNERS_DOWN
-    };
-    let centre = (cell.0 as f32 * CELL_DX, cell.1 as f32 * CELL_DY);
-    let p = corners.map(|corner| camera.project([centre.0 + corner[0], centre.1 + corner[1], 0.0]));
-    let side =
-        |a: (f32, f32), b: (f32, f32)| (b.0 - a.0) * (at.1 - a.1) - (b.1 - a.1) * (at.0 - a.0);
-    let signs = [side(p[0], p[1]), side(p[1], p[2]), side(p[2], p[0])];
-    signs.iter().all(|&s| s >= 0.0) || signs.iter().all(|&s| s <= 0.0)
 }
 
 impl Frontend {

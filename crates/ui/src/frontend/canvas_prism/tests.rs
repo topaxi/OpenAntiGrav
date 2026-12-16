@@ -1,23 +1,38 @@
+use oag_title::canvas_shape::HEXAGON;
+
 use super::*;
 
 fn pixel(picture: &[u8], at: (f32, f32)) -> [u8; 4] {
-    let (width, _) = layout().size;
+    let (width, _) = layout(&HEXAGON).size;
     let (x, y) = (at.0 as usize, at.1 as usize);
     let i = (y * width as usize + x) * 4;
     [picture[i], picture[i + 1], picture[i + 2], picture[i + 3]]
 }
 
+/// Where the hexagon's top-face centre is in its picture: the anchor is the
+/// event's cell, a column and half a row from it.
+fn face_centre() -> (f32, f32) {
+    let at = project(anchor(CELL));
+    let centre = project([
+        (CELL.0 as f32 + HEXAGON.centre.0) * CELL_DX,
+        (CELL.1 as f32 + HEXAGON.centre.1) * CELL_DY,
+        TILE_HEIGHT,
+    ]);
+    let held = layout(&HEXAGON).anchor;
+    (held.0 + centre.0 - at.0, held.1 + centre.1 - at.1)
+}
+
 #[test]
 fn the_top_face_is_the_cell_colour_and_opaque() {
-    let picture = bake();
-    let anchor = layout().anchor;
+    let picture = bake(&HEXAGON);
+    let anchor = face_centre();
     assert_eq!(pixel(&picture, anchor), [255, 255, 255, 255]);
 }
 
 #[test]
 fn the_wall_below_the_face_is_opaque_and_darkens_towards_its_foot() {
-    let picture = bake();
-    let anchor = layout().anchor;
+    let picture = bake(&HEXAGON);
+    let anchor = face_centre();
     // The top face's lower edge is a row and a half of cells below its centre;
     // the front wall hangs below it by the prism's height on screen.
     let (_, face_height) = super::super::canvas_camera::tile_face();
@@ -36,8 +51,8 @@ fn the_wall_below_the_face_is_opaque_and_darkens_towards_its_foot() {
 
 #[test]
 fn the_ground_beside_the_tile_is_shade_only_and_far_ground_is_clear() {
-    let picture = bake();
-    let (width, height) = layout().size;
+    let picture = bake(&HEXAGON);
+    let (width, height) = layout(&HEXAGON).size;
     // Black with alpha: it darkens the lattice under it.
     let corner = pixel(&picture, (1.0, 1.0));
     assert_eq!(

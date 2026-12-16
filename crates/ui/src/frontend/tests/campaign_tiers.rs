@@ -41,6 +41,7 @@ fn cell(name: &str, x: f32, y: f32) -> MapEvent {
         kind: EventIcon::Race,
         forced_craft: None,
         refused_craft: Vec::new(),
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: EventCard::default(),
         role: oag_title::MapRole::default(),
         rank_gated: false,

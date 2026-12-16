@@ -101,6 +101,8 @@ mod campaign_tiers;
 mod campaign_wave;
 pub mod canvas_camera;
 pub mod canvas_cells;
+pub mod canvas_glyph;
+mod canvas_hit;
 pub mod canvas_lattice;
 pub mod canvas_mesh;
 pub mod canvas_prism;

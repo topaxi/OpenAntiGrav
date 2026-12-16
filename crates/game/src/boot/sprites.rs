@@ -176,7 +176,11 @@ pub(super) fn load(
             })
             .map(|screen| oag_ui::frontend::canvas_cells::season_cards(&screen.canvas_labels))
             .unwrap_or_default();
-        reversed.extend(canvas_pictures(archives, atlas, &cards, report));
+        let shapes = front_end
+            .touch
+            .as_ref()
+            .map_or(&[][..], |touch| touch.canvas_shapes);
+        reversed.extend(canvas_pictures(archives, atlas, (&cards, shapes), report));
     }
 
     let sheet = oag_hud::sprite::Sheet::build_replaced(&blobs, reversed, report);
@@ -317,11 +321,15 @@ pub(crate) fn is_bottom_up(src: &str, stems: &[&str]) -> bool {
 fn canvas_pictures(
     archives: &mut oag_assets::Archives,
     atlas: &str,
-    cards: &[oag_ui::frontend::canvas_cells::Card],
+    (cards, shapes): (
+        &[oag_ui::frontend::canvas_cells::Card],
+        &[&oag_title::canvas_shape::CanvasShape],
+    ),
     report: &mut Vec<String>,
 ) -> Vec<oag_hud::sprite::DecodedImage> {
     use oag_ui::frontend::{
-        canvas_cells as cells, canvas_lattice as lattice, canvas_prism as prism,
+        canvas_cells as cells, canvas_glyph as glyph, canvas_lattice as lattice,
+        canvas_prism as prism,
     };
     let (held, blob) = match read_front_end_texture(archives, atlas) {
         Ok(found) => found,
@@ -417,11 +425,24 @@ fn canvas_pictures(
             )),
         }
     }
-    let size = prism::layout().size;
-    report.push(format!(
-        "campaign tile prism baked at {}x{}",
-        size.0, size.1
-    ));
-    pictures.push(image(prism::TILE, size, prism::bake()));
+    for &shape in shapes {
+        let size = prism::layout(shape).size;
+        report.push(format!(
+            "campaign tile prism {} baked: {}x{}",
+            shape.name, size.0, size.1
+        ));
+        pictures.push(image(&prism::name(shape), size, prism::bake(shape)));
+        for art in 0..glyph::arts(shape) {
+            match glyph::bake(&rgba, width, height, shape, art) {
+                Some(picture) => {
+                    pictures.push(image(&picture.name, picture.size, picture.rgba));
+                }
+                None => report.push(format!(
+                    "campaign tile glyph {} {art}: the crop of {atlas} is clear, so the tile shows none",
+                    shape.name
+                )),
+            }
+        }
+    }
     pictures
 }

@@ -1,5 +1,6 @@
-//! An event tile of 2048's campaign map: six painted cells of the `Canvas3D`
-//! mesh, raised into a prism, drawn by the canvas's own two programs.
+//! An event tile of 2048's campaign map: the painted cells of its button's
+//! shape on the `Canvas3D` mesh, raised into a prism, drawn by the canvas's own
+//! two programs.
 //!
 //! The original paints a tile into the canvas's cell textures (colour, and a
 //! height in alpha) and lets `Canvas3D_vp`/`Canvas3D_fp` draw the mesh: a
@@ -22,14 +23,11 @@
 //!   share the vertex (`sampleOffsets`), vertex colour `(1 - s) * cell colour`.
 //! - Fragment `t.rgb * ((1 - t.a) * min(c + 0.005, 1) + t.a)`. A painted cell's
 //!   `t` is the atlas's clear texel, `(255, 255, 255, 0)` ([`CLEAR`]): the
-//!   button's icon writer (`CanvasButton_PaintIconAndRing` `0x8106fbd8` calling
-//!   `0x81072702`) shifts the uvs of its six cells onto the icon's region of
-//!   `canvasTexture.gxt` by `(u + 0.0459 k, v + 0.0400 row)`, one atlas triangle
-//!   pitch a step, and that region is clear white around the glyph (measured on
-//!   the decoded sheet), so the face and the walls, which copy the top's uvs,
-//!   carry none of the lattice's outline. The glyph itself is not drawn here:
-//!   the map lays the disc's own mode icon over the face (the icon's `u`, `v` per
-//!   event shape are unread).
+//!   button's icon writer (`0x81072702`) shifts its cells onto a crop of
+//!   `canvasTexture.gxt` that is clear white around the glyph, so the face and
+//!   the walls, which copy the top's uvs, carry none of the lattice's outline.
+//!   The glyph is its own picture ([`super::canvas_glyph`]), laid over the
+//!   face.
 //! - A z-buffer with `LESS_EQUAL`, and the composite pass's square-root encode
 //!   ([`super::canvas_lattice`], "Part 2"), which commutes with the cell colour:
 //!   `sqrt(t * c * colour) = sqrt(t * c) * sqrt(colour)`. The picture is baked
@@ -43,20 +41,38 @@
 //! tile, which the bake takes from an isolated tile. The ground is flat here;
 //! the music wave raises it per frame ([`super::canvas_mesh`]).
 
-use super::canvas_camera::{Camera, TILE_HEIGHT, tile_top};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
+
+use oag_title::canvas_shape::CanvasShape;
+
+use super::canvas_camera::{Camera, TILE_HEIGHT};
 use super::canvas_lattice::{CELL_DX, CELL_DY, CORNERS_DOWN, CORNERS_UP, composite_encode};
 
-/// The sheet key of the baked picture. Not a path: nothing on a disc has it.
-pub const TILE: &str = "oag:2048-canvas-prism";
-
-/// The cell the bake paints: any tile's first cell would do, every one has
-/// `col + row` even.
-const CELL: (i32, i32) = (55, 25);
-/// The tile's footprint, in cells.
-const FOOTPRINT: (i32, i32) = (3, 2);
-/// The cells the bake draws, around the footprint: far enough for every
-/// vertex that shares a cell with the tile.
+/// The cell the bake paints a shape from: any event's cell has `col + row`
+/// even.
+const CELL: (i32, i32) = (56, 26);
+/// The cells the bake draws around a shape's box: far enough for every vertex
+/// that shares a cell with the tile.
 const MARGIN: (i32, i32, i32, i32) = (4, 2, 4, 3);
+
+/// The sheet key of a shape's baked picture. Not a path: nothing on a disc has
+/// it.
+#[must_use]
+pub fn name(shape: &CanvasShape) -> String {
+    format!("oag:2048-canvas-prism-{}", shape.name)
+}
+
+/// The lattice point a shape's picture is anchored on for the event at
+/// `first`: the event's cell, at the tile's height.
+#[must_use]
+pub fn anchor(first: (i32, i32)) -> [f32; 3] {
+    [
+        first.0 as f32 * CELL_DX,
+        first.1 as f32 * CELL_DY,
+        TILE_HEIGHT,
+    ]
+}
 /// Samples per pixel along each axis.
 const SUPER: usize = 3;
 /// The occlusion's six neighbours of a vertex, `(du, dv)` in cells, by the
@@ -113,13 +129,12 @@ pub mod colours {
     ];
 }
 
-/// Where the baked picture sits.
+/// Where a baked picture sits.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
     /// The picture's size in pixels.
     pub size: (u32, u32),
-    /// Where the tile's top-face centre ([`tile_top`]) is in the picture, in
-    /// whole pixels.
+    /// Where the [`anchor`] is in the picture, in whole pixels.
     pub anchor: (f32, f32),
 }
 
@@ -134,17 +149,38 @@ struct Vertex {
     shade: f32,
 }
 
-fn height_of(col: i32, row: i32) -> f32 {
-    let inside = (CELL.0..CELL.0 + FOOTPRINT.0).contains(&col)
-        && (CELL.1..CELL.1 + FOOTPRINT.1).contains(&row);
-    if inside { TILE_HEIGHT } else { 0.0 }
-}
+/// The painted cells of a shape at [`CELL`].
+struct Tile(BTreeSet<(i32, i32)>);
 
-fn cells() -> impl Iterator<Item = (i32, i32)> {
-    let (left, up, right, down) = MARGIN;
-    (CELL.1 - up..CELL.1 + FOOTPRINT.1 + down).flat_map(move |row| {
-        (CELL.0 - left..CELL.0 + FOOTPRINT.0 + right).map(move |col| (col, row))
-    })
+impl Tile {
+    fn of(shape: &CanvasShape) -> Self {
+        Self(shape.cells_at(CELL).collect())
+    }
+
+    fn height_of(&self, col: i32, row: i32) -> f32 {
+        if self.0.contains(&(col, row)) {
+            TILE_HEIGHT
+        } else {
+            0.0
+        }
+    }
+
+    /// Every cell the bake draws.
+    fn cells(&self) -> impl Iterator<Item = (i32, i32)> + use<> {
+        let (left, up, right, down) = MARGIN;
+        let columns = self.0.iter().map(|cell| cell.0);
+        let rows = self.0.iter().map(|cell| cell.1);
+        let (west, east) = (
+            columns.clone().min().unwrap_or(CELL.0),
+            columns.max().unwrap_or(CELL.0),
+        );
+        let (north, south) = (
+            rows.clone().min().unwrap_or(CELL.1),
+            rows.max().unwrap_or(CELL.1),
+        );
+        (north - up..=south + down)
+            .flat_map(move |row| (west - left..=east + right).map(move |col| (col, row)))
+    }
 }
 
 /// The projection of a lattice point at the reset camera, before the picture's
@@ -155,14 +191,14 @@ fn project(world: [f32; 3]) -> (f32, f32) {
 
 /// The whole-pixel shift that puts the tile's anchor on a pixel, and the
 /// picture's origin: its top left corner in the shifted screen.
-fn frame() -> ((f32, f32), (f32, f32), (u32, u32)) {
-    let anchor = project(tile_top((CELL.0 as f32, CELL.1 as f32)));
+fn frame(tile: &Tile) -> ((f32, f32), (f32, f32), (u32, u32)) {
+    let anchor = project(anchor(CELL));
     let shift = (anchor.0.round() - anchor.0, anchor.1.round() - anchor.1);
     let (mut low, mut high) = (
         (f32::INFINITY, f32::INFINITY),
         (f32::NEG_INFINITY, f32::NEG_INFINITY),
     );
-    for (col, row) in cells() {
+    for (col, row) in tile.cells() {
         let up = (col + row).rem_euclid(2) == 0;
         let corners = if up { &CORNERS_UP } else { &CORNERS_DOWN };
         for corner in corners {
@@ -188,16 +224,19 @@ fn frame() -> ((f32, f32), (f32, f32), (u32, u32)) {
     (shift, origin, size)
 }
 
-/// Where the picture is, relative to the tile's anchor.
+/// Where a shape's picture is, relative to its [`anchor`].
 #[must_use]
-pub fn layout() -> Layout {
-    static LAYOUT: std::sync::OnceLock<Layout> = std::sync::OnceLock::new();
-    *LAYOUT.get_or_init(|| {
-        let (shift, origin, size) = frame();
-        let anchor = project(tile_top((CELL.0 as f32, CELL.1 as f32)));
+pub fn layout(shape: &CanvasShape) -> Layout {
+    static LAYOUTS: Mutex<BTreeMap<&str, Layout>> = Mutex::new(BTreeMap::new());
+    let mut layouts = LAYOUTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *layouts.entry(shape.name).or_insert_with(|| {
+        let (shift, origin, size) = frame(&Tile::of(shape));
+        let at = project(anchor(CELL));
         Layout {
             size,
-            anchor: (anchor.0 + shift.0 - origin.0, anchor.1 + shift.1 - origin.1),
+            anchor: (at.0 + shift.0 - origin.0, at.1 + shift.1 - origin.1),
         }
     })
 }
@@ -210,10 +249,10 @@ pub fn tint(colour: [f32; 3]) -> [f32; 4] {
 }
 
 /// The vertex program on one cell: its six vertices.
-fn vertices(col: i32, row: i32, shift: (f32, f32), origin: (f32, f32)) -> [Vertex; 6] {
+fn vertices(tile: &Tile, col: i32, row: i32, shift: (f32, f32), origin: (f32, f32)) -> [Vertex; 6] {
     let up = (col + row).rem_euclid(2) == 0;
     let corners = if up { &CORNERS_UP } else { &CORNERS_DOWN };
-    let own = height_of(col, row);
+    let own = tile.height_of(col, row);
     let (sin_x, cos_x) = oag_core::math::sin_cos(TILT_X);
     std::array::from_fn(|at| {
         let corner = at % 3;
@@ -226,7 +265,7 @@ fn vertices(col: i32, row: i32, shift: (f32, f32), origin: (f32, f32)) -> [Verte
         let index = corner + if up { 0 } else { 3 };
         let occlusion: f32 = NEIGHBOURS[index]
             .iter()
-            .map(|&(du, dv)| (height_of(col + du, row + dv) - h).max(0.0))
+            .map(|&(du, dv)| (tile.height_of(col + du, row + dv) - h).max(0.0))
             .sum::<f32>()
             / 6.0;
         let on_screen = project([world[0], world[1], h]);
@@ -249,11 +288,12 @@ struct Sample {
     shade: f32,
 }
 
-/// Runs the canvas's programs over one tile and the ground around it and
+/// Runs the canvas's programs over a shape's tile and the ground around it and
 /// returns the picture: RGBA, straight alpha, at [`layout`]'s size.
 #[must_use]
-pub fn bake() -> Vec<u8> {
-    let (shift, origin, size) = frame();
+pub fn bake(shape: &CanvasShape) -> Vec<u8> {
+    let tile = Tile::of(shape);
+    let (shift, origin, size) = frame(&tile);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let mut buffer = vec![
         Sample {
@@ -265,11 +305,11 @@ pub fn bake() -> Vec<u8> {
     ];
     let stride = w * SUPER;
     let scale = SUPER as f32;
-    for (col, row) in cells() {
-        let verts = vertices(col, row, shift, origin);
+    for (col, row) in tile.cells() {
+        let verts = vertices(&tile, col, row, shift, origin);
         // A ground cell's walls hang below the ground its neighbours make: the
         // bake's window ends, the canvas's mesh does not, so they are left out.
-        let painted = height_of(col, row) > 0.0;
+        let painted = tile.height_of(col, row) > 0.0;
         let drawn = if painted { TRIANGLES.len() } else { 1 };
         for tri in &TRIANGLES[..drawn] {
             let [a, b, c] = tri.map(|at| verts[at]);
@@ -321,7 +361,7 @@ pub fn bake() -> Vec<u8> {
                     if s.cell.0 == i32::MIN {
                         continue;
                     }
-                    if height_of(s.cell.0, s.cell.1) > 0.0 {
+                    if tile.height_of(s.cell.0, s.cell.1) > 0.0 {
                         let t = CLEAR;
                         let a = t[3] / 255.0;
                         let lit = (1.0 - a) * (s.shade + 0.005).min(1.0) + a;

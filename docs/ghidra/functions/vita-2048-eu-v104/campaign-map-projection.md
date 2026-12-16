@@ -555,6 +555,21 @@ the shape's cells. The original draws no cursor on the map (touch only).
 **The centre** (slot 5) is read by the wave, which runs around the current button's centre with
 radius `+0x30` (`canvas-music-wave.md`, section 1). The centring law keeps the event's own cell.
 
+### Live check (2026-12-16)
+
+Vita3K v0.2.1, EU v1.04, a copied private profile, `vita3k-mem.py`, one boot (a first launch hung on
+the title card, the documented stall). The 120 events of `g_CampaignEventList` were walked, each
+button read off `event+0x1ec`: vtable, `+0x24/+0x28`, `+0x30`, the cell list `+0x40/+0x44`, the
+crop `+0x48/+0x4c`. **All 115 buttons match the table above cell for cell** (0 mismatches: 45
+hexagons, 20 + 20 speed laps, 5 + 10 challenges, 11 trophies and cups, 3 triangles, the final cup),
+with the radii and the crops above. Confidence on the table: 95.
+
+For a picture, nine buttons' cells were rewritten beside Event 1, their progress set to 2, and the
+map re-entered: the original paints the speed laps as leaning two-cell rhombi, the challenges as a
+triangle and a parallelogram, all with blank faces. The placement is ours; the painting is the
+original's. A scroll to the authored places was not possible on this save (the scroll bounds stop at
+the reached events).
+
 **Speed laps before they are reached** (read, `0x810ef78c`, `0x810ef5fe`, confidence 80): no
 `m_options & 0x10`, so progress 0 is state 1. The chain walks do not visit them and the name loop
 runs only above progress 1, so the button keeps the constructor's colour `0xffffffff` and ring
@@ -578,7 +593,24 @@ takes the colour from the event's own progress.
 | `0x8106fd40` | `CanvasCup_PaintIconAndRing` | 85 | slot 3 of `0x8150abe8`, table above |
 | `0x813c5104` | `CanvasItem_GetFirstCellCentre` | 85 | slot 5 of `0x8150acd8` and `0x8150aca8`, table above |
 
+### Wired (2026-12-16)
+
+`oag_title::canvas_shape::CanvasShape` is a button as data (cells, ring, centre, wave radius,
+glyph); `oag_2048::campaign::shapes` is the table above and `MapEvent::shape` picks from it. The
+prism is baked per shape (`oag_ui::frontend::canvas_prism`), the glyph through the writer's own
+crop (`canvas_glyph`, so a clear crop draws nothing), and the pointer, the right-stick cursor, the
+ring, the wave, the hidden spot and the d-pad all read the shape. The downloadable campaigns'
+buttons stay hexagons (their builders use `0x8150abb8` only; their crops were not read and they
+take the mode glyph, chosen). The d-pad's cone law runs between button centres. A selected button
+that is not a hexagon gets the outline of its own cells (chosen: the original has no cursor).
+Proven by `every_event_takes_the_cells_its_button_shape_builds` (`oag-2048`) and
+`an_opened_speed_lap_is_drawn_as_its_two_cells` (`oag-game`).
+
 ## Omega
+
+**Button shapes: ported.** Omega hosts this map (`oag_omega::frontend::TOUCH`), takes the same
+table, and its `SP.xml` authors the same `M_BUTTONSHAPE` census as 2048's
+(`omega_2048_map_ground_truth`). Omega's own builder was not read (confidence 60 that it matches).
 
 **Ring: checked, applies, not wired.** The PS4 `eboot.bin` carries the `u` shifts of modes 4, 2 and 3 and
 the `v` shift of modes 2 and 4 as one literal pool of floats (`47/2048`, `141/2048`, `82/2048`, `94/2048` as `0x3cbc0000`,

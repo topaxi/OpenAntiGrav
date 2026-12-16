@@ -161,6 +161,9 @@ fn node(
         detail.push_str(&format!(" / {laps} laps"));
     }
     Some(MapEvent {
+        // The downloadable campaigns' buttons are the hexagon class
+        // (`0x8150abb8`); their builders were not read for any other.
+        shape: &oag_title::canvas_shape::HEXAGON,
         name: cell.name.clone(),
         #[expect(
             clippy::cast_precision_loss,

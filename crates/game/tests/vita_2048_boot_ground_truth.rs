@@ -32,7 +32,7 @@ use oag_game::boot;
 use oag_gameplay::input::{Button, Input};
 use oag_ui::frontend;
 
-fn source() -> Option<PathBuf> {
+pub(super) fn source() -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("data/extracted/vita/PCSF00007");
@@ -48,7 +48,7 @@ fn source() -> Option<PathBuf> {
     None
 }
 
-fn options(source: &Path) -> boot::Options {
+pub(super) fn options(source: &Path) -> boot::Options {
     boot::Options {
         language: Some("English".to_string()),
         source: source.display().to_string(),
@@ -72,7 +72,11 @@ fn shell(source: &Path) -> boot::Shell {
 /// Ticks the sequence with `pressed` held down on alternate ticks - the same
 /// pulse `capture::run` gives `--press` - until it reaches `state` or gives
 /// up.
-fn drive_until(frontend: &mut frontend::Frontend, pressed: &[Button], state: &str) -> bool {
+pub(super) fn drive_until(
+    frontend: &mut frontend::Frontend,
+    pressed: &[Button],
+    state: &str,
+) -> bool {
     let mut input = Input::new();
     let mask = pressed
         .iter()
@@ -270,62 +274,6 @@ fn the_pad_walks_from_boot_connect_to_the_campaign_shell() {
     );
 }
 
-/// The campaign map draws the disc's own hex tile art and mode icons, not
-/// the flat colour square [`oag_ui::frontend::campaign_map::Frontend::placed`]
-/// falls back to when the sheet has none of it.
-///
-/// **What this pins.** `oag_game::boot::sprites::load` bakes the canvas prism
-/// (`oag_ui::frontend::canvas_prism`) off `canvasTexture.gxt` into the sheet and
-/// asks for the selection ring and the four `EventIcon` names through its own
-/// `extra` list, the same mechanism the menu blocks' nine-patch uses.
-/// `oag-ui`'s unit tests boot with an empty sheet either way, so they cannot
-/// tell a map that draws prisms from one that falls back to flat rectangles;
-/// this does, against the full sheet.
-#[test]
-#[ignore = "needs the extracted package under data/extracted/vita/"]
-fn the_campaign_map_draws_the_canvas_prism_not_flat_squares() {
-    let Some(source) = source() else { return };
-    let loaded = boot::load(&options(&source)).expect("the whole boot");
-    let mut frontend = loaded.frontend;
-    // A fresh save has Event 1 open and the rank-gated side challenges hidden;
-    // a pass on Event 1 opens Event 2 beside it.
-    frontend.refresh_campaign_progress(|name| {
-        (name == "2048 - Event 1").then_some(frontend::EarnedTier::Pass)
-    });
-    assert!(drive_until(
-        &mut frontend,
-        &[Button::Cross],
-        w2048::NEW_FE_SHELL
-    ));
-    let list = frontend.draw_list();
-    let prism = oag_ui::frontend::canvas_prism::layout().size;
-    let hex_tiles = list
-        .iter()
-        .filter(|draw| {
-            matches!(draw, frontend::Draw::Sprite { uv, .. }
-            if (uv[2], uv[3]) == (prism.0 as f32 - 2.0, prism.1 as f32 - 2.0))
-        })
-        .count();
-    assert!(
-        hex_tiles >= 2,
-        "expected the baked prism once per visible tile, found {hex_tiles} \
-         sprite(s) of its {}x{} size in {} draw(s): {list:#?}",
-        prism.0 - 2,
-        prism.1 - 2,
-        list.len()
-    );
-    let mode_icons = list
-        .iter()
-        .filter(|draw| matches!(draw, frontend::Draw::Sprite { uv, .. } if uv[2] == 64.0 && uv[3] == 64.0))
-        .count();
-    assert!(
-        mode_icons >= 1,
-        "expected at least one 64x64 mode-icon sprite (race/speed/zone/combat), \
-         found {mode_icons} in {} draw(s): {list:#?}",
-        list.len()
-    );
-}
-
 /// Every tile of the base campaign map sits where the original's canvas
 /// camera puts it, on the reference save (Events 1 to 3 passed) at the two
 /// views of the committed reference frames: the view the map opens on, and
@@ -354,9 +302,21 @@ fn the_campaign_map_puts_its_tiles_where_the_canvas_camera_does() {
         &[Button::Cross],
         w2048::NEW_FE_SHELL
     ));
-    // The prism's picture is anchored on the middle of the top face, one
-    // texel in from the picture's edge.
-    let prism = oag_ui::frontend::canvas_prism::layout();
+    // The prism's picture is anchored on the event's cell at the tile's height,
+    // one texel in from the picture's edge; the hexagon's top-face centre is a
+    // column and half a row from it, the same at any pan.
+    use oag_ui::frontend::{canvas_camera, canvas_lattice as lattice, canvas_prism};
+    let shape = &oag_title::canvas_shape::HEXAGON;
+    let prism = canvas_prism::layout(shape);
+    let camera = canvas_camera::Camera::scrolled((0.0, 0.0));
+    let at = canvas_prism::anchor((56, 26));
+    let cell = camera.project(at);
+    let middle = camera.project([
+        at[0] + shape.centre.0 * lattice::CELL_DX,
+        at[1] + shape.centre.1 * lattice::CELL_DY,
+        at[2],
+    ]);
+    let to_centre = (middle.0 - cell.0, middle.1 - cell.1);
     let centres = |frontend: &frontend::Frontend| -> Vec<(f32, f32)> {
         frontend
             .draw_list()
@@ -366,8 +326,8 @@ fn the_campaign_map_puts_its_tiles_where_the_canvas_camera_does() {
                     if (uv[2], uv[3]) == (prism.size.0 as f32 - 2.0, prism.size.1 as f32 - 2.0) =>
                 {
                     Some((
-                        rect[0] - 1.0 + prism.anchor.0,
-                        rect[1] - 1.0 + prism.anchor.1,
+                        rect[0] - 1.0 + prism.anchor.0 + to_centre.0,
+                        rect[1] - 1.0 + prism.anchor.1 + to_centre.1,
                     ))
                 }
                 _ => None,

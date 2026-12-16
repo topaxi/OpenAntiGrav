@@ -19,6 +19,8 @@
 //! lattice picture does ([`super::canvas_lattice`]), and the map draws it at
 //! each cell's projected place.
 
+use oag_title::canvas_shape::CanvasShape;
+
 use super::canvas_camera::Camera;
 use super::canvas_lattice::{
     BAKED_VIEW, CELL_DX, CELL_DY, VIEWPORT, bilinear, cell_at, composite_encode, world_at,
@@ -45,40 +47,6 @@ const NAMES: [[&str; 2]; 5] = [
     ["oag:2048-canvas-cell-3-up", "oag:2048-canvas-cell-3-down"],
     ["oag:2048-canvas-cell-4-up", "oag:2048-canvas-cell-4-down"],
 ];
-
-/// The 18 cells of a button's ring, as `(col, row)` from its first cell
-/// (`0x8106fbd8`): two columns left and two right on each of the footprint's
-/// two rows, and five columns on the row above and the row below.
-pub const RING: [(i32, i32); 18] = [
-    (-2, 0),
-    (-1, 0),
-    (3, 0),
-    (4, 0),
-    (-1, -1),
-    (0, -1),
-    (1, -1),
-    (2, -1),
-    (3, -1),
-    (-2, 1),
-    (-1, 1),
-    (3, 1),
-    (4, 1),
-    (-1, 2),
-    (0, 2),
-    (1, 2),
-    (2, 2),
-    (3, 2),
-];
-/// The cells of a tile: three columns by two rows from its first cell.
-pub const FOOTPRINT: (i32, i32) = (3, 2);
-
-/// The cells of a hidden prototype event's button, from the event's cell: an
-/// apex-up triangle of side two, one cell over three. Read off the live canvas
-/// for the rank-10 Ship Challenge (cell (59, 27), cells (59, 27), (58, 28),
-/// (59, 28), (60, 28)); the other fourteen are taken to share it, confidence 80
-/// for the first and the rest unread
-/// (`docs/ghidra/functions/vita-2048-eu-v104/canvas-music-wave.md`, section 5).
-pub const HIDDEN_SHAPE: [(i32, i32); 4] = [(0, 0), (-1, 1), (0, 1), (1, 1)];
 
 /// A tile's cell priority: state 1 (flat) and state 2 (raised)
 /// (`CanvasItem_Paint` `0x8106fae2`).
@@ -187,7 +155,9 @@ pub enum Tile {
 /// mode (a fill from 1 to 4, 0 for none).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CanvasButton {
+    /// The event's own cell; the shape's cells are offsets from it.
     pub cell: (i32, i32),
+    pub shape: &'static CanvasShape,
     pub tile: Tile,
     pub ring: u8,
 }
@@ -225,11 +195,10 @@ fn slots(buttons: &[CanvasButton], cards: &[Card]) -> std::collections::BTreeMap
         }
     };
     for button in buttons {
-        let (col, row) = button.cell;
         if button.ring > 0 {
-            for (dc, dr) in RING {
+            for cell in button.shape.ring_at(button.cell) {
                 write(
-                    (col + dc, row + dr),
+                    cell,
                     Slot {
                         priority: button.ring,
                         fill: button.ring,
@@ -243,18 +212,16 @@ fn slots(buttons: &[CanvasButton], cards: &[Card]) -> std::collections::BTreeMap
             Tile::Flat(colour) => (FLAT_PRIORITY, colour, false),
             Tile::Raised => (RAISED_PRIORITY, [1.0; 3], true),
         };
-        for dc in 0..FOOTPRINT.0 {
-            for dr in 0..FOOTPRINT.1 {
-                write(
-                    (col + dc, row + dr),
-                    Slot {
-                        priority,
-                        fill: 0,
-                        colour,
-                        raised,
-                    },
-                );
-            }
+        for cell in button.shape.cells_at(button.cell) {
+            write(
+                cell,
+                Slot {
+                    priority,
+                    fill: 0,
+                    colour,
+                    raised,
+                },
+            );
         }
     }
     for card in cards {
@@ -410,7 +377,14 @@ pub struct Picture {
 /// The pixels of one cell's picture (its layout's size, straight alpha) with
 /// `shift` atlas pixels added to the atlas position: the lattice picture's own
 /// pixels ([`super::canvas_lattice::bake`]) for one cell, clear outside it.
-fn cell_pixels(atlas: &[u8], width: u32, height: u32, up: bool, shift: [f32; 2]) -> Vec<u8> {
+fn cell_pixels(
+    atlas: &[u8],
+    width: u32,
+    height: u32,
+    up: bool,
+    shift: [f32; 2],
+    ink: Ink,
+) -> Vec<u8> {
     let reference = &references()[usize::from(!up)];
     let (w, h) = reference.layout.size;
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -429,13 +403,25 @@ fn cell_pixels(atlas: &[u8], width: u32, height: u32, up: bool, shift: [f32; 2])
             match texel {
                 Some(texel) => {
                     rgba.extend(texel[..3].iter().map(|&c| composite_encode(c)));
-                    rgba.push(255);
+                    rgba.push(match ink {
+                        Ink::Opaque => 255,
+                        Ink::Atlas => texel[3].round().clamp(0.0, 255.0) as u8,
+                    });
                 }
                 None => rgba.extend([0, 0, 0, 0]),
             }
         }
     }
     rgba
+}
+
+/// Which alpha a cell's picture takes.
+#[derive(Debug, Clone, Copy)]
+enum Ink {
+    /// The cell covers what is under it: the ground, a card.
+    Opaque,
+    /// The atlas texel's own: a glyph laid over a tile.
+    Atlas,
 }
 
 /// The ten cell pictures (five fills, two parities), off the atlas's RGBA at mip
@@ -457,34 +443,34 @@ pub fn bake(atlas: &[u8], width: u32, height: u32) -> Option<Vec<Picture>> {
             out.push(Picture {
                 name: name(fill as u8, up).to_string(),
                 size: layout(up).size,
-                rgba: cell_pixels(atlas, width, height, up, *shift),
+                rgba: cell_pixels(atlas, width, height, up, *shift, Ink::Opaque),
             });
         }
     }
     Some(out)
 }
 
-/// Where a card's picture lies against the camera: the cells' pictures in a
-/// block, each at its offset from the first cell's.
-struct CardLayout {
+/// Where a block of shifted cells lies against the camera: the cells' pictures,
+/// each at its offset from the first cell's.
+struct BlockLayout {
     /// The block's top left against the first cell's picture origin, whole pixels.
     corner: (i32, i32),
     size: (u32, u32),
     cells: Vec<((i32, i32), (i32, i32))>,
 }
 
-fn card_layout(card: &Card) -> CardLayout {
+fn block_layout(first: (i32, i32), shifts: &[((i32, i32), [f32; 2])]) -> BlockLayout {
     let camera = Camera::scrolled(BAKED_VIEW);
-    let first = origin(&camera, card.cell);
-    let cells: Vec<((i32, i32), (i32, i32))> = card_shifts(card)
-        .into_iter()
-        .map(|(cell, _)| {
+    let at_first = origin(&camera, first);
+    let cells: Vec<((i32, i32), (i32, i32))> = shifts
+        .iter()
+        .map(|&(cell, _)| {
             let at = origin(&camera, cell);
             (
                 cell,
                 (
-                    (at.0 - first.0).round() as i32,
-                    (at.1 - first.1).round() as i32,
+                    (at.0 - at_first.0).round() as i32,
+                    (at.1 - at_first.1).round() as i32,
                 ),
             )
         })
@@ -499,25 +485,38 @@ fn card_layout(card: &Card) -> CardLayout {
             high.1.max(at.1 + size.1 as i32),
         )
     });
-    CardLayout {
+    BlockLayout {
         corner: low,
         size: ((high.0 - low.0) as u32, (high.1 - low.1) as u32),
         cells,
     }
 }
 
+/// Where a block's picture goes: its top left corner in the camera's pixels,
+/// and its size.
+pub(super) fn block_place(
+    camera: &Camera,
+    first: (i32, i32),
+    shifts: &[((i32, i32), [f32; 2])],
+) -> ((f32, f32), (u32, u32)) {
+    let block = block_layout(first, shifts);
+    let at = origin(camera, first);
+    (
+        (at.0 + block.corner.0 as f32, at.1 + block.corner.1 as f32),
+        block.size,
+    )
+}
+
 /// Where a card's picture goes: its top left corner in the camera's pixels.
 #[must_use]
 pub fn card_origin(camera: &Camera, card: &Card) -> (f32, f32) {
-    let corner = card_layout(card).corner;
-    let first = origin(camera, card.cell);
-    (first.0 + corner.0 as f32, first.1 + corner.1 as f32)
+    block_place(camera, card.cell, &card_shifts(card)).0
 }
 
 /// A card's picture size in pixels.
 #[must_use]
 pub fn card_size(card: &Card) -> (u32, u32) {
-    card_layout(card).size
+    block_layout(card.cell, &card_shifts(card)).size
 }
 
 /// The sheet key of a card's picture.
@@ -526,14 +525,19 @@ pub fn card_name(card: &Card) -> String {
     format!("oag:2048-canvas-card-{}", card.name)
 }
 
-/// A card's picture: each of its cells' pixels with the cell's own shift, put
-/// where the cell lies. `None` when the atlas does not hold the crop.
-#[must_use]
-pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<Picture> {
-    if atlas.len() < (width * height * 4) as usize {
+/// Each cell's pixels with the cell's own shift, put where the cell lies.
+/// `None` when the atlas does not hold the crop.
+fn bake_block(
+    atlas: &[u8],
+    width: u32,
+    height: u32,
+    first: (i32, i32),
+    shifts: &[((i32, i32), [f32; 2])],
+    ink: Ink,
+) -> Option<((u32, u32), Vec<u8>)> {
+    if atlas.len() < (width * height * 4) as usize || shifts.is_empty() {
         return None;
     }
-    let shifts = card_shifts(card);
     let reach = shifts.iter().fold([0.0_f32; 2], |far, (_, shift)| {
         [
             far[0].max(shift[0] * width as f32 + 160.0),
@@ -543,9 +547,9 @@ pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<P
     if reach[0] > width as f32 || reach[1] > height as f32 {
         return None;
     }
-    let block = card_layout(card);
+    let block = block_layout(first, shifts);
     let mut rgba = vec![0_u8; (block.size.0 * block.size.1 * 4) as usize];
-    for ((cell, at), (_, shift)) in block.cells.iter().zip(&shifts) {
+    for ((cell, at), (_, shift)) in block.cells.iter().zip(shifts) {
         let up = is_up(*cell);
         let pixels = cell_pixels(
             atlas,
@@ -553,6 +557,7 @@ pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<P
             height,
             up,
             [shift[0] * width as f32, shift[1] * height as f32],
+            ink,
         );
         let size = layout(up).size;
         for y in 0..size.1 as i32 {
@@ -568,9 +573,34 @@ pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<P
             }
         }
     }
+    Some((block.size, rgba))
+}
+
+/// The atlas's own alpha over the block, for a glyph drawn over a tile.
+pub(super) fn bake_glyph_block(
+    atlas: &[u8],
+    width: u32,
+    height: u32,
+    first: (i32, i32),
+    shifts: &[((i32, i32), [f32; 2])],
+) -> Option<((u32, u32), Vec<u8>)> {
+    bake_block(atlas, width, height, first, shifts, Ink::Atlas)
+}
+
+/// A card's picture. `None` when the atlas does not hold the crop.
+#[must_use]
+pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<Picture> {
+    let (size, rgba) = bake_block(
+        atlas,
+        width,
+        height,
+        card.cell,
+        &card_shifts(card),
+        Ink::Opaque,
+    )?;
     Some(Picture {
         name: card_name(card),
-        size: block.size,
+        size,
         rgba,
     })
 }

@@ -2,10 +2,11 @@
 //! revealable spot's cells finds it, the spot moves as one flat piece with the
 //! music wave until then, and an unmet gate leaves ordinary ground.
 
+use oag_title::canvas_shape::{CanvasShape, Run};
+
 use super::wipeout2048::{boot, press, reach_the_shell, three_events, tick};
 use super::*;
 use crate::frontend::canvas_camera::{self, Camera};
-use crate::frontend::canvas_cells::HIDDEN_SHAPE;
 use crate::frontend::canvas_lattice::{CELL_DX, CELL_DY};
 use crate::frontend::{Reveal, canvas_cells, canvas_lattice};
 use crate::pointer::Pointer;
@@ -15,14 +16,25 @@ const SPOT: &str = "2048 - P Ship Challenge";
 /// wave's radius and clear of every ring.
 const FIRST: (i32, i32) = (65, 40);
 
-fn spot_cells() -> [(i32, i32); 4] {
-    HIDDEN_SHAPE.map(|(dc, dr)| (FIRST.0 + dc, FIRST.1 + dr))
+/// A four-cell button, the shape the spot's event carries.
+static SPOT_SHAPE: CanvasShape = CanvasShape {
+    name: "spot",
+    cells: &[Run(0, 0, 0), Run(1, -1, 1)],
+    ring: &[],
+    centre: (0.0, 1.0),
+    wave_radius: 5.5,
+    icon: None,
+};
+
+fn spot_cells() -> Vec<(i32, i32)> {
+    SPOT_SHAPE.cells_at(FIRST).collect()
 }
 
 fn on_the_map(reveal: Reveal) -> (Frontend, Input) {
     let mut events = three_events();
     let mut spot = events[0].clone();
     spot.name = SPOT.to_string();
+    spot.shape = &SPOT_SHAPE;
     spot.x = FIRST.0 as f32;
     spot.y = FIRST.1 as f32;
     spot.requires = None;
@@ -198,7 +210,10 @@ fn spread_over_a_run(reveal: Reveal) -> f32 {
     for step in 0..240 {
         frontend.set_music_levels(bass(if (step / 15) % 2 == 0 { 0.9 } else { 0.1 }));
         tick(&mut frontend, &mut input, 0);
-        let heights = spot_cells().map(|cell| frontend.campaign.wave.height(cell));
+        let heights = spot_cells()
+            .into_iter()
+            .map(|cell| frontend.campaign.wave.height(cell))
+            .collect::<Vec<_>>();
         let (low, high) = heights
             .iter()
             .fold((f32::MAX, f32::MIN), |(l, h), &v| (l.min(v), h.max(v)));
@@ -217,4 +232,49 @@ fn a_revealable_spot_rises_and_falls_as_one_flat_piece_and_an_unmet_one_does_not
         flat < ground * 0.5,
         "flattened spread {flat} against ground {ground}"
     );
+}
+
+/// A two-cell button, the shape a speed lap takes: the pointer and the cursor
+/// hit its two cells and nothing else of the hexagon's six.
+#[test]
+fn a_two_cell_button_is_hit_on_its_own_cells_and_not_the_hexagons() {
+    static PAIR: CanvasShape = CanvasShape {
+        name: "pair",
+        cells: &[Run(0, 0, 1)],
+        ring: &[],
+        centre: (0.0, 0.0),
+        wave_radius: 5.0,
+        icon: None,
+    };
+    let mut events = three_events();
+    events.truncate(1);
+    events[0].shape = &PAIR;
+    let first = (events[0].x as i32, events[0].y as i32);
+    let mut frontend = boot(0);
+    frontend.set_campaign(events);
+    let camera = Camera::scrolled(frontend.campaign.scroll());
+    // The middle of a cell of the hexagon at `first`, on the pick plane.
+    let middle = |dc: i32, dr: i32| {
+        let cell = (first.0 + dc, first.1 + dr);
+        let lean = if canvas_cells::is_up(cell) {
+            CELL_DY / 6.0
+        } else {
+            -CELL_DY / 6.0
+        };
+        camera.project([cell.0 as f32 * CELL_DX, cell.1 as f32 * CELL_DY + lean, 0.5])
+    };
+    for (dc, dr) in [(0, 0), (1, 0)] {
+        assert_eq!(
+            frontend.campaign.hit_at(middle(dc, dr)),
+            Some(0),
+            "({dc}, {dr})"
+        );
+    }
+    for (dc, dr) in [(2, 0), (0, 1), (1, 1), (2, 1)] {
+        assert_eq!(
+            frontend.campaign.hit_at(middle(dc, dr)),
+            None,
+            "({dc}, {dr})"
+        );
+    }
 }

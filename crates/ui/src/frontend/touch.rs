@@ -96,8 +96,6 @@ use super::*;
 
 use oag_2048::frontend::states as w2048;
 
-/// A slider's focus ring, in grid units. Chosen - see the module docs.
-const CURSOR_RING: f32 = 4.0;
 /// A screen's tick is authored 122 by 96; the profile's arrows are 64 wide and
 /// the `team` hotspots 428 by 120 and 280 by 40.
 fn is_tick_sized(rect: [f32; 4]) -> bool {
@@ -1071,25 +1069,6 @@ impl Frontend {
             .find(|placed| placed.width as f32 + 1.0 >= wanted)
             .or_else(|| rasters.last())
             .copied()
-    }
-
-    /// A ring outside `rect`, for the controls whose own fill already means
-    /// something else (a slider's value). Chosen, not measured.
-    pub(super) fn draw_cursor_ring(&self, rect: [f32; 4], cursor: [f32; 4], out: &mut Vec<Draw>) {
-        let [x, y, w, h] = rect;
-        let r = CURSOR_RING;
-        out.extend(
-            [
-                [x - r, y - r, w + 2.0 * r, r],
-                [x - r, y + h, w + 2.0 * r, r],
-                [x - r, y, r, h],
-                [x + w, y, r, h],
-            ]
-            .map(|rect| Draw::Fill {
-                rect,
-                color: cursor,
-            }),
-        );
     }
 
     /// A skin colour by its global name, or white: the names this reads

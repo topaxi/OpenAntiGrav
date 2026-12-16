@@ -153,7 +153,9 @@ pub(super) fn map_events(
             without_cell += 1;
             continue;
         };
+        let card = event_card(&doc, event, kind, strings);
         out.push(MapEvent {
+            shape: oag_2048::campaign::shapes::of(card.button_shape),
             name: event.name.clone(),
             #[expect(
                 clippy::cast_precision_loss,
@@ -170,7 +172,7 @@ pub(super) fn map_events(
             kind,
             forced_craft,
             refused_craft,
-            card: event_card(&doc, event, kind, strings),
+            card,
             rank_gated: oag_2048::campaign::is_rank_gated(&doc, event),
             rank_required: event
                 .rank_required
