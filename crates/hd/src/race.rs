@@ -43,9 +43,6 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `oag_title::ZoneCircuit::Separate`'s - a play-based lead says ordinary
     // HD/Fury circuits belong in the Zone picker too, not just these four.
     zone: oag_title::ZoneCircuit::Separate(ZONE_TRACKS, true),
-    // The Zone hull wears the picked team's livery: the ship loader's mode-6 case
-    // queues `zoneship_zone` -> the craft's `zone` model `texturelocation` as a
-    // texture path substitution (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`).
     zone_craft: ZONE_CRAFT,
     // Not measured: HD's `Team Selection` was not read in Zone, so Pulse's rule.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
@@ -564,7 +561,8 @@ pub const DETONATOR_OBJECTS: oag_title::DetonatorObjects = oag_title::DetonatorO
     ],
 };
 
-/// The one Zone hull, and where a Detonator race's engine light is read.
+/// The one Zone hull, in the picked team's livery: the ship loader's mode-6 case substitutes the
+/// texture path `zoneship_zone` (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`).
 pub const ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
     root: oag_title::race::SHIP_DIR,
     ship: ZONE_SHIP,

@@ -72,7 +72,7 @@ impl Store {
     }
 
     /// The zone a 2048 Zone event's HUD counts towards, by what the player holds on it
-    /// ([`oag_2048::campaign::zone_goal`]). The original keeps a best zone per event and this
+    /// (`EventObjectives::zone_goal`). The original keeps a best zone per event and this
     /// store one per circuit, which is what an event at its elite pass gets.
     #[must_use]
     pub(crate) fn zone_event_goal(
@@ -81,19 +81,19 @@ impl Store {
         campaign_title: Option<&str>,
         event: &oag_raceplay::Campaign2048Progress,
     ) -> Option<u32> {
-        use oag_2048::campaign::{EventKind, Tier, zone_goal};
-        let bars = event
-            .objectives
-            .filter(|bars| bars.kind == EventKind::Zone)?;
         let held = self
             .campaign_medal(campaign_title.unwrap_or(&key.title), &event.name)
             .and_then(|row| row.best_medal)
             .map(|medal| match medal {
-                super::Medal::Gold => Tier::Elite,
-                super::Medal::Silver | super::Medal::Bronze => Tier::Pass,
+                super::Medal::Gold => oag_tables::race_campaign::Medal::Gold,
+                super::Medal::Silver | super::Medal::Bronze => {
+                    oag_tables::race_campaign::Medal::Silver
+                }
             });
         let best = self.zone_best(&key.title, Some(&key.track)).zones;
-        zone_goal(&bars, held, (best > 0).then_some(best))
+        event
+            .objectives?
+            .zone_goal(held, (best > 0).then_some(best))
     }
 }
 

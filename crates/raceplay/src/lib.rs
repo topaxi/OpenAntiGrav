@@ -401,10 +401,12 @@ pub mod video_screens;
 #[cfg(feature = "view")]
 mod worker;
 pub mod xp_tally;
+#[cfg(feature = "view")]
 mod zone_composite;
 pub mod zone_equaliser;
 #[cfg(feature = "view")]
 pub mod zone_grade;
+#[cfg(feature = "view")]
 mod zone_growing;
 
 #[cfg(feature = "view")]

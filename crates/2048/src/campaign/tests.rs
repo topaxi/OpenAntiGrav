@@ -686,7 +686,13 @@ fn the_zone_goal_moves_from_the_pass_bar_to_the_elite_bar_to_the_best() {
         pass: rule(10),
         elite: rule(20),
     };
-    assert_eq!(zone_goal(&bars, None, Some(8)), Some(10));
-    assert_eq!(zone_goal(&bars, Some(Tier::Pass), Some(12)), Some(20));
-    assert_eq!(zone_goal(&bars, Some(Tier::Elite), Some(31)), Some(31));
+    assert_eq!(bars.zone_goal(None, Some(8)), Some(10));
+    assert_eq!(
+        bars.zone_goal(Some(oag_tables::race_campaign::Medal::Silver), Some(12)),
+        Some(20)
+    );
+    assert_eq!(
+        bars.zone_goal(Some(oag_tables::race_campaign::Medal::Gold), Some(31)),
+        Some(31)
+    );
 }
