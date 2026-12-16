@@ -21,7 +21,9 @@ fn sounds(ranged: bool) -> Option<Banks> {
     sounds.load_hashed_contact_cues(&mut archives, banks.hashed_contact_cues.expect("a table"));
     sounds.load_hashed_cues(&mut archives, banks.hashed_cues.expect("a table"));
     if ranged {
-        sounds.load_emitter_ranges(&mut archives, banks.emitter_ranges.expect("a table"));
+        let table = banks.emitter_ranges.expect("a table");
+        let text = archives.read_name(table.config).expect("the config reads");
+        sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
     }
     Some(sounds)
 }

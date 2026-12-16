@@ -226,7 +226,13 @@ pub(super) fn banks_and_announcers(
         sounds.load_hashed_cues(archives, table);
     }
     if let Some(table) = race.sounds.emitter_ranges {
-        sounds.load_emitter_ranges(archives, table);
+        match archives.read_name(table.config) {
+            Ok(blob) => sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&blob)),
+            Err(e) => report.push(format!(
+                "sfx: emitter ranges not read from {}: {e}; no cue follows its emitter",
+                table.config
+            )),
+        }
     }
     match race.sounds.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {

@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 
-use oag_assets::source::Archives;
 use oag_audio::{Emitter, Listener};
 use oag_core::math::Vec3;
 use oag_tables::audio_config;
@@ -171,19 +170,10 @@ impl Ranges {
 }
 
 impl Banks {
-    /// Reads `table`'s file; without it every cue keeps [`Cue::radius`](CueTables::radius), and
-    /// the report says so.
-    pub fn load_emitter_ranges(&mut self, archives: &mut Archives, table: &EmitterRanges) {
-        match archives.read_name(table.config) {
-            Ok(blob) => {
-                let text = String::from_utf8_lossy(&blob);
-                self.ranges = Some(std::sync::Arc::new(Ranges::read(table, &text)));
-            }
-            Err(e) => self.report.push(format!(
-                "sfx: emitter ranges not read from {}: {e}; no cue follows its emitter",
-                table.config
-            )),
-        }
+    /// Takes `table`'s rows from `xml`, the text of its file. Without this call every cue keeps
+    /// [`Cue::radius`](CueTables::radius).
+    pub fn set_emitter_ranges(&mut self, table: &EmitterRanges, xml: &str) {
+        self.ranges = Some(std::sync::Arc::new(Ranges::read(table, xml)));
     }
 
     /// What carries `cue` and how far it is heard, where the title authors it.
