@@ -648,8 +648,6 @@
 0x8152808c	data	EngineFlare_vp	88	engine-flare.md
 0x8152a90c	data	EngineFlare_fp	88	engine-flare.md
 
-||||||| base
-
 0x81263432	function	SoundManager_Update	85	emitter-range.md
 0x812610f8	function	SoundEmitter_Update	88	emitter-range.md
 0x81260fd4	function	SoundEmitter_ServiceRequests	88	emitter-range.md
