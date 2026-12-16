@@ -19,7 +19,7 @@
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_CHEVRON, PROGRAM_TWIN_BLEND, slots};
+use oag_mesh::mesh::{Model, PROGRAM_CHEVRON, PROGRAM_PICTURE_ADD, PROGRAM_TWIN_BLEND, slots};
 
 const VITA: [&str; 3] = [
     "vita/PCSF00007/base/PSP2/data.psarc",
@@ -234,9 +234,20 @@ fn check(name: &str, expected: usize, model: &Model, report: &psp2::Report) {
     }
 }
 
+/// The vertices some alpha-tested draw of `model` indexes.
+fn alpha_tested_vertices(model: &Model) -> std::collections::HashSet<u32> {
+    model
+        .alpha_tested_draws
+        .iter()
+        .flat_map(|draw| model.indices[draw.range.start as usize..draw.range.end as usize].iter())
+        .copied()
+        .collect()
+}
+
 /// Which texture channel is the alpha (`slots::alpha_channel`, `mesh::rcs::psp2`): Omega reads the
 /// diffuse map's alpha lane on every vertex its builder leaves to the generic path, Vita only on
-/// the alpha-lit ones (their programs are read to take `T.www`).
+/// the alpha-lit ones (their programs are read to take `T.www`) and on the alpha tests whose own
+/// programs `kill` on that alpha (`gxp::alpha_kill`), which are alpha-tested draws.
 fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     let lane = slots::alpha_channel(3);
     let on = |v: &oag_mesh::mesh::GpuVertex| v.slots & lane == lane;
@@ -248,17 +259,25 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
             "{name}: {carried} of {total} vertices read the alpha lane"
         );
     } else {
+        let tested = alpha_tested_vertices(model);
         let lit = model
             .vertices
             .iter()
             .filter(|v| v.slots & slots::LIT_ALPHA != 0)
             .count();
         assert!(
+            model.vertices.iter().enumerate().all(|(i, v)| {
+                !on(v) || v.slots & slots::LIT_ALPHA != 0 || tested.contains(&(i as u32))
+            }),
+            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit nor tested"
+        );
+        assert!(
             model
                 .vertices
                 .iter()
-                .all(|v| on(v) == (v.slots & slots::LIT_ALPHA != 0)),
-            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit"
+                .filter(|v| v.slots & slots::LIT_ALPHA != 0)
+                .all(on),
+            "{name}: an alpha-lit vertex does not read the alpha lane"
         );
     }
 }
@@ -357,4 +376,120 @@ fn every_2048_and_omega_circuit_that_ships_nr_twinblend_draws_it_by_hds_law() {
         check_lit_alpha(path, &model, &report);
         check_alpha_lane(path, &model, true);
     }
+}
+
+/// A canopy's cut-out is its picture's alpha, not its red lane (`gxp::alpha_kill`): every vertex of
+/// a Queens Mall draw whose picture is a tree reads the alpha lane. Dropping
+/// `vita_alpha_kill_slots` from the build leaves them on the red lane, which discards every texel
+/// of a green canopy.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn queens_malls_tree_canopies_read_the_alpha_lane() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let (model, _) = build(
+        &mut vita,
+        0,
+        "data/art/published/environments/mall/track.rcsmodel",
+    );
+    let lane = slots::alpha_channel(3);
+    let mut canopies = 0;
+    for draw in &model.alpha_tested_draws {
+        let label = draw
+            .texture
+            .and_then(|t| model.textures.get(t))
+            .and_then(Option::as_ref)
+            .map_or("", |t| t.label.as_str());
+        if !label.contains("ol_tree") && !label.contains("ol_conifer") {
+            continue;
+        }
+        canopies += 1;
+        for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
+            let slots = model.vertices[i as usize].slots;
+            assert_eq!(
+                slots & lane,
+                lane,
+                "{label}: a canopy vertex reads the red lane"
+            );
+        }
+    }
+    assert!(canopies >= 5, "{canopies} canopy draw(s)");
+    // The lane follows the programs, not the state word: the crowd's avatars are the shared
+    // `fc06_lambert_alpha`, whose programs `kill` on the picture's alpha, and Mall's own
+    // `2fences_h` hangs on the circuit's local copy of the same name, which holds no `kill`.
+    let lane_of = |label: &str| -> Vec<u32> {
+        model
+            .alpha_tested_draws
+            .iter()
+            .filter(|draw| {
+                draw.texture
+                    .and_then(|t| model.textures.get(t))
+                    .and_then(Option::as_ref)
+                    .is_some_and(|t| t.label.contains(label))
+            })
+            .flat_map(|draw| {
+                model.indices[draw.range.start as usize..draw.range.end as usize]
+                    .iter()
+                    .map(|&i| model.vertices[i as usize].slots & lane)
+            })
+            .collect()
+    };
+    let (crowd, fence) = (lane_of("crowd_avatars_22x4"), lane_of("2fences_h"));
+    let (crowd_on, fence_on) = (
+        crowd.iter().filter(|&&l| l == lane).count(),
+        fence.iter().filter(|&&l| l == lane).count(),
+    );
+    assert!(
+        !crowd.is_empty() && crowd_on == crowd.len(),
+        "{crowd_on} of {} crowd vertices read the alpha lane",
+        crowd.len()
+    );
+    assert!(
+        !fence.is_empty() && fence_on == 0,
+        "{fence_on} of {} fence vertices read the alpha lane",
+        fence.len()
+    );
+}
+
+/// A canopy's picture is added again outside the light, scaled by the material's scalar
+/// `Constant1` (`fc06_lambert_scalar_emissive_alpha`, every permutation ends `D^2 * Constant1 +
+/// light * D^2`): a glow entry of `PROGRAM_PICTURE_ADD` whose tint is that scalar on every channel.
+/// Queens Mall's `ol_treef` canopies author 1.0. Dropping the family from `emissive_add::kind_of`
+/// leaves them lit lamberts without the add.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn queens_malls_canopies_add_their_own_square_by_constant1() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let (model, _) = build(
+        &mut vita,
+        0,
+        "data/art/published/environments/mall/track.rcsmodel",
+    );
+    let mut tints = std::collections::BTreeSet::new();
+    for draw in &model.alpha_tested_draws {
+        let label = draw
+            .texture
+            .and_then(|t| model.textures.get(t))
+            .and_then(Option::as_ref)
+            .map_or("", |t| t.label.as_str());
+        if !label.contains("ol_treef") {
+            continue;
+        }
+        let first = model.indices[draw.range.start as usize] as usize;
+        let slot = slots::material_index(model.vertices[first].slots) as usize;
+        assert_ne!(slot, 0, "{label}: no glow entry");
+        let entry = &model.emissive[slot - 1];
+        assert_eq!(entry.program[0], PROGRAM_PICTURE_ADD, "{label}");
+        assert!(
+            entry.tint[0] == entry.tint[1] && entry.tint[1] == entry.tint[2],
+            "{entry:?}"
+        );
+        tints.insert(entry.tint[0].to_bits());
+    }
+    assert_eq!(
+        tints,
+        [1.0f32.to_bits()].into(),
+        "the ol_treef canopies author Constant1 = 1"
+    );
 }

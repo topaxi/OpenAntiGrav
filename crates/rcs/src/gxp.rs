@@ -90,6 +90,7 @@
 //!
 //! Header fields absent from the table above are unread rather than guessed.
 
+pub mod alpha_kill;
 pub mod cannon_bolt;
 pub mod electricity;
 mod operands;

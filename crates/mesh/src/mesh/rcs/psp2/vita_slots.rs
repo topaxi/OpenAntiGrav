@@ -188,6 +188,43 @@ pub(super) fn vita_emistint_slots(
         .collect()
 }
 
+/// Per material, [`crate::mesh::slots::DEFAULT`] (the first picture's alpha as the surface's
+/// coverage) where the material is an alpha test on 2048 and its own fragment programs say so:
+/// `tst` of the diffuse texel's alpha, then `kill` (`oag_rcs::gxp::alpha_kill`), else 0.
+///
+/// The slot word's default reads the red lane, which a canopy's or a fence's picture does not
+/// carry its cut-out in (`docs/formats/2048-material-params.md`, "The alpha test reads the
+/// diffuse alpha"). Omega's builder gives every material the alpha lane already.
+pub(super) fn vita_alpha_kill_slots(
+    decoded: &psp2::Model,
+    ps4: bool,
+    textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+) -> Vec<u32> {
+    let mut by_file: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    decoded
+        .materials
+        .iter()
+        .map(|material| {
+            let alpha_test = !ps4 && material.mode() == Some(psp2::material::Mode::AlphaTest);
+            let kills = alpha_test
+                && *by_file.entry(material.name.as_str()).or_insert_with(|| {
+                    textures(&material.name)
+                        .is_some_and(|file| oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha(&file))
+                });
+            if kills {
+                crate::mesh::slots::DEFAULT
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// The slot bits [`vita_alpha_kill_slots`] gave `material`.
+pub(super) fn lane(slots: &[u32], material: Option<usize>) -> u32 {
+    material.and_then(|m| slots.get(m)).copied().unwrap_or(0)
+}
+
 /// Whether a material is `sign_emissive_glow`, the start gantry's and the advert hoardings' quad,
 /// on 2048 and on Omega. Every program of either title that samples the picture draws it under fog
 /// and reads no vertex colour, lightmap or light, while the meshes can carry a black `NOVAColor` or

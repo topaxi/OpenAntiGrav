@@ -115,6 +115,34 @@ fn rel(b: &[u8], at: usize) -> Option<usize> {
     Some(at + le32(b, at)? as usize)
 }
 
+/// The fragment input records: `+0x2c` points at a block whose `+0x0c` counts 16-byte records at
+/// its `+0x10` (`scripts/vita-gxp.py`, `fragment_inputs`). The texels they fetch before the
+/// program runs, in register order.
+pub(super) fn texels(b: &[u8]) -> Option<Vec<Texel>> {
+    let block = rel(b, 0x2c)?;
+    let count = le16(b, block + 0x0c)? as usize;
+    let table = rel(b, block + 0x10)?;
+    let mut texels = Vec::new();
+    let mut at = 0;
+    for k in 0..count {
+        let info = le32(b, table + 16 * k)?;
+        let resource = le32(b, table + 16 * k + 4)?;
+        let size = le32(b, table + 16 * k + 8)?;
+        if (info >> 12) & 0xf != 0xf {
+            at += ((size >> 4) & 3) + 1;
+        }
+        if info & 0xf != 0xf {
+            texels.push(Texel {
+                word: at,
+                resource,
+                interpolant: info & 0xf,
+            });
+            at += ((size >> 6) & 3) + 1;
+        }
+    }
+    Some(texels)
+}
+
 pub(super) fn tables(b: &[u8]) -> Option<Tables> {
     let literal_at = rel(b, 0x74)?;
     let literals = (0..le32(b, 0x70)? as usize)
@@ -137,29 +165,7 @@ pub(super) fn tables(b: &[u8]) -> Option<Tables> {
         let at = container_at + 8 * k;
         (le16(b, at)? == SECONDARY_CONTAINER).then(|| le16(b, at + 4).map(u32::from))?
     })?;
-    // The fragment input records: `+0x2c` points at a block whose `+0x0c` counts 16-byte records
-    // at its `+0x10` (`scripts/vita-gxp.py`, `fragment_inputs`).
-    let block = rel(b, 0x2c)?;
-    let count = le16(b, block + 0x0c)? as usize;
-    let table = rel(b, block + 0x10)?;
-    let mut texels = Vec::new();
-    let mut at = 0;
-    for k in 0..count {
-        let info = le32(b, table + 16 * k)?;
-        let resource = le32(b, table + 16 * k + 4)?;
-        let size = le32(b, table + 16 * k + 8)?;
-        if (info >> 12) & 0xf != 0xf {
-            at += ((size >> 4) & 3) + 1;
-        }
-        if info & 0xf != 0xf {
-            texels.push(Texel {
-                word: at,
-                resource,
-                interpolant: info & 0xf,
-            });
-            at += ((size >> 6) & 3) + 1;
-        }
-    }
+    let texels = texels(b)?;
     Some(Tables {
         literals,
         samplers,
