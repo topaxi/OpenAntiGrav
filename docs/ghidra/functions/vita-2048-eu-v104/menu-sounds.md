@@ -50,7 +50,10 @@ The item is the `Frontend/Items/*.cpp` whose string pool holds the literal. Addr
 ## The posts that are silent in the original
 
 The HD-lineage widgets post HD's names into this bank. None of them is a cue of it (`cue_by_hash` misses), so the
-original plays **nothing**. Confidence 85 for each miss.
+original plays **nothing**. Confidence 85 for each miss. The chain: `0x81263db8` calls `Scream_StartCueByName`
+(`0x8134bca8`), which looks the name up with `Scream_FindCueByName` (`0x81352b9c`, hash then `strcmp` in
+`0x813529f2`). Only a **null** bank searches the other loaded banks; the handle passed here is `frontend.bnk`'s, so
+there is no fallback.
 
 | Name (hash) | Sites |
 | --- | --- |
@@ -93,11 +96,16 @@ read). `TouchNews`, `TouchScroll` and `TouchList` were not walked for anything b
 | Unlock cards: next, previous, close; the video's tick | `select`; a tap elsewhere on the video is silent |
 | End of race: the summary page up, the objective page up | `trans05`, `trans04` |
 | End of race: a tile (Restart, Exit) once it answers | `confirm` |
+| Pause screen: a tile (pad confirm or tap), its confirm screen's tiles | `select` |
+| Pause screen: the event card's page turned (shoulders or tap) | `Change` |
 | Our own menu pages (racebox, settings, ADD GAME, pause lists): confirm, back, value step | `select`, `deny`, `Change` |
 | Pausing and resuming a race | silent |
 
 Ours with no counterpart, **chosen**: the pad's way onto these buttons, the reset button, the SCREEN SIZE slider
-and our own menu pages, which take the cue of the same kind of action. A held direction repeats as our menus
+and our own menu pages, which take the cue of the same kind of action. Back splits by what it stands in for: on a
+disc grid the pad's back presses the screen's tick, a `TouchButton`, so it is `select`; on a page or prompt of
+ours (and the pause pages' pad back, which presses no tile) it cancels, and takes the card close's `deny`, the
+original's one cancel sound. A held direction repeats as our menus
 already repeat it; the original's `Touchlist` answers taps only.
 
 Not wired: the Profile Stats tile hold (our stats page has no held tile), `NGP_Camerashot` (our Photo Mode is
@@ -105,8 +113,8 @@ in-race, not the original's front-end photo), and the online campaign and livery
 
 ## Omega
 
-Checked, applies in part, not wired. Omega's front end is HD's and has no touch widgets. Its
-`English(US)/frontend.bnk` (patch) does hold the events `newGUI_select__frontend`, `newGUI_trans03__frontend` and
-`newGUI_trans05__frontend` beside `navUp__frontend` and `accept__frontend` (`name_hash` found in the bank's
-bytes), and not `confirm`, `deny`, `move`, `NGP_Change` or `trans01`. Which of them Omega's executable posts is
-unread.
+Checked, applies in part, not wired. Omega's front end is HD's and has no touch widgets. The ids
+`name_hash` gives for `newGUI_select__frontend`, `newGUI_trans03__frontend`, `newGUI_trans05__frontend`,
+`navUp__frontend` and `accept__frontend` occur in the bytes of its patch `English(US)/frontend.bnk`; those of
+`confirm`, `deny`, `move`, `NGP_Change` and `trans01` do not. A byte match, not a parsed event (confidence 70), and
+which of them Omega's executable posts is unread.

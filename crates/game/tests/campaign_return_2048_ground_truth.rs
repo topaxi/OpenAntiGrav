@@ -123,6 +123,11 @@ impl Profile {
         self.drive_overridden(source, None, autopilot, script);
     }
 
+    /// [`Self::drive`], answering what the run logged.
+    fn drive_logged(&self, source: &Path, script: &str) -> String {
+        self.run(source, None, false, script)
+    }
+
     /// [`Self::drive`] with the player's override directory at `overrides`.
     fn drive_overridden(
         &self,
@@ -131,6 +136,16 @@ impl Profile {
         autopilot: bool,
         script: &str,
     ) {
+        self.run(source, overrides, autopilot, script);
+    }
+
+    fn run(
+        &self,
+        source: &Path,
+        overrides: Option<&Path>,
+        autopilot: bool,
+        script: &str,
+    ) -> String {
         let mut command = Command::new(env!("CARGO_BIN_EXE_oag-game"));
         command
             .arg(source)
@@ -144,6 +159,7 @@ impl Profile {
             .args(["--drive", script])
             .arg("--state-log")
             .arg(self.0.join("state.jsonl"))
+            .env("RUST_LOG", "info,oag_game=debug")
             .env("XDG_CONFIG_HOME", self.0.join("config"))
             .env("XDG_DATA_HOME", self.0.join("data"))
             .env("XDG_STATE_HOME", self.0.join("state"))
@@ -170,6 +186,7 @@ impl Profile {
             .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
             .collect();
         assert_pinned(&states);
+        String::from_utf8_lossy(&output.stderr).into_owned()
     }
 }
 
@@ -498,4 +515,29 @@ fn an_event_that_bars_the_craft_opens_select_team_and_launches_with_the_pick() {
              expect race.team=\"Feisar2048\\3\""
         ),
     );
+}
+
+/// The pause screen is heard as the original's is: pausing posts nothing, turning the
+/// event card's page posts `NGP_Change`, a tile posts its accept
+/// (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_pause_screen_is_heard_as_the_originals() {
+    let Some(source) = vita() else { return };
+    let log = Profile::new("campaign-pause-sounds").drive_logged(
+        &source,
+        &format!(
+            "{TO_MAP}{RACE_EVENT_2}
+             ticks 600; press start; ticks 90; press r; ticks 30
+             press cross; ticks 90; quit"
+        ),
+    );
+    let paused = log
+        .split_once("pause: ")
+        .map_or("", |(_, after)| after)
+        .lines()
+        .filter_map(|line| line.split_once("menu sound: "))
+        .map(|(_, sound)| sound.split(' ').next().unwrap_or_default())
+        .collect::<Vec<_>>();
+    assert_eq!(paused, ["Touch(Change)", "MenuAccept"], "{log}");
 }

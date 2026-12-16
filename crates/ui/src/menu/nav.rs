@@ -85,6 +85,12 @@ impl Menu {
         std::mem::take(&mut self.nav.0)
     }
 
+    /// Logs a sound for something over the menu that is not a row, a pause
+    /// screen's card.
+    pub fn note_nav(&mut self, nav: Nav) {
+        self.nav.push(nav);
+    }
+
     /// Moves the selected row's value by `step`, wrapping.
     pub(super) fn adjust(&mut self, step: i32) -> Option<MenuEvent> {
         // A disabled row does not move, and does not report a change it did not

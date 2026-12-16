@@ -67,7 +67,7 @@ a `menu-walk-<disc>.wav` (written by `menu_sfx_ground_truth.rs`).
    in the original and the port's rows wrap; `unlockcell`/`unlockscreen` (cell unlock, `ShowUnlocks`), `~podiumticker`/
    `podiumtickend`, `wipe_med` (flyer selection), `TextBox01..04`, the team and circuit name voices (Fury also plays
    `accept_fury` after each); the `0x19` no-repeat rule; the rear-half whoosh is centred (chosen, not measured); not
-   heard by a human. **2048**: wired (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`); open there: the Profile Stats tile hold, the online and livery `trans03`, `NGP_Camerashot`, and hearing it against the original. **Omega**: the eight HD cues as Wwise events, plus `newGUI_select`, `trans03`, `trans05`; applies, not wired. Recipe: give `FrontEndSounds` an Omega entry whose load goes through `Banks::load_wwise_event` (`crates/sound/src/sfx/banks.rs`) with `<cue>__frontend` over `English(US)/frontend.bnk`, after reading which events Omega's executable posts.
+   heard by a human. **2048**: wired (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`); open there: the Profile Stats tile hold, the online and livery `trans03`, `NGP_Camerashot`, and hearing it against the original. **Omega**: the eight HD cues as Wwise events, plus the ids of `newGUI_select`, `trans03`, `trans05` in the bank's bytes; applies, not wired. Recipe: give `FrontEndSounds` an Omega entry whose load goes through `Banks::load_wwise_event` (`crates/sound/src/sfx/banks.rs`) with `<cue>__frontend` over `English(US)/frontend.bnk`, after reading which events Omega's executable posts.
 
 ## Next Steps
 

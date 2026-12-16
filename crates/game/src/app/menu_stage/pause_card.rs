@@ -4,8 +4,10 @@
 //! screen"), so the shoulders are **chosen**.
 
 use oag_core::buttons::{Button, Input};
+use oag_gameplay::cue::TouchCue;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
+use oag_ui::menu::nav::Nav;
 use oag_ui_screens::pause::PauseScreen;
 
 use super::{MenuStage, PauseView};
@@ -32,10 +34,23 @@ impl MenuStage {
         Some((at, view.card.as_mut()?))
     }
 
+    /// A page turned: the card's arrows post `NGP_Change`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`).
+    fn hear_page_turn(&mut self) {
+        self.menu.note_nav(Nav::Touch(TouchCue::Change));
+    }
+
     /// A click or a tap on the card turns a page. Whether the card took it.
     pub(crate) fn tap_pause_card(&mut self, point: (f32, f32)) -> bool {
-        self.turnable_card()
-            .is_some_and(|(at, card)| card.tap(at, point))
+        let Some((at, card)) = self.turnable_card() else {
+            return false;
+        };
+        let before = card.page();
+        let took = card.tap(at, point);
+        if card.page() != before {
+            self.hear_page_turn();
+        }
+        took
     }
 
     /// The shoulder buttons turn the card's pages.
@@ -46,7 +61,11 @@ impl MenuStage {
             }
             if let Some((_, card)) = self.turnable_card() {
                 input.consume_press(button);
+                let before = card.page();
                 card.turn(on);
+                if card.page() != before {
+                    self.hear_page_turn();
+                }
             }
         }
     }
