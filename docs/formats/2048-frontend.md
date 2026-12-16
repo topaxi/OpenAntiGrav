@@ -508,11 +508,11 @@ Textual corroboration only, no addresses, no names recovered or proposed:
   executable and not only by the XML that names them.
 - `"frontend.bnk"` exists as a real archive entry
   (`data/audio/sound/frontend.bnk`), matching `SoundManager_Construct`'s own
-  decompiled bank-path list in `game-boot.md`. **Resolved 2026-09-25: its
-  cues are unread because there are none to read** -
-  `oag_formats::sblk::Bank::sound_names()` on the extracted bank returns
-  empty, `HAS_NAME_TABLE` clear, so nothing in it can be addressed by name
-  the way a cue-based track is. `oag_title::Music::front_end` is filled from
+  decompiled bank-path list in `game-boot.md`. It is the front end's **effects**
+  bank: 27 cues under hashed, spelled names
+  ([menu-sounds.md](../ghidra/functions/vita-2048-eu-v104/menu-sounds.md)); an
+  earlier reading that it had no names predates the hashed-name reader and was
+  wrong. It holds no music, so `oag_title::Music::front_end` is filled from
   a standalone file instead: `data/audio/music/FEMusic/frontend_stereo.at9`,
   RIFF-wrapped ATRAC9 (the Vita's own codec - the new `oag_music::at9`
   decoder this needed), 48000 Hz stereo, a 302-second `fact` chunk. Beside

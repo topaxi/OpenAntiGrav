@@ -9,6 +9,7 @@
 //! frame rather than moving to `Stage::Menu`.
 
 use anyhow::Result;
+use oag_gameplay::cue::TouchCue;
 
 use crate::render::Renderer;
 use oag_ui_screens::endrace::touch::{self, Button, Layouts, Page, Summary};
@@ -59,6 +60,8 @@ pub(crate) struct Flow {
     since_finish: u32,
     /// A page has been left once, so the summary comes back with its numbers counted.
     turned: bool,
+    /// The sounds not yet played, oldest first.
+    sounds: [Option<TouchCue>; 4],
 }
 
 impl Flow {
@@ -71,6 +74,19 @@ impl Flow {
             on_page: 0,
             since_finish: 0,
             turned: false,
+            sounds: [Some(TouchCue::Summary), None, None, None],
+        }
+    }
+
+    /// The sounds the pages and tiles called for since the last call
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`).
+    pub(crate) fn take_sounds(&mut self) -> impl Iterator<Item = TouchCue> {
+        std::mem::take(&mut self.sounds).into_iter().flatten()
+    }
+
+    fn sound(&mut self, cue: TouchCue) {
+        if let Some(slot) = self.sounds.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(cue);
         }
     }
 
@@ -97,6 +113,13 @@ impl Flow {
     }
 
     fn go(&mut self, page: u8) {
+        if page != self.page {
+            self.sound(if page == 0 {
+                TouchCue::Summary
+            } else {
+                TouchCue::Objective
+            });
+        }
         self.turned |= page != self.page;
         self.page = page;
         self.on_page = 0;
@@ -136,7 +159,7 @@ impl Flow {
                 self.go((self.page + 1).min(self.pages - 1));
                 None
             }
-            Press::Confirm => self.takes_confirm().then(|| self.action_of(self.selected)),
+            Press::Confirm => self.confirm(self.selected),
         }
     }
 
@@ -144,7 +167,7 @@ impl Flow {
     /// the same guard as [`Press::Confirm`].
     pub(crate) fn tap_tile(&mut self, button: Button) -> Option<Action> {
         self.selected = button;
-        self.takes_confirm().then(|| self.action_of(button))
+        self.confirm(button)
     }
 
     /// A tap on the panel turns the page, wrapping, when there is more than one.
@@ -152,6 +175,13 @@ impl Flow {
         if self.pages > 1 {
             self.go((self.page + 1) % self.pages);
         }
+    }
+
+    fn confirm(&mut self, button: Button) -> Option<Action> {
+        self.takes_confirm().then(|| {
+            self.sound(TouchCue::Confirm);
+            self.action_of(button)
+        })
     }
 
     fn action_of(&self, button: Button) -> Action {
@@ -371,6 +401,23 @@ mod tests {
             flow.tick();
         }
         flow
+    }
+
+    #[test]
+    fn each_page_and_each_answered_tile_is_heard_once() {
+        let mut flow = Flow::new(true);
+        let heard = |flow: &mut Flow| flow.take_sounds().collect::<Vec<_>>();
+        assert_eq!(heard(&mut flow), [TouchCue::Summary]);
+        flow.press(Press::Confirm);
+        assert_eq!(heard(&mut flow), [], "an early confirm is eaten silently");
+        for _ in 0..PAGE_TICKS {
+            flow.tick();
+        }
+        assert_eq!(heard(&mut flow), [TouchCue::Objective]);
+        flow.tap_panel();
+        assert_eq!(heard(&mut flow), [TouchCue::Summary]);
+        flow.press(Press::Confirm);
+        assert_eq!(heard(&mut flow), [TouchCue::Confirm]);
     }
 
     #[test]

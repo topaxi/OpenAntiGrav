@@ -105,6 +105,11 @@ impl Session {
             Some(Hit::Panel) => flow.tap_panel(),
             None => {}
         }
+        let sounds: Vec<_> = flow
+            .take_sounds()
+            .map(oag_ui::menu::nav::Nav::Touch)
+            .collect();
+        self.play_navs(sounds);
         match action {
             Some(Action::Exit) => self.leave_finished_race(),
             Some(Action::Restart) => self.race_again(),

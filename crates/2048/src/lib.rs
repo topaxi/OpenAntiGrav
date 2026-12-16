@@ -24,10 +24,9 @@
 //!   event's card behind a `Blue2048` percentage box and a seven-triangle meter ([`loading`]);
 //!   the HD feature screen (kind 7) it also carries is started by no call site. See
 //!   `docs/formats/2048-loading.md`. [`Title::music`] is `Some` since 2026-09-25:
-//!   `data/audio/sound/frontend.bnk`, the bank this thread's own evidence
-//!   first pointed at, turned out to carry no name table at all (so it
-//!   cannot be what a cue name addresses); the front end's music is instead
-//!   a standalone RIFF-wrapped ATRAC9 file, `FEMusic/frontend_stereo.at9`,
+//!   `data/audio/sound/frontend.bnk` holds the front end's effects under
+//!   hashed names ([`race::FRONT_END_SOUNDS`]) and no music; the front end's
+//!   music is a standalone RIFF-wrapped ATRAC9 file, `FEMusic/frontend_stereo.at9`,
 //!   named the same way Pulse's and HD's front-end tracks are - see
 //!   [`names::FRONT_END_MUSIC`] and `docs/formats/2048-frontend.md`.
 //! - [`Title::exhaust`] and [`Title::flare`] are read since 2026-10-05, on HD's

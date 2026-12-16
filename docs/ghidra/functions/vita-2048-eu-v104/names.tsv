@@ -667,3 +667,4 @@
 0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
 0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md
 
+0x81263db8	function	Sound_PlayByName	80	menu-sounds.md
