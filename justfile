@@ -298,6 +298,13 @@ check-android-stack-script:
 [parallel]
 gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
+# The checks of `gate-affected` and `check` that compile nothing: `scripts/gate-run.sh`
+# runs them before it queues for the gate lock and ends there if one fails. They run again
+# under the lock, on the tree as it is then. `check-gate-run` holds this list to a subset
+# of both gates.
+[parallel]
+gate-early: fmt-check check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use
+
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
 # selection may hold no test of the kind this run takes.
@@ -342,18 +349,29 @@ test-data-affected:
 # runs it while it waits for the gate lock, so the lock is held for the checks and the
 # tests and not for the build. The same commands as the recipes they mirror (the
 # feature lists are shared variables), so a prebuild that falls behind a recipe costs the
-# lock a little compile and never a wrong answer. A failure here is not the gate's: the
-# gate rebuilds and reports it.
+# lock a little compile and never a wrong answer. A clippy failure ends the gate run if
+# the tree has not changed since (`gate-run.sh`); any other failure here is not the gate's:
+# the gate rebuilds and reports it.
 [parallel]
 gate-prep scope="affected": (prep-cargo scope) check-web (check-guests "--strict")
 
 prep-cargo scope:
     #!/usr/bin/env bash
     set -uo pipefail
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo clippy -p oag-net --lib --bins -- -D warnings
-    cargo clippy -p oag-bng-import -p oag-game -p oag-raceplay --features {{bng_features}},oag-bng-import/ground-truth --all-targets -- -D warnings
-    cargo clippy -p oag-modhost -p oag-raceplay -p oag-game --features {{ext_features}} --all-targets -- -D warnings
+    # A clippy step that fails here fails the gate too: `OAG_GATE_PREP_RED` tells
+    # `gate-run.sh`, which then ends without waiting for the lock.
+    clippy() {
+        cargo clippy "$@" -- -D warnings
+        local rc=$?
+        if [ "$rc" -eq 101 ]; then
+            [ -n "${OAG_GATE_PREP_RED:-}" ] && : >"$OAG_GATE_PREP_RED"
+            exit "$rc"
+        fi
+    }
+    clippy --workspace --all-targets
+    clippy -p oag-net --lib --bins
+    clippy -p oag-bng-import -p oag-game -p oag-raceplay --features {{bng_features}},oag-bng-import/ground-truth --all-targets
+    clippy -p oag-modhost -p oag-raceplay -p oag-game --features {{ext_features}} --all-targets
     cargo nextest run -p oag-game -p oag-raceplay --features {{bng_features}} --tests --cargo-profile quick --no-run
     cargo nextest run -p oag-modhost -p oag-raceplay --features oag-raceplay/extensions --lib --cargo-profile quick --no-run
     cargo nextest run --workspace --tests --cargo-profile quick --no-run
