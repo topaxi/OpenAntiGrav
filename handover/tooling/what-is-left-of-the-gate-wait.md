@@ -26,10 +26,6 @@ has the split of two days of gate time and what the pass record now saves.
   is baked into the test binaries (`strings` of `oag-disc::it` shows the
   worktree path), so no two worktrees build the same bytes. A first run in a
   fresh worktree pays in full.
-- **The split of `data/reference` is per package, not per binary.** A change in
-  `hd-boot-chain`, named by one `oag-game` test and `hd/src/tests.rs`, reruns every
-  `oag-game` binary (`gate-wall-time.md`, "A comparison picture reruns only its
-  readers"). Follow the `it_*.rs` `mod` lines if that directory starts moving.
 - **The CPU tail.** Summed test seconds of a lead run (four slices of
   2026-12-16): 13,832. The slowest are the Omega and 2048 shader censuses of
   `oag-mesh` (105, 89, 61, 58 s), `omega_normal_map` (88 s), the 2048 movie

@@ -458,9 +458,11 @@ again by a merge batch. `just lead-test-data --full` runs everything.
 normal day, and each change used to move every binary's fingerprint. Both left the
 shared inputs:
 
-- **`reference/`** is fingerprinted by subdirectory, per package: a package depends on
-  the subdirectories its `.rs` files name (comments and `#[ignore]` reasons aside).
-- **`texture-packs/`** is fingerprinted whole, for a package that names it or chooses a
+- **`reference/`** is fingerprinted by subdirectory, per test binary: a binary depends
+  on the subdirectories named by the `.rs` files its `mod` lines reach (comments and
+  `#[ignore]` reasons aside). A test file no root reaches, or one a `#[path]` or
+  `include!` points at, counts for every binary of its package, as does `src/`.
+- **`texture-packs/`** is fingerprinted whole, for a binary that names it or chooses a
   working directory (`current_dir`): the game's default mod search path lists
   `data/texture-packs` relative to it.
 
@@ -478,9 +480,13 @@ seconds are the summed `PASS` times of those binaries in the lead's four slice l
 | edit under | binaries rerun before | after | test seconds after |
 | --- | ---: | ---: | ---: |
 | `reference/compare-page`, `reference/decryption` | 128 | 0 | 0 |
-| `reference/hd-craft-ibl-probe` | 128 | 2 (`oag-vex`) | 134 |
-| `reference/hd-boot-chain` | 128 | 9 (`oag-game`, `oag-hd`) | 3,949 |
-| `texture-packs` | 128 | 18 | 8,423 |
+| `reference/hd-craft-ibl-probe` | 128 | 1 (`oag-vex::it`) | 132 |
+| `reference/hd-boot-chain` | 128 | 2 (`oag-game::it_h_l`, `oag-hd`) | 353 |
+| `texture-packs` | 128 | 9 | 5,081 |
+
+The first two are the ones that move daily; nothing under `texture-packs/` had changed
+since 2026-12-14. The first run after this landed reruns everything once in each
+worktree, as every fingerprint's composition changed.
 
 ## A red gate is found before it queues
 
