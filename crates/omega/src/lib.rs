@@ -129,7 +129,7 @@ pub const TITLE: &Title = &Title {
     },
     wingtip: Some(&oag_title::wingtip::Wingtip::hd_lineage(
         "/data/tex/smoke_trails_frame1_alpha.gnf",
-        oag_title::Origin::InheritedFrom("Wipeout HD"),
+        oag_title::Origin::Measured,
     )),
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").

@@ -214,3 +214,40 @@ not wired.
 
 **Wired** as `oag_title::exhaust::RibbonLaw` on 2048 and Omega; the decode and the missing depth fade follow the scene store
 (`crates/fx/shaders/exhaust.wesl`). **Omega: ported**, ring update `0x0173fec0`.
+
+## The wingtip contrails
+
+HD's `ShipWingtipVortices` node and `VortexLine` element
+([wingtip-vortices.md](../ps3-hdfury-eu/wingtip-vortices.md)), function for function: importer `0x813e7d34`, vtable
+`0x815156d8`, constructor `0x8129ad28`.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x8129ade6` | `ShipWingtipVortices_Update` | 88 | Reached through the importer's vtable. Pad force time or the Turbo flag sets `+0xe4` to 1.3 outside states 4 to 6; strength 0 below 50 units/s, `(v - 50) * 0.006`, 0.3 from 100, times timer / 1.3. |
+| `0x8127b0ea` | `VortexLine_Push` | 88 | Called by the update alone. Three nodes 60 degrees apart, velocity `-2.5` along the fan, life and birth width from the config at `0x81521db8`; the phase gains the step once a chain. |
+| `0x8127b280` | `VortexLine_Ctor` | 80 | Installs vtable `0x81514f58`, whose update is `0x8127b06e`. |
+| `0x8127a650` | `FatLine_Init` | 80 | The base constructor the above calls; same config fields, same order as HD's. |
+| `0x8127a712` | `FatLine_Update` | 80 | Ages every node, drops the dead, then the element's own update. |
+| `0x8127a8ac` | `FatLine_Render` | 80 | The line builder `0x81276ae8` for each chain pair; the pool's flush is `0x81276fba`. |
+
+| Quantity | HD | 2048 | How read | Confidence | Equal |
+| --- | --- | --- | --- | ---: | --- |
+| When it shows | a pad's force time or a Turbo, then 1.3 s | the same | `0x8129ade6` | 88 | yes |
+| Strength against speed | 0 under 50, 0.3 from 100 units/s | the same | `0x8129ade6` | 88 | yes |
+| Fade | strength falls with the timer, linear | the same | `0x8129ade6` | 88 | yes |
+| Width | 0.05 at birth, 1.5 at death, 0.7 s | the same | config, byte for byte | 92 | yes |
+| Drift | 2.5 units/s | the same | `0x8127b0ea` | 88 | yes |
+| Segments | 60 nodes a second on three chains | **30 a second** | one push an update at 30 Hz | 85 | **no**, not visible: the chains are straight between nodes |
+| Fan's turn | 0.06 a chain, 10.8 rad/s | **5.4 rad/s** | the same step, half the updates | 85 | **no** |
+| Colour and texture | white, `smoke_trails_frame1_alpha` | the same | config | 92 | yes |
+| Blend | `SrcAlpha`, `OneMinusSrcAlpha` | the same | flush `0x81276fba` | 80 | yes |
+
+**The original draws them by default, on every craft.** So does ours on 2048: `graphics.wingtip_contrails` only lends
+them to Pulse and Pure, which have none.
+
+**Wired** as `oag_title::wingtip::Wingtip::updated_at(30.0)`: this engine keeps its 60 pushes a second and turns the
+fan by half a step.
+
+**Omega: checked, HD's.** `ShipWingtipVortices_Update` is `0x01773000` (vtable `0x01995228`): the same trigger, 1.3 s,
+50 and 100 units/s, `(v - 50) * 0.0046153846` (0.006 / 1.3), drift 2.5 and one push an update, at 60 Hz (85). The last
+gap in its lineage, the update and the push, is closed, so its numbers are now `Measured`.

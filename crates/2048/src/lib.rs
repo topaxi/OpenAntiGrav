@@ -141,10 +141,14 @@ pub const TITLE: &Title = &Title {
     // **Per team, on HD's shape**: `EngineFlare.vex` beside each hull and the
     // two groups its tree hangs, `EF_Main` and `EF_Boost`, read off every
     // shipped file. The sprite literal is the executable's own.
-    wingtip: Some(&oag_title::wingtip::Wingtip::hd_lineage(
-        "/data/tex/smoke_trails_frame1_alpha.gxt",
-        oag_title::Origin::InheritedFrom("Wipeout HD"),
-    )),
+    // HD's class and numbers, read in this title's own executable, pushed at its 30 Hz.
+    wingtip: Some(
+        &oag_title::wingtip::Wingtip::hd_lineage(
+            "/data/tex/smoke_trails_frame1_alpha.gxt",
+            oag_title::Origin::Measured,
+        )
+        .updated_at(30.0),
+    ),
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
     // Read in this title's own executable (`docs/gameplay/pickups.md`, "2048's pad sets").

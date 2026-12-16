@@ -189,7 +189,8 @@ fn a_craft_under_a_speed_pad_lays_two_ribbons_that_fade_out() {
 }
 
 /// 2048 and Omega carry the same two locators per hull and the same ribbon texture in their own
-/// container (`.gxt`, `.gnf`), so a pad takes the same two elements: HD's config by lineage.
+/// container (`.gxt`, `.gnf`), so a pad takes the same two elements, by the numbers read in each
+/// executable.
 #[test]
 #[ignore = "needs 2048's and Omega's packages"]
 fn the_lineage_titles_lay_the_contrail_under_a_pad_too() {
@@ -214,11 +215,8 @@ fn the_lineage_titles_lay_the_contrail_under_a_pad_too() {
             .as_ref()
             .unwrap_or_else(|| panic!("{image}: no contrail assets: {:?}", loaded.report));
         assert!(
-            matches!(
-                assets.config.origin,
-                oag_title::Origin::InheritedFrom("Wipeout HD")
-            ),
-            "{image}: labelled inherited from HD"
+            matches!(assets.config.origin, oag_title::Origin::Measured),
+            "{image}: labelled as read from its own executable"
         );
         let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
         for _ in 0..10 {

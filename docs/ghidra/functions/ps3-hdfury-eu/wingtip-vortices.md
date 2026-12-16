@@ -329,9 +329,8 @@ The `_c1` and `_n1` variants repeat the base hull's pair with small offsets (Fei
   100 nodes, step `0.06`, radius `0.8`. Two functions reference it, `FUN_81275c78` (passes
   it, the manager's constructor's place) and `FUN_81276566` (writes it, the colour
   initializer's). **Ported** (2026-11-09, `hd-wingtip-wire`): the config, locators and `.gxt` texture
-  are wired by lineage, labelled inherited from HD; the update and push
-  were not read (`0.006`, the speed ramp's slope, is not in the image, so the ramp is
-  written differently or lives elsewhere; the next lane starts from the importer string).
+  are wired. The update and the push are read (2026-12-16): HD's, run at 30 Hz, so the fan turns at half the rate
+  ([exhaust.md](../vita-2048-eu-v104/exhaust.md), "The wingtip contrails").
 - **Omega** (`data03.psarc`): the same two nodes at the same coordinates on Feisar and
   Zone. `eboot.bin` carries `ShipWingtipVortices_Importer.cpp`/`.h`, the string
   `wingtip` and `smoke_trails_frame1`, and **the ribbon's colour and first four floats**
@@ -339,9 +338,9 @@ The `_c1` and `_n1` variants repeat the base hull's pair with small offsets (Fei
   `0.05`, `1.5`, `0.7`, `0.025`. The layout differs: the next 16 bytes are the
   `ThickLine` block's colour `(0.729, 1, 1, 1)`, so the texture, counts, step and radius
   are held elsewhere. Its one reader is `FUN_016fb470` (`0x016fb5b0`, `0x016fb81e`).
-  `0.006` is not in the image either. **Ported** (2026-11-09, `hd-wingtip-wire`) for the ribbon, by lineage and
-  labelled inherited from HD (`/data/tex/smoke_trails_frame1_alpha.gnf` loads, 1024x128); **not read** for the
-  update, the push, the counts and the radius (next address: `FUN_016fb470`).
+  `0.006` is not in the image either. **Ported** (2026-11-09, `hd-wingtip-wire`) for the ribbon
+  (`/data/tex/smoke_trails_frame1_alpha.gnf` loads, 1024x128). The update and the push are read
+  (2026-12-16, `0x01773000`): HD's, at 60 Hz. The counts and the radius are taken by lineage (`FUN_016fb470`).
 - **Pulse** authors none: its class table stops at `0x3eb` ([vex-classes.md](vex-classes.md)). **Pure** likewise.
   Both ship the lateral `Ship Collision Fx` pair at the HD wing-tip points, so ours lends HD's ribbon from them behind
   `graphics.wingtip_contrails` (off by default; **chosen, not measured**,
