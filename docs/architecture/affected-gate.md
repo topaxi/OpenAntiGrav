@@ -11,6 +11,8 @@ are the safety net for every miss named here
 ([`workspace-layout.md`](workspace-layout.md), "Test-data suite measurements",
 has the suite's own history).
 
+Of the selected tests, `test-data-affected` then skips the binaries whose selected tests already passed unchanged ([`gate-wall-time.md`](gate-wall-time.md), "Affected runs skip what already passed").
+
 Reproduce any table here from a full `just test-data` log:
 
 ```sh

@@ -373,6 +373,71 @@ roughly a sixth, not as a second count.
 An Omega race load still asks for four slots; at 6 it leaves two, and the runs above
 included those loads beside other games.
 
+## Affected runs skip what already passed
+
+Measured 2026-12-16 from `gate-times.tsv`, rows of 2026-12-15 and 16 (power profile
+not logged; the workstation was on balanced on the 16th):
+
+| who, recipe | runs | lock wait | hold |
+| --- | ---: | ---: | ---: |
+| member `test-data-affected` | 77 | 29,825 s | **49,129 s** |
+| member `gate-affected` | 132 | 49,873 s | 21,646 s |
+| lead `check` | 24 | 5,767 s | 4,396 s |
+
+Two thirds of the held time was member disc runs, and 30 of 72 of those that ran
+longer than a minute were a repeat in the same worktree (20,111 s, 9,505 s of it
+straight after a red). `test-data-affected` called nextest directly, so a rerun paid
+for everything again, and the lead's sliced runs, which did use the pass record, had
+skipped nothing in any of their last ten runs: `data_inputs` hashed every directory
+under `data/`, and a Deck build, a Ghidra build or an emulator save changed it.
+
+Now `test-data-affected` runs `scripts/test-data.py affected`, and both share one
+fingerprint (`scripts/test-data.py`, "The fingerprint"):
+
+- **What an affected run records.** Per binary and fingerprint, the names that
+  passed. A binary is skipped when every selected test is among them, or the whole
+  binary passed in a `test-data` run. Anything but `PASS` in a binary drops both
+  records for that fingerprint, so the next run runs all of its selected tests.
+- **What no longer invalidates.** `gate-run.sh`'s own `OAG_GATE_*` variables (two
+  are fresh temporary names, so through the gate no run could ever match the last
+  one), `data/` directories nothing reads
+  (`DATA_UNREAD`; the selftest fails when a crate or asset names one), nested
+  `.git`, and the files at the top of `data/`. A run that follows another in the
+  same worktree prints which shared inputs changed.
+- **A stopped run no longer lends its fingerprints.** A sliced run is named by its
+  binaries and flags, so a red or killed run's state was picked up by the next one,
+  which recorded its passes under the old inputs. Slice 1 now starts over.
+- **The mod submodules are hashed by content** (`checkout_inputs`): `git ls-files`
+  lists each as one path, so neither a moved pointer nor a missing
+  `submodule update` changed anything.
+- **What now does, and did not.** The scripts a test names, with what they import
+  (not all of `scripts/`: 23 of the last 60 merges touched it, 4 touched one of
+  these), every crate `.rs`
+  for the census that reads sources (`SOURCE_READERS`), the kernel release and the
+  Vulkan libraries. The first two were stale-skip holes, unreached only because
+  nothing was ever skipped.
+- **What it still cannot see.** A driver that is not a `libvulkan*` file in
+  `/usr/lib`, and anything a test reads outside the repository and `data/`. A flaky
+  test that passed once on a binary is not run again on it. `OAG_TEST_DATA_FULL=1`
+  runs everything selected.
+
+Measured 2026-12-16, balanced profile, the shared lock, other lanes working:
+
+| case | paid | skipped |
+| --- | ---: | ---: |
+| `just lead-test-data` on a tree it had just passed (load about 55), slices held | 297, 199, 212, 219 s | **5, 4, 5, 4 s**, 16,364 tests |
+| `scripts/gate-run.sh test-data-affected` with a function appended to `oag-raceplay`, then twice more unchanged (load 40, 35, 27) | 565 s, 2,723 tests | **5 s, 5 s** |
+| an ignored test that panics, added to `oag-bytes`, two affected runs | red | red again; `oag-disc` beside it skipped |
+
+The lead row predates the `OAG_GATE_*`, script and submodule changes, which leave the
+skip path as it was. Do not expect every rerun to be that short. Of the 30 repeats
+above, 6 had no commit between them (3,869 s) and 5 changed only tests (3,576 s);
+those are the expected win, in full or in part. The 17 that changed sources
+(11,489 s) rerun every binary that links the change.
+
+**The lead's gate now skips too**, so a flaky test in an unchanged binary is not met
+again by a merge batch. `just lead-test-data --full` runs everything.
+
 ## A drive's `until` is paced, its `ticks` is not
 
 A drive script's `until` spends one tick of real time (16.7 ms) per waiting
