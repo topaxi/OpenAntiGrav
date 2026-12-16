@@ -452,6 +452,15 @@ fn the_button_hints_are_click_targets_on_the_discs_face() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let (face, role) = loaded.label_face.clone().expect("the label face");
+    // The substitutes swap into a stand-in cell, so there is one per stand-in only if the face
+    // was given that cell.
+    let xbox = oag_ui::prompt::art_index("xbox-a").expect("the art");
+    for index in 0..oag_2048::prompts::PROMPTS.glyphs.len() {
+        assert!(
+            face.cell(oag_ui::prompt::sub_char(index, xbox)).is_some(),
+            "stand-in {index} has no glyph in the label face"
+        );
+    }
     let substitution = oag_ui::prompt::Substitution::reading(oag_2048::prompts::PROMPTS);
     let pressed = |walk: &Walk| {
         let list = walk.frontend.draw_list();
