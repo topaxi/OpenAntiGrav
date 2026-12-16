@@ -258,13 +258,23 @@ fn solid_picture(
     pictures: &mut super::Pictures,
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> bool {
+    let solid_texels = |texture: &crate::mesh::ModelTexture| match &texture.texels {
+        crate::mesh::Texels::Rgba8(rgba) => {
+            Some(rgba.as_chunks::<4>().0.iter().all(|t| t[3] == u8::MAX))
+        }
+        _ => None,
+    };
+    if let Some(Ok((texture, _))) = pictures.get(path)
+        && let Some(solid) = solid_texels(texture)
+    {
+        return solid;
+    }
     let Some((texture, form)) =
         textures(path).and_then(|blob| super::decode_texture_form(path, &blob))
     else {
         return false;
     };
-    let solid = matches!(&texture.texels, crate::mesh::Texels::Rgba8(rgba)
-        if rgba.as_chunks::<4>().0.iter().all(|t| t[3] == u8::MAX));
+    let solid = solid_texels(&texture) == Some(true);
     pictures.entry(path.to_string()).or_insert_with(|| {
         let texture = crate::mesh_render::offer_to_texture_sink(texture);
         Ok((std::sync::Arc::new(texture), form))

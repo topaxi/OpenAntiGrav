@@ -1474,6 +1474,9 @@ this whole positional mapping carries.
 
 ### Why node-to-submesh correlation is positional here, not addressed
 
+**Superseded (2026-12-16):** the meshes join their `.vex` nodes by shape name ("2048's original countdown", below). The
+text here records the first reading.
+
 **This container has no hash, no name, nothing to address a chunk by at
 all** - `oag_rcs::rcsmodel::psp2`'s own module doc states this plainly:
 every HD chunk is found through a `Mesh` node's `+0x30` hash, and 2048's
