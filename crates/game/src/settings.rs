@@ -67,6 +67,7 @@ use serde::{Deserialize, Serialize};
 
 use oag_mesh::mesh_render::Anisotropy;
 
+pub mod background;
 mod controls;
 pub mod launcher;
 mod music_profile;
@@ -1447,15 +1448,8 @@ pub fn menu_seeds(
 /// Propagates a directory that cannot be created and a file that cannot be
 /// written.
 pub fn save(settings: &Settings) -> Result<()> {
-    let Some(path) = path() else {
-        return Ok(());
-    };
-    let text = render(settings)?;
-    if let Some(parent) = path.parent() {
-        crate::profile::create_dir_all(parent)
-            .with_context(|| format!("creating {}", parent.display()))?;
-    }
-    crate::profile::write(&path, text).with_context(|| format!("writing {}", path.display()))
+    background::finish_background_saves();
+    background::write(settings)
 }
 
 #[cfg(test)]

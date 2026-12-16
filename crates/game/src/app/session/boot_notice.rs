@@ -50,8 +50,6 @@ pub(crate) struct BootNotice {
     line: f32,
     scale: f32,
     answers: Answers,
-    /// The settings write of the last "don't show again", off the frame thread.
-    save: Option<oag_thread::Task<()>>,
 }
 
 impl BootNotice {
@@ -82,7 +80,6 @@ impl BootNotice {
                 TEXT_SCALE
             },
             answers,
-            save: None,
         };
         notice.open_head();
         Some(notice)
@@ -138,12 +135,7 @@ impl BootNotice {
             Outcome::Cancelled => false,
         };
         if self.queue.answer(remember, &mut settings.notices) {
-            let written = settings.clone();
-            self.save = Some(oag_thread::Task::spawn("notice-save", move || {
-                if let Err(why) = crate::settings::save(&written) {
-                    log::warn!("could not keep the notice answer: {why:#}");
-                }
-            }));
+            crate::settings::background::save_in_background(settings);
         }
         self.open_head();
     }
