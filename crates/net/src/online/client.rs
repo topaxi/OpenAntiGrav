@@ -49,6 +49,8 @@ pub struct LobbyClient {
     pub left: Option<String>,
     /// The newest refusal.
     pub refused: Option<(Refusal, String)>,
+    /// What of this person's mods the server room just asked for does not race, once.
+    pub room_mods: Option<RoomMods>,
     /// A race the lobby asked this machine to host; taken with [`Self::take_launch`].
     launch: Option<(u32, RaceJob)>,
     /// Inputs the lobby asked this machine, as a room's host, to show: `(room, seat, tick)`.
@@ -59,6 +61,46 @@ pub struct LobbyClient {
 
 /// Challenges a host keeps unanswered at most; past it the oldest is dropped.
 const MAX_CHALLENGES: usize = 64;
+
+/// The race mods of this person's that a server room does not race ([`Message::RoomMods`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomMods {
+    /// Theirs the server does not hold: the room was not made.
+    pub absent: Vec<oag_replay::RaceMod>,
+    /// The server's entry of each it holds another version of: the room was not made.
+    pub differing: Vec<oag_replay::RaceMod>,
+    /// Theirs that run code: the room was made without them.
+    pub left_out: Vec<oag_replay::RaceMod>,
+}
+
+impl RoomMods {
+    /// Whether no room was made.
+    #[must_use]
+    pub fn refused(&self) -> bool {
+        !self.absent.is_empty() || !self.differing.is_empty()
+    }
+}
+
+impl std::fmt::Display for RoomMods {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let said: Vec<String> = [
+            (
+                "the server has another version of your mods",
+                &self.differing,
+            ),
+            ("the server does not have your mods", &self.absent),
+            ("not raced, the server runs no mod code", &self.left_out),
+        ]
+        .into_iter()
+        .filter(|(_, mods)| !mods.is_empty())
+        .map(|(sentence, mods)| {
+            let names: Vec<String> = mods.iter().map(oag_replay::RaceMod::label).collect();
+            format!("{sentence}: {}", names.join(", "))
+        })
+        .collect();
+        f.write_str(&said.join("; "))
+    }
+}
 
 impl LobbyClient {
     /// Says hello on `link` as `name`, able to race `titles` (each with its platform and content); `token` is an earlier
@@ -87,6 +129,7 @@ impl LobbyClient {
             handoff: None,
             left: None,
             refused: None,
+            room_mods: None,
             launch: None,
             challenges: Vec::new(),
             outgoing: std::collections::VecDeque::new(),
@@ -159,6 +202,21 @@ impl LobbyClient {
                     self.challenges.push((room, seat, tick));
                 }
                 Ok(Message::Rejected { code, text }) => self.refused = Some((code, text)),
+                Ok(Message::RoomMods {
+                    absent,
+                    differing,
+                    left_out,
+                }) => {
+                    let said = RoomMods {
+                        absent,
+                        differing,
+                        left_out,
+                    };
+                    if said.refused() {
+                        self.refused = Some((Refusal::Content, said.to_string()));
+                    }
+                    self.room_mods = Some(said);
+                }
                 Ok(other) => log::warn!("lobby: unexpected {other:?}"),
                 Err(e) => log::warn!("lobby: {e}"),
             }

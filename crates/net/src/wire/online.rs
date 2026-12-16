@@ -36,6 +36,9 @@ pub struct Edition {
     pub mods: Vec<oag_replay::RaceMod>,
     /// Every race-changing mod installed, on or off: what a room it joins may mount.
     pub installed: Vec<crate::race_mods::Installed>,
+    /// The whole-mod hashes of those in [`Self::mods`] that run code: a server room leaves
+    /// them out. On a server's own edition, those of its folder.
+    pub runs_code: Vec<oag_replay::ContentHash>,
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
@@ -440,6 +443,16 @@ pub enum Message {
         /// A player host's public key, which signs its checkpoints; all zero for a server race.
         host_key: [u8; 32],
     },
+    /// Lobby to the person making a server room: what of their mods it will not race. With
+    /// `absent` or `differing` not empty the room was not made.
+    RoomMods {
+        /// Race mods of theirs the server does not hold.
+        absent: Vec<oag_replay::RaceMod>,
+        /// The server's own entry of each mod of theirs it holds another version of.
+        differing: Vec<oag_replay::RaceMod>,
+        /// Mods of theirs that run code, left out of the room.
+        left_out: Vec<oag_replay::RaceMod>,
+    },
     /// Lobby to client: refused, and why.
     Rejected {
         /// The named reason.
@@ -557,6 +570,11 @@ fn put_editions(out: &mut Vec<u8>, list: &[Edition]) {
         put_string(out, &e.build);
         crate::race_mods::put(out, &e.mods);
         crate::race_mods::put_installed(out, &e.installed);
+        let code = &e.runs_code[..e.runs_code.len().min(crate::race_mods::MAX_MODS)];
+        out.push(u8::try_from(code.len()).unwrap_or(u8::MAX));
+        for hash in code {
+            out.extend_from_slice(hash);
+        }
     }
 }
 
@@ -571,9 +589,18 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
                 build: r.string()?,
                 mods: crate::race_mods::take(r)?,
                 installed: crate::race_mods::take_installed(r)?,
+                runs_code: take_hashes(r)?,
             })
         })
         .collect()
+}
+
+fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<[u8; 32]>, Malformed> {
+    let count = usize::from(r.u8()?);
+    if count > crate::race_mods::MAX_MODS {
+        return Err(Malformed("too many race mods"));
+    }
+    (0..count).map(|_| take_key(r)).collect()
 }
 
 fn put_settings(out: &mut Vec<u8>, s: &RoomSettings) {
@@ -818,6 +845,16 @@ impl Message {
                 out.extend_from_slice(params);
                 out.extend_from_slice(host_key);
             }
+            Self::RoomMods {
+                absent,
+                differing,
+                left_out,
+            } => {
+                out.push(0x38);
+                crate::race_mods::put(&mut out, absent);
+                crate::race_mods::put(&mut out, differing);
+                crate::race_mods::put(&mut out, left_out);
+            }
             Self::Rejected { code, text } => {
                 out.push(0x35);
                 out.push(code.byte());
@@ -956,6 +993,11 @@ impl Message {
                     host_key: take_key(&mut r)?,
                 }
             }
+            0x38 => Self::RoomMods {
+                absent: crate::race_mods::take(&mut r)?,
+                differing: crate::race_mods::take(&mut r)?,
+                left_out: crate::race_mods::take(&mut r)?,
+            },
             0x35 => Self::Rejected {
                 code: Refusal::from_byte(r.u8()?)?,
                 text: r.string()?,
@@ -1011,6 +1053,7 @@ mod tests {
                     Edition {
                         mods: Vec::new(),
                         installed: Vec::new(),
+                        runs_code: vec![[6; 32]],
                         title: "Wipeout Pulse".into(),
                         platform: "PSP".into(),
                         content: 0xABCD,
@@ -1039,6 +1082,14 @@ mod tests {
                 tick: 300,
             },
             Message::ListRooms,
+            Message::RoomMods {
+                absent: vec![oag_replay::RaceMod {
+                    id: "a".into(),
+                    ..oag_replay::RaceMod::default()
+                }],
+                differing: Vec::new(),
+                left_out: Vec::new(),
+            },
             Message::CreateRoom(settings()),
             Message::JoinRoom { room: 9 },
             Message::Edit(settings()),
@@ -1151,6 +1202,34 @@ mod tests {
                 text: "no".into(),
             };
             assert_eq!(Message::decode(&message.encode()), Ok(message));
+        }
+    }
+
+    /// A hello made by hand: the counts a client may claim, past what any list here holds.
+    #[test]
+    fn a_hello_claiming_an_oversized_mod_list_is_refused_by_name() {
+        let edition = |mods: u8, code: u8| {
+            let mut out = vec![0x20];
+            out.extend_from_slice(&MAGIC);
+            out.extend_from_slice(&PROTOCOL.to_le_bytes());
+            put_string(&mut out, "x");
+            out.push(1);
+            put_string(&mut out, "Wipeout Pulse");
+            put_string(&mut out, "PSP");
+            out.extend_from_slice(&0u64.to_le_bytes());
+            put_string(&mut out, "b");
+            out.push(mods);
+            if mods == 0 {
+                out.push(0);
+                out.push(code);
+            }
+            out
+        };
+        for hello in [edition(u8::MAX, 0), edition(0, u8::MAX)] {
+            assert_eq!(
+                Message::decode(&hello),
+                Err(Malformed("too many race mods"))
+            );
         }
     }
 

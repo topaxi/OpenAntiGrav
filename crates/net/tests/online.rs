@@ -23,6 +23,7 @@ pub(crate) fn edition() -> Edition {
     Edition {
         mods: Vec::new(),
         installed: Vec::new(),
+        runs_code: Vec::new(),
         title: TITLE.into(),
         platform: "PSP".into(),
         content: 0,

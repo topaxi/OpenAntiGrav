@@ -176,14 +176,39 @@ pub fn files_reader(module: &oag_mod::Mod) -> Files {
     })
 }
 
-/// A race lists mods this machine does not have.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Missing(pub Vec<RaceMod>);
+/// A race lists mods this machine does not have as they are listed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Missing {
+    /// No mod of this id is installed.
+    pub absent: Vec<RaceMod>,
+    /// A mod of this id is installed, and it is not the one listed.
+    pub differing: Vec<RaceMod>,
+}
+
+impl Missing {
+    /// Every listed mod that cannot be mounted, either way.
+    pub fn all(&self) -> impl Iterator<Item = &RaceMod> {
+        self.differing.iter().chain(&self.absent)
+    }
+}
 
 impl fmt::Display for Missing {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<String> = self.0.iter().map(RaceMod::label).collect();
-        write!(f, "you do not have the race's mods: {}", names.join(", "))
+        let said: Vec<String> = [
+            (
+                "you have another version of the race's mods",
+                &self.differing,
+            ),
+            ("you do not have the race's mods", &self.absent),
+        ]
+        .into_iter()
+        .filter(|(_, mods)| !mods.is_empty())
+        .map(|(sentence, mods)| {
+            let names: Vec<String> = mods.iter().map(RaceMod::label).collect();
+            format!("{sentence}: {}", names.join(", "))
+        })
+        .collect();
+        f.write_str(&said.join("; "))
     }
 }
 
@@ -356,7 +381,7 @@ pub fn found<'a>(
         .iter()
         .map(|&m| (identity.of_mod(m), m))
         .collect();
-    let mut absent = Vec::new();
+    let mut missing = Missing::default();
     let mut mounted: Vec<&oag_mod::Mod> = Vec::new();
     for entry in listed {
         let wanted = identity.of_entry(entry);
@@ -366,11 +391,14 @@ pub fn found<'a>(
             .or_else(|| same().next())
         {
             Some((_, m)) => mounted.push(m),
-            None => absent.push(entry.clone()),
+            None if candidates.iter().any(|(_, m)| m.manifest.id == entry.id) => {
+                missing.differing.push(entry.clone());
+            }
+            None => missing.absent.push(entry.clone()),
         }
     }
-    if !absent.is_empty() {
-        return Err(Missing(absent));
+    if missing != Missing::default() {
+        return Err(missing);
     }
     mounted.extend(others.filter(|m| listed.iter().all(|entry| entry.id != m.manifest.id)));
     mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));

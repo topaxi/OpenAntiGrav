@@ -596,3 +596,34 @@ fn a_guest_in_a_player_hosted_room_is_told_what_the_mark_means() {
         "the host knows"
     );
 }
+
+/// What a lobby says of a server room's mods reads in the game's own words, the server's
+/// version named, and stands over the lobby's English.
+#[test]
+fn a_servers_answer_about_mods_is_said_from_the_string_table() {
+    let entry = |id: &str, version: &str| oag_replay::RaceMod {
+        id: id.into(),
+        name: "Test".into(),
+        version: version.into(),
+        ..oag_replay::RaceMod::default()
+    };
+    let strings = oag_ui::language::StringTable::from_xml(
+        r#"<E><Entry ID="OAG_ONLINE_SERVER_LACKS_MODS" String="L:"></Entry></E>"#,
+    );
+    let said = oag_net::online::client::RoomMods {
+        absent: vec![entry("a", "1.0.0")],
+        differing: vec![entry("b", "2.0.0")],
+        left_out: vec![entry("c", "3.0.0")],
+    };
+    let line = crate::lan_list::server_mods_line(&said, &strings);
+    assert_eq!(
+        line,
+        "THE SERVER HAS ANOTHER VERSION OF: TEST (B) 2.0.0 L: TEST (A) 1.0.0 \
+         NOT RACED, THE SERVER RUNS NO MOD CODE: TEST (C) 3.0.0"
+    );
+    let code = oag_net::wire::online::Refusal::Content;
+    assert_eq!(
+        crate::lan_list::refusal_line(code, "english".into(), Some(line.clone()), None),
+        line
+    );
+}

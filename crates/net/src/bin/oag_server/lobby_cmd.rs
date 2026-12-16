@@ -33,9 +33,9 @@ pub struct Args {
     /// The first title found is the default when none is given.
     #[arg(long = "image")]
     images: Vec<String>,
-    /// A folder of mods every server room races with: the data-only race mods in it that are on
-    /// by default (rebalance, in the official mods). A mod that runs code is left out. Off when
-    /// not given; `OAG_MODS` and the game's mod folders are never read.
+    /// A folder of mods a server room can race: a room races those its creator has on, and
+    /// each only when this folder holds the identical mod. A mod that runs code is never raced.
+    /// No mods when not given; `OAG_MODS` and the game's mod folders are never read.
     #[arg(long)]
     mods: Option<std::path::PathBuf>,
     /// Another name the lobby's certificate is valid for, repeatable. Clients pin the hash,
@@ -111,7 +111,7 @@ pub fn run(args: &Args) -> Result<()> {
         let listed = mods.race_mods(opened.title.name);
         if !listed.is_empty() {
             let names: Vec<String> = listed.iter().map(|m| m.label()).collect();
-            info!("{} races with {}", opened.title.name, names.join(", "));
+            info!("{} can race {}", opened.title.name, names.join(", "));
         }
         editions.push(Edition {
             installed: listed
@@ -123,6 +123,7 @@ pub fn run(args: &Args) -> Result<()> {
                 .collect(),
             content: oag_net::race_mods::overall_hash(&listed),
             mods: listed,
+            runs_code: mods.code_mods(opened.title.name),
             title: opened.title.name.to_string(),
             platform,
             build: oag_net::BUILD_VERSION.to_string(),
@@ -201,7 +202,7 @@ fn server_mods(folder: Option<&Path>) -> Result<(Option<PathBuf>, ServerMods)> {
         warn!("mods: {reason}");
     }
     for name in left.code {
-        warn!("mods: {name} runs code, which this server does not do: left out");
+        warn!("mods: {name} runs code, which this server does not do: never raced");
     }
     Ok((Some(folder), mods))
 }

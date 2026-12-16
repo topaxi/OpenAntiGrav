@@ -122,6 +122,7 @@ fn edition(listed: &[RaceMod], installed: Vec<Installed>) -> Edition {
         content: overall_hash(listed),
         mods: listed.to_vec(),
         installed,
+        runs_code: Vec::new(),
         build: "b".into(),
     }
 }
@@ -206,7 +207,13 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
         server
             .connect(1, "joiner", vec![off.clone()])
             .expect("name");
-        server.handle(1, Message::CreateRoom(settings()));
+        server
+            .connect(4, "maker", vec![mine.clone()])
+            .expect("name");
+        server.handle(4, Message::CreateRoom(settings()));
+        let room = server.list(4)[0].id;
+        server.take_outbox();
+        server.handle(1, Message::JoinRoom { room });
         let (code, text) = refusal(&mut server, 1);
         assert_eq!(code, Refusal::Content);
         assert!(
@@ -251,4 +258,63 @@ fn a_network_race_mounts_the_hosts_copy_and_never_the_joiners_differing_one() {
     assert_eq!(pick(&[&mine, &host]).unwrap(), [host.label()]);
     assert!(pick(&[&mine]).is_err(), "not the host's mod");
     assert!(race_layering(&[&mine], &listed, std::iter::empty()).is_err());
+}
+
+/// Every file under `dir` with its bytes.
+fn contents(dir: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            out.extend(contents(&path));
+        } else {
+            out.push((path.clone(), std::fs::read(&path).unwrap()));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A server's folder is what it can race: a mod that ships off is there, one that runs code is
+/// never mounted, and serving it changes no file.
+#[test]
+fn a_server_folder_holds_off_mods_never_mounts_code_and_is_left_as_it_was() {
+    let root = oag_testdata::scratch::dir("server-folder");
+    let off = MANIFEST.replace("[mod]\n", "[mod]\ndefault-enabled = false\n");
+    let code = MANIFEST.replace("test.mod", "test.code")
+        + "[extension]\nsimulation = true\napi = 1\n[extension.rules]\nmodule = \"ext/r.wasm\"\n";
+    for (mod_dir, manifest) in [("off", &off), ("code", &code)] {
+        for (name, text) in FILES {
+            write(&root.join(mod_dir), name, text);
+        }
+        write(&root.join(mod_dir), "oag-mod.toml", manifest);
+        write(&root.join(mod_dir), "ext/r.wasm", "not run");
+    }
+    let before = contents(&root);
+    let (server, left) = oag_net::server_mods::ServerMods::load(&root).unwrap();
+    assert_eq!(left.failed, Vec::<String>::new());
+    assert_eq!(left.code, ["Test (test.code)"]);
+    let ids: Vec<String> = server.race_mods(TITLE).into_iter().map(|m| m.id).collect();
+    assert_eq!(ids, ["test.mod"]);
+    let code_mod = oag_mod::Mod::open(&root.join("code")).unwrap();
+    assert_eq!(server.code_mods(TITLE), [whole_hash(&code_mod)]);
+    assert_eq!(contents(&root), before, "serving writes nothing");
+}
+
+#[test]
+fn a_load_names_another_version_apart_from_a_mod_that_is_not_there() {
+    let (_h, host) = folder("missing-host", None);
+    let (_j, mine) = folder("missing-mine", Some(("icons/badge.png", "other")));
+    let listed = entry(&host, Vec::new());
+    let absent = RaceMod {
+        id: "test.gone".into(),
+        whole: [1; 32],
+        ..listed.clone()
+    };
+    let error = race_layering(&[&mine], &[listed, absent], std::iter::empty()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "you have another version of the race's mods: Test (test.mod) 1.0.0; \
+         you do not have the race's mods: Test (test.gone) 1.0.0"
+    );
 }

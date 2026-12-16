@@ -1,16 +1,17 @@
-//! The mods an `oag-server` races: the data-only race mods of the one folder `--mods` names, at
-//! their own defaults (`docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`).
+//! The mods an `oag-server` can race: the data-only race mods of the one folder `--mods` names,
+//! whatever their switches say. Which of them a room races is its creator's choice
+//! (`docs/architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md`).
 //!
 //! Nothing else is read: no `OAG_MODS`, no search path, no player's switches. A mod that runs
-//! code (`[extension]`) is left out. What a mod is and what a load mounts of it is
+//! code (`[extension]`) is never mounted. What a mod is and what a load mounts of it is
 //! [`oag_raceplay::race_mods::mounting`], the game's own.
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use oag_raceplay::Race;
-use oag_raceplay::race_mods::mounting::{entry, race_candidates, race_layering};
-use oag_replay::RaceMod;
+use oag_raceplay::race_mods::mounting::{entry, race_candidates, race_layering, whole_hash};
+use oag_replay::{ContentHash, RaceMod};
 use oag_source::layers::{Layering, slug_of};
 
 use crate::wire::RaceParams;
@@ -19,6 +20,8 @@ use crate::wire::RaceParams;
 #[derive(Debug, Default, Clone)]
 pub struct ServerMods {
     mods: Vec<oag_mod::Mod>,
+    /// The mods that run code: only their hashes are used, to leave them out of a room.
+    code: Vec<oag_mod::Mod>,
 }
 
 /// What [`ServerMods::load`] did not take, for the caller's log.
@@ -31,8 +34,7 @@ pub struct LeftOut {
 }
 
 impl ServerMods {
-    /// The mods directly inside `folder` that a fresh install would have on and that run no
-    /// code.
+    /// The mods directly inside `folder`, those that run code set apart.
     ///
     /// # Errors
     ///
@@ -47,25 +49,35 @@ impl ServerMods {
             failed: found.failed.iter().map(|f| f.reason.clone()).collect(),
             ..LeftOut::default()
         };
-        let mut mods = Vec::new();
+        let (mut mods, mut code) = (Vec::new(), Vec::new());
         for m in found.mods {
             if m.manifest.extension.is_some() {
                 left.code
                     .push(format!("{} ({})", m.manifest.name, m.manifest.id));
-            } else if m.manifest.default_enabled {
+                code.push(m);
+            } else {
                 mods.push(m);
             }
         }
-        Ok((Self { mods }, left))
+        Ok((Self { mods, code }, left))
     }
 
-    /// The race mods a room of the title named `title` (`oag_title::Title::name`) lists, with
-    /// default picks.
+    /// The race mods a room of the title named `title` (`oag_title::Title::name`) may list,
+    /// with default picks.
     #[must_use]
     pub fn race_mods(&self, title: &str) -> Vec<RaceMod> {
         race_candidates(self.mods.iter(), &slug_of(title))
             .into_iter()
             .map(|m| entry(m, Vec::new()))
+            .collect()
+    }
+
+    /// The whole-mod hashes of the race mods of `title` that run code.
+    #[must_use]
+    pub fn code_mods(&self, title: &str) -> Vec<ContentHash> {
+        race_candidates(self.code.iter(), &slug_of(title))
+            .into_iter()
+            .map(whole_hash)
             .collect()
     }
 

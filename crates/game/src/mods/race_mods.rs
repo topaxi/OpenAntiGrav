@@ -20,7 +20,7 @@ use oag_raceplay::race_mods::mounting::{
     Identity, Missing, changes_a_load, changes_a_race, changes_a_sim, entry, found, layering_of,
     race_candidates, race_layering, whole_hash,
 };
-use oag_replay::{ActiveMod, Header, RaceMod};
+use oag_replay::{ActiveMod, ContentHash, Header, RaceMod};
 use oag_source::layers::{Layering, slug_of};
 
 use super::Mods;
@@ -33,6 +33,8 @@ pub struct RaceFacts {
     pub mods: Vec<RaceMod>,
     /// Every installed race mod, on or off.
     pub installed: Vec<Installed>,
+    /// The whole-mod hashes of those in [`Self::mods`] that run code.
+    pub runs_code: Vec<ContentHash>,
 }
 
 impl RaceFacts {
@@ -72,7 +74,11 @@ impl Mods {
             if self.is_disabled(&m.manifest.id) {
                 continue;
             }
-            facts.mods.push(entry_of(m, picks));
+            let entry = entry_of(m, picks);
+            if m.manifest.extension.is_some() {
+                facts.runs_code.push(entry.whole);
+            }
+            facts.mods.push(entry);
         }
         facts
     }
@@ -87,6 +93,7 @@ impl Mods {
             content: facts.content(),
             mods: facts.mods,
             installed: facts.installed,
+            runs_code: facts.runs_code,
             build: oag_net::BUILD_VERSION.to_string(),
         }
     }
