@@ -35,7 +35,7 @@ use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, Tick
 /// 267 ms of datagrams lost in a row before a client has to ask for a resend.
 pub const REDUNDANCY: usize = 16;
 
-/// Ticks per resend message. Chosen.
+/// Ticks per resend message, and the ticks an end carries. Chosen.
 pub const RESEND_CHUNK: usize = 256;
 
 /// How many ticks past the next one a seat's input may be for before it is dropped, so a seat
@@ -85,8 +85,9 @@ pub struct Seat {
     left_at: Option<Instant>,
     /// When anything last arrived from the seat; a returning seat's Ready counts too.
     heard: Instant,
-    /// A returning seat has said ready and not yet sent an input: it is resimulating the ticks
-    /// it missed, which is silent for as long as the machine needs ([`RELOAD_GRACE`]).
+    /// A returning seat has said ready and not yet sent an input for a tick still to run: it is
+    /// resimulating the ticks it missed, which is silent for as long as the machine needs
+    /// ([`RELOAD_GRACE`]).
     catching_up: bool,
     /// When a resend request was last answered.
     resent: Option<Instant>,
@@ -437,7 +438,6 @@ impl Host {
                         if usize::from(from) == slot =>
                     {
                         seat.heard = Instant::now();
-                        seat.catching_up = false;
                         #[cfg(not(target_arch = "wasm32"))]
                         let signed = match self.fair.as_ref() {
                             Some(fair) => match fair.seat_keys.get(slot).filter(|k| **k != [0; 32])
@@ -472,6 +472,9 @@ impl Host {
                         };
                         for (i, held) in inputs.into_iter().enumerate() {
                             let tick = first.saturating_add(u32::try_from(i).unwrap_or(u32::MAX));
+                            // Only an input still in time shows a returning seat has caught up:
+                            // its first ones are for ticks long run, sent before it resimulates.
+                            seat.catching_up &= tick < next;
                             if tick < next {
                                 // Already run, or already counted late.
                                 if seat.newest.is_none_or(|newest| tick > newest) {
@@ -880,11 +883,12 @@ impl Host {
         })
     }
 
-    /// Tells every seat the race is over, after the newest confirmed ticks on the
-    /// reliable stream: the last datagrams may have been lost with nothing after
-    /// them to show a client the gap.
+    /// Tells every seat the race is over, after the newest [`RESEND_CHUNK`] confirmed ticks on
+    /// the reliable stream: the last datagrams may have been lost with nothing after them to
+    /// show a client the gap, and a client behind by more than they repeat (one that has just
+    /// taken its seat back) may find this host gone before it can ask for the rest.
     pub fn end(&mut self, reason: &str) {
-        let first = self.history.len().saturating_sub(REDUNDANCY);
+        let first = self.history.len().saturating_sub(RESEND_CHUNK);
         let tail = Confirmed {
             first: u32::try_from(first).unwrap_or(u32::MAX),
             ticks: self.history[first..].to_vec(),

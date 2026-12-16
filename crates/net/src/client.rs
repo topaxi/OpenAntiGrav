@@ -40,7 +40,7 @@ use oag_gameplay::input::{Button, Input};
 use oag_gameplay::{InputSnapshot, MAX_SHIPS, PlayerInputs};
 use oag_raceplay::{Race, RaceSim};
 
-use web_time::Instant;
+use web_time::{Duration, Instant};
 
 use crate::link::Link;
 use crate::stats::PathStats;
@@ -71,6 +71,9 @@ pub const ADJUST_COOLDOWN: u32 = 12;
 pub const MAX_WINDOW: u32 = 30;
 /// Inputs per datagram: this tick's and the seven before. Chosen.
 pub const INPUT_REDUNDANCY: usize = 8;
+/// How long a gap stays open before it is asked for again: the host ignores a request within
+/// [`crate::host::RESEND_INTERVAL`] of the last one it answered. Chosen: twice that.
+const RESEND_AGAIN: Duration = Duration::from_secs(2);
 
 /// What the server told this client when it was seated.
 #[derive(Debug, Clone, PartialEq)]
@@ -212,7 +215,8 @@ pub struct Client {
     remote_last: Vec<Held>,
     lead: Option<i16>,
     last_adjust: u32,
-    resend_asked: Option<u32>,
+    /// The gap last asked for and when.
+    resend_asked: Option<(u32, Instant)>,
     bot: Option<oag_ai::Driver>,
     /// Whether the end state has been set from the confirmed one ([`Self::step`]).
     settled: bool,
@@ -725,12 +729,14 @@ impl Client {
     fn advance_confirmed(&mut self, race: &mut Race) {
         let start = self.confirmed_tick;
         if !self.pending.contains_key(&start) {
-            // A gap: ask for it on the reliable stream, once per gap.
+            // A gap: ask for it on the reliable stream, and again if it stays open.
             if self.pending.keys().next().is_some_and(|&t| t > start)
-                && self.resend_asked != Some(start)
+                && self
+                    .resend_asked
+                    .is_none_or(|(from, at)| from != start || at.elapsed() >= RESEND_AGAIN)
             {
                 self.link.send_control(&Control::Resend { from: start });
-                self.resend_asked = Some(start);
+                self.resend_asked = Some((start, Instant::now()));
                 self.stats.resends += 1;
             }
             return;
