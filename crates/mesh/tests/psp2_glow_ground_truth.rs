@@ -204,6 +204,36 @@ fn altimas_start_laser_is_additive_by_equivalence_with_hds_start_beam() {
     assert!(report.inherited_blend_draws >= 1, "{}", report.describe());
 }
 
+/// The start-grid laser's fragment programs sample one picture and `fogColour` and nothing of
+/// the light rig: the colour is the picture squared under fog, so no ambient and no sun term
+/// reaches it (`docs/formats/2048-material-params.md`, "The start beam is unlit"). Mall's laser
+/// has a lightmap bound and was drawn through the lit path, saturating its core; drop the name
+/// from `is_vita_unlit_emissive` and its vertices lose `EMISSIVE`.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn malls_start_laser_is_unlit() {
+    let Some((model, report)) = build("mall") else {
+        return;
+    };
+    let laser: Vec<_> = model
+        .transparent_draws
+        .iter()
+        .filter(|d| {
+            d.texture
+                .and_then(|t| model.textures.get(t))
+                .and_then(Option::as_ref)
+                .is_some_and(|t| t.label.to_ascii_lowercase().contains("start_grid_laser_da"))
+        })
+        .collect();
+    assert_eq!(laser.len(), 1, "{}", report.describe());
+    let vertex = model.vertices[model.indices[laser[0].range.start as usize] as usize];
+    assert_eq!(
+        vertex.slots & slots::EMISSIVE,
+        slots::EMISSIVE,
+        "the beam is drawn lit"
+    );
+}
+
 /// Anulpha Pass is an HD circuit ported into 2048's DLC1: its
 /// `mt_uvanim_diffuse_emissive` and `cf_uvanim_emssive*` records carry HD's own
 /// values (`docs/formats/2048-material-params.md`, "Inherited from HD"). Its

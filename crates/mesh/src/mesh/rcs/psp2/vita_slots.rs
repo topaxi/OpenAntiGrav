@@ -201,7 +201,7 @@ pub(super) fn is_sign_glow(material: &psp2::material::Material) -> bool {
 }
 
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
-/// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`, `2048_Ship_Lights` or `videoscreen_*`) whose fragment
+/// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`, `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights` or `videoscreen_*`) whose fragment
 /// program skips ambient and sun.
 pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> bool {
     let Some(file) = material.name.rsplit(['/', '\\']).next() else {
@@ -212,6 +212,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
+        || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
 

@@ -1272,3 +1272,42 @@ the sampler's address mode and LOD in the draw (the RenderDoc read above).
   the same way is not checked.
 - Omega, brightness: **checked, differs** (no movie ships).
 
+
+## The start beam is unlit (2026-12-16, `2048-start-beam`)
+
+**Claim (from play):** Queens Mall's start beam draws a one-pixel saturated red line with a white-pink core where the
+original draws a dim red band.
+
+**Owner (confidence 90, read off the file and the frame).** `mall/track.rcsmodel` material #1408
+`fc01_effects_vscroll_emissive_alpha_glow` (picture `start_grid_laser_da`, state `0x39`), one submesh, shape
+`trackpart02:beamShape`, 36 triangles: a four-sided tube 0.5 unit across along x 645.6 to 695.2 at (y 261.1, z 1245.2).
+`OAG_SKIP_SLOT=1408` removes the red line and its white core and nothing else; the teal ticks beside it are material #1409
+(`Track_A_Glass_Etched_custom`, the glass floor), not the beam.
+
+**Cause (confidence 70).** The submesh binds a lightmap, so it took the lightmapped lit path: lightmap and sun added to
+the picture, which saturates. The material's own fragment programs say otherwise. Hashing each program of the file and
+reading the ones Vita3K cached for a race (`~/.cache/Vita3K/shaders/PCSF00007`, SPIR-V through `spirv-cross`): the
+two-lane programs (indices 3, 5, 12, 16, 18, each 0x12b bytes, declaring `EmissiveAlphaMap` and `fogColour` and no
+light uniform) compute `rgb = mix(fogColour, tex.rgb^2, visibility)`, `a = tex.a`. That is `fc01_emissive_simple`'s law,
+so `vita_slots::is_vita_unlit_emissive` lists the name and the draw takes `NO_AMBIENT | NO_SUN` like its family. The
+lightmap variant (vertex 9 / fragment 10) outputs the lightmap's alpha and samples no picture; which variant the
+original binds for this submesh is inferred (a lightmap sampler is listed beside the picture), not captured.
+
+**What moved.** Row 175 of the `mall` pair at x 470 / 500 / 530, ours: `(255,174,181) (255,91,79) (255,192,201)` before,
+`(164,130,136) (146,54,47) (164,143,150)` after; the original has no sampled pixel above `(103,57,43)` in its band (columns 450, 470, 500, 510, 530; rows 163
+to 168). Whole-picture grey of the 16 pairs: only `mall` (16.90 to 16.88) and `empire-climb` (12.48 to 12.50) move,
+both under 0.05; the other fourteen are identical to two places.
+
+**Still open on the beam.** The original's band is about five rows tall and dim, ours is one row (the tube is 0.5 unit
+thick, about 1.4 px at this distance). The blend is still HD's `SRC_COLOUR`/`ONE` by equivalence
+([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"); alpha-over after the unlit fix
+draws a dark red line `(128,30,25)` and `SRC_ALPHA`/`ONE` a pale one, and neither matches the original's `+47 +15 +12`
+over its neighbours, so the pair does not settle the factors. The width is not in the mesh: a vertex program that
+extrudes, or a blur of the glow, has to supply it. Recipe: capture the original's draw of this submesh (Vita3K, the
+beam in frame) for its blend factors and vertex output.
+
+**Omega: checked, applies by lineage, not wired.** Omega re-ships the same material name (29 entries across the two
+titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!ps4`-gated, so the PS4 path still draws
+the beam lit. Not checkable without the GCN program of that material (`crates/rcs/examples/gcn_dump.rs`).
+
+**Test.** `psp2_glow_ground_truth::malls_start_laser_is_unlit` (reverting the one line turns it red).
