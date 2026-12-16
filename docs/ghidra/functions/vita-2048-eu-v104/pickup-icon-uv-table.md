@@ -321,16 +321,41 @@ the speed in km/h (`sqrt(v.v) * 3.6` on `*(ship+0x5f84)+0x90`),
 Bound by `Hud_InitZoneSpeedClassWidget` (`0x81197c24`), driven by the tail of
 `Hud_UpdateZoneSpeedClassWidget` (`0x81197d6c`): with the flash counter
 `hud+0x738` at zero, light `i` is hidden while `i < 9 - (int)X` and `X != 0`,
-`X` being the float at `hud+0x73c`; so `X + 1` lights, the **highest indices**,
-are up, and all ten when `X == 0`. While the counter is positive it instead
-blinks every light on `counter % 10 >= 6` and counts down. `X` is written
-elsewhere and not read: the Zone frames show two lights at zone 2 and five at
-zone 5 (the bottom dashes, `68-zone-5.png`), so `X` is the zone minus one
-there. The only `str.w` to `+0x73c` found is the constructor
-(`0x81197b88`, zeroes it); the writer was not found. Wired as `X = zone - 1`
-through the decompiled branch: zone 0 none, zone 1 all ten, zones 2-10 one
-per zone from the last index, past 10 none (`9u - X` wraps). Zones 2 and 5
-are the only measured points.
+`X` being the float at `hud+0x73c`; so `(int)X + 1` lights, the **highest indices**,
+are up, and all ten when `X == 0`. While the counter is positive every light is
+up on `counter % 10 >= 6` and down otherwise, one count a frame.
+
+**`X` is the seconds into the zone** (confidence 92, 2026-12-16):
+`GameModeZoneRace_Update` writes it, below. An earlier reading, the zone's number
+minus one, fitted two frames by chance.
+
+## `GameModeZoneRace_Update` - `0x812c4052`
+
+**Confidence: 88.** The native Zone mode's update. `mode+0x3a0` gains the frame's
+time and is copied to `hud+0x73c` (`mode+0x438` is the HUD object). At 10.0 it
+returns to 0, the zone at `mode+0x328` goes up by one, and:
+
+- a zone with no wall touched awards XP 10 and shield (`Craft_AddShield`), and sets
+  the flash counter `hud+0x738` to 90;
+- any other awards XP 9 and sets it to 20.
+
+## The number and the class logo (confidence 88)
+
+`Hud_UpdateZoneSpeedClassWidget` writes `ZoneNumber` as `"%d/%d"`: the zone and
+`hud+0x74c`, which `Event_ZoneGoal` (`0x812c4e0c`) fills from the event's progress
+word `+0x2d8`: the pass bar `+0x1b4` before the event is passed, the elite bar
+`+0x1cc` at 3 (passed), the event's best zone `+0x3bc` at 4 (elite).
+
+`ZoneSpeedLogo` takes its cell from the record the zone has reached in the
+seventeen at `0x8151faf8` (`+0x8`, `+0xc` are `U` and `V`). On a change the old cell
+fades out and the new one in, each at 2.5 a second.
+
+Ours: `oag_hud::dialect_2048::state_sprites`. A race box run has no event, so it
+writes the number alone (chosen, not measured: the original races Zone only from an event). An
+event at its elite pass counts to the circuit's best zone, since ours keeps no best per event.
+
+The HD layout's ring of eleven, `ZonePlusLight0`-`10`, follows the same law in
+`Hud_UpdateZoneSpeedClassText` (`0x81153912`).
 
 ## See also
 

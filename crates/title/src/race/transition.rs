@@ -35,7 +35,7 @@
 /// 2048's `Zone_UpdateStage` (`0x81044cfc`) runs the same shape on its native
 /// circuits with its own numbers: a radius from `0.5` at speed `5` gaining
 /// `100` a second until `5000`, a colour weight that follows the radius, and a
-/// second, shorter wave every five zones ([`ZonePulse`]). HD's circuits on
+/// second, shorter wave every five seconds ([`ZonePulse`]). HD's circuits on
 /// 2048 keep HD's (`docs/rendering/2048-zone-growing.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneTransition {
@@ -66,11 +66,12 @@ pub enum ZoneWeight {
 }
 
 /// 2048's pulse: the same sphere on the same growth, repainting no stage, every
-/// [`Self::every`] zones while no stage wave runs (`Zone_UpdateStage`'s cue `ZONE_Pulse`).
+/// [`Self::every_seconds`] while no stage wave runs (`Zone_UpdateStage`'s cue `ZONE_Pulse`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZonePulse {
-    /// A pulse starts when the zone number divided by this steps.
-    pub every: u16,
+    /// A pulse starts when the whole seconds into the zone, divided by this, step: within each
+    /// zone and at each zone's start.
+    pub every_seconds: f32,
     /// The radius the pulse has faded out at.
     pub fade_radius: f32,
 }

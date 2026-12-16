@@ -449,6 +449,25 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
     assert_eq!(grade.wavefront().radius, 20_000.0);
 }
 
+/// 2048's pulse runs on the seconds of the zone: five seconds in and at each zone step, held off
+/// by a stage's wave. Fails if it counts zones.
+#[test]
+fn a_2048_pulse_starts_every_five_seconds_unless_a_wave_runs() {
+    let mut grade = hd_grade();
+    grade.transition = Some(oag_2048::race::ZONE_TRANSITION);
+    let mut at = |zone: u16, seconds: f32| {
+        grade.show_zone(zone);
+        grade.follow(zone, seconds, DT, [0.0; 3]);
+        (grade.pulse, grade.burst.map(|b| (b.energy, b.ticks)))
+    };
+    assert_eq!(at(0, 4.0), (None, None), "none is due at the race's start");
+    assert_eq!(at(0, 5.5), (Some(30), Some((0.5, 30))));
+    assert_eq!(at(1, 0.5), (Some(30), Some((0.5, 30))), "a plain zone step");
+    assert_eq!(at(2, 0.5), (None, Some((1.0, 30))), "a stage step");
+    assert_eq!(at(2, 5.5), (None, Some((1.0, 330))), "the wave still runs");
+    assert_eq!(at(3, 0.5), (Some(30), Some((0.5, 30))));
+}
+
 /// The uniform carries both stages and the sphere: the showing stage as the
 /// Inner pair, the one being swept out as the Outer, the craft as the origin
 /// and the law's radius.

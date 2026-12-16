@@ -406,6 +406,14 @@ ribbon templates. Checked, applies, not wired: Omega racing is out of scope.
 Omega: **ported**, [omega-status.md](omega-status.md). Evidence:
 [zone-craft.md](../ghidra/functions/vita-2048-eu-v104/zone-craft.md).
 
+## A native circuit's Zone look (2026-12-16)
+
+The ten circuits' Zone races, from a campaign event or the race box, draw the road and the scenery in the
+stage's paint, its outlines, its waves and pulses ([2048-zone-growing.md](../rendering/2048-zone-growing.md)),
+2048's own Zone composite and a hull without baked light
+([2048-zone-composite.md](../rendering/2048-zone-composite.md)), and the native Zone HUD
+([2048-hud.md](2048-hud.md)). Not drawn: the fins a wave raises. Not seen racing in the original: a native event.
+
 ## Re-cooked on Omega, measured (2026-10-19)
 
 Omega re-encodes this title's textures (PVRTC 4bpp to BC7 on 5,256 of 5,291

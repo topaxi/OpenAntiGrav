@@ -480,23 +480,22 @@ impl ZoneGrade {
         let frames = f32::from(zone - start) * ticks_per_step + ticks_into_zone;
         // `as` saturates, and the count is non-negative by construction.
         let frames = frames.max(0.0) as u32;
-        self.burst = law.pulse.and_then(|pulse| {
-            let at = (zone - zone % pulse.every).max(start);
-            let ticks = f32::from(zone - at) * ticks_per_step + ticks_into_zone;
-            (at > 0).then_some(crate::zone_composite::Burst {
-                energy: if at == start { 1.0 } else { 0.5 },
-                ticks: ticks.max(0.0) as u32,
-            })
-        });
         let waved = start == 0 || law.radius_after(frames) >= law.radius_cap;
+        // The last pulse due, held off by the wave of a stage step. None is due at the start of
+        // the race.
+        let pulse = law.pulse.and_then(|pulse| {
+            let due = (seconds_into_zone / pulse.every_seconds).floor() * pulse.every_seconds;
+            let held_off = zone == start && start != 0;
+            (!held_off && (zone > 0 || due > 0.0))
+                .then(|| (ticks_into_zone - (due / dt).round()).max(0.0) as u32)
+        });
+        self.burst = law.pulse.and_then(|_| {
+            let burst = |energy, ticks| crate::zone_composite::Burst { energy, ticks };
+            (pulse.map(|ticks| burst(0.5, ticks))).or((start > 0).then(|| burst(1.0, frames)))
+        });
         if waved {
             self.settle();
-            // The zone number steps `zone / every` only where `every` divides it, and a stage
-            // wave holds a pulse off.
-            self.pulse = law
-                .pulse
-                .filter(|p| zone > 0 && zone.is_multiple_of(p.every) && zone != start)
-                .map(|_| ticks_into_zone.max(0.0) as u32);
+            self.pulse = pulse;
             return;
         }
         self.pulse = None;

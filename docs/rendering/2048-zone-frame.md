@@ -11,6 +11,10 @@ Boots: **Vineta K one** (to zone 13); **Altima two** (to zones 11 and 8) and a t
 the race start. So every Vineta K reading below is from one boot; the stage ladder and the medal badge
 were also seen on Altima. Frames and sample logs: `data/reference/2048-zone/`.
 
+**2026-12-16:** a native circuit's road paint, outlines, hull light and Zone composite are read and drawn:
+[2048-zone-growing.md](2048-zone-growing.md), [2048-zone-composite.md](2048-zone-composite.md). What this
+page calls unread or open about them is settled there.
+
 ## Guest words
 
 | Address | Read |
@@ -64,11 +68,8 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
   `skycube.rcsmodel` and the sun flare (Zone race only).
 - **The road and the scenery take two fogs** (confidence 60: two stages by pixel). `fc01_dummy` is drawn
   as `fogColour * (1 - visibility)`, black under the fog. Altima's hills read red at stage 5, that stage's
-  `Environment Fog` `(87, 0, 0)`, while the road reads its `Track Fog` yellow. On a `trackZone` model only
-  the `tracksurface:` and `zone_tracksurface:` shape namespaces are road (`trackpart*:` is scenery: checked on
-  altima, bridge, sol, subway and tower). Which uniform the original binds per draw is unread.
-- **The large flat surface under the craft on Altima is a `Zone_ColourN` surface**, not `fc01_dummy`, so the
-  near road's paint is still open.
+  `Environment Fog` `(87, 0, 0)`, while the road reads its `Track Fog` yellow. On a `trackZone` model the
+  road is the shapes named `wohdtrack`, as in the original.
 - **The badge** is `RaceMedalImage` with `callout/HD_{medal}_{difficulty}`, from the campaign cell's targets
   (`--campaign-cell` for a capture). **Zone 0** reads `SUB-VENOM` and `0`
   (`ZoneSpeedClasses::names_zone_zero`).
@@ -180,10 +181,10 @@ without the static trace.
 
 - **The far road is the stage's Track fog** (confidence 70: two stages by pixel, stage 2's cyan again
   on the second boot; no shader or binding read). Ours draws it so (above).
-- **The near and mid road is not that fog**: it is yellow-green at stage 2, where `fc01_dummy` alone
-  would give black near. What paints it is unread.
+- **The near and mid road is `Track Paint`**: [2048-zone-growing.md](2048-zone-growing.md).
 - **Edges are outlined in the stage's `Edge Colour`**, panel lines and decals on the hull included
-  (confidence 80 for the key, two stages on two boots; the pass is unread). Ours has no consumer of the key. HD's
+  (confidence 80 for the key, two stages on two boots), by
+  [the composite](2048-zone-composite.md). HD's
   tables author none and Vineta K shows no outline.
 - The sky is a flat stage colour with no cloud, sun or flare (confidence 65: stage 5's reading,
   `(21..23, 36..42, 38)`, does not match its keys and may be fogged scenery).
@@ -211,4 +212,4 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
   (`FUN_0126b030`) unread.
 - `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
 - The edge outline: **checked, applies, not wired** (confidence 55: one stored original frame of Capital
-  Reach in Zone shows pink edges round the windows); the pass is unread.
+  Reach in Zone shows pink edges round the windows); its program is recompiled and unread.

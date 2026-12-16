@@ -634,7 +634,7 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
     radius_cap: 5_000.0,
     weight: oag_title::ZoneWeight::OfRadius(0.0002),
     pulse: Some(oag_title::ZonePulse {
-        every: 5,
+        every_seconds: 5.0,
         fade_radius: 1_000.0,
     }),
 };
