@@ -167,8 +167,7 @@ grabs read 1.00 on both sides, while the zero reads around frames 21 and 22 belo
 dropout is on the presentation side (confidence 65, a probable Vita3K capture artefact: three boots, 5 dark grabs of about
 60; not separated from the game by a second emulator, and not tried at `high-accuracy: true` or on another circuit).
 
-**Omega: not checkable here.** Omega registers the same settings, but its flare draw and update are unread (`handover/rendering`
-thread, "Omega: checked, applies, not wired") and shadPS4 gives no memory readout, so whether its craft draw the same start
+**Omega: not checkable here.** Omega registers the same settings, but its flare draw and update are unread and shadPS4 gives no memory readout, so whether its craft draw the same start
 delay is open; ours keeps HD's law there.
 
 ## Not read
