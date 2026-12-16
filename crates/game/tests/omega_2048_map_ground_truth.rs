@@ -201,13 +201,25 @@ fn omegas_events_take_2048s_button_shapes() {
             .collect::<std::collections::BTreeMap<_, _>>()
     };
     let (ours, theirs) = (census(omega), census(vita.join("base")));
-    let two_cells = |events: &std::collections::BTreeMap<String, &str>| {
-        events
-            .values()
-            .filter(|shape| shape.starts_with("speed-lap"))
-            .count()
-    };
-    assert_eq!(two_cells(&ours), 40);
+    let mut counts = std::collections::BTreeMap::new();
+    for shape in ours.values() {
+        *counts.entry(*shape).or_insert(0) += 1;
+    }
+    // Omega's own `SP.xml`: 115 events.
+    assert_eq!(
+        counts.into_iter().collect::<Vec<_>>(),
+        [
+            ("cup", 2),
+            ("final-cup", 1),
+            ("hexagon", 45),
+            ("phantom-challenge", 10),
+            ("ship-challenge", 5),
+            ("speed-lap-left", 20),
+            ("speed-lap-right", 20),
+            ("triangle", 3),
+            ("trophy", 9),
+        ]
+    );
     for (name, shape) in &theirs {
         assert_eq!(ours.get(name), Some(shape), "{name}");
     }
