@@ -9,6 +9,7 @@ use oag_formats::sblk;
 use oag_gameplay::cue::Cue;
 use oag_title::SequenceTick;
 
+use super::banks::load_cue_record;
 use super::layers::{self, CueVoice, Where, start as start_voices};
 
 /// A cue's voices at one pick.
@@ -108,7 +109,15 @@ fn alternates(bank: &sblk::Bank, name: &str, variables: [i8; 4]) -> anyhow::Resu
         ..layers::Walking::default()
     };
     let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? else {
-        anyhow::bail!("{name:?}: the walk at {variables:?} is not a complete timeline");
+        // The cockpit's list of `flaps_l` and `flaps_r` adds a modulator (`0x04`) the walk
+        // does not model. It plays the cue's waveforms alone, centred and unmodulated, as the
+        // gearbox's one-shots do.
+        let (loaded, _) = load_cue_record(bank, &record, name)?;
+        return Ok(loaded
+            .waveforms
+            .into_iter()
+            .map(|(sound, looping)| vec![CueVoice::plain(sound, looping).limited(&loaded.limits)])
+            .collect());
     };
     // The bend draw is made here, once per load, with a fixed generator.
     let mut rng = Rng::new(u64::from(record.index));

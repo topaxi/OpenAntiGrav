@@ -205,3 +205,28 @@ fn a_detonator_race_posts_no_flap_cue() {
     };
     assert_eq!(with.raised, []);
 }
+
+/// Both views a player can sit in have the cue: the chase view and the cockpit.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_flap_cue_sounds_from_the_cockpit_and_from_behind() {
+    let Some(race) = load(oag_race::Mode::SingleRace) else {
+        return;
+    };
+    for internal in [false, true] {
+        for cue in [Cue::FlapLeft, Cue::FlapRight] {
+            let mut mixer = oag_audio::Mixer::new(48_000);
+            let mut rng = oag_core::rng::Rng::new(1);
+            let ids = race
+                .sounds()
+                .flaps()
+                .play(&mut mixer, &mut rng, cue, 200.0, internal);
+            let mut out = Vec::new();
+            mixer.render_tick(60, &mut out);
+            assert!(
+                !ids.is_empty() && peak(&out) > 0.01,
+                "{cue:?}, internal {internal}"
+            );
+        }
+    }
+}

@@ -169,8 +169,8 @@ an air-brake button raises the cue: slot 5 or 6 one side, `racer`'s 10 or 11 bot
 
 **The post** is `FUN_811b58cc`: the player's craft only (`+0x58dc == 0`), race phase `1` or `2`
 (so the grid's countdown is heard too), and `FUN_810016e8` false. The craft update adds
-`FUN_810018d4 == 0` (mode ids 6, 13, 14, 21 and one session check; not mapped to this port's
-modes). It reaches SCREAM through `FUN_81263db8` with **no emitter**, at a volume of `0.7` while the
+`FUN_810018d4 == 0` (mode ids 6, 13, 14, 21 and one session check; 6 is Zone and 14 Detonator, so
+this port posts no `flaps_*` in either; 13 and 21 are modes it does not run). It reaches SCREAM through `FUN_81263db8` with **no emitter**, at a volume of `0.7` while the
 speed field is `80` or less and `1.0` above, with cue variables `[1, 1, perspective, 1]`
 (perspective `0` cockpit, `1` behind the craft) and two send levels (`0.4`, and `0.5` while
 `FUN_81211522` holds) that are not ported.
@@ -179,6 +179,20 @@ A Zone craft's update (`FUN_812d3876`) posts `ZONE_Airbrake` once for any of the
 below a speed field of `10` and `1.0` from it, with no cue variables. `flaps_l`/`flaps_r` are in
 `Ship_NGP.bnk` and not in the Zone bank; `ZONE_Airbrake` is in `Ship_NGP_Zone.bnk` alone. No rival
 posts either.
+
+**The cue records** have flags `0`, so no instance limit. Each of `flaps_l` and `flaps_r` picks one of
+10 waveforms by cue variable 2 (the view): in the chase view one voice at 330 degrees (`flaps_l`) or 30
+(`flaps_r`), bent by the list's draw; from 2 up, one centred. The cockpit's list adds a modulator
+(opcode `0x04`) that the walk does not model, so this port plays a cockpit press as one of the
+waveforms, centred, unbent and unmodulated.
+
+**The mix** (70 s on the default circuit, 14 presses, headless, the offline mixer; with and without the
+cue): pre-limiter peak 2.91 to 3.12, deepest limiter gain 0.326 to 0.304, limited frames 291,479 to
+461,730, RMS over the whole dump 0.142 to 0.152 and inside the 1 s after each press 0.152 to 0.196.
+`ZONE_Airbrake` in a Zone race: peak and deepest gain unchanged (1.37, 0.695), RMS in the press
+windows 0.082 to 0.169. A play alone lasts 61 to 73 ticks (`flaps_*`) and 70 to 82 (`ZONE_Airbrake`);
+`flaps_*` alone reaches the limiter's 0.95, `ZONE_Airbrake` 0.49. The levels are the authored cue
+volumes (127 and 64) at the call's own volume; the port's effects bus applies its own setting on top.
 
 **This port's choices:** the Veteran scheme posts on `L` and `R`; Novice (ours, no such scheme in
 2048) posts on `R`, on the side the steering brakes.
@@ -201,28 +215,15 @@ in the Zone bank) posts from `FUN_812d3876` at a height of `3.0` or less on the 
 the craft update arms; the Zone craft's vtable carries both (`0x81516ad0`; that both run each update is
 read from the vtable alone, 65).
 
-**Why it is not wired.** This port's 2048 craft rides higher than that window allows: over 3,780
-ticks of one Autopilot run on the default circuit the player's height over the track averaged `4.10`,
-with 480 ticks between `3.0` and `3.5`. The law above, run over those heights, posts 481 times in
-63 s at every tick and 237 times at every other tick. Either the original rides below `3.0` and this
-port's hover height is wrong (2048's hover law is unread), or the original really chatters. A live
-read of the height on a Vita3K race settles it.
-
-## The bank
-
-Counted over the 251 names this function can start (the 240 band names and
-eleven one-shots) in `Ship_NGP.bnk` (`sblk_v5_hashed_names_ground_truth`):
-**249 resolve**, `c_AfterburnerIg` and `BLANKEVENT` do not. `Ship_NGP_Zone.bnk`
-resolves only `c_AfterburnerIg`, so a Zone race has no gearbox, and
-`shipHD.bnk` resolves `flaps_l`, `flaps_r` and `c_AfterburnerIg`.
-
-## Checked against Omega
-
-*Checked, applies, not wired.* Omega's `FUN_0130b8c0` is this function with Wwise in SCREAM's
-place ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)): the same band names, gains,
-`-0.2 * x`, lean and class factors. What differs: the 1.07 executable no longer holds the strings
-`Ship_Gear`, `Ship_Gear_up` or `INT_gearchange` (the base executable does), its team mapping adds the
-HD teams, and the crossfade is five Wwise game parameters.
+**Why it is not wired.** This port's 2048 craft, measured with a down-ray of 10 from the body's own
+position and up axis, averaged `4.10` over 3,780 ticks of one Autopilot run on the default circuit,
+717 of those ticks at `3.5` or less and 480 between `3.0` and `3.5`. The law above, run over those
+heights, posts 481 times in 63 s at every tick and 237 times at every other tick. The comparison is
+not proven: the original's ray starts at the translation of the node at `+0x270` and runs along a
+vector of the object at `+0x268`, and neither is tied to this port's body position and up (confidence
+of the comparison, 50). The explanations that fit: the original's steady height is different (above
+`4.5` only a compression would arm and then fire), it bobs less, or its quantity is measured from a
+different point. A live read of `*(*(ship + 0x5640) + 0x260)` over a Vita3K race settles it.
 
 **The flap cues: checked, applies, not wired.** Omega's `FUN_0130b8c0` posts them from the same
 function ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)); its control table was not
