@@ -32,7 +32,7 @@ The law, the tuning file and what ours draws are on
   flare's start time and each craft draws it once on the grid (`engine-flare.md`, "The start delay"): while the craft state
   is 0 (grid and countdown), every update with `rand() % 60 == 0` sets `start = age + rand31 / 2^31 * 3.8`; the ramp
   `clamp((age - start) * 5, 0, 1)` then lights it over 0.2 s, and nothing switches it off again. Ours ramps from the race
-  load, so every rival is lit from frame one. **To wire:** a per-craft `start` (infinite at the race load), the 1 in 60 draw
+  load, so every rival is lit from frame one. **Scope:** measured on the base campaign's Queens Mall (native 2048 craft); on the HD Campaign's Modesto Heights grid (HD-lineage craft) every flare has `+0x104 = 0` and is on from the start, so wire the delay for native craft and keep the immediate ramp for HD-lineage ones (not separated from the campaign; one boot of each). **To wire:** a per-craft `start` (infinite at the race load), the 1 in 60 draw
   per grid tick from the race's seeded `Rng` (never the wall clock; the draw is cosmetic, keep it out of the state hash
   or make it part of the render state), the ramp from `start`. Pin with a test on the draw's law, not on the pixels. The
   mode word `[0x8189bf3c + 0x11d50] == 1` (start chosen on the first update) is unread.

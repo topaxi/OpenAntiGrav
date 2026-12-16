@@ -139,6 +139,7 @@ the flare objects are found by the word `0x813d774d` at `+4` (the vtable the bui
 | 1 | 12 | 5.36 4.90 4.71 2.10 2.28 2.25 4.39 4.29 | `t100` 2.41 (frame 20) | 3.1 (frame 19), 12.3 (20), 32.9 (21) |
 | 3 | 1.8 | 4.35 3.37 1.93 0.87 3.68 3.79 3.31 3.59 | `t100` 3.85 (frame 30) | 3.4 (29), 25.2 (31), 37.5 (32) |
 | 4 (a bracketing read after each grab too) | 6 | 1.84 for slot 6 (others not tabulated) | `t100` 1.96 (frame 16) | 3.0 (frame 15), 20.5 (16), 62.7 (17) |
+| 5 (`high-accuracy: true`) | 4 | not tabulated | `t100` 2.0 (frame 21: `+0x190` 0.39) | 8.7 (frame 20), 17.7 (21), 45.7 (22) |
 | 2 (guest stopped for each read, see below) | 11.7 | slot 6 at 0.53, others 1.34 to 3.34 or still unset | on from the first grab | glow present |
 
 The pixel and the term switch **in the same grab** in both boots (`+0x190` is 0.00 at the last dark grab and 0.13 to 0.43
@@ -147,6 +148,16 @@ is `ship+0x5638` 0 to 1 at `t100` 5.1 in both; all sixteen flares of boots 1 and
 latest at `t100` 5.36 (slot 1, the craft 140 units away, whose glow therefore came on 0.3 s after GO). A rival that has not
 chosen by GO never would (the draw only happens in state 0): at 1/60 per update over a grid of about 270 updates that is
 about 1 in 100 per craft; none seen in 16.
+
+**Where it does not apply: the HD Campaign's Modesto Heights grid (one boot, 2026-12-16).** The same probe on the HD Campaign's
+first node with the track renamed to `modesto_heights` (the route of `ai-locate.md`'s Modesto read; HD-lineage craft, Feisar
+HD) reads `+0x104 = 0.0` on all eight flares, the value `EngineFlare_Construct` leaves, and `+0x190` is 0.70 to 0.75
+from the first grab: every glow is on from the start of the grid, with no delay, because `EngineFlare_ResetStart` and the state-0
+draw never set a start there (the state is 0 on that grid too, so the draw's own gate is not what differs; it is
+that the flare was made without `Ship_CreateEngineFlare`, whose `engineflare.vex` is a per-craft file). So the staggered
+switch-on is the **native 2048 craft's** (Queens Mall, `2048 - Event 2`, four boots); whether it is the craft's lineage or the
+campaign that decides is not separated (one boot of each; a native craft in the HD Campaign, or an HD craft in the base
+campaign, would). Confidence 60 for "native craft", 85 that the two grids differ.
 
 **Why the player sees it as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to about
 5 s of it, differently each race; the stored `mall` frame is one where the centre rival had not started. Ours ramps every
@@ -164,8 +175,10 @@ stored its alpha. **The query ratio does not explain it**: all eight slots read 
 and 3) or 1 in 10 (boot 4), and in boot 4, where the read was bracketed (one before and one after each grab), the three dark
 grabs read 1.00 on both sides, while the zero reads around frames 21 and 22 belong to grabs with the glow at full strength (red
 70). So the zero is a read of the query buffer between its clear and its fill, not a frame without a glow, and the
-dropout is on the presentation side (confidence 65, a probable Vita3K capture artefact: three boots, 5 dark grabs of about
-60; not separated from the game by a second emulator, and not tried at `high-accuracy: true` or on another circuit).
+dropout is on the presentation side (confidence 60, a probable Vita3K capture artefact: three boots, 5 dark grabs of about
+60; a fourth boot at `high-accuracy: true` had none in 22 lit grabs, which at a rate of 1 in 12 happens about 15 % of the
+time, so it neither supports nor refutes a dependence on that setting; not separated from the game by a second emulator; no
+second circuit was read for it, the Modesto frames were not examined for it).
 
 **Omega: not checkable here.** Omega registers the same settings, but its flare draw and update are unread and shadPS4 gives no memory readout, so whether its craft draw the same start
 delay is open; ours keeps HD's law there.
