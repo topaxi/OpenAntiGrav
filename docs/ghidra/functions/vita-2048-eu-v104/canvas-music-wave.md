@@ -330,9 +330,11 @@ evidence. Its row is left to that page's owner.
   profile with the event in `campaign_found` shows the grey prism at its cell. A headless capture
   cannot show the flat motion: with `--no-audio` no band levels reach the map, so the wave is the
   static picture there.
-- **Omega**: **ported** for the reveal gate: `oag_omega::frontend` hosts 2048's map and
-  `session/hosted_map.rs` runs `reveals2048::refresh` over it. Persisting a find made on the hosted
-  map was not checked (corrected 2026-12-16; this line used to say Omega shows no map).
+- **Omega**: **ported**, both the reveal and the found set. `oag_omega::frontend` hosts 2048's map,
+  `session/hosted_map.rs` runs `reveals2048::refresh` over it, and the hosted map is a
+  `Stage::Frontend`, whose frame files `take_found_events` in `records.toml` under Omega's own
+  `campaign_title` (read from the code 2026-12-16; no disc test taps a spot on Omega). A find on
+  2048's map and one on Omega's are separate rows.
 
 ## What to wire, in order
 
