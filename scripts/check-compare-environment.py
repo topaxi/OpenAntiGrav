@@ -567,7 +567,9 @@ def check_detonator_picture_tick(root):
     rerender = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rerender)
     fake = root / "fake-oag-game"
-    fake.write_text('#!/bin/sh\nwhile [ "$1" != --screenshot ]; do shift; done\ncp "%s" "$2"\n' % (root / "pair" / "theirs.png"))
+    # `compare_env.build_hash` also asks the binary for `--version`, which has no `--screenshot` to find.
+    fake.write_text('#!/bin/sh\n[ "$1" = --version ] && exit 0\nwhile [ "$1" != --screenshot ]; do shift; done\ncp "%s" "$2"\n'
+                    % (root / "pair" / "theirs.png"))
     fake.chmod(0o755)
     (root / "pair").mkdir()
     subprocess.run(["magick", "-size", "48x27", "xc:gray30", str(root / "pair" / "theirs.png")], check=True)
