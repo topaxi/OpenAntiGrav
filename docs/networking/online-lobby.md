@@ -367,20 +367,26 @@ screens and for the rules, the bytes and the numbers are ours.
    overall hash, and the id and whole-mod hash of every race mod it has installed), and the
    **room list shows only rooms it can join**: its edition against the room's by
    `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes, where the
-   room's edition is its player host's own or, for a server room, the server's. A join or a room
+   room's edition is its player host's own or, for a server room, the server's build and platform
+   with the mods the room was made with. A join or a room
    into a title or platform it lacks is refused `Content` and says which. Mods need only be
    installed file for file, on or off
    ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)):
    the race mounts the room's set
    ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
-   [ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md)). The one
+   [ADR-0120](../architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md)). The one
    room listed that cannot be joined for content: a room whose mods the person has not installed,
    or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them; title and build differences hide a room.
 
-   **A server's mods** are the data-only race mods of the folder `lobby --mods DIR` names that are
-   on by their manifests (`oag.rebalance` in the official mods). Without the flag it has none, a
-   person with a race mod on still joins and the race leaves it out. A mod that runs code
-   (`[extension]`) is left out with one `warn` line naming it; the server sends nobody a mod.
+   **A server's mods.** The folder `lobby --mods DIR` names is what the server **can** race: every
+   data-only race mod in it, whatever its `default-enabled`
+   ([ADR-0120](../architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md)). A
+   room races the race mods its **creator** has on, fixed when it is made (`online/rooms/choice.rs`):
+   one the folder holds file for file is raced as the server's own entry; another version or an
+   unknown id makes no room and is named (with the server's version), and the server's copy is not
+   touched; a mod that runs code (`[extension]`) is left out and its creator told. A creator with
+   nothing on gets a room without mods. The answer is the `RoomMods` message, said in the player's
+   language. Without the flag the server holds no mod; the server sends and receives no mod file.
    The folder's manifests are not to be edited: an edited copy is another version than every
    player's ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)).
    **The build is compared too** (6 below): a hello from another build is refused by name.
@@ -522,8 +528,9 @@ modded rooms, a copy of a mods folder such as the release's official mods (`--mo
    --race-listen '[::]:60001' --hash-out lobby.hash` with the four `XDG_*` variables in a
    directory of its own. The race child inherits the environment. A whole image or an unpacked
    folder works in place of an extraction, so a host that has the disc can use it. Add
-   `--mods <folder>` for server rooms to race its mods, and leave its files as released: an edited
-   manifest refuses every player with the release's copy.
+   `--mods <folder>` for the mods server rooms can race (each room races those its creator has
+   on), and leave its files as released: an edited manifest refuses every player with the
+   release's copy.
 5. Give the players the host name, `60000` and the contents of `lobby.hash`. The lobby's hash
    changes on every restart; the race child mints its own and the lobby passes it on.
 

@@ -15,8 +15,8 @@ sim related mods) them. Main use case, balance mods."
 **Landed** (ADR-0103, `docs/tools/mods.md`, "Network races"): the room lists one entry per race
 mod (whole-mod and content hashes, picks, descriptive fields) plus an overall hash; a joiner needs
 each one installed file for file, on or off (ADR-0119); the race mounts exactly that set; a missing mod is named. LAN,
-player-hosted and server rooms (a server's data mods, `lobby --mods`, ADR-0117,
-`server_mods_ground_truth`). Tests: `race_mod_join_ground_truth`,
+player-hosted and server rooms (a server room races what its creator has on, out of
+`lobby --mods`, ADR-0120, `server_mods_ground_truth`, `online/rooms/tests/creator.rs`). Tests: `race_mod_join_ground_truth`,
 `net_hosted_ground_truth::a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator`,
 `mods_weapon_stats`, `race_layering_ground_truth`, `oag_net::race_mods`. Replays mount the
 recorded race mods and the online room list shows a room whose mod you lack
@@ -28,12 +28,11 @@ recorded race mods and the online room list shows a room whose mod you lack
    mods"; tests `crates/net/tests/{mod_share,mod_identity}.rs`, `race_mod_join_ground_truth`). Open
    from it: the `OAG_LAN_MODS_*` wording other than `_USE` awaits approval; a network race still runs
    no simulation module, so a received one does not run (next lane, `net-race-wasm`); `--connect` to
-   a LAN host does not ask and is refused as before, and its message says "you do not have the race's
-   mods" for another version too; a mod's disc-extracted files cannot be told apart from its
-   author's own.
-   A server room's mods are the `default-enabled` ones of its folder, so a mod that ships off is
-   raced by no server room: open is letting the room's creator choose them (the server racing
-   one only when its copy is identical), a lane of its own.
+   a LAN host does not ask and is refused as before; a mod's disc-extracted files cannot be told
+   apart from its author's own.
+   A server room's creator chooses its mods (ADR-0120). Open from it: the
+   `OAG_ONLINE_SERVER_*` wording and the `--connect` "another version" sentence await approval;
+   the lobby's other refusals are still sent as English text.
 2. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
 3. **Watching a replay still hashes on the frame thread** (`mount_for_replay`, the content hash of
