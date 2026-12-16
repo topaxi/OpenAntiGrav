@@ -50,6 +50,9 @@ pub enum Scope {
     /// Only text drawn in the title's `Buttons` face (HD). The same
     /// codepoints in another face are letters.
     ButtonsFace,
+    /// Every face, but no face holds a glyph for them (2048's touch front end draws its own
+    /// icons): this build draws PromptFont's in every face.
+    Drawn,
 }
 
 /// A title's button-prompt table.

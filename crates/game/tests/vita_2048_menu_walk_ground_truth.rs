@@ -442,3 +442,42 @@ fn home_returns_to_the_screen_it_was_opened_from() {
         assert_eq!(walk.state(), origin, "Home after the community trip");
     }
 }
+
+/// The hints on the map, `Home` and the mode grid are glyphs in the disc's label face and click
+/// targets that press what they name. Fails if the face loses the drawn stand-in cells or a
+/// screen stops naming a button.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_button_hints_are_click_targets_on_the_discs_face() {
+    let Some(source) = source() else { return };
+    let loaded = boot::load(&options(&source)).expect("the whole boot");
+    let (face, role) = loaded.label_face.clone().expect("the label face");
+    let substitution = oag_ui::prompt::Substitution::reading(oag_2048::prompts::PROMPTS);
+    let pressed = |walk: &Walk| {
+        let list = walk.frontend.draw_list();
+        oag_ui::hints::scan(&list, None, &substitution, &|wanted| {
+            (wanted == Some(role)).then(|| oag_ui::hints::Face {
+                atlas: &face,
+                buttons: false,
+                pens: oag_ui::font::Pens::default(),
+            })
+        })
+        .iter()
+        .map(|hint| hint.press)
+        .collect::<Vec<_>>()
+    };
+    use oag_ui::hints::Press::Button as Hint;
+    let mut walk = Walk::new(&source);
+    walk.reach_mode_grid();
+    assert_eq!(pressed(&walk), [Hint(Cross), Hint(Triangle)], "GAME MODE");
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+    assert_eq!(
+        pressed(&walk),
+        [Hint(Cross), Hint(Circle), Hint(Triangle)],
+        "map"
+    );
+    walk.press(Triangle);
+    assert_eq!(walk.state(), w2048::HOME);
+    assert_eq!(pressed(&walk), [Hint(Cross), Hint(Circle)], "Home");
+}

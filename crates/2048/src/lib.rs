@@ -64,6 +64,7 @@ pub mod hud;
 pub mod loading;
 pub mod main_menu;
 pub mod pause_menu;
+pub mod prompts;
 pub mod race;
 pub mod tips;
 pub mod weapons;
@@ -237,7 +238,7 @@ pub const TITLE: &Title = &Title {
         front_faces_only: false,
     }),
     // No prompt glyph of this title's has been read; the disc's own draw unchanged.
-    prompts: &oag_title::prompts::Prompts::UNREAD,
+    prompts: prompts::PROMPTS,
     profile: oag_title::profile::Profile::NEITHER,
     photo: oag_title::photo::Strings::NONE,
     photo_shot: Some(oag_title::photo::Accumulation::WIPEOUT_2048),

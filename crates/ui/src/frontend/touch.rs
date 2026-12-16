@@ -894,6 +894,7 @@ impl Frontend {
         if name == w2048::GAME_MODE_CHOICE && self.grid_has_home() {
             self.draw_home_square(super::nav2048::GRID_HOME_RECT, out);
         }
+        self.draw_nav_hints(name, out);
     }
 
     /// [`Self::draw_touch`] with the marked tile given: the pad's, or the one the screen shows

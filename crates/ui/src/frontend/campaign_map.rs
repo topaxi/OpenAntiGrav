@@ -1363,6 +1363,7 @@ impl Frontend {
         self.draw_home_button(out);
         self.draw_map_ships(scale, out);
         self.draw_mode_icons(out);
+        self.draw_nav_hints(w2048::NEW_FE_SHELL, out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {
                 x: width * 0.5,

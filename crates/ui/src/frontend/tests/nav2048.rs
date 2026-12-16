@@ -115,3 +115,33 @@ fn the_original_controls_give_the_grid_no_house_and_no_way_to_home() {
     tap(&mut frontend, middle(GRID_HOME_RECT));
     assert_eq!(at(&frontend), w2048::GAME_MODE_CHOICE);
 }
+
+fn hint_line(frontend: &Frontend) -> Option<String> {
+    frontend.draw_list().iter().find_map(|draw| match draw {
+        Draw::Text { text, .. } | Draw::FacedText { text, .. } if text.starts_with('ε') => {
+            Some(text.clone())
+        }
+        _ => None,
+    })
+}
+
+#[test]
+fn each_screen_names_what_its_buttons_do_and_the_original_controls_name_none() {
+    let (mut frontend, mut input) = on_grid();
+    assert_eq!(
+        hint_line(&frontend).as_deref(),
+        Some("ε FE_SELECT   β FE_HOME")
+    );
+    press(&mut frontend, &mut input, Button::Cross);
+    assert_eq!(
+        hint_line(&frontend).as_deref(),
+        Some("ε FE_SELECT   γ FE_GAME_MODE   β FE_HOME")
+    );
+    press(&mut frontend, &mut input, Button::Triangle);
+    assert_eq!(
+        hint_line(&frontend).as_deref(),
+        Some("ε FE_SELECT   γ FE_BACK")
+    );
+    frontend.use_original_controls();
+    assert_eq!(hint_line(&frontend), None);
+}

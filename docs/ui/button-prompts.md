@@ -182,4 +182,14 @@ need `with_prompts` there and a fan-out on `hud_overlay::Overlay` first.
   Omega's six are HD's six at twice the size (**ported**).
 - **2048**: **checked, differs.** None of its five language faces
   (`NEOSANS*.fnt`, `2048_hud.fnt`) holds a stand-in cell and there is no
-  `PS_BUTTONS.fnt`: a touch front end with its own icons, `UNREAD`.
+  `PS_BUTTONS.fnt`: a touch front end with its own icons. Its strings do carry
+  the family's stand-ins (`FE_BACK_BUTTON` is `γ`), so `oag_2048::prompts`
+  declares `ε γ δ β` with `Scope::Drawn`: each face is given a PromptFont
+  PlayStation cell under the stand-in, centred on its capitals at 1.4 times
+  their height (**chosen, not measured**), and the substitutes swap into it as
+  on any other title. The map, `Home` and `GameModeChoice` draw a hint line in
+  those cells with the disc's own `FE_SELECT`, `FE_BACK`, `FE_HOME` and
+  `FE_GAME_MODE` (this build's footer; `--original-menu` draws none), and
+  `hints::scan` makes each one a click target. **Omega: checked, differs**:
+  its front end is HD's, with its own glyph face, and its hosted 2048 map draws
+  no hint line.
