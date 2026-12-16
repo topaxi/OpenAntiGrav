@@ -135,7 +135,10 @@ pub fn redistributable(license: &License) -> bool {
 /// `a OR b`: one allowed term is enough. `None` for an expression that does not parse.
 fn any_of(tokens: &[&str], at: &mut usize, depth: u8) -> Option<bool> {
     let mut allowed = all_of(tokens, at, depth)?;
-    while tokens.get(*at).is_some_and(|t| t.eq_ignore_ascii_case("OR")) {
+    while tokens
+        .get(*at)
+        .is_some_and(|t| t.eq_ignore_ascii_case("OR"))
+    {
         *at += 1;
         allowed |= all_of(tokens, at, depth)?;
     }

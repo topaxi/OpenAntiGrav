@@ -6,7 +6,6 @@
 use std::cell::RefCell;
 use std::io::{Cursor, Write};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -276,7 +275,10 @@ fn two_joiners_take_the_mods_at_once() {
 fn a_joiner_asking_for_what_is_not_listed_is_refused() {
     let (_dir, module) = mod_folder("listed", "MIT", 16);
     let (_other, unlisted) = mod_folder("unlisted-one", "MIT", 16);
-    let host = LanHost::start(vec![listed(&module)], vec![module.clone(), unlisted.clone()]);
+    let host = LanHost::start(
+        vec![listed(&module)],
+        vec![module.clone(), unlisted.clone()],
+    );
     let mut link = host.connect();
     let why = ask(&mut link, &[content_hash(&unlisted)], &Progress::default());
     assert_eq!(
@@ -493,12 +495,7 @@ fn a_host_that_quits_halfway_leaves_nothing_behind() {
             }
             cut.cut();
         });
-        receive(
-            &mut joiner,
-            std::slice::from_ref(&offer),
-            &cache,
-            progress,
-        )
+        receive(&mut joiner, std::slice::from_ref(&offer), &cache, progress)
     });
     assert!(
         matches!(&got, Err(Error::Host(why)) if why.contains("went away")),
@@ -582,11 +579,8 @@ fn a_race_host_refuses_the_request() {
 fn an_online_lobby_and_a_player_hosted_room_refuse_the_request() {
     let mut lab = Lab::new(thread_runner(60));
     let link = RefCell::new(
-        oag_net::wt::connect(
-            &lab.server.local_addr().to_string(),
-            lab.server.cert_hash(),
-        )
-        .expect("connects"),
+        oag_net::wt::connect(&lab.server.local_addr().to_string(), lab.server.cert_hash())
+            .expect("connects"),
     );
     asks(&mut *link.borrow_mut());
     let got = RefCell::new(None);

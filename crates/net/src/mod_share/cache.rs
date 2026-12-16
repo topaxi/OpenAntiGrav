@@ -116,7 +116,9 @@ impl Cache {
         bytes: Vec<u8>,
         keep: &[ContentHash],
     ) -> Result<Mod, String> {
-        let package = offer.package.map_err(|_| "it was not offered".to_string())?;
+        let package = offer
+            .package
+            .map_err(|_| "it was not offered".to_string())?;
         if bytes.len() as u64 != package.size || sha256(&bytes) != package.sha {
             return Err("the bytes are not the ones offered".into());
         }

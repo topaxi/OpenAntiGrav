@@ -419,6 +419,8 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
         installed: &facts.installed,
     };
     assert_eq!(compat(&local, &advert), Compat::OtherContent);
+    // The row can still be chosen: the host may send what is missing.
+    assert!(oag_game::lan_list::fetchable(&local, &advert));
     let absent = oag_replay::missing(&advert.mods, &facts.installed);
     let strings = StringTable::from_xml("<Strings/>");
     let line = oag_game::lan_list::reason(Compat::OtherContent, &absent, &strings).unwrap();
@@ -507,8 +509,8 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
             .collect::<Vec<_>>(),
         [ID]
     );
-    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None)
-        .with_received(received);
+    let mut joiner_pending =
+        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).with_received(received);
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();

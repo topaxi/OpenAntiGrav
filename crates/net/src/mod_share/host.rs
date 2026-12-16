@@ -160,7 +160,9 @@ impl Session {
                 self.sending = Some((Arc::clone(stock), 0));
                 Ok(())
             }
-            Message::Offer(_) | Message::Chunk { .. } => Err("a host's message from a joiner".into()),
+            Message::Offer(_) | Message::Chunk { .. } => {
+                Err("a host's message from a joiner".into())
+            }
         }
     }
 

@@ -156,9 +156,7 @@ impl Message {
                     let hash = hash(&mut r)?;
                     let name = r.string()?;
                     let version = r.string()?;
-                    let authors = (0..r.u8()?)
-                        .map(|_| r.string())
-                        .collect::<Result<_, _>>()?;
+                    let authors = (0..r.u8()?).map(|_| r.string()).collect::<Result<_, _>>()?;
                     let package = match r.u8()? {
                         0 => {
                             let size = r.u64()?;

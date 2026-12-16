@@ -13,7 +13,9 @@ fn manifest(license: &str) -> String {
     } else {
         format!("license = \"{license}\"\n")
     };
-    format!("{HEADER}[mod]\nid = \"a.b\"\nname = \"Ab\"\nversion = \"1.0.0\"\nauthors = [\"t\"]\ndescription = \"t\"\n{license}")
+    format!(
+        "{HEADER}[mod]\nid = \"a.b\"\nname = \"Ab\"\nversion = \"1.0.0\"\nauthors = [\"t\"]\ndescription = \"t\"\n{license}"
+    )
 }
 
 fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
@@ -148,10 +150,7 @@ fn a_bomb_is_refused_by_ratio_by_total_by_one_file_and_by_count() {
         ..Limits::LAN
     };
     let why = vet(&with("fallback/t/a", b"x"), small).expect_err("the count");
-    assert!(
-        matches!(why, Refused::TooLarge("the entry count")),
-        "{why}"
-    );
+    assert!(matches!(why, Refused::TooLarge("the entry count")), "{why}");
     let small = Limits {
         package: 8,
         ..Limits::LAN
