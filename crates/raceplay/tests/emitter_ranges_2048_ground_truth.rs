@@ -57,6 +57,8 @@ fn every_cue_is_heard_in_the_range_the_disc_authors_for_its_call_site() {
         (Cue::LeachFail, 35.0, 125.0),
         (Cue::LeachAttach, 25.0, 300.0),
         (Cue::LeachEnergy, 50.0, 600.0),
+        (Cue::MissileHitShip, 150.0, 900.0),
+        (Cue::MissileExpire, 150.0, 900.0),
         (Cue::ShurikenLaunch, 35.0, 125.0),
         (Cue::ShurikenTravel, 30.0, 450.0),
         (Cue::Repulsor, 35.0, 125.0),

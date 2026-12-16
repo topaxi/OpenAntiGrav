@@ -103,7 +103,7 @@ fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
         }
     }
     // Before: none of these loaded (every cue read HD's `weapons.bnk` by spelled name).
-    assert_eq!((plays, silent), (32, 7), "the table moved");
+    assert_eq!((plays, silent), (34, 5), "the table moved");
     only_the_cues_posted_without_an_emitter_have_no_range(&loaded.view.sounds);
     assert!(
         !loaded.report.iter().any(|l| l.contains("is a row of")),

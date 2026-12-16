@@ -46,13 +46,10 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
                 why: "the executable posts it (`Missile_Update`) but `Weapons_NGP.bnk` holds no such cue",
             },
         ),
-        (
-            "MISSILEEXPSHIP",
-            Unplayed {
-                why: "no call site of the executable posts it",
-            },
-        ),
-        ("SHURIKENEXPL", OMEGA_NEVER_POSTS),
+        // The Missile pool's own endings (`0x811f981a`) post the Rocket's two names, on both paths:
+        // a craft hit (flag `0x20`) `ROCKEXPLSHIP`, the fuse `ROCKEXPLWALL`.
+        ("MISSILEEXPSHIP", Plays("ROCKEXPLSHIP")),
+        ("SHURIKENEXPL", Plays("ROCKEXPLWALL")),
         ("CANNON", Plays("NGP_Cannonfire")),
         ("NGP_CannonHeavy", Plays("NGP_CannonHeavy")),
         ("CANNONEXPLWALL", Plays("CANNONEXPLWALL")),

@@ -48,6 +48,9 @@ const CUES: &[(&str, CueEmitter)] = &[
         }),
     ),
     ("~MISSILETVL", Own("MissileFire")),
+    // The Missile pool's endings, `MissileHit` (`0x811f981a`).
+    ("MISSILEEXPSHIP", Own("MissileHit")),
+    ("SHURIKENEXPL", Own("MissileHit")),
     (
         "PLASMA",
         Shot(ShotEmitter {

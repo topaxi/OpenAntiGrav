@@ -61,9 +61,26 @@ Before this change nothing was raised for a rival and the player's craft played 
 
 - `FUN_810006fc`'s meaning (the `~SHIP_ONFIRE` gate): read as HD's multiplayer gate, unread.
 - The rival's emitter follows the craft's position in the port; the wreck's own motion is the body matrix's.
-- The missile's explosion (`0x811f981a`) does not decompile ("Overlapping input varnodes"); who calls it and which
-  names it posts is open ([emitter-range.md](emitter-range.md) and [weapon-cue-sites.md](weapon-cue-sites.md)
-  disagree). Recipe: disassemble the function and its callers, read each `movw`/`movt` pair feeding `Sound_PostCue`.
+
+## The missile's explosion (`0x811f981a`)
+
+Read from the disassembly (the decompiler fails on it, "Overlapping input varnodes"); confidence 85. It is the
+Missile pool's per-frame update: it calls `Missile_Update` (`0x811f5ef6`) on each round, then ends the dying ones.
+Each ending is posted on the round's own emitter at row 3, **`MissileHit` 150/900**, with no mode gate (no
+`GameMode_IsHdLineage`), so the names are the same on the event and the named paths:
+
+| Ending | Name (pointer cell, string) | Site |
+| --- | --- | --- |
+| a round with flag `0x20` (a craft hit) | `ROCKEXPLSHIP` (`0x8149fa24`) | `0x811f9be6` |
+| a round with flag `0x10` (a wall), setter unread | `ROCKEXPLWALL` (`0x8149fa0c`) | `0x811f9b4c` |
+| the fuse: `+0x50` (age) over 5.0 with the round live | `ROCKEXPLWALL` | `0x811f9c78` |
+
+`MISSILEEXPWALL` is posted by `Missile_Update` itself, on a bounce, and is in no event bank, so it stays `Unplayed`
+there. `ROCKEXPLWALL` and `ROCKEXPLSHIP` are in `Weapons_NGP.bnk`. The port's `MissileHitShip` and `MissileExpire`
+(Pulse's fuse, `3.0` s there against `5.0` here) therefore play those two with `MissileHit`; the final wall detonation has no
+cue in the port (its setter is unread) and stays silent. [emitter-range.md](emitter-range.md) was right about the
+row and [weapon-cue-sites.md](weapon-cue-sites.md) about the names; its table row for `MISSILEEXPSHIP` ("never posted")
+means that spelling, not the ending. Not checked: the fuse length the port uses against `5.0`.
 
 ## Omega (2026-12-16)
 

@@ -86,7 +86,7 @@ The call site writes the pair on the emitter, then posts. Confidence 85 where a 
 | `ROCKET`, `~ROCKETTVL` | the rocket's own | `RocketFire` 25/300 | `0x81203e52` |
 | `ROCKEXPLWALL`, `ROCKEXPLSHIP` | the same, where it ended | `RocketHit` 150/800 | `0x81206f6e` |
 | `NGP_MissileFire`, `~NGP_MissileTravel` | the missile's own | `MissileFire` 25/300 | `0x811f5992` |
-| the missile's explosion | the same | `MissileHit` 150/900 | `0x811f981a` |
+| the missile's explosion, `ROCKEXPLSHIP` and `ROCKEXPLWALL` | the same | `MissileHit` 150/900 | `0x811f9be6`, `0x811f9b4c`, `0x811f9c78`, wired ([destroyed-sound.md](destroyed-sound.md)) |
 | `NGP_Plasma` (charge) | the bolt's own | the default, 0/200 | `0x811fcb40` |
 | the bolt released | the same | `PlasmaFire` 25/300 | `0x811fcda6` |
 | the bolt's wall hit, whose cue name no bank holds | the same | `PlasmaHit` 100/800 | `0x811fca44`, `0x811fd212` |
@@ -158,7 +158,7 @@ Not ported, each with the original's behaviour read:
   level 0 and lets it run on.
 - **The player's own contact cues** play centred in the original and on the craft in the port.
 - **The crossfade engine layers** keep the fitted line from HD ([audio-mix.md](../ps3-hdfury-eu/audio-mix.md)).
-- **The missile's explosion cue**, and the plasma's launch shot staying under `PlasmaFire` after a ship hit (the port
+- The plasma's launch shot staying under `PlasmaFire` after a ship hit (the port
   moves it to `PlasmaHit` at either end).
 
 ## The other titles
