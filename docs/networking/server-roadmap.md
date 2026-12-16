@@ -508,12 +508,34 @@ said ready it is given `RELOAD_GRACE` (60 s, chosen) instead (`loopback::a_retur
 The grace does not end at Ready: the client then resimulates every confirmed tick it missed before it
 sends an input, which on a loaded notebook outlasted the 8 s rule (the rejoin test's relaunched game was
 dropped "no input for 8s"). So Ready restarts the seat's silence clock and the seat keeps the
-`RELOAD_GRACE` until its first input arrives (`Seat::catching_up`), capped at 60 s from Ready; after
-that input it is held to the 8 s rule like any seat, and a seat silent for the whole grace is dropped
+`RELOAD_GRACE` until its first input for a tick still to run arrives (`Seat::catching_up`), capped at
+60 s from Ready; after that input it is held to the 8 s rule like any seat, and a seat silent for the
+whole grace is dropped
 (`loopback::a_returning_seat_catching_up_after_ready_is_not_dropped_within_the_grace`,
 `a_returning_seat_silent_past_the_grace_after_ready_is_dropped`,
 `a_returning_seat_is_held_to_the_ordinary_silence_after_its_first_input`). A fixed 60 s cap is chosen,
 not scaled by the ticks to resimulate.
+
+**A seat taken back** (2026-12-16). A full test run went red once: the relaunched client left the
+race before the finish, went to the menus, idled into an attract demo, and the drive's
+`until endrace=photo` ran out on the demo (its `sim_tick` 6,075 was the demo's, not the race's).
+Which way it was thrown out is not known: the log line naming it was not kept. Three ways existed,
+each now closed and held by a test in `oag-net`'s `rejoin_catch_up`:
+
+- A rejoined client's first inputs are predicted from tick 0, long run by then. They counted as its
+  first input and ended the catch-up grace, so a resimulation past 8 s got it dropped
+  (`a_returning_seat_keeps_its_grace_until_an_input_is_in_time`).
+- A client asked for a gap once, and the host ignores a request within a second of the last it
+  answered: a second gap inside that second froze the confirmed state, stalled the client, and got
+  it dropped as silent. The client now asks again after 2 s (chosen;
+  `a_resend_the_host_would_not_answer_is_asked_again`).
+- The end carried the newest 16 ticks, so a client further behind needed a resend from a host that
+  is gone a second later. It now carries 256 (`RESEND_CHUNK`, 4.3 s;
+  `an_end_reaches_a_client_that_is_behind_without_a_resend`). A client behind by more than that
+  still needs the resend.
+
+The rejoin test fails as soon as the relaunched game logs "the network race ended before the
+finish", and on any failure prints what the lobby, the race process and both clients said.
 `--drive` reports a prompt's purpose as `screen.id` (`rejoinrace`, `online`) so a script can tell the
 offer from the lobby questions. The offer's focus starts on DECLINE, as every confirm's does.
 
