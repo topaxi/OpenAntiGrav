@@ -16,6 +16,7 @@
 
 use crate::pointer::{Pointer, contains};
 use crate::screen::argb_to_rgba;
+use oag_gameplay::cue::TouchCue;
 
 use super::super::*;
 use super::w2048;
@@ -137,6 +138,7 @@ impl Frontend {
     }
 
     fn leave_cards(&mut self, current: &str) {
+        self.touch_sound(TouchCue::Select);
         self.touch.cards.cards.clear();
         self.redirect_touch(current, CONTINUE, "PreviousScreen");
     }
@@ -145,6 +147,7 @@ impl Frontend {
         let last = self.touch.cards.cards.len().saturating_sub(1);
         let at = self.touch.cards.at.saturating_add_signed(step).min(last);
         if at != self.touch.cards.at {
+            self.touch_sound(TouchCue::Select);
             self.touch.cards.at = at;
             self.on_screen_for = 0.0;
         }
@@ -183,6 +186,7 @@ impl Frontend {
                 input.consume_press(self.touch.roles.back);
                 input.consume_press(Button::Cross);
                 input.consume_press(Button::Start);
+                self.touch_sound(TouchCue::Select);
                 self.redirect_touch(w2048::TEAM_UNLOCK_VIDEO, TICK, "PreviousScreen");
                 return;
             }
@@ -199,7 +203,14 @@ impl Frontend {
             return true;
         };
         if video {
-            // `touchToSkip`: a click anywhere leaves.
+            // `touchToSkip`: a click anywhere leaves; only the tick is a button.
+            if self
+                .tiles(w2048::TEAM_UNLOCK_VIDEO)
+                .iter()
+                .any(|tile| tile.name == TICK && contains(tile.rect, at))
+            {
+                self.touch_sound(TouchCue::Select);
+            }
             self.redirect_touch(w2048::TEAM_UNLOCK_VIDEO, TICK, "PreviousScreen");
             return true;
         }

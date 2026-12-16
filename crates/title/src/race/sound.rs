@@ -403,6 +403,33 @@ pub struct FrontEndSounds {
     /// [`None`] where this title's executable was not read playing them. Same
     /// gate as [`Self::results`]: a title that names none loads none.
     pub voices: Option<&'static str>,
+    /// Set where the bank's cue names are hashed (2048's `SBlk` version 5),
+    /// with the tick its lists count their delays in. `None` reads spelled
+    /// names at the caller's tick.
+    pub hashed: Option<crate::SequenceTick>,
+}
+
+/// The cue names of a touch front end, one per `oag_gameplay::cue::TouchCue`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TouchCues {
+    /// A tile or button tapped.
+    pub select: &'static str,
+    /// An event card's Launch, or a results screen's continue.
+    pub confirm: &'static str,
+    /// An event card's Back.
+    pub deny: &'static str,
+    /// A slider stepped.
+    pub slide: &'static str,
+    /// A list's choice or a card's page changed.
+    pub change: &'static str,
+    /// The profile screens came up.
+    pub profile_enter: &'static str,
+    /// The title screen came up, or an event opened from the map.
+    pub reveal: &'static str,
+    /// The objective summary came up.
+    pub objective: &'static str,
+    /// The race summary came up, or the home square was tapped.
+    pub summary: &'static str,
 }
 
 /// The end-of-race voice lines: the bank they live in and when the title's
@@ -470,6 +497,11 @@ pub struct MenuCues {
     pub accept: StyledCue,
     /// A back, or a confirm that was refused.
     pub decline: StyledCue,
+    /// Whether pausing a race plays [`Self::accept`]. Measured on Pulse and
+    /// HD; 2048's executable posts nothing there.
+    pub pause_accepts: bool,
+    /// The cues of a touch front end, or `None` where the title has none.
+    pub touch: Option<&'static TouchCues>,
 }
 
 /// A cue with a second spelling for the Fury style of the front end.
@@ -513,5 +545,7 @@ impl MenuCues {
         step_right: "LEFTRIGHT",
         accept: StyledCue::same("ACCEPT"),
         decline: StyledCue::same("DECLINE"),
+        pause_accepts: true,
+        touch: None,
     };
 }

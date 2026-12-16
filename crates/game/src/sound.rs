@@ -88,6 +88,7 @@ pub fn menu_cue(
         },
         Nav::Accept => Cue::MenuAccept,
         Nav::Decline => Cue::MenuDecline,
+        Nav::Touch(role) => Cue::Touch(role),
     }
 }
 

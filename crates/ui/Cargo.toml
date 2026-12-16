@@ -33,6 +33,8 @@ oag-2048.workspace = true
 oag-hd.workspace = true
 oag-pulse.workspace = true
 oag-pure.workspace = true
+# `menu::nav::Nav` carries a touch front end's `TouchCue`.
+oag-gameplay.workspace = true
 # `menu::mode_label` falls back to `oag_race::Mode::fallback_label` and offers
 # every mode a race allows - the vocabulary a menu row picks from, not the
 # simulation itself.

@@ -3980,6 +3980,7 @@ dependencies = [
  "oag-assets",
  "oag-core",
  "oag-display",
+ "oag-gameplay",
  "oag-hd",
  "oag-mod",
  "oag-omega",

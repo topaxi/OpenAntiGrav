@@ -32,6 +32,7 @@ mod ship_pick;
 mod team_confirm;
 mod team_hull;
 mod team_unlocks;
+mod touch_navs;
 mod wipeout2048;
 
 use super::*;

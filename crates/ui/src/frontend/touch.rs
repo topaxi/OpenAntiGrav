@@ -82,6 +82,7 @@
 
 use crate::pointer::{Pointer, contains};
 use crate::screen::{Screen, TouchButton, argb_to_rgba, parse_argb};
+use oag_gameplay::cue::TouchCue;
 
 use super::*;
 
@@ -470,6 +471,11 @@ impl Frontend {
                     input.consume_press(button);
                     self.notes
                         .push(format!("{current}: {button:?} pressed, firing {target}"));
+                    // The home square's two sounds, or the mode region's one.
+                    self.touch_sound(TouchCue::Select);
+                    if target == w2048::HOME {
+                        self.touch_sound(TouchCue::Summary);
+                    }
                     self.reset_touch_cursor();
                     self.on_screen_for = 0.0;
                     self.machine.fire(target);
@@ -556,8 +562,10 @@ impl Frontend {
             && let Action::Redirect(target) = tick.action.clone()
         {
             let label = tick.name.clone();
+            self.touch_sound(TouchCue::Select);
             self.redirect_touch(current, &label, &target);
         } else if !self.touch.history.is_empty() {
+            self.touch_sound(TouchCue::Select);
             self.redirect_touch(current, "Back", "PreviousScreen");
         }
     }
@@ -602,6 +610,7 @@ impl Frontend {
             return;
         };
         let label = tile.name.clone();
+        self.touch_sound(TouchCue::Select);
         match tile.action.clone() {
             Action::Toggle(id) => {
                 // One tap, measured on Vita3K (see the module docs): a mode

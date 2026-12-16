@@ -58,6 +58,7 @@
 
 use crate::kinetic::{Bounds, Extent, Kinetic};
 use crate::pointer::{Pointer, contains};
+use oag_gameplay::cue::TouchCue;
 
 use oag_title::MapRole;
 
@@ -769,6 +770,7 @@ impl Frontend {
             Launch::Event(event.name.clone())
         });
         self.machine.fire(w2048::LAUNCH_2048);
+        self.touch_sound(TouchCue::Confirm);
     }
 
     /// The pointer on the map: hovering selects, a click on the selected
@@ -909,6 +911,8 @@ impl Frontend {
             host.left = true;
             return;
         }
+        self.touch_sound(TouchCue::Select);
+        self.touch_sound(TouchCue::Summary);
         self.notes.push(format!(
             "{}: home button tapped, firing {}",
             w2048::NEW_FE_SHELL,
@@ -922,6 +926,7 @@ impl Frontend {
     /// A tap on the bottom-right region: the `GameModeChoice` grid. A hosted map never reads it
     /// (Omega has no `TouchHomeButton`).
     fn press_mode_button(&mut self) {
+        self.touch_sound(TouchCue::Select);
         self.notes.push(format!(
             "{}: mode region tapped, firing {}",
             w2048::NEW_FE_SHELL,

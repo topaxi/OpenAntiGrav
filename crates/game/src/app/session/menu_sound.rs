@@ -67,6 +67,14 @@ pub(super) fn play_name(
 }
 
 impl Session {
+    /// Whether this title's pause press has a sound.
+    pub(super) fn pause_accepts(&self) -> bool {
+        self.shell
+            .as_ref()
+            .and_then(|shell| shell.title.race.sounds.frontend)
+            .is_some_and(|front| front.cues.pause_accepts)
+    }
+
     /// Starts the cue for each of `navs`, oldest first.
     pub(crate) fn play_navs(&mut self, navs: impl IntoIterator<Item = Nav>) {
         let Some(sfx) = self

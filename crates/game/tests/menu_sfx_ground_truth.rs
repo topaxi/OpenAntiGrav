@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_gameplay::cue::Cue;
+use oag_gameplay::cue::{Cue, TouchCue};
 use oag_gameplay::input::{Button, Input};
 use oag_sound::sfx::{CueTables, MenuSfx};
 use oag_ui::menu::Menu;
@@ -131,8 +131,59 @@ fn hd_resolves_a_cue_per_direction_and_a_style_of_accept_and_reject() {
 /// A title that names no front-end bank plays nothing, and says so.
 #[test]
 fn titles_without_a_frontend_bank_stay_silent() {
-    assert!(oag_2048::race::SOUND_BANKS.frontend.is_none());
     assert!(oag_omega::race::SOUND_BANKS.frontend.is_none());
+}
+
+/// 2048's touch cues out of its hashed `frontend.bnk`: each decodes, starts, and
+/// reaches the mix. The `nav*` names its executable also posts hit no cue of the
+/// bank, so a cursor move stays silent as the original's does.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn every_2048_touch_cue_reaches_the_mix_and_its_nav_names_do_not_exist() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let (mut sfx, _) = load(&source, false);
+    for line in sfx.report() {
+        println!("{line}");
+    }
+    let touch = TouchCue::ALL.map(Cue::Touch);
+    let menus = [
+        Cue::MenuStepLeft,
+        Cue::MenuStepRight,
+        Cue::MenuAccept,
+        Cue::MenuDecline,
+    ];
+    for cue in touch.into_iter().chain(menus) {
+        assert!(sfx.has(cue), "{cue:?} did not load: {:?}", sfx.report());
+        let scratch = oag_testdata::scratch::dir("menu-2048");
+        let dump = scratch.join("dump.wav");
+        let mut audio = oag_sound::Audio::open(
+            &oag_sound::settings::Settings::default(),
+            Some(dump.clone()),
+            None,
+            oag_audio::MIN_BUFFER,
+            false,
+        );
+        assert!(sfx.play(&audio, cue), "{cue:?} did not start");
+        for _ in 0..180 {
+            audio.tick();
+        }
+        audio.finish().expect("writing the dump");
+        let file = std::fs::read(&dump).expect("the dump");
+        let peak = file[44..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c).unsigned_abs())
+            .max()
+            .unwrap_or(0);
+        println!("{cue:?}: peak {peak}");
+        assert!(peak > 100, "{cue:?} is silent (peak {peak})");
+    }
+    for cue in [Cue::MenuUp, Cue::MenuDown, Cue::MenuLeft, Cue::MenuRight] {
+        assert!(!sfx.has(cue), "{cue:?}: the bank holds no `nav*` cue");
+    }
 }
 
 struct Step {

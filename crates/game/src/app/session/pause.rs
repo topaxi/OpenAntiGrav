@@ -132,7 +132,9 @@ impl super::Session {
         // Measured on Pulse (USA): START plays `ACCEPT` both on pausing a race
         // and on resuming it (`ConfirmButton_Update`). Only a press: the
         // countdown running out is not one.
-        self.play_navs(press_cue(before, after, presses));
+        if self.pause_accepts() {
+            self.play_navs(press_cue(before, after, presses));
+        }
         let cue = match (before, after) {
             (State::Paused { .. }, State::Resuming { .. }) => Some(Cue::Ready),
             _ if go(before, after) => {

@@ -39,6 +39,9 @@ pub enum Nav {
     Accept,
     /// A page was left, or a choice was refused (`DECLINE`).
     Decline,
+    /// Something happened on a touch front end. Silent on a title whose
+    /// `MenuCues::touch` is `None`.
+    Touch(oag_gameplay::cue::TouchCue),
 }
 
 /// A menu's undrained [`Nav`]s, oldest first.

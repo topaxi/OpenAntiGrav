@@ -20,6 +20,7 @@ use super::copies::{self, Limits};
 use super::layers::{self, CueVoice, Program, Timeline};
 use super::pcm_memo::Codec;
 use super::{BankName, Cue};
+use oag_gameplay::cue::TouchCue;
 
 /// One cue's decoded audio: every waveform its command run binds.
 #[derive(Debug, Clone)]
@@ -147,7 +148,10 @@ impl Banks {
                     .filter(|&cue| !Self::hashed_covers(banks.hashed_cues, cue)),
             );
         }
-        let mut loaded = Self::load_cues(archives, banks, zone, tick, &cues, &|cue| cue.name());
+        let mut loaded =
+            Self::load_cues(archives, banks, zone, Reading::plain(tick), &cues, &|cue| {
+                cue.name()
+            });
         loaded.leach_attach = banks.leach_attach;
         loaded
     }
@@ -201,7 +205,17 @@ impl Banks {
         if front.results.is_some() {
             cues.extend(Cue::RESULTS);
         }
-        Self::load_cues(archives, banks, false, tick, &cues, &|cue| {
+        if front.cues.touch.is_some() {
+            cues.extend(TouchCue::ALL.map(Cue::Touch));
+        }
+        let read = match front.hashed {
+            Some(tick) => Reading {
+                hashed: true,
+                ..Reading::plain(tick)
+            },
+            None => Reading::plain(tick),
+        };
+        Self::load_cues(archives, banks, false, read, &cues, &|cue| {
             cue.front_end_name(&front.cues, fury).unwrap_or(cue.name())
         })
     }
@@ -211,7 +225,7 @@ impl Banks {
         archives: &mut Archives,
         banks: &oag_title::SoundBanks,
         zone: bool,
-        tick: oag_title::SequenceTick,
+        read: Reading,
         cues: &[Cue],
         name_of: &dyn Fn(Cue) -> &'static str,
     ) -> Self {
@@ -240,7 +254,7 @@ impl Banks {
                 blob,
                 entry,
                 (cue, name_of(cue)),
-                Reading::plain(tick),
+                read,
                 &mut sounds,
                 Tables {
                     timelines: &mut timelines,

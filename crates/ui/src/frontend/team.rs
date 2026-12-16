@@ -80,6 +80,7 @@
 
 use oag_2048::frontend::states as w2048;
 pub(super) use oag_2048::race::{NATIVE_TEAMS, SHIP_TYPE_LABELS, SHIP_TYPES, TEAM_VARIANTS};
+use oag_gameplay::cue::TouchCue;
 
 use crate::pointer::{Pointer, contains};
 
@@ -363,6 +364,17 @@ impl Frontend {
         {
             self.touch.team_choice = pick.prior;
         }
+        // A pick that goes on into its launch is heard as the launch.
+        let launches = confirmed
+            && pick.is_some()
+            && self
+                .campaign
+                .events
+                .get(self.campaign.selected)
+                .is_some_and(|event| self.craft_refused_for(event).is_none());
+        if !launches {
+            self.touch_sound(TouchCue::Select);
+        }
         self.redirect_touch(w2048::TEAM, CONFIRM_TILE, "PreviousScreen");
         if confirmed && pick.is_some() {
             let allowed = self
@@ -462,6 +474,7 @@ impl Frontend {
             return;
         }
         if let Some(movie) = self.team_movie(team, craft) {
+            self.touch_sound(TouchCue::Select);
             self.team_leave();
             self.show_unlock_video(movie);
         }
@@ -489,6 +502,7 @@ impl Frontend {
             if self.team_hidden(team, craft) {
                 return true;
             }
+            self.touch_sound(TouchCue::Select);
             self.team_land((team, craft));
             self.team_look((team, craft));
             self.notes
