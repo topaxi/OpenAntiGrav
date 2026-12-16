@@ -228,6 +228,17 @@ pub enum Content {
     PureEncrypted,
 }
 
+impl Content {
+    /// The game this pack is for.
+    #[must_use]
+    pub fn title(self) -> Option<&'static oag_title::Title> {
+        crate::title::by_slug(match self {
+            Self::Pulse => "wipeout-pulse",
+            Self::Pure | Self::PureEncrypted => "wipeout-pure",
+        })
+    }
+}
+
 /// What `zip` is as a pack, or `None` when it is not one (a mod, a texture pack, a zipped game).
 ///
 /// Reads headers only and writes nothing, where [`ensure_extracted`] unpacks: the answer to give a

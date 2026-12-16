@@ -89,18 +89,15 @@ pub(super) fn extra(file: &Path, words: &Words) -> Option<Result<Extra, Vec<Stri
             words.say("OAG_ADD_MOD_UNREADABLE"),
         ]));
     }
-    match oag_source::dlc::probe(file)? {
-        oag_source::dlc::Content::Pulse => Some(Ok(Extra::Dlc {
-            game: oag_pulse::TITLE.name,
-        })),
-        oag_source::dlc::Content::Pure => Some(Ok(Extra::Dlc {
-            game: oag_pure::TITLE.name,
-        })),
-        oag_source::dlc::Content::PureEncrypted => Some(Err(vec![
+    let content = oag_source::dlc::probe(file)?;
+    if content == oag_source::dlc::Content::PureEncrypted {
+        return Some(Err(vec![
             format!("{shown}:"),
             words.say("OAG_NOTICE_PURE_DLC_ENCRYPTED"),
-        ])),
+        ]));
     }
+    let game = content.title()?.name;
+    Some(Ok(Extra::Dlc { game }))
 }
 
 /// Judges a batch in which at least one file is a DLC pack or a mod: all the files must be one
