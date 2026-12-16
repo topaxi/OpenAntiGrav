@@ -1101,6 +1101,17 @@ only (pad mapping is fixed). **Omega: checked, differs** (HD's menu). Tests:
 `vita_2048_boot_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
 `drive_ground_truth::screens::the_2048_view_config_page_returns_to_the_controls_panel`.
 
+### What baking the button shapes costs
+
+2026-12-17, release build, `PCSF00007`, 24 logical cores, load average 43 to 53, timers
+removed after. The nine canvas button shapes (with their glyphs) cost **375 to 388 ms of
+CPU** one after another (final cup 100 ms, cup, trophy and triangle 55 to 67 ms each),
+390 to 466 ms of wall time; the lattice and ground cells before them about 75 ms. It is not
+a frame-thread cost: the sprite sheet is composed once, in `boot::load_shell` on the main
+thread before the window opens, so it delays the launch and drops no frame, and no worker
+takes sheet art. The shapes are baked side by side (`oag_thread::par_map`): **131 to
+240 ms of wall time** under the same load (one after another in a browser).
+
 **Chosen, not measured, to review** (every case where the disc authors nothing): the pad
 as a device on touch screens; Up/Down on the grids (nearest tile in that direction, no vertical
 wrap); Cross/Start as activate; Circle as back (the screen's own tick, else the `PreviousScreen`
