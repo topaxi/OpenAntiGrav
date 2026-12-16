@@ -267,6 +267,9 @@ pub struct Setup {
     /// The engine flare's own texture, for the sprites ([`Kind::Sprite`]); `None` where the
     /// title draws none.
     pub sprite_texture: Option<Atlas>,
+    /// The sprite texture's sampler LOD bias, in levels, over the chain [`Self::sprite_texture`]
+    /// carries (`0` samples the base alone).
+    pub sprite_lod_bias: f32,
 }
 
 /// One sprite's data as the vertex buffer carries it.
@@ -285,7 +288,7 @@ pub struct SpriteVertex {
 impl Setup {
     /// A setup that draws no sun, only the sprites with `texture`.
     #[must_use]
-    pub fn sprites_only(texture: Atlas) -> Self {
+    pub fn sprites_only(texture: Atlas, lod_bias: f32) -> Self {
         let blank = || Atlas {
             width: 1,
             height: 1,
@@ -306,6 +309,7 @@ impl Setup {
             },
             textures: [blank(), blank(), blank()],
             sprite_texture: Some(texture),
+            sprite_lod_bias: lod_bias,
         }
     }
 }

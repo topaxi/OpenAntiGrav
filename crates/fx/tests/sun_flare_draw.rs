@@ -47,6 +47,7 @@ fn setup_towards(occlusion: Occlusion, direction: Vec3) -> Setup {
         occlusion,
         textures: [white(2), white(2), white(2)],
         sprite_texture: None,
+        sprite_lod_bias: 0.0,
     }
 }
 
@@ -242,6 +243,11 @@ fn a_sun_off_the_frame_adds_no_light() {
 
 /// One sprite 20 units ahead whose visibility query sits at `probe_x`, on a circuit with no sun.
 fn sprite_sum(depth: f32, probe_x: f32) -> Option<u64> {
+    sprite_sum_with(white(2), 0.0, depth, probe_x)
+}
+
+/// [`sprite_sum`] with the sprite's own `texture` and sampler LOD `bias`.
+fn sprite_sum_with(texture: Atlas, bias: f32, depth: f32, probe_x: f32) -> Option<u64> {
     let sprites = Sprites {
         law: SpriteLaw {
             radius_min: 0.5,
@@ -262,7 +268,7 @@ fn sprite_sum(depth: f32, probe_x: f32) -> Option<u64> {
             jitter: 0.0,
         }],
     };
-    red_sum_with(&Setup::sprites_only(white(2)), depth, 1, Some(&sprites))
+    red_sum_with(&Setup::sprites_only(texture, bias), depth, 1, Some(&sprites))
 }
 
 /// The query's share multiplies the alpha and so the size: a covered query draws nothing, one
@@ -284,4 +290,35 @@ fn a_sprites_alpha_and_size_follow_its_visibility_query() {
     // Alpha 0.4 not 0.8, and a half-height of 0.9 not 1.3: about a quarter of the light.
     let share = half as f64 / free as f64;
     assert!((0.1..0.35).contains(&share), "half {half}, free {free}");
+}
+
+/// A 64 x 64 sprite texture whose base level is transparent and every level below it opaque white.
+fn base_clear_chain(levels: usize) -> Atlas {
+    let level = |n: u32, texel: u8| vec![texel; ((64u32 >> n).max(1).pow(2) * 4) as usize];
+    Atlas {
+        width: 64,
+        height: 64,
+        levels: (0..levels as u32)
+            .map(|n| level(n, if n == 0 { 0 } else { 255 }))
+            .collect(),
+    }
+}
+
+/// The sprite samples its texture's own mip chain under the title's LOD bias
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gxt-loader.md`): the quad here is a fraction of the
+/// texture, so the level below the base is read, and a bias of -10 brings the base back. Binding
+/// the base alone turns the first assertion red; ignoring the bias turns the second.
+#[test]
+fn a_sprite_reads_its_mip_chain_under_the_titles_lod_bias() {
+    let Some(chain) = sprite_sum_with(base_clear_chain(7), 0.0, 1.0, 0.0) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    assert!(chain > 0, "a minified sprite reads the levels below its base");
+    let base_only = sprite_sum_with(base_clear_chain(1), 0.0, 1.0, 0.0)
+        .expect("the adapter was there a moment ago");
+    assert_eq!(base_only, 0, "the base alone is transparent");
+    let biased = sprite_sum_with(base_clear_chain(7), -10.0, 1.0, 0.0)
+        .expect("the adapter was there a moment ago");
+    assert_eq!(biased, 0, "a bias of -10 levels reads the base");
 }

@@ -24,6 +24,7 @@ fn setup(rays: Rays, scale: f32) -> Setup {
         },
         textures: [blank(), blank(), blank()],
         sprite_texture: None,
+        sprite_lod_bias: 0.0,
     }
 }
 

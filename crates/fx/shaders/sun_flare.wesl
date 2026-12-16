@@ -5,7 +5,7 @@
 import oag_shaders::target::{linear_out, gamma_to_target, target_out};
 
 struct Params {
-    // `mode` (0 Omega's term, 1 2048's fraction) in x.
+    // `mode` (0 Omega's term, 1 2048's fraction) in x, the sprite texture's sampler LOD bias in y.
     law: vec4<f32>,
     // The sprites' world to clip matrix, the camera's right and up axes, then `Flare Radius Min`,
     // `Flare Radius`, `Max Radius Jitter` and `Flare Opacity Max` in `fit.x..w`, and `Flare Size
@@ -134,12 +134,14 @@ fn fetch(which: u32, uv: vec2<f32>) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Taken before any branch: the level comes from the quad's derivatives.
+    let sprite_texel = textureSampleBias(sprite_texture, tex_sampler, in.uv, params.law.y);
     if (in.kind.x == SPRITE) {
         // Depth-tested as the engine flare's own pass is (less, no write).
         if (in.clip.z >= textureLoad(depth_tex, vec2<i32>(floor(in.clip.xy)), 0).x) {
             discard;
         }
-        let texel = textureSampleLevel(sprite_texture, tex_sampler, in.uv, 0.0);
+        let texel = sprite_texel;
         // The additive blend is one-one: the source weighted by its own alpha, as the engine
         // flare's `SrcAlpha, One` blend does.
         return vec4<f32>(
