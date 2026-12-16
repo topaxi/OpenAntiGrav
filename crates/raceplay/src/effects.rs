@@ -291,8 +291,7 @@ impl Race {
             .filter(|&slot| !skip(slot))
             .filter_map(|slot| {
                 let centre = self.view.nozzle_of(&self.core, slot)?;
-                let forward_of_craft = self.view.body_between(&self.core, slot).forward();
-                let axis = -forward_of_craft;
+                let axis = -self.view.body_between(&self.core, slot).forward();
                 let sprite = &self.view.hd_sprite[slot];
                 let tick = self.core.sim.world.tick;
                 let clock = self
@@ -311,7 +310,7 @@ impl Race {
                 Some(oag_fx::sun_flare::SpriteCraft {
                     slot,
                     centre,
-                    probe: exhaust::hd::sprite_query_centre(centre, forward_of_craft),
+                    probe: centre + axis * exhaust::hd::SPRITE_QUERY_OFFSET,
                     base,
                     jitter: sprite.jitter(),
                 })

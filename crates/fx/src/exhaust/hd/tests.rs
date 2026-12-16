@@ -584,20 +584,3 @@ fn the_radius_jitter_runs_both_ways_on_2048_and_one_way_on_hd() {
     assert_eq!(drawn(SpriteTuning::HD, 0.25), 0.25);
     assert_eq!(drawn(SpriteTuning::HD, 1.0), 1.0);
 }
-
-#[test]
-fn the_query_centre_sits_into_the_hull_and_takes_one_x_off_every_axis() {
-    let flare = Vec3::new(10.0, 2.0, -3.0);
-    // Facing -x the forward row is (-0.75, 0, 0): read live as `(-0.5625, 0.5625, 0.5625)`.
-    let offset = sprite_query_centre(flare, -Vec3::X) - flare;
-    assert!(
-        (offset - Vec3::new(-0.5625, 0.5625, 0.5625)).length() < 1e-6,
-        "{offset:?}"
-    );
-    // Facing -z, the Mall grid: no x, so 1.125 units straight into the hull.
-    let offset = sprite_query_centre(flare, -Vec3::Z) - flare;
-    assert!(
-        (offset - Vec3::new(0.0, 0.0, -1.125)).length() < 1e-6,
-        "{offset:?}"
-    );
-}
