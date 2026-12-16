@@ -847,7 +847,8 @@ impl Race {
     /// with it (the same rigid move, from the pose the craft has now).
     ///
     /// A posed capture that runs the clock and then restores the pose it started from would
-    /// otherwise leave the ribbon hanging off the pose the craft had turned to.
+    /// otherwise leave the ribbon hanging off the pose the craft had turned to. A wake's points are
+    /// left in the air as the craft passes, so only this tick's goes along.
     pub fn place_player(&mut self, position: Vec3, orientation: Quat) {
         let body = &mut self.core.sim.world.ships[FOLLOWED_SLOT].physics.body;
         let turn = orientation * body.orientation.inverse();
@@ -855,6 +856,9 @@ impl Race {
         body.position = position;
         body.orientation = orientation;
         self.view.exhaust[FOLLOWED_SLOT].move_rigidly(turn, from, position);
+        if let Some(wake) = &mut self.view.wakes[FOLLOWED_SLOT] {
+            wake.move_newest(turn, from, position);
+        }
     }
 }
 

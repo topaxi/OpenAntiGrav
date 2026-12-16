@@ -14,7 +14,7 @@ pub mod pipeline;
 
 use super::ribbon::{TrailHead, aged};
 use oag_core::Rng;
-use oag_core::math::Vec3;
+use oag_core::math::{Quat, Vec3};
 
 /// Points in a stream: 61 drawn and the one the last takes its direction from.
 pub const POINTS: usize = 62;
@@ -135,6 +135,21 @@ pub struct Craft {
     pub gone: bool,
 }
 
+impl Craft {
+    /// The craft a stream is gathered from: still, its throttle shut, and by the body's own unit
+    /// axes, not the drawn hull's scaled ones.
+    fn at_rest(&self) -> Self {
+        Self {
+            right: self.right.normalize_or_zero(),
+            up: self.up.normalize_or_zero(),
+            forward: self.forward.normalize_or_zero(),
+            speed_kmh: 0.0,
+            throttle: 0.0,
+            ..*self
+        }
+    }
+}
+
 /// One craft's two streams.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wake {
@@ -142,8 +157,8 @@ pub struct Wake {
     dropped: [Option<Point>; STREAMS],
     /// Where the next point goes; the newest is the one before it.
     write: usize,
-    /// Ticks since the streams were last empty. An empty stream is all its points in one place,
-    /// and they set off from it together.
+    /// Ticks since the streams were last gathered into one place, which their points set off from
+    /// together. `None` gathers them at the next push.
     since: Option<u32>,
     rng: Rng,
     /// The draws of the update being shown and of the next one: the tick between two updates
@@ -167,14 +182,51 @@ impl Wake {
         }
     }
 
-    /// Forgets the points: on the grid, where the original collapses the streams every update, and
-    /// for a craft put back, which would draw a wake across the gap.
+    /// Gathers the streams where the craft is at the next [`Self::push`]: a craft put back would
+    /// draw a wake across the gap.
     pub fn clear(&mut self) {
         self.since = None;
     }
 
+    /// Lays this tick's point on each stream and puts every other point where it is, as the
+    /// original does each update on the grid and once for a craft put back. Only the place and the
+    /// motion are shared: each point keeps its own width, strength and fading glow.
+    pub fn gather(&mut self, craft: &Craft) {
+        self.lay(&craft.at_rest());
+        let newest = (self.write + POINTS - 1) % POINTS;
+        for (stream, dropped) in self.streams.iter_mut().zip(&mut self.dropped) {
+            let Point {
+                position, velocity, ..
+            } = stream[newest];
+            for point in stream.iter_mut().chain(dropped) {
+                (point.position, point.velocity) = (position, velocity);
+            }
+        }
+        self.since = Some(0);
+    }
+
     /// Lays this tick's point on each stream.
     pub fn push(&mut self, craft: &Craft) {
+        match self.since {
+            None => self.gather(craft),
+            Some(since) => {
+                self.lay(craft);
+                self.since = Some(since.saturating_add(1));
+            }
+        }
+    }
+
+    /// Carries the newest point of each stream along a rigid move of the craft it was laid from:
+    /// `turn` about `from`, which lands on `to`. The points before it stay in the air.
+    pub fn move_newest(&mut self, turn: Quat, from: Vec3, to: Vec3) {
+        let newest = (self.write + POINTS - 1) % POINTS;
+        for stream in &mut self.streams {
+            let position = &mut stream[newest].position;
+            *position = to + turn * (*position - from);
+        }
+    }
+
+    fn lay(&mut self, craft: &Craft) {
         let half_width = (craft.speed_kmh * WIDTH_PER_KMH).clamp(WIDTH.0, WIDTH.1);
         let nozzle = craft.position - craft.forward * (BEHIND + craft.throttle) + craft.up * ABOVE;
         for (stream, side) in [1.0, -1.0].into_iter().enumerate() {
@@ -194,9 +246,6 @@ impl Wake {
                     _ => 1.0,
                 },
             };
-            if self.since.is_none() {
-                self.streams[stream] = [point; POINTS];
-            }
             self.dropped[stream] = Some(self.streams[stream][self.write]);
             self.streams[stream][self.write] = point;
             if self.between {
@@ -204,7 +253,6 @@ impl Wake {
             }
         }
         self.between = !self.between;
-        self.since = Some(self.since.map_or(0, |since| since.saturating_add(1)));
         self.write = (self.write + 1) % POINTS;
     }
 
@@ -217,7 +265,8 @@ impl Wake {
         eye: Vec3,
         alpha: f32,
     ) -> [usize; STREAMS] {
-        let Some(since) = self.since else {
+        // Gathered streams are one point each, with nothing to draw.
+        let Some(since) = self.since.filter(|&since| since > 0) else {
             return [0; STREAMS];
         };
         let moved = (since as f32 - 1.0 + alpha).max(0.0);
@@ -375,23 +424,66 @@ mod tests {
         }
     }
 
-    /// An emptied stream is one point, and what was in it sets off together.
+    /// A gathered stream is one point behind the unscaled craft, and what was in it sets off
+    /// together, each point with the strength and the fading glow it had.
     #[test]
-    fn an_emptied_wake_starts_from_one_point() {
+    fn a_gathered_wake_starts_from_one_point() {
         let mut wake = Wake::new(Rng::new(1));
         for _ in 0..80 {
+            wake.gather(&craft(Vec3::ZERO, 0.0, 0.0));
+            assert!(strip(&wake, Vec3::Y, 1.0).is_empty());
+        }
+        for tick in 1..=2 {
             wake.push(&craft(Vec3::ZERO, 0.0, 0.0));
+            let strip = strip(&wake, Vec3::new(0.0, 2.0, -8.0), 1.0);
+            let centre = |k: usize| Vec3::from(strip[k * 3 + 1].centre);
+            // The gathered place is by unit axes, the pushed one by the hull's 0.75.
+            assert!((centre(0) - Vec3::new(0.6, 0.375, -3.375)).length() < 1e-4);
+            assert!((centre(60).x - 0.8).abs() < 0.011 && (centre(60).z + 4.5).abs() < 1e-4);
+            assert!((centre(30) - centre(60)).length() < 1e-4, "apart");
+            let rise = centre(60).y - 0.5;
+            assert!((rise - 0.008 * tick as f32).abs() < 1e-4, "{rise}");
+            // Each point's strength is its own draw, and the oldest have no glow left.
+            let strength = |k: usize| strip[k * 3 + 1].glow[1];
+            assert!((20..40).any(|k| (strength(k) - strength(k + 2)).abs() > 0.1));
+            assert!(strip[50 * 3 + 1].glow[0] < GLOW * GLOW_KEPT.powi(25) * 1.001);
+        }
+    }
+
+    /// A craft held still by putting it back every tick lays its wake where it is held.
+    #[test]
+    fn a_held_craft_lays_its_wake_where_it_is_held() {
+        let mut wake = Wake::new(Rng::new(1));
+        let pushed = Vec3::Y * 0.35;
+        for _ in 0..80 {
+            wake.push(&craft(pushed, 0.0, 0.0));
+            wake.move_newest(Quat::IDENTITY, pushed, Vec3::ZERO);
+        }
+        let strip = strip(&wake, Vec3::new(0.0, 2.0, -8.0), 1.0);
+        assert!((strip[1].centre[1] - 0.375).abs() < 1e-4);
+        assert!((strip[60 * 3 + 1].centre[1] - 1.29).abs() < 1e-3);
+    }
+
+    /// A craft put back leaves no wake across the gap.
+    #[test]
+    fn a_cleared_wake_is_gathered_where_the_craft_is_next() {
+        let mut wake = Wake::new(Rng::new(1));
+        for _ in 0..80 {
+            wake.push(&craft(Vec3::ZERO, 300.0, 1.0));
         }
         wake.clear();
         assert!(strip(&wake, Vec3::Y, 1.0).is_empty());
-        let mut rise = [0.0; 2];
-        for rise in &mut rise {
-            wake.push(&craft(Vec3::ZERO, 0.0, 0.0));
-            let strip = strip(&wake, Vec3::new(0.0, 2.0, -8.0), 1.0);
-            *rise = strip[60 * 3 + 1].centre[1] - 0.375;
+        let there = Vec3::X * 500.0;
+        for _ in 0..2 {
+            wake.push(&craft(there, 300.0, 1.0));
         }
-        assert_eq!(rise[0], 0.0);
-        assert!((rise[1] - 0.008).abs() < 1e-4, "{}", rise[1]);
+        let strip = strip(&wake, Vec3::Y, 1.0);
+        assert!(!strip.is_empty());
+        assert!(
+            strip
+                .iter()
+                .all(|v| (Vec3::from(v.centre) - there).length() < 10.0)
+        );
     }
 
     /// A wrecked craft adds nothing: in a second its streams are gone.

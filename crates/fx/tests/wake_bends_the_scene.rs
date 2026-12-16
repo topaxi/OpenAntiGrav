@@ -94,6 +94,13 @@ fn a_wake_tints_the_picture_and_adds_its_glow() {
     near(lit[SIZE as usize / 2], [0.65, 0.65, 0.9], "the glow");
     let hidden = drawn(&device, &queue, &placement(0.4), 0.5);
     near(hidden[SIZE as usize / 2], grey, "behind a wall");
+    // The strip's own window depth is 0.9901, and no depth test cuts what is just behind a surface.
+    let buried = drawn(&device, &queue, &placement(0.0), 0.9871);
+    near(
+        buried[SIZE as usize / 2],
+        [0.425, 0.425, 0.5],
+        "just under a surface",
+    );
     // A split view or a lowered resolution draws into part of the target.
     let part = Placement {
         viewport: [16.0, 8.0, 16.0, 16.0],

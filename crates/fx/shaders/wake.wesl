@@ -53,12 +53,11 @@ fn eased(a: f32) -> f32 {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let pixel = in.clip.xy;
     let behind = textureLoad(depth_tex, vec2<i32>(pixel), 0).r;
-    if behind < in.clip.z {
-        discard;
-    }
     // The fragment stage's `clip.w` is the reciprocal of the view depth.
     let depth = 1.0 / in.clip.w;
     let near = clamp(NEAR_FADE * (depth - params.lens.x), 0.0, 1.0);
+    // All that hides the wake: the original's draw has no depth test, and the floor lets a part
+    // just under the hull show through it.
     let soft = clamp(SOFT_GAIN * ((behind - in.clip.z) * depth + SOFT_FLOOR), 0.0, 1.0);
     let bend = eased(in.colour.a);
     let bent_cover = near * bend;

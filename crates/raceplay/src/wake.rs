@@ -31,7 +31,7 @@ impl RaceView {
             return;
         };
         let ship = &core.sim.world.ships[slot].physics;
-        wake.push(&Craft {
+        let craft = Craft {
             position,
             right: ship.body.right() * TARGET_GLOBAL_SCALE,
             up: ship.body.up() * TARGET_GLOBAL_SCALE,
@@ -42,18 +42,12 @@ impl RaceView {
                 ship.craft_state,
                 CraftState::Destroyed | CraftState::Eliminated
             ),
-        });
-    }
-}
-
-impl RaceView {
-    /// Keeps the wakes empty until GO: in the grid state the original collapses each stream onto
-    /// its newest point every update, so a craft waiting on the grid shows none.
-    pub(super) fn hold_wakes_on_the_grid(&mut self, core: &SimRace) {
+        };
+        // Until GO the streams are gathered every update, so a craft on the grid shows none.
         if oag_race::RaceState::thrust_gated(core.sim.world.tick) {
-            for wake in self.wakes.iter_mut().flatten() {
-                wake.clear();
-            }
+            wake.gather(&craft);
+        } else {
+            wake.push(&craft);
         }
     }
 }

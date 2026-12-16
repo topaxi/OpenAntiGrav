@@ -124,7 +124,6 @@ impl RaceView {
     pub(crate) fn advance_craft_looks(&mut self, core: &SimRace) {
         self.advance_hull_shakes(core);
         self.advance_exhausts(core);
-        self.hold_wakes_on_the_grid(core);
         // After the trails have taken this tick's sample, so a craft is tested
         // against the ribbon as it stands now rather than one tick stale.
         self.advance_trail_hits(core);
