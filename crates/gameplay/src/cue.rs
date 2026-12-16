@@ -747,6 +747,12 @@ pub enum Cue {
     /// `oag_title::HashedCues` or Wwise table names it, and plays [`Self::Cannon`]'s own
     /// sound where it is not loaded.
     CannonHeavy,
+    /// The player's left air brake was pressed: 2048's `flaps_l`, or `ZONE_Airbrake` on a
+    /// Zone craft, posted dry (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`,
+    /// "The flap cues"). Raised only where the race loaded the cues; not in [`Self::ALL`].
+    FlapLeft,
+    /// The right air brake. See [`Self::FlapLeft`].
+    FlapRight,
 }
 
 impl Cue {

@@ -84,6 +84,7 @@ mod compose;
 mod copies;
 mod cue;
 mod engine;
+mod flaps;
 mod gearbox;
 mod hashed_cues;
 mod hd;
@@ -109,6 +110,7 @@ pub use banks::{Banks, Loaded};
 pub use copies::{HandlerLimit, Limits};
 pub use cue::CueTables;
 pub use engine::Engine;
+pub use flaps::Set as FlapSet;
 pub use gearbox::{
     Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
     Machine as GearboxMachine, Place as GearboxPlace, Set as GearboxSet, Shot as GearboxShot,
@@ -195,6 +197,8 @@ pub(super) struct SfxVoices {
     /// The gearboxes' alternate draws, apart from [`Self::rng`] so that how many
     /// pairs a box has started changes no other cue's pick.
     gearbox_rng: Rng,
+    /// The air-brake cues' alternate draws, apart for the same reason.
+    flap_rng: Rng,
     /// Where the ear was last tick (`mgr+0x70`): the doppler term is held off
     /// when the listener jumped more than `oag_audio::LISTENER_JUMP`, a camera
     /// cut and not a velocity.
@@ -357,6 +361,7 @@ impl Audio {
                     .gearbox_rng
                     .take()
                     .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
+                flap_rng: Rng::new(GEARBOX_SEED),
                 last_listener: None,
                 repeating: repeating::Held::default(),
                 shield: Vec::new(),
@@ -397,6 +402,23 @@ impl Audio {
                     cue: banks.heard_shot(event.cue, event.point.is_none() && slot == player_slot),
                     ..event
                 };
+                // The player's own air brakes, posted dry while the race runs.
+                if matches!(event.cue, Cue::FlapLeft | Cue::FlapRight) {
+                    let craft = craft.get(slot).and_then(Option::as_ref);
+                    if slot == player_slot
+                        && running
+                        && let Some(&(_, speed)) = craft
+                    {
+                        banks.flaps().play(
+                            mixer,
+                            &mut voices.flap_rng,
+                            event.cue,
+                            speed * oag_core::math::SPEED_TO_KMH,
+                            internal_view,
+                        );
+                    }
+                    continue;
+                }
                 if voices.slot_held.handle(
                     event,
                     mixer,

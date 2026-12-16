@@ -12,6 +12,10 @@
 //! here is one half reaching the other, which is why they stay on `Race`.
 
 use super::*;
+#[cfg(feature = "view")]
+use oag_core::buttons::Button;
+#[cfg(feature = "view")]
+use oag_gameplay::ControlScheme;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
 use oag_title::contact_cue::{ContactCues, ImpulseLaw};
 
@@ -374,6 +378,43 @@ impl RaceSim {
 }
 
 impl Race {
+    #[cfg(feature = "view")]
+    /// Raises the air-brake cue for the player's press this tick, where the race loaded one.
+    ///
+    /// The original tests its control table's air-brake slots on the pad's *pressed* mask
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The flap cues"), so a held
+    /// brake posts once. The left one wins when both go down on one tick. Novice brakes off
+    /// `R` alone, on the side the steering picks. An output only: no `World` state.
+    pub(super) fn post_air_brake_cue(&mut self, inputs: &oag_gameplay::PlayerInputs) {
+        if self.sounds().flaps().is_empty() {
+            return;
+        }
+        let slot = self.core.player_slot();
+        let snapshot = inputs.get(slot);
+        let cue = if self.core.sim.scheme == ControlScheme::Novice {
+            let controls = oag_gameplay::ship_controls(snapshot, self.core.sim.scheme);
+            snapshot
+                .buttons
+                .is_pressed(Button::R)
+                .then(|| {
+                    (controls.airbrake_left > 0.0)
+                        .then_some(Cue::FlapLeft)
+                        .or_else(|| (controls.airbrake_right > 0.0).then_some(Cue::FlapRight))
+                })
+                .flatten()
+        } else if snapshot.buttons.is_pressed(Button::L) {
+            Some(Cue::FlapLeft)
+        } else {
+            snapshot
+                .buttons
+                .is_pressed(Button::R)
+                .then_some(Cue::FlapRight)
+        };
+        if let Some(cue) = cue {
+            self.core.sim.cues.push(CueEvent::new(cue, slot));
+        }
+    }
+
     #[cfg(feature = "view")]
     /// The decoded sound banks this race loaded.
     #[must_use]
