@@ -1,8 +1,8 @@
 ---
-status: open
+status: ready-to-wire
 titles: [all]
 updated: 2026-12-16
-summary: "Joiners and replays mount a race's mods by content hash (ADR-0103, ADR-0117); open: modules in network races, frame-thread hashing, replay end-menu row"
+summary: "LAN joiners get missing race mods (ADR-0118); open: modules in network races, frame-thread hashing, replay end-menu row"
 categories: [tooling]
 ---
 
