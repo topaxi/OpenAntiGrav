@@ -24,11 +24,15 @@ Per test binary, a hash of:
   `every_test_file_is_listed` reads at run time;
 - **the Rust sources a test reads at run time** (`SOURCE_READERS`): every
   `crates/**/*.rs` for a binary that walks them;
+- **the parts of `data/reference/` its package's tests name**, and
+  `data/texture-packs/` for a package that names it or chooses a working
+  directory (`split_readers`);
 - **the shared inputs**, the same for every binary:
   - every file under `data/` by path, size and mtime (not content: tens of GB),
     following the `just link-data` symlinks, except the directories tests write
     their derived output to (`DATA_OUTPUTS`), those no test or game reads
-    (`DATA_UNREAD`), any `.git` directory, and the files at the top of `data/`;
+    (`DATA_UNREAD`), the two above (`SPLIT_DIRS`), any `.git` directory, and the
+    files at the top of `data/`;
   - the kernel release and the GPU driver libraries (`system_inputs`);
   - the content of every tracked or untracked-but-not-ignored file under
     `REPO_INPUTS`, except `.rs` files (compiled into the binary already) and
@@ -157,6 +161,48 @@ DATA_UNREAD = {
     "web-perf",
     "wine",
 }
+
+# The two `data/` directories that move during a day, which only the packages that
+# read them depend on. `reference/` is read by subdirectory: the files here name
+# each one. `texture-packs/` is read whole, by every package that names it or runs
+# something from a working directory of its own choosing: the game's default mod
+# search path lists `data/texture-packs`. What the sources say is worked out at
+# run time (`split_readers`); the selftest fails when it differs from these tables.
+REFERENCE_READERS = {
+    "hd-boot-chain": {
+        "crates/game/tests/hd_boot_ground_truth.rs",
+        "crates/hd/src/tests.rs",
+    },
+    "hd-craft-ibl-probe": {"crates/vex/tests/probes_ground_truth.rs"},
+}
+TEXTURE_PACK_CRATES = {"game", "mobile", "mod", "raceplay", "texture"}
+
+# Sources outside `tests/` that name either directory. A library that reads one is
+# read by its dependents' tests too, which the per-package rule does not follow, so
+# each of these is read first.
+SPLIT_NAMED_IN_SRC = {
+    "crates/mod/src/discover.rs",
+    "crates/mod/src/lib.rs",
+}
+
+# Scripts `run_scripts` reaches that name either directory, read first: none is run
+# by a test over it.
+SCRIPTS_NAMING_SPLIT = {
+    "scripts/compare_provenance.py",
+    "scripts/ps3_pose.py",
+    "scripts/rpcs3-drive.py",
+    "scripts/texture-packs.pin",
+}
+
+SPLIT_DIRS = ("reference", "texture-packs")
+IGNORE_REASON = re.compile(r'#\[\s*ignore\s*=\s*"(?:[^"\\]|\\.)*"\s*\]', re.S)
+REFERENCE_NAME = re.compile(
+    r'(?:\bdata/|join\(\s*"data"\s*\)\s*\.\s*join\(\s*")reference(?![\w.-])'
+    r"(?:/([A-Za-z0-9_-][A-Za-z0-9_.-]*))?"
+)
+REFERENCE_PIECE = re.compile(r'(?<!"data"\))(?<!"data"\)\s)\.\s*join\(\s*"reference["/]')
+TEXTURE_PACK_NAME = re.compile(r"texture-packs|\bTEXTURE_PACKS\b")
+CHOOSES_CWD = re.compile(r"current_dir\(\s*[^)\s]")
 
 # Scripts `run_scripts` reaches that name a `DATA_UNREAD` directory: emulator,
 # packaging and bench tools a crate only mentions, which no test runs against
@@ -342,37 +388,81 @@ def repo_inputs(files: list[str], root: Path = ROOT) -> str:
     return h.hexdigest()
 
 
-def data_inputs() -> dict[str, str]:
-    """Per top-level `data/` entry, a hash of every file's path, size and mtime."""
-    data = ROOT / "data"
-    out: dict[str, str] = {}
+def tree_inputs(base: Path, label: str) -> str:
+    """A hash of the path, size and mtime of `base`, or of every file under it."""
+    h = hashlib.blake2b(digest_size=20)
+    # The named entry is followed - in a worktree `just link-data` makes it a
+    # symlink into the main checkout - but nothing below it is: a scratch
+    # directory holding a linked `data/` is a cycle, and a Wine prefix's
+    # `dosdevices/z:` is the whole filesystem. Either made this walk endless
+    # (2026-10-14). A nested link counts by its own path, size and mtime, and a
+    # symlinked directory below the top is hashed as such, not entered.
+    real = os.path.realpath(base)
+    if os.path.isfile(real):
+        st = os.stat(real)
+        h.update(f"{label}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    for dirpath, dirnames, filenames in os.walk(real, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if d != ".git")
+        linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+        for name in sorted(filenames + linked):
+            path = os.path.join(dirpath, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            rel = os.path.join(label, os.path.relpath(path, real))
+            h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
+def data_inputs(data: Path = ROOT / "data") -> dict[str, str]:
+    """Per top-level `data/` directory every binary depends on, its `tree_inputs`."""
     if not data.is_dir():
-        return out
-    for top in sorted(os.listdir(data)):
-        base = data / top
-        if top in DATA_OUTPUTS or top in DATA_UNREAD or not base.is_dir():
+        return {}
+    skip = DATA_OUTPUTS | DATA_UNREAD | set(SPLIT_DIRS)
+    return {
+        top: tree_inputs(data / top, top)
+        for top in sorted(os.listdir(data))
+        if top not in skip and (data / top).is_dir()
+    }
+
+
+def split_readers(files: list[str], root: Path = ROOT) -> dict[str, dict]:
+    """What the Rust sources say about `SPLIT_DIRS`: per crate directory, the
+    parts of `data/` its tests read (`reference/<sub>`, `reference` for the whole,
+    `texture-packs`), and which files name each."""
+    out: dict[str, dict] = {}
+    for path in files:
+        parts = path.split("/")
+        if not (path.endswith(".rs") and path.startswith("crates/")):
             continue
-        h = hashlib.blake2b(digest_size=20)
-        # The top-level entry is followed - in a worktree `just link-data` makes it
-        # a symlink into the main checkout - but nothing below it is: a scratch
-        # directory holding a linked `data/` is a cycle, and a Wine prefix's
-        # `dosdevices/z:` is the whole filesystem. Either made this walk endless
-        # (2026-10-14). A nested link counts by its own path, size and mtime, and a
-        # symlinked directory below the top is hashed as such, not entered.
-        real = os.path.realpath(base)
-        for dirpath, dirnames, filenames in os.walk(real, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if d != ".git")
-            linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
-            for name in sorted(filenames + linked):
-                path = os.path.join(dirpath, name)
-                try:
-                    st = os.lstat(path)
-                except OSError:
-                    continue
-                rel = os.path.join(top, os.path.relpath(path, real))
-                h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
-        out[top] = h.hexdigest()
+        if len(parts) < 4 or not (root / path).is_file():
+            continue  # build scripts run at build time, not under a test
+        text = (root / path).read_text(errors="replace")
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("//"))
+        code = IGNORE_REASON.sub("", code)
+        found = {
+            f"reference/{m.group(1)}" if m.group(1) else "reference"
+            for m in REFERENCE_NAME.finditer(code)
+        }
+        if REFERENCE_PIECE.search(code):
+            found.add("reference")
+        if TEXTURE_PACK_NAME.search(code):
+            found.add("texture-packs")
+        for part in found:
+            out.setdefault(parts[1], {}).setdefault(part, set()).add(path)
+        if CHOOSES_CWD.search(code):
+            out.setdefault(parts[1], {}).setdefault("texture-packs", set())
     return out
+
+
+def split_inputs(readers: dict[str, dict], data: Path = ROOT / "data") -> dict[str, str]:
+    """`tree_inputs` of every part a crate reads; a missing one has a value too, so
+    that creating it is seen."""
+    return {
+        part: tree_inputs(data / part, part) if (data / part).exists() else "absent"
+        for part in sorted({p for crate in readers.values() for p in crate})
+    }
 
 
 def system_inputs() -> str:
@@ -424,7 +514,11 @@ def list_suites(command: list[str] | None = None) -> dict:
 
 
 def fingerprints(
-    listing: dict, shared: str, cache: dict, sources: str = ""
+    listing: dict,
+    shared: str,
+    cache: dict,
+    sources: str = "",
+    per_crate: dict[str, str] | None = None,
 ) -> dict[str, dict]:
     meta = listing["rust-build-meta"]
     target = Path(meta["target-directory"])
@@ -450,6 +544,7 @@ def fingerprints(
         own = file_hash(Path(suite["binary-path"]), cache)
         code = digest(own, *sorted(bins.get(suite["package-id"], [])), *listed)
         read = sources if binary_id in SOURCE_READERS else ""
+        read += (per_crate or {}).get(Path(suite["cwd"]).name, "")
         out[binary_id] = {
             "fingerprint": digest(code, shared, read),
             "code": code,
@@ -583,6 +678,12 @@ def current_state(
     """The `data/` inputs and each listed binary's fingerprint, as of now."""
     files = git_files()
     data = data_inputs()
+    readers = split_readers(files)
+    split = split_inputs(readers)
+    per_crate = {
+        crate: digest(*(f"{part}={split[part]}" for part in sorted(parts)))
+        for crate, parts in readers.items()
+    }
     inputs = {
         "repository files": repo_inputs(files),
         "environment": env_inputs(files),
@@ -590,7 +691,9 @@ def current_state(
         **{f"data/{k}": v for k, v in data.items()},
     }
     shared = digest(*(f"{k}={v}" for k, v in inputs.items()))
-    return data, fingerprints(listing, shared, cache, source_inputs(files)), inputs
+    inputs.update({f"data/{k}": v for k, v in split.items()})
+    current = fingerprints(listing, shared, cache, source_inputs(files), per_crate)
+    return data, current, inputs
 
 
 def moved_inputs(record: dict, inputs: dict[str, str]) -> str:
@@ -1111,6 +1214,7 @@ def selftest() -> int:
     assert run_id(part, False, a) == run_id(parse_partition("2/2"), False, a)
     selftest_affected()
     selftest_inputs()
+    selftest_split()
     selftest_resume()
     selftest_checkouts()
     print("test-data selftest ok")
@@ -1150,6 +1254,66 @@ def selftest_affected() -> None:
     assert without(args, ["x::it", "x"]) == [
         "-p", "x", "-E", "(package(=x)) & not (binary_id(=x::it) | binary_id(=x))",
     ]
+
+
+def selftest_split() -> None:
+    """What the sources name against the tables, and that a change in a split
+    directory moves only its readers."""
+    files = git_files()
+    readers = split_readers(files)
+    named: dict[str, set[str]] = {}
+    for parts in readers.values():
+        for part, paths in parts.items():
+            named.setdefault(part, set()).update(paths)
+    if "reference" in named:
+        raise AssertionError(
+            f"{sorted(named['reference'])}: name the data/reference subdirectory whole, "
+            f"in one literal"
+        )
+    reference = {
+        p.removeprefix("reference/"): paths
+        for p, paths in named.items()
+        if p.startswith("reference/")
+    }
+    if reference != REFERENCE_READERS:
+        raise AssertionError(f"REFERENCE_READERS differs from the sources: {reference}")
+    crates = {c for c, parts in readers.items() if "texture-packs" in parts}
+    if crates != TEXTURE_PACK_CRATES:
+        raise AssertionError(f"TEXTURE_PACK_CRATES differs from the sources: {sorted(crates)}")
+    in_src = {
+        path
+        for paths in named.values()
+        for path in paths
+        if path.split("/")[2] != "tests" and not path.endswith("/tests.rs")
+    }
+    if in_src != SPLIT_NAMED_IN_SRC:
+        raise AssertionError(f"SPLIT_NAMED_IN_SRC differs from the sources: {sorted(in_src)}")
+    either = re.compile(rf"data/(?:{'|'.join(SPLIT_DIRS)})\b")
+    for path in files:
+        if path.startswith("assets/") and path.endswith(".toml") and (ROOT / path).is_file():
+            if either.search((ROOT / path).read_text(errors="replace")):
+                raise AssertionError(f"{path}: the game would read it from every working directory")
+    reached = run_scripts(files)
+    spoken = {p for p in reached if either.search((ROOT / p).read_text(errors="replace"))}
+    if spoken != SCRIPTS_NAMING_SPLIT:
+        raise AssertionError(f"SCRIPTS_NAMING_SPLIT differs from the scripts: {sorted(spoken)}")
+
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as made:
+        data = Path(made)
+        for name in ("reference/read/a", "reference/other/a", "texture-packs/a", "images/a"):
+            (data / name).parent.mkdir(parents=True, exist_ok=True)
+            (data / name).write_text("1")
+        wanted = {"one": {"reference/read": set()}, "two": {"reference/new": set()}}
+        shared, split = data_inputs(data), split_inputs(wanted, data)
+        assert list(shared) == ["images"], shared
+        assert split["reference/new"] == "absent"
+        (data / "reference/other/a").write_text("22")
+        (data / "texture-packs/a").write_text("22")
+        assert (data_inputs(data), split_inputs(wanted, data)) == (shared, split)
+        (data / "reference/read/a").write_text("22")
+        (data / "reference/new").mkdir()
+        after = split_inputs(wanted, data)
+        assert all(after[part] != split[part] for part in split), "a read part did not move"
 
 
 def selftest_checkouts() -> None:
