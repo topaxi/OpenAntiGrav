@@ -12,7 +12,7 @@ allocated `0x1c0`-byte object. The fourcc is the first four characters' packing 
 | Address | Name | Confidence | What it is |
 | --- | --- | ---: | --- |
 | `0x0885c884` | `Missile_Init` | 70 | Spawns `WO_MISSILE_HEAD` twice, attached (`mode 1`) to the matrices at `+0xf0` and `+0x130`; fourcc `0x4548494d` (`MIHE`). |
-| `0x0885cf30` | `Missile_Update` | 65 | Per-missile flight step (1627 decompiled lines); the bounce arm spawns `WO_MISSILE_BOUNCE` (fourcc `0x4f42494d`, `MIBO`). |
+| `0x0885cf30` | `Missile_Update` | 85 | Per-missile flight step (1627 decompiled lines); the bounce arm spawns `WO_MISSILE_BOUNCE` (fourcc `0x4f42494d`, `MIBO`). |
 | `0x08852ebc` | `Missile_SpawnExplosion` | 78 | Spawns `WO_MISSILE_EXPLO` (fourcc `0x5845494d`, `MIEX`) at the given point with an identity basis, then `ScreenFlash_Start(.., 0, pos)`. |
 | `0x08851f98` | `Mine_SpawnExplosion` | 80 | `WO_MINE_EXPLO` (fourcc `0x5845494d`) at the point, `ScreenFlash_Start(.., 7, pos)`, then stops the mine's looped sound handle (`mine+0x54`) and plays the cue string `MINEEXPL` (`0x08a480a4`). |
 | `0x088513cc` | `Mines_Update` | 72 | The mine pool's per-tick update: fuse `+0x50 -= dt`, flag `4` at `<= 0`; removal loop calls `Mine_SpawnExplosion` (call at `0x088515e0`) for each removed mine. |
@@ -38,7 +38,8 @@ allocated `0x1c0`-byte object. The fourcc is the first four characters' packing 
   (`FUN_08824a9c`) that returns a track-surface hit whose surface flag at `+0x6c` is `0` increments the bounce counter
   `missile+0x6c`; for `counter < 5` the velocity (`+0xb0`) is reflected and the psys is spawned at the hit with a basis
   built from the hit normal (`FUN_0885c0a0`, a turn by `0x3f85f92d`, 1.0467 rad, when the normal's dot is above `-0.99`).
-  The fifth bounce is the end. Pulse: five bounces then the end, the bounce plays `WO_MISSILE_BOUNCE` (missile.md). Confidence 70.
+  Four bounces, and the fifth wall is the end, as on Pulse. Confidence 85; what that wall spends and plays, and the
+  floor probe's own wall arm: [missile-endings.md](../vita-2048-eu-v104/missile-endings.md#pure).
 - **`WO_MISSILE_EXPLO`:** `Missile_SpawnExplosion` has two callers, `0x08852b48` (matches a missile by owner and serial
   in 48 slots, sets flags `0x24`, spawns) and `0x088535f4` (the pool update's end-of-flight path, call at `0x08853ac4`), so
   it plays at the end of flight and for a remote/matched missile. The point is an identity basis plus translation.

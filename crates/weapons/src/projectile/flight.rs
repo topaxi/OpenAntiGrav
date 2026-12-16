@@ -4,7 +4,7 @@
 //! This is [`Projectiles::advance`] alone, split from `projectile.rs` to stay
 //! under the 1,000-line ratchet.
 
-use super::missile::WallEnding;
+use super::missile::LaidCharge;
 use super::{
     FALL_ACCELERATION, FlightLaws, FloorArms, Impact, ImpactSound, KMH_PER_UNIT_PER_SECOND,
     LaunchScale, MAX_FLIGHT_SECONDS, MAX_PROJECTILES, OwnCraftProbe, PlasmaFall, Projectile,
@@ -493,8 +493,8 @@ impl Projectiles {
                 // blast; the Missile's and the Shuriken's `flags |= 0x14` teardown
                 // reaches the explosion and no damage (`missile.md`, "The blast, and
                 // what does not reach it"; `shuriken.md`, "What is not verified"),
-                // so they spend none either (chosen: the Missile's MAX_BOUNCES wall
-                // end below still carries a blast). The Cannon ends as on a wall.
+                // so they spend none either, and the Missile plays its last wall's
+                // cue, off the same flags. The Cannon ends as on a wall.
                 _ if let Some(point) = sweep_escape => {
                     impacts[index] = Some(Impact {
                         point,
@@ -503,7 +503,7 @@ impl Projectiles {
                         struck: None,
                         blast: kind == Weapon::Cannon,
                         effect: None,
-                        sound: ImpactSound::Ending,
+                        sound: missile_endings.wall.sound(kind),
                     });
                     *projectile = Projectile::default();
                     continue;
@@ -590,27 +590,23 @@ impl Projectiles {
                         // (`Plasma_SweepCraftHit`, `Rocket_SweepCraftHit`; `*_HitCraft`
                         // and `*_ApplyBlastForce`), so `blast::apply_impacts` routes a
                         // `struck` impact to [`super::blast::blast_direct_hit`]. The
-                        // Missile's wall is the title's
-                        // ([`missile::Endings::wall`]); the Shuriken keeps `true`.
+                        // Missile's wall teardown reaches neither its damage nor its
+                        // push either; the Shuriken keeps `true`.
                         impacts[index] = Some(Impact {
                             point,
                             kind,
                             owner: projectile.owner,
                             struck,
                             blast: struck.is_some()
-                                || match kind {
-                                    Weapon::Plasma | Weapon::Rocket => false,
-                                    Weapon::Missile => missile_endings.wall == WallEnding::Blast,
-                                    _ => true,
-                                },
+                                || !matches!(
+                                    kind,
+                                    Weapon::Plasma | Weapon::Rocket | Weapon::Missile
+                                ),
                             effect: None,
-                            sound: match missile_endings.wall {
-                                WallEnding::GlanceCue
-                                    if kind == Weapon::Missile && struck.is_none() =>
-                                {
-                                    ImpactSound::Glance
-                                }
-                                _ => ImpactSound::Ending,
+                            sound: if struck.is_some() {
+                                ImpactSound::Ending
+                            } else {
+                                missile_endings.wall.sound(kind)
                             },
                         });
                         *projectile = Projectile::default();
@@ -651,9 +647,12 @@ impl Projectiles {
         }
 
         self.sweep_rockets_through_laid(&starts, trigger_radii, &mut impacts);
-        if missile_endings.laid_charges {
-            self.sweep_missiles_through_laid(&starts, trigger_radii, &mut impacts);
-        }
+        self.sweep_missiles_through_laid(
+            &starts,
+            trigger_radii,
+            missile_endings.laid_charge,
+            &mut impacts,
+        );
         impacts
     }
 
@@ -704,16 +703,18 @@ impl Projectiles {
         }
     }
 
-    /// A Missile that reaches a laid Mine or Bomb sets it off and goes off with it, quietly.
+    /// A Missile that reaches a laid Mine or Bomb sets it off, quietly.
     ///
     /// `docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Laid charges": every
-    /// charge within its own `trigger_radius` of where the Missile ended the tick goes, and the
-    /// Missile with it. A charge the tick's travel passed inside the radius goes too; a Mine
-    /// takes the Missile with it there and a Bomb does not. Whose charge it is does not matter.
+    /// charge within its own `trigger_radius` of where the Missile ended the tick goes, and so
+    /// does one the tick's travel passed inside the radius. Whose charge it is does not matter.
+    /// Under [`LaidCharge::Ends`] the Missile goes with a charge it reached and with a Mine it
+    /// passed, but not with a Bomb it passed.
     fn sweep_missiles_through_laid(
         &mut self,
         starts: &[Vec3; MAX_PROJECTILES],
         trigger_radii: TriggerRadii,
+        laid_charge: LaidCharge,
         impacts: &mut [Option<Impact>; MAX_PROJECTILES],
     ) {
         for missile in 0..MAX_PROJECTILES {
@@ -745,7 +746,7 @@ impl Projectiles {
                 if !reached && !passed {
                     continue;
                 }
-                spent |= reached || kind == Weapon::Mine;
+                spent |= laid_charge == LaidCharge::Ends && (reached || kind == Weapon::Mine);
                 impacts[laid] = Some(Impact {
                     point: charge.position,
                     kind,

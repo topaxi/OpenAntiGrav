@@ -229,8 +229,7 @@ pub struct Impact {
     /// Whether this detonation spends a blast, or only shows one.
     ///
     /// `false` for a missile that ran out of time ([`missile::Endings::life_seconds`]),
-    /// recovered at confidence 88, and on a title whose wall detonation spends none
-    /// ([`missile::Endings::wall`]). The
+    /// recovered at confidence 88, or of walls ([`missile::Endings::glances`]). The
     /// original's damage (`FUN_08869054`) and blast force (`FUN_08868ea4`) each have
     /// exactly two callers, by operand search: `FUN_088690fc` (the swept-segment
     /// test against each craft) and `FUN_08868a10` (the network "somebody else's
@@ -270,7 +269,7 @@ pub enum ImpactSound {
     /// What a glance off a wall plays ([`missile::WallEnding::GlanceCue`]).
     Glance,
     /// Nothing, though it shows its explosion: a Missile a laid charge ended
-    /// ([`missile::Endings::laid_charges`]).
+    /// ([`missile::LaidCharge::Ends`]).
     Silent,
 }
 

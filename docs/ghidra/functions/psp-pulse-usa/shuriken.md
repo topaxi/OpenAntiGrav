@@ -154,7 +154,7 @@ arithmetic is unambiguous, the `0.1` is a code literal, both the effect and the
 cue are direct `.rodata` reads, and the caller is now identified.
 
 **This is not the Missile's bounce and must not reuse it.**
-`oag_weapons::projectile::missile::MAX_BOUNCES` glances off up to five walls
+`oag_weapons::projectile::missile::Endings::glances` glances off four walls
 under the Missile's own rule; nothing here counts bounces at all, and what ends
 a shuriken is its `fuse` (see below), not a bounce budget. Reusing the Missile's
 path would be the same class of mistake as the Rocket's flare riding a mine.

@@ -213,8 +213,8 @@ pub const TITLE: &Title = &Title {
         own_craft_box_hides_track: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OwnCraftBox::Holds,
         ),
-        // Pulse's, inherited: Pure's `Missile_Update` and `Shuriken_Update` are unread. Pure's
-        // Rocket and Plasma probe through their own arm (`floor_arms_ride_launch_normal`),
+        // Pulse's, inherited: Pure's `Missile_Update` probes the same `12.0` (`0x0885d380`) and
+        // Pure ships no Shuriken. Pure's Rocket and Plasma probe through their own arm (`floor_arms_ride_launch_normal`),
         // which does not read these.
         surface_probe_lengths: oag_title::pre_race::Sourced::inherited(
             oag_title::weapons::ProbeLengths::PULSE,
@@ -227,10 +227,10 @@ pub const TITLE: &Title = &Title {
         ),
         // Pure's own update falls along world down (`psp-pure-usa/floor-follow.md`).
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
-        // Pulse's, inherited: Pure's `Missile_Update` is unread.
-        missile_endings: oag_title::pre_race::Sourced::inherited(
-            oag_title::weapons::MissileEndings::PULSE,
-            "Wipeout Pulse",
+        // Read off Pure's `Missile_Update` and its pool's update
+        // (`vita-2048-eu-v104/missile-endings.md`, "Pure").
+        missile_endings: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::MissileEndings::PURE,
         ),
         // Measured: Pure's decision code equals Pulse's law (`psp-pure-usa/weapon-ai-fire.md`).
         opponent_fire: oag_title::pre_race::Sourced::measured(

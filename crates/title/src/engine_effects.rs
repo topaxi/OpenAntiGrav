@@ -217,7 +217,7 @@ pub const MISSILE_EXPLO_EFFECT: &str = "WO_MISSILE_EXPLO";
 /// **Recovered, confidence 92** (the reading behind the flight model's 12.0 probe
 /// length). `Missile_Update`'s wall branch mirrors the velocity, pushes off the
 /// surface and fires `WO_MISSILE_BOUNCE` with the `MISSILEEXPWALL` cue up to
-/// `oag_weapons::projectile::missile::MAX_BOUNCES` times before the fifth attempt
+/// four times ([`crate::weapons::MissileEndings::glances`]) before the fifth wall
 /// reaches [`MISSILE_EXPLO_EFFECT`]
 /// (`docs/ghidra/functions/psp-pulse-usa/missile.md#the-flight-model-the-rockets-with-one-literal-changed`).
 ///

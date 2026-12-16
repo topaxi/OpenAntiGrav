@@ -1557,4 +1557,4 @@
 0x0887d6c8	function	AiTrack_DescendToNearestPoint	80	ai-branch-choice.md
 0x0898f6a4	function	Scream_FindCopyToCut	85	sound.md
 # 2026-12-16 2048-missile-fuse: what ends a Missile
-0x08869bd0	function	MissilePool_TestLaidCharges	82	../vita-2048-eu-v104/missile-endings.md
+0x08869bd0	function	MissilePool_TestLaidCharges	93	missile.md

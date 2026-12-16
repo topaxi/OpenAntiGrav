@@ -1,8 +1,9 @@
-//! What ends a Missile that strikes no craft, on 2048's own laws
-//! (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`) against what Pulse runs.
+//! What ends a Missile that strikes no craft, on 2048's, HD's, Pulse's and Pure's own laws
+//! (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`,
+//! `docs/ghidra/functions/psp-pulse-usa/missile.md`, "The endings, run").
 
 use super::*;
-use crate::projectile::missile::WallEnding;
+use crate::projectile::missile::{LaidCharge, WallEnding};
 use crate::projectile::{FlightLaws, ImpactSound};
 
 const DT: f32 = 1.0 / 60.0;
@@ -17,10 +18,15 @@ fn laws_2048() -> FlightLaws {
             life_seconds: 5.0,
             glances: 4,
             wall: WallEnding::ClockCue,
-            laid_charges: true,
+            laid_charge: LaidCharge::Ends,
         },
         ..FlightLaws::from(FloorArms::SteerToRidePoint)
     }
+}
+
+/// Pulse's own laws.
+fn laws_pulse() -> FlightLaws {
+    FlightLaws::from(FloorArms::SteerToRidePoint)
 }
 
 /// One Missile flying `+Z` from the origin.
@@ -81,10 +87,7 @@ fn flown_out(world: &CollisionWorld, laws: FlightLaws) -> (usize, u8, Impact) {
 #[test]
 fn a_2048_missile_goes_off_when_its_five_seconds_are_up() {
     let world = empty_world();
-    for (laws, seconds) in [
-        (laws_2048(), 5.0),
-        (FlightLaws::from(FloorArms::SteerToRidePoint), 3.0),
-    ] {
+    for (laws, seconds) in [(laws_2048(), 5.0), (laws_pulse(), 3.0)] {
         let (ticks, _, impact) = flown_out(&world, laws);
         let flew = ticks as f32 * DT;
         assert!((flew - seconds).abs() <= 2.0 * DT, "{flew} s for {seconds}");
@@ -131,8 +134,18 @@ fn a_2048_missile_glances_off_four_walls_and_detonates_on_the_fifth_without_a_bl
         (impact.struck, impact.blast, impact.sound),
         (None, false, ImpactSound::Ending)
     );
-    let (_, glances, impact) = flown_out(&world, FloorArms::SteerToRidePoint.into());
-    assert_eq!((glances, impact.blast), (5, true), "Pulse's as it runs");
+}
+
+/// Run on PPSSPP: four glances, flags `0x14` with the count at 5 on the fifth wall, then
+/// `MISSILEEXPWALL` from the pool's teardown with no craft's damage or push pending.
+#[test]
+fn pulses_missile_glances_off_four_walls_and_the_fifth_plays_the_glances_cue_without_a_blast() {
+    let (_, glances, impact) = flown_out(&corridor(), laws_pulse());
+    assert_eq!(glances, 4);
+    assert_eq!(
+        (impact.struck, impact.blast, impact.sound),
+        (None, false, ImpactSound::Glance)
+    );
 }
 
 /// HD's teardown (`0x00143a78`) posts the glance's cue on the last wall, and the clock keeps its own.
@@ -188,9 +201,50 @@ fn a_2048_missile_and_the_charge_it_reaches_go_off_together() {
 
         let (left, _) = past(kind, end + Vec3::X * (radius + 0.1), laws_2048());
         assert_eq!(left, (true, true), "{kind:?} out of reach");
-        let (left, _) = past(kind, near, FloorArms::SteerToRidePoint.into());
-        assert_eq!(left, (true, true), "{kind:?} on Pulse's laws");
     }
+}
+
+/// A Mine or a Bomb within reach of the tick's end, or beside its middle: `0x08869bd0`'s four
+/// cases, each placed on PPSSPP with the same outcome.
+#[test]
+fn pulses_missile_ends_on_every_charge_but_a_bomb_it_passed() {
+    for (kind, at, survives) in four_charges() {
+        let (left, [missile, charge]) = past(kind, at, laws_pulse());
+        assert_eq!(left, (survives, false), "{kind:?} at {at:?}");
+        assert!(!charge.expect("the charge's").blast);
+        assert_eq!(
+            missile.map(|impact| (impact.blast, impact.sound)),
+            (!survives).then_some((false, ImpactSound::Silent)),
+            "{kind:?} at {at:?}"
+        );
+    }
+}
+
+/// Pure's `0x08853b90` raises the destroy bit on the charge in every case and never on the
+/// Missile.
+#[test]
+fn pures_missile_sets_every_charge_off_and_flies_on() {
+    let mut laws = laws_pulse();
+    laws.missile_endings.laid_charge = LaidCharge::FliesOn;
+    for (kind, at, _) in four_charges() {
+        let (left, [missile, charge]) = past(kind, at, laws);
+        assert_eq!(left, (true, false), "{kind:?} at {at:?}");
+        assert!(missile.is_none());
+        assert!(!charge.expect("the charge's").blast);
+    }
+}
+
+/// Each charge reached and passed, and whether a Missile that ends on charges outlives it.
+fn four_charges() -> [(Weapon, Vec3, bool); 4] {
+    let step = SPEED * DT;
+    let reached = |radius: f32| Vec3::new(radius - 0.1, 0.0, step);
+    let passed = |radius: f32| Vec3::new(radius - 0.05, 0.0, step * 0.5);
+    [
+        (Weapon::Mine, reached(3.0), false),
+        (Weapon::Mine, passed(3.0), false),
+        (Weapon::Bomb, reached(6.0), false),
+        (Weapon::Bomb, passed(6.0), true),
+    ]
 }
 
 /// `0x811f8fe6` against `0x811f8c38`: a charge the tick's travel passed goes too, and a Mine

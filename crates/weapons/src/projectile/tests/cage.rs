@@ -83,6 +83,13 @@ fn a_sweep_end_past_the_cage_ends_every_weapon_that_sweeps_at_the_boundary() {
         assert_eq!(impact.point, Vec3::new(50.0, y, 0.0), "{kind:?}");
         assert_eq!(impact.struck, None, "{kind:?}");
         assert_eq!(impact.blast, blast, "{kind:?}");
+        // The cage sets the Missile's wall bit, and its teardown reads that bit for its cue.
+        let sound = if kind == Weapon::Missile {
+            ImpactSound::Glance
+        } else {
+            ImpactSound::Ending
+        };
+        assert_eq!(impact.sound, sound, "{kind:?}");
         assert_eq!(projectiles.slots[0].kind, None, "{kind:?} is gone");
     }
 }

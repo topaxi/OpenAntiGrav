@@ -405,8 +405,7 @@ if (code == 0) {                              // a wall
 ```
 
 So **a missile glances off four walls and detonates on the fifth, where a rocket detonates on
-its first** (the count is raised before the test; corrected 2026-12-16, this engine allows a fifth
-glance, [missile-endings.md](../vita-2048-eu-v104/missile-endings.md)), and the bounce fires `WO_MISSILE_BOUNCE` with the `MISSILEEXPWALL` cue.
+its first** (the count is raised before the test; run on PPSSPP, "The endings, run" below), and the bounce fires `WO_MISSILE_BOUNCE` with the `MISSILEEXPWALL` cue.
 The mirror is lossless and the push-off is `0.1` (`0x3dcccccd`).
 
 Collision code `4` comes from a second, separate query (`FUN_08831948`) rather
@@ -540,8 +539,8 @@ rather than a misread. Not load-bearing: nothing here plays a cue on that path.
 opponent's own shot reach, on a **chosen** emitter - this section's own
 `Missile_Init` reading names the two cues but not either call's emitter
 argument. `Cue::MissileHitWall` fires on **every bounce**, the same edge
-`WO_MISSILE_BOUNCE` already plays on above - not the final ending, which this
-by-catch's own `SHURIKENEXPL` reading is why it stays unwired.
+`WO_MISSILE_BOUNCE` already plays on above, and since 2026-12-16 on the last wall and
+the cage too ("The endings, run" below).
 `MISSILEEXPSHIP` also stays unwired: no call site was found. `~MISSILETVL`'s
 own radius is not stated here, so `Cue::MissileTravel` chooses `600.0`,
 reusing the Rocket's own measured figure rather than
@@ -818,8 +817,8 @@ Short, and each is labelled where it lives:
   own extent; the original spawns at the craft's pose.
 - **A slot index where the original keeps a pointer**, so the target survives
   being inside a `Copy` world snapshot.
-- **The lifetime cap.** The original's missile has none - only the bounce budget -
-  so `MAX_FLIGHT_SECONDS` is the same safety net the Rocket already had.
+- **The slot's lifetime.** `MAX_FLIGHT_SECONDS` is a safety net no Missile reaches: its
+  own 3.0 s ends it first.
 - **Wall versus floor as a geometric test.** Inherited from the Rocket's model;
   this engine's raycaster returns no collision code, so `WALL_FACING` and
   `RIDEABLE_COS` stand in for one. See `crates/weapons/src/projectile.rs`.
@@ -890,3 +889,48 @@ point (`projectile/flight.rs`, `FloorArms::SteerToRidePoint`); unit-tested on a 
 the per-update states (not kept). The sweep floor arm only moves, as before.
 
 **Cross-title:** as the linked section (Pure and HD run no cage; the Missile's own arms are I:Pulse).
+
+## 2026-12-16: the endings, run
+
+On PPSSPP, the USA disc, Talon's Junction, Venom, a Time Trial, a real press of the fire button. A breakpoint at
+`0x08869898` (`MissilePool_Update`'s teardown pass) read the round each update. A round's fields: flags `+0x3c`
+(`0x1` local, `0x4` ending, `0x8` set on every live round here, `0x10` wall, `0x20` craft), age `+0x50`, wall count
+`+0x6c`, this update's end `+0xa0`, velocity `+0xb0`, start `+0xc0`, target `+0xe0`.
+
+**Walls (95), five runs.** The velocity was turned across the track at launch, so the round ran between the two barriers:
+
+| Wall | Count `+0x6c` | Flags | |
+| --- | ---: | --- | --- |
+| 1 to 4 | 1, 2, 3, 4 | `0x9` | flies on |
+| 5 | 5 | `0x1d` | `0x14` raised, at age 0.97 to 0.98 s |
+
+The teardown then plays `MISSILEEXPWALL` (cell `0x08a7c928`, return address `0x08869ab0`). It spends nothing (90): the
+damage `0x08869054` and the push `0x08868ea4` are called from `MissilePool_TestCraftHits` and
+`MissilePool_DestroyRemote_q` alone. The player's pending damage and push stayed 0 in every run, which is weak by itself:
+the craft was far off.
+
+**Laid charges (93).** `MissilePool_TestLaidCharges` (`0x08869bd0`) walks every live Mine and then every live Bomb, whoever
+laid them, with that weapon's `trigger_radius` (the Mine's `stats+0x100`, 3.0; the Bomb's `stats+0xe0`, 6.0). A charge was
+moved to a chosen place before the test:
+
+| Charge | Placed | The charge | The Missile | Cue | Runs | Stores |
+| --- | --- | --- | --- | --- | ---: | --- |
+| Mine, reached | 2.90 from the end | goes off | ends, flags `0xd` | `MINEEXPL` | 2 | `0x08869d68` |
+| Mine, passed | 3.03 and 3.07 from the end, under 3.0 off the line | goes off | ends | `MINEEXPL` | 2 | `0x08869f5c`, `0x08869f80` |
+| Bomb, reached | 5.90 from the end | goes off | ends, flags `0xd` | `BOMBEXPL` | 2 | `0x0886a110`, `0x0886a14c` |
+| Bomb, passed | 6.03 from the end, under 6.0 off the line | goes off | **flies on**, flags `0x9` | `BOMBEXPL` | 1 | `0x0886a350`, `0x0886a37c` |
+
+The Missile plays no cue of its own in any of them: its flags hold neither `0x10` nor `0x20`. **The charge spends no blast
+(88)**: its teardown in `MinePool_Update` calls only `Mine_SpawnExplosion`, and `Bomb_Detonate` only its visual and
+`BOMBEXPL`. A Mine's and a Bomb's blast live in their craft triggers, `Mine_SweepCraftTrigger` and `Bomb_UpdateTrigger`.
+With the craft 5 to 8 units from the charge, its pending damage and push read 0 at the charge's cue.
+
+The PSP EU executable holds the same instructions at `0x0885a7a4` (`Missile_Update`), `0x088693e4` (the pool) and
+`0x08869a2c` (the laid charges).
+
+**Wired** as `oag_title::weapons::MissileEndings::PULSE`; the PS2 runs the same title data. The collision cage raises the
+same `0x14` without a count, so it plays `MISSILEEXPWALL` too (decompile only, 80: no capture has produced a Missile's
+code `4`).
+
+**Not modelled:** the test also runs for a round that a wall or a craft ended in the same update, so a charge beside that
+wall goes off as well (80, read). Here a round that has ended sweeps nothing. The same holds for HD, 2048 and Omega.

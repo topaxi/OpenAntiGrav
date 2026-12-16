@@ -776,7 +776,7 @@ fn a_missile_mirrors_off_a_wall_where_a_rocket_detonates() {
     );
 }
 
-/// The bounce budget is finite: past `MAX_BOUNCES` a missile detonates, rather
+/// The bounce budget is finite: past its glances a missile detonates, rather
 /// than ricocheting in a corner for its whole lifetime.
 #[test]
 fn a_missile_gives_up_after_its_bounce_budget() {
@@ -844,9 +844,8 @@ fn a_missile_gives_up_after_its_bounce_budget() {
     assert_eq!(projectiles.live(), 0, "the missile ricocheted forever");
     assert_eq!(
         highest,
-        super::missile::MAX_BOUNCES,
-        "it gave up after {highest} bounces rather than {}",
-        super::missile::MAX_BOUNCES
+        missile::Endings::PULSE.glances,
+        "it gave up after {highest} bounces"
     );
 }
 

@@ -239,8 +239,9 @@ fn every_cue_has_something_that_raises_it() {
         // had its first pass, so the impulse this leaves on `physics.shield`
         // is not mistaken for the wall's own. Its own held-weapon slot, not
         // the pickup path, for the same reason the shield and Autopilot above
-        // are set directly.
-        if tick == 200 {
+        // are set directly. After the Missile below, which would end on the
+        // cluster, silently, before it met the wall.
+        if tick == 220 {
             race.core.sim.world.ships[0].pickup.weapon = Some(oag_tables::weapons::Weapon::Mine);
             race.core.sim.world.ships[0]
                 .pickup

@@ -342,15 +342,14 @@ pub enum Cue {
     /// had chosen by reusing [`Self::RocketTravel`]'s, are measured.
     /// [`Self::Missile`] rides the caller's emitter.
     MissileTravel,
-    /// A Missile glancing off a wall: every bounce, and on HD the last wall too.
+    /// A Missile glancing off a wall: every bounce, and on Pulse, Pure and HD the last wall too.
     ///
     /// `missile.md` (around line 391) reads `Missile_Update`'s bounce branch as
     /// playing `WO_MISSILE_BOUNCE` and `MISSILEEXPWALL` together, on the edge of
-    /// the bounce visual (`oag_raceplay::weapons::visuals::flares::bounced_this_tick`). A
-    /// missile that exhausts its bounces and detonates (`struck: None`) plays no
-    /// cue on Pulse, though the original's teardown plays `MISSILEEXPWALL` off bit
-    /// `0x10`, which that last wall sets. HD's plays this one there; 2048's and
-    /// Omega's play [`Self::MissileExpire`]'s
+    /// the bounce visual (`oag_raceplay::weapons::visuals::flares::bounced_this_tick`). The
+    /// wall past the last glance, and Pulse's collision cage, set bit `0x10`, off which the
+    /// pool's teardown plays `MISSILEEXPWALL` again; 2048's and Omega's play
+    /// [`Self::MissileExpire`]'s there
     /// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`). Placed
     /// at the bolt's position, radius `600.0` ([`Self::MissileTravel`]).
     MissileHitWall,

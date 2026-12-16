@@ -27,11 +27,12 @@
 //! about 4.7, `missile.md`, "A real press: the launch and the first wall"); dropping one lock
 //! condition (see [`lock`]); a slot index where the original has a pointer.
 
+use super::ImpactSound;
 use crate::Craft;
 use oag_core::math::Vec3;
 use oag_physics::ShipState;
 use oag_physics::params::Dimensions;
-use oag_tables::weapons::MissileStats;
+use oag_tables::weapons::{MissileStats, Weapon};
 
 /// How far the unit heading may swing in one second, as a chord length.
 ///
@@ -52,15 +53,32 @@ pub const TURN_CHORD_PER_SECOND: f32 = 4.0;
 /// `0x41400000` = `12.0`, `Rocket_Update` by `6.0`.
 pub const SURFACE_PROBE_LENGTH: f32 = 12.0;
 
-/// What a Missile does at the wall that ends its glances.
+/// What a Missile plays at the wall that ends its glances. No title spends a blast there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WallEnding {
-    /// Spends a blast and plays nothing.
-    Blast,
-    /// Spends no blast and plays what its clock running out plays.
+    /// Plays what its clock running out plays.
     ClockCue,
-    /// Spends no blast and plays what a glance plays.
+    /// Plays what a glance plays.
     GlanceCue,
+}
+
+impl WallEnding {
+    /// The sound of `kind` ending on the track or its cage: the Missile's is the title's.
+    pub(super) fn sound(self, kind: Weapon) -> ImpactSound {
+        match self {
+            Self::GlanceCue if kind == Weapon::Missile => ImpactSound::Glance,
+            _ => ImpactSound::Ending,
+        }
+    }
+}
+
+/// What becomes of a Missile that sets off a laid charge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaidCharge {
+    /// It ends, without a cue, with any charge it reaches and with a Mine it passed.
+    Ends,
+    /// It flies on.
+    FliesOn,
 }
 
 /// What ends a Missile that strikes no craft. A title picks it
@@ -71,30 +89,23 @@ pub struct Endings {
     pub life_seconds: f32,
     /// How many walls it glances off; the next one detonates it.
     pub glances: u8,
-    /// What the detonation on that last wall spends and plays.
+    /// What the detonation on that last wall plays.
     pub wall: WallEnding,
-    /// Whether a laid Mine or Bomb it reaches goes off and ends it, without a cue.
-    pub laid_charges: bool,
+    /// What becomes of it at a laid Mine or Bomb, which goes off.
+    pub laid_charge: LaidCharge,
 }
 
 impl Endings {
-    /// What this engine runs on Pulse.
+    /// Pulse's, run on PPSSPP (`docs/ghidra/functions/psp-pulse-usa/missile.md`, "The endings,
+    /// run"): `Missile_Update` raises the wall count at `self+0x6c` and then tests `< 5`, so
+    /// it glances off four walls.
     pub const PULSE: Self = Self {
         life_seconds: SELF_DETONATE_SECONDS,
-        glances: MAX_BOUNCES,
-        wall: WallEnding::Blast,
-        laid_charges: false,
+        glances: 4,
+        wall: WallEnding::GlanceCue,
+        laid_charge: LaidCharge::Ends,
     };
 }
-
-/// How many walls a missile may glance off before it detonates, on Pulse. Another title's count
-/// is [`Endings::glances`].
-///
-/// `Missile_Update` counts wall hits at `self+0x6c` and tests `< 5`; the Rocket detonates on
-/// its first wall. The count is raised before the test, so the original glances off four walls
-/// and this engine's five is one over
-/// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
-pub const MAX_BOUNCES: u8 = 5;
 
 /// How far off a wall a bouncing missile is pushed, so it does not re-hit it.
 ///
