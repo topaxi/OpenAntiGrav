@@ -165,22 +165,22 @@ fn the_scroll_phase_advances_per_push_and_wraps() {
 
 #[test]
 fn speed01_combines_the_gained_speed_and_thrust_and_clamps() {
-    assert_eq!(speed01(0.0, 0.0), 0.0);
+    assert_eq!(RibbonLaw::HD.speed01(0.0, 0.0), 0.0);
     // 100 km/h -> field 150 -> 0.15; the dump's cross-check: a live field of
     // 456 under full throttle read back u_head = 1 - 0.6 * 0.706 = 0.576.
-    assert!((speed01(100.0, 0.0) - 0.15).abs() < 1e-6);
-    assert!((speed01(304.0, 1.0) - 0.706).abs() < 1e-6);
-    assert_eq!(speed01(600.0, 1.0), 1.0);
+    assert!((RibbonLaw::HD.speed01(100.0, 0.0) - 0.15).abs() < 1e-6);
+    assert!((RibbonLaw::HD.speed01(304.0, 1.0) - 0.706).abs() < 1e-6);
+    assert_eq!(RibbonLaw::HD.speed01(600.0, 1.0), 1.0);
 }
 
 #[test]
 fn the_brightness_ramp_saturates_where_hd_races() {
     // The live fields: 456 -> ramp 0.7117 (exact), 248 -> 0.2959, and our
     // km/h is the field over 1.5.
-    assert_eq!(speed_ramp(0.0), 0.0);
-    assert!((speed_ramp(456.0 / 1.5) - 0.7117).abs() < 1e-3);
-    assert!((speed_ramp(248.0 / 1.5) - 0.2959).abs() < 1e-2);
-    assert_eq!(speed_ramp(400.0), 1.0);
+    assert_eq!(RibbonLaw::HD.speed_ramp(0.0), 0.0);
+    assert!((RibbonLaw::HD.speed_ramp(456.0 / 1.5) - 0.7117).abs() < 1e-3);
+    assert!((RibbonLaw::HD.speed_ramp(248.0 / 1.5) - 0.2959).abs() < 1e-2);
+    assert_eq!(RibbonLaw::HD.speed_ramp(400.0), 1.0);
 }
 
 /// The centre-line query the trail-hit test rides on.
@@ -392,10 +392,76 @@ fn the_spikes_scale_uniformly_from_their_own_law_not_the_groups() {
     assert_eq!(flame.main_spike_scale(), 2.0);
     assert_eq!(flame.boost_spike_scale(), 0.0);
     for _ in 0..200 {
-        flame.advance(true, true);
+        flame.advance(1.0, true);
     }
     assert!((flame.main_spike_scale() - (SPIKES_THRUST_MAX + SPIKES_BOOST_MAX)).abs() < 1e-3);
     assert_eq!(flame.boost_spike_scale(), BOOST_EXTRA_Z);
+}
+
+/// 2048's law as `oag_title::flare::FlameLaw::ERA_2048` carries it.
+const ERA_2048: FlameLaw = FlameLaw {
+    steps_per_tick: 1,
+    rate: 0.115_908,
+    boost_hold: 0.8,
+    analogue_throttle: true,
+};
+
+/// A second of 2048's law is the 33.1 steps of 0.2 its 30 updates take; HD's second is 120.
+#[test]
+fn the_2048_flame_takes_33_chase_steps_a_second() {
+    let (mut era, mut hd) = (Flame::with(ERA_2048), Flame::new());
+    for _ in 0..6 {
+        era.advance(1.0, false);
+        hd.advance(1.0, false);
+    }
+    let xy = |steps: f32| {
+        THRUST_SCALE_XY.1 + (THRUST_SCALE_XY.0 - THRUST_SCALE_XY.1) * 0.8_f32.powf(steps)
+    };
+    assert!((era.main_scale().0 - xy(3.31)).abs() < 1e-3);
+    assert!((hd.main_scale().0 - xy(12.0)).abs() < 1e-3);
+}
+
+/// The update that sets the boost blend decays it before the draw reads it: every live read
+/// under a running boost timer was 0.8, or 0.64 after a double step, never 1
+/// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The flame").
+#[test]
+fn the_2048_boost_blend_is_never_drawn_at_one() {
+    let mut era = Flame::with(ERA_2048);
+    for _ in 0..30 {
+        era.advance(1.0, true);
+        assert_eq!(era.boost_blend(), 0.8);
+    }
+    for _ in 0..60 {
+        era.advance(1.0, false);
+    }
+    assert!((era.boost_blend() / (0.8 * 0.8_f32.powf(33.1)) - 1.0).abs() < 0.01);
+}
+
+/// 2048's flame follows the throttle (a rival's read 0.38 to 1.12 live); HD's only that it is open.
+#[test]
+fn the_2048_flame_follows_a_part_open_throttle() {
+    let (mut era, mut hd) = (Flame::with(ERA_2048), Flame::new());
+    for _ in 0..600 {
+        era.advance(0.5, false);
+        hd.advance(0.5, false);
+    }
+    assert!((era.main_scale().0 - 1.25).abs() < 1e-3);
+    assert!((hd.main_scale().0 - 1.5).abs() < 1e-3);
+}
+
+/// A native 2048 craft's `EF_Main` keeps its authored width at full throttle and on a boost and
+/// still grows in length; an HD-era craft's widens.
+#[test]
+fn a_native_craft_s_flame_grows_in_length_alone() {
+    let mut native = Flame::with(ERA_2048).fixed_width(true);
+    let mut hd_era = Flame::with(ERA_2048);
+    for _ in 0..600 {
+        native.advance(1.0, true);
+        hd_era.advance(1.0, true);
+    }
+    assert_eq!(native.main_scale().0, 1.0);
+    assert!(hd_era.main_scale().0 > 2.5, "{:?}", hd_era.main_scale());
+    assert_eq!(native.main_scale().1, hd_era.main_scale().1);
 }
 
 /// The five flame draws of Harimau classic at 0 km/h, read off RPCS3's draw list
@@ -635,4 +701,68 @@ fn a_2048_jitter_draw_is_held_for_two_ticks_and_an_hd_one_for_one() {
     assert_eq!(per_tick, 40);
     // The held ticks still take their random, so the craft's stream serves the rest unchanged.
     assert_eq!(drawn, hd_drawn);
+}
+
+/// 2048's law as `oag_title::exhaust::RibbonLaw::ERA_2048` carries it.
+const ERA_2048_RIBBON: RibbonLaw = RibbonLaw {
+    ticks: 20,
+    scroll: 0.5,
+    speed_gain: 1.0,
+    straighten: 0.9,
+};
+
+/// A tube laid along a path that bends: forward along `+X` for `SAMPLES` ticks, sidestepping
+/// `+Z` ever faster, the nozzle still pointing along `+X`.
+fn bent(law: RibbonLaw) -> Tube {
+    let mut tube = Tube::with(law);
+    for k in 0..SAMPLES {
+        let x = k as f32;
+        tube.aim(Vec3::X);
+        tube.push(Vec3::new(x, 0.0, x * x * 0.01), Vec3::Y, 0.5);
+    }
+    tube
+}
+
+/// The centre of each ring of the first fin, newest first.
+fn centres(vertices: &[TrailVertex]) -> Vec<Vec3> {
+    let fin = &vertices[..vertices.len() / FINS];
+    fin.chunks(6)
+        .map(|quad| (Vec3::from(quad[0].position) + Vec3::from(quad[1].position)) * 0.5)
+        .collect()
+}
+
+#[test]
+fn the_2048_ribbon_is_a_third_of_a_second_long_and_fades_over_it() {
+    let (era, hd) = (bent(ERA_2048_RIBBON), bent(RibbonLaw::HD));
+    let (era, hd) = (era.vertices(1.0, 0.0, 0.0), hd.vertices(1.0, 0.0, 0.0));
+    assert_eq!(era.len(), 19 * FINS * 6);
+    assert_eq!(hd.len(), VERTICES_PER_CRAFT);
+    // Each fades to within one sample of nothing at its own tail.
+    let tail = |v: &[TrailVertex]| v.last().expect("a vertex").colour[3];
+    assert!(tail(&era) < 0.11 && tail(&hd) < 0.04);
+}
+
+#[test]
+fn the_2048_ribbon_leaves_the_nozzle_along_its_axis() {
+    let (era, hd) = (bent(ERA_2048_RIBBON), bent(RibbonLaw::HD));
+    let era = centres(&era.vertices(1.0, 0.0, 0.0));
+    let hd = centres(&hd.vertices(1.0, 0.0, 0.0));
+    for (k, (era, path)) in era.iter().zip(&hd).enumerate() {
+        // How far each is off the nozzle's axis, which HD's follows the path out of.
+        let (off, path) = (hd[0].z - era.z, hd[0].z - path.z);
+        let kept = 1.0 - 0.9f32.powi(k as i32);
+        assert!((off - path * kept).abs() < 1e-4, "ring {k}: {off} {path}");
+    }
+}
+
+#[test]
+fn the_2048_ribbon_scrolls_at_half_hds_rate() {
+    let scrolled = |law| {
+        let mut tube = Tube::with(law);
+        tube.push(Vec3::ZERO, Vec3::Y, 0.0);
+        tube.push(Vec3::ZERO, Vec3::Y, 0.0);
+        tube.phase_for_tests()
+    };
+    assert!((scrolled(RibbonLaw::HD) - 0.16).abs() < 1e-6);
+    assert!((scrolled(ERA_2048_RIBBON) - 0.08).abs() < 1e-6);
 }

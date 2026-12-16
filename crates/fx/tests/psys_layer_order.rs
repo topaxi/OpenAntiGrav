@@ -7,11 +7,12 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target::{self, Target};
 use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity};
+use oag_mesh::mesh_render::Velocity;
 
 const SIZE: u32 = 8;
 
@@ -46,11 +47,7 @@ fn quad(sheet: &mut Sheet, colour: [f32; 4], w: f32) -> Vec<GpuVertex> {
 /// The red channel at the frame's centre after `underlay` (additive), then `alpha`
 /// (alpha-over), then `additive`, were drawn over black.
 fn centre_red(underlay: [f32; 4], alpha: [f32; 4], additive: [f32; 4]) -> Option<u8> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+    let (device, queue) = target::device()?;
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut pipeline = Pipeline::new(
         &device,
@@ -68,89 +65,13 @@ fn centre_red(underlay: [f32; 4], alpha: [f32; 4], additive: [f32; 4]) -> Option
     pipeline.upload(&queue, &projection.to_cols_array_2d(), 1.0, &add, &over);
     pipeline.upload_underlay(&queue, &under);
 
-    let extent = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
-        depth_or_array_layers: 1,
-    };
-    let texture = |label: &str, format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let target = texture(
-        "target",
-        format,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-    );
-    let depth = texture(
-        "depth",
-        DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT,
-    );
-    let view = target.create_view(&Default::default());
-    let depth_view = depth.create_view(&Default::default());
+    let target = Target::new(&device, format, (SIZE, SIZE));
     let mut encoder = device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("particles"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pipeline.draw(&mut pass, pipeline.drawn());
-    }
-    let row = 256;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: u64::from(row * SIZE),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
+    target.draw(&mut encoder, [0.0; 3], 1.0, |pass| {
+        pipeline.draw(pass, pipeline.drawn())
     });
-    encoder.copy_texture_to_buffer(
-        target.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row),
-                rows_per_image: None,
-            },
-        },
-        extent,
-    );
-    queue.submit([encoder.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the readback completes");
-    let bytes = buffer.slice(..).get_mapped_range().expect("range").to_vec();
-    Some(bytes[(SIZE / 2 * row + SIZE / 2 * 4) as usize])
+    let bytes = target.read(&device, &queue, encoder);
+    Some(bytes[((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize])
 }
 
 /// An opaque black alpha-over particle drawn after the underlay's white additive one

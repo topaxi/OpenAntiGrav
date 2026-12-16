@@ -188,6 +188,60 @@ struct Ring {
     u: f32,
 }
 
+/// The numbers that differ between the titles that draw this tube, as
+/// `oag_title::exhaust::RibbonLaw` carries them: the renderer reaches no title crate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RibbonLaw {
+    /// Ticks the tube reaches back, at most [`SAMPLES`].
+    pub ticks: usize,
+    /// How far the texture scrolls per tick, as a share of [`SCROLL_DELTA`].
+    pub scroll: f32,
+    /// What multiplies km/h into the speed the scroll, the stretch and the brightness read.
+    pub speed_gain: f32,
+    /// What is left, per tick of age, of the pull onto the nozzle's axis; `0.0` pulls nothing.
+    pub straighten: f32,
+}
+
+impl RibbonLaw {
+    /// Wipeout HD's.
+    pub const HD: Self = Self {
+        ticks: SAMPLES,
+        scroll: 1.0,
+        speed_gain: SPEED_FIELD_GAIN,
+        straighten: 0.0,
+    };
+
+    /// The normalised speed the scroll and stretch ride on.
+    ///
+    /// `(field - Ship Min) / Ship Range + thrust * Thrust Contrib`, clamped - the authored
+    /// `Ship Min` is 0 and the field is the craft's km/h times [`Self::speed_gain`], so HD's
+    /// saturates near 500 km/h at full throttle.
+    #[must_use]
+    pub fn speed01(&self, speed_kmh: f32, thrust: f32) -> f32 {
+        (speed_kmh * self.speed_gain / SPEED01_RANGE_KMH + thrust * SPEED01_THRUST_CONTRIB)
+            .clamp(0.0, 1.0)
+    }
+
+    /// The tube's brightness against speed: `(field - 100) / 500` clamped, with the field again
+    /// km/h times [`Self::speed_gain`].
+    ///
+    /// The *shape* is Pulse's recovered ramp constant for constant (floor 100, span 500, from
+    /// `0x008b3010`/`0x008b3004`), but HD's gained field saturates it near **400 km/h** - the
+    /// live fields sat at 0.58..0.98 through an AI race, so a craft at pace trails at or near
+    /// full brightness where Pulse's own ramp is still climbing at 600. `Exhaust::speed_ramp`
+    /// stays Pulse's.
+    #[must_use]
+    pub fn speed_ramp(&self, speed_kmh: f32) -> f32 {
+        ((speed_kmh * self.speed_gain - 100.0) / 500.0).clamp(0.0, 1.0)
+    }
+}
+
+impl Default for RibbonLaw {
+    fn default() -> Self {
+        Self::HD
+    }
+}
+
 /// One craft's trail state: the ring plus the wrapping scroll phase.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tube {
@@ -214,6 +268,9 @@ pub struct Tube {
     /// ([`super::ribbon`]).
     dropped: Option<Sample>,
     phase_step: f32,
+    law: RibbonLaw,
+    /// The nozzle's axis at the tick before the last and at the last ([`Self::aim`]).
+    axis: [Vec3; 2],
 }
 
 impl Default for Tube {
@@ -225,6 +282,12 @@ impl Default for Tube {
 impl Tube {
     #[must_use]
     pub const fn new() -> Self {
+        Self::with(RibbonLaw::HD)
+    }
+
+    /// A tube laid by a title's own law.
+    #[must_use]
+    pub const fn with(law: RibbonLaw) -> Self {
         Self {
             ring: [Sample {
                 position: Vec3::ZERO,
@@ -235,12 +298,26 @@ impl Tube {
             phase: 0.0,
             dropped: None,
             phase_step: 0.0,
+            law,
+            axis: [Vec3::ZERO; 2],
         }
+    }
+
+    /// The law this tube is laid by.
+    #[must_use]
+    pub fn law(&self) -> RibbonLaw {
+        self.law
+    }
+
+    /// Takes the nozzle's axis for this tick, the line [`RibbonLaw::straighten`] pulls the head
+    /// onto. Called once a tick beside [`Self::push`].
+    pub fn aim(&mut self, forward: Vec3) {
+        self.axis = [if self.len == 0 { forward } else { self.axis[1] }, forward];
     }
 
     /// Records one sample and advances the scroll phase, once per tick.
     ///
-    /// `speed01` is [`speed01`]'s value for this tick; the phase advances by
+    /// `speed01` is [`RibbonLaw::speed01`]'s value for this tick; the phase advances by
     /// `lerp(0.08, 0.1, speed01)` per call, as the original does per frame.
     ///
     /// **The first push after [`Self::new`] or [`Self::clear`] seeds the whole
@@ -260,7 +337,8 @@ impl Tube {
         self.ring[self.write] = Sample { position, up };
         self.write = (self.write + 1) % SAMPLES;
         self.len = (self.len + 1).min(SAMPLES);
-        let delta = SCROLL_DELTA.0 + (SCROLL_DELTA.1 - SCROLL_DELTA.0) * speed01;
+        let delta =
+            (SCROLL_DELTA.0 + (SCROLL_DELTA.1 - SCROLL_DELTA.0) * speed01) * self.law.scroll;
         self.phase = (self.phase + delta).rem_euclid(1.0);
         self.phase_step = delta;
     }
@@ -296,14 +374,14 @@ impl Tube {
     #[must_use]
     pub fn bounds(&self) -> Option<(Vec3, Vec3)> {
         self.ready().then(|| {
-            self.ring.iter().fold(
+            self.samples()[..self.law.ticks].iter().fold(
                 (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
                 |(low, high), sample| (low.min(sample.position), high.max(sample.position)),
             )
         })
     }
 
-    /// The samples, newest first.
+    /// The samples, newest first. The tube is the first [`RibbonLaw::ticks`] of them.
     fn samples(&self) -> [Sample; SAMPLES] {
         let mut out = self.ring;
         for (k, slot) in out.iter_mut().enumerate() {
@@ -333,11 +411,28 @@ impl Tube {
             return None;
         }
         super::centre_line::nearest_on_polyline(
-            self.samples().iter().map(|sample| sample.position),
+            self.samples()[..self.law.ticks]
+                .iter()
+                .map(|sample| sample.position),
             point,
             f32::INFINITY,
         )
         .map(|(on, away, _)| (on, away))
+    }
+
+    /// Pulls the points onto the line through the first along the nozzle's axis, by
+    /// [`RibbonLaw::straighten`] to the power of their age: the head leaves the nozzle straight
+    /// and the tail keeps the path flown.
+    fn straighten(&self, points: &mut [(Sample, f32)], alpha: f32) {
+        let axis = self.axis[0].lerp(self.axis[1], alpha).normalize_or_zero();
+        if self.law.straighten <= 0.0 || axis == Vec3::ZERO {
+            return;
+        }
+        let head = points[0].0.position;
+        for (sample, age) in points {
+            let on = head + axis * (sample.position - head).dot(axis);
+            sample.position = sample.position.lerp(on, self.law.straighten.powf(*age));
+        }
     }
 
     /// Extrudes the tube: 53 segments x 3 fins x 6 vertices = 954 at a tick, the
@@ -375,10 +470,17 @@ impl Tube {
             return;
         }
         let ring = self.samples();
+        let ticks = self.law.ticks;
+        // The sample just past the tube's reach, which a frame between ticks closes the tail on.
+        let dropped = if ticks < SAMPLES {
+            Some(ring[ticks])
+        } else {
+            self.dropped
+        };
         let mut points = [(ring[0], 0.0); SAMPLES + 1];
         let count = super::ribbon::aged(
-            &ring,
-            self.dropped,
+            &ring[..ticks],
+            dropped,
             head,
             |sample, position| Sample { position, ..sample },
             |a, b, t| Sample {
@@ -387,7 +489,11 @@ impl Tube {
             },
             &mut points,
         );
-        let points = &points[..count];
+        let points = &mut points[..count];
+        self.straighten(points, head.map_or(1.0, |head| head.alpha));
+        let points = &*points;
+        // The fades are authored over HD's ring; a shorter tube runs through them sooner.
+        let pace = SAMPLES as f32 / ticks as f32;
         let between = head.is_some_and(|head| head.alpha < 1.0);
         let phase = match head {
             Some(head) if between => {
@@ -417,6 +523,7 @@ impl Tube {
             } else {
                 (ahead - behind).normalize_or_zero()
             };
+            let age = age * pace;
             let attack = (age * ALPHA_ATTACK_PER_RING).min(1.0);
             let fall = 1.0 - age / SAMPLES as f32;
             let tint = tint_at_age(age, red_mix);
@@ -501,32 +608,6 @@ pub fn u_head(speed01: f32) -> f32 {
 /// feeds the same field to HD's crossfaded engine and cannot depend on the
 /// renderer. The measurement is recorded on the definition.
 pub use oag_core::math::SPEED_FIELD_GAIN;
-
-/// The normalised speed the scroll and stretch ride on.
-///
-/// `(field - Ship Min) / Ship Range + thrust * Thrust Contrib`, clamped -
-/// the authored `Ship Min` is 0 and the field is the craft's km/h times
-/// [`SPEED_FIELD_GAIN`], so `speed01` saturates near 500 km/h at full
-/// throttle.
-#[must_use]
-pub fn speed01(speed_kmh: f32, thrust: f32) -> f32 {
-    (speed_kmh * SPEED_FIELD_GAIN / SPEED01_RANGE_KMH + thrust * SPEED01_THRUST_CONTRIB)
-        .clamp(0.0, 1.0)
-}
-
-/// The trail-brightness speed ramp, HD's own: `(field - 100) / 500` clamped,
-/// with the field again km/h times [`SPEED_FIELD_GAIN`].
-///
-/// The *shape* is Pulse's recovered ramp constant for constant (floor 100,
-/// span 500, from `0x008b3010`/`0x008b3004`), but the gained field saturates
-/// it near **400 km/h** - the live fields sat at 0.58..0.98 through an AI
-/// race, so a craft at pace trails at or near full brightness where Pulse's
-/// own ramp is still climbing at 600. `Exhaust::speed_ramp` stays Pulse's;
-/// this is the HD consumer's.
-#[must_use]
-pub fn speed_ramp(speed_kmh: f32) -> f32 {
-    ((speed_kmh * SPEED_FIELD_GAIN - 100.0) / 500.0).clamp(0.0, 1.0)
-}
 
 /// One craft's vertex count at a tick: 53 segments x 3 fins x 6 vertices.
 pub const VERTICES_PER_CRAFT: usize = (SAMPLES - 1) * FINS * 6;
@@ -1155,7 +1236,8 @@ pub fn sprite_quad(
 /// 0x002a1f00): a smoothed throttle `s` chasing the thrust input, and a boost
 /// blend `b` that snaps to 1.0 while the boost timer is above the gate - the
 /// same 0.2 the PSP's `BOOST_GATE` recovers, HD's own copy read at
-/// `DAT_008b2ff4` - and decays `* (1 - 0.2)` per substep after. The second,
+/// `DAT_008b2ff4` - and decays `* (1 - 0.2)` per substep after; [`FlameLaw`]
+/// carries what another title's update does differently. The second,
 /// slower afterburner blend (`Afterburner Chase Rate` 0.03, scale 0.5) rides
 /// a Fury mechanic this simulation does not model yet and is deliberately
 /// not reproduced; the load report should say so where this type is used.
@@ -1163,6 +1245,44 @@ pub fn sprite_quad(
 pub struct Flame {
     s: f32,
     b: f32,
+    law: FlameLaw,
+    fixed_width: bool,
+}
+
+/// How a title's update moves [`Flame`]'s two blends: the fields of
+/// `oag_title::flare::FlameLaw`, which carries the values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlameLaw {
+    /// Chase steps per 60 Hz tick.
+    pub steps_per_tick: u32,
+    /// The share of the way to its target each step covers.
+    pub rate: f32,
+    /// The boost blend while the boost timer holds it up.
+    pub boost_hold: f32,
+    /// Whether the flame follows how far the throttle is open, or only that it is.
+    pub analogue_throttle: bool,
+}
+
+impl FlameLaw {
+    /// HD's: two of the original's 120 Hz substeps a tick, the blend held at 1.
+    pub const HD: Self = Self {
+        steps_per_tick: 2,
+        rate: THRUST_CHASE_RATE,
+        boost_hold: 1.0,
+        analogue_throttle: false,
+    };
+
+    /// The throttle the flame chases, for a throttle open this far (`0..=1`).
+    #[must_use]
+    pub fn throttle(&self, open: f32) -> f32 {
+        if self.analogue_throttle {
+            open
+        } else if open > 0.0 {
+            1.0
+        } else {
+            0.0
+        }
+    }
 }
 
 impl Default for Flame {
@@ -1174,20 +1294,39 @@ impl Default for Flame {
 impl Flame {
     #[must_use]
     pub const fn new() -> Self {
-        Self { s: 0.0, b: 0.0 }
+        Self::with(FlameLaw::HD)
     }
 
-    /// Advances one 60 Hz tick - two of the original's 120 Hz substeps.
-    pub fn advance(&mut self, thrust_on: bool, boosting: bool) {
-        let target = if thrust_on { 1.0 } else { 0.0 };
-        for _ in 0..2 {
-            self.s += (target - self.s) * THRUST_CHASE_RATE;
+    /// A resting flame that moves by `law`.
+    #[must_use]
+    pub const fn with(law: FlameLaw) -> Self {
+        Self {
+            s: 0.0,
+            b: 0.0,
+            law,
+            fixed_width: false,
+        }
+    }
+
+    /// The same flame on a craft whose `EF_Main` keeps its authored width (`fixed`): a native
+    /// 2048 one (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "A native craft").
+    #[must_use]
+    pub const fn fixed_width(mut self, fixed: bool) -> Self {
+        self.fixed_width = fixed;
+        self
+    }
+
+    /// Advances one 60 Hz tick, for a throttle open `0..=1`.
+    pub fn advance(&mut self, throttle: f32, boosting: bool) {
+        let target = self.law.throttle(throttle);
+        for _ in 0..self.law.steps_per_tick {
+            self.s += (target - self.s) * self.law.rate;
         }
         if boosting {
-            self.b = 1.0;
+            self.b = self.law.boost_hold;
         } else {
-            for _ in 0..2 {
-                self.b *= 1.0 - THRUST_CHASE_RATE;
+            for _ in 0..self.law.steps_per_tick {
+                self.b *= 1.0 - self.law.rate;
             }
         }
     }
@@ -1196,9 +1335,13 @@ impl Flame {
     /// `lerp(min, max, s) + b * extra` on each axis.
     #[must_use]
     pub fn main_scale(&self) -> (f32, f32) {
-        let xy = THRUST_SCALE_XY.0
-            + (THRUST_SCALE_XY.1 - THRUST_SCALE_XY.0) * self.s
-            + self.b * BOOST_EXTRA_XY;
+        let xy = if self.fixed_width {
+            1.0
+        } else {
+            THRUST_SCALE_XY.0
+                + (THRUST_SCALE_XY.1 - THRUST_SCALE_XY.0) * self.s
+                + self.b * BOOST_EXTRA_XY
+        };
         let z = THRUST_SCALE_Z.0
             + (THRUST_SCALE_Z.1 - THRUST_SCALE_Z.0) * self.s
             + self.b * BOOST_EXTRA_Z;

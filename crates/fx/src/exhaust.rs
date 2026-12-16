@@ -1053,6 +1053,7 @@ pub use length::{LONG_TRAIL_SAMPLES, TRAIL_CAPACITY, TRAIL_MAX_VERTICES_PER_CRAF
 /// [`oag_mesh::mesh_render::UNIFORMS_SIZE`] describes both.
 pub mod hd;
 mod ribbon;
+pub mod wake;
 pub use ribbon::TrailHead;
 mod law;
 pub use law::{PS2_FIRST_LAYER, PS2_GS_COLOUR_SCALE, TrailLaw};

@@ -11,7 +11,9 @@
 // assertion the mesh path already has.
 
 import oag_shaders::scene_vertex::{Uniforms, VertexInput};
-import oag_shaders::target::{decode, encoded_out, linear_out, gamma_to_target, target_out};
+import oag_shaders::target::{
+    decode, encoded_out, gamma_to_target, linear_out, square_decode, srgb_texels, target_out
+};
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(1) @binding(0) var flare: texture_2d<f32>;
@@ -132,7 +134,12 @@ fn shade(in: VertexOutput) -> vec4<f32> {
     // `trail_shape` is 0.0.
     let facing_dot = dot(normalize(in.normal), normalize(in.view));
     let facing = saturate(clamp(abs(facing_dot), 0.0, 0.15) / 0.15);
-    let depth_fade = saturate(in.clip.z * 0.75);
+    //
+    // 2048's and Omega's programs keep the facing fade and have no window-depth term
+    // (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The ribbon of an HD-era craft").
+    // Their scene stores are the only ones that set these two switches.
+    let era_2048 = max(square_decode, srgb_texels);
+    let depth_fade = mix(saturate(in.clip.z * 0.75), 1.0, era_2048);
     let hd_fade = mix(1.0, facing * depth_fade, trail_shape);
     // **HD's two colour taps are sRGB-decoded on fetch**: units 0 and 1 of the
     // tube's draw (954 indices, 53 segments of three fins) carry gamma nibble 7
@@ -140,8 +147,9 @@ fn shade(in: VertexOutput) -> vec4<f32> {
     // dump that holds one (engine-trail.md, "The trail's colour taps are decoded
     // on fetch"), so the noise and the coverage, both alphas, stay raw. On the
     // encoded store the packer then encodes the product, as for the flame.
-    // Gated on `encoded_out` (HD's measured store) so no other title moves.
-    let tap_decode = encoded_out * linear_out * trail_shape;
+    // 2048's program squares both taps and Omega's textures are sRGB-typed, which is what `decode`
+    // does on their stores. Gated on the stores measured, so no other title moves.
+    let tap_decode = max(encoded_out, era_2048) * linear_out * trail_shape;
     let picture_rgb = mix(picture.rgb, decode(picture.rgb), tap_decode);
     let red_rgb = mix(red.rgb, decode(red.rgb), tap_decode);
     let rgb = mix(picture_rgb, red_rgb, in.red_mix * trail_shape) * in.colour.rgb;

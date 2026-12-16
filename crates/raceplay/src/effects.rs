@@ -174,9 +174,10 @@ impl Race {
         let exhaust = &self.view.exhaust[slot];
         // HD's ramp, not Pulse's: the gained speed field saturates it near
         // 400 km/h, so a craft at pace trails at or near full brightness -
-        // see `hd::speed_ramp` and the live table on engine-trail.md.
-        let brightness = exhaust.intensity() * exhaust::hd::speed_ramp(exhaust.speed_kmh());
-        let s01 = exhaust::hd::speed01(
+        // see `hd::RibbonLaw::speed_ramp` and the live table on engine-trail.md.
+        let law = self.view.hd_trail[slot].law();
+        let brightness = exhaust.intensity() * law.speed_ramp(exhaust.speed_kmh());
+        let s01 = law.speed01(
             exhaust.speed_kmh(),
             if exhaust.engine_on() { 1.0 } else { 0.0 },
         );
@@ -514,10 +515,13 @@ impl Race {
             }
             // The HD tube on the same straight-line terms, when it is the
             // ribbon this race draws.
-            if self.view.hd_trail_active {
+            if self.view.hd_trail_active && !self.view.no_ribbon[0] {
                 let up = self.core.ship().physics.body.up();
-                let s01 = exhaust::hd::speed01(self.view.exhaust[0].speed_kmh(), 1.0);
+                let s01 = self.view.hd_trail[0]
+                    .law()
+                    .speed01(self.view.exhaust[0].speed_kmh(), 1.0);
                 self.view.hd_trail[0].clear();
+                self.view.hd_trail[0].aim(-back);
                 for k in (0..exhaust::hd::SAMPLES).rev() {
                     let behind = back * (speed * self.core.sim.dt * k as f32);
                     self.view.hd_trail[0].push(nozzle + behind, up, s01);
@@ -578,7 +582,7 @@ impl Race {
             .collect();
         for slot in 0..count {
             self.view.exhaust[slot] = Exhaust::new();
-            self.view.hd_trail[slot].clear();
+            self.view.clear_trails(slot);
         }
         // `force_boost_state`'s order: arm, then `aged` advances (the first is the entry tick).
         let aged = boost_age.map(|age| (age / self.core.sim.dt).round() as u32);
@@ -843,7 +847,8 @@ impl Race {
     /// with it (the same rigid move, from the pose the craft has now).
     ///
     /// A posed capture that runs the clock and then restores the pose it started from would
-    /// otherwise leave the ribbon hanging off the pose the craft had turned to.
+    /// otherwise leave the ribbon hanging off the pose the craft had turned to. A wake's points are
+    /// left in the air as the craft passes, so only this tick's goes along.
     pub fn place_player(&mut self, position: Vec3, orientation: Quat) {
         let body = &mut self.core.sim.world.ships[FOLLOWED_SLOT].physics.body;
         let turn = orientation * body.orientation.inverse();
@@ -851,6 +856,9 @@ impl Race {
         body.position = position;
         body.orientation = orientation;
         self.view.exhaust[FOLLOWED_SLOT].move_rigidly(turn, from, position);
+        if let Some(wake) = &mut self.view.wakes[FOLLOWED_SLOT] {
+            wake.move_newest(turn, from, position);
+        }
     }
 }
 
@@ -955,12 +963,13 @@ impl RaceView {
             let speed = ship.body.linear_velocity.length();
             let back = -ship.body.forward();
             self.exhaust[slot].advance(core.sim.dt, thrust, speed, &mut self.exhaust_rng[slot]);
+            self.advance_wake(core, slot, position, thrust);
             if self.hd_trail_active {
                 // HD's flame blends: the boost side opens on the same 0.2
                 // gate the plume reveal reads - HD's own `DAT_008b2ff4` is
                 // the PSP's `BOOST_GATE` value exactly.
                 self.hd_flame[slot].advance(
-                    thrust > 0.0,
+                    thrust / oag_physics::controls::CONTROL_MAX,
                     self.exhaust[slot].boost_timer() > exhaust::BOOST_GATE,
                 );
                 let rng = &mut self.exhaust_rng[slot];
@@ -977,16 +986,17 @@ impl RaceView {
                 // this engine knows the world position of.
                 self.hull_reach[slot] = (nozzle - position).length();
                 self.exhaust[slot].push_trail(nozzle, back);
-                if self.hd_trail_active {
+                if self.hd_trail_active && !self.no_ribbon[slot] {
                     // HD's tube wants the craft's *up* (fin 0's axis) and the
                     // normalised speed its scroll and stretch ride on. The
                     // throttle share of `speed01` is authored against a 0..1
                     // throttle; this engine's thrust input is effectively
                     // binary, so on/off is the whole of it here.
-                    let s01 = exhaust::hd::speed01(
+                    let s01 = self.hd_trail[slot].law().speed01(
                         self.exhaust[slot].speed_kmh(),
                         if thrust > 0.0 { 1.0 } else { 0.0 },
                     );
+                    self.hd_trail[slot].aim(-back);
                     self.hd_trail[slot].push(
                         nozzle,
                         core.sim.world.ships[slot].physics.body.up(),

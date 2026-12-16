@@ -133,9 +133,10 @@ pub const TITLE: &Title = &Title {
     // silently drawing the dead `enginetrail_triangle` beside it - which is the
     // right way round, and is a loud failure this project has never seen
     // because Fury is the only HD image it has.
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::HD,
+    },
     // **HD authors its flare too, and per team.** It carries none of Pulse's
     // `grabbedEngineFlare` sprite; every one of its fourteen craft ships an
     // `engineflare.vex`/`.rcsmodel` pair of 961-2141 triangles instead, split
@@ -174,7 +175,7 @@ pub const TITLE: &Title = &Title {
     // HD ships `LensFlare.cpp` too; its law is unread here
     // (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`, "Lineage").
     sun_flare: None,
-    flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
+    flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
         boost: "EF_Boost",
@@ -186,6 +187,8 @@ pub const TITLE: &Title = &Title {
             "ef_BoostRightShape",
             "ef_DiamondsShape",
         ],
+        flame: oag_title::flare::FlameLaw::HD,
+        native: None,
         // The literal at `0x0079bdd8` in `EBOOT.elf`.
         sprite: "/data/tex/engineflare/engine_flare_rich.gtf",
         sprite_law: oag_title::flare::SpriteLaw::Falloff,

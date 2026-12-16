@@ -85,6 +85,18 @@ impl Wingtip {
             origin,
         }
     }
+
+    /// The same contrails on a title that pushes `updates` times a second where HD pushes 60.
+    ///
+    /// The fan turns by the phase step once a push, so the turn per second scales with the rate;
+    /// the drift, the life and the timer run on the clock and do not
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The wingtip contrails"). This
+    /// engine pushes 60 times a second, so the step is what carries it.
+    #[must_use]
+    pub const fn updated_at(mut self, updates: f32) -> Self {
+        self.line.phase_step *= updates / 60.0;
+        self
+    }
 }
 
 #[cfg(test)]

@@ -49,7 +49,7 @@ sort_fields! {
     restored: [
         shield, cockpit_hit, stage, stage_rng, surfaces, scenery_fx,
         contact, pair_contacts, field_sparks, floor_sparks, hit_sparks, damage_fx,
-        exhaust, exhaust_rng, hd_trail, hd_trail_red, hd_flame, hd_sprite,
+        exhaust, exhaust_rng, wakes, hd_trail, hd_trail_red, hd_flame, hd_sprite,
         trail_inside, trail_hit_rest, engine_light_jitter, engine_light_rng,
         engine_flare, projectile_flare, projectile_flare_orbit, plasma_launch,
         quake_effect, emp_effect, emp_fork_effect, quake_point, quake_surface, repulser_effects, repulser_fields, emp_repulsor,
@@ -66,7 +66,7 @@ sort_fields! {
         lap_voices_on,
         score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
-        hd_trail_active, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
+        hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, pulse_laid_pose,
         laid_pose_scaled, craft_blast_carry, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,

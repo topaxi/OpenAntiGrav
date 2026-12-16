@@ -422,6 +422,19 @@ mod tests {
         assert!(wing_tip(&hull, 1.0).is_none() && wing_tip(&hull, -1.0).is_none());
     }
 
+    /// 2048 updates at 30 Hz and its fan turns by HD's step an update, so a second of this
+    /// engine's 60 pushes turns it through half HD's and Omega's angle: 5.4 rad against 10.8.
+    #[test]
+    fn a_2048_fan_turns_at_half_hds_rate() {
+        let turned_a_second = |title: &oag_title::Title| {
+            let line = title.wingtip.expect("contrails").line;
+            60.0 * line.phase_step * line.chains as f32
+        };
+        assert!((turned_a_second(oag_hd::TITLE) - 10.8).abs() < 1e-3);
+        assert!((turned_a_second(oag_omega::TITLE) - 10.8).abs() < 1e-3);
+        assert!((turned_a_second(oag_2048::TITLE) - 5.4).abs() < 1e-3);
+    }
+
     /// The setting off, or on with no lender, lends nothing; on with no lender says why.
     #[test]
     fn a_title_with_none_lays_them_only_with_the_setting_and_a_lender() {

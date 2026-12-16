@@ -283,6 +283,9 @@ impl RaceView {
     pub(crate) fn clear_trails(&mut self, slot: usize) {
         self.exhaust[slot].clear_trail();
         self.hd_trail[slot].clear();
+        if let Some(wake) = &mut self.wakes[slot] {
+            wake.clear();
+        }
     }
 
     /// Bulges `slot`'s shield shell, with no journal entry: a Quake's absorbed hit.

@@ -9,12 +9,12 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target::{self, Target};
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_fx::sun_flare::{
     Atlas, Occlusion, Placement, Rays, Setup, SpriteCraft, SpriteLaw, Sprites, pipeline::Pipeline,
 };
 use oag_gpu::formats::SceneStore;
-use oag_mesh::mesh_render::DEPTH_FORMAT;
 
 /// 64 RGBA8 texels are one 256-byte row, the copy's alignment.
 const SIZE: u32 = 64;
@@ -82,42 +82,11 @@ fn red_sum_on(
     target: [u32; 2],
     viewport: [f32; 4],
 ) -> Option<u64> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+    let (device, queue) = target::device()?;
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let pipeline = Pipeline::new(&device, &queue, format, SceneStore::Computed, false, setup)
         .expect("white textures build");
-    let size = wgpu::Extent3d {
-        width: target[0],
-        height: target[1],
-        depth_or_array_layers: 1,
-    };
-    let texture = |format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("sun flare draw"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let depth_texture = texture(
-        DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-    );
-    let depth_view = depth_texture.create_view(&Default::default());
-    let colour = texture(
-        format,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-    );
-    let colour_view = colour.create_view(&Default::default());
+    let target = Target::new(&device, format, (target[0], target[1]));
     let view = camera::look_at(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     let placement = Placement::with_sprites(
         setup,
@@ -129,70 +98,22 @@ fn red_sum_on(
     .expect("the sun or a sprite is in view");
     for _ in 0..frames {
         let mut encoder = device.create_command_encoder(&Default::default());
-        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sun flare scene"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &colour_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(depth),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        }));
+        target.draw(&mut encoder, [0.0; 3], depth, |_| ());
         pipeline.encode(
             &device,
             &queue,
             &mut encoder,
-            &colour_view,
-            &depth_view,
+            &target.colour_view,
+            &target.depth_view,
             &placement,
         );
         queue.submit([encoder.finish()]);
     }
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("sun flare readback"),
-        size: u64::from(target[0] * target[1] * 4),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut encoder = device.create_command_encoder(&Default::default());
-    encoder.copy_texture_to_buffer(
-        colour.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(target[0] * 4),
-                rows_per_image: None,
-            },
-        },
-        size,
+    let bytes = target.read(
+        &device,
+        &queue,
+        device.create_command_encoder(&Default::default()),
     );
-    queue.submit([encoder.finish()]);
-    readback
-        .slice(..)
-        .map_async(wgpu::MapMode::Read, |r| r.expect("mapped"));
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the readback completes");
-    let bytes = readback
-        .slice(..)
-        .get_mapped_range()
-        .expect("mapped")
-        .to_vec();
     Some(bytes.chunks(4).map(|texel| u64::from(texel[0])).sum())
 }
 

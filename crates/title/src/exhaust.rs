@@ -23,7 +23,7 @@
 /// those. If one ever does, the honest change is a fourth variant, which a
 /// reviewer sees; a pair of `Option`s would have let the same source through
 /// silently with whichever field the loader happened to check first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Exhaust {
     /// The ribbon's noise texture, by the name the executable itself carries.
     ///
@@ -38,8 +38,8 @@ pub enum Exhaust {
     ///
     /// Its first material names the colour texture, the noise texture and the
     /// blend factor pair, so one lookup supplies all three and none of them is
-    /// written down here.
-    Authored(&'static str),
+    /// written down here. `law` is what the title's code does with it.
+    Authored { model: &'static str, law: RibbonLaw },
 
     /// This title's exhaust ribbon has not been located at all.
     ///
@@ -59,4 +59,45 @@ impl Exhaust {
     pub fn is_psp_preset(&self) -> bool {
         matches!(self, Self::Named(_))
     }
+}
+
+/// How a title that authors its ribbon lays it: HD's code, with the numbers that differ between
+/// the titles that carry it (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The ribbon of
+/// an HD-era craft").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RibbonLaw {
+    /// How many 60 Hz ticks the ribbon reaches back.
+    pub ticks: usize,
+    /// How far the texture scrolls per tick, as a share of the authored per-update step.
+    pub scroll: f32,
+    /// What multiplies km/h into the speed the scroll, the stretch and the brightness read.
+    pub speed_gain: f32,
+    /// What is left, per tick of age, of the pull that lays the ribbon's head along the nozzle's
+    /// axis. `0.0` pulls nothing.
+    pub straighten: f32,
+}
+
+impl RibbonLaw {
+    /// Wipeout HD and Fury.
+    pub const HD: Self = Self {
+        ticks: 54,
+        scroll: 1.0,
+        speed_gain: 1.5,
+        straighten: 0.0,
+    };
+    /// Wipeout 2048: two samples a 30 Hz update, twenty in all, scrolled once an update.
+    pub const ERA_2048: Self = Self {
+        ticks: 20,
+        scroll: 0.5,
+        speed_gain: 1.0,
+        straighten: 0.9,
+    };
+    /// Omega: three samples a 60 Hz update, 54 in all, each `0.9` of the pull of the one before.
+    /// The speed's gain is HD's by lineage: Omega has no memory readout.
+    pub const OMEGA: Self = Self {
+        ticks: 18,
+        scroll: 1.0,
+        speed_gain: 1.5,
+        straighten: 0.9 * 0.9 * 0.9,
+    };
 }

@@ -294,7 +294,7 @@ what is not wired: [pob.md](pob.md), "Wipeout 2048 carries the same container".
 `oag_2048::TITLE` carries `exhaust: Authored` and `flare: PerTeam` on HD's model;
 both were `Unread` on the stale reason that the `.rcsmodel` siblings could not be
 decoded. They decode (`oag_rcs::rcsmodel::psp2`), a 2048 race draws a trail and a
-flare, and the load report names what is inherited.
+flare.
 
 **Census** (`crates/rcs/tests/psp2_engine_trail_ground_truth.rs`, every file,
 both regions; counted from `PSARC` path lists, not a truncated listing):
@@ -321,17 +321,19 @@ HD's own `flame_test`.
 trail template is `bluered` and the sprite flare rides beside the model as on HD.
 
 **What is measured and what is not.** Asset names, the node groups and the
-material names are read off the data. The ribbon's geometry and the boost reveal
-are HD's (`engine-trail.md`) **inherited, not measured on 2048**. **The sprite
+material names are read off the data. The flame, the ribbon and the wingtip
+contrails run 2048's own laws since 2026-12-16, and its own craft lay a turbulence
+trail and no ribbon ([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md)).
+Of the ribbon only the blend is still HD's by lineage. **The sprite
 flare's law is 2048's own (2026-12-14, `2048-rival-engine-glow`)**: a distance
 window of 12 to 252 units and the linear view dot, constants from
 `Ships/ShipEffectsTweaks.txt`
 ([engine-flare.md](../ghidra/functions/vita-2048-eu-v104/engine-flare.md)). HD's,
 inherited before, drew nothing past 30 units, so the grid's rivals had no glow. The ribbon takes HD's `SrcAlpha`/`One` for `hd_enginetrail_bluered` through
-`lineage_blend`; the flare's `2048_engine_additive` has no HD namesake and is
-drawn `SrcAlpha`/`One` **chosen, not measured**. The flame's own Vita fragment
-program (rim and noise terms) is unread, so the flare is geometry plus
-`flame_01`. Opponent flares and trails draw the same way.
+`lineage_blend`; the flare's `2048_engine_additive` is drawn `SrcAlpha`/`One`, read off the
+running game, through its own program ([hull-colour.md](../ghidra/functions/vita-2048-eu-v104/hull-colour.md),
+"The program, closed"). How the flame's two blends move is 2048's own since 2026-12-16
+([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md)). Opponent flares and trails draw the same way.
 
 **Omega check (2026-10-16): ported.** Omega ships the same `.vex` files byte for
 byte and the `.rcsmodel` in the PS4's pointer width, and names the same three

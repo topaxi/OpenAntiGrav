@@ -301,7 +301,7 @@
 0x818a63c0	data	g_weapon_pad_elimination_refresh_time	90	weapon-pads.md
 0x81299798	function	TrailHit_Spawn	85	trail-hits.md
 0x812a100e	function	Trail_SpawnHitBursts	80	trail-hits.md
-0x812a119c	function	Trail_UpdateRing	60	trail-hits.md
+0x812a119c	function	Trail_UpdateRing	85	exhaust.md
 0x810efff6	function	TouchCampaign_SetMapActive	70	campaign-map-projection.md
 0x810efc4a	function	TouchCampaign_CentreOnCurrentEvent	80	campaign-map-projection.md
 0x810eecb4	function	TouchCampaign_SelectEvent	85	campaign-map-projection.md
@@ -691,4 +691,19 @@
 0x81351cd4	function	Scream_LfoApply	90	handler-modulators.md
 0x813521a2	function	Scream_LfoTick	90	handler-modulators.md
 0x81352138	function	Scream_LfoUnlinkAll	88	handler-modulators.md
-
+0x812707dc	function	EngineFlare_PlaceShapes	85	exhaust.md
+0x8129ade6	function	ShipWingtipVortices_Update	88	exhaust.md
+0x8127b0ea	function	VortexLine_Push	88	exhaust.md
+0x8127b280	function	VortexLine_Ctor	80	exhaust.md
+0x8127a650	function	FatLine_Init	80	exhaust.md
+0x8127a712	function	FatLine_Update	80	exhaust.md
+0x8127a8ac	function	FatLine_Render	80	exhaust.md
+0x810331c8	function	TurbulenceTrail_Init	85	exhaust.md
+0x810335e4	function	TurbulenceTrail_Allocate	88	exhaust.md
+0x81033636	function	TurbulenceTrail_Reset	85	exhaust.md
+0x810336a8	function	TurbulenceTrail_Age	82	exhaust.md
+0x81033762	function	TurbulenceTrail_Push	88	exhaust.md
+0x81033954	function	TurbulenceTrail_Build	88	exhaust.md
+0x81033c84	function	TurbulenceTrail_Draw	85	exhaust.md
+0x8127045e	function	EngineFlare_PushTurbulence	88	exhaust.md
+0x81271d6a	function	EngineFlare_ResetTurbulence	85	exhaust.md

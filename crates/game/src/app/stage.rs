@@ -688,6 +688,8 @@ impl Stage {
             view.scenery_fx.lens_flare.as_deref(),
             view.scenery_fx.sun_flare.as_deref(),
         );
+        let wakes = view.wakes.contains(&true);
+        scene.attach_wakes(gpu.device(), gpu.format(), wakes);
         scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.
         scene.prepare_ghost(

@@ -82,6 +82,8 @@ pub(super) struct History {
     /// This view's 2048-lineage sun flare, placed and drawn as [`Self::lens_flare`] is
     /// ([`Scene::encode_sun_flare`]).
     pub(super) sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::Placement>>,
+    /// This view's wakes, placed and drawn the same way ([`Scene::encode_wakes`]).
+    pub(super) wakes: std::cell::RefCell<Option<oag_fx::exhaust::wake::pipeline::Placement>>,
 }
 
 impl History {

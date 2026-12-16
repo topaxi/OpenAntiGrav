@@ -139,6 +139,11 @@ impl Race {
             spark_anchors,
             collision_fx,
             flare_sprite,
+            flame,
+            ribbon,
+            native_crafts,
+            no_ribbon,
+            wakes,
             flare_delays,
             scenery_fx,
             scene_lights,
@@ -993,8 +998,10 @@ impl Race {
                 zoom_borrowed,
                 // Cold and empty for the same standing-start reason as `exhaust`
                 // above: `hd::Tube::ready` gates on a full ring too.
-                hd_trail: [exhaust::hd::Tube::new(); MAX_SHIPS],
+                hd_trail: [exhaust::hd::Tube::with(ribbon); MAX_SHIPS],
                 hd_trail_active: hd_trail.is_some(),
+                no_ribbon,
+                wakes: std::array::from_fn(|slot| wakes[slot].then(|| super::wake::laid_by(slot))),
                 hd_trail_red: hd_trail.unwrap_or([0.0; MAX_SHIPS]),
                 ps2_trail,
                 hull_reach: [0.0; MAX_SHIPS],
@@ -1005,7 +1012,8 @@ impl Race {
                 medal_rung: oag_tables::race_campaign::Difficulty::Easy,
                 trail_inside: [0; MAX_SHIPS],
                 trail_hit_rest: [0; MAX_SHIPS],
-                hd_flame: [exhaust::hd::Flame::new(); MAX_SHIPS],
+                hd_flame: native_crafts
+                    .map(|native| exhaust::hd::Flame::with(flame).fixed_width(native)),
                 hd_sprite: std::array::from_fn(|slot| {
                     let sprite = exhaust::hd::Sprite::with(flare_sprite);
                     match flare_delays.get(slot).copied().flatten() {

@@ -197,9 +197,17 @@ impl Scene {
         hd_bloom_timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
     ) -> (bool, bool) {
         let mut hd_bloom_encoded = false;
-        // The sun flare draws over the resolved scene, ahead of every post pass and the HUD.
-        self.encode_lens_flare(device, queue, encoder, view);
-        self.encode_sun_flare(device, queue, encoder, view);
+        // The wakes bend the resolved scene, and the sun flare draws over it, ahead of every post
+        // pass and the HUD.
+        let over = &mut super::lens_flare::OverScene {
+            device,
+            queue,
+            encoder,
+            view,
+        };
+        self.encode_wakes(over);
+        self.encode_lens_flare(over);
+        self.encode_sun_flare(over);
         let depth_view = &self.attachment_views.depth;
         let velocity_view = &self.attachment_views.velocity;
 
@@ -396,6 +404,7 @@ impl Scene {
         let blur_lens = race.lens_screen_motion(projection, prev.projection, prev.shake);
         self.history().blur_lens.set(blur_lens);
         self.place_lens_flare(race, projection, viewport);
+        self.place_wakes(race, projection, viewport);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
         // The same unjittered matrix, for the section boxes' view test.
         let section_view = view_projection;

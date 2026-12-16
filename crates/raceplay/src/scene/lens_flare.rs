@@ -6,6 +6,14 @@
 
 use super::*;
 
+/// What a pass over a view's resolved scene records with, and the view it draws into.
+pub(super) struct OverScene<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a dyn oag_gpu::writes::Writes,
+    pub encoder: &'a mut wgpu::CommandEncoder,
+    pub view: &'a wgpu::TextureView,
+}
+
 impl Scene {
     /// Builds the flare pipelines the circuit has (`setup`, from
     /// [`crate::scenery_fx::SceneryFx::lens_flare`], and `sun`, from
@@ -105,22 +113,16 @@ impl Scene {
 
     /// Draws the 2048-lineage flare [`Self::place_lens_flare`] left for this view into the scene
     /// target (the chain's linear one where there is a chain), reading the scene's depth.
-    pub(super) fn encode_sun_flare(
-        &self,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-    ) {
+    pub(super) fn encode_sun_flare(&self, over: &mut OverScene<'_>) {
         let Some(placement) = self.history().sun_flare.borrow_mut().take() else {
             return;
         };
         if let Some(pipeline) = self.sun_flare.borrow().as_ref() {
             pipeline.encode(
-                device,
-                queue,
-                encoder,
-                self.linear_scene_view().unwrap_or(view),
+                over.device,
+                over.queue,
+                over.encoder,
+                self.linear_scene_view().unwrap_or(over.view),
                 &self.attachment_views.depth,
                 &placement,
             );
@@ -137,22 +139,16 @@ impl Scene {
 
     /// Draws the flare [`Self::place_lens_flare`] left for this view over `view`, reading
     /// the scene's depth for the sun's occlusion.
-    pub(super) fn encode_lens_flare(
-        &self,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-    ) {
+    pub(super) fn encode_lens_flare(&self, over: &mut OverScene<'_>) {
         let Some(placement) = self.history().lens_flare.take() else {
             return;
         };
         if let Some(pipeline) = self.lens_flare.borrow().as_ref() {
             pipeline.encode(
-                device,
-                queue,
-                encoder,
-                view,
+                over.device,
+                over.queue,
+                over.encoder,
+                over.view,
                 &self.attachment_views.depth,
                 &placement,
             );

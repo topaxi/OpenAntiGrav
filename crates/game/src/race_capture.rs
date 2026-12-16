@@ -786,6 +786,7 @@ pub fn capture(
     scene.attach_bloom_order(fx.bloom_under_hud());
     let (lens_flare, sun_flare) = (fx.lens_flare(), fx.sun_flare());
     scene.attach_lens_flare(&device, &queue, format, lens_flare, sun_flare);
+    scene.attach_wakes(&device, format, race.lays_wakes());
     scene.attach_mod_shaders(&device, &queue, race.mod_shaders());
     scene.prepare_ghost(
         &device,

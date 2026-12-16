@@ -123,12 +123,13 @@ pub const TITLE: &Title = &Title {
     // `data/RibbonEffects/enginetrail_bluered_triangle.vex`, in the base
     // and the patch `eboot.bin` alike - exactly as on HD and 2048. The
     // `.rcsmodel` beside it is 2048's container (`data00.psarc`).
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::OMEGA,
+    },
     wingtip: Some(&oag_title::wingtip::Wingtip::hd_lineage(
         "/data/tex/smoke_trails_frame1_alpha.gnf",
-        oag_title::Origin::InheritedFrom("Wipeout HD"),
+        oag_title::Origin::Measured,
     )),
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
@@ -146,7 +147,7 @@ pub const TITLE: &Title = &Title {
     // beside each hull with `EF_Main`/`EF_Boost` groups. The sprite is the
     // executable's own literal `data/Tex/EngineFlare/Engine_Flare_Rich.gnf`.
     sun_flare: Some(&race::SUN_FLARE),
-    flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
+    flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
         boost: "EF_Boost",
@@ -158,6 +159,14 @@ pub const TITLE: &Title = &Title {
             "ef_BoostRightShape",
             "ef_DiamondsShape",
         ],
+        flame: oag_title::flare::FlameLaw::OMEGA,
+        native: Some(oag_title::flare::NativeCraft {
+            roster_dir: race::ERA_2048_SHIP_DIR,
+            wake: false,
+            // The executable skips it, and no picture of the original shows its absence yet
+            // (`vita-2048-eu-v104/exhaust.md`, "The trail of a native craft").
+            ribbon: true,
+        }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gnf",
         // HD's law: Omega's own draw is unread (`vita-2048-eu-v104/engine-flare.md`, "Cross-title").
         sprite_law: oag_title::flare::SpriteLaw::Falloff,

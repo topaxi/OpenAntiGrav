@@ -7,13 +7,14 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target::{self, Target};
 use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline as Particles;
 use oag_fx::psys::sprite::{Sheet, Sprite};
 use oag_fx::weapon_quads::{FlareTexture, Pipeline as Quads};
 use oag_gpu::formats::SceneStore;
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity};
+use oag_mesh::mesh_render::Velocity;
 
 const SIZE: u32 = 8;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -28,15 +29,6 @@ fn levels() -> (Vec<u8>, Vec<Vec<u8>>) {
         .map(|level| flat(SIDE >> level, colours[(level - 1) % 3]))
         .collect();
     (flat(SIDE, [255, 255, 255]), lower)
-}
-
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
-    Some((device, queue))
 }
 
 /// A quad over the whole screen carrying `uv` as `[u0, v0, u1, v1]`, `w` away.
@@ -72,89 +64,11 @@ fn centre(
     queue: &wgpu::Queue,
     draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
 ) -> [u8; 3] {
-    let extent = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
-        depth_or_array_layers: 1,
-    };
-    let texture = |label: &str, format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let target = texture(
-        "target",
-        FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-    );
-    let depth = texture(
-        "depth",
-        DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT,
-    );
-    let view = target.create_view(&Default::default());
-    let depth_view = depth.create_view(&Default::default());
+    let target = Target::new(device, FORMAT, (SIZE, SIZE));
     let mut encoder = device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("chain draw"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        draw(&mut pass);
-    }
-    let row = 256;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: u64::from(row * SIZE),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        target.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row),
-                rows_per_image: None,
-            },
-        },
-        extent,
-    );
-    queue.submit([encoder.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the readback completes");
-    let bytes = buffer.slice(..).get_mapped_range().expect("range").to_vec();
-    let at = (SIZE / 2 * row + SIZE / 2 * 4) as usize;
+    target.draw(&mut encoder, [0.0; 3], 1.0, draw);
+    let bytes = target.read(device, queue, encoder);
+    let at = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
     [bytes[at], bytes[at + 1], bytes[at + 2]]
 }
 
@@ -168,7 +82,7 @@ fn assert_levels_one_and_two(pixel: [u8; 3], what: &str) {
 
 #[test]
 fn a_biased_particle_sheet_reads_the_sprites_own_levels() {
-    let Some((device, queue)) = gpu() else {
+    let Some((device, queue)) = target::device() else {
         eprintln!("no GPU adapter: skipping");
         return;
     };
@@ -202,7 +116,7 @@ fn a_biased_particle_sheet_reads_the_sprites_own_levels() {
 
 #[test]
 fn a_biased_effect_texture_reads_its_own_levels() {
-    let Some((device, queue)) = gpu() else {
+    let Some((device, queue)) = target::device() else {
         eprintln!("no GPU adapter: skipping");
         return;
     };
@@ -239,7 +153,7 @@ fn a_biased_effect_texture_reads_its_own_levels() {
 /// whether it was placed before or after them.
 #[test]
 fn an_unchained_sprite_on_a_chained_sheet_keeps_its_colour_minified() {
-    let Some((device, queue)) = gpu() else {
+    let Some((device, queue)) = target::device() else {
         eprintln!("no GPU adapter: skipping");
         return;
     };

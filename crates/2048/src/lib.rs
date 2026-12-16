@@ -134,16 +134,21 @@ pub const TITLE: &Title = &Title {
     // The `.rcsmodel` beside it is the 2048 container; the loader reads it
     // through `oag_rcs::rcsmodel::psp2` and takes HD's blend pair for the
     // same-named material (inherited, not measured on 2048).
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::ERA_2048,
+    },
     // **Per team, on HD's shape**: `EngineFlare.vex` beside each hull and the
     // two groups its tree hangs, `EF_Main` and `EF_Boost`, read off every
     // shipped file. The sprite literal is the executable's own.
-    wingtip: Some(&oag_title::wingtip::Wingtip::hd_lineage(
-        "/data/tex/smoke_trails_frame1_alpha.gxt",
-        oag_title::Origin::InheritedFrom("Wipeout HD"),
-    )),
+    // HD's class and numbers, read in this title's own executable, pushed at its 30 Hz.
+    wingtip: Some(
+        &oag_title::wingtip::Wingtip::hd_lineage(
+            "/data/tex/smoke_trails_frame1_alpha.gxt",
+            oag_title::Origin::Measured,
+        )
+        .updated_at(30.0),
+    ),
     // HD's, by lineage: this title's own draw is unread
     // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
     // Read in this title's own executable (`docs/gameplay/pickups.md`, "2048's pad sets").
@@ -159,7 +164,7 @@ pub const TITLE: &Title = &Title {
         oag_title::weapon_pad::ClassCycles::LINEAGE,
     ),
     sun_flare: Some(&race::SUN_FLARE),
-    flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
+    flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
         boost: "EF_Boost",
@@ -170,6 +175,12 @@ pub const TITLE: &Title = &Title {
         main_spikes_alt: &["ef_SpikesShape1", "ef_SpikesShape2", "ef_SpikesShape3"],
         boost_spikes: &["ef_SpikesLeftShape", "ef_SpikesRightShape"],
         boost_shapes: &[],
+        flame: oag_title::flare::FlameLaw::ERA_2048,
+        native: Some(oag_title::flare::NativeCraft {
+            roster_dir: race::SHIP_DIR,
+            wake: true,
+            ribbon: false,
+        }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",
         // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.
         sprite_law: oag_title::flare::SpriteLaw::Window {

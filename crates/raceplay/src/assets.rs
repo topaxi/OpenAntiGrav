@@ -360,35 +360,18 @@ pub(super) fn trail_texture(
                 (None, None, None)
             }
         },
-        oag_title::exhaust::Exhaust::Authored(model) => match authored_ribbon(archives, model) {
-            Ok((texture, blend, shape, notes)) => {
-                report.extend(notes);
-                // Vita textures are `.gxt`: the same ribbon, flare and boost
-                // code reads 2048, whose own executable was not measured for
-                // any of the laws `load` reports under the ribbon.
-                if let oag_title::flare::Flare::PerTeam(a) = title.flare
-                    && matches!(
-                        oag_texture::decode::Container::of_name(a.sprite),
-                        Some(
-                            oag_texture::decode::Container::Gxt
-                                | oag_texture::decode::Container::Gnf
-                        )
-                    )
-                {
-                    report.push(format!(
-                        "{} reads its ribbon, flare and boost reveal on HD's laws: \
-                         inherited, not measured on {} (only the asset names and the \
-                         node groups are)",
-                        title.name, title.name
-                    ));
+        oag_title::exhaust::Exhaust::Authored { model, .. } => {
+            match authored_ribbon(archives, model) {
+                Ok((texture, blend, shape, notes)) => {
+                    report.extend(notes);
+                    (Some(texture), Some(blend), shape)
                 }
-                (Some(texture), Some(blend), shape)
+                Err(why) => {
+                    report.push(format!("{why} - the trail falls back to a procedural glow"));
+                    (None, None, None)
+                }
             }
-            Err(why) => {
-                report.push(format!("{why} - the trail falls back to a procedural glow"));
-                (None, None, None)
-            }
-        },
+        }
     }
 }
 

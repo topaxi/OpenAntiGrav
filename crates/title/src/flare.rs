@@ -35,7 +35,7 @@ pub enum Flare {
     ///
     /// See [`Authored`]. The path is composed per craft rather than carried
     /// here, because every one of Wipeout HD's fourteen craft ships its own.
-    PerTeam(Authored),
+    PerTeam(&'static Authored),
 
     /// This title's engine flare has not been located at all.
     ///
@@ -65,6 +65,64 @@ pub enum SpriteLaw {
         /// The low end of the radius jitter's draw, whose high end is 1.
         jitter_low: f32,
     },
+}
+
+/// How a title's flare update moves the flame's two blends, the throttle `s` and the boost `b`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The flame").
+///
+/// Every title chases the throttle and decays the boost by `rate` once per step, and scales the
+/// shapes by the same tuning file. They differ in how many steps an update takes, and in whether
+/// the update that sets the boost blend also decays it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlameLaw {
+    /// Chase steps per 60 Hz tick.
+    pub steps_per_tick: u32,
+    /// The share of the way to its target each step covers.
+    pub rate: f32,
+    /// The boost blend while the boost timer holds it up.
+    pub boost_hold: f32,
+    /// Whether the flame follows how far the throttle is open, or only that it is.
+    pub analogue_throttle: bool,
+}
+
+impl FlameLaw {
+    /// HD's: two steps a tick, and the blend holds 1.
+    pub const HD: Self = Self {
+        steps_per_tick: 2,
+        rate: 0.2,
+        boost_hold: 1.0,
+        analogue_throttle: false,
+    };
+    /// 2048's: 33.1 steps of 0.2 a second (one in most of its 30 updates, two in a tenth of
+    /// them), as a rate per tick, `1 - 0.8^0.552`. The update that sets the blend to 1 decays it
+    /// once before it is drawn.
+    pub const ERA_2048: Self = Self {
+        steps_per_tick: 1,
+        rate: 0.115_908,
+        boost_hold: 0.8,
+        analogue_throttle: true,
+    };
+    /// Omega's: 2048's update at 60 updates a second.
+    pub const OMEGA: Self = Self {
+        steps_per_tick: 1,
+        rate: 0.2,
+        boost_hold: 0.8,
+        analogue_throttle: true,
+    };
+}
+
+/// A craft whose team authors `GameVersion="2048"` (`ship+0x73fd` on 2048, `ship+0x8ba1` on
+/// Omega). Its `EF_Main` keeps the width it is authored at, whatever the throttle and the boost
+/// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "A native craft").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NativeCraft {
+    /// The ship directory of the roster, compared case-blind with the craft's own.
+    pub roster_dir: &'static str,
+    /// Whether the craft lays the two streams that bend the picture behind it. Omega keeps the
+    /// craft and dropped the streams (`exhaust.md`, "The turbulence trail").
+    pub wake: bool,
+    /// Whether the craft lays the exhaust ribbon of an HD-era craft.
+    pub ribbon: bool,
 }
 
 /// A per-team flare model: the stem beside the hull, and the two node groups
@@ -122,6 +180,11 @@ pub struct Authored {
     /// instead of a share of the group at the locator. Empty for a container
     /// whose node transforms are not composed (2048's Vita files).
     pub boost_shapes: &'static [&'static str],
+    /// How the flame's throttle and boost blends move.
+    pub flame: FlameLaw,
+    /// The craft of the title's own 2048-era roster, whose exhaust the original draws by other
+    /// rules than an HD-era craft's. `None` for a title with no such roster.
+    pub native: Option<NativeCraft>,
     /// The sprite flare's texture, in the archive set's lower-case path form,
     /// drawn **beside** the model: `/data/tex/engineflare/engine_flare_rich.gtf`
     /// on HD and `.gxt` on 2048 - both executables carry the literal. The
