@@ -9,7 +9,9 @@
 //! (`docs/formats/2048-material-params.md`, "The alpha test reads the diffuse alpha").
 //!
 //! A program that tests another register (the crowd sprites' and the heat haze's vertex alpha)
-//! or none (the shared `fc06_lambert_alpha`, which blends) is not this.
+//! or none (the `fc06_lambert_alpha` copies that Queens Mall, Metro Park, Square and Subway keep
+//! in their own `materials` folders: an alpha-test state word and no `kill` in any program) is
+//! not this; the `objectlibrary` copy the rest of the circuits share is.
 
 use super::operands::{Bank, doubled, field, src12_bank, texels};
 use super::usse::{self, Class};

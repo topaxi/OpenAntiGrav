@@ -1345,7 +1345,7 @@ programs do and its state word is an alpha test.
 
 | family | submeshes | triangles | circuits | kill on the sampler-0 texel's `.w` |
 | --- | ---: | ---: | ---: | --- |
-| `fc06_lambert_alpha` | 2,015 | 77,099 | 18 | **per file**: the circuits' own copies yes (13 of 14 programs), the shared `objectlibrary` copy (Queens Mall, Metro Park, Square, Subway) has no `kill` at all |
+| `fc06_lambert_alpha` | 2,015 | 77,099 | 18 | **per file**: the shared `objectlibrary` copy (the crowd avatars of Queens Mall and most circuits) and the DLC circuits' copies yes (13 to 17 of 14 to 18 programs), the copies in Queens Mall's, Metro Park's, Square's and Subway's own `materials` folders (Mall's `2fences_h`) have no `kill` in any program |
 | `fc06_lambert_scalar_emissive_alpha` | 724 | 51,167 | 10 | yes, every file |
 | `fc06_lambert_alphatest` | 589 | 12,048 | 4 | yes |
 | `fc08_effects_crowd` | 98 | 2,296 | 5 | **no**: the `tst` reads `pa4`/`pa6`/`pa8`, not the texel (the vertex alpha) |
@@ -1353,9 +1353,12 @@ programs do and its state word is an alpha test.
 | `jd_alphalambert_test`, `lambert_alpha(test)`, `fence_alpha`, `fc06_lambert_alpha_2sided`, `cf_alpha4glow` | 30 | 3,114 | 5 | yes |
 | `jd_alphalambert`, `lambert_alpha` | 13 | 186 | 2 | no `kill` |
 
-The `no` rows stay on the red lane (nothing changes for the crowd sprites or the heat haze, whose coverage the program
-takes from elsewhere). `psp2_sampler_use_ground_truth` pins the reader over every `.rcsmaterial` of `data.psarc`
-(`fc06_lambert_alpha` 6 of 14 files, `fc06_lambert_scalar_emissive_alpha` 10 of 10, `fc06_lambert_alphatest` 2 of 2, three
+The `no` rows stay on the red lane (nothing changes for the crowd sprites of `fc08_effects_crowd`, the heat haze or the
+four circuits' local `fc06_lambert_alpha`, whose coverage the program takes from elsewhere or whose alpha is not tested).
+The shared copy does `kill`, so Queens Mall's crowd avatars (47 cutout draws in the frame) now read the picture's alpha
+too; `queens_malls_tree_canopies_read_the_alpha_lane` pins both that and the fence staying on the red lane. `psp2_sampler_use_ground_truth` pins the reader over every `.rcsmaterial` of `data.psarc`
+(`fc06_lambert_alpha` 6 of 14 files by archive path,
+`fc06_lambert_scalar_emissive_alpha` 10 of 10, `fc06_lambert_alphatest` 2 of 2, three
 singletons and `detonator_mine_normal_alpha` 2 of 2, `fc06_lamber_alphaemis_alpha_cutout` 1 of 1).
 
 **What moved.** The 16 2048 pairs, mean grey before to after (lower is closer): `ubermall` 14.15 to 13.95, `mall-speed-pad`
@@ -1365,7 +1368,8 @@ singletons and `detonator_mine_normal_alpha` 2 of 2, `fc06_lamber_alphaemis_alph
 original's trees are (Queens Mall, x 465 to 575, y 148 to 162), dark until the next section's add.
 
 **Test.** `psp2_twin_blend_ground_truth::queens_malls_tree_canopies_read_the_alpha_lane` (every vertex of a tree draw reads the
-alpha lane; reverting `vita_alpha_kill_slots`'s result to 0 turns it red, watched), and `check_alpha_lane` now holds that a Vita
+alpha lane, the crowd avatars' too, Mall's local `2fences_h` does not; reverting `vita_alpha_kill_slots`'s result to 0 turns it
+red on the crowd, watched; the canopies keep the lane through `alpha_gated` once the next section's add is in), and `check_alpha_lane` now holds that a Vita
 vertex reads the alpha lane only if it is alpha-lit or belongs to an alpha-tested draw.
 
 **Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md), "The
@@ -1389,9 +1393,31 @@ theirs `(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add 
 region (530 to 570, 148 to 166) theirs `(34,33,27)`, before `(32,31,30)`, alpha lane `(30,29,28)`, with the add `(34,34,31)`.
 **By eye** (`mall` and `empire-climb` at 4 and 6 times): the canopies are green, in the original's positions and sizes.
 
-**Omega: checked, applies, not wired.** Omega ships the same material name; its GCN programs are not read here, so the add is
-`!ps4`-gated in `emissive_add::kind_of` (`ps4: false`).
+**Omega: checked, applies, not wired.** Omega's archives hold 90 `fc06_lambert_scalar_emissive_alpha.rcsmaterial` files (and 153
+`fence_alpha`, 33 `fc06_lambert_alpha`), the same names; its pixel programs are GCN and unread here, so the add is
+`!ps4`-gated in `emissive_add::kind_of` (`ps4: false`). Next: `gcn_dump` one of them for the `D^2 * Constant1` term.
 
 **Test.** `psp2_twin_blend_ground_truth::queens_malls_canopies_add_their_own_square_by_constant1` (every `ol_treef` canopy
 draw carries a `PROGRAM_PICTURE_ADD` entry whose tint is the one scalar 1.0 on all three channels; removing the family from
 `kind_of` turns it red).
+
+## The start line's purple panels: not found (2026-12-16, `2048-grid-scenery`)
+
+**Claim:** the blue-purple translucent panels the original draws at the ends of Queens Mall's start line (x 430 to 450 and 565 to
+600, y 175 to 200 of 960 by 544; Empire Climb about x 385 to 410, y 168 to 182) draw from the disc's own models and
+materials. **Not shown; nothing is drawn for them.** What was read, all negative (confidence 80 that none of these is the
+panel):
+
+- The track model at the spot is `StartLaserShape25/26` (material #859, `start_laser.gxt`) on `Support00/01` poles (#858):
+  ours draws them where the original's panels stand, at about the same height (the poles are 8 units, 25 px). The atlas
+  `Start_Laser.gxt` (256 by 256, all ten circuits) is machine plating and grey, no purple and no translucent region, the
+  material is state 124 (opaque) and its lightmap texel is grey, so the panel is not this mesh drawn another way.
+- No other submesh of `mall/track.rcsmodel` overlaps that volume (7,357 submeshes censused; the 72 hidden ones are weapon pads
+  and one airship light). `trackpart_startgridanims(_sp)` is the pit droids and the dropship (`pitbot_*`,
+  `startgridhovership_*`; emissive tint `(1,1,1)` and `(0.23,1,0.93)`, textures grey and a white gradient card): no purple.
+- `start_grid.vex` and `defaults/start_grid_{1,2,3}.vex` are the flyby camera scenes ([race-intro.md](../gameplay/race-intro.md)),
+  not geometry. `TrackStartup.xml` names a billboard and a sound bank. `WO_START_LASER.pob` (red glow, smoke, a `BEAM` emitter)
+  is red, and its sprite `WO2048_Start_Laser` ships in no archive. The `LightBarrier*` weapon models are a pickup's.
+
+**Next (capture, not static):** list the original's draws near the line in Vita3K's GPU capture; same capture as the beam's blend
+factors. Not run here (the Vita3K grid captures belong to another lane).

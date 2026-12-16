@@ -414,6 +414,41 @@ fn queens_malls_tree_canopies_read_the_alpha_lane() {
         }
     }
     assert!(canopies >= 5, "{canopies} canopy draw(s)");
+    // The lane follows the programs, not the state word: the crowd's avatars are the shared
+    // `fc06_lambert_alpha`, whose programs `kill` on the picture's alpha, and Mall's own
+    // `2fences_h` hangs on the circuit's local copy of the same name, which holds no `kill`.
+    let lane_of = |label: &str| -> Vec<u32> {
+        model
+            .alpha_tested_draws
+            .iter()
+            .filter(|draw| {
+                draw.texture
+                    .and_then(|t| model.textures.get(t))
+                    .and_then(Option::as_ref)
+                    .is_some_and(|t| t.label.contains(label))
+            })
+            .flat_map(|draw| {
+                model.indices[draw.range.start as usize..draw.range.end as usize]
+                    .iter()
+                    .map(|&i| model.vertices[i as usize].slots & lane)
+            })
+            .collect()
+    };
+    let (crowd, fence) = (lane_of("crowd_avatars_22x4"), lane_of("2fences_h"));
+    let (crowd_on, fence_on) = (
+        crowd.iter().filter(|&&l| l == lane).count(),
+        fence.iter().filter(|&&l| l == lane).count(),
+    );
+    assert!(
+        !crowd.is_empty() && crowd_on == crowd.len(),
+        "{crowd_on} of {} crowd vertices read the alpha lane",
+        crowd.len()
+    );
+    assert!(
+        !fence.is_empty() && fence_on == 0,
+        "{fence_on} of {} fence vertices read the alpha lane",
+        fence.len()
+    );
 }
 
 /// A canopy's picture is added again outside the light, scaled by the material's scalar
