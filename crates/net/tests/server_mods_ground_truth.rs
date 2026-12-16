@@ -1,7 +1,7 @@
-//! The real `oag-server lobby` with `--mods` on the official mods: a client with them at
-//! their default switches, or with Rebalance off, joins a server room and races it with no bad
-//! state hash, and a client without them is refused by name
-//! (`docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`).
+//! The real `oag-server lobby` with `--mods` on the official mods: a room races what its
+//! creator has on, one of them shipping off included, a joiner with them installed races it
+//! with no bad state hash, and a person without them is refused by name
+//! (`docs/architecture/adr/0120-a-server-room-races-the-mods-its-creator-has-on.md`).
 //!
 //! The clients mount through `oag_raceplay::race_mods::mounting`, which is what the game's own
 //! load mounts through.
@@ -17,6 +17,7 @@ use oag_net::client::Phase;
 use oag_net::link::Link;
 use oag_net::online::client::LobbyClient;
 use oag_net::race_mods::overall_hash;
+use oag_net::server_mods::ServerMods;
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::{Edition, Phase as RoomPhase, Refusal, RoomSettings};
 use oag_raceplay::Race;
@@ -126,6 +127,8 @@ impl Server {
 struct Machine {
     mods: Vec<oag_mod::Mod>,
     switched_off: &'static [&'static str],
+    /// Mods that ship off, turned on.
+    switched_on: &'static [&'static str],
     source: String,
 }
 
@@ -140,12 +143,15 @@ impl Machine {
         Self {
             mods,
             switched_off,
+            switched_on: &[],
             source: source.to_string(),
         }
     }
 
     fn on(&self, m: &oag_mod::Mod) -> bool {
-        m.manifest.default_enabled && !self.switched_off.contains(&m.manifest.id.as_str())
+        let id = m.manifest.id.as_str();
+        (m.manifest.default_enabled || self.switched_on.contains(&id))
+            && !self.switched_off.contains(&id)
     }
 
     fn edition(&self) -> Edition {
@@ -415,18 +421,132 @@ fn an_eliminator_on_a_modded_server_runs_rebalances_numbers() {
     }
 }
 
+/// Every file under `dir` with its bytes.
+fn contents(dir: &std::path::Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            out.extend(contents(&path));
+        } else {
+            out.push((path.clone(), std::fs::read(&path).expect("reads")));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Rebalance as a mod that ships off, alone in a folder of its own.
+fn shipped_off(official: &std::path::Path) -> oag_testdata::scratch::TempDir {
+    let root = oag_testdata::scratch::dir("server-mods-off");
+    let out = root.join("rebalance");
+    std::fs::create_dir_all(&out).expect("a folder");
+    for (path, bytes) in contents(&official.join("rebalance")) {
+        let name = path.file_name().expect("a flat mod");
+        std::fs::write(out.join(name), bytes).expect("copies");
+    }
+    let manifest = out.join("oag-mod.toml");
+    let text = std::fs::read_to_string(&manifest).expect("reads");
+    let off = text.replacen("[mod]\n", "[mod]\ndefault-enabled = false\n", 1);
+    assert_ne!(off, text);
+    std::fs::write(manifest, off).expect("writes");
+    root
+}
+
 #[test]
 #[ignore = "needs a disc image and the official mods"]
-fn a_person_without_the_servers_mods_is_refused_with_them_named() {
+fn a_mod_that_ships_off_is_raced_when_the_creator_turns_it_on() {
+    let (Some(image), Some(official)) = (image(), official()) else {
+        return;
+    };
+    let folder = shipped_off(&official);
+    let folder = folder.to_path_buf();
+    let before = contents(&folder);
+    let server = Server::start(&image, Some(&folder), None, 60 * 240);
+    let mut maker = Machine::new(&image, Some(&folder), &[]);
+    maker.switched_on = &[REBALANCE];
+    let off = Machine::new(&image, Some(&folder), &[]);
+    assert_eq!(maker.edition().mods.len(), 1);
+    assert!(off.edition().mods.is_empty() && !off.edition().installed.is_empty());
+    let mut people = People::join(&server, &[("maker", &maker), ("off", &off)]);
+    let mut racers = people.race(&server, settings("eliminator"), [&maker, &off]);
+    let started = Instant::now();
+    while racers.iter().any(|r| r.matches < 300) {
+        assert!(started.elapsed() < Duration::from_secs(120), "no race");
+        people.pump();
+        step_racers(&mut racers);
+    }
+    for racer in &racers {
+        let race = racer.race.as_ref().expect("loaded");
+        assert_eq!(four(race), REBALANCED, "racer {}", racer.who);
+        assert_eq!(racer.mismatches, 0, "racer {}", racer.who);
+    }
+    assert_eq!(
+        contents(&folder),
+        before,
+        "the server's folder is untouched"
+    );
+}
+
+/// The load the race child and the referee make ([`ServerMods::load_race`]) mounts the room's
+/// set, not what the folder has on by default.
+#[test]
+#[ignore = "needs a disc image and the official mods"]
+fn the_servers_race_load_mounts_the_rooms_set_and_no_default() {
+    let (Some(image), Some(folder)) = (image(), official()) else {
+        return;
+    };
+    let (mods, _) = ServerMods::load(&folder).expect("the folder");
+    let rebalance = mods
+        .race_mods(TITLE)
+        .into_iter()
+        .find(|m| m.id == REBALANCE)
+        .expect("Rebalance");
+    let mut params = RaceParams {
+        title: TITLE.to_string(),
+        track: TRACK.to_string(),
+        team: "Feisar".into(),
+        teams: vec!["Feisar".into(), "Qirex".into()],
+        class: "VENOM".into(),
+        mode: "eliminator".into(),
+        difficulty: "elite".into(),
+        scheme: "veteran".into(),
+        seed: 1,
+        people: 2,
+        opponents: true,
+        weapons: true,
+        laps: 0,
+        no_barrel_rolls: false,
+        assists: vec![0, 0],
+        zone_target: 0,
+        eliminator_rules: String::new(),
+        eliminator_score_target: 0,
+        eliminator_kill_target: 0,
+        mods: Vec::new(),
+    };
+    let (bare, _) = mods.load_race(&params, &image).expect("loads");
+    assert_eq!(four(&bare), DISC);
+    params.mods = vec![rebalance];
+    let (modded, _) = mods.load_race(&params, &image).expect("loads");
+    assert_eq!(four(&modded), REBALANCED);
+}
+
+#[test]
+#[ignore = "needs a disc image and the official mods"]
+fn a_person_without_the_rooms_mods_is_refused_with_them_named() {
     let (Some(image), Some(folder)) = (image(), official()) else {
         return;
     };
     let server = Server::start(&image, Some(&folder), None, 600);
+    let fresh = Machine::new(&image, Some(&folder), &[]);
     let bare = Machine::new(&image, None, &[]);
-    let mut people = People::join(&server, &[("bare", &bare)]);
+    let mut people = People::join(&server, &[("fresh", &fresh), ("bare", &bare)]);
     people.0[0].create(settings("single_race"));
-    people.until("the refusal", |p| p[0].refused.is_some());
-    let (code, text) = people.0[0].refused.clone().expect("refused");
+    people.until("the room", |p| p[0].room.is_some());
+    let room = people.0[0].room.as_ref().expect("room").id;
+    people.0[1].join(room);
+    people.until("the refusal", |p| p[1].refused.is_some());
+    let (code, text) = people.0[1].refused.clone().expect("refused");
     assert_eq!(code, Refusal::Content);
     assert!(text.contains("Rebalance (oag.rebalance)"), "{text}");
     assert!(!text.contains("oag.slipstream"), "{text}");
@@ -434,16 +554,25 @@ fn a_person_without_the_servers_mods_is_refused_with_them_named() {
 
 #[test]
 #[ignore = "needs a disc image and the official mods"]
-fn a_server_without_a_mods_folder_takes_a_modded_person_and_races_without_their_mods() {
+fn a_server_without_a_mods_folder_refuses_a_modded_creator_and_races_a_modded_joiner_bare() {
     let (Some(image), Some(folder)) = (image(), official()) else {
         return;
     };
     // `OAG_MODS` is the game's search path, not the server's.
     let server = Server::start(&image, None, Some(&folder), 60 * 60);
     let fresh = Machine::new(&image, Some(&folder), &[]);
+    let bare = Machine::new(&image, None, &[]);
     assert!(!fresh.edition().mods.is_empty(), "it has Rebalance on");
-    let mut people = People::join(&server, &[("one", &fresh), ("two", &fresh)]);
-    let mut racers = people.race(&server, settings("eliminator"), [&fresh, &fresh]);
+    let mut people = People::join(&server, &[("bare", &bare), ("fresh", &fresh)]);
+    people.0[1].create(settings("eliminator"));
+    people.until("the refusal", |p| p[1].refused.is_some());
+    let (_, text) = people.0[1].refused.take().expect("refused");
+    assert!(
+        text.starts_with("the server does not have your mods: Rebalance (oag.rebalance)"),
+        "{text}"
+    );
+    assert!(people.0[1].room.is_none());
+    let mut racers = people.race(&server, settings("eliminator"), [&bare, &fresh]);
     let started = Instant::now();
     while racers.iter().any(|r| r.matches < 300) {
         assert!(started.elapsed() < Duration::from_secs(120), "no race");
