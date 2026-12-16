@@ -1,0 +1,73 @@
+# What 2048 plays when a craft is destroyed
+
+2026-12-16 (`2048-explosion-sounds`). `/2048/eboot-vita-2048-eu-v104.elf`, read statically (decompile of
+`Ship_PlayDestroyExplosion` `0x811bc2bc` and `Ship_SetState` `0x811c711e`, both already named in
+[ship-destroy.md](../ps3-hdfury-eu/ship-destroy.md)); banks read with `Bank::cue_named_or_hashed`. **Nothing was
+heard on a running original.** Confidence 85 for the cue names and their gates (the decompile names them), 80 for
+the ranges (the call writes the row index, the names are the file's order).
+
+## What `Ship_PlayDestroyExplosion` posts
+
+State 4 of `Ship_SetState` calls it for every mode but Zone and Detonator (modes 6 and 14 play `shipdestroy`
+instead). It makes an emitter (`ship+0x5598`) that rides the hull node, then:
+
+| Craft | Event race (`GameMode_IsHdLineage` is 0) | Named mode (it is not) | Emitter, row |
+| --- | --- | --- | --- |
+| the local player | `EXPLBIG_PC` to the manager (`0x81263db8`), then held `~NGP_ShipDeath` | `EXPLBIG_PC`, then held `~SHIP_DESTROYED` | `EXPLBIG_PC`: none, full level and centred; the held cue: `ShipExplode2048PC` 300/600 (event) or `ShipExplodePC` 75/400 (named) |
+| any other craft | `EXPLBIG` | the same | its own, rides the hull, `ShipExplodeNPC` 300/700 |
+
+The row indices `0x1c`, `0x1d`, `0x1e` are the file's own order (`GlobalAudioConfig.xml`): `ShipExplodePC`,
+`ShipExplode2048PC`, `ShipExplodeNPC`.
+
+`Ship_SetState` case 4 then posts `~SHIP_ONFIRE` on the craft's main emitter (`ShipEngine` 35/125) unless the mode is
+8 or `0xd` or `FUN_810006fc(&DAT_8153fc40, 0)` is set (HD's multiplayer gate, not modelled). State 6 and state 8
+stop the held cue and free the emitter.
+
+## The banks
+
+`Weapons_NGP.bnk` (the event bank) holds `EXPLBIG` (cue 35), `EXPLBIG_PC` (36), `~SHIP_DESTROYED` (37),
+`~SHIP_ONFIRE` (38) and `~BLOWUP` (30); `weapons.bnk` (the named-mode bank) holds them too. **No bank holds
+`~NGP_ShipDeath`**: the player's held loop is silent in an event race, and the port names it `Unplayed` in
+`ngp_cues.rs` so the loader report says so. `~BLOWUP` is named by no code in the executable (`search_strings`, no
+hit): the player's `~BLOWUP` the port played before this change was HD's inheritance via Pulse and is gone.
+
+`EXPLBIG_PC` is a list of five `0x05` children named **by hash alone** (cues 45, 46, 46, 33, 33), 23 waveforms in
+all; the by-index reader finds none, so the destroyed cues read their children by hash
+(`load_cue`, `children_by_hash`).
+
+## In the port
+
+`DestroyedCraft::HD_VITA` takes `DestroyedSound::Ship`, so `raise_destroyed_cues` raises `ShipExplosionPlayer`,
+`ShipExplosion`, `ShipDestroyed` and `ShipOnFire` on the edges HD's do. Which of them sound is the title's table
+(`ngp_cues.rs`, `emitter_ranges.rs`): `ShipDestroyed` is `Unplayed`; `ShipExplosionPlayer` carries
+`CueEmitter::Manager` (dry, whatever the camera has cut to); `ShipExplosion` carries `CueEmitter::CraftOwn(
+"ShipExplodeNPC")`.
+
+Level of one blast every 100 ms from the disc's banks (`emitter_ranges_2048_ground_truth.rs`,
+`a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_range`):
+
+| Blast | Length | Peak |
+| --- | --- | --- |
+| the player's, craft 5 units from the ear | 3327 ms | 0.347 |
+| the player's, craft 5,000 units from the ear | 3327 ms | 0.321 |
+| a rival's at 20 units | 3801 ms | 0.345 |
+| a rival's at 500 units (inside 700) | 4487 ms | 0.159 |
+| a rival's at 800 units (outside 700) | silent | 0 |
+| the same rival at 500 units without the emitter table (the 200 default) | silent | 0 |
+
+Before this change nothing was raised for a rival and the player's craft played `~BLOWUP`, dry.
+
+## Not settled
+
+- `FUN_810006fc`'s meaning (the `~SHIP_ONFIRE` gate): read as HD's multiplayer gate, unread.
+- The rival's emitter follows the craft's position in the port; the wreck's own motion is the body matrix's.
+- The missile's explosion (`0x811f981a`) does not decompile ("Overlapping input varnodes"); who calls it and which
+  names it posts is open ([emitter-range.md](emitter-range.md) and [weapon-cue-sites.md](weapon-cue-sites.md)
+  disagree). Recipe: disassemble the function and its callers, read each `movw`/`movt` pair feeding `Sound_PostCue`.
+
+## Omega (2026-12-16)
+
+**Checked, differs.** Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`) names `ShipDestroyed_Player`,
+`ShipDestroyed_NPC`, `EXPLBIG`, `EXPLBIG_PC`; its sound is Wwise events and its `~BLOWUP` is `_NGP_ShipDeath`
+([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)). The shared `ShipExplode*` rows are the same file; Omega's table is
+not touched and its `HD_BLOWUP` stays.

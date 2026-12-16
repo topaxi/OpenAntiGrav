@@ -381,9 +381,13 @@ impl DestroyedCraft {
         ..Self::HD
     };
 
-    /// [`Self::HD_BLOWUP`] with 2048's Zone end, whose `shipdestroy` resolves in its own bank.
+    /// [`Self::HD_BLOWUP`] with 2048's Zone end, whose `shipdestroy` resolves in its own bank,
+    /// and HD's cue sequence: `Ship_PlayDestroyExplosion` (`0x811bc2bc`) posts `EXPLBIG_PC`,
+    /// `EXPLBIG` and `~SHIP_ONFIRE` and never names `~BLOWUP`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-sound.md`).
     pub const HD_VITA: Self = Self {
         zone_end: Some(ZoneEnd::VITA),
+        sound: DestroyedSound::Ship,
         camera: DestroyCamera::VITA,
         ..Self::HD_BLOWUP
     };

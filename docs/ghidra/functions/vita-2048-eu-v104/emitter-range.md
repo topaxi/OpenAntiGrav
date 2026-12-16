@@ -100,7 +100,7 @@ The call site writes the pair on the emitter, then posts. Confidence 85 where a 
 | `MINEEXPL` | the mine's, its radar silenced first | `MineHit` 800/800 | `0x811f37d4` |
 | `BOMBLAUNCH` | the bomb's | the default, 0/200; `BombProximity` 120/280 follows | `0x811fb0be` |
 | `LBARRIER_LAUN` | the barrier's | the default; `LightBarrierProximity` 55/400 follows | `0x811f08ca` |
-| a rival's `EXPLBIG` | its own | `ShipExplodeNPC` 300/700 | `0x811bc2bc` |
+| a rival's `EXPLBIG` | its own, on the hull | `ShipExplodeNPC` 300/700 | `0x811bc2bc`, wired ([destroyed-sound.md](destroyed-sound.md)) |
 
 **On the craft's own emitter**, `ship+0x5580`, which takes `ShipEngine` (35/125) **every frame** at
 `0x812cb4da`: the Cannon's fire (`0x811dda50`), `LEACH` and `LEACHFAIL` (`0x811e955a`, `0x811e97aa`), `REPULSOR`

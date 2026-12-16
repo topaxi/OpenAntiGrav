@@ -136,6 +136,10 @@ pub enum CueEmitter {
     Craft,
     /// One of its own, in this entry's range.
     Own(&'static str),
+    /// One of its own that rides the craft that raised the cue, in this entry's range.
+    CraftOwn(&'static str),
+    /// None: the cue is posted straight to the sound manager, at full level and centred.
+    Manager,
     /// The projectile's that the cue launches: it rides the shot and stays where the shot ended.
     Shot(ShotEmitter),
 }

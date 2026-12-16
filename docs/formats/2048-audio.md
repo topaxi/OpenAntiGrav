@@ -195,8 +195,9 @@ has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, 
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
 Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` holds no `.COLLISIONS`; the contact cues play from `shipHD.bnk`, "Contact cues"), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
-`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the craft-death, mine and bomb explosions stay
-unwired (their triggers are unread).
+`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the mine and bomb explosions stay
+unwired (their triggers are unread). The craft's destruction is wired since 2026-12-16 (`EXPLBIG_PC`, `EXPLBIG`,
+`~SHIP_ONFIRE`; `~NGP_ShipDeath` is in no bank), [destroyed-sound.md](../ghidra/functions/vita-2048-eu-v104/destroyed-sound.md); `~BLOWUP` is named by no code.
 
 **Checked against Omega: ported for the names, differs in three rows.** Omega posts the same strings
 (`NGP_Plasma`, `NGP_MissileFire`, `NGP_Cannonfire`, `NGP_LEACH*`, `NGP_Absorb`, `NGP_Turbo`, `ROCKET`,
