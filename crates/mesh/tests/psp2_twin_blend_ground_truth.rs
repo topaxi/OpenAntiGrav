@@ -235,9 +235,15 @@ fn check(name: &str, expected: usize, model: &Model, report: &psp2::Report) {
 }
 
 /// The vertices some alpha-tested draw of `model` indexes.
-fn alpha_tested_vertices(model: &Model) -> std::collections::HashSet<u32> {
-    model
-        .alpha_tested_draws
+fn alpha_tested_vertices(model: &Model) -> std::collections::BTreeSet<u32> {
+    vertices_of(model, &model.alpha_tested_draws)
+}
+
+fn vertices_of(
+    model: &Model,
+    draws: &[oag_mesh::mesh::DrawCall],
+) -> std::collections::BTreeSet<u32> {
+    draws
         .iter()
         .flat_map(|draw| model.indices[draw.range.start as usize..draw.range.end as usize].iter())
         .copied()
@@ -246,8 +252,9 @@ fn alpha_tested_vertices(model: &Model) -> std::collections::HashSet<u32> {
 
 /// Which texture channel is the alpha (`slots::alpha_channel`, `mesh::rcs::psp2`): Omega reads the
 /// diffuse map's alpha lane on every vertex its builder leaves to the generic path, Vita only on
-/// the alpha-lit ones (their programs are read to take `T.www`) and on the alpha tests whose own
-/// programs `kill` on that alpha (`gxp::alpha_kill`), which are alpha-tested draws.
+/// the alpha-lit ones (their programs are read to take `T.www`), on the alpha tests whose own
+/// programs `kill` on that alpha (`gxp::alpha_kill`) and on the blends whose programs output it
+/// (`gxp::output_alpha`).
 fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     let lane = slots::alpha_channel(3);
     let on = |v: &oag_mesh::mesh::GpuVertex| v.slots & lane == lane;
@@ -260,6 +267,7 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
         );
     } else {
         let tested = alpha_tested_vertices(model);
+        let blended = vertices_of(model, &model.transparent_draws);
         let lit = model
             .vertices
             .iter()
@@ -267,9 +275,12 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
             .count();
         assert!(
             model.vertices.iter().enumerate().all(|(i, v)| {
-                !on(v) || v.slots & slots::LIT_ALPHA != 0 || tested.contains(&(i as u32))
+                !on(v)
+                    || v.slots & slots::LIT_ALPHA != 0
+                    || tested.contains(&(i as u32))
+                    || blended.contains(&(i as u32))
             }),
-            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit nor tested"
+            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit, tested nor blended"
         );
         assert!(
             model
@@ -380,7 +391,7 @@ fn every_2048_and_omega_circuit_that_ships_nr_twinblend_draws_it_by_hds_law() {
 
 /// A canopy's cut-out is its picture's alpha, not its red lane (`gxp::alpha_kill`): every vertex of
 /// a Queens Mall draw whose picture is a tree reads the alpha lane. Dropping
-/// `vita_alpha_kill_slots` from the build leaves them on the red lane, which discards every texel
+/// `vita_alpha_lane_slots` from the build leaves them on the red lane, which discards every texel
 /// of a green canopy.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
@@ -493,3 +504,71 @@ fn queens_malls_canopies_add_their_own_square_by_constant1() {
         "the ol_treef canopies author Constant1 = 1"
     );
 }
+
+/// The alpha lane of the vertices of each blended draw whose picture's label holds `label`, one
+/// `bool` a vertex.
+fn blended_on_lane(model: &Model, label: &str) -> Vec<bool> {
+    let lane = slots::alpha_channel(3);
+    model
+        .transparent_draws
+        .iter()
+        .filter(|draw| {
+            draw.texture
+                .and_then(|t| model.textures.get(t))
+                .and_then(Option::as_ref)
+                .is_some_and(|t| t.label.contains(label))
+        })
+        .flat_map(|draw| {
+            model.indices[draw.range.start as usize..draw.range.end as usize]
+                .iter()
+                .map(|&i| model.vertices[i as usize].slots & lane == lane)
+        })
+        .collect()
+}
+
+/// Rockway Stadium's graffiti is a blend whose programs output the picture's alpha
+/// (`gxp::output_alpha`): on the red lane its pink ground is solid and its black paint is gone.
+/// Dropping the blended arm of `vita_alpha_lane_slots` turns every one of these back.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn rockways_graffiti_covers_by_its_own_alpha() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let (model, _) = build(
+        &mut vita,
+        0,
+        "data/art/published/environments/arena/track.rcsmodel",
+    );
+    for n in 1..=4 {
+        let on = blended_on_lane(&model, &format!("graffiti0{n}_d"));
+        assert!(
+            !on.is_empty() && on.iter().all(|&o| o),
+            "graffiti0{n}_d: {} of {} vertices read the alpha lane",
+            on.iter().filter(|&&o| o).count(),
+            on.len()
+        );
+    }
+}
+
+/// A picture authored solid on our chosen alpha-over keeps the red lane: the equation the
+/// original blends it with is unread. Modesto Heights' `mr_battleship` hangs on a
+/// `fc06_lambert_alpha` whose programs output its alpha, 255 on every texel.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_solid_picture_on_the_chosen_equation_keeps_the_red_lane() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let index = (0..vita.len())
+        .find(|&i| vita[i].contains(MODESTO))
+        .expect("a package holds Modesto Heights");
+    let (model, _) = build(&mut vita, index, MODESTO);
+    let on = blended_on_lane(&model, "mr_battleship");
+    assert!(
+        !on.is_empty() && on.iter().all(|&o| !o),
+        "{} of {} vertices read the alpha lane",
+        on.iter().filter(|&&o| o).count(),
+        on.len()
+    );
+}
+
+const MODESTO: &str = "data/art/published/DLC1/environments/modesto_heights/track.rcsmodel";

@@ -1,6 +1,6 @@
 //! Vita-specific glow-table slot and unlit-emissive material classifiers.
 
-use oag_rcs::rcsmodel::psp2;
+use oag_rcs::rcsmodel::psp2::{self, lineage_blend};
 
 /// The specular exponent of a Vita material drawn by `PROGRAM_VITA_PHONG_SPEC_POW`, or `None` for
 /// a material of another program.
@@ -189,29 +189,58 @@ pub(super) fn vita_emistint_slots(
 }
 
 /// Per material, [`crate::mesh::slots::DEFAULT`] (the first picture's alpha as the surface's
-/// coverage) where the material is an alpha test on 2048 and its own fragment programs say so:
-/// `tst` of the diffuse texel's alpha, then `kill` (`oag_rcs::gxp::alpha_kill`), else 0.
+/// coverage) where 2048's own fragment programs say the picture's alpha is it: an alpha test
+/// whose program tests the diffuse texel's alpha and `kill`s (`oag_rcs::gxp::alpha_kill`), or a
+/// blend whose programs all output that alpha (`oag_rcs::gxp::output_alpha`). Else 0, and 0 too
+/// for a blend on our chosen equation whose picture is solid.
 ///
-/// The slot word's default reads the red lane, which a canopy's or a fence's picture does not
-/// carry its cut-out in (`docs/formats/2048-material-params.md`, "The alpha test reads the
-/// diffuse alpha"). Omega's builder gives every material the alpha lane already.
-pub(super) fn vita_alpha_kill_slots(
+/// The slot word's default reads the red lane, which a canopy's, a fence's or a graffiti's
+/// picture does not carry its cut-out in (`docs/formats/2048-material-params.md`, "The alpha
+/// test reads the diffuse alpha" and "A blended surface covers by its own output alpha"). Omega's
+/// builder gives every material the alpha lane already.
+pub(super) fn vita_alpha_lane_slots(
     decoded: &psp2::Model,
     ps4: bool,
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Vec<u32> {
-    let mut by_file: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    use psp2::material::Mode;
+    // Per material file: whether its alpha test `kill`s on the diffuse alpha, and the sampler
+    // whose alpha its blend programs output.
+    let mut kills: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
+    let mut outputs: std::collections::HashMap<&str, Option<u32>> =
+        std::collections::HashMap::new();
+    let mut solid: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
     decoded
         .materials
         .iter()
         .map(|material| {
-            let alpha_test = !ps4 && material.mode() == Some(psp2::material::Mode::AlphaTest);
-            let kills = alpha_test
-                && *by_file.entry(material.name.as_str()).or_insert_with(|| {
-                    textures(&material.name)
-                        .is_some_and(|file| oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha(&file))
-                });
-            if kills {
+            let name = material.name.as_str();
+            let covers = match material.mode().filter(|_| !ps4) {
+                Some(Mode::AlphaTest) => *kills.entry(name).or_insert_with(|| {
+                    textures(name)
+                        .is_some_and(|f| oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha(&f))
+                }),
+                Some(Mode::Blended) => {
+                    let sampler = *outputs.entry(name).or_insert_with(|| {
+                        oag_rcs::gxp::output_alpha::output_alpha_sampler(&textures(name)?)
+                            .map(|s| oag_rcs::rcsmaterial::name_hash(&s))
+                    });
+                    // Only where that sampler is the picture this draw binds.
+                    let picture = sampler
+                        .and_then(|hash| material.sampler(hash))
+                        .filter(|&p| material.diffuse_texture() == Some(p));
+                    // A picture authored solid under our chosen alpha-over would turn the
+                    // surface solid, and the equation the original blends it with is unread.
+                    picture.is_some_and(|picture| {
+                        lineage_blend::inherited(name).is_some()
+                            || !*solid
+                                .entry(picture)
+                                .or_insert_with(|| textures(picture).is_some_and(|f| is_solid(&f)))
+                    })
+                }
+                _ => false,
+            };
+            if covers {
                 crate::mesh::slots::DEFAULT
             } else {
                 0
@@ -220,7 +249,15 @@ pub(super) fn vita_alpha_kill_slots(
         .collect()
 }
 
-/// The slot bits [`vita_alpha_kill_slots`] gave `material`.
+/// Whether every texel of a `.gxt`'s picture authors alpha 255. A file this cannot read is not.
+fn is_solid(gxt: &[u8]) -> bool {
+    oag_texture::gxt::Gxt::parse(gxt)
+        .ok()
+        .and_then(|parsed| parsed.only()?.to_rgba(gxt).ok())
+        .is_some_and(|texels| texels.iter().all(|t| t[3] == u8::MAX))
+}
+
+/// The slot bits [`vita_alpha_lane_slots`] gave `material`.
 pub(super) fn lane(slots: &[u32], material: Option<usize>) -> u32 {
     material.and_then(|m| slots.get(m)).copied().unwrap_or(0)
 }
