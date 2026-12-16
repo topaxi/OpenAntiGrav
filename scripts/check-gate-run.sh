@@ -18,6 +18,16 @@ root=$PWD
 . scripts/oag-tmp.sh
 gate_run=${GATE_RUN_UNDER_TEST:-$root/scripts/gate-run.sh}
 tmp=$(mktemp -d -p "$(oag_tmp_root)")
+# The early checks may not ask more of a tree than the gates they stand in front of.
+just --dump --dump-format json | python3 -I -c '
+import json, sys
+recipes = json.load(sys.stdin)["recipes"]
+deps = lambda name: {d["recipe"] for d in recipes[name]["dependencies"]}
+for gate in ("gate-affected", "check"):
+    extra = sorted(deps("gate-early") - deps(gate))
+    if extra:
+        sys.exit(f"check-gate-run: gate-early runs what {gate} does not: {extra}")
+' || exit 1
 trap 'rm -rf "$tmp"; kill $(jobs -p) 2>/dev/null' EXIT
 mkdir "$tmp/bin"
 cat >"$tmp/bin/just" <<'JUST'
@@ -30,8 +40,15 @@ wait_file() {
 }
 echo "$* hash=$OAG_GIT_HASH data=${OAG_REQUIRE_GAME_DATA:-unset}" >>"$FAKE_LOG"
 case "$1" in
+    gate-early)
+        if [ -e "$FAKE_DIR/early-bad" ]; then
+            echo 'error: Recipe `check-size` failed on line 1 with exit code 3' >&2
+            exit 3
+        fi
+        ;;
     gate-prep)
         echo $$ >"$FAKE_DIR/prep.pid"
+        sleep "${PREP_DELAY:-0}"
         if [ "${PREP_MODE:-}" = grandchild ]; then
             # The leader dies at once; a child of it is slow to notice TERM.
             (trap 'echo grandchild-term >>"$FAKE_LOG"; wait_file "$FAKE_DIR/let-grandchild-die"
@@ -41,13 +58,18 @@ case "$1" in
             trap 'exit 143' TERM
             wait
         fi
+        if [ "${PREP_MODE:-}" = clippy ]; then : >"$OAG_GATE_PREP_RED"; exit 101; fi
         trap 'echo prep-stopped >>"$FAKE_LOG"; exit 143' TERM
         echo prep-armed >>"$FAKE_LOG"
         sleep "${PREP_SLEEP:-30}" &
         wait $!
         echo prep-finished >>"$FAKE_LOG"
         ;;
-    fail) exit 7 ;;
+    fail)
+        echo 'error: Recipe `check-names` failed on line 1 with exit code 7' >&2
+        echo 'error: Recipe `lint` was terminated on line 2 by signal 15' >&2
+        exit 7
+        ;;
     busy-code) exit 111 ;;
     hold)
         # A recipe with a child of its own that is slow to die.
@@ -60,12 +82,19 @@ case "$1" in
     *)
         # A recipe starts only once no prebuild process is left.
         if pgrep -f -- "$FAKE_DIR/bin/just gate-prep" >/dev/null; then echo prep-alive >>"$FAKE_LOG"; fi
+        if [ -e "$FAKE_DIR/tree-bad" ]; then exit 4; fi
         ;;
 esac
 JUST
-chmod +x "$tmp/bin/just"
+# gate-run.sh asks git only which tree it is looking at; this one says what `tree` holds.
+cat >"$tmp/bin/git" <<'GIT'
+#!/usr/bin/env bash
+case "$1" in rev-parse) cat "$FAKE_DIR/tree" 2>/dev/null ;; esac
+exit 0
+GIT
+chmod +x "$tmp/bin/just" "$tmp/bin/git"
 # What a caller's shell exports must not decide what is asserted.
-unset OAG_GIT_HASH OAG_BUILD_DATE OAG_REQUIRE_GAME_DATA OAG_GATE_ENTERED
+unset OAG_GIT_HASH OAG_BUILD_DATE OAG_REQUIRE_GAME_DATA OAG_GATE_ENTERED OAG_GATE_PREP_RED
 export PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" FAKE_LOG="$tmp/log" OAG_GATE_LOCK="$tmp/lock" \
     OAG_GATE_TIMES="$tmp/times.tsv" OAG_GATE_PREP_LOG="$tmp/prep.log"
 : >"$FAKE_LOG"
@@ -150,6 +179,7 @@ logged gate-prep && fail "a recipe with no prebuild started one"
 
 run fail; [ $? -eq 0 ] && fail "a failing recipe passed"
 [ "$(col 5 7)" = 7 ] || fail "exit code not recorded: $(col 5 7)"
+[ "$(col 5 9)" = check-names,lint ] || fail "failed recipes not recorded: $(col 5 9)"
 [ "$(wc -l <"$OAG_GATE_TIMES")" -eq 5 ] || fail "expected five rows"
 run busy-code; [ $? -eq 111 ] || fail "a recipe's own 111 was swallowed"
 [ "$(grep -c '^busy-code' "$FAKE_LOG")" -eq 1 ] || fail "a recipe exiting 111 ran twice"
@@ -218,4 +248,54 @@ logged prep-finished && fail "the prebuild ran to its end beside the recipe"
 logged prep-alive && fail "the recipe started beside a live prebuild"
 no_prep_left || fail "the prebuild ran on beside the recipe"
 case "$(tail -n 1 "$OAG_GATE_TIMES" | cut -f6)" in stopped@*) ;; *) fail "quick lock: prebuild state" ;; esac
+last() { tail -n 1 "$OAG_GATE_TIMES" | cut -f"$1"; }
+
+# A red early check ends the run without the lock, which someone else holds here.
+: >"$FAKE_LOG"
+: >"$tmp/early-bad"
+hold_lock
+start_run gate-affected
+finish_run; [ $? -eq 3 ] || fail "a red early check did not end the run with its code"
+release
+logged '^gate-affected' && fail "the gate ran after a red early check"
+logged gate-prep && fail "a red early check still prebuilt"
+[ "$(last 4)/$(last 5)/$(last 6)/$(last 7)/$(last 9)" = 0/0/early/3/check-size ] || fail "early red row: $(tail -n 1 "$OAG_GATE_TIMES")"
+rm -f "$tmp/early-bad"
+
+# The early checks pass, the tree breaks while the gate waits: the locked run judges it.
+: >"$FAKE_LOG"
+hold_lock
+PREP_SLEEP=60 start_run gate-affected
+wait_for "the gate to wait on the lock" 'waiting'
+: >"$tmp/tree-bad"
+release
+finish_run; [ $? -eq 4 ] || fail "a tree that broke after the early checks passed"
+logged '^gate-early' || fail "the early checks did not run"
+logged '^gate-affected' || fail "the gate did not run under the lock after green early checks"
+rm -f "$tmp/tree-bad"
+
+# A prebuild whose clippy failed ends the wait while the lock is still held elsewhere.
+: >"$FAKE_LOG"
+echo one >"$tmp/tree"
+hold_lock
+PREP_MODE=clippy start_run gate-affected
+finish_run; [ $? -eq 101 ] || fail "a red prebuild clippy did not end the run with 101"
+lock_free && fail "the lock holder let go before the gate ended"
+release
+logged '^gate-affected' && fail "the gate ran after a red prebuild clippy"
+[ "$(last 5)/$(last 6)/$(last 9)" = 0/clippy-red/lint ] || fail "clippy red row: $(tail -n 1 "$OAG_GATE_TIMES")"
+
+# The same, but the tree changed since the prebuild saw it: the gate waits and judges it.
+: >"$FAKE_LOG"
+rm -f "$tmp/tree"
+hold_lock
+PREP_MODE=clippy PREP_DELAY=1 start_run gate-affected
+wait_for "the gate to wait on the lock" 'waiting'
+echo two >"$tmp/tree"
+wait_for "the failed prebuild to end" 'prep_group_gone'
+sleep 2
+kill -0 "$runpid" 2>/dev/null || fail "a verdict on another tree ended the wait"
+release
+finish_run || fail "a changed tree did not get its own run"
+logged '^gate-affected' || fail "a changed tree was not judged under the lock"
 echo "check-gate-run: ok"

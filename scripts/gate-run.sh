@@ -14,9 +14,15 @@
 #   is free at once nothing is prebuilt, and when it is taken before the prebuild is
 #   done the prebuild is stopped (a half-done cargo build is safe to stop) so the gate
 #   does the rest at its own priority.
+# - Before it queues, `gate-affected` and `check` run `just gate-early` (every check that
+#   compiles nothing), at low priority; a failure ends the run there. A prebuild whose
+#   clippy step fails ends the wait too, if the tree is still the one it saw. Neither
+#   removes a check from the locked run, which judges the tree as it is then.
 # - Every run appends a row to `$HOME/.cache/oag/gate-times.tsv`: when, who (the
 #   worktree), the recipe, seconds waited, seconds held, prebuild state, exit code and
-#   the load average at the start of the hold.
+#   the load average at the start of the hold, and the failed recipes (comma separated,
+#   empty when green). A run ended before it took the lock has `early` or `clippy-red`
+#   as its prebuild state and 0 seconds held.
 #
 # `OAG_GIT_HASH` and `OAG_BUILD_DATE` are fixed for the run (as `just test-data` fixes
 # them): `oag-net`'s build script reruns on every new commit otherwise and rebuilds
@@ -39,6 +45,27 @@ export OAG_BUILD_DATE="${OAG_BUILD_DATE-}"
 entered="${OAG_GATE_ENTERED:-}"
 cancel="${OAG_GATE_CANCEL:-}"
 prep_log="${OAG_GATE_PREP_LOG:-target/gate-prep.log}"
+# The prebuild creates this file when a clippy step fails; beside it, the tree it saw.
+prep_red="${OAG_GATE_PREP_RED:-}"
+
+# The tree a verdict belongs to: the commit, the changes to tracked files (submodules
+# included) and the untracked files.
+tree_id() {
+    {
+        git rev-parse HEAD
+        git diff --no-ext-diff --submodule=diff HEAD
+        git ls-files -z --others --exclude-standard | xargs -0 -r sha256sum
+    } 2>/dev/null | sha256sum
+}
+# True when the prebuild's clippy failed and the tree is still the one it judged.
+prep_failed() { [ -n "$prep_red" ] && [ -e "$prep_red" ] && [ "$(cat "$prep_red.tree" 2>/dev/null)" = "$(tree_id)" ]; }
+# record WAITED HELD STATE EXIT LOAD FAILED
+record() {
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$(basename "$PWD")" "$recipe" \
+        "$1" "$2" "$3" "$4" "$5" "$6" >>"$times"
+}
+# Runs `just "$@"` with its stderr copied to the file, to name the recipes that failed.
+failed_recipes() { sed -nE 's/.*error: [Rr]ecipe `([A-Za-z0-9_-]+)` (failed|was terminated).*/\1/p' "$1" 2>/dev/null | sort -u | paste -sd, -; }
 
 # Process groups. A job started under `set -m` is its own group from the fork on, so a
 # group kill never races the child's own `setsid`. A group is gone when no member is
@@ -58,6 +85,8 @@ stop_group() {
     done
 }
 
+. "$(dirname "${BASH_SOURCE[0]}")/oag-tmp.sh"
+
 if [ "${1:-}" = "--locked" ]; then
     # Re-entered through flock: this process holds the lock, and flock keeps holding it
     # until this process has exited, so nothing it starts outlives the lock.
@@ -65,6 +94,7 @@ if [ "${1:-}" = "--locked" ]; then
     requested=$2 prep_pid=$3 prep_started=$4
     shift 4
     : >"$entered"
+    recipe=$1
     state=none
     if [ "$prep_pid" != 0 ]; then
         if group_alive "$prep_pid"; then
@@ -76,6 +106,11 @@ if [ "${1:-}" = "--locked" ]; then
     fi
     waited=$((requested == 0 ? 0 : $(date +%s) - requested))
     load=$(cut -d' ' -f1 /proc/loadavg)
+    if prep_failed; then
+        record "$waited" 0 clippy-red 101 "$load" lint
+        echo "gate-run: the prebuild's clippy failed and the tree is unchanged (log $prep_log); not run" >&2
+        exit 101
+    fi
     echo "gate-run: lock held after ${waited}s (prebuild: $state), load $load: just $*" >&2
     case "$1" in test-data-affected) export OAG_REQUIRE_GAME_DATA="${OAG_REQUIRE_GAME_DATA:-1}" ;; esac
     start=$SECONDS
@@ -84,33 +119,48 @@ if [ "${1:-}" = "--locked" ]; then
     # exits, which is what releases the lock.
     trap '[ "$job" != 0 ] && stop_group "$job"; cut_short=1' INT TERM HUP
     cut_short=0
+    err=$(mktemp -p "$(oag_tmp_root)")
+    exec 3> >(tee "$err" >&2)
+    tee_pid=$!
     set -m
-    just "$@" &
+    just "$@" 2>&3 3>&- &
     job=$!
     set +m
+    exec 3>&-
     wait "$job"
     rc=$?
     while group_alive "$job"; do sleep 0.2; done
     [ "$cut_short" = 1 ] && rc=130
     ran=$((SECONDS - start))
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$(basename "$PWD")" "$1" \
-        "$waited" "$ran" "$state" "$rc" "$load" >>"$times"
+    # Bounded: a daemon the build left behind holds stderr open for as long as it lives.
+    for _ in $(seq 25); do
+        kill -0 "$tee_pid" 2>/dev/null || break
+        sleep 0.2
+    done
+    record "$waited" "$ran" "$state" "$rc" "$load" "$(failed_recipes "$err")"
+    rm -f "$err"
     echo "gate-run: ran ${ran}s under the lock, exit $rc" >&2
     exit "$rc"
 fi
 
 [ $# -ge 1 ] || { echo "usage: scripts/gate-run.sh RECIPE [ARGS...]" >&2; exit 2; }
 self="$PWD/scripts/gate-run.sh"
+recipe=$1
+early=
 case "$1" in
-    gate-affected | test-data-affected) scope=affected ;;
-    check) scope=full ;;
+    gate-affected) scope=affected early=1 ;;
+    test-data-affected) scope=affected ;;
+    check) scope=full early=1 ;;
     *) scope= ;;
 esac
 
-. "$(dirname "$self")/oag-tmp.sh"
+# Colour survives the copy of stderr the locked half takes.
+[ -t 2 ] && export CARGO_TERM_COLOR="${CARGO_TERM_COLOR:-always}"
+
 entered=$(mktemp -u -p "$(oag_tmp_root)")
 cancel=$(mktemp -u -p "$(oag_tmp_root)")
-export OAG_GATE_ENTERED=$entered OAG_GATE_CANCEL=$cancel
+prep_red=$(mktemp -u -p "$(oag_tmp_root)")
+export OAG_GATE_ENTERED=$entered OAG_GATE_CANCEL=$cancel OAG_GATE_PREP_RED=$prep_red
 prep_pid=0
 waiter=0
 
@@ -119,6 +169,7 @@ waiter=0
 # while the recipe still runs; the cancel file turns away one that is only starting.
 interrupted() {
     : >"$cancel"
+    [ "${early_pid:-0}" != 0 ] && stop_group "$early_pid"
     [ "$prep_pid" != 0 ] && stop_group "$prep_pid"
     if [ "$waiter" != 0 ]; then
         kids=$(pgrep -P "$waiter")
@@ -128,7 +179,31 @@ interrupted() {
     exit 130
 }
 trap interrupted INT TERM HUP
-trap '[ "$prep_pid" != 0 ] && stop_group "$prep_pid"; rm -f "$entered" "$cancel"' EXIT
+trap '[ "$prep_pid" != 0 ] && stop_group "$prep_pid"; [ "${early_pid:-0}" != 0 ] && stop_group "$early_pid"
+      rm -f "$entered" "$cancel" "$prep_red" "$prep_red.tree"' EXIT
+
+# The checks that compile nothing, before the lock is asked for.
+if [ -n "$early" ]; then
+    err=$(mktemp -p "$(oag_tmp_root)")
+    began=$SECONDS
+    echo "gate-run: checks that need no lock (just gate-early)" >&2
+    set -m
+    nice -n 19 ionice -c 3 just gate-early >"$err" 2>&1 </dev/null &
+    early_pid=$!
+    set +m
+    wait "$early_pid"
+    rc=$?
+    early_pid=0
+    if [ "$rc" -ne 0 ]; then
+        cat "$err" >&2
+        record 0 0 early "$rc" "$(cut -d' ' -f1 /proc/loadavg)" "$(failed_recipes "$err")"
+        rm -f "$err"
+        echo "gate-run: gate-early failed after $((SECONDS - began))s, exit $rc; the lock was not asked for" >&2
+        exit "$rc"
+    fi
+    rm -f "$err"
+    echo "gate-run: gate-early passed in $((SECONDS - began))s" >&2
+fi
 
 # A free lock is taken at once, with nothing prebuilt (flock exits 111 when it is busy).
 flock -E 111 -n -o "$lock" "$self" --locked 0 0 0 "$@" &
@@ -141,12 +216,33 @@ prep_started=$(date +%s)
 if [ -n "$scope" ]; then
     mkdir -p "$(dirname "$prep_log")"
     echo "gate-run: the lock is busy; prebuilding (just gate-prep $scope, log $prep_log)" >&2
+    tree_id >"$prep_red.tree"
     set -m
     chrt -i 0 ionice -c 3 nice -n 19 just gate-prep "$scope" >"$prep_log" 2>&1 </dev/null &
     prep_pid=$!
     set +m
 fi
-flock -o "$lock" "$self" --locked "$(date +%s)" "$prep_pid" "$prep_started" "$@" &
+requested=$(date +%s)
+flock -o "$lock" "$self" --locked "$requested" "$prep_pid" "$prep_started" "$@" &
 waiter=$!
+# A clippy failure in the prebuild ends the wait. A waiting `flock` has no child; once it
+# has one the lock is taken and the locked half decides.
+while kill -0 "$waiter" 2>/dev/null; do
+    if prep_failed && [ -z "$(pgrep -P "$waiter")" ]; then
+        # A recipe that starts from here on sees the cancel file and does not run.
+        : >"$cancel"
+        if [ -n "$(pgrep -P "$waiter")" ]; then
+            rm -f "$cancel"
+        else
+            kill -TERM "$waiter" 2>/dev/null
+            wait "$waiter" 2>/dev/null
+            record "$(($(date +%s) - requested))" 0 clippy-red 101 "$(cut -d' ' -f1 /proc/loadavg)" lint
+            echo "gate-run: the prebuild's clippy failed and the tree is unchanged, exit 101 (log $prep_log):" >&2
+            grep -m40 -E -A8 '^(error|warning)' "$prep_log" >&2
+            exit 101
+        fi
+    fi
+    sleep 1
+done
 wait "$waiter"
 exit $?

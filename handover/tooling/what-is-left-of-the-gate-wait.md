@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-16
-summary: "affected and sliced runs now skip what passed; next: gate-affected reds under the lock, per-worktree records, the CPU tail"
+summary: "affected and sliced runs now skip what passed; next: check the red-gate projection, per-worktree records, the CPU tail"
 size: M (40)
 difficulty: medium (40)
 ---
@@ -14,11 +14,10 @@ has the split of two days of gate time and what the pass record now saves.
 
 ## Open
 
-- **`gate-affected` reds are paid for under the lock.** 2026-12-15 and 16: 48 of
-  132 runs were red (23 exit 1, 15 exit 101, 6 exit 100, 4 interrupted), 7,501 s
-  held and 17,129 s waited before them. A prebuild that already failed `fmt` or
-  clippy could end `gate-run.sh` before it queues. Not measured how often the
-  prebuild had finished, or which check each red was.
+- **The red-gate projection is unmeasured.** Red `gate-affected` holds should be
+  46 % of 2026-12-15/16's 7,753 s or less (`gate-wall-time.md`, "A red gate is
+  found before it queues"). Rows now name the failed recipe in column 9.
+- **A free lock prebuilds nothing**, so a red clippy still costs a full hold then.
 - **A record does not travel between worktrees.** `env!("CARGO_MANIFEST_DIR")`
   is baked into the test binaries (`strings` of `oag-disc::it` shows the
   worktree path), so no two worktrees build the same bytes. A first run in a
@@ -38,9 +37,8 @@ has the split of two days of gate time and what the pass record now saves.
 
 ## Next Steps
 
-1. Read the `gate-affected` reds' logs for the failing check, then decide whether
-   a red prebuild should end the run:
-   `awk -F'\t' '$3=="gate-affected" && $7!=0' ~/.cache/oag/gate-times.tsv`.
+1. After a week of new rows, sum the reds by state and recipe:
+   `awk -F'\t' '$3=="gate-affected" && $7!=0 {h[$6" "$9]+=$5} END{for(k in h)print h[k], k}' ~/.cache/oag/gate-times.tsv`
 2. Count after a week how many affected runs skipped something:
    `rg -c 'SKIPPED [0-9]+ of' */target/test-data-logs/ target/test-data-affected.log`
    across the worktrees.
