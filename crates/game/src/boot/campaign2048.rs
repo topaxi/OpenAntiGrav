@@ -11,7 +11,7 @@
 //! opens a file.
 
 use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, active_pads, texture};
-use oag_2048::campaign::{EClass, EventKind, SPEED_LAP_SHAPES};
+use oag_2048::campaign::{EClass, EventKind, SPEED_LAP_SHAPES, shapes};
 use oag_ui::frontend::{
     EventCard, EventIcon, ExtraTile, ICON_DENSITIES, Launch, MapEvent, icon_key,
 };
@@ -155,7 +155,7 @@ pub(super) fn map_events(
         };
         let card = event_card(&doc, event, kind, strings);
         out.push(MapEvent {
-            shape: oag_2048::campaign::shapes::of(card.button_shape),
+            shape: shapes::of(card.button_shape),
             name: event.name.clone(),
             #[expect(
                 clippy::cast_precision_loss,
