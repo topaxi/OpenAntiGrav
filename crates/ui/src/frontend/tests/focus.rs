@@ -89,7 +89,7 @@ fn cross_on_the_team_screen_presses_its_confirm_tick() {
 fn a_compare_shot_hides_the_focus_the_pad_would_draw() {
     let (mut frontend, _input) = on_home();
     assert!(focused(&frontend, UPPER.0, UPPER.1));
-    frontend.hide_pad_focus();
+    frontend.use_original_controls();
     assert!(!focused(&frontend, UPPER.0, UPPER.1));
     frontend.set_pad_driving(true);
     assert!(!focused(&frontend, UPPER.0, UPPER.1));

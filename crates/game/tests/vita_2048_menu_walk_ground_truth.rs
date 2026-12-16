@@ -383,3 +383,62 @@ fn the_map_draws_its_ship_button_from_the_discs_art() {
         "the disc's own line"
     );
 }
+
+/// `Home` comes back to the screen it was opened from, the map or the mode grid, by pad and by
+/// tap, also after a trip through one of its own screens (`options` hands back by a named
+/// redirect through `save_2048_options`, the community page by naming `Home`). The mode grid's
+/// house square is this build's (`docs/formats/2048-frontend.md`, "Between the map, Home and the
+/// mode grid").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn home_returns_to_the_screen_it_was_opened_from() {
+    let Some(source) = source() else { return };
+    let tap = |walk: &mut Walk, at: (f32, f32)| {
+        assert!(walk.frontend.pointer(&oag_ui::pointer::Pointer {
+            at: Some(at),
+            moved: true,
+            clicked: true,
+            ..Default::default()
+        }));
+        walk.idle(40);
+    };
+    for from_map in [false, true] {
+        let mut walk = Walk::new(&source);
+        walk.reach_mode_grid();
+        if from_map {
+            walk.press(Cross);
+            assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+        }
+        let origin = walk.state();
+        let house = if from_map {
+            (38.0, 38.0)
+        } else {
+            (922.0, 38.0)
+        };
+        // By pad: help in, back out.
+        walk.press(Triangle);
+        assert_eq!(walk.state(), w2048::HOME, "from {origin}");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Circle from Home");
+        // By tap: the house in, the tick (bottom right) out.
+        tap(&mut walk, house);
+        assert_eq!(walk.state(), w2048::HOME, "the house on {origin}");
+        tap(&mut walk, (883.0, 480.0));
+        assert_eq!(walk.state(), origin, "the tick on Home");
+        // Through `options` and the community page, each of which returns to `Home` by a named hop.
+        walk.press(Triangle);
+        walk.route(&[Right, Right, Right, Cross]);
+        assert_eq!(walk.state(), w2048::OPTIONS_CAMERA, "from {origin}");
+        walk.route(&[Circle, Circle]);
+        assert_eq!(walk.state(), w2048::HOME, "the options tick");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Home after the options trip");
+        walk.press(Triangle);
+        walk.route(&[Right, Cross]);
+        assert_eq!(walk.state(), w2048::COMMUNITY_ADHOC_CHECK);
+        walk.press(Cross);
+        assert_eq!(walk.state(), w2048::HOME, "the community tick");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Home after the community trip");
+    }
+}

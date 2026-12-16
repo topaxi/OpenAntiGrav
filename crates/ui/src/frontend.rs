@@ -114,6 +114,7 @@ mod map_cursor;
 mod map_focus;
 mod map_ships;
 mod mode_grid;
+mod nav2048;
 mod options2048;
 mod team;
 mod team_info;

@@ -876,16 +876,21 @@ impl Frontend {
     /// The shell's `<TouchHomeButton>`: a `Blue2048` square at `(16, 16)` with the house over it
     /// (`0x810fa8e0`).
     fn draw_home_button(&self, out: &mut Vec<Draw>) {
+        self.draw_home_square(HOME_RECT, out);
+    }
+
+    /// A house square at `at`, in viewport units.
+    pub(super) fn draw_home_square(&self, at: [f32; 4], out: &mut Vec<Draw>) {
         let (width, height) = self.space.size;
         let scale = (
             width / canvas_camera::VIEWPORT.0,
             height / canvas_camera::VIEWPORT.1,
         );
         let rect = [
-            HOME_RECT[0] * scale.0,
-            HOME_RECT[1] * scale.1,
-            HOME_RECT[2] * scale.0,
-            HOME_RECT[3] * scale.1,
+            at[0] * scale.0,
+            at[1] * scale.1,
+            at[2] * scale.0,
+            at[3] * scale.1,
         ];
         out.push(Draw::Fill {
             rect,
@@ -938,16 +943,12 @@ impl Frontend {
             host.left = true;
             return;
         }
-        self.touch_sound(TouchCue::Select);
-        self.touch_sound(TouchCue::Summary);
         self.notes.push(format!(
             "{}: home button tapped, firing {}",
             w2048::NEW_FE_SHELL,
             w2048::HOME
         ));
-        self.reset_touch_cursor();
-        self.on_screen_for = 0.0;
-        self.machine.fire(w2048::HOME);
+        self.open_home(w2048::NEW_FE_SHELL);
     }
 
     /// A tap on the bottom-right region: the `GameModeChoice` grid. A hosted map never reads it
@@ -959,9 +960,7 @@ impl Frontend {
             w2048::NEW_FE_SHELL,
             w2048::GAME_MODE_CHOICE
         ));
-        self.reset_touch_cursor();
-        self.on_screen_for = 0.0;
-        self.machine.fire(w2048::GAME_MODE_CHOICE);
+        self.open_mode_grid();
     }
 
     /// Where `src` sits in the sheet, or `None` when it never decoded (or

@@ -260,6 +260,7 @@ impl Session {
         // A compare run keeps the disc's own tiles (`--original-menu`).
         if self.original_menu {
             loaded.frontend.set_extra_tiles(Vec::new());
+            loaded.frontend.use_original_controls();
         }
         // Wipeout 2048's own career, folded in here rather than threaded through
         // `boot::load_shell`/`assemble`, and again each time a finished event returns to
