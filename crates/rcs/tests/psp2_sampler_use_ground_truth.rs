@@ -23,6 +23,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha;
 use oag_rcs::gxp::sampler_use::sampler_use;
 
 /// Families, file stem lower-cased, with the colour uniform the ambient-only
@@ -60,6 +61,19 @@ const LIGHTING_ONLY_NAMES: [&str; 18] = [
     "screenSpaceRefractionTex",
 ];
 
+/// Families, file stem lower-cased, with how many of their files (of how many) hold a fragment
+/// program that tests the first picture's alpha and kills on it (`alpha_kill`): the Vita's alpha
+/// test. `fc06_lambert_alpha` is split by file: the circuits' own copies kill, the shared one blends.
+const ALPHA_KILL: [(&str, (usize, usize)); 7] = [
+    ("detonator_mine_normal_alpha", (2, 2)),
+    ("fc06_lamber_alphaemis_alpha_cutout", (1, 1)),
+    ("fc06_lambert_alpha", (6, 14)),
+    ("fc06_lambert_alphatest", (2, 2)),
+    ("fc06_lambert_scalar_emissive_alpha", (10, 10)),
+    ("fence_alpha", (1, 1)),
+    ("lambert_alpha(test)", (1, 1)),
+];
+
 /// Families with both permutations, the denominator of the claim.
 const COMPARABLE_FAMILIES: usize = 204;
 
@@ -89,17 +103,21 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
     let mut comparable: BTreeSet<String> = BTreeSet::new();
     let mut colourless: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
+    let mut alpha_kill: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for entry in entries {
         let blob = archive.read_path(&entry).expect("reads");
-        let Some(uses) = sampler_use(&blob) else {
-            continue;
-        };
         let stem = entry
             .rsplit('/')
             .next()
             .unwrap_or(&entry)
             .trim_end_matches(".rcsmaterial")
             .to_ascii_lowercase();
+        let kills = alpha_kill.entry(stem.clone()).or_default();
+        kills.0 += usize::from(kills_on_diffuse_alpha(&blob));
+        kills.1 += 1;
+        let Some(uses) = sampler_use(&blob) else {
+            continue;
+        };
         comparable.insert(stem.clone());
         names.extend(uses.lighting_only.iter().cloned());
         if uses.ambient_samplers.is_empty() && !uses.lighting_only.is_empty() {
@@ -109,6 +127,12 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
     println!("{} comparable families", comparable.len());
     println!("lighting-only names: {names:?}");
     println!("colourless: {colourless:?}");
+    alpha_kill.retain(|_, (kills, _)| *kills > 0);
+    let want_kill: BTreeMap<String, (usize, usize)> = ALPHA_KILL
+        .iter()
+        .map(|(stem, counts)| ((*stem).to_string(), *counts))
+        .collect();
+    assert_eq!(alpha_kill, want_kill);
     assert_eq!(comparable.len(), COMPARABLE_FAMILIES);
     let want: BTreeMap<String, Option<String>> = COLOURLESS
         .iter()

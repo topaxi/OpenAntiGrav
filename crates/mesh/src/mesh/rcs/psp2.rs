@@ -512,6 +512,7 @@ fn build_scanned(
         vita_slots::vita_phong_spec_pow_slots(&decoded, ps4, &mut glow.emissive);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint = vita_slots::vita_emistint_slots(&decoded, ps4, &mut glow.emissive);
+    let alpha_kill = vita_slots::vita_alpha_kill_slots(&decoded, ps4, &mut *textures);
     model.emissive = glow.emissive.clone();
     model.anim_tracks = glow.tracks.clone();
     let uv_keys = billboard_vex.map_or_else(uv_keys::Plan::default, |vex_blob| {
@@ -578,8 +579,8 @@ fn build_scanned(
             crate::mesh::slots::SECOND_IS_LIGHTMAP
         };
         // The diffuse map's own alpha is the surface's alpha, gloss and cut-out on Omega's programs
-        // (`docs/formats/omega-status.md`, "The alpha lane"). Vita keeps the red lane for every
-        // material but the alpha-lit ones below, whose programs are read to take `T.www`.
+        // (`docs/formats/omega-status.md`, "The alpha lane"); on Vita only where its programs say so.
+        let role = role | vita_slots::lane(&alpha_kill, submesh.material);
         let role = if ps4 {
             role | crate::mesh::slots::DEFAULT
         } else {

@@ -234,9 +234,20 @@ fn check(name: &str, expected: usize, model: &Model, report: &psp2::Report) {
     }
 }
 
+/// The vertices some alpha-tested draw of `model` indexes.
+fn alpha_tested_vertices(model: &Model) -> std::collections::HashSet<u32> {
+    model
+        .alpha_tested_draws
+        .iter()
+        .flat_map(|draw| model.indices[draw.range.start as usize..draw.range.end as usize].iter())
+        .copied()
+        .collect()
+}
+
 /// Which texture channel is the alpha (`slots::alpha_channel`, `mesh::rcs::psp2`): Omega reads the
 /// diffuse map's alpha lane on every vertex its builder leaves to the generic path, Vita only on
-/// the alpha-lit ones (their programs are read to take `T.www`).
+/// the alpha-lit ones (their programs are read to take `T.www`) and on the alpha tests whose own
+/// programs `kill` on that alpha (`gxp::alpha_kill`), which are alpha-tested draws.
 fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     let lane = slots::alpha_channel(3);
     let on = |v: &oag_mesh::mesh::GpuVertex| v.slots & lane == lane;
@@ -248,17 +259,25 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
             "{name}: {carried} of {total} vertices read the alpha lane"
         );
     } else {
+        let tested = alpha_tested_vertices(model);
         let lit = model
             .vertices
             .iter()
             .filter(|v| v.slots & slots::LIT_ALPHA != 0)
             .count();
         assert!(
+            model.vertices.iter().enumerate().all(|(i, v)| {
+                !on(v) || v.slots & slots::LIT_ALPHA != 0 || tested.contains(&(i as u32))
+            }),
+            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit nor tested"
+        );
+        assert!(
             model
                 .vertices
                 .iter()
-                .all(|v| on(v) == (v.slots & slots::LIT_ALPHA != 0)),
-            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit"
+                .filter(|v| v.slots & slots::LIT_ALPHA != 0)
+                .all(on),
+            "{name}: an alpha-lit vertex does not read the alpha lane"
         );
     }
 }
@@ -357,4 +376,42 @@ fn every_2048_and_omega_circuit_that_ships_nr_twinblend_draws_it_by_hds_law() {
         check_lit_alpha(path, &model, &report);
         check_alpha_lane(path, &model, true);
     }
+}
+
+/// A canopy's cut-out is its picture's alpha, not its red lane (`gxp::alpha_kill`): every vertex of
+/// a Queens Mall draw whose picture is a tree reads the alpha lane. Dropping
+/// `vita_alpha_kill_slots` from the build leaves them on the red lane, which discards every texel
+/// of a green canopy.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn queens_malls_tree_canopies_read_the_alpha_lane() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let (model, _) = build(
+        &mut vita,
+        0,
+        "data/art/published/environments/mall/track.rcsmodel",
+    );
+    let lane = slots::alpha_channel(3);
+    let mut canopies = 0;
+    for draw in &model.alpha_tested_draws {
+        let label = draw
+            .texture
+            .and_then(|t| model.textures.get(t))
+            .and_then(Option::as_ref)
+            .map_or("", |t| t.label.as_str());
+        if !label.contains("ol_tree") && !label.contains("ol_conifer") {
+            continue;
+        }
+        canopies += 1;
+        for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
+            let slots = model.vertices[i as usize].slots;
+            assert_eq!(
+                slots & lane,
+                lane,
+                "{label}: a canopy vertex reads the red lane"
+            );
+        }
+    }
+    assert!(canopies >= 5, "{canopies} canopy draw(s)");
 }

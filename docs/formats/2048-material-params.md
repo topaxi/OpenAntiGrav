@@ -1316,3 +1316,57 @@ titles' archives); its pixel programs are GCN and `is_vita_unlit_emissive` is `!
 the beam lit. Not checkable without the GCN program of that material (`crates/rcs/examples/gcn_dump.rs`).
 
 **Test.** `psp2_glow_ground_truth::malls_start_laser_is_unlit` (reverting the one line turns it red).
+
+## The alpha test reads the diffuse alpha (2026-12-16, `2048-grid-scenery`)
+
+**Claim (from the grid frames):** the original draws green trees on Queens Mall's terrace behind the start line and on
+Empire Climb's right; ours drew none.
+
+**Cause (confidence 90).** The tree canopies are `mall/track.rcsmodel` materials #1384 to #1387
+(`fc06_lambert_scalar_emissive_alpha`, state 62, mode alpha test; pictures `ol_conifer_istanbul_2_256x512_co`,
+`ol_treec_newgot3d_co`, `ol_treef_newgot3d_1024_co`, `ol_treec_newgot3d_top_co`). Five of their draws reach the cutout pass
+at the start (`OAG_DRAW_DUMP`: four `ol_treef` canopies at x 670 to 754, y 281, z 897 to 955 and one conifer at 698, 281, 954,
+about 300 units beyond the line, 20 above the beam), so the draw list, the PVS and the state decode keep them. They paint
+nothing because the slot word of a Vita material is 0 outside the alpha-lit families, and 0 reads the **red** lane of the
+picture as the surface alpha (`shade.wesl`, `(in.slots >> 3) & 3`); the alpha test discards every texel of a green canopy.
+`OAG_ONLY_SLOT=1383,1384,1385,1386,1387,1388` drew nothing at all before, which is how the lane showed.
+
+**What the programs say.** Program #1, #3 and #5 of the material file (the lit, lightmap-less permutations) begin
+`tst.sub.f16 p1, pa<n>.---w, sa<m>.---x` then `p1 kill`, where `pa<n>` is the texel of sampler 0 (`DiffuseMap`) the fragment
+input records fetch, and end `pck pa<out>.---w, pa<n>.---w`: the alpha that is tested is the picture's own and so is the
+alpha that is written. The reference is a literal word of the program (`sa10` or `sa14`, a half `0.5` in the uniform image;
+the Vita reference stays HD's `0.5` here, **chosen**, until that word is decoded). `oag_rcs::gxp::alpha_kill` reads exactly
+that shape from the instruction words (a vector `tst.sub` of the fourth lane of a primary register that a sampler-0 texel
+occupies, a `kill` within two words), and `vita_slots::vita_alpha_kill_slots` gives a material the alpha lane when the file's
+programs do and its state word is an alpha test.
+
+**Census of every material the 22 circuit models author in mode alpha test** (`psp2_material_dump` on each
+`track.rcsmodel`, then the reader over the file of each; 2026-12-16):
+
+| family | submeshes | triangles | circuits | kill on the sampler-0 texel's `.w` |
+| --- | ---: | ---: | ---: | --- |
+| `fc06_lambert_alpha` | 2,015 | 77,099 | 18 | **per file**: the circuits' own copies yes (13 of 14 programs), the shared `objectlibrary` copy (Queens Mall, Metro Park, Square, Subway) has no `kill` at all |
+| `fc06_lambert_scalar_emissive_alpha` | 724 | 51,167 | 10 | yes, every file |
+| `fc06_lambert_alphatest` | 589 | 12,048 | 4 | yes |
+| `fc08_effects_crowd` | 98 | 2,296 | 5 | **no**: the `tst` reads `pa4`/`pa6`/`pa8`, not the texel (the vertex alpha) |
+| `emissive_alpha_heathaze_test` | 35 | 280 | 1 | **no**, likewise |
+| `jd_alphalambert_test`, `lambert_alpha(test)`, `fence_alpha`, `fc06_lambert_alpha_2sided`, `cf_alpha4glow` | 30 | 3,114 | 5 | yes |
+| `jd_alphalambert`, `lambert_alpha` | 13 | 186 | 2 | no `kill` |
+
+The `no` rows stay on the red lane (nothing changes for the crowd sprites or the heat haze, whose coverage the program
+takes from elsewhere). `psp2_sampler_use_ground_truth` pins the reader over every `.rcsmaterial` of `data.psarc`
+(`fc06_lambert_alpha` 6 of 14 files, `fc06_lambert_scalar_emissive_alpha` 10 of 10, `fc06_lambert_alphatest` 2 of 2, three
+singletons and `detonator_mine_normal_alpha` 2 of 2, `fc06_lamber_alphaemis_alpha_cutout` 1 of 1).
+
+**What moved.** The 16 2048 pairs, mean grey before to after (lower is closer): `ubermall` 14.15 to 13.95, `mall-speed-pad`
+22.01 to 21.87, `metropia` 8.66 to 8.52, `dlc-vineta-k` 12.04 to 11.92, `tech-de-ra` 12.65 to 12.57, `moa-therma` 10.72 to
+10.66 (every one down), `mall` 16.88 to 16.90 and `empire-climb` 12.50 to 12.47 (under 0.05); `chenghou-project`,
+`dlc-vineta-k-speed-pad`, `modesto-heights` and `talons-junction` have no changed pixel. Canopies now stand where the
+original's trees are (Queens Mall, x 465 to 575, y 148 to 162) but **dark**: see "The canopy's colour" below.
+
+**Test.** `psp2_twin_blend_ground_truth::queens_malls_tree_canopies_read_the_alpha_lane` (every vertex of a tree draw reads the
+alpha lane; reverting `vita_alpha_kill_slots`'s result to 0 turns it red, watched), and `check_alpha_lane` now holds that a Vita
+vertex reads the alpha lane only if it is alpha-lit or belongs to an alpha-tested draw.
+
+**Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md), "The
+alpha lane"); this change touches only the `!ps4` path. The GCN programs of the same families are not read here.

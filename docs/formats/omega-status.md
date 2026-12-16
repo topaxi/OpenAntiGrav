@@ -3095,7 +3095,7 @@ does not move, 38.12 either way) **but the Feisar awning, `dc_diffusetexturealph
 program writes the texel's alpha out and adds `D^2` (`2048-material-params.md`, "The reflective window and the awning"),
 now wired with the window family, and lane 3 everywhere then gives `moa-therma` 27.53 against 27.56 with the two wired, while
 `modesto-heights` +0.07 and `empire-climb` +0.09 stay worse. 2048's own programs are GXP: which others gate by the diffuse
-alpha is unread, so Vita stays on lane 0 outside the alpha-lit families and these two until each family's gate lane is read.
+alpha is unread, so Vita stays on lane 0 outside the alpha-lit families and these two until each family's gate lane is read (the alpha tests that `kill` on the diffuse texel's alpha were read afterwards, 2026-12-16: [2048-material-params.md](2048-material-params.md), "The alpha test reads the diffuse alpha").
 
 ## The tarmac roads' lit programs (2026-11-20, `omega-2048-road`)
 
