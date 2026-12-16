@@ -60,6 +60,9 @@ pub struct Pipeline {
     views: std::cell::RefCell<Vec<View>>,
 }
 
+/// What every flare texture is stored as.
+const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -178,23 +181,16 @@ impl Pipeline {
                 queue,
                 "sun flare atlas",
                 atlas,
-                wgpu::TextureFormat::Rgba8Unorm,
+                TEXTURE_FORMAT,
                 false,
             )?,
-            upload(
-                device,
-                queue,
-                "sun flare rays",
-                rays,
-                wgpu::TextureFormat::Rgba8Unorm,
-                false,
-            )?,
+            upload(device, queue, "sun flare rays", rays, TEXTURE_FORMAT, false)?,
             upload(
                 device,
                 queue,
                 "sun flare h ray",
                 ray2,
-                wgpu::TextureFormat::Rgba8Unorm,
+                TEXTURE_FORMAT,
                 false,
             )?,
         ];
@@ -208,7 +204,7 @@ impl Pipeline {
             queue,
             "sprite flare",
             setup.sprite_texture.as_ref().unwrap_or(&blank),
-            wgpu::TextureFormat::Rgba8Unorm,
+            TEXTURE_FORMAT,
             true,
         )?;
         let (mode, stale, scale, mask) = match &setup.occlusion {
@@ -233,14 +229,7 @@ impl Pipeline {
                 1.0,
                 0.0,
                 0.0,
-                upload(
-                    device,
-                    queue,
-                    "sun mask",
-                    &blank,
-                    wgpu::TextureFormat::Rgba8Unorm,
-                    false,
-                )?,
+                upload(device, queue, "sun mask", &blank, TEXTURE_FORMAT, false)?,
             ),
         };
         let vertex_fragment = wgpu::ShaderStages::VERTEX | FRAGMENT;
