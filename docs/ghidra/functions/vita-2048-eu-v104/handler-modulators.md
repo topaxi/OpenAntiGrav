@@ -78,11 +78,31 @@ With `w` the wave, `-32767..32767`, and `d = depth / 1024`:
 therefore carries the voices once round the listener in half a period and leaves them at their authored angles
 for the other half.
 
-**The volume factor is linear** because the level is: `snd_SynthKeyOnVoice` (`0x8135a89c`) and the dirty-level
-commit in `0x813581e4` both hand the voice level to the pan-pair function `0x8135c8b0`, which multiplies it
-straight into the NGS volume matrix (88). This port passes every cue's authored volume through the PSP's
-squaring curve (`pan_volume_gain`), 2048's included, so 2048's authored volumes are quieter here than that
-chain says. Not changed here: it moves every 2048 sound.
+**The volume factor is linear** because the level is ("The level chain" below).
+
+## The level chain
+
+A voice's level is plain multiplication from the bank's bytes to the NGS volume matrix (confidence 88). Read
+2026-12-16 on the v1.04 executable:
+
+| Where | What |
+| --- | --- |
+| key-on, `0x8134e77e` | the waveform's volume byte (its descriptor `+1`) `/ 127`, stored in the voice at `+0x30` |
+| `0x8135056a` | a cue record's volume byte `/ 127`, stored in the handler at `+0x11c` |
+| `0x81356c4c` | the voice's level: `+0x30` x group x master x the handler's `+0x11c`, `+0x120`, `+0x124`, `+0x128` |
+| `0x8135ad0e` | level x the voice's three scales (`1.0` at key-on) is the dry level the matrix gets |
+| pan pair `0x8135c8b0` | each ear is level x `cos(d / 2)` of its distance `d` from the speaker (table `0x81502f98`), the two renormalised to a sum of squares of at most 1 |
+
+The group table (`0x8153bca8`) and the master (`0x8153bca4`) are all `1.0` in the image; the options screen
+writes the groups. So a centred voice of `cue` and `waveform` volume has level `cue / 127 * waveform / 127`,
+with unit power across the ears: the port's equal-power pan times that product. There is no factor of 2.
+
+The port passed 2048's cues through Pulse's pan pair, `2 * cue^2 * waveform^2`
+([`positional-audio.md`](../psp-pulse-usa/positional-audio.md)). It now takes the product
+(`oag_audio::spatial::linear_level_gain`, chosen by `oag_title::SoundBanks::cue_level_law`). The two differ by
+`1 / (2 * cue * waveform)`, so a cue authored above one half got **quieter** and one below it louder. The
+distance attenuation (`volume_curve`, Pulse's) and the engine's crossfade gains are not this chain and are
+unread on the Vita, as is the rear half of the pan law; none changed.
 
 ### Against HD
 
