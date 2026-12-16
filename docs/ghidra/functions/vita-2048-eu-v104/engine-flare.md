@@ -320,7 +320,7 @@ on Pulse PSP and 2048's own is unread.
 32.5 degrees, its tangent or its cotangent as `f32` or `f64`. That does not rule out a scale computed another way; its
 flare draw is unread.
 
-## Where the query sits (2026-12-16, lane `2048-flare-view-scale`): read, not wired
+## Where the query sits (2026-12-16, lane `2048-flare-view-scale`)
 
 **The original's query centre is inside the hull, not behind the flare** (confidence 90: `FUN_8127035e`,
 `EngineFlare_Update` at `0x81271700`-`0x8127176c`, and the live memory of the three runs above).
@@ -332,49 +332,149 @@ centre = +0x1f0 - 0.75 * (row 2).x * (1, 1, 1)     ; one component, taken off al
 
 On the Mall grid the nodes face -z, so the centre is 1.125 units from the flare toward the nose; with row 2 at
 `(-0.75, 0, 0)` the offset from `+0x1f0` reads `(0.562, 0.562, 0.562)`. 1,038 to 1,099 of about 1,760 records a run
-match it within 0.01. The rest differ by `speed / 30` (median 0.0332 to 0.0333 units per unit of speed): the query
-buffer holds the centre of an earlier frame. Two branches no capture took: the flare's `+0x2bc` byte makes the factor
+match it within 0.01. The rest differ by `speed / 30` (median 0.0332 to 0.0333 units per unit of speed): "The query is
+drawn one update late". Two branches no capture took: the flare's `+0x2bc` byte makes the factor
 2.0, and the ship's `+0x55e8` byte, with no camera flag `& 6`, takes a further `1.9 * node row 1`
 off `+0x1f0`. The draw's own distance and quad use the node position, so only the query (and the block copied to
 `+0x200`) takes this offset.
 
-**Why ours does not use it yet.** Ours centres the query 0.75 units behind the flare. Moving it to the law above with
-ours' disc of radius 0.6 hides three of the four rivals that have a sprite on the grid (ratio 0.1 or less, where the
-original reads 0.26 to 0.99). With the radius doubled to 1.2, a diagnostic only, the four read 0.40, 0.16, 0.42 and
-0.64 against the original's 0.62, 0.26, 0.99 and 0.59. So the query's primitive is part of it and is **unread**:
-`VisQuery_DrawAll` (`0x8129e1e4`) draws a mesh through `FUN_81297558` and `FUN_81297020`, whose shape kind (`+0x30`)
-and vertex buffers decide the extent; what depth is in the buffer when the pass runs is unread too. Neither the radius
-nor a shape was fitted.
+**Wired 2026-12-16** (lane `2048-flare-query`) with the primitive and the lag below, all three together:
+`oag_fx::exhaust::hd::sprite_query_centre`. The centre alone, under the flat disc ours drew before, hid three of the
+four lit grid rivals.
 
-**Omega: not checkable.** Its flare update is unread, shadPS4 gives no memory readout to measure where its query
-centre lands, and `1.5`, `2.0` and `0.75` are too common for a constant census to say anything. Reading its update in
-`eboot.bin` is open.
+## The query's primitive: the near face of a sphere (2026-12-16, lane `2048-flare-query`)
 
-**The jitter's cadence differs.** `EngineFlare_Update` draws the jitter once per update, and the Vita updates a craft 30
-times a second ("The start delay"); ours redraws it on every 60 Hz tick. Not wired: a different cadence changes how fast
-the craft's shared exhaust random stream is consumed.
+Read statically on v1.04, then tested against the captures before it was wired.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x81524974` | `g_RenderPrimitives` (data) | 85 | The `0x328`-byte object `0x81296cf0` constructs (called from `0x81296ecc`); `VisQuery_DrawAll` and the debug draws pass it as `this`. |
+| `0x81296a1a` | `RenderPrimitives_BuildMeshes` | 80 | Builds six meshes twice at tessellation 16: a smooth-normal set at `+0x4` and a flat set at `+0x94` (vertex buffers) / `+0x9c`, stride `0x18`. Mesh 1 is 480 vertices and 672 indices. |
+| `0x81295336` | `RenderPrimitives_BuildSphereFlat` | 88 | Mesh 1 of the flat set: 16 longitudes by 8 bands of a sphere of **radius 1**, poles on +-y. Its smooth twin is `0x81294b9a`. |
+| `0x81297558` | `RenderPrimitives_DrawSphere` | 88 | Builds the matrix `diag(size, size, size)` with the centre as its translation and calls `0x81297020` with mesh index 1. |
+| `0x81297020` | `RenderPrimitives_Draw` | 82 | Picks the program from the flags (8 here: the constant-colour one) and the mesh from the index. The word at `+0x30` is of the GXM context and selects the fragment program by multisample mode; it is **not a shape kind**, as this page said. |
+| `0x8129e0f2` | `VisQuery_SwapBuffers` | 85 | `g_VisQuery_WriteIndex = 1 - g_VisQuery_WriteIndex`. One caller, the per-frame swap `0x8129417c`. |
+| `0x8194c244` | `g_VisQuery_WriteIndex` (data) | 88 | `VisQuery_Set` writes the centre and size into this one of two buffers; `VisQuery_DrawAll` reads `1 -` it. |
+
+So the size a slot holds is a **radius**: `Flare Occluder Radius` 1.2 draws a sphere 2.4 units across. The state, with the
+enum values of vitasdk's `psp2/gxm.h`:
+
+- `VisQuery_DrawAll` culls clockwise faces and leaves two-sided off, so the **near** face is rasterised (90, with the test
+  below).
+- No depth write, and no depth bias: the executable imports no bias call.
+- Query `2i` counts with the depth function `ALWAYS` (`0x1c00000`), `2i + 1` with `LESS_EQUAL` (`0xc00000`), and
+  `VisQuery_Resolve` divides: **ratio = sphere fragments in front of the scene / all of the sphere's fragments**. What the
+  frame clips is in neither count.
+- It runs at the end of the pass with layer id 7, after `LensFlare_Draw`, into the native target with 4x multisampling.
+  The opaque scene is in the depth buffer by then: track, the craft's **own hull** and every other craft.
+
+**The test, with none of our renderer in it.** A ray caster over the disc's own hull and track meshes, posed from the
+guest memory of runs A, B and C, with the camera, the centre and the radius above and no free constant. AG Systems' ships
+differ in where the nozzle sits (the memory gives ship 3 apart from 1 and 2, which share it), so each slot's ship is known up
+to that:
+
+| Grid slot | A: original | A: predicted | B: original | B: predicted | C: original | C: predicted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 (145 units) | 0.60 | 0.61 to 0.62 | 0.60 | 0.61 to 0.62 | 0.64 | 0.61 to 0.62 |
+| 2 (124) | 0.23 | 0.28 to 0.30 | 0.23 | 0.28 to 0.30 | 0.25 | 0.28 to 0.30 |
+| 3 (106) | 0.62 | 0.60 to 0.62 | 0.65 | 0.60 to 0.62 | 1.00 | 1.00 |
+| 4 (84) | 0.25 | 0.25 to 0.28 | 0.63 | 0.66 | 0.28 | 0.26 to 0.29 |
+| 5 (67) | 0.99 | 0.99 | 0.99 | 0.99 | 0.60 | 0.60 to 0.62 |
+| 6, the centre rival (45) | 0.61 | 0.60 to 0.61 | 0.60 | 0.60 to 0.61 | 0.61 | 0.60 to 0.61 |
+| 7 (31) | 0.97 | 0.97 | 0.59 | 0.59 to 0.60 | 0.97 | 0.97 |
+| 8, the player (4.5) | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+
+The far face is excluded (0.31 to 0.48 where the original reads 0.60 to 0.99). Without the other craft slots 2 and 4
+would read 0.62, so they are in the depth buffer. **The ratio is the ship's**: AG Systems 3 shows its whole sphere, 1 and 2
+three fifths of it.
+
+### The line-up moves the centre rival
+
+All three runs hold the seven rivals the event authors, two of them AG Systems 3, in a different slot order each time: the
+event sets `M_BSHUFFLEGAMEMODEGRID` ([2048-grid-field.md](../../../gameplay/2048-grid-field.md)). Ours reads the seven and
+not the shuffle, so ship 3 is always in slot 6, the centre rival, and **in a normal race that rival still reads
+1.00 and sits on the cap**. No captured run had ship 3 in slot 6 (it was 1 or 2 each time); in slots 3, 5 and 7 the original
+reads that ship at 0.97 to 1.00, and at 0.63 in slot 4 behind another craft. Comparing a slot across the two games needs the same ship in
+it; the tables below give ours the original's order with a throwaway override.
+
+## The query is drawn one update late (confidence 88)
+
+`VisQuery_Set` writes one buffer and `VisQuery_DrawAll` reads the other, so the sphere sits where the craft was one update
+ago, against the scene and camera of now. An update is 1/30 s ("The update rate"), and that is the `speed / 30` above.
+Over 127 moving samples of run C the centre of now predicts the ratio 0.23 too low on average, the lagged one 0.015 too
+high with a median error of 0.000. At 150 units a second the sphere trails by 5 units, clear of the hull: that is why a
+ratio of 0.6 on the grid climbs to about 1 in the second after GO.
+
+About 8 % of the reads in steady flight still fall near 0.6. Whether that is an update the emulator skipped is open.
+
+Ours subtracts `linear_velocity / 30`. Nothing else lags: ours reads the ratio on the frame it draws, the original one or
+two frames later.
+
+## The jitter's cadence (confidence 88)
+
+`EngineFlare_Update` draws the jitter once per update, so 30 times a second. Ours holds each draw for two 60 Hz ticks on
+2048 (`SpriteTuning::jitter_ticks`) and one on HD. The held tick still takes its number from the craft's exhaust stream, so
+everything else drawn from that stream is unchanged.
+
+## Omega has no such query (checked, differs; confidence 72)
+
+Omega is not open in the shared Ghidra project window, so this is a census of both `eboot.bin` files (v1.0 and v1.07).
+`RenderPrimitives.cpp` and `EngineFlare_Importer.cpp` are compiled in. The only writers of the PS4's occlusion packets
+(`EVENT_WRITE` with events `0x38` / `0x39`) are two copies of the graphics library's query functions (v1.07 file offsets
+`0x1fe670`, `0x1fe8e0`, `0x246c20`, `0x246df0`), and **nothing calls them**: no direct call or jump and no address-taking
+`lea`, while functions beside the first copy have up to 17 callers. What scales Omega's engine flare instead, if anything, is
+unread, and its sun uses a depth-only target of its own ([lens-flare.md](../ps4-omega-eu/lens-flare.md)). Ours keeps HD's
+law there.
+
+## The ratio, ours beside the original (2026-12-16, lane `2048-flare-query`)
+
+`2048 - Event 2`, the grid, ours at 960 x 544 with the original's line-up per run, read back from the occlusion target with
+a throwaway debug copy. Slots 1, 2, 5 and 7 hold no lit glow of ours at that moment, so ours does not query them.
+
+| Slot, run | `main` before | ours now | original |
+| --- | ---: | ---: | ---: |
+| 3, A (ship 1 or 2) | 0.87 to 0.90 | 0.64 to 0.67 | 0.62 |
+| 3, C (ship 3) | 1.00 | 1.00 | 1.00 |
+| 4, A (behind slot 6) | 0.45 to 0.56 | 0.26 to 0.33 | 0.25 |
+| 4, B (ship 3) | 0.64 to 0.71 | 0.59 to 0.67 | 0.63 |
+| 5, B (ship 3) | 1.00 | 0.99 to 1.00 | 0.99 |
+| 5, C (ship 1 or 2) | 0.87 to 0.94 | 0.59 to 0.75 | 0.60 |
+| 6, A, B, C: the centre rival | 0.89 to 0.95 | 0.61 to 0.64 | 0.60 to 0.61 |
+
+Slot 5 is lit only near GO; the top of its range, and slot 3's in a longer run, are the first moments of the launch. The
+centre rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540
+picture). In a split race, either cut, it reads 0.61 to 0.66 in both views. A rival partly behind another craft differs by up to
+0.09 between the two cuts; the cause is not traced.
 
 ## The alpha, ours beside the original (2026-12-16)
 
-`2048 - Event 2`, lit flares only (query ratio above 0.1). Ours is read back from the occlusion target with a throwaway
-debug copy: every 8th tick from 280 to 920 with the accelerator held, every 6th from 178 to 268 on the grid. The
-original is every agreeing before/after pair of runs A, B and C. Not aligned trajectories.
+Lit flares only (ratio above 0.1), every frame. The original is every agreeing before/after pair of the same run. Same
+line-up (the override above), accelerator held; not aligned trajectories.
 
-| Held after GO, all rivals | n | mean | sd | on the 0.75 cap |
+| Grid, the centre rival | mean | sd | on the 0.75 cap |
+| --- | ---: | ---: | ---: |
+| `main` before | 0.750 | 0.000 | 100 % |
+| ours now | 0.552 | 0.014 | 0 % |
+| original, runs A, B, C | 0.505, 0.565, 0.510 | 0.005 to 0.015 | 0 % |
+
+| Held after GO, all rivals | n | mean | sd | on the cap |
 | --- | ---: | ---: | ---: | ---: |
-| ours before | 284 | 0.607 | 0.155 | 25 % |
-| ours, scale and jitter | 277 | 0.562 | 0.189 | 21 % |
-| original, run B | 150 | 0.529 | 0.258 | 46 % |
-| original, run C | 153 | 0.599 | 0.227 | 55 % |
+| `main` before, line-up B / C | 1249 / 1295 | 0.523 / 0.504 | 0.228 / 0.219 | 24 % / 14 % |
+| ours now, line-up B / C | 1375 / 1421 | 0.502 / 0.486 | 0.237 / 0.243 | 26 % / 24 % |
+| original, run B / C | 150 / 153 | 0.529 / 0.599 | 0.258 / 0.227 | 46 % / 55 % |
 
-| Grid, the centre rival | n | mean | sd | on the cap |
-| --- | ---: | ---: | ---: | ---: |
-| ours, before and after | 16 | 0.750 | 0.000 | 100 % |
-| original, runs A, B, C | 2, 2, 6 | 0.505, 0.565, 0.510 | 0.005 to 0.015 | 0 % |
+The grid agrees. After GO the spread does too, and ours is on the cap about half as often. That is the opposite of "too
+static", and it is not the query: the ratio is above 0.95 on 39 to 40 % of ours' reads, up from 16 to 23 %. Where the rivals are,
+how far ahead and how often hidden by one another is the races' own; it is not separated here.
 
-After GO ours is no longer clearly flatter: the spread is near the original's and ours sits on the cap less. On the
-grid it still is, for the centre rival alone, and the cause is the query above. The grid is unchanged by the view
-scale because every lit rival there is inside the full window at 0.906.
+**Pairs.** Sixteen 2048 race pairs re-rendered on a copy, `main` against this: 924 to 10,433 pixels change on each, mean grey
+by 0.04 at most. The error on the changed pixels falls on 7 and rises on 9, by 1.1 at most (`mall` 28.9 to 27.8): the rivals in
+a pair are not the original's ships slot for slot, so a pair does not test this. The ten Zone pairs and the pickup pair, five HD and Fury pairs and four Omega pairs change by 0 pixels.
+
+**Frame cost.** Full Mall grid, 1920 x 1080, RX 7800 XT, two interleaved runs each, the sum of the timed GPU spans: 1.75 ms
+before, 1.59 ms now (load average 23 to 60, so GPU timestamps only). With 32 x 32 rays a sphere it was 1.85 ms: that loop runs
+after the sun's in the same wave. In a two-player split the two scene passes are unchanged (1.249 and 1.245 ms, load 38 to 62);
+the bench does not time the query pass there.
 
 ## What ours does, and the pairs (2026-12-14)
 
@@ -406,12 +506,12 @@ reset); the clamp hid it. With the query's ratio in the product the value drops 
 | ratio read | 0.61 | 0.66 | 0.63 | 0.64 | 0.63 | 0.64 | 0.52 | 0.41 |
 | new alpha, `min(base * ratio, 0.75)` | 0.53 | 0.51 | 0.54 | 0.56 | 0.55 | 0.57 | 0.48 | 0.39 |
 
-**How the ratio is found.** The sun flare's occlusion pass (`oag_fx::sun_flare`, shader `sun_occlusion.wesl`) writes one
-texel per craft slot next to the sun's, in the same pass, on the frame it is drawn: the share of a 32 x 32 grid over a
-disc whose depth passes `probe depth <= scene depth` (samples off the frame fail). The disc is the authored
-`Flare Occluder Radius` 1.2 (radius 0.6, as the sun's disc takes `size / 2`) at the flare moved 0.75 world units back
-along the node (**ours, chosen**; the original's centre is elsewhere, "Where the query sits"), projected like the
-sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
+**How the ratio is found** (shape, place and lag as of lane `2048-flare-query`). The sun flare's occlusion pass (`oag_fx::sun_flare`, shader `sun_occlusion.wesl`) writes one
+texel per craft slot next to the sun's, in the same pass, on the frame it is drawn. A 16 x 16 grid spans the sphere's own
+silhouette, cut to the view. Each ray that meets the sphere tests the depth of its near face against the scene; the texel is
+passes over rays that met it. **So the ratio is a share of the sphere's picture and not a pixel count**, whatever the window,
+render scale or split: a test reads one wall at 960 x 544, 1080p, 4K and both split cuts, all within 0.05 of 0.75. The
+original's count is of 960 x 544 with 4x multisampling. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
 sprite quads leave the shared mesh pass for the sun flare's pass over the resolved scene, depth-tested there against the
 same depth (less, no write): `sun_flare.wesl` takes `alpha = min(base * ratio, Opacity Max)`, draws nothing at a ratio
 of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter + Radius * alpha` and the `Flare Size
@@ -420,7 +520,7 @@ every other title keeps its law and its path (the HD grid shots are 0 changed pi
 `chenghou-project`). A circuit that clears `Use Lens Flare` still gets the pipeline, with no sun quads.
 The ramp is `clamp((time - +0x104) * 5, 0, 1)`; `+0x104` is a random start per craft ("The start delay").
 
-**Ratios on the Mall grid, ours beside the original's live reads** (tick 178; ours read back from the occlusion target
+**Ratios on the Mall grid with the flat disc ours drew first** (superseded by "The ratio, ours beside the original"; tick 178; ours read back from the occlusion target
 with a throwaway debug copy, not kept):
 
 | rival, distance | ours | original boot 1 | original boot 2 |

@@ -153,3 +153,26 @@ fn a_sun_behind_the_camera_places_nothing() {
     assert!((p.probe.centre[0] - 960.0).abs() < 1e-3 && (p.probe.centre[1] - 540.0).abs() < 1e-3);
     assert!(p.probe.depth > 0.0 && p.probe.depth < 1.0);
 }
+
+#[test]
+fn a_query_spheres_bounds_are_its_silhouette_cut_to_the_frame() {
+    let lens = Mat4::from_cols_array(&[
+        1.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.1, 0.0,
+    ]);
+    // Dead ahead the silhouette is a cone of half-angle `asin(r / d)`.
+    let ahead = SphereProbe::new(Vec3::new(0.0, 0.0, -20.0), 1.2, lens);
+    let tan = (1.2_f32 / 20.0).asin().tan();
+    let expected = [-tan, -2.0 * tan, tan, 2.0 * tan];
+    for (got, want) in ahead.bounds.iter().zip(expected) {
+        assert!((got - want).abs() < 1e-5, "{:?}", ahead.bounds);
+    }
+    // Half over the right edge, which is at `x = 20` there: cut at 1.
+    let edge = SphereProbe::new(Vec3::new(20.0, 0.0, -20.0), 1.2, lens);
+    assert!(edge.bounds[0] < 0.95 && edge.bounds[2] == 1.0, "{edge:?}");
+    for gone in [Vec3::new(30.0, 0.0, -20.0), Vec3::new(0.0, 0.0, 20.0)] {
+        assert_eq!(SphereProbe::new(gone, 1.2, lens), SphereProbe::default());
+    }
+    // Around the eye's own plane it may span the whole frame.
+    let beside = SphereProbe::new(Vec3::new(1.0, 0.0, -0.5), 1.2, lens);
+    assert_eq!(beside.bounds, [-1.0, -1.0, 1.0, 1.0]);
+}

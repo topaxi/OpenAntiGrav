@@ -9,7 +9,7 @@
 //!
 //! **Skips when there is no adapter.**
 
-use oag_core::math::{Vec3, camera};
+use oag_core::math::{Mat4, Vec3, camera};
 use oag_fx::sun_flare::{
     Atlas, Occlusion, Placement, Rays, Setup, SpriteCraft, SpriteLaw, Sprites, pipeline::Pipeline,
 };
@@ -57,12 +57,30 @@ fn red_sum(setup: &Setup, depth: f32, frames: usize) -> Option<u64> {
     red_sum_with(setup, depth, frames, None)
 }
 
+/// The lens every picture here is drawn through.
+fn lens(aspect: f32) -> Mat4 {
+    camera::perspective(60f32.to_radians(), aspect, 0.1, 10000.0)
+}
+
 /// [`red_sum`] with the engine-flare `sprites` placed beside the sun.
 fn red_sum_with(
     setup: &Setup,
     depth: f32,
     frames: usize,
     sprites: Option<&Sprites>,
+) -> Option<u64> {
+    let whole = [0.0, 0.0, SIZE as f32, SIZE as f32];
+    red_sum_on(setup, depth, frames, sprites, [SIZE, SIZE], whole)
+}
+
+/// [`red_sum_with`] into a `target` of another size, drawn on `viewport` of it.
+fn red_sum_on(
+    setup: &Setup,
+    depth: f32,
+    frames: usize,
+    sprites: Option<&Sprites>,
+    target: [u32; 2],
+    viewport: [f32; 4],
 ) -> Option<u64> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
@@ -73,8 +91,8 @@ fn red_sum_with(
     let pipeline = Pipeline::new(&device, &queue, format, SceneStore::Computed, false, setup)
         .expect("white textures build");
     let size = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
+        width: target[0],
+        height: target[1],
         depth_or_array_layers: 1,
     };
     let texture = |format, usage| {
@@ -101,12 +119,11 @@ fn red_sum_with(
     );
     let colour_view = colour.create_view(&Default::default());
     let view = camera::look_at(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
-    let projection = camera::perspective(60f32.to_radians(), 1.0, 0.1, 10000.0);
     let placement = Placement::with_sprites(
         setup,
         view,
-        projection,
-        [0.0, 0.0, SIZE as f32, SIZE as f32],
+        lens(viewport[2] / viewport[3]),
+        viewport,
         sprites,
     )
     .expect("the sun or a sprite is in view");
@@ -147,7 +164,7 @@ fn red_sum_with(
     }
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("sun flare readback"),
-        size: u64::from(SIZE * SIZE * 4),
+        size: u64::from(target[0] * target[1] * 4),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -158,7 +175,7 @@ fn red_sum_with(
             buffer: &readback,
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(SIZE * 4),
+                bytes_per_row: Some(target[0] * 4),
                 rows_per_image: None,
             },
         },
@@ -248,7 +265,18 @@ fn sprite_sum(depth: f32, probe_x: f32) -> Option<u64> {
 
 /// [`sprite_sum`] with the sprite's own `texture` and sampler LOD `bias`.
 fn sprite_sum_with(texture: Atlas, bias: f32, depth: f32, probe_x: f32) -> Option<u64> {
-    let sprites = Sprites {
+    let sprites = sprite_at(Vec3::new(0.0, 0.0, -20.0), Vec3::new(probe_x, 0.0, -20.0));
+    red_sum_with(
+        &Setup::sprites_only(texture, bias),
+        depth,
+        1,
+        Some(&sprites),
+    )
+}
+
+/// One sprite at `centre` with its query at `probe`, its size growing with its alpha.
+fn sprite_at(centre: Vec3, probe: Vec3) -> Sprites {
+    Sprites {
         law: SpriteLaw {
             radius_min: 0.5,
             radius: 1.0,
@@ -262,28 +290,127 @@ fn sprite_sum_with(texture: Atlas, bias: f32, depth: f32, probe_x: f32) -> Optio
         },
         crafts: vec![SpriteCraft {
             slot: 2,
-            centre: Vec3::new(0.0, 0.0, -20.0),
-            probe: Vec3::new(probe_x, 0.0, -20.0),
+            centre,
+            probe,
             base: 0.8,
             jitter: 0.0,
         }],
+    }
+}
+
+/// The depth of a plane `distance` ahead of the camera.
+fn plane(distance: f32) -> f32 {
+    let lens = lens(1.0);
+    lens.w_axis.z / distance - lens.z_axis.z
+}
+
+/// The visibility ratio a query sphere of radius 1.2 reads against a scene of one plane at
+/// `wall`, or against the sky, off the light of a sprite whose size does not move: the light is
+/// then the ratio times the light over the sky.
+fn ratio(probe: Vec3, wall: Option<f32>, target: [u32; 2], viewport: [f32; 4]) -> Option<f32> {
+    let sprites = |probe| Sprites {
+        law: SpriteLaw {
+            radius_min: 4.0,
+            radius: 0.0,
+            jitter_span: 0.0,
+            opacity_max: 1.0,
+            size_clamp: 10.0,
+            scale: 1.0,
+            aspect: 1.0,
+            cutoff: 0.0,
+            occluder_radius: 1.2,
+        },
+        crafts: vec![SpriteCraft {
+            slot: 2,
+            // In front of every plane here, so the scene hides the query and never the quad.
+            centre: Vec3::new(0.0, 0.0, -10.0),
+            probe,
+            base: 1.0,
+            jitter: 0.0,
+        }],
     };
-    red_sum_with(
-        &Setup::sprites_only(texture, bias),
-        depth,
-        1,
-        Some(&sprites),
-    )
+    let light = |probe, depth| {
+        red_sum_on(
+            &Setup::sprites_only(white(2), 0.0),
+            depth,
+            1,
+            Some(&sprites(probe)),
+            target,
+            viewport,
+        )
+    };
+    let open = light(Vec3::new(0.0, 0.0, -20.0), 1.0)?;
+    assert!(open > 0, "a free sprite draws");
+    Some(light(probe, wall.map_or(1.0, plane))? as f32 / open as f32)
+}
+
+const WHOLE: [f32; 4] = [0.0, 0.0, SIZE as f32, SIZE as f32];
+
+/// The query is the near face of a sphere of the authored radius (`engine-flare.md`, "The
+/// query's primitive"). A plane `h` in front of the centre leaves the cap above it: `1 - h^2 /
+/// r^2` of the disc. A flat disc at the centre's depth reads 0 for every one, the far face reads
+/// 0, and a sphere of half the radius 0 from 0.6 on.
+#[test]
+fn a_query_sphere_shows_the_cap_that_stands_out_of_a_wall() {
+    let at = Vec3::new(0.0, 0.0, -20.0);
+    let Some(through) = ratio(at, Some(20.0), [SIZE, SIZE], WHOLE) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    assert!(
+        (through - 1.0).abs() < 0.02,
+        "a wall at the centre: {through}"
+    );
+    for h in [0.3_f32, 0.6, 0.9] {
+        let share = ratio(at, Some(20.0 - h), [SIZE, SIZE], WHOLE).expect("an adapter");
+        let cap = 1.0 - h * h / 1.44;
+        assert!((share - cap).abs() < 0.05, "{h}: {share} against {cap}");
+    }
+    let hidden = ratio(at, Some(18.0), [SIZE, SIZE], WHOLE).expect("an adapter");
+    assert_eq!(hidden, 0.0, "a sphere behind the wall");
+}
+
+/// The ratio is a share of the sphere's own picture: the same at the Vita's frame, at 1080p, at
+/// 4K and in half of a split, where the original only ever had one size.
+#[test]
+fn the_query_ratio_does_not_depend_on_the_targets_size() {
+    // Far enough that the sphere is about five pixels across its radius in the smallest frame.
+    let at = Vec3::new(0.0, 0.0, -110.0);
+    let wall = Some(109.4);
+    let cases = [
+        ([960, 544], [0.0, 0.0, 960.0, 544.0]),
+        ([1920, 1080], [0.0, 0.0, 1920.0, 1080.0]),
+        ([3840, 2160], [0.0, 0.0, 3840.0, 2160.0]),
+        ([1920, 1080], [0.0, 540.0, 1920.0, 540.0]),
+        ([1920, 1080], [960.0, 0.0, 960.0, 1080.0]),
+    ];
+    for (target, viewport) in cases {
+        let Some(share) = ratio(at, wall, target, viewport) else {
+            eprintln!("no adapter: skipped");
+            return;
+        };
+        assert!((share - 0.75).abs() < 0.05, "{viewport:?}: {share}");
+    }
+}
+
+/// What the frame cuts off a query is in neither of its counts, as a clipped fragment is not: a
+/// sphere half off an open frame reads 1, one wholly off it 0.
+#[test]
+fn the_frame_cuts_a_query_out_of_both_its_counts() {
+    let edge = 20.0 * 30f32.to_radians().tan();
+    let Some(half) = ratio(Vec3::new(edge, 0.0, -20.0), None, [SIZE, SIZE], WHOLE) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    assert!((half - 1.0).abs() < 0.02, "{half}");
+    let gone = ratio(Vec3::new(edge + 3.0, 0.0, -20.0), None, [SIZE, SIZE], WHOLE);
+    assert_eq!(gone, Some(0.0));
 }
 
 /// The query's share multiplies the alpha and so the size: a covered query draws nothing, one
-/// with half its disc off the frame draws less than half of a free one, and a free one is the
-/// law's own alpha. Dropping the ratio from the vertex stage turns the first two red.
+/// whose sphere half stands out of a wall draws less than a free one. Dropping the ratio from the vertex stage turns both red.
 #[test]
 fn a_sprites_alpha_and_size_follow_its_visibility_query() {
-    // The frame's half width at the sprite's depth is `20 tan 30 deg`: a query there has half
-    // its disc on the frame.
-    let edge = 20.0 * 30f32.to_radians().tan();
     let Some(free) = sprite_sum(1.0, 0.0) else {
         eprintln!("no adapter: skipped");
         return;
@@ -291,10 +418,21 @@ fn a_sprites_alpha_and_size_follow_its_visibility_query() {
     assert!(free > 0, "a free sprite draws");
     let covered = sprite_sum(0.0, 0.0).expect("the adapter was there a moment ago");
     assert_eq!(covered, 0, "a covered sprite draws");
-    let half = sprite_sum(1.0, edge).expect("the adapter was there a moment ago");
-    // Alpha 0.4 not 0.8, and a half-height of 0.9 not 1.3: about a quarter of the light.
-    let share = half as f64 / free as f64;
-    assert!((0.1..0.35).contains(&share), "half {half}, free {free}");
+    // A wall through the query's sphere and behind the quad: 0.84 in front of its centre, so half
+    // of the sphere's picture passes. Alpha 0.4 not 0.8, and a half-height of 0.9 not 1.3: about a
+    // quarter of the light.
+    let sprites = sprite_at(Vec3::new(0.0, 0.0, -18.0), Vec3::new(0.0, 0.0, -20.0));
+    let light = |depth| {
+        red_sum_with(
+            &Setup::sprites_only(white(2), 0.0),
+            depth,
+            1,
+            Some(&sprites),
+        )
+        .expect("the adapter was there a moment ago")
+    };
+    let share = light(plane(19.16)) as f64 / light(1.0) as f64;
+    assert!((0.15..0.35).contains(&share), "{share}");
 }
 
 /// A 64 x 64 sprite texture whose base level is transparent and every level below it opaque white.

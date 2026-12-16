@@ -20,8 +20,10 @@
 //!   in the census authors it.
 //! - Quads are square on the viewport drawn.
 //! - Omega's cone is probed in this frame's depth inside the screen; a sample off the screen
-//!   counts as open sky. 2048's primitive is a disc of radius `size / 2`; samples off the screen
-//!   count in neither total, as a clipped query fragment does not.
+//!   counts as covered. 2048's sun query is probed as a disc of radius `size / 2` at the
+//!   centre's depth, its samples off the screen counted as covered; the original draws a sphere
+//!   of radius `size` and clips it (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`,
+//!   "The query's primitive"), as the sprites' probes here do ([`SphereProbe`]).
 //! - 2048's sun disc is drawn only over the sky (its depth test at 0.9 is not mapped onto our
 //!   depth range).
 //! - A view whose occlusion has no history starts settled (2048's recovery ramp begins at the
@@ -132,7 +134,7 @@ pub struct SpriteLaw {
     pub aspect: f32,
     /// A ratio at or below this draws nothing.
     pub cutoff: f32,
-    /// `Flare Occluder Radius`, the query's size in world units.
+    /// `Flare Occluder Radius`, the query sphere's radius in world units.
     pub occluder_radius: f32,
 }
 
@@ -143,7 +145,7 @@ pub struct SpriteCraft {
     pub slot: usize,
     /// The flare's world position.
     pub centre: Vec3,
-    /// The query's centre: the flare moved back along the node.
+    /// The query's centre ([`crate::exhaust::hd::sprite_query_centre`]).
     pub probe: Vec3,
     /// Everything of the alpha before the query's ratio.
     pub base: f32,
@@ -325,6 +327,63 @@ pub struct Probe {
     pub depth: f32,
 }
 
+/// One engine-flare sprite's visibility query: a world-space sphere, of which the faces towards
+/// the camera are tested less-equal against the scene's depth
+/// (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`, "The query's primitive").
+///
+/// It is kept in view space and sampled on a fixed grid over [`Self::bounds`], so the ratio is a
+/// share of the sphere's picture whatever the window, the render scale or the split.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SphereProbe {
+    /// The centre in view space (x right, y up, the camera looking down -z).
+    pub centre: [f32; 3],
+    /// World units; 0 for a slot that draws no sprite.
+    pub radius: f32,
+    /// The part of the frame its silhouette spans: `x0, y0, x1, y1` in normalised device
+    /// coordinates, cut to the frame, as the original's clipped fragments count in neither total.
+    pub bounds: [f32; 4],
+}
+
+impl SphereProbe {
+    /// The probe of a sphere at `centre` (view space) under a perspective `projection`, or the
+    /// empty probe when no part of it is in the frame.
+    #[must_use]
+    pub fn new(centre: Vec3, radius: f32, projection: Mat4) -> Self {
+        let ahead = -centre.z;
+        if ahead <= -radius || radius <= 0.0 {
+            return Self::default();
+        }
+        // The slopes of the two planes through the eye that touch the sphere, per axis; a sphere
+        // around the eye's own plane has none and may span the whole frame.
+        let span = |side: f32, scale: f32, shear: f32| {
+            let (near, far) = if ahead > radius {
+                let reach = radius
+                    * (side * side + ahead * ahead - radius * radius)
+                        .max(0.0)
+                        .sqrt();
+                let over = ahead * ahead - radius * radius;
+                (
+                    scale * (side * ahead - reach) / over - shear,
+                    scale * (side * ahead + reach) / over - shear,
+                )
+            } else {
+                (-1.0, 1.0)
+            };
+            (near.max(-1.0), far.min(1.0))
+        };
+        let (x0, x1) = span(centre.x, projection.x_axis.x, projection.z_axis.x);
+        let (y0, y1) = span(centre.y, projection.y_axis.y, projection.z_axis.y);
+        if x0 >= x1 || y0 >= y1 {
+            return Self::default();
+        }
+        Self {
+            centre: centre.to_array(),
+            radius,
+            bounds: [x0, y0, x1, y1],
+        }
+    }
+}
+
 /// Everything one view's draw needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placement {
@@ -333,7 +392,9 @@ pub struct Placement {
     /// The occlusion probe.
     pub probe: Probe,
     /// The sprite probes, by craft slot.
-    pub sprite_probes: [Probe; MAX_SPRITES],
+    pub sprite_probes: [SphereProbe; MAX_SPRITES],
+    /// The view's projection, which the sprite probes' rays and depths come from.
+    pub projection: Mat4,
     /// The sprites; their world to screen matrix and camera axes ride with them.
     pub sprites: Vec<SpriteVertex>,
     /// The sprite law and the matrix the vertex stage draws them with.
@@ -585,23 +646,17 @@ impl Placement {
             radius: 0.0,
             depth: 0.0,
         };
-        let mut sprite_probes = [unused; MAX_SPRITES];
+        let mut sprite_probes = [SphereProbe::default(); MAX_SPRITES];
         let mut drawn = Vec::new();
         let mut sprite_view = None;
         if let Some(sprites) = sprites.filter(|s| !s.crafts.is_empty()) {
             let view_projection = projection * view;
             for craft in sprites.crafts.iter().filter(|c| c.slot < MAX_SPRITES) {
-                let at = view_projection * craft.probe.extend(1.0);
-                if at.w > 0.0 {
-                    sprite_probes[craft.slot] = Probe {
-                        centre: pixel([at.x / at.w, at.y / at.w]),
-                        radius: sprites.law.occluder_radius * 0.5 / at.w
-                            * projection.y_axis.y
-                            * 0.5
-                            * h,
-                        depth: at.z / at.w,
-                    };
-                }
+                sprite_probes[craft.slot] = SphereProbe::new(
+                    view.transform_point3(craft.probe),
+                    sprites.law.occluder_radius,
+                    projection,
+                );
                 drawn.push(SpriteVertex {
                     slot: craft.slot,
                     centre: craft.centre,
@@ -622,6 +677,7 @@ impl Placement {
             quads,
             probe,
             sprite_probes,
+            projection,
             sprites: drawn,
             sprite_view,
             viewport,

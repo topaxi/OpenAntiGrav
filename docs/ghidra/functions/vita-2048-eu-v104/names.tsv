@@ -482,10 +482,10 @@
 0x8127e30a	function	LensFlare_UpdateVisibility	85	lens-flare.md
 0x815249a8	data	g_VisQuery	80	lens-flare.md
 0x8129e394	function	VisQuery_Register	80	lens-flare.md
-0x8129e3f0	function	VisQuery_Set	75	lens-flare.md
+0x8129e3f0	function	VisQuery_Set	85	lens-flare.md
 0x8129e460	function	VisQuery_GetRatio	85	lens-flare.md
 0x8129e104	function	VisQuery_Resolve	80	lens-flare.md
-0x8129e1e4	function	VisQuery_DrawAll	75	lens-flare.md
+0x8129e1e4	function	VisQuery_DrawAll	88	lens-flare.md
 0x8121476a	function	AiTrack_LocatePosition	80	ai-locate.md
 0x81214150	function	AiTrack_LocateCandidates	75	ai-locate.md
 0x81214074	function	AiTrack_NearestPointOnPath	80	ai-locate.md
@@ -666,6 +666,13 @@
 0x81271dae	function	EngineFlare_ResetStart	85	engine-flare.md
 0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
 0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md
+0x81524974	data	g_RenderPrimitives	85	engine-flare.md
+0x81296a1a	function	RenderPrimitives_BuildMeshes	80	engine-flare.md
+0x81295336	function	RenderPrimitives_BuildSphereFlat	88	engine-flare.md
+0x81297558	function	RenderPrimitives_DrawSphere	88	engine-flare.md
+0x81297020	function	RenderPrimitives_Draw	82	engine-flare.md
+0x8129e0f2	function	VisQuery_SwapBuffers	85	engine-flare.md
+0x8194c244	data	g_VisQuery_WriteIndex	88	engine-flare.md
 # 2026-12-16 2048-missile-fuse: what ends a Missile
 0x811f981a	function	MissileManager_Update	88	missile-endings.md
 0x811f9492	function	MissileManager_TestCraftHits	85	missile-endings.md

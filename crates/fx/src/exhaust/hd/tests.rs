@@ -584,3 +584,55 @@ fn the_radius_jitter_runs_both_ways_on_2048_and_one_way_on_hd() {
     assert_eq!(drawn(SpriteTuning::HD, 0.25), 0.25);
     assert_eq!(drawn(SpriteTuning::HD, 1.0), 1.0);
 }
+
+#[test]
+fn the_query_centre_sits_into_the_hull_and_takes_one_x_off_every_axis() {
+    let flare = Vec3::new(10.0, 2.0, -3.0);
+    // Facing -x: read live as `(-0.5625, 0.5625, 0.5625)`.
+    let offset = sprite_query_centre(flare, Vec3::NEG_X * 0.75, Vec3::ZERO) - flare;
+    assert!(
+        (offset - Vec3::new(-0.5625, 0.5625, 0.5625)).length() < 1e-6,
+        "{offset:?}"
+    );
+    // Facing -z, the Mall grid: no x, so 1.125 units straight into the hull.
+    let offset = sprite_query_centre(flare, Vec3::NEG_Z * 0.75, Vec3::ZERO) - flare;
+    assert!(
+        (offset - Vec3::new(0.0, 0.0, -1.125)).length() < 1e-6,
+        "{offset:?}"
+    );
+    // At 150 units a second it trails where that centre now is by 5: out behind the nozzle.
+    let offset = sprite_query_centre(flare, Vec3::NEG_Z * 0.75, Vec3::NEG_Z * 150.0) - flare;
+    assert!(
+        (offset - Vec3::new(0.0, 0.0, 3.875)).length() < 1e-6,
+        "{offset:?}"
+    );
+}
+
+#[test]
+fn a_2048_jitter_draw_is_held_for_two_ticks_and_an_hd_one_for_one() {
+    let changes = |tuning: SpriteTuning| {
+        let mut sprite = Sprite::with(tuning);
+        let mut n = 0.0;
+        let mut last = f32::NAN;
+        let mut changed = 0;
+        for _ in 0..40 {
+            sprite.advance(|| {
+                n += 0.01;
+                n
+            });
+            changed += u32::from(sprite.jitter() != last);
+            last = sprite.jitter();
+        }
+        (changed, n)
+    };
+    let held = SpriteTuning {
+        jitter_ticks: 2,
+        ..window_2048()
+    };
+    let (per_update, drawn) = changes(held);
+    assert_eq!(per_update, 20);
+    let (per_tick, hd_drawn) = changes(SpriteTuning::HD);
+    assert_eq!(per_tick, 40);
+    // The held ticks still take their random, so the craft's stream serves the rest unchanged.
+    assert_eq!(drawn, hd_drawn);
+}
