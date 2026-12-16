@@ -191,11 +191,10 @@ pub struct RaceView {
     /// Wipeout HD's exhaust states. Render-only; see `oag_fx::exhaust::hd`.
     pub(super) hd_trail: [exhaust::hd::Tube; MAX_SHIPS],
     pub(super) hd_trail_active: bool,
-    /// Slots flying a craft of the title's own 2048-era roster. The original registers no HD
-    /// ribbon for one, so its [`Self::hd_trail`] is never fed: it draws nothing and no craft
-    /// can fly into it (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The trail of a
-    /// native craft").
-    pub(super) native_crafts: [bool; MAX_SHIPS],
+    /// Slots whose craft lays no ribbon: 2048's own roster. Its [`Self::hd_trail`] is never fed, so
+    /// it draws nothing and no craft can fly into it
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The trail of a native craft").
+    pub(super) no_ribbon: [bool; MAX_SHIPS],
     /// The wake each native 2048 craft lays instead; `None` where the craft or the title has none.
     pub(super) wakes: [Option<Box<exhaust::wake::Wake>>; MAX_SHIPS],
     pub(super) hd_trail_red: [f32; MAX_SHIPS],

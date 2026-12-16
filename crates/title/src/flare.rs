@@ -121,6 +121,8 @@ pub struct NativeCraft {
     /// Whether the craft lays the two streams that bend the picture behind it. Omega keeps the
     /// craft and dropped the streams (`exhaust.md`, "The turbulence trail").
     pub wake: bool,
+    /// Whether the craft lays the exhaust ribbon of an HD-era craft.
+    pub ribbon: bool,
 }
 
 /// A per-team flare model: the stem beside the hull, and the two node groups

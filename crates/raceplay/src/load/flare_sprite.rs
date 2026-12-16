@@ -94,6 +94,16 @@ pub(super) fn native_crafts(
     })
 }
 
+/// Which slots lay no exhaust ribbon: the native craft, where the title leaves it off them.
+pub(super) fn without_ribbon(
+    title: &oag_title::Title,
+    native: [bool; oag_gameplay::MAX_SHIPS],
+) -> [bool; oag_gameplay::MAX_SHIPS] {
+    let bare = matches!(title.flare, oag_title::flare::Flare::PerTeam(authored)
+        if authored.native.is_some_and(|native| !native.ribbon));
+    native.map(|native| native && bare)
+}
+
 /// Which slots lay 2048's wake: its native craft, where the title draws it.
 pub(super) fn wakes(
     title: &oag_title::Title,
@@ -175,6 +185,20 @@ mod tests {
         assert!(!slots(oag_omega::TITLE, "Assegai_c1"));
         assert!(!slots(oag_hd::TITLE, "feisar"));
         assert!(!slots(oag_pulse::TITLE, "feisar"));
+    }
+
+    /// 2048's native craft go without the ribbon; every other title's craft lay one.
+    #[test]
+    fn only_2048_leaves_the_ribbon_off_its_native_craft() {
+        let mut native = [false; oag_gameplay::MAX_SHIPS];
+        native[1] = true;
+        assert_eq!(without_ribbon(oag_2048::TITLE, native), native);
+        for title in [&oag_omega::TITLE, &oag_hd::TITLE, &oag_pulse::TITLE] {
+            assert_eq!(
+                without_ribbon(title, native),
+                [false; oag_gameplay::MAX_SHIPS]
+            );
+        }
     }
 
     /// 2048's native craft lay a wake. Omega keeps the craft and dropped the wake.

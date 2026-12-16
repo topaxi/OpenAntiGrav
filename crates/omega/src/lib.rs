@@ -163,6 +163,9 @@ pub const TITLE: &Title = &Title {
         native: Some(oag_title::flare::NativeCraft {
             roster_dir: race::ERA_2048_SHIP_DIR,
             wake: false,
+            // The executable skips it, and no picture of the original shows its absence yet
+            // (`vita-2048-eu-v104/exhaust.md`, "The trail of a native craft").
+            ribbon: true,
         }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gnf",
         // HD's law: Omega's own draw is unread (`vita-2048-eu-v104/engine-flare.md`, "Cross-title").

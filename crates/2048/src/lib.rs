@@ -175,6 +175,7 @@ pub const TITLE: &Title = &Title {
         native: Some(oag_title::flare::NativeCraft {
             roster_dir: race::SHIP_DIR,
             wake: true,
+            ribbon: false,
         }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",
         // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.

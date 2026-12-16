@@ -142,6 +142,7 @@ impl Race {
             flame,
             ribbon,
             native_crafts,
+            no_ribbon,
             wakes,
             flare_delays,
             scenery_fx,
@@ -999,7 +1000,7 @@ impl Race {
                 // above: `hd::Tube::ready` gates on a full ring too.
                 hd_trail: [exhaust::hd::Tube::with(ribbon); MAX_SHIPS],
                 hd_trail_active: hd_trail.is_some(),
-                native_crafts,
+                no_ribbon,
                 wakes: std::array::from_fn(|slot| wakes[slot].then(|| super::wake::laid_by(slot))),
                 hd_trail_red: hd_trail.unwrap_or([0.0; MAX_SHIPS]),
                 ps2_trail,

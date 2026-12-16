@@ -92,7 +92,13 @@ in use. No ribbon slot also means no trail to fly into.
 Omega's renderer still walks the turbulence slots and stops on the assert "TurbulenceTrail::Allocate - Legacy
 turbulence trails not yet converted to the PS4" (`0x0189017a`, in `0x0167a020`) if one is in use. Nothing allocates one.
 
-**Wired:** a native craft's ribbon is never fed, on 2048 and on Omega. **Omega: ported.**
+**Wired:** a native craft's ribbon is never fed on 2048 (`oag_title::flare::NativeCraft::ribbon`).
+
+**Omega: checked, applies, not wired.** The branch is read and no picture confirms it, so its native craft keep the
+ribbon. The one frame of the original with a native craft at speed (Feisar2048, Zone, Capital Reach, zone 5, on the PC
+port) cannot decide it: from the player's camera the ribbon stands edge-on and fades, and ours with and without it differ by
+0.04 % there. A rival's native craft seen from the side at speed would. The same frame does show the flame's streaks
+close beside the name plate, where the fixed width puts them, and not further out, where HD's growing width does.
 
 ## The turbulence trail
 
@@ -163,6 +169,10 @@ do; the original's stand about 25 pixels of 544 lower. That is open: the streams
 **Wired** as `oag_fx::exhaust::wake` behind `oag_title::flare::NativeCraft::wake`. Ours evaluates each point's motion and
 fade at its real age instead of once an update, so the wake moves between ticks. The glow's scale is the original's only
 because 2048's output scale is 1 in ours.
+
+The pass copies the resolved scene once, only on a frame that has a wake. No other copy could serve: the refraction
+pass's target ([refraction-pass.md](refraction-pass.md)) holds the tagged meshes alone at half size, and the bloom's
+first target is made from the scene with the wake in it.
 
 **Omega: checked, differs.** Its code for this is not converted and nothing allocates a slot (above), so no Omega craft
 has a wake.

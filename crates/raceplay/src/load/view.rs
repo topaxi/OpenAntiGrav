@@ -1203,6 +1203,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         flame: flare_sprite::flame(craft_title),
         ribbon: flare_sprite::ribbon(craft_title),
         native_crafts,
+        no_ribbon: flare_sprite::without_ribbon(craft_title, native_crafts),
         wakes: flare_sprite::wakes(craft_title, native_crafts),
         flare_delays: flare_sprite::delays(craft_title, slot_teams),
         scenery_fx: Default::default(),

@@ -94,4 +94,13 @@ fn a_wake_tints_the_picture_and_adds_its_glow() {
     near(lit[SIZE as usize / 2], [0.65, 0.65, 0.9], "the glow");
     let hidden = drawn(&device, &queue, &placement(0.4), 0.5);
     near(hidden[SIZE as usize / 2], grey, "behind a wall");
+    // A split view or a lowered resolution draws into part of the target.
+    let part = Placement {
+        viewport: [16.0, 8.0, 16.0, 16.0],
+        ..placement(0.0)
+    };
+    let part = drawn(&device, &queue, &part, 1.0);
+    near(part[24], [0.25, 0.25, 0.5], "the centre of the part drawn");
+    near(part[SIZE as usize / 2], grey, "the part's edge");
+    near(part[8], grey, "outside the part");
 }

@@ -556,7 +556,7 @@ fn a_native_craft_lays_no_hd_ribbon() {
     let mut race = race_with_a_grid();
     race.view.hd_trail_active = true;
     race.view.nozzles = vec![Some(Vec3::ZERO); oag_gameplay::MAX_SHIPS];
-    race.view.native_crafts[0] = true;
+    race.view.no_ribbon[0] = true;
     for _ in 0..oag_fx::exhaust::hd::SAMPLES {
         race.tick(&oag_gameplay::PlayerInputs::none());
     }
