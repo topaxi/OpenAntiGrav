@@ -257,6 +257,13 @@ fn a_simulation_track_or_campaign_mod_changes_the_lan_fingerprint() {
         let dir = base(&format!("fingerprint-{folder}"));
         fingerprint_mod(&dir, folder, extra, files);
         assert_ne!(fingerprint_of(&dir), none, "a {folder} mod changes a race");
+        // A lobby's server room leaves out what runs code, and only that.
+        let facts = load(&dir, &BTreeSet::new()).race_facts("Wipeout Pulse", &Default::default());
+        let code: Vec<_> = facts.mods.iter().map(|m| m.whole).collect();
+        assert_eq!(
+            facts.runs_code,
+            if folder == "sim" { code } else { Vec::new() }
+        );
         let off = load(&dir, &off(&[&format!("test.{folder}")]))
             .race_facts("Wipeout Pulse", &Default::default())
             .content();
