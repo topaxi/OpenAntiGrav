@@ -1380,8 +1380,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         }
     }
     lod_bias::finish_effects(&mut loaded, title.looks.every_texture_lod_levels());
-    // The engine-flare sprites take the texture's LOD bias above. They draw in the sun flare's pass (their visibility query reads this
-    // frame's depth there), so a circuit with no sun flare still gets the pipeline.
+    // After `finish_effects`, which sets the LOD bias the sprites take from the texture. They
+    // draw in the sun flare's pass (their visibility query reads this frame's depth there), so
+    // a circuit with no sun flare still gets the pipeline.
     if loaded.view.flare_sprite.has_query() {
         sun_flare::attach_sprites(
             &mut loaded.view.scenery_fx.sun_flare,
