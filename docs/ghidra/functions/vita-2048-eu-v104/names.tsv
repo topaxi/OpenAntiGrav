@@ -676,3 +676,12 @@
 
 
 0x81263db8	function	Sound_PlayByName	80	menu-sounds.md
+
+
+0x8134f678	function	Scream_OpRandomPitchbend	90	handler-modulators.md
+0x81356642	function	Scream_MarkVoicesForPitch	80	handler-modulators.md
+0x81351f6a	function	Scream_LfoStart	90	handler-modulators.md
+0x81351cd4	function	Scream_LfoApply	90	handler-modulators.md
+0x813521a2	function	Scream_LfoTick	90	handler-modulators.md
+0x81352138	function	Scream_LfoUnlinkAll	88	handler-modulators.md
+

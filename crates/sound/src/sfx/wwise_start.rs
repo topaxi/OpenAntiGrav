@@ -466,6 +466,7 @@ pub(super) fn load(
             rear: layers::RearPan::Front,
             bend: None,
             limits: Default::default(),
+            handler: 0,
         });
     }
     for cut in &cuts {
@@ -501,6 +502,7 @@ pub(super) fn load(
         timeline: Timeline {
             layers,
             bends: Vec::new(),
+            modulated: Vec::new(),
         },
         notes,
         picks: pick.made,

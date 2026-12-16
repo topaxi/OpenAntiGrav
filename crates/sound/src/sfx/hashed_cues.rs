@@ -7,7 +7,7 @@
 use oag_assets::source::Archives;
 use oag_title::HashedCue;
 
-use super::{Banks, Cue, CueTables};
+use super::{BankName, Banks, Cue, CueTables};
 
 impl Banks {
     /// Loads every cue `table` plays, by the name it gives, and reports every cue it does not
@@ -58,4 +58,17 @@ impl Banks {
             .chain([Cue::PadRefused, Cue::CannonHeavy])
             .chain(Cue::HD_DESTROYED)
     }
+}
+
+/// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices").
+pub(super) fn switches_on_perspective(cue: Cue) -> bool {
+    cue.bank() == BankName::Weapons || cue == Cue::PadRefused
+}
+
+/// The cue variables 2048 hands `cue`'s list: `craft`'s, but none for the absorb, which goes to
+/// the manager with no emitter and no variables
+/// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The eight cues").
+pub(super) fn handed(cue: Cue, craft: [i8; 4]) -> [i8; 4] {
+    if cue == Cue::Absorb { [0; 4] } else { craft }
 }

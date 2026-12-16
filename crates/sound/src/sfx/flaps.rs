@@ -92,8 +92,8 @@ pub(super) fn load(bank: &sblk::Bank, entry: &str, report: &mut Vec<String>) -> 
 
 /// The cue's alternates as the original walks them: both craft updates hand the post **no cue
 /// variables**, so every guard reads zero, in every view. The flap cues' list then keys one
-/// voice to the left (`flaps_l`, 270 degrees) or right (`flaps_r`, 90) and adds a modulator
-/// (`0x04`) the walk does not model.
+/// voice to the left (`flaps_l`, 270 degrees) or right (`flaps_r`, 90) under a modulator that
+/// turns it by up to 17 degrees twelve times a second.
 fn alternates(bank: &sblk::Bank, name: &str) -> anyhow::Result<Alternates> {
     let record = bank
         .cue_named_or_hashed(name)
@@ -101,7 +101,6 @@ fn alternates(bank: &sblk::Bank, name: &str) -> anyhow::Result<Alternates> {
     let walking = layers::Walking {
         hashed: true,
         parameters: Some([0; 4]),
-        skip_modulator: true,
         ..layers::Walking::default()
     };
     let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? else {

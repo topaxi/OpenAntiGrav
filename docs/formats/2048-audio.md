@@ -269,7 +269,7 @@ variables are copied into each voice and the craft emitter's per-frame word is 0
 | Voices at perspective 0 / 1 / 2 | Cues |
 | --- | --- |
 | the same at all three | `NGP_Plasma` (pair 90/270), `~NGP_Plasmatvl` (two loops, 0), `ROCKEXPLSHIP` (6), `CANNONEXPLWALL` (2), `QUAKELAUNCH` (3 at 0), `~QUAKETRAVEL` (loops 90, 270; the first 63 ms late), `NGP_LEACHFAIL` (4), `NGP_LEACHENERGY` (7), `REPULSOR` (8, over 0.88 s) |
-| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `SHURIKEN`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and the unwalked `~SHIELD`, `NGP_Absorb` |
+| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `SHURIKEN`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and `~SHIELD` (loops 90/270/330, 0/300/60, two at 0), `NGP_Absorb` |
 
 A list's perspective 3 authors silence for the guarded ones; nothing posts it.
 
@@ -278,7 +278,7 @@ Which perspective a cue is played at is HD's table (`CueTables::variables`): the
 for another's, `Turbo` at 0 for the player. **Inherited from HD, not read on the Vita** (the first argument of each launcher's
 `Sound_PostCue`, which emitter it names, is unread: recipe `docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`, the 104 call sites,
 read the emitter at each weapon one). The Missile's guard at 0 is the same inheritance (confidence 60, unchanged).
-The player's own version is built for every cue (`Banks::voices_for`); the player hears the chase pair of the Cannon and the Cannon's
+`ABSORB` is read: it is posted with no emitter and no variables, so at 0. The player's own version is built for every cue (`Banks::voices_for`); the player hears the chase pair of the Cannon and the Cannon's
 heavy shot where another craft's is one centred voice.
 
 Walked and played now (a test per cue names the voices: `a_weapon_cue_whose_list_keys_several_voices_plays_all_of_them`): `NGP_DenyWeapon`,
@@ -287,12 +287,41 @@ Walked and played now (a test per cue names the voices: `a_weapon_cue_whose_list
 listener (a pick of two); `~SHURIKENTRAVEL` runs as its list (a looping blade and a tick: `0x15`/`0x16`, the runner the lock tone uses); a held cue with several voices
 holds them all (`~NGP_Plasmatvl`, `~QUAKETRAVEL`, `~NGP_MissileTravel`).
 
-**Not walked, one waveform, the unread opcode named per cue** (`the_weapon_cues_whose_list_is_not_modelled_play_one_waveform`):
+### The eight that stopped at `0x1b` or `0x04` (2026-12-16)
 
-| Cue | Unread | Why it stops the walk |
-| --- | --- | --- |
-| `NGP_Absorb`, `NGP_PlasmaHitShip`, `ROCKEXPLWALL`, `CANNONEXPLSHIP`, `QUAKEHIT` | `0x1b` | a random bend after a key-on re-pitches the voices already keyed; HD's handler is read (`Scream_DoGrainRandomBend`), the Vita's is not, so the port does not borrow it (`QUAKEHIT` also names a child that is no cue of the bank) |
-| `~SHIELD`, `NGP_LEACH`, `~NGP_LEACHATTACH` | `0x04` | a modulator (`Scream_OpLfo`, volume, pan or pitch driven by a wave, [countdown-voice.md](../ghidra/functions/vita-2048-eu-v104/countdown-voice.md)), which the mixer has no engine for |
+No weapon cue falls back to one drawn waveform any more (`every_weapon_cues_list_is_played_to_its_end`). `0x1b` re-pitches the
+voices its handler has keyed and `0x04` moves the handler's level, pan or pitch with a wave; laws, addresses and the
+executed values are on [handler-modulators.md](../ghidra/functions/vita-2048-eu-v104/handler-modulators.md). One cue alone,
+dry, in a fresh mixer with its limiter, no title trim, the first draw; before is the one waveform drawn:
+
+| Cue | Voices | Length, s | Peak | RMS | What moves |
+| --- | --- | --- | --- | --- | --- |
+| `NGP_Absorb` | 1 to 4 | 1.62 to 1.64 | 0.77 to 0.85 | 0.177 to 0.222 | nothing: every voice's bend range is 0 |
+| `NGP_PlasmaHitShip` | 1 to 6 | 2.15 or 3.20 to 3.20 | 0.95 to 0.85 | 0.260 to 0.226 | the centred voice, 3 semitones either way |
+| `ROCKEXPLWALL` | 1 to 6 | 0.26 to 2.67 | 0.90 to 0.85 | 0.221 to 0.167 | the centred voice, 3 down to 1 up |
+| `CANNONEXPLSHIP` | 1 to 2 | 0.69 to 0.77 | 0.95 to 0.85 | 0.185 to 0.147 | nothing: bend range 0 |
+| `QUAKEHIT` | 1 to 1 | 1.133 to 1.07..1.20 | 0.95 | 0.305 | its pitch, 1 semitone either way |
+| `~SHIELD`, the player's | 1 to 3, held | held | 0.27 to 0.78 | 0.069 to 0.152 | the three go once round in 0.83 s, rest 0.83 s: the left ear's share of a quarter second runs 0.37 to 0.68, 0.50 before |
+| `~SHIELD`, another craft's | silent to 2, held | held | to 0.67 | to 0.223 | nothing: no modulator in its block |
+| `NGP_LEACH` | 1 to 7 | 0.60 to 1.09 | 0.76 to 0.85 | 0.156 to 0.199 | from 0.31 s the pitch falls 25 semitones in 0.2 s |
+| `~NGP_LEACHATTACH` | 1 to 4, held (6 keyed) | held | 0.56 to 0.95 | 0.195 to 0.173 | the four turn once a second: left share 0.44 to 0.69, 0.50 before |
+
+`SHURIKENEXPL` plays `ROCKEXPLWALL`'s list and changed with it, and the air brakes' `flaps_l` and `flaps_r` now play their pan
+modulator. Every other race cue of 2048, and every race cue of Pulse PSP and PS2, Pure, HD and Omega, renders the same samples as
+before.
+
+**The mix, before and after** (headless race, seed 1, the weapon given and fired on every press; no shot of the runs with a
+LeachBeam or a Quake hit or locked, so those two mixes are unchanged):
+
+| Run | Pre-limiter peak | Deepest gain | Frames under 0.5 |
+| --- | --- | --- | --- |
+| Rocket, 10 s, a wall hit several times a second | 2.57 to 2.95 | 0.369 to 0.323 | 49,071 to 92,462 |
+| Shield, 20 s, the Autopilot flying | 1.90 to 1.78 | 0.499 to 0.533 | 1,211 to 0 |
+
+The Rocket's wall hit is the cost: 2.67 s of six voices where one of 0.26 s played, one copy at a time.
+
+A held list's voices are not limited as a group, so `~NGP_LEACHATTACH`'s four reach the master limiter (pre-limiter peak over
+0.95 dry at full level; in a race its emitter and the -4 dB trim are between).
 
 **Levels, before and after** (`--dump-audio`'s mixer, through 2048's trim of -4 dB, one cue alone in a fresh mixer, the
 loudest of 48 draws and both listeners; peak is before the master limiter, gain the deepest the master limiter went; cues

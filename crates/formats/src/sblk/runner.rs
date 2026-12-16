@@ -53,14 +53,21 @@
 //!
 //! # 2048's layout
 //!
-//! [`WalkModel::vita`] keeps Pulse's operand bytes and adds two opcodes, read on
-//! the Vita handlers (`docs/ghidra/functions/vita-2048-eu-v104/countdown-voice.md`,
-//! "The held lock tone"): `0x1c` sets the bend to the low operand byte and `0x29`
-//! keys off the handler's voices ([`Runner::take_key_off`]). Its guard also has
-//! a mode 3, skipping when the variable equals the immediate.
+//! [`WalkModel::vita`] keeps Pulse's operand bytes and runs more, read on
+//! the Vita handlers (`docs/ghidra/functions/vita-2048-eu-v104/countdown-voice.md`):
+//! `0x1c` sets the bend to the low operand byte, `0x1b` draws one within that
+//! percentage, `0x24` goes to the `0x23` of its low byte and `0x29` keys off the
+//! handler's voices ([`Runner::take_key_off`]). Its guard also has a mode 3,
+//! skipping when the variable equals the immediate. A `0x04` is handed to the
+//! caller ([`Runner::take_modulators`]), which runs it on the voices: the law is
+//! [`super::modulator`]'s. The handler starts with [`WalkModel::parameters`].
+//! Its stop also runs what lies after the first `0x2b`, with the delays kept;
+//! no held cue this port plays keys a voice there, so [`Runner::release`] plays
+//! nothing.
 
-mod lfo;
+pub(super) mod lfo;
 
+use super::modulator::{Modulators, Record as ModulatorRecord};
 use super::pitch::random_bend_word;
 use super::timeline::{Frame, Grain, WalkModel, variable_guard_skips};
 use super::{Bank, COMMAND_LEN, Cue, KEY_ON_OPCODES};
@@ -99,7 +106,14 @@ struct Command {
     operand: u32,
     delay: i16,
     /// A `0x04`'s record.
-    modulator: Option<lfo::Record>,
+    modulator: Option<Modulator>,
+}
+
+/// A `0x04`'s record as the build that runs the list reads it.
+#[derive(Debug, Clone, Copy)]
+enum Modulator {
+    Hd(lfo::Record),
+    Vita(ModulatorRecord),
 }
 
 /// Whether HD's layout runs a command that is not a key-on. A variable outside
@@ -132,6 +146,9 @@ pub struct Runner {
     /// The handler's bend, the write of `0x1b` and `0x1c` (`Scream_SetVoiceBend`).
     bend: i16,
     modulators: lfo::Modulators,
+    /// 2048's modulators, which the caller runs on the voices ([`Self::take_modulators`]).
+    vita_modulators: Modulators,
+    vita_modulators_started: bool,
     cue_volume: i8,
     /// The last alternate each `0x19` picked, by command index; starts as the
     /// bank's own byte, which the original caches in place.
@@ -162,7 +179,11 @@ impl Bank<'_> {
     pub fn cue_runner_modelled(&self, cue: &Cue, model: WalkModel) -> Option<Runner> {
         let hd = model.cue_variables.is_some();
         let vita = model.vita && !hd;
-        let variables = model.cue_variables.unwrap_or_default();
+        let variables = match model.cue_variables {
+            Some(variables) => variables,
+            None if vita => model.parameters,
+            None => [0; PARAMETERS],
+        };
         if !cue.plays() {
             return None;
         }
@@ -195,7 +216,11 @@ impl Bank<'_> {
             } else if hd && opcode == MODULATOR {
                 let at = self.parameter_offset.checked_add(operand)?;
                 let record = self.block.get(at as usize..)?;
-                modulator = Some(lfo::Record::parse(record, self.order)?);
+                modulator = Some(Modulator::Hd(lfo::Record::parse(record, self.order)?));
+            } else if vita && opcode == MODULATOR {
+                let at = self.parameter_offset.checked_add(operand)?;
+                let record = self.block.get(at as usize..)?;
+                modulator = Some(Modulator::Vita(ModulatorRecord::parse(record, self.order)?));
             } else if hd {
                 if !hd_runs(opcode, operand) {
                     return None;
@@ -208,7 +233,7 @@ impl Bank<'_> {
                 }
             } else if !(PASS_THROUGH.contains(&opcode)
                 || matches!(opcode, LOOP_BACK | RANDOM_DELAY | END)
-                || vita && matches!(opcode, FIXED_BEND | KEY_OFF))
+                || vita && matches!(opcode, FIXED_BEND | KEY_OFF | RANDOM_BEND | GOTO))
             {
                 return None;
             }
@@ -232,6 +257,8 @@ impl Bank<'_> {
             parameters: variables,
             bend: 0,
             modulators: lfo::Modulators::default(),
+            vita_modulators: Modulators::default(),
+            vita_modulators_started: false,
             cue_volume: cue.volume,
             last_pick,
             repeat: None,
@@ -288,9 +315,23 @@ impl Runner {
     /// by angle even when every one is authored centred.
     #[must_use]
     pub fn modulates_pan(&self) -> bool {
-        self.commands
-            .iter()
-            .any(|c| c.modulator.is_some_and(|m| m.pans()))
+        self.commands.iter().any(|c| match c.modulator {
+            Some(Modulator::Hd(record)) => record.pans(),
+            Some(Modulator::Vita(record)) => record.pans(),
+            None => false,
+        })
+    }
+
+    /// 2048's modulators as they stand, once after each step that started any: from here on
+    /// they run on the handler's voices, past the list's end, without this runner.
+    pub fn take_modulators(&mut self) -> Option<Modulators> {
+        std::mem::take(&mut self.vita_modulators_started).then(|| self.vita_modulators.clone())
+    }
+
+    /// 2048's modulators as they stand, or `None` while none has started.
+    #[must_use]
+    pub fn running_modulators(&self) -> Option<&Modulators> {
+        (!self.vita_modulators.is_empty()).then_some(&self.vita_modulators)
     }
 
     /// The gain every voice takes over the one its cue volume gave it: a volume
@@ -347,6 +388,7 @@ impl Runner {
             self.run_tick(rand, &mut out);
         }
         self.modulators.tick(self.tick, rand);
+        self.vita_modulators.tick();
         out
     }
 
@@ -422,6 +464,10 @@ impl Runner {
                 let draw = (rand() & 0xffff) % 0x7fff;
                 self.bend = random_bend_word(draw, (command.operand >> 16) as u8 as i8);
             }
+            RANDOM_BEND if self.vita => {
+                let draw = (rand() & 0xffff) % 0x7fff;
+                self.bend = random_bend_word(draw, command.operand as u8 as i8);
+            }
             FIXED_BEND if self.hd => self.bend = fixed_bend((command.operand >> 16) as u8 as i8),
             FIXED_BEND if self.vita => self.bend = fixed_bend(command.operand as u8 as i8),
             // Voices keyed earlier in this same step go with the rest.
@@ -437,14 +483,14 @@ impl Runner {
                     self.parameters[a].saturating_add(1)
                 };
             }
-            GOTO | RANDOM_GOTO if self.hd => {
+            GOTO | RANDOM_GOTO if self.hd || self.vita => {
                 self.gotos_this_tick += 1;
                 if self.gotos_this_tick > MAX_GOTOS_PER_TICK {
                     // The handler stays on this command and waits one tick more.
                     self.pc -= 1;
                     extra = 1;
                 } else {
-                    let low = (command.operand >> 16) as u8;
+                    let low = self.marker_id(command.operand);
                     let id = if command.opcode == GOTO {
                         low
                     } else {
@@ -460,11 +506,21 @@ impl Runner {
                     self.pc = marker - 1;
                 }
             }
-            MODULATOR if self.hd => {
-                if let Some(record) = command.modulator {
+            MODULATOR => match command.modulator {
+                Some(Modulator::Hd(record)) => {
                     self.modulators.start(record, self.cue_volume, rand);
                 }
-            }
+                Some(Modulator::Vita(record)) => {
+                    if record.draws() {
+                        let seed = u64::from(rand());
+                        self.vita_modulators =
+                            std::mem::take(&mut self.vita_modulators).seeded(seed);
+                    }
+                    self.vita_modulators.start(record);
+                    self.vita_modulators_started = true;
+                }
+                None => {}
+            },
             ALTERNATE if self.hd => {
                 if !self.alternate(command.operand, rand) {
                     return false;
@@ -504,8 +560,17 @@ impl Runner {
     fn marker(&self, id: u8) -> Option<i32> {
         self.commands
             .iter()
-            .position(|c| c.opcode == MARKER && (c.operand >> 16) as u8 == id)
+            .position(|c| c.opcode == MARKER && self.marker_id(c.operand) == id)
             .map(|k| k as i32)
+    }
+
+    /// The id a goto or marker carries: the operand's high byte on HD, its low byte on 2048.
+    fn marker_id(&self, operand: u32) -> u8 {
+        if self.vita {
+            operand as u8
+        } else {
+            (operand >> 16) as u8
+        }
     }
 
     /// `Scream_DoGrainAlternate` (`0x00625e88`): draw one of `count` blocks of

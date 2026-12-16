@@ -141,6 +141,7 @@ fn a_burst_of_one_weapon_never_piles_up_past_its_limit() {
         (Cue::Cannon, 2),
         (Cue::Rocket, 2),
         (Cue::RocketHitWall, 1),
+        (Cue::RocketHitShip, 1),
         (Cue::Missile, 2),
         (Cue::Plasma, 3),
         (Cue::QuakeLaunch, 2),

@@ -373,8 +373,10 @@ fn marked(marker: usize) -> Vec<layers::Timeline> {
             rear: layers::RearPan::Front,
             bend: None,
             limits: Default::default(),
+            handler: 0,
         }],
         bends: Vec::new(),
+        modulated: Vec::new(),
     }]
 }
 

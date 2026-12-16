@@ -118,6 +118,14 @@ impl Mixer {
         }
     }
 
+    /// Undoes [`Self::keep_copy`]: `copy` counts while a voice of it sounds. A stale copy does
+    /// nothing.
+    pub fn settle_copy(&mut self, copy: CopyId) {
+        if let Some(copy) = self.copies.live.iter_mut().find(|c| c.id == copy.0) {
+            copy.kept = false;
+        }
+    }
+
     /// Takes `copy` out of the count without stopping its voices: a cue its game has stopped no
     /// longer counts, whatever tail it still plays.
     pub fn retire_copy(&mut self, copy: CopyId) {

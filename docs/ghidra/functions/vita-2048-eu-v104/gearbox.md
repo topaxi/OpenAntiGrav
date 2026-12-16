@@ -190,8 +190,8 @@ the Zone bank; `ZONE_Airbrake` is in `Ship_NGP_Zone.bnk` alone. No rival posts e
 **The voices.** The records have flags `0`, so no instance limit
 ([cue-instance-limit.md](cue-instance-limit.md)). At variable 2 = 0, `flaps_l` keys one voice at
 270 degrees (left) and `flaps_r` at 90 (right), each one of 10 waveforms bent by the list's draw. The
-same list runs a modulator (opcode `0x04`) that the walk does not model; this port plays the voice
-without it.
+same list runs a modulator (opcode `0x04`) that turns the voice by up to 17 degrees twelve times a
+second and rests between ([handler-modulators.md](handler-modulators.md)); this port plays it.
 
 **This port's choices:** the Veteran scheme posts on `L` and `R`, left alone when both go down on one
 tick, as the `else if` chain does; Novice (ours, no such scheme in 2048) posts on `R`, each side the

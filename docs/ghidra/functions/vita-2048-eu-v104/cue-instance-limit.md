@@ -74,7 +74,8 @@ allows 1 copy, cutting the quietest.
 
 ## In the port
 
-`oag_audio::Mixer::admit_copy` is the law; `oag_sound::sfx`'s `copies.rs` reads a play's limits and puts
+A play whose first voice belongs to a child (`ROCKEXPLSHIP`, `ROCKEXPLWALL`) counts as a copy of its own cue
+before any voice has joined it. `oag_audio::Mixer::admit_copy` is the law; `oag_sound::sfx`'s `copies.rs` reads a play's limits and puts
 its voices into copies. Two approximations: a child's limit is asked when the play starts, not when
 the parent's list reaches the child, and a cut copy fades over the mixer's 256 frames (5 ms).
 

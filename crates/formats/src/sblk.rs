@@ -903,6 +903,7 @@ use oag_bytes::ByteOrder;
 
 pub mod child;
 pub mod cue;
+pub mod modulator;
 pub mod pitch;
 pub mod runner;
 pub mod timeline;

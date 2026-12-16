@@ -64,12 +64,11 @@ table). The Zone class-step cues
      this port's AI never fires a held Shield (it absorbs it; `field/opponent_weapons.rs` has no Shield arm), so
      the opponents' shield is heard only from an Eliminator absorb or another person. A fire rule for it is an AI
      lane (the original's Shield setup is unread, `oag_ai::weapon_ai` "Not covered").
-   - 2048 and Omega: checked, applies, not wired for both (opponents' shield, owner's beam emitter). 2048 needs the
-     hashed bank names and the Vita emitter read; Omega needs its executable read for `_SHIELD`'s other-craft call
+   - 2048: wired 2026-12-16 (`handler-modulators.md`; its beam has an emitter of its own).
+   - Omega: checked, applies, not wired for both (opponents' shield, owner's beam emitter). Omega needs its executable read for `_SHIELD`'s other-craft call
      and `_NGP_LEACHATTACH`'s emitter. By lineage both would inherit HD if the read stays absent.
    - The 120 Hz modulators reach the mixer at 60 Hz; the other chosen points are listed on the page.
-   - 2048: `Weapons_NGP.bnk` ships the same records; checked, applies, not wired: the loader asks its hashed bank
-     by spelled name and the Vita handlers are unread. Pulse's `0x04` (`0x0898de84`, `_q`) is the same shape of
+   - 2048: the same records under another law, wired 2026-12-16 (`handler-modulators.md`, "Against HD"). Pulse's `0x04` (`0x0898de84`, `_q`) is the same shape of
      record and can be read against HD's.
    - Omega: checked, differs (Wwise events).
 3. **The cockpit view**: the player's perspective is 1 (chase) for a cue on the player's craft; the original makes it 0

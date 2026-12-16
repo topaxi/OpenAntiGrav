@@ -25,6 +25,7 @@ fn layer(sound: Arc<Sound>, looping: bool) -> layers::Layer {
         rear: layers::RearPan::Front,
         bend: None,
         limits: Default::default(),
+        handler: 0,
     }
 }
 
@@ -51,6 +52,7 @@ fn banks(looping: bool) -> Banks {
             vec![layers::Timeline {
                 layers: voices,
                 bends: Vec::new(),
+                modulated: Vec::new(),
             }],
         )]
         .into_iter()

@@ -371,6 +371,10 @@ struct Voice {
     held: bool,
     /// The group limiter this voice sums into before the mix; see [`Mixer::group`].
     group: Option<u8>,
+    /// The modulator that moves this voice; see [`Mixer::modulate`].
+    modulator: Option<u16>,
+    /// The angle in degrees the modulator turns the voice from.
+    bearing: i32,
 }
 
 impl Default for Voice {
@@ -396,6 +400,8 @@ impl Default for Voice {
             delay: 0,
             held: false,
             group: None,
+            modulator: None,
+            bearing: 0,
         }
     }
 }
@@ -522,6 +528,7 @@ pub struct Mixer {
     /// The group limiters, allocated once; see [`Self::group`].
     groups: Vec<Group>,
     copies: copies::Copies,
+    modulators: modulate::Modulators,
     /// Whether the limiter runs; see [`Self::set_limiting`].
     limiting: bool,
     /// Sample-rate remainder carried between [`Self::render_tick`] calls.
@@ -563,6 +570,7 @@ impl Mixer {
                 .map(|_| Group::new(sample_rate.max(1)))
                 .collect(),
             copies: copies::Copies::default(),
+            modulators: modulate::Modulators::default(),
             limiting: true,
             tick_frame_remainder: 0,
         }
@@ -730,19 +738,9 @@ impl Mixer {
             gain: (play.gain * pan_volume_gain).max(0.0),
             pan: play.pan,
             front: play.front,
-            rear_state: [0.0; CHANNELS],
-            occlusion_hz: None,
-            hrtf: None,
-            hrtf_wanted: false,
-            hrtf_weight: 1.0,
-            hrtf_warmup: 0,
-            heard_rear: false,
             looping: play.looping,
             generation,
-            release: None,
-            delay: 0,
-            held: false,
-            group: None,
+            ..Voice::default()
         };
         Some(VoiceId {
             slot: slot as u16,
@@ -1054,14 +1052,27 @@ impl Mixer {
     /// what the limiter saw.
     pub fn render(&mut self, out: &mut [f32]) {
         out.fill(0.0);
+        self.music_tap.clear();
+        let frames = out.len() / CHANNELS;
         if self.silent && self.binaural.is_none() {
-            self.music_tap.clear();
-            self.advance_voices(out.len() / CHANNELS);
-            self.retire_groups(out.len() / CHANNELS);
+            self.advance_voices(frames);
+            self.retire_groups(frames);
             return;
         }
-        self.music_tap.clear();
-        self.music_tap.resize(out.len() / CHANNELS, 0.0);
+        self.music_tap.resize(frames, 0.0);
+        // Whole, unless a modulator steps inside it.
+        let mut at = 0;
+        while at < frames {
+            let span = self.modulators.span(frames - at);
+            self.render_span(&mut out[at * CHANNELS..(at + span) * CHANNELS], at);
+            self.step_modulators(span);
+            at += span;
+        }
+    }
+
+    /// [`Self::render`] between two steps of the modulators: `out` starts at frame `from` of
+    /// the buffer.
+    fn render_span(&mut self, out: &mut [f32], from: usize) {
         let master = self.master_gain * self.master_trim;
         let bus_gain = self.bus_gain;
         let bus_trim = self.bus_trim;
@@ -1078,7 +1089,8 @@ impl Mixer {
             }
         }
         let binaural = &mut self.binaural;
-        let music_tap = &mut self.music_tap;
+        let music_tap = &mut self.music_tap[from..];
+        let modulators = &self.modulators;
         let groups = &mut self.groups;
         for group in groups.iter_mut().filter(|g| g.open) {
             group.sum.clear();
@@ -1095,18 +1107,29 @@ impl Mixer {
             let Some(bus) = voice.bus else {
                 continue;
             };
-            let gain = voice.gain * bus_gain[bus.index()] * bus_trim[bus.index()] * master;
+            let modulation = modulators.now(voice.modulator);
+            let gain = voice.gain
+                * modulation.gain
+                * bus_gain[bus.index()]
+                * bus_trim[bus.index()]
+                * master;
+            let pan = if modulation.degrees == 0 {
+                voice.pan
+            } else {
+                let bearing = voice.bearing + modulation.degrees;
+                Some(crate::spatial::pan_of_angle_folded(bearing))
+            };
             // One pair for the whole buffer. The original moves a pan over a
             // ramp inside SCREAM rather than per sample, and a tick is short
             // enough that stepping it here would model an interpolator we have
             // not read.
-            let channel_gain = voice.pan.map_or([1.0; CHANNELS], crate::spatial::pan_gains);
+            let channel_gain = pan.map_or([1.0; CHANNELS], crate::spatial::pan_gains);
             // A headphone voice goes through the convolver; asked for before the
             // sphere has loaded, it takes the rear cue meanwhile.
             // `Original` drops the convolver at once (it is bit-identical to a
             // mixer that never had one); `RearCue` lets a live one fade out.
             let hrtf_ready =
-                spatial != SpatialMode::Original && voice.pan.is_some() && binaural.is_some();
+                spatial != SpatialMode::Original && pan.is_some() && binaural.is_some();
             let want_hrtf = spatial == SpatialMode::Headphones && hrtf_ready && voice.hrtf_wanted;
             if want_hrtf && voice.hrtf.is_none() {
                 voice.hrtf = Some(Box::new(VoiceState::new()));
@@ -1128,12 +1151,12 @@ impl Mixer {
             let mut heard_rear = voice.heard_rear;
             // The rear cue runs whenever the voice may sound through it at all.
             let rear_active = spatial != SpatialMode::Original
-                && voice.pan.is_some()
+                && pan.is_some()
                 && (voice.hrtf.is_none() || hrtf_weight < 1.0 || !want_hrtf);
             let (rear_coeff, rear_gain) = if rear_active {
                 rear_cue(voice.front, self.sample_rate)
             } else if let (SpatialMode::Original, Some(max), true) =
-                (spatial, rear_occlusion, voice.pan.is_some())
+                (spatial, rear_occlusion, pan.is_some())
             {
                 let hz = voice
                     .occlusion_hz
@@ -1145,8 +1168,9 @@ impl Mixer {
             } else {
                 (1.0, 1.0)
             };
-            let (side, front) = (voice.pan.unwrap_or(0.0), voice.front);
-            let step = f64::from(sound.sample_rate()) / rate * f64::from(voice.pitch);
+            let (side, front) = (pan.unwrap_or(0.0), voice.front);
+            let step =
+                f64::from(sound.sample_rate()) / rate * f64::from(voice.pitch * modulation.rate);
             let frames = sound.frames();
 
             let mut finished = false;
@@ -1258,7 +1282,7 @@ impl Mixer {
                             }
                         }
                     } else {
-                        if spatial != SpatialMode::Original && voice.pan.is_some() {
+                        if spatial != SpatialMode::Original && pan.is_some() {
                             heard_rear = true;
                         }
                         for (c, sample) in chunk.iter_mut().enumerate() {
@@ -1315,6 +1339,16 @@ impl Mixer {
     /// delay, release, loop and end bookkeeping as [`Self::render`] (one [`voice_gate`]), so a
     /// voice ends and frees its slot on the frame it would have been heard to.
     fn advance_voices(&mut self, frames: usize) {
+        let mut left = frames;
+        while left > 0 {
+            let span = self.modulators.span(left);
+            self.advance_span(span);
+            self.step_modulators(span);
+            left -= span;
+        }
+    }
+
+    fn advance_span(&mut self, frames: usize) {
         let rate = f64::from(self.sample_rate);
         for voice in &mut self.voices {
             if voice.held {
@@ -1323,7 +1357,8 @@ impl Mixer {
             let (Some(sound), Some(_)) = (&voice.sound, voice.bus) else {
                 continue;
             };
-            let step = f64::from(sound.sample_rate()) / rate * f64::from(voice.pitch);
+            let step = f64::from(sound.sample_rate()) / rate
+                * f64::from(voice.pitch * self.modulators.now(voice.modulator).rate);
             let source_frames = sound.frames();
             // A sounding voice that cannot reach its end or its wrap within this tick only
             // moves: the same additions, none of the checks.
@@ -1415,53 +1450,6 @@ impl Mixer {
     }
 }
 
-/// What a voice does on its next output frame.
-enum Gate {
-    /// Its start is still delayed ([`Mixer::delay_start`]).
-    Waiting,
-    /// It has ended: its sound ran out, or its release did.
-    Ended,
-    /// It sounds, with the release fade's level.
-    Sounding { fade: f32 },
-}
-
-/// The per-frame bookkeeping of one voice, shared by mixing and by [`Mixer::set_silent`]'s
-/// advance so the two end a voice on the same frame. `position` is moved only by the loop's
-/// wrap; the caller adds the step once it has used the frame.
-fn voice_gate(
-    delay: &mut u32,
-    release: &mut Option<u32>,
-    position: &mut f64,
-    frames: usize,
-    looping: bool,
-) -> Gate {
-    if *delay > 0 {
-        *delay -= 1;
-        return Gate::Waiting;
-    }
-    if frames == 0 {
-        return Gate::Ended;
-    }
-    let fade = match *release {
-        None => 1.0,
-        Some(0) => return Gate::Ended,
-        Some(left) => {
-            *release = Some(left - 1);
-            left as f32 / RELEASE_FRAMES as f32
-        }
-    };
-    if *position >= frames as f64 {
-        if looping {
-            // Modulo rather than reset: at a step above one frame the overshoot is real
-            // time, and dropping it makes a looped bed drift slow.
-            *position %= frames as f64;
-        } else {
-            return Gate::Ended;
-        }
-    }
-    Gate::Sounding { fade }
-}
-
 /// Low-pass coefficient and gain for a voice `front` of the listener under
 /// [`SpatialMode::RearCue`]: `(1.0, 1.0)` ahead (the filter is then a bit-exact
 /// pass), easing to the rear values dead behind.
@@ -1490,9 +1478,14 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 pub const REAR_GAIN: f32 = 0.8;
 
 mod copies;
+mod gate;
 mod group;
 mod hold;
+mod modulate;
 pub use copies::{CopyId, CopyLimit};
+pub use modulate::{Modulate, Modulation, ModulatorId};
+
+use gate::{Gate, voice_gate};
 use group::{Group, LIMIT_GROUPS};
 
 #[cfg(test)]

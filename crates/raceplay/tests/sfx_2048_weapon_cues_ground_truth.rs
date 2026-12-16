@@ -418,7 +418,8 @@ fn shape_of(sounds: &oag_sound::sfx::Banks, cue: Cue, player: bool) -> Vec<Shape
 }
 
 /// What a list authors, per listener: another craft's (perspective 2) and the player's own.
-/// The Missile's pair is the projectile's emitter, perspective 0 for everyone.
+/// The Missile's pair is the projectile's emitter, perspective 0 for everyone; the absorb is posted
+/// with no emitter and no variables, so it too is perspective 0.
 const WALKED: &[(Cue, &[Shape], &[Shape])] = &[
     (
         Cue::PadRefused,
@@ -577,20 +578,86 @@ const WALKED: &[(Cue, &[Shape], &[Shape])] = &[
             (300, false, 396),
         ],
     ),
-];
-
-/// The weapon cues whose list this port does not run to the end, each with the opcodes the walk
-/// leaves unread: `0x1b` re-pitches voices already keyed, `0x04` starts a modulator. They play
-/// one waveform, as before (`docs/formats/2048-audio.md`, "Weapon cues' voices").
-const ONE_WAVEFORM: &[(Cue, &str, &[u8])] = &[
-    (Cue::Absorb, "NGP_Absorb", &[0x1b]),
-    (Cue::Shield, "~SHIELD", &[0x04]),
-    (Cue::PlasmaHitShip, "NGP_PlasmaHitShip", &[0x1b]),
-    (Cue::RocketHitWall, "ROCKEXPLWALL", &[0x1b]),
-    (Cue::CannonHitShip, "CANNONEXPLSHIP", &[0x1b]),
-    (Cue::QuakeHit, "QUAKEHIT", &[0x1b]),
-    (Cue::Leach, "NGP_LEACH", &[0x04]),
-    (Cue::LeachAttach, "~NGP_LEACHATTACH", &[0x04]),
+    (
+        Cue::Absorb,
+        &[
+            (30, false, 0),
+            (90, false, 8),
+            (270, false, 17),
+            (330, false, 8),
+        ],
+        &[
+            (30, false, 0),
+            (90, false, 8),
+            (270, false, 17),
+            (330, false, 8),
+        ],
+    ),
+    (
+        Cue::PlasmaHitShip,
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+            (270, false, 21),
+        ],
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (90, false, 0),
+            (270, false, 0),
+            (270, false, 21),
+        ],
+    ),
+    (
+        Cue::RocketHitWall,
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (270, false, 21),
+        ],
+        &[
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (0, false, 0),
+            (90, false, 0),
+            (270, false, 21),
+        ],
+    ),
+    (
+        Cue::CannonHitShip,
+        &[(0, false, 0), (0, false, 0)],
+        &[(0, false, 0), (0, false, 0)],
+    ),
+    (Cue::QuakeHit, &[(0, false, 0)], &[(0, false, 0)]),
+    (
+        Cue::Leach,
+        &[
+            (0, false, 0),
+            (20, false, 250),
+            (90, false, 0),
+            (90, false, 313),
+            (270, false, 0),
+            (270, false, 313),
+            (340, false, 313),
+        ],
+        &[
+            (0, false, 0),
+            (20, false, 250),
+            (90, false, 0),
+            (90, false, 313),
+            (270, false, 0),
+            (270, false, 313),
+            (340, false, 313),
+        ],
+    ),
 ];
 
 fn walked_with_zeros(
@@ -634,11 +701,11 @@ fn a_weapon_cue_whose_list_keys_several_voices_plays_all_of_them() {
     }
 }
 
-/// The cues the walk cannot finish keep one waveform, and the census names why: the opcodes the
-/// walk leaves unread are exactly the two it does not model.
+/// No weapon cue falls back to one waveform drawn from its tree: every list this table plays is
+/// walked to its end, or runs as a list where it loops.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn the_weapon_cues_whose_list_is_not_modelled_play_one_waveform() {
+fn every_weapon_cues_list_is_played_to_its_end() {
     let Some(loaded) = load(None) else {
         return;
     };
@@ -646,26 +713,179 @@ fn the_weapon_cues_whose_list_is_not_modelled_play_one_waveform() {
     let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
     let blob = archives.read_name(NGP).expect("reads");
     let bank = oag_formats::sblk::Bank::parse(&blob).expect("parses");
-    for &(cue, name, unread) in ONE_WAVEFORM {
-        let mut named: Vec<u8> = walked_with_zeros(&bank, name)
-            .iter()
-            .flat_map(|t| t.unread.iter().copied())
-            .collect();
-        named.sort_unstable();
-        named.dedup();
-        assert_eq!(named, unread, "{name}: the unread opcodes");
-        let mut rng = oag_core::Rng::new(5);
-        for player in [false, true] {
-            for _ in 0..50 {
-                let voices = loaded.view.sounds.voices_for(cue, player, &mut rng);
-                assert_eq!(
-                    voices.map(|v| v.len()),
-                    Some(1),
-                    "{cue:?} keys one waveform"
-                );
-            }
+    let table = oag_2048::race::SOUND_BANKS.hashed_cues.expect("the table");
+    let mut looping = Vec::new();
+    for cue in weapon_cues() {
+        let Some(HashedCue::Plays(name)) = table.get(cue.name()) else {
+            continue;
+        };
+        let walked = walked_with_zeros(&bank, name);
+        if walked.iter().any(|t| !t.is_complete()) {
+            assert!(
+                loaded.view.sounds.program(cue).is_some(),
+                "{name} plays neither"
+            );
+            looping.push(cue);
         }
     }
+    looping.sort_unstable();
+    looping.dedup();
+    assert_eq!(looping, [Cue::LockOn, Cue::ShurikenTravel]);
+}
+
+/// The sound of `steps` sixtieths of a second of `cue`'s list held dry for `player` or another
+/// craft, its handle's key-ons, and the voices and modulators left after its release.
+fn hold(
+    sounds: &oag_sound::sfx::Banks,
+    cue: Cue,
+    player: bool,
+    variable: i8,
+    steps: usize,
+) -> (Vec<f32>, usize, (usize, usize)) {
+    let program = if player {
+        sounds.program(cue)
+    } else {
+        sounds.others_program(cue)
+    }
+    .expect("the list runs");
+    let at = oag_sound::sfx::VoicePlace::DRY;
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let mut rng = oag_core::Rng::new(1);
+    let bus = oag_audio::Bus::Sfx;
+    let mut playing =
+        oag_sound::sfx::Playing::open_with(program, &mut mixer, bus, at, &mut rng, Some(variable));
+    let mut out = Vec::new();
+    for _ in 0..steps {
+        playing.advance(1.0 / 60.0, &mut mixer, bus, at, &mut rng);
+        let mut tick = vec![0.0f32; 2 * 800];
+        mixer.render(&mut tick);
+        out.extend(tick);
+    }
+    let keyed = playing.keyed();
+    playing.release(&mut mixer, bus, &mut rng);
+    mixer.render(&mut vec![0.0f32; 2 * 48_000]);
+    (
+        out,
+        keyed,
+        (mixer.active_voices(), mixer.active_modulators()),
+    )
+}
+
+fn power(samples: impl Iterator<Item = f32>) -> f32 {
+    samples.map(|s| s * s).sum()
+}
+
+/// The left ear's share of the power in each tenth of a second.
+fn left_shares(stereo: &[f32]) -> Vec<f32> {
+    stereo
+        .chunks(2 * 4_800)
+        .map(|window| {
+            let side = |c: usize| power(window.iter().skip(c).step_by(2).copied());
+            side(0) / (side(0) + side(1)).max(f32::EPSILON)
+        })
+        .collect()
+}
+
+/// `~SHIELD` and `~NGP_LEACHATTACH` hold every loop their lists key under the modulators they
+/// start (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The eight cues").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_held_lists_turn_and_tremble_as_their_modulators_say() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let spread = |shares: &[f32]| {
+        let low = shares.iter().copied().fold(1.0_f32, f32::min);
+        let high = shares.iter().copied().fold(0.0_f32, f32::max);
+        high - low
+    };
+    // The player's shield: three loops that go round for half of each 1.67 s and rest for the
+    // other half. Another craft's: two centred loops.
+    let (shield, keyed, left) = hold(sounds, Cue::Shield, true, 0, 300);
+    assert_eq!((keyed, left), (3, (0, 0)));
+    let shares = left_shares(&shield);
+    assert!(spread(&shares) > 0.5, "{shares:?}");
+    let resting = &shares[10..15];
+    assert!(
+        spread(resting) < 0.35 && spread(&shares[17..25]) > 0.5,
+        "{shares:?}"
+    );
+    let (other, keyed, left) = hold(sounds, Cue::Shield, false, 0, 300);
+    assert_eq!((keyed, left), (2, (0, 0)));
+    assert!(spread(&left_shares(&other)) < 0.01);
+
+    // The beam's own emitter holds variable 0 at zero, the sweep; the list's other branch
+    // trembles 25 times a second between full and half level.
+    let (sweep, _, left) = hold(sounds, Cue::LeachAttach, true, 0, 300);
+    assert_eq!(left, (0, 0));
+    let swept = spread(&left_shares(&sweep)[10..]);
+    let (tremble, _, left) = hold(sounds, Cue::LeachAttach, true, 2, 300);
+    assert_eq!(left, (0, 0));
+    let still = spread(&left_shares(&tremble)[20..]);
+    assert!(swept > 0.25 && still < 0.2, "{swept} {still}");
+    // The power in each eighth of a 40 ms period, over the last three seconds.
+    let pulse = |stereo: &[f32]| {
+        let mut eighths = [0.0f32; 8];
+        for period in stereo[2 * 48_000 * 2..].as_chunks::<{ 2 * 1_920 }>().0 {
+            for (eighth, part) in eighths.iter_mut().zip(period.chunks(2 * 240)) {
+                *eighth += power(part.iter().copied());
+            }
+        }
+        let low = eighths.iter().copied().fold(f32::MAX, f32::min);
+        eighths.iter().copied().fold(0.0, f32::max) / low
+    };
+    let (trembles, steady) = (pulse(&tremble), pulse(&sweep));
+    assert!(trembles > 2.5 && steady < 1.5, "{trembles} {steady}");
+}
+
+/// Each opcode is heard where it acts: the same play with its modulators or its bend taken
+/// away is another sound.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_leachs_hum_is_bent_by_its_modulator_and_the_quakes_hit_by_its_draw() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let render = |voices: &[oag_sound::sfx::CueVoice]| {
+        let mut mixer = oag_audio::Mixer::new(48_000);
+        let at = oag_sound::sfx::VoicePlace::DRY;
+        oag_sound::sfx::start_voices(&mut mixer, voices, oag_audio::Bus::Sfx, at);
+        let mut out = vec![0.0f32; 2 * 48_000];
+        mixer.render(&mut out);
+        out
+    };
+    let leach = sounds
+        .voices(Cue::Leach, &mut oag_core::Rng::new(1))
+        .expect("loaded");
+    assert!(leach.iter().all(|v| v.modulated.is_some()));
+    let still: Vec<_> = leach
+        .iter()
+        .map(|v| oag_sound::sfx::CueVoice {
+            modulated: None,
+            ..v.clone()
+        })
+        .collect();
+    let (bent, plain) = (render(&leach), render(&still));
+    // The modulator starts at tick 75: 15,000 frames in.
+    assert_eq!(bent[..2 * 14_900], plain[..2 * 14_900]);
+    assert_ne!(bent[2 * 15_500..], plain[2 * 15_500..]);
+
+    // One semitone either way over its voice's range.
+    let pitches: Vec<f32> = (0..40)
+        .map(|seed| {
+            let mut rng = oag_core::Rng::new(seed);
+            sounds.voices(Cue::QuakeHit, &mut rng).expect("loaded")[0].pitch
+        })
+        .collect();
+    let semitone = 2f32.powf(1.0 / 12.0);
+    assert!(
+        pitches
+            .iter()
+            .all(|p| (1.0 / semitone - 1e-4..=semitone + 1e-4).contains(p))
+    );
+    assert!(pitches.iter().any(|p| *p > 1.03) && pitches.iter().any(|p| *p < 0.97));
 }
 
 /// A held loop holds every voice its list keys: the Plasma bolt's pair and the Quake wave's

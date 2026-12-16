@@ -37,6 +37,7 @@ use oag_title::SequenceTick;
 
 use super::banks::decode_waveform;
 use super::copies::{self, Admission, Limits};
+use super::modulated::{Attached, Modulated, bearing};
 
 /// How a voice authored in the rear half of the pan law is placed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -81,6 +82,8 @@ pub struct Layer {
     pub bend: Option<Bend>,
     /// The instance limits it plays under.
     pub limits: Limits,
+    /// The handler that keys it, an index into [`Timeline::modulated`].
+    pub handler: usize,
 }
 
 /// A layer's share in one `0x1b` draw.
@@ -100,6 +103,8 @@ pub struct Timeline {
     pub layers: Vec<Layer>,
     /// Each `0x1b` execution's percentage operand.
     pub bends: Vec<i8>,
+    /// Each handler's modulators; empty for a cue without any.
+    pub modulated: Vec<Option<Modulated>>,
 }
 
 /// A voice ready to hand to the mixer.
@@ -116,6 +121,8 @@ pub struct CueVoice {
     pub pitch: f32,
     /// See [`Layer::limits`].
     pub limits: Limits,
+    /// The modulators that move it, shared with the other voices of its handler.
+    pub modulated: Option<Arc<Modulated>>,
 }
 
 impl CueVoice {
@@ -130,6 +137,7 @@ impl CueVoice {
             rear: RearPan::Front,
             pitch: 1.0,
             limits: Limits::default(),
+            modulated: None,
         }
     }
 
@@ -154,6 +162,11 @@ impl Timeline {
             .iter()
             .map(|&percent| f32::from(random_bend_word(rng.below(0x7fff), percent)))
             .collect();
+        let modulated: Vec<Option<Arc<Modulated>>> = self
+            .modulated
+            .iter()
+            .map(|handler| handler.as_ref().map(|m| m.play(rng)))
+            .collect();
         self.layers
             .iter()
             .map(|layer| {
@@ -168,6 +181,7 @@ impl Timeline {
                     rear: layer.rear,
                     pitch,
                     limits: Arc::clone(&layer.limits),
+                    modulated: modulated.get(layer.handler).cloned().flatten(),
                 }
             })
             .collect()
@@ -188,9 +202,6 @@ pub(super) fn bend_pitch(bend: f32, down: i8, up: i8) -> f32 {
 /// How [`timelines`] reads a cue; the default is a Pulse-style walk of a race cue.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Walking {
-    /// Accepts a timeline whose one unread opcode is the modulator (`0x04`), and plays its
-    /// voices unmodulated. Only 2048's flap cues ask for it.
-    pub skip_modulator: bool,
     pub front_end: bool,
     pub replace_with_child: bool,
     pub hashed: bool,
@@ -243,7 +254,6 @@ pub(super) fn timelines(
         cue_variables,
         parameters,
         keep_flat,
-        skip_modulator,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -278,11 +288,9 @@ pub(super) fn timelines(
     // A perspective can author silence (HD's `ABSORB` for another craft).
     let silent_ok = cue_variables.is_some();
     if all.is_empty()
-        || all.iter().any(|t| {
-            let modelled =
-                t.unresolved == 0 && t.unread.iter().all(|&op| skip_modulator && op == 0x04);
-            !modelled || (t.grains.is_empty() && !silent_ok)
-        })
+        || all
+            .iter()
+            .any(|t| !t.is_complete() || (t.grains.is_empty() && !silent_ok))
     {
         return Ok(None);
     }
@@ -295,6 +303,7 @@ pub(super) fn timelines(
             && t.grains[0].angle == 0
             && t.grains[0].scale == 1.0
             && !audible_bend(&t.grains[0])
+            && t.modulators.is_empty()
     });
     if flat && cue_variables.is_none() && !keep_flat {
         return Ok(None);
@@ -337,11 +346,17 @@ pub(super) fn timelines(
                 return Ok(None);
             };
             layer.limits = limits.get(grain.handler).cloned().unwrap_or_default();
+            layer.handler = grain.handler;
             layers.push(layer);
         }
         out.push(Timeline {
             layers,
             bends: timeline.bends.clone(),
+            modulated: Modulated::by_handler(
+                &timeline.modulators,
+                timeline.handlers.len(),
+                ticks_per_second,
+            ),
         });
     }
     Ok(Some(out))
@@ -401,6 +416,7 @@ pub(super) fn guarded(
                 Timeline {
                     layers,
                     bends: walked.bends.clone(),
+                    modulated: Vec::new(),
                 },
             );
         }
@@ -466,6 +482,7 @@ impl Decoder {
                 up: grain.sound.bend_up,
             }),
             limits: Limits::default(),
+            handler: 0,
         }))
     }
 }
@@ -489,8 +506,8 @@ pub struct Program {
 
 /// `name` as a [`Program`], when the title runs on the PSP or PS3 tick, the
 /// list is one a runner of that layout runs and every waveform it keys on
-/// decodes and pans. `variables` are the four cue variables an HD list starts
-/// with; the PSP's list takes none.
+/// decodes and pans. `variables` are the four cue variables an HD or 2048 list
+/// starts with; the PSP's list takes none.
 ///
 /// # Errors
 ///
@@ -517,6 +534,7 @@ pub(super) fn program(
         SequenceTick::Vita => (
             WalkModel {
                 vita: true,
+                parameters: variables,
                 ..WalkModel::default()
             },
             // `~NGP_MissileLock` keys its pair at 150 and 210 degrees.
@@ -599,10 +617,7 @@ impl Where {
 pub(super) fn pan_for(at: Where, angle: i32, any_off_centre: bool, rear: RearPan) -> Option<f32> {
     match at.pan {
         Some(pan) if angle == 0 => Some(pan),
-        Some(pan) => {
-            let emitter = pan.clamp(-1.0, 1.0).asin().to_degrees().round() as i32;
-            rear.pan(emitter + angle).or(Some(pan))
-        }
+        Some(pan) => rear.pan(bearing(at, angle)).or(Some(pan)),
         None if any_off_centre => rear.pan(angle),
         None => None,
     }
@@ -651,6 +666,12 @@ pub(super) fn start_each(
     any_off_centre: bool,
 ) -> Started {
     let mut admission = Admission::default();
+    let mut attached = Attached::default();
+    // A turning cue takes its angles throughout: a centred voice is 3 dB down from an unpanned one.
+    let any_off_centre = any_off_centre
+        || voices
+            .iter()
+            .any(|v| v.modulated.as_ref().is_some_and(|m| m.pans()));
     let mut start_one = |voice: &CueVoice| {
         let copies = admission.admit(mixer, &voice.limits, at.gain)?;
         let base = if voice.looping {
@@ -671,9 +692,11 @@ pub(super) fn start_each(
         if voice.delay > 0.0 {
             mixer.delay_start(id, voice.delay);
         }
+        attached.attach(mixer, voice, id, at);
         Some(id)
     };
     let ids = voices.iter().map(&mut start_one).collect();
+    admission.settle(mixer);
     Started {
         ids,
         refused: admission.refused(),
@@ -697,6 +720,7 @@ mod tests {
             rear: RearPan::Front,
             bend,
             limits: Limits::default(),
+            handler: 0,
         }
     }
 
@@ -725,6 +749,7 @@ mod tests {
                 layer(1.0, 0, None),
             ],
             bends: vec![100],
+            modulated: Vec::new(),
         };
         let mut rng = Rng::new(5);
         let mut lowest = f32::MAX;
