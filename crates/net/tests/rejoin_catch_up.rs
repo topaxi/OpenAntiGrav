@@ -1,5 +1,5 @@
 //! A person who takes their seat back is behind the race until they have resimulated it: the
-//! ways that left them unable to see it end (`docs/networking/README.md`, "A seat taken back").
+//! ways that left them unable to see it end (`docs/networking/server-roadmap.md`, "A seat taken back").
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

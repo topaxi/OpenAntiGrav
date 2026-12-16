@@ -536,6 +536,8 @@ each now closed and held by a test in `oag-net`'s `rejoin_catch_up`:
 
 The rejoin test fails as soon as the relaunched game logs "the network race ended before the
 finish", and on any failure prints what the lobby, the race process and both clients said.
+Not reproduced: 20 runs before the three fixes and 20 after, on four cores beside another race,
+all passed.
 `--drive` reports a prompt's purpose as `screen.id` (`rejoinrace`, `online`) so a script can tell the
 offer from the lobby questions. The offer's focus starts on DECLINE, as every confirm's does.
 
