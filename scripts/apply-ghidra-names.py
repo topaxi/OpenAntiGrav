@@ -62,14 +62,9 @@ FUNCTIONS_DIR = ROOT / "docs" / "ghidra" / "functions"
 # Directory name under docs/ghidra/functions/ -> Ghidra project program path.
 # Project folders are grouped by title (`/pulse`, `/pure`, `/hdfury`, `/omega`,
 # `/2048`); each file's own name now carries the platform/region suffix that
-# used to be its one-file-per-folder's folder name instead. `switch_program`
-# disambiguates by basename alone, not by folder, so under the old layout four
-# PSP `BOOT.BIN`s - and, once `/omega`'s `eboot.bin` and `/hdfury`'s
-# `EBOOT.elf` were both open at once, two differently-cased `eboot`s too - were
-# unreachable for writes "regardless of sequence" (HANDOVER.md), even though
-# each already lived in its own uniquely-named folder. That is a bug this
-# script cannot work around from the outside; only renaming the files
-# themselves, in the Ghidra GUI, fixes it. Add a line here when a names.tsv
+# used to be its one-file-per-folder's folder name instead. The bridge resolves
+# the program by that full path on every request, so two binaries that share a
+# display name (`BOOT.BIN`) no longer collide. Add a line here when a names.tsv
 # appears for a binary not yet listed - the default run silently skips any
 # names.tsv it can't map, printing which one and why, rather than guessing a
 # program path.
@@ -157,61 +152,67 @@ CONFIDENT_MIN = 70
 
 
 class Bridge:
+    """The bridge calls this script makes, all against one program.
+
+    ghidra-mcp 7 resolves `program` per request, but only from the **query
+    string**, on GET and POST alike: a `program` in a POST body is ignored.
+    Every call here therefore carries it in the query, and no call relies on
+    which program the bridge considers current (`docs/ghidra/workflow.md`,
+    "Bridge quirks").
+    """
+
     def __init__(self, url: str, program: str) -> None:
         self.url = url.rstrip("/")
         self.program = program
 
+    def _query(self, params: dict[str, str]) -> str:
+        return urllib.parse.urlencode({"program": self.program, **params})
+
     def get(self, endpoint: str, **params: str) -> str:
-        if self.program:
-            params.setdefault("program", self.program)
-        query = urllib.parse.urlencode(params)
-        with urllib.request.urlopen(f"{self.url}/{endpoint}?{query}", timeout=30) as r:
+        with urllib.request.urlopen(f"{self.url}/{endpoint}?{self._query(params)}", timeout=30) as r:
             return r.read().decode("utf-8", "replace")
 
     def post(self, endpoint: str, **body: object) -> str:
-        if self.program:
-            body.setdefault("program", self.program)
-        data = json.dumps(body).encode()
         req = urllib.request.Request(
-            f"{self.url}/{endpoint}",
-            data=data,
+            f"{self.url}/{endpoint}?{self._query({})}",
+            data=json.dumps(body).encode(),
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.read().decode("utf-8", "replace")
 
-    def _true_current_executable_path(self) -> str:
-        """The executable path of whatever program the bridge will actually
-        write to right now - a plain `get_metadata` with no `program` query
-        parameter at all, bypassing `get()`'s default so this can't quietly
-        re-resolve to the program this Bridge wants rather than the one the
-        bridge is actually holding as current."""
-        with urllib.request.urlopen(f"{self.url}/get_metadata", timeout=30) as r:
-            reply = r.read().decode("utf-8", "replace")
-        for line in reply.splitlines():
-            if line.startswith("Executable Path:"):
-                return line.removeprefix("Executable Path:").strip()
-        return ""
+    def get_json(self, endpoint: str, **params: str) -> dict:
+        try:
+            parsed = json.loads(self.get(endpoint, **params))
+        except json.JSONDecodeError:
+            return {"error": "reply is not JSON"}
+        return parsed if isinstance(parsed, dict) else {"error": "reply is not an object"}
 
     def is_open(self) -> bool:
-        """Whether this program currently exists in the bridge at all.
+        """Whether this exact program path is open in the bridge.
 
-        A program the bridge has never opened still answers `get_metadata`
-        with HTTP 200 and a JSON error body rather than raising, so this
-        checks for the one line a real program always answers with, instead
-        of trusting the status code.
+        Matched on the path in `list_open_programs`, not on a display name
+        (the Pulse and Pure binaries are all called `BOOT.BIN`), and then
+        confirmed by `get_metadata` answering for it with an executable path.
+        An unknown program answers `{"error": ...}` with HTTP 200, so the
+        reply body is read, never the status code.
         """
-        return "Executable Path:" in self.get("get_metadata")
+        try:
+            with urllib.request.urlopen(f"{self.url}/list_open_programs", timeout=30) as r:
+                listing = json.loads(r.read().decode("utf-8", "replace"))
+        except (json.JSONDecodeError, urllib.error.URLError):
+            return False
+        paths = {p.get("path") for p in listing.get("programs", []) if isinstance(p, dict)}
+        if self.program not in paths:
+            return False
+        return bool(self.get_json("get_metadata").get("executable_path"))
 
     def wait_until_open(self, timeout: float) -> bool:
         """Poll until this program shows up in the bridge, or `timeout` elapses.
 
         A program that was just imported, or a Ghidra instance that was just
-        reopened after an import, can take several seconds before UDS
-        discovery picks it up. Without this, a run right after
-        `import-ps3-eboot.sh` fails with "Program not found" even though the
-        import itself succeeded, and the fix is always just to run it again a
-        moment later - so do that waiting here instead of making it manual.
+        reopened after an import, can take several seconds before it shows
+        up, so do that waiting here instead of making it manual.
         """
         deadline = time.monotonic() + timeout
         announced = False
@@ -225,49 +226,23 @@ class Bridge:
                 announced = True
             time.sleep(2)
 
-    def switch_program(self) -> None:
-        """Make this Bridge's program the bridge's active one.
+    def function_at(self, address: str) -> str | None:
+        """The entry address of the function that contains `address`.
 
-        `rename_function_by_address` and `create_function` both ignore the
-        `program` field on the request and act on whatever program the bridge
-        currently considers active - unlike `get_function_by_address`, which
-        resolves `program` correctly. Without this, a multi-binary run keeps
-        writing every rename after the first group into whichever program was
-        active when the *previous* group left off, and reports "No function
-        found" for addresses that exist perfectly well in the intended one -
-        or worse, silently succeeds by writing this group's names into that
-        other program instead.
-
-        `switch_program`'s own `"success": true` reply is not trustworthy:
-        confirmed live, it reports success while leaving the bridge's true
-        current program completely unchanged, for any of the three binaries
-        that share the display name `BOOT.BIN` with `psp-pulse-usa`. So this
-        does not trust the reply at all - it re-reads the true current
-        program afterward with no `program` parameter, the same lookup a
-        write call implicitly uses, and compares its executable path against
-        what `get_metadata` reports *for the program this Bridge asked for*
-        (which, like every other GET, resolves correctly). Only a match
-        means a write will actually land where it's supposed to.
+        `get_functions` resolves an address to the function that contains it,
+        so a row aimed at the middle of one would rename that function.
+        `None` is a real absence: the bridge answers a JSON error naming
+        "Function not found".
         """
-        self.get("switch_program", program=self.program)
-        wanted = self.get("get_metadata").strip()  # program set by get() -> resolves correctly
-        wanted_path = next(
-            (
-                l.removeprefix("Executable Path:").strip()
-                for l in wanted.splitlines()
-                if l.startswith("Executable Path:")
-            ),
-            "",
-        )
-        actual_path = self._true_current_executable_path()
-        if not wanted_path or actual_path != wanted_path:
-            raise RuntimeError(
-                f"switch_program to {self.program!r} did not take: bridge is still "
-                f"writing to {actual_path!r}, not {wanted_path!r}"
-            )
-
-    def has_function(self, address: str) -> bool:
-        return "No function found" not in self.get("get_function_by_address", address=address)
+        reply = self.get_json("get_functions", function=address, fields="signature")
+        if "error" in reply:
+            if "not found" in str(reply["error"]).lower():
+                return None
+            raise RuntimeError(f"get_functions {address}: {reply['error']}")
+        resolved = reply.get("resolved_function", {}).get("address")
+        if not resolved:
+            raise RuntimeError(f"get_functions {address}: no resolved_function in {reply!r:.200}")
+        return str(resolved)
 
     def name_function(self, address: str, symbol: str) -> str:
         """Name a function, creating it first if Ghidra never found one.
@@ -275,20 +250,52 @@ class Bridge:
         Auto-analysis leaves some import stubs undisassembled, so there is
         nothing to rename at a couple of dozen of them. The stub is eight bytes
         of known shape, so creating the function is safe rather than a guess.
+
+        An address inside another function is refused rather than renamed:
+        `rename_function` would rename the containing function.
         """
-        if self.has_function(address):
-            return self.post("rename_function_by_address", function_address=address, new_name=symbol)
-        return self.post("create_function", address=address, name=symbol)
+        entry = self.function_at(address)
+        if entry is None:
+            return self.post("create_function", address=address, name=symbol)
+        if int(entry, 16) != int(address, 16):
+            return json.dumps(
+                {"error": f"{address} is inside the function at {entry}, not a function entry"}
+            )
+        return self.post("rename_function", old_name=address, new_name=symbol)
 
     def name_data(self, address: str, symbol: str) -> str:
         """Label a data address.
 
-        `create_label` rather than `rename_or_label`: the bridge insists that
+        `create_label` rather than `rename_symbol`: the bridge insists that
         globals carry a Hungarian type prefix, which is not this project's
         convention (see docs/ghidra/naming-conventions.md), and it rejects the
         rename outright. Labels are not policed.
         """
         return self.post("create_label", address=address, name=symbol)
+
+    def save(self) -> str:
+        return self.get("save_program")
+
+
+def reply_applied(reply: str) -> bool:
+    """Whether a write reply means the name is now in the database.
+
+    The bridge answers JSON: `{"status": "success", ...}` or
+    `{"success": true, ...}`, with `warnings` for its advisory name-quality
+    rules (which never refuse), and `{"error": ...}` for a refusal. An error
+    saying the label `already exists` counts as applied, because a second run
+    of the same names must work. The body is parsed rather than searched for
+    the word "error": one of the names applied here contains it.
+    """
+    try:
+        parsed = json.loads(reply)
+    except json.JSONDecodeError:
+        return False
+    if not isinstance(parsed, dict):
+        return False
+    if "error" in parsed:
+        return "already exists" in str(parsed["error"])
+    return parsed.get("status") == "success" or parsed.get("success") is True
 
 
 class Row:
@@ -421,20 +428,13 @@ def apply_group(paths: list[Path], program: str, args) -> int:
             if not bridge.wait_until_open(args.wait):
                 print(
                     f"{program} never appeared at {args.url} within {args.wait:.0f}s - "
-                    "is it open in a headful Ghidra instance? (the bridge needs a GUI, "
-                    "not headless analysis)",
+                    "is it open in the Ghidra the bridge serves, under exactly that "
+                    "project path (`list_open_programs`)?",
                     file=sys.stderr,
                 )
                 return 1
-            bridge.switch_program()
         except (urllib.error.URLError, OSError) as e:
             print(f"cannot reach the bridge at {args.url} for {program}: {e}", file=sys.stderr)
-            return 1
-        except RuntimeError as e:
-            # Refuse to guess which program is active: every rename below would
-            # otherwise land wherever the *previous* group left the bridge,
-            # silently writing this group's names into an unrelated binary.
-            print(f"  {e}", file=sys.stderr)
             return 1
 
     applied = skipped = failed = 0
@@ -452,21 +452,11 @@ def apply_group(paths: list[Path], program: str, args) -> int:
                 reply = bridge.name_function(row.address, row.symbol)
             else:
                 reply = bridge.name_data(row.address, row.symbol)
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, RuntimeError) as e:
             print(f"  FAIL  {row.address} {row.symbol}: {e}")
             failed += 1
             continue
-        # The bridge answers in several shapes, and one of the names applied here
-        # contains the substring "Error", so match on the status rather than on
-        # the presence of the word.
-        # `already exists` is what a second run of the same names looks like, so
-        # it counts as applied: this script has to be re-runnable.
-        if (
-            '"status": "success"' in reply
-            or '"status":"success"' in reply
-            or '"success":true' in reply
-            or "already exists" in reply
-        ):
+        if reply_applied(reply):
             applied += 1
         else:
             print(f"  FAIL  {row.address} {row.symbol}: {reply[:200]}")
@@ -476,7 +466,7 @@ def apply_group(paths: list[Path], program: str, args) -> int:
     if failed:
         return 1
     if not args.dry_run and not args.no_save:
-        print(bridge.post("save_program").strip()[:160])
+        print(bridge.save().strip()[:160])
     return 0
 
 

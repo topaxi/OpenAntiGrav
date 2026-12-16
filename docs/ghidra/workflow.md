@@ -401,7 +401,15 @@ one. Two habits keep this useful:
   `rename_function_by_address` is `rename_function` (takes a name or an address), `rename_data` is
   `rename_symbol`, `list_functions` and `search_functions` are `find_functions`, `list_imports` and
   `list_segments` are `list_program_items` with `kind=`. `scripts/apply-ghidra-names.py` and
-  `scripts/audit-ghidra-names.py` still call the old names and do not work against it yet.
+  `scripts/audit-ghidra-names.py` use the new ones (checked 2026-12-16 against 7.2.0: the audit read all six
+  binaries live, the replay applied `psp-pulse-usa`'s whole `names.tsv` into a copy, and
+  `just check-ghidra-names-scripts` covers the request shapes offline). Three things changed for them:
+  `program` is honoured **only in the query string**, on POST as well (in a POST body it is ignored, and with
+  two programs open the call errors rather than guessing), so `switch_program` and the "true current
+  program" check are gone; `get_functions` and `rename_function` resolve an address to the function that
+  **contains** it, so a row aimed inside a function is refused instead of renaming the container; and every
+  reply is JSON with HTTP 200 whether it worked or not, an `error` key meaning a refusal and `warnings`
+  being advisory only.
 - **Pass `program=` on every call.** With both `BOOT.BIN` and `SCES_547.48`
   open, omitting it silently targets whichever is active.
 - **There is no `get_disassembly` endpoint** (404 over HTTP); disassembly is
@@ -410,11 +418,11 @@ one. Two habits keep this useful:
   would do and do it anyway.
 - **Global names without a Hungarian type prefix are rejected**, which is not
   this project's convention. Apply data labels through `create_label` instead.
-- **`scripts/apply-ghidra-names.py` reports "No function found" for functions
-  that exist and are already correctly named.** It is a rename-endpoint quirk,
-  not a script bug and not a real absence: probe `get_function_by_address`
-  before concluding a database needs restoring, and never read that script's
-  failure count as evidence that names are missing.
+- **`scripts/apply-ghidra-names.py` on the old bridge reported "No function found" for functions
+  that exist** (a rename-endpoint quirk, not a real absence). On 7.2.0 a failure is a real refusal: the
+  script reads `get_functions` first, creates the function when the bridge says "not found", and fails a
+  row whose address is inside another function (`psp-pulse-usa`'s `0x0890cc1c` is one: it sits inside
+  `Texture_LoadEffectSurfaces` at `0x0890c958`, which has its own row).
 - **`import_file` returns `auto_analyzed: true` immediately**, and
   `analysis_status` then reports `analyzed: true, function_count: 1` - exactly
   the signature of a wrong-language import. It is not; analysis simply has not
@@ -800,9 +808,9 @@ old database and its fresh reimport (`BOOT.BIN` and `BOOT.BIN.0`) report the
 pathname and the version number tell them apart, and version is the reliable
 one: a worked database is at version 69, a fresh import at 2. `switch_program`'s
 `"success": true` is not trustworthy for these - see
-`scripts/apply-ghidra-names.py`'s `Bridge.switch_program`, and note that
-`audit-ghidra-names.py`'s `ensure_active` path check cannot distinguish the two
-either, for exactly the shared-path reason above.
+the old `switch_program` check in `scripts/apply-ghidra-names.py`. Both scripts now pass the
+project path (`/pulse/BOOT-psp-pulse-usa.BIN`) as `program=` on every call and refuse a program that
+`list_open_programs` does not list under exactly that path.
 
 ### Reading a second project
 

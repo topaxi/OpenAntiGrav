@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -241,6 +241,13 @@ lead-test-data *ARGS:
 check-test-data-script:
     python3 scripts/test-data.py selftest
 
+# `apply-ghidra-names.py` and `audit-ghidra-names.py` against a stand-in ghidra-mcp 7
+# bridge on a free localhost port: the request shape of each endpoint, a refused
+# rename, a missing function, a data label, an address inside another function, and a
+# program that is not open. Offline, no Ghidra, no build.
+check-ghidra-names-scripts:
+    python3 scripts/check-ghidra-names-scripts.py selftest
+
 # `scripts/gate-run.sh` against a stand-in `just` and a private lock: the prebuild
 # starts only when the lock is busy and is stopped when the lock comes first, and
 # every run leaves a row in the times file. Offline, no build, about twenty seconds.
@@ -289,7 +296,7 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -1397,11 +1404,11 @@ patch-ppc-cspec *ARGS:
 resolve-imports boot="data/extracted/psp/PSP_GAME/SYSDIR/BOOT.BIN" out="data/ghidra/psp-imports.tsv":
     python3 scripts/resolve-psp-imports.py {{boot}} --modules -o {{out}}
 
-# Apply every documented symbol name to the open Ghidra program
+# Apply every documented symbol name to each binary's own program in the Ghidra the bridge serves (`--url` for another port, `--dry-run` sends nothing)
 apply-names *ARGS: resolve-imports
     python3 scripts/apply-ghidra-names.py "$@"
 
-# Report names in the open Ghidra program that names.tsv does not sanction
+# Report names in each binary's Ghidra program that names.tsv does not sanction (read-only; `--prune` writes)
 audit-names *ARGS:
     python3 scripts/audit-ghidra-names.py "$@"
 
