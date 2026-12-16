@@ -361,6 +361,14 @@ version 5 bank: weapons, contacts, gearbox. A Cannon burst keeps 2 shots soundin
 Law, values and the measured before and after:
 [cue-instance-limit.md](../ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md).
 
+## A one-shot's hearing range
+
+`GlobalAudioConfig.xml` authors an inner and an outer distance per kind of sound (`<EmitterRadii>`). A cue is
+levelled every frame between the two from where its source is then, and a one-shot whose source passes the outer
+distance ends. The port reads the rows off the disc: a rocket flying off is heard for 2.1 s instead of 4.2 s.
+Law, the row each cue uses and the open ends:
+[emitter-range.md](../ghidra/functions/vita-2048-eu-v104/emitter-range.md).
+
 ## Checked against Omega
 
 **Missile sounds (2026-12-13).** Omega resolves `NGP_MissileFire` and `_NGP_MissileTravel` to Wwise

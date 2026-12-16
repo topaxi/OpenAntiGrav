@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
-titles: [pulse, pure, hd, 2048]
+titles: [pulse, pure, hd, omega, 2048]
 updated: 2026-12-16
-summary: "Pulse, Pure and HD banks limit how many copies of a cue sound; 2048 obeys it, they do not. 2048 also ends a one-shot out of range"
+summary: "Pulse, Pure and HD banks limit how many copies of a cue sound; 2048 obeys it, they do not. Same for a one-shot ending out of range"
 size: M (60)
 difficulty: medium (65)
 ---
@@ -19,12 +19,18 @@ difficulty: medium (65)
   `crates/sound/src/sfx/copies.rs` is gated on `Bank::is_hashed`.
 - **Engine and circuit cues first need a look**: several allow 1 or 2 copies for a grid of 8, and the engine and
   crossfade paths start a voice at zero gain and raise it, which under this rule would be refused and stay silent.
-- **2048 ends a one-shot when its emitter leaves hearing range** (outer 300, default 200). The port rings it
-  out at its starting gain and pan and hears rockets and missiles to 600.
+- **A one-shot that follows its source and ends out of range is wired on 2048 only.** Pulse (PSP, PS2), Pure and HD run
+  the same routine; addresses on
+  [emitter-range.md](../../docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md). HD authors its own ranges
+  (stereo and surround pairs, gamma 1.5), Omega ships 2048's file, Pulse and Pure pass theirs per call site (unread).
+- **Left open on 2048:** what becomes of the craft's main emitter (`ship+0x5580`) when a craft is gone; the player's own
+  contact cues play centred in the original and on the craft in ours; the missile's explosion cues are silent in ours;
+  doppler and low-pass over the distance.
 
 ## Next Steps
 
 1. Add the louder-than comparison to `CopyLimit`, open the gate for the weapon banks, and confirm a refusal in
    PPSSPP (`0x0898f7d0` returning 0 on a third Rocket).
 2. Walk the engine paths per title before opening the gate for the ship banks.
-3. Read who passes each radius of `0x81521af8`, then follow 2048's one-shots with their emitter.
+3. Omega and HD: give their `Title` an `EmitterRanges`; HD first needs its pairs and gamma in `emitter_radii`.
+4. Pulse and Pure: read the range each call site writes, then the same.

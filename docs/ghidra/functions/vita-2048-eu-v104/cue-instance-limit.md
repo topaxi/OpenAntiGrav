@@ -123,13 +123,11 @@ A loop out of range is stopped and leaves the count, as the original's emitter e
 - `~Ignition_<team>` (`0x812cea76`, stopped above a speed of 5) and `~Postrace_<team>` (`0x812cec3e`) are not
   played by the port.
 
-## A second bound on length, not ported
+## A second bound on length
 
-The original also ends a one-shot when its emitter leaves hearing range. Every live request is
-refreshed each frame (`0x81261e9c`); `0x812610f8` sets an edge when the emitter leaves its radius and
-`0x81260fd4` then stops the request. The radii are a table at `0x81521af8` (inner 30, outer 300), with
-200 the emitter's default. The port keeps a one-shot's starting gain and pan for its whole length and
-hears rockets and missiles out to 600. Confidence 75: read in three functions, not captured.
+The original also ends a one-shot when its emitter leaves hearing range, and levels it every frame from where the
+emitter is then. The port does the same: [emitter-range.md](emitter-range.md). The quietest copy is therefore judged on
+its level now, as the original's victim search reads the volumes the game refreshes.
 
 ## The other titles
 

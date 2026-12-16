@@ -116,6 +116,8 @@ full comparison.
 
 - [cue-instance-limit.md](cue-instance-limit.md) - how many copies of one cue may sound and
   which gives way, read on 2048 and compared with the other titles' executables.
+- [emitter-range.md](emitter-range.md) - how a placed sound falls off, follows its source and ends
+  out of range, with the range each cue uses and the other titles' routines.
 - [gift-cannon.md](gift-cannon.md) - the Qirex prototype's heavy Cannon on a timer
   (`gift_cannon_time`, `<Weapon type="GiftCannon">`), and the five prototypes' weapon
   attributes.
