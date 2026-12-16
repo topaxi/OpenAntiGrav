@@ -405,7 +405,7 @@ fingerprint (`scripts/test-data.py`, "The fingerprint"):
   `.git`, and the files at the top of `data/`. A run that follows another in the
   same worktree prints which shared inputs changed.
 - **What now does, and did not.** The scripts a test names, with what they import
-  (not all of `scripts/`: 23 of the last 60 merges touched it, 2 touched one of
+  (not all of `scripts/`: 23 of the last 60 merges touched it, 4 touched one of
   these), every crate `.rs`
   for the census that reads sources (`SOURCE_READERS`), the kernel release and the
   Vulkan libraries. The first two were stale-skip holes, unreached only because
