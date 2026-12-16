@@ -17,6 +17,7 @@ use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
 use super::CueTables;
 use super::layers::{self, CueVoice, RearPan, Where};
+use super::ranges::Reach;
 use super::repeating::TICK_SECONDS;
 use super::{Banks, Cue, Playing};
 
@@ -78,8 +79,8 @@ impl TravelVoices {
     ///
     /// `flying` decides which slots sound (`kind == <weapon>`, plus
     /// `charge <= 0.0` for the Plasma). `position` says where a slot is heard
-    /// from; `None` stops the voice the tick a bolt ends. `radius` is
-    /// [`Cue::radius`], read once by the caller.
+    /// from; `None` stops the voice the tick a bolt ends. `reach` is
+    /// [`Banks::reach`], read once by the caller.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn tick(
         &mut self,
@@ -89,13 +90,13 @@ impl TravelVoices {
         listener: &Listener,
         projectiles: &[Projectile; MAX_PROJECTILES],
         cue: Cue,
-        radius: f32,
+        reach: Reach,
         flying: impl Fn(&Projectile) -> bool,
         position: impl Fn(&Projectile) -> Option<Vec3>,
     ) {
         for (slot, projectile) in projectiles.iter().enumerate() {
             let at = flying(projectile).then(|| position(projectile)).flatten();
-            self.follow(slot, at, mixer, banks, rng, listener, cue, radius);
+            self.follow(slot, at, mixer, banks, rng, listener, cue, reach);
         }
     }
 
@@ -112,14 +113,16 @@ impl TravelVoices {
         rng: &mut Rng,
         listener: &Listener,
         cue: Cue,
-        radius: f32,
+        reach: Reach,
     ) {
         let slot = &mut self.slots[slot];
         // A cue under an instance limit is stopped out of range, not held at no gain: a held copy
         // would count against the ones that are heard. It starts over on the way back in
         // (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "Held cues").
         let limited = !banks.limits(cue).is_empty();
-        let at = at.filter(|&at| !limited || heard(at, radius, listener).pan.is_some());
+        // So is one on a title that stops every request of an emitter out of range.
+        let stops = limited || reach.stops_out_of_range();
+        let at = at.filter(|&at| !stops || reach.heard(at, listener).pan.is_some());
         if at.is_none() {
             slot.cut = false;
         }
@@ -127,7 +130,7 @@ impl TravelVoices {
             let playing = &mut slot.playing;
             match at {
                 Some(at) => {
-                    let place = heard(at, radius, listener);
+                    let place = reach.heard(at, listener);
                     match playing {
                         Some(playing) => playing.place(mixer, place),
                         None => {
@@ -159,7 +162,7 @@ impl TravelVoices {
             Some(_) if slot.cut => {}
             // The rising edge: this slot started flying (or came into range) this tick.
             Some(at) if held.is_empty() => {
-                let place = heard(at, radius, listener);
+                let place = reach.heard(at, listener);
                 let layered = banks.held_voices(cue, rng);
                 let one = || {
                     let (sound, looping) = banks.pick(cue, rng)?;
@@ -191,7 +194,7 @@ impl TravelVoices {
             }
             // Still flying and still held: follow it.
             Some(at) => {
-                let place = heard(at, radius, listener);
+                let place = reach.heard(at, listener);
                 let panned = held.iter().any(|v| v.angle != 0);
                 for voice in held.iter() {
                     mixer.set_gain(voice.id, place.gain);

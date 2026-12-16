@@ -691,6 +691,7 @@ pub const DEFAULT_TRACK: &str = r"Data\art\published\environments\altima\track.v
 pub const DEFAULT_TEAM: &str = r"feisar2048\3";
 
 pub mod contact_cues;
+mod emitter_ranges;
 mod ngp_cues;
 
 /// Where each race cue lives.
@@ -742,6 +743,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_contact_cues: Some(contact_cues::SHIP_CONTACT_CUES),
     pad_refused: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
+    emitter_ranges: Some(emitter_ranges::EMITTER_RANGES),
 };
 
 /// The craft-body laws. The box mass, the wall point rate and the shield slot are read in this

@@ -357,6 +357,7 @@ const SOUNDS: SoundBanks = SoundBanks {
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: crate::LeachAttachEmitter::BeamMidpoint,
+    emitter_ranges: None,
 };
 
 /// A fixture with both a native `team_variants` table and a `guest_roster` -

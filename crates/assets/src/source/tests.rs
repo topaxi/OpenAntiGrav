@@ -102,6 +102,7 @@ const TITLE: &Title = &Title {
             hashed_cues: None,
             hashed_contact_cues: None,
             leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
+            emitter_ranges: None,
         },
         // Unread here too: nothing in this crate reads the Zone ladder.
         zone_announcer: None,

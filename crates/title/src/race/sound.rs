@@ -29,7 +29,7 @@
 /// different design and not a renamed cue. There is no field for "the bank a
 /// cue this title has not got lives in": the loader reports the miss and the
 /// engine voice never opens. See `docs/formats/psp-audio.md`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SoundBanks {
     /// Where `SPEEDUPPAD` is. `hud.bnk` everywhere but HD.
     pub hud: &'static str,
@@ -95,6 +95,60 @@ pub struct SoundBanks {
     pub pad_refused: Option<PadRefusedCue>,
     /// Where a locked LeachBeam's `~LEACHATTACH` is heard from. See [`LeachAttachEmitter`].
     pub leach_attach: LeachAttachEmitter,
+    /// How far the title's emitters are heard, where its one-shots are levelled from where their
+    /// emitter is now and end with it out of range; [`None`] where a cue keeps the radius and the
+    /// curve of `oag_audio::Emitter`. See [`EmitterRanges`].
+    pub emitter_ranges: Option<&'static EmitterRanges>,
+}
+
+/// Which authored range each of a title's placed cues is heard in, and what carries the cue.
+///
+/// The ranges are the disc's own (`GlobalAudioConfig.xml`, `<EmitterRadii>`); only a range the
+/// executable writes itself is a number here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EmitterRanges {
+    /// The archive entry with `<EmitterRadii>` and `<Gamma>`.
+    pub config: &'static str,
+    /// The entry of the emitter a craft's own cues are posted on.
+    pub craft: &'static str,
+    /// The entry of the emitter a craft's engine cues are posted on.
+    pub engine: &'static str,
+    /// What an entry the file does not author holds: the executable's compiled table.
+    pub compiled: EmitterRange,
+    /// This port's cue, by the name `oag_sound::sfx` gives it, to its emitter. A cue that is not
+    /// here keeps what it has on a title without this table.
+    pub cues: &'static [(&'static str, CueEmitter)],
+}
+
+/// Full level up to `inner`, none from `outer`, world units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EmitterRange {
+    /// The distance up to which the emitter is at full level.
+    pub inner: f32,
+    /// The distance from which it is not heard.
+    pub outer: f32,
+}
+
+/// The emitter a cue is posted on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CueEmitter {
+    /// The craft's own ([`EmitterRanges::craft`]).
+    Craft,
+    /// One of its own, in this entry's range.
+    Own(&'static str),
+    /// The projectile's that the cue launches: it rides the shot and stays where the shot ended.
+    Shot(ShotEmitter),
+}
+
+/// The ranges a projectile's emitter has over the shot's life.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShotEmitter {
+    /// While the shot is still charging on the craft, where it does.
+    pub charging: Option<EmitterRange>,
+    /// The entry in flight.
+    pub flying: &'static str,
+    /// The entry the shot's end sets, under which what still sounds rings on.
+    pub ended: &'static str,
 }
 
 /// Where a title keeps its refused-pad cue, `NGP_DenyWeapon`.

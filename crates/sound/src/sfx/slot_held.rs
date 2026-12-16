@@ -13,6 +13,7 @@ use oag_core::math::Vec3;
 
 use super::CueTables;
 use super::layers::{self, Program, Where as VoicePlace};
+use super::ranges::Range;
 use super::repeating::TICK_SECONDS;
 use super::{Banks, Cue, CueEvent, Playing, place};
 
@@ -23,6 +24,8 @@ pub(super) struct Voices {
     /// Whether these ride crafts other than the player's: they run
     /// [`Banks::others_program`] and are silent where there is none.
     others: bool,
+    /// The authored range of the craft's emitter, where the title has one.
+    range: Option<Range>,
     held: [Vec<VoiceId>; oag_gameplay::MAX_SHIPS],
     playing: [Option<Box<Playing>>; oag_gameplay::MAX_SHIPS],
 }
@@ -30,11 +33,21 @@ pub(super) struct Voices {
 /// How loud and where `slot` is heard from. A craft out of range or with no pose
 /// is silent, not refused: the hum is held and the craft may return to range.
 fn heard(
-    cue: Cue,
+    (cue, range): (Cue, Option<Range>),
     slot: usize,
     listener: &oag_audio::Listener,
     craft: &[Option<(Vec3, f32)>],
 ) -> VoicePlace {
+    if let Some(range) = range {
+        let at = craft.get(slot).and_then(Option::as_ref);
+        return at
+            .and_then(|&(at, _)| range.heard(at, 1.0, listener))
+            .unwrap_or(VoicePlace {
+                gain: 0.0,
+                pan: None,
+                front: 1.0,
+            });
+    }
     // Placed off its craft whoever owns it, so no seat is the dry one.
     let placed = place(CueEvent::new(cue, slot), listener, craft, usize::MAX);
     VoicePlace {
@@ -80,6 +93,7 @@ impl Voices {
         Self {
             cue,
             others: false,
+            range: None,
             held: Default::default(),
             playing: Default::default(),
         }
@@ -116,7 +130,15 @@ impl Voices {
         if self.program(banks).is_none() {
             return;
         }
+        self.range = banks.range(self.cue);
         for (slot, up) in up.into_iter().enumerate() {
+            // An emitter with an authored range ends its held cues out of it, and starts them
+            // over on the way back in.
+            let up = up
+                && (self.range.is_none()
+                    || heard((self.cue, self.range), slot, listener, craft)
+                        .pan
+                        .is_some());
             match (up, self.playing[slot].is_some()) {
                 (true, false) => self.start(slot, mixer, banks, rng, listener, craft),
                 (false, true) => self.stop(slot, mixer, rng),
@@ -136,8 +158,9 @@ impl Voices {
         craft: &[Option<(Vec3, f32)>],
     ) {
         self.stop(slot, mixer, rng);
+        self.range = banks.range(self.cue);
         if let Some(program) = self.program(banks) {
-            let at = heard(self.cue, slot, listener, craft);
+            let at = heard((self.cue, self.range), slot, listener, craft);
             if let Some(playing) = self.playing.get_mut(slot) {
                 let opened = Playing::open(program, mixer, self.cue.bus(), at, rng);
                 *playing = Some(Box::new(opened));
@@ -159,7 +182,7 @@ impl Voices {
                 mixer,
                 &started,
                 self.cue.bus(),
-                heard(self.cue, slot, listener, craft),
+                heard((self.cue, self.range), slot, listener, craft),
             );
             log::trace!(
                 "sfx: held {:?} opened on slot {slot}, {} voice(s)",
@@ -200,7 +223,7 @@ impl Voices {
     ) {
         for (slot, playing) in self.playing.iter_mut().enumerate() {
             if let Some(playing) = playing {
-                let at = heard(self.cue, slot, listener, craft);
+                let at = heard((self.cue, self.range), slot, listener, craft);
                 playing.place(mixer, at);
                 playing.advance(TICK_SECONDS, mixer, self.cue.bus(), at, rng);
             }
@@ -210,7 +233,7 @@ impl Voices {
             if held.is_empty() {
                 continue;
             }
-            let at = heard(self.cue, slot, listener, craft);
+            let at = heard((self.cue, self.range), slot, listener, craft);
             for &id in held.iter() {
                 mixer.set_gain(id, at.gain);
                 mixer.set_pan(id, at.pan);

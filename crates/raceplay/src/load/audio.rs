@@ -225,6 +225,15 @@ pub(super) fn banks_and_announcers(
     if let Some(table) = race.sounds.hashed_cues {
         sounds.load_hashed_cues(archives, table);
     }
+    if let Some(table) = race.sounds.emitter_ranges {
+        match archives.read_name(table.config) {
+            Ok(blob) => sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&blob)),
+            Err(e) => report.push(format!(
+                "sfx: emitter ranges not read from {}: {e}; no cue follows its emitter",
+                table.config
+            )),
+        }
+    }
     match race.sounds.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
             let mut rng = oag_core::rng::Rng::new(0);

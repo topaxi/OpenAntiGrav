@@ -647,3 +647,19 @@
 0x8128b36a	function	Shaders_RegisterFixedPrograms	75	engine-flare.md
 0x8152808c	data	EngineFlare_vp	88	engine-flare.md
 0x8152a90c	data	EngineFlare_fp	88	engine-flare.md
+
+||||||| base
+
+0x81263432	function	SoundManager_Update	85	emitter-range.md
+0x812610f8	function	SoundEmitter_Update	88	emitter-range.md
+0x81260fd4	function	SoundEmitter_ServiceRequests	88	emitter-range.md
+0x81260bc4	function	SoundEmitter_ComputeVolumeAndAngle	86	emitter-range.md
+0x81261e9c	function	SoundInstance_UpdateSpatial	82	emitter-range.md
+0x81261c3e	function	SoundInstance_Stop	85	emitter-range.md
+0x81260b22	function	SoundEmitter_Release	84	emitter-range.md
+0x81260820	function	SoundEmitter_StopAll	80	emitter-range.md
+0x81260924	function	SoundEmitter_Init	88	emitter-range.md
+0x8126571a	function	AudioConfig_Load	85	emitter-range.md
+0x812653f4	function	AudioConfig_InnerRange	88	emitter-range.md
+0x81265406	function	AudioConfig_OuterRange	88	emitter-range.md
+

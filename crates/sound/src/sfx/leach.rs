@@ -17,8 +17,8 @@ use oag_core::math::Vec3;
 use oag_weapons::projectile::leach_beam::{Beam, DISCONNECT_LINGER_SECONDS, Kind, POOL_SIZE};
 
 use super::layers::{self, CueVoice};
+use super::ranges::Reach;
 use super::repeating::TICK_SECONDS;
-use super::travel::heard;
 use super::{Banks, Cue, CueTables, Playing};
 
 /// How much younger than the beam an entry answered a locked beam in it must be
@@ -118,10 +118,15 @@ impl LeachVoices {
         rng: &mut Rng,
         listener: &Listener,
         beams: &[Option<Beam>; POOL_SIZE],
-        point: impl Fn(Beam) -> Option<(Vec3, f32)>,
+        point: impl Fn(Beam) -> Option<(Vec3, Reach)>,
         severity: impl Fn(u8) -> i8,
     ) {
-        let place_of = |beam| point(beam).map(|(at, radius)| heard(at, radius, listener));
+        let place_of = |beam| point(beam).map(|(at, reach)| reach.heard(at, listener));
+        let gone = |beam| {
+            point(beam).is_some_and(|(at, reach)| {
+                reach.stops_out_of_range() && reach.heard(at, listener).pan.is_none()
+            })
+        };
         for (entry, beam) in self.entries.iter_mut().zip(beams) {
             let Some(beam) = beam.filter(|beam| beam.kind == Kind::Locked) else {
                 entry.stop(mixer);
@@ -129,6 +134,11 @@ impl LeachVoices {
             };
             if entry.is_replaced_by(&beam) {
                 entry.stop(mixer);
+            }
+            // Silenced out of the emitter's range, and started over on the way back in.
+            if gone(beam) {
+                entry.stop(mixer);
+                continue;
             }
             entry.beam = Some((beam.owner, beam.target, beam.age));
             if let Some(program) = banks.program(Cue::LeachAttach) {

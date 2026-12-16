@@ -450,6 +450,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         event: "NGP_DenyWeapon__Weapons_NGP",
     }),
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
+    emitter_ranges: None,
 };
 
 /// The bank slot `Weapons_NGP` (patch `DAT_021aaa4c`).

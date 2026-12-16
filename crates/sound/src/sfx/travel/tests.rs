@@ -29,6 +29,7 @@ struct Flight {
     mixer: Mixer,
     banks: Banks,
     voices: TravelVoices,
+    reach: Reach,
 }
 
 impl Flight {
@@ -37,6 +38,7 @@ impl Flight {
             mixer: Mixer::new(48_000),
             banks: banks(limits),
             voices: TravelVoices::new(),
+            reach: Reach::Radius(RADIUS),
         }
     }
 
@@ -51,7 +53,7 @@ impl Flight {
                 &mut Rng::new(1),
                 &Listener::at_origin(),
                 Cue::RocketTravel,
-                RADIUS,
+                self.reach,
             );
         }
         self.mixer.render_tick(60, &mut Vec::new());
@@ -97,4 +99,20 @@ fn a_cue_with_no_limit_sounds_for_every_rocket() {
     assert_eq!(flight.tick(&[Some(10.0); 6]), [true; 6]);
     let far = [Some(10.0), Some(RADIUS * 2.0)];
     assert_eq!(flight.tick(&far), [true; 2], "held at no gain");
+}
+
+/// An authored range ends a loop at its outer distance, limited or not, and starts it over.
+#[test]
+fn a_loop_with_an_authored_range_ends_at_it_and_starts_over() {
+    let mut flight = Flight::new(Limits::default());
+    flight.reach = Reach::Authored(crate::sfx::Range::new(
+        oag_title::EmitterRange {
+            inner: 25.0,
+            outer: 300.0,
+        },
+        1.0,
+    ));
+    assert_eq!(flight.tick(&[Some(299.0)]), [true]);
+    assert_eq!(flight.tick(&[Some(300.0)]), [false]);
+    assert_eq!(flight.tick(&[Some(100.0)]), [true], "back in range");
 }

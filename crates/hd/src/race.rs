@@ -707,6 +707,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::OwnerCraft,
+    emitter_ranges: None,
 };
 
 /// The ship directory a Zone race flies out of.

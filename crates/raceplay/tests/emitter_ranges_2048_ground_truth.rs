@@ -1,0 +1,296 @@
+//! 2048's one-shots are levelled every tick from where their emitter is, in the range its
+//! `GlobalAudioConfig.xml` authors, and end for good when it leaves that range
+//! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`).
+//!
+//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package.
+
+use oag_core::math::Vec3;
+use oag_gameplay::cue::{Cue, CueEvent};
+use oag_sound::sfx::{Banks, RaceFrame};
+use oag_tables::weapons::Weapon;
+use oag_weapons::projectile::{Projectile, Projectiles};
+
+const SOURCE: &str = "data/extracted/vita/PCSF00007";
+
+/// The weapon and contact cues, with the authored ranges or without them.
+fn sounds(ranged: bool) -> Option<Banks> {
+    let source = oag_testdata::exact(SOURCE)?.display().to_string();
+    let mut archives = oag_2048::open(&source).expect("open");
+    let banks = oag_2048::race::SOUND_BANKS;
+    let mut sounds = Banks::default();
+    sounds.load_hashed_contact_cues(&mut archives, banks.hashed_contact_cues.expect("a table"));
+    sounds.load_hashed_cues(&mut archives, banks.hashed_cues.expect("a table"));
+    if ranged {
+        let table = banks.emitter_ranges.expect("a table");
+        let text = archives.read_name(table.config).expect("the config reads");
+        sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
+    }
+    Some(sounds)
+}
+
+/// Every pair is the disc's: `ShipEngine` and `RocketHit` are nowhere near the compiled 30 and
+/// 300, and `LeachFire` and the rest are read by the name each call site's index stands for.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn every_cue_is_heard_in_the_range_the_disc_authors_for_its_call_site() {
+    let Some(sounds) = sounds(true) else {
+        return;
+    };
+    let want = [
+        (Cue::Rocket, 25.0, 300.0),
+        (Cue::RocketTravel, 25.0, 300.0),
+        (Cue::RocketHitWall, 150.0, 800.0),
+        (Cue::RocketHitShip, 150.0, 800.0),
+        (Cue::Missile, 25.0, 300.0),
+        (Cue::MissileTravel, 25.0, 300.0),
+        (Cue::Plasma, 25.0, 300.0),
+        (Cue::PlasmaTravel, 25.0, 300.0),
+        (Cue::PlasmaHitShip, 25.0, 300.0),
+        (Cue::Cannon, 35.0, 125.0),
+        (Cue::CannonHeavy, 35.0, 125.0),
+        (Cue::CannonHitWall, 70.0, 700.0),
+        (Cue::CannonHitShip, 70.0, 700.0),
+        (Cue::QuakeLaunch, 35.0, 125.0),
+        (Cue::QuakeHit, 35.0, 125.0),
+        (Cue::QuakeTravel, 75.0, 500.0),
+        (Cue::Leach, 35.0, 125.0),
+        (Cue::LeachFail, 35.0, 125.0),
+        (Cue::LeachAttach, 25.0, 300.0),
+        (Cue::LeachEnergy, 50.0, 600.0),
+        (Cue::ShurikenLaunch, 35.0, 125.0),
+        (Cue::ShurikenTravel, 30.0, 450.0),
+        (Cue::Repulsor, 35.0, 125.0),
+        (Cue::MineLaunch, 35.0, 125.0),
+        (Cue::Shield, 35.0, 125.0),
+        (Cue::Turbo, 35.0, 125.0),
+        (Cue::Collision, 35.0, 125.0),
+        (Cue::CollisionShield, 35.0, 125.0),
+        (Cue::Grind, 35.0, 125.0),
+        (Cue::GrindShield, 35.0, 125.0),
+    ];
+    for (cue, inner, outer) in want {
+        let got = sounds.range(cue).map(|range| range.distances());
+        assert_eq!(got, Some((inner, outer)), "{cue:?}");
+    }
+    let engine = sounds.engine_range().expect("a range").distances();
+    assert_eq!(engine, (35.0, 125.0));
+    // The curve is a straight line: `<Gamma>` is 1 where the executable compiles 1.7.
+    let half = sounds.range(Cue::Cannon).unwrap().level(80.0, 1.0);
+    assert_eq!(half, Some(127.0 / 255.0));
+}
+
+/// v1.04 re-ships the file; the copy a race reads is the patched one.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_ranges_are_the_patched_copys() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let config = oag_2048::race::SOUND_BANKS.emitter_ranges.unwrap().config;
+    let text = archives.read_name(config).expect("the config reads");
+    let radii = oag_tables::audio_config::emitter_radii(&String::from_utf8_lossy(&text));
+    assert_eq!(radii.len(), 34);
+    let pc = radii.iter().find(|row| row.name == "ShipExplodePC");
+    let pc = pc.expect("a row");
+    assert_eq!(
+        (pc.inner, pc.outer),
+        (75.0, 400.0),
+        "the base copy's is 300, 600"
+    );
+}
+
+/// One scene of sound: what slot 1's craft does and, with one, its rocket.
+struct Scene {
+    cue: Cue,
+    /// How far slot 1 is from the ear at `t` seconds.
+    craft: fn(f32) -> f32,
+    /// How far its rocket is, until it ends.
+    rocket: Option<fn(f32) -> Option<f32>>,
+}
+
+/// The level of each 100 ms of `scene`, and how long it sounds in milliseconds.
+fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
+    const TICKS: usize = 5 * 60;
+    let dir = oag_testdata::scratch::dir("emitter-ranges-2048");
+    let wav = std::env::var_os("OAG_EMITTER_RANGES_WAV").map_or_else(
+        || dir.path().join(format!("{name}.wav")),
+        |to| std::path::Path::new(&to).join(format!("{name}.wav")),
+    );
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings::default(),
+        Some(wav.clone()),
+        None,
+        std::time::Duration::ZERO,
+        true,
+    );
+    let (emitters, announcer, class_announcer) = Default::default();
+    for tick in 0..TICKS {
+        let t = tick as f32 / 60.0;
+        let mut craft = [None; oag_gameplay::MAX_SHIPS];
+        craft[0] = Some((Vec3::ZERO, 0.0));
+        craft[1] = Some((Vec3::new(0.0, 0.0, -(scene.craft)(t)), 0.0));
+        let mut projectiles = Projectiles::new().slots;
+        if let Some(at) = scene.rocket.and_then(|rocket| rocket(t)) {
+            projectiles[0] = Projectile {
+                kind: Some(Weapon::Rocket),
+                owner: 1,
+                position: Vec3::new(0.0, 0.0, -at),
+                lifetime: 10.0 - t,
+                ..projectiles[0]
+            };
+        }
+        let cues = (tick == 0).then(|| CueEvent::new(scene.cue, 1));
+        audio.race_tick(RaceFrame {
+            banks: sounds,
+            emitters: &emitters,
+            announcer: &announcer,
+            class_announcer: &class_announcer,
+            cues: cues.into_iter().collect(),
+            mod_sounds: Vec::new(),
+            mod_loops: Vec::new(),
+            announcements: Vec::new(),
+            class_announcements: Vec::new(),
+            listener: oag_audio::Listener::at_origin(),
+            craft,
+            mod_craft: craft,
+            slot_teams: Default::default(),
+            player_slot: 0,
+            throttle: 0.0,
+            thrusts: Default::default(),
+            leans: Default::default(),
+            speed_class: None,
+            internal_view: false,
+            projectiles,
+            running: true,
+            shielded: Default::default(),
+            exploding: false,
+            autopilot_active: false,
+            thrust_gated: false,
+            sight: oag_race::sight::State::Absent,
+            quake_point: None,
+            leach_beams: Default::default(),
+        });
+        audio.tick();
+    }
+    audio.finish().expect("writing the dump");
+    let file = std::fs::read(&wav).expect("the dump");
+    let samples: Vec<f32> = file[44..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
+        .collect();
+    let rate = audio.output().sample_rate() as usize;
+    let levels = samples
+        .chunks(rate / 10 * 2)
+        .map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
+        .collect();
+    let end = samples.iter().rposition(|s| s.abs() > 0.5 / 32_768.0);
+    (levels, end.map_or(0, |at| at / 2 * 1_000 / rate))
+}
+
+/// The same scene with the law and without it, printed for a reader.
+fn pair(scene: &Scene, name: &str) -> Option<[(Vec<f32>, usize); 2]> {
+    let with = hear(&sounds(true)?, scene, &format!("{name}-after"));
+    let without = hear(&sounds(false)?, scene, &format!("{name}-before"));
+    println!("{name}: {} ms, {} ms without the law", with.1, without.1);
+    for (at, (with, without)) in with.0.iter().zip(&without.0).enumerate() {
+        if with.max(*without) > 0.0 {
+            println!("  {:4} ms  {with:.5}  {without:.5}", at * 100);
+        }
+    }
+    Some([with, without])
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
+    // The travel loop is what rings longest here. 140 units a second away from the ear, as a rocket does from the craft that fired it.
+    let away = Scene {
+        cue: Cue::Rocket,
+        craft: |_| 10.0,
+        rocket: Some(|t| Some(10.0 + 140.0 * t)),
+    };
+    let Some([with, without]) = pair(&away, "rocket-away") else {
+        return;
+    };
+    // 300 units are reached 2.07 s in.
+    assert!((1_900..2_200).contains(&with.1), "{} ms", with.1);
+    assert!(without.1 > with.1, "{} ms without", without.1);
+}
+
+/// So fast that the range ends inside the launch shot, which then is what would ring on.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_launch_rides_its_rocket_and_ends_with_it_out_of_range() {
+    let fast = Scene {
+        cue: Cue::Rocket,
+        craft: |_| 10.0,
+        rocket: Some(|t| Some(10.0 + 1_000.0 * t)),
+    };
+    let Some([with, without]) = pair(&fast, "rocket-fast") else {
+        return;
+    };
+    // 300 units are reached 290 ms in.
+    assert!((250..400).contains(&with.1), "{} ms", with.1);
+    assert!(without.1 > with.1 + 200, "{} ms without", without.1);
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() {
+    for (cue, name) in [
+        (Cue::QuakeLaunch, "rival-quake"),
+        (Cue::Cannon, "rival-cannon"),
+    ] {
+        let off = Scene {
+            cue,
+            craft: |t| 20.0 + 100.0 * t,
+            rocket: None,
+        };
+        let Some([with, without]) = pair(&off, name) else {
+            return;
+        };
+        // 125 units are reached 1.05 s in.
+        assert!(with.1 < 1_150, "{name}: {} ms", with.1);
+        assert!(with.1 <= without.1);
+        let near = Scene {
+            craft: |_| 20.0,
+            ..off
+        };
+        let [with, without] = pair(&near, &format!("{name}-near")).unwrap();
+        assert_eq!(with.1, without.1, "{name}: one that stays near plays out");
+    }
+}
+
+/// Inside the range the whole time: it plays out, and its level goes down with the distance.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
+    let drifting = Scene {
+        cue: Cue::QuakeLaunch,
+        craft: |t| (30.0 + 50.0 * t).min(115.0),
+        rocket: None,
+    };
+    let Some([with, _]) = pair(&drifting, "rival-drifting") else {
+        return;
+    };
+    let standing = Scene {
+        craft: |_| 30.0,
+        ..drifting
+    };
+    let [still, _] = pair(&standing, "rival-standing").unwrap();
+    assert!(with.1 + 100 > still.1, "{} of {} ms", with.1, still.1);
+    // From 1.2 s on the one that stands still is below the mixer's limiter, so the two compare.
+    // Between 90 and 107.5 units of 35 to 125 the line falls from 0.39 to 0.19.
+    for at in 12..=15 {
+        let distance = 30.0 + 50.0 * (at as f32 / 10.0 + 0.05);
+        let line = 1.0 - (distance - 35.0) / 90.0;
+        let heard = with.0[at] / still.0[at];
+        assert!(
+            (heard - line).abs() < 0.02,
+            "{heard} for {line} at {distance}"
+        );
+    }
+}
