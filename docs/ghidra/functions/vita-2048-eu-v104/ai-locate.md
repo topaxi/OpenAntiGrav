@@ -84,8 +84,23 @@ read pose (xz distance, units):
 
 Moa Therma, Empire Climb and Queens Mall are pinned by
 `add_on_circuits_ground_truth::*_grids_the_player_where_the_original_does`. Vineta K's 0.334 is not
-the blend's and is open. Modesto Heights' pose was never read: its pair rose 0.94 mean grey when the
-blend was first tried, and that says nothing about which pose is right.
+the blend's and is open.
+
+**Modesto Heights, every slot (2026-12-16, lane `2048-vita-captures`).** Its pose was read at last: Vita3K, the HD
+Campaign's first node with the track name rewritten to `modesto_heights` (`DLC1`), the eight craft read out of the craft
+array before GO by `scripts/vita-2048-flare-probe.py` (the Fury node itself was locked on the profile used), position at
+the first HUD frame and at the last grid grab equal within 0.01 xz. Ours, `Race::start` on the same track, xz distance
+per slot (slot 8 is the player), units:
+
+| Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| xz distance | 0.024 | 0.023 | 0.024 | 0.027 | 0.031 | 0.035 | 0.042 | 0.050 |
+
+All eight within 0.06, so the blend with a whole sixth holds on a fifth circuit and the rivals' slots follow the player's
+(confidence 75: one boot; the earlier "pair rose 0.94 grey" says nothing against it). The residual grows by 0.004 per
+slot toward the player; the original's `y` agrees to 0.03 (e.g. slot 1 196.03 against 196.04). Pinned by
+`add_on_circuits_ground_truth::modesto_heights_grids_every_slot_where_the_original_does`; reaching 0.04 turns it red on
+slot 8. The same test is the first to cover the rivals, which the three other circuits' tests leave unchecked.
 
 **The per-tick locate reads the same constant** (confidence 90, disassembly, 2026-12-16).
 `AiTrack_LocatePosition` is the one way to a record: 36 call sites, `Ai_PlanLane` (`0x8119c700`,

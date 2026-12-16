@@ -339,3 +339,47 @@ fn empire_climb_grids_the_player_where_the_original_does() {
 fn queens_mall_grids_the_player_where_the_original_does() {
     slot_eight_stands_at(r"environments\mall", (661.4651, 1400.277), 0.04);
 }
+
+/// The eight grid craft of Modesto Heights (Fury pack) as the original stands them before GO, read
+/// out of Vita3K (`scripts/vita-2048-flare-probe.py`, craft array order, xz), against ours' ships
+/// (the player first, then the far end of the grid down to the slot beside it).
+const MODESTO_ORIGINAL_GRID: [(f32, f32); 8] = [
+    (-310.148, -430.561),
+    (-290.212, -410.738),
+    (-310.244, -390.964),
+    (-290.265, -371.155),
+    (-310.283, -351.356),
+    (-290.313, -331.529),
+    (-310.343, -311.748),
+    (-290.379, -291.918),
+];
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn modesto_heights_grids_every_slot_where_the_original_does() {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: eu.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        track: Some(r"Data\art\published\DLC1\environments\modesto_heights\track.vex".to_string()),
+        ..oag_raceplay::Options::default()
+    })
+    .unwrap_or_else(|e| panic!("modesto_heights does not load: {e:#}"));
+    let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let ships = &race.core.sim.world.ships;
+    for (slot, original) in MODESTO_ORIGINAL_GRID.iter().enumerate() {
+        let at = ships[(slot + 1) % 8].physics.body.position;
+        let off = ((at.x - original.0).powi(2) + (at.z - original.1).powi(2)).sqrt();
+        println!(
+            "modesto slot {}: ours {at:?}, {off:.4} xz from the original's",
+            slot + 1
+        );
+        assert!(
+            off < 0.06,
+            "modesto slot {}: ours {at:?}, {off:.4} xz from the original's",
+            slot + 1
+        );
+    }
+}

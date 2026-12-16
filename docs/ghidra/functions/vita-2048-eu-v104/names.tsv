@@ -661,3 +661,9 @@
 0x812653f4	function	AudioConfig_InnerRange	88	emitter-range.md
 0x81265406	function	AudioConfig_OuterRange	88	emitter-range.md
 
+
+
+0x81271dae	function	EngineFlare_ResetStart	85	engine-flare.md
+0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
+0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md
+
