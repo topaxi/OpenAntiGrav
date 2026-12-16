@@ -28,8 +28,12 @@ impl VectorIcon {
     ///
     /// The parser's own message, when the document is not a usable SVG.
     pub fn parse(src: String, bytes: &[u8]) -> Result<Self, String> {
-        let tree =
-            usvg::Tree::from_data(bytes, &usvg::Options::default()).map_err(|e| e.to_string())?;
+        let tree = usvg::Tree::from_data(
+            bytes,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .map_err(|e| e.to_string())?;
         let size = tree.size();
         if !(size.width() > 0.0 && size.height() > 0.0) {
             return Err("the drawing has no size".into());
