@@ -328,6 +328,9 @@ mod tests {
         assert_eq!((strength(0), strength(1)), (0.0, 0.0));
         assert!((strength(30) - 0.875).abs() < 1e-3, "{}", strength(30));
         assert_eq!(strength(60), 0.0);
+        // It darkens the picture towards blue on the centre line and leaves it alone at the edges.
+        assert_eq!(strip[30 * 3].colour, [1.0, 1.0, 1.0, 0.0]);
+        assert_eq!(strip[30 * 3 + 1].colour[..3], [0.5, 0.5, 1.0]);
         // Full width from the twentieth point, at the speed's ceiling of 0.8.
         let half = |k: usize| {
             (Vec3::from(strip[k * 3].position) - Vec3::from(strip[k * 3].centre)).length()
