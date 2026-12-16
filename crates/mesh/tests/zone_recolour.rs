@@ -1361,3 +1361,62 @@ fn a_2048_zone_colour_vertex_takes_the_stage_colour_and_light() {
         "the authored colour should show: {off:?}"
     );
 }
+
+/// **2048's growing paint: `light * palette^2`, the palette's first texel behind the front and
+/// its last ahead of it, and the road's rim over it**
+/// (`docs/rendering/2048-zone-growing.md`). Fails if the palette is taken once, if the front does
+/// not move along it, or if the road loses its rim.
+#[test]
+fn a_2048_growing_surface_squares_its_paint_on_either_side_of_the_front() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+
+    let growing = |track: u32| {
+        let mut quad = model(texture("white", [255, 255, 255, 255]), 0.0);
+        for v in &mut quad.vertices {
+            v.colour = [0.0, 0.0, 0.0, 10.0];
+            v.slots = slots::DEFAULT | slots::NO_AMBIENT | slots::NO_SUN | track;
+        }
+        quad
+    };
+    let art = scene_art(&texture("stage", [0, 0, 0, 255]));
+    let mut scene = Scene::off();
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let mut zone = Zone::default();
+    let (behind, ahead) = ([0.5, 1.0, 0.25, 1.0], [1.0, 0.25, 0.5, 1.0]);
+    let mut ramp = [behind; 32];
+    ramp[16..].fill(ahead);
+    zone.growing_palette = [ramp; 2];
+    zone.stage_light = [
+        [0.5, 0.5, 0.5, 1.0],
+        [0.25, 0.25, 0.25, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
+    // A front 50 units out, its ramp one unit wide: the quad at the origin is inside it.
+    zone.growing = [1.0, 1.0, 50.0, 1.0];
+    scene.zone = zone;
+    let close = |got: [u8; 4], paint: [f32; 4]| {
+        for channel in 0..3 {
+            let want = 0.75 * paint[channel] * paint[channel] * 255.0;
+            assert!(
+                (f32::from(got[channel]) - want).abs() <= 2.0,
+                "channel {channel}: {} against {want}",
+                got[channel]
+            );
+        }
+    };
+    let scenery = growing(0);
+    close(draw(&device, &queue, &scenery, &art, scene, None), behind);
+    scene.zone.origin[0] = 1000.0;
+    close(draw(&device, &queue, &scenery, &art, scene, None), ahead);
+    // Seen straight down the road's rim is nothing.
+    let road = growing(slots::ZONE_TRACK);
+    let got = draw(&device, &queue, &road, &art, scene, None);
+    assert!(got[..3].iter().all(|&c| c < 3), "{got:?}");
+}
