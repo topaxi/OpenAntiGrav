@@ -1091,6 +1091,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         race_mods,
         campaign_event: false,
         score_pass: None,
+        zone_target: None,
         hd_trail: trail_shape.is_some().then_some(hd_trail_red),
         ps2_trail,
         shield_targets: roster::shield_targets(

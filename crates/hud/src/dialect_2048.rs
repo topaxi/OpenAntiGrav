@@ -385,8 +385,68 @@ pub(super) const fn pickup_caption_id(weapon: oag_tables::weapons::Weapon) -> Op
 /// (`0x81195cdc`, dirty bit `1`) multiplies by `N + 1`.
 const SPEED_BAR_STEP_KMH: f32 = 140.0;
 
-/// How many `ZoneLightN` dashes the arc has.
-const ZONE_LIGHTS: u32 = 10;
+/// The dashes of the two Zone layouts' rings: the native `Zone_HUD.xml` and `Zone_HUD_HD.xml`,
+/// which `Hud_UpdateZoneSpeedClassText` (`0x81153912`) lights by the same law.
+const ZONE_RINGS: [(&str, u32); 2] = [("ZoneLight", 10), ("ZonePlusLight", 11)];
+
+/// Frames a second the original's HUD counts the blink at.
+const FRAMES_PER_SECOND: f32 = 30.0;
+
+/// Whether the dashes are up in the blink after a zone step, or `None` once it is over: 90
+/// frames after a `Perfect Zone` and 20 after any other, down for six of every ten and up for four.
+fn zone_blink(readout: &Readout) -> Option<bool> {
+    let frames = if readout.last_zone_perfect { 90 } else { 20 };
+    let left = frames - (readout.zone_seconds * FRAMES_PER_SECOND) as i32;
+    (readout.zone > 0 && left > 0).then_some(left % 10 >= 6)
+}
+
+/// The zone each speed class begins at and its cell's corner on `zone_hud_2048`: the records at
+/// `0x8151faf8`, first class first. The last is drawn from zone 90 as well, by a second record.
+const ZONE_CLASS_CELLS: [(u32, [f32; 2]); 16] = [
+    (0, [83.0, 0.0]),
+    (2, [166.0, 0.0]),
+    (9, [249.0, 0.0]),
+    (17, [332.0, 0.0]),
+    (33, [415.0, 0.0]),
+    (40, [0.0, 83.0]),
+    (45, [83.0, 83.0]),
+    (50, [166.0, 83.0]),
+    (55, [249.0, 83.0]),
+    (60, [332.0, 83.0]),
+    (65, [415.0, 83.0]),
+    (70, [0.0, 166.0]),
+    (75, [83.0, 166.0]),
+    (80, [166.0, 166.0]),
+    (85, [249.0, 166.0]),
+    (90, [332.0, 166.0]),
+];
+
+/// The class logo fades by this much of itself a second, out and then in.
+const ZONE_LOGO_FADE: f32 = 2.5;
+
+fn zone_logo(layout: &Layout, readout: &Readout) -> Option<Sprite> {
+    let cell = |zone: u32| {
+        let reached = ZONE_CLASS_CELLS
+            .iter()
+            .rev()
+            .find(|(from, _)| zone >= *from);
+        reached.map_or(ZONE_CLASS_CELLS[0].1, |&(_, cell)| cell)
+    };
+    let (new, old) = (cell(readout.zone), cell(readout.zone.saturating_sub(1)));
+    let faded = readout.zone_seconds * ZONE_LOGO_FADE;
+    let (corner, alpha) = if new == old {
+        (new, 1.0)
+    } else if faded < 1.0 {
+        (old, 1.0 - faded)
+    } else {
+        (new, (faded - 1.0).min(1.0))
+    };
+    let mut logo = layout.sprite("ZoneSpeedLogo")?.clone();
+    logo.uv[0] = corner[0];
+    logo.uv[1] = corner[1];
+    logo.color[3] *= alpha;
+    Some(logo)
+}
 
 /// The widget [`oag_title::HudArt::shield_drain_widget`] names, cropped to the running Shield's
 /// remaining fraction ([`Readout::shield_drain_fraction`]) with its bottom edge fixed.
@@ -416,17 +476,12 @@ pub(super) fn shield_drain(
 ///   already does, to [`Readout::thrust_chase_percent`] of its width.
 /// - **`PilotAssist`** is up while [`Readout::pilot_assist`] is. The original
 ///   also pulses its scale by `1 + 0.1 * sin(phase)`; that is not drawn.
-/// - **`ZoneLight0`-`9`** light from the **last** index backwards, one per
-///   zone reached: `Hud_UpdateZoneSpeedClassWidget` (`0x81197d6c`) hides
-///   light `i` while `i < 9 - X` for a non-zero counter `X`, which lights
-///   `X + 1`, and the Zone frames show two lit at zone 2 and five at zone 5
-///   (`68-zone-5.png`: the bottom dashes), so `X` is the zone minus one
-///   there. The counter itself (`hud+0x73c`, constructor-zeroed by
-///   `0x81197b88`) has no reader of its writer found, so this takes
-///   `X = zone - 1` and **follows the decompiled branch from there**, which
-///   is unmeasured at the edges: zone 0 hides every light (`9 - (-1)` is
-///   ten), zone 1 (`X == 0`) lights all ten, and past zone 10 the unsigned
-///   `9 - X` wraps and hides them all again. Only zones 2 and 5 are seen.
+/// - **`ZoneLight0`-`9`** (`ZonePlusLight0`-`10` on the HD layout) fill within a zone: `GameMode_ZoneRace`'s update (`0x812c4052`)
+///   writes the seconds into the zone to the HUD, and `Hud_UpdateZoneSpeedClassWidget`
+///   (`0x81197d6c`) shows one more than the whole seconds, from the last index backwards, and
+///   all ten at exactly zero. After a step all ten blink instead ([`zone_blink`]).
+/// - **`ZoneSpeedLogo`** is the cell of the speed class the zone has reached
+///   ([`ZONE_CLASS_CELLS`]), faded out and back in when the class changes.
 ///
 /// The `SpeedPad*` family is not drawn: the original picks it **once at
 /// bind** from a ship-definition float, not from touching a pad.
@@ -456,15 +511,17 @@ pub(super) fn state_sprites(
     {
         out.push(icon.clone());
     }
-    let lit_lights = match readout.zone {
-        0 => 0,
-        1 => ZONE_LIGHTS,
-        zone if zone <= ZONE_LIGHTS => zone,
-        _ => 0,
-    };
-    for i in (ZONE_LIGHTS - lit_lights)..ZONE_LIGHTS {
-        if let Some(light) = layout.sprite(&format!("ZoneLight{i}")) {
-            out.push(light.clone());
+    if readout.mode == oag_race::Mode::Zone {
+        out.extend(zone_logo(layout, readout));
+        for (name, count) in ZONE_RINGS {
+            let hidden = match zone_blink(readout) {
+                Some(shown) => count * u32::from(!shown),
+                None if readout.zone_seconds == 0.0 => 0,
+                None => (count - 1).saturating_sub(readout.zone_seconds as u32),
+            };
+            for i in hidden..count {
+                out.extend(layout.sprite(&format!("{name}{i}")).cloned());
+            }
         }
     }
     out

@@ -744,6 +744,8 @@ pub struct RaceTerms {
     pub score_target: Option<u32>,
     /// The pass bar below [`Self::score_target`]: the target the original's HUD shows first.
     pub score_pass: Option<u32>,
+    /// The zone a Zone event's HUD counts towards before anything is held on it ([`zone_goal`]).
+    pub zone_target: Option<u32>,
     /// The event's `m_activeWeaponPads`, [`callout::active_pads`]: which of the four weapon pad
     /// sets its race arms (`docs/gameplay/pickups.md`, "2048's pad sets").
     pub active_weapon_pads: u8,
@@ -756,9 +758,12 @@ pub struct RaceTerms {
 #[must_use]
 pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
     let mode = engine_mode(event)?;
-    let bars = (event.kind == EventKind::Elimination)
-        .then(|| event_objectives(document, event))
-        .flatten();
+    let objectives_of = |kind: EventKind| {
+        (event.kind == kind)
+            .then(|| event_objectives(document, event))
+            .flatten()
+    };
+    let bars = objectives_of(EventKind::Elimination);
     let bar = |rule: ObjectiveRule| {
         (rule.objective_type == Some(objective_type::BEAT_VALUE))
             .then_some(rule.target?)
@@ -772,7 +777,21 @@ pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
         speed_pads: options_of(document, event) & OPTION_NO_SPEED_PADS == 0,
         score_target,
         score_pass: pass.filter(|&pass| Some(pass) < score_target),
+        zone_target: objectives_of(EventKind::Zone).and_then(|bars| zone_goal(&bars, None, None)),
     })
+}
+
+/// The zone the original's HUD writes after the zone's number (`0x812c4e0c`): the pass bar until
+/// the event is passed, the elite bar until it is an elite pass, and from then on the player's
+/// `best` zone.
+#[must_use]
+pub fn zone_goal(bars: &EventObjectives, held: Option<Tier>, best: Option<u32>) -> Option<u32> {
+    let target = |rule: ObjectiveRule| rule.target.and_then(|target| u32::try_from(target).ok());
+    match held {
+        None => target(bars.pass),
+        Some(Tier::Pass) => target(bars.elite),
+        Some(Tier::Elite) => best.or_else(|| target(bars.elite)),
+    }
 }
 
 /// Which of an event's own two authored bars an [`EventOutcome`] cleared.

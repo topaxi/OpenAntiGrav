@@ -568,7 +568,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
 ///   race state by `oag_hud::dialect_2048::state_sprites` since 2026-10-05.
 /// - `PilotAssist` is the icon left of the speed bar, up only once Pilot
 ///   Assist was switched to Extreme in the options; absent at Normal.
-/// - `ZoneLight0`-`9` and `ZoneSpeedLogo`: lit per zone, and never seen (the
+/// - `ZoneLight0`-`9` and `ZoneSpeedLogo`: drawn off the zone clock by the same function (the
 ///   class was drawn as text, `VENOM`/`FLASH`, not as the badge).
 /// - `RadarDot0`-`7`: the opponents behind the craft on the radar, placed and faded per tick by
 ///   `oag_hud::radar` (`docs/ghidra/functions/ps4-omega-eu/hud-radar.md`).

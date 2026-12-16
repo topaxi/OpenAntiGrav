@@ -259,6 +259,9 @@ impl Race {
             // warning (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Ours").
             wrong_way: self.core.sim.flip_law.is_none() && self.core.sim.wrong_way_for(slot),
             zone: race.zone.into(),
+            zone_seconds: race.zone_timer,
+            last_zone_perfect: (self.core.sim.xp.as_ref()).is_some_and(|xp| xp.last_zone_perfect()),
+            zone_target: self.view.zone_target,
             score: race.score,
             // The colour grade lives on `crate::Scene`, not on the
             // simulation, so the two draw sites that have both fill this in -

@@ -85,7 +85,7 @@ pub fn load_event(options: &Options, event_name: &str) -> Result<Loaded> {
     let (resolved, plan) = resolve(options, event_name)?;
     let mut loaded = load(&resolved)?;
     #[cfg(feature = "view")]
-    let score_pass = plan.score_pass;
+    let (score_pass, zone_target) = (plan.score_pass, plan.zone_target);
     let progress = plan.apply(&mut loaded.setup, &mut loaded.report, loaded.title);
     // A campaign event is one of the original's CRC-id modes, whose start is
     // `321_NGP` and `Go_NGP` where a named mode's is `ready` and `go`
@@ -101,6 +101,7 @@ pub fn load_event(options: &Options, event_name: &str) -> Result<Loaded> {
     {
         loaded.view.campaign_event = true;
         loaded.view.score_pass = score_pass;
+        loaded.view.zone_target = zone_target;
     }
     loaded.campaign_2048_event = Some(progress);
     Ok(loaded)
@@ -134,6 +135,9 @@ struct EventPlan {
     /// [`oag_2048::campaign::RaceTerms::score_pass`], the HUD's alone.
     #[cfg_attr(not(feature = "view"), allow(dead_code))]
     score_pass: Option<u32>,
+    /// [`oag_2048::campaign::RaceTerms::zone_target`], the HUD's alone.
+    #[cfg_attr(not(feature = "view"), allow(dead_code))]
+    zone_target: Option<u32>,
 }
 
 fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> {
@@ -262,6 +266,7 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
             forced_craft,
             restricted,
             score_pass: terms.score_pass,
+            zone_target: terms.zone_target,
         },
     ))
 }
@@ -282,6 +287,7 @@ impl EventPlan {
             forced_craft,
             restricted,
             score_pass: _,
+            zone_target: _,
         } = self;
         if let Some(forced) = forced_craft {
             report.push(format!("{event_name:?} forces the player craft: {forced}"));

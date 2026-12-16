@@ -673,3 +673,20 @@ fn a_wreck_meets_a_position_bar_only() {
     let finish = with_pass(rule(objective_type::FINISH, None));
     assert_eq!(evaluate_tier(&finish, &wreck), None);
 }
+
+/// Fails if the HUD keeps counting to the pass bar of an event that is passed already.
+#[test]
+fn the_zone_goal_moves_from_the_pass_bar_to_the_elite_bar_to_the_best() {
+    let rule = |target| ObjectiveRule {
+        objective_type: Some(objective_type::BEAT_VALUE),
+        target: Some(target),
+    };
+    let bars = EventObjectives {
+        kind: EventKind::Zone,
+        pass: rule(10),
+        elite: rule(20),
+    };
+    assert_eq!(zone_goal(&bars, None, Some(8)), Some(10));
+    assert_eq!(zone_goal(&bars, Some(Tier::Pass), Some(12)), Some(20));
+    assert_eq!(zone_goal(&bars, Some(Tier::Elite), Some(31)), Some(31));
+}
