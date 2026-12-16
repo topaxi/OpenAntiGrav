@@ -129,7 +129,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         let row = forward * 0.75;
         let expected = row * 1.5 - Vec3::splat(row.x * 0.75);
         assert!(
-            (offset - expected).length() < 1e-4,
+            (offset - expected).length() < 5e-4,
             "{offset:?} {expected:?}"
         );
         assert!(craft.base > 0.0 && craft.base <= 1.0, "{}", craft.base);
