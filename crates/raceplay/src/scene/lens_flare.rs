@@ -80,7 +80,7 @@ impl Scene {
                 placement
             });
         self.history().lens_flare.set(placement);
-        let sprites = race.sprite_flares(|slot| self.is_wrecked(race, slot));
+        let sprites = race.sprite_flares(projection, |slot| self.is_wrecked(race, slot));
         let sun = self
             .sun_flare
             .borrow()

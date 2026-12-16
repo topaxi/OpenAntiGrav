@@ -147,7 +147,7 @@ pub struct SpriteCraft {
     pub probe: Vec3,
     /// Everything of the alpha before the query's ratio.
     pub base: f32,
-    /// This frame's radius jitter, `0..1`.
+    /// This frame's radius jitter, the law's own range (2048: `-1..1`).
     pub jitter: f32,
 }
 

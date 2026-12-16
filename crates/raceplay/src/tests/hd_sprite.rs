@@ -8,6 +8,7 @@
 
 use super::*;
 use crate::effects::FOLLOWED_SLOT;
+use oag_fx::exhaust::hd::{Sprite, SpriteShape, SpriteTuning};
 
 /// A grid whose flares are HD's, with every craft's nozzle authored at its
 /// own origin so the world-space nozzle is the craft's position.
@@ -90,4 +91,44 @@ fn an_opponent_facing_the_camera_or_beyond_the_fadeout_range_draws_nothing() {
         race.hd_sprite_quad(1, right, up, Mat4::ZERO).is_empty(),
         "past Dist + Range the fade is 0 and no quad is built"
     );
+}
+
+/// 2048's window law takes the camera distance times `tan(vfov / 2) / tan(32.5 deg)` of the
+/// projection the view draws with: a wider lens ends a far craft's window sooner
+/// (`engine-flare.md`, "In the race").
+#[test]
+fn a_wider_projection_dims_a_far_window_sprite() {
+    let mut race = race_with_a_grid();
+    race.view.hd_trail_active = true;
+    race.view.nozzles = vec![Some(Vec3::ZERO); oag_gameplay::MAX_SHIPS];
+    let tuning = SpriteTuning {
+        shape: SpriteShape::Window {
+            start: 12.0,
+            fade_in: 20.0,
+            range: 100.0,
+            fade_out: 120.0,
+            reference_half_fov_deg: 32.5,
+        },
+        noise: (1.0, 1.0),
+        occluder_radius: 1.2,
+        ..SpriteTuning::HD
+    };
+    race.view.hd_sprite = std::array::from_fn(|_| Sprite::with(tuning));
+    let player = race.core.ship().physics.body.position;
+    race.core.sim.world.ships[1].physics.body.position = player + Vec3::X * 120.0;
+    race.core.sim.world.ships[1].physics.body.orientation =
+        race.core.ship().physics.body.orientation;
+    let base = |vfov_deg: f32| {
+        let projection =
+            oag_render::camera::projection(vfov_deg.to_radians(), 16.0 / 9.0, 0.1, 1000.0);
+        race.sprite_flares(projection, |_| false)
+            .expect("the tuning carries a query")
+            .crafts
+            .iter()
+            .find(|craft| craft.slot == 1)
+            .expect("lit")
+            .base
+    };
+    let (rest, fast) = (base(60.0), base(87.0));
+    assert!(fast < rest - 0.2, "{rest} then {fast}");
 }
