@@ -372,7 +372,9 @@ fn the_buttons_come_in_order_with_copy_focused_and_move_explained() {
     let at = |w: &str| shown.iter().position(|s| s == w).unwrap();
     assert_eq!(
         at("MOVE"),
-        1 + at("The file moves into the games folder. It will no longer be in its old place.")
+        1 + at(
+            "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place."
+        )
     );
     // Without room to copy the focus is on CANCEL.
     let l = asked(plan(26_000_000_000, 1_000_000_000, true));
@@ -387,7 +389,7 @@ fn phone() -> Launcher {
 }
 
 #[test]
-fn the_phones_first_screen_has_only_add_a_game_and_no_drop_line() {
+fn the_phones_first_screen_has_only_the_add_button_and_no_drop_line() {
     let mut launcher = phone();
     let shown = labels(&launcher.draw_add());
     assert!(
