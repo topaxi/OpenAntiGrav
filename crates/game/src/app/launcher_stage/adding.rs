@@ -564,7 +564,7 @@ description = "A mod for the tests."
         );
         assert!(pack.exists(), "a copy keeps the original");
         let cache = root.join("cache");
-        let scan = oag_source::dlc::packs_from_defaults(&[folders.dlc.clone()], &cache);
+        let scan = oag_source::dlc::packs_from_defaults(std::slice::from_ref(&folders.dlc), &cache);
         assert_eq!(
             scan.pulse.len(),
             1,
@@ -592,7 +592,7 @@ description = "A mod for the tests."
         };
         assert_eq!((kind, game.as_str()), (Kind::Mod, "Example Mod"));
         assert_eq!(names(&folders.mods), ["download.oagmod.zip"]);
-        let found = oag_mod::search(&[folders.mods.clone()]);
+        let found = oag_mod::search(std::slice::from_ref(&folders.mods));
         assert_eq!(found.len(), 1);
         let opened = oag_mod::Mod::open(&found[0].path).unwrap();
         assert_eq!(opened.manifest.id, "test.example");
@@ -628,7 +628,13 @@ description = "A mod for the tests."
         };
         let progress = Progress::default();
         progress.cancel.store(true, Ordering::Relaxed);
-        let added = copy(&[pack.clone()], Mode::Copy, &progress, "x", &adding);
+        let added = copy(
+            std::slice::from_ref(&pack),
+            Mode::Copy,
+            &progress,
+            "x",
+            &adding,
+        );
         assert!(matches!(added, Added::Cancelled), "{added:?}");
         assert!(pack.exists(), "a cancelled add keeps the original");
         assert_eq!(names(&folders.dlc), Vec::<String>::new());
