@@ -7421,9 +7421,9 @@ A field loses a craft when one has no flying lap in 12,000 ticks (`grid_shift_lo
 | Novice | 0 | 0 | 1 of 49 | 1 of 49 |
 
 Four or more resets in a row from the crumb at 942: 8 before, 0 after. The blend never caused the
-loss, it chose which craft drew it. The 2048 circuits `square`, `park` and `altima` (Ace and Novice,
-49 fields a blend) and `tower` and `mall` (Ace, 13) lose nobody with 1/6; `bridge` loses nobody in
-24,000 ticks, its two laps being longer than 12,000.
+loss, it chose which craft drew it. The 2048 circuits `square`, `park` and `altima` (Ace and Novice),
+`tower` and `mall` (Ace) lose nobody in 49 fields with 1/6, nor does `bridge` (Ace) in 24,000 ticks,
+its two laps being longer than 12,000.
 
 **What it costs.** The plan's reference hull changes, because a more agile hull's plan now verifies
 (lap 3,733 ticks against 3,878), so the field is faster elsewhere too. Resets from the crumb at
