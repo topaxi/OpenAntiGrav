@@ -603,6 +603,11 @@ fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
         host.step(&mut host_race, InputSnapshot::default());
         joiner.step(&mut joiner_race, InputSnapshot::default());
     }
+    // A reload of this race, in this process, still has the received mod.
+    let reloaded = joiner
+        .race_options(oag_raceplay::Options::default(), &joiner_mods)
+        .expect("the connection still holds what it was sent");
+    assert!(reloaded.race_layering.is_some());
     eprintln!(
         "the race ran {} ticks, {:?}",
         host_race.core.sim.world.tick,

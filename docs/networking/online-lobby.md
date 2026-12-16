@@ -381,6 +381,8 @@ screens and for the rules, the bytes and the numbers are ours.
    on by their manifests (`oag.rebalance` in the official mods). Without the flag it has none, a
    person with a race mod on still joins and the race leaves it out. A mod that runs code
    (`[extension]`) is left out with one `warn` line naming it; the server sends nobody a mod.
+   The folder's manifests are not to be edited: an edited copy is another version than every
+   player's ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)).
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Exactly one game slot.** A room whose owner presses START queues FIFO and is told its
    place (`Queued { position }`, 1 is next). When the slot frees, the front room is
@@ -520,7 +522,8 @@ modded rooms, a copy of a mods folder such as the release's official mods (`--mo
    --race-listen '[::]:60001' --hash-out lobby.hash` with the four `XDG_*` variables in a
    directory of its own. The race child inherits the environment. A whole image or an unpacked
    folder works in place of an extraction, so a host that has the disc can use it. Add
-   `--mods <folder>` for server rooms to race its mods.
+   `--mods <folder>` for server rooms to race its mods, and leave its files as released: an edited
+   manifest refuses every player with the release's copy.
 5. Give the players the host name, `60000` and the contents of `lobby.hash`. The lobby's hash
    changes on every restart; the race child mints its own and the lobby passes it on.
 
