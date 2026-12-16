@@ -146,8 +146,25 @@ The pixel and the term switch **in the same grab** in both boots (`+0x190` is 0.
 at the first lit one; the red in the box goes from 3 to 25 to 33 over the next two grabs, the 0.2 s ramp). The GO moment
 is `ship+0x5638` 0 to 1 at `t100` 5.1 in both; all sixteen flares of boots 1 and 3 had a start chosen before it, the
 latest at `t100` 5.36 (slot 1, the craft 140 units away, whose glow therefore came on 0.3 s after GO). A rival that has not
-chosen by GO never would (the draw only happens in state 0): at 1/60 per update over a grid of about 270 updates that is
-about 1 in 100 per craft; none seen in 16.
+chosen by GO never would (the draw only happens in state 0). How likely that is depends on the update rate, below:
+about 1 in 13 per craft (none seen in 16, which at that rate happens about 28 % of the time).
+
+### The update rate: 30 a second (confidence 80)
+
+The draw is per call of `Craft_Update`, a vtable slot the main loop reaches once per rendered frame: the frame step
+`0x8100014a` measures the elapsed time, caps it at 1/15 s and passes it down as a variable `dt`, with no fixed-step
+loop around it, and the game races at 30 frames a second ([vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md)).
+The flare's clock `+0x100` is the sum of those `dt`s from the craft's first update, and GO fell at 5.1 s on it
+(boots 1 and 3). So the original draws `rand() % 60` about 5.1 x 30 = 153 times before GO, and:
+
+| Draws a second | mean `choice + rand * 3.8`, chosen before GO | no start chosen, per craft | at least one of 7 rivals dark |
+| ---: | ---: | ---: | ---: |
+| 30 | 3.48 s | `(59/60)^153` = 7.6 % | 43 % |
+| 60 | 2.87 s | 0.6 % | 4 % |
+
+The sixteen `+0x104` values of boots 1 and 3 in the table below average **3.45 s**, which fits 30 and not 60. A
+rival whose glow never comes on is therefore common in the original, not rare. Every boot was entered through Retry:
+a first entry, with the intro cameras, may leave a longer state-0 window; not read.
 
 **Where it does not apply: the HD Campaign's Modesto Heights grid (one boot, 2026-12-16).** The same probe on the HD Campaign's
 first node with the track renamed to `modesto_heights` (the route of `ai-locate.md`'s Modesto read; HD-lineage craft, Feisar
@@ -159,12 +176,43 @@ switch-on is the **native 2048 craft's** (Queens Mall, `2048 - Event 2`, four bo
 campaign that decides is not separated (one boot of each; a native craft in the HD Campaign, or an HD craft in the base
 campaign, would). Confidence 60 for "native craft", 85 that the two grids differ.
 
-**Why the player sees it as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to about
-5 s of it, differently each race; the stored `mall` frame is one where the centre rival had not started. Ours ramps every
-rival from the race load, so all of them are lit from the first frame and never change. After GO, in boots 1 and 3, the
-centre rival's `+0x190` fell to 0 within about 2 s (0.55 at GO, 0 at `t100` 7.15 in boot 3, a straight-line decay while the
-ratio read 0.5 to 0.6); which term takes it down is not measured here (the player stood still on the grid; a driven
-start differs).
+**A second static look did not separate them either.** `Ship_CreateEngineFlare` is called from the craft's model load
+`0x812c9a00` when `ship+0x7b58` has bit `4`, and the one writer of that word found (`0x812c7eca`, in the base ship
+constructor `0x812c7e2c`) sets bits `1`, `2` and `4` together; no write that clears bit `4` was found. The ship's
+constructor `0x811b8806` also stores a flare into `ship+0x5614`, found by type in the loaded tree
+(`0x813d7764`). Both lineages ship an `engineflare.vex` per craft, so the file does not decide it. What keeps the HD
+Campaign's craft at `+0x104 = 0` is unread.
+
+**Why the player saw it as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to
+about 9 s of it, differently each race. Ours ramped every rival from the race load, so all of them were lit from the
+first frame and never changed; it now draws the start delay ("What ours does with the start delay"). After GO, in
+boots 1 and 3, the centre rival's `+0x190` fell to 0 within about 2 s (0.55 at GO, 0 at `t100` 7.15 in boot 3, a
+straight-line decay while the ratio read 0.5 to 0.6). Which term takes it down is not measured here (the player
+stood still on the grid; a driven start differs).
+
+### What ours does with the start delay (2026-12-16, lane `2048-flare-start`)
+
+`Title::flare`'s `SpriteLaw::Window` carries a `StartDelay` (30 updates a second, 1 in 60, 3.8 s, GO at 5.1 s on the
+flare's clock, the native `Ships` roster). `oag_raceplay::flare_start` turns it into one start time per craft when the
+race starts: up to 153 draws off a stream of its own from the race seed and the slot, then `+ rand * 3.8`; no choice
+means never. The flare's clock is the sim tick, `5.1 + (tick - 272) / 60`, so ours' shorter countdown (272 ticks, 4.5 s)
+keeps the original's timing against GO, and a seek, a restore and every split-screen view agree. It never touches the
+simulation's `Rng`, the state hash or a replay. Over 1,000 race seeds, 539 of 7,000 rival craft never light (7.7 %) and
+445 grids have at least one such rival; on the 272-tick window without the 0.57 s lead it would be 710 craft and
+541 grids.
+
+Where no grid runs:
+
+- Time trial and Zone have one craft, whose own sprite is not drawn.
+- A posed capture at tick 0 (`--pose-from`, `--field-from`, `--pose`) stands for a moment mid-race, so every glow is on.
+- A respawn resets nothing, and a replay seek lands on the same clock as playing through: a craft that never chose
+  stays dark for the race, as the original's does.
+- HD-derived craft have no delay: on from the first frame, as measured on the HD Campaign grid.
+
+After GO with the player standing on the grid (Mall event, every start forced on so the law is read alone), the centre
+rival (43 units) holds 0.75 until GO + 1 s, reads 0.59 at + 1.5 s, 0.20 at + 2 s and nothing at + 2.5 s as the field
+leaves the distance window. The original's fell from 0.55 at GO to nothing at about + 2 s: the same disappearance,
+ours starting from the ceiling (no query ratio in these values) and later.
 
 **A second effect, whole-frame dropouts, and it is not the query.** In steady, lit grabs of the centre rival (before GO) the
 glow is missing from the whole picture for a single grab, every rival's at once: boot 1 frame 27 (1 of 23), boot 3 frame
@@ -180,8 +228,11 @@ dropout is on the presentation side (confidence 60, a probable Vita3K capture ar
 time, so it neither supports nor refutes a dependence on that setting; not separated from the game by a second emulator; no
 second circuit was read for it, the Modesto frames were not examined for it).
 
-**Omega: not checkable here.** Omega registers the same settings, but its flare draw and update are unread and shadPS4 gives no memory readout, so whether its craft draw the same start
-delay is open; ours keeps HD's law there.
+**Omega: checked, differs in its constant.** The v1.07 `eboot.bin` holds no `3.8` anywhere, neither as `f32`
+(`33 33 73 40`, which would show inside an x86 immediate too) nor as `f64`, while its `ShipEffectsTweaks` strings are
+plain in the same file. So the start delay with these numbers is not in Omega's executable; whether it staggers its
+craft some other way is unread (its flare draw and update are unread, and shadPS4 gives no memory readout). Ours keeps
+HD's law there.
 
 ## Not read
 
@@ -236,7 +287,7 @@ of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter 
 Clamp`. The CPU hands over `base = walk * window * facing * ramp` (`Sprite::base_alpha`), the jitter and the constants;
 every other title keeps its law and its path (the HD grid shots are 0 changed pixels, `anulpha-pass` and
 `chenghou-project`). A circuit that clears `Use Lens Flare` still gets the pipeline, with no sun quads.
-The ramp is `clamp(age * 5, 0, 1)` with the age in seconds since the race loaded; **superseded below**: `+0x104` is written, a random start per craft ("The start delay").
+The ramp is `clamp((time - +0x104) * 5, 0, 1)`; `+0x104` is a random start per craft ("The start delay").
 
 **Ratios on the Mall grid, ours beside the original's live reads** (tick 178; ours read back from the occlusion target
 with a throwaway debug copy, not kept):

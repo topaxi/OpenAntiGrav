@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [2048, omega]
 updated: 2026-12-16
-summary: "2048 sprite flare: Mall on-off glow read (random per-craft start delay, ready to wire); jitter, dispersion, one-grab dropout, Omega open"
+summary: "2048 sprite flare: per-craft start delay wired; jitter, dispersion, one-grab dropout, own-craft camera modes, Omega open"
 categories: [rendering]
 size: M (50)
 difficulty: medium (50)
@@ -28,14 +28,9 @@ The law, the tuning file and what ours draws are on
   (`vita3k -s`) of program #52 would lift the read above 85.
 - **Radius jitter range (re first).** The draw reads `flare+0x254` (the fourth word of `+0x248`); ours draws 0..1,
   HD's range.
-- **Per-craft random start (ready to wire; read and measured 2026-12-16).** The glow is not a flicker: `+0x104` is the
-  flare's start time and each craft draws it once on the grid (`engine-flare.md`, "The start delay"): while the craft state
-  is 0 (grid and countdown), every update with `rand() % 60 == 0` sets `start = age + rand31 / 2^31 * 3.8`; the ramp
-  `clamp((age - start) * 5, 0, 1)` then lights it over 0.2 s, and nothing switches it off again. Ours ramps from the race
-  load, so every rival is lit from frame one. **Scope:** measured on the base campaign's Queens Mall (native 2048 craft); on the HD Campaign's Modesto Heights grid (HD-lineage craft) every flare has `+0x104 = 0` and is on from the start, so wire the delay for native craft and keep the immediate ramp for HD-lineage ones (not separated from the campaign; one boot of each). **To wire:** a per-craft `start` (infinite at the race load), the 1 in 60 draw
-  per grid tick from the race's seeded `Rng` (never the wall clock; the draw is cosmetic, keep it out of the state hash
-  or make it part of the render state), the ramp from `start`. Pin with a test on the draw's law, not on the pixels. The
-  mode word `[0x8189bf3c + 0x11d50] == 1` (start chosen on the first update) is unread.
+- **Per-craft random start: wired 2026-12-16** (`engine-flare.md`, "What ours does with the start delay"). Open behind
+  it (re first): what keeps the HD Campaign's craft at start 0 (craft or campaign not separated, confidence 60), and
+  whether a first entry with the intro cameras leaves a longer state-0 window than the 5.1 s read after Retry.
 - **One-grab dropout (read: not the query; probably Vita3K).** About 1 lit grab in 12 shows no glow on any craft while the
   draw ran (`+0x190` kept) and the query read 1.00 around it; `engine-flare.md`, "The start delay". Open: a boot at
   `high-accuracy: true`, and one on another circuit.
