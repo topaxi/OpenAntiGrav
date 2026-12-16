@@ -167,8 +167,25 @@ impl Mods {
     ///
     /// [`Missing`], naming each listed mod that is not installed.
     pub fn replay_set(&self, listed: &[RaceMod]) -> Result<Vec<&oag_mod::Mod>, Missing> {
-        let installed: Vec<&oag_mod::Mod> =
-            self.player.iter().filter(|m| changes_a_sim(m)).collect();
+        self.replay_set_with(listed, &[])
+    }
+
+    /// [`Self::replay_set`] with `received`, a LAN host's mods, as further candidates.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::replay_set`].
+    pub fn replay_set_with<'a>(
+        &'a self,
+        listed: &[RaceMod],
+        received: &'a [oag_mod::Mod],
+    ) -> Result<Vec<&'a oag_mod::Mod>, Missing> {
+        let installed: Vec<&oag_mod::Mod> = self
+            .player
+            .iter()
+            .chain(received)
+            .filter(|m| changes_a_sim(m))
+            .collect();
         found(
             &installed,
             listed,
@@ -209,14 +226,7 @@ impl Mods {
         network: bool,
         received: &[oag_mod::Mod],
     ) -> Result<Layering, Missing> {
-        let mut installed: Vec<&oag_mod::Mod> =
-            self.player.iter().filter(|m| changes_a_sim(m)).collect();
-        installed.extend(received.iter().filter(|m| changes_a_sim(m)));
-        let mut mounted = found(
-            &installed,
-            listed,
-            self.player().filter(|m| !changes_a_load(m)),
-        )?;
+        let mut mounted = self.replay_set_with(listed, received)?;
         mounted.sort_by_key(|m| {
             recorded
                 .iter()
@@ -272,7 +282,7 @@ pub fn mount_for_replay(
         &received,
     )?);
     #[cfg(feature = "extensions")]
-    crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods);
+    crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods, received);
     #[cfg(not(feature = "extensions"))]
     let _ = picks;
     Ok(())

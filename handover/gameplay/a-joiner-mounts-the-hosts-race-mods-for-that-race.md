@@ -35,7 +35,7 @@ recorded race mods and the online room list shows a room whose mod you lack
 3. **Hashing runs on the frame thread** when a LAN or online screen opens, at a network race's
    launch (`Session::launch_race`) and when a replay is watched (`mount_for_replay`):
    `race_mods::content_hash` reads the mod's race files. Measured 2026-11-28 with the official mods
-   installed and `oag.slipstream` on: `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering`
+   installed and `oag.slipstream` on (watching a joined race also reads, checks and hashes each received package it needs, up to 64 MiB each, on that thread): `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering`
    1.4 ms. A mod with large track art would hitch; the fix is resolving on the load worker, as
    `mod_extensions::attach` and `race_mods::attach` do.
 4. **A replay needs every recorded race mod, read by the mode or not**: a Detonator replay

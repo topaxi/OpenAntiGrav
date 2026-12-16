@@ -355,8 +355,13 @@ fn resimulate(
                 .expect("the watcher has the mods"),
         );
     }
-    let loaded = oag_raceplay::load_sim(&options).expect("loads");
-    let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    run(replay, &options)
+}
+
+/// [`resimulate`]'s run, from options already made.
+fn run(replay: &Replay, options: &oag_raceplay::Options) -> (Box<Race>, Result<u64, Desync>) {
+    let loaded = oag_raceplay::load_sim(options).expect("loads");
+    let view = oag_raceplay::ViewSetup::headless_on(options, &loaded.circuit);
     let mut race = Box::new(
         oag_raceplay::replay::start_recorded(loaded.setup, view, loaded.modules, &replay.header)
             .expect("starts"),
@@ -509,8 +514,8 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
             .collect::<Vec<_>>(),
         [ID]
     );
-    let mut joiner_pending =
-        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).with_received(received);
+    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None)
+        .with_received(received.clone());
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();
@@ -526,6 +531,9 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
     let mut joiner_race = load(&joiner, &joiner_mods, &source);
     assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
     assert_eq!(four(&host_race), [0.2, 5.0, 0.6, 2.5]);
+    let mut header = oag_replay::Header::new(TITLE, TRACK, "eliminator", "VENOM", "", 0xEA7);
+    header.options = joiner.replay_options().expect("the room's options");
+    joiner_race.start_recording(header);
     while !(host.poll_start().expect("host") & joiner.poll_start().expect("joiner")) {
         assert!(Instant::now() < until, "both start");
         std::thread::sleep(Duration::from_millis(5));
@@ -555,6 +563,27 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
             "{who}: only {ok} compared"
         );
     }
+
+    // The joiner's recording rebuilds on its machine, which has the mod only as received.
+    let recorded = joiner_race.recorded().expect("the race was recorded");
+    let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
+    let header = &read.header;
+    assert!(
+        joiner_mods
+            .replay_layering(&header.race_mods, &header.active_mods, true)
+            .is_err(),
+        "not installed"
+    );
+    let mut options = oag_raceplay::Options::for_replay(header, &source).expect("rebuilds");
+    options.no_effects = true;
+    options.race_layering = Some(
+        joiner_mods
+            .replay_layering_with(&header.race_mods, &header.active_mods, true, &received)
+            .expect("the received mod"),
+    );
+    let (race, hashes) = run(&read, &options);
+    assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the received mod");
+    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
 
     // What was received is this host's: no switch moved, the joiner's own set has no race
     // mod, and no search of the player's folders reads the cache.
