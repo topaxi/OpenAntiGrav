@@ -51,7 +51,17 @@ impl Banks {
             cues.extend(TouchCue::ALL.map(Cue::Touch));
         }
         // A cue the title names nothing for is silent by its data, not missing.
-        cues.retain(|cue| cue.front_end_name(&front.cues, fury).is_some());
+        cues.retain(|cue| {
+            let focus = matches!(
+                cue,
+                Cue::MenuUp
+                    | Cue::MenuDown
+                    | Cue::MenuLeft
+                    | Cue::MenuRight
+                    | Cue::Touch(TouchCue::Focus)
+            );
+            !focus || cue.front_end_name(&front.cues, fury).is_some()
+        });
         let read = match front.hashed {
             Some(tick) => Reading {
                 hashed: true,
