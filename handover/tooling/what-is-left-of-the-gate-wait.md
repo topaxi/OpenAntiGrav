@@ -23,6 +23,10 @@ has the split of two days of gate time and what the pass record now saves.
   is baked into the test binaries (`strings` of `oag-disc::it` shows the
   worktree path), so no two worktrees build the same bytes. A first run in a
   fresh worktree pays in full.
+- **`data/reference` and `data/texture-packs` still move.** Both changed within two
+  hours on 2026-12-16 (compare pairs, decryption notes), and each change reruns
+  everything. Fingerprinting `reference/` by the subdirectories tests name is the
+  next lever; the run prints which input moved.
 - **The CPU tail.** Summed test seconds of a lead run (four slices of
   2026-12-16): 13,832. The slowest are the Omega and 2048 shader censuses of
   `oag-mesh` (105, 89, 61, 58 s), `omega_normal_map` (88 s), the 2048 movie

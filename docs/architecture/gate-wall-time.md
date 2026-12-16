@@ -404,6 +404,12 @@ fingerprint (`scripts/test-data.py`, "The fingerprint"):
   (`DATA_UNREAD`; the selftest fails when a crate or asset names one), nested
   `.git`, and the files at the top of `data/`. A run that follows another in the
   same worktree prints which shared inputs changed.
+- **A stopped run no longer lends its fingerprints.** A sliced run is named by its
+  binaries and flags, so a red or killed run's state was picked up by the next one,
+  which recorded its passes under the old inputs. Slice 1 now starts over.
+- **The mod submodules are hashed by content** (`checkout_inputs`): `git ls-files`
+  lists each as one path, so neither a moved pointer nor a missing
+  `submodule update` changed anything.
 - **What now does, and did not.** The scripts a test names, with what they import
   (not all of `scripts/`: 23 of the last 60 merges touched it, 4 touched one of
   these), every crate `.rs`
@@ -414,6 +420,23 @@ fingerprint (`scripts/test-data.py`, "The fingerprint"):
   `/usr/lib`, and anything a test reads outside the repository and `data/`. A flaky
   test that passed once on a binary is not run again on it. `OAG_TEST_DATA_FULL=1`
   runs everything selected.
+
+Measured 2026-12-16, balanced profile, the shared lock, other lanes working:
+
+| case | paid | skipped |
+| --- | ---: | ---: |
+| `just lead-test-data` on a tree it had just passed (load about 55), slices held | 297, 199, 212, 219 s | **5, 4, 5, 4 s**, 16,364 tests |
+| `scripts/gate-run.sh test-data-affected` with a function appended to `oag-raceplay`, then twice more unchanged (load 40, 35, 27) | 565 s, 2,723 tests | **5 s, 5 s** |
+| an ignored test that panics, added to `oag-bytes`, two affected runs | red | red again; `oag-disc` beside it skipped |
+
+The lead row predates the `OAG_GATE_*`, script and submodule changes, which leave the
+skip path as it was. Do not expect every rerun to be that short. Of the 30 repeats
+above, 6 had no commit between them (3,869 s) and 5 changed only tests (3,576 s);
+those are the expected win, in full or in part. The 17 that changed sources
+(11,489 s) rerun every binary that links the change.
+
+**The lead's gate now skips too**, so a flaky test in an unchanged binary is not met
+again by a merge batch. `just lead-test-data --full` runs everything.
 
 ## A drive's `until` is paced, its `ticks` is not
 
