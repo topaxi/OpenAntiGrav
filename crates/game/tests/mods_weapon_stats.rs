@@ -97,16 +97,26 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     assert!(layering.for_network().enabled.is_empty());
 }
 
-/// The identity is the files that change a race: what the mod calls itself does not move it,
-/// a patched value does.
+/// A network race compares every file, so what the mod calls itself moves the fingerprint; a
+/// recording compares the files that change a race, which that leaves alone.
 #[test]
-fn its_content_hash_ignores_what_it_calls_itself() {
+fn what_it_calls_itself_is_another_version_to_a_network_race_and_not_to_a_replay() {
     let Some(dir) = official() else { return };
-    let on = fingerprint(&load(&dir, true));
-    let renamed = edited("renamed", "name = \"Rebalance\"", "name = \"Other\"").unwrap();
-    assert_eq!(fingerprint(&load(&renamed, true)), on);
-    let released = edited("released", "\nversion = \"1.0.0\"", "\nversion = \"1.0.1\"").unwrap();
-    assert_eq!(fingerprint(&load(&released, true)), on);
+    let compared = |mods: &Mods| {
+        let facts = mods.race_facts("Wipeout Pulse", &Default::default());
+        let rebalance = facts.mods.iter().find(|m| m.id == "oag.rebalance").unwrap();
+        (fingerprint(mods), rebalance.hash)
+    };
+    let (network, replay) = compared(&load(&dir, true));
+    for (label, from, to) in [
+        ("renamed", "name = \"Rebalance\"", "name = \"Other\""),
+        ("released", "\nversion = \"1.0.0\"", "\nversion = \"1.0.1\""),
+    ] {
+        let other = edited(label, from, to).unwrap();
+        let (theirs, race) = compared(&load(&other, true));
+        assert_ne!(theirs, network, "{label}");
+        assert_eq!(race, replay, "{label}");
+    }
 }
 
 /// A network race mounts what its list names, from the installed mods on or off, and nothing
