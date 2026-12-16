@@ -574,6 +574,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         hull_ambient_fixed: false,
         collision_fx: Vec::new(),
         flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
+        flare_delays: Vec::new(),
         scenery_fx: Default::default(),
         scene_lights: None,
         // No disc, so no `.pob` at all: every effect trigger runs and

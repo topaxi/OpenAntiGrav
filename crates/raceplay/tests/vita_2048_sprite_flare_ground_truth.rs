@@ -66,13 +66,38 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         }
     );
 
+    // Every craft of this grid is a native `Ships` one, which has the start delay.
+    assert!(loaded.view.flare_delays.iter().all(Option::is_some));
+    assert_eq!(loaded.view.flare_delays.len(), 8);
+
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    // The rivals' glows come on one at a time over the grid and never go out again.
+    let lit = |race: &oag_raceplay::Race| -> Vec<usize> {
+        race.sprite_flares(|_| false)
+            .expect("2048's tuning carries a query")
+            .crafts
+            .iter()
+            .map(|c| c.slot)
+            .collect()
+    };
     // Past the intro cameras, the tick the grid pairs are rendered at.
     for _ in 0..178 {
         race.tick(&PlayerInputs::none());
     }
-    // 2048 draws its sprite in the sun flare's pass, where the visibility query's ratio
-    // multiplies what the law holds before it; HD's own quad path stays empty.
+    let mut seen = lit(&race);
+    // Without the start delay all seven rivals glow here.
+    assert!(seen.len() < 6, "{seen:?} all lit already");
+    let first = seen.len();
+    for _ in 178..oag_race::COUNTDOWN_TICKS {
+        race.tick(&PlayerInputs::none());
+        let now = lit(&race);
+        assert!(
+            seen.iter().all(|s| now.contains(s)),
+            "{seen:?} then {now:?}"
+        );
+        seen = now;
+    }
+    assert!(seen.len() > first, "no glow came on late in the countdown");
     let sprites = race
         .sprite_flares(|_| false)
         .expect("2048's tuning carries a query");
@@ -82,10 +107,16 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
     );
     // The grid stands the rivals 30 to 150 units ahead: inside the window, past HD's 30.
     assert!(
-        sprites.crafts.len() >= 6,
+        sprites.crafts.len() >= 3,
         "{} of the seven rivals have a sprite",
         sprites.crafts.len()
     );
+    // A posed picture mid-race has them all.
+    race.light_engine_glows();
+    assert!(lit(&race).len() >= 6, "{:?}", lit(&race));
+    let sprites = race
+        .sprite_flares(|_| false)
+        .expect("2048's tuning carries a query");
     assert_eq!(sprites.law.occluder_radius, 1.2);
     assert_eq!(sprites.law.size_clamp, 0.55);
     // The query sits 0.75 units behind each flare.
@@ -103,4 +134,37 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
             "slot {slot} still draws HD's quad"
         );
     }
+}
+
+/// The HD-derived craft have no start delay: the whole grid glows from the first frame
+/// (`engine-flare.md`, "The start delay").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_hd_derived_grid_glows_from_the_first_frame() {
+    let Some(source) = source() else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        track: Some(r"Data\art\published\DLC1\environments\Vineta_K\track.vex".to_owned()),
+        team: Some("Feisar".to_owned()),
+        mode: oag_race::Mode::SingleRace,
+        seed: Some(1),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("the race loads");
+    assert!(
+        loaded.view.flare_delays.iter().all(Option::is_none),
+        "{:?}",
+        loaded.setup.slot_teams
+    );
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    // Past the intro cameras.
+    for _ in 0..178 {
+        race.tick(&PlayerInputs::none());
+    }
+    let lit = race
+        .sprite_flares(|_| false)
+        .expect("2048's tuning carries a query");
+    assert!(lit.crafts.len() >= 6, "{}", lit.crafts.len());
 }

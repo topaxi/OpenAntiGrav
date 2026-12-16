@@ -665,9 +665,6 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
 pub const SPRITE_RAMP_RATE: f32 = 5.0;
 
-/// Ticks of the fixed step in a second.
-const SPRITE_TICKS_PER_SECOND: f32 = 60.0;
-
 /// 2048's query centre sits this far behind the flare along the node's axis (`engine-flare.md`).
 pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
 
@@ -884,8 +881,9 @@ pub struct Sprite {
     target: f32,
     ticks: u32,
     jitter: f32,
-    /// Ticks since the flare was built, for 2048's 0.2 s ramp-in.
-    age: u32,
+    /// When 2048's glow starts, in seconds of the flare's clock: `-inf` for a craft whose
+    /// glow is on from the first frame, `+inf` for one that never chose a start.
+    start: f32,
 }
 
 impl Default for Sprite {
@@ -909,7 +907,7 @@ impl Sprite {
             target: tuning.noise.1,
             ticks: 0,
             jitter: 0.0,
-            age: 0,
+            start: f32::NEG_INFINITY,
         }
     }
 
@@ -937,7 +935,6 @@ impl Sprite {
             self.target = lo + (hi - lo) * next();
         }
         self.ticks -= 1;
-        self.age = self.age.saturating_add(1);
         self.alpha += (self.target - self.alpha) * self.tuning.chase;
         self.jitter = next();
     }
@@ -978,16 +975,35 @@ impl Sprite {
         (fade > 0.0).then_some(fade)
     }
 
-    /// What 2048's draw has before its visibility query: window, facing, the walk and
-    /// the ramp-in `clamp((time - t0) * 5, 0, 1)` (`t0` is never written, so the flare's age),
-    /// or `None` when the view dot is not positive. The query's ratio, `Opacity Max`,
-    /// the size and the clamp follow on the GPU.
+    /// The same flare with its glow starting at `start` seconds of the flare's clock
+    /// ([`Self::base_alpha`]'s `clock`).
     #[must_use]
-    pub fn base_alpha(&self, distance: f32, view_dot: f32) -> Option<f32> {
+    pub const fn starting_at(mut self, start: f32) -> Self {
+        self.start = start;
+        self
+    }
+
+    /// Turns the glow on for good, for a picture that stands for a moment mid-race.
+    pub fn start_now(&mut self) {
+        self.start = f32::NEG_INFINITY;
+    }
+
+    /// When the glow starts on the flare's clock: `-inf` from the first frame, `+inf` never.
+    #[must_use]
+    pub const fn start(&self) -> f32 {
+        self.start
+    }
+
+    /// What 2048's draw has before its visibility query: window, facing, the walk and
+    /// the ramp-in `clamp((clock - start) * 5, 0, 1)`, or `None` when the view dot is not
+    /// positive or the glow has not started. The query's ratio, `Opacity Max`, the size and
+    /// the clamp follow on the GPU.
+    #[must_use]
+    pub fn base_alpha(&self, distance: f32, view_dot: f32, clock: f32) -> Option<f32> {
         if view_dot <= 0.0 {
             return None;
         }
-        let ramp = (self.age as f32 / SPRITE_TICKS_PER_SECOND * SPRITE_RAMP_RATE).clamp(0.0, 1.0);
+        let ramp = ((clock - self.start) * SPRITE_RAMP_RATE).clamp(0.0, 1.0);
         let base =
             self.tuning
                 .unclamped_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha)

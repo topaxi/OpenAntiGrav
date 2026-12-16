@@ -13,7 +13,7 @@ pub(super) fn tuning(
     let oag_title::flare::Flare::PerTeam(authored) = title.flare else {
         return SpriteTuning::HD;
     };
-    let oag_title::flare::SpriteLaw::Window { tuning } = authored.sprite_law else {
+    let oag_title::flare::SpriteLaw::Window { tuning, .. } = authored.sprite_law else {
         return SpriteTuning::HD;
     };
     let read = archives
@@ -30,4 +30,31 @@ pub(super) fn tuning(
             SpriteTuning::NONE
         }
     }
+}
+
+/// Each slot's [`StartDelay`](oag_title::flare::StartDelay): the title's, on a craft of its
+/// roster directory; `None` for every other craft.
+pub(super) fn delays(
+    title: &oag_title::Title,
+    slot_teams: &[String],
+) -> Vec<Option<oag_title::flare::StartDelay>> {
+    let law = match title.flare {
+        oag_title::flare::Flare::PerTeam(authored) => match authored.sprite_law {
+            oag_title::flare::SpriteLaw::Window { start_delay, .. } => start_delay,
+            oag_title::flare::SpriteLaw::Falloff => None,
+        },
+        _ => None,
+    };
+    slot_teams
+        .iter()
+        .map(|team| {
+            law.filter(|law| {
+                title
+                    .race
+                    .ships_for(team)
+                    .dir
+                    .eq_ignore_ascii_case(law.roster_dir)
+            })
+        })
+        .collect()
 }

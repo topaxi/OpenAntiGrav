@@ -175,6 +175,16 @@ pub const TITLE: &Title = &Title {
         // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.
         sprite_law: oag_title::flare::SpriteLaw::Window {
             tuning: "/data/art/published/ships/shipeffectstweaks.txt",
+            // Read and measured (`engine-flare.md`, "The start delay"). The native
+            // `Ships` craft have it and the HD-derived ones do not: measured on one grid of
+            // each, craft or campaign not separated (confidence 60).
+            start_delay: Some(oag_title::flare::StartDelay {
+                updates_per_second: 30.0,
+                one_in: 60,
+                span_seconds: 3.8,
+                go_seconds: 5.1,
+                roster_dir: race::SHIP_DIR,
+            }),
         },
         // `EngineFlare_SubmitVertexLight`, `0x812726d6`
         // (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, confidence 82), the same
