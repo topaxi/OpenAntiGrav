@@ -4,8 +4,8 @@
 //! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
 //! `docs/formats/replay-file.md`, "Race mods").
 //!
-//! **This crate knows no mods.** The composition root hashes a mod's files and resolves an entry
-//! to an installed one.
+//! **This crate knows no mods.** `oag_raceplay::race_mods::mounting` hashes a mod's files and
+//! resolves an entry to an installed one.
 
 use serde::{Deserialize, Serialize};
 

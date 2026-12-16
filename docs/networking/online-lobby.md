@@ -1411,7 +1411,8 @@ the race, is the referee. Every value here is **chosen, not measured**; the cost
    game: its host was caught cheating (...)`, and a `host-log:` line names the reporter, the key,
    the address and the strike count (`gets a strike (1 of 2 counted)`, plus `, banned for 1 h`
    when it bans). A start state the lobby cannot
-   reproduce (content it lacks, mods) or a re-simulation out of time is "not checkable", kept as
+   reproduce (content it lacks, or a mod of the host's that its `--mods` folder does not hold) or
+   a re-simulation out of time is "not checkable", kept as
    evidence, never a ban. A report that reproduces is dismissed.
 
    **The build guard.** A desync report on a host whose build (the `Edition::build` of its

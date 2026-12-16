@@ -527,9 +527,9 @@ fn a_host_of_another_build_than_the_lobby_is_not_judged_by_a_re_simulation_and_n
     );
 }
 
-/// The lobby holds no player's mods, so a re-simulation of a modded race would be another race
-/// (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
-/// decision 8). The referee here loads without them, as the server's does.
+/// A lobby without one of the host's mods cannot load the host's race, so a re-simulation would
+/// be another race
+/// (`docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`, decision 6).
 #[test]
 fn a_host_racing_mods_the_lobby_does_not_hold_is_not_judged_by_a_re_simulation() {
     let file = ban_file("modded");

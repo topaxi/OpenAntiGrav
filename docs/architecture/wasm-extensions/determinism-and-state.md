@@ -267,8 +267,9 @@ through a lobby is never auto-run").
   has on, each with a content hash that covers its simulation modules, so two builds of one mod
   version are two mods
   ([ADR-0103](../adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md);
-  `oag_net::race_mods`, `oag_game::mods::race_mods::content_hash`). A server's own rooms take no
-  mods yet.
+  `oag_net::race_mods`, `oag_raceplay::race_mods::mounting::content_hash`). A server's own rooms
+  take data mods only
+  ([ADR-0117](../adr/0117-a-server-room-races-the-servers-data-mods.md)).
 - **A tune and the fingerprint.** A tune the whole session shares folds into the
   fingerprint with the module hash. A **per-seat** tune cannot (it would refuse every
   join where two players differ); it travels as race-start input with the seat, which

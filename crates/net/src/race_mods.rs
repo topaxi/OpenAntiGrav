@@ -1,9 +1,9 @@
 //! The race-changing mods a room races, one entry each, and the overall hash two machines
 //! compare (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
 //!
-//! The entry is `oag_replay::RaceMod`, which a replay header carries too. **This crate knows no
-//! mods.** It carries the entries and compares hashes; the composition root hashes a mod's files
-//! and resolves an entry to an installed one.
+//! The entry is `oag_replay::RaceMod`, which a replay header carries too. This module carries
+//! the entries and compares hashes; hashing a mod's files and resolving an entry to an installed
+//! one is `oag_raceplay::race_mods::mounting`.
 
 use oag_bytes::{Le, Reader};
 use oag_replay::RaceMod;

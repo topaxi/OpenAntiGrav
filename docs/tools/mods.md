@@ -156,7 +156,7 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   warns, since the serial check there is the PSP's.
 - **One platform each.** A PPSSPP pack's keys are the PSP's guest memory and a PCSX2 pack's the
   PS2's GS memory, so a pack is offered and opened on a source of its emulator's platform alone,
-  whatever its `titles` say (`oag_game::mods::is_for_platform`, `pack_platform`). Pulse PS2 is
+  whatever its `titles` say (`oag_game::mods::is_for_platform`, `oag_raceplay::race_mods::mounting::pack_platform`). Pulse PS2 is
   the same title as Pulse PSP, so `titles` cannot tell them apart; the source's platform
   (`oag_ui::menu::For::platform`, `Finder`'s second argument) does. On any other source the pack
   is not on the MODS page, not in the menu tree or the strings, and not opened by the race load

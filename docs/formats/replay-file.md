@@ -77,7 +77,7 @@ whose simulation module **ran**. A custom-track or campaign mod the race did not
 that did not (an original campaign's race), is not listed, so removing one does not refuse an
 unrelated recording. An online room's recording lists what the room listed, tracks and campaigns
 included. The entry's
-**content hash is the identity** (`oag_game::mods::race_mods::content_hash`); the other fields are
+**content hash is the identity** (`oag_raceplay::race_mods::mounting::content_hash`); the other fields are
 for a message. The load fills them (`Options::find_race_mods`, hashed on the load thread) and
 `Race::start_recording` writes them.
 
