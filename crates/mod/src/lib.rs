@@ -25,6 +25,7 @@ mod revision;
 pub mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod share;
+mod shipped;
 pub mod texture_pack;
 
 pub use container::{Container, Origin, Stamp};
@@ -38,6 +39,7 @@ pub use manifest::{
     Track,
 };
 pub use revision::checkout_head;
+pub use shipped::shipped_files;
 
 /// Why a mod could not be opened or read.
 #[derive(Debug, thiserror::Error)]

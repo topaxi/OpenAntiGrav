@@ -269,12 +269,12 @@ fn hash_file(hash: &mut Sha256, m: &oag_mod::Mod, name: &str) {
     }
 }
 
-/// SHA-256 over every file a package of `m` holds ([`oag_mod::share::shipped_files`]), by
+/// SHA-256 over every file a package of `m` holds ([`oag_mod::shipped_files`]), by
 /// path and content: a folder, a `.zip` and an `.oagmod` of one mod hash the same.
 fn read_whole_hash(m: &oag_mod::Mod) -> ContentHash {
     let mut hash = Sha256::new();
     hash.update(b"OAG-WHOLE-MOD-1");
-    for name in oag_mod::share::shipped_files(m) {
+    for name in oag_mod::shipped_files(m) {
         hash_file(&mut hash, m, &name);
     }
     hash.finalize().into()

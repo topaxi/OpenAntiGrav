@@ -18,7 +18,7 @@ the LAN was kept in a cache and served later races.
 
 1. **A network race needs the same mod, file for file.** Each entry gains a **whole-mod hash**:
    SHA-256 by path and content over the files a package of the mod holds (ADR-0118 decision 4,
-   `oag_mod::share::shipped_files`), so a folder, a `.zip` and an `.oagmod` of one mod hash the
+   `oag_mod::shipped_files`), so a folder, a `.zip` and an `.oagmod` of one mod hash the
    same. LAN, server rooms and online rooms compare it; player settings are no part of it and
    option picks are compared as before.
 2. **A copy that differs is refused as another version**, told apart from a mod that is not
