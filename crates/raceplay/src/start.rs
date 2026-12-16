@@ -139,6 +139,7 @@ impl Race {
             spark_anchors,
             collision_fx,
             flare_sprite,
+            flame,
             flare_delays,
             scenery_fx,
             scene_lights,
@@ -1005,7 +1006,7 @@ impl Race {
                 medal_rung: oag_tables::race_campaign::Difficulty::Easy,
                 trail_inside: [0; MAX_SHIPS],
                 trail_hit_rest: [0; MAX_SHIPS],
-                hd_flame: [exhaust::hd::Flame::new(); MAX_SHIPS],
+                hd_flame: [exhaust::hd::Flame::with(flame); MAX_SHIPS],
                 hd_sprite: std::array::from_fn(|slot| {
                     let sprite = exhaust::hd::Sprite::with(flare_sprite);
                     match flare_delays.get(slot).copied().flatten() {

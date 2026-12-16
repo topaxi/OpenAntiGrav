@@ -1199,6 +1199,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .collect(),
         collision_fx,
         flare_sprite,
+        flame: flare_sprite::flame(craft_title),
         flare_delays: flare_sprite::delays(craft_title, slot_teams),
         scenery_fx: Default::default(),
         scene_lights,

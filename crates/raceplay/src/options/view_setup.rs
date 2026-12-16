@@ -248,6 +248,8 @@ pub struct ViewSetup {
     /// The sprite flare's law and constants, HD's unless the title reads its own
     /// tuning file (`crate::load`'s `flare_sprite`).
     pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,
+    /// How the flame's throttle and boost blends move, HD's unless the title's flare says.
+    pub flame: oag_fx::exhaust::hd::FlameLaw,
     /// Per slot, the law by which that craft's sprite flare switches on on the grid, or
     /// `None` where its glow is on from the first frame.
     pub flare_delays: Vec<Option<oag_title::flare::StartDelay>>,
@@ -468,6 +470,7 @@ impl ViewSetup {
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),
             flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
+            flame: oag_fx::exhaust::hd::FlameLaw::HD,
             flare_delays: Vec::new(),
             scenery_fx: Default::default(),
             scene_lights: None,

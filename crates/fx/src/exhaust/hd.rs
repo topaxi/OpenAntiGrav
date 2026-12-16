@@ -1155,7 +1155,8 @@ pub fn sprite_quad(
 /// 0x002a1f00): a smoothed throttle `s` chasing the thrust input, and a boost
 /// blend `b` that snaps to 1.0 while the boost timer is above the gate - the
 /// same 0.2 the PSP's `BOOST_GATE` recovers, HD's own copy read at
-/// `DAT_008b2ff4` - and decays `* (1 - 0.2)` per substep after. The second,
+/// `DAT_008b2ff4` - and decays `* (1 - 0.2)` per substep after; [`FlameLaw`]
+/// carries what another title's update does differently. The second,
 /// slower afterburner blend (`Afterburner Chase Rate` 0.03, scale 0.5) rides
 /// a Fury mechanic this simulation does not model yet and is deliberately
 /// not reproduced; the load report should say so where this type is used.
@@ -1163,6 +1164,43 @@ pub fn sprite_quad(
 pub struct Flame {
     s: f32,
     b: f32,
+    law: FlameLaw,
+}
+
+/// How a title's update moves [`Flame`]'s two blends: the fields of
+/// `oag_title::flare::FlameLaw`, which carries the values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlameLaw {
+    /// Chase steps per 60 Hz tick.
+    pub steps_per_tick: u32,
+    /// The share of the way to its target each step covers.
+    pub rate: f32,
+    /// The boost blend while the boost timer holds it up.
+    pub boost_hold: f32,
+    /// Whether the flame follows how far the throttle is open, or only that it is.
+    pub analogue_throttle: bool,
+}
+
+impl FlameLaw {
+    /// HD's: two of the original's 120 Hz substeps a tick, the blend held at 1.
+    pub const HD: Self = Self {
+        steps_per_tick: 2,
+        rate: THRUST_CHASE_RATE,
+        boost_hold: 1.0,
+        analogue_throttle: false,
+    };
+
+    /// The throttle the flame chases, for a throttle open this far (`0..=1`).
+    #[must_use]
+    pub fn throttle(&self, open: f32) -> f32 {
+        if self.analogue_throttle {
+            open
+        } else if open > 0.0 {
+            1.0
+        } else {
+            0.0
+        }
+    }
 }
 
 impl Default for Flame {
@@ -1174,20 +1212,30 @@ impl Default for Flame {
 impl Flame {
     #[must_use]
     pub const fn new() -> Self {
-        Self { s: 0.0, b: 0.0 }
+        Self::with(FlameLaw::HD)
     }
 
-    /// Advances one 60 Hz tick - two of the original's 120 Hz substeps.
-    pub fn advance(&mut self, thrust_on: bool, boosting: bool) {
-        let target = if thrust_on { 1.0 } else { 0.0 };
-        for _ in 0..2 {
-            self.s += (target - self.s) * THRUST_CHASE_RATE;
+    /// A resting flame that moves by `law`.
+    #[must_use]
+    pub const fn with(law: FlameLaw) -> Self {
+        Self {
+            s: 0.0,
+            b: 0.0,
+            law,
+        }
+    }
+
+    /// Advances one 60 Hz tick, for a throttle open `0..=1`.
+    pub fn advance(&mut self, throttle: f32, boosting: bool) {
+        let target = self.law.throttle(throttle);
+        for _ in 0..self.law.steps_per_tick {
+            self.s += (target - self.s) * self.law.rate;
         }
         if boosting {
-            self.b = 1.0;
+            self.b = self.law.boost_hold;
         } else {
-            for _ in 0..2 {
-                self.b *= 1.0 - THRUST_CHASE_RATE;
+            for _ in 0..self.law.steps_per_tick {
+                self.b *= 1.0 - self.law.rate;
             }
         }
     }

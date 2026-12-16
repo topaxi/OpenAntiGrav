@@ -960,7 +960,7 @@ impl RaceView {
                 // gate the plume reveal reads - HD's own `DAT_008b2ff4` is
                 // the PSP's `BOOST_GATE` value exactly.
                 self.hd_flame[slot].advance(
-                    thrust > 0.0,
+                    thrust / oag_physics::controls::CONTROL_MAX,
                     self.exhaust[slot].boost_timer() > exhaust::BOOST_GATE,
                 );
                 let rng = &mut self.exhaust_rng[slot];

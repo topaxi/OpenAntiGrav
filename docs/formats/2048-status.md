@@ -328,10 +328,10 @@ window of 12 to 252 units and the linear view dot, constants from
 `Ships/ShipEffectsTweaks.txt`
 ([engine-flare.md](../ghidra/functions/vita-2048-eu-v104/engine-flare.md)). HD's,
 inherited before, drew nothing past 30 units, so the grid's rivals had no glow. The ribbon takes HD's `SrcAlpha`/`One` for `hd_enginetrail_bluered` through
-`lineage_blend`; the flare's `2048_engine_additive` has no HD namesake and is
-drawn `SrcAlpha`/`One` **chosen, not measured**. The flame's own Vita fragment
-program (rim and noise terms) is unread, so the flare is geometry plus
-`flame_01`. Opponent flares and trails draw the same way.
+`lineage_blend`; the flare's `2048_engine_additive` is drawn `SrcAlpha`/`One`, read off the
+running game, through its own program ([hull-colour.md](../ghidra/functions/vita-2048-eu-v104/hull-colour.md),
+"The program, closed"). How the flame's two blends move is 2048's own since 2026-12-16
+([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md)). Opponent flares and trails draw the same way.
 
 **Omega check (2026-10-16): ported.** Omega ships the same `.vex` files byte for
 byte and the `.rcsmodel` in the PS4's pointer width, and names the same three

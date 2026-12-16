@@ -186,6 +186,7 @@ pub const TITLE: &Title = &Title {
             "ef_BoostRightShape",
             "ef_DiamondsShape",
         ],
+        flame: oag_title::flare::FlameLaw::HD,
         // The literal at `0x0079bdd8` in `EBOOT.elf`.
         sprite: "/data/tex/engineflare/engine_flare_rich.gtf",
         sprite_law: oag_title::flare::SpriteLaw::Falloff,

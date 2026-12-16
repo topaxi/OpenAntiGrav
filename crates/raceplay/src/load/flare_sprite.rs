@@ -1,6 +1,6 @@
-//! The sprite flare's law and constants, read with the rest of a race load.
+//! The engine flare's laws and constants, read with the rest of a race load.
 
-use oag_fx::exhaust::hd::SpriteTuning;
+use oag_fx::exhaust::hd::{FlameLaw, SpriteTuning};
 
 /// The sprite flare's law and constants: HD's, or the ones `title` reads from
 /// its own tuning file. A title that names a file it cannot read gets no
@@ -44,6 +44,20 @@ pub(super) fn tuning(
     }
 }
 
+/// How `title`'s flame blends move: HD's law where it authors no flare model.
+pub(super) fn flame(title: &oag_title::Title) -> FlameLaw {
+    let oag_title::flare::Flare::PerTeam(authored) = title.flare else {
+        return FlameLaw::HD;
+    };
+    let law = authored.flame;
+    FlameLaw {
+        steps_per_tick: law.steps_per_tick,
+        rate: law.rate,
+        boost_hold: law.boost_hold,
+        analogue_throttle: law.analogue_throttle,
+    }
+}
+
 /// Each slot's [`StartDelay`](oag_title::flare::StartDelay): the title's, on a craft of its
 /// roster directory; `None` for every other craft.
 pub(super) fn delays(
@@ -69,4 +83,27 @@ pub(super) fn delays(
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 2048's update draws a held boost at 0.8 and takes 33.1 steps a second; Omega's is the
+    /// same code at 60 Hz (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The flame").
+    #[test]
+    fn a_2048_race_moves_its_flame_by_2048s_law_and_hd_by_its_own() {
+        let era = flame(&oag_2048::TITLE);
+        let steps_a_second = 60.0 * (1.0 - era.rate).ln() / 0.8_f32.ln();
+        assert!((steps_a_second - 33.1).abs() < 0.1, "{steps_a_second}");
+        assert_eq!((era.steps_per_tick, era.boost_hold), (1, 0.8));
+        assert!(era.analogue_throttle);
+        let omega = flame(&oag_omega::TITLE);
+        assert_eq!(
+            (omega.steps_per_tick, omega.rate, omega.boost_hold),
+            (1, 0.2, 0.8)
+        );
+        assert_eq!(flame(&oag_hd::TITLE), FlameLaw::HD);
+        assert_eq!(flame(&oag_pulse::TITLE), FlameLaw::HD);
+    }
 }

@@ -691,4 +691,4 @@
 0x81351cd4	function	Scream_LfoApply	90	handler-modulators.md
 0x813521a2	function	Scream_LfoTick	90	handler-modulators.md
 0x81352138	function	Scream_LfoUnlinkAll	88	handler-modulators.md
-
+0x812707dc	function	EngineFlare_PlaceShapes	85	exhaust.md
