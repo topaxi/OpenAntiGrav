@@ -217,8 +217,12 @@ pub(crate) fn fly(lab: &mut Lab, racers: &mut [Racer]) {
 }
 
 /// One pass of [`fly`]: the lobby, then each racer loads, or reads its link and steps.
+///
+/// The pause is one per pass, not one per racer: a race lasts its ticks on the host's clock, so
+/// pausing for each racer in turn halves how many of them a client gets to step and compare.
 pub(crate) fn fly_once(lab: &mut Lab, racers: &mut [Racer]) {
     lab.pump();
+    let mut stepped = false;
     for racer in racers.iter_mut() {
         if racer.race.is_none() {
             if let Some(welcome) = racer.client.poll_welcome().expect("welcomed") {
@@ -237,8 +241,11 @@ pub(crate) fn fly_once(lab: &mut Lab, racers: &mut [Racer]) {
             let stats = racer.client.take_stats();
             racer.matches += stats.hash_matches;
             racer.mismatches += stats.hash_mismatches;
-            std::thread::sleep(Duration::from_micros(14_000));
+            stepped = true;
         }
+    }
+    if stepped {
+        std::thread::sleep(Duration::from_micros(14_000));
     }
 }
 
