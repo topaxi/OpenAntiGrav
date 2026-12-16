@@ -109,7 +109,7 @@ fn the_room_races_the_servers_copy_of_what_the_creator_has_on_and_nothing_else()
         1,
         machine(PULSE, &[mine], std::slice::from_ref(&b)),
     );
-    connect(&mut rooms, 2, machine(PULSE, &[], &[a.clone()]));
+    connect(&mut rooms, 2, machine(PULSE, &[], std::slice::from_ref(&a)));
     let room = made(&mut rooms, 1);
     rooms.handle(2, Message::JoinRoom { room });
     assert_eq!(launched(&mut rooms, &[1, 2]), vec![a]);
@@ -213,15 +213,15 @@ fn a_joiner_needs_the_rooms_mods_file_for_file() {
 #[test]
 fn the_set_stays_with_the_room_and_another_title_takes_its_owners() {
     let (a, b) = (entry("a", 1, "1.0.0"), entry("b", 2, "1.0.0"));
-    let mut rooms = server(&[a.clone()], &[b.clone()], &[]);
+    let mut rooms = server(std::slice::from_ref(&a), std::slice::from_ref(&b), &[]);
     let both = |on_pulse: &[RaceMod], on_hd: &[RaceMod]| {
         vec![
-            machine(PULSE, on_pulse, &[a.clone()]),
+            machine(PULSE, on_pulse, std::slice::from_ref(&a)),
             machine(HD, on_hd, &[]),
         ]
     };
     rooms
-        .connect(1, "maker", both(&[a.clone()], &[]))
+        .connect(1, "maker", both(std::slice::from_ref(&a), &[]))
         .expect("name");
     rooms
         .connect(2, "next", both(&[], std::slice::from_ref(&b)))
