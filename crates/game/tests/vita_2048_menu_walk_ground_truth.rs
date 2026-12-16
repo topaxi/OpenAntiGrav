@@ -540,3 +540,59 @@ fn the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it() {
     walk.press(Circle);
     assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
 }
+
+/// A reached speed lap's button is grey until the profile holds a run on it and green from then,
+/// medal or none (`GameModeSpeedLapRace` `vtable+0x10`): the rows reach the map through the fold
+/// of the profile (`boot::reveals2048::refresh`).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_speed_lap_with_a_recorded_run_turns_green_on_the_map() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    let reads = boot::reveals2048::MapReads::of_source(&source.display().to_string())
+        .expect("the source opens");
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    let title =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("the title")
+            .title;
+    let (speed_laps, others): (Vec<_>, Vec<_>) = walk
+        .frontend
+        .campaign_events()
+        .iter()
+        .map(|event| (event.name.clone(), event.role))
+        .partition(|(_, role)| *role == oag_title::MapRole::SpeedLap);
+    // Every other event passed, so the speed laps they gate are reached.
+    walk.frontend.refresh_campaign_progress(|name| {
+        others
+            .iter()
+            .any(|(other, _)| other == name)
+            .then_some(oag_ui::frontend::EarnedTier::Pass)
+    });
+    let green =
+        oag_ui::frontend::canvas_prism::tint(oag_ui::frontend::canvas_prism::colours::PASSED);
+    // The speed laps sit in a later season than the map opens on: select one, so it is shown.
+    assert!(walk.frontend.select_campaign_event(&speed_laps[0].0));
+    walk.idle(180);
+    let mut greens = |records: &oag_game::records::Store| {
+        boot::reveals2048::refresh(&mut walk.frontend, &reads, title, records, "2048");
+        walk.idle(2);
+        walk.frontend
+            .draw_list()
+            .iter()
+            .filter(|draw| matches!(draw, Draw::Sprite { color, .. } if *color == green))
+            .count()
+    };
+    let mut records = oag_game::records::Store::default();
+    let before = greens(&records);
+    for (name, _) in &speed_laps {
+        records.record_campaign("2048", name, None, None);
+    }
+    let after = greens(&records);
+    assert!(
+        after > before,
+        "no speed lap turned green: {before} then {after}"
+    );
+}

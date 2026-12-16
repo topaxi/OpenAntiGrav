@@ -297,6 +297,9 @@ pub struct CampaignMap {
     /// "never played", which is correct both before the first refresh and
     /// after it.
     pub(super) earned: Vec<Option<EarnedTier>>,
+    /// The events a run has been recorded on, by name: a speed lap's button takes its colour
+    /// from that, see [`Frontend::set_recorded_events`].
+    pub(super) recorded: std::collections::BTreeSet<String>,
     pub(super) selected: usize,
     /// Which map is on screen: the `GameModeChoice` tile that opened it, `None`
     /// for the single-player map. See [`super::campaign_tiers`].
@@ -664,6 +667,13 @@ impl Frontend {
         self.campaign.each_map(|events, tiers, _| {
             *tiers = events.iter().map(|event| earned(&event.name)).collect();
         });
+    }
+
+    /// The events the profile holds a recorded run on. A reached speed lap is green with one and
+    /// grey without, whatever it earned (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+    /// "Speed laps once reached").
+    pub fn set_recorded_events(&mut self, names: impl IntoIterator<Item = String>) {
+        self.campaign.recorded = names.into_iter().collect();
     }
 
     /// Tells the map what craft a launch will fly before the player ever
@@ -1117,6 +1127,23 @@ impl Frontend {
         })
     }
 
+    /// The colour of a raised tile: the state's, except a speed lap's, which the original takes
+    /// from whether a lap time is recorded (`GameModeSpeedLapRace` `vtable+0x10`, `0x813ebb20`).
+    fn reached_colour(&self, event: &MapEvent, state: ProgressState) -> [f32; 3] {
+        if event.role == MapRole::SpeedLap {
+            return if self.campaign.recorded.contains(&event.name) {
+                canvas_prism::colours::PASSED
+            } else {
+                canvas_prism::colours::OPEN
+            };
+        }
+        match state {
+            ProgressState::Passed => canvas_prism::colours::PASSED,
+            ProgressState::Elite => canvas_prism::colours::ELITE,
+            ProgressState::Open | ProgressState::Locked => canvas_prism::colours::OPEN,
+        }
+    }
+
     /// The flat tint of a tile that is not reached yet: the chain walk's colour for
     /// its walk (`0x810ef5fe` the chain's `0x817327c4`, `0x810ef536` the branch's
     /// `0x817327c8`). Neither walk visits a speed lap, whose button keeps the
@@ -1308,11 +1335,7 @@ impl Frontend {
             let state = self.campaign.state_of(at);
             let reached = state != ProgressState::Locked;
             if reached {
-                let mut colour = match state {
-                    ProgressState::Passed => canvas_prism::colours::PASSED,
-                    ProgressState::Elite => canvas_prism::colours::ELITE,
-                    ProgressState::Open | ProgressState::Locked => canvas_prism::colours::OPEN,
-                };
+                let mut colour = self.reached_colour(event, state);
                 if at == self.campaign.selected && self.campaign.focus.active {
                     let lift = super::map_focus::pulse(self.campaign.focus.phase) / 255.0;
                     colour = colour.map(|channel| (channel + lift).min(1.0));

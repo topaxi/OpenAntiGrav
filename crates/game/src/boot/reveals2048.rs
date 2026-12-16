@@ -69,6 +69,17 @@ pub fn refresh(
         return;
     }
     let ranks = reads.ranks.as_ref();
+    let recorded = frontend
+        .campaign_events()
+        .iter()
+        .filter(|event| {
+            records
+                .campaign_medal(campaign_title, &event.name)
+                .is_some()
+        })
+        .map(|event| event.name.clone())
+        .collect::<Vec<_>>();
+    frontend.set_recorded_events(recorded);
     if let Some(ranks) = ranks {
         frontend.set_profile_rank(profile_rank(ranks, records.xp()));
     }
