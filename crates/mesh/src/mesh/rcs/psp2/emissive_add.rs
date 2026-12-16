@@ -268,6 +268,18 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc06_lambert_scalar_emissive_alpha") {
+        // The canopies, hedges and ballustrades: `D^2 * (light + Constant1)` on every permutation,
+        // lightmapped or not, `Constant1` one scalar (`docs/formats/2048-material-params.md`, "The
+        // canopy's colour").
+        Some(Kind {
+            mask: None,
+            program: PROGRAM_PICTURE_ADD,
+            colour: None,
+            tint: Some("Constant1"),
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("dc_diffusetexturealphaemissive") {
         // Moa Therma's Feisar awnings.
         Some(Kind {
@@ -309,6 +321,7 @@ pub(super) fn plan(
             continue;
         };
         let index = out.adds.len() - 1;
+        let tint_named = tint.is_some();
         const UNIT: [f32; 3] = [1.0; 3];
         let path = match sampler {
             None => Some(None),
@@ -329,7 +342,9 @@ pub(super) fn plan(
             report.emissive_add_unread += 1;
             continue;
         };
-        let channel = |i: usize| tint.get(i).copied().unwrap_or(0.0);
+        // A picture's add tinted by a name is a scalar: the first lane, splat.
+        let scalar = program == PROGRAM_PICTURE_ADD && tint_named;
+        let channel = |i: usize| tint.get(if scalar { 0 } else { i }).copied().unwrap_or(0.0);
         let texture = match path {
             None => None,
             Some(path) => {

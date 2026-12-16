@@ -19,7 +19,7 @@
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_CHEVRON, PROGRAM_TWIN_BLEND, slots};
+use oag_mesh::mesh::{Model, PROGRAM_CHEVRON, PROGRAM_PICTURE_ADD, PROGRAM_TWIN_BLEND, slots};
 
 const VITA: [&str; 3] = [
     "vita/PCSF00007/base/PSP2/data.psarc",
@@ -414,4 +414,47 @@ fn queens_malls_tree_canopies_read_the_alpha_lane() {
         }
     }
     assert!(canopies >= 5, "{canopies} canopy draw(s)");
+}
+
+/// A canopy's picture is added again outside the light, scaled by the material's scalar
+/// `Constant1` (`fc06_lambert_scalar_emissive_alpha`, every permutation ends `D^2 * Constant1 +
+/// light * D^2`): a glow entry of `PROGRAM_PICTURE_ADD` whose tint is that scalar on every channel.
+/// Queens Mall's `ol_treef` canopies author 1.0. Dropping the family from `emissive_add::kind_of`
+/// draws them as lit lamberts, near black.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn queens_malls_canopies_add_their_own_square_by_constant1() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    let (model, _) = build(
+        &mut vita,
+        0,
+        "data/art/published/environments/mall/track.rcsmodel",
+    );
+    let mut tints = std::collections::BTreeSet::new();
+    for draw in &model.alpha_tested_draws {
+        let label = draw
+            .texture
+            .and_then(|t| model.textures.get(t))
+            .and_then(Option::as_ref)
+            .map_or("", |t| t.label.as_str());
+        if !label.contains("ol_treef") {
+            continue;
+        }
+        let first = model.indices[draw.range.start as usize] as usize;
+        let slot = slots::material_index(model.vertices[first].slots) as usize;
+        assert_ne!(slot, 0, "{label}: no glow entry");
+        let entry = &model.emissive[slot - 1];
+        assert_eq!(entry.program[0], PROGRAM_PICTURE_ADD, "{label}");
+        assert!(
+            entry.tint[0] == entry.tint[1] && entry.tint[1] == entry.tint[2],
+            "{entry:?}"
+        );
+        tints.insert(entry.tint[0].to_bits());
+    }
+    assert_eq!(
+        tints,
+        [1.0f32.to_bits()].into(),
+        "the ol_treef canopies author Constant1 = 1"
+    );
 }

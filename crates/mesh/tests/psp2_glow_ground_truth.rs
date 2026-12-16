@@ -159,14 +159,18 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     assert_eq!(report.glow_layers, 0, "{}", report.describe());
     assert_eq!(report.scrolling_materials, 12, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
-    // pads' bars (`psp2::emissive_add`), the etched glass floor's tinted unlit picture and the
-    // screens' cell overlay are the entries Altima carries: none is a glow layer.
+    // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
+    // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
+    // glow layer.
     assert!(
         model
             .emissive
             .iter()
             .all(|e| e.program[0] == PROGRAM_VERTEX_BLEND
                 || e.program[0] == PROGRAM_EMISSIVE_ADD && e.tint == [1.0; 3]
+                || e.program[0] == PROGRAM_PICTURE_ADD
+                    && e.tint[0] == e.tint[1]
+                    && e.tint[1] == e.tint[2]
                 || e.program[0] == PROGRAM_VITA_TINTED_EMISSIVE
                 || e.program[0] == PROGRAM_SCREEN_CELL
                 || is_pad_bar(e.program[0])),

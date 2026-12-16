@@ -1362,7 +1362,7 @@ singletons and `detonator_mine_normal_alpha` 2 of 2, `fc06_lamber_alphaemis_alph
 22.01 to 21.87, `metropia` 8.66 to 8.52, `dlc-vineta-k` 12.04 to 11.92, `tech-de-ra` 12.65 to 12.57, `moa-therma` 10.72 to
 10.66 (every one down), `mall` 16.88 to 16.90 and `empire-climb` 12.50 to 12.47 (under 0.05); `chenghou-project`,
 `dlc-vineta-k-speed-pad`, `modesto-heights` and `talons-junction` have no changed pixel. Canopies now stand where the
-original's trees are (Queens Mall, x 465 to 575, y 148 to 162) but **dark**: see "The canopy's colour" below.
+original's trees are (Queens Mall, x 465 to 575, y 148 to 162), dark until the next section's add.
 
 **Test.** `psp2_twin_blend_ground_truth::queens_malls_tree_canopies_read_the_alpha_lane` (every vertex of a tree draw reads the
 alpha lane; reverting `vita_alpha_kill_slots`'s result to 0 turns it red, watched), and `check_alpha_lane` now holds that a Vita
@@ -1370,3 +1370,28 @@ vertex reads the alpha lane only if it is alpha-lit or belongs to an alpha-teste
 
 **Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md), "The
 alpha lane"); this change touches only the `!ps4` path. The GCN programs of the same families are not read here.
+
+## The canopy's colour (2026-12-16, `2048-grid-scenery`)
+
+`fc06_lambert_scalar_emissive_alpha` (confidence 85, the instruction words of three permutations read) is a lambert
+that adds its own picture's square again, scaled by the scalar uniform `Constant1`, outside the light. The unlit
+permutation (#1 of the file) is `rgb = D^2 * (ambient + Constant1)`; the lit ones (#3, #5 and the lightmapped #14, #16)
+are `D^2 * (ambient + sun * max(N.L, 0)) + D^2 * Constant1` (`mad pa0, r0, sa0.x, pa0` after the lit product), all under
+the fog. It is `dc_diffusetexturealphaemissive`'s add with a scalar tint, so it takes [`PROGRAM_PICTURE_ADD`] and its
+glow-table entry carries `Constant1` (first lane) on every channel; the file authors it 1.0 on Queens Mall's `ol_treef`,
+`ol_treec_top` and conifer canopies, 0.0 on `ol_treec`, and 0.285 to 0.51 on the lightmapped stone ballustrades and hedges.
+Without the add a lit canopy is `D^2 * light` alone and draws near black beside the original's green.
+
+**What moved.** Pairs, mean grey, after the alpha lane and then after this (lower is closer): only `mall` (16.90 to 16.89) and
+`empire-climb` (12.47 to 12.47) move by two places or more; the other fourteen are identical to two places. The numbers
+inside a 6 by 8 px box on one canopy are not decisive (a canopy is 12 by 14 px, blurred, over a wall): Queens Mall (486, 152)
+theirs `(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add `(81,67,47)`; Empire Climb's tree
+region (530 to 570, 148 to 166) theirs `(34,33,27)`, before `(32,31,30)`, alpha lane `(30,29,28)`, with the add `(34,34,31)`.
+**By eye** (`mall` and `empire-climb` at 4 and 6 times): the canopies are green, in the original's positions and sizes.
+
+**Omega: checked, applies, not wired.** Omega ships the same material name; its GCN programs are not read here, so the add is
+`!ps4`-gated in `emissive_add::kind_of` (`ps4: false`).
+
+**Test.** `psp2_twin_blend_ground_truth::queens_malls_canopies_add_their_own_square_by_constant1` (every `ol_treef` canopy
+draw carries a `PROGRAM_PICTURE_ADD` entry whose tint is the one scalar 1.0 on all three channels; removing the family from
+`kind_of` turns it red).
