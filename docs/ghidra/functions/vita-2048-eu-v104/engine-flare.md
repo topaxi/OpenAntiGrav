@@ -182,7 +182,133 @@ sprite positions and widths. The ratio does not account for it: ours multiplies 
 both. Open and unmeasured on this page: whether the batcher's fragment program squares the texel as `LensFlare_fp` does
 (see "Not read"), the chromatic dispersion, and the depth bias.
 
-## Cross-title
+## The fragment program and the batch (2026-12-16, lane `2048-flare-brightness`)
+
+Read statically from `/2048/eboot-vita-2048-eu-v104.elf` (and `patch-v104/eboot.elf` for the instruction streams). Nothing
+live: no Vita3K translation of the 0x19f bytes was run, so the confidence figures stay below 85.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x81524930` | `g_SpriteBatcher` (data) | 85 | Written by `FUN_81289d0e` (`DAT_81524930 = param_1`); the first argument of `EngineFlare_Init`'s registration call. |
+| `0x81289d0e` | `SpriteBatcher_Construct` | 80 | Builds seven classes of `0x6c` bytes from `manager + 0x8100c` (vertex and fragment program, `kWorldViewProj`, `kDiffuseTexture`, a blend-mode word at class `+0x50`). Class 6 holds `0x819481d8` / `0x819481f0` and looks up `kDepthBias` and `kDispersion`. |
+| `0x8128b108` | `SpriteBatcher_RegisterBatch` | 80 | Resolves a texture by path and returns the index of a batch keyed by (texture, blend index, flag, class, flag). `EngineFlare_Init` passes class 6, path `Engine_Flare_Rich.gxt`, blend index 2. |
+| `0x8128a9b6` | `SpriteBatcher_Submit` | 80 | Copies the vertices into the class's ring and queues a record `(first vertex, count, batch, dispersion float, tweaks float)`. Callers: `EngineFlare_DrawSprite`, `FUN_811dd33a`, `FUN_8126f3d0`. |
+| `0x8128aa8c` | `SpriteBatcher_Flush` | 80 | Per record: binds the class's vertex program (`class + 0x8100c`) and fragment program (`class + 0x81010` is the `SceGxmProgram` of `*(class + 0x81010)`), writes the matrices, `kDispersion` from the record, `kDepthBias` from `g_ShipEffectsTweaks + 0x4bc`, picks the blend variant by the batch's blend index, draws. |
+| `0x8128b36a` | `Shaders_RegisterFixedPrograms` | 75 | Registers by name `psys_normal`, `psys_simplegeom`, `cloudshader`, `engineflare_vp` (`0x8152808c`) / `engineflare_fp` (`0x8152a90c`) and `lineshader`, besides the material-pass name hashes. |
+| `0x8152808c` | `EngineFlare_vp` (data) | 88 | The registered program, `eboot.elf` program #23 (`vita-gxp.py grep ... kDispersion`). |
+| `0x8152a90c` | `EngineFlare_fp` (data) | 88 | The registered program, `eboot.elf` program #52 (`vita-gxp.py grep ... kDepthBias`), 0x19f bytes. |
+
+**The fragment program** (`python3 scripts/vita-usse.py disasm <eboot.elf> 52`):
+
+```text
+1  add.f32 r0.x, sa0.x, pa6.x              the interpolated depth plus kDepthBias ...
+2  depth r0.x                               ... written as the fragment's depth
+5  add.f16 pa4.x, pa2.w, pa8.w              the three texel alphas, summed
+6  add.f16 pa4.x, pa4.x, pa10.w
+8  pck.f16.f16 pa10.xy, pa2.xw              R from the interpolant-1 texel, G from interpolant 0, B stays interpolant 2
+9  mul.f16 pa2.---w, pa4.---x, sa2.---z     alpha = sum * a literal (0x3554 = f16 0.333)
+10 mul.f16 pa2.xyz, pa10.xyz, pa10.xyz      the square; alpha is not in the mask
+11 mul.f16 pa0.xyzw, pa2.xyzw, pa0.xyzw     times the vertex colour
+```
+
+So the colour is `(R1^2, G0^2, B2^2) * vertex colour`, the alpha the mean of the three texels' alphas times the
+vertex alpha: **`LensFlare_fp`'s channel layout and square, plus an averaged alpha** (confidence 78: the instruction
+stream is read, the operand mapping comes from `vita-usse.py`, which was derived from Vita3K's translator; the literal
+`0x3554` as the third literal is read from the program's literal region at file offset `0x52ba50`, which words belong
+to `sa2` was not checked). The vertex program raises the vertex RGB to a power read from its literal region (a literal
+of `2.2` is there) and writes the dispersion split: the `u` of the three interpolants are `uv`, `uv - split`,
+`uv + split`. Both are identities for what the draw submits: the vertex colour is `0xffffff` (any power of one is one),
+and the split is `(1 - facing) * 0.3`, zero face-on.
+
+**The blend.** Variant 2 of `FUN_81289bbc`'s table, `0f 11 14 10`: add, `SRC_ALPHA` / `ONE`
+([fragment-programs.md](fragment-programs.md), "One blend table that is readable"); the batch's blend index 2 selects it
+(confidence 75: the index-to-variant step in `SpriteBatcher_Flush` is read from the decompile, not run). The added colour
+is `texel^2 * (alpha_mean * vertex alpha)` per channel at zero dispersion.
+
+**What ours does, and the verdict.** `sun_flare.wesl`'s `SPRITE` branch adds `decode(texel.rgb) * (alpha * texel.a)`
+with `decode` the square on 2048 (`square_decode`): **the same colour law at zero dispersion**, so the program is not
+the source of the 3x. The claim "our colour follows the original's program" is **true** for the colour and the blend;
+the three-fetch dispersion, the mean alpha across them and the depth bias are the program's other terms
+(see "Not wired"). The brief's `mall` streak does not come from this draw, below.
+
+**Mips.** The flare texture is loaded through the resource system's GXT loader ([gxt-loader.md](gxt-loader.md): linear,
+mip filter on, bias -1.5, for every texture it makes) and the batch only adds clamped address modes
+(`SceGxm_8699ECF4`/`FA22F6CC`, argument 2 in `FUN_812aaf58`). `Engine_Flare_Rich.gxt` is 512 x 128 BC1 with 6 levels
+(header at `+0x3c`, 43,744 bytes). Ours bound the base level alone with no mip filter; the sprite pass now binds the
+file's levels and samples under the title's bias (`Looks::every_texture_lod_bias`), the same chain the other effect
+textures take (`lod_bias::finish_effects`). Confidence 80 (the loader is the only `SetLodBias` call site and the flare is
+not among the render-target and Zone exceptions). `a_sprite_reads_its_mip_chain_under_the_titles_lod_bias`
+(`crates/fx/tests/sun_flare_draw.rs`) pins it: binding the base alone turns its first assertion red, ignoring the bias its
+last. Effect on the 16 pairs: about 1,000 pixels a frame change (mostly 8 grey levels or less) and the `flares` column
+does not move; HD's two grid shots are 0 changed pixels.
+
+### The `mall` streak is not this draw (measured)
+
+The brief's long horizontal streak on the `mall` grid (ours row y 175, red 160, against 104 six pixels above) is on
+screen with **every flare draw removed**. One edit at a time on a copy, the row's red at x 560-700 read after each
+(76 on the row, 47 to 49 beside it, in the unedited render too):
+
+| Edit (temporary, reverted) | Row y 175 |
+| --- | ---: |
+| sprite quads discarded in the fragment stage (the glows beside it drop 47 to 44) | 76, unchanged |
+| the sprite pass's sun quads (glow, rings, disc, H ray, fan) moved off screen as well | 76, unchanged |
+| the H ray alone zeroed | 76, unchanged |
+| `lens_flare` (HD-style pass) not encoded | 76, unchanged |
+| the PS2-style flare quad (`queue_flare`) off | 76, unchanged |
+| the old HD sprite quad (`hd_sprite_quad`), the five spike shapes, the `EF_Main` body each off | 76, unchanged |
+| the mag-strip wake off | 76, unchanged |
+| **every craft undrawn** (`ship_drawn` false) plus the whole sun pass and the sprites off | 76, unchanged |
+
+So by elimination the line is a scenery draw in ours (a mesh-pass draw that is not a craft), a track-side strip about 140 px wide with a white-pink core and blue ticks, drawn
+thin and bright where the original's `mall` frame shows a dim red-purple band about five rows tall (rows 166 to 170,
+red 86 to 106 against 75 to 76 beside it). It sits in the grid's far end, which is a different lane's material read
+(whatever the track draws there), not this lane's. The summed excess over the row is about the same in both pictures
+(ours about +28 on one row, the original about +10 to +15 over five): a thinner, brighter draw of the same light, not
+three times the light. That is the lead's number explained as a measurement of the wrong object, not a flare error.
+
+### The `flares` column and the pairs
+
+| Pair | `flares` before | after | mean grey ours before | after |
+| --- | ---: | ---: | ---: | ---: |
+| amphiseum | 3.02% | 3.02% | 32.35 | 32.35 |
+| anulpha-pass | 2.72% | 2.72% | 31.80 | 31.80 |
+| chenghou-project | 4.15% | 4.15% | 31.75 | 31.75 |
+| dlc-vineta-k | 12.72% | 12.72% | 44.19 | 44.19 |
+| dlc-vineta-k-speed-pad | 9.88% | 9.88% | 26.51 | 26.51 |
+| empire-climb | 3.77% | 3.78% | 82.60 | 82.59 |
+| mall | 5.19% | 5.19% | 61.09 | 61.09 |
+| mall-speed-pad | 3.06% | 3.06% | 77.48 | 77.48 |
+| metropia | 2.76% | 2.76% | 37.86 | 37.86 |
+| moa-therma | 3.88% | 3.88% | 92.27 | 92.27 |
+| modesto-heights | 3.05% | 3.06% | 66.72 | 66.72 |
+| sebenco-climb | 2.99% | 2.99% | 61.92 | 61.92 |
+| sol-2 | 4.18% | 4.18% | 56.98 | 56.98 |
+| talons-junction | 0.48% | 0.48% | 48.51 | 48.51 |
+| tech-de-ra | 3.05% | 3.05% | 41.39 | 41.39 |
+| ubermall | 4.92% | 4.92% | 102.20 | 102.20 |
+
+(Fresh renders of `main` against this branch on copies of the sixteen pairs; the column is the share of x 0-720, y
+140-245 where the original is brighter than ours by 50 grey or more. It does not move: the bright half the maintainer
+sees is not in the sprite's colour.)
+
+### Not wired
+
+- **Dispersion:** `(1 - facing) * 0.3` as a horizontal uv split of the three fetches, and the mean of the three alphas.
+  The VP's secondary program computes `d` and `0.5 d` from `kDispersion` and a literal; which literal register is which
+  was not checked, so the second axis of the split is open. Identity at zero, tiny on a rival seen nearly face-on.
+- **Depth bias:** the program writes `depth = interpolant + kDepthBias` (`-0.46`); the interpolant is unproven and the
+  bias would pull the glow toward the camera, the opposite of this lane's direction.
+- **A Vita3K translation of program #52** (`vita3k -s`) to lift the 78 above 85: not run (no Vita3K session in this
+  lane); `vita3k -s <program.gxp>` on the 0x19f bytes would do it.
+
+### Cross-title
+
+- **Omega: checked, applies, not wired.** Its `ShipEffectsTweaks_*` names the same settings and the textures are BC7 sRGB
+  (the texture unit decodes; [lens-flare.md](../ps4-omega-eu/lens-flare.md)), so the squaring is by the sampler there
+  and its own batch program was not read (shadPS4 and the eboot are reachable; no pass of this lane covered it).
+- **HD: different law**; two grid shots, 0 changed pixels.
+
+## Cross-title (earlier)
 
 
 - **Omega: checked, applies, not wired.** The pipeline is shared (`oag_fx::sun_flare`), so a title that gets the `Window` law

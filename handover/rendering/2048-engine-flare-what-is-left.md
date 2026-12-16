@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-16
-summary: "2048 sprite flare: ratio and ramp wired; grid streak still ~3x too bright (fragment program unread); jitter, Mall on-off glow, Omega draw open"
+summary: "2048 sprite flare: ratio, ramp, program and mips done (colour law = ours); the mall streak is not a flare draw; jitter, dispersion, Mall on-off glow, Omega draw open"
 categories: [rendering]
 size: M (50)
 difficulty: medium (50)
@@ -17,12 +17,15 @@ The law, the tuning file and what ours draws are on
 ## Open
 
 - **Visibility ratio: wired 2026-12-16** (same-frame, on the GPU, in the sun flare's pass; the original's is a hardware
-  query read about two frames late, so ours answers a frame or two sooner). The grid is still too bright on the long
-  streak: on `mall` ours is about three times the original's excess over the road (see engine-flare.md, "The visibility
-  ratio and the ramp"). The ratio does not explain it, so the fragment program below is the lead.
-- **Fragment program and colour fringe (re first).** Whether the sprite's program squares the texel, as `LensFlare_fp`
-  does ([lens-flare.md](../../docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md)), and what it does with the
-  dispersion `(1 - facing) * 0.3`. If it squares, ours is too bright.
+  query read about two frames late, so ours answers a frame or two sooner).
+- **Fragment program: read 2026-12-16** (`engine-flare.md`, "The fragment program and the batch"): it squares the texel
+  and averages three alphas, which is what ours does at zero dispersion; the sprite now binds the file's mip chain under
+  the loader's -1.5 bias. The `mall` grid streak (ours y 175) is **not a flare draw**: it stays with every flare, sun-pass
+  and craft draw removed. Next: find which scenery draws it (a track strip, drawn thin and bright where the original's
+  is a dim five-row band) and compare that material; that is a track-material lane, not this one.
+- **Dispersion and the depth bias (read, not wired).** The split is `(1 - facing) * 0.3` as a uv shift of three fetches;
+  the second axis (`0.5 d`?) needs the vertex program's literal registers checked, and a Vita3K translation
+  (`vita3k -s`) of program #52 would lift the read above 85.
 - **Radius jitter range (re first).** The draw reads `flare+0x254` (the fourth word of `+0x248`); ours draws 0..1,
   HD's range.
 - **Mall's on-off centre glow (measure).** The centre rival (46 units) shows the glow in some grabs and not others of
@@ -38,9 +41,8 @@ The law, the tuning file and what ours draws are on
 
 ## Next Steps
 
-1. Fragment program (measure the grid streak first: `mall` row y 175 of ours against y 168 of the original): the draw submits to batch class 6 through `0x8128a9b6`; the batch is registered by `0x8128b108`
-   and flushed by `0x8128aa8c`, which takes the program from `manager + class * 0x6c + 0x81010`. Find who fills that
-   for class 6, then `python3 scripts/vita-usse.py disasm` the program.
+1. ~~Fragment program~~ (read, see Open). Identify the scenery strip at `mall` y 175 by a draw capture (RenderDoc under
+   `OAG_WGPU_DEBUG=1`) and hand it to a track-material lane.
 2. Jitter: find the writer of `flare+0x254`; ours already advances the engine light's wander per slot.
 3. Mall, live: `vita-2048-pair.py --walk --event "2048 - Event 2" --ram-read 'vq=[0x815249a8]+0x0:hex672'` gives the
    ratios per grab. The flare objects were not found by scanning for their vtable word `0x81514e48`; reach them from

@@ -637,3 +637,11 @@
 0x8135718a	function	Scream_ComputePitchRatio	85	crossfader.md
 0x811c082a	function	Ship_UpdateLean	90	crossfader.md
 0x8100160a	function	SpeedClass_FromName	85	crossfader.md
+0x81524930	data	g_SpriteBatcher	85	engine-flare.md
+0x81289d0e	function	SpriteBatcher_Construct	80	engine-flare.md
+0x8128b108	function	SpriteBatcher_RegisterBatch	80	engine-flare.md
+0x8128a9b6	function	SpriteBatcher_Submit	80	engine-flare.md
+0x8128aa8c	function	SpriteBatcher_Flush	80	engine-flare.md
+0x8128b36a	function	Shaders_RegisterFixedPrograms	75	engine-flare.md
+0x8152808c	data	EngineFlare_vp	88	engine-flare.md
+0x8152a90c	data	EngineFlare_fp	88	engine-flare.md
