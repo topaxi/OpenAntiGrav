@@ -852,6 +852,14 @@ fn the_race_box_tile_follows_the_authored_grid() {
         )),
         "RACEBOX is on the grid"
     );
+    // Our drawing covers the whole tile (a disc glyph is its texture's own 128, centred).
+    assert!(
+        list.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Sprite { rect, .. } if *rect == [592.0, 320.0, 135.0, 135.0]
+        )),
+        "RACEBOX shows its own drawing"
+    );
     // Six tiles (the tick is hidden), ONLINE CAMPAIGN greyed and stepped over: four rights
     // land on the sixth, RACEBOX.
     let mut input = Input::new();

@@ -96,7 +96,8 @@ fn unraceable_tier_cell(source: &Path) -> TempDir {
     dir
 }
 
-struct Profile(TempDir);
+/// A scratch profile, and the flags every run of it takes.
+struct Profile(TempDir, &'static [&'static str]);
 
 impl Profile {
     fn new(label: &str) -> Self {
@@ -108,7 +109,7 @@ impl Profile {
              best_medal = \"gold\"\nbest_points = 3\n",
         )
         .expect("the seeded medal");
-        Self(dir)
+        Self(dir, &[])
     }
 
     /// Starts the profile at `xp`. The records file keeps its scalar before its tables.
@@ -156,6 +157,7 @@ impl Profile {
                 "--no-intro",
             ])
             .args(autopilot.then_some("--autopilot"))
+            .args(self.1)
             .args(["--drive", script])
             .arg("--state-log")
             .arg(self.0.join("state.jsonl"))
@@ -420,6 +422,25 @@ fn back_from_a_page_tile_returns_to_the_mode_grid() {
              {racebox}"#,
             multiplayer = back_and_again("multiplayer"),
             racebox = back_and_again("race"),
+        ),
+    );
+}
+
+/// `--original-menu` leaves the disc's own tiles: the third right lands on ADHOC, which opens
+/// the disc's no-ad-hoc page and no page of ours.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_original_menu_keeps_the_discs_ad_hoc_tile() {
+    let Some(source) = vita() else { return };
+    let mut profile = Profile::new("campaign-return-original-menu");
+    profile.1 = &["--original-menu"];
+    profile.drive(
+        &source,
+        false,
+        &format!(
+            r#"{TO_GRID}
+             ticks 20; press right right right; ticks 10; press cross
+             until frontend=communityAdhocCheck within 600"#
         ),
     );
 }
