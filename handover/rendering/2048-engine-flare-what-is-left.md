@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-16
-summary: "2048 sprite flare: ratio, ramp, program and mips done (colour law = ours); the mall streak is not a flare draw; jitter, dispersion, Mall on-off glow, Omega draw open"
+summary: "2048 sprite flare: program, mips done (colour = ours); mall streak is not a flare; jitter, dispersion, Mall glow, Omega open"
 categories: [rendering]
 size: M (50)
 difficulty: medium (50)
