@@ -99,6 +99,27 @@ fn classifies_pass_masks() {
 }
 
 #[test]
+fn a_ps2_list_b_batch_without_a_class_blends_over_and_a_psp_one_does_not() {
+    let batch = |vertex_type, pass_mask| Batch {
+        vertex_type,
+        pass_mask,
+        ..batch_with(PRIM_TRIANGLES, 0)
+    };
+    let (psp, ps2) = (0x0139, 0x01b9);
+    assert!(batch(ps2, 0x1012).blends_by_its_tag());
+    assert_eq!(
+        batch(ps2, 0x1012).blend_class(),
+        Some(BlendClass::AlphaOver)
+    );
+    assert!(!batch(ps2, 0x1011).is_transparent());
+    assert!(!batch(psp, 0x1012).is_transparent());
+    assert!(!batch(ps2, 0x1812).is_transparent(), "a cutout stays one");
+    // A class bit still decides where there is one.
+    assert!(!batch(ps2, 0x1232).blends_by_its_tag());
+    assert_eq!(batch(ps2, 0x1232).blend_class(), Some(BlendClass::Additive));
+}
+
+#[test]
 fn decodes_the_additive_blend_flag() {
     let batch = |header_flags| Batch {
         pass_mask: 1,

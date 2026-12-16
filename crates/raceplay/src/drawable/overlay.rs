@@ -20,25 +20,12 @@ impl Drawable {
     /// Draws **every** list of this model through the additive pipeline,
     /// ignoring which list each batch's `pass_mask` put it in.
     ///
-    /// **Only the PS2 boost plume uses this, and only because a reference
-    /// frame settled it.** That model's four batches carry no `0x0700` class
-    /// bit, so they land in [`Model::draws`] and [`Self::draw`] would submit
-    /// them through the opaque pipeline - which draws each nozzle as a solid
-    /// hexagon with hard edges, occluding the hull behind it. A PCSX2 capture
-    /// of the original shows
-    /// the opposite: soft violet plumes with no geometry edge anywhere and the
-    /// hull visible through them. So the original blends this model, and the
-    /// question is only where it says so.
-    ///
-    /// **Where it says so is unrecovered, and that is why this is a
-    /// model-scoped override rather than a decode.** `Gfx_BuildBatchStateList`
-    /// (`0x001e9088`) does disable blending for a `0x0700`-clear batch - read
-    /// on the PS2 executable, and every other `pass_mask` bit it tests matches
-    /// the PSP's - but it is reached through `Mesh_DrawBatches` for sort keys
-    /// of layer `0x750`, and the plume's own object queues at `0x7d0`. The
-    /// draw its vtable (`0x0029a3a0`) reaches for that layer has not been
-    /// followed yet. See
-    /// `docs/ghidra/functions/ps2-pulse-eu/batch-draw-state.md`.
+    /// Only the PS2 boost plume uses this. Its four batches carry no `0x0700` class bit, so
+    /// [`Self::draw`] would blend them alpha-over with depth written
+    /// (`vex::Batch::blends_by_its_tag`), while a PCSX2 frame of a boost shows the additive
+    /// plume the PSP draws. Which equation the original has programmed for this model is not
+    /// read: its object queues at layer `0x7d0`, whose draw has not been followed
+    /// (`docs/ghidra/functions/ps2-pulse-eu/batch-draw-state.md`).
     ///
     /// The PS2 shield shell reaches the same layer through the same
     /// constructor but does not come through here: the model it draws,

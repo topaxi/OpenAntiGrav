@@ -44,10 +44,28 @@ pub(super) fn depth_bias(vertex_type: u16, pass_mask: u16, header_byte: u8) -> u
 impl Batch {
     /// Whether this batch is transparent and must be drawn after opaque ones. The
     /// `0x0700` mask is the exact test `Gfx_BuildBatchStateList` branches on;
-    /// which bit is set decides *how* it blends ([`Batch::blend_class`]).
+    /// which bit is set decides *how* it blends ([`Batch::blend_class`]). A PS2 batch
+    /// can also blend without any of them: [`Batch::blends_by_its_tag`].
     #[must_use]
     pub fn is_transparent(&self) -> bool {
-        self.pass_mask & 0x0700 != 0
+        self.pass_mask & 0x0700 != 0 || self.blends_by_its_tag()
+    }
+
+    /// Whether a PS2 batch blends although its `pass_mask` names no blend class.
+    ///
+    /// Every chunk of a PS2 batch carries its own `GIFtag`, whose `PRIM.ABE` bit switches
+    /// blending on in the GS, and the state builder's "blend off" never clears it. The bit is
+    /// set on exactly the chunks of list-B batches (`pass_mask & 2`), over the whole disc. With
+    /// no class bit the equation stays the builder's resting one, alpha-over, and **depth is
+    /// written**, unlike a batch of the `0x0700` class. A cutout (`0x0800`) is not one of them:
+    /// what passes its test is solid, so blending it changes nothing
+    /// (`docs/ghidra/functions/ps2-pulse-eu/batch-draw-state.md`, "The batch's own GIFtag
+    /// switches blending on").
+    #[must_use]
+    pub fn blends_by_its_tag(&self) -> bool {
+        super::is_vif_batch(self.vertex_type)
+            && self.pass_mask & 0x0002 != 0
+            && self.pass_mask & 0x0f00 == 0
     }
 
     /// Which blend equation a transparent batch asks for, or `None` when it is not
@@ -75,6 +93,8 @@ impl Batch {
             Some(BlendClass::Additive)
         } else if self.pass_mask & 0x0400 != 0 {
             Some(BlendClass::None)
+        } else if self.blends_by_its_tag() {
+            Some(BlendClass::AlphaOver)
         } else {
             None
         }

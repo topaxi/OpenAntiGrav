@@ -123,6 +123,41 @@ byte of its own at `0x0027a850` in both. The sense is fixed by
 `Gfx_BuildBatchStateList`'s cull branch reproducing the PSP's documented
 `(pass_mask & 0x20) == 0 -> enable` exactly.
 
+## The batch's own GIFtag switches blending on (2026-12-16, confidence 95)
+
+`Gu_Disable(4)` in the listing above does not decide whether a PS2 batch blends. Each chunk of a
+batch unpacks one quadword to VU1 address 0, and that quadword is the chunk's **`GIFtag`**: bits
+47-57 are the `PRIM` the GS draws with (`PRE` is set on all of them), and `PRIM` bit 6, `ABE`, is
+alpha blending. The file authors it, so it holds whatever the state builder does.
+
+Every chunk of both PS2 archives, by `pass_mask & 0x0702`
+(`crates/vex/tests/vex_ps2_ground_truth.rs`):
+
+| `ABE` | `pass_mask & 0x0702` | chunks |
+| --- | --- | ---: |
+| on (`PRIM` `0x7c`) | `0x102` | 7,636 |
+| on | `0x202` | 5,339 |
+| on | `0x002` | 4,950 |
+| off (`PRIM` `0x3c`) | `0x000` | 206,103 |
+
+So the tag blends exactly the list-B batches (`pass_mask & 2`), the 4,950 that name no blend
+class included. The PSP has no such tag: there a list-B batch without a class is drawn unblended.
+
+**Which equation those use** was read off GS dumps of the running game (PCSX2 2.9.168, Talon's
+Junction White, the craft beside the hologram tower). The tower's disk (`hologram_effect_ADD.tga`,
+`pass_mask` `0x1012`/`0x1032`, 418 primitives, vertex alpha 0 to 127) draws with `PRIM 0x7c`,
+`ALPHA_1 0x44` (`(Cs - Cd) * As + Cd`, alpha-over), `TEST 0x70003` (alpha test always passes) and
+`ZBUF` with its mask bit clear: **depth is written**. `0x44` is the state builder's resting value and
+not a leftover: the hull's list-B draw follows a `0x48` draw and has `0x44` again, and every opaque
+draw of the frame has it too. A frame of the same moment shows the sky and the hillside through the
+disk. The PSP authors the same batches `0x1212`/`0x1232`, additive, so the two discs' disks
+differ: the PS2 one darkens what is behind it a little, the PSP one only adds light.
+
+`oag_vex::vex::Batch::blends_by_its_tag` is this rule, except for the one list-B batch on the disc
+that is a cutout (`0x800`, reference `0x7f`): the texels that pass are solid, so it stays a cutout. On the circuits it covers Talon's
+Junction's disk and `col_sail`, `07_Track`'s hologram disk, wisps and beacon, `06_Track`'s water
+foam and the `_GLOW` display panels; on the craft, each hull's list-B glow batches.
+
 ## What this says about the boost plume, and what is still open
 
 The PS2's `Data\Ships\<Team>\shipboost.vex` carries `pass_mask 0x10b2` on all
@@ -140,7 +175,11 @@ hull - which is what this project shipped for a few hours, and what the capture
 does not show. So the original blends this model, and the only open question is
 where it says so.
 
-**Where it says so is not on this path.** `Gfx_BuildBatchStateList` is reached
+**Where it says so is the batch's `GIFtag`** (section above): all 44 chunks of the teams' plumes have
+`ABE` set. Still open is the equation: by the rule above it would be alpha-over, the capture looks
+additive, and no GS dump of a boost has been read. `draw_additive` stays until one is.
+
+The path that was looked for before the tag was read: `Gfx_BuildBatchStateList` is reached
 through `Mesh_DrawBatches`, which `Mesh_Draw` (`0x001dd6f0`) calls for a sort
 key of layer `0x750`. The plume's own object is built by `FUN_001d4310` - the
 `%s\%sboost.vex` loader - as a model instance with sort word `0x7d000000`, and

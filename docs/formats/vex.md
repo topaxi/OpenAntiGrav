@@ -803,7 +803,7 @@ one `UNPACK` per attribute at a fixed VU1 address:
 
 | VU address | Attribute | Unpack |
 | ---: | --- | --- |
-| 0 | One quadword of GS setup. Its low 15 bits are the chunk's vertex count. | `V4_32`, one element |
+| 0 | The chunk's `GIFtag`. Its low 15 bits are the vertex count; its `PRIM.ABE` bit says whether the chunk blends ([batch-draw-state.md](../ghidra/functions/ps2-pulse-eu/batch-draw-state.md)). | `V4_32`, one element |
 | 4 | Position, three floats | `V3_32` masked, or `V4_32` |
 | 5 | Colour, four bytes | `V4_8` unsigned |
 | 6 | Texture coordinates, two floats | `V2_32` masked |
