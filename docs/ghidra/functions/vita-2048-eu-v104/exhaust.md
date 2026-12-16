@@ -203,6 +203,10 @@ The pass copies the resolved scene once, only on a frame that has a wake. No oth
 pass's target ([refraction-pass.md](refraction-pass.md)) holds the tagged meshes alone at half size, and the bloom's
 first target is made from the scene with the wake in it.
 
+Its cost on the AMD desktop GPU, eight craft at 58 ticks after GO: 41 us for the copy and 29 us for the strips at 1920x1080,
+163 us and 94 us at 3840x2160 (span medians of 200 submits, `OAG_RENDER_GPU_BENCH`). With the ribbon gone and the flame
+narrower the whole frame's spans grow by 80 us and 250 us.
+
 **Omega: checked, differs.** Its code for this is not converted and nothing allocates a slot (above), so no Omega craft
 has a wake.
 
