@@ -24,11 +24,14 @@ Per test binary, a hash of:
   `every_test_file_is_listed` reads at run time;
 - **the Rust sources a test reads at run time** (`SOURCE_READERS`): every
   `crates/**/*.rs` for a binary that walks them;
+- **the parts of `data/reference/` its sources name**, and `data/texture-packs/`
+  if they name it or choose a working directory (`binary_parts`);
 - **the shared inputs**, the same for every binary:
   - every file under `data/` by path, size and mtime (not content: tens of GB),
     following the `just link-data` symlinks, except the directories tests write
     their derived output to (`DATA_OUTPUTS`), those no test or game reads
-    (`DATA_UNREAD`), any `.git` directory, and the files at the top of `data/`;
+    (`DATA_UNREAD`), the two above (`SPLIT_DIRS`), any `.git` directory, and the
+    files at the top of `data/`;
   - the kernel release and the GPU driver libraries (`system_inputs`);
   - the content of every tracked or untracked-but-not-ignored file under
     `REPO_INPUTS`, except `.rs` files (compiled into the binary already) and
@@ -157,6 +160,53 @@ DATA_UNREAD = {
     "web-perf",
     "wine",
 }
+
+# The two `data/` directories that move during a day, which only the binaries that
+# read them depend on. `reference/` is read by subdirectory: the files here name
+# each one. `texture-packs/` is read whole, by every binary whose sources name it
+# or run something from a working directory of their own choosing: the game's
+# default mod search path lists `data/texture-packs`. What the sources say is
+# worked out at run time (`split_readers`, `binary_inputs`); the selftest fails
+# when it differs from these tables.
+REFERENCE_READERS = {
+    "hd-boot-chain": {
+        "crates/game/tests/hd_boot_ground_truth.rs",
+        "crates/hd/src/tests.rs",
+    },
+    "hd-craft-ibl-probe": {"crates/vex/tests/probes_ground_truth.rs"},
+}
+TEXTURE_PACK_CRATES = {"game", "mobile", "mod", "raceplay", "texture"}
+
+# Sources outside tests that name either directory or choose a working directory.
+# A library that does is run by its dependents' tests too, which `binary_inputs`
+# does not follow, so each of these is read first.
+SPLIT_NAMED_IN_SRC = {
+    "crates/mobile/src/android.rs",
+    "crates/mobile/src/ios.rs",
+    "crates/mod/src/discover.rs",
+    "crates/mod/src/lib.rs",
+}
+
+# Scripts `run_scripts` reaches that name either directory, read first: none is run
+# by a test over it.
+SCRIPTS_NAMING_SPLIT = {
+    "scripts/compare_provenance.py",
+    "scripts/ps3_pose.py",
+    "scripts/rpcs3-drive.py",
+    "scripts/texture-packs.pin",
+}
+
+SPLIT_DIRS = ("reference", "texture-packs")
+IGNORE_REASON = re.compile(r'#\[\s*ignore\s*=\s*"(?:[^"\\]|\\.)*"\s*\]', re.S)
+REFERENCE_NAME = re.compile(
+    r'(?:\bdata/|join\(\s*"data"\s*\)\s*\.\s*join\(\s*")reference(?![\w.-])'
+    r"(?:/([A-Za-z0-9_-][A-Za-z0-9_.-]*))?"
+)
+REFERENCE_PIECE = re.compile(r'(?<!"data"\))(?<!"data"\)\s)\.\s*join\(\s*"reference["/]')
+TEXTURE_PACK_NAME = re.compile(r"texture-packs|\bTEXTURE_PACKS\b")
+CHOOSES_CWD = re.compile(r"current_dir\(\s*[^)\s]")
+MOD_LINE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
+REDIRECT = re.compile(r'(?:#\[\s*path\s*=\s*|include!\(\s*)"([^"]+\.rs)"')
 
 # Scripts `run_scripts` reaches that name a `DATA_UNREAD` directory: emulator,
 # packaging and bench tools a crate only mentions, which no test runs against
@@ -342,37 +392,158 @@ def repo_inputs(files: list[str], root: Path = ROOT) -> str:
     return h.hexdigest()
 
 
-def data_inputs() -> dict[str, str]:
-    """Per top-level `data/` entry, a hash of every file's path, size and mtime."""
-    data = ROOT / "data"
-    out: dict[str, str] = {}
+def tree_inputs(base: Path, label: str) -> str:
+    """A hash of the path, size and mtime of `base`, or of every file under it."""
+    h = hashlib.blake2b(digest_size=20)
+    # The named entry is followed - in a worktree `just link-data` makes it a
+    # symlink into the main checkout - but nothing below it is: a scratch
+    # directory holding a linked `data/` is a cycle, and a Wine prefix's
+    # `dosdevices/z:` is the whole filesystem. Either made this walk endless
+    # (2026-10-14). A nested link counts by its own path, size and mtime, and a
+    # symlinked directory below the top is hashed as such, not entered.
+    real = os.path.realpath(base)
+    if os.path.isfile(real):
+        st = os.stat(real)
+        h.update(f"{label}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    for dirpath, dirnames, filenames in os.walk(real, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if d != ".git")
+        linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+        for name in sorted(filenames + linked):
+            path = os.path.join(dirpath, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            rel = os.path.join(label, os.path.relpath(path, real))
+            h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
+def data_inputs(data: Path = ROOT / "data") -> dict[str, str]:
+    """Per top-level `data/` directory every binary depends on, its `tree_inputs`."""
     if not data.is_dir():
-        return out
-    for top in sorted(os.listdir(data)):
-        base = data / top
-        if top in DATA_OUTPUTS or top in DATA_UNREAD or not base.is_dir():
+        return {}
+    skip = DATA_OUTPUTS | DATA_UNREAD | set(SPLIT_DIRS)
+    return {
+        top: tree_inputs(data / top, top)
+        for top in sorted(os.listdir(data))
+        if top not in skip and (data / top).is_dir()
+    }
+
+
+def rust_code(path: Path) -> str:
+    """`path` without its comment lines and `#[ignore]` reasons."""
+    text = path.read_text(errors="replace")
+    code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("//"))
+    return IGNORE_REASON.sub("", code)
+
+
+def split_readers(files: list[str], root: Path = ROOT) -> dict[str, set[str]]:
+    """Per source file that reads one, the parts of `SPLIT_DIRS` it reads:
+    `reference/<sub>`, `reference` for the whole, `texture-packs`."""
+    out: dict[str, set[str]] = {}
+    for path in files:
+        if not (path.endswith(".rs") and path.startswith("crates/")):
             continue
-        h = hashlib.blake2b(digest_size=20)
-        # The top-level entry is followed - in a worktree `just link-data` makes it
-        # a symlink into the main checkout - but nothing below it is: a scratch
-        # directory holding a linked `data/` is a cycle, and a Wine prefix's
-        # `dosdevices/z:` is the whole filesystem. Either made this walk endless
-        # (2026-10-14). A nested link counts by its own path, size and mtime, and a
-        # symlinked directory below the top is hashed as such, not entered.
-        real = os.path.realpath(base)
-        for dirpath, dirnames, filenames in os.walk(real, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if d != ".git")
-            linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
-            for name in sorted(filenames + linked):
-                path = os.path.join(dirpath, name)
-                try:
-                    st = os.lstat(path)
-                except OSError:
-                    continue
-                rel = os.path.join(top, os.path.relpath(path, real))
-                h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
-        out[top] = h.hexdigest()
+        if len(path.split("/")) < 4 or not (root / path).is_file():
+            continue  # build scripts run at build time, not under a test
+        code = rust_code(root / path)
+        found = {
+            f"reference/{m.group(1)}" if m.group(1) else "reference"
+            for m in REFERENCE_NAME.finditer(code)
+        }
+        if REFERENCE_PIECE.search(code):
+            found.add("reference")
+        if TEXTURE_PACK_NAME.search(code) or CHOOSES_CWD.search(code):
+            found.add("texture-packs")
+        if found:
+            out[path] = found
     return out
+
+
+def module_files(file: Path, is_root: bool) -> set[Path]:
+    """`file` and every module file its `mod x;` lines reach."""
+    if not file.is_file():
+        return set()
+    base = file.parent if is_root or file.name == "mod.rs" else file.with_suffix("")
+    found = {file}
+    for name in MOD_LINE.findall(rust_code(file)):
+        for child in (base / f"{name}.rs", base / name / "mod.rs"):
+            found |= module_files(child, False)
+    return found
+
+
+def redirected_files(tests: Path) -> set[Path]:
+    """What a `#[path]` or `include!` under `tests` points at, which `mod` lines
+    do not follow."""
+    out: set[Path] = set()
+    for file in tests.rglob("*.rs"):
+        for target in REDIRECT.findall(rust_code(file)):
+            out |= {
+                Path(os.path.normpath(base / target))
+                for base in (file.parent, file.with_suffix(""))
+            }
+    return out
+
+
+def binary_parts(
+    listing: dict, readers: dict[str, set[str]], root: Path = ROOT
+) -> dict[str, set[str]]:
+    """Per test binary, the parts its sources read. A test binary has the files its
+    `mod` lines reach; a file none reaches counts for every binary of its package,
+    as does anything under `src/` but a `tests.rs`, which only the unit tests
+    compile."""
+    suites = listing["rust-suites"]
+    reached: dict[str, set[Path]] = {}
+    for binary_id, suite in suites.items():
+        if suite["kind"] == "test":
+            tests = Path(suite["cwd"]) / "tests"
+            reached[binary_id] = module_files(tests / f"{suite['binary-name']}.rs", True)
+    out = {}
+    for binary_id, suite in suites.items():
+        crate = Path(suite["cwd"]).name
+        tests = Path(suite["cwd"]) / "tests"
+        shared = redirected_files(tests)
+        rooted = set().union(
+            *(f for b, f in reached.items() if suites[b]["cwd"] == suite["cwd"]), set()
+        )
+        parts = set()
+        for path, read in readers.items():
+            _, name, top, *_ = path.split("/")
+            if name != crate:
+                continue
+            file = Path(suite["cwd"]) / path.split("/", 2)[2]
+            if top == "src":
+                mine = suite["kind"] != "test" or file.name != "tests.rs"
+            elif top == "tests":
+                own = reached.get(binary_id, set())
+                # A binary whose root was not found may compile anything.
+                mine = suite["kind"] == "test" and (
+                    not own or file in own or file in shared or file not in rooted
+                )
+            else:
+                mine = True
+            if mine:
+                parts |= read
+        out[binary_id] = parts
+    return out
+
+
+def split_inputs(parts: set[str], data: Path = ROOT / "data") -> dict[str, str]:
+    """`tree_inputs` of each part; a missing one has a value too, so that creating
+    it is seen."""
+    return {
+        part: tree_inputs(data / part, part) if (data / part).exists() else "absent"
+        for part in sorted(parts)
+    }
+
+
+def binary_inputs(parts: dict[str, set[str]], split: dict[str, str]) -> dict[str, str]:
+    """Per test binary, one digest of the split parts it reads."""
+    return {
+        binary: digest(*(f"{part}={split[part]}" for part in sorted(read)))
+        for binary, read in parts.items()
+    }
 
 
 def system_inputs() -> str:
@@ -424,7 +595,11 @@ def list_suites(command: list[str] | None = None) -> dict:
 
 
 def fingerprints(
-    listing: dict, shared: str, cache: dict, sources: str = ""
+    listing: dict,
+    shared: str,
+    cache: dict,
+    sources: str = "",
+    per_binary: dict[str, str] | None = None,
 ) -> dict[str, dict]:
     meta = listing["rust-build-meta"]
     target = Path(meta["target-directory"])
@@ -450,6 +625,7 @@ def fingerprints(
         own = file_hash(Path(suite["binary-path"]), cache)
         code = digest(own, *sorted(bins.get(suite["package-id"], [])), *listed)
         read = sources if binary_id in SOURCE_READERS else ""
+        read += (per_binary or {}).get(binary_id, "")
         out[binary_id] = {
             "fingerprint": digest(code, shared, read),
             "code": code,
@@ -583,6 +759,8 @@ def current_state(
     """The `data/` inputs and each listed binary's fingerprint, as of now."""
     files = git_files()
     data = data_inputs()
+    parts = binary_parts(listing, split_readers(files))
+    split = split_inputs(set().union(*parts.values(), set()))
     inputs = {
         "repository files": repo_inputs(files),
         "environment": env_inputs(files),
@@ -590,7 +768,11 @@ def current_state(
         **{f"data/{k}": v for k, v in data.items()},
     }
     shared = digest(*(f"{k}={v}" for k, v in inputs.items()))
-    return data, fingerprints(listing, shared, cache, source_inputs(files)), inputs
+    inputs.update({f"data/{k}": v for k, v in split.items()})
+    current = fingerprints(
+        listing, shared, cache, source_inputs(files), binary_inputs(parts, split)
+    )
+    return data, current, inputs
 
 
 def moved_inputs(record: dict, inputs: dict[str, str]) -> str:
@@ -1111,6 +1293,7 @@ def selftest() -> int:
     assert run_id(part, False, a) == run_id(parse_partition("2/2"), False, a)
     selftest_affected()
     selftest_inputs()
+    selftest_split()
     selftest_resume()
     selftest_checkouts()
     print("test-data selftest ok")
@@ -1150,6 +1333,116 @@ def selftest_affected() -> None:
     assert without(args, ["x::it", "x"]) == [
         "-p", "x", "-E", "(package(=x)) & not (binary_id(=x::it) | binary_id(=x))",
     ]
+
+
+def selftest_split() -> None:
+    """What the sources name against the tables, and that a change in a split
+    directory moves only its readers."""
+    files = git_files()
+    named: dict[str, set[str]] = {}
+    for path, parts in split_readers(files).items():
+        for part in parts:
+            named.setdefault(part, set()).add(path)
+    if "reference" in named:
+        raise AssertionError(
+            f"{sorted(named['reference'])}: name the data/reference subdirectory whole, "
+            f"in one literal"
+        )
+    reference = {
+        p.removeprefix("reference/"): paths
+        for p, paths in named.items()
+        if p.startswith("reference/")
+    }
+    if reference != REFERENCE_READERS:
+        raise AssertionError(f"REFERENCE_READERS differs from the sources: {reference}")
+    crates = {path.split("/")[1] for path in named.get("texture-packs", set())}
+    if crates != TEXTURE_PACK_CRATES:
+        raise AssertionError(f"TEXTURE_PACK_CRATES differs from the sources: {sorted(crates)}")
+    in_src = {
+        path
+        for paths in named.values()
+        for path in paths
+        if path.split("/")[2] != "tests" and not path.endswith("/tests.rs")
+    }
+    if in_src != SPLIT_NAMED_IN_SRC:
+        raise AssertionError(f"SPLIT_NAMED_IN_SRC differs from the sources: {sorted(in_src)}")
+    either = re.compile(rf"data/(?:{'|'.join(SPLIT_DIRS)})\b")
+    for path in files:
+        if path.startswith("assets/") and path.endswith(".toml") and (ROOT / path).is_file():
+            if either.search((ROOT / path).read_text(errors="replace")):
+                raise AssertionError(f"{path}: the game would read it from every working directory")
+    reached = run_scripts(files)
+    spoken = {p for p in reached if either.search((ROOT / p).read_text(errors="replace"))}
+    if spoken != SCRIPTS_NAMING_SPLIT:
+        raise AssertionError(f"SCRIPTS_NAMING_SPLIT differs from the scripts: {sorted(spoken)}")
+
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as made:
+        selftest_split_fingerprints(Path(made))
+
+
+def selftest_split_fingerprints(made: Path) -> None:
+    """A change in a split directory moves the binaries that compile a reader."""
+    data, crate = made / "data", made / "crates" / "one"
+    for name in ("reference/a/f", "reference/b/f", "reference/c/f", "texture-packs/f", "images/f"):
+        (data / name).parent.mkdir(parents=True, exist_ok=True)
+        (data / name).write_text("1")
+    sources = {
+        "tests/first.rs": "mod alpha;\nmod helper;\nmod pathed;\n",
+        "tests/pathed.rs": 'const P: &str = "data/reference/b";\n',
+        "tests/first/unused.rs": "",
+        "tests/alpha.rs": 'const A: &str = "data/reference/a";\nmod deep;\n',
+        "tests/alpha/deep.rs": 'const B: &str = "data/reference/b";\n',
+        "tests/helper.rs": "",
+        "tests/second.rs": '// data/reference/a\n#[path = "pathed.rs"]\nmod renamed;\n',
+        "tests/orphan.rs": 'const C: &str = "data/reference/c";\n',
+        "src/tests.rs": 'const N: &str = "data/reference/new";\n',
+    }
+    for name, text in sources.items():
+        (crate / name).parent.mkdir(parents=True, exist_ok=True)
+        (crate / name).write_text(text)
+    binary = made / "bin"
+    binary.write_text("1")
+    kinds = {"one": "lib", "first": "test", "second": "test"}
+    listing = {
+        "rust-build-meta": {"target-directory": str(made)},
+        "rust-suites": {
+            name: {
+                "cwd": str(crate),
+                "kind": kind,
+                "binary-name": name,
+                "package-id": "one",
+                "binary-path": str(binary),
+                "testcases": {},
+            }
+            for name, kind in kinds.items()
+        },
+    }
+    readers = split_readers([f"crates/one/{name}" for name in sources], made)
+    parts = binary_parts(listing, readers, made)
+    assert parts == {
+        "one": {"reference/new"},
+        "first": {"reference/a", "reference/b", "reference/c"},
+        "second": {"reference/b", "reference/c"},
+    }, parts
+    assert list(data_inputs(data)) == ["images"], data_inputs(data)
+
+    def prints() -> dict[str, str]:
+        split = split_inputs(set().union(*parts.values()), data)
+        found = fingerprints(listing, "shared", {}, "", binary_inputs(parts, split))
+        return {b: f["fingerprint"] for b, f in found.items()}
+
+    def moved(name: str) -> set[str]:
+        before = prints()
+        (data / name).parent.mkdir(parents=True, exist_ok=True)
+        (data / name).write_text((data / name).read_text() + "1" if (data / name).exists() else "1")
+        return {b for b, f in prints().items() if f != before[b]}
+
+    assert moved("reference/a/f") == {"first"}
+    assert moved("reference/b/f") == {"first", "second"}
+    assert moved("reference/c/f") == {"first", "second"}
+    assert moved("reference/new/f") == {"one"}, "a part created later was not seen"
+    assert moved("reference/other/f") == set()
+    assert moved("texture-packs/f") == set()
 
 
 def selftest_checkouts() -> None:
