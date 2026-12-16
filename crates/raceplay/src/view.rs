@@ -280,6 +280,9 @@ pub struct RaceView {
     pub(super) trail_hit_rest: [u8; MAX_SHIPS],
     pub(super) hd_flame: [exhaust::hd::Flame; MAX_SHIPS],
     pub(super) hd_sprite: [exhaust::hd::Sprite; MAX_SHIPS],
+    /// Per slot, the law [`Self::hd_sprite`]'s glow switched on by; `None` where it is on
+    /// from the first frame.
+    pub(super) flare_delays: Vec<Option<oag_title::flare::StartDelay>>,
     /// Each craft's shield shell animation, when one is up.
     ///
     /// Render-only for the reason [`Self::exhaust`] is: the *simulation* half of

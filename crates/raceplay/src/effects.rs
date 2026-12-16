@@ -289,9 +289,18 @@ impl Race {
                 let centre = self.view.nozzle_of(&self.core, slot)?;
                 let axis = -self.view.body_between(&self.core, slot).forward();
                 let sprite = &self.view.hd_sprite[slot];
+                let tick = self.core.sim.world.tick;
+                let clock = self
+                    .view
+                    .flare_delays
+                    .get(slot)
+                    .copied()
+                    .flatten()
+                    .map_or(0.0, |law| super::flare_start::clock(&law, tick));
                 let base = sprite.base_alpha(
                     (centre - eye).length(),
                     exhaust::hd::sprite_view_dot(forward, axis),
+                    clock,
                 )?;
                 Some(oag_fx::sun_flare::SpriteCraft {
                     slot,
@@ -316,6 +325,15 @@ impl Race {
             },
             crafts,
         })
+    }
+
+    /// Turns every craft's glow on, for a picture that stands for a moment mid-race
+    /// (a posed capture runs no tick, so its grid clock says nothing).
+    pub fn light_engine_glows(&mut self) {
+        self.view
+            .hd_sprite
+            .iter_mut()
+            .for_each(exhaust::hd::Sprite::start_now);
     }
 
     /// Whether this title's sprite flare skips a destroyed craft.

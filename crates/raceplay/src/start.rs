@@ -138,6 +138,7 @@ impl Race {
             spark_anchors,
             collision_fx,
             flare_sprite,
+            flare_delays,
             scenery_fx,
             scene_lights,
             effects,
@@ -1003,7 +1004,16 @@ impl Race {
                 trail_inside: [0; MAX_SHIPS],
                 trail_hit_rest: [0; MAX_SHIPS],
                 hd_flame: [exhaust::hd::Flame::new(); MAX_SHIPS],
-                hd_sprite: [exhaust::hd::Sprite::with(flare_sprite); MAX_SHIPS],
+                hd_sprite: std::array::from_fn(|slot| {
+                    let sprite = exhaust::hd::Sprite::with(flare_sprite);
+                    match flare_delays.get(slot).copied().flatten() {
+                        Some(law) => {
+                            sprite.starting_at(super::flare_start::start(&law, seed, slot))
+                        }
+                        None => sprite,
+                    }
+                }),
+                flare_delays,
                 shield: std::array::from_fn(|slot| {
                     ShipShield::with_palette(oag_render::shield::Palette {
                         target: shield_targets

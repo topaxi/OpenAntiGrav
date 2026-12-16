@@ -45,7 +45,7 @@ pub enum Flare {
 }
 
 /// The law a title's sprite flare follows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SpriteLaw {
     /// HD's `EngineFlare_RenderTick`: constants of HD's own tuning file, a
     /// fade out from 15 units and `cos^32`.
@@ -53,7 +53,12 @@ pub enum SpriteLaw {
     /// 2048's `EngineFlare_DrawSprite`: a distance window and the linear view
     /// dot, its constants read off `tuning`, the disc's `ShipEffectsTweaks.txt`
     /// (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`).
-    Window { tuning: &'static str },
+    Window {
+        tuning: &'static str,
+        /// The glow's random switch-on on the grid, or `None` where every craft's is on
+        /// from the first frame.
+        start_delay: Option<StartDelay>,
+    },
 }
 
 /// A per-team flare model: the stem beside the hull, and the two node groups
@@ -131,6 +136,25 @@ pub struct Authored {
     /// authored winding, and the frame submits 49-57 % of the model's
     /// triangles. 2048 and Omega: unmeasured, so `false`.
     pub front_faces_only: bool,
+}
+
+/// The random switch-on of a sprite flare's glow on the start grid: each update of the original
+/// while the craft stands on the grid has a `1 / one_in` chance of choosing the craft's start,
+/// a further `0..span_seconds` on; a craft that has not chosen by GO stays dark
+/// (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`, "The start delay").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StartDelay {
+    /// How often the original updates a craft: once per rendered frame.
+    pub updates_per_second: f32,
+    /// The chance per update is one in this.
+    pub one_in: u32,
+    /// The start lands this far, at most, after the update that chose it.
+    pub span_seconds: f32,
+    /// The flare's own clock at GO, which counts from the craft's first update.
+    pub go_seconds: f32,
+    /// The ship directory whose craft the delay runs on; every other craft's glow is on from
+    /// the first frame. Compared case-blind with the craft's roster directory.
+    pub roster_dir: &'static str,
 }
 
 /// A craft's light colour at rest and how hard a boost drives it:

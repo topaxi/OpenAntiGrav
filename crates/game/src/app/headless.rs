@@ -990,6 +990,10 @@ pub(crate) fn race_launch(
                     || cli.placement.pose_from.is_some()
                     || cli.placement.field_from.is_some()
                     || cli.placement.pose.is_some(),
+                light_engine_glows: cli.capture.ticks == 0
+                    && (cli.placement.pose_from.is_some()
+                        || cli.placement.field_from.is_some()
+                        || cli.placement.pose.is_some()),
                 field_lean: field_lean(cli)?,
                 field_warmup: field_warmup_velocities(cli)?,
                 detonator_mines: cli.detonator.mines.as_ref().map(|m| m.0.clone()),

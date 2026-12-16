@@ -505,18 +505,27 @@ fn the_window_sprite_ramps_in_over_a_fifth_of_a_second_and_stops_at_the_ceiling_
         occluder_radius: 1.2,
         ..SpriteTuning::HD
     };
-    let mut sprite = Sprite::with(tuning);
-    // Ticks 1 to 12 are the ramp's 0.2 s: linear, `clamp(age * 5, 0, 1)`.
-    sprite.advance(|| 0.5);
-    let first = sprite.base_alpha(60.0, 1.0).expect("inside the window");
-    assert!((first - 5.0 / 60.0).abs() < 1e-5, "{first}");
+    let mut sprite = Sprite::with(tuning).starting_at(2.0);
     for _ in 0..40 {
         sprite.advance(|| 0.5);
     }
+    // Dark until the start, then linear over 0.2 s: `clamp((clock - start) * 5, 0, 1)`.
+    assert_eq!(sprite.base_alpha(60.0, 1.0, 1.9), None);
+    let first = sprite.base_alpha(60.0, 1.0, 2.1).expect("ramping");
+    assert!((first - 0.5).abs() < 1e-5, "{first}");
     // Past the ramp the base is the law before its ceiling: it may exceed `Opacity Max`, which
     // the draw takes after the query's ratio, so a ratio under 1 brings it below.
-    let base = sprite.base_alpha(60.0, 1.0).expect("inside the window");
+    let base = sprite
+        .base_alpha(60.0, 1.0, 100.0)
+        .expect("inside the window");
     assert_eq!(base, 1.0);
     assert_eq!(sprite.fade(60.0, 1.0), Some(0.75));
-    assert_eq!(sprite.base_alpha(60.0, 0.0), None);
+    // A craft with no delay is at full from the first frame, one that never chose stays dark.
+    assert_eq!(
+        Sprite::with(tuning).base_alpha(60.0, 1.0, 0.0),
+        Sprite::with(tuning).base_alpha(60.0, 1.0, 100.0)
+    );
+    let never = Sprite::with(tuning).starting_at(f32::INFINITY);
+    assert_eq!(never.base_alpha(60.0, 1.0, 1.0e9), None);
+    assert_eq!(sprite.base_alpha(60.0, 0.0, 100.0), None);
 }

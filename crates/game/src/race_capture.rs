@@ -289,6 +289,9 @@ pub struct CaptureOptions {
     /// for a craft off the grid: the grid state does not force the flaps out. See
     /// [`oag_raceplay::Race::stow_grid_flaps`].
     pub stow_grid_flaps: bool,
+    /// A posed capture that runs no tick stands for a moment mid-race, so every craft's engine
+    /// glow is on: see [`oag_raceplay::Race::light_engine_glows`].
+    pub light_engine_glows: bool,
     /// `--field-from`'s `steer_lean` / `roll_phase` columns: the opponents' drawn lean and roll phase
     /// as the original's RAM held them, slots 1.. in order; `None` for a craft whose row has no columns.
     pub field_lean: Vec<Option<pose_lean::PoseLean>>,
@@ -522,6 +525,9 @@ pub fn capture(
     }
     if options.stow_grid_flaps {
         race.stow_grid_flaps();
+    }
+    if options.light_engine_glows {
+        race.light_engine_glows();
     }
     let start_pose = options.pose_hold.start(&race);
     if let Some(launch) = &options.pose_launch {

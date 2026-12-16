@@ -240,6 +240,8 @@ mod field_sparks;
 #[cfg(feature = "view")]
 pub mod finish_camera;
 mod finished_thrust;
+#[cfg(feature = "view")]
+mod flare_start;
 mod flip;
 #[cfg(feature = "view")]
 mod floor_sparks;

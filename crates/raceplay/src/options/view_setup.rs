@@ -248,6 +248,9 @@ pub struct ViewSetup {
     /// The sprite flare's law and constants, HD's unless the title reads its own
     /// tuning file (`crate::load`'s `flare_sprite`).
     pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,
+    /// Per slot, the law by which that craft's sprite flare switches on on the grid, or
+    /// `None` where its glow is on from the first frame.
+    pub flare_delays: Vec<Option<oag_title::flare::StartDelay>>,
     /// The circuit's own placed effects - see `race::scenery_fx`. Empty off Pulse PSP.
     pub scenery_fx: super::scenery_fx::Plan,
     /// The scene light a lit particle instance takes at its position (HD's `.probes`,
@@ -465,6 +468,7 @@ impl ViewSetup {
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),
             flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
+            flare_delays: Vec::new(),
             scenery_fx: Default::default(),
             scene_lights: None,
             effects: psys::Library::default(),
