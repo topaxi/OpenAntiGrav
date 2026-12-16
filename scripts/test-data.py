@@ -181,6 +181,16 @@ REPO_INPUTS = (
     ".gitignore",
 )
 
+# `scripts/gate-run.sh`'s own, two of them fresh temporary names on every run.
+# Named one by one: tests read other `OAG_GATE_*` variables.
+GATE_ENV = (
+    "OAG_GATE_ENTERED",
+    "OAG_GATE_CANCEL",
+    "OAG_GATE_PREP_LOG",
+    "OAG_GATE_LOCK",
+    "OAG_GATE_TIMES",
+)
+
 # Read by the libtest harness or by nextest rather than by any crate.
 HARNESS_ENV = ("RUST_MIN_STACK", "RUST_TEST_THREADS", "RUST_TEST_TIME_UNIT")
 
@@ -319,7 +329,7 @@ def env_inputs(files: list[str]) -> str:
             except FileNotFoundError:
                 pass
     names.update(k for k in os.environ if k.startswith("OAG_"))
-    names.discard("OAG_TEST_DATA_FULL")
+    names.difference_update(("OAG_TEST_DATA_FULL", *GATE_ENV))
     return digest(*(f"{k}={os.environ.get(k, '<unset>')}" for k in sorted(names)))
 
 
@@ -490,17 +500,33 @@ def settle(
     return newly, failed, waiting
 
 
-def current_state(listing: dict, cache: dict) -> tuple[dict, dict[str, dict]]:
+def current_state(
+    listing: dict, cache: dict
+) -> tuple[dict, dict[str, dict], dict[str, str]]:
     """The `data/` inputs and each listed binary's fingerprint, as of now."""
     files = git_files()
     data = data_inputs()
-    shared = digest(
-        repo_inputs(files),
-        env_inputs(files),
-        system_inputs(),
-        *(f"{k}={v}" for k, v in data.items()),
-    )
-    return data, fingerprints(listing, shared, cache, source_inputs(files))
+    inputs = {
+        "repository files": repo_inputs(files),
+        "environment": env_inputs(files),
+        "system": system_inputs(),
+        **{f"data/{k}": v for k, v in data.items()},
+    }
+    shared = digest(*(f"{k}={v}" for k, v in inputs.items()))
+    return data, fingerprints(listing, shared, cache, source_inputs(files)), inputs
+
+
+def moved_inputs(record: dict, inputs: dict[str, str]) -> str:
+    """Says which shared inputs differ from the last run's, and records these:
+    the reason a run skipped nothing is otherwise not to be found."""
+    before = record.get("inputs")
+    record["inputs"] = inputs
+    if before is None:
+        return ""
+    moved = sorted(k for k in {*before, *inputs} if before.get(k) != inputs.get(k))
+    if not moved:
+        return ""
+    return f"test-data: inputs that changed since the last run: {', '.join(moved)}"
 
 
 # Affected runs select some of a binary's tests, so beside the whole greens the
@@ -581,7 +607,8 @@ def affected(args: list[str], full: bool) -> int:
     flags = ["--tests", "--run-ignored", "only"]
     started = time.time()
     listing = list_suites(["cargo", "nextest", "list", *args, *flags])
-    _, current = current_state(listing, cache)
+    _, current, inputs = current_state(listing, cache)
+    changed = moved_inputs(record, inputs)
     selected = selected_tests(listing)
     skipped = (
         []
@@ -599,6 +626,8 @@ def affected(args: list[str], full: bool) -> int:
         f"{time.time() - started:.1f}s"
         + ("; --full, running every selected one" if full else "")
     )
+    if changed:
+        out.say(changed)
     if skipped:
         out.say(
             f"{PARTIAL_MARKER}: SKIPPED {len(skipped)} of {len(selected)} selected test "
@@ -755,7 +784,8 @@ def main() -> int:
     cache = record.setdefault("hash-cache", {})
     listing = list_suites()
     started = time.time()
-    data, current = current_state(listing, cache)
+    data, current, inputs = current_state(listing, cache)
+    changed = moved_inputs(record, inputs)
 
     recorded = record["binaries"]
     rid = run_id(part, full, current)
@@ -787,6 +817,8 @@ def main() -> int:
         f"{time.time() - started:.1f}s"
         + ("; --full, running every one" if full else "")
     )
+    if changed:
+        out.say(changed)
     if part:
         out.say(
             f"{PARTIAL_MARKER}: slice {part.index} of {part.total} ({part}); a "
@@ -1036,6 +1068,16 @@ def selftest_affected() -> None:
 
 def selftest_inputs() -> None:
     """The names this file declares against what the sources say."""
+    saved = dict(os.environ)
+    try:
+        before = env_inputs([])
+        os.environ.update({name: "another run's" for name in GATE_ENV})
+        assert env_inputs([]) == before, "the gate's own variables rerun everything"
+        os.environ["OAG_GATE_TICK"] = "7"
+        assert env_inputs([]) != before, "a test's variable was not seen"
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
     sources = [p for p in git_files() if p.endswith((".rs", ".toml")) and p.startswith(("crates/", "assets/"))]
     unread = "|".join(map(re.escape, sorted(DATA_UNREAD)))
     named = re.compile(rf'(?:\bdata/|join\("data"\)\s*\.join\(")(?:{unread})\b')

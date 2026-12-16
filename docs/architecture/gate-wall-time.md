@@ -373,6 +373,46 @@ roughly a sixth, not as a second count.
 An Omega race load still asks for four slots; at 6 it leaves two, and the runs above
 included those loads beside other games.
 
+## Affected runs skip what already passed
+
+Measured 2026-12-16 from `gate-times.tsv`, rows of 2026-12-15 and 16 (power profile
+not logged; the workstation was on balanced on the 16th):
+
+| who, recipe | runs | lock wait | hold |
+| --- | ---: | ---: | ---: |
+| member `test-data-affected` | 77 | 29,825 s | **49,129 s** |
+| member `gate-affected` | 132 | 49,873 s | 21,646 s |
+| lead `check` | 24 | 5,767 s | 4,396 s |
+
+Two thirds of the held time was member disc runs, and 30 of 72 of those that ran
+longer than a minute were a repeat in the same worktree (20,111 s, 9,505 s of it
+straight after a red). `test-data-affected` called nextest directly, so a rerun paid
+for everything again, and the lead's sliced runs, which did use the pass record, had
+skipped nothing in any of their last ten runs: `data_inputs` hashed every directory
+under `data/`, and a Deck build, a Ghidra build or an emulator save changed it.
+
+Now `test-data-affected` runs `scripts/test-data.py affected`, and both share one
+fingerprint (`scripts/test-data.py`, "The fingerprint"):
+
+- **What an affected run records.** Per binary and fingerprint, the names that
+  passed. A binary is skipped when every selected test is among them, or the whole
+  binary passed in a `test-data` run. Anything but `PASS` in a binary drops both
+  records for that fingerprint, so the next run runs all of its selected tests.
+- **What no longer invalidates.** `gate-run.sh`'s own `OAG_GATE_*` variables (two
+  are fresh temporary names, so through the gate no run could ever match the last
+  one), `data/` directories nothing reads
+  (`DATA_UNREAD`; the selftest fails when a crate or asset names one), nested
+  `.git`, and the files at the top of `data/`. A run that follows another in the
+  same worktree prints which shared inputs changed.
+- **What now does, and did not.** `scripts/` (tests run them), every crate `.rs`
+  for the census that reads sources (`SOURCE_READERS`), the kernel release and the
+  Vulkan libraries. The first two were stale-skip holes, unreached only because
+  nothing was ever skipped.
+- **What it still cannot see.** A driver that is not a `libvulkan*` file in
+  `/usr/lib`, and anything a test reads outside the repository and `data/`. A flaky
+  test that passed once on a binary is not run again on it. `OAG_TEST_DATA_FULL=1`
+  runs everything selected.
+
 ## A drive's `until` is paced, its `ticks` is not
 
 A drive script's `until` spends one tick of real time (16.7 ms) per waiting
