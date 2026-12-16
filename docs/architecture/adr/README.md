@@ -125,7 +125,7 @@ out to be wrong.
 | [0114](0114-msaa-levels-are-the-adapters.md) | The MSAA levels offered are the adapter's | **Accepted** (2026-12-13); 2x, 8x and 16x where supported; supersedes the 4x-only part of [ADR-0013](0013-anti-aliasing-architecture.md) |
 | [0115](0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md) | Online lobbies do not offer a title whose official servers still run | **Accepted** (2026-12-15); Omega is LAN-only unless a self-hosted lobby opts in |
 | [0116](0116-no-decryption-of-pure-dlc.md) | The engine does not decrypt Wipeout Pure's DLC | **Accepted** (2026-12-15); a plain `pi.wad` mounts for Pure only, an encrypted one is skipped with one warning; supersedes [ADR-0033](0033-external-key-material-for-decryption.md) |
-| [0117](0117-a-server-room-races-the-servers-data-mods.md) | A server room races the server's data mods | **Accepted** (2026-12-16); `oag-server lobby --mods DIR`, no mod code, no distribution; supersedes decisions 7 and 8 of [ADR-0103](0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md) |
+| [0117](0117-a-server-room-races-the-servers-data-mods.md) | A server room races the server's data mods | **Accepted** (2026-12-16); `oag-server lobby --mods DIR`, no mod code, no distribution by servers or online rooms; supersedes decisions 7 and 8 of [ADR-0103](0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md) |
 
 ## Format
 
