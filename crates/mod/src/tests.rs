@@ -1016,3 +1016,16 @@ fn an_ai_aim_table_reads_its_values_and_refuses_what_it_does_not_know_by_name() 
     }
     assert!(with("[ai-aim.rocket]\npull = \"0.5\"").is_err());
 }
+
+#[test]
+fn a_search_does_not_list_what_an_add_is_still_staging() {
+    let dir = scratch("search-hidden");
+    let staging = dir.join(".oag-adding");
+    std::fs::create_dir_all(&staging).unwrap();
+    folder(&staging, MANIFEST_TEXT);
+    zip_with(&staging.join("half.zip"), CompressionMethod::Deflated, "");
+    std::fs::write(staging.join("half.oagmod"), b"PK").unwrap();
+    assert!(search(&[dir.to_path_buf()]).is_empty());
+    zip_with(&dir.join("whole.zip"), CompressionMethod::Deflated, "");
+    assert_eq!(search(&[dir.to_path_buf()]).len(), 1);
+}

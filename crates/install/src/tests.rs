@@ -280,7 +280,7 @@ fn a_move_that_has_to_copy_judges_a_staged_copy_and_removes_the_original_last() 
                 staged[0].starts_with(to.join(STAGING)),
                 from.join("g.iso").exists(),
             ));
-            Ok(())
+            Ok(to.to_path_buf())
         },
         false,
     );
@@ -466,4 +466,50 @@ fn a_stream_that_fails_midway_or_is_cut_short_places_nothing() {
         "{out:?}"
     );
     assert!(listing(to.path()).is_empty());
+}
+
+#[test]
+fn a_set_judged_whole_is_placed_in_the_folder_the_judge_names_and_staged_beside_the_games() {
+    let from = scratch("into-from");
+    let root = scratch("into-root");
+    let images = root.join("images");
+    let dlc = root.join("dlc");
+    let source = file(&from, "pack.zip", 4000);
+    let staged_seen = std::sync::Mutex::new(Vec::new());
+    let out = add_into(
+        &[&source],
+        &images,
+        Mode::Copy,
+        &Progress::default(),
+        &|staged| {
+            *staged_seen.lock().unwrap() = staged.to_vec();
+            Ok(dlc.clone())
+        },
+    );
+    let Outcome::Added { files, .. } = out else {
+        panic!("added: {out:?}")
+    };
+    assert_eq!(files, vec![dlc.join("pack.zip")]);
+    assert!(staged_seen.lock().unwrap()[0].starts_with(images.join(STAGING)));
+    assert_eq!(listing(&images), Vec::<String>::new(), "nothing of it left in images");
+    assert_eq!(listing(&dlc), ["pack.zip"]);
+    assert!(from.join("pack.zip").exists(), "a copy keeps the original");
+}
+
+#[test]
+fn a_set_the_judge_refuses_leaves_no_folder_and_the_original_where_it_was() {
+    let from = scratch("into-refused-from");
+    let root = scratch("into-refused-root");
+    let source = file(&from, "notes.zip", 100);
+    let out = add_into(
+        &[&source],
+        &root.join("images"),
+        Mode::Move,
+        &Progress::default(),
+        &|_| Err("not for this".to_string()),
+    );
+    assert_eq!(out, Outcome::Failed("not for this".to_string()));
+    assert!(!root.join("dlc").exists());
+    assert!(from.join("notes.zip").exists(), "a refused move keeps the original");
+    assert_eq!(listing(&root.join("images")), Vec::<String>::new());
 }

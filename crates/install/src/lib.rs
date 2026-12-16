@@ -279,7 +279,28 @@ pub fn add(
     progress: &Progress,
     accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
 ) -> Outcome {
-    add_with(sources, target, mode, progress, accept, true)
+    add_with(
+        sources,
+        target,
+        mode,
+        progress,
+        &|staged| accept(staged).map(|()| target.to_path_buf()),
+        true,
+    )
+}
+
+/// [`add`] for files whose kind is only known once they are whole: they are staged under
+/// `staging_in` (a folder on the volume the destinations are on), and `judge` names the folder the
+/// set is placed in, or says `Err(reason)` and nothing is placed. The destination is made when it
+/// is missing.
+pub fn add_into(
+    sources: &[&dyn Source],
+    staging_in: &Path,
+    mode: Mode,
+    progress: &Progress,
+    judge: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
+) -> Outcome {
+    add_with(sources, staging_in, mode, progress, judge, true)
 }
 
 /// [`add`], where `rename` says whether a same-volume move may be a rename: a test turns it off to
@@ -289,7 +310,7 @@ fn add_with(
     target: &Path,
     mode: Mode,
     progress: &Progress,
-    accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+    accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
     rename: bool,
 ) -> Outcome {
     let run = Run {
@@ -324,7 +345,7 @@ impl Run {
         target: &Path,
         mode: Mode,
         progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
     ) -> Outcome {
         match self.stage_and_place(sources, target, mode, progress, accept) {
             Ok(outcome) => outcome,
@@ -341,12 +362,12 @@ impl Run {
         target: &Path,
         mode: Mode,
         progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
     ) -> Result<Outcome, Stop> {
         std::fs::create_dir_all(target)?;
         let plan = plan(sources, target);
         if mode == Mode::Move && plan.same_volume && self.rename {
-            return rename_all(sources, &plan, target, progress, accept);
+            return rename_all(sources, &plan, progress, accept);
         }
 
         // What an earlier run left: partial copies of ours, never an original and never a game.
@@ -360,11 +381,12 @@ impl Run {
             staged.push(to);
         }
 
-        accept(&staged).map_err(Stop::Failed)?;
+        let dest = accept(&staged).map_err(Stop::Failed)?;
+        std::fs::create_dir_all(&dest)?;
 
         let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
         for (from, name) in staged.iter().zip(&plan.names) {
-            let to = free_name(target, name);
+            let to = free_name(&dest, name);
             if let Err(error) = std::fs::rename(from, &to) {
                 for (to, from) in placed.iter().rev() {
                     let _ = std::fs::rename(to, from);
@@ -399,18 +421,18 @@ impl Run {
 fn rename_all(
     sources: &[&dyn Source],
     plan: &Plan,
-    target: &Path,
     progress: &Progress,
-    accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+    accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
 ) -> Result<Outcome, Stop> {
     let originals: Vec<PathBuf> = sources
         .iter()
         .filter_map(|s| s.path().map(Path::to_path_buf))
         .collect();
-    accept(&originals).map_err(Stop::Failed)?;
+    let dest = accept(&originals).map_err(Stop::Failed)?;
+    std::fs::create_dir_all(&dest)?;
     let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (from, name) in originals.iter().zip(&plan.names) {
-        let to = free_name(target, name);
+        let to = free_name(&dest, name);
         if let Err(error) = std::fs::rename(from, &to) {
             for (to, from) in placed.iter().rev() {
                 let _ = std::fs::rename(to, from);

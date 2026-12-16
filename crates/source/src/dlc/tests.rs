@@ -371,3 +371,40 @@ fn an_encrypted_zip_logs_one_warning_across_repeated_scans() {
         [(log::Level::Warn, encrypted_pack_warning("A Pure Pack.zip"))]
     );
 }
+
+#[test]
+fn a_zip_is_probed_by_what_its_members_are_and_nothing_is_written() {
+    let dir = temp_dir("probe");
+    let pulse = write_sample(&dir, &[1, 2, 3, 4]);
+    let pure = pure_zip(&dir, "Pure.zip", tiny_wad(b"pure"));
+    let encrypted = pure_zip(&dir, "Encrypted.zip", encrypted_looking());
+    let photos = dir.join("Photos.zip");
+    std::fs::write(&photos, zip_of(&[("a/b.jpg", vec![0xff, 0xd8, 0xff])])).unwrap();
+    let renamed = dir.join("pack.bin");
+    std::fs::copy(&pulse, &renamed).unwrap();
+    assert_eq!(probe(&pulse), Some(Content::Pulse));
+    assert_eq!(probe(&pure), Some(Content::Pure));
+    assert_eq!(probe(&encrypted), Some(Content::PureEncrypted));
+    assert_eq!(probe(&photos), None, "a zip that holds no archive is no pack");
+    assert_eq!(probe(&renamed), Some(Content::Pulse), "the name does not decide");
+    assert_eq!(probe(&dir.join("missing.zip")), None);
+    let seen = std::fs::read_dir(&*dir).unwrap().count();
+    assert_eq!(seen, 5, "probing made nothing");
+}
+
+#[test]
+fn a_scan_does_not_unpack_a_zip_an_add_is_still_staging() {
+    let dir = temp_dir("hidden-staging");
+    let staging = dir.join(oag_install_staging());
+    std::fs::create_dir_all(&staging).unwrap();
+    write_sample(&staging, &[9]);
+    let cache = dir.join("cache");
+    let scan = scan(&[dir.to_path_buf()], &cache);
+    assert!(scan.pulse.is_empty(), "a staged file is not a pack yet");
+    assert!(scan.problems.is_empty(), "{:?}", scan.problems);
+    assert!(!cache.exists(), "nothing was extracted");
+}
+
+fn oag_install_staging() -> &'static str {
+    ".oag-adding"
+}
