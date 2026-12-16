@@ -255,7 +255,7 @@ fn no_tile_the_pad_reaches_is_a_dead_end() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The mode grid's ad-hoc tile opens the disc's own "no ad-hoc session" page (the one `Home`'s
+/// The disc's own ad-hoc tile (none of this build's rows on the grid) opens the disc's own "no ad-hoc session" page (the one `Home`'s
 /// community tile reaches), drawing its text, and the page's tick leads back out.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
@@ -264,6 +264,7 @@ fn the_ad_hoc_tile_opens_the_no_ad_hoc_session_page() {
     let mut opened = Vec::new();
     for rights in 0..4 {
         let mut walk = Walk::new(&source);
+        walk.frontend.set_extra_tiles(Vec::new());
         walk.reach_mode_grid();
         for _ in 0..rights {
             walk.press(Right);

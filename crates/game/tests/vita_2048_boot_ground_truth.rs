@@ -700,13 +700,15 @@ fn the_title_and_game_mode_pages_draw_the_baked_canvas_lattice() {
     assert_eq!(lattice(&frontend), 1, "one lattice on the game mode page");
 }
 
-/// The ad-hoc tile leaves the grid for the disc's no-ad-hoc page; the grid's other network modes stay greyed.
+/// The disc's own ad-hoc tile, with none of this build's rows on the grid, leaves it for the
+/// disc's no-ad-hoc page; the grid's other network modes stay greyed.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn the_ad_hoc_tile_leaves_the_grid_for_its_page() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
+    frontend.set_extra_tiles(Vec::new());
     assert!(drive_until(
         &mut frontend,
         &[Button::Cross],
@@ -827,7 +829,7 @@ fn ship_model_data_forces_the_player_craft_on_some_events() {
     );
 }
 
-/// This build's tiles are on the grid, after the authored six, and ask for this build's own pages.
+/// RACEBOX stands on the disc's cross-play tile and asks for this build's race page.
 /// A mod's tile under RACEBOX (a mod's two-title page) depends on the mods found, and is
 /// `boot::tests::a_mods_row_under_racebox_is_a_tile_between_them`'s.
 #[test]
@@ -843,13 +845,23 @@ fn the_race_box_tile_follows_the_authored_grid() {
     ));
     let list = frontend.draw_list();
     assert!(
-        list.iter().any(
-            |draw| matches!(draw, oag_ui::frontend::Draw::Text { text, .. } if text == "RACEBOX")
-        ),
+        list.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Text { text, .. }
+            | oag_ui::frontend::Draw::FacedText { text, .. } if text == "RACEBOX"
+        )),
         "RACEBOX is on the grid"
     );
-    // Six tiles (the tick is hidden) of which two are greyed and stepped over, then this
-    // build's: four rights land on RACEBOX.
+    // Our drawing covers the whole tile (a disc glyph is its texture's own 128, centred).
+    assert!(
+        list.iter().any(|draw| matches!(
+            draw,
+            oag_ui::frontend::Draw::Sprite { rect, .. } if *rect == [592.0, 320.0, 135.0, 135.0]
+        )),
+        "RACEBOX shows its own drawing"
+    );
+    // Six tiles (the tick is hidden), ONLINE CAMPAIGN greyed and stepped over: four rights
+    // land on the sixth, RACEBOX.
     let mut input = Input::new();
     for _ in 0..4 {
         input.begin_frame(Button::Right.bit());

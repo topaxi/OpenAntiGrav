@@ -55,30 +55,38 @@
 //! cross-play are network sessions this build does not have. Confirming one
 //! of those says so in a note and stays.
 //!
-//! # Tiles the disc does not author: RACE BOX, the rows mods hang under it, MULTIPLAYER
+//! # Tiles the disc does not author: our rows on the grid
 //!
 //! **This build's own, not on the disc**, and the one place this module
 //! adds to what the file draws. 2048 ships no race box and no
 //! `CellMode_Definition.xml` - its front end is the campaign map and the
 //! network modes - and every other title in this project reaches this
-//! build's own race box, the pages mods attach under it (a two-title race page when the
-//! official `oag.remix` is on) and MULTIPLAYER from its own front end. So they are
-//! appended **after** the four authored tiles, never mixed into
-//! `Screen::touch_buttons`, labelled as the menu tree labels those rows, and drawn as the
-//! labelled 122x96 box the
-//! disc's own game-list screen authors for a text button - an authored
-//! shape holding an unauthored destination. Split screen is the MULTIPLAYER tile's
-//! page (LOCAL MULTIPLAYER). **Their positions are chosen,
-//! not measured**: the left column, stacked at `(16, 110)`, `(16, 226)` and `(16, 342)`,
-//! clear of the v1.04 patch's grid (two rows of three from x=228) - they sat
-//! at `(16, 432)` and `(158, 432)` until the patch was mounted and its second
-//! row put `ONLINE CAMPAIGN` under them. The parent shell
-//! (`GameModeChoice` is nested inside `newFEshell`) authors a `<TouchNews>`
-//! at `(16, 432)`, but that widget carries no size and this build draws
-//! nothing for it, so the rect is empty in the picture. See
-//! [`EXTRA_TILES`]; a fifth row has no slot and is dropped with a warning. No disc
-//! icon exists for any, so none draws one. A compare shot leaves them all out (`oag-game --original-menu`, maintainer
-//! 2026-10-27): the original's page has none, a player keeps them.
+//! build's own race box, the pages mods attach under it and MULTIPLAYER from
+//! its own front end. Each such row is an [`ExtraTile`], labelled as the menu
+//! tree labels it, and goes to one of two places:
+//!
+//! - **On a disc tile's place** ([`ExtraTile::replaces`], title data:
+//!   `oag_title::OriginalRow::tile`): MULTIPLAYER stands where ADHOC is and keeps its
+//!   glyph, RACEBOX where CROSS-PLAY is with our own drawing
+//!   ([`ExtraTile::icon`]). It takes that tile's rect, label place, position in
+//!   the pad's order and colour, and is enabled. Which screen shows the tile is
+//!   the disc's own layout ([`super::mode_grid`]).
+//! - **In the left column** otherwise: a row that replaces no tile (REPLAYS, a
+//!   mod's), or whose tile the mounted disc does not author. Drawn as the
+//!   labelled 122x96 box the disc's own game-list screen authors for a text
+//!   button - an authored shape holding an unauthored destination - stacked from
+//!   the top ([`EXTRA_TILES`], **chosen, not measured**, clear of the v1.04
+//!   grid's columns from x=228; a fifth box has no slot and is dropped with a
+//!   warning). The pad's up and down stay within the column or within the grid.
+//!   Left off a grid row's first tile goes to the box level with it, and right or
+//!   left off a box to the grid tile beside it or at the far end.
+//!
+//! A compare shot leaves them all out (`oag-game --original-menu`), so the
+//! disc's own tiles, ADHOC and CROSS-PLAY included, draw and answer as authored.
+//!
+//! An [`ExtraTile::icon`] is a vector drawing rasterised at load to a short
+//! ladder of sizes; [`Frontend::set_pixels_per_unit`] picks the one the window
+//! draws at.
 
 use crate::pointer::{Pointer, contains};
 use crate::screen::{Screen, TouchButton, argb_to_rgba, parse_argb};
@@ -191,9 +199,24 @@ pub enum Launch {
 pub struct ExtraTile {
     pub label: String,
     pub launch: Launch,
+    /// The `idstring` of the disc tile whose place this row takes, where the
+    /// title names one (`oag_title::OriginalRow`).
+    pub replaces: Option<&'static str>,
+    /// Our own drawing in place of the replaced tile's glyph.
+    pub icon: Option<oag_title::main_menu::TileIcon>,
 }
 
-/// Where the extra tiles sit, in the order [`Frontend::set_extra_tiles`]
+/// The sizes an [`ExtraTile::icon`] is rasterised at, as pixels per layout unit:
+/// 544p, 720p, 816p, 1080p, 1440p and 2160p windows.
+pub const ICON_DENSITIES: [f32; 6] = [1.0, 1.33, 1.5, 2.0, 2.65, 4.0];
+
+/// The sheet key of `icon`'s raster at `ICON_DENSITIES[step]`.
+#[must_use]
+pub fn icon_key(icon: &str, step: usize) -> String {
+    format!("{icon}@{step}")
+}
+
+/// Where the column's tiles sit, in the order [`Frontend::set_extra_tiles`]
 /// was given them. **Chosen, not measured** - see the module docs. The
 /// 122x96 is the tick's own authored size; the 20-unit gap between them
 /// is this build's. Stacked in the left column, clear of the v1.04 grid's
@@ -236,6 +259,9 @@ pub struct TouchState {
     /// composition root supplies them, which draws the grid as the file
     /// authors it and nothing more.
     pub extra: Vec<ExtraTile>,
+    /// Window pixels per layout unit, for choosing an icon's raster. Zero until
+    /// [`Frontend::set_pixels_per_unit`], read as one.
+    pub pixels_per_unit: f32,
     /// The pad buttons that leave a screen and open Home, see [`Frontend::set_roles`].
     pub roles: crate::roles::Roles,
     /// Screens left through [`Frontend::redirect_touch`], most recent last -
@@ -292,7 +318,7 @@ pub struct TouchState {
 
 /// What a tap on a tile does.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Action {
+pub(super) enum Action {
     /// Marks the tile chosen; the screen's tick leaves. `GameModeChoice`.
     Toggle(String),
     /// Leaves for a screen by name.
@@ -309,6 +335,10 @@ pub(super) struct Tile {
     pub(super) rect: [f32; 4],
     /// The icon's texture name, as the widget spells it.
     pub(super) src: Option<String>,
+    /// The sheet key of a drawing of ours, drawn over the whole tile in place of `src`.
+    icon: Option<&'static str>,
+    /// One of this build's left-column boxes, which up and down do not leave.
+    column: bool,
     /// The label, already resolved to text.
     label: Option<String>,
     /// `StringWidthLimit`.
@@ -318,12 +348,12 @@ pub(super) struct Tile {
     label_inside: bool,
     /// The icon's modulating colour.
     color: [f32; 4],
-    action: Action,
+    pub(super) action: Action,
     /// What to say in a note about this tile.
     pub(super) name: String,
     /// Its confirm leads nowhere this build has (a network session, a screen it does not load):
     /// drawn `Grey2048`, skipped by the pad, answering no tap.
-    disabled: bool,
+    pub(super) disabled: bool,
 }
 
 impl Frontend {
@@ -347,44 +377,77 @@ impl Frontend {
     }
 
     /// Gives `GameModeChoice` this build's own tiles - see the module docs.
-    /// At most [`EXTRA_TILES`]`.len()` are placed; the rest are dropped with
-    /// a note rather than drawn on top of each other.
+    /// At most [`EXTRA_TILES`]`.len()` rows that replace no tile are placed;
+    /// the rest are dropped with a note rather than drawn on top of each other.
     pub fn set_extra_tiles(&mut self, tiles: Vec<ExtraTile>) {
-        if tiles.len() > EXTRA_TILES.len() {
+        let column = tiles.iter().filter(|tile| tile.replaces.is_none()).count();
+        if column > EXTRA_TILES.len() {
             self.notes.push(format!(
-                "{} extra tiles offered, {} placed: only that many positions are chosen",
-                tiles.len(),
+                "{column} extra tiles offered for the column, {} placed: only that many \
+                 positions are chosen",
                 EXTRA_TILES.len()
             ));
         }
-        self.touch.extra = tiles.into_iter().take(EXTRA_TILES.len()).collect();
+        self.touch.extra = tiles;
     }
 
-    /// Every tile on screen `name`: the authored buttons, then this build's
-    /// own on `GameModeChoice`.
+    /// Window pixels per layout unit, for the raster of an icon of our own.
+    pub fn set_pixels_per_unit(&mut self, pixels: f32) {
+        self.touch.pixels_per_unit = pixels;
+    }
+
+    /// Every tile on screen `name`: the authored buttons, with this build's rows
+    /// on the ones they replace, then its column on `GameModeChoice`.
     pub(super) fn tiles(&self, name: &str) -> Vec<Tile> {
         let Some(screen) = self.screens.by_name(name) else {
             return Vec::new();
         };
+        let extra: &[ExtraTile] = if name == w2048::GAME_MODE_CHOICE {
+            &self.touch.extra
+        } else {
+            &[]
+        };
+        let mut placed = vec![false; extra.len()];
         let mut tiles: Vec<Tile> = screen
             .touch_buttons
             .iter()
-            .filter_map(|button| self.authored_tile(name, button))
-            .collect();
-        if name == w2048::GAME_MODE_CHOICE {
-            for (extra, rect) in self.touch.extra.iter().zip(EXTRA_TILES) {
-                tiles.push(Tile {
-                    rect,
-                    src: None,
-                    label: Some(extra.label.clone()),
-                    wrap: Some(rect[2] - 8.0),
-                    label_inside: true,
-                    color: [1.0; 4],
-                    action: Action::Launch(extra.launch.clone()),
-                    name: extra.label.clone(),
+            .filter_map(|button| {
+                let tile = self.authored_tile(name, button)?;
+                let Some(at) = extra.iter().position(|extra| {
+                    extra.replaces.is_some() && extra.replaces == button.idstring.as_deref()
+                }) else {
+                    return Some(tile);
+                };
+                placed[at] = true;
+                let ours = &extra[at];
+                Some(Tile {
+                    label: Some(ours.label.clone()),
+                    action: Action::Launch(ours.launch.clone()),
+                    name: ours.label.clone(),
                     disabled: false,
-                });
-            }
+                    icon: ours.icon.map(|icon| icon.key),
+                    ..tile
+                })
+            })
+            .collect();
+        let column = extra
+            .iter()
+            .zip(&placed)
+            .filter_map(|(extra, placed)| (!placed).then_some(extra));
+        for (extra, rect) in column.zip(EXTRA_TILES) {
+            tiles.push(Tile {
+                rect,
+                src: None,
+                icon: None,
+                label: Some(extra.label.clone()),
+                wrap: Some(rect[2] - 8.0),
+                label_inside: true,
+                color: [1.0; 4],
+                action: Action::Launch(extra.launch.clone()),
+                name: extra.label.clone(),
+                disabled: false,
+                column: true,
+            });
         }
         tiles
     }
@@ -415,6 +478,8 @@ impl Frontend {
         Some(Tile {
             rect,
             src: button.src.clone(),
+            icon: None,
+            column: false,
             label,
             wrap: button.string_width_limit,
             label_inside: false,
@@ -510,19 +575,27 @@ impl Frontend {
         if input.is_pressed(Button::Right) {
             input.consume_press(Button::Right);
             self.touch.pad_cursor = true;
-            self.touch.selected = step(self.touch.selected, true).unwrap_or(self.touch.selected);
+            let by_index = step(self.touch.selected, true);
+            self.touch.selected = column_neighbour(&tiles, self.touch.selected, true)
+                .or(by_index)
+                .unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Left) {
             input.consume_press(Button::Left);
             self.touch.pad_cursor = true;
-            self.touch.selected = step(self.touch.selected, false).unwrap_or(self.touch.selected);
+            let by_index = step(self.touch.selected, false);
+            self.touch.selected = column_neighbour(&tiles, self.touch.selected, false)
+                .or(by_index)
+                .unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Down) || input.is_pressed(Button::Up) {
             let down = input.is_pressed(Button::Down);
             input.consume_press(if down { Button::Down } else { Button::Up });
             self.touch.pad_cursor = true;
+            let from_column = tiles[self.touch.selected].column;
             let rects: Vec<[f32; 4]> = tiles
                 .iter()
                 .map(|tile| {
-                    if tile.disabled {
+                    // Up and down stay in the column or in the grid.
+                    if tile.disabled || tile.column != from_column {
                         [f32::NAN; 4]
                     } else {
                         tile.rect
@@ -894,12 +967,14 @@ impl Frontend {
             rect,
             color: if focused { pressed } else { colour },
         });
-        if let Some(placed) = tile.src.as_deref().and_then(|src| {
-            self.placements
-                .iter()
-                .find(|(name, _)| name == src)
-                .map(|(_, placed)| *placed)
-        }) {
+        if let Some(placed) = tile.icon.and_then(|icon| self.icon_raster(icon, rect)) {
+            // Our drawing is authored on the tile's own square.
+            out.push(Draw::Sprite {
+                rect,
+                uv: placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]),
+                color: self.glyph_colour(tile.color),
+            });
+        } else if let Some(placed) = tile.src.as_deref().and_then(|src| self.placement(src)) {
             // The texture's own size, centred - measured, see the module
             // docs.
             let w = placed.width as f32;
@@ -977,6 +1052,27 @@ impl Frontend {
         });
     }
 
+    fn placement(&self, src: &str) -> Option<Placed> {
+        self.placements
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, placed)| *placed)
+    }
+
+    /// The raster of `icon` for a tile of `rect` in this window: the smallest one with
+    /// at least as many pixels as the tile covers, else the largest.
+    fn icon_raster(&self, icon: &str, rect: [f32; 4]) -> Option<Placed> {
+        let wanted = rect[2] * self.touch.pixels_per_unit.max(1.0);
+        let rasters: Vec<Placed> = (0..ICON_DENSITIES.len())
+            .filter_map(|step| self.placement(&icon_key(icon, step)))
+            .collect();
+        rasters
+            .iter()
+            .find(|placed| placed.width as f32 + 1.0 >= wanted)
+            .or_else(|| rasters.last())
+            .copied()
+    }
+
     /// A ring outside `rect`, for the controls whose own fill already means
     /// something else (a slider's value). Chosen, not measured.
     pub(super) fn draw_cursor_ring(&self, rect: [f32; 4], cursor: [f32; 4], out: &mut Vec<Draw>) {
@@ -1026,6 +1122,48 @@ fn vertical_neighbour(rects: &[[f32; 4]], from: usize, down: bool) -> Option<usi
             let row = 0.5 * from_rect[3].min(rect[3]);
             (at != from && dy >= row).then_some((at, dy + 2.0 * (x - fx).abs()))
         })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(at, _)| at)
+}
+
+/// Where left or right goes between this build's left column and the grid, by the picture:
+/// off a column box onto the grid tile beside it, and left off the first tile of a grid row
+/// onto the column box level with it. `None` for every other move, which keeps the file's
+/// order.
+fn column_neighbour(tiles: &[Tile], from: usize, right: bool) -> Option<usize> {
+    let centre = |rect: [f32; 4]| (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+    let origin = tiles.get(from)?;
+    let (fx, fy) = centre(origin.rect);
+    let live = |column: bool| {
+        tiles
+            .iter()
+            .enumerate()
+            .filter(move |(_, tile)| !tile.disabled && tile.column == column)
+    };
+    let nearest = |column: bool| {
+        live(column)
+            .map(|(at, tile)| {
+                let (x, y) = centre(tile.rect);
+                // Off the column's left edge the walk comes round to the far side.
+                let dx = if right { (x - fx).abs() } else { -x };
+                (at, dx + 2.0 * (y - fy).abs())
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(at, _)| at)
+    };
+    if origin.column {
+        return nearest(false);
+    }
+    let row_starts = !right
+        && !live(false).any(|(_, tile)| {
+            let (x, y) = centre(tile.rect);
+            x < fx && (y - fy).abs() < 0.5 * origin.rect[3]
+        });
+    if !row_starts {
+        return None;
+    }
+    live(true)
+        .map(|(at, tile)| (at, (centre(tile.rect).1 - fy).abs()))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(at, _)| at)
 }

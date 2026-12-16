@@ -404,6 +404,10 @@ impl Menu {
         if self.stack.len() > 1 {
             self.stack.pop();
             self.snap_focus();
+            if self.walked_in == Some(self.stack.len()) {
+                self.walked_in = None;
+                return vec![MenuEvent::LeftWalkedIn];
+            }
             Vec::new()
         } else {
             vec![MenuEvent::Closed]

@@ -330,6 +330,38 @@ fn a_pushed_page_backs_out_to_the_page_under_it_and_a_jumped_one_closes() {
     assert_eq!(menu.back(), vec![MenuEvent::Closed]);
 }
 
+/// A page walked into from a screen in front of the menus says so when BACK leaves it, once;
+/// the pages under it back out as usual, and a plain push never says it.
+#[test]
+fn backing_off_a_walked_in_page_says_so_once() {
+    let mut menu = Menu::new(built_in());
+    let main = menu.page().id.clone();
+    assert!(menu.walk_in("multiplayer"));
+    assert!(menu.push("race"));
+    assert!(menu.back().is_empty(), "a page under it is not left");
+    // The mark survives a rebuild of the tree (`Menu::trail`).
+    let trail = menu.trail();
+    let mut menu = Menu::new(built_in());
+    assert!(menu.restore_trail(&trail));
+    assert_eq!(menu.back(), vec![MenuEvent::LeftWalkedIn]);
+    assert_eq!(menu.page().id, main);
+    // The page's own BACK row, not only the button.
+    assert!(menu.walk_in("multiplayer"));
+    let back_row = menu
+        .page()
+        .entries
+        .iter()
+        .position(|entry| matches!(entry, Entry::Back { .. }))
+        .expect("the page has a BACK row");
+    for _ in 0..back_row {
+        press(&mut menu, &[Button::Down]);
+    }
+    let events = press(&mut menu, &[Button::Cross]);
+    assert!(events.contains(&MenuEvent::LeftWalkedIn), "{events:?}");
+    assert!(menu.push("race"));
+    assert!(menu.back().is_empty());
+}
+
 /// Back is the button the menu is handed (`Menu::set_roles`): on the PS2 the triangle, with the
 /// circle left over for Help, and a menu that was never handed any keeps the PSP's circle.
 #[test]

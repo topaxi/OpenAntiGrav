@@ -636,6 +636,8 @@ pub enum MenuEvent {
     /// What that means is the caller's: quitting, or handing back to whatever
     /// was on screen before. The menus have no opinion.
     Closed,
+    /// BACK left a page [`Menu::walk_in`] opened, for the screen that opened it to take over.
+    LeftWalkedIn,
 }
 
 /// A menu tree with a cursor in it.
@@ -707,6 +709,8 @@ pub struct Menu {
     /// Whether this tree is a title's pause screen over a parked race. See
     /// [`Self::set_pause_screen`].
     pause_screen: bool,
+    /// The stack depth under the page [`Menu::walk_in`] opened.
+    walked_in: Option<usize>,
     /// The button that backs out of a page. See [`Self::set_roles`].
     roles: crate::roles::Roles,
     /// The pause screen's music list. See [`Self::set_music_list`].
@@ -771,6 +775,7 @@ impl Menu {
             reset_glyph: None,
             square_actions: Vec::new(),
             pause_screen: false,
+            walked_in: None,
             roles: crate::roles::Roles::default(),
             music: None,
         };

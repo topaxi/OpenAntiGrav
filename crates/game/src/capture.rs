@@ -1201,6 +1201,7 @@ pub fn run(
             (movie, video_format, list, frontend.space())
         }
         (None, None) => {
+            crate::boot::campaign2048::scale_tile_icons(&mut frontend, options.size);
             let list = frontend.draw_list();
             // **The sequence itself now has the same split.** Its last screen,
             // `Show Logo`, sits on the looping backdrop rather than on the

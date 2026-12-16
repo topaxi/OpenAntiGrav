@@ -153,10 +153,14 @@ fn down_does_not_jump_sideways_to_a_tile_a_few_units_lower() {
         ExtraTile {
             label: "ONE".into(),
             launch: Launch::Page("one".into()),
+            replaces: None,
+            icon: None,
         },
         ExtraTile {
             label: "TWO".into(),
             launch: Launch::Page("two".into()),
+            replaces: None,
+            icon: None,
         },
     ]);
     let mut input = Input::new();

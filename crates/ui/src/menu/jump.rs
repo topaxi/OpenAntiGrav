@@ -19,16 +19,14 @@ impl Menu {
             return false;
         };
         self.sort_items(at);
+        self.walked_in = None;
         self.stack = vec![at];
         self.snap_focus();
         true
     }
 
     /// Walks into a page, keeping the stack - what activating a submenu row
-    /// does, for a caller that arrived from a screen of its own rather
-    /// than from the row: Wipeout 2048's front end opening this build's
-    /// race box or a two-title race page from its own mode grid. BACK from the page
-    /// then lands on whatever was under it, the way it would from the row.
+    /// does, for a caller that wants BACK to land on whatever was under it.
     ///
     /// Returns whether the page exists.
     pub fn push(&mut self, id: &str) -> bool {
@@ -39,6 +37,19 @@ impl Menu {
         self.stack.push(at);
         self.snap_focus();
         true
+    }
+
+    /// [`Self::push`] for a screen of its own in front of the menus: Wipeout 2048's mode
+    /// grid opening this build's race box. BACK off the page says
+    /// [`MenuEvent::LeftWalkedIn`](super::MenuEvent::LeftWalkedIn), so the caller can return
+    /// to its screen.
+    pub fn walk_in(&mut self, id: &str) -> bool {
+        let under = self.stack.len();
+        let found = self.push(id);
+        if found {
+            self.walked_in = Some(under);
+        }
+        found
     }
 }
 
@@ -56,6 +67,8 @@ pub struct Spot {
     pub scroll: usize,
     /// Whether a pointer put the cursor there, which keeps the window as it was drawn.
     pub pointed: bool,
+    /// Whether [`Menu::walk_in`] opened this page.
+    pub walked_in: bool,
 }
 
 impl Menu {
@@ -64,7 +77,8 @@ impl Menu {
     pub fn trail(&self) -> Vec<Spot> {
         self.stack
             .iter()
-            .map(|&at| {
+            .enumerate()
+            .map(|(depth, &at)| {
                 let page = &self.definition.pages[at];
                 let index = self.cursor[at];
                 let row = page
@@ -82,6 +96,7 @@ impl Menu {
                         self.scroll[at]
                     },
                     pointed: self.pointed[at] == Some(index),
+                    walked_in: self.walked_in == Some(depth),
                 }
             })
             .collect()
@@ -93,6 +108,7 @@ impl Menu {
     /// whether every page was found.
     pub fn restore_trail(&mut self, trail: &[Spot]) -> bool {
         let mut stack = Vec::new();
+        let mut walked_in = None;
         for spot in trail {
             let Some(at) = self.definition.pages.iter().position(|p| p.id == spot.page) else {
                 break;
@@ -109,11 +125,15 @@ impl Menu {
             self.cursor[at] = by_key.unwrap_or(spot.index.min(last));
             self.scroll[at] = spot.scroll;
             self.pointed[at] = spot.pointed.then_some(self.cursor[at]);
+            if spot.walked_in {
+                walked_in = Some(stack.len());
+            }
             stack.push(at);
         }
         let whole = stack.len() == trail.len();
         if !stack.is_empty() {
             self.stack = stack;
+            self.walked_in = walked_in;
         }
         self.snap_focus();
         whole

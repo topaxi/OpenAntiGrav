@@ -163,11 +163,16 @@ fn tiles_with(bases: &[std::path::PathBuf]) -> Vec<String> {
             }),
         )
         .unwrap();
-    super::campaign2048::tiles_of(&built.definition)
+    super::campaign2048::tiles_of(&built.definition, oag_2048::TITLE.main_menu.rows_for(false))
         .into_iter()
-        .map(|tile| match tile.launch {
-            oag_ui::frontend::Launch::Page(page) => page,
-            other => panic!("a tile opens a page, not {other:?}"),
+        .map(|tile| {
+            let oag_ui::frontend::Launch::Page(page) = tile.launch else {
+                panic!("a tile opens a page, not {:?}", tile.launch);
+            };
+            match tile.replaces {
+                Some(disc) => format!("{page}@{disc}"),
+                None => page,
+            }
         })
         .collect()
 }
@@ -176,7 +181,10 @@ fn tiles_with(bases: &[std::path::PathBuf]) -> Vec<String> {
 fn wipeout_2048s_grid_gets_the_race_box_replays_and_multiplayer_tiles_with_no_mod() {
     // The split entry is the MULTIPLAYER tile's page, as it is a row on the other titles; the
     // recorded races are the REPLAYS tile's, which hangs off RACEBOX.
-    assert_eq!(tiles_with(&[]), ["race", "replays", "multiplayer"]);
+    assert_eq!(
+        tiles_with(&[]),
+        ["race@FE_CROSSPLAY", "replays", "multiplayer@FE_ADHOC"]
+    );
 }
 
 #[test]
@@ -189,7 +197,12 @@ fn a_mods_row_under_racebox_is_a_tile_between_them_and_replays_still_fits() {
     }
     assert_eq!(
         tiles_with(&[official]),
-        ["race", "replays", "oag.remix/remix", "multiplayer"]
+        [
+            "race@FE_CROSSPLAY",
+            "replays",
+            "oag.remix/remix",
+            "multiplayer@FE_ADHOC"
+        ]
     );
 }
 
