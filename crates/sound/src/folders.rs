@@ -155,10 +155,9 @@ fn write_cache(file: &Path, cache: &DirCache) {
             text.push_str(&format!("S\t{name}\n"));
         }
     }
-    let temporary = file.with_extension("tmp");
-    let written = std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))
-        .and_then(|()| std::fs::write(&temporary, text))
-        .and_then(|()| std::fs::rename(&temporary, file));
+    let directory = file.parent().unwrap_or(Path::new("."));
+    let written = std::fs::create_dir_all(directory)
+        .and_then(|()| oag_io::write_shared(file, directory, text));
     if let Err(error) = written {
         log::warn!(
             "audio: could not keep the music folder cache {}: {error}",
@@ -436,4 +435,32 @@ pub(crate) fn load(
     let sound = oag_audio::Sound::new(pcm.samples, pcm.channels, pcm.sample_rate)
         .with_context(|| path.display().to_string())?;
     Ok((sound, crate::song::tagged_song(path, tags)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cache_write_leaves_another_processs_staging_file_alone() {
+        let dir = oag_testdata::scratch::dir("music-folder-shared-write");
+        let file = dir.path().join("music-folder-0.tsv");
+        let foreign = file.with_extension("tmp");
+        std::fs::write(&foreign, "another process, half way").unwrap();
+        let mut cache = DirCache::new();
+        cache.insert(
+            PathBuf::from("/music"),
+            Listed {
+                modified: 7,
+                files: vec!["a.mp3".into()],
+                folders: Vec::new(),
+            },
+        );
+        write_cache(&file, &cache);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("a.mp3"));
+        assert_eq!(
+            std::fs::read_to_string(&foreign).unwrap(),
+            "another process, half way"
+        );
+    }
 }

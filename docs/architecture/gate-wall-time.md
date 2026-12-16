@@ -373,6 +373,21 @@ roughly a sixth, not as a second count.
 An Omega race load still asks for four slots; at 6 it leaves two, and the runs above
 included those loads beside other games.
 
+## A drive's `until` is paced, its `ticks` is not
+
+A drive script's `until` spends one tick of real time (16.7 ms) per waiting
+frame, because the menus' worker threads answer on the wall clock; `ticks N`
+runs unpaced, a few hundred microseconds a tick in a menu. So converting a
+`ticks 30; expect K=V` to `until K=V` saves no run time (it can cost up to the
+pace), and a `ticks N` in front of a long `until` on a race is a fast-forward,
+not slack. Measured on a Pulse race (`target/quick/oag-game`, autopilot, load
+38-55, three runs each): `until sim_tick=3000` took 57.4, 57.6, 60.4 s and
+`ticks 6000` took 6 s. A wait whose keys the race settles by its own ticks
+(`stage`, `sim_tick`, `race_seed`, `humans`, `count`, `endrace` until a screen is
+up) is no longer paced while the simulation steps: 12.5, 10.3, 6.9 s for the same
+3000 ticks. Conversions of waits on menu state are for a flake or a hidden
+wall-clock dependency, not for time.
+
 ## Still open
 
 - `lead-test-data` builds under slice 1's lock when `gate-run.sh check` was not

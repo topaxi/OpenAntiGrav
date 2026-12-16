@@ -54,6 +54,26 @@ pub const CONFIG_SETTINGS: &[(&str, &[&str])] = &[
     ("graphics.scenery_sort", &["original", "depth"]),
 ];
 
+/// The state keys a running race decides by its own ticks, with no thread answering on the wall
+/// clock (`endrace` only until a screen is up: its pages are built on a worker while the race
+/// runs, and the waits after that are paced).
+const RACE_KEYS: [&str; 6] = [
+    "stage",
+    "sim_tick",
+    "race_seed",
+    "humans",
+    "endrace",
+    "count",
+];
+
+/// Whether every condition of a wait reads only what the race's own ticks settle
+/// ([`RACE_KEYS`]), so the wait needs no pace to the wall clock while the simulation steps.
+/// An empty wait is not one.
+#[must_use]
+pub fn waits_on_the_race_alone(conds: &[Cond]) -> bool {
+    !conds.is_empty() && conds.iter().all(|c| RACE_KEYS.contains(&c.key.as_str()))
+}
+
 /// One `key=value` (or `key!=value`) test on the reported state. See [`State::get`](crate::drive::State::get).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cond {

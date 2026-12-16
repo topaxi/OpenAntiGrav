@@ -539,3 +539,20 @@ fn a_mod_turned_on_before_the_scan_lists_its_tracks() {
     scan.set_mod_files(&[]);
     assert!(scan.is_empty(), "and none once the mod is off");
 }
+
+#[test]
+fn a_cache_write_leaves_another_processs_staging_file_alone() {
+    let dir = scratch("cache-shared-write");
+    let file = cache::file_in(&dir);
+    let foreign = file.with_extension("toml.part");
+    std::fs::write(&foreign, "another process, half way").unwrap();
+    let fixture_dir = lone_fixture("cache-shared-write-tracks");
+    let mut scan = Scan::new(&[fixture_dir.to_path_buf()], &[], Some(file.clone()));
+    scan.begin();
+    finish(&mut scan);
+    assert!(file.exists(), "the thread writes the cache");
+    assert_eq!(
+        std::fs::read_to_string(&foreign).unwrap(),
+        "another process, half way"
+    );
+}

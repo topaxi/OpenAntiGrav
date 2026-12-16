@@ -18,7 +18,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::drive::{
-    Focus, Next, Opt, Resolved, Row, Screen, Script, Select, SetChoice, State, Step,
+    Cond, Focus, Next, Opt, Resolved, Row, Screen, Script, Select, SetChoice, State, Step,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use oag_gameplay::input::Button;
@@ -183,12 +183,24 @@ impl Driver {
 
     /// A frame spent waiting for something to happen: [`Self::frame`], held to real time.
     fn wait_frame(&mut self) -> Result<()> {
+        self.wait_frame_for(&[])
+    }
+
+    /// [`Self::wait_frame`] for a wait on `conds`: a race whose simulation stepped in this frame
+    /// answers a wait on its own state ([`waits_on_the_race_alone`](crate::drive::waits_on_the_race_alone)) with no nap, so it is not held to the
+    /// wall clock tick by tick.
+    fn wait_frame_for(&mut self, conds: &[Cond]) -> Result<()> {
         let began = Instant::now();
+        let ticked = self.last.sim_tick;
         self.session.dev.waiting = true;
         let framed = self.frame(None);
         self.session.dev.waiting = false;
         framed?;
-        if self.last.stage != "loading" {
+        let own = !conds.is_empty()
+            && self.last.sim_tick.is_some_and(|now| ticked != Some(now))
+            && self.last.endrace.is_none()
+            && crate::drive::waits_on_the_race_alone(conds);
+        if self.last.stage != "loading" && !own {
             std::thread::sleep(WAIT_FRAME.saturating_sub(began.elapsed()));
         }
         Ok(())
@@ -281,7 +293,7 @@ impl Driver {
             Step::Until { conds, within } => {
                 while !self.last.satisfies(conds) {
                     self.spend(*within)?;
-                    self.wait_frame()?;
+                    self.wait_frame_for(conds)?;
                 }
             }
             Step::Expect { conds } => {
