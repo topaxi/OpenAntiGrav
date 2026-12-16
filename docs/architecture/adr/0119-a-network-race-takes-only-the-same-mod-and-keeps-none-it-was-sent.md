@@ -32,6 +32,11 @@ the LAN was kept in a cache and served later races.
    failed load, and with the process. There is no folder to clean at the next start, nothing a
    second running game could delete from under the first, and no open file to fail to delete.
    Another race asks and sends again. The checks of ADR-0118 decision 5 all stand.
+   **The memory this costs is bounded by the transfer limit**: the packages held are at most
+   64 MiB each and 128 MiB together (ADR-0118 decision 5), and only while their one connection
+   and race live. A reload inside that race reads them from the connection; a lost GPU device
+   restarts the game (`docs/architecture/device-loss.md`), which ends the race, and a LAN seat
+   cannot be taken back, so nothing has to outlive the process.
 6. **A joined race's recording, whose mod is gone, opens in POSE VIEW** when it has a pose
    track, naming the mod; without one it is refused by name.
 7. **Hashes are cached in memory by each file's size and modification time**, and a LAN or
@@ -49,11 +54,12 @@ the LAN was kept in a cache and served later races.
 
 ## Consequences
 
-- **The manifest is hashed as it is.** An `oag-server` operator who edits `default-enabled` in a
-  mod's manifest now serves a different mod, and every player with the release's copy is told
-  they have another version. ADR-0117's note that such an edit keeps the hash no longer holds;
-  the way to race an off-by-default mod on a server is for players to take the same edit, so it
-  is in practice not available.
+- **The manifest is hashed as it is, so it must not be edited on a server.** An `oag-server`
+  whose `--mods` folder holds a manifest with another `default-enabled` serves another version
+  of that mod, and every player with the release's copy is refused. This ends ADR-0117's note
+  that such an edit keeps the hash. A mod that ships off is therefore raced by no server room.
+  **Open work: the mods of a room are chosen by the player who creates it**, the server racing
+  one only when its own copy is identical. There is no operator switch.
 - Files a desktop writes into a mod folder that are not dot-files (`Thumbs.db`, `desktop.ini`)
   make the copy another version, as they travel in a package.
 - A checkout that rewrites line endings differs from the released files.

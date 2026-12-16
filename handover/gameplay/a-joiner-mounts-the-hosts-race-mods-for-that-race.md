@@ -31,6 +31,9 @@ recorded race mods and the online room list shows a room whose mod you lack
    a LAN host does not ask and is refused as before, and its message says "you do not have the race's
    mods" for another version too; a mod's disc-extracted files cannot be told apart from its
    author's own.
+   A server room's mods are the `default-enabled` ones of its folder, so a mod that ships off is
+   raced by no server room: open is letting the room's creator choose them (the server racing
+   one only when its copy is identical), a lane of its own.
 2. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
 3. **Watching a replay still hashes on the frame thread** (`mount_for_replay`, the content hash of

@@ -655,8 +655,11 @@ strings or pilots is not one.
 - **A server room** ([ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md))
   lists the race mods of the folder `oag-server lobby --mods DIR` names, at their manifests' own
   `default-enabled`. A mod with an `[extension]` is left out and named in one `warn` line: the
-  server runs no mod code. Without `--mods` a server room lists none, and a race in it leaves
-  every race mod out. The lobby's referee re-simulates a player-hosted race that lists mods only
+  server runs no mod code. **Do not edit a manifest in that folder** to switch a mod on: the
+  server's copy would be another version than every player's and refuse them all
+  ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)).
+  To leave a mod out, do not put it in the folder. Choosing a room's mods is not built. Without
+  `--mods` a server room lists none, and a race in it leaves every race mod out. The lobby's referee re-simulates a player-hosted race that lists mods only
   when its own folder holds all of them.
 
 **Turning a mod off** ([ADR-0078](../architecture/adr/0078-a-mod-is-turned-off-by-id-live-and-the-built-in-never.md)):
