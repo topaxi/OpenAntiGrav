@@ -167,6 +167,7 @@ impl Machine {
                 })
                 .collect(),
             mods: listed,
+            runs_code: Vec::new(),
             build: oag_net::BUILD_VERSION.to_string(),
         }
     }

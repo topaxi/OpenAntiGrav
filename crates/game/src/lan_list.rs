@@ -8,7 +8,9 @@
 //! can join says its circuit there. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
+use oag_net::online::client::RoomMods;
 use oag_net::race_mods::{Lacking, lacking};
+use oag_net::wire::online::Refusal;
 use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
 use oag_ui_screens::join::Join;
@@ -40,6 +42,55 @@ pub fn missing_line(lacked: &Lacking<'_>, strings: &StringTable) -> String {
         .chain(absent)
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// What a lobby says of a server room's mods: those it has another version of (with the
+/// server's version), those it lacks, and those it leaves out because they run code.
+#[must_use]
+pub fn server_mods_line(said: &RoomMods, strings: &StringTable) -> String {
+    [
+        (
+            "OAG_ONLINE_SERVER_OTHER_VERSION",
+            "THE SERVER HAS ANOTHER VERSION OF:",
+            &said.differing,
+        ),
+        (
+            "OAG_ONLINE_SERVER_LACKS_MODS",
+            "THE SERVER LACKS THE MOD:",
+            &said.absent,
+        ),
+        (
+            "OAG_ONLINE_SERVER_SKIPS_CODE",
+            "NOT RACED, THE SERVER RUNS NO MOD CODE:",
+            &said.left_out,
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, _, mods)| !mods.is_empty())
+    .map(|(id, english, mods)| {
+        let names = mods.iter().map(|m| m.label().to_uppercase());
+        self::said(id, english, names, strings)
+    })
+    .collect::<Vec<_>>()
+    .join(" ")
+}
+
+/// The line for a lobby refusal of `code`, in the player's language where it is one the game
+/// can say itself (`mods` is [`server_mods_line`]), else the lobby's own `text`.
+#[must_use]
+pub fn refusal_line(
+    code: Refusal,
+    text: String,
+    mods: Option<String>,
+    strings: Option<&StringTable>,
+) -> String {
+    match (code, mods) {
+        (_, Some(mods)) => mods,
+        (Refusal::NotOffered, None) => strings
+            .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
+            .map_or(text, str::to_string),
+        _ => text,
+    }
 }
 
 /// The lacking mods by id alone, for a line with less room than a list screen's: the REPLAYS

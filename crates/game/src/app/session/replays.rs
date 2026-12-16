@@ -644,7 +644,7 @@ impl Session {
         };
         let empty = oag_ui::language::StringTable::default();
         let strings = self.shell.as_ref().map_or(&empty, |shell| &shell.strings);
-        let absent: Vec<&oag_replay::RaceMod> = missing.0.iter().collect();
+        let absent: Vec<&oag_replay::RaceMod> = missing.all().collect();
         format!(
             "{}{}",
             page::MODS,

@@ -279,6 +279,9 @@ pub fn run(plan: &Plan) -> Result<Connect> {
         if let Some((code, text)) = lobby.refused.take() {
             bail!("the lobby refused: {code:?}: {text}");
         }
+        if let Some(said) = lobby.room_mods.take() {
+            println!("online: {said}");
+        }
         if started.elapsed() > GIVE_UP {
             bail!("no race within {GIVE_UP:?}");
         }

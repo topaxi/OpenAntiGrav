@@ -415,6 +415,7 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
         let titles = [oag_net::wire::online::Edition {
             mods: Vec::new(),
             installed: Vec::new(),
+            runs_code: Vec::new(),
             title: opened.title.name.to_string(),
             platform: opened.archives.layout.platform.to_string(),
             content: oag_net::discovery::NO_MODS,

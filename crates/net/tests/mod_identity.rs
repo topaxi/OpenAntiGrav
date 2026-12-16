@@ -122,6 +122,7 @@ fn edition(listed: &[RaceMod], installed: Vec<Installed>) -> Edition {
         content: overall_hash(listed),
         mods: listed.to_vec(),
         installed,
+        runs_code: Vec::new(),
         build: "b".into(),
     }
 }
@@ -206,7 +207,13 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
         server
             .connect(1, "joiner", vec![off.clone()])
             .expect("name");
-        server.handle(1, Message::CreateRoom(settings()));
+        server
+            .connect(4, "maker", vec![mine.clone()])
+            .expect("name");
+        server.handle(4, Message::CreateRoom(settings()));
+        let room = server.list(4)[0].id;
+        server.take_outbox();
+        server.handle(1, Message::JoinRoom { room });
         let (code, text) = refusal(&mut server, 1);
         assert_eq!(code, Refusal::Content);
         assert!(

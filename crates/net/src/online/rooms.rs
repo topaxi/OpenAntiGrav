@@ -14,11 +14,11 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::race_mods::lacking;
+use crate::race_mods::{lacking, overall_hash};
 use oag_replay::RaceMod;
 use oag_title::eliminator::RuleSet;
 
-use crate::discovery::{Compat, Local, differs, mountable};
+use crate::discovery::{Compat, Local, NO_MODS, differs, mountable};
 use crate::wire::board::Board;
 use crate::wire::online::{
     Edition, MAX_PLAYERS, MIN_PLAYERS, Member, Message, Phase, Refusal, RoomInfo, RoomSettings,
@@ -37,6 +37,8 @@ pub const MAX_KILL_TARGET: u8 = 25;
 /// The most laps a room may ask for (Omega's slider ends at 20).
 const MAX_LAPS: u8 = 20;
 
+mod choice;
+
 /// Joins a room's note to what its armed rematch waits for.
 const REMATCH_WAIT: &str = " - rematch, ";
 
@@ -53,9 +55,9 @@ pub struct Config {
     pub min_players: u8,
     /// Milliseconds between a room getting the slot and its race being brought up.
     pub countdown_ms: u32,
-    /// What this server races, per title (its images' own title and platform, and the race mods
-    /// of its mods folder): a room can only be made in one of these, and a person sees it only if
-    /// theirs can race it.
+    /// What this server races, per title (its images' own title and platform, and every race mod
+    /// its mods folder lets it race): a room can only be made in one of these, and a person sees
+    /// it only if theirs can race it.
     pub titles: Vec<Edition>,
     /// Titles no room may be made in, by `Title::name`, whoever would host it: the ones
     /// [`not_offered_online`] names. Checked on every room, server-run or player-hosted.
@@ -146,6 +148,9 @@ struct Room {
     /// The owner's machine runs the race: the room takes no server slot, its reference
     /// edition is the owner's, and it closes when the owner leaves.
     hosted: bool,
+    /// The race mods a server room races, fixed by the person who made it. A player-hosted room
+    /// races its owner's edition instead and leaves this empty.
+    mods: Vec<RaceMod>,
 }
 
 /// What a member is told when a player-hosted room closes under them.
@@ -306,10 +311,32 @@ impl Rooms {
         }
     }
 
-    /// Why `id` cannot race `title` in a room of `host`'s (`None`: the server's own), `None`
-    /// when it can: the person's edition of it against the room's ([`Self::reference`]), by the
-    /// decision LAN discovery makes ([`differs`]).
-    fn mismatch(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<Compat> {
+    /// The race mods a room of `host`'s lists for `title`, and their overall hash: the host's
+    /// own, or for a server room the `chosen` set.
+    fn listed<'a>(
+        &'a self,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &'a [RaceMod],
+    ) -> (u64, &'a [RaceMod]) {
+        match host {
+            Some(_) => self
+                .reference(title, host)
+                .map_or((NO_MODS, &[][..]), |e| (e.content, &e.mods[..])),
+            None => (overall_hash(chosen), chosen),
+        }
+    }
+
+    /// Why `id` cannot race `title` in a room of `host`'s (`None`: the server's own, racing
+    /// `chosen`), `None` when it can: the person's edition of it against the room's
+    /// ([`Self::reference`]), by the decision LAN discovery makes ([`differs`]).
+    fn mismatch(
+        &self,
+        id: ClientId,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &[RaceMod],
+    ) -> Option<Compat> {
         let server = match self.reference(title, host) {
             Some(edition) => edition,
             None if host.is_some() => return Some(Compat::OtherTitle),
@@ -330,28 +357,31 @@ impl Rooms {
             content: theirs.content,
             installed: &theirs.installed,
         };
+        let (content, mods) = self.listed(title, host, chosen);
         let facts = Local {
             protocol: PROTOCOL,
             build: &server.build,
             title: &server.title,
             platform: &server.platform,
-            content: server.content,
+            content,
             installed: &[],
         };
         match differs(&local, &facts) {
-            // The race mounts the room's set, the server's own included, so installed is enough
-            // (ADR-0103, ADR-0117), file for file (ADR-0119).
-            Some(Compat::OtherContent)
-                if mountable(server.content, &server.mods, &theirs.installed) =>
-            {
-                None
-            }
+            // The race mounts the room's set, so installed is enough (ADR-0103, ADR-0120), file
+            // for file (ADR-0119).
+            Some(Compat::OtherContent) if mountable(content, mods, &theirs.installed) => None,
             other => other,
         }
     }
 
-    fn can_race(&self, id: ClientId, title: &str, host: Option<ClientId>) -> bool {
-        self.mismatch(id, title, host).is_none()
+    fn can_race(
+        &self,
+        id: ClientId,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &[RaceMod],
+    ) -> bool {
+        self.mismatch(id, title, host, chosen).is_none()
     }
 
     /// The edition of `title` that `id` said at its hello, `None` for an unknown person or a
@@ -389,18 +419,26 @@ impl Rooms {
             .flatten()
     }
 
-    fn content_refusal(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Fail {
+    fn content_refusal(
+        &self,
+        id: ClientId,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &[RaceMod],
+    ) -> Fail {
         let whose = if host.is_some() { "host" } else { "server" };
-        match self.mismatch(id, title, host) {
+        match self.mismatch(id, title, host, chosen) {
             Some(Compat::OtherVersion) => refuse(
                 Refusal::Version,
                 &format!("your build differs from the {whose}'s, so the race would not match"),
             ),
             Some(Compat::OtherContent) => refuse(
                 Refusal::Content,
-                &self.mods_refusal(id, title, host).unwrap_or_else(|| {
-                    format!("your mods differ from the {whose}'s, so the race would not match")
-                }),
+                &self
+                    .mods_refusal(id, title, host, chosen)
+                    .unwrap_or_else(|| {
+                        format!("your mods differ from the {whose}'s, so the race would not match")
+                    }),
             ),
             _ => refuse(
                 Refusal::Content,
@@ -416,20 +454,25 @@ impl Rooms {
         id: ClientId,
         title: &str,
         host: Option<ClientId>,
+        chosen: &[RaceMod],
     ) -> (Vec<RaceMod>, Vec<RaceMod>) {
-        let (Some(listed), Some(theirs)) =
-            (self.reference(title, host), self.edition_of(id, title))
-        else {
+        let Some(theirs) = self.edition_of(id, title) else {
             return Default::default();
         };
-        let lacked = lacking(&listed.mods, &theirs.installed);
+        let lacked = lacking(self.listed(title, host, chosen).1, &theirs.installed);
         let owned = |entries: Vec<&RaceMod>| entries.into_iter().cloned().collect();
         (owned(lacked.absent), owned(lacked.differing))
     }
 
     /// Why the mods refuse `id` by name, `None` when the refusal is not about those.
-    fn mods_refusal(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<String> {
-        let (absent, differing) = self.lacked(id, title, host);
+    fn mods_refusal(
+        &self,
+        id: ClientId,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &[RaceMod],
+    ) -> Option<String> {
+        let (absent, differing) = self.lacked(id, title, host, chosen);
         let say = |entries: &[RaceMod], sentence: &str| {
             let names: Vec<String> = entries.iter().map(RaceMod::label).collect();
             (!names.is_empty()).then(|| format!("{sentence}: {}", names.join(", ")))
@@ -522,7 +565,7 @@ impl Rooms {
         }
         if hosted {
             // The host's own edition is the room's reference: it only has to have the title.
-            if self.mismatch(id, &settings.title, Some(id)).is_some() {
+            if self.mismatch(id, &settings.title, Some(id), &[]).is_some() {
                 return Err(refuse(
                     Refusal::BadSettings,
                     "you cannot host a title you did not say you have",
@@ -535,8 +578,9 @@ impl Rooms {
                     "this server does not race that title",
                 ));
             }
-            if !self.can_race(id, &settings.title, None) {
-                return Err(self.content_refusal(id, &settings.title, None));
+            // The title, pressing and build: what the person may bring is `choice`'s question.
+            if !self.can_race(id, &settings.title, None, &[]) {
+                return Err(self.content_refusal(id, &settings.title, None, &[]));
             }
         }
         match oag_race::Mode::from_name(&settings.mode) {
@@ -594,14 +638,13 @@ impl Rooms {
             .filter_map(|r| {
                 let title = &r.settings.title;
                 let host = Self::host_of(r);
-                let (missing, differing) = match self.mismatch(id, title, host) {
+                let (missing, differing) = match self.mismatch(id, title, host, &r.mods) {
                     None => Default::default(),
                     // Nothing to name when the content differs for another reason.
-                    Some(Compat::OtherContent) => {
-                        Some(self.lacked(id, title, host)).filter(|(absent, differing)| {
+                    Some(Compat::OtherContent) => Some(self.lacked(id, title, host, &r.mods))
+                        .filter(|(absent, differing)| {
                             !(absent.is_empty() && differing.is_empty())
-                        })?
-                    }
+                        })?,
                     Some(_) => return None,
                 };
                 Some(RoomInfo {
@@ -744,6 +787,15 @@ impl Rooms {
             return Err(refuse(Refusal::InRoom, "leave your room first"));
         }
         self.validate(id, &mut settings, hosted)?;
+        let choice = if hosted {
+            choice::Choice::default()
+        } else {
+            self.choose(id, &settings.title)?
+        };
+        if choice.refused() {
+            self.say_choice(id, choice);
+            return Ok(());
+        }
         let room = Room {
             id: self.next_room,
             settings,
@@ -760,6 +812,7 @@ impl Rooms {
             armed: false,
             banned: Vec::new(),
             hosted,
+            mods: choice.mods.clone(),
         };
         self.next_room += 1;
         if let Some(person) = self.people.get_mut(&id) {
@@ -767,6 +820,7 @@ impl Rooms {
         }
         self.rooms.push(room);
         self.push_room(self.rooms.len() - 1);
+        self.say_choice(id, choice);
         Ok(())
     }
 
@@ -779,8 +833,9 @@ impl Rooms {
         };
         let title = self.rooms[index].settings.title.clone();
         let host = Self::host_of(&self.rooms[index]);
-        if !self.can_race(id, &title, host) {
-            return Err(self.content_refusal(id, &title, host));
+        let chosen = &self.rooms[index].mods;
+        if !self.can_race(id, &title, host, chosen) {
+            return Err(self.content_refusal(id, &title, host, chosen));
         }
         if self.is_banned(&self.rooms[index], id) {
             return Err(refuse(
@@ -833,10 +888,24 @@ impl Rooms {
         let hosted = self.rooms[index].hosted;
         self.validate(id, &mut settings, hosted)?;
         let host = Self::host_of(&self.rooms[index]);
+        // The room's mods are those of one title: another title is another choice, the owner's.
+        let choice = if hosted || self.rooms[index].settings.title == settings.title {
+            None
+        } else {
+            let choice = self.choose(id, &settings.title)?;
+            if choice.refused() {
+                self.say_choice(id, choice);
+                return Ok(());
+            }
+            Some(choice)
+        };
         let mut kicked = Vec::new();
         let room = &mut self.rooms[index];
         let changed = room.settings != settings;
         room.settings = settings.clone();
+        if let Some(choice) = &choice {
+            room.mods.clone_from(&choice.mods);
+        }
         if changed {
             room.armed = false;
             for member in &mut room.members {
@@ -845,8 +914,9 @@ impl Rooms {
             room.note = "the owner changed the settings".to_string();
         }
         let members: Vec<ClientId> = room.members.iter().map(|m| m.client).collect();
+        let chosen = room.mods.clone();
         for client in members {
-            if client != id && !self.can_race(client, &settings.title, host) {
+            if client != id && !self.can_race(client, &settings.title, host, &chosen) {
                 kicked.push(client);
             }
         }
@@ -866,6 +936,9 @@ impl Rooms {
                 }
             }
             self.push_room(index);
+        }
+        if let Some(choice) = choice {
+            self.say_choice(id, choice);
         }
         Ok(())
     }
@@ -1306,11 +1379,12 @@ impl Rooms {
             eliminator_rules: room.settings.eliminator_rules.clone(),
             eliminator_score_target: room.settings.eliminator_score_target,
             eliminator_kill_target: room.settings.eliminator_kill_target,
-            // A player host's race mounts the mods it has on; a server's room its own.
+            // A player host's race mounts the mods it has on; a server room's, those chosen
+            // when it was made.
             mods: self
-                .reference(&room.settings.title, Self::host_of(room))
-                .map(|edition| edition.mods.clone())
-                .unwrap_or_default(),
+                .listed(&room.settings.title, Self::host_of(room), &room.mods)
+                .1
+                .to_vec(),
         };
         Launch {
             room: room.id,

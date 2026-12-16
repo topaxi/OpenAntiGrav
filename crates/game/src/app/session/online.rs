@@ -27,7 +27,7 @@ use anyhow::Result;
 use log::{error, info, warn};
 use oag_gameplay::input::Button;
 use oag_net::online::client::{Handoff, LobbyClient};
-use oag_net::wire::online::{Edition, Refusal, RoomSettings};
+use oag_net::wire::online::{Edition, RoomSettings};
 use oag_thread::Task;
 use oag_ui::menu::nav::Nav;
 use oag_ui_screens::join::{Event, Join, Labels};
@@ -1008,16 +1008,12 @@ impl Session {
             {
                 net.lobby_closed(reason);
             }
+            let strings = self.shell.as_ref().map(|shell| &shell.strings);
+            let mods = (lobby.room_mods.take().zip(strings))
+                .map(|(said, strings)| crate::lan_list::server_mods_line(&said, strings));
             if let Some((code, text)) = lobby.refused.take() {
                 warn!("online: the lobby refused: {text}");
-                let text = if code == Refusal::NotOffered {
-                    self.shell
-                        .as_ref()
-                        .and_then(|shell| shell.strings.get("OAG_ONLINE_NOT_OFFERED"))
-                        .map_or(text, str::to_string)
-                } else {
-                    text
-                };
+                let text = crate::lan_list::refusal_line(code, text, mods, strings);
                 if matches!(online.step, Step::Hello) {
                     refused = Some(text);
                 } else {
@@ -1032,6 +1028,8 @@ impl Session {
                         };
                     }
                 }
+            } else if let Some(mods) = mods {
+                online.notice = Some((mods.to_uppercase(), Instant::now()));
             }
         }
         if let Some(why) = refused.or(lost) {
