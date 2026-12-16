@@ -155,7 +155,7 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
         loaded.report
     );
     // The circuit's own baked probes are not the Zone model's.
-    assert!(loaded.view.scene_lights.is_none());
+    assert!(loaded.probes.hd.is_none());
     // No sun under a stage sky; the engine-flare sprites share the flare's pass and may be there.
     assert!(
         loaded
@@ -174,6 +174,7 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
     assert_eq!(fog.density, 0.01);
 
     let ported = load(&source, VINETA_K, oag_race::Mode::Zone);
+    assert!(ported.probes.hd.is_some());
     assert!(
         !ported.report.iter().any(|l| l.contains("gradient dome")),
         "{:#?}",
