@@ -133,7 +133,7 @@ front end and the announcer.
 
 ## In the port
 
-`oag_sound::sfx`: `ranges.rs` reads the disc's rows and `shots.rs` follows each ringing one-shot per tick, moves it
+The race load reads the disc's file; in `oag_sound::sfx`, `ranges.rs` takes the rows from its text and `shots.rs` follows each ringing one-shot per tick, moves it
 and ends it. Which cue takes which row is title data (`oag_title::EmitterRanges`,
 `crates/2048/src/race/emitter_ranges.rs`). Only 2048 has it.
 
@@ -172,7 +172,7 @@ cue silenced and kept.
 | Pulse PS2 | `0x001fa868` (constructor `0x001fa4a0`, default outer 200; frame `0x001fb850`) | unread | checked, applies, not wired |
 | Pure | `0x08832014` (USA), called by `0x08830424` | unread | checked, applies, not wired |
 | HD / Fury | `0x002fcd70` | its own `<EmitterRadii>`, a stereo and a surround pair per row, read by `0x0030d0b0`; global gamma 1.5, so its level is **not** a straight line | checked, applies, not wired |
-| Omega | unread: its sound goes through Wwise and the update was not traced | the same file and the same values as 2048 (`RocketFire`, `RocketHit`, `ShipEngine`, `ShipExplode*`, `Generic*`, gamma 1.0), read by `0x01738090` | checked, same data, not wired |
+| Omega | unread: its sound goes through Wwise and the update was not traced | the same file and the same values as 2048 (`RocketFire`, `RocketHit`, `ShipEngine`, `ShipExplode*`, `Generic*`, gamma 1.0), read by `0x01738090` | data: checked, applies, not wired; update routine: not checkable here, its program was not open in Ghidra |
 
 Confidence 85 for the four routines (decompiled, same field order and same branches), and nothing in the port
 changed for any of the five: a race with Rockets and one with Missiles is byte for byte the same.

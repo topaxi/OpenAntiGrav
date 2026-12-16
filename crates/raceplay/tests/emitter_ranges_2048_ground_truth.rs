@@ -263,3 +263,34 @@ fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() 
         assert_eq!(with.1, without.1, "{name}: one that stays near plays out");
     }
 }
+
+/// Inside the range the whole time: it plays out, and its level goes down with the distance.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
+    let drifting = Scene {
+        cue: Cue::QuakeLaunch,
+        craft: |t| (30.0 + 50.0 * t).min(115.0),
+        rocket: None,
+    };
+    let Some([with, _]) = pair(&drifting, "rival-drifting") else {
+        return;
+    };
+    let standing = Scene {
+        craft: |_| 30.0,
+        ..drifting
+    };
+    let [still, _] = pair(&standing, "rival-standing").unwrap();
+    assert!(with.1 + 100 > still.1, "{} of {} ms", with.1, still.1);
+    // From 1.2 s on the one that stands still is below the mixer's limiter, so the two compare.
+    // Between 90 and 107.5 units of 35 to 125 the line falls from 0.39 to 0.19.
+    for at in 12..=15 {
+        let distance = 30.0 + 50.0 * (at as f32 / 10.0 + 0.05);
+        let line = 1.0 - (distance - 35.0) / 90.0;
+        let heard = with.0[at] / still.0[at];
+        assert!(
+            (heard - line).abs() < 0.02,
+            "{heard} for {line} at {distance}"
+        );
+    }
+}
