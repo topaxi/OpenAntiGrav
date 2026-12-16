@@ -253,7 +253,9 @@ pub const TITLE: &Title = &Title {
         oag_title::group_volume::GroupVolumeLaw::Linear,
     ),
     speech_follows_effects: oag_title::pre_race::Sourced::chosen(false),
-    master_trim_db: oag_title::pre_race::Sourced::chosen(-4.0),
+    // None: with its cues composed as the Vita composes them, a race reads within 1 dB of HD's
+    // loudness untrimmed (`docs/ghidra/functions/psp-pulse-usa/audio-levels.md`, "Master trim").
+    master_trim_db: oag_title::pre_race::Sourced::chosen(0.0),
     rear_occlusion: None,
     plugin_definition: names::TEAM_PLUGIN_DEFINITION,
     track_plugin_definition: Some(names::TRACK_PLUGIN_DEFINITION),
