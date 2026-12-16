@@ -93,6 +93,7 @@ mod gantry_mount_hd_circuits_ground_truth;
 mod german_ground_truth;
 mod gift_cannon_ground_truth;
 mod grid_flaps_ground_truth;
+mod grid_shift_sweep;
 mod grid_stagger_ground_truth;
 mod grid_walk_ground_truth;
 

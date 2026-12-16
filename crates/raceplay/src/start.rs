@@ -362,7 +362,11 @@ impl Race {
             .then_some(start_position.as_ref())
             .flatten()
             .and_then(|slot| {
-                oag_gameplay::grid_walk::walk(&ai, oag_core::math::Vec3::from_array(slot.position))
+                oag_gameplay::grid_walk::walk(
+                    &ai,
+                    oag_core::math::Vec3::from_array(slot.position),
+                    spline.record_scale(),
+                )
             });
         // A solo mode (time trial, speed lap, Zone) grids the player alone, and
         // alone they go on slot 1, not slot 8.
@@ -469,7 +473,13 @@ impl Race {
         // shape of a measurement.
         let mut ai_pilots = [oag_ai::Pilot::BALANCED; oag_gameplay::MAX_SHIPS];
         let order = ai_order(&spline, course.as_ref());
-        let line = racing_line(&spline, &order, &collision, handling.antigrav.ride_height);
+        let line = racing_line(
+            &spline,
+            &order,
+            &collision,
+            handling.antigrav.ride_height,
+            &speedup_pads,
+        );
         let rescue_distance = spline.max_half_width() * RESCUE_HALF_WIDTHS;
         let player_rescue_distance = spline.max_half_width() * PLAYER_RESCUE_HALF_WIDTHS;
         let mut pilot_names: [String; oag_gameplay::MAX_SHIPS] = Default::default();
@@ -660,6 +670,7 @@ impl Race {
             &order,
             &collision,
             handling.antigrav.ride_height,
+            &speedup_pads,
         );
         // Where each craft is placed - after the whole grid is, so a slot a
         // person takes over later starts from its own grid pose - so the first recovery before they have
