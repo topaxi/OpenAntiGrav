@@ -12,7 +12,9 @@ use oag_net::online::rooms::{Config, Rooms};
 use oag_net::race_mods::{Installed, lacking, overall_hash};
 use oag_net::wire::PROTOCOL;
 use oag_net::wire::online::{Edition, Message, Refusal, RoomSettings};
-use oag_raceplay::race_mods::mounting::{content_hash, entry, whole_hash};
+use oag_raceplay::race_mods::mounting::{
+    Identity, content_hash, entry, found, race_layering, whole_hash,
+};
 use oag_replay::RaceMod;
 use oag_testdata::scratch::TempDir;
 use zip::write::SimpleFileOptions;
@@ -230,4 +232,23 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
         assert_eq!(code, Refusal::Content);
         assert!(text.contains("another version"), "{text}");
     }
+}
+
+/// Two copies whose race files agree: the race mounts the one that is the host's file for
+/// file, and never the other, whatever order they are searched in.
+#[test]
+fn a_network_race_mounts_the_hosts_copy_and_never_the_joiners_differing_one() {
+    let (_h, host) = folder("mount-host", None);
+    let (_j, mine) = folder(
+        "mount-joiner",
+        Some(("strings/english.toml", "HELLO = \"howdy\"\n")),
+    );
+    let listed = [entry(&host, Vec::new())];
+    let pick = |candidates: &[&oag_mod::Mod]| {
+        found(candidates, Identity::Whole, &listed, std::iter::once(&mine))
+            .map(|mounted| mounted.iter().map(|m| m.label()).collect::<Vec<_>>())
+    };
+    assert_eq!(pick(&[&mine, &host]).unwrap(), [host.label()]);
+    assert!(pick(&[&mine]).is_err(), "not the host's mod");
+    assert!(race_layering(&[&mine], &listed, std::iter::empty()).is_err());
 }
