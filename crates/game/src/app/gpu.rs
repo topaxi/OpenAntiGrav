@@ -1035,9 +1035,8 @@ impl GpuContext for Gpu {
 
 /// [`Gpu`] without the window and the surface: what a worker thread may hold.
 ///
-/// `wgpu::Device` and `wgpu::Queue` are reference-counted and `Send + Sync` in
-/// wgpu 30, so these are the frame loop's own device and queue, not a second
-/// pair.
+/// `wgpu::Device` and `wgpu::Queue` are reference-counted and `Send + Sync`,
+/// so these are the frame loop's own device and queue, not a second pair.
 #[derive(Clone)]
 pub(crate) struct Handles {
     pub(crate) device: wgpu::Device,
