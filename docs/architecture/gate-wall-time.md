@@ -404,7 +404,9 @@ fingerprint (`scripts/test-data.py`, "The fingerprint"):
   (`DATA_UNREAD`; the selftest fails when a crate or asset names one), nested
   `.git`, and the files at the top of `data/`. A run that follows another in the
   same worktree prints which shared inputs changed.
-- **What now does, and did not.** `scripts/` (tests run them), every crate `.rs`
+- **What now does, and did not.** The scripts a test names, with what they import
+  (not all of `scripts/`: 23 of the last 60 merges touched it, 2 touched one of
+  these), every crate `.rs`
   for the census that reads sources (`SOURCE_READERS`), the kernel release and the
   Vulkan libraries. The first two were stale-skip holes, unreached only because
   nothing was ever skipped.

@@ -164,8 +164,8 @@ SOURCE_READERS = {
 
 # The repository paths outside `data/` a test reads at run time, found by
 # searching `crates/**/*.rs` for every top-level name as a path.
-# `crates/` is its non-`.rs` files: fixtures beside the tests. `scripts/` is
-# here because tests run them. Anything else - `packaging/`, `Cargo.toml` -
+# `crates/` is its non-`.rs` files: fixtures beside the tests. Scripts tests run
+# are found by name (`run_scripts`). Anything else - `packaging/`, `Cargo.toml` -
 # reaches a test only through `include_str!`/`include_bytes!` or the build, so
 # it is in the binary already. A test that starts reading a new top-level
 # directory adds it here.
@@ -174,7 +174,6 @@ REPO_INPUTS = (
     "assets/",
     "docs/",
     "schemas/",
-    "scripts/",
     "verification/",
     "web/",
     ".config/",
@@ -240,8 +239,37 @@ def git_files() -> list[str]:
     return sorted({p for p in out.decode().split("\0") if p})
 
 
+def run_scripts(files: list[str]) -> set[str]:
+    """The scripts a test can run or read: each one a crate names outside a
+    comment, and whatever those import or name from `scripts/`. Not the whole
+    directory: most changes there are to probes no test touches."""
+    present = {p for p in files if p.startswith("scripts/") and (ROOT / p).is_file()}
+    literal = re.compile(r"scripts/[A-Za-z0-9_.-]+")
+    imported = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][A-Za-z0-9_]*)", re.M)
+    found: set[str] = set()
+    for source in files:
+        if source.endswith(".rs") and source.startswith("crates/"):
+            try:
+                lines = (ROOT / source).read_text(errors="replace").splitlines()
+            except FileNotFoundError:
+                continue
+            for line in lines:
+                if not line.lstrip().startswith("//"):
+                    found.update(literal.findall(line))
+    queue = sorted(found & present)
+    found = set(queue)
+    while queue:
+        text = (ROOT / queue.pop()).read_text(errors="replace")
+        named = {*literal.findall(text), *(f"scripts/{m}.py" for m in imported.findall(text))}
+        for path in sorted((named & present) - found):
+            found.add(path)
+            queue.append(path)
+    return found
+
+
 def repo_inputs(files: list[str]) -> str:
-    """Every non-`.rs` file under `REPO_INPUTS`, by content."""
+    """Every non-`.rs` file under `REPO_INPUTS`, and every script a test runs,
+    by content."""
     sources = [p for p in files if p.endswith(".rs") and p.startswith("crates/")]
     named: set[str] = set()
     literal = re.compile(r"[A-Za-z0-9_./-]+\.md\b")
@@ -252,8 +280,9 @@ def repo_inputs(files: list[str]) -> str:
             continue
         named.update(re.sub(r"^(\.\./)+", "", m) for m in literal.findall(text))
     h = hashlib.blake2b(digest_size=20)
+    scripts = run_scripts(files)
     for path in files:
-        if path.endswith(".rs") or not path.startswith(REPO_INPUTS):
+        if path.endswith(".rs") or not (path.startswith(REPO_INPUTS) or path in scripts):
             continue
         if path.endswith(".md") and path not in named:
             continue
@@ -1092,6 +1121,13 @@ def selftest_inputs() -> None:
             raise AssertionError(f"{path} names {found[0]!r}: take it out of DATA_UNREAD")
         if path.endswith(".rs") and walks.search(text) and path not in listed:
             raise AssertionError(f"{path} walks crates/: add its binary to SOURCE_READERS")
+    reached = run_scripts(git_files())
+    for path in ("scripts/psarc.py", "scripts/ps3iso.py", "scripts/make-test-vpk.sh"):
+        assert path in reached, f"{path} is run by a test and is not an input"
+    assert "scripts/test-data.py" not in reached
+    for path in sources:
+        if path.endswith(".rs") and 'join("scripts")' in (ROOT / path).read_text():
+            raise AssertionError(f"{path} builds a script path in pieces: name it whole")
     for path in listed:
         assert walks.search((ROOT / path).read_text()), f"{path} no longer walks crates/"
 
