@@ -15,6 +15,7 @@
 //! - [`server_mods`]: the mods an `oag-server` races, from its `--mods` folder.
 //! - [`discovery`]: finding a LAN host (a UDP query and its answer).
 //! - [`lobby`]: the connections waiting for a LAN host's START.
+//! - `mod_share`: a LAN host's race mods sent to a joiner that lacks them.
 //! - [`serve`]: the race phase of a server, shared by `oag-server` and a hosting game.
 //! - `lan`: a game hosting a race in-process, native only.
 //! - [`host`]: the authoritative race and each person's input buffer.
@@ -38,6 +39,8 @@ pub mod lan;
 pub mod limits;
 pub mod link;
 pub mod lobby;
+#[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+pub mod mod_share;
 pub mod online;
 pub mod race;
 pub mod race_mods;

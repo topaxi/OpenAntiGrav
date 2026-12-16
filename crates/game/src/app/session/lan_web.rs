@@ -17,6 +17,8 @@ impl Session {
         self.play_navs(Some(Nav::Decline));
     }
 
+    pub(crate) fn lan_mods_answered(&mut self, _yes: bool) {}
+
     pub(crate) fn open_lan_join(&mut self) {
         self.play_navs(Some(Nav::Decline));
     }

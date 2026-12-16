@@ -44,6 +44,8 @@ pub(crate) enum Purpose {
     /// Ask the LAN host list's browser to look at the address typed
     /// (`session::lan`).
     LanAddress,
+    /// Whether to take the mods a LAN host races (`session::lan`).
+    LanMods,
     /// One answer of the online connect step (`session::online`).
     Online(OnlineField),
     /// Take the seat of an online race back (`session::online_rejoin`).

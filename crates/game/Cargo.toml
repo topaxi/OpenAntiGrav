@@ -87,7 +87,7 @@ oag-gpu.workspace = true
 # The front end: boot movies, menus, the HUD's font, the strings a screen
 # draws. `render.rs` rasterises the `Draw` list this crate emits.
 oag-mod.workspace = true
-oag-net = { workspace = true, features = ["client"] }
+oag-net = { workspace = true, features = ["client", "mod-share"] }
 semver = "1"
 oag-ui.workspace = true
 oag-ui-screens.workspace = true
@@ -222,7 +222,7 @@ oag-schema = { workspace = true, features = ["validate"] }
 # builds an example's dev-dependencies too, and `oag_android` and `oag_web` are shipped
 # examples, so the feature is kept off every target they build for.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dev-dependencies]
-oag-net = { workspace = true, features = ["client", "test-cheats"] }
+oag-net = { workspace = true, features = ["client", "mod-share", "test-cheats"] }
 
 # The Android entry point: the `cdylib` the NativeActivity loads. An example because `bin`
 # cannot be a cdylib and `cargo rustc` refuses to mix the two crate types; it exports the

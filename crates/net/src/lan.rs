@@ -66,6 +66,9 @@ pub struct Config {
     pub layering: Option<oag_source::layers::Layering>,
     /// The UDP port discovery queries are answered on; [`crate::discovery::PORT`] for a game.
     pub discovery_port: u16,
+    /// What a joiner that lacks one of `params.mods` is sent; `None` sends nothing.
+    #[cfg(feature = "mod-share")]
+    pub share: Option<crate::mod_share::Shelf>,
 }
 
 /// Where a hosted race is.
@@ -243,6 +246,10 @@ fn run(
 ) -> Result<String> {
     let stopped = || shared.2.load(Ordering::Relaxed);
     let mut lobby = Lobby::new();
+    #[cfg(feature = "mod-share")]
+    if let Some(shelf) = config.share.clone() {
+        lobby.share(shelf);
+    }
     lobby.join(Box::new(own));
     while !shared.1.load(Ordering::Relaxed) {
         if stopped() {
@@ -278,6 +285,7 @@ fn run(
     drop(responder);
     set(shared, Some(Phase::Loading), None);
     lobby.poll();
+    lobby.turn_away("the host started the race");
     let mut params = config.params.clone();
     params.people = u8::try_from(lobby.len().clamp(1, oag_gameplay::MAX_PLAYERS)).unwrap_or(1);
     // Each person flies the ship they asked for, in the order they are seated; the host's own

@@ -37,6 +37,17 @@ fn lacking(names: impl Iterator<Item = String>, strings: &StringTable) -> String
     )
 }
 
+/// Whether the only thing between this machine and `host` is race mods it does not have,
+/// which the host may send: a free seat, the same title and build, and a mod list that hashes
+/// as the host says.
+#[must_use]
+pub fn fetchable(local: &Local<'_>, host: &Advert) -> bool {
+    compat(local, host) == Compat::OtherContent
+        && host.people < host.max
+        && oag_net::race_mods::overall_hash(&host.mods) == host.content
+        && !missing(&host.mods, local.installed).is_empty()
+}
+
 /// The reason line for a state that cannot be joined, `None` for [`Compat::Joinable`].
 /// `absent` are the mods the host lists that this machine does not have: they name a
 /// content difference.
@@ -113,9 +124,10 @@ pub fn fill(
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
             .collect(),
-        states
+        hosts
             .iter()
-            .map(|state| *state != Compat::Joinable)
+            .zip(&states)
+            .map(|(host, state)| *state != Compat::Joinable && !fetchable(local, host))
             .collect(),
     );
     states

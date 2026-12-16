@@ -10,6 +10,17 @@
 use crate::link::Link;
 use crate::wire::{Control, PROTOCOL};
 
+/// The most connections a lobby keeps that have not said hello; past it the oldest is
+/// closed. **Chosen.**
+const MAX_JOINING: usize = 48;
+
+/// A connection that has not said hello.
+struct Joining {
+    link: Box<dyn Link>,
+    #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+    mods: crate::mod_share::Session,
+}
+
 struct Waiting {
     name: String,
     team: String,
@@ -20,8 +31,11 @@ struct Waiting {
 #[derive(Default)]
 pub struct Lobby {
     /// Connected, hello not read yet.
-    joining: Vec<Box<dyn Link>>,
+    joining: Vec<Joining>,
     waiting: Vec<Waiting>,
+    /// What a joiner that lacks a race mod is sent; absent, nothing is.
+    #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+    shelf: Option<crate::mod_share::Shelf>,
 }
 
 impl Lobby {
@@ -31,23 +45,56 @@ impl Lobby {
         Self::default()
     }
 
+    /// Sends `shelf`'s mods to a joiner that asks for them before its hello.
+    #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+    pub fn share(&mut self, shelf: crate::mod_share::Shelf) {
+        self.shelf = Some(shelf);
+    }
+
     /// A new connection. It waits when its hello arrives.
     pub fn join(&mut self, link: Box<dyn Link>) {
-        self.joining.push(link);
+        if self.joining.len() >= MAX_JOINING {
+            self.joining.remove(0);
+        }
+        self.joining.push(Joining {
+            link,
+            #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+            mods: crate::mod_share::Session::default(),
+        });
+    }
+
+    /// Refuses every connection that has not said hello, saying why.
+    pub fn turn_away(&mut self, reason: &str) {
+        for mut joining in std::mem::take(&mut self.joining) {
+            joining.link.send_control(&Control::Reject {
+                reason: reason.to_string(),
+            });
+        }
     }
 
     /// Reads hellos, refuses a protocol this build does not speak, and forgets a
     /// connection that closed while it waited.
     pub fn poll(&mut self) {
         let mut still = Vec::new();
-        for mut link in std::mem::take(&mut self.joining) {
-            let Some(message) = link.recv_control() else {
-                if link.closed().is_none() {
-                    still.push(link);
+        for mut joining in std::mem::take(&mut self.joining) {
+            let message = joining.link.recv_reliable();
+            #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+            let message = match self.share_step(&mut joining, message) {
+                Ok(rest) => rest,
+                Err(reason) => {
+                    log::warn!("net: refused a connection: {reason}");
+                    joining.link.send_control(&Control::Reject { reason });
+                    continue;
+                }
+            };
+            let Some(bytes) = message else {
+                if joining.link.closed().is_none() {
+                    still.push(joining);
                 }
                 continue;
             };
-            let reason = match message {
+            let mut link = joining.link;
+            let reason = match Control::decode(&bytes) {
                 Ok(Control::Hello {
                     protocol,
                     name,
@@ -69,6 +116,30 @@ impl Lobby {
         self.joining = still;
         self.waiting
             .retain(|waiting| waiting.link.closed().is_none());
+    }
+
+    /// The mod exchange of one connection: its message taken, what is due to it sent.
+    /// Returns a message that is not part of it.
+    #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
+    fn share_step(
+        &self,
+        joining: &mut Joining,
+        message: Option<Vec<u8>>,
+    ) -> Result<Option<Vec<u8>>, String> {
+        use crate::mod_share::wire::{Message, TAG};
+        let Some(shelf) = &self.shelf else {
+            return Ok(message);
+        };
+        let rest = match message {
+            Some(bytes) if bytes.first() == Some(&TAG) => {
+                let message = Message::decode(&bytes).map_err(|e| e.to_string())?;
+                joining.mods.take(message, shelf)?;
+                None
+            }
+            other => other,
+        };
+        joining.mods.pump(joining.link.as_mut(), shelf)?;
+        Ok(rest)
     }
 
     /// Who is waiting, in the order they will be seated.

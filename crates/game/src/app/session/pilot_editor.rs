@@ -553,6 +553,10 @@ impl Session {
             self.lan_address_entered(&finished.text);
             return;
         }
+        if finished.purpose == Purpose::LanMods {
+            self.lan_mods_answered(finished.text != DECLINED);
+            return;
+        }
         if finished.purpose == Purpose::CampaignName {
             self.campaign_named(&finished.text);
             return;
@@ -618,6 +622,7 @@ impl Session {
                 self.reload_pilot_roster(None);
             }
             Purpose::LanAddress
+            | Purpose::LanMods
             | Purpose::Online(_)
             | Purpose::RejoinRace
             | Purpose::CampaignName
@@ -766,7 +771,8 @@ impl Session {
             Outcome::Cancelled => {
                 let prompt = stage.prompt.take()?;
                 // Declining the offer to rejoin is an answer, not a dismissal: the record goes.
-                (prompt.purpose == Purpose::RejoinRace).then(|| Finished {
+                // So is declining a LAN host's mods: the connection closes.
+                matches!(prompt.purpose, Purpose::RejoinRace | Purpose::LanMods).then(|| Finished {
                     purpose: prompt.purpose,
                     text: DECLINED.to_string(),
                 })

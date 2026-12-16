@@ -273,6 +273,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         build: "test".into(),
         content: 0,
         discovery_port,
+        share: None,
     })
     .expect("hosts");
     let mut ada = Client::connect(Box::new(own_link) as Box<dyn Link>, "Ada");

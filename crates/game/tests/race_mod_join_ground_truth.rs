@@ -103,6 +103,7 @@ fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
         content: facts.content(),
         layering: Some(layering),
         discovery_port,
+        share: None,
     }
 }
 

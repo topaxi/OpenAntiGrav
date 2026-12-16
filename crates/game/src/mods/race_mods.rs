@@ -97,11 +97,40 @@ impl Mods {
     ///
     /// [`Missing`], naming each listed mod that is not installed.
     pub fn race_layering(&self, title: &str, listed: &[RaceMod]) -> Result<Layering, Missing> {
+        self.race_layering_with(title, listed, &[])
+    }
+
+    /// [`Self::race_layering`] with `received`, the mods a LAN host sent for its races, as
+    /// further candidates. They are no part of this machine's own set: nothing else here
+    /// ever sees them.
+    ///
+    /// # Errors
+    ///
+    /// [`Missing`], naming each listed mod that is neither installed nor received.
+    pub fn race_layering_with(
+        &self,
+        title: &str,
+        listed: &[RaceMod],
+        received: &[oag_mod::Mod],
+    ) -> Result<Layering, Missing> {
+        let slug = slug_of(title);
+        let mut candidates = self.race_candidates(&slug);
+        candidates.extend(race_candidates(received.iter(), &slug));
         race_layering(
-            &self.race_candidates(&slug_of(title)),
+            &candidates,
             listed,
             self.player().filter(|m| !changes_a_race(m)),
         )
+    }
+
+    /// The installed race mods for the title named `title`, on or off: what a LAN host packs
+    /// from for a joiner that lacks one.
+    #[must_use]
+    pub fn installed_race_mods(&self, title: &str) -> Vec<oag_mod::Mod> {
+        self.race_candidates(&slug_of(title))
+            .into_iter()
+            .cloned()
+            .collect()
     }
 
     /// The entries a recording of a race lists: of the `mounted` mod ids, those that change a
@@ -164,7 +193,30 @@ impl Mods {
         recorded: &[ActiveMod],
         network: bool,
     ) -> Result<Layering, Missing> {
-        let mut mounted = self.replay_set(listed)?;
+        self.replay_layering_with(listed, recorded, network, &[])
+    }
+
+    /// [`Self::replay_layering`] with `received`, a LAN host's mods, as further candidates for
+    /// the recording of a race joined with them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::replay_layering`].
+    pub fn replay_layering_with(
+        &self,
+        listed: &[RaceMod],
+        recorded: &[ActiveMod],
+        network: bool,
+        received: &[oag_mod::Mod],
+    ) -> Result<Layering, Missing> {
+        let mut installed: Vec<&oag_mod::Mod> =
+            self.player.iter().filter(|m| changes_a_sim(m)).collect();
+        installed.extend(received.iter().filter(|m| changes_a_sim(m)));
+        let mut mounted = found(
+            &installed,
+            listed,
+            self.player().filter(|m| !changes_a_load(m)),
+        )?;
         mounted.sort_by_key(|m| {
             recorded
                 .iter()
@@ -208,13 +260,53 @@ pub fn mount_for_replay(
     picks: &ModSettings,
 ) -> anyhow::Result<()> {
     let mods = Mods::load(switches)?;
-    options.race_layering =
-        Some(mods.replay_layering(&header.race_mods, &header.active_mods, options.network)?);
+    let received = if options.network {
+        received_for(&mods, &header.race_mods)
+    } else {
+        Vec::new()
+    };
+    options.race_layering = Some(mods.replay_layering_with(
+        &header.race_mods,
+        &header.active_mods,
+        options.network,
+        &received,
+    )?);
     #[cfg(feature = "extensions")]
     crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods);
     #[cfg(not(feature = "extensions"))]
     let _ = picks;
     Ok(())
+}
+
+/// The folder of the mods LAN hosts have sent this machine. No mod search reads it.
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn received_cache() -> oag_net::mod_share::Cache {
+    oag_net::mod_share::Cache::at(oag_source::cache::default_received_mods_cache_dir())
+}
+
+/// Those of `listed` that are not installed and that a LAN host has sent before, checked
+/// again: what the recording of a joined race may also mount.
+fn received_for(mods: &Mods, listed: &[RaceMod]) -> Vec<oag_mod::Mod> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let installed: Vec<ContentHash> = mods
+            .player
+            .iter()
+            .filter(|m| changes_a_sim(m))
+            .map(content_hash)
+            .collect();
+        let cache = received_cache();
+        oag_replay::missing(listed, &installed)
+            .into_iter()
+            .filter_map(|m| cache.lookup(m.hash))
+            .collect()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (mods, listed);
+        Vec::new()
+    }
 }
 
 /// [`Mods::race_layering`] of `params`' race over the mods `switches` see: what every machine
