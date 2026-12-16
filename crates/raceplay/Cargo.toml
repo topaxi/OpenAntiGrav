@@ -72,6 +72,7 @@ png = { workspace = true, optional = true }
 dirs = "7"
 log.workspace = true
 serde.workspace = true
+# A race mod's identity (`race_mods::mounting`).
 sha2 = "0.11"
 toml.workspace = true
 # `crate::pilots` writes a hand-authored pilot file back byte-for-byte; see its module doc.
