@@ -174,8 +174,10 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
     audio.finish().expect("writing the dump");
     let file = std::fs::read(&wav).expect("the dump");
     let samples: Vec<f32> = file[44..]
-        .chunks_exact(2)
-        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0)
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
         .collect();
     let rate = audio.output().sample_rate() as usize;
     let levels = samples
