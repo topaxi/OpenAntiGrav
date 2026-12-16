@@ -43,6 +43,16 @@ impl Lacking<'_> {
     pub fn is_empty(&self) -> bool {
         self.absent.is_empty() && self.differing.is_empty()
     }
+
+    /// Every entry that is lacking, either way: what a joiner asks a LAN host to send.
+    #[must_use]
+    pub fn wanted(&self) -> Vec<RaceMod> {
+        self.differing
+            .iter()
+            .chain(&self.absent)
+            .map(|&m| m.clone())
+            .collect()
+    }
 }
 
 /// Sorts the entries of `listed` that no mod of `installed` is, file for file.

@@ -464,13 +464,7 @@ fn take_the_hosts_mods(
     joiner_mods: &Mods,
 ) -> (oag_net::wt::WtLink, Vec<oag_mod::Mod>) {
     let facts = joiner_mods.race_facts(TITLE, &Default::default());
-    let lacked = lacking(&advert.mods, &facts.installed);
-    let wanted: Vec<_> = lacked
-        .differing
-        .into_iter()
-        .chain(lacked.absent)
-        .cloned()
-        .collect();
+    let wanted = lacking(&advert.mods, &facts.installed).wanted();
     assert_eq!(
         wanted.len(),
         1,

@@ -248,7 +248,11 @@ fn a_network_recording_whose_mod_is_gone_opens_in_pose_view() {
         .path();
     let mut replay = recording(&run);
     assert!(
-        replay.header.race_mods.iter().any(|m| m.id == "oag.rebalance"),
+        replay
+            .header
+            .race_mods
+            .iter()
+            .any(|m| m.id == "oag.rebalance"),
         "{:?}",
         replay.header.race_mods
     );

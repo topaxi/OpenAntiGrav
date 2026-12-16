@@ -121,13 +121,7 @@ impl Session {
     /// Connects to `host` off the frame thread, asking for what this machine lacks of it.
     pub(super) fn connect_lan_host(&mut self, browser: Browser, host: Found) {
         let wanted: Vec<RaceMod> = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
-            let lacked = lacking(&host.advert.mods, &facts.race.installed);
-            lacked
-                .differing
-                .into_iter()
-                .chain(lacked.absent)
-                .cloned()
-                .collect()
+            lacking(&host.advert.mods, &facts.race.installed).wanted()
         });
         let addr = host.addr.to_string();
         let certificate = host.advert.hash;
