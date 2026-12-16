@@ -3563,6 +3563,7 @@ dependencies = [
  "url",
  "web-time",
  "web-transport-quinn",
+ "zip",
 ]
 
 [[package]]

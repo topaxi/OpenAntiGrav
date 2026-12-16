@@ -16,6 +16,7 @@ mod anticheat;
 mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
+mod mod_share;
 mod loopback;
 mod net_ground_truth;
 mod online;

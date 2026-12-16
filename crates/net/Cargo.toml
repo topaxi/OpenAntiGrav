@@ -70,6 +70,8 @@ oag-mod.workspace = true
 semver = "1"
 oag-tables.workspace = true
 oag-testdata.workspace = true
+# A hostile host's packages, built by hand in `tests/mod_share.rs`.
+zip = { version = "9.5.0", default-features = false, features = ["deflate", "zstd"] }
 
 [lints]
 workspace = true
