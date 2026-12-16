@@ -277,4 +277,12 @@ fn a_two_cell_button_is_hit_on_its_own_cells_and_not_the_hexagons() {
             "({dc}, {dr})"
         );
     }
+    // Inside the rhombus's box but on the cell to its left: what a box test
+    // would take for the button.
+    let corner = camera.project([
+        (first.0 as f32 - 0.8) * CELL_DX,
+        first.1 as f32 * CELL_DY - 0.25,
+        0.5,
+    ]);
+    assert_eq!(frontend.campaign.hit_at(corner), None, "the box's corner");
 }
