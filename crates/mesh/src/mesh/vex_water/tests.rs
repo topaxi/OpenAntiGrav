@@ -63,7 +63,7 @@ fn the_tangent_is_world_x_made_perpendicular() {
     assert!(leaning[0] < 255 && leaning[1] < 128, "{leaning:?}");
 }
 
-use super::super::{AnimTrack, Bounds, DrawCall, Emissive, GpuVertex};
+use super::super::{AnimTrack, Bounds, Emissive, GpuVertex};
 
 /// A level sheet of two triangles over `[0, 200]` on `x` and `z`, one texture `"sea"`, whose
 /// texture coordinate is `uv(x, z)` and whose batch carries `track` (or none).
@@ -248,4 +248,35 @@ fn a_surface_with_no_steady_track_keeps_the_still_taps() {
             assert_eq!(laid.scale, [original.scale[0] * k, original.scale[1] * k]);
         }
     }
+}
+
+/// A blended and a cutout batch of a listed texture become opaque water, as a solid one does, and
+/// a blended batch of another texture stays where it was.
+#[test]
+fn a_blended_batch_of_a_listed_texture_is_water_too() {
+    let blended = |model: &mut Model| {
+        let mut draw = model.draws.pop().expect("the sheet's one draw");
+        draw.blend = Some(oag_vex::vex::BlendClass::AlphaOver);
+        draw.depth_point = Some([100.0, 0.0, 100.0]);
+        model.transparent_draws.push(draw);
+    };
+    let mut model = sheet(|x, z| [x, z], None);
+    blended(&mut model);
+    let report = enhanced(&mut model, &["sea"]);
+    assert_eq!((report.draws, report.vertices), (1, 4));
+    assert!(model.transparent_draws.is_empty());
+    assert_eq!(model.draws.len(), 1);
+    assert!(model.draws[0].blend.is_none() && model.draws[0].depth_point.is_none());
+
+    let mut cutout = sheet(|x, z| [x, z], None);
+    let mut draw = cutout.draws.pop().expect("the sheet's one draw");
+    draw.alpha_test_ref = Some(0.5);
+    cutout.alpha_tested_draws.push(draw);
+    assert_eq!(enhanced(&mut cutout, &["sea"]).draws, 1);
+    assert!(cutout.alpha_tested_draws.is_empty() && cutout.draws[0].alpha_test_ref.is_none());
+
+    let mut other = sheet(|x, z| [x, z], None);
+    blended(&mut other);
+    assert_eq!(enhanced(&mut other, &["foam"]).draws, 0);
+    assert_eq!((other.draws.len(), other.transparent_draws.len()), (0, 1));
 }

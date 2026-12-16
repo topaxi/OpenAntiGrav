@@ -18,7 +18,7 @@
 
 use std::sync::Arc;
 
-use super::{Model, ModelTexture, PROGRAM_WATER, Texels, slots, water_normal};
+use super::{DrawCall, Model, ModelTexture, PROGRAM_WATER, Texels, slots, water_normal};
 use crate::mesh::rcs::{Tap, lay, sea_block};
 
 /// `program[1]` of an enhanced water entry: the family `shade.wesl` and `water.wesl` branch on.
@@ -265,7 +265,7 @@ pub fn is_tagged(model: &Model) -> bool {
         .any(|entry| entry.program == [PROGRAM_WATER, ENHANCED_KIND])
 }
 
-/// Draws every opaque batch of `model` that binds one of `names` as enhanced water.
+/// Draws every batch of `model` that binds one of `names` as enhanced water.
 ///
 /// See [`lay_on`] for what a tagged slot gets.
 pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
@@ -407,6 +407,28 @@ const OPEN_SEA: Surface = Surface {
     glint: OPEN_SEA_GLINT,
 };
 
+/// Makes the blended and cutout draws of a slot `is_water` accepts opaque ones. The PS2 pressing
+/// authors an alpha in a river's texture where the PSP's is solid, and enhanced water covers what
+/// is under it on both (`docs/rendering/water.md`, "Enhanced").
+fn make_opaque(model: &mut Model, is_water: impl Fn(usize) -> bool) {
+    let mut taken = Vec::new();
+    for list in [&mut model.alpha_tested_draws, &mut model.transparent_draws] {
+        taken.extend(list.extract_if(.., |draw| draw.texture.is_some_and(&is_water)));
+    }
+    if taken.is_empty() {
+        return;
+    }
+    model.draws.extend(taken.into_iter().map(|draw| DrawCall {
+        blend: None,
+        blend_state: None,
+        alpha_test_ref: None,
+        depth_point: None,
+        layer: oag_vex::vex::LAYER_DEFAULT,
+        ..draw
+    }));
+    model.sort_by_layer();
+}
+
 /// Tags the texture slots `wanted` marks.
 ///
 /// Per tagged texture slot: a three-entry glow-table block (the colour is the texture's own
@@ -415,6 +437,10 @@ const OPEN_SEA: Surface = Surface {
 /// vertex at `+z`), a normal from its triangles, turned to face up.
 fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
     let mut report = Report::default();
+    let textures = model.textures.clone();
+    make_opaque(model, |slot| {
+        wanted.get(slot) == Some(&true) && textures[slot].as_deref().and_then(mean_colour).is_some()
+    });
     let map = Arc::new(water_normal::texture(SEED));
     let mut entry_of: Vec<Option<u32>> = vec![None; model.textures.len()];
     for (slot, texture) in model.textures.iter().enumerate() {

@@ -1346,6 +1346,15 @@ K's two listed textures are not the open sea**: the 21 draws they tag are the se
 sheets, which the original's rows show only from sections 7 to 24. Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
 is found there too (12 / 4,775).
 
+**A blended river (Pulse PS2, `16_Track`, 2026-12-16).** The PS2's `water` is a 128 x 128 texture
+with an alpha (0.07 to 1, mean 0.68) on one blended batch of 77 vertices; the PSP's is 32 x 32,
+solid, on an opaque batch of 75. `enhanced` took opaque batches only, so on PS2 the original river
+stayed. A blended or cutout batch of a listed texture is now drawn opaque as enhanced water
+(`mesh::vex_water::make_opaque`), as on the PSP: the bed under the PS2 river no longer shows
+through. `original` and `off` keep the blend. Test:
+`the_ps2_pressing_draws_the_16_track_river_enhanced`; seen on a frame from above (camera
+`-760,300,-750`) and from the bank, beside the PSP's.
+
 **What a player sees.** Moa Therma from above: the near-black plane becomes a dark slate sea
 with moving ripples and bright glints (40% of the frame is sea; over it two frames 2 s apart,
 ticks 2 and 122, differ by a mean 18.7 levels against 3.1 under `off`, the rest the sky).
@@ -1527,9 +1536,9 @@ mean:
 | Pure | `01_Vineta_K` | `AAdc_Water` (9), `AAdc_WaterDark` (12), the open sea (24) | none | none | 0 | |
 | Pure | `07_Blue_Ridge` | the lake's `sea` node (1) | none | none | 0 | |
 
-Every other Pulse and Pure circuit lists no `enhanced` surface. Pulse PS2's `16_Track` tags no
-water batch (its river's texture is not bound there), and Pure's reversed files did not load under this loader, so
-neither has a row. **The mean hides a spread**: `06_Track` is a ring of batches whose texture
+Every other Pulse and Pure circuit lists no `enhanced` surface. Pulse PS2's `16_Track`
+river flows as the PSP's does, (-11.79, -23.14) (its blended batch is taken since 2026-12-16, "Enhanced"), and
+Pure's reversed files did not load under this loader, so they have no row. **The mean hides a spread**: `06_Track` is a ring of batches whose texture
 coordinates point every way (89 degrees between the widest triangle and the mean), and `16_Track`'s
 river bends (48 degrees), so each surface is carried one way where the original's texture runs in
 many; the river's picture below agrees with the original's at its bend (the correlation of its

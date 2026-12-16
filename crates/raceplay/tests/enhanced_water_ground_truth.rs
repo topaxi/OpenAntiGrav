@@ -403,6 +403,20 @@ fn the_16_track_river_is_drawn_enhanced() {
     );
 }
 
+/// The PS2 river's texture carries an alpha and its batch is blended, where the PSP's is opaque:
+/// enhanced water takes it all the same (`docs/rendering/water.md`, "Enhanced").
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_ps2_pressing_draws_the_16_track_river_enhanced() {
+    let _ = check(
+        "pulse-ps2-eu.chd",
+        "VENOM",
+        "16_Track",
+        r"Data\Environments\16_Track\track.vex",
+        77,
+    );
+}
+
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
 fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
@@ -490,6 +504,12 @@ const FLOWS: &[(&str, &str, &str, Option<[f32; 2]>)] = &[
     ),
     ("pulse-ps2-eu.chd", "06_Track", "sea", Some([-5.05, 5.05])),
     ("pulse-ps2-eu.chd", "14_Track", "NewSeaTest", None),
+    (
+        "pulse-ps2-eu.chd",
+        "16_Track",
+        "water",
+        Some([-11.79, -23.14]),
+    ),
     (PURE, "01_Vineta_K", "AAdc_Water", None),
     (PURE, "01_Vineta_K", "AAdc_WaterDark", None),
 ];
