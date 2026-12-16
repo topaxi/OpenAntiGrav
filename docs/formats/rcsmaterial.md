@@ -2937,7 +2937,7 @@ share material names.**
   `psp2_glow_ground_truth` pins the draw on both). Not wired: Pulse's start laser (`startline_laser_ADD_GLOW`) stamps the glow mask
   (`crates/game/tests/glow_stamp_ground_truth.rs`); whether HD's `cf_startbeam_glow` does is not documented, and the psp2
   path stamps for no draw, so the beam is additive but does not bloom through a mask.
-  The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque; why was not chased.
+  The texture's own alpha is 0.13 to 0.57, yet the alpha-over draw read near-opaque: the draw took the lit path (lightmap and sun added), which its fragment programs do not read; see 2048-material-params.md, "The start beam is unlit".
 - **2048's muzzle flash material is inherited by equivalence too.** `Data\Weapons2048\hd_muzzleflash.rcsmodel`
   binds `wo2048_muzzleflash` where HD's and Omega's copies bind `hd_muzzleflash`; the picture is the same
   `pulse_muzzleflash_glow`. Drawn alpha-over it read as a brown patch on the Cannon's muzzle;
