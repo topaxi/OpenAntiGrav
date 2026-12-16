@@ -49,6 +49,7 @@ pub struct Pipeline {
     occlusion_layout: wgpu::BindGroupLayout,
     textures: [wgpu::TextureView; 3],
     sprite_texture: wgpu::TextureView,
+    sprite_lod_bias: f32,
     mask: wgpu::TextureView,
     sampler: wgpu::Sampler,
     vertices: wgpu::Buffer,
@@ -59,12 +60,16 @@ pub struct Pipeline {
     views: std::cell::RefCell<Vec<View>>,
 }
 
+/// What every flare texture is stored as.
+const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     label: &str,
     atlas: &Atlas,
     format: wgpu::TextureFormat,
+    chain: bool,
 ) -> Option<wgpu::TextureView> {
     let base = atlas.levels.first()?;
     if atlas.width == 0
@@ -73,6 +78,19 @@ fn upload(
     {
         return None;
     }
+    // The levels in `atlas.levels` each at their stored size, stopping at the first that is not.
+    let levels = if chain {
+        (0..atlas.levels.len())
+            .take_while(|&n| {
+                let (w, h) = ((atlas.width >> n).max(1), (atlas.height >> n).max(1));
+                atlas.levels[n].len() == (w * h * 4) as usize
+            })
+            .count()
+            .max(1)
+    } else {
+        1
+    };
+    let data: Vec<u8> = atlas.levels[..levels].concat();
     let texture = device.create_texture_with_data(
         queue,
         &wgpu::TextureDescriptor {
@@ -82,7 +100,7 @@ fn upload(
                 height: atlas.height,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: levels as u32,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
@@ -91,7 +109,7 @@ fn upload(
             texture_binding_view_dimension: None,
         },
         wgpu::util::TextureDataOrder::MipMajor,
-        base,
+        &data,
     );
     Some(texture.create_view(&wgpu::TextureViewDescriptor::default()))
 }
@@ -163,21 +181,17 @@ impl Pipeline {
                 queue,
                 "sun flare atlas",
                 atlas,
-                wgpu::TextureFormat::Rgba8Unorm,
+                TEXTURE_FORMAT,
+                false,
             )?,
-            upload(
-                device,
-                queue,
-                "sun flare rays",
-                rays,
-                wgpu::TextureFormat::Rgba8Unorm,
-            )?,
+            upload(device, queue, "sun flare rays", rays, TEXTURE_FORMAT, false)?,
             upload(
                 device,
                 queue,
                 "sun flare h ray",
                 ray2,
-                wgpu::TextureFormat::Rgba8Unorm,
+                TEXTURE_FORMAT,
+                false,
             )?,
         ];
         let blank = Atlas {
@@ -190,7 +204,8 @@ impl Pipeline {
             queue,
             "sprite flare",
             setup.sprite_texture.as_ref().unwrap_or(&blank),
-            wgpu::TextureFormat::Rgba8Unorm,
+            TEXTURE_FORMAT,
+            true,
         )?;
         let (mode, stale, scale, mask) = match &setup.occlusion {
             // The mask is BC7 sRGB: the hardware decodes it before the mean, which its
@@ -207,19 +222,14 @@ impl Pipeline {
                     "sun mask",
                     mask,
                     wgpu::TextureFormat::Rgba8UnormSrgb,
+                    false,
                 )?,
             ),
             Occlusion::Query { .. } => (
                 1.0,
                 0.0,
                 0.0,
-                upload(
-                    device,
-                    queue,
-                    "sun mask",
-                    &blank,
-                    wgpu::TextureFormat::Rgba8Unorm,
-                )?,
+                upload(device, queue, "sun mask", &blank, TEXTURE_FORMAT, false)?,
             ),
         };
         let vertex_fragment = wgpu::ShaderStages::VERTEX | FRAGMENT;
@@ -340,6 +350,7 @@ impl Pipeline {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
@@ -361,6 +372,7 @@ impl Pipeline {
             occlusion_layout,
             textures,
             sprite_texture,
+            sprite_lod_bias: setup.sprite_lod_bias,
             mask,
             sampler,
             vertices,
@@ -545,7 +557,7 @@ impl Pipeline {
             params.extend([probe.centre[0], probe.centre[1], probe.radius, probe.depth]);
         }
         queue.write_buffer(&view.params, 0, bytemuck::cast_slice(&params));
-        let mut flare_params = vec![self.mode, 0.0, 0.0, 0.0];
+        let mut flare_params = vec![self.mode, self.sprite_lod_bias, 0.0, 0.0];
         if let Some((law, view_projection, right, up)) = placement.sprite_view {
             flare_params.extend(view_projection.to_cols_array());
             flare_params.extend([right.x, right.y, right.z, 0.0, up.x, up.y, up.z, 0.0]);

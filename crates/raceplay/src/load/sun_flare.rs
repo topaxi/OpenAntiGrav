@@ -144,6 +144,7 @@ pub(super) fn read(
         occlusion,
         textures,
         sprite_texture: None,
+        sprite_lod_bias: 0.0,
     };
     report.push(format!(
         "sun flare: {name}: direction ({:.3}, {:.3}, {:.3}), Sun color ({:.3}, {:.3}, {:.3}), \
@@ -179,13 +180,21 @@ pub(super) fn attach_sprites(
         report.push("engine flare sprite: no texture decoded, none drawn".into());
         return;
     };
+    // A title whose loader biases its textures samples the file's own chain under that bias.
+    let mut levels = vec![texture.rgba.clone()];
+    if texture.lod_bias != 0.0 {
+        levels.extend(texture.mips.iter().cloned());
+    }
     let atlas = Atlas {
         width: texture.width,
         height: texture.height,
-        levels: vec![texture.rgba.clone()],
+        levels,
     };
     match setup {
-        Some(setup) => setup.sprite_texture = Some(atlas),
-        None => *setup = Some(Box::new(Setup::sprites_only(atlas))),
+        Some(setup) => {
+            setup.sprite_texture = Some(atlas);
+            setup.sprite_lod_bias = texture.lod_bias;
+        }
+        None => *setup = Some(Box::new(Setup::sprites_only(atlas, texture.lod_bias))),
     }
 }
