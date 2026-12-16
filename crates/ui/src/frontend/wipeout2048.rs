@@ -82,6 +82,33 @@ impl Frontend {
         self.navs.push(Nav::Touch(cue));
     }
 
+    /// Where the focus stands on a 2048 screen: the screen and every control's cursor on it.
+    pub(super) fn focus_mark(&self) -> FocusMark {
+        FocusMark {
+            screen: self.machine.current().map(str::to_string),
+            sounds: self.navs.len(),
+            at: [
+                self.touch.selected,
+                self.campaign.selected,
+                self.touch.audio_slider,
+                self.touch.camera_row,
+            ],
+            team: self.in_wipeout2048().then(|| self.team_shown()),
+        }
+    }
+
+    /// Raises [`TouchCue::Focus`] when the focus left `before` and nothing else was heard for it.
+    pub(super) fn hear_focus(&mut self, before: Option<FocusMark>) {
+        let Some(before) = before.filter(|_| self.in_wipeout2048()) else {
+            return;
+        };
+        let now = self.focus_mark();
+        let quiet = now.screen == before.screen && now.sounds == before.sounds;
+        if quiet && (now.at != before.at || now.team != before.team) {
+            self.touch_sound(TouchCue::Focus);
+        }
+    }
+
     /// The sounds a screen makes as it comes up.
     pub(super) fn entered_2048(&mut self, name: &str) {
         match name {
@@ -355,4 +382,13 @@ impl Frontend {
             _ => self.draw_screen_at(current, self.on_screen_for),
         }
     }
+}
+
+/// What [`Frontend::hear_focus`] compares: a new screen, or a sound queued since, has already
+/// been heard.
+pub(super) struct FocusMark {
+    screen: Option<String>,
+    sounds: usize,
+    at: [usize; 4],
+    team: Option<(usize, usize)>,
 }

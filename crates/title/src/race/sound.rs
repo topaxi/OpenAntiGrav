@@ -412,6 +412,9 @@ pub struct FrontEndSounds {
 /// The cue names of a touch front end, one per `oag_gameplay::cue::TouchCue`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TouchCues {
+    /// Every move of the focus, on any screen, by any device; `None` is silent. It stands in
+    /// for [`MenuCues`]'s four cursor names, which are not read on a title with these cues.
+    pub focus: Option<&'static str>,
     /// A tile or button tapped.
     pub select: &'static str,
     /// An event card's Launch, or a results screen's continue.
