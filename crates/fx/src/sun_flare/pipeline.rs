@@ -209,20 +209,18 @@ impl Pipeline {
                     wgpu::TextureFormat::Rgba8UnormSrgb,
                 )?,
             ),
-            Occlusion::Query { .. } => {
-                (
-                    1.0,
-                    0.0,
-                    0.0,
-                    upload(
-                        device,
-                        queue,
-                        "sun mask",
-                        &blank,
-                        wgpu::TextureFormat::Rgba8Unorm,
-                    )?,
-                )
-            }
+            Occlusion::Query { .. } => (
+                1.0,
+                0.0,
+                0.0,
+                upload(
+                    device,
+                    queue,
+                    "sun mask",
+                    &blank,
+                    wgpu::TextureFormat::Rgba8Unorm,
+                )?,
+            ),
         };
         let vertex_fragment = wgpu::ShaderStages::VERTEX | FRAGMENT;
         let flare_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -238,11 +236,7 @@ impl Pipeline {
                     wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 ),
                 entry(5, VERTEX, texture(false, false)),
-                entry(
-                    6,
-                    FRAGMENT,
-                    texture(multisampled, false),
-                ),
+                entry(6, FRAGMENT, texture(multisampled, false)),
                 entry(7, FRAGMENT, texture(false, true)),
             ],
         });
@@ -250,11 +244,7 @@ impl Pipeline {
             label: Some("sun occlusion"),
             entries: &[
                 entry(0, FRAGMENT, UNIFORM),
-                entry(
-                    1,
-                    FRAGMENT,
-                    texture(multisampled, false),
-                ),
+                entry(1, FRAGMENT, texture(multisampled, false)),
                 entry(2, FRAGMENT, texture(false, false)),
                 entry(3, FRAGMENT, texture(false, false)),
             ],
@@ -628,7 +618,14 @@ impl Pipeline {
             .zip(words.as_chunks_mut::<{ 6 * VERTEX_FLOATS }>().0[quad_count..].iter_mut())
         {
             // The quad's six corners as `Exhaust`'s `quad` winds them: bl, br, tl, br, tr, tl.
-            let corners = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+            let corners = [
+                (-1.0, -1.0),
+                (1.0, -1.0),
+                (-1.0, 1.0),
+                (1.0, -1.0),
+                (1.0, 1.0),
+                (-1.0, 1.0),
+            ];
             for (v, (sx, sy)) in out.chunks_exact_mut(VERTEX_FLOATS).zip(corners) {
                 let floats = [
                     sx,

@@ -271,7 +271,10 @@ impl Race {
     /// `oag_fx::sun_flare`), or `None` where the title draws its sprite as HD does or no craft
     /// has one. `skip` names the crafts the scene draws none for (a wreck).
     #[must_use]
-    pub fn sprite_flares(&self, skip: impl Fn(usize) -> bool) -> Option<oag_fx::sun_flare::Sprites> {
+    pub fn sprite_flares(
+        &self,
+        skip: impl Fn(usize) -> bool,
+    ) -> Option<oag_fx::sun_flare::Sprites> {
         let tuning = self.view.hd_sprite[0].tuning();
         if !self.view.hd_trail_active || !tuning.has_query() {
             return None;

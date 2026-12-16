@@ -988,10 +988,10 @@ impl Sprite {
             return None;
         }
         let ramp = (self.age as f32 / SPRITE_TICKS_PER_SECOND * SPRITE_RAMP_RATE).clamp(0.0, 1.0);
-        let base = self
-            .tuning
-            .unclamped_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha)
-            * ramp;
+        let base =
+            self.tuning
+                .unclamped_law(distance * SPRITE_DISTANCE_SCALE, view_dot, self.alpha)
+                * ramp;
         (base > 0.0).then_some(base)
     }
 
