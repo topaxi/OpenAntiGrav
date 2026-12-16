@@ -143,7 +143,7 @@ pub struct SpriteCraft {
     pub slot: usize,
     /// The flare's world position.
     pub centre: Vec3,
-    /// The query's centre: the flare moved back along the node.
+    /// The query's centre ([`crate::exhaust::hd::sprite_query_centre`]).
     pub probe: Vec3,
     /// Everything of the alpha before the query's ratio.
     pub base: f32,

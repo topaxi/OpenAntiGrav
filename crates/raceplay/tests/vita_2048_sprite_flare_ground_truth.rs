@@ -121,10 +121,17 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         .expect("2048's tuning carries a query");
     assert_eq!(sprites.law.occluder_radius, 1.2);
     assert_eq!(sprites.law.size_clamp, 0.55);
-    // The query sits 0.75 units behind each flare.
+    // The query sits 1.125 units into the hull from each flare, less 0.75 of the forward row's
+    // x on every axis (`engine-flare.md`, "Where the query sits").
     for craft in &sprites.crafts {
-        let behind = (craft.probe - craft.centre).length();
-        assert!((behind - 0.75).abs() < 1e-4, "{behind}");
+        let offset = craft.probe - craft.centre;
+        let forward = race.core.sim.world.ships[craft.slot].physics.body.forward();
+        let row = forward * 0.75;
+        let expected = row * 1.5 - Vec3::splat(row.x * 0.75);
+        assert!(
+            (offset - expected).length() < 1e-4,
+            "{offset:?} {expected:?}"
+        );
         assert!(craft.base > 0.0 && craft.base <= 1.0, "{}", craft.base);
     }
     let camera = race.view_state().view(&race.core);

@@ -665,8 +665,22 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
 pub const SPRITE_RAMP_RATE: f32 = 5.0;
 
-/// 2048's query centre sits this far behind the flare along the node's axis (`engine-flare.md`).
-pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
+/// How far along the node's forward row 2048's query centre starts from the flare, in rows
+/// (`engine-flare.md`, "Where the query sits").
+pub const SPRITE_QUERY_ADVANCE: f32 = 1.5;
+
+/// The factor on that row's x component, then taken off all three axes (the same section).
+pub const SPRITE_QUERY_SPLAT: f32 = 0.75;
+
+/// The centre of 2048's visibility query for a flare at `flare` on a craft facing `forward`:
+/// `flare + 1.5 * row - 0.75 * row.x` on every axis, `row` the node's forward row at the
+/// craft's scale. The broadcast of one world component is the original's arithmetic, so where
+/// the query sits depends on the craft's heading in the world.
+#[must_use]
+pub fn sprite_query_centre(flare: Vec3, forward: Vec3) -> Vec3 {
+    let row = forward * super::CRAFT_ROW_SCALE;
+    flare + row * SPRITE_QUERY_ADVANCE - Vec3::splat(row.x * SPRITE_QUERY_SPLAT)
+}
 
 /// 2048's alpha cut-off on the query's ratio: at or below it nothing is drawn.
 pub const SPRITE_QUERY_CUTOFF: f32 = 0.1;
