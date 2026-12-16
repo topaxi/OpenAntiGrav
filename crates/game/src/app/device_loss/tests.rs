@@ -7,7 +7,7 @@ fn validation(text: &str) -> wgpu::Error {
     }
 }
 
-/// wgpu 30.0.2 never hands the uncaptured-error handler a lost device's own error, so an error
+/// wgpu never hands the uncaptured-error handler a lost device's own error, so an error
 /// that says "device is lost" is a validation bug like any other and must stay fatal.
 #[test]
 fn a_validation_error_that_says_the_device_is_lost_is_still_fatal() {
