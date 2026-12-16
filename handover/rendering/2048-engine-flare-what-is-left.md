@@ -21,6 +21,12 @@ The law, the tuning file and what ours draws are on
   slot order each race; ours keeps the authored order, so on the Mall the centre rival is always AG Systems 3, the one ship
   whose query reads 1.00 and whose glow therefore sits on the cap (`engine-flare.md`, "The line-up moves the centre rival").
   This is what is left of "too static" at the start line. The order must come off the roster seed (replays, network play).
+  Seen on `2048 - Event 2` (slots 1 to 7; `3` is AG Systems 3, `x` is AG Systems 1 or 2, which the capture cannot tell apart):
+  authored order `x x x x x 3 3`, run A `x x x x 3 x 3`, run B `x x x 3 3 x x`, run C `x x 3 x x x 3`.
+  Start at the field's name string `m_bShuffleGameModeGrid` (`0x814dc240`, v1.04 eboot): its registration gives the offset in
+  the game mode object, beside `m_pGridShipModelData`
+  ([game-mode-base-fields.md](../../docs/ghidra/functions/vita-2048-eu-v104/game-mode-base-fields.md)); then find what reads
+  that byte where the grid's craft are created.
 - **On the cap after GO (measure).** Ours' rivals sit on the 0.75 cap 24 to 26 % of the time against the original's 46 to
   55 %, at the same spread. Not the query; distances and who hides whom are not separated (`engine-flare.md`, "The alpha").
 - **The sun's query (ready to wire).** The original draws the same sphere for the sun, radius 120, and leaves what the frame
