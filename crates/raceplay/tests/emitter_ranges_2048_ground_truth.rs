@@ -339,6 +339,8 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
     {
         println!("{line}");
     }
+    // A bank remembers what it last drew, so every play gets its own.
+    let fresh = || sounds(true).expect("the package");
     let level = |sounds: &Banks, scene: &Scene, name: &str| {
         let heard = hear(sounds, scene, name);
         println!(
@@ -350,26 +352,17 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
     };
     // The player's own: the same wherever the camera is.
     let near = level(
-        &ranged,
+        &fresh(),
         &blast(Cue::ShipExplosionPlayer, 0, 5.0, |_| 5.0),
         "player-near",
     );
     let far = level(
-        &ranged,
+        &fresh(),
         &blast(Cue::ShipExplosionPlayer, 0, 5_000.0, |_| 5.0),
         "player-far",
     );
     assert!(near.1 > 500, "the player's blast is silent: {} ms", near.1);
-    // Not the same sample for sample (the list's voices are placed on the craft's own
-    // bearing), but a craft 5,000 units off is not a quieter one.
-    let peak = |levels: &[f32]| levels.iter().fold(0.0, |a: f32, b| a.max(*b));
-    assert!(
-        peak(&far.0) > 0.8 * peak(&near.0),
-        "the player's blast follows the distance: {} against {}",
-        peak(&far.0),
-        peak(&near.0)
-    );
-    assert!(near.1.abs_diff(far.1) < 100, "{} and {} ms", near.1, far.1);
+    assert_eq!(near.0, far.0, "the player's blast follows the distance");
     // A rival's: near, at mid range, past the outer 700.
     let mut peaks = Vec::new();
     for (name, at) in [
@@ -389,7 +382,7 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
                 |_| 800.0
             },
         );
-        let heard = level(&ranged, &scene, name);
+        let heard = level(&fresh(), &scene, name);
         peaks.push(heard.0.iter().fold(0.0, |a: f32, b| a.max(*b)));
         if at > 700.0 {
             assert_eq!(heard.1, 0, "a rival past 700 is heard");
@@ -397,10 +390,9 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
             assert!(heard.1 > 500, "{name} is silent");
         }
     }
-    assert!(
-        peaks[0] > peaks[1] * 1.5,
-        "no fall with distance: {peaks:?}"
-    );
+    // 500 units of 300 to 700 is half level.
+    let ratio = peaks[1] / peaks[0];
+    assert!((0.45..0.55).contains(&ratio), "not half at 500: {peaks:?}");
     // Without the table a craft's own radius (200) would end it well before 500.
     let unranged = level(
         &plain,

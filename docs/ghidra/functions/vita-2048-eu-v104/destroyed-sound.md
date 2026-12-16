@@ -48,12 +48,16 @@ Level of one blast every 100 ms from the disc's banks (`emitter_ranges_2048_grou
 
 | Blast | Length | Peak |
 | --- | --- | --- |
-| the player's, craft 5 units from the ear | 3327 ms | 0.347 |
-| the player's, craft 5,000 units from the ear | 3327 ms | 0.321 |
+| the player's, craft 5 units from the ear | 3327 ms | 0.3465 |
+| the player's, craft 5,000 units from the ear | 3327 ms | 0.3465 (sample for sample) |
 | a rival's at 20 units | 3801 ms | 0.345 |
-| a rival's at 500 units (inside 700) | 4487 ms | 0.159 |
+| a rival's at 500 units (half way from 300 to 700) | 3801 ms | 0.172 |
 | a rival's at 800 units (outside 700) | silent | 0 |
 | the same rival at 500 units without the emitter table (the 200 default) | silent | 0 |
+
+Each play loads its own banks: a bank remembers what it last drew. In a race capture of a wrecked player
+(`--force-wreck 100:0`, `RUST_LOG=oag_sound=trace`): `ShipExplosionPlayer` on slot 0, 6 voices, and
+held `ShipOnFire`, 2 voices.
 
 Before this change nothing was raised for a rival and the player's craft played `~BLOWUP`, dry.
 
@@ -82,8 +86,9 @@ cue in the port (its setter is unread) and stays silent. [emitter-range.md](emit
 row and [weapon-cue-sites.md](weapon-cue-sites.md) about the names; its table row for `MISSILEEXPSHIP` ("never posted")
 means that spelling, not the ending. Not checked: the fuse length the port uses against `5.0`.
 
-Omega: **not checked** for this function. Its Missile plays Wwise events ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), and which event its pool posts
-for each ending was not read, so nothing here is carried to it.
+Omega: **not checkable** (2026-12-16): its program was not open in the shared Ghidra, which this read was not to
+open or switch. Recipe: with `/omega-ps4-eu/eboot.elf` open, find the Missile pool's update from the callers of the
+missile events in [wwise-cues.md](../ps4-omega-eu/wwise-cues.md) and read which event each ending posts.
 
 ## Omega (2026-12-16)
 
