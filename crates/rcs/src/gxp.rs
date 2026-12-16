@@ -94,6 +94,7 @@ pub mod alpha_kill;
 pub mod cannon_bolt;
 pub mod electricity;
 mod operands;
+pub mod output_alpha;
 pub mod sampler_use;
 pub mod texcoord_flip;
 

@@ -359,7 +359,14 @@ pub(super) fn place_card(
     } else {
         &HD_LAP_WINDOWS
     };
-    let (cull, parked) = panel_cull(&model, countdown, &mount, windows);
+    // A node-driven board's digits start off the panel and slide on, so the cull of the
+    // draws that are off it at frame 0 would take them for good; the card's own camera
+    // clips what is off it.
+    let (cull, parked) = if native.is_some() {
+        (PanelCull::default(), 0)
+    } else {
+        panel_cull(&model, countdown, &mount, windows)
+    };
     let clock = match (mode_board, native, pulse) {
         (Some(zone), _, _) => mode_clock(zone, name, report),
         (None, Some(board), _) => native_clock(board, name, report),
@@ -517,17 +524,18 @@ pub(super) enum ClockRule {
 }
 
 /// A node-driven board's clock: frame 0 lands [`oag_title::adverts::GantryBoard::assembly_ticks`]
-/// before the release and the timeline then runs on.
+/// before the release, and from the release on HD's race-manager windows keep its time, `GO` lit
+/// on the release as on the original 2048 (`docs/rendering/start-gantry.md`, "2048's original
+/// countdown").
 fn native_clock(
     board: oag_title::adverts::GantryBoard,
     name: &str,
     report: &mut Vec<String>,
 ) -> Clock {
-    let clock = Clock::assembled_at_release(board.assembly_ticks);
+    let clock = Clock::assembled_at_release(board.assembly_ticks).in_hd_windows();
     report.push(format!(
-        "start gantry clock: {name} counts down by its nodes' own motion, so its frame 0 is \
-         tick {} and `GO` slides in on the release (frame {}); the timeline runs on after it, \
-         and what the board shows then is chosen, not measured",
+        "start gantry clock: {name} counts down by its nodes' own motion from tick {}, \
+         {} ticks before the release, then is kept in HD's race-manager windows",
         clock.start_tick, board.assembly_ticks,
     ));
     clock

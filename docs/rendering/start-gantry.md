@@ -1474,6 +1474,9 @@ this whole positional mapping carries.
 
 ### Why node-to-submesh correlation is positional here, not addressed
 
+**Superseded (2026-12-16):** the meshes join their `.vex` nodes by shape name ("2048's original countdown", below). The
+text here records the first reading.
+
 **This container has no hash, no name, nothing to address a chunk by at
 all** - `oag_rcs::rcsmodel::psp2`'s own module doc states this plainly:
 every HD chunk is found through a `Mesh` node's `+0x30` hash, and 2048's
@@ -3053,14 +3056,8 @@ the Harimau logo card the shadPS4 frame shows (`omega-status.md` had them "dark 
 spelling of `fx350_nomip`). Not otherwise compared. On 2048 the same pass now draws the slot 1-7 cards on the HD-ported circuits
 (Vineta K shows the Harimau card): inherited from HD, not compared against a Vita frame.
 
-**Clock: chosen, not measured.** `321Go_2048.vex` has no texture track, so `go_edge` has nothing to find. The node motion
-authors `GO` sliding in at frame 200 (the key times `[198, 199, 200, ...]`), so frame 0 is tick `273 - 200 = 73`
-(`Clock::assembled_at_release`, `GantryBoard::assembly_ticks`), as HD's `GO` is lit on the release. What the board shows after
-the `GO` leaves at 6.000 s is the asset's own timeline running on. The digits' phase is unmeasured on either title (below).
-**After the `GO`** (Omega Altima at ticks 450, 700 and 3700, 1920x1080): the board shows the authored `A·G·R·C` logo state from tick
-about 600 and holds it for the rest of the race, because a clock with no `laps` is clamped at `CLOCK_LIMIT`. **FINAL LAP (9.333 s) and
-the chequered flag (12.333 s) are never played on these two titles**; HD plays them through `HD_LAP_WINDOWS`, whose beats the
-2048 file shares (three-beat section above). Open, not measured on either title.
+**Clock: see [2048's original countdown](#2048s-original-countdown-2026-12-16-2048-graffiti-gantry)**, which replaces the
+chosen tick 73 this section was first wired with.
 
 **Evidence: shadPS4 cannot show this card's face.** `scripts/shadps4-omega-countdown.py` walks Omega to Race Box, sets GAME
 MODE to WipEout 2048 (one Right), takes Track Select's first circuit (Altima) and the first craft, and grabs frames across the
@@ -3081,7 +3078,7 @@ The gantry frame sits within about 20 px of theirs (their outer bar starts at x 
 
 **Played as a player would** (Altima, Omega and 2048, 1920x1080, `--camera-view far`): `3` at frame 50 and `2` at 100 sit
 in a ring on a purple hex panel with side arrows; a white stripe wipes in between digits (frames 20 and 150), `GO!` shows from
-tick 300. Whether the wipe bars are the authored stripe nodes or the positional node-to-submesh mapping
+tick 300 (on the first, chosen clock). Whether the wipe bars are the authored stripe nodes or the positional node-to-submesh mapping
 (75, "Why node-to-submesh correlation is positional here", above) putting a stripe under a digit node is not settled: the
 glyphs and the `GO!` read right on both titles.
 
@@ -3090,6 +3087,43 @@ surface). **Omega: ported** (Altima card; Tech De Ra and the default circuit wit
 HD-lineage board on both (PS4 and Vita material curves), `park` on 2048's base package (the patch is not mounted,
 `oag_2048::open`), the Zone and detonator boards, and the digits' phasing (needs a reference that draws the card: Vita3K for
 2048, nothing known for Omega).
+
+## 2048's original countdown (2026-12-16, `2048-graffiti-gantry`)
+
+**The report.** White rectangles covered the digits of 2048's board while they changed.
+
+**The original (Vita3K v0.2.1, EU v1.04, Queens Mall's grid, `vita-2048-pair.py --walk --event "2048 - Event 2" --burst 64`,
+a frame every 0.15 s; confidence 80).** The board shows the sponsor logo, then each digit change is a soft white flash
+over the digit's place: flash, `3`, fade, empty ring, flash, `2`, flash, `1`, then `GO!`. There is no solid block.
+
+**The flash is authored**: mesh `polySurfaceShape3`, a `simpletextureandtexturealphauvoffsetscale` quad over a fade
+picture, whose `uvOffset` the `.vex` keys flash at each change. Its programs output the picture's alpha
+([`2048-material-params.md`](../formats/2048-material-params.md), "A blended surface covers by its own output alpha");
+on the red lane the fade is white to its edges, which is the rectangle. Every mesh of the board joins its `.vex` node
+by shape name, not by position, and carries its keys by the mesh object's hash, so the positional mapping of
+"Why node-to-submesh correlation is positional here" is not what draws it.
+
+**Phase (confidence 85, within the 0.15 s grab spacing).** The HUD's clock reads the release 6.98 s into the burst
+(`TOTAL` minus its value, five frames agreeing to 0.03 s). Against it the original's flashes sit at release-157, -102 and -39
+ticks, `3`, `2` and `1` at -139, -83 and -20, `GO!` on the release, then dark at +40 and +134. That is asset frame 0 on
+tick 93 and HD's race-manager windows from the release ([`gantry-clock.md`](../ghidra/functions/ps3-hdfury-eu/gantry-clock.md)):
+ours on those two rules shows the same picture at each of these ticks, the blink included. `GantryBoard::assembly_ticks`
+is 180 for both titles and `raceplay::gantry::native_clock` sets HD's windows. The windows themselves are **HD's, not
+read on 2048**; the capture covers the pre-lap one only.
+
+**No cull on a node-driven board.** HD's board leaves out the draws beside the panel at frame 0. Here `Two` and `One`
+start off the panel and slide on, so that cull removed them for the whole race; the card's own camera clips instead.
+
+**FINAL LAP and the flag now play** off HD's lap windows (the file's beats are 9.333 and 12.333 s, above), drawn as
+`FINAL LAP` and the chequered field. Not compared with the original: no 2048 capture of either.
+
+**Omega: ported, phase inherited from 2048.** Omega plays the same file with the same title data and clock. Its builder
+already gave every material the alpha lane, so its flash was never a rectangle. shadPS4 draws the card's face blank, so
+its phase is not checkable there.
+
+**Tests.** `adverts::tests::the_2048_board_keeps_its_late_digits_and_fades_its_flash` (culling the node board, or leaving
+the blend on the red lane, turns it red), `start_gantry_clock_inherit_ground_truth` (the clock line and nothing parked)
+and `native_2048_gantry_under_off_redraws_once_a_state` with Omega's (eight states).
 
 ## Omega and 2048: the HD-lineage board counts down off its `.vex` UV keys (2026-11-10, `omega-billboards`)
 
