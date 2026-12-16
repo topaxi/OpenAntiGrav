@@ -191,8 +191,8 @@ chd = "0.4"
 aes = "0.9"
 # Big-integer modular exponentiation for the PS4 package's two RSA-2048 key
 # unwraps (`oag-disc`'s `ps4_pkg`), two exponentiations per package. MIT OR Apache-2.0.
-# `num-rational` (through `av-data`, the AV1 decoder's) still takes 0.4, so two copies are
-# built until it moves (`docs/architecture/dependency-upgrades.md`, "Held back").
+# `hax-lib` (through `libcrux`, under `rind`) still takes 0.4, so two copies are locked until it
+# moves (`docs/architecture/dependency-upgrades.md`, "Held back on 2026-12-16").
 num-bigint = "0.5"
 bytemuck = "1"
 # Reads an author's own PNG beside a track manifest (ADR-0076); already in the
