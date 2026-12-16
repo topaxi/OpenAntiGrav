@@ -200,6 +200,12 @@ pub fn receive(
     Ok(mods)
 }
 
+/// The label of a mod held in memory: no path on any machine.
+fn held_label(listed: &RaceMod) -> String {
+    let hex: String = listed.whole.iter().map(|b| format!("{b:02x}")).collect();
+    format!("received:{hex}")
+}
+
 /// Checks `bytes` against `offer` and the entry `listed` of the host's race, and returns the
 /// mod they are.
 fn accept(listed: &RaceMod, offer: &Offered, bytes: Vec<u8>) -> Result<Mod, String> {
@@ -209,7 +215,9 @@ fn accept(listed: &RaceMod, offer: &Offered, bytes: Vec<u8>) -> Result<Mod, Stri
     if bytes.len() as u64 != package.size || sha256(&bytes) != package.sha {
         return Err("the bytes are not the ones offered".into());
     }
-    let module = open_vetted(&offer.name, bytes.into(), Limits::LAN).map_err(|e| e.to_string())?;
+    // Never a name the host chose: a label is where a mod is opened and cached from.
+    let module =
+        open_vetted(&held_label(listed), bytes.into(), Limits::LAN).map_err(|e| e.to_string())?;
     if whole_hash(&module) != listed.whole || content_hash(&module) != listed.hash {
         return Err("its files are not the ones the host races".into());
     }

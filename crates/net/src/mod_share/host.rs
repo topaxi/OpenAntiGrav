@@ -100,7 +100,9 @@ fn stock_of(module: &oag_mod::Mod, listed: ContentHash) -> Result<Vec<u8>, NotSh
         return Err(why);
     }
     let bytes = package(module, Limits::LAN)?;
-    let packed = oag_mod::Mod::from_zip_bytes(&module.label(), bytes.as_slice().into())
+    // A label of its own: hashes are cached by label, and the folder's must stay.
+    let label = format!("{}#package", module.label());
+    let packed = oag_mod::Mod::from_zip_bytes(&label, bytes.as_slice().into())
         .map_err(|_| NotShareable::Unreadable)?;
     if whole_hash(&packed) != listed {
         return Err(NotShareable::Unreadable);

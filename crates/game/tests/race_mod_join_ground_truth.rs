@@ -621,6 +621,10 @@ fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
     // and says which mod it needs.
     let recorded = joiner_race.recorded().expect("the race was recorded");
     let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
+    assert!(
+        read.pose_track.as_ref().is_some_and(|t| t.last_tick() > 0),
+        "a joined race's recording has poses, for POSE VIEW"
+    );
     let header = &read.header;
     let why = joiner_mods
         .replay_layering(&header.race_mods, &header.active_mods, true)

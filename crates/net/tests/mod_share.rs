@@ -559,6 +559,49 @@ fn a_host_that_quits_halfway_leaves_the_joiner_no_mod() {
     );
 }
 
+/// Packing for a joiner leaves the folder's cached hash in place, so the host's next look at it
+/// (at START, on the frame thread) only stats its files. The file is rewritten with the same
+/// size and time, which only a re-read would notice.
+#[test]
+fn packing_a_mod_leaves_the_folders_cached_hash() {
+    let (dir, module) = mod_folder("cached", "MIT", CHUNK);
+    let before = whole_hash(&module);
+    let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);
+    let mut link = host.connect();
+    ask(&mut link, &[listed(&module)], &Progress::default()).expect("offered, so packed");
+    let file = dir.join("fallback/wipeout-pulse/ballast.bin");
+    let time = file.metadata().unwrap().modified().unwrap();
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes[0] ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    assert_eq!(whole_hash(&module), before);
+}
+
+/// A received mod is named by its content, never by what the host calls it.
+#[test]
+fn a_received_mod_takes_no_name_the_host_chose() {
+    let (_dir, module) = mod_folder("named", "MIT", 16);
+    let bytes = package(&module, Limits::LAN).unwrap();
+    let offer = offer_of(&module, &bytes);
+    let wanted = listed(&module);
+    let mut link = said(&chunks(offer.whole, &bytes));
+    let got = receive(
+        &mut link,
+        std::slice::from_ref(&wanted),
+        std::slice::from_ref(&offer),
+        &Progress::default(),
+    )
+    .expect("received");
+    let hex: String = wanted.whole.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(got[0].label(), format!("received:{hex}"));
+}
+
 /// Set for the child process of the test below: the host's address and certificate.
 const CHILD: &str = "OAG_TEST_MOD_SHARE_HOST";
 
