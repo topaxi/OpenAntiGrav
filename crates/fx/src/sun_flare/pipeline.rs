@@ -16,8 +16,9 @@ const VERTEX_BYTES: usize = VERTEX_FLOATS * 4;
 const VERTICES: usize = (MAX_QUADS + MAX_SPRITES) * 6;
 /// Texels of the occlusion target: the sun's, then one per sprite slot.
 const OCCLUSION_WIDTH: u32 = 1 + MAX_SPRITES as u32;
-/// The occlusion pass's uniform: the sun's 12 floats, then a probe per sprite slot.
-const OCCLUSION_PARAM_BYTES: u64 = 48 + MAX_SPRITES as u64 * 16;
+/// The occlusion pass's uniform: the sun's 12 floats, the projection's 8, then each sprite slot's
+/// sphere and each one's bounds.
+const OCCLUSION_PARAM_BYTES: u64 = 48 + 32 + MAX_SPRITES as u64 * 32;
 /// The flare pass's uniform: the mode, the sprite matrix and axes, and the sprite law.
 const FLARE_PARAM_BYTES: u64 = 16 + 64 + 16 * 4;
 const FRAGMENT: wgpu::ShaderStages = wgpu::ShaderStages::FRAGMENT;
@@ -553,8 +554,23 @@ impl Pipeline {
             self.scale,
             if view.fresh { 1.0 } else { 0.0 },
         ];
+        let projection = placement.projection;
+        params.extend([
+            projection.x_axis.x,
+            projection.y_axis.y,
+            projection.z_axis.x,
+            projection.z_axis.y,
+            projection.z_axis.z,
+            projection.w_axis.z,
+            0.0,
+            0.0,
+        ]);
         for probe in placement.sprite_probes {
-            params.extend([probe.centre[0], probe.centre[1], probe.radius, probe.depth]);
+            params.extend(probe.centre);
+            params.push(probe.radius);
+        }
+        for probe in placement.sprite_probes {
+            params.extend(probe.bounds);
         }
         queue.write_buffer(&view.params, 0, bytemuck::cast_slice(&params));
         let mut flare_params = vec![self.mode, self.sprite_lod_bias, 0.0, 0.0];

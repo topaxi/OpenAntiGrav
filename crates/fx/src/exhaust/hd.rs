@@ -665,10 +665,27 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
 pub const SPRITE_RAMP_RATE: f32 = 5.0;
 
-/// How far behind the flare, along the nozzle axis, ours centres 2048's visibility query.
-/// **Chosen, not measured**: the original's centre is read and lies into the hull, and waits for
-/// the query's primitive (`engine-flare.md`, "Where the query sits").
-pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
+/// How far along the node's forward row 2048's query centre starts from the flare, in rows
+/// (`engine-flare.md`, "Where the query sits").
+pub const SPRITE_QUERY_ADVANCE: f32 = 1.5;
+
+/// The factor on that row's x component, then taken off all three axes (the same section).
+pub const SPRITE_QUERY_SPLAT: f32 = 0.75;
+
+/// The age of the centre 2048 draws its query at, seconds: one craft update of its 30 a second
+/// (`engine-flare.md`, "The query is drawn one update late").
+pub const SPRITE_QUERY_AGE: f32 = 1.0 / 30.0;
+
+/// The centre of 2048's visibility query for a flare at `flare` on a craft moving at `velocity`:
+/// `flare + 1.5 * row - 0.75 * row.x` on every axis, `row` the node's forward row at the craft's
+/// scale, as it stood [`SPRITE_QUERY_AGE`] ago. The broadcast of one world component is the
+/// original's arithmetic, so where the query sits depends on the craft's heading in the world.
+#[must_use]
+pub fn sprite_query_centre(flare: Vec3, row: Vec3, velocity: Vec3) -> Vec3 {
+    flare + row * SPRITE_QUERY_ADVANCE
+        - Vec3::splat(row.x * SPRITE_QUERY_SPLAT)
+        - velocity * SPRITE_QUERY_AGE
+}
 
 /// 2048's alpha cut-off on the query's ratio: at or below it nothing is drawn.
 pub const SPRITE_QUERY_CUTOFF: f32 = 0.1;
@@ -686,6 +703,8 @@ pub struct SpriteTuning {
     /// The low end of the random term's draw, whose high end is 1: 0 on HD, the
     /// executable's own on 2048.
     pub jitter_low: f32,
+    /// Ticks a jitter draw is held.
+    pub jitter_ticks: u32,
     /// `Slow Alpha Noise Min` / `Max`.
     pub noise: (f32, f32),
     /// `Slow Alpha Noise Chase Speed`, per 60 Hz tick.
@@ -700,8 +719,8 @@ pub struct SpriteTuning {
     /// units, both axes shrinking together past it. `None` where the draw
     /// does not load it (HD).
     pub size_clamp: Option<f32>,
-    /// `Flare Occluder Radius`: the size of the visibility query the original runs on the
-    /// flare, whose visible share multiplies the alpha. `0` where the draw has no query (HD).
+    /// `Flare Occluder Radius`: the radius of the sphere the original's visibility query draws
+    /// at the flare, whose visible share multiplies the alpha. `0` where the draw has no query (HD).
     pub occluder_radius: f32,
 }
 
@@ -733,6 +752,7 @@ impl SpriteTuning {
         radius_min: SPRITE_RADIUS_MIN,
         radius_jitter: SPRITE_RADIUS_JITTER,
         jitter_low: 0.0,
+        jitter_ticks: 1,
         noise: SPRITE_ALPHA_NOISE,
         chase: SPRITE_ALPHA_CHASE,
         retarget_ticks: SPRITE_ALPHA_RETARGET,
@@ -757,7 +777,8 @@ impl SpriteTuning {
     /// `ShipEffectsTweaks.txt`.
     ///
     /// The noise timer is authored in the original's 30 fps frames (`+0x4a0`
-    /// times one thirtieth of a second), so it is twice that in our ticks.
+    /// times one thirtieth of a second), so it is twice that in our ticks. The jitter is drawn
+    /// once per such update, so it is held for two.
     /// `reference_half_fov_deg` and `jitter_low` are the executable's, not the file's.
     ///
     /// # Errors
@@ -786,6 +807,7 @@ impl SpriteTuning {
             radius_min: value("Flare Radius Min")?,
             radius_jitter: value("Max Radius Jitter")?,
             jitter_low,
+            jitter_ticks: 2,
             noise: (
                 value("Slow Alpha Noise Min")?,
                 value("Slow Alpha Noise Max")?,
@@ -957,7 +979,8 @@ impl Sprite {
     /// (engine-trail.md "Tenth session"). The jitter is re-drawn every tick;
     /// the original keeps it at `+0x25c` and how often that word is rewritten
     /// is not read on HD, so the cadence is this engine's. 2048 draws it once per update of 30 a
-    /// second (`engine-flare.md`, "Where the query sits"); ours redraws it every tick there too.
+    /// second (`engine-flare.md`, "The jitter's cadence"): [`SpriteTuning::jitter_ticks`]. A held
+    /// tick still takes its random, so the craft's stream serves the other effects unchanged.
     ///
     /// `next` supplies uniform randoms in `0..1` - the caller's seeded
     /// per-craft stream, never OS entropy.
@@ -970,7 +993,11 @@ impl Sprite {
         self.ticks -= 1;
         self.alpha += (self.target - self.alpha) * self.tuning.chase;
         let low = self.tuning.jitter_low;
-        self.jitter = low + (1.0 - low) * next();
+        let drawn = low + (1.0 - low) * next();
+        let since_retarget = self.tuning.retarget_ticks - 1 - self.ticks;
+        if since_retarget.is_multiple_of(self.tuning.jitter_ticks) {
+            self.jitter = drawn;
+        }
     }
 
     /// The walked alpha, `+0x194` - one factor of [`Self::fade`], never the

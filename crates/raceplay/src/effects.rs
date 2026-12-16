@@ -307,10 +307,16 @@ impl Race {
                     clock,
                     view_scale,
                 )?;
+                // The node's forward row: the model's nose as the hull is drawn, its scale on it.
+                let row = self
+                    .view
+                    .ship_model_matrix_of(&self.core, slot)
+                    .transform_vector3(Vec3::Z);
+                let velocity = self.core.sim.world.ships[slot].physics.body.linear_velocity;
                 Some(oag_fx::sun_flare::SpriteCraft {
                     slot,
                     centre,
-                    probe: centre + axis * exhaust::hd::SPRITE_QUERY_OFFSET,
+                    probe: exhaust::hd::sprite_query_centre(centre, row, velocity),
                     base,
                     jitter: sprite.jitter(),
                 })

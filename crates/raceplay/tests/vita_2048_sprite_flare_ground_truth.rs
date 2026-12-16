@@ -52,6 +52,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
             radius_min: 2.0,
             radius_jitter: 0.5,
             jitter_low: -1.0,
+            jitter_ticks: 2,
             noise: (0.7, 1.0),
             chase: 0.1,
             retarget_ticks: 20,
@@ -121,11 +122,26 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         .expect("2048's tuning carries a query");
     assert_eq!(sprites.law.occluder_radius, 1.2);
     assert_eq!(sprites.law.size_clamp, 0.55);
-    // Ours centres the query 0.75 units behind each flare: chosen, the original's is elsewhere
-    // (`engine-flare.md`, "Where the query sits").
+    // The query sits 1.125 units into the hull from each flare, less 0.75 of the forward row's x
+    // on every axis, where the craft was one 30 Hz update ago (`engine-flare.md`, "Where the
+    // query sits" and "The query is drawn one update late").
     for craft in &sprites.crafts {
-        let behind = (craft.probe - craft.centre).length();
-        assert!((behind - 0.75).abs() < 1e-4, "{behind}");
+        let body = race.core.sim.world.ships[craft.slot].physics.body;
+        let offset = craft.probe - craft.centre + body.linear_velocity / 30.0;
+        let row = race
+            .view_state()
+            .ship_model_matrix_of(&race.core, craft.slot)
+            .transform_vector3(Vec3::Z);
+        assert!((row.length() - 0.75).abs() < 1e-4, "{row:?}");
+        assert!(
+            row.dot(body.forward()) > 0.7,
+            "the row faces the nose: {row:?}"
+        );
+        let expected = row * 1.5 - Vec3::splat(row.x * 0.75);
+        assert!(
+            (offset - expected).length() < 1e-3,
+            "{offset:?} {expected:?}"
+        );
         assert!(craft.base > 0.0 && craft.base <= 1.0, "{}", craft.base);
     }
     let camera = race.view_state().view(&race.core);
