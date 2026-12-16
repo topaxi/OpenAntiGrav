@@ -1350,7 +1350,8 @@ exists.
   `oag-raceplay` and never during a race.
 - **Behind a cargo feature** (`extensions`), because Cranelift adds about 11.3 MB
   to a binary; `oag-server` links the host (wasmtime draws nothing, rule 6 holds)
-  and runs sim modules in phase 3; the web build never links wasmtime (section 5).
+  and runs sim modules in phase 3 (until then a server leaves a mod with code out of its rooms,
+  [ADR-0117](../adr/0117-a-server-room-races-the-servers-data-mods.md)); the web build never links wasmtime (section 5).
 - **Nothing is built until a module loads** (section 4.5): with no module the host
   does not exist as far as a tick, a menu or a start-up is concerned.
 - **A race with any sim module is MODDED** (phase 2). A screen or a HUD module is

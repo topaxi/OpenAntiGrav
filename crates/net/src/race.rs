@@ -349,8 +349,9 @@ pub fn fingerprint(race: &Race) -> u64 {
 /// # Errors
 ///
 /// Whatever `oag_raceplay::load_sim` refuses, a title other than `params.title` when that is
-/// not empty, and a race that lists mods: this path holds none (a server, the referee), so
-/// loading it would run another race.
+/// not empty, and a race that lists mods: this path holds none (the plain server, tests), so
+/// loading it would run another race. A lobby's race child and referee load through
+/// [`crate::server_mods::ServerMods::load_race`].
 pub fn load(params: &RaceParams, source: &str) -> Result<(Box<Race>, &'static str)> {
     if !params.mods.is_empty() {
         let names: Vec<String> = params.mods.iter().map(|m| m.label()).collect();

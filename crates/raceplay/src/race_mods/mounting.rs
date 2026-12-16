@@ -1,0 +1,334 @@
+//! What a race mod is and what a load mounts of it, for every machine that races one: the
+//! game (`oag_game::mods`, which adds the player's switches and saved picks) and the server
+//! (`oag_net::server_mods`, a folder's mods at their own defaults). Both sides hash and layer
+//! through here, so a server's race and its clients' are one race
+//! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
+//! `docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`).
+
+use std::collections::BTreeSet;
+use std::fmt;
+use std::sync::Arc;
+
+use oag_replay::{ContentHash, RaceMod, missing};
+use oag_source::layers::{Layering, overrides_search_path};
+use sha2::{Digest, Sha256};
+
+use crate::extensions::Files;
+
+/// The platform a texture pack of `format` is made for: PPSSPP's keys are the PSP's guest
+/// memory and PCSX2's the PS2's GS memory, and Pulse PS2 and Pulse PSP are one title.
+#[must_use]
+pub fn pack_platform(format: oag_mod::PackFormat) -> oag_assets::Platform {
+    match format {
+        oag_mod::PackFormat::Ppsspp => oag_assets::Platform::Psp,
+        oag_mod::PackFormat::Pcsx2 => oag_assets::Platform::Ps2,
+    }
+}
+
+/// The folder a mod's fallback entries sit in, one sub-folder per title slug (ADR-0100).
+pub const FALLBACK_DIR: &str = "fallback";
+
+/// Whether a network race with `m` on differs from one without: it carries a simulation module,
+/// a `tracks/*.track.toml`, a `campaigns/*.toml`, or fallback entries (`fallback/<title>/`, which
+/// can hold a race's own tables) or `[weapon-stats]` patches that a network race applies
+/// (`[mod] network-races`, ADR-0100, ADR-0102).
+#[must_use]
+pub fn changes_a_race(m: &oag_mod::Mod) -> bool {
+    changes_a_sim(m) && (m.manifest.network_races || has_own_race_content(m))
+}
+
+/// Whether a race with `m` on can differ from one without, whatever `[mod] network-races`
+/// says.
+#[must_use]
+pub fn changes_a_sim(m: &oag_mod::Mod) -> bool {
+    changes_a_load(m) || has_own_race_content(m)
+}
+
+/// Whether `m` changes what a load reads with no module running: its fallback entries, its
+/// `[weapon-stats]` or its `[ai-aim]`, which reach every race of their title.
+#[must_use]
+pub fn changes_a_load(m: &oag_mod::Mod) -> bool {
+    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty() || !m.manifest.ai_aim.is_empty()
+}
+
+/// A simulation module, a custom track or a campaign: what every race with the mod on runs,
+/// network ones too.
+#[must_use]
+pub fn has_own_race_content(m: &oag_mod::Mod) -> bool {
+    m.manifest.extension.as_ref().is_some_and(|e| e.simulation)
+        || m.files_under("tracks", "toml")
+            .iter()
+            .any(|name| name.ends_with(".track.toml"))
+        || !m.files_under("campaigns", "toml").is_empty()
+}
+
+#[must_use]
+pub fn has_fallback_entries(m: &oag_mod::Mod) -> bool {
+    let folder = format!("{FALLBACK_DIR}/");
+    m.names().iter().any(|name| name.starts_with(&folder))
+}
+
+/// `m`'s fallback entries for each title its `titles` admit, one [`oag_source::layers::ModFallback`]
+/// per `fallback/<slug>/` folder that holds a file. A folder mod's entries are its files; a `.zip`
+/// or `.oagmod` is read in place, entry by entry, when a load asks for one.
+#[must_use]
+pub fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
+    use oag_assets::layers::{Kind, Layer};
+    let folder = format!("{FALLBACK_DIR}/");
+    let mut by_slug: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for name in m.names() {
+        let Some(rest) = name.strip_prefix(&folder) else {
+            continue;
+        };
+        if let Some((slug, path)) = rest.split_once('/')
+            && !path.is_empty()
+            && m.is_for(slug)
+        {
+            by_slug
+                .entry(slug.to_string())
+                .or_default()
+                .push(name.clone());
+        }
+    }
+    let label = format!("{} ({})", m.manifest.id, m.label());
+    let shared = std::sync::Arc::new(m.clone());
+    by_slug
+        .into_iter()
+        .filter_map(|(slug, names)| {
+            let root = format!("{folder}{slug}");
+            let layer = match m.local_path(&root) {
+                Some(dir) => Layer::from_dir(Kind::Mod, &dir)?,
+                None => {
+                    let mut layer = Layer::new(Kind::Mod, label.clone());
+                    for name in names {
+                        let inner = name[root.len() + 1..].to_string();
+                        let opened = std::sync::Arc::clone(&shared);
+                        layer.insert_reader(
+                            &inner,
+                            std::sync::Arc::new(move || {
+                                opened
+                                    .read(&name)
+                                    .map_err(std::io::Error::other)?
+                                    .ok_or_else(|| {
+                                        std::io::Error::from(std::io::ErrorKind::NotFound)
+                                    })
+                            }),
+                        );
+                    }
+                    layer
+                }
+            };
+            Some(oag_source::layers::ModFallback {
+                slug,
+                layer: layer.labelled(label.clone()),
+                network: m.manifest.network_races,
+            })
+        })
+        .collect()
+}
+
+/// `m` as a load's list of enabled mods holds it.
+#[must_use]
+pub fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
+    oag_source::layers::EnabledMod {
+        id: m.manifest.id.clone(),
+        version: m.manifest.version.to_string(),
+        titles: m.manifest.titles.clone(),
+        only_platform: m
+            .manifest
+            .texture_pack
+            .as_ref()
+            .map(|pack| pack_platform(pack.format)),
+        network: m.manifest.network_races,
+        weapon_stats: m.manifest.weapon_stats.clone(),
+        ai_aim: m.manifest.ai_aim.clone(),
+        effects: taken_effects(m),
+    }
+}
+
+/// The mod's `[effects]` that take over a disc trigger, for the enabled-mod list a load
+/// reads ([`oag_source::layers::EnabledMod::effects`]).
+#[must_use]
+pub fn taken_effects(module: &oag_mod::Mod) -> Vec<oag_source::layers::TakenEffect> {
+    module
+        .manifest
+        .effects
+        .iter()
+        .filter(|(_, effect)| !effect.takes.is_empty())
+        .map(|(name, effect)| oag_source::layers::TakenEffect {
+            name: name.clone(),
+            file: effect.file.clone(),
+            takes: effect.takes.clone(),
+            files: oag_source::layers::ModFiles(files_reader(module)),
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn files_reader(module: &oag_mod::Mod) -> Files {
+    let label = std::path::PathBuf::from(module.label());
+    Arc::new(move |name| {
+        oag_mod::Mod::open(&label)
+            .map_err(|e| format!("{}: {e}", label.display()))?
+            .read(name)
+            .map_err(|e| format!("{name}: {e}"))?
+            .ok_or_else(|| format!("{name}: not in the mod"))
+    })
+}
+
+/// A race lists mods this machine does not have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Missing(pub Vec<RaceMod>);
+
+impl fmt::Display for Missing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<String> = self.0.iter().map(RaceMod::label).collect();
+        write!(f, "you do not have the race's mods: {}", names.join(", "))
+    }
+}
+
+impl std::error::Error for Missing {}
+
+/// SHA-256 over the files of `m` that change a race: its modules, `fallback/`, `tracks/` and
+/// `campaigns/`, its `[weapon-stats]` and its `[ai-aim]`. Nothing else in the mod (its id and version, its
+/// menu, its strings) moves it.
+#[must_use]
+pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
+    let folders = [
+        format!("{FALLBACK_DIR}/"),
+        "tracks/".to_string(),
+        "campaigns/".to_string(),
+    ];
+    let mut files: BTreeSet<String> = m
+        .names()
+        .into_iter()
+        .filter(|name| folders.iter().any(|folder| name.starts_with(folder)))
+        .collect();
+    if let Some(extension) = &m.manifest.extension {
+        files.extend(extension.rules.iter().map(|r| r.module.clone()));
+        if let Some(track) = &extension.track {
+            files.extend([track.module.clone(), track.track.clone()]);
+        }
+    }
+    let mut hash = Sha256::new();
+    hash.update(b"OAG-RACE-MOD-1");
+    let length = |n: usize| (n as u64).to_le_bytes();
+    for name in &files {
+        hash.update(length(name.len()));
+        hash.update(name.as_bytes());
+        match m.read(name) {
+            Ok(Some(bytes)) => {
+                hash.update(length(bytes.len()));
+                hash.update(&bytes);
+            }
+            // Unreadable is not the same mod as one that reads: no bytes have this length.
+            _ => hash.update(u64::MAX.to_le_bytes()),
+        }
+    }
+    let mut patches: Vec<String> = m
+        .manifest
+        .weapon_stats
+        .iter()
+        .map(|patch| format!("{}={}", patch.path(), patch.value()))
+        .collect();
+    patches.sort();
+    // `ai-aim:` keeps an aim value from ever spelling a weapon-stats path.
+    patches.extend(
+        m.manifest
+            .ai_aim
+            .iter()
+            .map(|patch| format!("ai-aim:{}={}", patch.path(), patch.value())),
+    );
+    patches.sort();
+    for patch in patches {
+        hash.update(length(patch.len()));
+        hash.update(patch.as_bytes());
+    }
+    hash.finalize().into()
+}
+
+/// `m`'s entry: its content hash, `picks` (the sim picks that are not the default, as
+/// `(row, pick)`) and what a player reads of it.
+#[must_use]
+pub fn entry(m: &oag_mod::Mod, hash: ContentHash, picks: Vec<(u8, u8)>) -> RaceMod {
+    RaceMod {
+        hash,
+        picks,
+        id: m.manifest.id.clone(),
+        name: m.manifest.name.clone(),
+        version: m.manifest.version.to_string(),
+        authors: m.manifest.authors.clone(),
+        repository: m.manifest.repository.clone().unwrap_or_default(),
+    }
+}
+
+/// Each of `listed` found among `candidates` by content hash, preferring the one with the
+/// entry's id, with `others`, in id order: one order on every machine, since of two mods
+/// setting one value the first wins.
+pub fn found<'a>(
+    candidates: &[&'a oag_mod::Mod],
+    listed: &[RaceMod],
+    others: impl Iterator<Item = &'a oag_mod::Mod>,
+) -> Result<Vec<&'a oag_mod::Mod>, Missing> {
+    let candidates: Vec<(ContentHash, &oag_mod::Mod)> =
+        candidates.iter().map(|&m| (content_hash(m), m)).collect();
+    let installed: Vec<ContentHash> = candidates.iter().map(|(hash, _)| *hash).collect();
+    let absent = missing(listed, &installed);
+    if !absent.is_empty() {
+        return Err(Missing(absent.into_iter().cloned().collect()));
+    }
+    let mut mounted: Vec<&oag_mod::Mod> = listed
+        .iter()
+        .filter_map(|entry| {
+            let same = || candidates.iter().filter(|(hash, _)| *hash == entry.hash);
+            same()
+                .find(|(_, m)| m.manifest.id == entry.id)
+                .or_else(|| same().next())
+                .map(|(_, m)| *m)
+        })
+        .chain(others)
+        .collect();
+    mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    mounted.dedup_by(|a, b| a.manifest.id == b.manifest.id);
+    Ok(mounted)
+}
+
+/// The layers `mounted` give a load.
+#[must_use]
+pub fn layering_of(mounted: &[&oag_mod::Mod]) -> Layering {
+    Layering {
+        overrides: overrides_search_path(),
+        mods: mounted.iter().flat_map(|m| fallbacks_of(m)).collect(),
+        enabled: mounted.iter().map(|m| enabled_of(m)).collect(),
+    }
+}
+
+/// Of `mods`, those that change a network race of the title `slug` (`[mod] network-races`),
+/// in id order, the repository's examples left out ([`oag_mod::EXAMPLES`]).
+#[must_use]
+pub fn race_candidates<'a>(
+    mods: impl Iterator<Item = &'a oag_mod::Mod>,
+    slug: &str,
+) -> Vec<&'a oag_mod::Mod> {
+    let mut found: Vec<&oag_mod::Mod> = mods
+        .filter(|m| !std::path::Path::new(&m.label()).starts_with(oag_mod::EXAMPLES))
+        .filter(|m| m.manifest.network_races && changes_a_race(m) && m.is_for(slug))
+        .collect();
+    found.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    found
+}
+
+/// The layers a network race that lists `listed` mounts: those mods, each found among
+/// `candidates` by content hash, with `others` (the mods that change no race).
+///
+/// # Errors
+///
+/// [`Missing`], naming each listed mod that is not among `candidates`.
+pub fn race_layering<'a>(
+    candidates: &[&'a oag_mod::Mod],
+    listed: &[RaceMod],
+    others: impl Iterator<Item = &'a oag_mod::Mod>,
+) -> Result<Layering, Missing> {
+    let mounted = found(candidates, listed, others)?;
+    Ok(layering_of(&mounted).for_network())
+}

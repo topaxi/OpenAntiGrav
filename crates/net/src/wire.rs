@@ -153,7 +153,7 @@ pub struct RaceParams {
     /// Eliminator under the title's own rules reads it.
     pub eliminator_kill_target: u8,
     /// The race-changing mods this race mounts, and nothing else that changes a race
-    /// (`crate::race_mods`). Empty on a server's race.
+    /// (`crate::race_mods`): a player host's, or a server room's own (`crate::server_mods`).
     pub mods: Vec<oag_replay::RaceMod>,
 }
 

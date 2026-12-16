@@ -506,7 +506,7 @@ impl Session {
                     .installed
             })
             .unwrap_or_default();
-        let absent = oag_net::race_mods::missing(&params.mods, &installed);
+        let absent = oag_replay::missing(&params.mods, &installed);
         (!absent.is_empty()).then(|| crate::lan_list::missing_line(&absent, &shell.strings))
     }
 
@@ -530,7 +530,7 @@ impl Session {
         if state != oag_net::discovery::Compat::Joinable {
             // The row is unselectable already; this is the same answer for a stale list.
             let absent = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
-                oag_net::race_mods::missing(&host.advert.mods, &facts.race.installed)
+                oag_replay::missing(&host.advert.mods, &facts.race.installed)
             });
             let hint = self
                 .shell

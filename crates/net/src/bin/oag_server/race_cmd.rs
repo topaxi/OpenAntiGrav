@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Context, Result, anyhow};
 use oag_net::host::Host;
 use oag_net::online::race_proc::{Limits, run_race};
+use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::RaceJob;
 use web_time::Duration;
 
@@ -24,6 +25,9 @@ pub struct Args {
     /// The address to listen on.
     #[arg(long)]
     listen: SocketAddr,
+    /// The folder of the server's mods (`oag-server lobby --mods`).
+    #[arg(long)]
+    mods: Option<std::path::PathBuf>,
     /// Seconds the people have to arrive and load.
     #[arg(long, default_value_t = 60)]
     join_timeout: u64,
@@ -51,7 +55,12 @@ fn race(args: &Args) -> Result<()> {
         .read_line(&mut line)
         .context("reading the job")?;
     let job = RaceJob::from_line(&line).map_err(|e| anyhow!("the job: {e}"))?;
-    let (race, title) = oag_net::race::load(&job.params, &args.image)?;
+    // The lobby has already said what it left out of the folder.
+    let mods = match &args.mods {
+        Some(folder) => ServerMods::load(folder)?.0,
+        None => ServerMods::default(),
+    };
+    let (race, title) = mods.load_race(&job.params, &args.image)?;
     println!(
         "racing {title} from {}: {} craft, {} people, seed {}",
         args.image, race.core.sim.world.ship_count, job.params.people, job.params.seed

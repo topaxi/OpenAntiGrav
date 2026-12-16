@@ -4,8 +4,8 @@
 //! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
 //! `docs/formats/replay-file.md`, "Race mods").
 //!
-//! **This crate knows no mods.** The composition root hashes a mod's files and resolves an entry
-//! to an installed one.
+//! **This crate knows no mods.** `oag_raceplay::race_mods::mounting` hashes a mod's files and
+//! resolves an entry to an installed one.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,15 @@ impl RaceMod {
     }
 }
 
+/// The entries of `listed` whose content hash is not among `installed`.
+#[must_use]
+pub fn missing<'a>(listed: &'a [RaceMod], installed: &[ContentHash]) -> Vec<&'a RaceMod> {
+    listed
+        .iter()
+        .filter(|m| !installed.contains(&m.hash))
+        .collect()
+}
+
 /// A content hash as sixty-four lower-case hex digits.
 mod hex32 {
     use serde::{Deserialize, Deserializer, Serializer, de::Error};
@@ -67,5 +76,29 @@ mod hex32 {
             *byte = u8::from_str_radix(pair, 16).map_err(D::Error::custom)?;
         }
         Ok(hash)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: &str, byte: u8) -> RaceMod {
+        RaceMod {
+            hash: [byte; 32],
+            id: id.to_string(),
+            ..RaceMod::default()
+        }
+    }
+
+    #[test]
+    fn a_missing_mod_is_one_whose_content_hash_is_not_installed() {
+        let listed = [entry("a", 1), entry("b", 2)];
+        let names: Vec<&str> = missing(&listed, &[[1; 32]])
+            .iter()
+            .map(|m| m.id.as_str())
+            .collect();
+        assert_eq!(names, ["b"]);
+        assert!(missing(&listed, &[[2; 32], [1; 32], [7; 32]]).is_empty());
     }
 }

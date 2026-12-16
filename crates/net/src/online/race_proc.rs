@@ -285,6 +285,8 @@ pub struct ChildRunner {
     pub program: PathBuf,
     /// The disc image or folder for each title, by `Title::name`.
     pub images: Vec<(String, String)>,
+    /// The mods folder the child loads ([`crate::server_mods`]), `None` for no mods.
+    pub mods: Option<PathBuf>,
     /// Where the child listens (the race port; 0 for any).
     pub listen: SocketAddr,
     /// The bounds, passed down.
@@ -418,8 +420,12 @@ impl Runner for ChildRunner {
             .find(|(title, _)| *title == job.params.title)
             .map(|(_, path)| path.clone())
             .ok_or_else(|| format!("no image for {}", job.params.title))?;
-        let mut child = Command::new(&self.program)
-            .arg("race")
+        let mut command = Command::new(&self.program);
+        command.arg("race");
+        if let Some(mods) = &self.mods {
+            command.arg("--mods").arg(mods);
+        }
+        let mut child = command
             .args(["--image", &image])
             .args(["--listen", &self.listen.to_string()])
             .args([

@@ -359,9 +359,12 @@ impl Server {
                     );
                     return self.decide(&case, Verdict::NotCheckable(why));
                 }
-                if !race.params.mods.is_empty() {
-                    // The lobby holds no player's mods, so a re-simulation would run another
-                    // race and could strike an honest host (ADR-0103).
+                if !self
+                    .rooms
+                    .server_holds(&race.params.title, &race.params.mods)
+                {
+                    // A re-simulation without one of the host's mods would run another race and
+                    // could strike an honest host (ADR-0117).
                     let why = "the lobby does not hold the host's mods".into();
                     return self.decide(&case, Verdict::NotCheckable(why));
                 }

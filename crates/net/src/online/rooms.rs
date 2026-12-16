@@ -14,11 +14,10 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use oag_replay::RaceMod;
+use oag_replay::{RaceMod, missing};
 use oag_title::eliminator::RuleSet;
 
 use crate::discovery::{Compat, Local, differs, mountable};
-use crate::race_mods::missing;
 use crate::wire::board::Board;
 use crate::wire::online::{
     Edition, MAX_PLAYERS, MIN_PLAYERS, Member, Message, Phase, Refusal, RoomInfo, RoomSettings,
@@ -53,8 +52,9 @@ pub struct Config {
     pub min_players: u8,
     /// Milliseconds between a room getting the slot and its race being brought up.
     pub countdown_ms: u32,
-    /// What this server races, per title (its images' own title and platform, no mods): a room
-    /// can only be made in one of these, and a person sees it only if theirs matches.
+    /// What this server races, per title (its images' own title and platform, and the race mods
+    /// of its mods folder): a room can only be made in one of these, and a person sees it only if
+    /// theirs can race it.
     pub titles: Vec<Edition>,
     /// Titles no room may be made in, by `Title::name`, whoever would host it: the ones
     /// [`not_offered_online`] names. Checked on every room, server-run or player-hosted.
@@ -296,23 +296,23 @@ impl Rooms {
         self.rooms.iter().position(|r| r.id == id)
     }
 
-    /// Why `id` cannot race `title` on this server, `None` when it can: the person's edition
-    /// of it against the server's, by the decision LAN discovery makes ([`differs`]).
-    ///
-    /// A player-hosted room's reference is its `host`'s own edition instead of the server's.
+    /// The edition of `title` a room is judged against and races: its `host`'s own when the
+    /// owner hosts, else the server's.
+    fn reference(&self, title: &str, host: Option<ClientId>) -> Option<&Edition> {
+        match host {
+            Some(host) => self.edition_of(host, title),
+            None => self.config.titles.iter().find(|e| e.title == title),
+        }
+    }
+
+    /// Why `id` cannot race `title` in a room of `host`'s (`None`: the server's own), `None`
+    /// when it can: the person's edition of it against the room's ([`Self::reference`]), by the
+    /// decision LAN discovery makes ([`differs`]).
     fn mismatch(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<Compat> {
-        let server = match host {
-            Some(host) => {
-                let Some(edition) = self
-                    .people
-                    .get(&host)
-                    .and_then(|p| p.titles.iter().find(|e| e.title == title))
-                else {
-                    return Some(Compat::OtherTitle);
-                };
-                edition
-            }
-            None => self.config.titles.iter().find(|e| e.title == title)?,
+        let server = match self.reference(title, host) {
+            Some(edition) => edition,
+            None if host.is_some() => return Some(Compat::OtherTitle),
+            None => return None,
         };
         let Some(theirs) = self
             .people
@@ -338,10 +338,10 @@ impl Rooms {
             installed: &[],
         };
         match differs(&local, &facts) {
-            // A player host's race mounts its set, so installed is enough; the server's own
-            // rooms still need the same content (ADR-0103).
+            // The race mounts the room's set, the server's own included, so installed is enough
+            // (ADR-0103, ADR-0117).
             Some(Compat::OtherContent)
-                if host.is_some() && mountable(server.content, &server.mods, &theirs.installed) =>
+                if mountable(server.content, &server.mods, &theirs.installed) =>
             {
                 None
             }
@@ -369,6 +369,16 @@ impl Rooms {
             .titles
             .first()
             .map_or(crate::BUILD_VERSION, |e| e.build.as_str())
+    }
+
+    /// Whether the server holds every one of `mods` for `title`, so it can load a race that
+    /// lists them.
+    #[must_use]
+    pub fn server_holds(&self, title: &str, mods: &[RaceMod]) -> bool {
+        let installed = self
+            .reference(title, None)
+            .map_or(&[][..], |e| e.installed.as_slice());
+        missing(mods, installed).is_empty()
     }
 
     /// The person whose edition a room is judged against: its owner when the owner hosts.
@@ -399,13 +409,14 @@ impl Rooms {
         }
     }
 
-    /// The mods a player host lists that `id` has not installed, none for a server room.
+    /// The mods the room lists that `id` has not installed.
     fn lacked(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Vec<RaceMod> {
-        let hosted = host.and_then(|host| self.edition_of(host, title));
-        let (Some(hosted), Some(theirs)) = (hosted, self.edition_of(id, title)) else {
+        let (Some(listed), Some(theirs)) =
+            (self.reference(title, host), self.edition_of(id, title))
+        else {
             return Vec::new();
         };
-        missing(&hosted.mods, &theirs.installed)
+        missing(&listed.mods, &theirs.installed)
             .into_iter()
             .cloned()
             .collect()
@@ -1279,9 +1290,9 @@ impl Rooms {
             eliminator_rules: room.settings.eliminator_rules.clone(),
             eliminator_score_target: room.settings.eliminator_score_target,
             eliminator_kill_target: room.settings.eliminator_kill_target,
-            // A player host's race mounts the mods it has on; a server's room has none.
-            mods: Self::host_of(room)
-                .and_then(|host| self.edition_of(host, &room.settings.title))
+            // A player host's race mounts the mods it has on; a server's room its own.
+            mods: self
+                .reference(&room.settings.title, Self::host_of(room))
                 .map(|edition| edition.mods.clone())
                 .unwrap_or_default(),
         };

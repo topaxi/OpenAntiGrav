@@ -597,7 +597,8 @@ impl Session {
     /// What [`Self::replay_options`] says of `error`: the mods not installed here, named,
     /// marked as the mods' refusal ([`page::MODS`]) so the REPLAYS row says it alone.
     fn replay_mods_refusal(&self, error: &anyhow::Error) -> String {
-        let Some(missing) = error.downcast_ref::<crate::mods::race_mods::Missing>() else {
+        let Some(missing) = error.downcast_ref::<oag_raceplay::race_mods::mounting::Missing>()
+        else {
             return format!("{error:#}");
         };
         let empty = oag_ui::language::StringTable::default();

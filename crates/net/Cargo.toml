@@ -27,12 +27,14 @@ oag-bytes.workspace = true
 oag-core.workspace = true
 oag-gameplay.workspace = true
 oag-log.workspace = true
+oag-mod.workspace = true
 oag-physics.workspace = true
 oag-race.workspace = true
 oag-raceplay.workspace = true
 oag-replay.workspace = true
 oag-source.workspace = true
 oag-title.workspace = true
+semver = "1"
 web-time = "1.1.0"
 
 # The native transport. QUIC through quinn with `web-transport-quinn`'s own
@@ -59,6 +61,8 @@ test-cheats = []
 
 [dev-dependencies]
 oag-net = { path = ".", features = ["client", "test-cheats"] }
+oag-mod.workspace = true
+semver = "1"
 oag-tables.workspace = true
 oag-testdata.workspace = true
 

@@ -417,7 +417,7 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
         installed: &facts.installed,
     };
     assert_eq!(compat(&local, &advert), Compat::OtherContent);
-    let absent = oag_net::race_mods::missing(&advert.mods, &facts.installed);
+    let absent = oag_replay::missing(&advert.mods, &facts.installed);
     let strings = StringTable::from_xml("<Strings/>");
     let line = oag_game::lan_list::reason(Compat::OtherContent, &absent, &strings).unwrap();
     assert_eq!(line, "YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)");

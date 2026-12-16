@@ -19,7 +19,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use oag_bytes::Reader;
 use web_time::{Duration, Instant};
 
-use crate::race_mods::{missing, overall_hash};
+use crate::race_mods::overall_hash;
+use oag_replay::missing;
 use oag_replay::{ContentHash, RaceMod};
 
 /// The UDP port a host answers queries on. Chosen: unassigned, next to the game's.

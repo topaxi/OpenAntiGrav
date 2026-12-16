@@ -1,12 +1,14 @@
 //! The race-changing mods a load mounted, which a recording of the race carries
 //! (`Header::race_mods`, `docs/formats/replay-file.md`, "Race mods").
 //!
-//! This crate knows no mods: the composition root hashes them (`oag_game::mods`), on the load
-//! thread, through [`Finder`].
+//! The composition root names them, on the load thread, through [`Finder`]; what a race mod is
+//! and what a load mounts of it is [`mounting`].
 
 use std::sync::Arc;
 
 use oag_replay::RaceMod;
+
+pub mod mounting;
 
 /// Given the ids of the mods mounted for a race and of those whose simulation modules ran in
 /// it, the [`RaceMod`] entries of those that can change what a rebuild of it computes.
