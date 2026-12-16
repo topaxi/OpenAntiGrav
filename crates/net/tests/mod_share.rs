@@ -296,6 +296,28 @@ fn a_joiner_asking_for_what_is_not_listed_is_refused() {
 }
 
 #[test]
+fn a_joiner_takes_only_what_it_asked_for_and_each_once() {
+    let (_a, first) = mod_folder("asked", "MIT", 16);
+    let (_b, second) = mod_folder("not-asked", "MIT", 16);
+    let host = LanHost::start(
+        vec![listed(&first), listed(&second)],
+        vec![first.clone(), second.clone()],
+    );
+    // Listed, so the host has it, but not among what this joiner asked for.
+    let mut link = host.connect();
+    ask(&mut link, &[content_hash(&first)], &Progress::default()).expect("offered");
+    link.send_reliable(Message::Take(content_hash(&second)).encode());
+    assert_eq!(rejected(&mut link), "that mod was not on offer");
+
+    let mut link = host.connect();
+    let offers = ask(&mut link, &[content_hash(&first)], &Progress::default()).expect("offered");
+    let (_dir, cache) = cache("twice");
+    receive(&mut link, &offers, &cache, &Progress::default()).expect("once");
+    link.send_reliable(Message::Take(content_hash(&first)).encode());
+    assert_eq!(rejected(&mut link), "that mod was not on offer");
+}
+
+#[test]
 fn a_mod_without_a_licence_is_refused_by_the_host_and_named() {
     let (_dir, module) = mod_folder("unlicensed", "", 16);
     let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);

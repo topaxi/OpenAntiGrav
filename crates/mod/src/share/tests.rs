@@ -98,26 +98,31 @@ fn a_name_given_twice_is_refused_whether_or_not_its_case_differs() {
     assert!(matches!(why, Refused::Duplicate(_)), "{why}");
 }
 
-#[test]
-fn an_entry_that_is_longer_than_it_declares_is_refused() {
-    let payload = vec![7u8; 4096];
-    let bytes = with("fallback/t/a", &payload);
-    // The declared size sits in the local header and in the central directory.
-    let declared = 4096u32.to_le_bytes();
-    let mut lying = bytes.clone();
+/// `bytes` with every header's declaration of `size` rewritten to `claim`: the local header
+/// and the central directory.
+fn claiming(mut bytes: Vec<u8>, size: u32, claim: u32) -> Vec<u8> {
     let mut hits = 0;
-    for at in 0..lying.len() - 4 {
-        if lying[at..at + 4] == declared {
-            lying[at..at + 4].copy_from_slice(&16u32.to_le_bytes());
+    for at in 0..bytes.len() - 4 {
+        if bytes[at..at + 4] == size.to_le_bytes() {
+            bytes[at..at + 4].copy_from_slice(&claim.to_le_bytes());
             hits += 1;
         }
     }
     assert!(hits >= 1);
-    let why = vet(&lying, Limits::LAN).expect_err("a false size");
+    bytes
+}
+
+#[test]
+fn an_entry_that_is_not_the_size_it_declares_is_refused() {
+    let bytes = with("fallback/t/a", &[7u8; 4096]);
+    let why = vet(&claiming(bytes.clone(), 4096, 16), Limits::LAN).expect_err("too small");
     assert!(
         matches!(why, Refused::Size(_) | Refused::Unreadable(_)),
         "{why}"
     );
+    // Nothing else catches a size claimed too large: the bytes and their checksum are whole.
+    let why = vet(&claiming(bytes, 4096, 5000), Limits::LAN).expect_err("too large");
+    assert!(matches!(why, Refused::Size(_)), "{why}");
 }
 
 #[test]
