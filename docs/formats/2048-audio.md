@@ -310,6 +310,16 @@ dry, in a fresh mixer with its limiter, no title trim, the first draw; before is
 modulator. Every other race cue of 2048, and every race cue of Pulse PSP and PS2, Pure, HD and Omega, renders the same samples as
 before.
 
+**The mix, before and after** (headless race, seed 1, the weapon given and fired on every press; no shot of the runs with a
+LeachBeam or a Quake hit or locked, so those two mixes are unchanged):
+
+| Run | Pre-limiter peak | Deepest gain | Frames under 0.5 |
+| --- | --- | --- | --- |
+| Rocket, 10 s, a wall hit several times a second | 2.57 to 2.95 | 0.369 to 0.323 | 49,071 to 92,462 |
+| Shield, 20 s, the Autopilot flying | 1.90 to 1.78 | 0.499 to 0.533 | 1,211 to 0 |
+
+The Rocket's wall hit is the cost: 2.67 s of six voices where one of 0.26 s played, one copy at a time.
+
 A held list's voices are not limited as a group, so `~NGP_LEACHATTACH`'s four reach the master limiter (pre-limiter peak over
 0.95 dry at full level; in a race its emitter and the -4 dB trim are between).
 

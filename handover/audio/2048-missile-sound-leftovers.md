@@ -25,7 +25,7 @@ keys, with the `0x1b` bends and `0x04` modulators
   every 2048 cue. Fixing it moves the whole title's balance, so it wants its own lane and a look at the -4 dB trim.
 - **NGS between two commits** (every 512 frames): whether a level, pan or pitch step is ramped is unread. The
   port steps a modulator 120 times a second with no ramp, which a 27-semitone pitch sweep (`NGP_LEACH`) could show.
-- **The Quake still costs the mix**: the group limiter (ceiling 0.85, chosen) holds each walked cue to one voice's level, but a Quake launch still keeps the master limiter under 0.7 gain for about 416 ms in a race (77 ms before the lane). A lower ceiling costs the cue's RMS.
+- **The Quake still costs the mix**: the group limiter (ceiling 0.85, chosen) holds each walked cue to one voice's level, but a Quake launch still keeps the master limiter under 0.7 gain for about 416 ms in a race (77 ms before the lane). A lower ceiling costs the cue's RMS. `ROCKEXPLWALL` adds to it under constant Rocket fire (frames under 0.5 gain 49,071 to 92,462 in 10 s).
 
 ## Next Steps
 

@@ -74,7 +74,7 @@ which names them.
 | Opcode | Address | Name | Confidence | Reading |
 | --- | --- | --- | --- | --- |
 | `0x04` | `0x8134ee78` | `Scream_OpLfo` | 85 | Logs `"LFO"`, then `FUN_81351f6a` configures one of four 0x30-byte modulator slots (`byte0 % 4`) from a 16-byte record: `byte1` is what it drives (`FUN_81351cd4`'s switch: `1` volume, `2` pan angle, `3` pitch, `4` another quantity, `5`/`6` another modulator), `byte3` the wave shape, the u16 at `+6` the amplitude, the word at `+0xc` the phase step (one cycle is `0x8000000`). Read in full and run: [handler-modulators.md](handler-modulators.md) |
-| `0x1b` | `0x8134f678` | `Scream_OpRandomPitchbend` | 92 | Draws the handler's bend within the low operand byte's percent and re-pitches the voices it has keyed, [handler-modulators.md](handler-modulators.md) |
+| `0x1b` | `0x8134f678` | `Scream_OpRandomPitchbend` | 90 | Draws the handler's bend within the low operand byte's percent and re-pitches the voices it has keyed, [handler-modulators.md](handler-modulators.md) |
 | `0x23` | `0x8134fc16` | `Scream_OpMarker` | 85 | A no-op returning zero |
 | `0x24` | `0x8134fc58` | `Scream_OpGoto` | 88 | Scans the cue's commands for a marker whose **low operand byte** equals its own (`*param_3`), refuses a ninth goto in one tick (`DAT_819d975c < 9`), no marker ends the cue. Pulse and HD compare operand byte 1 (the port's `marker_id`) |
 | `0x29` | `0x813502fa` | `Scream_OpKeyOffVoices` | 88 | Keys off the handler's voices and its type-4 children (`FUN_81355dba`) |

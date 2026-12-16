@@ -6,16 +6,19 @@ No console or emulator capture exists, so what reaches the glass end of the audi
 
 | Address | Name | Confidence | Reading |
 | --- | --- | --- | --- |
-| `0x8134f678` | `Scream_OpRandomPitchbend` | 92 | `0x1b`: draws the handler's random bend and marks its voices for a re-pitch |
+| `0x8134f678` | `Scream_OpRandomPitchbend` | 90 | `0x1b`: draws the handler's random bend and marks its voices for a re-pitch |
 | `0x81356642` | `Scream_MarkVoicesForPitch` | 80 | Sets the pitch-dirty flag on every voice in the handler's mask (`+0x14`..) |
-| `0x8134ee78` | `Scream_OpLfo` | 92 | `0x04`: hands the 16-byte record to `Scream_LfoStart` |
-| `0x81351f6a` | `Scream_LfoStart` | 92 | Configures one of the handler's four slots, links it, applies it once and drops the result |
-| `0x81351cd4` | `Scream_LfoApply` | 92 | The wave at the phase, scaled for the target; moves the phase on |
-| `0x813521a2` | `Scream_LfoTick` | 92 | Walks the linked slots every second master tick and writes each result to its handler |
+| `0x8134ee78` | `Scream_OpLfo` | 90 | `0x04`: hands the 16-byte record to `Scream_LfoStart` |
+| `0x81351f6a` | `Scream_LfoStart` | 90 | Configures one of the handler's four slots, links it, applies it once and drops the result |
+| `0x81351cd4` | `Scream_LfoApply` | 90 | The wave at the phase, scaled for the target; moves the phase on |
+| `0x813521a2` | `Scream_LfoTick` | 90 | Walks the linked slots every second master tick and writes each result to its handler |
 | `0x81352138` | `Scream_LfoUnlinkAll` | 88 | Takes a handler's slots off the list when the handler stops or its last voice ends |
 
 `Scream_OpLfo` was named on [countdown-voice.md](countdown-voice.md), `Scream_ComputePitchRatio` (`0x8135718a`) on
 [crossfader.md](crossfader.md). The dispatch table is `0x8153b4e0`.
+
+The 90s are for an unambiguous listing whose own code, run alone on shipped records, returns what the reading
+says. Short of the top band: nobody has watched the game itself run it.
 
 ## `0x1b`: the random bend
 
