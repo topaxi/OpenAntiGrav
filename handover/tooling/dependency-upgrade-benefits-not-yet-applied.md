@@ -1,8 +1,8 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-12-03
-summary: "Dependency benefits left for lanes: wasmtime 51, quinn 0.14 follow-ups, zip zstd-rs, cpal 0.19, winit 0.31, HDR, mixer bench"
+updated: 2026-12-16
+summary: "Dependency benefits left: winit 0.31, web-transport-quinn/rind, cpal 0.19, Vulkan over DXGI on Windows, zip zstd-rs, HDR, mixer bench"
 categories: [rendering, audio]
 size: L (40)
 difficulty: medium (40)
@@ -48,7 +48,7 @@ the numbers below is measured unless it says so.
   quickly. Impact: small and unmeasured (an audible zipper has not been
   reported). Size XS (60), difficulty easy (70). Only worth doing if a listening
   check hears a step.
-- **winit 0.31** is at `0.31.0-beta.4` (split into `winit-x11`, `winit-wayland`
+- **winit 0.31** is at `0.31.0-beta.5` (2026-12-08; split into `winit-x11`, `winit-wayland`
   and the like). Moving to it may drop the second copies 0.30 forces: `x11rb`
   0.13 (ours is held there for it) and `tiny-skia` 0.11 through
   `sctk-adwaita`; the beta's own dependency lists were not read. Impact: a
@@ -64,31 +64,36 @@ the numbers below is measured unless it says so.
   the link, response headers on `reject`, and the `qlog` feature. Measuring
   command for the congestion choice: the `oag-net` loopback tests with a
   lossy path. Size S (60), difficulty easy (60).
+- **`rind` 0.5 with the next web-transport-quinn.** 0.14.0 takes `rind` 0.3, so
+  `rind-rustls` stays at 0.23.3 (0.23.5 would build a second `rind`). Upstream's default
+  branch is on 0.5 ([#611](https://github.com/moq-dev/web-transport/pull/611)). When a
+  release carries it, move `web-transport-quinn` and `rind-rustls` together. Check:
+  `cargo tree -i rind` shows one version. Size XS (70), difficulty easy (80).
 - **zip's `zstd-rs` feature** (zip 9.8.0,
-  [#1329](https://github.com/zip-rs/zip2/pull/1329); `zstd` 0.14.4's
-  `rust-backend`) would let the web build read zstd mod entries and drop the C
-  `zstd-sys` build, which `crates/mod/Cargo.toml` names as the reason zstd is
-  native-only. Check first:
+  [#1329](https://github.com/zip-rs/zip2/pull/1329)) would let the web build read zstd mod
+  entries and drop the C `zstd-sys` build, which `crates/mod/Cargo.toml` names as the
+  reason zstd is native-only. **Blocked**: it builds `libzstd-rs-sys`
+  0.0.1-prerelease.2, a pre-release reading a stranger's file. `oag-mod` compiles with it
+  on native. When a stable release exists:
   `cargo check -p oag-mod --target wasm32-unknown-unknown` with the feature on.
   Size S (60), difficulty easy (60).
+- **Vulkan over a DXGI swapchain on Windows** (wgpu 31,
+  `VulkanBackendOptions::swapchain_kind`, off by default): the compositor path a
+  D3D12 window gets, under our Vulkan renderer. Impact: frame pacing and latency in a
+  window on Windows, unmeasured. Needs a Windows machine
+  (`blocked-hardware`). Size S (50), difficulty easy (50).
 - **cpal 0.19 xruns** (`CallbackInfo::xrun()`, unreleased) replace the timed
   late-callback count in `crates/audio/src/output.rs`; 0.18.2 reports
   PipeWire, CoreAudio and AAudio xruns as `ErrorKind::Xrun` but 0.19 removes
   that kind again, so wait for 0.19. Size S (60), difficulty easy (60).
-- **A toml regression test.** `toml_parser` 1.1.6 fixes a stack overflow on
-  invalid TOML ([toml-rs/toml#1265](https://github.com/toml-rs/toml/pull/1265));
-  the lock has it. A test feeding a mod manifest thousands of unbalanced `[` and
-  `]` would pin it for the mod loader (`crates/mod/src/manifest.rs`). Size XS
-  (70), difficulty easy (80).
 
 ## Next Steps
 
 1. When the maintainer next has a Deck on the desk, run the headphone mixer
    bench (S) and close that item.
-2. Open the wasmtime 51 lane now, and the web-transport-quinn 0.14 follow-ups when a
-   lossy-path measurement is wanted; open the winit
-   0.31 lane when it is stable. The `x11rb` 0.13 copy goes with winit and
-   `arboard` (`docs/architecture/dependency-upgrades.md`, "Held back" and
+2. Open the web-transport-quinn 0.14 follow-ups when a lossy-path measurement is
+   wanted, and the winit 0.31 lane when it is stable. wasmtime 52 takes `wat` 1.264 with it. The `x11rb` 0.13 copy goes with winit and
+   `arboard` (`docs/architecture/dependency-upgrades.md`, "Held back on 2026-12-16" and
    "Benefits ranked").
 3. Decide the HDR direction with the existing HDR target thread before anything
    in `gpu.rs` changes.

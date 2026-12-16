@@ -14,7 +14,7 @@ texts = ["MIT", "Apache-2.0"]
 
 [[component]]
 name = "ab_glyph"
-version = "0.2.32"
+version = "0.2.33"
 license = "Apache-2.0"
 copyright = ["Authors: Alex Butler <alexheretic@gmail.com>"]
 source = "https://github.com/alexheretic/ab-glyph"
@@ -50,7 +50,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "ahash"
-version = "0.8.13"
+version = "0.8.17"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2018 Tom Kaitchuck"]
 source = "https://github.com/tkaitchuck/ahash"
@@ -68,7 +68,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "allocator-api2"
-version = "0.2.21"
+version = "0.2.22"
 license = "MIT OR Apache-2.0"
 copyright = ["Authors: Zakarum <zaq.dev@icloud.com>"]
 source = "https://github.com/zakarumych/allocator-api2"
@@ -131,7 +131,7 @@ targets = ["android"]
 
 [[component]]
 name = "android_system_properties"
-version = "0.1.6"
+version = "0.1.7"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright 2016 Nicolas Silva", "Copyright (c) 2013 Nicolas Silva"]
 source = "https://github.com/nical/android_system_properties"
@@ -140,16 +140,16 @@ targets = ["android"]
 
 [[component]]
 name = "anstream"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) Individual contributors"]
+copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
 texts = ["Apache-2.0", "LICENSE-MIT#894e74eefb"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "anstyle"
-version = "1.0.14"
+version = "1.0.15"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
@@ -158,7 +158,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "anstyle-parse"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
@@ -167,7 +167,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "anstyle-query"
-version = "1.1.5"
+version = "1.1.6"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
@@ -176,7 +176,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "anstyle-wincon"
-version = "3.0.11"
+version = "3.0.12"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
@@ -221,7 +221,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Ulrik Sverdrup \"bluss\" 2015-2023"]
 source = "https://github.com/bluss/arrayvec"
@@ -356,7 +356,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "block-buffer"
-version = "0.12.1"
+version = "0.12.2"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2018-2025 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/utils"
@@ -401,7 +401,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "byteorder"
-version = "1.5.0"
+version = "1.5.1"
 license = "Unlicense OR MIT"
 copyright = ["Copyright (c) 2015 Andrew Gallant"]
 source = "https://github.com/BurntSushi/byteorder"
@@ -446,7 +446,7 @@ targets = ["linux"]
 
 [[component]]
 name = "calloop-wayland-source"
-version = "0.4.1"
+version = "0.4.2"
 license = "MIT"
 copyright = ["Copyright (c) 2023 Kirill Chibisov"]
 source = "https://github.com/smithay/calloop-wayland-source"
@@ -491,7 +491,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "clap"
-version = "4.6.9"
+version = "4.6.10"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/clap-rs/clap"
@@ -500,7 +500,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/clap-rs/clap"
@@ -527,7 +527,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "clipboard-win"
-version = "5.4.3"
+version = "5.5.0"
 license = "BSL-1.0"
 copyright = ["Authors: Douman <douman@gmx.se>"]
 source = "https://github.com/DoumanAsh/clipboard-win"
@@ -554,21 +554,12 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "colorchoice"
-version = "1.0.5"
+version = "1.0.6"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/anstyle.git"
 texts = ["Apache-2.0", "LICENSE-MIT#894e74eefb"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
-
-[[component]]
-name = "combine"
-version = "4.6.9"
-license = "MIT"
-copyright = ["Copyright (c) 2015 Markus Westerlind"]
-source = "https://github.com/Marwes/combine"
-texts = ["LICENSE#f357a0b0c5"]
-targets = ["android"]
 
 [[component]]
 name = "concurrent-queue"
@@ -590,7 +581,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "constant_time_eq"
-version = "0.6.1"
+version = "0.6.2"
 license = "CC0-1.0 OR MIT-0 OR Apache-2.0"
 copyright = ["Authors: Cesar Eduardo Barros <cesarb@cesarb.eti.br>"]
 source = "https://codeberg.org/cesarb/constant_time_eq"
@@ -689,7 +680,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "cpufeatures"
-version = "0.3.1"
+version = "0.3.2"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2020-2026 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/utils"
@@ -986,7 +977,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "env_logger"
-version = "0.11.12"
+version = "0.11.13"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/rust-cli/env_logger"
@@ -1040,11 +1031,47 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "fearless_simd"
-version = "1.2.0"
+version = "1.3.0"
 license = "Apache-2.0 OR MIT"
 copyright = ["Copyright (c) 2018 Raph Levien"]
 source = "https://github.com/linebender/fearless_simd"
 texts = ["Apache-2.0", "LICENSE-MIT#250638c823"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
+
+[[component]]
+name = "filtra"
+version = "0.1.1"
+license = "Apache-2.0 OR MIT"
+copyright = ["Copyright 2026 the filtra Authors"]
+source = "https://github.com/LaurenzV/filtra"
+texts = ["Apache-2.0", "LICENSE-MIT#58fb102c23"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
+
+[[component]]
+name = "filtra_core"
+version = "0.1.1"
+license = "Apache-2.0 OR MIT"
+copyright = ["Copyright 2026 the filtra Authors"]
+source = "https://github.com/LaurenzV/filtra"
+texts = ["Apache-2.0", "LICENSE-MIT#58fb102c23"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
+
+[[component]]
+name = "filtra_kernels"
+version = "0.1.1"
+license = "Apache-2.0 OR MIT"
+copyright = ["Copyright 2026 the filtra Authors"]
+source = "https://github.com/LaurenzV/filtra"
+texts = ["Apache-2.0", "LICENSE-MIT#58fb102c23"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
+
+[[component]]
+name = "filtra_types"
+version = "0.1.1"
+license = "Apache-2.0 OR MIT"
+copyright = ["Copyright 2026 the filtra Authors"]
+source = "https://github.com/LaurenzV/filtra"
+texts = ["Apache-2.0", "LICENSE-MIT#58fb102c23"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
@@ -1238,7 +1265,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "getrandom"
-version = "0.4.3"
+version = "0.4.4"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2018-2026 The rust-random Project Developers", "Copyright (c) 2014 The Rust Project Developers"]
 source = "https://github.com/rust-random/getrandom"
@@ -1373,7 +1400,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright 2017 http-rs authors", "Copyright (c) 2017 http-rs authors"]
 source = "https://github.com/hyperium/http"
@@ -1382,7 +1409,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "hybrid-array"
-version = "0.4.15"
+version = "0.4.16"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2022-2026 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/hybrid-array"
@@ -1481,7 +1508,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "indexmap"
-version = "2.14.2"
+version = "2.15.0"
 license = "Apache-2.0 OR MIT"
 copyright = ["Copyright (c) 2016--2017"]
 source = "https://github.com/indexmap-rs/indexmap"
@@ -1544,7 +1571,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "jiff"
-version = "1.0.3"
+version = "1.1.1"
 license = "Unlicense OR MIT"
 copyright = ["Copyright (c) 2015 Andrew Gallant"]
 source = "https://github.com/BurntSushi/jiff"
@@ -1553,7 +1580,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "jiff-core"
-version = "1.0.2"
+version = "1.1.1"
 license = "Unlicense OR MIT"
 copyright = ["Copyright (c) 2015 Andrew Gallant"]
 source = "https://github.com/BurntSushi/jiff"
@@ -1562,7 +1589,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "jni"
-version = "0.22.4"
+version = "0.22.5"
 license = "MIT OR Apache-2.0"
 copyright = ["Authors: jni team"]
 source = "https://github.com/jni-rs/jni-rs"
@@ -1697,7 +1724,7 @@ targets = ["linux"]
 
 [[component]]
 name = "libz-rs-sys"
-version = "0.6.9"
+version = "0.6.10"
 license = "Zlib"
 copyright = ["(C) 2024 Trifecta Tech Foundation"]
 source = "https://github.com/trifectatechfoundation/zlib-rs"
@@ -1787,7 +1814,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 license = "Unlicense OR MIT"
 copyright = ["Copyright (c) 2015 Andrew Gallant"]
 source = "https://github.com/BurntSushi/memchr"
@@ -1841,7 +1868,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "mio"
-version = "1.2.5"
+version = "1.2.6"
 license = "MIT"
 copyright = ["Copyright (c) 2014 Carl Lerche and other MIO contributors"]
 source = "https://github.com/tokio-rs/mio"
@@ -1850,7 +1877,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "naga"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -1859,7 +1886,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "naga-types"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -2201,7 +2228,7 @@ targets = ["linux", "windows", "android"]
 
 [[component]]
 name = "os_pipe"
-version = "1.2.3"
+version = "1.2.4"
 license = "MIT"
 copyright = ["Authors: Jack O'Connor"]
 source = "https://github.com/oconnor663/os_pipe.rs"
@@ -2210,7 +2237,7 @@ targets = ["linux"]
 
 [[component]]
 name = "owned_ttf_parser"
-version = "0.25.1"
+version = "0.25.3"
 license = "Apache-2.0"
 copyright = ["Authors: Alex Butler <alexheretic@gmail.com>"]
 source = "https://github.com/alexheretic/owned-ttf-parser"
@@ -2273,7 +2300,7 @@ targets = ["web"]
 
 [[component]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 license = "Apache-2.0 OR MIT"
 copyright = ["Repository: https://github.com/taiki-e/pin-project-lite"]
 source = "https://github.com/taiki-e/pin-project-lite"
@@ -2309,7 +2336,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "polling"
-version = "3.11.0"
+version = "3.12.0"
 license = "Apache-2.0 OR MIT"
 copyright = ["Authors: Stjepan Glavina <stjepang@gmail.com>, John Nunley <dev@notgull.net>"]
 source = "https://github.com/smol-rs/polling"
@@ -2435,11 +2462,11 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "rand"
-version = "0.10.4"
+version = "0.10.5"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright 2018 Developers of the Rand project", "Copyright (c) 2014 The Rust Project Developers"]
 source = "https://github.com/rust-random/rand"
-texts = ["COPYRIGHT#1bfc014172", "LICENSE-APACHE#b522675028", "LICENSE-MIT#58d9cc4754"]
+texts = ["COPYRIGHT#98ef5f4308", "LICENSE-APACHE#b522675028", "LICENSE-MIT#58d9cc4754"]
 targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
@@ -2489,7 +2516,7 @@ targets = ["macos", "ios"]
 
 [[component]]
 name = "rcgen"
-version = "0.14.10"
+version = "0.14.12"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2019-2026 est31 <MTest31@outlook.com> and contributors"]
 source = "https://github.com/rustls/rcgen"
@@ -2507,7 +2534,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "regalloc2"
-version = "0.15.3"
+version = "0.15.4"
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["Authors: Chris Fallin <chris@cfallin.org>, Mozilla SpiderMonkey Developers"]
 source = "https://github.com/bytecodealliance/regalloc2"
@@ -2561,7 +2588,7 @@ targets = ["linux", "windows", "android"]
 
 [[component]]
 name = "resvg"
-version = "0.50.0"
+version = "0.51.0"
 license = "Apache-2.0 OR MIT"
 copyright = ["Copyright 2017 the Resvg Authors"]
 source = "https://github.com/linebender/resvg"
@@ -2615,7 +2642,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "roxmltree"
-version = "0.21.2"
+version = "0.21.3"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2018 Yevhenii Reizner"]
 source = "https://github.com/RazrFalcon/roxmltree"
@@ -2633,7 +2660,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "rubato"
-version = "5.1.0"
+version = "5.1.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2020 Henrik Enquist"]
 source = "https://github.com/HEnquist/rubato"
@@ -2651,7 +2678,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "rustc-hash"
-version = "2.1.3"
+version = "2.1.5"
 license = "Apache-2.0 OR MIT"
 copyright = ["Authors: The Rust Project Developers"]
 source = "https://github.com/rust-lang/rustc-hash"
@@ -2687,7 +2714,7 @@ targets = ["linux", "macos", "android", "ios"]
 
 [[component]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.49"
 license = "Apache-2.0 OR ISC OR MIT"
 copyright = ["Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>", "Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>"]
 source = "https://github.com/rustls/rustls"
@@ -2804,7 +2831,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 license = "MIT OR Apache-2.0"
 copyright = ["Authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>"]
 source = "https://github.com/serde-rs/serde"
@@ -2813,7 +2840,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 license = "MIT OR Apache-2.0"
 copyright = ["Authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>"]
 source = "https://github.com/serde-rs/serde"
@@ -2822,7 +2849,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 license = "MIT OR Apache-2.0"
 copyright = ["Repository: https://github.com/serde-rs/json"]
 source = "https://github.com/serde-rs/json"
@@ -2858,7 +2885,7 @@ targets = ["linux", "windows", "macos", "android"]
 
 [[component]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2016-2026 The RustCrypto Project Developers", "Copyright (c) 2016 Artyom Pavlov", "Copyright (c) 2009-2013 Mozilla Foundation", "Copyright (c) 2006-2009 Graydon Hoare"]
 source = "https://github.com/RustCrypto/hashes"
@@ -2876,7 +2903,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "simd_cesu8"
-version = "1.2.0"
+version = "1.2.1"
 license = "Apache-2.0 OR MIT"
 copyright = ["Authors: Sean C. Roach <me@seancroach.dev>"]
 source = "https://github.com/seancroach/simd_cesu8"
@@ -2903,7 +2930,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "siphasher"
-version = "1.0.4"
+version = "1.0.5"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright 2012-2016 The Rust Project Developers.", "Copyright 2016-2026 Frank Denis."]
 source = "https://github.com/jedisct1/rust-siphash"
@@ -2957,7 +2984,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "socket2"
-version = "0.6.5"
+version = "0.6.7"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2014 Alex Crichton"]
 source = "https://github.com/rust-lang/socket2"
@@ -3245,7 +3272,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "tokio"
-version = "1.54.1"
+version = "1.54.2"
 license = "MIT"
 copyright = ["Copyright (c) Tokio Contributors"]
 source = "https://github.com/tokio-rs/tokio"
@@ -3254,7 +3281,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "toml"
-version = "1.2.2+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/toml-rs/toml"
@@ -3272,7 +3299,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "toml_edit"
-version = "0.25.20+spec-1.1.0"
+version = "0.25.21+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/toml-rs/toml"
@@ -3281,7 +3308,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "toml_parser"
-version = "1.1.6+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright Individual contributors", "Copyright (c) Individual contributors"]
 source = "https://github.com/toml-rs/toml"
@@ -3299,7 +3326,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "tracing"
-version = "0.1.44"
+version = "0.1.45"
 license = "MIT"
 copyright = ["Copyright (c) 2019 Tokio Contributors"]
 source = "https://github.com/tokio-rs/tracing"
@@ -3308,7 +3335,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "tracing-core"
-version = "0.1.36"
+version = "0.1.37"
 license = "MIT"
 copyright = ["Copyright (c) 2019 Tokio Contributors", "Copyright (c) 2014 Mathijs van de Nes"]
 source = "https://github.com/tokio-rs/tracing"
@@ -3371,7 +3398,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "unicode-segmentation"
-version = "1.13.3"
+version = "1.14.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2015 The Rust Project Developers"]
 source = "https://github.com/unicode-rs/unicode-segmentation"
@@ -3407,7 +3434,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "usvg"
-version = "0.50.0"
+version = "0.51.0"
 license = "Apache-2.0 OR MIT"
 copyright = ["Copyright 2017 the Resvg Authors"]
 source = "https://github.com/linebender/resvg"
@@ -3713,7 +3740,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3722,7 +3749,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "wgpu-core"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3731,7 +3758,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-core-deps-apple"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3740,7 +3767,7 @@ targets = ["macos", "ios"]
 
 [[component]]
 name = "wgpu-core-deps-linux-android-bsd"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3749,7 +3776,7 @@ targets = ["linux", "android"]
 
 [[component]]
 name = "wgpu-core-deps-windows"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3758,7 +3785,7 @@ targets = ["windows"]
 
 [[component]]
 name = "wgpu-hal"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3767,7 +3794,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-naga-bridge"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3776,7 +3803,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-sync"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3785,7 +3812,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "wgpu-types"
-version = "31.0.0"
+version = "31.0.1"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -4028,7 +4055,7 @@ targets = ["linux"]
 
 [[component]]
 name = "xcursor"
-version = "0.3.11"
+version = "0.3.12"
 license = "MIT"
 copyright = ["Copyright (c) 2020 Samuele Esposito"]
 source = "https://github.com/esposm03/xcursor-rs"
@@ -4073,7 +4100,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "zerocopy"
-version = "0.8.64"
+version = "0.8.66"
 license = "BSD-2-Clause OR Apache-2.0 OR MIT"
 copyright = ["Copyright 2023 The Fuchsia Authors", "Copyright 2019 The Fuchsia Authors."]
 source = "https://github.com/google/zerocopy"
@@ -4118,7 +4145,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 license = "MIT"
 copyright = ["Copyright (c) 2014 Mathijs van de Nes"]
 source = "https://github.com/zip-rs/zip2"
@@ -4127,7 +4154,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zlib-rs"
-version = "0.6.9"
+version = "0.6.10"
 license = "Zlib"
 copyright = ["(C) 2024 Trifecta Tech Foundation"]
 source = "https://github.com/trifectatechfoundation/zlib-rs"
@@ -4154,7 +4181,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zrip"
-version = "0.8.25"
+version = "0.8.37"
 license = "MIT"
 copyright = ["Copyright (c) 2026 Patrik Wenger"]
 source = "https://github.com/paddor/zrip"
@@ -4163,34 +4190,34 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zrip-core"
-version = "0.14.1"
+version = "0.14.7"
 license = "MIT"
-copyright = ["Repository: https://github.com/paddor/zrip"]
+copyright = ["Copyright (c) 2026 Patrik Wenger"]
 source = "https://github.com/paddor/zrip"
-texts = ["MIT"]
+texts = ["LICENSE#79c5ea8547"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zrip-decode"
-version = "0.8.19"
+version = "0.8.27"
 license = "MIT"
-copyright = ["Repository: https://github.com/paddor/zrip"]
+copyright = ["Copyright (c) 2026 Patrik Wenger"]
 source = "https://github.com/paddor/zrip"
-texts = ["MIT"]
+texts = ["LICENSE#79c5ea8547"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zrip-encode"
-version = "0.10.2"
+version = "0.10.11"
 license = "MIT"
-copyright = ["Repository: https://github.com/paddor/zrip"]
+copyright = ["Copyright (c) 2026 Patrik Wenger"]
 source = "https://github.com/paddor/zrip"
-texts = ["MIT"]
+texts = ["LICENSE#79c5ea8547"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "zstd"
-version = "0.14.4"
+version = "0.14.5"
 license = "BSD-3-Clause"
 copyright = ["Copyright (c) 2026, Alexandre Bury"]
 source = "https://github.com/gyscos/zstd-rs"
@@ -4199,7 +4226,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "zstd-safe"
-version = "8.3.0"
+version = "8.4.0"
 license = "BSD-3-Clause"
 copyright = ["Copyright (c) 2026, Alexandre Bury"]
 source = "https://github.com/gyscos/zstd-rs"
@@ -4208,7 +4235,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "zstd-sys"
-version = "2.1.3+zstd.1.5.7"
+version = "2.2.0+zstd.1.6.0"
 license = "BSD-3-Clause AND BSD-2-Clause"
 copyright = ["Copyright (c) 2026, Alexandre Bury", "Copyright (C) 2013-2016, Yann Collet.", "Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved."]
 source = "https://github.com/gyscos/zstd-rs"
@@ -5877,6 +5904,20 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
 option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
+'''
+"COPYRIGHT#98ef5f4308" = '''
+Copyrights in the Rand project are retained by their contributors. No
+copyright assignment is required to contribute to the Rand project.
+
+For full authorship information, see the version control history.
+
+Except as otherwise noted (below and/or in individual files), Rand is
+licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
+<https://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+<LICENSE-MIT> or <https://opensource.org/license/mit>, at your option.
+
+The Rand project includes code from the Rust project
+published under these same licenses.
 '''
 "COPYRIGHT#bc53061409" = '''
 Copyrights in the Rand project are retained by their contributors. No
@@ -7936,29 +7977,6 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
-'''
-"LICENSE#f357a0b0c5" = '''
-The MIT License (MIT)
-
-Copyright (c) 2015 Markus Westerlind
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 '''
 "LICENSE#f94078dcd6" = '''
 # License
@@ -10305,6 +10323,33 @@ SOFTWARE.
 "LICENSE-MIT#58d9cc4754" = '''
 Copyright 2018 Developers of the Rand project
 Copyright (c) 2014 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+'''
+"LICENSE-MIT#58fb102c23" = '''
+Copyright 2026 the filtra Authors
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated

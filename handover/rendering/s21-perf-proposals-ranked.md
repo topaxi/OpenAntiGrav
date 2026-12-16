@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, pulse]
 updated: 2026-12-04
-summary: "S21 HD perf plan: ribbons upload 52-byte vertices (scene -0.24 ms); next psys is_running, indexed HD tube; wgpu 31 unpin"
+summary: "S21 HD perf plan: ribbons upload 52-byte vertices (scene -0.24 ms); next psys is_running, indexed HD tube"
 categories: [rendering, tooling]
 size: L (40)
 difficulty: medium (40)
@@ -54,10 +54,9 @@ REFLECTION RESOLUTION `auto` at quarter: 26.3 ms from a cool start, 34.8 ms warm
 - ASTC is the default on a device without BC (`docs/rendering/texture-compression.md`), so its
   known limits now reach a first-time player: Wipeout Zone's two-stage mismatch while the cache
   fills, the cache with no size cap, and Omega's BC7 encode time (unmeasured on a phone).
-- The wgpu trunk pin (`docs/architecture/dependency-upgrades.md`, "Git pins"; `docs/tools/android.md`, "wgpu trunk
+- wgpu 31 (crates.io again since 2026-12-05; the figures are the trunk pin's, `docs/tools/android.md`, "wgpu trunk
   (the git pin) against 30.0.2"), each measured by the S21 protocol there:
-  - Go back to crates.io when wgpu 31 ships (`wgpu` and `naga` = "31", drop the rev, re-run the six-frame picture
-    check and one S21 round).
+  - One S21 round on 31: it has no timeline semaphores on the Mali driver any more, which no figure here covers.
   - Trunk has two speeds on the S21 (about 18 ms, then 27 ms). The slow mode is #10319's; what gives the fast one is
     unknown (a perfetto fence trace per mode).
   - The `hd_zoom` pass timestamp reads 1.6 to 2.9 ms on trunk against 0.1 to 0.2 ms on 30.0.2; probably the hoisted

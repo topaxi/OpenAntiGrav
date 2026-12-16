@@ -1029,3 +1029,15 @@ fn a_search_does_not_list_what_an_add_is_still_staging() {
     zip_with(&dir.join("whole.zip"), CompressionMethod::Deflated, "");
     assert_eq!(search(&[dir.to_path_buf()]).len(), 1);
 }
+
+/// A manifest is a stranger's file, so nesting without end is an error. `toml_parser` 1.1.5 let
+/// the stray `[]` unwind its depth count and then overflowed the stack, which ends the process.
+#[test]
+fn a_manifest_that_nests_without_end_is_refused() {
+    const DEEP: usize = 100_000;
+    let text = format!("x = {{{}a = {}", "[] ".repeat(DEEP), "[".repeat(DEEP));
+    assert!(matches!(
+        manifest::Manifest::parse(&text, &|_| true),
+        Err(manifest::Error::Toml(_))
+    ));
+}

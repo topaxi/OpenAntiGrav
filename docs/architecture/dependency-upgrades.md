@@ -2,11 +2,12 @@
 
 The state of every external dependency on 2026-11-09 (workspace `main` at
 `c8b437fdb`) and again on 2026-11-24 (`main` at `a50c614f9`, toolchain 1.100.0,
-`rust-version` 1.100): what each upgrade changed, and every changelog read
-between the old version and the new. The sections up to "Lockfile-only upgrades"
-are the first pass and keep their first-pass numbers; "Second pass" below
-corrects what moved since, ranks what a newer release would give us, and has the
-full direct-dependency inventory. The rule
+`rust-version` 1.100), and on 2026-12-16 (`main` at `56f8ab520a`): what each
+upgrade changed, and every changelog read between the old version and the new.
+**"Third pass" below is the current state**: its inventory and its list of held
+crates replace the earlier ones. The sections up to "Lockfile-only upgrades" are the
+first pass and keep their first-pass numbers; "Second pass" ranks what a newer
+release would give us. The rule
 the lane followed: a dependency is at its newest release (majors included) or
 is held back with a named reason below, and a change in a changelog is sorted
 into **applied** (a commit), **threaded** (written into
@@ -50,10 +51,10 @@ full run (`OAG_TEST_DATA_FULL=1`, all 119 binaries, 11,633 tests, all passed)
 took 432 s at 1-minute loads of 7.6 at the start and 12.7 at the end. So the
 upgrade does not push the suite past its ceiling; the 476 s was machine load.
 
-Not compiled: the optional `native-video` feature (`gstreamer` 0.25.4 and
-its `-sys` crates took lockfile bumps), `ballisticng` beyond `just lint`, and
-the web build with `wasm-bindgen` 0.2.130. Run `scripts/build-web.sh --dev`
-and `cargo check -p oag-game --features native-video` before relying on them.
+Not compiled then: `ballisticng` beyond `just lint`, and the web build with
+`wasm-bindgen` 0.2.130. The `native-video` feature and its `gstreamer` crates, also
+named in the tables below, are gone from the tree: movies decode through
+`libavcodec` ([ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md)).
 
 ## Upgraded to a new major or a behaviour-changing release
 
@@ -149,13 +150,18 @@ not for tracking someone else's unreleased work.
 
 | Dependency | Rev | Why | Back to crates.io |
 | --- | --- | --- | --- |
-| `wgpu`, `naga` (with `wgpu-core`, `wgpu-hal`, `wgpu-types`, `naga-types`, `wgpu-naga-bridge`, `wgpu-sync`, `wgpu-core-deps-*`) | `60cef2be828e03ba54e2e1598001b4625c0c2163` (gfx-rs/wgpu trunk, 2026-11-25) | [gfx-rs/wgpu#10319](https://github.com/gfx-rs/wgpu/pull/10319): one barrier for all of a submission's `write_buffer`/`write_texture` calls instead of one per call. Merged 2026-10-25 on trunk, not on the `v30` branch (30.0.2 lacks it). Measured: "What the wgpu pin measured" below | wgpu 31 (milestone v31, overdue since 2026-10-09). Then `wgpu = "31"`, `naga` the same, re-run the picture check and the S21 run below |
 | `toml-schema` (dev only) | `fa97c07e` | ADR-0064 | the next tagged release |
 
-Both entries are in the root `Cargo.toml` `[workspace.dependencies]`; a member
-takes `naga` with `workspace = true` so `oag-shader-check` validates every shader
-with the compiler the runtime uses (one `naga` in `Cargo.lock`, checked with
+It is declared in `crates/schema/Cargo.toml`. A member takes `naga` with
+`workspace = true` so `oag-shader-check` validates every shader with the compiler the
+runtime uses (one `naga` in `Cargo.lock`, checked with
 `grep -A2 'name = "naga"' Cargo.lock`).
+
+**The wgpu pin is history.** From 2026-11-26 to 2026-12-05 `wgpu` and `naga` came from
+gfx-rs/wgpu trunk at `60cef2be828e`, for one barrier per batch of queue writes
+([#10319](https://github.com/gfx-rs/wgpu/pull/10319)); 31.0.0 carries it and the tree
+is back on crates.io ("wgpu 31" below). The rest of this section is what the pin
+changed and measured.
 
 **What the wgpu pin changed in our code** (trunk "Unreleased" against 30.0.2, read
 in its `CHANGELOG.md` at the pinned rev): `TextureDescriptor` gains
@@ -207,6 +213,8 @@ out-of-memory at that call. #10920 (RADV, binding-array `arrayLength`) and #1111
 (GLES, `PIXEL_UNPACK_BUFFER`) are unrelated to anything we bind.
 
 ## Held back, with the reason
+
+The first two passes' list; the current one is "Held back on 2026-12-16".
 
 | Dependency | In tree | Newer | Reason |
 | --- | --- | --- | --- |
@@ -479,6 +487,9 @@ from `Mat4` are not called), `naga` 30.0.2, `rustls-webpki` 0.103.17.
 
 ## Latest release of the big dependencies
 
+As of the second pass, as is the inventory after it; the current state is
+"Third pass".
+
 What the newest release of each added, for the twelve the brief names (`wgpu`,
 `naga`, `winit`, `cpal`, `wasmtime`, `glam`, `image`, `zip`, `clap`, `toml`,
 `serde`, `log`), where we are already current. Sources are the changelog files and release pages named in each
@@ -554,6 +565,277 @@ batched), **not checkable** for the rest (no title-specific behaviour).
    depend on that.
 3. A changed output (an audio or raster golden) holds the crate back; no golden
    or hash is regenerated by an upgrade lane.
+
+## Third pass (2026-12-16)
+
+`main` at `56f8ab520a`, toolchain 1.100.0. One commit per family, the
+simulation-reachable one (`zlib-rs`) first and alone. Sources: the changelog in each
+published crate, the release notes on GitHub, and the commit log or the source diff
+between the two published crates where neither exists.
+
+**Two security fixes reach us.** `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620, wrong
+points from the AVX-512 IFMA backend) sits under the network play's TLS. C zstd 1.6.0
+(CVE-2026-124851, streaming decompression of a malformed frame can expose
+uninitialised memory) reads the zstd entries of a mod, which is a stranger's file.
+
+**One defect of ours came out of reading resvg's notes.** `oag_hud::svg` said an
+`<image>` in a mod's icon is never read; the library's default resolver opens any path
+the document names and draws an SVG it finds there. It now gets resolvers that load
+nothing (`svg_tests::a_drawing_named_or_carried_by_a_drawing_is_not_read`).
+
+### What moved
+
+| Crate | From | To | Source | What changed that matters to us | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| `zlib-rs`, `libz-rs-sys` | 0.6.9 | 0.6.10 | [release notes](https://github.com/trifectatechfoundation/zlib-rs/releases/tag/v0.6.10) | `state.back` reset when the fast path ends a block ([#648](https://github.com/trifectatechfoundation/zlib-rs/pull/648)), the stored-block mode before a `Z_TREES` return ([#638](https://github.com/trifectatechfoundation/zlib-rs/pull/638)), undefined behaviour with a partly initialised stream. The `.vpk` seek index stops at block ends through this API (`crates/disc/src/vpk/zran.rs`) | **applied**: the six determinism-bound crates and `oag-disc` (1,527 tests, ignored ones included) and `vpk_deflated_ground_truth` pass, hashes unmoved |
+| `regalloc2` | 0.15.3 | 0.15.4 | commit log | quadratic cases in splitting and merging bundles removed. Under the exact `wasmtime` pin but not pinned by it, so it changes a guest's machine code | **applied**: fuel per tick is the same to the unit (22 and 9,058, Cranelift and Pulley), both engines return the same bytes |
+| `curve25519-dalek` | 5.0.0 | 5.1.0 | `CHANGELOG.md` | RUSTSEC-2026-0620 | **applied**, security |
+| `rustls` | 0.23.46 | 0.23.49 | release notes [0.23.47](https://github.com/rustls/rustls/releases/tag/v%2F0.23.47) to 0.23.49 | a QUIC client refuses a session ticket with early data 0, handshake messages may not cross encryption levels (GHSA-2mjx-qc3c-rqvc, a further case), post-quantum and P-384 key exchange preferred, implicit-provider builders and the `ring` provider deprecated | **applied**: we call neither deprecated API; the provider is `rind`, and all 165 `oag-net` tests pass |
+| `rcgen` | 0.14.10 | 0.14.12 | [release notes](https://github.com/rustls/rcgen/releases/tag/v0.14.11) | `KeyPair::generate()` makes a P-384 key now | **not relevant**: `crates/net/src/wt.rs` names P-256, which a browser's `serverCertificateHashes` needs |
+| `tokio`, `mio`, `socket2`, `http`, `tracing` family, `generator` | see the list below | | `CHANGELOG.md`; commit log for `socket2` | panicking wakers no longer lose the runtime's driver; stricter header and URI parsing; `generator` drops its build script and five `windows-*` second copies | **applied**, no API of ours |
+| `wgpu`, `naga` | 31.0.0 | 31.0.1 | [release notes](https://github.com/gfx-rs/wgpu/releases/tag/v31.0.1) | a dependency bound of `wgpu-sync`; no source line differs | **applied**. 31.0.0 itself: "wgpu 31" below |
+| `zip` | 9.8.2 | 9.9.0 | `CHANGELOG.md` | a `jiff` 1 date conversion | **applied**, not relevant |
+| `zstd`, `zstd-safe`, `zstd-sys` | 0.14.4, 8.3.0, 2.1.3 | 0.14.5, 8.4.0, 2.2.0 | [release notes](https://github.com/gyscos/zstd-rs/releases/tag/v0.14.5), [zstd 1.6.0](https://github.com/facebook/zstd/releases/tag/v1.6.0) | CVE-2026-124851, out-of-bounds reads in the legacy decoders | **applied**, security |
+| `serde`, `serde_json` | 1.0.229, 1.0.154 | 1.0.230, 1.0.157 | release notes | `RawValue` checks and a stack overflow in a nested one; we use no `RawValue` | **applied**, not relevant |
+| `toml`, `toml_edit`, `toml_parser` | 1.2.2, 0.25.20, 1.1.6 | 1.2.3, 0.25.21, 1.1.7 | `CHANGELOG.md` of each | the recursion limit covers dotted keys. Our readers refused such a key already, through `toml`'s own limit | **applied**. The 1.1.6 fix is now pinned by `a_manifest_that_nests_without_end_is_refused` (`oag-mod`), which aborts on 1.1.5 |
+| `zrip` family | 0.8.25 | 0.8.37 | `CHANGELOG.md` of the four crates | refuses what C zstd 1.6.0 refuses, streams past 4 GiB on wasm32, small blocks decode faster, one-shot decoding of large frames 1 to 3 % slower | **applied** (CHD's zstd hunks); not measured |
+| `clap`, `env_logger`, `jiff`, `anstream` family | see the list below | | release notes, `CHANGELOG.md` | less work per argument; `must_use` on `Builder::build`; time zone and rounding fixes (`jiff` only stamps log lines) | **applied**, not relevant |
+| `jni` (with `simd_cesu8`; `combine`, `same-file` and `walkdir` leave the tree) | 0.22.4 | 0.22.5 | [release notes](https://github.com/jni-rs/jni-rs/releases/tag/v0.22.5) | a caught Java exception prints its class; `JMap` below Android API 24 | **applied**; the Android check compiles |
+| `sha2`, `rand`, `getrandom`, `cpufeatures`, `hybrid-array`, `block-buffer`, `constant_time_eq`, `r-efi` | see the list below | | `CHANGELOG.md` | AVX-512 detection now asks for the operating system's support too; macOS randomness through `CCRandomGenerateBytes` | **applied**, not relevant (the simulation has its own `Rng`) |
+| `cc`, `find-msvc-tools`, `jobserver`, `autocfg`, `cfg-expr` (build scripts) | see the list below | | `CHANGELOG.md`, commit logs | 1.12 passes `CPPFLAGS` to C compiles; 1.13 takes `RUSTFLAGS` only when compiling for Cargo's own target; no timestamp in MSVC objects; `cfg-expr` knows the targets of 1.100.0 | **applied**; the Windows, Android and web checks compile |
+| `rubato` | 5.1.0 | 5.1.1 | commit log | documentation only | **applied** |
+| `resvg`, `usvg` (new: `filtra`, `filtra_core`, `filtra_kernels`, `filtra_types`) | 0.50.0 | 0.51.0 | [`CHANGELOG.md`](https://github.com/linebender/resvg/blob/v0.51.0/CHANGELOG.md) | image and font resolvers are an argument of their own (three call sites), filters render through `filtra`, layers are limited to what they contribute | **applied**: all 19 SVGs we and the mods ship rasterise to the same bytes at five sizes. MSRV 1.89 |
+| `roxmltree`, `fearless_simd` | 0.21.2, 1.2.0 | 0.21.3, 1.3.0 | `CHANGELOG.md` | quadratic time on many attributes or namespaces gone, bad character references refused; explicit SSE2 rounding | **applied** (under `usvg`) |
+| `arrayvec` | 0.7.8 | 0.7.9 | `CHANGELOG.md` | undefined behaviour in `IntoIter`, `Clone` and `Debug` fixed | **applied** |
+| `indexmap`, `memchr`, `rustc-hash`, `ahash`, `byteorder`, `zerocopy`, `pin-project-lite`, `unicode-segmentation`, `logos`, `litrs`, `siphasher`, `version-compare`, `allocator-api2` (transitive helpers) | see the list below | | `RELEASES.md`, `CHANGELOG.md`, commit logs, source diff (`allocator-api2`) | better code generation and quality of hashing; `version-compare` loses a quadratic case | **applied**, transitive, not relevant |
+| `polling`, `calloop-wayland-source`, `xcursor`, `ab_glyph`, `owned_ttf_parser`, `os_pipe`, `clipboard-win`, `schannel`, `android_system_properties` (window system helpers) | see the list below | | `CHANGELOG.md`, commit logs | window system helpers under `winit` and `arboard`: a spurious `WouldBlock`, `EINTR` permitted, cursor sizes from a file not trusted, cursor themes in `XDG_DATA_HOME` | **applied**, no API of ours |
+
+### Every version that moved
+
+Generated from the two lockfiles; "Read with" names the row above that says what changed
+and the verdict.
+
+| Crate | From | To | Read with |
+| --- | --- | --- | --- |
+| `ab_glyph` | 0.2.32 | 0.2.33 | window system helpers |
+| `ahash` | 0.8.13 | 0.8.17 | transitive helpers |
+| `allocator-api2` | 0.2.21 | 0.2.22 | transitive helpers |
+| `android_system_properties` | 0.1.6 | 0.1.7 | window system helpers |
+| `anstream` | 1.0.0 | 1.0.1 | `clap` and the log sink |
+| `anstyle` | 1.0.14 | 1.0.15 | `clap` and the log sink |
+| `anstyle-parse` | 1.0.0 | 1.0.1 | `clap` and the log sink |
+| `anstyle-query` | 1.1.5 | 1.1.6 | `clap` and the log sink |
+| `anstyle-wincon` | 3.0.11 | 3.0.12 | `clap` and the log sink |
+| `arrayvec` | 0.7.8 | 0.7.9 | `arrayvec` |
+| `autocfg` | 1.5.1 | 1.5.2 | `cc`, build scripts |
+| `block-buffer` | 0.12.1 | 0.12.2 | RustCrypto |
+| `byteorder` | 1.5.0 | 1.5.1 | transitive helpers |
+| `calloop-wayland-source` | 0.4.1 | 0.4.2 | window system helpers |
+| `cc` | 1.11.3 | 1.14.0 | `cc`, build scripts |
+| `cfg-expr` | 0.20.10 | 0.20.11 | `cc`, build scripts |
+| `clap` | 4.6.9 | 4.6.10 | `clap` and the log sink |
+| `clap_builder` | 4.6.7 | 4.6.10 | `clap` and the log sink |
+| `clipboard-win` | 5.4.3 | 5.5.0 | window system helpers |
+| `colorchoice` | 1.0.5 | 1.0.6 | `clap` and the log sink |
+| `combine` | 4.6.9 | removed | `jni` |
+| `constant_time_eq` | 0.6.1 | 0.6.2 | RustCrypto |
+| `cpufeatures` | 0.3.1 | 0.3.2 | RustCrypto |
+| `curve25519-dalek` | 5.0.0 | 5.1.0 | `curve25519-dalek` |
+| `env_logger` | 0.11.12 | 0.11.13 | `clap` and the log sink |
+| `fearless_simd` | 1.2.0 | 1.3.0 | `roxmltree` |
+| `filtra` | new | 0.1.1 | `resvg` |
+| `filtra_core` | new | 0.1.1 | `resvg` |
+| `filtra_kernels` | new | 0.1.1 | `resvg` |
+| `filtra_types` | new | 0.1.1 | `resvg` |
+| `find-msvc-tools` | 0.1.15 | 0.1.18 | `cc`, build scripts |
+| `generator` | 0.8.12 | 0.8.15 | `tokio` and the rest |
+| `getrandom` | 0.4.3 | 0.4.4 | RustCrypto |
+| `http` | 1.5.0 | 1.6.0 | `tokio` and the rest |
+| `hybrid-array` | 0.4.15 | 0.4.16 | RustCrypto |
+| `indexmap` | 2.14.2 | 2.15.0 | transitive helpers |
+| `jiff` | 1.0.3 | 1.1.1 | `clap` and the log sink |
+| `jiff-core` | 1.0.2 | 1.1.1 | `clap` and the log sink |
+| `jiff-static` | 1.0.3 | 1.1.1 | `clap` and the log sink |
+| `jni` | 0.22.4 | 0.22.5 | `jni` |
+| `jni-macros` | 0.22.4 | 0.22.5 | `jni` |
+| `jobserver` | 0.1.35 | 0.1.36 | `cc`, build scripts |
+| `libz-rs-sys` | 0.6.9 | 0.6.10 | `zlib-rs` |
+| `litrs` | 1.0.1 | 1.1.0 | transitive helpers |
+| `logos` | 0.16.1 | 0.16.2 | transitive helpers |
+| `logos-codegen` | 0.16.1 | 0.16.2 | transitive helpers |
+| `logos-derive` | 0.16.1 | 0.16.2 | transitive helpers |
+| `memchr` | 2.8.3 | 2.8.4 | transitive helpers |
+| `mio` | 1.2.5 | 1.2.6 | `tokio` and the rest |
+| `naga` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `naga-types` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `os_pipe` | 1.2.3 | 1.2.4 | window system helpers |
+| `owned_ttf_parser` | 0.25.1 | 0.25.3 | window system helpers |
+| `pin-project-lite` | 0.2.18 | 0.2.19 | transitive helpers |
+| `polling` | 3.11.0 | 3.12.0 | window system helpers |
+| `r-efi` | 6.0.0 | 7.2.0 | RustCrypto |
+| `rand` | 0.10.4 | 0.10.5 | RustCrypto |
+| `rcgen` | 0.14.10 | 0.14.12 | `rcgen` |
+| `regalloc2` | 0.15.3 | 0.15.4 | `regalloc2` |
+| `resvg` | 0.50.0 | 0.51.0 | `resvg` |
+| `roxmltree` | 0.21.2 | 0.21.3 | `roxmltree` |
+| `rubato` | 5.1.0 | 5.1.1 | `rubato` |
+| `rustc-hash` | 2.1.3 | 2.1.5 | transitive helpers |
+| `rustls` | 0.23.46 | 0.23.49 | `rustls` |
+| `same-file` | 1.0.6 | removed | `jni` |
+| `schannel` | 0.1.30 | 0.1.31 | window system helpers |
+| `serde` | 1.0.229 | 1.0.230 | `serde` |
+| `serde_core` | 1.0.229 | 1.0.230 | `serde` |
+| `serde_derive` | 1.0.229 | 1.0.230 | `serde` |
+| `serde_json` | 1.0.154 | 1.0.157 | `serde` |
+| `sha2` | 0.11.1 | 0.11.3 | RustCrypto |
+| `simd_cesu8` | 1.2.0 | 1.2.1 | `jni` |
+| `siphasher` | 1.0.4 | 1.0.5 | transitive helpers |
+| `socket2` | 0.6.5 | 0.6.7 | `tokio` and the rest |
+| `tokio` | 1.54.1 | 1.54.2 | `tokio` and the rest |
+| `toml` | 1.2.2+spec-1.1.0 | 1.2.3+spec-1.1.0 | `toml` |
+| `toml_edit` | 0.25.20+spec-1.1.0 | 0.25.21+spec-1.1.0 | `toml` |
+| `toml_parser` | 1.1.6+spec-1.1.0 | 1.1.7+spec-1.1.0 | `toml` |
+| `tracing` | 0.1.44 | 0.1.45 | `tokio` and the rest |
+| `tracing-attributes` | 0.1.31 | 0.1.32 | `tokio` and the rest |
+| `tracing-core` | 0.1.36 | 0.1.37 | `tokio` and the rest |
+| `tracing-subscriber` | 0.3.23 | 0.3.24 | `tokio` and the rest |
+| `unicode-segmentation` | 1.13.3 | 1.14.0 | transitive helpers |
+| `usvg` | 0.50.0 | 0.51.0 | `resvg` |
+| `version-compare` | 0.2.1 | 0.2.2 | transitive helpers |
+| `walkdir` | 2.5.1 | removed | `jni` |
+| `wgpu` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-core` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-core-deps-apple` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-core-deps-emscripten` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-core-deps-linux-android-bsd` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-core-deps-windows` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-hal` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-naga-bridge` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-sync` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `wgpu-types` | 31.0.0 | 31.0.1 | `wgpu`, `naga` |
+| `windows-core` | 0.100.0 | removed | `tokio` and the rest |
+| `windows-implement` | 0.100.0 | removed | `tokio` and the rest |
+| `windows-interface` | 0.100.0 | removed | `tokio` and the rest |
+| `windows-result` | 0.100.0 | removed | `tokio` and the rest |
+| `windows-strings` | 0.100.0 | removed | `tokio` and the rest |
+| `xcursor` | 0.3.11 | 0.3.12 | window system helpers |
+| `zerocopy` | 0.8.64 | 0.8.66 | transitive helpers |
+| `zerocopy-derive` | 0.8.64 | 0.8.66 | transitive helpers |
+| `zip` | 9.8.2 | 9.9.0 | `zip` |
+| `zlib-rs` | 0.6.9 | 0.6.10 | `zlib-rs` |
+| `zrip` | 0.8.25 | 0.8.37 | `zrip` |
+| `zrip-core` | 0.14.1 | 0.14.7 | `zrip` |
+| `zrip-decode` | 0.8.19 | 0.8.27 | `zrip` |
+| `zrip-encode` | 0.10.2 | 0.10.11 | `zrip` |
+| `zstd` | 0.14.4 | 0.14.5 | `zstd` |
+| `zstd-safe` | 8.3.0 | 8.4.0 | `zstd` |
+| `zstd-sys` | 2.1.3+zstd.1.5.7 | 2.2.0+zstd.1.6.0 | `zstd` |
+
+The lock has five names fewer at more than one version (`windows-core`,
+`windows-implement`, `windows-interface`, `windows-result`, `windows-strings`), none
+more. **Every `cargo update -p` moves the `windows-sys` edge of about eight crates to
+the oldest copy their range allows** (0.61.2 to 0.52.0); the edges were put back by
+hand in `Cargo.lock` and `cargo metadata --locked` accepts them. Read
+`git diff Cargo.lock` for that before committing a bump. The same command offers a
+downgrade of `cfg-expr` to 0.17 and never mentions 0.20.11; that one needs
+`cargo update -p cfg-expr --precise 0.20.11`.
+
+### Held back on 2026-12-16
+
+| Dependency | In tree | Newer | Reason |
+| --- | --- | --- | --- |
+| `winit` | 0.30.13 | 0.31.0-beta.5 | beta (2026-12-08) |
+| `wasmtime` | 51.0.1 | 52.0.0-rc.1 | release candidate; 51.0.1 is the newest stable and carries the latest advisories |
+| `rind`, `rind-rustls` | 0.3.2, 0.23.3 | 0.5.0, 0.23.5 | `web-transport-quinn` 0.14.0 takes `rind` 0.3, so a newer `rind-rustls` would build a second `rind`. Its one security item is the `curve25519-dalek` bump, taken above. Upstream's default branch is on 0.5 already ([#611](https://github.com/moq-dev/web-transport/pull/611)), so the next release frees it |
+| `wat` (with `wast`) | 1.263.0 | 1.264.0 | tests only; 1.264 brings `wasmparser` and `wasm-encoder` 0.264 beside `wasmtime` 51's 0.263. Goes with wasmtime 52. The release is component-model and WIT work |
+| `x11rb` (second copy) | 0.13.2 beside 0.14.0 | 0.14.0 | `winit` 0.30 and `arboard` 3.7 take 0.13 |
+| `num-bigint` (second copy) | 0.4.8 beside 0.5.1 | 0.5.1 | `hax-lib` takes 0.4 (`libcrux`, under `rind` 0.3). `num-rational`, named here before, is out of the tree |
+| `generic-array` | 0.14.7 | 0.14.9 | `crypto-common` 0.1 requires `=0.14.7` (`sha2` 0.10, `cranelift-codegen`) |
+| `nix` | 0.31.4 | 0.32.0 | `gilrs-core` takes 0.31; a second copy |
+| `target-lexicon` | 0.13.5 | 0.13.6 | `cfg-expr` 0.20.11 requires `=0.13.5` |
+| `toml-schema` (git) | `rust-v1.0.0-rc.2` | no newer tag | [ADR-0064](adr/0064-project-toml-files-declare-a-toml-schema.md) pins the newest tag |
+| `atrac9dec` (vendored) | 0.9.1 patched | 0.9.1 | no upstream commit since 2026-08-23, so our fixes are still needed (`vendor/README.md`) |
+| `zip`'s `zstd-rs` feature | off | | it builds `libzstd-rs-sys` 0.0.1-prerelease.2, a pre-release. `oag-mod` compiles with it on native; the web build was not tried |
+| Rust toolchain | 1.100.0 | 1.100.1 | pinned deliberately; 1.100.1 fixes one inference regression that does not stop our build |
+
+Every other direct dependency is at the newest stable release on the crates.io index, and
+no other crate in the lock, direct or transitive, has a semver-compatible release that is
+not taken.
+
+**Transitive crates behind a newer breaking series** are held by the crate that asks for
+them, and that crate is itself at its newest stable release or in the table above. They
+move with it, not here:
+
+| Held by | Crates |
+| --- | --- |
+| `winit` 0.30 (with `sctk-adwaita`) | `smithay-client-toolkit` 0.19, `calloop` 0.13, `rustix` 0.38, `tiny-skia` 0.11, the `objc2` 0.5 family, `core-graphics` 0.23, `smol_str` 0.2, `orbclient`, `windows-sys` 0.52, `thiserror` 1 (through `calloop`, and `ndk`) |
+| `wasmtime` 51 | `sha2` 0.10 with `digest` and `generic-array`, `addr2line`, `gimli`, `object`, `itertools` 0.14, `mach2`, `wasmparser`, `wasm-encoder`, `wasmprinter` |
+| `wgpu` 31 | `rustc-hash` 1, `parking_lot` 0.12, `libloading` 0.8, `hashbrown` 0.16, the `windows` 0.62 family (`cpal` and `gilrs-core` ask for it too) |
+| `rind` 0.3 and `web-transport-quinn` 0.14 | the `libcrux` and `hax-lib` crates, `kio`, `sfv`, `quinn-udp` |
+| `cpal`, `pipewire` and `libspa` | `alsa` 0.11; `bindgen` 0.72 and `system-deps` 7 with what they use |
+| `chd`, `png`, `wesl`, `android_logger`, `ring` | `lzma-rust2` 0.22 and `num-derive`; `miniz_oxide` 0.8; `itertools` 0.15; `env_filter` 0.1; `getrandom` 0.2 |
+| proc macros and parsers not yet on the new series | `syn` 2, `nom` 7, `bitflags` 1, `strict-num` 0.1, and small ones of the same kind |
+
+`scripts/multiseat-vk` (its own small workspace) asks for `wayland-client` 0.31 and
+`wayland-protocols-misc` 0.3, both the newest series. The mods' guests depend on
+`oag-ext` alone. GitHub Actions: every `uses:` names the newest major (`cache` 6,
+`checkout` 7, `download-artifact` 8, `setup-python` 7, `upload-artifact` 7,
+`setup-chrome` 2, `wrangler-action` 4, `rust-cache` 2, `install-action` 2), read from
+each action's latest release.
+
+### wgpu 31
+
+`wgpu` and `naga` went from the trunk pin to 31.0.0 on 2026-12-05 (`cc5b586bcd`), which
+also adopted `Features::UNRESTRICTED_BYTES_PER_ROW` in the readbacks and texture
+uploads. Its changelog was read whole here. What the pin already had is under "Git
+pins"; the rest, for us:
+
+- **Taken with the version**: no timeline semaphores on Arm's Mali driver, which keeps
+  memory for every signalled value (the Galaxy S21); pass timestamps that read almost
+  zero on a busy GPU; descriptor pool exhaustion recovered from instead of a panic;
+  crashes when a surface is configured or dropped while another thread submits;
+  `copy_texture_to_texture` of 3D textures, seamless cube maps and anisotropy on GL;
+  a panic on a browser's `GPUInternalError`, and uncaptured errors reported in Safari.
+- **Threaded**: a DXGI swapchain for Vulkan on Windows
+  (`VulkanBackendOptions::swapchain_kind`, off by default), which needs a Windows
+  machine to judge; HDR surfaces (`SurfaceColorSpace`), unchanged.
+- **Not relevant**: ray tracing pipelines, `debugPrintf`, multi-planar and external
+  textures, GPU-generated multi-draws on Metal (we issue none), `StagingBelt`, the
+  `wgpu_hal` hooks (unsafe), `Queue::present_with_damage` (every frame redraws the
+  whole surface), texture component swizzle (no format of ours needs one that its
+  decoder does not already apply).
+
+### Checks
+
+- Determinism: every committed hash reference untouched and passing.
+- Lone craft on twelve circuits
+  (`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`):
+  all twelve clean before and after, every per-circuit line (lap time, respawns, distance)
+  the same.
+- Pictures: Pulse, Pure, HD, 2048 and Omega, `--race --mode single_race --seed 1
+  --autopilot --size 960x540` at ticks 300 and 900. All ten frames have the same pixels
+  on both builds (`magick compare -metric AE`, 0); the files differ only in the commit
+  a capture writes into its PNG.
+- Platforms: `just lint`, `scripts/build-web.sh --check`, `cargo check --target
+  x86_64-pc-windows-gnu -p oag-game`, and the Android example through `cargo ndk`.
+- Frame cost (`just bench-render pulse hd 2048 --size 1920x1080 --binary <build>`, RX 7800 XT,
+  p50 of `frame_us`, interleaved; final state hash equal in every run). All three rounds
+  that started under load 9, before / after in us:
+
+  | Title | round 1 | round 2 | round 3 |
+  | --- | --- | --- | --- |
+  | load at start, before / after | 7.8 to 8.4 / 7.0 to 7.6 | 7.6 to 8.4 / 8.0 to 8.5 | 5.6 to 7.0 / 4.2 to 4.7 |
+  | Pulse | 895 / 891 | 896 / 930 | 902 / 892 |
+  | HD | 1430 / 1438 | 1433 / 1496 | 1405 / 1405 |
+  | 2048 | 1657 / 1642 | 1653 / 1711 | 1604 / 1590 |
+
+  Round 2 reads 3.5 to 4.5 % slower on the new build, and `tick_us` is 2 to 4 % slower in it
+  too. Three more rounds at loads of 19 to 43 spread up to twofold, more often against the
+  new build. Wall time cannot settle it, so instructions do: load barely moves them
+  (`perf stat -e instructions:u`, the same race, twice each, in billions): Pulse 74.17 to
+  74.19 before and 73.95 to 74.11 after, HD 126.01 to 126.04 and 125.71 to 125.77, 2048
+  611.12 to 611.16 and 610.75 to 610.86. **The new build executes 0.05 to 0.2 % fewer, so
+  no added CPU work was found.** GPU p50 in rounds 1 and 3 is within 2 %.
 
 ## wgpu trunk on the Steam Deck
 

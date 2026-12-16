@@ -63,7 +63,7 @@ pub const RASTER_HEIGHT: u32 = 64;
 /// this is a programmer error rather than a runtime one.
 #[must_use]
 pub fn sheet(svg: &str) -> Sheet {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default())
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
         .expect("a committed cursor SVG failed to parse");
     let source = tree.size();
     let scale = RASTER_HEIGHT as f32 / source.height();

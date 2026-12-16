@@ -47,8 +47,12 @@ pub struct Rgba {
 /// it as a CLI error.
 #[must_use]
 pub fn rasterize(size: u32) -> Rgba {
-    let tree = usvg::Tree::from_data(SOURCE, &usvg::Options::default())
-        .expect("assets/icons/64x64.svg failed to parse");
+    let tree = usvg::Tree::from_data(
+        SOURCE,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .expect("assets/icons/64x64.svg failed to parse");
 
     let mut pixmap =
         tiny_skia::Pixmap::new(size, size).expect("--write-icon/--icon-size must be non-zero");
