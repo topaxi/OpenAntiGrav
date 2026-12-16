@@ -191,6 +191,11 @@ pub struct RaceView {
     /// Wipeout HD's exhaust states. Render-only; see `oag_fx::exhaust::hd`.
     pub(super) hd_trail: [exhaust::hd::Tube; MAX_SHIPS],
     pub(super) hd_trail_active: bool,
+    /// Slots flying a craft of the title's own 2048-era roster. The original registers no HD
+    /// ribbon for one, so its [`Self::hd_trail`] is never fed: it draws nothing and no craft
+    /// can fly into it (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The trail of a
+    /// native craft").
+    pub(super) native_crafts: [bool; MAX_SHIPS],
     pub(super) hd_trail_red: [f32; MAX_SHIPS],
     /// The PSP-preset ribbon draws by the PS2's law; see [`crate::RaceView::trail_law`].
     pub(super) ps2_trail: bool,

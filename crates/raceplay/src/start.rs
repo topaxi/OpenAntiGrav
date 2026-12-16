@@ -998,6 +998,7 @@ impl Race {
                 // above: `hd::Tube::ready` gates on a full ring too.
                 hd_trail: [exhaust::hd::Tube::with(ribbon); MAX_SHIPS],
                 hd_trail_active: hd_trail.is_some(),
+                native_crafts,
                 hd_trail_red: hd_trail.unwrap_or([0.0; MAX_SHIPS]),
                 ps2_trail,
                 hull_reach: [0.0; MAX_SHIPS],

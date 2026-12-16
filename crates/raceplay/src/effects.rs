@@ -515,7 +515,7 @@ impl Race {
             }
             // The HD tube on the same straight-line terms, when it is the
             // ribbon this race draws.
-            if self.view.hd_trail_active {
+            if self.view.hd_trail_active && !self.view.native_crafts[0] {
                 let up = self.core.ship().physics.body.up();
                 let s01 = self.view.hd_trail[0]
                     .law()
@@ -981,7 +981,7 @@ impl RaceView {
                 // this engine knows the world position of.
                 self.hull_reach[slot] = (nozzle - position).length();
                 self.exhaust[slot].push_trail(nozzle, back);
-                if self.hd_trail_active {
+                if self.hd_trail_active && !self.native_crafts[slot] {
                     // HD's tube wants the craft's *up* (fin 0's axis) and the
                     // normalised speed its scroll and stretch ride on. The
                     // throttle share of `speed01` is authored against a 0..1

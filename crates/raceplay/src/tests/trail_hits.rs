@@ -548,3 +548,20 @@ fn a_detonation_started_while_trail_hits_stream_still_plays_to_completion() {
     }
     assert!(race.view.stage.alive_count_of(&detonation) > 0);
 }
+
+/// A native 2048 craft lays no HD ribbon: it draws none and nothing can fly into one, while the
+/// HD-era craft beside it on the same grid does both.
+#[test]
+fn a_native_craft_lays_no_hd_ribbon() {
+    let mut race = race_with_a_grid();
+    race.view.hd_trail_active = true;
+    race.view.nozzles = vec![Some(Vec3::ZERO); oag_gameplay::MAX_SHIPS];
+    race.view.native_crafts[0] = true;
+    for _ in 0..oag_fx::exhaust::hd::SAMPLES {
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    assert!(!race.view.hd_trail[0].ready(), "slot 0 is native");
+    assert!(race.hd_trail_vertices(0).is_empty());
+    assert!(race.view.hd_trail[1].ready(), "slot 1 is HD-era");
+    assert!(!race.hd_trail_vertices(1).is_empty());
+}

@@ -72,6 +72,28 @@ throttle analogue. HD keeps its own.
 blend set to 1 and decayed in the same update, `throttle * 0.01`. Omega updates at 60 Hz, so its law is one step of 0.2 a
 tick with the boost held at 0.8 (static, 65: how its `dt` is clocked is unread, and at 60 Hz a `dt` just under 1/60 truncates to no step).
 
+## The trail of a native craft
+
+**HD's exhaust ribbon is not on 2048's own craft.** The trail importer's constructor (`0x8129d844`) registers the
+ribbon only where `ship+0x73fd` is clear; where it is set it takes two slots of another system, the turbulence trail.
+Confidence 92: the branch is read, live the eight native craft of a Queens Mall race hold no ribbon slot, and no
+Vita3K frame of a native craft at speed or on a pad shows the ribbon. The two red streaks that run from the nozzles to
+the bottom of those frames are the flame: `EF_Main` at its full length, already there at 21 units/s, with no ribbon slot
+in use. No ribbon slot also means no trail to fly into.
+
+| Title, craft | Trail | How read | Confidence |
+| --- | --- | --- | ---: |
+| HD/Fury, every craft | ribbon | [engine-trail.md](../ps3-hdfury-eu/engine-trail.md) | 95 |
+| 2048, native | turbulence trail, no ribbon | `0x8129d844`, live | 92 |
+| 2048, HD-derived | ribbon | `0x8129d844` | 85 |
+| Omega, native | **neither** | `0x01739980`: the same test skips the ribbon and leaves both turbulence handles at -1 | 88 |
+| Omega, HD-era | ribbon | `0x01739980` | 88 |
+
+Omega's renderer still walks the turbulence slots and stops on the assert "TurbulenceTrail::Allocate - Legacy
+turbulence trails not yet converted to the PS4" (`0x0189017a`, in `0x0167a020`) if one is in use. Nothing allocates one.
+
+**Wired:** a native craft's ribbon is never fed, on 2048 and on Omega. **Omega: ported.**
+
 ## The ribbon of an HD-era craft
 
 The DLC's `hdships\` craft keep HD's ribbon: the same three fins on the same centre line
