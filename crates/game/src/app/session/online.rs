@@ -173,25 +173,15 @@ impl Session {
         }
     }
 
-    /// What this machine says it can race, made where it is called: it reads the mods, and
-    /// hashes their files.
+    /// [`crate::mods::race_mods::edition_reader`] of the title open here.
     fn online_edition(&self) -> impl FnOnce() -> Edition + Send + 'static {
         let shell = self.shell.as_ref();
-        let title = shell.map_or("", |s| s.title.name).to_string();
-        let platform = shell.map_or_else(String::new, |s| s.platform.to_string());
-        let switches = self.settings.mods.clone();
-        let picks = self.settings.mod_settings.clone();
-        move || {
-            crate::mods::Mods::load(&switches).map_or_else(
-                |_| Edition {
-                    title: title.clone(),
-                    platform: platform.clone(),
-                    build: oag_net::BUILD_VERSION.to_string(),
-                    ..Edition::default()
-                },
-                |mods| mods.edition(&title, platform.clone(), &picks),
-            )
-        }
+        crate::mods::race_mods::edition_reader(
+            shell.map_or("", |s| s.title.name).to_string(),
+            shell.map_or_else(String::new, |s| s.platform.to_string()),
+            self.settings.mods.clone(),
+            self.settings.mod_settings.clone(),
+        )
     }
 
     fn open_online_prompt(&mut self, field: Field) {

@@ -209,6 +209,28 @@ impl Mods {
     }
 }
 
+/// What this machine says it can race of `title`, made where the result is called: it reads
+/// the mods and hashes their files, so call it on a worker. An edition with no mods where they
+/// will not open.
+pub fn edition_reader(
+    title: String,
+    platform: String,
+    switches: settings::Mods,
+    picks: ModSettings,
+) -> impl FnOnce() -> Edition + Send + 'static {
+    move || {
+        Mods::load(&switches).map_or_else(
+            |_| Edition {
+                title: title.clone(),
+                platform: platform.clone(),
+                build: oag_net::BUILD_VERSION.to_string(),
+                ..Edition::default()
+            },
+            |mods| mods.edition(&title, platform.clone(), &picks),
+        )
+    }
+}
+
 /// Sets `options.find_race_mods` for a race: the load thread hashes the mods mounted for it,
 /// for a recording's header. Nothing is read here.
 pub fn attach(options: &mut oag_raceplay::Options, switches: &settings::Mods, picks: &ModSettings) {

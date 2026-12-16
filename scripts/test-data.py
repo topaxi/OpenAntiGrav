@@ -175,7 +175,7 @@ REFERENCE_READERS = {
     },
     "hd-craft-ibl-probe": {"crates/vex/tests/probes_ground_truth.rs"},
 }
-TEXTURE_PACK_CRATES = {"game", "mobile", "mod", "raceplay", "texture"}
+TEXTURE_PACK_CRATES = {"game", "mobile", "mod", "net", "raceplay", "texture"}
 
 # Sources outside tests that name either directory or choose a working directory.
 # A library that does is run by its dependents' tests too, which `binary_inputs`
