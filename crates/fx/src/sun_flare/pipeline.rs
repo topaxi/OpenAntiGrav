@@ -626,7 +626,12 @@ impl Pipeline {
                 (1.0, 1.0),
                 (-1.0, 1.0),
             ];
-            for (v, (sx, sy)) in out.chunks_exact_mut(VERTEX_FLOATS).zip(corners) {
+            for (v, (sx, sy)) in out
+                .as_chunks_mut::<VERTEX_FLOATS>()
+                .0
+                .iter_mut()
+                .zip(corners)
+            {
                 let floats = [
                     sx,
                     sy,
