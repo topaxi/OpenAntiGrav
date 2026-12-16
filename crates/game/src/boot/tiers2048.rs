@@ -161,6 +161,7 @@ fn node(
         detail.push_str(&format!(" / {laps} laps"));
     }
     Some(MapEvent {
+        shape: &oag_title::canvas_shape::TIER_STAND_IN,
         name: cell.name.clone(),
         #[expect(
             clippy::cast_precision_loss,

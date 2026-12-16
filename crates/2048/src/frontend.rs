@@ -457,6 +457,7 @@ pub const TOUCH: &TouchFrontEnd = &TouchFrontEnd {
     // psarc_list -- ... canvasTexture` -> `data/FE/NewImages/canvasTexture.gxt`.
     canvas_texture: r"Data\FE\NewImages\canvasTexture.gxt",
     map_nodes: crate::campaign::tier::MAP,
+    canvas_shapes: &crate::campaign::shapes::ALL,
 };
 
 /// The key an event card titles each HD-lineage circuit by: rows 0 to 27 of

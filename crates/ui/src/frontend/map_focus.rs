@@ -32,7 +32,6 @@
 use crate::menu::nav::{Dir, Nav};
 
 use super::campaign_map::CampaignMap;
-use super::canvas_camera;
 use super::*;
 
 /// Radians a second the pulse's phase advances (`TouchCampaign_Update`).
@@ -48,7 +47,7 @@ const POLL: [Button; 4] = [Button::Left, Button::Right, Button::Up, Button::Down
 /// A ripple running out from a focus change.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Ripple {
-    /// The focus point, as `canvas_camera::tile_top` gives it.
+    /// The focus point, the button's centre at the tile's height.
     pub(super) at: (f32, f32),
     pub(super) radius: f32,
     pub(super) elapsed: f32,
@@ -94,9 +93,8 @@ pub fn ripple_alpha(t: f32, d2: f32, r: f32) -> f32 {
 /// `from`, among `others` (index and corner, raw tile indices: column, row):
 /// the nearest inside the direction's 130 degree cone, `None` when none is.
 ///
-/// Corners stand in for centres: the centre is the corner plus a per-type
-/// offset (`campaign-map-pad.md`), and every `MapEvent` carries the default
-/// footprint, so the offset cancels out of the difference.
+/// The corners are the buttons' centres ([`CanvasShape::centre`]): the
+/// original adds a per-type offset to the corner (`campaign-map-pad.md`).
 #[must_use]
 pub fn pick(
     from: (f32, f32),
@@ -144,8 +142,14 @@ impl Frontend {
         let Some(from) = events.get(self.campaign.selected) else {
             return;
         };
+        let middle = |event: &MapEvent| {
+            (
+                event.x + event.shape.centre.0,
+                event.y + event.shape.centre.1,
+            )
+        };
         let at = pick(
-            (from.x, from.y),
+            middle(from),
             events
                 .iter()
                 .enumerate()
@@ -154,7 +158,7 @@ impl Frontend {
                         && !self.campaign.hidden(at)
                         && self.campaign.state_of(at) != ProgressState::Locked
                 })
-                .map(|(at, event)| (at, (event.x, event.y))),
+                .map(|(at, event)| (at, middle(event))),
             direction,
         );
         let Some(next) = at else {
@@ -171,7 +175,7 @@ impl Frontend {
         let focus = &mut self.campaign.focus;
         focus.active = true;
         if let Some(event) = self.campaign.events.get(self.campaign.selected) {
-            let top = canvas_camera::tile_top(CampaignMap::cell(event));
+            let top = CampaignMap::button_centre(event);
             self.campaign.focus.ripple = Some(Ripple {
                 at: (top[0], top[1]),
                 radius: RIPPLE_RADIUS,

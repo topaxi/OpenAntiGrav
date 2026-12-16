@@ -177,6 +177,7 @@ fn event() -> oag_ui::frontend::MapEvent {
         kind: oag_ui::frontend::EventIcon::Race,
         forced_craft: None,
         refused_craft: Vec::new(),
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: oag_ui::frontend::EventCard {
             title: "EMPIRE CLIMB".to_string(),
             mode_body: Some("Race Events are classic Wipeout.".to_string()),

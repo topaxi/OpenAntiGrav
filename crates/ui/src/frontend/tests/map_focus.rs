@@ -15,6 +15,7 @@ fn event(name: &str, col: f32, row: f32) -> MapEvent {
         kind: EventIcon::Race,
         forced_craft: None,
         refused_craft: Vec::new(),
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: crate::frontend::EventCard::default(),
         role: oag_title::MapRole::default(),
         rank_gated: false,

@@ -240,6 +240,9 @@ pub const TOUCH: &oag_title::TouchFrontEnd = &oag_title::TouchFrontEnd {
         bias: (55, 25),
         group_offsets: &[(0, 0)],
     },
+    // 2048's button classes: the events carry the same `M_BUTTONSHAPE` values
+    // (`omega_2048_map_ground_truth`).
+    canvas_shapes: &oag_2048::campaign::shapes::ALL,
 };
 
 /// Omega's front end: the layout it authors and the boot order it takes.

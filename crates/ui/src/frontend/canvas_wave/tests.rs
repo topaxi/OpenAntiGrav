@@ -1,4 +1,8 @@
+use oag_title::canvas_shape::HEXAGON;
+
 use super::*;
+
+const RADIUS: f32 = HEXAGON.wave_radius;
 
 const CENTRE: (f32, f32) = (20.0, 10.0);
 
@@ -17,7 +21,7 @@ fn cell_at(dc: i32) -> (i32, i32) {
 fn run(levels: &[f32], priority: &dyn Fn((i32, i32)) -> u8) -> Wave {
     let mut wave = Wave::default();
     for &level in levels {
-        wave.step(level, Some(CENTRE), priority, &[]);
+        wave.step(level, Some((CENTRE, RADIUS)), priority, &[]);
     }
     wave
 }
@@ -28,7 +32,7 @@ fn the_centre_cell_follows_a_step_in_the_bass_at_full_gain() {
     // step's lift is 600 * (h0 - h1) = 600 * 0.1 = 60.
     let mut wave = Wave::default();
     let centre = cell_at(0);
-    wave.step(0.1, Some(CENTRE), &ground, &[]);
+    wave.step(0.1, Some((CENTRE, RADIUS)), &ground, &[]);
     let dx = centre.0 as f32 * CELL_DX - CENTRE.0;
     let dy = centre.1 as f32 * CELL_DY - CENTRE.1;
     let f = (RADIUS * RADIUS - (dx * dx + dy * dy)) / (RADIUS * RADIUS);
@@ -57,7 +61,7 @@ fn a_far_cell_follows_the_bass_late() {
     assert_eq!(k, 5, "f = {f}");
     let mut wave = Wave::default();
     wave.history[k] = 0.3;
-    wave.lift(CENTRE, &ground);
+    wave.lift(CENTRE, RADIUS, &ground);
     assert_eq!(wave.cells[&far].alpha, (600.0 * f * 0.3) as i32);
     assert!(!wave.cells.contains_key(&cell_at(0)));
 }
@@ -93,7 +97,7 @@ fn the_alpha_is_clamped_and_decays_at_230_a_second() {
     let mut wave = Wave::default();
     let centre = cell_at(0);
     // A huge step saturates at 255.
-    wave.step(1.0, Some(CENTRE), &ground, &[]);
+    wave.step(1.0, Some((CENTRE, RADIUS)), &ground, &[]);
     assert_eq!(wave.cells[&centre].alpha, 255 - 3);
     // With no centre nothing lifts; a second of steps drains 230.
     for _ in 0..59 {

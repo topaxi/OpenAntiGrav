@@ -5,7 +5,8 @@
 //! # Where a tile sits
 //!
 //! The original's map is its `Canvas3D` triangle lattice with cells painted:
-//! an event is the hexagon of six cells at a column and row its `M_X`/`M_Y`
+//! an event is the cells of its button's shape (`m_buttonShape`: a hexagon, a
+//! speed lap's two-cell rhombus, ...) at a column and row its `M_X`/`M_Y`
 //! scale to, raised into a prism, and its place on screen is the canvas
 //! camera's (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
 //! "The law"). [`MapEvent::x`]/[`MapEvent::y`] carry that cell and
@@ -18,8 +19,9 @@
 //!
 //! A tile is the prism the canvas's own programs draw ([`super::canvas_prism`]):
 //! top face, walls and the shade at their foot, in the colours the canvas
-//! paints a state with. An event not reached yet is not a prism but its six cells
-//! flat in a tint, and every event with a role ([`MapRole`]) has the ring of
+//! paints a state with, carrying the glyph its cells hold
+//! ([`super::canvas_glyph`]). An event not reached yet is not a prism but its cells
+//! flat in a tint (a speed lap's white, so plain ground), and every event with a role ([`MapRole`]) has the ring of
 //! striped or dotted cells the canvas paints around it ([`super::canvas_cells`]);
 //! both are drawn between the lattice and the prisms. What stands in for the
 //! original here: the season cards and the ground relief are not drawn, and the
@@ -64,31 +66,21 @@ use oag_title::MapRole;
 
 use super::canvas_camera::{self, Camera};
 use super::canvas_cells::{self, CanvasButton, Card, Tile};
+use super::canvas_glyph;
+use super::canvas_hit;
 use super::canvas_lattice;
 use super::canvas_prism;
 use super::touch::{LABEL_SCALE, Launch};
 use super::*;
 use oag_2048::frontend::states as w2048;
 use oag_2048::race::TEAM_VARIANTS;
-
-/// How far past the outermost events the view may travel, in viewport pixels:
-/// the margin the original widens its scroll bounds by.
-const TRAVEL_MARGIN: f32 = 650.0;
-/// Where the hexagon sits in the 128 x 128 hex art, as fractions of the
-/// texture: left, top, right, bottom of its opaque texels (2..116 across,
-/// 12..115 down, measured on the decoded `hex_filled.gxt`). The selection ring
-/// is drawn in the rect that puts this hexagon over a tile's top face.
-const HEX_ART: [f32; 4] = [2.0 / 128.0, 12.0 / 128.0, 116.0 / 128.0, 115.0 / 128.0];
-/// The mode glyph's width over the top face's: the original's flag spans 67
-/// of the face's 120 px in the reference frame, and the glyph fills 60 of its
-/// art's 64 texels.
-const ICON_SHARE: f32 = 0.6;
+use oag_title::canvas_shape::{self, CanvasShape};
 
 /// The disc's own selection ring (`data/FE/Images/hex_select.gxt`), a thicker
 /// glow ring. No front-end widget names it, so `oag_game::boot::sprites::load`
-/// asks for it through its `extra` list. Drawn only on the selected marker, in
-/// `Orange2048`, in place of [`Frontend::draw_cursor_ring`]'s rectangle ring
-/// when it decoded.
+/// asks for it through its `extra` list. Drawn only on a selected hexagon, in
+/// `Orange2048`; any other button, and a sheet without it, gets the outline of
+/// its own cells.
 pub const HEX_SELECT: &str = r"Data\FE\Images\hex_select.gtf";
 
 /// The home button's glyph, the texture `TouchHomeButton`'s item loads, drawn at its own size
@@ -146,6 +138,18 @@ pub struct ModeIcon {
 
 /// The glyph's side in viewport units: its texels, drawn one to one.
 const MODE_GLYPH: f32 = 32.0;
+/// How far past the outermost events the view may travel, in viewport pixels:
+/// the margin the original widens its scroll bounds by.
+const TRAVEL_MARGIN: f32 = 650.0;
+/// Where the hexagon sits in the 128 x 128 hex art, as fractions of the
+/// texture: left, top, right, bottom of its opaque texels (2..116 across,
+/// 12..115 down, measured on the decoded `hex_filled.gxt`). The selection ring
+/// is drawn in the rect that puts this hexagon over a tile's top face.
+const HEX_ART: [f32; 4] = [2.0 / 128.0, 12.0 / 128.0, 116.0 / 128.0, 115.0 / 128.0];
+/// A stand-in button's mode glyph width over its top face's: the original's flag
+/// spans 67 of the face's 120 px in the reference frame, and the glyph fills 60
+/// of its art's 64 texels.
+const ICON_SHARE: f32 = 0.6;
 
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
@@ -216,6 +220,8 @@ pub struct MapEvent {
     pub refused_craft: Vec<String>,
     /// What the event's own card says - see [`super::event_card`].
     pub card: super::event_card::EventCard,
+    /// The button the event is on the canvas: its cells, ring and glyph.
+    pub shape: &'static CanvasShape,
     /// How the original's chain walk treats it, which decides the ring of cells
     /// painted around its tile.
     pub role: MapRole,
@@ -232,7 +238,7 @@ pub struct MapEvent {
     pub rank_required: Option<i32>,
 }
 
-/// The ring mode of an event's button, the fill its 18 ring cells take
+/// The ring mode of an event's button, the fill its ring cells take
 /// (`canvas_cells::SHIFTS`): the chain's dark stripes (4) once the event is
 /// reached, light stripes (3) before; a branch's dark dots (2) and light dots (1);
 /// a speed lap's light stripes once reached. 0 is none. `0x810ef5fe`, `0x810ef536`
@@ -361,9 +367,12 @@ impl CampaignMap {
         (event.x, event.y)
     }
 
-    /// The box of an event's top face, in viewport pixels: what a pointer
-    /// hits and what the hex art's hexagon is stretched over.
+    /// The box of an event's top face, in viewport pixels: what the cursor
+    /// sits on and what the hex art's hexagon is stretched over.
     fn face(camera: &Camera, event: &MapEvent) -> [f32; 4] {
+        if !event.shape.stand_in {
+            return canvas_hit::face(camera, event.shape, Self::grid_cell(event));
+        }
         let centre = camera.project(canvas_camera::tile_top(Self::cell(event)));
         let (width, height) = canvas_camera::tile_face();
         [
@@ -372,6 +381,18 @@ impl CampaignMap {
             width,
             height,
         ]
+    }
+
+    /// [`Self::cell`] as whole cells.
+    pub(super) fn grid_cell(event: &MapEvent) -> (i32, i32) {
+        let (col, row) = Self::cell(event);
+        (col.round() as i32, row.round() as i32)
+    }
+
+    /// The lattice point at the middle of an event's button, at the tile's
+    /// height.
+    pub(super) fn button_centre(event: &MapEvent) -> [f32; 3] {
+        canvas_hit::centre(event.shape, Self::grid_cell(event))
     }
 
     /// The rect the hex art is drawn in for its hexagon to cover `face`.
@@ -491,12 +512,18 @@ impl CampaignMap {
         Some(Self::face(&self.camera(), self.events.get(index)?))
     }
 
-    /// The event whose top face holds `at` (the canvas viewport's coordinates),
-    /// never one the map hides.
+    /// The event whose button owns the cell at `at` (the canvas viewport's
+    /// coordinates), never one the map hides.
     pub(super) fn hit_at(&self, at: (f32, f32)) -> Option<usize> {
         let camera = self.camera();
         (0..self.events.len()).find(|&index| {
-            !self.hidden(index) && contains(Self::face(&camera, &self.events[index]), at)
+            let event = &self.events[index];
+            !self.hidden(index)
+                && if event.shape.stand_in {
+                    contains(Self::face(&camera, event), at)
+                } else {
+                    canvas_hit::holds(&camera, event.shape.cells_at(Self::grid_cell(event)), at)
+                }
         })
     }
 
@@ -1022,10 +1049,10 @@ impl Frontend {
         copies
     }
 
-    /// A tile's prism: the baked picture ([`canvas_prism`]) with its anchor on
-    /// the tile's projected top-face centre, tinted the state's colour. Not
-    /// rounded to a whole pixel: the picture is soft shading and edges, and a
-    /// rounded place would move a tile up to half a pixel off the camera's.
+    /// A tile's prism: its shape's baked picture ([`canvas_prism`]) placed at
+    /// the event's cell, tinted the state's colour. Not rounded to a whole
+    /// pixel: the picture is soft shading and edges, and a rounded place would
+    /// move a tile up to half a pixel off the camera's.
     fn prism_sprite(
         camera: &Camera,
         event: &MapEvent,
@@ -1033,8 +1060,11 @@ impl Frontend {
         colour: [f32; 3],
         scale: (f32, f32),
     ) -> Draw {
-        let layout = canvas_prism::layout();
-        let at = camera.project(canvas_camera::tile_top(CampaignMap::cell(event)));
+        let layout = canvas_prism::layout(event.shape);
+        let at = camera.project(canvas_prism::anchor(
+            event.shape,
+            CampaignMap::grid_cell(event),
+        ));
         let origin = (at.0 - layout.anchor.0, at.1 - layout.anchor.1);
         // One texel in from the picture's edge, which the bake leaves clear, so
         // a filtered draw never reads the sheet's neighbour along it.
@@ -1055,16 +1085,41 @@ impl Frontend {
         }
     }
 
+    /// The glyph a raised tile's cells carry, over its prism: nothing for a
+    /// shape whose crop of the atlas is clear (the speed laps and challenges).
+    fn glyph_sprite(&self, camera: &Camera, event: &MapEvent, scale: (f32, f32)) -> Option<Draw> {
+        let art = canvas_glyph::art_of(event.shape, event.kind)?;
+        let picture = self.placed(&canvas_glyph::name(event.shape, art))?;
+        let (origin, size) =
+            canvas_glyph::place(camera, event.shape, art, CampaignMap::grid_cell(event))?;
+        Some(Draw::Sprite {
+            rect: [
+                (origin.0 + 1.0) * scale.0,
+                (origin.1 + 1.0) * scale.1,
+                (size.0 as f32 - 2.0) * scale.0,
+                (size.1 as f32 - 2.0) * scale.1,
+            ],
+            uv: picture.sheet_rect([
+                1.0,
+                1.0,
+                picture.width as f32 - 2.0,
+                picture.height as f32 - 2.0,
+            ]),
+            color: [1.0; 4],
+        })
+    }
+
     /// The flat tint of a tile that is not reached yet: the chain walk's colour for
     /// its walk (`0x810ef5fe` the chain's `0x817327c4`, `0x810ef536` the branch's
-    /// `0x817327c8`).
+    /// `0x817327c8`). Neither walk visits a speed lap, whose button keeps the
+    /// white it was built with: plain ground.
     fn unreached_colour(event: &MapEvent) -> [f32; 3] {
         match event.role {
             MapRole::Branch => canvas_prism::colours::UNREACHED_BRANCH,
+            MapRole::SpeedLap => [1.0; 3],
             _ => canvas_prism::colours::UNREACHED,
         }
     }
-
     /// Every visible event as the canvas button it paints.
     pub(super) fn canvas_buttons(&self) -> Vec<CanvasButton> {
         (0..self.campaign.events.len())
@@ -1072,9 +1127,9 @@ impl Frontend {
             .map(|at| {
                 let event = &self.campaign.events[at];
                 let reached = self.campaign.state_of(at) != ProgressState::Locked;
-                let (col, row) = CampaignMap::cell(event);
                 CanvasButton {
-                    cell: (col.round() as i32, row.round() as i32),
+                    cell: CampaignMap::grid_cell(event),
+                    shape: event.shape,
                     tile: if reached {
                         Tile::Raised
                     } else {
@@ -1198,10 +1253,10 @@ impl Frontend {
     /// The map: the lattice, then every tile in view with its mode glyph, and
     /// the cursor ring on the selected one.
     ///
-    /// A tile is the canvas's prism ([`canvas_prism`]) on the top face
-    /// [`CampaignMap::face`] names, in the colour of its [`ProgressState`]. A
-    /// sheet without the baked prism draws a flat rectangle, and without the
-    /// ring art a rectangle ring.
+    /// A tile is its shape's prism ([`canvas_prism`]) at the event's cell, in
+    /// the colour of its [`ProgressState`], with the glyph its cells carry
+    /// ([`canvas_glyph`]). A sheet without the baked prism draws a flat
+    /// rectangle.
     pub(super) fn draw_campaign_map(&self, out: &mut Vec<Draw>) {
         let (width, height) = self.space.size;
         let scale = (
@@ -1218,7 +1273,6 @@ impl Frontend {
         };
         let open = self.global_colour("Blue2048");
         let cursor = self.global_colour("Orange2048");
-        let white = [1.0, 1.0, 1.0, 1.0];
         let hex_select = self.placed(HEX_SELECT);
         self.draw_map_lattice(out);
         let camera = self.campaign.camera();
@@ -1255,7 +1309,7 @@ impl Frontend {
                     let lift = super::map_focus::pulse(self.campaign.focus.phase) / 255.0;
                     colour = colour.map(|channel| (channel + lift).min(1.0));
                 }
-                match self.placed(canvas_prism::TILE) {
+                match self.placed(&canvas_prism::name(event.shape)) {
                     Some(prism) => {
                         out.push(Self::prism_sprite(&camera, event, prism, colour, scale))
                     }
@@ -1264,6 +1318,25 @@ impl Frontend {
                         color: canvas_prism::tint(colour),
                     }),
                 }
+                // The icon writer runs for a raised tile only (`0x8106fbd8`).
+                out.extend(self.glyph_sprite(&camera, event, scale));
+                let icon = self.placed(event.kind.texture_name());
+                if let Some(icon) = icon.filter(|_| event.shape.stand_in) {
+                    // The glyph lies on the tilted face, so it is as much
+                    // shorter than wide as the face is against a regular hexagon.
+                    let side = face[2] * ICON_SHARE;
+                    let tall = side * (face[3] / face[2]) / canvas_lattice::CELL_DY;
+                    out.push(Self::sprite_at(
+                        on_screen([
+                            face[0] + (face[2] - side) * 0.5,
+                            face[1] + (face[3] - tall) * 0.5,
+                            side,
+                            tall,
+                        ]),
+                        icon,
+                        [1.0; 4],
+                    ));
+                }
             } else if self.placed(canvas_cells::name(0, true)).is_none() {
                 // No cell pictures in the sheet: the flat tint as a rectangle.
                 out.push(Draw::Fill {
@@ -1271,27 +1344,20 @@ impl Frontend {
                     color: canvas_prism::tint(Self::unreached_colour(event)),
                 });
             }
-            // The icon writer runs for a raised tile only (`0x8106fbd8`).
-            if let Some(icon) = self.placed(event.kind.texture_name()).filter(|_| reached) {
-                // The glyph lies on the tilted face, so it is as much shorter
-                // than wide as the face is against a regular hexagon.
-                let side = face[2] * ICON_SHARE;
-                let tall = side * (face[3] / face[2]) / canvas_lattice::CELL_DY;
-                out.push(Self::sprite_at(
-                    on_screen([
-                        face[0] + (face[2] - side) * 0.5,
-                        face[1] + (face[3] - tall) * 0.5,
-                        side,
-                        tall,
-                    ]),
-                    icon,
-                    white,
-                ));
-            }
             if at == self.campaign.selected && !self.campaign.focus.active {
-                match hex_select {
+                // The disc's ring art is a hexagon; another shape is ringed
+                // along its own outline.
+                match hex_select.filter(|_| event.shape.cells == canvas_shape::HEXAGON.cells) {
                     Some(select) => out.push(Self::sprite_at(rect, select, cursor)),
-                    None => self.draw_cursor_ring(on_screen(face), cursor, out),
+                    None => out.push(Draw::SolidTriangles {
+                        triangles: canvas_hit::outline(
+                            &camera,
+                            event.shape,
+                            CampaignMap::grid_cell(event),
+                            scale,
+                        ),
+                        color: cursor,
+                    }),
                 }
             }
         }

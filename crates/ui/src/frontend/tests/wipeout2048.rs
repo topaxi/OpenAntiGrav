@@ -576,6 +576,7 @@ pub(super) fn three_events() -> Vec<MapEvent> {
         kind: EventIcon::Race,
         forced_craft: None,
         refused_craft: Vec::new(),
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: crate::frontend::EventCard::default(),
         role: oag_title::MapRole::default(),
         rank_gated: false,
@@ -604,6 +605,7 @@ fn a_gated_event() -> Vec<MapEvent> {
             kind: EventIcon::Race,
             forced_craft: None,
             refused_craft: Vec::new(),
+            shape: &oag_title::canvas_shape::HEXAGON,
             card: crate::frontend::EventCard::default(),
             role: oag_title::MapRole::default(),
             rank_gated: false,
@@ -618,6 +620,7 @@ fn a_gated_event() -> Vec<MapEvent> {
             kind: EventIcon::Race,
             forced_craft: None,
             refused_craft: Vec::new(),
+            shape: &oag_title::canvas_shape::HEXAGON,
             card: crate::frontend::EventCard::default(),
             role: oag_title::MapRole::default(),
             rank_gated: false,
@@ -789,56 +792,6 @@ fn the_map_opens_on_the_first_seasons_first_event_and_the_pad_walks_it() {
     );
 }
 
-#[test]
-fn a_tile_is_the_baked_prism_in_its_states_colour_and_a_flat_face_without_one() {
-    use crate::frontend::canvas_prism;
-    let tinted = |frontend: &Frontend, colour: [f32; 3]| {
-        let size = canvas_prism::layout().size;
-        frontend
-            .draw_list()
-            .iter()
-            .filter(|draw| {
-                matches!(draw, Draw::Sprite { uv, color, .. }
-                    if (uv[2], uv[3]) == (size.0 as f32 - 2.0, size.1 as f32 - 2.0)
-                        && *color == canvas_prism::tint(colour))
-            })
-            .count()
-    };
-    let mut frontend = boot(0);
-    frontend.set_campaign(three_events());
-    pass_event_one(&mut frontend);
-    let mut input = Input::new();
-    reach_the_shell(&mut frontend, &mut input);
-    assert_eq!(
-        tinted(&frontend, canvas_prism::colours::PASSED),
-        0,
-        "no baked prism in the sheet: nothing draws it"
-    );
-    let size = canvas_prism::layout().size;
-    frontend.placements.push((
-        canvas_prism::TILE.to_string(),
-        Placed {
-            x: 0,
-            y: 0,
-            width: size.0,
-            height: size.1,
-            quad_extent: None,
-            quad_centre: None,
-            blend: None,
-            scale: [1.0, 1.0],
-        },
-    ));
-    assert_eq!(
-        tinted(&frontend, canvas_prism::colours::PASSED),
-        1,
-        "the passed event is one green prism"
-    );
-    assert!(
-        tinted(&frontend, canvas_prism::colours::OPEN) >= 1,
-        "an open event is a grey one"
-    );
-}
-
 /// A tap on the event card's Launch button - the centre of its hit rect.
 pub(super) fn launch_button_tap() -> Pointer {
     Pointer {
@@ -935,6 +888,7 @@ pub(super) fn a_restricted_event() -> Vec<MapEvent> {
         kind: EventIcon::Race,
         forced_craft: None,
         refused_craft: vec!["Feisar2048\\3".to_string()],
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: crate::frontend::EventCard::default(),
         role: oag_title::MapRole::default(),
         rank_gated: false,
@@ -957,6 +911,7 @@ pub(super) fn a_forced_event() -> Vec<MapEvent> {
         kind: EventIcon::Race,
         forced_craft: Some("Qirex2048\\1".to_string()),
         refused_craft: vec!["Feisar2048\\3".to_string()],
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: crate::frontend::EventCard::default(),
         role: oag_title::MapRole::default(),
         rank_gated: false,
@@ -1143,7 +1098,7 @@ fn an_unreached_event_is_a_flat_tint_with_a_light_ring_and_the_reached_one_a_pri
     frontend.set_campaign(events);
     let mut input = Input::new();
     reach_the_shell(&mut frontend, &mut input);
-    let prism = canvas_prism::layout().size;
+    let prism = canvas_prism::layout(&oag_title::canvas_shape::HEXAGON).size;
     let mut put = |name: &str, x: u32, size: (u32, u32)| {
         frontend.placements.push((
             name.to_string(),
@@ -1159,7 +1114,11 @@ fn an_unreached_event_is_a_flat_tint_with_a_light_ring_and_the_reached_one_a_pri
             },
         ));
     };
-    put(canvas_prism::TILE, 0, prism);
+    put(
+        &canvas_prism::name(&oag_title::canvas_shape::HEXAGON),
+        0,
+        prism,
+    );
     for fill in 0..=4_u8 {
         for up in [true, false] {
             put(
@@ -1230,6 +1189,7 @@ fn a_branch_is_flat_in_its_own_tint_with_light_dots_until_reached_then_dark_dots
         kind: EventIcon::Race,
         forced_craft: None,
         refused_craft: Vec::new(),
+        shape: &oag_title::canvas_shape::HEXAGON,
         card: crate::frontend::EventCard::default(),
         role,
         rank_gated: false,

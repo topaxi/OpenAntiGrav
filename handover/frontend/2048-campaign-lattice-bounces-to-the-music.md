@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-12
+updated: 2026-12-16
 summary: "2048 map: music wave and hidden-event reveal wired; unlock on race end, the ground bump and live checks open"
 categories: [audio]
 difficulty: hard (30)
@@ -14,15 +14,15 @@ confidence is on `docs/ghidra/functions/vita-2048-eu-v104/canvas-music-wave.md`.
 
 - **The wave** is not a live analysis. Every music track ships a `*_stereo.fft` sidecar (`AFEX`, 12
   bands, 30 rows a second, 13 of 13 files checked). The map samples band 1 (the bass) at the playing
-  position, keeps a 30-row history, and each cell within **7 units of the current event's hexagon
+  position, keeps a 30-row history, and each cell within **the current button's radius (`+0x30`, 7 units for a hexagon) of its
   centre** follows that band delayed by `30 d^2 / 49` updates and scaled by `600 f`
   (`f = (49 - d^2) / 49`), then decays at 230 alpha a second and eases into the texture at 15 % a
   frame. Painted tiles (priority 6 or 7) and anything farther than 7 units do not move.
 - **A hidden prototype event** (`m_options & 0x10`) waits at progress 0 (plain ground, moves with the
   wave) until the player's XP rank reaches its `m_RankRequired`; then `Campaign_UnlockEvents` sets
   progress 1: the button is state 3, **draws nothing**, and its six cells are averaged every frame
-  (they rise and fall as one flat hexagon while the ground around them ripples). A tap on any of its
-  six cells sets progress 2: it becomes the ordinary grey state-2 hexagon prism.
+  (they rise and fall as one flat spot while the ground around them ripples). A tap on any of its
+  cells sets progress 2: it becomes the ordinary grey state-2 prism of its own shape.
 - **Omega**: checked, differs (the analyser code ships, no `.fft` file does; Omega's music is Wwise).
 
 ## Next Steps

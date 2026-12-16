@@ -153,6 +153,9 @@ pub struct TouchFrontEnd {
     /// Where a single-player event sits on that canvas: its map step scaled to
     /// a lattice cell, with one grid and no offset.
     pub map_nodes: crate::NodeMap,
+    /// Every button shape the map's events can take, so their pictures are baked
+    /// with the atlas.
+    pub canvas_shapes: &'static [&'static crate::canvas_shape::CanvasShape],
 }
 
 #[cfg(test)]
@@ -210,6 +213,7 @@ mod tests {
             bias: (55, 25),
             group_offsets: &[(0, 0)],
         },
+        canvas_shapes: &[&crate::canvas_shape::HEXAGON],
     };
 
     /// Every button on `GameModeChoice` shares one icon size, which is what

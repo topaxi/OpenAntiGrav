@@ -169,3 +169,46 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
         "centred by the atlas's widths, not at the fallback x"
     );
 }
+
+/// Omega's hosted map takes each event's button from its own `SP.xml`: the
+/// same shapes as 2048's, the speed laps two cells.
+#[test]
+#[ignore = "needs the decrypted PS4 package pair and the 2048 EU package"]
+fn omegas_events_take_2048s_button_shapes() {
+    let (Some(omega), Some(vita)) = (
+        oag_testdata::exact("data/extracted/ps4"),
+        oag_testdata::exact("data/extracted/vita/PCSF00007"),
+    ) else {
+        return;
+    };
+    let census = |source: std::path::PathBuf| {
+        let options = oag_game::boot::Options {
+            language: Some("English".to_string()),
+            source: source.display().to_string(),
+            dlc: Vec::new(),
+            leg: oag_ui::frontend::Leg::LogoFmv,
+            movie: None,
+            audio_cache: oag_source::cache::default_audio_cache_dir(),
+            extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
+            no_video: true,
+            find_texture_packs: None,
+        };
+        let (shell, _, _) = oag_game::boot::load_shell(&options).expect("the shell");
+        shell
+            .campaign_events
+            .iter()
+            .map(|event| (event.name.clone(), event.shape.name))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let (ours, theirs) = (census(omega), census(vita.join("base")));
+    let two_cells = |events: &std::collections::BTreeMap<String, &str>| {
+        events
+            .values()
+            .filter(|shape| shape.starts_with("speed-lap"))
+            .count()
+    };
+    assert_eq!(two_cells(&ours), 40);
+    for (name, shape) in &theirs {
+        assert_eq!(ours.get(name), Some(shape), "{name}");
+    }
+}

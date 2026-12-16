@@ -17,6 +17,7 @@ fn cell(kind: EventIcon) -> PauseCard {
             kind,
             forced_craft: None,
             refused_craft: Vec::new(),
+            shape: &oag_title::canvas_shape::HEXAGON,
             card,
             role: oag_title::MapRole::default(),
             rank_gated: false,

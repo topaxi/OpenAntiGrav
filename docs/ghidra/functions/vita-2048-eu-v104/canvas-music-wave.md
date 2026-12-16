@@ -87,7 +87,8 @@ takes the current event (the one `TouchCampaign_ApplyEventStates` picks: `*(0x81
 when set, else the first event from `"2048 - Event 1"` along `+0x2cc` below progress 3), its canvas
 button (`event+0x1ec`), and writes: ripple off (`+0x5ed24` = 0, `+0x5ed3c` = 0), music on
 (`+0x5ed40` = 1), `C` = the button's centre (vtable `+0x14`, `CanvasButton_GetCentre` `0x813c525c`:
-`((col + 1) * 0.5, (row + 0.5) * 0.8660254)`, the hexagon's centre), `R` = the button's `+0x30`,
+`((col + 1) * 0.5, (row + 0.5) * 0.8660254)` for the hexagon; each class has its own,
+[campaign-map-projection.md](campaign-map-projection.md), "The button's shape"), `R` = the button's `+0x30`,
 **7.0** (stored by the map builder `FUN_810f041e` at `0x810f0a58..0x810f0a60`, `movt r2, #0x40e0`).
 The other tiers' pages (`FUN_8110213a` at `0x811025be..`, and the sites `0x810f63ae`, `0x810f9508`)
 do the same; `TouchCampaign_SetMapActive` (`0x810efff6`, `0x810f03f0`) stores its show flag into
@@ -212,8 +213,11 @@ walks do not give the side challenges a ring mode. **A state-3 button draws noth
 
 **The found tile** is the ordinary state-2 tile: the grey (`0x817327cc`) hexagonal prism of
 [campaign-map-projection.md](campaign-map-projection.md), "The prism", with its icon (the icon writer
-runs for state 2). No hexagon-or-triangle choice is made per event: the canvas button is always the
-3 x 2 hexagon (`CanvasButton_BuildCellList` `0x813c529c`: cells `(col..col+2) x (row, row+1)`).
+runs for state 2). The cells are the event's button class, picked by `m_buttonShape`: the 3 x 2
+hexagon (`CanvasButton_BuildCellList` `0x813c529c`) is one of seven
+([campaign-map-projection.md](campaign-map-projection.md), "The button's shape"). The hidden Ship
+Challenges are apex-up triangles and the hidden Phantom Challenges four-cell parallelograms
+(corrected 2026-12-16).
 
 ## 5. Live check of the flattening (2026-11-12, `w2048-hidden-spot-capture`)
 
@@ -306,10 +310,10 @@ evidence. Its row is left to that page's owner.
   the window's load and `--screenshot`. `MapEvent::rank_required` is `M_RankRequired` (15 of 15 side
   challenges author it, `vita_2048_boot_ground_truth`).
 - **The spot**: a revealable event draws nothing, is not in pad navigation, not under the cursor and not
-  a wave centre. Its four cells are `canvas_cells::HIDDEN_SHAPE` from the event's cell, read for the
-  Feisar ship challenge (cell (59, 27), rank 10): (59, 27), (58, 28), (59, 28), (60, 28), an apex-up
-  triangle of side two. The other fourteen are taken to share the shape (the page's section 5 says
-  all fifteen carry 4-cell lists, the layout of the other fourteen is unread). Those cells go to
+  a wave centre. Its cells are its button shape's (`MapEvent::shape`): an apex-up triangle of side two
+  for a ship challenge (read live for Feisar, cell (59, 27): (59, 27), (58, 28), (59, 28), (60, 28)),
+  a four-cell parallelogram for a phantom challenge
+  ([campaign-map-projection.md](campaign-map-projection.md), "The button's shape"). Those cells go to
   `Wave::flatten` every step, so the spot rises and falls as one while the ground round it ripples
   (`oag-ui` test `a_revealable_spot_rises_and_falls_as_one_flat_piece_and_an_unmet_one_does_not`).
 - **The tap**: a left click on a spot's cell, or Confirm with the right-stick cursor on it, marks the event
@@ -326,10 +330,9 @@ evidence. Its row is left to that page's owner.
   profile with the event in `campaign_found` shows the grey prism at its cell. A headless capture
   cannot show the flat motion: with `--no-audio` no band levels reach the map, so the wave is the
   static picture there.
-- **Omega**: **checked, differs**. The map is `newFEshell`'s `Canvas3D`; `oag_omega::frontend` declares
-  `touch: None` (Omega's front end is HD's `PI001`), so the map, the reveal and the found set never run
-  there, and the shared XP total only feeds 2048. The shared `records.toml` rows are filed under
-  `campaign_title`, so a future Omega map would not see 2048's finds.
+- **Omega**: **ported** for the reveal gate: `oag_omega::frontend` hosts 2048's map and
+  `session/hosted_map.rs` runs `reveals2048::refresh` over it. Persisting a find made on the hosted
+  map was not checked (corrected 2026-12-16; this line used to say Omega shows no map).
 
 ## What to wire, in order
 

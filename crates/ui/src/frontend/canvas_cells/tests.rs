@@ -1,41 +1,41 @@
+use oag_title::canvas_shape::HEXAGON;
+
 use super::*;
 
 fn ring_set(cell: (i32, i32)) -> Vec<(i32, i32)> {
-    RING.iter()
-        .map(|(dc, dr)| (cell.0 + dc, cell.1 + dr))
-        .collect()
+    HEXAGON.ring_at(cell).collect()
 }
 
 #[test]
 fn the_ring_is_eighteen_cells_around_the_footprint_and_not_in_it() {
-    let mut cells = RING.to_vec();
+    let mut cells = ring_set((0, 0));
     cells.sort_unstable();
     cells.dedup();
     assert_eq!(cells.len(), 18);
-    for (dc, dr) in RING {
-        assert!(
-            !((0..FOOTPRINT.0).contains(&dc) && (0..FOOTPRINT.1).contains(&dr)),
-            "({dc}, {dr}) is a cell of the tile"
-        );
+    let tile: Vec<(i32, i32)> = HEXAGON.cells_at((0, 0)).collect();
+    for cell in &cells {
+        assert!(!tile.contains(cell), "{cell:?} is a cell of the tile");
     }
     // Two columns each side on the footprint's two rows, five on the rows
     // above and below (`0x8106fbd8`).
     for row in [0, 1] {
-        assert_eq!(RING.iter().filter(|(_, dr)| *dr == row).count(), 4);
+        assert_eq!(cells.iter().filter(|cell| cell.1 == row).count(), 4);
     }
     for row in [-1, 2] {
-        assert_eq!(RING.iter().filter(|(_, dr)| *dr == row).count(), 5);
+        assert_eq!(cells.iter().filter(|cell| cell.1 == row).count(), 5);
     }
 }
 
 #[test]
 fn the_higher_fill_wins_and_the_order_of_buttons_does_not_matter() {
     let near = CanvasButton {
+        shape: &HEXAGON,
         cell: (10, 10),
         tile: Tile::Raised,
         ring: 4,
     };
     let far = CanvasButton {
+        shape: &HEXAGON,
         cell: (14, 10),
         tile: Tile::Raised,
         ring: 2,
@@ -54,6 +54,7 @@ fn the_higher_fill_wins_and_the_order_of_buttons_does_not_matter() {
 #[test]
 fn a_tiles_own_cells_beat_every_ring_and_a_raised_tile_is_not_a_ground_cell() {
     let raised = CanvasButton {
+        shape: &HEXAGON,
         cell: (10, 10),
         tile: Tile::Raised,
         ring: 0,
@@ -61,6 +62,7 @@ fn a_tiles_own_cells_beat_every_ring_and_a_raised_tile_is_not_a_ground_cell() {
     // `raised`'s footprint reaches (12, 11); this button's ring covers (12, 11)
     // at fill 4.
     let neighbour = CanvasButton {
+        shape: &HEXAGON,
         cell: (9, 11),
         tile: Tile::Flat([0.5; 3]),
         ring: 4,
@@ -80,6 +82,7 @@ fn a_tiles_own_cells_beat_every_ring_and_a_raised_tile_is_not_a_ground_cell() {
         &[
             neighbour,
             CanvasButton {
+                shape: &HEXAGON,
                 cell: (6, 10),
                 tile: Tile::Raised,
                 ring: 4,
@@ -100,6 +103,7 @@ fn a_tiles_own_cells_beat_every_ring_and_a_raised_tile_is_not_a_ground_cell() {
 fn a_button_with_no_ring_paints_no_ring_cell() {
     let painted = resolve(
         &[CanvasButton {
+            shape: &HEXAGON,
             cell: (20, 20),
             tile: Tile::Flat([1.0; 3]),
             ring: 0,
@@ -244,6 +248,7 @@ fn the_first_row_of_a_card_ends_where_the_next_cards_authored_origin_is_near() {
 #[test]
 fn a_card_holds_priority_five_over_a_ring_and_below_a_tile() {
     let ring = CanvasButton {
+        shape: &HEXAGON,
         cell: (56, 29),
         tile: Tile::Flat([1.0; 3]),
         ring: 4,

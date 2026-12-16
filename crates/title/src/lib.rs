@@ -32,6 +32,7 @@ pub mod adverts;
 pub mod autopilot_engine;
 pub mod boot;
 pub mod campaign;
+pub mod canvas_shape;
 pub mod contact_cue;
 pub mod craft_laws;
 pub mod demo;
