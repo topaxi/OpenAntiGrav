@@ -672,6 +672,14 @@ def settle(
     return newly, failed, waiting
 
 
+def crate_inputs(readers: dict[str, dict], split: dict[str, str]) -> dict[str, str]:
+    """Per crate directory, one digest of the split parts its tests read."""
+    return {
+        crate: digest(*(f"{part}={split[part]}" for part in sorted(parts)))
+        for crate, parts in readers.items()
+    }
+
+
 def current_state(
     listing: dict, cache: dict
 ) -> tuple[dict, dict[str, dict], dict[str, str]]:
@@ -680,10 +688,7 @@ def current_state(
     data = data_inputs()
     readers = split_readers(files)
     split = split_inputs(readers)
-    per_crate = {
-        crate: digest(*(f"{part}={split[part]}" for part in sorted(parts)))
-        for crate, parts in readers.items()
-    }
+    per_crate = crate_inputs(readers, split)
     inputs = {
         "repository files": repo_inputs(files),
         "environment": env_inputs(files),
@@ -1314,6 +1319,31 @@ def selftest_split() -> None:
         (data / "reference/new").mkdir()
         after = split_inputs(wanted, data)
         assert all(after[part] != split[part] for part in split), "a read part did not move"
+
+        binary = data / "bin"
+        binary.write_text("1")
+        listing = {
+            "rust-build-meta": {"target-directory": str(data)},
+            "rust-suites": {
+                f"oag-{name}": {
+                    "cwd": str(data / name),
+                    "package-id": name,
+                    "binary-path": str(binary),
+                    "testcases": {},
+                }
+                for name in ("one", "two", "three")
+            },
+        }
+
+        def prints() -> dict[str, str]:
+            moved = crate_inputs(wanted, split_inputs(wanted, data))
+            found = fingerprints(listing, "shared", {}, "", moved)
+            return {b: f["fingerprint"] for b, f in found.items()}
+
+        before = prints()
+        (data / "reference/read/a").write_text("333")
+        changed = {b for b, f in prints().items() if f != before[b]}
+        assert changed == {"oag-one"}, f"a part's change moved {changed}"
 
 
 def selftest_checkouts() -> None:
